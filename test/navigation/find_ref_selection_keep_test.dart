@@ -9,7 +9,12 @@ import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_event.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
+import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -173,50 +178,91 @@ void main() {
     expect(copied, hasLength(2));
     expect(copied.last, copied.first);
 
-    // פתיחת תוצאה בטאב אחר: הדיאלוג נסגר והתוצאה נפתחת בטאב חדש. בחזרה
-    // לטאב המקורי הבחירה עדיין שם.
-    final tabs = tester.element(find.byType(MainWindowScreen)).read<TabsBloc>();
+    final window = find.byType(MainWindowScreen);
+    final mainScreen = tester.state<MainWindowScreenState>(window);
+    final tabs = tester.element(window).read<TabsBloc>();
     final original = tabs.state.currentTab! as TextBookTab;
-    await tester.tap(navButton('איתור'));
-    await settle();
-    expect(find.byType(FindRefDialog), findsOneWidget);
-    expect(selected(), before, reason: 'באיתור שנפתח שוב');
-    Navigator.of(tester.element(find.byType(FindRefDialog))).pop();
     final result = TextBookTab(
       book: TextBook(title: 'שמות'),
       index: 0,
       blocOverride: original.bloc,
     );
-    // ה-TabsBloc של ה-fixture הוא Cubit מזויף שמתעלם מ-AddTab.
-    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-    tabs.emit(
-      tabs.state.copyWith(tabs: [original, result], currentTabIndex: 1),
-    );
-    await settle();
-    expect(find.byType(FindRefDialog), findsNothing);
-    expect(tabs.state.currentTabIndex, 1);
-    expect(selected(), before, reason: 'אחרי פתיחת התוצאה בטאב אחר');
-    expect(owner.hasFocus, isFalse);
+    final dialog = find.byType(FindRefDialog);
+    for (final switchWhileOpen in [false, true]) {
+      await tester.tap(navButton('איתור'));
+      await settle();
+      expect(dialog, findsOneWidget);
+      expect(selected(), before, reason: 'באיתור שנפתח שוב');
+      final navigator = Navigator.of(tester.element(dialog));
+      if (!switchWhileOpen) navigator.pop();
+      // ה-fixture מקבל את מצב הטאבים ישירות במקום לטפל ב-AddTab.
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      tabs.emit(
+        tabs.state.copyWith(tabs: [original, result], currentTabIndex: 1),
+      );
+      await settle();
+      if (switchWhileOpen) {
+        expect(dialog, findsOneWidget);
+        expect(selected(), before, reason: 'הטאב השתנה כשהאיתור פתוח');
+        navigator.pop();
+        await settle();
+      }
+      expect(dialog, findsNothing);
+      expect(tabs.state.currentTabIndex, 1);
+      expect(selected(), before, reason: 'אחרי סגירת האיתור בטאב אחר');
+      expect(owner.hasFocus, isFalse);
 
-    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-    tabs.emit(tabs.state.copyWith(currentTabIndex: 0));
-    await settle();
-    expect(selected(), before, reason: 'בחזרה לטאב המקורי');
-    expect(owner.hasFocus, isTrue);
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      tabs.emit(tabs.state.copyWith(currentTabIndex: 0));
+      await settle();
+      expect(selected(), before, reason: 'בחזרה לטאב המקורי');
+      expect(owner.hasFocus, isTrue);
+    }
 
-    // איתור שנפתח ונסגר במסך הספרייה לא צורך את הבחירה שנשמרה במעבר אליו
-    // (#6946): בחזרה לעיון היא עדיין שם.
-    await tester.tap(navButton('ספרייה'));
-    await settle();
     await tester.tap(navButton('איתור'));
     await settle();
-    expect(find.byType(FindRefDialog), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    mainScreen.openSearchDialog(SearchingTab.newSearch('חיפוש', 'בראשית'));
     await settle();
-    expect(find.byType(FindRefDialog), findsNothing);
-    await tester.tap(navButton('עיון'));
+    final search = find.byType(SearchDialog);
+    expect(search, findsOneWidget);
+    expect(dialog, findsNothing);
+    expect(selected(), before, reason: 'כשהחיפוש החליף את האיתור');
+    expect(owner.hasFocus, isFalse);
+    Navigator.of(tester.element(search)).pop();
     await settle();
-    expect(selected(), before, reason: 'אחרי איתור ממסך הספרייה');
+    expect(selected(), before, reason: 'אחרי סגירת החיפוש');
     expect(owner.hasFocus, isTrue);
+
+    for (final navigateWhileOpen in [false, true]) {
+      if (!navigateWhileOpen) {
+        await tester.tap(navButton('ספרייה'));
+        await settle();
+      }
+      await tester.tap(navButton('איתור'));
+      await settle();
+      if (navigateWhileOpen) {
+        tester
+            .element(window)
+            .read<NavigationBloc>()
+            .add(
+              const NavigateToScreen(Screen.library),
+            );
+        await settle();
+      }
+      expect(dialog, findsOneWidget);
+      if (navigateWhileOpen) {
+        Navigator.of(tester.element(dialog)).pop();
+      } else {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      }
+      await settle();
+      expect(dialog, findsNothing);
+      expect(selected(), before, reason: 'בספרייה אחרי סגירת האיתור');
+      expect(owner.hasFocus, isFalse);
+      await tester.tap(navButton('עיון'));
+      await settle();
+      expect(selected(), before, reason: 'בחזרה מהספרייה לעיון');
+      expect(owner.hasFocus, isTrue);
+    }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

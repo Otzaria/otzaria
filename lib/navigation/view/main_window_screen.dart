@@ -4385,7 +4385,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ).then((_) {
       if (!mounted) return;
       setState(() => _isFindRefOpen = false);
-      if (keptSelection) {
+      final currentScreen = navigationBloc.state.currentScreen;
+      final readerPage =
+          currentScreen == Screen.reading || currentScreen == Screen.search;
+      if (keptSelection && readerPage) {
         _readingScreenKey.currentState?.restoreSelectionAfterPageShow(
           tabsBloc.state.activePane,
         );
@@ -4393,8 +4396,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       // Restore focus to the screen below (dialog restorer was already removed
       // by FindRefDialog.dispose → unregisterActiveRestorer)
       focusRepository.scheduleRestore();
-      final currentScreen = navigationBloc.state.currentScreen;
-      if (currentScreen == Screen.reading || currentScreen == Screen.search) {
+      if (readerPage) {
         _syncPageWithState();
       }
     });
