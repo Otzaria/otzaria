@@ -128,6 +128,8 @@ class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
         book: book,
         index: index,
         commentators: commentators,
+        // חלונית המפרשים נשארת כמו שהייתה — פתוחה או סגורה.
+        commentaryPaneOpen: widget.tab.commentaryPaneOpen,
         openLeftPane: state.showLeftPane,
         splitedView: state.showSplitView,
         // צורת הדף נשמרת במעבר — החלק הבא נפתח כמו שהיה הקודם.

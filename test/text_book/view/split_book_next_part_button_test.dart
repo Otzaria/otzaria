@@ -373,8 +373,11 @@ void main() {
     expect(next.commentators, isNull);
   });
 
-  testWidgets('פריסת הטורים של הלשונית עוברת לחלק הבא', (tester) async {
+  testWidgets('פריסת הטורים וחלונית המפרשים של הלשונית עוברות לחלק הבא', (
+    tester,
+  ) async {
     final tabs = await pumpCombined(tester, title: 'שמואל א');
+    (tabs.state.tabs.single as TextBookTab).commentaryPaneOpen = true;
     final layout = PageShapeTabLayout(
       commentators: const {'left': 'רש"י', 'right': 'מצודת דוד'},
       visibility: const {'left': false},
@@ -389,6 +392,7 @@ void main() {
     final next =
         tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
     expect(next.pageShapeLayout.localLayout, layout);
+    expect(next.commentaryPaneOpen, isTrue);
   });
 
   testWidgets('כשל בטעינת החלק — הודעה, והקורא נשאר במקומו', (tester) async {
