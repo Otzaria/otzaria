@@ -4,8 +4,6 @@
 /// אינם משתנים.
 library;
 
-import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
-
 /// החלק הראשון ← החלק השני.
 const Map<String, String> kSplitBookNextPart = {
   'שמואל א': 'שמואל ב',
@@ -35,26 +33,21 @@ List<String> splitBookCommentatorsFor({
   required String toTitle,
   required List<String> available,
 }) {
+  final sourceSuffix = _commentedPartSuffix(fromTitle);
+  final targetSuffix = _commentedPartSuffix(toTitle);
   final result = <String>[];
   for (final commentator in active) {
     final String? match;
     if (available.contains(commentator)) {
       match = commentator;
     } else {
-      final base = commentatorBaseName(
-        commentator,
-        commentedBookTitle: fromTitle,
-      );
-      final family = base == null || base == commentator
+      final base = commentator.replaceFirst(sourceSuffix, '');
+      final family = base == commentator
           ? const <String>[]
           : [
               for (final candidate in available)
                 if (candidate != base &&
-                    commentatorBaseName(
-                          candidate,
-                          commentedBookTitle: toTitle,
-                        ) ==
-                        base)
+                    candidate.replaceFirst(targetSuffix, '') == base)
                   candidate,
             ];
       match = family.length == 1 ? family.single : null;
@@ -63,3 +56,13 @@ List<String> splitBookCommentatorsFor({
   }
   return result;
 }
+
+/// האם הכותרת משייכת את המפרש במפורש לחלק הזה.
+bool isSplitBookPartCommentator(String title, String part) =>
+    _commentedPartSuffix(part).hasMatch(title);
+
+// גם ״תרגום דברי הימים א״ ו״רד״ק על מלכים א׳״ משויכים לחלק בכותרת.
+RegExp _commentedPartSuffix(String title) => RegExp(
+  '(?: על)? ${RegExp.escape(title)}'
+  r"""['׳’]?(?: \([^()]+\))?$""",
+);

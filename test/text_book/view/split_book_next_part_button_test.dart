@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/book_version.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
@@ -21,6 +27,7 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/split_book_next_part_button.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -37,6 +44,7 @@ void main() {
   final requested = <String>[];
   late SplitBookPartLoader originalLoader;
   late Future<int> Function(TextBook) originalLastLine;
+  late Future<List<BookVersionInfo>> Function(TextBook) originalVersions;
   late Future<List<String>> Function(TextBook, TextBookBloc)
   originalCommentators;
   late void Function(String) originalOpenFailed;
@@ -46,6 +54,7 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     originalLoader = splitBookPartLoader;
     originalLastLine = splitBookPartLastLine;
+    originalVersions = splitBookPartVersions;
     originalCommentators = splitBookPartCommentators;
     originalOpenFailed = splitBookPartOpenFailed;
     failures.clear();
@@ -56,6 +65,7 @@ void main() {
       'הערות',
     ];
     splitBookPartLastLine = (_) async => 842;
+    splitBookPartVersions = (_) async => const [];
     requested.clear();
     splitBookPartLoader = (title, current) async {
       requested.add(title);
@@ -66,6 +76,7 @@ void main() {
   tearDown(() {
     splitBookPartLoader = originalLoader;
     splitBookPartLastLine = originalLastLine;
+    splitBookPartVersions = originalVersions;
     splitBookPartCommentators = originalCommentators;
     splitBookPartOpenFailed = originalOpenFailed;
   });
@@ -141,13 +152,14 @@ void main() {
     required String title,
     bool isPreviewMode = false,
     int lineCount = 3,
+    TextBook? book,
     List<String> activeCommentators = const [],
   }) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final book = TextBook(title: title);
+    book ??= TextBook(title: title);
     final state = _loadedState(
       book,
       true,
@@ -280,6 +292,74 @@ void main() {
     expect(previous.index, 842);
   });
 
+  for (final (title, target, index, backwards) in [
+    ('שמואל א', 'שמואל ב', 106, false),
+    ('שמואל ב', 'שמואל א', 190, true),
+  ]) {
+    testWidgets('מהדורה חלקית עם שם זהה נפתחת בקצה הנכון: $title', (
+      tester,
+    ) async {
+      const versionTitle = 'Miqra according to the Masorah';
+      splitBookPartVersions = (book) async {
+        expect(book.title, target);
+        return const [
+          BookVersionInfo(
+            versionTitle: versionTitle,
+            heVersionTitle: 'מקרא על פי המסורה',
+            hasContent: true,
+            startLine: 106,
+            endLine: 190,
+          ),
+        ];
+      };
+      final tabs = await pumpCombined(
+        tester,
+        title: title,
+        book: TextBook(title: title, versionTitle: versionTitle),
+      );
+
+      await tester.tap(backwards ? previousButton : nextButton);
+      await tester.pumpAndSettle();
+
+      final next =
+          tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+      addTearDown(next.dispose);
+      expect(next.index, index);
+      expect(next.book.versionTitle, versionTitle);
+      expect(next.book.heVersionTitle, 'מקרא על פי המסורה');
+    });
+  }
+
+  testWidgets('כשאין מהדורה תואמת עם תוכן נפתח הנוסח הממוזג', (tester) async {
+    const versionTitle = 'Miqra according to the Masorah';
+    splitBookPartVersions = (_) async => const [
+      BookVersionInfo(versionTitle: versionTitle, hasContent: false),
+      BookVersionInfo(
+        versionTitle: 'Another version',
+        heVersionTitle: 'מקרא על פי המסורה',
+        hasContent: true,
+      ),
+    ];
+    final tabs = await pumpCombined(
+      tester,
+      title: 'שמואל א',
+      book: TextBook(
+        title: 'שמואל א',
+        versionTitle: versionTitle,
+        heVersionTitle: 'מקרא על פי המסורה',
+      ),
+    );
+
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+
+    final next =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    addTearDown(next.dispose);
+    expect(next.index, 0);
+    expect(next.book.versionTitle, isNull);
+  });
+
   testWidgets('החזרה מופיעה רק בראש: אחרי גלילה פנימה — נעלמת', (tester) async {
     await pumpCombined(tester, title: 'שמואל ב', lineCount: 200);
     expect(previousButton, findsOneWidget);
@@ -287,6 +367,71 @@ void main() {
     await tester.fling(find.byType(CombinedView), const Offset(0, -600), 2000);
     await tester.pumpAndSettle();
     expect(previousButton, findsNothing);
+  });
+
+  testWidgets('חלק באותו מזהה קטגוריה נפתח מהמסד של הספר הנוכחי', (
+    tester,
+  ) async {
+    final source = BookSource.attached('alternative');
+    final current = TextBook(title: 'שמואל א', categoryId: 3, source: source);
+    final official = TextBook(title: 'שמואל ב', categoryId: 3);
+    final sameSource = TextBook(
+      title: 'שמואל ב',
+      categoryId: 3,
+      source: source,
+    );
+    final library = Library(categories: [])
+      ..books = [official, current]
+      ..offTreeBooks = [sameSource];
+    DataRepository.instance.library = Future.value(library);
+    addTearDown(DataRepository.instance.invalidateLibraryCache);
+    splitBookPartLoader = originalLoader;
+
+    final tabs = await pumpCombined(
+      tester,
+      title: current.title,
+      book: current,
+    );
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+
+    final next =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    addTearDown(next.dispose);
+    expect(next.book.source, source);
+  });
+
+  testWidgets('לחיצה כפולה בזמן טעינה מבקשת מעבר אחד', (tester) async {
+    final result = Completer<TextBook?>();
+    splitBookPartLoader = (title, _) {
+      requested.add(title);
+      return result.future;
+    };
+    final tabs = await pumpCombined(tester, title: 'שמואל א');
+    await tester.tap(nextButton);
+    await tester.tap(nextButton);
+    expect(requested, ['שמואל ב']);
+
+    result.complete(TextBook(title: 'שמואל ב'));
+    await tester.pumpAndSettle();
+
+    final next =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    addTearDown(next.dispose);
+  });
+
+  testWidgets('סגירת העיון בזמן טעינה מבטלת את החלפת הלשונית', (tester) async {
+    final result = Completer<TextBook?>();
+    splitBookPartLoader = (_, _) => result.future;
+    final tabs = await pumpCombined(tester, title: 'שמואל א');
+    await tester.tap(nextButton);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    result.complete(TextBook(title: 'שמואל ב'));
+    await tester.pumpAndSettle();
+
+    expect(tabs.events.whereType<ReplaceTab>(), isEmpty);
+    expect(failures, isEmpty);
   });
 
   testWidgets('מסך העיון בתצוגה מקדימה — אין כפתור', (tester) async {
@@ -394,6 +539,102 @@ void main() {
     expect(next.pageShapeLayout.localLayout, layout);
     expect(next.commentaryPaneOpen, isTrue);
   });
+
+  testWidgets('בצורת הדף טור מקומי חוזר למנחת שי של שמואל א', (
+    tester,
+  ) async {
+    const source = 'מנחת שי על שמואל ב';
+    const target = 'מנחת שי על שמואל א';
+    const available = ['מנחת שי על ישעיהו', target, 'רש"י על שמואל א'];
+    splitBookPartCommentators = (_, _) async => available;
+    final tabs = await pumpPageShape(tester, title: 'שמואל ב');
+    final tab = tabs.state.tabs.single as TextBookTab;
+    tab.pageShapeLayout.setOverride(
+      PageShapeTabLayout(
+        commentators: {
+          'left': source,
+          'right': encodePageShapeCommentatorsSelection(
+            [source, 'רש"י על שמואל ב'],
+            forceMultipleMode: true,
+          ),
+          'bottom': pageShapeRemainingCommentatorsValue,
+        },
+        visibility: const {'left': false},
+      ),
+    );
+
+    await tester.tap(previousButton);
+    await tester.pump();
+
+    final previous =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    addTearDown(previous.dispose);
+    final layout = previous.pageShapeLayout.localLayout!;
+    expect(layout.visibility['left'], isFalse);
+    expect(layout.commentators['bottom'], pageShapeRemainingCommentatorsValue);
+    expect(
+      resolvePageShapeCommentatorSelection(
+        selection: layout.commentators['left'],
+        availableCommentators: available,
+        commentedBookTitle: previous.book.title,
+      ),
+      target,
+    );
+    expect(
+      decodePageShapeCommentatorsSelection(layout.commentators['right']),
+      [target, 'רש"י על שמואל א'],
+    );
+  });
+
+  for (final loadFails in [false, true]) {
+    testWidgets('טור מקומי אינו בוחר מפרש מספר זר (כשל טעינה: $loadFails)', (
+      tester,
+    ) async {
+      const source = 'מנחת שי על שמואל ב';
+      const available = ['מנחת שי על ישעיהו', 'רש"י על שמואל א'];
+      splitBookPartCommentators = (_, _) async {
+        if (loadFails) throw StateError('busy');
+        return available;
+      };
+      final tabs = await pumpPageShape(tester, title: 'שמואל ב');
+      final tab = tabs.state.tabs.single as TextBookTab;
+      tab.pageShapeLayout.setOverride(
+        PageShapeTabLayout(
+          commentators: {
+            'left': source,
+            'right': encodePageShapeCommentatorsSelection(
+              [source, 'רש"י'],
+              forceMultipleMode: true,
+            ),
+          },
+          visibility: const {'left': false},
+        ),
+      );
+
+      await tester.tap(previousButton);
+      await tester.pump();
+
+      final previous =
+          tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+      addTearDown(previous.dispose);
+      final layout = previous.pageShapeLayout.localLayout!;
+      expect(layout.visibility['left'], isFalse);
+      expect(
+        resolvePageShapeCommentatorSelection(
+          selection: layout.commentators['left'],
+          availableCommentators: available,
+          commentedBookTitle: previous.book.title,
+        ),
+        isNull,
+      );
+      expect(
+        decodePageShapeCommentatorsSelection(layout.commentators['right']),
+        [
+          'רש"י',
+        ],
+      );
+    });
+  }
 
   testWidgets('כשל בטעינת החלק — הודעה, והקורא נשאר במקומו', (tester) async {
     splitBookPartLoader = (_, _) async => throw StateError('DbReadWorkerBusy');

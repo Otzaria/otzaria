@@ -5,16 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/models/book_version.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/split_book_parts.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 
 /// ספר מקרא מחולק (שמואל, מלכים, דברי הימים, עזרא ונחמיה): כשהקורא מגיע לסוף
 /// החלק הראשון מופיעה תיבה המעבירה לתחילת השני באותו טאב, ובראש החלק השני —
@@ -56,6 +59,14 @@ SplitBookPartLoader splitBookPartLoader = _loadPart;
 Future<int> Function(TextBook book) splitBookPartLastLine = (book) async =>
     math.max(0, (await book.text).trimRight().split('\n').length - 1);
 
+@visibleForTesting
+Future<List<BookVersionInfo>> Function(TextBook book) splitBookPartVersions =
+    (book) => DatabaseLibraryProvider.instance.getBookVersions(
+      book.title,
+      book.categoryId ?? -1,
+      source: book.source,
+    );
+
 /// מפרשי [book] — להתאמת המפרשים הפעילים אל החלק הבא. מבחנים מחליפים אותה.
 @visibleForTesting
 Future<List<String>> Function(TextBook book, TextBookBloc bloc)
@@ -68,8 +79,13 @@ void Function(String title) splitBookPartOpenFailed = (title) =>
     UiSnack.showError(CommonMessages.cannotOpenBook(title));
 
 Future<TextBook?> _loadPart(String title, TextBook current) async {
+  if (current.categoryId == null) return null;
   final library = await DataRepository.instance.library;
-  return findTextBookByExactCategory(library, title, current.categoryId);
+  return library.getIndexableBooks().whereType<TextBook>().where((book) {
+    return book.title == title &&
+        book.categoryId == current.categoryId &&
+        book.source == current.source;
+  }).singleOrNull;
 }
 
 class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
@@ -116,66 +132,117 @@ class _SplitBookNextPartButtonState extends State<SplitBookNextPartButton> {
   }) async {
     if (_opening) return;
     _opening = true;
+    final tab = widget.tab;
+    final layout = tab.pageShapeLayout.localLayout;
     final bloc = context.read<TextBookBloc>();
     final tabs = context.read<TabsBloc>();
     try {
-      final book = await splitBookPartLoader(title, state.book);
-      if (book == null) throw StateError('$title not found');
-      final index = atEnd ? await splitBookPartLastLine(book) : 0;
-      final commentators = await _commentatorsFor(state, book, bloc);
-      if (!mounted) return;
+      final target = await splitBookPartLoader(title, state.book);
+      if (target == null) throw StateError('$title not found');
+      final version = await _matchingVersion(target, state.book.versionTitle);
+      final book = version == null
+          ? target
+          : target.copyWith(
+              versionTitle: version.versionTitle,
+              heVersionTitle: version.displayTitle,
+            );
+      final index = atEnd
+          ? version?.endLine ?? await splitBookPartLastLine(target)
+          : version?.startLine ?? 0;
+      final available = state.activeCommentators.isEmpty && layout == null
+          ? const <String>[]
+          : await _loadTargetCommentators(book, bloc);
+      if (!mounted ||
+          !identical(widget.tab, tab) ||
+          bloc.state.book.title != state.book.title) {
+        return;
+      }
+      List<String> mapCommentators(List<String> titles) =>
+          splitBookCommentatorsFor(
+            active: titles,
+            fromTitle: state.book.title,
+            toTitle: book.title,
+            available: available,
+          );
+      final mapped = mapCommentators(state.activeCommentators);
+      final explicitlyEmpty =
+          state.activeCommentators.isEmpty && state.hasExplicitCommentators;
       final newTab = TextBookTab(
         book: book,
         index: index,
-        commentators: commentators,
+        commentators: mapped.isNotEmpty || explicitlyEmpty ? mapped : null,
         // חלונית המפרשים נשארת כמו שהייתה — פתוחה או סגורה.
-        commentaryPaneOpen: widget.tab.commentaryPaneOpen,
+        commentaryPaneOpen: tab.commentaryPaneOpen,
         openLeftPane: state.showLeftPane,
         splitedView: state.showSplitView,
         // צורת הדף נשמרת במעבר — החלק הבא נפתח כמו שהיה הקודם.
         showPageShapeView: state.showPageShapeView,
-        isPinned: widget.tab.isPinned,
+        isPinned: tab.isPinned,
       );
-      // טורי צורת הדף שנבחרו בלשונית; שמות המפרשים נפתרים מול הספר החדש.
       newTab.pageShapeLayout.setOverride(
-        widget.tab.pageShapeLayout.localLayout,
+        _mapPageShapeLayout(layout, state.book.title, mapCommentators),
       );
-      tabs.add(ReplaceTab(oldTab: widget.tab, newTab: newTab));
+      tabs.add(ReplaceTab(oldTab: tab, newTab: newTab));
     } catch (error, stackTrace) {
       // כולל DbReadWorkerBusy בזמן טעינת הטקסט; הקורא נשאר בחלק הנוכחי.
       debugPrint('⚠️ Failed to open split book part $title: $error');
       debugPrintStack(stackTrace: stackTrace);
-      if (mounted) splitBookPartOpenFailed(title);
+      if (mounted && identical(widget.tab, tab)) splitBookPartOpenFailed(title);
     } finally {
       _opening = false;
     }
   }
 
-  /// המפרשים הפעילים, מותאמים אל מפרשי [book]. null — ברירת המחדל של
-  /// [book]: כשרשימת מפרשיו אינה נטענת, או כששום מפרש פעיל אינו נמצא בו.
-  Future<List<String>?> _commentatorsFor(
-    TextBookLoaded state,
+  Future<BookVersionInfo?> _matchingVersion(
+    TextBook target,
+    String? versionTitle,
+  ) async {
+    if (versionTitle == null) return null;
+    final versions = await splitBookPartVersions(target);
+    return versions
+        .where(
+          (version) =>
+              version.hasContent && version.versionTitle == versionTitle,
+        )
+        .singleOrNull;
+  }
+
+  Future<List<String>> _loadTargetCommentators(
     TextBook book,
     TextBookBloc bloc,
   ) async {
-    final active = state.activeCommentators;
-    if (active.isEmpty) {
-      return state.hasExplicitCommentators ? const <String>[] : null;
-    }
-    final List<String> available;
     try {
-      available = await splitBookPartCommentators(book, bloc);
+      return await splitBookPartCommentators(book, bloc);
     } catch (error) {
       debugPrint('⚠️ Failed to load commentators of ${book.title}: $error');
-      return null;
+      return const [];
     }
-    final mapped = splitBookCommentatorsFor(
-      active: active,
-      fromTitle: state.book.title,
-      toTitle: book.title,
-      available: available,
+  }
+
+  PageShapeTabLayout? _mapPageShapeLayout(
+    PageShapeTabLayout? layout,
+    String fromTitle,
+    List<String> Function(List<String>) mapCommentators,
+  ) {
+    if (layout == null) return null;
+    return PageShapeTabLayout(
+      commentators: layout.commentators.map((column, selection) {
+        final titles = decodePageShapeCommentatorsSelection(selection);
+        if (titles.isEmpty) return MapEntry(column, selection);
+        final mapped = titles.map((title) {
+          return mapCommentators([title]).firstOrNull ??
+              (isSplitBookPartCommentator(title, fromTitle) ? null : title);
+        }).whereType<String>();
+        return MapEntry(
+          column,
+          encodePageShapeCommentatorsSelection(
+            mapped,
+            forceMultipleMode: isPageShapeMultiCommentatorsValue(selection),
+          ),
+        );
+      }),
+      visibility: layout.visibility,
     );
-    return mapped.isEmpty ? null : mapped;
   }
 
   @override
