@@ -28,6 +28,8 @@ import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'support/webview_probe_window.dart';
+
 const _nativeDeadline = Duration(seconds: 10);
 const _loadDeadline = Duration(seconds: 30);
 // הטעינה הראשונה מפעילה גם את תהליך הדפדפן של WebView2, ובמכונת CI טרייה זה לבד חורג מ-30 שניות.
@@ -495,8 +497,24 @@ void main() {
         await tester.pump();
         await WebViewEnvironmentHolder.disposeForAppRestart();
         AppPaths.debugOverrideDataRootPath(null);
-        await dataDir.delete(recursive: true);
+        try {
+          await dataDir.delete(recursive: true);
+        } on FileSystemException catch (error) {
+          final code = error.osError?.errorCode;
+          if (code != ERROR_SHARING_VIOLATION.code &&
+              code != ERROR_DIR_NOT_EMPTY.code) {
+            rethrow;
+          }
+          _report({'phase': 'reportCaptureCleanup', 'errorCode': code});
+        }
       });
+      await tester.pumpWidget(const SizedBox.shrink());
+      final window = await prepareWebViewProbeWindow(
+        platform: Platform.operatingSystem,
+        pumpFrame: tester.pump,
+      );
+      expect(window['ready'], isTrue, reason: 'Runner window: $window');
+      _report({'phase': 'reportCaptureWindow', ...window});
       await WebViewEnvironmentHolder.initialize();
       final probe = await _renderProbe(
         tester,
@@ -549,7 +567,6 @@ void main() {
         _expectWebGlColor(pixel, source: 'Chromium preview');
       }
 
-      await windowManager.ensureInitialized().timeout(_nativeDeadline);
       final windowId = await windowManager.getId().timeout(_nativeDeadline);
       final hwnd = HWND(Pointer.fromAddress(windowId));
       expect(hwnd.isNull, isFalse);
