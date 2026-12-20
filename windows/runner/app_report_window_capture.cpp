@@ -1,5 +1,5 @@
 #include <windows.h>
-#include <d3d11.h>
+#include <d3d11_4.h>
 #include <dwmapi.h>
 #include <roapi.h>
 #include <windows.graphics.capture.interop.h>
@@ -83,6 +83,8 @@ extern "C" __declspec(dllexport) int32_t OtzariaCaptureWindowRgba(
     winrt::check_hresult(D3D11CreateDevice(
         nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
         nullptr, 0, D3D11_SDK_VERSION, d3d.put(), nullptr, context.put()));
+    // The free-threaded capture pool also uses this immediate context.
+    context.as<ID3D11Multithread>()->SetMultithreadProtected(TRUE);
     const auto dxgi = d3d.as<IDXGIDevice>();
     winrt::com_ptr<::IInspectable> inspectable;
     winrt::check_hresult(CreateDirect3D11DeviceFromDXGIDevice(dxgi.get(), inspectable.put()));
