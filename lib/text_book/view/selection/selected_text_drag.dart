@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -87,9 +88,23 @@ const _previewPadding = 6.0;
 /// (שניות) רק כדי לצייר ממנה 4 שורות.
 const _previewMaxChars = 1000;
 
+/// כיוון הטקסט הנגרר לפי התו החזק הראשון בו, כמו `dir="auto"` בדפדפן: שם
+/// מצויר הגליף הראשון, ושם צריך לעמוד הסמן. [fallback] (כיוון הדף) רק
+/// כשאין בטקסט אות בכלל.
+@visibleForTesting
+TextDirection selectedTextDragDirection(
+  String text, {
+  required TextDirection fallback,
+}) {
+  if (Bidi.startsWithRtl(text)) return TextDirection.rtl;
+  if (Bidi.startsWithLtr(text)) return TextDirection.ltr;
+  return fallback;
+}
+
 /// מצייר את הטקסט הנבחר (עד [selectedTextDragPreviewMaxLines] שורות, "…"
 /// כשהוא ארוך יותר) על רקע שקוף למחצה, ברזולוציה של המסך. [SelectedTextDragPreview.anchor]
-/// הוא המקום של הסמן בתמונה: תחילת השורה הראשונה (בימין בטקסט עברי).
+/// הוא המקום של הסמן בתמונה: תחילת השורה הראשונה לפי [textDirection]
+/// (בימין בטקסט עברי, בשמאל בטקסט LTR).
 @visibleForTesting
 Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
   required String text,
@@ -97,7 +112,7 @@ Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
   required Color selectionColor,
   required Color backgroundColor,
   required double devicePixelRatio,
-  TextDirection textDirection = TextDirection.rtl,
+  required TextDirection textDirection,
 }) async {
   var shown = text.trim();
   if (shown.length > _previewMaxChars) {
@@ -136,10 +151,16 @@ Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
       ? painter.preferredLineHeight
       : lines.first.height;
   painter.dispose();
-  final image = await recorder.endRecording().toImage(
-    (size.width * devicePixelRatio).ceil(),
-    (size.height * devicePixelRatio).ceil(),
-  );
+  final picture = recorder.endRecording();
+  final ui.Image image;
+  try {
+    image = await picture.toImage(
+      (size.width * devicePixelRatio).ceil(),
+      (size.height * devicePixelRatio).ceil(),
+    );
+  } finally {
+    picture.dispose();
+  }
   image.devicePixelRatio = devicePixelRatio;
   return (
     image: image,
@@ -456,6 +477,7 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
     final colors = theme.colorScheme;
     final selectionTheme = TextSelectionTheme.of(context);
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final pageDirection = Directionality.of(context);
 
     DataProviderHandle? handle;
     DragConfiguration? configuration;
@@ -481,8 +503,9 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
       if (!isActive()) return;
       final dragContext = await DragContext.instance();
       if (!isActive()) return;
+      final previewText = fallbackText ?? plain;
       final preview = await buildSelectedTextDragPreview(
-        text: fallbackText ?? plain,
+        text: previewText,
         style: TextStyle(
           fontFamily: content.fontFamily.isEmpty ? null : content.fontFamily,
           fontSize: content.fontSize,
@@ -492,6 +515,10 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
             selectionTheme.selectionColor ?? AppThemeData.textSelection(colors),
         backgroundColor: AppSurfaces.dragPreviewBackground(colors),
         devicePixelRatio: devicePixelRatio,
+        textDirection: selectedTextDragDirection(
+          previewText,
+          fallback: pageDirection,
+        ),
       );
       if (!isActive()) {
         preview.image.dispose();

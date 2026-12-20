@@ -155,6 +155,16 @@ void main() {
     }
   }
 
+  test('direction comes from the first strong character', () {
+    TextDirection of(String text, TextDirection page) =>
+        selectedTextDragDirection(text, fallback: page);
+    expect(of('drag text', TextDirection.rtl), TextDirection.ltr);
+    expect(of('(א) אחרונים', TextDirection.ltr), TextDirection.rtl);
+    expect(of('12. Genesis בראשית', TextDirection.rtl), TextDirection.ltr);
+    expect(of('12, 13', TextDirection.rtl), TextDirection.rtl);
+    expect(of('12, 13', TextDirection.ltr), TextDirection.ltr);
+  });
+
   test('the recorded picture is disposed after rasterization', () async {
     final created = <ui.Picture>[];
     final disposed = <ui.Picture>[];
