@@ -184,7 +184,7 @@ class LinkHoverPreviewContent extends StatefulWidget {
   final VoidCallback? onOpen;
 
   /// כשמסופק — כפתור "דווח על יעד הקישור" בשורת הכותרת, כמו בתפריטי הקישורים
-  /// (#7631). החלונית נסגרת לפני פתיחת הדיווח.
+  /// (#7631). [LinkPreviewOverlay.show] סוגר את החלונית לפני פתיחת הדיווח.
   final VoidCallback? onReportTarget;
 
   /// פרופיל תצוגת המפרשים של הכרטיסייה שממנה נפתחה החלונית. כשמסופק — גובר
@@ -369,16 +369,11 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                 const SizedBox(width: AppTokens.spaceXS),
                 AppIconButton(
                   icon: const Icon(FluentIcons.error_circle_24_regular),
-                  tooltip: 'דווח על יעד הקישור',
+                  tooltip: context.settingsText('דווח על יעד הקישור'),
                   size: AppIconButtonSize.small,
                   extent: iconSize + AppTokens.spaceSM,
                   foregroundColor: colorScheme.onSurfaceVariant,
-                  onPressed: () {
-                    LinkPreviewOverlay.dismiss(
-                      window: AppWindowKeys.of(context),
-                    );
-                    onReportTarget();
-                  },
+                  onPressed: onReportTarget,
                 ),
               ],
             );

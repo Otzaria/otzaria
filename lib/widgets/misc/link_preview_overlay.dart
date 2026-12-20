@@ -51,14 +51,22 @@ class LinkPreviewOverlay {
     bool? removePunctuation,
     double? maxFontSize,
   }) {
-    _show(
+    late final Object? token;
+    token = _show(
       context,
-      contentBuilder: (context) => LinkHoverPreviewContent(
+      contentBuilder: (_) => LinkHoverPreviewContent(
         link: link,
         maxContentLines: 4,
         compact: true,
         onOpen: onOpen,
-        onReportTarget: onReportTarget,
+        onReportTarget: onReportTarget == null
+            ? null
+            : () {
+                final slot = token == null ? null : _slotFor(token, null);
+                if (slot == null) return;
+                _dismissSlot(slot);
+                if (context.mounted) onReportTarget();
+              },
         displayProfile: displayProfile,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,
