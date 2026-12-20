@@ -10,6 +10,8 @@ import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dar
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
+import '../support/force_gc.dart';
+
 CapturedRgbaFrame _frame(int width, int height, {required bool red}) {
   final bytes = Uint8List(width * height * 4);
   for (var i = 0; i < bytes.length; i += 4) {
@@ -223,6 +225,20 @@ void main() {
     expect(errors, isEmpty);
   });
 
+  test('recording stops at its deadline when the wall clock stalls', () async {
+    final stopped = Completer<void>();
+    final session =
+        AppReportScreenRecorder(
+          maxDuration: const Duration(milliseconds: 80),
+          clock: () => DateTime.utc(2026),
+        ).startRecording(
+          captureFrame: ({maxWidth, maxHeight}) async => null,
+          onAutoStopReached: stopped.complete,
+        );
+    addTearDown(session.cancel);
+    await stopped.future.timeout(const Duration(seconds: 1));
+  });
+
   test('a stalled sample stops and reports its timeout once', () async {
     final failed = Completer<void>();
     var failures = 0;
@@ -277,6 +293,27 @@ void main() {
       expect(session.bufferedBytes, 0);
     },
   );
+
+  test('completed raw samples are released during recording', () async {
+    final frames = <WeakReference<CapturedRgbaFrame>>[];
+    final fourthSample = Completer<void>();
+    final session = AppReportScreenRecorder(fps: 20).startRecording(
+      captureFrame: ({maxWidth, maxHeight}) async {
+        final frame = _frame(96, 54, red: true);
+        frames.add(WeakReference(frame));
+        if (frames.length == 4) fourthSample.complete();
+        return frame;
+      },
+    );
+    addTearDown(session.cancel);
+    await fourthSample.future.timeout(const Duration(seconds: 5));
+    session.stopSampling();
+
+    await forceGc();
+
+    expect(session.frameCount, greaterThanOrEqualTo(3));
+    expect(frames.take(3).map((ref) => ref.target), everyElement(isNull));
+  });
 
   test('a first frame exceeding the memory budget fails cleanly', () async {
     final failed = Completer<void>();

@@ -52,11 +52,10 @@ class AppReportScreenRecorder {
     this.maxBufferedBytes = defaultMaxBufferedBytes,
     this.captureTimeout = const Duration(seconds: 3),
     this.maxGifColors = defaultMaxGifColors,
-    DateTime Function()? clock,
+    this._clock,
   }) : assert(fps > 0),
        assert(maxGifWidth > 0 && maxGifHeight > 0),
-       assert(maxBufferedBytes > 0),
-       _clock = clock ?? DateTime.now;
+       assert(maxBufferedBytes > 0);
 
   static const Duration defaultMaxDuration = Duration(seconds: 15);
   static const int defaultFps = 5;
@@ -72,7 +71,7 @@ class AppReportScreenRecorder {
   final int maxGifHeight;
   final int maxBufferedBytes;
   final Duration captureTimeout;
-  final DateTime Function() _clock;
+  final DateTime Function()? _clock;
 
   // נשאר תפוס עד שהקריאה המקורית חוזרת, גם אם הממתין בוטל או חרג בזמן.
   static Future<CapturedRgbaFrame?>? _pendingNativeCapture;
@@ -500,22 +499,29 @@ class AppReportGifRecordingSession {
     required this._readPointer,
     required this._onAutoStopReached,
     required this._onCaptureFailed,
-    required DateTime Function() clock,
+    required DateTime Function()? clock,
   }) : _recorder = recorder,
-       _clock = clock,
-       _startedAt = clock() {
+       _elapsed = _startElapsedClock(clock) {
     final intervalMs = math.max(50, (1000 / recorder.fps).round());
     // מאפשר למתאם לרשום את הסשן לפני שכשל בדגימה הראשונה מדווח אליו.
     scheduleMicrotask(_sample);
-    _timer = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
-      if (_stopped || _disposed) return;
-      if (elapsed >= recorder.maxDuration) {
-        stopSampling();
-        _onAutoStopReached?.call();
-      } else {
-        _sample();
-      }
+    _timer = Timer.periodic(
+      Duration(milliseconds: intervalMs),
+      (_) => _sample(),
+    );
+    _deadline = Timer(recorder.maxDuration, () {
+      stopSampling();
+      _onAutoStopReached?.call();
     });
+  }
+
+  static Duration Function() _startElapsedClock(DateTime Function()? clock) {
+    if (clock == null) {
+      final stopwatch = Stopwatch()..start();
+      return () => stopwatch.elapsed;
+    }
+    final startedAt = clock();
+    return () => clock().difference(startedAt);
   }
 
   final AppReportScreenRecorder _recorder;
@@ -523,12 +529,12 @@ class AppReportGifRecordingSession {
   final AppReportPointerSample? Function()? _readPointer;
   final VoidCallback? _onAutoStopReached;
   final VoidCallback? _onCaptureFailed;
-  final DateTime Function() _clock;
-  final DateTime _startedAt;
+  final Duration Function() _elapsed;
   final List<_RecordedFrame> _frames = [];
   Timer? _timer;
+  Timer? _deadline;
   Future<void>? _pendingCapture;
-  final _cancelled = Completer<CapturedRgbaFrame?>();
+  Completer<CapturedRgbaFrame?>? _cancelSample;
   bool _capturing = false;
   bool _stopped = false;
   bool _disposed = false;
@@ -536,7 +542,7 @@ class AppReportGifRecordingSession {
   Object? _captureError;
   StackTrace? _captureStack;
 
-  Duration get elapsed => _clock().difference(_startedAt);
+  Duration get elapsed => _elapsed();
   int get frameCount => _frames.length;
   int get bufferedBytes => _bufferedBytes;
 
@@ -547,6 +553,8 @@ class AppReportGifRecordingSession {
 
   Future<void> _captureTick() async {
     _capturing = true;
+    final cancelled = Completer<CapturedRgbaFrame?>();
+    _cancelSample = cancelled;
     try {
       final maxWidth = math.min(
         _recorder.maxGifWidth,
@@ -558,7 +566,7 @@ class AppReportGifRecordingSession {
       );
       final raw = await Future.any([
         _captureFrame(maxWidth: maxWidth, maxHeight: maxHeight),
-        _cancelled.future,
+        cancelled.future,
       ]).timeout(_recorder.captureTimeout);
       if (raw == null || _disposed) return;
       final pointer = _readPointer?.call();
@@ -588,6 +596,7 @@ class AppReportGifRecordingSession {
       stopSampling();
       _onCaptureFailed?.call();
     } finally {
+      _cancelSample = null;
       _capturing = false;
     }
   }
@@ -596,6 +605,7 @@ class AppReportGifRecordingSession {
   void stopSampling() {
     _stopped = true;
     _timer?.cancel();
+    _deadline?.cancel();
   }
 
   Future<AppReportImage> stopAndEncode({
@@ -635,7 +645,8 @@ class AppReportGifRecordingSession {
   }
 
   void cancel() {
-    if (!_cancelled.isCompleted) _cancelled.complete(null);
+    _cancelSample?.complete(null);
+    _cancelSample = null;
     _disposed = true;
     stopSampling();
     _frames.clear();

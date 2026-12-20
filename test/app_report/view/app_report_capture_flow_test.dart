@@ -259,8 +259,19 @@ void main() {
     },
   );
 
-  testWidgets(
+  _testCaptureCancellation(
     'cancel capture closes overlay and returns to dialog without adding image',
+    reopen: false,
+  );
+  _testCaptureCancellation(
+    'reopening a report during capture restores the original draft',
+    reopen: true,
+  );
+}
+
+void _testCaptureCancellation(String description, {required bool reopen}) {
+  testWidgets(
+    description,
     (tester) async {
       final service = FakeAppReportService();
       final collector = FakeAppReportCollector();
@@ -323,6 +334,11 @@ void main() {
       );
 
       await _waitForDialogReady(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('app-report-title')),
+        'תקלת בדיקה',
+      );
+      await tester.pump();
       final captureBtn = find.byKey(
         const ValueKey('app-report-capture-screenshot'),
       );
@@ -336,10 +352,37 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byKey(const ValueKey('app-report-capture-cancel')));
+      if (reopen) {
+        var createdSecond = false;
+        final second = showAppReportDialog(
+          hostContext,
+          createBloc: () {
+            createdSecond = true;
+            return AppReportBloc(
+              trigger: AppReportTrigger.manual,
+              service: service,
+              collector: collector,
+            );
+          },
+        );
+        expect(createdSecond, isFalse);
+        expect(await second, isNull);
+      } else {
+        await tester.tap(
+          find.byKey(const ValueKey('app-report-capture-cancel')),
+        );
+      }
       await _waitForDialogReady(tester);
 
-      expect(find.byType(AppReportDialog), findsOneWidget);
+      expect(
+        find.byType(AppReportDialog, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.text('תקלת בדיקה'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('app-report-capture-overlay')),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('app-report-image-0')), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('app-report-discard')));

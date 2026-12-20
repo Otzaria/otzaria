@@ -50,6 +50,14 @@ class AppWindowKeys {
     return true;
   }
 
+  /// מבטל לכידה פעילה, ומחזיר האם הייתה לכידה בחלון הזה.
+  bool cancelReportCapture() {
+    final cancel = _cancelReportCapture;
+    if (cancel == null) return false;
+    cancel();
+    return true;
+  }
+
   void endReportCapture(VoidCallback cancel) {
     if (identical(_cancelReportCapture, cancel)) _cancelReportCapture = null;
   }
@@ -90,7 +98,7 @@ class AppWindowKeys {
   static void unregister(AppWindowKeys keys) {
     if (!identical(_windows[keys.id], keys)) return;
     keys._disposed = true;
-    keys._cancelReportCapture?.call();
+    keys.cancelReportCapture();
     keys._cancelReportCapture = null;
     _windows.remove(keys.id);
     keys.tabThumbnails.dispose();

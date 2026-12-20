@@ -8,8 +8,10 @@ import 'package:otzaria/app_report/repository/app_report_collector.dart';
 import 'package:otzaria/app_report/services/app_report_capture_coordinator.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/core/diagnostics/app_context_snapshot.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
+import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/reports/view_scope.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -59,9 +61,16 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
   @visibleForTesting AppReportScreenRecorder? captureRecorder,
   @visibleForTesting RgbaWindowCapturer? captureFrameOverride,
 }) async {
+  final window = AppWindowKeys.of(context);
+  // פתיחה בזמן לכידה מחזירה לטופס שמחזיק את הטיוטה.
+  if (window.cancelReportCapture()) return null;
+  bool canCapture() =>
+      !window.isDisposed &&
+      (window.id != AppWindowId.primary ||
+          InProcessTabDrops.instance.isMainShown);
+
   // שומרים את מצב החלון הפותח לפני שהמסלול נבנה והפוקוס עשוי לעבור.
   final readingSync = createBloc == null ? _captureReadingSync(context) : null;
-  final window = AppWindowKeys.of(context);
   final hwnd = DialogOwner.hwnd(context: context);
   final bloc =
       (createBloc?.call() ??
@@ -89,7 +98,7 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
       if (outcome is _AppReportCaptureAction) {
         // pop משלים את התוצאה לפני אנימציית היציאה; הטופס עשוי להכיל מידע פרטי.
         await dialogRoute!.completed;
-        if (!host.mounted) return null;
+        if (!host.mounted || !canCapture()) return null;
         final captured = await runAppReportScreenCapture(
           windowKeys: window,
           hwnd: hwnd,
@@ -98,6 +107,7 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
           recorder: captureRecorder,
           captureFrameOverride: captureFrameOverride,
         );
+        if (!canCapture()) return null;
         final current = bloc.state;
         final feedback = window.navigator.currentContext;
         if (captured != null && current is AppReportEditing) {

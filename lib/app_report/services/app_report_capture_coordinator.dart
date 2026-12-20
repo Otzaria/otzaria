@@ -39,6 +39,8 @@ Future<AppReportImage?> runAppReportScreenCapture({
             maxWidth: maxWidth,
             maxHeight: maxHeight,
           );
+    // ה-GIF מנהל ביטול לדגימה פעילה, כדי לשחרר פריימים שכבר עובדו.
+    if (mode == AppReportCaptureMode.recordGif) return source;
     return Future.any([
       source,
       completer.future.then<CapturedRgbaFrame?>((_) => null),
