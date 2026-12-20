@@ -141,6 +141,8 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                   if (allFiltered.isEmpty) {
                     return _buildEmptyState();
                   }
+                  // Reuse each book's counts across the total and its section.
+                  final counts = <BookDetails, ({int learned, int total})>{};
                   return ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
@@ -148,7 +150,11 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                       if (!isAllBooksVirtual) ...[
                         CategoryProgressCard(
                           title: 'סה"כ ${widget.category!.name}',
-                          progress: _progressOf(allBooks, progressProvider),
+                          progress: _progressOf(
+                            allBooks,
+                            progressProvider,
+                            counts,
+                          ),
                         ),
                         const SizedBox(height: 24),
                       ],
@@ -191,6 +197,7 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                                   shrinkWrap: true,
                                 ),
                                 progressProvider,
+                                counts,
                               ),
                             );
                           },
@@ -232,6 +239,7 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                                 subBooks,
                                 grid,
                                 progressProvider,
+                                counts,
                               ),
                             const SizedBox(height: 32),
                           ],
@@ -298,9 +306,11 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
   CategoryProgress _progressOf(
     List<Map<String, dynamic>> books,
     ShamorZachorProgressProvider progressProvider,
+    Map<BookDetails, ({int learned, int total})> counts,
   ) => CategoryProgress.of(
     books.map((book) => book['details'] as BookDetails),
     progressProvider,
+    counts,
   );
 
   Widget _buildSection(
@@ -308,12 +318,13 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
     List<Map<String, dynamic>> books,
     Widget grid,
     ShamorZachorProgressProvider progressProvider,
+    Map<BookDetails, ({int learned, int total})> counts,
   ) {
     final key = '${widget.category!.name}/$title';
     final expanded = _expandedSections.contains(key);
     return CategoryProgressSection(
       title: title,
-      progress: _progressOf(books, progressProvider),
+      progress: _progressOf(books, progressProvider, counts),
       expanded: expanded,
       onToggle: () => setState(
         () => expanded
@@ -337,9 +348,8 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
           const SizedBox(width: 8),
           Text(
             title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const Expanded(child: Divider(indent: 16)),
         ],
@@ -362,29 +372,21 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
       }
 
       final bookId = details.id;
-      final bool isCompleted;
-      final bool isInProgress;
-      final bool isTracked;
-
-      if (bookId != null) {
-        isCompleted = progressProvider.isBookCompletedById(bookId, details);
-        isInProgress = progressProvider.isBookConsideredInProgressById(
-          bookId,
-          details,
-        );
-        isTracked = dataProvider.isBookTrackedById(bookId);
-      } else {
-        isCompleted = false;
-        isInProgress = false;
-        isTracked = false;
-      }
-
-      if (widget.selectedFilter == 'in_progress') {
-        // ספר שנוסף ידנית למעקב נחשב "בתהליך" עד שמושלם, גם ללא התקדמות בפועל
-        return (isTracked || isInProgress) && !isCompleted;
-      }
-      if (widget.selectedFilter == 'completed') {
-        return isCompleted;
+      switch (widget.selectedFilter) {
+        case 'in_progress':
+          // ספר שנוסף ידנית למעקב מופיע גם אם טרם סומנה התקדמות.
+          if (bookId == null) return false;
+          if (dataProvider.isBookTrackedById(bookId)) {
+            return !progressProvider.isBookCompletedById(bookId, details);
+          }
+          return progressProvider.isBookConsideredInProgressById(
+                bookId,
+                details,
+              ) &&
+              !progressProvider.isBookCompletedById(bookId, details);
+        case 'completed':
+          return bookId != null &&
+              progressProvider.isBookCompletedById(bookId, details);
       }
       return true;
     }).toList();

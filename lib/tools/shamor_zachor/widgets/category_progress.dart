@@ -22,6 +22,7 @@ class CategoryProgress {
   factory CategoryProgress.of(
     Iterable<BookDetails> books,
     ShamorZachorProgressProvider progress,
+    Map<BookDetails, ({int learned, int total})> counts,
   ) {
     var learned = 0;
     var total = 0;
@@ -31,12 +32,15 @@ class CategoryProgress {
       count++;
       final id = details.id;
       if (id == null) continue;
-      final items = progress
-          .bookDetailsForTracking(details)
-          .totalLearnableItems;
-      final done =
-          (progress.getLearnProgressPercentageById(id, details) * items)
-              .round();
+      final (learned: done, total: items) = counts.putIfAbsent(details, () {
+        final items = progress
+            .bookDetailsForTracking(details)
+            .totalLearnableItems;
+        final done =
+            (progress.getLearnProgressPercentageById(id, details) * items)
+                .round();
+        return (learned: done, total: items);
+      });
       total += items;
       learned += done;
       if (done > 0) started++;
@@ -85,9 +89,8 @@ class CategoryProgressRow extends StatelessWidget {
           child: Text(
             '${progress.learned} מתוך ${progress.total} · '
             '${progress.startedBooks} מתוך ${progress.bookCount} ספרים בלימוד',
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: cs.onSurfaceVariant),
           ),
         ),
       ],

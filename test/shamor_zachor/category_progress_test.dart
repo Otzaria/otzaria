@@ -16,9 +16,18 @@ class _Progress extends ShamorZachorProgressProvider {
   /// אחוז הלימוד (העמודה הראשונה) לכל ספר.
   final Map<int, double> fractions;
 
+  final Map<int, int> percentageReads = {};
+
   @override
-  double getLearnProgressPercentageById(int bookId, BookDetails bookDetails) =>
-      fractions[bookId] ?? 0;
+  double getLearnProgressPercentageById(int bookId, BookDetails bookDetails) {
+    percentageReads.update(bookId, (count) => count + 1, ifAbsent: () => 1);
+    return fractions[bookId] ?? 0;
+  }
+
+  void updateFraction(int bookId, double fraction) {
+    fractions[bookId] = fraction;
+    notifyListeners();
+  }
 
   @override
   bool isBookConsideredInProgressById(int bookId, BookDetails bookDetails) =>
@@ -59,10 +68,7 @@ BookCategory _category(
 final _shas = _category(
   'תלמוד בבלי',
   subcategories: [
-    _category(
-      'סדר זרעים',
-      books: {'ברכות': _book(1, 'תלמוד בבלי/סדר זרעים')},
-    ),
+    _category('סדר זרעים', books: {'ברכות': _book(1, 'תלמוד בבלי/סדר זרעים')}),
     _category(
       'סדר מועד',
       books: {
@@ -123,9 +129,27 @@ void main() {
     expect(find.text('23%'), findsOneWidget);
   });
 
-  testWidgets('כל סדר מתחיל מקופל: כותרת והתקדמות, בלי הספרים', (
+  testWidgets('הסיכומים חולקים את ספירת הספרים ומתעדכנים בסימון', (
     tester,
   ) async {
+    await _pump(tester, category: _shas);
+    final progress =
+        tester
+                .element(find.byType(CategoryBooksGrid))
+                .read<ShamorZachorProgressProvider>()
+            as _Progress;
+
+    expect(progress.percentageReads, {1: 1, 2: 1, 3: 1});
+
+    progress.updateFraction(1, 0.6);
+    await tester.pumpAndSettle();
+
+    expect(find.text('8 מתוך 30 · 2 מתוך 3 ספרים בלימוד'), findsOneWidget);
+    expect(find.text('6 מתוך 10 · 1 מתוך 1 ספרים בלימוד'), findsOneWidget);
+    expect(progress.percentageReads, {1: 2, 2: 2, 3: 2});
+  });
+
+  testWidgets('כל סדר מתחיל מקופל: כותרת והתקדמות, בלי הספרים', (tester) async {
     await _pump(tester, category: _shas);
 
     expect(find.text('סדר זרעים'), findsOneWidget);
@@ -135,9 +159,7 @@ void main() {
     expect(find.byType(BookCardWidget), findsNothing);
   });
 
-  testWidgets('לחיצה על כותרת הסדר פותחת וסוגרת את הספרים שלו', (
-    tester,
-  ) async {
+  testWidgets('לחיצה על כותרת הסדר פותחת וסוגרת את הספרים שלו', (tester) async {
     await _pump(tester, category: _shas);
 
     await tester.tap(find.text('סדר מועד'));
