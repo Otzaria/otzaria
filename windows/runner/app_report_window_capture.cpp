@@ -15,6 +15,7 @@
 #include <thread>
 
 #include "app_report_capture_pixels.h"
+#include "webview_backend.h"
 
 namespace {
 using namespace winrt::Windows::Graphics::Capture;
@@ -22,6 +23,16 @@ using winrt::Windows::Graphics::DirectX::DirectXPixelFormat;
 using winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 using Clock = std::chrono::steady_clock;
 constexpr uint64_t kMaxSourcePixels = 32 * 1024 * 1024;
+
+unsigned long WindowsBuildNumber() {
+  using RtlGetVersionFn = LONG(WINAPI*)(PRTL_OSVERSIONINFOW);
+  const auto ntdll = GetModuleHandleW(L"ntdll.dll");
+  const auto get_version = ntdll ? reinterpret_cast<RtlGetVersionFn>(
+      GetProcAddress(ntdll, "RtlGetVersion")) : nullptr;
+  RTL_OSVERSIONINFOW version{};
+  version.dwOSVersionInfoSize = sizeof(version);
+  return get_version && get_version(&version) == 0 ? version.dwBuildNumber : 0;
+}
 
 struct Apartment {
   Apartment() { winrt::check_hresult(RoInitialize(RO_INIT_MULTITHREADED)); }
@@ -73,6 +84,9 @@ extern "C" __declspec(dllexport) int32_t OtzariaCaptureWindowRgba(
   if (max_width <= 0 || max_width > 1920 || max_height <= 0 || max_height > 1080) {
     return E_INVALIDARG;
   }
+  // Old capture pools can fail-fast during Close (#4211, #6999).
+  // Reject before creating any WinRT object, including if the build is unknown.
+  if (!otzaria::IsGraphicsCaptureSafe(WindowsBuildNumber())) return E_NOTIMPL;
   try {
     const auto deadline = Clock::now() + std::chrono::seconds(2);
     result[2] = 2;
