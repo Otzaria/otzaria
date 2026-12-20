@@ -489,6 +489,11 @@ void main() {
   testWidgets(
     'window capture includes the live WebView2 WebGL content',
     (tester) async {
+      final binding = IntegrationTestWidgetsFlutterBinding.instance;
+      final previousPolicy = binding.framePolicy;
+      // WebView2 publishes texture updates asynchronously, outside pump().
+      binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+      addTearDown(() => binding.framePolicy = previousPolicy);
       final dataDir = await Directory.systemTemp.createTemp(
         'wv2_report_capture',
       );
@@ -538,6 +543,7 @@ void main() {
       );
       _report({
         'phase': 'reportCaptureBackend',
+        'framePolicy': binding.framePolicy.name,
         ...observeWebViewBackend(probe.controller),
       });
       const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
