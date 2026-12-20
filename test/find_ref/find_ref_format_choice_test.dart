@@ -11,6 +11,7 @@ import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -40,6 +41,8 @@ void main() {
     expect(tab.pageNumber, 7);
     expect(tab.requiresStableLayout, isTrue);
     expect(tabs.opens.single.navigateToPositionIfReused, isTrue);
+    // טאב פתוח של אותו PDF נגלל רק באותה כותרת; אחרת נשאר במקומו (#6798).
+    expect(tabs.opens.single.reuseOnlyAtSameLocation, isTrue);
   });
 
   formatTestWidgets('שורת PDF עם מקבילת טקסט מציעה רק לחצן טקסט ופותחת אותו', (
@@ -61,6 +64,7 @@ void main() {
     expect(tab.book, same(pair.text));
     expect(tab.index, 20);
     expect(tabs.opens.single.navigateToPositionIfReused, isTrue);
+    expect(tabs.opens.single.reuseOnlyAtSameLocation, isTrue);
   });
 
   formatTestWidgets('שורת PDF בלי מקבילת טקסט אינה מציעה לחצן', (tester) async {
@@ -131,6 +135,97 @@ void main() {
     await pumpFormatUntil(tester, () => tabs.opens.isNotEmpty);
     expect((tabs.opens.single.tab as PdfBookTab).pageNumber, 1);
     expect(tabs.opens.single.navigateToPositionIfReused, isTrue);
+    expect(tabs.opens.single.reuseOnlyAtSameLocation, isTrue);
+  });
+
+  // שני PDF באותה כותרת ובאותו מקור, במדפים אחרים: זהות המהדורה אינה ידועה,
+  // ולכן אין לחצן, ולא המועמד הראשון לפי סדר הסריקה (#7655).
+  for (final pdfRow in [false, true]) {
+    formatTestWidgets(
+      pdfRow
+          ? 'שורת PDF עם שתי מקבילות טקסט במדפים אחרים אינה מציעה לחצן'
+          : 'שתי מהדורות PDF במדפים אחרים: אין לחצן PDF',
+      (tester) async {
+        final pair = formatPair();
+        final shelves = [
+          for (final name in ['סריקות א', 'סריקות ב'])
+            Category(
+              title: name,
+              description: '',
+              shortDescription: '',
+              order: 0,
+              subCategories: [],
+              books: [],
+              parent: null,
+            ),
+        ];
+        if (pdfRow) {
+          pair.category.books.remove(pair.text);
+          for (final (i, shelf) in shelves.indexed) {
+            shelf.books.add(
+              TextBook(
+                id: 300 + i,
+                title: pair.text.title,
+                category: shelf,
+                categoryId: 300 + i,
+              ),
+            );
+          }
+        } else {
+          pair.category.books.remove(pair.pdf);
+          for (final (i, shelf) in shelves.indexed) {
+            shelf.books.add(
+              PdfBook(
+                id: 400 + i,
+                title: pair.text.title,
+                path: '/find-ref-format/shelf-$i.pdf',
+                category: shelf,
+              ),
+            );
+          }
+        }
+        final ref = formatRef(pair, pdf: pdfRow);
+        await showFormatResults(
+          tester,
+          results: [ref],
+          library: Library(categories: [pair.category, ...shelves]),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.byTooltip('פתח בתצוגת PDF'), findsNothing);
+        expect(find.byTooltip('פתח בתצוגת טקסט'), findsNothing);
+      },
+    );
+  }
+
+  formatTestWidgets('מהדורת PDF יחידה במדף אחר עדיין מוצעת', (tester) async {
+    final pair = formatPair();
+    pair.category.books.remove(pair.pdf);
+    final shelf = Category(
+      title: 'סריקות',
+      description: '',
+      shortDescription: '',
+      order: 0,
+      subCategories: [],
+      books: [],
+      parent: null,
+    );
+    final pdf = PdfBook(
+      id: 500,
+      title: pair.text.title,
+      path: pair.pdf.path,
+      category: shelf,
+    );
+    shelf.books.add(pdf);
+    final tabs = await showFormatResults(
+      tester,
+      results: [formatRef(pair)],
+      library: Library(categories: [pair.category, shelf]),
+    );
+    final button = find.byTooltip('פתח בתצוגת PDF');
+    await pumpFormatUntil(tester, () => button.evaluate().length == 1);
+    await tester.tap(button);
+    await pumpFormatUntil(tester, () => tabs.opens.isNotEmpty);
+    expect((tabs.opens.single.tab as PdfBookTab).book, same(pdf));
   });
 
   formatTestWidgets('לחיצה רגילה נשארת טקסט גם כשמוצע PDF', (tester) async {

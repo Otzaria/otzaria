@@ -811,8 +811,8 @@ class _FindRefDialogState extends State<FindRefDialog> {
     }
   }
 
-  /// פתיחה חד-פעמית של המהדורה המקבילה (PDF לשורת טקסט, טקסט לשורת PDF) אינה כותבת את העדפת הפורמט. רק לאחר
-  /// המיפוי והאימות נוצר הטאב, כך שסגירה או החלפת תוצאות אינן משאירות קורא יתום.
+  /// פותח פעם אחת את המהדורה המקבילה בלי לשנות את העדפת הפורמט. הטאב נוצר רק
+  /// אחרי המיפוי והאימות, כך שסגירה או החלפת תוצאות אינן משאירות קורא יתום.
   Future<void> _openOtherEdition(DbReferenceResult ref) async {
     final state = _findRefBloc.state;
     if (_openingResults ||
@@ -863,7 +863,10 @@ class _FindRefDialogState extends State<FindRefDialog> {
         explicitIndex: target.hasExplicitLocation && !target.locationMissing,
         selectLine: target.hasExplicitLocation && !target.locationMissing,
         requiresStableLayout: true,
+        // כמו בפתיחה הרגילה: טאב פתוח של אותו ספר נגלל רק באותה כותרת, ואחרת
+        // נפתח טאב חדש והקיים נשאר במקומו (#6798, #6810).
         navigateToPositionIfReused: target.hasExplicitLocation,
+        reuseOnlyAtSameLocation: true,
       );
       _recordOpenedRef(ref, query: state.query);
     } finally {
