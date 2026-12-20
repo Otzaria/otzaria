@@ -359,6 +359,7 @@ Future<void> main() async {
           yellowBackground: true,
         );
 
+        // הסימון נגמר אחרי הניקוד של האות האחרונה, כדי לא להפריד ניקוד מאותו.
         expect(
           result,
           'אִם כְּמָה <span style="background-color: otzaria-mark; '
