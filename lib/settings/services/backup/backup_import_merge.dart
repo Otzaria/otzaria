@@ -25,6 +25,7 @@ class BackupImportCounts {
   int workspaces = 0;
   int plugins = 0;
   int shamorZachorBooks = 0;
+  int markerHighlights = 0;
 
   /// רשומות פגומות בגיבוי שלא ניתן היה לפענח ולכן לא יובאו. אינו חלק מ-[total].
   int skipped = 0;
@@ -37,7 +38,8 @@ class BackupImportCounts {
       notesUpdated +
       workspaces +
       plugins +
-      shamorZachorBooks;
+      shamorZachorBooks +
+      markerHighlights;
 }
 
 /// כללי המיזוג של ייבוא מגיבוי של מכשיר אחר.

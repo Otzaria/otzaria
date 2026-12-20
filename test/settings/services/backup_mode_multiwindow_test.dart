@@ -17,6 +17,7 @@ import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -129,6 +130,7 @@ void main() {
     await settings.close();
     await library.close();
     await PersonalNotesDatabase.instance.close();
+    await MarkerDatabase.instance.close();
     await PluginSystemDatabase.instance.close();
     UserStateDatabase.instance.close();
     await Hive.close();
@@ -216,14 +218,12 @@ void main() {
         await callback();
       });
       final files = await tester.runAsync(BackupService.getAvailableBackups);
-      final manifest =
-          jsonDecode(
-                await tester.runAsync(
-                      () => File(files!.single.path).readAsString(),
-                    ) ??
-                    '',
-              )
-              as Map;
+      final manifest = jsonDecode(
+        await tester.runAsync(
+              () => File(files!.single.path).readAsString(),
+            ) ??
+            '',
+      ) as Map;
       final shownMode = mode().currentValue.toString();
       expect(
         (manifest['includes'] as Map)['history'],

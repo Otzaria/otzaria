@@ -240,7 +240,7 @@ class SystemSettingsTab extends StatefulWidget {
     SettingsSearchEntry(
       id: 'system.advanced.backup.notes',
       title: 'גיבוי הערות אישיות',
-      subtitle: 'כל ההערות האישיות שלך',
+      subtitle: 'ההערות האישיות והסימונים במרקר',
       tab: SettingsTab.system,
       cardId: 'system.advanced',
       expandSection: 'backup.options.notes',
@@ -1091,42 +1091,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     BackupImportCounts added,
     List<String> skipped,
   ) async {
-    final items = <String>[
-      if (added.bookmarks > 0)
-        context.settingsText(
-          '{count} סימניות',
-          args: {'count': added.bookmarks},
-        ),
-      if (added.bookmarkGroups > 0)
-        context.settingsText(
-          '{count} קבוצות סימניות',
-          args: {'count': added.bookmarkGroups},
-        ),
-      if (added.notes > 0)
-        context.settingsText('{count} הערות', args: {'count': added.notes}),
-      if (added.notesUpdated > 0)
-        context.settingsText(
-          '{count} הערות עודכנו לגרסה חדשה יותר',
-          args: {'count': added.notesUpdated},
-        ),
-      if (added.history > 0)
-        context.settingsText(
-          '{count} רשומות היסטוריה',
-          args: {'count': added.history},
-        ),
-      if (added.workspaces > 0)
-        context.settingsText(
-          '{count} שולחנות עבודה',
-          args: {'count': added.workspaces},
-        ),
-      if (added.plugins > 0)
-        context.settingsText('{count} תוספים', args: {'count': added.plugins}),
-      if (added.shamorZachorBooks > 0)
-        context.settingsText(
-          '{count} ספרים בשמור וזכור',
-          args: {'count': added.shamorZachorBooks},
-        ),
-    ];
+    final items = backupImportSummaryItems(context, added);
 
     final content = [
       if (items.isEmpty)
@@ -1507,7 +1472,9 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                 searchSection: 'notes',
                 icon: FluentIcons.note_24_regular,
                 title: context.settingsText('הערות אישיות'),
-                subtitle: context.settingsText('כל ההערות האישיות שלך'),
+                subtitle: context.settingsText(
+                  'ההערות האישיות והסימונים במרקר',
+                ),
                 settingKey: SettingsRepository.keyBackupNotes,
                 state: state,
               ),
@@ -1795,3 +1762,52 @@ class _BackupOptionTile extends StatelessWidget {
 }
 
 enum _BackupMode { all, custom }
+
+/// פריטי סיכום הייבוא הממזג: מה נוסף, לפי סוג.
+@visibleForTesting
+List<String> backupImportSummaryItems(
+  BuildContext context,
+  BackupImportCounts added,
+) {
+  return [
+    if (added.bookmarks > 0)
+      context.settingsText(
+        '{count} סימניות',
+        args: {'count': added.bookmarks},
+      ),
+    if (added.bookmarkGroups > 0)
+      context.settingsText(
+        '{count} קבוצות סימניות',
+        args: {'count': added.bookmarkGroups},
+      ),
+    if (added.notes > 0)
+      context.settingsText('{count} הערות', args: {'count': added.notes}),
+    if (added.notesUpdated > 0)
+      context.settingsText(
+        '{count} הערות עודכנו לגרסה חדשה יותר',
+        args: {'count': added.notesUpdated},
+      ),
+    if (added.markerHighlights > 0)
+      context.settingsText(
+        '{count} סימונים במרקר',
+        args: {'count': added.markerHighlights},
+      ),
+    if (added.history > 0)
+      context.settingsText(
+        '{count} רשומות היסטוריה',
+        args: {'count': added.history},
+      ),
+    if (added.workspaces > 0)
+      context.settingsText(
+        '{count} שולחנות עבודה',
+        args: {'count': added.workspaces},
+      ),
+    if (added.plugins > 0)
+      context.settingsText('{count} תוספים', args: {'count': added.plugins}),
+    if (added.shamorZachorBooks > 0)
+      context.settingsText(
+        '{count} ספרים בשמור וזכור',
+        args: {'count': added.shamorZachorBooks},
+      ),
+  ];
+}

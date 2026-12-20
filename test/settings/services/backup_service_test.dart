@@ -35,6 +35,7 @@ import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
@@ -87,6 +88,7 @@ void main() {
 
   tearDown(() async {
     await PersonalNotesDatabase.instance.close();
+    await MarkerDatabase.instance.close();
     await Hive.close();
     // סוגר את חיבורי ה-DB כדי שמחיקת התיקייה תצליח (Windows נועל קבצים
     // פתוחים), ומאפס את ה-override של נתיב הנתונים.
@@ -1806,6 +1808,7 @@ void main() {
 
     tearDown(() async {
       await PersonalNotesDatabase.instance.close();
+      await MarkerDatabase.instance.close();
       AppPaths.debugOverrideDataRootPath(null);
       try {
         await dataRoot.delete(recursive: true);
