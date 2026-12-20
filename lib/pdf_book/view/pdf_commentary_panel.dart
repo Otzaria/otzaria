@@ -2681,7 +2681,7 @@ String _pdfCommentaryLinkTitle(
 ) {
   final marker = _pdfAnchorMarker(link, content);
   return _pdfCommentaryTitle(
-    marker == null ? title : anchoredLinkTitle(link, marker, title),
+    link.anchorStart == null ? title : anchoredLinkTitle(link, marker, title),
     settings,
   );
 }

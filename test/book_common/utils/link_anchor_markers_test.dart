@@ -48,6 +48,8 @@ void main() {
         '{י} אחרונים',
         'י) אחרונים',
         '<b>(י)</b> אחרונים',
+        '<b>(י)</b><br>אחרונים',
+        '&#40;י&#41;&nbsp;אחרונים',
         '  (י)',
       ]) {
         expect(
@@ -116,6 +118,10 @@ void main() {
       expect(
         anchoredLinkTitle(beerHagolah('ג'), '[ג]', reference),
         '[ג] באר הגולה על שולחן ערוך אורח חיים, תרסד, רשומה ד',
+      );
+      expect(
+        anchoredLinkTitle(beerHagolah('ג'), null, reference),
+        'באר הגולה על שולחן ערוך אורח חיים, תרסד, רשומה ד',
       );
     });
 

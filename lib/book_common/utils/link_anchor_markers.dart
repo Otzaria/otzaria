@@ -10,7 +10,7 @@ import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
-    show isHeadingLine, removeHtmlTags;
+    show isHeadingLine, stripHtmlIfNeeded;
 
 /// סמני עוגן-מילה (טבלת link_anchor שבמסד): הזרקת אות סימון קטנה, למשל (א),
 /// בנקודה המדויקת בשורת המקור שבה יושבת הערת המפרש.
@@ -49,20 +49,23 @@ final _leadingMarker = RegExp(
 /// הספר, ואות נוספת בכותרת הקטע הייתה כפולה.
 bool commentaryTextOpensWithMarker(String content, Link link) {
   final letter = anchorMarkerLetter(link);
-  final match = _leadingMarker.firstMatch(removeHtmlTags(content));
-  if (letter == null || match == null) return false;
+  final ordinal = letter == null ? null : _ordinal(letter);
+  if (ordinal == null) return false;
+  final match = _leadingMarker.firstMatch(stripHtmlIfNeeded(content));
+  if (match == null) return false;
   final head =
       match.namedGroup('p') ??
       match.namedGroup('b') ??
       match.namedGroup('c') ??
       match.namedGroup('r');
-  return _ordinal(letter) != null && _ordinal(letter) == _ordinal(head!);
+  return ordinal == _ordinal(head!);
 }
 
 const _beerHagolah = 'באר הגולה על שולחן ערוך אורח חיים';
 
 /// כותרת מעוגנת המבחינה בבאר הגולה בין הציון המודפס למספר הרשומה (#1979).
-String anchoredLinkTitle(Link link, String marker, String reference) {
+String anchoredLinkTitle(Link link, String? marker, String reference) {
+  final prefix = marker == null ? '' : '$marker ';
   if (link.path2 == _beerHagolah &&
       link.targetSource.isOfficial &&
       link.index2End == null &&
@@ -78,11 +81,11 @@ String anchoredLinkTitle(Link link, String marker, String reference) {
           printed != ordinal &&
           (reference == '$_beerHagolah, $location' || reference == location)) {
         final cut = reference.lastIndexOf(', ');
-        return '$marker ${reference.substring(0, cut)}, רשומה ${parts.last}';
+        return '$prefix${reference.substring(0, cut)}, רשומה ${parts.last}';
       }
     }
   }
-  return '$marker $reference';
+  return '$prefix$reference';
 }
 
 /// מספר בגימטריה בלי גרשיים, או null כשהטקסט אינו מספר כזה.

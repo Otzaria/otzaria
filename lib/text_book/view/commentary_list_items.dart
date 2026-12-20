@@ -320,7 +320,8 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                             final shortened = displayTitle != originalTitle;
                             if (!showTitle) {
                               displayTitle = markerText!;
-                            } else if (markerText != null) {
+                            } else if (widget.showAnchorMarker &&
+                                link.anchorStart != null) {
                               displayTitle = anchoredLinkTitle(
                                 link,
                                 markerText,
