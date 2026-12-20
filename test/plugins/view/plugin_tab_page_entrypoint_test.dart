@@ -1410,6 +1410,76 @@ void main() {
     }
   }
 
+  group('ניווט שנחסם בשער הבקשות אינו כשל טעינה (#6965)', () {
+    final github = WebUri('https://github.com/Otzaria/otzaria');
+    // כך מגיע ב-Windows ניווט של הדף: isForMainFrame תמיד true, Accept של מסמך.
+    final document = WebResourceRequest(
+      url: github,
+      isForMainFrame: true,
+      headers: {'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8'},
+    );
+    // ה-fork של Windows מדווח על 204 שביטל ניווט (WebErrorStatus 9) כשל
+    // במסגרת הראשית של הכתובת שנשארה, כלומר של דף התוסף עצמו.
+    final pageAbort = WebResourceRequest(
+      url: WebUri('$pluginAssetScheme:///install/path/index.html'),
+      isForMainFrame: true,
+    );
+    final aborted = WebResourceError(
+      type: WebResourceErrorType.CONNECTION_ABORTED,
+      description: 'ConnectionAborted',
+    );
+    final errorScreen = find.textContaining('שגיאה בטעינת הקובץ');
+
+    testWidgets('הביטול שהשער גרם לו משאיר את התוסף, ורק פעם אחת', (
+      tester,
+    ) async {
+      addTearDown(UiSnack.hide);
+      await _runBoot(tester, (platform) async {
+        final view = platform.views.last;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: platform.controller,
+        );
+        final response = await tester.runAsync(
+          () async => view.shouldInterceptRequest!(controller, document),
+        );
+        expect(response?.statusCode, 204);
+        await tester.runAsync(() async {
+          view.onReceivedError!(controller, pageAbort, aborted);
+          await PluginSystemDatabase.instance.database;
+        });
+        await tester.pump();
+        expect(errorScreen, findsNothing);
+        expect(find.byType(InAppWebView), findsOneWidget);
+
+        // הביטול הצפוי נצרך: כשל נוסף מאותו סוג הוא כשל אמיתי.
+        await tester.runAsync(() async {
+          view.onReceivedError!(controller, pageAbort, aborted);
+          await PluginSystemDatabase.instance.database;
+        });
+        await tester.pump();
+        expect(errorScreen, findsOneWidget);
+      });
+    });
+
+    testWidgets('כשל אמיתי של דף התוסף בלי חסימה לפניו מציג שגיאה', (
+      tester,
+    ) async {
+      await _runBoot(tester, (platform) async {
+        final view = platform.views.last;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: platform.controller,
+        );
+        await tester.runAsync(() async {
+          view.onReceivedError!(controller, pageAbort, aborted);
+          await PluginSystemDatabase.instance.database;
+        });
+        await tester.pump();
+        expect(errorScreen, findsOneWidget);
+        expect(find.byType(InAppWebView), findsNothing);
+      });
+    });
+  });
+
   testWidgets('onLoadStart של ניסיון קודם אינו מבטל boot של הניסיון הנוכחי', (
     tester,
   ) async {
