@@ -21,6 +21,10 @@ import '../query_loader.dart';
 import '../sqlite3_utils.dart';
 import '../untrusted_database.dart';
 
+typedef CapabilitiesProbeRunner = Future<(int, DbCapabilities?)> Function(
+  (int, DbCapabilities?) Function(),
+);
+
 class MyDatabase {
   // הקובץ מוחזק ברמת המופע, לא static. זה מאפשר ליצור כמה מופעים
   // (למשל seforim.db לצד user_books.db) שלא יתנגשו זה בזה.
@@ -42,18 +46,21 @@ class MyDatabase {
 
   final BookReadDelegate? bookReadDelegate;
 
+  /// חיבור ה-UI למסד הרשמי בודק סכמה על חיבור נפרד מחוץ ל-UI (#7832).
+  final CapabilitiesProbeRunner? _runBackgroundCapabilitiesProbe;
+
   Future<T> readBooks<T>(
     BookReadOperation operation,
     List<Object?> arguments, {
     bool includeRelations = false,
   }) async {
-    if (_retired) throw StateError('Database $_path was released');
+    _checkNotRetired();
     final result = await bookReadDelegate!(
       operation,
       arguments,
       includeRelations: includeRelations,
     );
-    if (_retired) throw StateError('Database $_path was released');
+    _checkNotRetired();
     return result as T;
   }
 
@@ -62,7 +69,7 @@ class MyDatabase {
 
   /// היעד לפתיחת אותו קובץ ב-isolate אחר, באותה רמת הקשחה.
   ReadOnlyDbTarget get readOnlyTarget {
-    if (_retired) throw StateError('Database $_path was released');
+    _checkNotRetired();
     return (path: _path, untrusted: _untrusted, immutable: _immutable);
   }
 
@@ -109,7 +116,12 @@ class MyDatabase {
     this._readOnly = false,
     this._official = false,
     this.bookReadDelegate,
+    CapabilitiesProbeRunner? runBackgroundCapabilitiesProbe,
   }) : assert(bookReadDelegate == null || (_readOnly && _official)),
+       assert(
+         runBackgroundCapabilitiesProbe == null || (_readOnly && _official),
+       ),
+       _runBackgroundCapabilitiesProbe = runBackgroundCapabilitiesProbe,
        _path = path,
        _untrusted = false,
        _immutable = false;
@@ -146,14 +158,15 @@ class MyDatabase {
       _readOnly = true,
       _untrusted = true,
       _official = false,
+      _runBackgroundCapabilitiesProbe = null,
       bookReadDelegate = null;
 
   Future<sqlite3.Database> get database async {
     if (_database != null) return _database!;
-    if (_retired) throw StateError('Database $_path was released');
+    _checkNotRetired();
     // Initialize QueryLoader before creating DAOs
     await QueryLoader.initialize();
-    if (_retired) throw StateError('Database $_path was released');
+    _checkNotRetired();
     return _database ??= _initDatabase();
   }
 
@@ -167,10 +180,81 @@ class MyDatabase {
         _officialCapabilitiesAge.elapsed < _officialCapabilitiesRecheck) {
       return cached.capabilities;
     }
+    final run = _runBackgroundCapabilitiesProbe;
+    if (run == null) return _recheckOfficial(db, cached);
+    if (!identical(_database, db)) {
+      _checkNotRetired();
+      throw StateError('Database $_path was closed');
+    }
+    final pending = _capabilitiesRecheck;
+    if (pending != null && identical(pending.db, db)) return pending.future;
+    final future = _recheckOfficialInBackground(db, cached, run);
+    _capabilitiesRecheck = (db: db, future: future);
+    future.whenComplete(() {
+      if (identical(_capabilitiesRecheck?.future, future)) {
+        _capabilitiesRecheck = null;
+      }
+    }).ignore();
+    return future;
+  }
+
+  DbCapabilities _recheckOfficial(
+    sqlite3.Database db,
+    _OfficialCapabilities? cached,
+  ) {
     final schemaVersion = DbCapabilities.schemaVersion(db);
     final capabilities = cached != null && cached.schemaVersion == schemaVersion
         ? cached.capabilities
         : DbCapabilities.probe(db);
+    _storeOfficialCapabilities(db, schemaVersion, capabilities);
+    return capabilities;
+  }
+
+  Future<DbCapabilities> _recheckOfficialInBackground(
+    sqlite3.Database db,
+    _OfficialCapabilities? cached,
+    CapabilitiesProbeRunner run,
+  ) async {
+    final (schemaVersion, probed) = await run(
+      _fileProbe(_path, cached?.schemaVersion),
+    );
+    _checkNotRetired();
+    final capabilities = probed ?? cached!.capabilities;
+    // חיבור שנסגר בינתיים לא מקבל מטמון; הפתיחה הבאה תבדוק מחדש.
+    if (identical(_database, db)) {
+      _storeOfficialCapabilities(db, schemaVersion, capabilities);
+    }
+    return capabilities;
+  }
+
+  // הלכידה של Isolate.run כוללת נתיב וגרסת סכמה בלבד.
+  static (int, DbCapabilities?) Function() _fileProbe(
+    String path,
+    int? knownVersion,
+  ) =>
+      () => _probeFile(path, knownVersion);
+
+  /// גרסת הסכמה של הקובץ, והיכולות רק כשהיא שונה מ-[knownVersion].
+  static (int, DbCapabilities?) _probeFile(String path, int? knownVersion) {
+    final connection = _openReadOnly(path);
+    try {
+      // כמו בניסיון לנעילת כתיבה בספרייה, ממתינים לנעילה חולפת עד שתי שניות.
+      connection.execute('PRAGMA busy_timeout=2000');
+      final version = DbCapabilities.schemaVersion(connection);
+      return (
+        version,
+        version == knownVersion ? null : DbCapabilities.probe(connection),
+      );
+    } finally {
+      connection.close();
+    }
+  }
+
+  void _storeOfficialCapabilities(
+    sqlite3.Database db,
+    int schemaVersion,
+    DbCapabilities capabilities,
+  ) {
     _officialCapabilities = (
       db: db,
       schemaVersion: schemaVersion,
@@ -179,18 +263,13 @@ class MyDatabase {
     _officialCapabilitiesAge
       ..reset()
       ..start();
-    return capabilities;
   }
 
   /// סכמת המסד הרשמי משתנה רק בעדכון ספרייה, שסוגר בסופו את החיבור; עד אז, או
   /// עד 30 שניות. כל בדיקת schema_version ניגשת לקובץ ונתקעת ב-UI בדיסק עמוס (#6792).
   static const Duration _officialCapabilitiesRecheck = Duration(seconds: 30);
-  ({
-    sqlite3.Database db,
-    int schemaVersion,
-    DbCapabilities capabilities,
-  })?
-  _officialCapabilities;
+  _OfficialCapabilities? _officialCapabilities;
+  ({sqlite3.Database db, Future<DbCapabilities> future})? _capabilitiesRecheck;
   final Stopwatch _officialCapabilitiesAge = Stopwatch();
 
   /// `schema_meta.db_schema_version`, או null במסד ישן שאין בו את השדה.
@@ -206,6 +285,14 @@ class MyDatabase {
     return rows.isEmpty ? null : int.tryParse('${rows.first['value']}');
   }
 
+  static sqlite3.Database _openReadOnly(String path) {
+    final db = sqlite3.sqlite3.open(path, mode: sqlite3.OpenMode.readOnly);
+    try {
+      db.execute('PRAGMA query_only=ON');
+    } catch (_) {}
+    return db;
+  }
+
   sqlite3.Database _initDatabase() {
     if (_untrusted) {
       return openUntrustedReadOnlyDatabase(_path, immutable: _immutable);
@@ -215,11 +302,7 @@ class MyDatabase {
       // DDL. This lets seforim.db be opened from read-only media / without
       // write permission. Assumes the file is already in a rollback journal
       // mode (DELETE) — SqliteDataProvider normalises it before opening.
-      final db = sqlite3.sqlite3.open(_path, mode: sqlite3.OpenMode.readOnly);
-      try {
-        db.execute('PRAGMA query_only=ON');
-      } catch (_) {}
-      return db;
+      return _openReadOnly(_path);
     }
 
     final db = openWritableDatabase(_path, 'MyDatabase');
@@ -435,18 +518,27 @@ class MyDatabase {
   /// מושלם כשתור כתיבות הרקע מתרוקן, גם אם חלקן נכשלו.
   Future<void> get backgroundWritesDone => _writeQueue;
 
-  bool _retired = false;
+  Object? _retirementError;
+
+  void _checkNotRetired() {
+    final error = _retirementError;
+    if (error != null) throw error;
+  }
+
+  void _markRetired([Object? reason]) {
+    _retirementError ??= reason ?? StateError('Database $_path was released');
+  }
 
   /// סוגר לצמיתות: גישה נוספת זורקת במקום לפתוח את הקובץ מחדש — מאגר
   /// שמוחזק אחרי "שחרר קובץ" לא ינעל אותו שוב מאחורי גב ה-registry.
-  void retire() {
+  void retire({Object? reason}) {
     close();
-    _retired = true;
+    _markRetired(reason);
   }
 
   /// משחרר לצמיתות כמו [retire], עם מיזוג WAL ברקע.
   Future<void> retireInBackground() {
-    _retired = true;
+    _markRetired();
     return closeInBackground();
   }
 
@@ -454,7 +546,7 @@ class MyDatabase {
   Future<void> retireCacheInBackground() async {
     _acceptBackgroundWrites = false;
     await _writeQueue;
-    _retired = true;
+    _markRetired();
     _forgetCapabilities();
     final db = _database;
     _database = null;
@@ -1078,3 +1170,9 @@ class MyDatabase {
     ];
   }
 }
+
+typedef _OfficialCapabilities = ({
+  sqlite3.Database db,
+  int schemaVersion,
+  DbCapabilities capabilities,
+});

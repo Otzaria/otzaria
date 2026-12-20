@@ -4,6 +4,7 @@ import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
@@ -118,25 +119,30 @@ class SqliteDataProvider {
     // אותו ללא יצירת קובצי -wal/-shm (שדורשים הרשאת כתיבה).
     if (!keepWalJournal) await normalizeJournalModeForReadOnly(_dbPath);
 
+    late final MyDatabase database;
+    database = MyDatabase.withPath(
+      _dbPath,
+      readOnly: true,
+      official: true,
+      // פתיחה ראשונה היא חלק מ-_initializationFuture, שסגירה כבר ממתינה לו.
+      // אחרי פרסום המאגר ה-worker אחראי לניקוז הקריאות לפני כתיבה חיצונית.
+      runBackgroundCapabilitiesProbe: (probe) =>
+          identical(repository?.database, database)
+          ? DbReadWorker.runMetadataOnFreshIsolate(probe)
+          : Isolate.run(probe, debugName: 'DbCapabilitiesProbe'),
+      bookReadDelegate: (operation, arguments, {required includeRelations}) =>
+          _readBooks(
+            database,
+            operation,
+            arguments,
+            includeRelations: includeRelations,
+          ),
+    );
     try {
-      late final MyDatabase database;
-      database = MyDatabase.withPath(
-        _dbPath,
-        readOnly: true,
-        official: true,
-        bookReadDelegate: (operation, arguments, {required includeRelations}) =>
-            _readBooks(
-              database,
-              operation,
-              arguments,
-              includeRelations: includeRelations,
-            ),
-      );
       // מסד בסכמה חדשה משגרסה זו קוראת נחסם כולו, ולא נכשל ספר אחר ספר.
       final schema = await database.readDbSchemaVersion();
       if (schema != null &&
           schema > DatabaseConstants.readableDbSchemaVersion) {
-        database.close();
         _unsupportedDbSchemaVersion = schema;
         return;
       }
@@ -167,6 +173,8 @@ class SqliteDataProvider {
     } catch (e) {
       debugPrint('Error initializing SQLite database: $e');
       rethrow;
+    } finally {
+      if (!_isInitialized) database.retire();
     }
   }
 
@@ -211,7 +219,11 @@ class SqliteDataProvider {
     // קוראי צורת הדף מחזיקים את הקובץ: נסגרים בהשהיה, ותצוגות פתוחות נבנות מחדש.
     await TalmudDafRepository.withLibraryReadHold(() async {
       await TalmudDafAvailability.waitForReads();
-      await _dispose(waitForWorker: true);
+      try {
+        await _initializationFuture;
+      } finally {
+        await _dispose(waitForWorker: true);
+      }
     });
   }
 
@@ -219,7 +231,7 @@ class SqliteDataProvider {
     // אחרי החלפת ספרייה החסימה נבדקת מחדש רק בפתיחה הבאה.
     _unsupportedDbSchemaVersion = null;
     if (_isInitialized) {
-      _repository.database.close();
+      _repository.database.retire(reason: const DbReadWorkerSuspended());
       _isInitialized = false;
       _repositoryChanges.value = null;
     }
