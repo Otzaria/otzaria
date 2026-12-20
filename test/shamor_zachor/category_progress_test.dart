@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/book_card_widget.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/category_books_grid.dart';
+import 'package:otzaria/tools/shamor_zachor/widgets/category_progress.dart';
 import 'package:provider/provider.dart';
 
 /// issue #7496: סיכום התקדמות לפי קטגוריה ב"שמור וזכור".
@@ -193,4 +195,94 @@ void main() {
     expect(find.textContaining('ספרים בלימוד'), findsNothing);
     expect(find.byType(BookCardWidget), findsNWidgets(2));
   });
+
+  test('התקדמות חיובית שמתעגלת לאפס מוצגת כ-<0.1%, לא כ-0.0%', () {
+    CategoryProgress progress(int learned, int total) => CategoryProgress(
+      learned: learned,
+      total: total,
+      startedBooks: learned > 0 ? 1 : 0,
+      bookCount: 37,
+    );
+    // סימון ראשון מתוך 5,349 היחידות של הבבלי.
+    expect(progress(1, 5349).percentLabel, '<0.1%');
+    expect(progress(0, 5349).percentLabel, '0.0%');
+    expect(progress(6, 5349).percentLabel, '0.1%');
+    expect(progress(2675, 5349).percentLabel, '50%');
+  });
+
+  testWidgets('תווית האחוז בטבעת: הסימן "<" לא מתהפך ב-RTL והתווית נכנסת '
+      'לטבעת בהגדלה ×1.3', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          child: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: ProgressRing(progress: 0.0002, percentLabel: '<0.1%'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final label = find.text('<0.1%');
+    // תו "<" נוטרלי מקבל את כיוון הפסקה ומשתקף ב-RTL ל-">", ולכן התווית
+    // נפרשת משמאל לימין כמו מספר.
+    final paragraph = tester.renderObject<RenderParagraph>(label);
+    expect(paragraph.textDirection, TextDirection.ltr);
+    final ring = tester.getRect(find.byType(CircularProgressIndicator));
+    final text = tester.getRect(label);
+    expect(text.width, lessThanOrEqualTo(ring.width - 2 * 4));
+    expect(text.center.dx, closeTo(ring.center.dx, 0.5));
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [344.0, 320.0]) {
+    testWidgets('כותרת סדר ארוכה לא גולשת ברוחב $width ובהגדלה ×1.3', (
+      tester,
+    ) async {
+      const title = 'מכילתא דרבי שמעון בן יוחאי';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: width,
+                    child: CategoryProgressSection(
+                      title: title,
+                      progress: const CategoryProgress(
+                        learned: 1,
+                        total: 5349,
+                        startedBooks: 1,
+                        bookCount: 1,
+                      ),
+                      expanded: false,
+                      onToggle: () {},
+                      child: const SizedBox(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      // הכותרת מוצגת במלואה (נשברת לשורות), בתוך רוחב השורה.
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(title));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      final section = tester.getRect(find.byType(CategoryProgressSection));
+      final titleRect = tester.getRect(find.text(title));
+      expect(titleRect.left, greaterThanOrEqualTo(section.left));
+      expect(titleRect.right, lessThanOrEqualTo(section.right));
+    });
+  }
 }
