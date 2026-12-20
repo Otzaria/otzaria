@@ -73,6 +73,10 @@ class SearchScopeMenuButton extends StatefulWidget {
 class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
   final GlobalKey _anchorKey = GlobalKey();
   final OverlayPortalController _portal = OverlayPortalController();
+
+  int? _fieldPointer;
+  // בשולחן העבודה הפוקוס עשוי לפתוח את התפריט לפני שהלחיצה מסתיימת.
+  bool _openAtPointerDown = false;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _fieldFocus = FocusNode();
   final GlobalKey<_ScopeMenuPanelState> _panelKey = GlobalKey();
@@ -224,7 +228,34 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     if (_fieldFocus.hasFocus) _fieldFocus.unfocus();
   }
 
-  void _onTextChanged() => setState(() {});
+  void _onTextChanged() {
+    // אחרי סגירה בלחיצה השדה נשאר בפוקוס; הקלדה מציגה שוב את תוצאות הסינון.
+    if (_searchController.text.isNotEmpty &&
+        _fieldFocus.hasFocus &&
+        _library != null &&
+        !_portal.isShowing) {
+      _portal.show();
+    }
+    setState(() {});
+  }
+
+  void _onFieldPointerDown(PointerDownEvent event) {
+    if (_fieldPointer != null || event.buttons != kPrimaryButton) return;
+    _fieldPointer = event.pointer;
+    _openAtPointerDown = _portal.isShowing;
+  }
+
+  void _onFieldPointerEnd(PointerEvent event) {
+    if (event.pointer == _fieldPointer) _fieldPointer = null;
+  }
+
+  void _onFieldTap() {
+    if (_portal.isShowing) {
+      if (_openAtPointerDown && _searchController.text.isEmpty) _portal.hide();
+    } else if (_fieldFocus.hasFocus && _library != null) {
+      _portal.show();
+    }
+  }
 
   Future<void> _saveCurrentScope() async {
     // התפריט נסגר לפני הדיאלוג — לחיצה בדיאלוג נחשבת "מחוץ לתפריט".
@@ -386,44 +417,52 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
 
     return TapRegion(
       groupId: _tapGroup,
+      onTapOutside: (_) => _close(),
       child: Focus(
         canRequestFocus: false,
         onKeyEvent: _handleFieldKey,
-        child: RtlTextField(
-          controller: _searchController,
-          focusNode: _fieldFocus,
-          enabled: enabled,
-          style: const TextStyle(fontSize: 14),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: colorScheme.surfaceContainerHigh,
-            hintText: context.settingsText('חפש ספר או מחבר...'),
-            hintStyle: TextStyle(
-              fontSize: 14,
-              color: colorScheme.onSurfaceVariant,
+        child: Listener(
+          onPointerDown: _onFieldPointerDown,
+          onPointerUp: _onFieldPointerEnd,
+          onPointerCancel: _onFieldPointerEnd,
+          child: RtlTextField(
+            controller: _searchController,
+            focusNode: _fieldFocus,
+            onTap: _onFieldTap,
+            onTapAlwaysCalled: _searchController.text.isEmpty,
+            enabled: enabled,
+            style: const TextStyle(fontSize: 14),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHigh,
+              hintText: context.settingsText('חפש ספר או מחבר...'),
+              hintStyle: TextStyle(
+                fontSize: 14,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              prefixIcon: Icon(
+                FluentIcons.filter_24_regular,
+                size: 20,
+                color: colorScheme.onSurfaceVariant,
+              ),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? OtzariaSearchClearButton(controller: _searchController)
+                  : Icon(
+                      FluentIcons.chevron_down_16_regular,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+              border: OutlineInputBorder(
+                borderRadius: AppTokens.borderRadiusAll,
+                borderSide: BorderSide(color: colorScheme.outlineVariant),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: AppTokens.borderRadiusAll,
+                borderSide: BorderSide(color: colorScheme.outlineVariant),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            prefixIcon: Icon(
-              FluentIcons.filter_24_regular,
-              size: 20,
-              color: colorScheme.onSurfaceVariant,
-            ),
-            suffixIcon: _searchController.text.isNotEmpty
-                ? OtzariaSearchClearButton(controller: _searchController)
-                : Icon(
-                    FluentIcons.chevron_down_16_regular,
-                    size: 16,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            border: OutlineInputBorder(
-              borderRadius: AppTokens.borderRadiusAll,
-              borderSide: BorderSide(color: colorScheme.outlineVariant),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: AppTokens.borderRadiusAll,
-              borderSide: BorderSide(color: colorScheme.outlineVariant),
-            ),
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
           ),
         ),
       ),
@@ -540,7 +579,6 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
       delegate: _MenuLayoutDelegate(anchorRect: anchorRect),
       child: TapRegion(
         groupId: _tapGroup,
-        onTapOutside: (_) => _close(),
         child: Material(
           elevation: AppTokens.elevation2,
           shadowColor: AppShadows.color(colorScheme),
@@ -795,6 +833,10 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     _selection = Set<String>.from(widget.selected);
     _syncBaseFacetSet();
     widget.searchController.addListener(_onQueryChanged);
+    if (_hasActiveSearch) {
+      widget.onRequireTree();
+      unawaited(_fetchAuthors());
+    }
   }
 
   @override
