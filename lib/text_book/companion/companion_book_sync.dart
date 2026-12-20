@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -134,6 +135,8 @@ class CompanionBookSync {
       state.linksByLine,
       primaryLine,
       includeAlternates: triesAlternateBaseLinks(state.book),
+      headingLines: _headingsOf(state.tableOfContents).lines,
+      subHeadingParents: _headingsOf(state.tableOfContents).parents,
     );
     for (final baseLink in baseLinks) {
       final line = await _companionLineForBase(
@@ -180,37 +183,76 @@ class CompanionBookSync {
     return line;
   }
 
+  static final _headingSets =
+      Expando<({Set<int> lines, Map<int, int> parents})>();
+
+  static ({Set<int> lines, Map<int, int> parents}) _headingsOf(
+    List<TocEntry> toc,
+  ) => _headingSets[toc] ??= (
+    lines: {for (final entry in flattenToc(toc)) entry.index},
+    parents: {
+      for (final entry in flattenToc(toc))
+        if (entry.parent case final parent? when parent.parent != null)
+          entry.index: parent.index,
+    },
+  );
+
   /// קישורי הבסיס בדרגה הגבוהה ביותר בשורה הקרובה ביותר.
   /// [linksByLine] ממופה לפי מספרי שורות מבוססי 1.
+  /// החיפוש אחורה נעצר בכותרת ([headingLines]) ואינו נכנס לסימן הקודם:
+  /// משם ממשיכים לסעיפי הקטע שאחריה לפי הסדר, עד הכותרת הבאה (issue #7827).
+  /// בכותרת משנה ([subHeadingParents]: שורת הכותרת ← שורת ההורה, למשל סעיף
+  /// בתוך סימן) ממשיכים אחר כך אחורה, אך לא מעבר לכותרת ההורה.
   @visibleForTesting
   static Iterable<Link> baseLinksNear(
     Map<int, List<Link>> linksByLine,
     int line, {
     required bool includeAlternates,
+    Set<int> headingLines = const {},
+    Map<int, int> subHeadingParents = const {},
   }) sync* {
-    for (var i = line; i >= 0 && i >= line - _maxLookBack; i--) {
-      final links = linksByLine[i + 1];
-      if (links == null) continue;
-      Link? best;
-      for (final link in links) {
-        if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
-        // The declared base relation wins over a citation stored in reverse.
-        if (best == null || link.baseProvenance > best.baseProvenance) {
-          best = link;
+    var floor = line - _maxLookBack;
+    var forwardDone = false;
+    for (var i = line; i >= 0 && i >= floor; i--) {
+      final links = _bestBaseLinks(linksByLine[i + 1], includeAlternates);
+      if (links.isNotEmpty) {
+        yield* links;
+        return;
+      }
+      if (!headingLines.contains(i)) continue;
+      if (!forwardDone) {
+        forwardDone = true;
+        final last = linksByLine.keys.fold(0, max);
+        for (var j = line + 1; j < last && !headingLines.contains(j); j++) {
+          yield* _bestBaseLinks(linksByLine[j + 1], includeAlternates);
         }
       }
-      if (best == null) continue;
-      yield best;
-      if (!includeAlternates) return;
-      for (final link in links) {
-        if (!identical(link, best) &&
-            link.baseProvenance == best.baseProvenance &&
-            LinkTypes.isVirtualSource(link.connectionType)) {
-          yield link;
-        }
-      }
-      return;
+      final parent = subHeadingParents[i];
+      if (parent == null) return;
+      floor = max(floor, parent);
     }
+  }
+
+  static List<Link> _bestBaseLinks(List<Link>? links, bool includeAlternates) {
+    if (links == null) return const [];
+    Link? best;
+    for (final link in links) {
+      if (!LinkTypes.isVirtualSource(link.connectionType)) continue;
+      // The declared base relation wins over a citation stored in reverse.
+      if (best == null || link.baseProvenance > best.baseProvenance) {
+        best = link;
+      }
+    }
+    if (best == null) return const [];
+    return [
+      best,
+      if (includeAlternates)
+        for (final link in links)
+          if (!identical(link, best) &&
+              link.baseProvenance == best.baseProvenance &&
+              LinkTypes.isVirtualSource(link.connectionType))
+            link,
+    ];
   }
 
   /// The companion line with the same heading path as [line], or `null`.
