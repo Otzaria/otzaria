@@ -2361,6 +2361,231 @@ String formatTextWithParentheses(String text) {
   return result.toString();
 }
 
+/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב: חצי הפער של העגולים (5/6).
+/// עגולים הם לרוב מראה מקום, ומרובעים הערה תוכנית, ולכן בידולם עדין.
+const double kSquareBracketFontScale = 11 / 12;
+
+final String _squareSpanOpen =
+    '<span style="font-size: ${kSquareBracketFontScale.toStringAsFixed(4)}em">';
+
+/// תג שמסיים פסקה בתוך השורה: הזיווג אינו עובר אותו.
+final RegExp _squareParagraphTag = RegExp(
+  r'<(?:br|hr|/?(?:address|article|aside|blockquote|caption|dd|details|'
+  r'dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|'
+  r'hgroup|li|main|menu|nav|ol|p|pre|search|section|summary|table|tbody|'
+  r'td|tfoot|th|thead|tr|ul))'
+  r'(?=[\s/>])',
+  caseSensitive: false,
+);
+final RegExp _squareSmallTag = RegExp(
+  r'<(/?)small(?=[\s/>])',
+  caseSensitive: false,
+);
+
+/// סוגר מרובע כישות HTML: `&#91;` · `&#x5B;` · `&lsqb;` · `&lbrack;`, וכנגדם.
+final RegExp _squareEntity = RegExp(
+  r'&(?:#0*(9[13]);|#[xX]0*(5[bBdD]);|(l|r)(?:sqb|brack);)',
+);
+
+final RegExp _squareOpenTagName = RegExp(r'<([a-zA-Z][a-zA-Z0-9]*)(?=[\s/>])');
+
+/// תגים שתוכנם אינו צומתי טקסט רגילים (raw text / RCDATA): תג שיוזרק לתוכם
+/// נעשה טקסט, וסוגר שבהם אינו גלוי.
+const Set<String> _squareRawTextTags = {
+  'script',
+  'style',
+  'textarea',
+  'title',
+  'xmp',
+  'noscript',
+  'noembed',
+  'noframes',
+  'iframe',
+};
+
+/// ציונים מורמים: `RaisedMarkers` מחלץ את תוכנם ומצייר אותו בגודל משלו, ולכן
+/// הקטנה בתוכם או סביבם הייתה מוכפלת או סוטה מן הגליף שבשורה.
+const Set<String> _squareMarkerTags = {'sup', 'sub'};
+final RegExp _squareMarkerClass = RegExp(
+  r'\sclass\s*=\s*["'
+  "'"
+  r'][^"'
+  "'"
+  r']*?(?<![\w-])'
+  r'(?:footnote-marker[\w-]*|raised-sup|book-note-marker|numbered-note-marker'
+  r'|link-anchor-head)'
+  r'(?![\w-])',
+  caseSensitive: false,
+);
+final Map<String, RegExp> _squareSameTag = {};
+
+String? _squareTagName(String text, int start) =>
+    _squareOpenTagName.matchAsPrefix(text, start)?.group(1)?.toLowerCase();
+
+RegExp _squareElementTag(String name) => _squareSameTag[name] ??= RegExp(
+  '<(/?)$name(?=[\\s/>])',
+  caseSensitive: false,
+);
+
+// Returns -1 for ordinary elements and -2 if the raw element has no end.
+int _squareRawElementEnd(String text, String? name, int tagEnd) {
+  if (name == 'plaintext') return text.length;
+  if (!_squareRawTextTags.contains(name)) return -1;
+  for (final match in _squareElementTag(name!).allMatches(text, tagEnd + 1)) {
+    if (match.group(1)!.isEmpty) continue;
+    final end = _htmlTagEnd(text, match.start);
+    return end == -1 ? -2 : end + 1;
+  }
+  return -2;
+}
+
+/// סוף אלמנט שהסוגריים המרובעים אינם נכנסים לתוכו: תג של טקסט גולמי או ציון
+/// מורם. -1 כשהאלמנט אינו כזה; -2 כשהוא כזה ואינו נסגר.
+int _squareOpaqueElementEnd(String text, int start, int tagEnd) {
+  final name = _squareTagName(text, start);
+  if (name == null) return -1;
+  // ב-HTML לוכסן סופי אינו סוגר אלמנט טקסט גולמי.
+  final rawEnd = _squareRawElementEnd(text, name, tagEnd);
+  if (rawEnd != -1) return rawEnd;
+  final opening = text.substring(start, tagEnd + 1);
+  if (!_squareMarkerTags.contains(name) &&
+      !_squareMarkerClass.hasMatch(opening) &&
+      !((name == 'a' || name == 'span') && _hasLinkAnchorClass(opening))) {
+    return -1;
+  }
+  final sameTag = _squareElementTag(name);
+  var depth = 1;
+  for (
+    var i = text.indexOf('<', tagEnd + 1);
+    i != -1;
+    i = text.indexOf('<', i + 1)
+  ) {
+    final end = _htmlTagEnd(text, i);
+    if (end == -1) return -2;
+    final rawEnd = _squareRawElementEnd(text, _squareTagName(text, i), end);
+    if (rawEnd == -2) return -2;
+    if (rawEnd != -1) {
+      i = rawEnd - 1;
+      continue;
+    }
+    final tag = sameTag.matchAsPrefix(text, i);
+    if (tag != null) {
+      if (tag.group(1)!.isNotEmpty) {
+        if (--depth == 0) return end + 1;
+      } else {
+        depth++;
+      }
+    }
+    i = end;
+  }
+  return -2;
+}
+
+/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
+/// [formatTextWithParentheses], על שורה אחת:
+/// 1. הזיווג בתוך פסקה אחת בלבד (`<br>`, `p`, `div`, כותרת וכדומה מפסיקים
+///    אותו). סוגר שאין לו זוג באותה פסקה — אינו מקטין דבר.
+/// 2. מחסנית: מרובעים שבתוך מרובעים הם חלק מן החיצוניים, וההקטנה מסתיימת
+///    בסוגר החיצוני, גם כשיש ביניהם עגולים.
+/// 3. ההקטנה נכנסת רק בתוך צומתי טקסט: תגים קיימים, ערכי מאפיינים, ציוני
+///    מפרש והערות (`link-anchor`, `sup`, `footnote-marker`) ותגי טקסט גולמי
+///    (`style`, `textarea` וכדומה) נשארים כמות שהם, וה-HTML נשאר תקין.
+///    שורה שיש בה `<` שאינו פותח תג שלם — אינה משתנה.
+/// 4. טקסט שבתוך `<small>` (עגולים) אינו מוקטן שוב.
+String formatTextWithSquareBrackets(String text) {
+  if (!text.contains('[') && !text.contains('&')) return text;
+  final runs = <(int, int)>[]; // צומתי טקסט שמחוץ ל-small
+  final ranges = <(int, int)>[];
+  final opens = <int>[];
+  var small = 0;
+  var runStart = -1;
+  void endRun(int at) {
+    if (runStart == -1) return;
+    if (small == 0) runs.add((runStart, at));
+    runStart = -1;
+  }
+
+  var i = 0;
+  while (i < text.length) {
+    final char = text.codeUnitAt(i);
+    if (char == 0x3C) {
+      final tagEnd = _htmlTagEnd(text, i);
+      // `<` שאינו פותח תג שלם (גם `<!--` שלא נסגר): `removeHtmlTags` מוחק ממנו
+      // עד ה-`>` הבא, ותג שיוזרק אחריו יבלע את הטקסט שביניהם. השורה כמות שהיא.
+      if (tagEnd == -1) return text;
+      endRun(i);
+      var next = _squareOpaqueElementEnd(text, i, tagEnd);
+      if (next == -2) return text;
+      if (next == -1) {
+        if (_squareParagraphTag.matchAsPrefix(text, i) != null) {
+          opens.clear();
+        }
+        final tag = _squareSmallTag.matchAsPrefix(text, i);
+        if (tag != null && text.codeUnitAt(tagEnd - 1) != 0x2F) {
+          small = tag.group(1)!.isEmpty ? small + 1 : max(0, small - 1);
+        }
+        next = tagEnd + 1;
+      }
+      i = next;
+      continue;
+    }
+    if (runStart == -1) runStart = i;
+    var length = 1;
+    bool? opening;
+    if (char == 0x5B) {
+      opening = true;
+    } else if (char == 0x5D) {
+      opening = false;
+    } else if (char == 0x26) {
+      final entity = _squareEntity.matchAsPrefix(text, i);
+      if (entity != null) {
+        length = entity.end - i;
+        opening =
+            entity.group(1) == '91' ||
+            (entity.group(2)?.toLowerCase() == '5b') ||
+            entity.group(3) == 'l';
+      }
+    }
+    if (opening == true) {
+      opens.add(i);
+    } else if (opening == false && opens.isNotEmpty) {
+      final start = opens.removeLast();
+      // הזוגות נסגרים לפי סדר הופעתם. זוג חיצוני חדש מחליף את הזוגות שכבר
+      // נסגרו בתוכו, ולכן הטווחים נשארים מסודרים ללא מיון.
+      while (ranges.isNotEmpty && ranges.last.$1 > start) {
+        ranges.removeLast();
+      }
+      ranges.add((start, i + length));
+    }
+    i += length;
+  }
+  endRun(text.length);
+  if (ranges.isEmpty) return text;
+
+  final result = StringBuffer();
+  var written = 0;
+  var first = 0;
+  for (final (start, end) in runs) {
+    while (first < ranges.length && ranges[first].$2 <= start) {
+      first++;
+    }
+    for (var r = first; r < ranges.length && ranges[r].$1 < end; r++) {
+      final from = max(start, ranges[r].$1);
+      final to = min(end, ranges[r].$2);
+      if (from >= to) continue;
+      result
+        ..write(text.substring(written, from))
+        ..write(_squareSpanOpen)
+        ..write(text.substring(from, to))
+        ..write('</span>');
+      written = to;
+    }
+  }
+  if (written == 0) return text;
+  result.write(text.substring(written));
+  return result.toString();
+}
+
 final RegExp _whitespaceRun = RegExp(r'\s+');
 final RegExp _linkAnchorTag = RegExp(
   r'<(/?)(a|span)(?=[\s/>])',
