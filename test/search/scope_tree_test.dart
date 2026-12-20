@@ -317,6 +317,105 @@ void main() {
       final selection = tree.deselectFacet('/תנ״ך', {'/תנ״ך', '/משנה'});
       expect(selection, equals({'/משנה'}));
     });
+
+    test('selectFacets זהה לסימון כל פסק לא מכוסה בנפרד, אב לפני צאצא '
+        '(#6944)', () {
+      final facets = tree.nodesByFacet.keys.toList();
+      const starts = [
+        <String>{},
+        {'/מדרש/הלכה'},
+        {'/תנ״ך', '/מדרש/אגדה'},
+        {'/'},
+      ];
+      for (final start in starts) {
+        for (var mask = 0; mask < 1 << facets.length; mask++) {
+          final picks = [
+            for (var i = 0; i < facets.length; i++)
+              if (mask & (1 << i) != 0) facets[i],
+          ];
+          var expected = Set.of(start);
+          final parentsFirst = [...picks]
+            ..sort((a, b) => a.length.compareTo(b.length));
+          for (final facet in parentsFirst) {
+            if (!tree.isFacetCovered(facet, expected)) {
+              expected = tree.selectFacet(facet, expected);
+            }
+          }
+          expect(
+            tree.selectFacets(picks, Set.of(start)),
+            equals(expected),
+            reason: '$start + $picks',
+          );
+        }
+      }
+    });
+
+    test('deselectFacets מנקה רק את הפסקים ואת צאצאיהם, והשאר נשאר מסומן '
+        '(#6944, Nathaniel-260)', () {
+      // ספרים עם נתיב קטגוריה, כמו באפליקציה: פסק הספר נמצא תחת התיקייה.
+      final tree = ScopeTree.fromLibrary(
+        _lib([
+          _mkCat(
+            'תנ״ך',
+            books: [
+              TextBook(title: 'בראשית', categoryPath: '/תנ״ך'),
+              TextBook(title: 'שמות', categoryPath: '/תנ״ך'),
+            ],
+          ),
+          _mkCat(
+            'מדרש',
+            children: [
+              _mkCat(
+                'הלכה',
+                books: [TextBook(title: 'מכילתא', categoryPath: '/מדרש/הלכה')],
+              ),
+              _mkCat(
+                'אגדה',
+                books: [TextBook(title: 'רבה', categoryPath: '/מדרש/אגדה')],
+              ),
+            ],
+          ),
+        ]),
+      );
+      final facets = tree.nodesByFacet.keys.toList();
+      final book = facets.firstWhere((facet) => facet.startsWith('/תנ״ך/'));
+      final starts = [
+        <String>{},
+        {'/'},
+        {'/תנ״ך'},
+        {book, '/מדרש/הלכה'},
+        {'/תנ״ך', '/מדרש/אגדה'},
+      ];
+      bool under(String facet, String pick) =>
+          facet == pick || facet.startsWith('$pick/');
+      for (final start in starts) {
+        for (var mask = 0; mask < 1 << facets.length; mask++) {
+          final picks = [
+            for (var i = 0; i < facets.length; i++)
+              if (mask & (1 << i) != 0) facets[i],
+          ];
+          final result = tree.deselectFacets(picks, Set.of(start));
+          final reason = '$start - $picks → $result';
+          for (final facet in facets) {
+            expect(
+              tree.isFacetCovered(facet, result),
+              tree.isFacetCovered(facet, start) &&
+                  !picks.any(
+                    (pick) => under(facet, pick) || under(pick, facet),
+                  ),
+              reason: '$reason ($facet)',
+            );
+          }
+          for (final facet in result) {
+            expect(
+              result.any((other) => other != facet && under(facet, other)),
+              isFalse,
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
   });
 
   group('ScopeTree — ספרים וחיפוש', () {

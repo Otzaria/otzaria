@@ -215,23 +215,26 @@ Future<void> main() async {
         expect(textInList('שמות'), findsNothing);
       });
 
-      testWidgets('"נקה הכל" מוצג בתוצאות ומנקה גם היקף ברירת מחדל', (
-        tester,
-      ) async {
-        await pumpMenu(tester, {'/'});
-        await typeQuery(tester, 'בראשית');
+      testWidgets(
+        '"נקה הכל" מוצג בתוצאות ומנקה מהיקף ברירת מחדל רק את התוצאות (#6944)',
+        (tester) async {
+          await pumpMenu(tester, {'/'});
+          await typeQuery(tester, 'בראשית');
 
-        // ברירת המחדל מסמנת את כל התוצאות.
-        expect(checkboxOf(tester, 'בראשית').value, isTrue);
-        expect(find.text('נקה הכל'), findsOneWidget);
+          // ברירת המחדל מסמנת את כל התוצאות.
+          expect(checkboxOf(tester, 'בראשית').value, isTrue);
+          expect(find.text('נקה הכל'), findsOneWidget);
 
-        await tester.tap(find.text('נקה הכל'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+          await tester.tap(find.text('נקה הכל'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
 
-        expect(selection, isEmpty);
-        expect(checkboxOf(tester, 'בראשית').value, isFalse);
-      });
+          expect(selection, isNot(contains('/')));
+          expect(checkboxOf(tester, 'בראשית').value, isFalse);
+          await typeQuery(tester, 'שמות');
+          expect(checkboxOf(tester, 'שמות').value, isTrue);
+        },
+      );
 
       testWidgets('"נקה הכל" לא מוצג כשאין שום בחירה', (tester) async {
         await pumpMenu(tester, <String>{});
@@ -302,6 +305,9 @@ Future<void> main() async {
         await typeQuery(tester, 'תורה');
         final scans = ScopeTree.debugSearchScans;
 
+        // השורה הראשונה היא "בחר הכל" (#6944), ואחריה "תורה".
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
