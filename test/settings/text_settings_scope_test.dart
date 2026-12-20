@@ -21,11 +21,13 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
-const _results = 'גודל טקסט בתוצאות החיפוש';
+// 'כתב' ולא 'טקסט': כאן הכוונה לאותיות, כמו שם הלשונית (Bshlomecha, #7020).
+const _results = 'גודל הכתב בתוצאות החיפוש';
 const _book = 'גודל גופן הספר';
-const _bookOnly = ['גודל גופן מפרשים', 'גופן מפרשים', 'רוחב הטקסט'];
+// 'רוחב העמוד' ו'גופן הספר' (כנגד 'גופן מפרשים'), לפי Bshlomecha ב-#7020.
+const _bookOnly = ['גודל גופן מפרשים', 'גופן מפרשים', 'רוחב העמוד'];
 const _shared = [
-  'גופן טקסט',
+  'גופן הספר',
   'מרווח בין שורות',
   'מצב קריאה בתנ"ך ובתלמוד',
   'תצוגת הטקסט',
@@ -175,6 +177,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_results), findsOneWidget);
     expectShown(_bookOnly, findsNothing);
+  });
+
+  test('פריטי החיפוש בהגדרות נושאים את שמות התוויות בלשונית', () {
+    final titles = TextSettingsTab.searchEntries.map((e) => e.title).toSet();
+    expect(titles, containsAll(['גופן הספר', 'רוחב העמוד']));
+    expect(titles, isNot(contains('גופן טקסט')));
+    expect(titles, isNot(contains('רוחב הטקסט')));
   });
 }
 

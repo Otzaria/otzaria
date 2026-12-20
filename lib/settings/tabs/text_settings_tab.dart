@@ -32,7 +32,7 @@ enum TextSettingsScope {
   /// מסך ההגדרות: כל ההגדרות.
   all,
 
-  /// כרטיסיית ספר: הכל חוץ מגודל הטקסט בתוצאות החיפוש.
+  /// כרטיסיית ספר: הכל חוץ מגודל הכתב בתוצאות החיפוש.
   book,
 
   /// כרטיסיית תוצאות חיפוש: מה שחל על רשימת התוצאות או על התצוגה המקדימה.
@@ -72,14 +72,14 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.font.book_size',
       title: 'גודל גופן הספר',
-      subtitle: 'גודל הטקסט בספרים',
+      subtitle: 'גודל הכתב בספרים',
       tab: SettingsTab.text,
       cardId: 'text.font',
       keywords: ['גודל אות', 'פונט'],
     ),
     SettingsSearchEntry(
       id: 'text.font.book_family',
-      title: 'גופן טקסט',
+      title: 'גופן הספר',
       subtitle: 'בחירת סוג הגופן לספרים',
       tab: SettingsTab.text,
       cardId: 'text.font',
@@ -87,8 +87,8 @@ class TextSettingsTab extends StatelessWidget {
     ),
     SettingsSearchEntry(
       id: 'text.font.search_results_size',
-      title: 'גודל טקסט בתוצאות החיפוש',
-      subtitle: 'גודל הקטעים ברשימת תוצאות החיפוש, בנפרד מגודל הספר',
+      title: 'גודל הכתב בתוצאות החיפוש',
+      subtitle: 'גודל הכתב ברשימת תוצאות החיפוש, בשונה מגודל הכתב בגוף הספר',
       tab: SettingsTab.text,
       cardId: 'text.font',
       keywords: ['גודל אות', 'פונט', 'חיפוש', 'תוצאות'],
@@ -96,7 +96,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.font.commentators_size',
       title: 'גודל גופן מפרשים',
-      subtitle: 'גודל הטקסט במפרשים',
+      subtitle: 'גודל הכתב במפרשים',
       tab: SettingsTab.text,
       cardId: 'text.font',
       keywords: ['פרשנים', 'מפרשים'],
@@ -119,7 +119,7 @@ class TextSettingsTab extends StatelessWidget {
     ),
     SettingsSearchEntry(
       id: 'text.font.text_width',
-      title: 'רוחב הטקסט',
+      title: 'רוחב העמוד',
       subtitle: 'רוחב מקסימלי של עמודת הטקסט',
       tab: SettingsTab.text,
       cardId: 'text.font',
@@ -309,7 +309,7 @@ class TextSettingsTab extends StatelessWidget {
     );
     final fontFamily = _FontDropdown(
       icon: OtzariaIcons.alef_alef_24_filled,
-      label: context.settingsText('גופן טקסט'),
+      label: context.settingsText('גופן הספר'),
       value: state.fontFamily,
       onChanged: (value) {
         if (value != null) {
@@ -336,7 +336,7 @@ class TextSettingsTab extends StatelessWidget {
     final resultsFontSize = _FontSizeSlider(
       applyWhileDragging: isDialog,
       icon: OtzariaIcons.alef_search_24_filled,
-      label: context.settingsText('גודל טקסט בתוצאות החיפוש'),
+      label: context.settingsText('גודל הכתב בתוצאות החיפוש'),
       value: state.searchResultsFontSize.clamp(10, 60),
       min: 10,
       max: 60,
@@ -347,7 +347,7 @@ class TextSettingsTab extends StatelessWidget {
 
     final List<Widget> rows;
     if (scope == TextSettingsScope.searchResults) {
-      // באותו סדר כמו בספר, בלי המפרשים ורוחב הטקסט. גודל התוצאות בשורה של
+      // באותו סדר כמו בספר, בלי המפרשים ורוחב העמוד. גודל התוצאות בשורה של
       // מרווח השורות, כמו במסך ההגדרות, ממש מעל "מצב קריאה" (הערת בעל הפרויקט
       // 4.11).
       rows = [
@@ -356,7 +356,7 @@ class TextSettingsTab extends StatelessWidget {
       ];
     } else {
       rows = [
-        // שורה 1: גודל גופן הספר + גופן טקסט
+        // שורה 1: גודל גופן הספר + גופן הספר
         _pairRow(bookFontSize, fontFamily),
         // שורה 2: גודל גופן מפרשים + גופן מפרשים
         _pairRow(
@@ -817,7 +817,7 @@ class _TextWidthSliderState extends State<_TextWidthSlider> {
       padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
       child: SettingsSliderTile(
         icon: FluentIcons.text_align_distributed_24_regular,
-        title: context.settingsText('רוחב הטקסט'),
+        title: context.settingsText('רוחב העמוד'),
         subtitle: context.settingsText(
           isFull
               ? 'הטקסט ימלא את כל הרוחב הזמין'
