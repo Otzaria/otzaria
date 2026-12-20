@@ -15,6 +15,9 @@ String _seif(String inner, {int ref = 0}) =>
     '<b data-otzaria-tur-seif="true">[<a class="link-anchor-range" '
     'href="otzaria://anchor?ref=13_$ref&range=1">$inner</a>]</b>';
 
+/// הרווח המוסתר שאחרי "סעיף" אינו נשבר בתצוגה, כדי שלא יימתח ביישור.
+const String _gap = '\u00A0';
+
 void main() {
   final theme = ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: Colors.brown),
@@ -56,14 +59,15 @@ void main() {
       expect(letter.fontWeight, FontWeight.bold);
       expect(letter.fontSize, greaterThan(base.fontSize!));
       expect(letter.color?.a, isNot(0));
-      for (final hidden in ['[', 'סעיף ', ']']) {
+      for (final hidden in ['[', 'סעיף$_gap', ']']) {
         final style = _spanStyle(spans, hidden, base)!;
         expect(style.color?.a, 0, reason: hidden);
         expect(style.fontSize, lessThan(1), reason: hidden);
       }
       expect(
         spans.map((span) => span.toPlainText()).join(),
-        'לפני [סעיף א] אחרי',
+        'לפני [סעיף$_gap'
+        'א] אחרי',
       );
     });
   });
@@ -80,13 +84,18 @@ void main() {
       expect(letter.fontSize, greaterThan(around.fontSize!));
       expect(letter.color, theme.colorScheme.primary);
 
-      for (final hidden in ['[', 'סעיף ', ']']) {
+      for (final hidden in ['[', 'סעיף$_gap', ']']) {
         final style = _styleOf(tester, hidden, exact: true)!;
         expect(style.color?.a, 0, reason: hidden);
         expect(style.fontSize, lessThan(1), reason: hidden);
       }
-      // הטקסט של השורה (העתקה, בחירה, חיפוש) כמו שהוא בספר.
-      expect(_plainText(tester), 'לפני [סעיף א] אחרי');
+      // הטקסט של השורה כמו שהוא בספר; רק הרווח המוסתר אינו נשבר (בהעתקה הוא
+      // חוזר לרווח רגיל — tur_seif_justified_gap_test).
+      expect(
+        _plainText(tester),
+        'לפני [סעיף$_gap'
+        'א] אחרי',
+      );
     });
 
     testWidgets('"[סעיפים ט, י]": האותיות והפסיק נראים, המילה והסוגריים לא', (
@@ -99,12 +108,16 @@ void main() {
         expect(style.fontWeight, FontWeight.bold, reason: shown);
         expect(style.color?.a, isNot(0), reason: shown);
       }
-      for (final hidden in ['[', 'סעיפים ', ']']) {
+      for (final hidden in ['[', 'סעיפים$_gap', ']']) {
         final style = _styleOf(tester, hidden, exact: true)!;
         expect(style.color?.a, 0, reason: hidden);
         expect(style.fontSize, lessThan(1), reason: hidden);
       }
-      expect(_plainText(tester), '[סעיפים ט, י] גוף');
+      expect(
+        _plainText(tester),
+        '[סעיפים$_gap'
+        'ט, י] גוף',
+      );
     });
 
     testWidgets('תג בלי קישור (העוגנים כבויים) מוצג באותה צורה', (
@@ -115,8 +128,12 @@ void main() {
         'לפני <b data-otzaria-tur-seif="true">[סעיף ב]</b> אחרי',
       );
       expect(_styleOf(tester, 'ב', exact: true)!.fontWeight, FontWeight.bold);
-      expect(_styleOf(tester, 'סעיף ', exact: true)!.color?.a, 0);
-      expect(_plainText(tester), 'לפני [סעיף ב] אחרי');
+      expect(_styleOf(tester, 'סעיף$_gap', exact: true)!.color?.a, 0);
+      expect(
+        _plainText(tester),
+        'לפני [סעיף$_gap'
+        'ב] אחרי',
+      );
     });
 
     testWidgets('שני מסלולי הרינדור (ספאנים ו-HtmlWidget) זהים', (
