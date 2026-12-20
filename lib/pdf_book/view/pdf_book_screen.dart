@@ -445,6 +445,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// המקור היחיד שמדווח על החלפת עמוד. מאזיני ה-controller מקבלים רק שינוי
   /// מטריצה, ו-pageNumber מתעדכן רק ב-build שאחריו — ולכן הם קוראים ערך ישן.
   final ValueNotifier<int?> _pageNumberNotifier = ValueNotifier<int?>(null);
+  final ValueNotifier<int> _pageEditRequests = ValueNotifier<int>(0);
 
   // Named listeners for proper cleanup
   late final VoidCallback _leftPaneTabControllerListener;
@@ -4233,6 +4234,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _searchHost.dispose();
     _openFilterRequest.dispose();
     _pageNumberNotifier.dispose();
+    _pageEditRequests.dispose();
     _verticalCacheExtent.dispose();
     _handDragPointer.dispose();
     _searchFieldFocusNode.dispose();
@@ -5271,6 +5273,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         nextLocation: _goForwardLocation,
         nextMatch: () => _navigateSearchMatch(forward: true),
         previousMatch: () => _navigateSearchMatch(forward: false),
+        goToPage: () => _pageEditRequests.value++,
       );
 
   void _rememberPdfLocation({bool keepForward = false}) {
@@ -6147,6 +6150,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         controller: widget.tab.pdfViewerController,
         pageNumberNotifier: _pageNumberNotifier,
         onNavigateToPage: _jumpToPage,
+        editRequests: _pageEditRequests,
       ),
     );
   }

@@ -12,6 +12,7 @@ Map<ShortcutActivator, VoidCallback> pdfReadingShortcutBindings({
   required VoidCallback nextLocation,
   required VoidCallback nextMatch,
   required VoidCallback previousMatch,
+  required VoidCallback goToPage,
 }) {
   final actions = {
     ShortcutValidator.zoomInKey: zoomIn,
@@ -22,6 +23,7 @@ Map<ShortcutActivator, VoidCallback> pdfReadingShortcutBindings({
     ShortcutValidator.nextPdfLocationKey: nextLocation,
     ShortcutValidator.findNextKey: nextMatch,
     ShortcutValidator.findPreviousKey: previousMatch,
+    ShortcutValidator.goToPdfPageKey: goToPage,
   };
   return {
     for (final entry in actions.entries)

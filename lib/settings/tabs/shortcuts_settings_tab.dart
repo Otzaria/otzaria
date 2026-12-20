@@ -67,6 +67,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['בית', 'ספרייה', 'שורש', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.go_to_pdf_page',
+      title: 'קיצור לעבור לעמוד (PDF)',
+      subtitle: 'פתיחת שדה הקלדת מספר עמוד',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.goToPdfPageKey,
+      keywords: ['עמוד', 'דף', 'מספר', 'pdf', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.nav.find_ref',
       title: 'קיצור לאיתור',
       subtitle: 'פתיחת מסך איתור מהיר',
@@ -1143,6 +1152,12 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: ShortcutValidator.fitPdfViewKey,
               label: context.settingsText('התאם לרוחב / לעמוד שלם (PDF)'),
               icon: FluentIcons.page_fit_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.goToPdfPageKey,
+              label: context.settingsText('עבור לעמוד (PDF)'),
+              icon: FluentIcons.document_page_number_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
