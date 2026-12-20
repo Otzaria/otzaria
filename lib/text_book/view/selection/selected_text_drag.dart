@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:bidi/bidi.dart' show CharacterType, getCharacterType;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart' show Bidi;
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -90,15 +90,35 @@ const _previewMaxChars = 1000;
 
 /// כיוון הטקסט הנגרר לפי התו החזק הראשון בו, כמו `dir="auto"` בדפדפן: שם
 /// מצויר הגליף הראשון, ושם צריך לעמוד הסמן. [fallback] (כיוון הדף) רק
-/// כשאין בטקסט אות בכלל.
+/// כשאין בטקסט תו בעל כיווניות חזקה.
 @visibleForTesting
 TextDirection selectedTextDragDirection(
   String text, {
   required TextDirection fallback,
 }) {
-  if (Bidi.startsWithRtl(text)) return TextDirection.rtl;
-  if (Bidi.startsWithLtr(text)) return TextDirection.ltr;
+  for (final rune in text.runes) {
+    switch (getCharacterType(rune)) {
+      case CharacterType.rtl || CharacterType.al:
+        return TextDirection.rtl;
+      case CharacterType.ltr:
+        return TextDirection.ltr;
+      default:
+        break;
+    }
+  }
   return fallback;
+}
+
+@visibleForTesting
+String selectedTextDragPreviewText(String text) {
+  final trimmed = text.trim();
+  if (trimmed.length <= _previewMaxChars) return trimmed;
+  var end = 0;
+  for (final cluster in trimmed.characters) {
+    if (end + cluster.length > _previewMaxChars) break;
+    end += cluster.length;
+  }
+  return trimmed.substring(0, end);
 }
 
 /// מצייר את הטקסט הנבחר (עד [selectedTextDragPreviewMaxLines] שורות, "…"
@@ -114,10 +134,7 @@ Future<SelectedTextDragPreview> buildSelectedTextDragPreview({
   required double devicePixelRatio,
   required TextDirection textDirection,
 }) async {
-  var shown = text.trim();
-  if (shown.length > _previewMaxChars) {
-    shown = shown.substring(0, _previewMaxChars);
-  }
+  final shown = selectedTextDragPreviewText(text);
   final painter = TextPainter(
     text: TextSpan(text: shown, style: style),
     maxLines: selectedTextDragPreviewMaxLines,

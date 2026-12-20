@@ -161,6 +161,9 @@ void main() {
     expect(of('drag text', TextDirection.rtl), TextDirection.ltr);
     expect(of('(א) אחרונים', TextDirection.ltr), TextDirection.rtl);
     expect(of('12. Genesis בראשית', TextDirection.rtl), TextDirection.ltr);
+    expect(of('🙂 בראשית', TextDirection.ltr), TextDirection.rtl);
+    expect(of('١٢ English', TextDirection.rtl), TextDirection.ltr);
+    expect(of('🙂 ١٢', TextDirection.rtl), TextDirection.rtl);
     expect(of('12, 13', TextDirection.rtl), TextDirection.rtl);
     expect(of('12, 13', TextDirection.ltr), TextDirection.ltr);
   });

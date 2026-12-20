@@ -21,6 +21,13 @@ void main() {
     textDirection: textDirection,
   );
 
+  test('the length cap keeps surrogate pairs and grapheme clusters whole', () {
+    final prefix = 'א' * 999;
+    expect(selectedTextDragPreviewText('$prefix🙂ב'), prefix);
+    expect(selectedTextDragPreviewText('$prefixבּג'), prefix);
+    expect(selectedTextDragPreviewText('$prefixבג'), '$prefixב');
+  });
+
   test('the preview shows the selected lines, up to the line cap', () async {
     final one = await build('שורה אחת');
     final three = await build('ראשונה\nשנייה\nשלישית');
