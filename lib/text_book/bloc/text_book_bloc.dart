@@ -1611,6 +1611,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         showPageShapeView: event.show,
         selectedIndex: currentState.selectedIndex,
         showLeftPane: event.show ? false : currentState.showLeftPane,
+        // בחירה מהתצוגה הקודמת אינה קיימת בתצוגה החדשה.
+        clearSelectedText: currentState.showPageShapeView != event.show,
       );
       emit(updatedState);
       _loadLinksInBackground(

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/book_common/highlights/reader_highlights.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
@@ -248,15 +249,24 @@ Map<String, dynamic>? _clickedHighlightPluginPayload({
 }) {
   if (root == null) return null;
   final book = state.book;
+  final bookUid = PluginBookIdentity.uidOf(book);
+  // הדגשת תוסף ששכבה (המרקר) מציירת במקומה אינה ניתנת ללחיצה.
+  final highlights = ReaderHighlights.pluginHighlights((
+    bookTitle: book.title,
+    bookUid: bookUid,
+    bookVersion: book.versionTitle,
+  ), paragraphIndex);
+  if (highlights.isEmpty) return null;
   final clicked = resolveClickedHighlights(
     root: root,
     globalPosition: tapPosition,
     bookId: book.title,
-    bookUid: PluginBookIdentity.uidOf(book),
+    bookUid: bookUid,
     sectionIndex: paragraphIndex,
     rawText: rawText,
     settings: settings,
     lineRange: lineRange,
+    highlights: highlights,
   );
   if (clicked.isEmpty) return null;
   return buildClickedHighlightsPayload(

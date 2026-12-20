@@ -14,6 +14,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../repository/daf_source_coverage.dart';
+import '../repository/daf_source_lines.dart';
 import '../repository/daf_selection_sources.dart';
 import '../utils/fixed_page_source_index.dart';
 
@@ -196,6 +197,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       <(SeforimRepository?, String, String), Future<BookProtection>>{};
   int _protectionRequest = 0;
   DafHighlightBinding? _highlights;
+  late final _sourceLines = DafSourceLines(_loadSourceLine);
 
   @override
   void initState() {
@@ -218,6 +220,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         currentSelection: () => _commands.selection,
         verifiedSources: () async =>
             await _commands.verifiedSources?.call() ?? const [],
+        sourceLines: _sourceLines,
       );
       _commands.attachSelectionPrint(_printSelection);
       _commands.flushSelection = () async {
@@ -235,6 +238,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         bloc: tab.bloc,
         notes: context.read<PersonalNotesBloc?>(),
         loadPageLinks: _commentaries?.page,
+        sourceLines: _sourceLines,
       );
       highlights.controller
         ..onNoteTap = _openNote
@@ -257,6 +261,18 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _highlights?.palette = DafHighlightPalette.of(
       Theme.of(context).colorScheme,
     );
+  }
+
+  /// שורת מפרש מהספרייה, אחרי אימות המקור מול מניפסט העמוד.
+  Future<String?> _loadSourceLine(DafCoveredSource source, int line) async {
+    final held = _held;
+    final repository = SqliteDataProvider.instance.repository;
+    if (held == null || repository == null) return null;
+    final policy = DafOutputPolicy(held.coverage);
+    await policy.verifySource(source);
+    final row = await repository.getLineByIndex(source.bookId, line);
+    policy.assertCurrentLibrary();
+    return row?.content;
   }
 
   void _openNote(int line) {
@@ -513,6 +529,15 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
       );
     }
     _commands.pageLines = currentLines;
+    final held = _held;
+    if (held != null) {
+      _highlights?.pageSources = dafPageSourceLines([
+        for (final ref in refs)
+          ...held.coverage.sourcesOf(
+            DafSourceCoverage.pageKey(ref.tract, ref.stem),
+          ),
+      ], widget.book);
+    }
     if (listEquals(_pageLines, ordered) && _visibleTitle == title) return;
     _visibleTitle = title;
     _pageLines = ordered;
@@ -1254,6 +1279,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
     _actions?.dispose();
     _commands.dispose();
     _highlights?.dispose();
+    _sourceLines.dispose();
     _navigator.dispose();
     _disposed = true;
     _held?.release();

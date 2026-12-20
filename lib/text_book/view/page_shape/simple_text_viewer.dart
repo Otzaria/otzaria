@@ -4,6 +4,8 @@ import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
+import 'package:otzaria/marker/view/marker_navigation.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
@@ -1386,7 +1388,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (!mounted ||
         highlight == null ||
         tab is! TextBookTab ||
-        highlight.bookId != tab.book.title) {
+        highlight.bookId != tab.book.title ||
+        revealTargetsOtherBook(highlight, tab.book)) {
       return;
     }
     final lines = _lines;
@@ -2422,6 +2425,22 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     final entries = <AppContextMenuEntry>[];
     final sourceText = source.text;
+    final ReaderSelectionAnchor selectionAnchor = (
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      startColumn: source.column,
+      pointerColumn: SourceSelection.resolvePointerColumn(
+        _sourceSelection,
+        capturedText,
+        _selectionPointerColumn,
+        lineStart: _selectionLineStart,
+        pointerLineIndex: _selectionPointerLineIndex,
+      ),
+    );
+    RenderSettings selectionSettings() => _selectionRenderSettings(
+      state: state,
+      settingsState: menuContext.read<SettingsBloc>().state,
+    );
 
     // נקבע עכשיו, כמו בהעתקה: עד הלחיצה הבחירה כבר עשויה להתאפס. שורות מקור
     // באותה פסקה ממוזגת מופרדות ברווח, ולכן הספירה לפי הטקסט לבדו חסרה.
@@ -2479,10 +2498,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               lineStart: _selectionLineStart,
               lineEnd: _selectionLineEnd,
               startColumn: source.column,
-              settings: _selectionRenderSettings(
-                state: state,
-                settingsState: menuContext.read<SettingsBloc>().state,
-              ),
+              settings: selectionSettings(),
             ),
             protection: state.protection,
             onCopy: () => _copyFormattedText(capturedText),
@@ -2496,6 +2512,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 : null,
           ),
           copyAsEntry: _copyAsEntry(state, capturedText),
+          markerEntries: buildMarkerMenuEntries(
+            context: context,
+            root: context.findRenderObject(),
+            state: state,
+            lines: widget.content,
+            paragraphIndex: index,
+            selectedText: menuSelection.hasText ? sourceText : null,
+            anchor: selectionAnchor,
+            settings: selectionSettings,
+            tapPosition: tapPosition,
+            lineRange: lineRange,
+            openNotes: _openNotesTab,
+          ),
           searchLabel: readerSearchInBookLabel(menuSelection),
           searchIcon: OtzariaIcons.book_search_24_regular,
           // Without a selection the search opens empty, as in the combined
@@ -2560,22 +2589,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             paragraphIndex: index,
             hasSelection: sourceText?.trim().isNotEmpty == true,
             selectedText: sourceText,
-            anchor: (
-              lineStart: _selectionLineStart,
-              lineEnd: _selectionLineEnd,
-              startColumn: source.column,
-              pointerColumn: SourceSelection.resolvePointerColumn(
-                _sourceSelection,
-                capturedText,
-                _selectionPointerColumn,
-                lineStart: _selectionLineStart,
-                pointerLineIndex: _selectionPointerLineIndex,
-              ),
-            ),
-            settings: () => _selectionRenderSettings(
-              state: state,
-              settingsState: menuContext.read<SettingsBloc>().state,
-            ),
+            anchor: selectionAnchor,
+            settings: selectionSettings,
             tapPosition: tapPosition,
             menuContext: menuContext,
             selectionContext: 'reader-page-shape-selection',
@@ -2616,6 +2631,24 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         ),
       );
       entries.add(_copyAsEntry(state, capturedText));
+      if (widget.reportBook case final commentary?) {
+        entries.addAll(
+          buildCommentaryMarkerEntries(
+            context: context,
+            root: context.findRenderObject(),
+            book: commentary,
+            ref: widget.labelForIndex?.call(index),
+            protection: () => _textProtection(state),
+            lines: widget.content,
+            paragraphIndex: index,
+            selectedText: menuSelection.hasText ? sourceText : null,
+            anchor: selectionAnchor,
+            settings: selectionSettings,
+            tapPosition: tapPosition,
+            lineRange: lineRange,
+          ),
+        );
+      }
     }
 
     if (commentatorItems.isNotEmpty) {
@@ -3069,6 +3102,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       lineNumber: lineIndex + 1,
       visibleLineIndices: state.visibleIndices,
     );
+    _openNotesTab();
+  }
+
+  /// פותח את לשונית ההערות בחלונית הצד.
+  void _openNotesTab() {
     if (widget.onOpenSidebarTab != null) {
       widget.onOpenSidebarTab!(kNotesTabIndex);
     } else {
@@ -4277,17 +4315,29 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final lineIndex = spec.lineIndex;
     final main = widget.isMainText;
     final hasOwnAnchors = widget.anchorLinksByLine != null;
+    // בטור מפרש מצוירות רק שכבות ההדגשה (המרקר) של ספר המפרש עצמו.
+    final highlightBook = main
+        ? state.book
+        : (widget.isBookNotesColumn ? null : widget.reportBook);
     return SmartTextWidget(
       text: spec.html,
-      highlightBookId: main ? state.book.title : null,
-      highlightBookUid: main ? PluginBookIdentity.uidOf(state.book) : null,
-      highlightBookDbId: main ? state.book.id : null,
-      highlightBookType: main ? PluginBookIdentity.typeOf(state.book) : null,
-      highlightBookSource: main
-          ? PluginBookIdentity.sourceOf(state.book)
-          : null,
-      highlightSectionIndex: main ? lineIndex : null,
-      highlightSourceText: main ? spec.sourceText : null,
+      highlightBookId: highlightBook?.title,
+      // מפרש בלי book_id מזוהה לפי הכותרת, כמו בסימון שלו.
+      highlightBookUid:
+          highlightBook == null || (!main && highlightBook.id == null)
+          ? null
+          : PluginBookIdentity.uidOf(highlightBook),
+      highlightBookVersion: highlightBook?.versionTitle,
+      highlightLayersOnly: !main,
+      highlightBookDbId: highlightBook?.id,
+      highlightBookType: highlightBook == null
+          ? null
+          : PluginBookIdentity.typeOf(highlightBook),
+      highlightBookSource: highlightBook == null
+          ? null
+          : PluginBookIdentity.sourceOf(highlightBook),
+      highlightSectionIndex: highlightBook == null ? null : lineIndex,
+      highlightSourceText: highlightBook == null ? null : spec.sourceText,
       widgetKey: ValueKey('html_simple_text_$lineIndex'),
       settings: spec.settings,
       onOpenBook: widget.openBookCallback,

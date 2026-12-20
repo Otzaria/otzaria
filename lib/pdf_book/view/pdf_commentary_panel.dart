@@ -85,6 +85,9 @@ import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/printing/commentary_print_builder.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
+import 'package:otzaria/marker/view/pdf/marker_pdf.dart';
+import 'package:otzaria/marker/view/reader/marker_commentary_menu.dart';
+import 'package:otzaria/marker/view/reader/marker_notes_section.dart';
 
 import 'dart:async';
 
@@ -1220,8 +1223,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     BuildContext menuCtx,
     Link link, {
     LinkTargetReportContext? reportContext,
+    Offset? tapPosition,
   }) {
-    return ContextMenuUtils.buildCommentaryContextMenu(
+    final menu = ContextMenuUtils.buildCommentaryContextMenu(
       context: menuCtx,
       link: link,
       linkReportContext: reportContext,
@@ -1234,7 +1238,23 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       onCopySelected: () => _copySelection(menuCtx, link),
       onCopySelectedWithoutNikud: () =>
           _copySelection(menuCtx, link, removeNikud: true),
-    )..addAll(_pluginEntries(menuCtx, link));
+    );
+    // בחירה שחוצה כמה מפרשים אינה מסומנת, כמו במפרשים של ספר טקסט.
+    final marker = tapPosition == null
+        ? const <AppContextMenuEntry>[]
+        : buildCommentaryLinkMarkerEntries(
+            context: menuCtx,
+            link: link,
+            selectedText: _restoreLineBreaks(_currentSelectedText),
+            selectedLink: _lastSelectedLink,
+            itemKeys: _itemKeys,
+            linkKey: _getLinkKey,
+            displayProfile: widget.displayProfile,
+            fontSize: widget.fontSize,
+            tapPosition: tapPosition,
+          );
+    return withMarkerEntries(menu, marker)
+      ..addAll(_pluginEntries(menuCtx, link));
   }
 
   /// פריטי התוספים בהקשרי המפרש, על הספר הנקרא — ה-PDF בעמוד הנוכחי. עם
@@ -2072,11 +2092,12 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
             settingsState: settingsState,
             fontSize: widget.fontSize,
             openBookCallback: widget.openBookCallback,
-            buildContextMenu: (context, link) =>
+            buildContextMenu: (context, link, tapPosition) =>
                 _buildCommentaryContextMenuEntries(
                   context,
                   link,
                   reportContext: reportContextForLink(link),
+                  tapPosition: tapPosition,
                 ),
             getSavedSelectedText: () => _currentSelectedText,
             searchQuery: _searchQuery,
@@ -2172,6 +2193,18 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       visiblePdfPages: widget.visiblePdfPages ?? [widget.tab.pageNumber],
       onReanchorNote: widget.onReanchorNote,
       visibleLineIndices: _getVisibleLineIndicesForCurrentPage(),
+      header: MarkerNotesSection(
+        book: widget.tab.book,
+        pdf: true,
+        pdfController: () =>
+            MarkerPdfController.of(widget.tab.pdfViewerController),
+        onNavigate: (page) {
+          final controller = widget.tab.pdfViewerController;
+          if (!controller.isReady) return;
+          widget.tab.rememberLocationForJump();
+          controller.goToPage(pageNumber: page);
+        },
+      ),
       onNavigateToLine: (lineNumber, {note}) {
         final anchor = note?.pdfAnchor;
         if (anchor != null) {
@@ -2527,7 +2560,8 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
   final SettingsState settingsState;
   final double fontSize;
   final Function(OpenedTab) openBookCallback;
-  final List<AppContextMenuEntry> Function(BuildContext, Link) buildContextMenu;
+  final List<AppContextMenuEntry> Function(BuildContext, Link, Offset)
+  buildContextMenu;
   final String? Function() getSavedSelectedText;
   final String searchQuery;
   final Function(Link, int)? onSearchResultsCountUpdate;
@@ -2640,7 +2674,8 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
                     ) ??
                     true; // לא הוכרע — סלחני
               },
-              menuBuilder: (menuCtx, _) => buildContextMenu(menuCtx, link),
+              menuBuilder: (menuCtx, tapPosition) =>
+                  buildContextMenu(menuCtx, link, tapPosition),
               child: CommentaryContent(
                 key: ValueKey(commentaryLinkKey(link)),
                 link: link,

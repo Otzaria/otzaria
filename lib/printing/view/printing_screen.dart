@@ -1484,9 +1484,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
           });
         case PrintBlockKind.heading:
         case PrintBlockKind.text:
+          final accent = block.accent;
           result.add({
             'kind': 'text',
             'text': stripHtml(_applyTextTransforms(block.text)),
+            if (accent != null) ...{
+              'accent': '${accent.argb}',
+              'accentStyle': accent.style.name,
+            },
           });
       }
     }
@@ -1650,6 +1655,22 @@ class _PrintingScreenState extends State<PrintingScreen> {
                     ];
                   }
 
+                  final accent = int.tryParse(b['accent'] ?? '');
+                  if (accent != null) {
+                    return [
+                      _accentBlock(
+                        text,
+                        argb: accent,
+                        style:
+                            PrintAccentStyle.values
+                                .asNameMap()[b['accentStyle']] ??
+                            PrintAccentStyle.body,
+                        fonts: shapedFonts,
+                        fontSize: fontSize,
+                      ),
+                    ];
+                  }
+
                   final effectiveFontSize = switch (kind) {
                     'commentary' || 'note' => max(10.0, fontSize * 0.9),
                     _ => fontSize,
@@ -1700,6 +1721,44 @@ class _PrintingScreenState extends State<PrintingScreen> {
   }
 
   bool _isLayoutCancelled() => _preview.isStopped;
+
+  /// בלוק בצבע של תוכן המשתמש: פס בצבע בצד, ובסגנון [PrintAccentStyle.filled]
+  /// גם רקע בגוון בהיר שלו. בלוקים רצופים מתחברים לפס אחד.
+  static pw.Widget _accentBlock(
+    String text, {
+    required int argb,
+    required PrintAccentStyle style,
+    required List<PdfShapedFont> fonts,
+    required double fontSize,
+  }) {
+    final color = PdfColor.fromInt(argb);
+    PdfColor mix(double toWhite) => PdfColor(
+      color.red + (1 - color.red) * toWhite,
+      color.green + (1 - color.green) * toWhite,
+      color.blue + (1 - color.blue) * toWhite,
+    );
+    final bar = PdfColor(color.red * 0.7, color.green * 0.7, color.blue * 0.7);
+    final filled = style == PrintAccentStyle.filled;
+    final detail = style == PrintAccentStyle.detail;
+    return pw.Container(
+      margin: pw.EdgeInsets.only(top: filled ? 8 : 0, left: 8),
+      padding: pw.EdgeInsets.fromLTRB(8, filled ? 6 : 2, 10, filled ? 6 : 3),
+      decoration: pw.BoxDecoration(
+        color: filled ? mix(0.45) : null,
+        border: pw.Border(right: pw.BorderSide(color: bar, width: 3)),
+      ),
+      child: ShapedText(
+        text,
+        fonts: fonts,
+        fontSize: detail
+            ? max(9.0, fontSize * 0.8)
+            : fontSize * (filled ? 1.0 : 0.92),
+        color: detail ? PdfColors.grey700 : PdfColors.black,
+        align: detail ? ShapedTextAlign.start : ShapedTextAlign.justify,
+        heightFactor: 1.35,
+      ),
+    );
+  }
 
   Future<List<Link>> _loadLinksForPrintRange(
     int selectedStart,
@@ -1911,14 +1970,11 @@ class _PrintingScreenState extends State<PrintingScreen> {
               case PrintBlockKind.heading:
               case PrintBlockKind.text:
               case PrintBlockKind.commentary:
-                return PrintBlock(
-                  kind: block.kind,
+                return block.copyWith(
                   text: _applyTextTransforms(
                     block.text,
                     commentary: block.kind == PrintBlockKind.commentary,
                   ),
-                  headingLevel: block.headingLevel,
-                  footnotes: block.footnotes,
                 );
               case PrintBlockKind.commentaryTitle:
               case PrintBlockKind.commentaryGroupTitle:
@@ -2214,14 +2270,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
     final notes = bookNotesForExport(block.text);
     if (notes.isEmpty) return block;
-    return PrintBlock(
-      kind: block.kind,
-      text: block.text,
-      headingLevel: block.headingLevel,
-      footnotes: block.footnotes,
-      sourceLink: block.sourceLink,
-      bookNotes: notes,
-    );
+    return block.copyWith(bookNotes: notes);
   }
 
   static Future<Uint8List> _renderWordDocument(

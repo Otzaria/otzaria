@@ -186,6 +186,7 @@ class WordExportService {
                 1,
             registry: footnotes,
             linkId: linkId,
+            accent: block.accent,
           );
         }
         return _paragraphXml(
@@ -197,6 +198,7 @@ class WordExportService {
           paragraphLines: block.paragraphLines,
           registry: footnotes,
           linkId: linkId,
+          accent: block.accent,
         );
       case PrintBlockKind.commentaryTitle:
         return _paragraphXml(text, 'CommentaryHeading', basePt, linkId: linkId);
@@ -222,6 +224,7 @@ class WordExportService {
     int sourceOffset = 0,
     List<_WordFootnote>? registry,
     String? linkId,
+    PrintAccent? accent,
   }) {
     if (text.isEmpty) {
       return '''
@@ -238,7 +241,7 @@ class WordExportService {
 <w:p>
   <w:pPr>
     <w:pStyle w:val="$styleId"/>
-    ${_paragraphPropertiesXml(styleId)}
+    ${_accentXml(accent)}${_paragraphPropertiesXml(styleId)}
   </w:pPr>''');
 
     if (linkId != null) {
@@ -430,6 +433,24 @@ class WordExportService {
         : '<w:footnoteReference w:customMarkFollows="1" w:id="${run.footnoteId}"/>';
     return '<w:r><w:rPr>$props</w:rPr>$footnoteRef'
         '<w:t xml:space="preserve">${_escapeXml(run.text)}</w:t></w:r>';
+  }
+
+  /// פס בצבע בצד ימין של הפסקה, ובסגנון [PrintAccentStyle.filled] גם רקע
+  /// בגוון שלו. גבולות הפסקה אינם מתהפכים ב-bidi, בשונה מ-jc.
+  static String _accentXml(PrintAccent? accent) {
+    if (accent == null) return '';
+    String hex(int value) =>
+        value.toRadixString(16).padLeft(2, '0').toUpperCase();
+    final argb = accent.argb;
+    final channels = [(argb >> 16) & 0xff, (argb >> 8) & 0xff, argb & 0xff];
+    String mixed(double toWhite) =>
+        channels.map((c) => hex((c + (255 - c) * toWhite).round())).join();
+    final bar = channels.map((c) => hex((c * 0.7).round())).join();
+    final shading = accent.style == PrintAccentStyle.filled
+        ? '<w:shd w:val="clear" w:color="auto" w:fill="${mixed(0.45)}"/>'
+        : '';
+    return '<w:pBdr><w:right w:val="single" w:sz="18" w:space="6" '
+        'w:color="$bar"/></w:pBdr>$shading';
   }
 
   static String _paragraphPropertiesXml(String styleId) {

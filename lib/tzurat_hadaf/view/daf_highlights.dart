@@ -6,9 +6,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show StateStreamable;
+import 'package:otzaria/book_common/highlights/reader_highlights.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
@@ -27,6 +31,7 @@ import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/tzurat_hadaf/repository/daf_source_coverage.dart';
+import 'package:otzaria/tzurat_hadaf/repository/daf_source_lines.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart'
     show parseCssColor;
@@ -44,9 +49,13 @@ class DafHighlightPalette extends Equatable {
       mark = AppSurfaces.permanentMark(cs),
       line = AppSurfaces.highlightedLineBackground(cs),
       related = AppSurfaces.selectedReaderLine(cs),
-      note = cs.primary;
+      note = cs.primary,
+      brightness = cs.brightness;
 
   final Color searchHit, searchCurrent, mark, line, related, note;
+
+  /// לצבעי שכבות ההדגשה (המרקר), שנבחרים לפי ערכת הנושא.
+  final Brightness brightness;
 
   @override
   List<Object?> get props => [
@@ -56,6 +65,7 @@ class DafHighlightPalette extends Equatable {
     line,
     related,
     note,
+    brightness,
   ];
 }
 
@@ -194,6 +204,7 @@ class DafHighlightSpec extends Equatable {
     this.search = const [],
     this.overlays = const [],
     this.lines = const {},
+    this.sourceRows = const {},
   });
 
   final String bookTitle;
@@ -211,6 +222,9 @@ class DafHighlightSpec extends Equatable {
   /// השורות השמורות של הספר שבעמוד, למיקום ריצות בלי firstWord בעמוד בלי כתובות.
   final Map<int, String> lines;
 
+  /// כמו [lines], לשורות מפרשים שיש עליהן סימון, לפי כותרת ושורה.
+  final Map<(String, int), String> sourceRows;
+
   bool get isEmpty => marks.isEmpty && search.isEmpty && overlays.isEmpty;
 
   @override
@@ -221,6 +235,7 @@ class DafHighlightSpec extends Equatable {
     search,
     overlays,
     lines,
+    sourceRows,
   ];
 }
 
@@ -732,6 +747,7 @@ DafSourceMark? _pluginMark(
   int line,
   String raw, {
   required bool revealed,
+  String? title,
 }) {
   final range = highlight.range;
   final graphemes = utils.stripHtmlIfNeeded(raw).characters.toList();
@@ -764,11 +780,47 @@ DafSourceMark? _pluginMark(
   }
   return DafSourceMark(
     line: line,
+    title: title,
     wordStart: span.$1,
     wordEnd: span.$2,
     color: color,
     style: kind,
   );
+}
+
+/// שורה של ספר אחר שבעמוד (מפרש), לפי זהותו במסד הספרייה.
+typedef DafPageSourceLine = ({DafCoveredSource source, int line});
+
+/// המפרש כספר, באותה זהות שחלונית המפרשים של הקורא נותנת לו (id וכותרת).
+TextBook dafSourceBook(DafCoveredSource source) =>
+    TextBook(id: source.bookId, title: source.title);
+
+/// מפרש בעמוד כיעד לשכבות ההדגשה, כמו שורת מפרש בחלונית של הקורא.
+ReaderHighlightTarget dafSourceTarget(DafCoveredSource source) => (
+  bookTitle: source.title,
+  bookUid: BookIdentity.keyOf(dafSourceBook(source)),
+  bookVersion: null,
+);
+
+/// שורות המפרשים שבעמודים, בלי [book]. כותרת של יותר מספר אחד נשמטת: העמוד
+/// מאתר ריצות לפי כותרת, וסימון של ספר אחד היה נצבע גם בשני.
+List<DafPageSourceLine> dafPageSourceLines(
+  Iterable<DafCoveredSource> sources,
+  TextBook book,
+) {
+  final books = <String, Set<int>>{};
+  for (final source in sources) {
+    (books[source.title] ??= {}).add(source.bookId);
+  }
+  final seen = <(int, int)>{};
+  return [
+    for (final source in sources)
+      if (source.title != book.title &&
+          books[source.title]!.length == 1 &&
+          source.lastLine - source.firstLine < _maxLinkedLines)
+        for (var line = source.firstLine; line <= source.lastLine; line++)
+          if (seen.add((source.bookId, line))) (source: source, line: line),
+  ];
 }
 
 /// בונה את מפרט ההדגשות ממצב הספר. [pageLines] — שורות הספר שבעמודים הגלויים;
@@ -783,6 +835,9 @@ DafHighlightSpec dafHighlightSpecFor({
   String? revealedHighlightId,
   List<DafTextSource> focus = const [],
   List<Link> pageLinks = const [],
+  List<DafPageSourceLine> sourceLines = const [],
+  List<PluginHighlight> Function(DafPageSourceLine line)? sourceHighlightsAt,
+  String? Function(DafPageSourceLine line)? sourceText,
 }) {
   final title = state.book.title;
   final content = state.content;
@@ -941,6 +996,25 @@ DafHighlightSpec dafHighlightSpecFor({
       }
     }
   }
+  final sourceRows = <(String, int), String>{};
+  for (final entry in sourceLines) {
+    final highlights = sourceHighlightsAt?.call(entry) ?? const [];
+    if (highlights.isEmpty) continue;
+    final text = sourceText?.call(entry);
+    if (text == null || text.isEmpty) continue;
+    final source = entry.source.title;
+    sourceRows[(source, entry.line)] = text;
+    for (final highlight in highlights) {
+      final mark = _pluginMark(
+        highlight,
+        entry.line,
+        text,
+        revealed: highlight.highlightId == revealedHighlightId,
+        title: source,
+      );
+      if (mark != null) overlays.add(mark);
+    }
+  }
   return DafHighlightSpec(
     bookTitle: title,
     palette: palette,
@@ -951,6 +1025,7 @@ DafHighlightSpec dafHighlightSpecFor({
       for (final line in pageLines)
         if (raw(line).isNotEmpty) line: raw(line),
     },
+    sourceRows: sourceRows,
   );
 }
 
@@ -1006,8 +1081,9 @@ class DafHighlightController extends ChangeNotifier {
             page,
             index,
             runs,
-            stored: (title, line) =>
-                title == spec.bookTitle ? spec.lines[line] : null,
+            stored: (title, line) => title == spec.bookTitle
+                ? spec.lines[line]
+                : spec.sourceRows[(title, line)],
           );
     if (!_reportedUnaddressed &&
         (fallback ?? DafCoverageFallback(page, index, const [])).unaddressed(
@@ -1078,16 +1154,25 @@ class DafHighlightController extends ChangeNotifier {
   }
 }
 
+/// הספר הראשי של העמוד כיעד לשכבות ההדגשה; המפרשים לפי [dafSourceTarget].
+ReaderHighlightTarget dafHighlightTarget(TextBookLoaded state) => (
+  bookTitle: state.book.title,
+  bookUid: PluginBookIdentity.uidOf(state.book),
+  bookVersion: state.book.versionTitle,
+);
+
 /// מחבר את מקורות ההדגשה של לשונית ספר ל-[DafHighlightController]: מצב הספר,
-/// ההערות האישיות, הדגשות התוספים, השורות שבעמוד והקטע שנלחץ.
+/// ההערות האישיות, הדגשות התוספים ושכבות ההדגשה, השורות שבעמוד והקטע שנלחץ.
 class DafHighlightBinding {
   DafHighlightBinding({
     required this.bloc,
     this.notes,
     this.loadPageLinks,
+    this.sourceLines,
   }) {
-    _blocSub = bloc.stream.listen((_) => _refresh());
+    _blocSub = bloc.stream.listen(_blocChanged);
     _notesSub = notes?.stream.listen((_) => _refresh());
+    sourceLines?.addListener(_refresh);
     PluginHighlightRegistry.instance.addListener(_refresh);
     PluginHighlightRevealService.instance.addListener(_refresh);
     utils.highlightPatternRevision.addListener(_patternChanged);
@@ -1103,11 +1188,18 @@ class DafHighlightBinding {
   final StateStreamable<TextBookState> bloc;
   final PersonalNotesBloc? notes;
   final Future<List<Link>> Function(List<int> lines)? loadPageLinks;
+
+  /// שורות המפרשים שבעמוד, לסימוני המרקר שעליהם; בלעדיהן רק הספר הראשי נצבע.
+  final DafSourceLines? sourceLines;
   final controller = DafHighlightController();
   final _notesIndex = PersonalNotesLineIndex();
   StreamSubscription<Object?>? _blocSub, _notesSub;
   DafHighlightPalette? _palette;
   List<int> _lines = const [];
+  List<Listenable> _layerListenables = const [];
+  List<Listenable> _sourceListenables = const [];
+  List<DafPageSourceLine> _sources = const [];
+  ReaderHighlightTarget? _layerTarget;
   List<DafTextSource> _focus = const [];
   List<Link> _links = const [];
   String? _linksKey;
@@ -1135,8 +1227,66 @@ class DafHighlightBinding {
 
   set pageLines(List<int> lines) {
     _lines = lines;
+    _listenLayers();
     _loadLinks();
     _refresh();
+  }
+
+  /// נרשמים מחדש רק כשהספר או המהדורה מתחלפים, לא בכל שינוי מצב.
+  void _blocChanged(TextBookState state) {
+    final target = state is TextBookLoaded ? dafHighlightTarget(state) : null;
+    if (target != _layerTarget) _listenLayers();
+    _refresh();
+  }
+
+  /// שכבות ההדגשה (המרקר) מודיעות רק על קטע שהשתנה; מאזינים לשורות העמוד.
+  void _listenLayers() {
+    for (final listenable in _layerListenables) {
+      listenable.removeListener(_refresh);
+    }
+    final state = bloc.state;
+    final target = state is TextBookLoaded ? dafHighlightTarget(state) : null;
+    _layerTarget = target;
+    _layerListenables = target == null
+        ? const []
+        : [
+            for (final line in _lines)
+              ReaderHighlights.sectionListenable(target, line, plugins: false),
+          ];
+    for (final listenable in _layerListenables) {
+      listenable.addListener(_refresh);
+    }
+  }
+
+  /// שורות המפרשים שבעמודים; מאזינים לשכבות רק בשורות האלה.
+  set pageSources(List<DafPageSourceLine> lines) {
+    if (_disposed || listEquals(lines, _sources)) return;
+    _sources = lines;
+    sourceLines?.retry();
+    for (final listenable in _sourceListenables) {
+      listenable.removeListener(_refresh);
+    }
+    _sourceListenables = [
+      for (final entry in lines)
+        ReaderHighlights.sectionListenable(
+          dafSourceTarget(entry.source),
+          entry.line,
+          plugins: false,
+        ),
+    ];
+    for (final listenable in _sourceListenables) {
+      listenable.addListener(_refresh);
+    }
+    _refresh();
+  }
+
+  /// הטקסט השמור של שורת מפרש, או null עד שייטען (ואז הציור מתעדכן).
+  String? _sourceText(DafPageSourceLine entry) {
+    final lines = sourceLines;
+    if (lines == null) return null;
+    final text = lines.lineOf(entry.source.bookId, entry.line);
+    if (text == null) unawaited(lines.load(entry.source, entry.line));
+    return text;
   }
 
   set focus(List<DafTextSource> sources) {
@@ -1210,22 +1360,26 @@ class DafHighlightBinding {
     final noteList = notesState != null && notesState.bookId == key
         ? notesState.locatedNotes
         : const <PersonalNote>[];
-    final uid = PluginBookIdentity.uidOf(state.book);
+    final target = dafHighlightTarget(state);
     controller.spec = dafHighlightSpecFor(
       state: state,
       palette: palette,
       pageLines: _lines,
       notesByLine: _notesIndex.forSnapshot(noteList),
       pluginHighlightsAt: (line) =>
-          PluginHighlightRegistry.instance.getAllHighlights(
-            bookId: state.book.title,
-            sectionIndex: line,
-            bookUid: uid,
-          ),
+          ReaderHighlights.forSection(target, line, palette.brightness),
       searchHitsAt: (line) => searchHitsAt(state, line),
       revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
       focus: _focus,
       pageLinks: _focus.isEmpty ? const [] : _links,
+      sourceLines: _sources,
+      sourceHighlightsAt: (entry) => ReaderHighlights.forSection(
+        dafSourceTarget(entry.source),
+        entry.line,
+        palette.brightness,
+        plugins: false,
+      ),
+      sourceText: _sourceText,
     );
   }
 
@@ -1237,6 +1391,14 @@ class DafHighlightBinding {
     PluginHighlightRegistry.instance.removeListener(_refresh);
     PluginHighlightRevealService.instance.removeListener(_refresh);
     utils.highlightPatternRevision.removeListener(_patternChanged);
+    for (final listenable in [..._layerListenables, ..._sourceListenables]) {
+      listenable.removeListener(_refresh);
+    }
+    _layerListenables = const [];
+    _sourceListenables = const [];
+    _sources = const [];
+    sourceLines?.removeListener(_refresh);
+    _layerTarget = null;
     ++_linksRequest;
     _hits.clear();
     controller.dispose();

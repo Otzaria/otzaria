@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -270,6 +272,11 @@ class _CommentaryContentState extends State<CommentaryContent>
                     underlineColor: Theme.of(context).colorScheme.primary,
                   );
                   _reportRenderedText(displayData, renderSettings);
+                  // שכבות ההדגשה מצוירות רק בקטע של שורה אחת: עוגן מתייחס לשורה.
+                  final highlightBook =
+                      widget.link.index2End == null && !data.startsWith('שגיאה')
+                      ? commentaryTargetForLink(widget.link).book
+                      : null;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,6 +285,19 @@ class _CommentaryContentState extends State<CommentaryContent>
                         child: SmartTextWidget(
                           text: displayData,
                           settings: renderSettings,
+                          highlightBookId: highlightBook?.title,
+                          // מפרש בלי book_id מזוהה לפי הכותרת, כמו בסימון שלו.
+                          highlightBookUid: highlightBook?.id == null
+                              ? null
+                              : BookIdentity.keyOf(highlightBook!),
+                          highlightBookDbId: highlightBook?.id,
+                          highlightSectionIndex: highlightBook == null
+                              ? null
+                              : widget.link.index2 - 1,
+                          highlightSourceText: highlightBook == null
+                              ? null
+                              : data,
+                          highlightLayersOnly: true,
                           onAnchorTap: !hasPanelLinks
                               ? null
                               : (url) {
