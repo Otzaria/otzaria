@@ -25,12 +25,20 @@ class AppReportCaptureFailedException implements Exception {
 
 typedef RgbaWindowCapturer = Future<CapturedRgbaFrame?> Function({
   int? maxWidth,
+  int? maxHeight,
 });
 
 class _RecordedFrame {
-  const _RecordedFrame({required this.frame, required this.timestampMs});
+  const _RecordedFrame({
+    required this.png,
+    required this.width,
+    required this.height,
+    required this.timestampMs,
+  });
 
-  final CapturedRgbaFrame frame;
+  final Uint8List png;
+  final int width;
+  final int height;
   final int timestampMs;
 }
 
@@ -40,43 +48,71 @@ class AppReportScreenRecorder {
     this.maxDuration = defaultMaxDuration,
     this.fps = defaultFps,
     this.maxGifWidth = defaultMaxGifWidth,
+    this.maxGifHeight = defaultMaxGifHeight,
+    this.maxBufferedBytes = defaultMaxBufferedBytes,
+    this.captureTimeout = const Duration(seconds: 3),
     this.maxGifColors = defaultMaxGifColors,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : assert(fps > 0),
+       assert(maxGifWidth > 0 && maxGifHeight > 0),
+       assert(maxBufferedBytes > 0),
+       _clock = clock ?? DateTime.now;
 
   static const Duration defaultMaxDuration = Duration(seconds: 15);
   static const int defaultFps = 5;
   static const int defaultMaxGifWidth = 960;
   static const int defaultMaxGifColors = 128;
+  static const int defaultMaxGifHeight = 540;
+  static const int defaultMaxBufferedBytes = 16 * 1024 * 1024;
 
   final Duration maxDuration;
   final int fps;
   final int maxGifWidth;
   final int maxGifColors;
+  final int maxGifHeight;
+  final int maxBufferedBytes;
+  final Duration captureTimeout;
   final DateTime Function() _clock;
 
-  /// לוכד את החלון: ב-Windows מנסה `PrintWindow` (תופס גם WebView2),
-  /// ובכשל או בפלטפורמות אחרות משתמש ב-[RepaintBoundary] של החלון.
+  // נשאר תפוס עד שהקריאה המקורית חוזרת, גם אם הממתין בוטל או חרג בזמן.
+  static Future<CapturedRgbaFrame?>? _pendingNativeCapture;
+
+  /// Win32 רץ בעובד רקע יחיד; בשאר המערכות מצלם את עץ Flutter.
   static Future<CapturedRgbaFrame?> captureWindowFrame({
     required GlobalKey boundaryKey,
     int? hwnd,
     int? maxWidth,
+    int? maxHeight,
   }) async {
     if (!kIsWeb && Platform.isWindows && hwnd != null) {
-      final winFrame = captureWin32WindowRgba(hwnd);
-      if (winFrame != null) {
-        if (maxWidth != null && winFrame.width > maxWidth) {
-          return _downsampleRgba(winFrame, maxWidth);
-        }
-        return winFrame;
-      }
+      if (_pendingNativeCapture != null) return null;
+      final pending = Isolate.run(
+        () => captureWin32WindowRgba(
+          hwnd,
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+        ),
+      );
+      _pendingNativeCapture = pending;
+      unawaited(
+        pending.then<void>(
+          (_) => _pendingNativeCapture = null,
+          onError: (Object _, StackTrace _) => _pendingNativeCapture = null,
+        ),
+      );
+      return pending;
     }
-    return _captureBoundaryRgba(boundaryKey, maxWidth: maxWidth);
+    return _captureBoundaryRgba(
+      boundaryKey,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
   }
 
   static Future<CapturedRgbaFrame?> _captureBoundaryRgba(
     GlobalKey boundaryKey, {
     int? maxWidth,
+    int? maxHeight,
   }) async {
     final boundary =
         boundaryKey.currentContext?.findRenderObject()
@@ -91,7 +127,8 @@ class AppReportScreenRecorder {
     }
     if (kDebugMode && boundary.debugNeedsPaint) {
       await SchedulerBinding.instance.endOfFrame;
-      if (boundary.debugNeedsPaint ||
+      if (!boundary.attached ||
+          boundary.debugNeedsPaint ||
           !boundary.hasSize ||
           boundary.size.isEmpty) {
         return null;
@@ -101,7 +138,10 @@ class AppReportScreenRecorder {
     if (maxWidth != null && logicalWidth * pixelRatio > maxWidth) {
       pixelRatio = maxWidth / logicalWidth;
     }
-    pixelRatio = pixelRatio.clamp(0.25, 2.0);
+    if (maxHeight != null && boundary.size.height * pixelRatio > maxHeight) {
+      pixelRatio = maxHeight / boundary.size.height;
+    }
+    pixelRatio = math.min(pixelRatio, 2.0);
 
     final ui.Image image = await boundary.toImage(pixelRatio: pixelRatio);
     try {
@@ -124,7 +164,7 @@ class AppReportScreenRecorder {
     int maxBudgetBytes = AppReportImage.maxBytes,
     String? fileName,
   }) async {
-    final raw = await captureFrame();
+    final raw = await captureFrame().timeout(captureTimeout);
     if (raw == null) throw const AppReportCaptureFailedException();
 
     final withPointer = pointerSample == null
@@ -148,12 +188,14 @@ class AppReportScreenRecorder {
     required RgbaWindowCapturer captureFrame,
     AppReportPointerSample? Function()? readPointer,
     VoidCallback? onAutoStopReached,
+    VoidCallback? onCaptureFailed,
   }) {
     return AppReportGifRecordingSession._(
       recorder: this,
       captureFrame: captureFrame,
       readPointer: readPointer,
       onAutoStopReached: onAutoStopReached,
+      onCaptureFailed: onCaptureFailed,
       clock: _clock,
     );
   }
@@ -309,28 +351,51 @@ class AppReportScreenRecorder {
 
   static CapturedRgbaFrame _downsampleRgba(
     CapturedRgbaFrame src,
-    int targetMaxWidth,
-  ) {
-    if (src.width <= targetMaxWidth) return src;
-    final ratio = targetMaxWidth / src.width;
-    final dstW = targetMaxWidth;
-    final dstH = math.max(1, (src.height * ratio).round());
-    final dst = Uint8List(dstW * dstH * 4);
-    for (var y = 0; y < dstH; y++) {
-      final sy = math.min(src.height - 1, (y / ratio).floor());
-      final srcRow = sy * src.width;
-      final dstRow = y * dstW;
-      for (var x = 0; x < dstW; x++) {
-        final sx = math.min(src.width - 1, (x / ratio).floor());
-        final sIdx = (srcRow + sx) * 4;
-        final dIdx = (dstRow + x) * 4;
-        dst[dIdx] = src.rgba[sIdx];
-        dst[dIdx + 1] = src.rgba[sIdx + 1];
-        dst[dIdx + 2] = src.rgba[sIdx + 2];
-        dst[dIdx + 3] = src.rgba[sIdx + 3];
+    int targetMaxWidth, {
+    int? maxHeight,
+  }) {
+    final size = fitCaptureSize(
+      src.width,
+      src.height,
+      maxWidth: targetMaxWidth,
+      maxHeight: maxHeight,
+    );
+    if (size.width == src.width && size.height == src.height) return src;
+    final dst = Uint8List(size.width * size.height * 4);
+    for (var y = 0; y < size.height; y++) {
+      final srcRow = (y * src.height ~/ size.height) * src.width;
+      for (var x = 0; x < size.width; x++) {
+        final sIdx = (srcRow + x * src.width ~/ size.width) * 4;
+        final dIdx = (y * size.width + x) * 4;
+        dst.setRange(dIdx, dIdx + 4, src.rgba, sIdx);
       }
     }
-    return CapturedRgbaFrame(rgba: dst, width: dstW, height: dstH);
+    return CapturedRgbaFrame(rgba: dst, width: size.width, height: size.height);
+  }
+
+  static _RecordedFrame _prepareRecordedFrame(
+    CapturedRgbaFrame raw,
+    AppReportPointerSample? pointer,
+    int maxWidth,
+    int maxHeight,
+    int timestampMs,
+  ) {
+    final scaled = _downsampleRgba(raw, maxWidth, maxHeight: maxHeight);
+    final painted = pointer == null
+        ? scaled
+        : paintPointerOnFrame(scaled, pointer);
+    final image = img.Image.fromBytes(
+      width: painted.width,
+      height: painted.height,
+      bytes: painted.rgba.buffer,
+      numChannels: 4,
+    );
+    return _RecordedFrame(
+      png: Uint8List.fromList(img.encodePng(image, level: 1)),
+      width: painted.width,
+      height: painted.height,
+      timestampMs: timestampMs,
+    );
   }
 
   static Uint8List? _encodePngWithinLimit(
@@ -376,16 +441,21 @@ class AppReportScreenRecorder {
         repeat: 0,
         samplingFactor: 20,
       );
+      final canvas = fitCaptureSize(
+        frames.first.width,
+        frames.first.height,
+        maxWidth: tierWidth,
+      );
+      var overBudget = false;
       for (var i = 0; i < frames.length; i++) {
         final item = frames[i];
-        final scaled = item.frame.width > tierWidth
-            ? _downsampleRgba(item.frame, tierWidth)
-            : item.frame;
-        final rawImage = img.Image.fromBytes(
-          width: scaled.width,
-          height: scaled.height,
-          bytes: scaled.rgba.buffer,
-          numChannels: 4,
+        final decoded = img.decodePng(item.png)!;
+        final rawImage = img.copyResize(
+          decoded,
+          width: canvas.width,
+          height: canvas.height,
+          maintainAspect: true,
+          backgroundColor: img.ColorRgb8(0, 0, 0),
         );
         final quantized = img.quantize(
           rawImage,
@@ -400,7 +470,12 @@ class AppReportScreenRecorder {
           quantized,
           duration: math.max(4, (delayMs / 10).round()),
         );
+        if ((encoder.output?.length ?? 0) > maxBytes) {
+          overBudget = true;
+          break;
+        }
       }
+      if (overBudget) continue;
       final encoded = encoder.finish();
       if (encoded != null && encoded.length <= maxBytes) {
         return Uint8List.fromList(encoded);
@@ -417,105 +492,129 @@ class AppReportScreenRecorder {
   }
 }
 
-/// סשן הקלטת GIF פעיל.
+/// דוגם פריים יחיד בכל פעם ושומר PNG דחוסים עד לתקרת הזיכרון.
 class AppReportGifRecordingSession {
   AppReportGifRecordingSession._({
-    required this._recorder,
+    required AppReportScreenRecorder recorder,
     required this._captureFrame,
     required this._readPointer,
     required this._onAutoStopReached,
-    required this._clock,
-  }) : _startedAt = _clock() {
-    _start();
+    required this._onCaptureFailed,
+    required DateTime Function() clock,
+  }) : _recorder = recorder,
+       _clock = clock,
+       _startedAt = clock() {
+    final intervalMs = math.max(50, (1000 / recorder.fps).round());
+    // מאפשר למתאם לרשום את הסשן לפני שכשל בדגימה הראשונה מדווח אליו.
+    scheduleMicrotask(_sample);
+    _timer = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
+      if (_stopped || _disposed) return;
+      if (elapsed >= recorder.maxDuration) {
+        stopSampling();
+        _onAutoStopReached?.call();
+      } else {
+        _sample();
+      }
+    });
   }
 
   final AppReportScreenRecorder _recorder;
   final RgbaWindowCapturer _captureFrame;
   final AppReportPointerSample? Function()? _readPointer;
   final VoidCallback? _onAutoStopReached;
+  final VoidCallback? _onCaptureFailed;
   final DateTime Function() _clock;
   final DateTime _startedAt;
-
   final List<_RecordedFrame> _frames = [];
   Timer? _timer;
+  Future<void>? _pendingCapture;
+  final _cancelled = Completer<CapturedRgbaFrame?>();
   bool _capturing = false;
   bool _stopped = false;
   bool _disposed = false;
+  int _bufferedBytes = 0;
+  Object? _captureError;
+  StackTrace? _captureStack;
 
   Duration get elapsed => _clock().difference(_startedAt);
   int get frameCount => _frames.length;
+  int get bufferedBytes => _bufferedBytes;
 
-  void _start() {
-    final intervalMs = math.max(50, (1000 / _recorder.fps).round());
-    unawaited(_captureTick());
-    _timer = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
-      if (_stopped || _disposed) return;
-      if (elapsed >= _recorder.maxDuration) {
-        _timer?.cancel();
-        _onAutoStopReached?.call();
-        return;
-      }
-      unawaited(_captureTick());
-    });
+  void _sample() {
+    if (_capturing || _stopped || _disposed) return;
+    _pendingCapture = _captureTick();
   }
 
   Future<void> _captureTick() async {
-    if (_capturing || _stopped || _disposed) return;
     _capturing = true;
     try {
-      final raw = await _captureFrame(maxWidth: _recorder.maxGifWidth);
-      if (raw == null || _stopped || _disposed) return;
+      final maxWidth = math.min(
+        _recorder.maxGifWidth,
+        AppReportScreenRecorder.defaultMaxGifWidth,
+      );
+      final maxHeight = math.min(
+        _recorder.maxGifHeight,
+        AppReportScreenRecorder.defaultMaxGifHeight,
+      );
+      final raw = await Future.any([
+        _captureFrame(maxWidth: maxWidth, maxHeight: maxHeight),
+        _cancelled.future,
+      ]).timeout(_recorder.captureTimeout);
+      if (raw == null || _disposed) return;
       final pointer = _readPointer?.call();
-      final frame = pointer == null
-          ? raw
-          : AppReportScreenRecorder.paintPointerOnFrame(raw, pointer);
-      _frames.add(
-        _RecordedFrame(
-          frame: frame,
-          timestampMs: math.max(0, elapsed.inMilliseconds),
+      final timestampMs = math.max(0, elapsed.inMilliseconds);
+      final frame = await Isolate.run(
+        () => AppReportScreenRecorder._prepareRecordedFrame(
+          raw,
+          pointer,
+          maxWidth,
+          maxHeight,
+          timestampMs,
         ),
       );
+      if (_disposed) return;
+      if (_bufferedBytes + frame.png.length > _recorder.maxBufferedBytes) {
+        if (_frames.isEmpty) throw const AppReportCaptureTooLargeException();
+        stopSampling();
+        _onAutoStopReached?.call();
+        return;
+      }
+      _frames.add(frame);
+      _bufferedBytes += frame.png.length;
+    } catch (error, stackTrace) {
+      if (_disposed) return;
+      _captureError = error;
+      _captureStack = stackTrace;
+      stopSampling();
+      _onCaptureFailed?.call();
     } finally {
       _capturing = false;
     }
   }
 
-  /// עוצר מיידית דגימת פריימים חדשים (למשל לפני `endOfFrame` של עיבוד הסיום).
+  /// מפסיק דגימות חדשות; דגימה שכבר התחילה יכולה להסתיים לפני הקידוד.
   void stopSampling() {
     _stopped = true;
     _timer?.cancel();
   }
 
-  /// עוצר את ההקלטה, מקודד ל-GIF ב-Isolate ומחזיר [AppReportImage].
   Future<AppReportImage> stopAndEncode({
     int maxBudgetBytes = AppReportImage.maxBytes,
     String? fileName,
   }) async {
     stopSampling();
-    while (_capturing) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    if (_frames.isEmpty) {
-      final fallback = await _captureFrame(maxWidth: _recorder.maxGifWidth);
-      if (fallback != null) {
-        final pointer = _readPointer?.call();
-        final frame = pointer == null
-            ? fallback
-            : AppReportScreenRecorder.paintPointerOnFrame(fallback, pointer);
-        _frames.add(_RecordedFrame(frame: frame, timestampMs: 0));
-      }
-    }
-    if (_frames.isEmpty) {
-      throw const AppReportCaptureFailedException();
-    }
-
+    await _pendingCapture;
+    if (_disposed) throw const AppReportCaptureFailedException();
+    final failure = _captureError;
+    if (failure != null) Error.throwWithStackTrace(failure, _captureStack!);
+    if (_frames.isEmpty) throw const AppReportCaptureFailedException();
     final framesSnapshot = List<_RecordedFrame>.from(_frames);
     _frames.clear();
+    _bufferedBytes = 0;
     final limit = math.min(maxBudgetBytes, AppReportImage.maxBytes);
     final defaultDelayMs = math.max(50, (1000 / _recorder.fps).round());
     final maxWidth = _recorder.maxGifWidth;
     final maxColors = _recorder.maxGifColors;
-
     final gifBytes = await Isolate.run(
       () => AppReportScreenRecorder._encodeGifWithinLimit(
         framesSnapshot,
@@ -525,10 +624,7 @@ class AppReportGifRecordingSession {
         defaultDelayMs: defaultDelayMs,
       ),
     );
-    if (gifBytes == null) {
-      throw const AppReportCaptureTooLargeException();
-    }
-
+    if (gifBytes == null) throw const AppReportCaptureTooLargeException();
     return AppReportImage(
       bytes: gifBytes,
       fileName:
@@ -539,9 +635,10 @@ class AppReportGifRecordingSession {
   }
 
   void cancel() {
-    _stopped = true;
+    if (!_cancelled.isCompleted) _cancelled.complete(null);
     _disposed = true;
-    _timer?.cancel();
+    stopSampling();
     _frames.clear();
+    _bufferedBytes = 0;
   }
 }

@@ -14,6 +14,7 @@ import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart'
     show WindowsWebViewCreationFailures;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
@@ -475,6 +476,100 @@ void main() {
         'peerPauseResumeAfterFirstClose': true,
       });
       debugPrint('[WebView2 isolation] $summary');
+    },
+    skip: !Platform.isWindows,
+  );
+
+  testWidgets(
+    'native report capture includes the live WebView2 WebGL surface',
+    (tester) async {
+      final dataDir = await Directory.systemTemp.createTemp(
+        'wv2_report_capture',
+      );
+      AppPaths.debugOverrideDataRootPath(dataDir.path);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await WebViewEnvironmentHolder.disposeForAppRestart();
+        AppPaths.debugOverrideDataRootPath(null);
+        await dataDir.delete(recursive: true);
+      });
+      await WebViewEnvironmentHolder.initialize();
+      final probe = await _renderProbe(
+        tester,
+        WebViewEnvironmentHolder.environment!,
+        cycle: 1,
+        onCreated: () {},
+      );
+      final painted = await probe.controller
+          .callAsyncJavaScript(
+            functionBody: r'''
+      document.body.innerHTML = '<canvas id="capture"></canvas>';
+      document.body.style.cssText = 'margin:0;overflow:hidden';
+      const canvas = document.getElementById('capture');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const gl = canvas.getContext('webgl', {preserveDrawingBuffer: true});
+      if (!gl) return {available:false};
+      gl.clearColor(17/255,204/255,68/255,1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return {available:true, renderer:gl.getParameter(gl.RENDERER)};
+    ''',
+          )
+          .timeout(_nativeDeadline);
+      expect((painted!.value as Map)['available'], isTrue);
+      final hwnd = GetAncestor(GetForegroundWindow(), GA_ROOT);
+      expect(hwnd.isNull, isFalse);
+      using((arena) {
+        final pid = arena<DWORD>();
+        GetWindowThreadProcessId(hwnd, pid);
+        expect(
+          pid.value,
+          GetCurrentProcessId(),
+          reason: 'Must capture this test app only',
+        );
+      });
+      var heartbeat = 0;
+      final timer = Timer.periodic(
+        const Duration(milliseconds: 5),
+        (_) => heartbeat++,
+      );
+      addTearDown(timer.cancel);
+      final frame = await AppReportScreenRecorder.captureWindowFrame(
+        boundaryKey: GlobalKey(),
+        hwnd: hwnd.address,
+        maxWidth: 320,
+        maxHeight: 240,
+      ).timeout(_nativeDeadline);
+      expect(
+        frame,
+        isNotNull,
+        reason: 'Native capture must succeed without a Flutter fallback',
+      );
+      expect(frame!.width, lessThanOrEqualTo(320));
+      expect(frame.height, lessThanOrEqualTo(240));
+      for (final (x, y) in [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)]) {
+        final offset =
+            ((frame.height * y).floor() * frame.width +
+                (frame.width * x).floor()) *
+            4;
+        expect(frame.rgba[offset], lessThan(70));
+        expect(frame.rgba[offset + 1], greaterThan(170));
+        expect(frame.rgba[offset + 2], inInclusiveRange(35, 110));
+        expect(frame.rgba[offset + 3], 255);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      timer.cancel();
+      expect(heartbeat, greaterThan(0));
+      _report({
+        'phase': 'reportCapture',
+        'width': frame.width,
+        'height': frame.height,
+        'webgl': painted.value,
+        'heartbeat': heartbeat,
+      });
+      await _closeProbe(tester, probe.nativeChannel);
     },
     skip: !Platform.isWindows,
   );

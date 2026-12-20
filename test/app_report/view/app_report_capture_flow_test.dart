@@ -112,7 +112,13 @@ void main() {
           service: service,
           collector: collector,
         ),
-        captureFrameOverride: ({maxWidth}) async => _fakeFrame(),
+        captureFrameOverride: ({maxWidth, maxHeight}) async {
+          expectSync(
+            find.byType(AppReportDialog, skipOffstage: false),
+            findsNothing,
+          );
+          return _fakeFrame();
+        },
       );
 
       await _waitForDialogReady(tester);
@@ -130,7 +136,7 @@ void main() {
       await tester.ensureVisible(captureBtn);
       await tester.tap(captureBtn);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
 
       // הדיאלוג נסגר והסרגל הצף מוצג.
       expect(find.byType(AppReportDialog), findsNothing);
@@ -155,7 +161,7 @@ void main() {
       // סגירה נקייה של הדיאלוג.
       await tester.tap(find.byKey(const ValueKey('app-report-discard')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
       await dialogFuture;
     },
   );
@@ -213,7 +219,13 @@ void main() {
           collector: collector,
         ),
         captureRecorder: AppReportScreenRecorder(fps: 10),
-        captureFrameOverride: ({maxWidth}) async => _fakeFrame(),
+        captureFrameOverride: ({maxWidth, maxHeight}) async {
+          expectSync(
+            find.byType(AppReportDialog, skipOffstage: false),
+            findsNothing,
+          );
+          return _fakeFrame();
+        },
       );
 
       await _waitForDialogReady(tester);
@@ -222,7 +234,7 @@ void main() {
       await tester.ensureVisible(recordBtn);
       await tester.tap(recordBtn);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(
         find.byKey(const ValueKey('app-report-capture-overlay')),
@@ -242,7 +254,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('app-report-save-draft')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
       await dialogFuture;
     },
   );
@@ -301,7 +313,13 @@ void main() {
           service: service,
           collector: collector,
         ),
-        captureFrameOverride: ({maxWidth}) async => _fakeFrame(),
+        captureFrameOverride: ({maxWidth, maxHeight}) async {
+          expectSync(
+            find.byType(AppReportDialog, skipOffstage: false),
+            findsNothing,
+          );
+          return _fakeFrame();
+        },
       );
 
       await _waitForDialogReady(tester);
@@ -311,7 +329,7 @@ void main() {
       await tester.ensureVisible(captureBtn);
       await tester.tap(captureBtn);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(
         find.byKey(const ValueKey('app-report-capture-overlay')),
@@ -326,7 +344,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('app-report-discard')));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 300));
       await dialogFuture;
     },
   );

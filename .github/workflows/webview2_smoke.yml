@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/webview2_smoke.yml"
       - "integration_test/webview_render_check_test.dart"
+      - "lib/app_report/**"
       - "lib/core/window_listener.dart"
       - '.github/otzaria-sdk.json'
       - '.github/actions/setup-flutter/**'

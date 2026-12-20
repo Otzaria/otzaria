@@ -11,10 +11,9 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
-/// מצב הלכידה המבוקש מתוך טופס הדיווח.
 enum AppReportCaptureMode { screenshot, recordGif }
 
-/// בקר מתאם ללכידת צילום מסך או הסרטת GIF מעל החלון [windowKeys].
+/// מפעיל לכידה יחידה בחלון; סגירת החלון מבטלת אותה גם בזמן עיבוד.
 Future<AppReportImage?> runAppReportScreenCapture({
   required AppWindowKeys windowKeys,
   required int? hwnd,
@@ -26,164 +25,131 @@ Future<AppReportImage?> runAppReportScreenCapture({
   final screenRecorder = recorder ?? AppReportScreenRecorder();
   final pointerTracker = windowKeys.capturePointerTracker;
   final completer = Completer<AppReportImage?>();
+  Timer? ticker;
+  AppReportGifRecordingSession? session;
+  var finishing = false;
+  var elapsed = Duration.zero;
 
-  Future<CapturedRgbaFrame?> captureFrame({int? maxWidth}) {
-    if (captureFrameOverride != null) {
-      return captureFrameOverride(maxWidth: maxWidth);
+  Future<CapturedRgbaFrame?> captureFrame({int? maxWidth, int? maxHeight}) {
+    final source = captureFrameOverride != null
+        ? captureFrameOverride(maxWidth: maxWidth, maxHeight: maxHeight)
+        : AppReportScreenRecorder.captureWindowFrame(
+            boundaryKey: windowKeys.captureBoundary,
+            hwnd: hwnd,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          );
+    return Future.any([
+      source,
+      completer.future.then<CapturedRgbaFrame?>((_) => null),
+    ]);
+  }
+
+  void cancel() {
+    if (!completer.isCompleted) completer.complete(null);
+  }
+
+  Future<void> finishWith(Future<AppReportImage> Function() action) async {
+    if (finishing || completer.isCompleted) return;
+    finishing = true;
+    ticker?.cancel();
+    session?.stopSampling();
+    try {
+      if (mode == AppReportCaptureMode.screenshot) {
+        windowKeys.captureOverlay.value = null;
+      } else {
+        windowKeys.captureOverlay.value = AppReportRecordingOverlay(
+          mode: AppReportCaptureOverlayMode.processing,
+          elapsed: elapsed,
+          maxDuration: screenRecorder.maxDuration,
+          onConfirm: () {},
+          onCancel: cancel,
+        );
+      }
+      await Future.any([
+        SchedulerBinding.instance.endOfFrame,
+        completer.future,
+      ]);
+      if (completer.isCompleted) return;
+      final image = await action();
+      if (!completer.isCompleted) completer.complete(image);
+    } catch (error, stackTrace) {
+      // ביטול כבר שחרר את הבעלות; תוצאה מאוחרת אינה נוגעת בלכידה הבאה.
+      if (completer.isCompleted) return;
+      debugPrint('App report screen capture failed: $error\n$stackTrace');
+      _showCaptureError(windowKeys, error);
+      completer.complete(null);
     }
-    return AppReportScreenRecorder.captureWindowFrame(
-      boundaryKey: windowKeys.captureBoundary,
-      hwnd: hwnd,
-      maxWidth: maxWidth,
+  }
+
+  void stopRecording() {
+    final activeSession = session;
+    if (activeSession == null) return;
+    unawaited(
+      finishWith(
+        () => activeSession.stopAndEncode(maxBudgetBytes: maxBudgetBytes),
+      ),
     );
   }
 
-  pointerTracker.start();
-  Timer? ticker;
-  AppReportGifRecordingSession? session;
-  var overlayMode = mode == AppReportCaptureMode.screenshot
-      ? AppReportCaptureOverlayMode.screenshotReady
-      : AppReportCaptureOverlayMode.recording;
-  var elapsed = Duration.zero;
-  var finished = false;
+  void renderOverlay() {
+    if (finishing || completer.isCompleted) return;
+    windowKeys.captureOverlay.value = AppReportRecordingOverlay(
+      mode: mode == AppReportCaptureMode.screenshot
+          ? AppReportCaptureOverlayMode.screenshotReady
+          : AppReportCaptureOverlayMode.recording,
+      elapsed: elapsed,
+      maxDuration: screenRecorder.maxDuration,
+      onConfirm: mode == AppReportCaptureMode.screenshot
+          ? () => unawaited(
+              finishWith(
+                () => screenRecorder.captureScreenshot(
+                  captureFrame: captureFrame,
+                  pointerSample: pointerTracker.sample(),
+                  maxBudgetBytes: maxBudgetBytes,
+                ),
+              ),
+            )
+          : stopRecording,
+      onCancel: cancel,
+    );
+  }
 
-  void cleanup() {
+  if (!windowKeys.beginReportCapture(cancel)) return null;
+  try {
+    pointerTracker.start();
+    if (mode == AppReportCaptureMode.recordGif) {
+      session = screenRecorder.startRecording(
+        captureFrame: captureFrame,
+        readPointer: pointerTracker.sample,
+        onAutoStopReached: stopRecording,
+        onCaptureFailed: stopRecording,
+      );
+      ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
+        elapsed = session!.elapsed;
+        renderOverlay();
+      });
+    }
+    renderOverlay();
+    return await completer.future;
+  } finally {
     ticker?.cancel();
     session?.cancel();
     if (!windowKeys.isDisposed) {
       pointerTracker.stop();
       windowKeys.captureOverlay.value = null;
     }
+    windowKeys.endReportCapture(cancel);
   }
-
-  Future<void> finishWith(Future<AppReportImage?> Function() action) async {
-    if (finished) return;
-    finished = true;
-    ticker?.cancel();
-    session?.stopSampling();
-    if (windowKeys.isDisposed) {
-      cleanup();
-      if (!completer.isCompleted) completer.complete(null);
-      return;
-    }
-    overlayMode = AppReportCaptureOverlayMode.processing;
-    // מסתיר את סרגל הבקרה בצילום בודד (חשוב ב-Windows כשלוכדים את ה-HWND).
-    if (mode == AppReportCaptureMode.screenshot) {
-      windowKeys.captureOverlay.value = null;
-    } else {
-      windowKeys.captureOverlay.value = AppReportRecordingOverlay(
-        mode: overlayMode,
-        elapsed: elapsed,
-        maxDuration: screenRecorder.maxDuration,
-        onConfirm: () {},
-        onCancel: () {},
-      );
-    }
-    await SchedulerBinding.instance.endOfFrame;
-    if (windowKeys.isDisposed) {
-      cleanup();
-      if (!completer.isCompleted) completer.complete(null);
-      return;
-    }
-    try {
-      final image = await action();
-      cleanup();
-      if (!completer.isCompleted) completer.complete(image);
-    } on AppReportCaptureTooLargeException {
-      cleanup();
-      _showCaptureError(
-        windowKeys,
-        (context) => context != null
-            ? context.settingsText(ReportMessages.appReportCaptureTooLarge)
-            : ReportMessages.appReportCaptureTooLarge,
-      );
-      if (!completer.isCompleted) completer.complete(null);
-    } catch (error, stackTrace) {
-      debugPrint('App report screen capture failed: $error\n$stackTrace');
-      cleanup();
-      _showCaptureError(
-        windowKeys,
-        (context) => context != null
-            ? context.settingsText(ReportMessages.appReportCaptureFailed)
-            : ReportMessages.appReportCaptureFailed,
-      );
-      if (!completer.isCompleted) completer.complete(null);
-    }
-  }
-
-  void cancel() {
-    if (finished) return;
-    finished = true;
-    cleanup();
-    if (!completer.isCompleted) completer.complete(null);
-  }
-
-  void renderOverlay() {
-    if (finished || windowKeys.isDisposed) return;
-    windowKeys.captureOverlay.value = AppReportRecordingOverlay(
-      mode: overlayMode,
-      elapsed: elapsed,
-      maxDuration: screenRecorder.maxDuration,
-      onConfirm: () {
-        if (mode == AppReportCaptureMode.screenshot) {
-          unawaited(
-            finishWith(
-              () => screenRecorder.captureScreenshot(
-                captureFrame: captureFrame,
-                pointerSample: pointerTracker.sample(),
-                maxBudgetBytes: maxBudgetBytes,
-              ),
-            ),
-          );
-        } else {
-          final activeSession = session;
-          if (activeSession == null) return;
-          unawaited(
-            finishWith(
-              () => activeSession.stopAndEncode(maxBudgetBytes: maxBudgetBytes),
-            ),
-          );
-        }
-      },
-      onCancel: cancel,
-    );
-  }
-
-  if (mode == AppReportCaptureMode.recordGif) {
-    session = screenRecorder.startRecording(
-      captureFrame: captureFrame,
-      readPointer: pointerTracker.sample,
-      onAutoStopReached: () {
-        final activeSession = session;
-        if (activeSession == null) return;
-        unawaited(
-          finishWith(
-            () => activeSession.stopAndEncode(maxBudgetBytes: maxBudgetBytes),
-          ),
-        );
-      },
-    );
-    ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
-      final activeSession = session;
-      if (activeSession == null || finished) return;
-      if (windowKeys.isDisposed) {
-        cancel();
-        return;
-      }
-      elapsed = activeSession.elapsed;
-      renderOverlay();
-    });
-  }
-
-  renderOverlay();
-  return completer.future;
 }
 
-void _showCaptureError(
-  AppWindowKeys windowKeys,
-  String Function(BuildContext? context) resolve,
-) {
-  if (windowKeys.isDisposed) return;
+void _showCaptureError(AppWindowKeys windowKeys, Object error) {
   final context = windowKeys.navigator.currentContext;
-  UiSnack.showError(resolve(context));
+  final message = error is AppReportCaptureTooLargeException
+      ? ReportMessages.appReportCaptureTooLarge
+      : ReportMessages.appReportCaptureFailed;
+  UiSnack.showError(
+    context == null ? message : context.settingsText(message),
+    window: windowKeys,
+  );
 }

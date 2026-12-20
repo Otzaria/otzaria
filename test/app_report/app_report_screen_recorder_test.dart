@@ -28,7 +28,7 @@ void main() {
     final recorder = AppReportScreenRecorder();
     final raw = _solidFrame(64, 48);
     final result = await recorder.captureScreenshot(
-      captureFrame: ({maxWidth}) async => raw,
+      captureFrame: ({maxWidth, maxHeight}) async => raw,
       pointerSample: const AppReportPointerSample(
         position: Offset(32, 24),
         viewportSize: Size(64, 48),
@@ -70,7 +70,7 @@ void main() {
       clock: () => now,
     );
     final session = recorder.startRecording(
-      captureFrame: ({maxWidth}) async {
+      captureFrame: ({maxWidth, maxHeight}) async {
         tick++;
         now = now.add(const Duration(milliseconds: 120));
         return _solidFrame(
@@ -98,7 +98,7 @@ void main() {
   test('GIF encoding throws tooLarge when budget cannot be met', () async {
     final recorder = AppReportScreenRecorder(fps: 5);
     final session = recorder.startRecording(
-      captureFrame: ({maxWidth}) async => _solidFrame(32, 24),
+      captureFrame: ({maxWidth, maxHeight}) async => _solidFrame(32, 24),
     );
     await Future<void>.delayed(const Duration(milliseconds: 50));
 

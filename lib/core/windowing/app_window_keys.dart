@@ -41,6 +41,19 @@ class AppWindowKeys {
   /// האם החלון כבר בוטל (unregister) וה-notifiers שלו שוחררו.
   bool get isDisposed => _disposed;
 
+  VoidCallback? _cancelReportCapture;
+
+  /// שומר בעלות בלעדית עד סיום הלכידה; חלון סגור אינו מקבל פעולה חדשה.
+  bool beginReportCapture(VoidCallback cancel) {
+    if (_disposed || _cancelReportCapture != null) return false;
+    _cancelReportCapture = cancel;
+    return true;
+  }
+
+  void endReportCapture(VoidCallback cancel) {
+    if (identical(_cancelReportCapture, cancel)) _cancelReportCapture = null;
+  }
+
   final TabContentBoundaries tabContentBoundaries = TabContentBoundaries();
 
   /// נשמר בחלון גם כשהרצועה אינה מוצגת, למשל בספרייה ובהגדרות.
@@ -77,6 +90,8 @@ class AppWindowKeys {
   static void unregister(AppWindowKeys keys) {
     if (!identical(_windows[keys.id], keys)) return;
     keys._disposed = true;
+    keys._cancelReportCapture?.call();
+    keys._cancelReportCapture = null;
     _windows.remove(keys.id);
     keys.tabThumbnails.dispose();
     keys.capturePointerTracker.dispose();

@@ -1,0 +1,324 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:otzaria/app_report/services/app_report_capture_coordinator.dart';
+import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
+import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
+import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+
+CapturedRgbaFrame _frame(int width, int height, {required bool red}) {
+  final bytes = Uint8List(width * height * 4);
+  for (var i = 0; i < bytes.length; i += 4) {
+    bytes[i] = red ? 255 : 0;
+    bytes[i + 2] = red ? 0 : 255;
+    bytes[i + 3] = 255;
+  }
+  return CapturedRgbaFrame(rgba: bytes, width: width, height: height);
+}
+
+void main() {
+  testWidgets('closing a window completes a pending screenshot', (
+    tester,
+  ) async {
+    final keys = AppWindowKeys(id: const AppWindowId('capture-close'));
+    AppWindowKeys.register(keys);
+    addTearDown(() => AppWindowKeys.unregister(keys));
+    var completed = false;
+    final capture =
+        runAppReportScreenCapture(
+          windowKeys: keys,
+          hwnd: null,
+          mode: AppReportCaptureMode.screenshot,
+          maxBudgetBytes: 1024 * 1024,
+        ).then((value) {
+          completed = true;
+          return value;
+        });
+    await tester.pump();
+    expect(completed, isFalse);
+
+    AppWindowKeys.unregister(keys);
+    await tester.pump();
+    expect(completed, isTrue);
+    expect(await capture, isNull);
+  });
+
+  testWidgets('a second capture cannot replace the active overlay', (
+    tester,
+  ) async {
+    final keys = AppWindowKeys(id: const AppWindowId('capture-owner'));
+    AppWindowKeys.register(keys);
+    addTearDown(() => AppWindowKeys.unregister(keys));
+    final first = runAppReportScreenCapture(
+      windowKeys: keys,
+      hwnd: null,
+      mode: AppReportCaptureMode.screenshot,
+      maxBudgetBytes: 1024 * 1024,
+    );
+    final overlay = keys.captureOverlay.value! as AppReportRecordingOverlay;
+    var rejected = false;
+    final second =
+        runAppReportScreenCapture(
+          windowKeys: keys,
+          hwnd: null,
+          mode: AppReportCaptureMode.screenshot,
+          maxBudgetBytes: 1024 * 1024,
+        ).then((value) {
+          rejected = true;
+          return value;
+        });
+    try {
+      await tester.pump();
+      expect(keys.captureOverlay.value, same(overlay));
+      expect(rejected, isTrue);
+    } finally {
+      final current = keys.captureOverlay.value as AppReportRecordingOverlay?;
+      current?.onCancel();
+      overlay.onCancel();
+      await tester.pump();
+    }
+    expect(await first, isNull);
+    expect(await second, isNull);
+  });
+
+  test(
+    'a failed sample is reported at stop without an uncaught zone error',
+    () async {
+      final uncaught = <Object>[];
+      await runZonedGuarded<Future<void>>(() async {
+        final session = AppReportScreenRecorder().startRecording(
+          captureFrame: ({maxWidth, maxHeight}) async =>
+              throw StateError('sample failed'),
+        );
+        addTearDown(session.cancel);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        await expectLater(session.stopAndEncode(), throwsStateError);
+      }, (error, _) => uncaught.add(error));
+      expect(uncaught, isEmpty);
+    },
+  );
+
+  test(
+    'resizing a recorded window preserves the entire next GIF frame',
+    () async {
+      var captures = 0;
+      final secondSample = Completer<void>();
+      final session = AppReportScreenRecorder(fps: 20).startRecording(
+        captureFrame: ({maxWidth, maxHeight}) async {
+          captures++;
+          if (captures == 1) return _frame(80, 60, red: false);
+          if (!secondSample.isCompleted) secondSample.complete();
+          return _frame(40, 30, red: true);
+        },
+      );
+      addTearDown(session.cancel);
+      await secondSample.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final result = await session.stopAndEncode();
+      final gif = img.decodeGif(result.bytes)!;
+      expect(gif.numFrames, greaterThanOrEqualTo(2));
+      final last = gif.frames.last;
+      expect((last.width, last.height), (80, 60));
+      final outsideOldFrame = last.getPixel(70, 50);
+      expect(outsideOldFrame.r, greaterThan(230));
+      expect(outsideOldFrame.b, lessThan(25));
+    },
+  );
+  testWidgets(
+    'closing during a screenshot releases the pending native result',
+    (tester) async {
+      final keys = AppWindowKeys(id: const AppWindowId('capture-in-flight'));
+      AppWindowKeys.register(keys);
+      addTearDown(() => AppWindowKeys.unregister(keys));
+      final pending = Completer<CapturedRgbaFrame?>();
+      var requested = false;
+      var completed = false;
+      final capture =
+          runAppReportScreenCapture(
+            windowKeys: keys,
+            hwnd: null,
+            mode: AppReportCaptureMode.screenshot,
+            maxBudgetBytes: 1024 * 1024,
+            captureFrameOverride: ({maxWidth, maxHeight}) {
+              requested = true;
+              return pending.future;
+            },
+          ).then((value) {
+            completed = true;
+            return value;
+          });
+      (keys.captureOverlay.value! as AppReportRecordingOverlay).onConfirm();
+      await tester.pump();
+      await tester.pump();
+      expect(requested, isTrue);
+      AppWindowKeys.unregister(keys);
+      await tester.pump();
+      expect(completed, isTrue);
+      expect(await capture, isNull);
+      pending.complete(_frame(32, 24, red: true));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('closing one window leaves the other capture running', (
+    tester,
+  ) async {
+    final first = AppWindowKeys(id: const AppWindowId('independent-first'));
+    final second = AppWindowKeys(id: const AppWindowId('independent-second'));
+    AppWindowKeys.register(first);
+    AppWindowKeys.register(second);
+    addTearDown(() {
+      AppWindowKeys.unregister(first);
+      AppWindowKeys.unregister(second);
+    });
+    Future<Object?> capture(AppWindowKeys keys) => runAppReportScreenCapture(
+      windowKeys: keys,
+      hwnd: null,
+      mode: AppReportCaptureMode.screenshot,
+      maxBudgetBytes: 1024 * 1024,
+    );
+    final a = capture(first);
+    final b = capture(second);
+    final overlay = second.captureOverlay.value! as AppReportRecordingOverlay;
+    AppWindowKeys.unregister(first);
+    await tester.pump();
+    expect(await a, isNull);
+    expect(second.captureOverlay.value, same(overlay));
+    overlay.onCancel();
+    await tester.pump();
+    expect(await b, isNull);
+    expect(second.captureOverlay.value, isNull);
+  });
+
+  test('a cancelled in-flight sample ignores a late error', () async {
+    final errors = <Object>[];
+    await runZonedGuarded<Future<void>>(() async {
+      final pending = Completer<CapturedRgbaFrame?>();
+      final started = Completer<void>();
+      final session =
+          AppReportScreenRecorder(
+            captureTimeout: const Duration(hours: 1),
+          ).startRecording(
+            captureFrame: ({maxWidth, maxHeight}) {
+              started.complete();
+              return pending.future;
+            },
+          );
+      addTearDown(session.cancel);
+      await started.future;
+      session.cancel();
+      await expectLater(
+        session.stopAndEncode().timeout(const Duration(seconds: 1)),
+        throwsA(isA<AppReportCaptureFailedException>()),
+      );
+      pending.completeError(StateError('late native failure'));
+      await Future<void>.delayed(Duration.zero);
+      expect(session.bufferedBytes, 0);
+    }, (error, _) => errors.add(error));
+    expect(errors, isEmpty);
+  });
+
+  test('a stalled sample stops and reports its timeout once', () async {
+    final failed = Completer<void>();
+    var failures = 0;
+    final pending = Completer<CapturedRgbaFrame?>();
+    final session =
+        AppReportScreenRecorder(
+          captureTimeout: const Duration(milliseconds: 25),
+        ).startRecording(
+          captureFrame: ({maxWidth, maxHeight}) => pending.future,
+          onCaptureFailed: () {
+            failures++;
+            failed.complete();
+          },
+        );
+    addTearDown(session.cancel);
+    await failed.future.timeout(const Duration(seconds: 5));
+    await expectLater(
+      session.stopAndEncode(),
+      throwsA(isA<TimeoutException>()),
+    );
+    expect(failures, 1);
+    pending.complete(null);
+  });
+
+  test(
+    'compressed frame memory is bounded and a full buffer stops sampling',
+    () async {
+      final stopped = Completer<void>();
+      var stops = 0;
+      final session =
+          AppReportScreenRecorder(
+            fps: 20,
+            maxBufferedBytes: 1024,
+          ).startRecording(
+            captureFrame: ({maxWidth, maxHeight}) async =>
+                _frame(64, 48, red: true),
+            onAutoStopReached: () {
+              stops++;
+              stopped.complete();
+            },
+          );
+      addTearDown(session.cancel);
+      await stopped.future.timeout(const Duration(seconds: 10));
+      final frames = session.frameCount;
+      expect(frames, greaterThan(0));
+      expect(session.bufferedBytes, inInclusiveRange(1, 1024));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(session.frameCount, frames);
+      expect(stops, 1);
+      final image = await session.stopAndEncode();
+      expect(img.decodeGif(image.bytes)!.numFrames, frames);
+      expect(session.bufferedBytes, 0);
+    },
+  );
+
+  test('a first frame exceeding the memory budget fails cleanly', () async {
+    final failed = Completer<void>();
+    final session = AppReportScreenRecorder(maxBufferedBytes: 1).startRecording(
+      captureFrame: ({maxWidth, maxHeight}) async => _frame(32, 24, red: true),
+      onCaptureFailed: () => failed.complete(),
+    );
+    addTearDown(session.cancel);
+    await failed.future.timeout(const Duration(seconds: 5));
+    await expectLater(
+      session.stopAndEncode(),
+      throwsA(isA<AppReportCaptureTooLargeException>()),
+    );
+    expect(session.bufferedBytes, 0);
+  });
+
+  test(
+    'portrait capture is limited in both dimensions before buffering',
+    () async {
+      final source = _frame(108, 240, red: true);
+      final started = Completer<void>();
+      final session = AppReportScreenRecorder(maxGifWidth: 96, maxGifHeight: 54)
+          .startRecording(
+            captureFrame: ({maxWidth, maxHeight}) async {
+              expect((maxWidth, maxHeight), (96, 54));
+              if (!started.isCompleted) started.complete();
+              return source;
+            },
+          );
+      addTearDown(session.cancel);
+      await started.future;
+      final result = await session.stopAndEncode();
+      final decoded = img.decodeGif(result.bytes)!;
+      expect((decoded.width, decoded.height), (24, 54));
+      expect(fitCaptureSize(1080, 2400, maxWidth: 960, maxHeight: 540), (
+        width: 243,
+        height: 540,
+      ));
+      expect(fitCaptureSize(3840, 2160, maxWidth: 960, maxHeight: 540), (
+        width: 960,
+        height: 540,
+      ));
+    },
+  );
+}

@@ -1,11 +1,12 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
-/// תוצאה גולמית של לכידת חלון: מערך RGBA שטוח בגודל `width * height * 4`.
+/// פריים RGBA שטוח, בגודל `width * height * 4`.
 class CapturedRgbaFrame {
   const CapturedRgbaFrame({
     required this.rgba,
@@ -18,12 +19,32 @@ class CapturedRgbaFrame {
   final int height;
 }
 
-const int _pwClientOnly = 1;
-const int _pwRenderFullContent = 2;
+/// מתאים פריים לתיבה תוך שמירת היחס וללא הגדלה.
+({int width, int height}) fitCaptureSize(
+  int width,
+  int height, {
+  int? maxWidth,
+  int? maxHeight,
+}) {
+  final scale = math.min(
+    1.0,
+    math.min(
+      maxWidth == null ? 1.0 : maxWidth / width,
+      maxHeight == null ? 1.0 : maxHeight / height,
+    ),
+  );
+  return (
+    width: math.max(1, (width * scale).floor()),
+    height: math.max(1, (height * scale).floor()),
+  );
+}
 
-/// לוכד את תוכן החלון [hwnd] ב-Windows באמצעות `PrintWindow`
-/// (כולל WebView2 ורכיבי D3D), או מחזיר `null` אם הלכידה לא הצליחה.
-CapturedRgbaFrame? captureWin32WindowRgba(int hwnd) {
+/// קריאה סינכרונית: יש להפעיל רק ב-isolate עובד, לעולם לא ב-isolate הממשק.
+CapturedRgbaFrame? captureWin32WindowRgba(
+  int hwnd, {
+  int? maxWidth,
+  int? maxHeight,
+}) {
   if (!Platform.isWindows || hwnd == 0) return null;
   final handle = HWND(Pointer.fromAddress(hwnd));
   if (!IsWindow(handle) || IsIconic(handle)) return null;
@@ -33,49 +54,89 @@ CapturedRgbaFrame? captureWin32WindowRgba(int hwnd) {
     if (!GetClientRect(handle, rect).value) return null;
     final width = rect.ref.right - rect.ref.left;
     final height = rect.ref.bottom - rect.ref.top;
-    if (width <= 0 || height <= 0) return null;
-
+    // גבול להקצאת ה-bitmap המקורי, עוד לפני ההקטנה ב-GDI.
+    if (width <= 0 || height <= 0 || width * height > 32 * 1024 * 1024) {
+      return null;
+    }
+    final size = fitCaptureSize(
+      width,
+      height,
+      maxWidth: maxWidth,
+      maxHeight: maxHeight,
+    );
     final windowDc = GetDC(handle);
     if (windowDc.isNull) return null;
-    HDC? memDc;
-    HBITMAP? bitmap;
-    HGDIOBJ? previous;
+    HDC? sourceDc;
+    HDC? scaledDc;
+    HBITMAP? sourceBitmap;
+    HBITMAP? scaledBitmap;
+    HGDIOBJ? sourcePrevious;
+    HGDIOBJ? scaledPrevious;
     try {
-      memDc = CreateCompatibleDC(windowDc);
-      if (memDc.isNull) return null;
-      bitmap = CreateCompatibleBitmap(windowDc, width, height);
-      if (bitmap.isNull) return null;
-      previous = SelectObject(memDc, HGDIOBJ(bitmap));
+      sourceDc = CreateCompatibleDC(windowDc);
+      if (sourceDc.isNull) return null;
+      sourceBitmap = CreateCompatibleBitmap(windowDc, width, height);
+      if (sourceBitmap.isNull) return null;
+      sourcePrevious = SelectObject(sourceDc, HGDIOBJ(sourceBitmap));
+      if (sourcePrevious.isNull) return null;
+      // PW_CLIENTONLY | PW_RENDERFULLCONTENT; התמיכה ב-WebView2 נבדקת ב-CI חי.
+      if (!PrintWindow(handle, sourceDc, const PRINT_WINDOW_FLAGS(3))) {
+        return null;
+      }
 
-      final printed = PrintWindow(
-        handle,
-        memDc,
-        const PRINT_WINDOW_FLAGS(_pwClientOnly | _pwRenderFullContent),
-      );
-      if (!printed) return null;
-
+      var readBitmap = sourceBitmap;
+      if (size.width != width || size.height != height) {
+        scaledDc = CreateCompatibleDC(windowDc);
+        if (scaledDc.isNull) return null;
+        scaledBitmap = CreateCompatibleBitmap(
+          windowDc,
+          size.width,
+          size.height,
+        );
+        if (scaledBitmap.isNull) return null;
+        scaledPrevious = SelectObject(scaledDc, HGDIOBJ(scaledBitmap));
+        if (scaledPrevious.isNull) return null;
+        if (!StretchBlt(
+          scaledDc,
+          0,
+          0,
+          size.width,
+          size.height,
+          sourceDc,
+          0,
+          0,
+          width,
+          height,
+          SRCCOPY,
+        )) {
+          return null;
+        }
+        SelectObject(scaledDc, scaledPrevious);
+        scaledPrevious = null;
+        readBitmap = scaledBitmap;
+      }
+      // GetDIBits אוסרת bitmap שנבחר לתוך DC, גם כשה-DC משמש רק לקריאה.
+      SelectObject(sourceDc, sourcePrevious);
+      sourcePrevious = null;
       final bmi = arena<BITMAPINFO>();
       bmi.ref.bmiHeader.biSize = sizeOf<BITMAPINFOHEADER>();
-      bmi.ref.bmiHeader.biWidth = width;
-      // שלילי = top-down (שורה ראשונה היא החלק העליון של התמונה).
-      bmi.ref.bmiHeader.biHeight = -height;
+      bmi.ref.bmiHeader.biWidth = size.width;
+      bmi.ref.bmiHeader.biHeight = -size.height;
       bmi.ref.bmiHeader.biPlanes = 1;
       bmi.ref.bmiHeader.biBitCount = 32;
       bmi.ref.bmiHeader.biCompression = BI_RGB;
-
-      final byteCount = width * height * 4;
+      final byteCount = size.width * size.height * 4;
       final buffer = arena<Uint8>(byteCount);
       final copied = GetDIBits(
-        memDc,
-        bitmap,
+        windowDc,
+        readBitmap,
         0,
-        height,
+        size.height,
         buffer,
         bmi,
         DIB_RGB_COLORS,
       );
-      if (copied == 0) return null;
-
+      if (copied != size.height) return null;
       final bgra = buffer.asTypedList(byteCount);
       final rgba = Uint8List(byteCount);
       for (var i = 0; i < byteCount; i += 4) {
@@ -84,16 +145,29 @@ CapturedRgbaFrame? captureWin32WindowRgba(int hwnd) {
         rgba[i + 2] = bgra[i];
         rgba[i + 3] = 255;
       }
-      return CapturedRgbaFrame(rgba: rgba, width: width, height: height);
+      return CapturedRgbaFrame(
+        rgba: rgba,
+        width: size.width,
+        height: size.height,
+      );
     } finally {
-      if (memDc != null && !memDc.isNull) {
-        if (previous != null && !previous.isNull) {
-          SelectObject(memDc, previous);
+      if (sourceDc != null && !sourceDc.isNull) {
+        if (sourcePrevious != null && !sourcePrevious.isNull) {
+          SelectObject(sourceDc, sourcePrevious);
         }
-        DeleteDC(memDc);
+        DeleteDC(sourceDc);
       }
-      if (bitmap != null && !bitmap.isNull) {
-        DeleteObject(HGDIOBJ(bitmap));
+      if (scaledDc != null && !scaledDc.isNull) {
+        if (scaledPrevious != null && !scaledPrevious.isNull) {
+          SelectObject(scaledDc, scaledPrevious);
+        }
+        DeleteDC(scaledDc);
+      }
+      if (scaledBitmap != null && !scaledBitmap.isNull) {
+        DeleteObject(HGDIOBJ(scaledBitmap));
+      }
+      if (sourceBitmap != null && !sourceBitmap.isNull) {
+        DeleteObject(HGDIOBJ(sourceBitmap));
       }
       ReleaseDC(handle, windowDc);
     }

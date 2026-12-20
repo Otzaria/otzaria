@@ -77,12 +77,19 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
     var host = context;
     while (true) {
       if (!host.mounted) return null;
+      ModalRoute<Object?>? dialogRoute;
       final outcome = await showDialogUntilTornDown<Object?>(
         context: host,
         barrierDismissible: false,
-        builder: builder,
+        builder: (context) {
+          dialogRoute = ModalRoute.of<Object?>(context);
+          return builder(context);
+        },
       );
       if (outcome is _AppReportCaptureAction) {
+        // pop משלים את התוצאה לפני אנימציית היציאה; הטופס עשוי להכיל מידע פרטי.
+        await dialogRoute!.completed;
+        if (!host.mounted) return null;
         final captured = await runAppReportScreenCapture(
           windowKeys: window,
           hwnd: hwnd,
@@ -121,7 +128,7 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
                 args: {'count': AppReportImage.maxCount},
               ),
             };
-            UiSnack.showError(message);
+            UiSnack.showError(message, window: window);
           }
           if (merged.images.length != current.images.length) {
             bloc.add(AppReportImagesChanged(merged.images));
