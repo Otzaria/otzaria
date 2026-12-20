@@ -1,7 +1,7 @@
 // הרצה: flutter test integration_test/webview_render_check_test.dart -d windows
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
+import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui' show FrameTiming, PlatformDispatcher;
@@ -486,75 +486,84 @@ void main() {
     skip: !Platform.isWindows,
   );
 
-  testWidgets(
-    'window capture includes the live WebView2 WebGL content',
-    (tester) async {
-      final binding = IntegrationTestWidgetsFlutterBinding.instance;
-      final previousPolicy = binding.framePolicy;
-      // WebView2 publishes texture updates asynchronously, outside pump().
-      binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
-      addTearDown(() => binding.framePolicy = previousPolicy);
-      final dataDir = await Directory.systemTemp.createTemp(
-        'wv2_report_capture',
-      );
-      AppPaths.debugOverrideDataRootPath(dataDir.path);
-      addTearDown(() async {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump();
-        await WebViewEnvironmentHolder.disposeForAppRestart();
-        AppPaths.debugOverrideDataRootPath(null);
-        try {
-          await dataDir.delete(recursive: true);
-        } on FileSystemException catch (error) {
-          final code = error.osError?.errorCode;
-          if (code != ERROR_SHARING_VIOLATION.code &&
-              code != ERROR_DIR_NOT_EMPTY.code) {
-            rethrow;
+  for (final forceHwnd in [false, true]) {
+    testWidgets(
+      'window capture includes live WebGL (${forceHwnd ? 'HWND' : 'automatic'})',
+      (tester) async {
+        final binding = IntegrationTestWidgetsFlutterBinding.instance;
+        final previousPolicy = binding.framePolicy;
+        // WebView2 publishes texture updates asynchronously, outside pump().
+        binding.framePolicy =
+            LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+        addTearDown(() => binding.framePolicy = previousPolicy);
+        final originalMode = Platform.environment[_forceHwndVariable];
+        _setForceHwnd(forceHwnd ? '1' : null);
+        addTearDown(() => _setForceHwnd(originalMode));
+        final mode = forceHwnd ? 'hwnd' : 'automatic';
+        final dataDir = await Directory.systemTemp.createTemp(
+          'wv2_report_capture',
+        );
+        AppPaths.debugOverrideDataRootPath(dataDir.path);
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await WebViewEnvironmentHolder.disposeForAppRestart();
+          AppPaths.debugOverrideDataRootPath(null);
+          try {
+            await dataDir.delete(recursive: true);
+          } on FileSystemException catch (error) {
+            final code = error.osError?.errorCode;
+            if (code != ERROR_SHARING_VIOLATION.code &&
+                code != ERROR_DIR_NOT_EMPTY.code) {
+              rethrow;
+            }
+            _report({'phase': 'reportCaptureCleanup', 'errorCode': code});
           }
-          _report({'phase': 'reportCaptureCleanup', 'errorCode': code});
-        }
-      });
-      await tester.pumpWidget(const SizedBox.shrink());
-      final window = await prepareWebViewProbeWindow(
-        platform: Platform.operatingSystem,
-        pumpFrame: tester.pump,
-      );
-      expect(window['ready'], isTrue, reason: 'Runner window: $window');
-      _report({'phase': 'reportCaptureWindow', ...window});
-      await WebViewEnvironmentHolder.initialize();
-      final probe = await _renderProbe(
-        tester,
-        WebViewEnvironmentHolder.environment!,
-        cycle: 1,
-        onCreated: () {},
-      );
-      addTearDown(() => _closeProbe(tester, probe.nativeChannel));
-      final hwnd = await windowManager.getId().timeout(_nativeDeadline);
-      // An unattached key prevents Flutter capture from masking a native failure.
-      final absentBoundary = GlobalKey();
-      await expectLater(
-        AppReportScreenRecorder.captureWindowFrame(
-          boundaryKey: absentBoundary,
-          hwnd: GetDesktopWindow().address,
-          maxWidth: 16,
-          maxHeight: 16,
-        ),
-        throwsStateError,
-      );
-      _report({
-        'phase': 'reportCaptureBackend',
-        'framePolicy': binding.framePolicy.name,
-        ...observeWebViewBackend(probe.controller),
-      });
-      const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
-      for (final color in const [
-        [17, 204, 68],
-        [204, 17, 68],
-      ]) {
-        final painted = await probe.controller
-            .callAsyncJavaScript(
-              arguments: {'color': color},
-              functionBody: r'''
+        });
+        await tester.pumpWidget(const SizedBox.shrink());
+        final window = await prepareWebViewProbeWindow(
+          platform: Platform.operatingSystem,
+          pumpFrame: tester.pump,
+        );
+        expect(window['ready'], isTrue, reason: 'Runner window: $window');
+        _report({'phase': 'reportCaptureWindow', ...window});
+        await WebViewEnvironmentHolder.initialize();
+        final probe = await _renderProbe(
+          tester,
+          WebViewEnvironmentHolder.environment!,
+          cycle: 1,
+          onCreated: () {},
+          captureMarker: true,
+        );
+        addTearDown(() => _closeProbe(tester, probe.nativeChannel));
+        final hwnd = await windowManager.getId().timeout(_nativeDeadline);
+        // An unattached key prevents Flutter capture from masking a native failure.
+        final absentBoundary = GlobalKey();
+        await expectLater(
+          AppReportScreenRecorder.captureWindowFrame(
+            boundaryKey: absentBoundary,
+            hwnd: GetDesktopWindow().address,
+            maxWidth: 16,
+            maxHeight: 16,
+          ),
+          throwsStateError,
+        );
+        _report({
+          'phase': 'reportCaptureBackend',
+          'framePolicy': binding.framePolicy.name,
+          'mode': mode,
+          'textureRect': tester.getRect(find.byType(Texture)).toString(),
+          ...observeWebViewBackend(probe.controller),
+        });
+        const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
+        for (final color in const [
+          [17, 204, 68],
+          [204, 17, 68],
+        ]) {
+          final painted = await probe.controller
+              .callAsyncJavaScript(
+                arguments: {'color': color},
+                functionBody: r'''
       document.body.innerHTML = '<canvas id="capture"></canvas>';
       document.body.style.cssText = 'margin:0;overflow:hidden';
       const canvas = document.getElementById('capture');
@@ -567,71 +576,128 @@ void main() {
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return {available:true, renderer:gl.getParameter(gl.RENDERER)};
     ''',
-            )
-            .timeout(_nativeDeadline);
-        expect((painted!.value as Map)['available'], isTrue);
-        final preview = await probe.controller.takeScreenshot().timeout(
-          _nativeDeadline,
-        );
-        expect(preview, isNotNull, reason: 'Chromium must capture the source');
-        final source = img.decodePng(preview!);
-        expect(source, isNotNull, reason: 'Chromium preview must be a PNG');
-        final sourceImage = source!;
-        final sourcePixels = points.map((point) {
-          final (x, y) = point;
-          final pixel = sourceImage.getPixel(
-            (sourceImage.width * x).floor(),
-            (sourceImage.height * y).floor(),
+              )
+              .timeout(_nativeDeadline);
+          expect((painted!.value as Map)['available'], isTrue);
+          final preview = await probe.controller.takeScreenshot().timeout(
+            _nativeDeadline,
           );
-          return [pixel.r, pixel.g, pixel.b, pixel.a];
-        }).toList();
-        _report({
-          'phase': 'reportCaptureSource',
-          'color': color,
-          'width': sourceImage.width,
-          'height': sourceImage.height,
-          'samples': sourcePixels,
-        });
-        for (final pixel in sourcePixels) {
-          _expectWebGlColor(pixel, color: color, source: 'Chromium preview');
-        }
-        await _pumpAndWaitForRaster(tester);
-        final frame = await AppReportScreenRecorder.captureWindowFrame(
-          boundaryKey: absentBoundary,
-          hwnd: hwnd,
-          maxWidth: 320,
-          maxHeight: 240,
-        ).timeout(_nativeDeadline);
-        expect(
-          frame,
-          isNotNull,
-          reason: 'Native window capture must produce a frame',
-        );
-        expect(frame!.width, lessThanOrEqualTo(320));
-        expect(frame.height, lessThanOrEqualTo(240));
-        final capturePixels = points.map((point) {
-          final (x, y) = point;
-          final offset =
-              ((frame.height * y).floor() * frame.width +
-                  (frame.width * x).floor()) *
+          expect(
+            preview,
+            isNotNull,
+            reason: 'Chromium must capture the source',
+          );
+          final source = img.decodePng(preview!);
+          expect(source, isNotNull, reason: 'Chromium preview must be a PNG');
+          await _saveCaptureDiagnostic('$mode-source-${color.first}', preview);
+          final sourceImage = source!;
+          final sourcePixels = points.map((point) {
+            final (x, y) = point;
+            final pixel = sourceImage.getPixel(
+              (sourceImage.width * x).floor(),
+              (sourceImage.height * y).floor(),
+            );
+            return [pixel.r, pixel.g, pixel.b, pixel.a];
+          }).toList();
+          _report({
+            'phase': 'reportCaptureSource',
+            'color': color,
+            'width': sourceImage.width,
+            'height': sourceImage.height,
+            'samples': sourcePixels,
+          });
+          for (final pixel in sourcePixels) {
+            _expectWebGlColor(pixel, color: color, source: 'Chromium preview');
+          }
+          await _pumpAndWaitForRaster(tester);
+          final frame = await AppReportScreenRecorder.captureWindowFrame(
+            boundaryKey: absentBoundary,
+            hwnd: hwnd,
+            maxWidth: 320,
+            maxHeight: 240,
+          ).timeout(_nativeDeadline);
+          expect(
+            frame,
+            isNotNull,
+            reason: 'Native window capture must produce a frame',
+          );
+          expect(frame!.width, lessThanOrEqualTo(320));
+          expect(frame.height, lessThanOrEqualTo(240));
+          await _saveCaptureDiagnostic(
+            '$mode-window-${color.first}',
+            img.encodePng(
+              img.Image.fromBytes(
+                width: frame.width,
+                height: frame.height,
+                bytes: frame.rgba.buffer,
+                numChannels: 4,
+              ),
+            ),
+          );
+          final markerOffset =
+              ((frame.height * 0.02).floor() * frame.width + frame.width ~/ 2) *
               4;
-          return frame.rgba.sublist(offset, offset + 4);
-        }).toList();
-        _report({
-          'phase': 'reportCapture',
-          'color': color,
-          'width': frame.width,
-          'height': frame.height,
-          'samples': capturePixels,
-          'webgl': painted.value,
-        });
-        for (final pixel in capturePixels) {
-          _expectWebGlColor(pixel, color: color, source: 'Application capture');
+          final marker = frame.rgba.sublist(markerOffset, markerOffset + 4);
+          final capturePixels = points.map((point) {
+            final (x, y) = point;
+            final offset =
+                ((frame.height * y).floor() * frame.width +
+                    (frame.width * x).floor()) *
+                4;
+            return frame.rgba.sublist(offset, offset + 4);
+          }).toList();
+          _report({
+            'phase': 'reportCapture',
+            'mode': mode,
+            'flutterMarker': marker,
+            'color': color,
+            'width': frame.width,
+            'height': frame.height,
+            'samples': capturePixels,
+            'webgl': painted.value,
+          });
+          expect(
+            marker,
+            [26, 60, 128, 255],
+            reason: 'The current Flutter frame must be visible in the capture',
+          );
+          for (final pixel in capturePixels) {
+            _expectWebGlColor(
+              pixel,
+              color: color,
+              source: 'Application capture',
+            );
+          }
         }
-      }
-    },
-    skip: !Platform.isWindows,
-  );
+      },
+      skip: !Platform.isWindows,
+    );
+  }
+}
+
+const _forceHwndVariable = 'FLUTTER_INAPPWEBVIEW_WINDOWS_FORCE_HWND';
+
+void _setForceHwnd(String? value) {
+  final setVariable = DynamicLibrary.open('kernel32.dll')
+      .lookupFunction<
+        Int32 Function(Pointer<Utf16>, Pointer<Utf16>),
+        int Function(Pointer<Utf16>, Pointer<Utf16>)
+      >('SetEnvironmentVariableW');
+  using((arena) {
+    expect(
+      setVariable(
+        _forceHwndVariable.toNativeUtf16(allocator: arena),
+        value == null ? nullptr : value.toNativeUtf16(allocator: arena),
+      ),
+      isNot(0),
+    );
+  });
+}
+
+Future<void> _saveCaptureDiagnostic(String name, List<int> png) async {
+  final output = Platform.environment['OTZARIA_WEBVIEW_CAPTURE_DIAGNOSTICS'];
+  if (output == null) return;
+  await File(p.join(output, '$name.png')).writeAsBytes(png);
 }
 
 void _expectWebGlColor(
@@ -753,6 +819,7 @@ Future<_RenderedProbe> _renderProbe(
   WebViewEnvironment environment, {
   required int cycle,
   required VoidCallback onCreated,
+  bool captureMarker = false,
 }) async {
   final controllerCompleter = Completer<InAppWebViewController>();
   final loadedCompleter = Completer<void>();
@@ -775,6 +842,15 @@ Future<_RenderedProbe> _renderProbe(
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
+          appBar: captureMarker
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(48),
+                  child: ColoredBox(
+                    color: Color(0xff1a3c80),
+                    child: SizedBox.expand(),
+                  ),
+                )
+              : null,
           body: InAppWebView(
             key: webViewKey,
             webViewEnvironment: environment,
