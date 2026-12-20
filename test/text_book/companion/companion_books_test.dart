@@ -333,6 +333,36 @@ void main() {
         );
       });
 
+      test('a sub-heading then looks back, but not past its parent', () {
+        // סימן בשורה 2 ובו סעיפים בשורות 4 ו-6; לסעיף שבשורה 6 אין קישור.
+        final previousSeif = source(5);
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              6: [previousSeif],
+            },
+            6,
+            includeAlternates: false,
+            headingLines: {2, 4, 6},
+            subHeadingParents: {4: 2, 6: 2},
+          ),
+          [previousSeif],
+        );
+        // הסעיף הראשון בסימן אינו חוזר לסימן הקודם (שורה 1).
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              2: [source(1)],
+            },
+            4,
+            includeAlternates: false,
+            headingLines: {2, 4},
+            subHeadingParents: {4: 2},
+          ),
+          isEmpty,
+        );
+      });
+
       test('a line inside a seif still takes the seif above it', () {
         final seif = source(3);
         expect(

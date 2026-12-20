@@ -135,7 +135,8 @@ class CompanionBookSync {
       state.linksByLine,
       primaryLine,
       includeAlternates: triesAlternateBaseLinks(state.book),
-      headingLines: _headingLinesOf(state.tableOfContents),
+      headingLines: _headingsOf(state.tableOfContents).lines,
+      subHeadingParents: _headingsOf(state.tableOfContents).parents,
     );
     for (final baseLink in baseLinks) {
       final line = await _companionLineForBase(
@@ -182,36 +183,53 @@ class CompanionBookSync {
     return line;
   }
 
-  static final _headingLineSets = Expando<Set<int>>();
+  static final _headingSets =
+      Expando<({Set<int> lines, Map<int, int> parents})>();
 
-  static Set<int> _headingLinesOf(List<TocEntry> toc) =>
-      _headingLineSets[toc] ??= {
-        for (final entry in flattenToc(toc)) entry.index,
-      };
+  static ({Set<int> lines, Map<int, int> parents}) _headingsOf(
+    List<TocEntry> toc,
+  ) => _headingSets[toc] ??= (
+    lines: {for (final entry in flattenToc(toc)) entry.index},
+    parents: {
+      for (final entry in flattenToc(toc))
+        if (entry.parent case final parent? when parent.parent != null)
+          entry.index: parent.index,
+    },
+  );
 
   /// קישורי הבסיס בדרגה הגבוהה ביותר בשורה הקרובה ביותר.
   /// [linksByLine] ממופה לפי מספרי שורות מבוססי 1.
   /// החיפוש אחורה נעצר בכותרת ([headingLines]) ואינו נכנס לסימן הקודם:
   /// משם ממשיכים לסעיפי הקטע שאחריה לפי הסדר, עד הכותרת הבאה (issue #7827).
+  /// בכותרת משנה ([subHeadingParents]: שורת הכותרת ← שורת ההורה, למשל סעיף
+  /// בתוך סימן) ממשיכים אחר כך אחורה, אך לא מעבר לכותרת ההורה.
   @visibleForTesting
   static Iterable<Link> baseLinksNear(
     Map<int, List<Link>> linksByLine,
     int line, {
     required bool includeAlternates,
     Set<int> headingLines = const {},
+    Map<int, int> subHeadingParents = const {},
   }) sync* {
-    for (var i = line; i >= 0 && i >= line - _maxLookBack; i--) {
+    var floor = line - _maxLookBack;
+    var forwardDone = false;
+    for (var i = line; i >= 0 && i >= floor; i--) {
       final links = _bestBaseLinks(linksByLine[i + 1], includeAlternates);
       if (links.isNotEmpty) {
         yield* links;
         return;
       }
       if (!headingLines.contains(i)) continue;
-      final last = linksByLine.keys.fold(0, max);
-      for (var j = line + 1; j < last && !headingLines.contains(j); j++) {
-        yield* _bestBaseLinks(linksByLine[j + 1], includeAlternates);
+      if (!forwardDone) {
+        forwardDone = true;
+        final last = linksByLine.keys.fold(0, max);
+        for (var j = line + 1; j < last && !headingLines.contains(j); j++) {
+          yield* _bestBaseLinks(linksByLine[j + 1], includeAlternates);
+        }
       }
-      return;
+      final parent = subHeadingParents[i];
+      if (parent == null) return;
+      floor = max(floor, parent);
     }
   }
 
