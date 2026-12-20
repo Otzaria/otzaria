@@ -92,6 +92,9 @@ Future<void> main() async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     selection = Set.of(selected);
+    // כל קריאה פותחת תפריט חדש. בלי עץ ריק באמצע, קריאה שנייה באותה בדיקה
+    // מוצאת את התפריט הקודם פתוח, והלחיצה על השדה סוגרת אותו (#7265).
+    await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
       MaterialApp(
         // ההתנהגות של האפליקציה: רצועת פס גלילה ליד רשימה שיש בה מה לגלול.
