@@ -497,7 +497,8 @@ void main() {
             LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
         addTearDown(() => binding.framePolicy = previousPolicy);
         final originalMode = Platform.environment[_forceHwndVariable];
-        _setForceHwnd(forceHwnd ? '1' : null);
+        // Automatic must preserve startup's RDP/old-Windows safety choice.
+        if (forceHwnd) _setForceHwnd('1');
         addTearDown(() => _setForceHwnd(originalMode));
         final mode = forceHwnd ? 'hwnd' : 'automatic';
         final dataDir = await Directory.systemTemp.createTemp(
@@ -552,6 +553,8 @@ void main() {
           'phase': 'reportCaptureBackend',
           'framePolicy': binding.framePolicy.name,
           'mode': mode,
+          'startupForcedHwnd': originalMode,
+          'remoteSession': GetSystemMetrics(SM_REMOTESESSION) != 0,
           'textureRect': find.byType(Texture).evaluate().isEmpty
               ? null
               : tester.getRect(find.byType(Texture)).toString(),
