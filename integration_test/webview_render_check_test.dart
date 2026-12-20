@@ -674,9 +674,94 @@ void main() {
             );
           }
         }
+        await _checkNativeRecordingResize(tester, absentBoundary, hwnd, mode);
       },
       skip: !Platform.isWindows,
     );
+  }
+}
+
+Future<void> _checkNativeRecordingResize(
+  WidgetTester tester,
+  GlobalKey absentBoundary,
+  int hwnd,
+  String mode,
+) async {
+  final failed = Completer<void>();
+  final sizes = <(int, int)>[];
+  final sampleMilliseconds = <int>[];
+  var skipped = 0;
+  final rssBefore = ProcessInfo.currentRss;
+  final session =
+      AppReportScreenRecorder(
+        maxGifWidth: 160,
+        maxGifHeight: 120,
+      ).startRecording(
+        captureFrame: ({maxWidth, maxHeight}) async {
+          final clock = Stopwatch()..start();
+          final frame = await AppReportScreenRecorder.captureWindowFrame(
+            boundaryKey: absentBoundary,
+            hwnd: hwnd,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          );
+          sampleMilliseconds.add(clock.elapsedMilliseconds);
+          if (frame == null) {
+            skipped++;
+          } else {
+            sizes.add((frame.width, frame.height));
+          }
+          return frame;
+        },
+        onCaptureFailed: () => failed.complete(),
+      );
+  Future<void> waitForFrames(int count) async {
+    final clock = Stopwatch()..start();
+    while (session.frameCount < count &&
+        !failed.isCompleted &&
+        clock.elapsed < _nativeDeadline) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(
+      failed.isCompleted,
+      isFalse,
+      reason: 'Resize must preserve recording',
+    );
+    expect(session.frameCount, greaterThanOrEqualTo(count));
+  }
+
+  try {
+    await waitForFrames(1);
+    await windowManager.setSize(const Size(1280, 800));
+    await tester.pump();
+    await waitForFrames(3);
+    final image = await session.stopAndEncode().timeout(_nativeDeadline);
+    final gif = img.decodeGif(image.bytes)!;
+    expect(gif.numFrames, greaterThanOrEqualTo(3));
+    expect((gif.width, gif.height), sizes.first);
+    expect(sizes.last, isNot(sizes.first), reason: 'Native bounds must change');
+    for (final frame in gif.frames) {
+      final pixel = frame.getPixel(frame.width ~/ 2, frame.height ~/ 2);
+      _expectWebGlColor(
+        [pixel.r, pixel.g, pixel.b, pixel.a],
+        color: const [204, 17, 68],
+        source: 'Native GIF across resize',
+      );
+    }
+    _report({
+      'phase': 'reportCaptureRecordingResize',
+      'mode': mode,
+      'frames': gif.numFrames,
+      'sourceSizes': sizes.map((size) => [size.$1, size.$2]).toList(),
+      'skippedSamples': skipped,
+      'sampleMilliseconds': sampleMilliseconds,
+      'rssBeforeBytes': rssBefore,
+      'rssAfterBytes': ProcessInfo.currentRss,
+    });
+  } finally {
+    session.cancel();
+    await windowManager.setSize(const Size(1000, 700));
+    await tester.pump();
   }
 }
 

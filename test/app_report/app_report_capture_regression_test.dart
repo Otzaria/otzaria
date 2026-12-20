@@ -11,6 +11,7 @@ import 'package:otzaria/app_report/services/app_report_capture_coordinator.dart'
 import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
+import 'package:otzaria/app_report/services/app_report_native_capture.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -75,6 +76,50 @@ class _DelayedRenderBoundary extends RenderRepaintBoundary {
 }
 
 void main() {
+  test('native capture keeps genuine HRESULT failures fatal', () {
+    expect(nativeReportFrameAvailable(0, 8), isTrue);
+    expect(
+      () => nativeReportFrameAvailable(0x80070005.toSigned(32), 1),
+      throwsStateError,
+    );
+  });
+
+  test(
+    'a native resize retry preserves frames and recording continues',
+    () async {
+      final sampled = Completer<void>();
+      final failed = Completer<void>();
+      var calls = 0;
+      final session = AppReportScreenRecorder(fps: 20).startRecording(
+        captureFrame: ({maxWidth, maxHeight}) async {
+          calls++;
+          if (calls == 2 &&
+              !nativeReportFrameAvailable(0x800704d5.toSigned(32), 7)) {
+            return null;
+          }
+          if (calls >= 4) {
+            if (!sampled.isCompleted) sampled.complete();
+            return null;
+          }
+          return _frame(calls == 1 ? 32 : 16, 24, red: calls == 1);
+        },
+        onCaptureFailed: () => failed.complete(),
+      );
+      addTearDown(session.cancel);
+      await Future.any([
+        sampled.future,
+        failed.future.then((_) => throw StateError('Resize aborted recording')),
+      ]).timeout(const Duration(seconds: 5));
+      final image = await session.stopAndEncode();
+      final gif = img.decodeGif(image.bytes)!;
+      expect(failed.isCompleted, isFalse);
+      expect(gif.numFrames, 2);
+      expect((gif.width, gif.height), (32, 24));
+      expect(gif.frames.first.getPixel(16, 12).r, greaterThan(200));
+      expect(gif.frames.last.getPixel(16, 12).b, greaterThan(200));
+    },
+  );
+
   test(
     'encoder waits for exit on success and error, then accepts another job',
     () async {

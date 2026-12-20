@@ -22,7 +22,20 @@ typedef _CaptureDart = int Function(
   Pointer<Int32>,
 );
 
-final _pending = <int, Future<CapturedRgbaFrame>>{};
+final _pending = <int, Future<CapturedRgbaFrame?>>{};
+
+/// האם התקבל פריים ילידי; כשל אמיתי נשאר חריגה עם שלב האבחון שלו.
+bool nativeReportFrameAvailable(int status, int stage) {
+  // HRESULT_FROM_WIN32(ERROR_RETRY): a resize invalidated this sample only.
+  if (status.toUnsigned(32) == 0x800704d5) return false;
+  if (status < 0) {
+    throw StateError(
+      'Windows window capture failed at stage $stage: '
+      '0x${status.toUnsigned(32).toRadixString(16)}',
+    );
+  }
+  return true;
+}
 
 /// לכידה ילידית אחת לכל חלון, גם כשהממתין בוטל או חרג בזמן.
 Future<CapturedRgbaFrame?> captureNativeReportFrame(
@@ -42,7 +55,7 @@ Future<CapturedRgbaFrame?> captureNativeReportFrame(
   }
 }
 
-CapturedRgbaFrame _captureOnWorker(int hwnd, int width, int height) {
+CapturedRgbaFrame? _captureOnWorker(int hwnd, int width, int height) {
   final capture = DynamicLibrary.executable()
       .lookupFunction<_CaptureNative, _CaptureDart>('OtzariaCaptureWindowRgba');
   return using((arena) {
@@ -50,12 +63,7 @@ CapturedRgbaFrame _captureOnWorker(int hwnd, int width, int height) {
     final pixels = arena<Uint8>(capacity);
     final result = arena<Int32>(3);
     final status = capture(hwnd, width, height, pixels, capacity, result);
-    if (status < 0) {
-      throw StateError(
-        'Windows window capture failed at stage ${result[2]}: '
-        '0x${status.toUnsigned(32).toRadixString(16)}',
-      );
-    }
+    if (!nativeReportFrameAvailable(status, result[2])) return null;
     final actualWidth = result[0];
     final actualHeight = result[1];
     if (actualWidth <= 0 ||
