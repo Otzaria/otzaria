@@ -67,9 +67,18 @@ class AuthorLineagePanel extends StatelessWidget {
 /// One hue in three strengths, so the kinds are told apart without colour
 /// competing with the names.
 Color _kindColor(LineageKind kind, ColorScheme cs) => switch (kind) {
-  LineageKind.study => cs.primary.withValues(alpha: 0.8),
-  LineageKind.family => cs.primary.withValues(alpha: 0.45),
-  LineageKind.marriage => cs.primary.withValues(alpha: 0.25),
+  LineageKind.study => AppSurfaces.lineageStudy(cs),
+  LineageKind.family => AppSurfaces.lineageFamily(cs),
+  LineageKind.marriage => AppSurfaces.lineageMarriage(cs),
+};
+
+/// כותרת לקבוצה של כמה אנשים באותו קשר: "רבותיו", "תלמידיו", "בניו".
+const Map<String, String> _plural = {
+  'רבו': 'רבותיו',
+  'תלמידו': 'תלמידיו',
+  'בנו': 'בניו',
+  'חתנו': 'חתניו',
+  'חותנו': 'חותניו',
 };
 
 class _LineageDiagram extends StatelessWidget {
@@ -97,8 +106,8 @@ class _LineageDiagram extends StatelessWidget {
                 vertical: AppTokens.spaceXS,
               ),
               decoration: ShapeDecoration(
-                color: cs.primaryContainer.withValues(alpha: 0.45),
-                shape: const StadiumBorder(),
+                color: AppSurfaces.lineageSelf(cs),
+                shape: AppTokens.roundedShape,
               ),
               child: Text(
                 lineage.author.name,
@@ -126,39 +135,53 @@ class _LineageDiagram extends StatelessWidget {
     ),
   );
 
+  /// The people of one side in groups, one heading to a group of the same
+  /// relation: "רבותיו" over his teachers, and not "רבו" over each of them.
   List<Widget> _side(BuildContext context, List<LineagePerson> people) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final groups = <List<LineagePerson>>[];
+    for (final person in people) {
+      if (groups.isNotEmpty && groups.last.first.role == person.role) {
+        groups.last.add(person);
+      } else {
+        groups.add([person]);
+      }
+    }
     return [
-      for (final person in people)
+      for (final group in groups)
         Container(
-          margin: const EdgeInsets.symmetric(vertical: 1),
+          margin: const EdgeInsets.symmetric(vertical: AppTokens.space2XS),
           padding: const EdgeInsets.symmetric(
             horizontal: AppTokens.spaceSM,
-            vertical: 2,
+            vertical: AppTokens.space2XS,
           ),
           decoration: BoxDecoration(
             border: BorderDirectional(
-              start: BorderSide(color: _kindColor(person.kind, cs), width: 1.5),
+              start: BorderSide(
+                color: _kindColor(group.first.kind, cs),
+                width: 1.5,
+              ),
             ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                person.role,
-                style: text.labelSmall?.copyWith(
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.8),
-                ),
+                group.length > 1
+                    ? _plural[group.first.role] ?? group.first.role
+                    : group.first.role,
+                style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant),
               ),
-              if (person.biography case final biography?)
-                AppInlineLink(
-                  text: person.name,
-                  onTap: () => openBiography(biography.id),
-                  style: text.bodyMedium?.copyWith(color: cs.onSurface),
-                )
-              else
-                Text(person.name, style: text.bodyMedium),
+              for (final person in group)
+                if (person.biography case final biography?)
+                  AppInlineLink(
+                    text: person.name,
+                    onTap: () => openBiography(biography.id),
+                    style: text.bodyMedium?.copyWith(color: cs.onSurface),
+                  )
+                else
+                  Text(person.name, style: text.bodyMedium),
             ],
           ),
         ),

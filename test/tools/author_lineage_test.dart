@@ -236,6 +236,24 @@ void main() {
       expect(find.textContaining('ועוד'), findsNothing);
     });
 
+    testWidgets('heads a group once: "תלמידיו", and "רבו" for one', (
+      tester,
+    ) async {
+      final author = _person(
+        'author',
+        died: 1837,
+        teachers: [const RelatedPerson(name: 'רב יחיד')],
+        students: [
+          const RelatedPerson(name: 'תלמיד ראשון'),
+          const RelatedPerson(name: 'תלמיד שני'),
+        ],
+      );
+      await pump(tester, AuthorLineage.of(author, [author]));
+      expect(find.text('תלמידיו'), findsOneWidget);
+      expect(find.text('תלמידו'), findsNothing);
+      expect(find.text('רבו'), findsOneWidget);
+    });
+
     testWidgets('shows only the years when there are no relations', (
       tester,
     ) async {
