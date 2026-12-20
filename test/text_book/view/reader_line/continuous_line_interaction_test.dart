@@ -18,6 +18,7 @@ import 'package:otzaria/plugins/services/reader_section_sync_gate.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
+import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -38,6 +39,7 @@ import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
 import '../../../helpers/report_source_library.dart';
+import '../../../support/fake_line_source_engine.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -105,10 +107,15 @@ void main() {
           'לפני מילה ראשונה אחת שתיים שלוש ארבע '
           '<b title="מילה">מִילָּה</b> שנייה עוד מילים לסיום ואז סוף';
       const data = ['שורה נפרדת', raw, 'שורת סיום'];
+      // מאפסים את תור מקור השורות לפני סגירת המסד ומחזירים את המנוע אחריה.
+      addTearDown(LibraryLineSource.debugReset);
       final book = await useReportSourceLibrary(
         tester,
         data,
         sourceName: 'SefariaToOtzaria',
+      );
+      addTearDown(
+        () => LibraryLineSource.debugReset(engine: FakeLineSourceEngine()),
       );
       await _pump(
         tester,

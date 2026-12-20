@@ -1065,7 +1065,7 @@ class ErrorReportHelper {
             settings: renderedSelection.settings,
           )
         : null;
-    final correctionTemplate = isSefariaSource
+    final correctionTemplate = isSefariaSource && renderedSelection != null
         ? exact?.correction ??
               TextCorrection.wholeLine(originalLine: source.originalLine)
         : buildCorrectionTemplate(source.originalLine, selectedText);
