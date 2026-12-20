@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -11,7 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:image/image.dart' as img;
 import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
-import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
+import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 /// חריגה כאשר הקלטה או צילום חורגים ממגבלת המשקל המותרת גם לאחר כיווץ.
@@ -74,35 +72,14 @@ class AppReportScreenRecorder {
   final Duration captureTimeout;
   final DateTime Function()? _clock;
 
-  // נשאר תפוס עד שהקריאה המקורית חוזרת, גם אם הממתין בוטל או חרג בזמן.
-  static Future<CapturedRgbaFrame?>? _pendingNativeCapture;
   static final _pendingBoundaries = Expando<Future<CapturedRgbaFrame?>>();
 
-  /// Win32 רץ בעובד רקע יחיד; בשאר המערכות מצלם את עץ Flutter.
+  /// מצלם את עץ הרינדור של החלון, כולל טקסטורות WebView2 ב-Windows.
   static Future<CapturedRgbaFrame?> captureWindowFrame({
     required GlobalKey boundaryKey,
-    int? hwnd,
     int? maxWidth,
     int? maxHeight,
   }) async {
-    if (!kIsWeb && Platform.isWindows && hwnd != null) {
-      if (_pendingNativeCapture != null) return null;
-      final pending = Isolate.run(
-        () => captureWin32WindowRgba(
-          hwnd,
-          maxWidth: maxWidth,
-          maxHeight: maxHeight,
-        ),
-      );
-      _pendingNativeCapture = pending;
-      unawaited(
-        pending.then<void>(
-          (_) => _pendingNativeCapture = null,
-          onError: (Object _, StackTrace _) => _pendingNativeCapture = null,
-        ),
-      );
-      return pending;
-    }
     // גם לאחר timeout, toImage של אותו חלון נשאר בבעלות הקריאה המקורית.
     if (_pendingBoundaries[boundaryKey] != null) return null;
     final pending = _captureBoundaryRgba(

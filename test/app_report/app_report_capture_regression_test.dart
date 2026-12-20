@@ -10,7 +10,7 @@ import 'package:image/image.dart' as img;
 import 'package:otzaria/app_report/services/app_report_capture_coordinator.dart';
 import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
-import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
+import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -240,7 +240,6 @@ void main() {
       AppReportCaptureEncoder? encoder,
     }) => runAppReportScreenCapture(
       windowKeys: keys,
-      hwnd: null,
       mode: AppReportCaptureMode.screenshot,
       maxBudgetBytes: 1024 * 1024,
       captureFrameOverride: ({maxWidth, maxHeight}) async =>
@@ -284,7 +283,6 @@ void main() {
     final capture =
         runAppReportScreenCapture(
           windowKeys: keys,
-          hwnd: null,
           mode: AppReportCaptureMode.screenshot,
           maxBudgetBytes: 1024 * 1024,
         ).then((value) {
@@ -308,7 +306,6 @@ void main() {
     addTearDown(() => AppWindowKeys.unregister(keys));
     final first = runAppReportScreenCapture(
       windowKeys: keys,
-      hwnd: null,
       mode: AppReportCaptureMode.screenshot,
       maxBudgetBytes: 1024 * 1024,
     );
@@ -317,7 +314,6 @@ void main() {
     final second =
         runAppReportScreenCapture(
           windowKeys: keys,
-          hwnd: null,
           mode: AppReportCaptureMode.screenshot,
           maxBudgetBytes: 1024 * 1024,
         ).then((value) {
@@ -393,7 +389,6 @@ void main() {
       final capture =
           runAppReportScreenCapture(
             windowKeys: keys,
-            hwnd: null,
             mode: AppReportCaptureMode.screenshot,
             maxBudgetBytes: 1024 * 1024,
             captureFrameOverride: ({maxWidth, maxHeight}) {
@@ -431,7 +426,6 @@ void main() {
     });
     Future<Object?> capture(AppWindowKeys keys) => runAppReportScreenCapture(
       windowKeys: keys,
-      hwnd: null,
       mode: AppReportCaptureMode.screenshot,
       maxBudgetBytes: 1024 * 1024,
     );

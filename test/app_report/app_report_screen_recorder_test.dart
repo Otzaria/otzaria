@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
-import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
+import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
 
 CapturedRgbaFrame _solidFrame(
   int width,

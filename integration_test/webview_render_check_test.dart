@@ -26,7 +26,6 @@ import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'support/webview_probe_window.dart';
 
@@ -486,7 +485,7 @@ void main() {
   );
 
   testWidgets(
-    'native report capture includes the live WebView2 WebGL surface',
+    'report capture includes the live WebView2 WebGL texture',
     (tester) async {
       final dataDir = await Directory.systemTemp.createTemp(
         'wv2_report_capture',
@@ -516,11 +515,13 @@ void main() {
       expect(window['ready'], isTrue, reason: 'Runner window: $window');
       _report({'phase': 'reportCaptureWindow', ...window});
       await WebViewEnvironmentHolder.initialize();
+      final captureBoundaryKey = GlobalKey();
       final probe = await _renderProbe(
         tester,
         WebViewEnvironmentHolder.environment!,
         cycle: 1,
         onCreated: () {},
+        captureBoundaryKey: captureBoundaryKey,
       );
       addTearDown(() => _closeProbe(tester, probe.nativeChannel));
       final painted = await probe.controller
@@ -567,19 +568,7 @@ void main() {
         _expectWebGlColor(pixel, source: 'Chromium preview');
       }
 
-      final windowId = await windowManager.getId().timeout(_nativeDeadline);
-      final hwnd = HWND(Pointer.fromAddress(windowId));
-      expect(hwnd.isNull, isFalse);
-      expect(IsWindowVisible(hwnd), isTrue);
-      using((arena) {
-        final pid = arena<DWORD>();
-        GetWindowThreadProcessId(hwnd, pid);
-        expect(
-          pid.value,
-          GetCurrentProcessId(),
-          reason: 'Must capture this test app only',
-        );
-      });
+      expect(find.byType(Texture), findsOneWidget);
       await _pumpAndWaitForRaster(tester);
       var heartbeat = 0;
       final timer = Timer.periodic(
@@ -588,15 +577,14 @@ void main() {
       );
       addTearDown(timer.cancel);
       final frame = await AppReportScreenRecorder.captureWindowFrame(
-        boundaryKey: GlobalKey(),
-        hwnd: hwnd.address,
+        boundaryKey: captureBoundaryKey,
         maxWidth: 320,
         maxHeight: 240,
       ).timeout(_nativeDeadline);
       expect(
         frame,
         isNotNull,
-        reason: 'Native capture must succeed without a Flutter fallback',
+        reason: 'The application capture boundary must produce a frame',
       );
       expect(frame!.width, lessThanOrEqualTo(320));
       expect(frame.height, lessThanOrEqualTo(240));
@@ -617,7 +605,7 @@ void main() {
         'textureBacked': find.byType(Texture).evaluate().isNotEmpty,
       });
       for (final pixel in capturePixels) {
-        _expectWebGlColor(pixel, source: 'Win32 capture');
+        _expectWebGlColor(pixel, source: 'Application capture');
       }
       await Future<void>.delayed(const Duration(milliseconds: 20));
       timer.cancel();
@@ -741,6 +729,7 @@ Future<_RenderedProbe> _renderProbe(
   WebViewEnvironment environment, {
   required int cycle,
   required VoidCallback onCreated,
+  GlobalKey? captureBoundaryKey,
 }) async {
   final controllerCompleter = Completer<InAppWebViewController>();
   final loadedCompleter = Completer<void>();
@@ -762,6 +751,12 @@ Future<_RenderedProbe> _renderProbe(
   try {
     await tester.pumpWidget(
       MaterialApp(
+        builder: captureBoundaryKey == null
+            ? null
+            : (_, child) => RepaintBoundary(
+                key: captureBoundaryKey,
+                child: child!,
+              ),
         home: Scaffold(
           body: InAppWebView(
             key: webViewKey,

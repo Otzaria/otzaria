@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
-import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
+import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -19,7 +19,6 @@ final _drainingEncoders = Expando<Future<void>>();
 /// מפעיל לכידה יחידה בחלון; סגירת החלון מבטלת אותה גם בזמן עיבוד.
 Future<AppReportImage?> runAppReportScreenCapture({
   required AppWindowKeys windowKeys,
-  required int? hwnd,
   required AppReportCaptureMode mode,
   required int maxBudgetBytes,
   AppReportScreenRecorder? recorder,
@@ -40,7 +39,6 @@ Future<AppReportImage?> runAppReportScreenCapture({
       ? captureFrameOverride(maxWidth: maxWidth, maxHeight: maxHeight)
       : AppReportScreenRecorder.captureWindowFrame(
           boundaryKey: windowKeys.captureBoundary,
-          hwnd: hwnd,
           maxWidth: maxWidth,
           maxHeight: maxHeight,
         );
