@@ -43,6 +43,7 @@ TextBookLoaded _loaded(
   TextBook book,
   Map<int, List<Link>> links, {
   int lineCount = 1000,
+  List<TocEntry> tableOfContents = const [],
 }) => TextBookLoaded(
   book: book,
   content: List.filled(lineCount, 'שורה'),
@@ -54,7 +55,7 @@ TextBookLoaded _loaded(
   availableCommentators: const [],
   links: const [],
   linksByLine: links,
-  tableOfContents: const [],
+  tableOfContents: tableOfContents,
   visibleIndices: [for (final line in links.keys) line - 1],
   searchText: '',
 );
@@ -244,6 +245,58 @@ void main() {
       });
     },
   );
+
+  // issue #7827: פתיחת משנה ברורה בכותרת סימן פתחה את ביאור הלכה בסימן א׳
+  // (או בסימן הקודם), כי החיפוש אחורה מהכותרת הגיע לסעיף האחרון של הסימן
+  // הקודם. מסד v41: "סימן רמב" בשורה 5895, וסימן רמא בלי ביאור הלכה.
+  for (final (name, previousTarget) in const [
+    ('בלי ביאור הלכה בסימן הקודם', null),
+    ('עם ביאור הלכה בסימן הקודם', 30),
+  ]) {
+    test('פתיחה בכותרת סימן מיישרת לסימן עצמו ($name)', () {
+      fakeAsync((async) {
+        final repository = _Repository(
+          exactTargets: {40: ?previousTarget, 50: 70},
+        );
+        final book = TextBook(title: 'משנה ברורה');
+        final root = TocEntry(text: 'משנה ברורה', index: 0, level: 0);
+        root.children.addAll([
+          TocEntry(text: 'סימן רמא', index: 90, parent: root),
+          TocEntry(text: 'סימן רמב', index: 100, parent: root),
+        ]);
+        final bloc = TextBookBloc(
+          repository: repository,
+          initialState: TextBookInitial.named(book, 100, false, const []),
+        );
+        bloc.emit(
+          _loaded(
+            book,
+            {
+              // הסעיף האחרון של סימן רמא, והסעיף הראשון של סימן רמב.
+              99: [_source(98, 40)],
+              102: [_source(101, 50)],
+            },
+            tableOfContents: [root],
+          ),
+        );
+        final primary = TextBookTab(book: book, index: 100, blocOverride: bloc);
+        final companion = TextBookTab(
+          book: TextBook(title: 'ביאור הלכה'),
+          index: 0,
+        );
+        final sync = CompanionBookSync(primary: primary, companion: companion);
+        addTearDown(() {
+          sync.dispose();
+          primary.dispose();
+          companion.dispose();
+        });
+        async.elapse(const Duration(milliseconds: 400));
+
+        expect(companion.index, 70);
+        expect(repository.requested, [50]);
+      });
+    });
+  }
 
   test('טעינת קישורים אחרי החלפת מוביל אינה מגלילה את החלונית הקודמת', () {
     fakeAsync((async) {
