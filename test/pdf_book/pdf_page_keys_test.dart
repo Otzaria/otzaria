@@ -1,6 +1,7 @@
 // PageDown/PageUp מדפדפים בקורא ה-PDF כמו ←/→ (issue #3272).
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -34,9 +35,11 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tabs/view/pane_drag_handle.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
@@ -98,6 +101,7 @@ void main() {
     ThemeData? theme,
     TextDirection? direction,
     Size size = const Size(1600, 1000),
+    double? paneWidth,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -149,7 +153,21 @@ void main() {
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<TourCubit>.value(value: tour),
           ],
-          child: PdfBookScreen(tab: tab),
+          child: paneWidth == null
+              ? PdfBookScreen(tab: tab)
+              // חלונית בטאב מפוצל: ידית הגרירה בפריטי ההתחלה, והתפריטים
+              // נפתחים מחוץ לחלונית.
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: paneWidth,
+                    child: PaneDragHandleScope(
+                      pane: tab,
+                      enabled: true,
+                      child: PdfBookScreen(tab: tab),
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -646,6 +664,19 @@ void main() {
       final forward = find.byKey(const ValueKey('pdf-forward-location'));
       String tooltip() => tester.widget<BarButton>(forward).tooltip;
       expect(tooltip(), 'מעבר קדימה אל עמוד 6');
+      // #7665: "קדימה" צמוד ל"חזרה", ולא בין פעולות הסיום.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('pdf_actions')),
+          matching: forward,
+        ),
+        findsNothing,
+      );
+      final backRect = tester.getRect(
+        find.byKey(const ValueKey('pdf-back-location')),
+      );
+      final forwardRect = tester.getRect(forward);
+      expect(forwardRect.left - backRect.right, inInclusiveRange(0, 12));
 
       tab.outline.value = [
         PdfOutlineNode(
@@ -704,6 +735,223 @@ void main() {
       await disposePdfDocument(tester, document);
     }
   });
+
+  // חלונית PDF צרה בטאב מפוצל (210 חיצוני = 208 לתוכן אחרי מסגרת PaneCard),
+  // RTL וטקסט ×1.3, עם היסטוריית קדימה: אין גלישה, ו"קדימה" נגיש ומנווט —
+  // ליד "חזרה" כשיש מקום, אחרת מ"עוד" כמו קודם (issue #7665).
+  for (final width in [208.0, 320.0, 360.0]) {
+    testWidgets('קדימה ב־PDF בחלונית מפוצלת ${width.toInt()} בלי גלישה '
+        '(issue #7665)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      // מחשב (כפתורי סרגל של 40), כמו בבדיקה של המתחזק.
+      final platform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = platform);
+      final (_, tab) = await pumpBook(
+        tester,
+        direction: TextDirection.rtl,
+        size: const Size(900, 800),
+        paneWidth: width,
+      );
+      final controller = tab.pdfViewerController;
+      final document = controller.document;
+      try {
+        final backButton = find.byKey(const ValueKey('pdf-back-location'));
+        final backRect = tester.getRect(backButton);
+        final navIcon = find
+            .descendant(
+              of: find.byType(NavPanelToggleButton),
+              matching: find.byType(Icon),
+            )
+            .first;
+        final navFocus = Focus.of(tester.element(navIcon));
+        final navRect = tester.getRect(navIcon);
+        navFocus.requestFocus();
+        await tester.pump();
+        expect(navFocus.hasPrimaryFocus, isTrue);
+        final start = PdfReadingLocation.capture(controller)!;
+        tab.navigationHistory.remember(start);
+        expect(
+          tab.navigationHistory.takePrevious(
+            PdfReadingLocation(
+              pageNumber: 6,
+              pageOffset: start.pageOffset,
+              zoom: start.zoom,
+            ),
+          ),
+          start,
+        );
+        await settle(tester, rounds: 5);
+        expect(tester.takeException(), isNull);
+        expect(navFocus.hasPrimaryFocus, isTrue);
+        expect(tester.getRect(navIcon), navRect);
+        expect(tester.getRect(backButton), backRect);
+
+        final forward = find
+            .byKey(const ValueKey('pdf-forward-location'))
+            .hitTestable();
+        if (width > 208) {
+          expect(forward, findsOneWidget);
+          expect(
+            backRect.left - tester.getRect(forward).right,
+            inInclusiveRange(0, 12),
+          );
+          await tester.tap(forward);
+        } else {
+          expect(forward, findsNothing);
+          await tester.tap(
+            find
+                .descendant(
+                  of: find.byType(AppTopBar),
+                  matching: find.byTooltip('עוד פעולות'),
+                )
+                .hitTestable()
+                .first,
+          );
+          await settle(tester, rounds: 5);
+          await tester.tap(find.text('מעבר קדימה אל עמוד 6'));
+        }
+        await settle(tester, rounds: 15);
+        expect(controller.pageNumber, 6);
+        expect(tab.navigationHistory.next, isNull);
+        expect(tester.getRect(navIcon), navRect);
+        expect(tester.getRect(backButton), backRect);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await disposePdfDocument(tester, document);
+      }
+    });
+  }
+
+  // חלונית PDF צרה עם ידית גרירה, RTL: ברוחבים 248–264 "קדימה" ליד "חזרה"
+  // דחק את שדה מספר הדף ("הזן מספר דף") עד שלא היה אפשר ללחוץ עליו. "קדימה"
+  // נשאר בסרגל רק כשהשדה עדיין נלחץ; אחרת הוא עובר ל"עוד" (issue #7665).
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('שדה מספר הדף נשאר נלחץ כש"קדימה" מופיע, טקסט ×$scale '
+        '(issue #7665)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final platform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = platform);
+      for (var width = 248.0; width <= 264; width += 4) {
+        final (_, tab) = await pumpBook(
+          tester,
+          direction: TextDirection.rtl,
+          size: const Size(900, 800),
+          paneWidth: width,
+        );
+        final controller = tab.pdfViewerController;
+        final document = controller.document;
+        try {
+          final field = find.byTooltip('הזן מספר דף').hitTestable();
+          expect(field, findsOneWidget, reason: 'בלי היסטוריה, רוחב $width');
+          final before = tester.getRect(field).width;
+
+          final start = PdfReadingLocation.capture(controller)!;
+          tab.navigationHistory.remember(start);
+          tab.navigationHistory.takePrevious(
+            PdfReadingLocation(
+              pageNumber: 6,
+              pageOffset: start.pageOffset,
+              zoom: start.zoom,
+            ),
+          );
+          await settle(tester, rounds: 5);
+          expect(tester.takeException(), isNull);
+
+          expect(field, findsOneWidget, reason: 'עם "קדימה", רוחב $width');
+          expect(
+            tester.getRect(field).width,
+            greaterThanOrEqualTo(math.min(before, kMinInteractiveDimension)),
+            reason: 'רוחב $width',
+          );
+          final inline = find
+              .byKey(const ValueKey('pdf-forward-location'))
+              .hitTestable();
+          if (inline.evaluate().isEmpty) {
+            await tester.tap(
+              find
+                  .descendant(
+                    of: find.byType(AppTopBar),
+                    matching: find.byTooltip('עוד פעולות'),
+                  )
+                  .hitTestable()
+                  .first,
+            );
+            await settle(tester, rounds: 5);
+            await tester.tap(find.text('מעבר קדימה אל עמוד 6'));
+          } else {
+            await tester.tap(inline);
+          }
+          await settle(tester, rounds: 15);
+          expect(controller.pageNumber, 6, reason: 'רוחב $width');
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await disposePdfDocument(tester, document);
+        }
+      }
+    });
+  }
+
+  // אותה חלונית ברוחבים רגילים יותר: "קדימה" ליד "חזרה" בכל רוחב שבו לשדה
+  // מספר הדף נשארים לידו לפחות 48 פיקסלים, כמו בסבב 2 (d03495da6). ההחלטה
+  // לפי המרכז בפועל, אחרי שפעולות הסיום תפסו את מקומן, ולא לפי הערכה שמניחה
+  // אותן בגודלן המזערי: אחרת ב-424–472 "קדימה" קפץ ל"עוד" וחזר (issue #7665).
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('"קדימה" ליד "חזרה" בכל רוחב שבו השדה נשאר נלחץ, 296–520, '
+        'טקסט ×$scale (issue #7665)', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final platform = debugDefaultTargetPlatformOverride;
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = platform);
+      final folded = <double>[];
+      for (var width = 296.0; width <= 520; width += 8) {
+        final (_, tab) = await pumpBook(
+          tester,
+          direction: TextDirection.rtl,
+          size: const Size(900, 800),
+          paneWidth: width,
+        );
+        final controller = tab.pdfViewerController;
+        final document = controller.document;
+        try {
+          final start = PdfReadingLocation.capture(controller)!;
+          tab.navigationHistory.remember(start);
+          tab.navigationHistory.takePrevious(
+            PdfReadingLocation(
+              pageNumber: 6,
+              pageOffset: start.pageOffset,
+              zoom: start.zoom,
+            ),
+          );
+          await settle(tester, rounds: 5);
+          expect(tester.takeException(), isNull);
+          final field = find.byTooltip('הזן מספר דף').hitTestable();
+          final inline = find
+              .byKey(const ValueKey('pdf-forward-location'))
+              .hitTestable();
+          if (inline.evaluate().isEmpty) {
+            folded.add(width);
+          } else {
+            expect(field, findsOneWidget, reason: 'רוחב $width');
+            expect(
+              tester.getRect(field).width,
+              greaterThanOrEqualTo(kMinInteractiveDimension),
+              reason: 'רוחב $width',
+            );
+          }
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await disposePdfDocument(tester, document);
+        }
+      }
+      expect(folded, everyElement(lessThan(312)));
+    });
+  }
 
   testWidgets('דפדוף בתצוגת ספר מעדכן את הכותרת לפי המתאר הנוכחי', (
     tester,
