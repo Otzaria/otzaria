@@ -1521,6 +1521,15 @@ Future<void> main() async {
         );
       });
 
+      test('הזיווג אינו עובר תגי בלוק סמנטיים', () {
+        for (final tag in ['section', 'aside', 'dd']) {
+          final input = 'א [ב<$tag>ג</$tag>ד] ה';
+          expect(format(input), input, reason: tag);
+          final output = format('<$tag>[א]</$tag> [ב]');
+          expect(output, '<$tag>$open[א]$close</$tag> $open[ב]$close');
+        }
+      });
+
       test('זוגות בפסקאות נפרדות מוקטנים כל אחד בפסקתו', () {
         expect(
           format('א [ב]<br>[ג] ד'),
@@ -1605,12 +1614,30 @@ Future<void> main() async {
       test('תגי טקסט גולמי: אין הזרקה לתוכם ואין זיווג עמם', () {
         const textarea = '<textarea>[א]</textarea> ב';
         expect(format(textarea), textarea);
+        expect(
+          format('<textarea/>[א]</textarea> [ב]'),
+          '<textarea/>[א]</textarea> $open[ב]$close',
+        );
+        expect(
+          format('<plaintext>[א]</plaintext> [ב]'),
+          '<plaintext>[א]</plaintext> [ב]',
+        );
         const style = '<style>a[x]{} [</style>א] ב';
         expect(format(style), style);
         expect(
           formatTextWithSquareBrackets('<script>if(a<b)x=[1];</script> [ג] ד'),
           '<script>if(a<b)x=[1];</script> $open[ג]$close ד',
         );
+      });
+
+      test('תג סגירה מדומה בטקסט גולמי בתוך ציון', () {
+        for (final markerClass in ['raised-sup', 'link-anchor']) {
+          final marker =
+              '<span class="$markerClass">'
+              '<script>const close = "</span>";</script>'
+              '[א]</span>';
+          expect(format('$marker [ב]'), '$marker $open[ב]$close');
+        }
       });
 
       test('ציון הערה בתוך מרובעים: הציון עצמו אינו נעטף', () {

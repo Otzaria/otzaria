@@ -2370,7 +2370,10 @@ final String _squareSpanOpen =
 
 /// תג שמסיים פסקה בתוך השורה: הזיווג אינו עובר אותו.
 final RegExp _squareParagraphTag = RegExp(
-  r'<(?:br|hr|/?(?:p|div|li|ul|ol|h[1-6]|blockquote|table|tr|td|th|pre))'
+  r'<(?:br|hr|/?(?:address|article|aside|blockquote|caption|dd|details|'
+  r'dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|'
+  r'hgroup|li|main|menu|nav|ol|p|pre|search|section|summary|table|tbody|'
+  r'td|tfoot|th|thead|tr|ul))'
   r'(?=[\s/>])',
   caseSensitive: false,
 );
@@ -2384,7 +2387,7 @@ final RegExp _squareEntity = RegExp(
   r'&(?:#0*(9[13]);|#[xX]0*(5[bBdD]);|(l|r)(?:sqb|brack);)',
 );
 
-final RegExp _squareOpenTagName = RegExp(r'<([a-zA-Z][a-zA-Z0-9]*)');
+final RegExp _squareOpenTagName = RegExp(r'<([a-zA-Z][a-zA-Z0-9]*)(?=[\s/>])');
 
 /// תגים שתוכנם אינו צומתי טקסט רגילים (raw text / RCDATA): תג שיוזרק לתוכם
 /// נעשה טקסט, וסוגר שבהם אינו גלוי.
@@ -2416,39 +2419,41 @@ final RegExp _squareMarkerClass = RegExp(
 );
 final Map<String, RegExp> _squareSameTag = {};
 
-bool _isLinkAnchorOpening(String text, int start, int tagEnd) {
-  final opening = _linkAnchorTag.matchAsPrefix(text, start);
-  return opening != null &&
-      opening.group(1)!.isEmpty &&
-      _hasLinkAnchorClass(text.substring(start, tagEnd + 1));
+String? _squareTagName(String text, int start) =>
+    _squareOpenTagName.matchAsPrefix(text, start)?.group(1)?.toLowerCase();
+
+RegExp _squareElementTag(String name) => _squareSameTag[name] ??= RegExp(
+  '<(/?)$name(?=[\\s/>])',
+  caseSensitive: false,
+);
+
+// Returns -1 for ordinary elements and -2 if the raw element has no end.
+int _squareRawElementEnd(String text, String? name, int tagEnd) {
+  if (name == 'plaintext') return text.length;
+  if (!_squareRawTextTags.contains(name)) return -1;
+  for (final match in _squareElementTag(name!).allMatches(text, tagEnd + 1)) {
+    if (match.group(1)!.isEmpty) continue;
+    final end = _htmlTagEnd(text, match.start);
+    return end == -1 ? -2 : end + 1;
+  }
+  return -2;
 }
 
 /// סוף אלמנט שהסוגריים המרובעים אינם נכנסים לתוכו: תג של טקסט גולמי או ציון
 /// מורם. -1 כשהאלמנט אינו כזה; -2 כשהוא כזה ואינו נסגר.
 int _squareOpaqueElementEnd(String text, int start, int tagEnd) {
-  final name = _squareOpenTagName
-      .matchAsPrefix(text, start)
-      ?.group(1)
-      ?.toLowerCase();
-  if (name == null || text.codeUnitAt(tagEnd - 1) == 0x2F) return -1;
-  final isRawText = _squareRawTextTags.contains(name);
-  if (!isRawText &&
-      !_squareMarkerTags.contains(name) &&
-      !_squareMarkerClass.hasMatch(text.substring(start, tagEnd + 1))) {
+  final name = _squareTagName(text, start);
+  if (name == null) return -1;
+  // ב-HTML לוכסן סופי אינו סוגר אלמנט טקסט גולמי.
+  final rawEnd = _squareRawElementEnd(text, name, tagEnd);
+  if (rawEnd != -1) return rawEnd;
+  final opening = text.substring(start, tagEnd + 1);
+  if (!_squareMarkerTags.contains(name) &&
+      !_squareMarkerClass.hasMatch(opening) &&
+      !((name == 'a' || name == 'span') && _hasLinkAnchorClass(opening))) {
     return -1;
   }
-  final sameTag = _squareSameTag[name] ??= RegExp(
-    '<(/?)$name(?=[\\s/>])',
-    caseSensitive: false,
-  );
-  if (isRawText) {
-    for (final match in sameTag.allMatches(text, tagEnd + 1)) {
-      if (match.group(1)!.isEmpty) continue;
-      final end = text.indexOf('>', match.end);
-      return end == -1 ? -2 : end + 1;
-    }
-    return -2;
-  }
+  final sameTag = _squareElementTag(name);
   var depth = 1;
   for (
     var i = text.indexOf('<', tagEnd + 1);
@@ -2457,11 +2462,17 @@ int _squareOpaqueElementEnd(String text, int start, int tagEnd) {
   ) {
     final end = _htmlTagEnd(text, i);
     if (end == -1) return -2;
+    final rawEnd = _squareRawElementEnd(text, _squareTagName(text, i), end);
+    if (rawEnd == -2) return -2;
+    if (rawEnd != -1) {
+      i = rawEnd - 1;
+      continue;
+    }
     final tag = sameTag.matchAsPrefix(text, i);
     if (tag != null) {
       if (tag.group(1)!.isNotEmpty) {
         if (--depth == 0) return end + 1;
-      } else if (text.codeUnitAt(end - 1) != 0x2F) {
+      } else {
         depth++;
       }
     }
@@ -2484,7 +2495,7 @@ int _squareOpaqueElementEnd(String text, int start, int tagEnd) {
 String formatTextWithSquareBrackets(String text) {
   if (!text.contains('[') && !text.contains('&')) return text;
   final runs = <(int, int)>[]; // צומתי טקסט שמחוץ ל-small
-  final pairs = <(int, int)>[];
+  final ranges = <(int, int)>[];
   final opens = <int>[];
   var small = 0;
   var runStart = -1;
@@ -2503,12 +2514,8 @@ String formatTextWithSquareBrackets(String text) {
       // עד ה-`>` הבא, ותג שיוזרק אחריו יבלע את הטקסט שביניהם. השורה כמות שהיא.
       if (tagEnd == -1) return text;
       endRun(i);
-      var next = _linkAnchorElementEnd(text, i, tagEnd);
-      if (next == -1) {
-        if (_isLinkAnchorOpening(text, i, tagEnd)) return text;
-        next = _squareOpaqueElementEnd(text, i, tagEnd);
-        if (next == -2) return text;
-      }
+      var next = _squareOpaqueElementEnd(text, i, tagEnd);
+      if (next == -2) return text;
       if (next == -1) {
         if (_squareParagraphTag.matchAsPrefix(text, i) != null) {
           opens.clear();
@@ -2542,23 +2549,18 @@ String formatTextWithSquareBrackets(String text) {
     if (opening == true) {
       opens.add(i);
     } else if (opening == false && opens.isNotEmpty) {
-      pairs.add((opens.removeLast(), i + length));
+      final start = opens.removeLast();
+      // הזוגות נסגרים לפי סדר הופעתם. זוג חיצוני חדש מחליף את הזוגות שכבר
+      // נסגרו בתוכו, ולכן הטווחים נשארים מסודרים ללא מיון.
+      while (ranges.isNotEmpty && ranges.last.$1 > start) {
+        ranges.removeLast();
+      }
+      ranges.add((start, i + length));
     }
     i += length;
   }
   endRun(text.length);
-  if (pairs.isEmpty) return text;
-
-  // זוגות שבתוך זוג אחר נבלעים בו; הסוגר החיצוני קובע את הגבול.
-  pairs.sort((a, b) => a.$1.compareTo(b.$1));
-  final ranges = <(int, int)>[];
-  for (final pair in pairs) {
-    if (ranges.isNotEmpty && pair.$1 < ranges.last.$2) {
-      ranges.last = (ranges.last.$1, max(ranges.last.$2, pair.$2));
-    } else {
-      ranges.add(pair);
-    }
-  }
+  if (ranges.isEmpty) return text;
 
   final result = StringBuffer();
   var written = 0;
