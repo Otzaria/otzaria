@@ -524,16 +524,13 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
         preview.image.dispose();
         return;
       }
+      final snapshot = TargetedWidgetSnapshot(
+        WidgetSnapshot.image(preview.image),
+        (position - preview.anchor) & preview.size,
+      );
       configuration = DragConfiguration(
         items: [
-          DragItem(
-            dataProvider: handle,
-            image: TargetedWidgetSnapshot(
-              WidgetSnapshot.image(preview.image),
-              (position - preview.anchor) & preview.size,
-            ),
-            liftImage: null,
-          ),
+          DragItem(dataProvider: handle, image: snapshot, liftImage: null),
         ],
         allowedOperations: [DropOperation.copy],
       );
@@ -549,6 +546,8 @@ class _SelectedTextDragRegionState extends State<SelectedTextDragRegion> {
         session: session,
         configuration: configuration,
         position: position,
+        // A single item already has the image needed by the combined path.
+        combinedDragImage: snapshot,
       );
       started = session.dragStarted;
       _pendingContext = null;
