@@ -27,6 +27,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/material.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
+import 'package:otzaria/text_book/view/split_book_next_part_button.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
@@ -3145,7 +3146,12 @@ class _CombinedViewState extends State<CombinedView> {
         if (notification.depth == 0) _cancelCommentaryReveal();
         return false;
       },
-      child: widget.tab.lines.trackUserScroll(child),
+      child: SplitBookNextPartButton(
+        tab: widget.tab,
+        content: widget.data,
+        enabled: !widget.isPreviewMode,
+        child: widget.tab.lines.trackUserScroll(child),
+      ),
     ),
   );
 
