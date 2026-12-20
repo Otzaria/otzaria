@@ -1,3 +1,4 @@
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -37,6 +38,14 @@ class LibrarySettingsPanel extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.display',
       keywords: ['רשת', 'רשימה', 'תצוגה', 'גריד'],
+    ),
+    SettingsSearchEntry(
+      id: 'library.display.grid_size',
+      title: 'גודל הכרטיסים והסמלים',
+      subtitle: 'גודל הספרים והתיקיות בתצוגת רשת',
+      tab: SettingsTab.library,
+      cardId: 'library.display',
+      keywords: ['גודל', 'סמלים', 'אייקונים', 'כרטיסים', 'צפיפות', 'רשת'],
     ),
     SettingsSearchEntry(
       id: 'library.display.preview',
@@ -185,6 +194,36 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
                     );
                   },
                 ),
+                if (state.libraryViewMode == 'grid')
+                  SettingsSegmentedTile<LibraryGridSize>(
+                    title: context.settingsText('גודל הכרטיסים והסמלים'),
+                    options: [
+                      SegmentOption(
+                        value: LibraryGridSize.small,
+                        label: context.settingsText('קטן'),
+                        subtitle: context.settingsText('שורה אחת לכל ספר ותיקייה'),
+                      ),
+                      SegmentOption(
+                        value: LibraryGridSize.medium,
+                        label: context.settingsText('בינוני'),
+                        subtitle: context.settingsText('כרטיסים מוקטנים'),
+                      ),
+                      SegmentOption(
+                        value: LibraryGridSize.large,
+                        label: context.settingsText('גדול'),
+                        subtitle: context.settingsText('גודל ברירת המחדל'),
+                      ),
+                      SegmentOption(
+                        value: LibraryGridSize.extraLarge,
+                        label: context.settingsText('גדול מאוד'),
+                        subtitle: context.settingsText('כרטיסים וסמלים מוגדלים'),
+                      ),
+                    ],
+                    currentValue: state.libraryGridSize,
+                    onChanged: (size) => context.read<SettingsBloc>().add(
+                      UpdateLibraryGridSize(size),
+                    ),
+                  ),
                 SettingsSwitchTile(
                   icon: FluentIcons.eye_24_regular,
                   title: context.settingsText('הצג תצוגה מקדימה'),

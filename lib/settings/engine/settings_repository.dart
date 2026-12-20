@@ -1,3 +1,4 @@
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
@@ -91,6 +92,7 @@ class SettingsRepository {
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
   static const String keyLibraryViewMode = 'key-library-view-mode';
+  static const String keyLibraryGridSize = 'key-library-grid-size';
   static const String keyBookSortOrder = 'key-book-sort-order';
   static const String keyLibraryShowPreview = 'key-library-show-preview';
 
@@ -375,6 +377,7 @@ class SettingsRepository {
     keyCopyHeaderFormat,
     keyIsFullscreen,
     keyLibraryViewMode,
+    keyLibraryGridSize,
     keyBookSortOrder,
     keyLibraryShowPreview,
     keyLibraryShowPreviewShortWindow,
@@ -639,6 +642,12 @@ class SettingsRepository {
       ),
       'bookSortOrder': BookSortOrder.fromName(
         _settings.getValue<String>(keyBookSortOrder, defaultValue: 'catalog'),
+      ),
+      'libraryGridSize': LibraryGridSize.fromName(
+        _settings.getValue<String>(
+          keyLibraryGridSize,
+          defaultValue: LibraryGridSize.large.name,
+        ),
       ),
       'libraryViewMode': _settings.getValue<String>(
         keyLibraryViewMode,
@@ -1031,6 +1040,10 @@ class SettingsRepository {
 
   Future<void> updateBookSortOrder(BookSortOrder value) async {
     await _settings.setValue(keyBookSortOrder, value.name);
+  }
+
+  Future<void> updateLibraryGridSize(LibraryGridSize size) async {
+    await _settings.setValue(keyLibraryGridSize, size.name);
   }
 
   Future<void> updateLibraryViewMode(String value) async {
@@ -1542,6 +1555,7 @@ class SettingsRepository {
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
     await _settings.setValue(keyLibraryViewMode, 'grid');
+    await updateLibraryGridSize(LibraryGridSize.large);
     await _settings.setValue(keyBookSortOrder, BookSortOrder.catalog.name);
     await _settings.setValue(keyLibraryShowPreview, true);
     await _settings.setValue(keySearchShowPreview, true);

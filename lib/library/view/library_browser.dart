@@ -1488,7 +1488,12 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                     onApplied: _applyLibraryLayoutFix,
                   ),
                   ?_buildBreadcrumbBar(context, state, settingsState),
-                  Expanded(child: _buildContent(state)),
+                  Expanded(
+                    child: LibraryGridSizeScope(
+                      size: settingsState.libraryGridSize,
+                      child: _buildContent(state),
+                    ),
+                  ),
                   // בתחתית ולא מעל הרשימה: הכרטיסים נשארים במקומם (הרשימה
                   // מעוגנת למעלה), והסרגל לא מכסה את השורה האחרונה בגלילה.
                   Center(

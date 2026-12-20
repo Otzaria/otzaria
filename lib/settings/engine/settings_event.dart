@@ -1,3 +1,4 @@
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:equatable/equatable.dart';
@@ -319,6 +320,15 @@ class UpdateBookSortOrder extends SettingsEvent {
 
   @override
   List<Object?> get props => [order];
+}
+
+class UpdateLibraryGridSize extends SettingsEvent {
+  final LibraryGridSize size;
+
+  const UpdateLibraryGridSize(this.size);
+
+  @override
+  List<Object?> get props => [size];
 }
 
 class UpdateLibraryViewMode extends SettingsEvent {

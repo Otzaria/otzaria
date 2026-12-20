@@ -1,3 +1,4 @@
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/material.dart';
@@ -74,6 +75,7 @@ class SettingsState extends Equatable {
   final String copyWithHeaders;
   final String copyHeaderFormat;
   final String libraryViewMode;
+  final LibraryGridSize libraryGridSize;
   final BookSortOrder bookSortOrder;
   final bool libraryShowPreview;
 
@@ -187,6 +189,7 @@ class SettingsState extends Equatable {
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
     required this.libraryViewMode,
+    this.libraryGridSize = LibraryGridSize.large,
     this.bookSortOrder = BookSortOrder.catalog,
     required this.libraryShowPreview,
     this.libraryShowPreviewShortWindow,
@@ -312,6 +315,7 @@ class SettingsState extends Equatable {
     String? copyWithHeaders,
     String? copyHeaderFormat,
     String? libraryViewMode,
+    LibraryGridSize? libraryGridSize,
     BookSortOrder? bookSortOrder,
     bool? libraryShowPreview,
     bool? libraryShowPreviewShortWindow,
@@ -404,6 +408,7 @@ class SettingsState extends Equatable {
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
+      libraryGridSize: libraryGridSize ?? this.libraryGridSize,
       bookSortOrder: bookSortOrder ?? this.bookSortOrder,
       libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
       libraryShowPreviewShortWindow:
@@ -508,6 +513,7 @@ class SettingsState extends Equatable {
     copyWithHeaders,
     copyHeaderFormat,
     libraryViewMode,
+    libraryGridSize,
     bookSortOrder,
     libraryShowPreview,
     libraryShowPreviewShortWindow,

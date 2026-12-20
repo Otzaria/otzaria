@@ -8,6 +8,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
@@ -245,6 +246,72 @@ Color _iconBadgeColor(BuildContext context, bool cardSelected) => cardSelected
     ? AppSurfaces.card(context)
     : Theme.of(context).colorScheme.secondaryContainer;
 
+/// אותה בחירת גודל לפריסת הרשת, לספרים ולתיקיות שבתוכה.
+class LibraryGridSizeScope extends InheritedWidget {
+  const LibraryGridSizeScope({
+    super.key,
+    required this.size,
+    required super.child,
+  });
+
+  final LibraryGridSize size;
+
+  static LibraryGridSize of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LibraryGridSizeScope>()?.size ??
+      LibraryGridSize.large;
+
+  @override
+  bool updateShouldNotify(LibraryGridSizeScope oldWidget) =>
+      size != oldWidget.size;
+}
+
+extension _GridDimensions on LibraryGridSize {
+  bool get singleLine => this == LibraryGridSize.small;
+  bool get dense => singleLine || this == LibraryGridSize.medium;
+
+  double get badgeExtent => switch (this) {
+    LibraryGridSize.small => AppTokens.iconMD,
+    LibraryGridSize.medium => AppTokens.iconLG,
+    LibraryGridSize.large => AppTokens.spaceXL,
+    LibraryGridSize.extraLarge => AppTokens.iconXL,
+  };
+
+  double get iconExtent => switch (this) {
+    LibraryGridSize.small || LibraryGridSize.medium => AppTokens.iconXS,
+    LibraryGridSize.large => AppTokens.iconSM,
+    LibraryGridSize.extraLarge => AppTokens.iconLG,
+  };
+
+  int columns(double width) => switch (this) {
+    LibraryGridSize.small => max(1, min(width ~/ 200, 8)),
+    LibraryGridSize.medium => max(1, min(width ~/ 210, 7)),
+    LibraryGridSize.large => max(1, min(width ~/ 250, 5)),
+    LibraryGridSize.extraLarge => max(1, min(width ~/ 340, 4)),
+  };
+}
+
+class _SingleLineTitle extends StatelessWidget {
+  const _SingleLineTitle(this.title, {required this.details});
+
+  final String title;
+  final List<String?> details;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: [
+      title,
+      for (final detail in details)
+        if (detail != null && detail.trim().isNotEmpty) detail,
+    ].join('\n'),
+    child: Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.titleSmall,
+    ),
+  );
+}
+
 class CategoryGridItem extends StatelessWidget {
   final Category category;
   final VoidCallback onCategoryClickCallback;
@@ -272,13 +339,14 @@ class CategoryGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final infoText = categoryInfoText(category);
-    if (compact) return _buildCompact(context, infoText);
+    final size = LibraryGridSizeScope.of(context);
+    if (compact && !size.singleLine) return _buildCompact(context, infoText);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final personalSource = category.personalSource;
     final folderIcon = Container(
-      width: 32,
-      height: 32,
+      width: size.badgeExtent,
+      height: size.badgeExtent,
       decoration: BoxDecoration(
         color: _iconBadgeColor(context, isSelected),
         borderRadius: AppTokens.borderRadiusAll,
@@ -286,7 +354,7 @@ class CategoryGridItem extends StatelessWidget {
       child: Icon(
         FluentIcons.folder_24_regular,
         color: cs.onSecondaryContainer,
-        size: AppTokens.iconSM,
+        size: size.iconExtent,
       ),
     );
     return AppCard(
@@ -299,34 +367,44 @@ class CategoryGridItem extends StatelessWidget {
       selected: isSelected,
       child: Padding(
         // הריפוד האנכי נכנס לחישוב ב-narrowCategoryCardHeight.
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: size.dense
+            ? const EdgeInsets.symmetric(
+                horizontal: AppTokens.spaceSM,
+                vertical: AppTokens.spaceXS,
+              )
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           // שומר על סדר אייקונים משמאל וטקסט מימין בתוך ממשק RTL.
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LibraryItemTitle(
-                    text: category.title,
-                    isFolder: true,
-                  ),
-                  if (parentPath != null && parentPath!.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    LibraryOverflowTooltipText(
-                      text: parentPath!,
-                      maxLines: 1,
-                      textAlign: TextAlign.start,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.secondary,
-                      ),
+              child: size.singleLine
+                  ? _SingleLineTitle(category.title, details: [parentPath])
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        LibraryItemTitle(
+                          text: category.title,
+                          isFolder: true,
+                        ),
+                        if (parentPath != null && parentPath!.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          LibraryOverflowTooltipText(
+                            text: parentPath!,
+                            maxLines: 1,
+                            textAlign: TextAlign.start,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.secondary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
-                ],
-              ),
             ),
-            const SizedBox(width: 18),
+            if (size.dense)
+              const SizedBox(width: AppTokens.spaceSM)
+            else
+              const SizedBox(width: 18),
             if (infoText != null)
               ExcludeFocusTraversal(
                 child: _libraryInfoButton(
@@ -343,7 +421,7 @@ class CategoryGridItem extends StatelessWidget {
                     tooltip: personalSource.isAttached
                         ? 'ממסד ספרים אישי'
                         : 'תיקייה אישית',
-                    size: 32,
+                    size: size.badgeExtent,
                     child: folderIcon,
                   ),
             ExcludeFocusTraversal(
@@ -472,6 +550,16 @@ class BookGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     int? linkPointer;
+    final size = LibraryGridSizeScope.of(context);
+    final media = _BookGridMediaColumn(
+      book: book,
+      isChecked: isChecked,
+      isSelected: isSelected,
+    );
+    final actions = _BookGridActionColumn(
+      book: book,
+      onBookDeleted: onBookDeleted,
+    );
     final card = AppCard(
       onTap: onBookClickCallback,
       focusNode: focusNode,
@@ -482,39 +570,52 @@ class BookGridItem extends StatelessWidget {
       selected: isSelected,
       child: SizedBox.expand(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: size.dense
+              ? const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceSM,
+                  vertical: AppTokens.spaceXS,
+                )
+              : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
               Expanded(
-                child: _BookGridTextColumn(
-                  book: book,
-                  showTopics: showTopics,
-                  authorLinks: authorLinks,
-                  pathLinks: pathLinks,
-                  onLinkPointerDown: onBookDoubleTap == null
-                      ? null
-                      : (event) => linkPointer = event.pointer,
-                ),
+                child: size.singleLine
+                    ? _SingleLineTitle(
+                        book.title,
+                        details: [
+                          book.author,
+                          if (showTopics)
+                            pathLinks.isNotEmpty
+                                ? pathLinks.map((link) => link.$1).join(' › ')
+                                : book.categoryPath ?? book.topics,
+                        ],
+                      )
+                    : _BookGridTextColumn(
+                        book: book,
+                        showTopics: showTopics,
+                        authorLinks: authorLinks,
+                        pathLinks: pathLinks,
+                        onLinkPointerDown: onBookDoubleTap == null
+                            ? null
+                            : (event) => linkPointer = event.pointer,
+                      ),
               ),
-              const SizedBox(width: 18),
-              SizedBox(
-                width: 32,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    _BookGridMediaColumn(
-                      book: book,
-                      isChecked: isChecked,
-                      isSelected: isSelected,
-                    ),
-                    _BookGridActionColumn(
-                      book: book,
-                      onBookDeleted: onBookDeleted,
-                    ),
-                  ],
+              if (size.dense)
+                const SizedBox(width: AppTokens.spaceSM)
+              else
+                const SizedBox(width: 18),
+              if (size.singleLine) ...[
+                media,
+                const SizedBox(width: AppTokens.spaceXS),
+                actions,
+              ] else
+                SizedBox(
+                  width: max(size.badgeExtent, _kLibraryInfoButtonExtent),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [media, actions],
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -564,8 +665,9 @@ class _BookGridMediaColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    const double iconBoxSize = 32.0;
-    const double iconSize = 16.0;
+    final size = LibraryGridSizeScope.of(context);
+    final iconBoxSize = size.badgeExtent;
+    final iconSize = size.iconExtent;
 
     final iconContainer = Container(
       width: iconBoxSize,
@@ -710,7 +812,8 @@ class _BookGridTextColumn extends StatelessWidget {
               cache: _libraryOverflowCache,
             );
 
-        final authorMaxLines = titleOverflow ? 1 : 2;
+        final dense = LibraryGridSizeScope.of(context).dense;
+        final authorMaxLines = titleOverflow || (dense && showTopics) ? 1 : 2;
         final hasAuthor = (book.author ?? '').isNotEmpty;
         // בתוצאות חיפוש מוצג נתיב הקטגוריות — הוא שמסביר למשתמש למה הספר
         // הותאם, ובספרים אישיים שם הספר יושב עליו ולא על הקובץ.
@@ -721,7 +824,7 @@ class _BookGridTextColumn extends StatelessWidget {
             showTopics && (pathLinks.isNotEmpty || pathText.isNotEmpty);
         final topicsMaxLines = !hasTopics
             ? 0
-            : constraints.maxHeight < 110
+            : dense || constraints.maxHeight < 110
             ? 1
             : constraints.maxHeight < 140 || hasAuthor || titleOverflow
             ? 2
@@ -856,7 +959,10 @@ class _BookGridActionColumn extends StatelessWidget {
     final provider = PluginLibraryBooksRegistry.instance.providerOf(book);
     // כפתורי הפעולה המשניים מוחרגים ממסלול ה-Tab בכרטיס.
     return ExcludeFocusTraversal(
-      child: Column(
+      child: Flex(
+        direction: LibraryGridSizeScope.of(context).singleLine
+            ? Axis.horizontal
+            : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
         children: [
           _libraryInfoButton(
@@ -1138,6 +1244,42 @@ const double _kCompactCategoryCardHeightRatio = 1 / 3;
 /// שם מדף שאינו נכנס בשורה אחת גולש לשורה שנייה ולא נחתך (#6893).
 const int _kCompactCategoryTitleMaxLines = 2;
 
+double _lineHeight(BuildContext context, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(text: 'א', style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
+double _resizedCardHeight(
+  BuildContext context,
+  LibraryGridSize size,
+  double cellWidth,
+) {
+  final theme = Theme.of(context).textTheme;
+  if (size.singleLine) {
+    final line = _lineHeight(context, theme.titleSmall);
+    return max(_kLibraryInfoButtonExtent, line) + 2 * AppTokens.spaceSM;
+  }
+
+  // מקום לכותרת, למחבר ולנתיב גם בהגדלת טקסט, ולשני כפתורים מתחת לסמל.
+  final title = _lineHeight(context, LibraryItemTitle.styleOf(context, true));
+  final body = _lineHeight(context, theme.bodySmall);
+  final text = 2 * title + (size.dense ? 2 : 4) * body + AppTokens.spaceXS;
+  final controls = size.badgeExtent + 2 * _kLibraryInfoButtonExtent;
+  final padding = size.dense ? AppTokens.spaceXS : _kCategoryCardPaddingV;
+  final minimum = max(text, controls) + 2 * padding;
+  final target = size.dense
+      ? kNarrowGridCardMinHeight - AppTokens.spaceMD
+      : max(kNarrowGridCardMinHeight + AppTokens.spaceXL, cellWidth / 1.9);
+  return max(minimum, target).ceilToDouble();
+}
+
 /// רצפת הגובה של משבצות המדף המצומצמות ([titles]) ברוחב תא [cellWidth]:
 /// שורות השם (שתיים אם שם כלשהו אינו נכנס בשורה אחת), שורת הנתיב וריפוד.
 double _compactCategoryCardHeight(
@@ -1168,21 +1310,9 @@ double _compactCategoryCardHeight(
     }
   }
 
-  double lineHeight(TextStyle? style) {
-    final painter = TextPainter(
-      text: TextSpan(text: 'א', style: style),
-      textDirection: TextDirection.rtl,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-    final height = painter.height;
-    painter.dispose();
-    return height;
-  }
-
   final lines =
-      titleLines * lineHeight(titleStyle) +
-      lineHeight(_compactPathStyle(context));
+      titleLines * _lineHeight(context, titleStyle) +
+      _lineHeight(context, _compactPathStyle(context));
   return (max(lines, _kLibraryInfoButtonExtent) +
           2 * _kCompactCategoryCardPaddingV)
       .ceilToDouble();
@@ -1493,13 +1623,16 @@ class MyGridView extends StatelessWidget {
         final textAdjustment = textScale <= 1.0
             ? 1.0
             : (1.0 / (1.0 + ((textScale - 1.0) * 0.65)));
-        final crossAxisCount = max(1, min(width ~/ 250, 5));
+        final size = LibraryGridSizeScope.of(context);
+        final crossAxisCount = size.columns(width);
+        final spacing = size.dense ? AppTokens.spaceSM : kLibraryGridSpacing;
+        final padding = size.dense ? AppTokens.spaceMD : _kGridPadding;
 
         // בתצוגה צרה (<800) הכרטיסים גבוהים במיוחד: מקטינים את גובהם בחצי,
         // עם רצפת גובה שמותירה מקום לשם הספר, למחבר ולטור האייקונים.
-        final gridWidth = width - 2 * _kGridPadding;
+        final gridWidth = width - 2 * padding;
         final cellWidth =
-            (gridWidth - kLibraryGridSpacing * (crossAxisCount - 1)) /
+            (gridWidth - spacing * (crossAxisCount - 1)) /
             crossAxisCount;
         final double childAspectRatio;
         if (width < _kGridNarrowBelow) {
@@ -1510,20 +1643,21 @@ class MyGridView extends StatelessWidget {
           childAspectRatio = (baseRatio * textAdjustment).clamp(1.45, 2.15);
         }
 
-        final compactLeadingHeight = hasCompactLeading
+        final resized = size != LibraryGridSize.large;
+        final childHeight = resized
+            ? _resizedCardHeight(context, size, cellWidth)
+            : max(minItemHeight, cellWidth / childAspectRatio);
+        final compactLeadingHeight = hasCompactLeading && !size.singleLine
             ? _compactCategoryCardHeight(
                 context,
                 compactLeadingTitles,
                 cellWidth,
               )
             : null;
-        final childHeight = minItemHeight > 0
-            ? max(minItemHeight, cellWidth / childAspectRatio)
-            : cellWidth / childAspectRatio;
 
         // בתצוגה צרה כרטיסי התיקייה נמוכים מכרטיסי הספר (ss4).
         final categoryCount =
-            (compactLeadingHeight != null ||
+            (hasCompactLeading ||
                 width < _kGridNarrowBelow && minItemHeight <= 0)
             ? min(leadingCategoryCount, itemCount)
             : 0;
@@ -1536,23 +1670,23 @@ class MyGridView extends StatelessWidget {
                         compactLeadingHeight,
                         childHeight * _kCompactCategoryCardHeightRatio,
                       )
+                    : size.singleLine
+                    ? childHeight
                     : narrowCategoryCardHeight(context),
                 restExtent: childHeight,
-                spacing: kLibraryGridSpacing,
+                spacing: spacing,
               )
             : SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: crossAxisCount,
                 childAspectRatio: childAspectRatio,
-                mainAxisExtent: minItemHeight > 0
-                    ? max(minItemHeight, cellWidth / childAspectRatio)
-                    : null,
-                crossAxisSpacing: kLibraryGridSpacing,
-                mainAxisSpacing: kLibraryGridSpacing,
+                mainAxisExtent: resized || minItemHeight > 0 ? childHeight : null,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: spacing,
               );
         double rowOffsetOf(int index) =>
             gridDelegate is LibraryBandedGridDelegate
             ? gridDelegate.scrollOffsetOf(index)
-            : (index ~/ crossAxisCount) * (childHeight + kLibraryGridSpacing);
+            : (index ~/ crossAxisCount) * (childHeight + spacing);
 
         return LibraryGridKeyNavigator(
           crossAxisCount: crossAxisCount,
@@ -1582,11 +1716,11 @@ class MyGridView extends StatelessWidget {
             policy: ReadingOrderTraversalPolicy(),
             child: GridView.builder(
               controller: controller,
-              padding: const EdgeInsets.fromLTRB(
-                _kGridPadding,
+              padding: EdgeInsets.fromLTRB(
+                padding,
                 _kGridTopPadding,
-                _kGridPadding,
-                _kGridPadding,
+                padding,
+                padding,
               ),
               gridDelegate: gridDelegate,
               itemCount: itemCount,

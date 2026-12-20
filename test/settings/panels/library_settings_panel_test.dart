@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
@@ -95,6 +96,49 @@ void main() {
       Settings.setValue<String>(SettingsRepository.keyHebrewBooksPath, path);
 
   const localTileTitle = 'הצג ספרי היברובוקס שברשותך';
+
+  testWidgets('בחירת גודל נשמרת גם במעבר לרשימה ובהפעלה הבאה', (
+    tester,
+  ) async {
+    final repository = SettingsRepository();
+    SettingsBloc open() => SettingsBloc(
+      repository: repository,
+      initialSettings: repository.readSettings(),
+    );
+
+    final bloc = open();
+    addTearDown(bloc.close);
+    expect(bloc.state.libraryGridSize, LibraryGridSize.large);
+    await tester.pumpWidget(_wrap(bloc));
+    await tester.pumpAndSettle();
+    for (final (label, size) in [
+      ('קטן', LibraryGridSize.small),
+      ('גדול מאוד', LibraryGridSize.extraLarge),
+      ('בינוני', LibraryGridSize.medium),
+    ]) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(bloc.state.libraryGridSize, size);
+      expect(repository.readSettings()['libraryGridSize'], size);
+    }
+
+    bloc.add(const UpdateLibraryViewMode('list'));
+    await tester.pumpAndSettle();
+    expect(find.text('גודל הכרטיסים והסמלים'), findsNothing);
+    bloc.add(const UpdateLibraryViewMode('grid'));
+    await tester.pumpAndSettle();
+    expect(find.text('כרטיסים מוקטנים'), findsOneWidget);
+    final reopened = open();
+    addTearDown(reopened.close);
+    expect(reopened.state.libraryGridSize, LibraryGridSize.medium);
+  });
+
+  test('ערך לא מוכר נשאר בגודל המקורי', () async {
+    await Settings.setValue(SettingsRepository.keyLibraryGridSize, 'unknown');
+    final settings = SettingsRepository().readSettings();
+    expect(settings['libraryGridSize'], LibraryGridSize.large);
+  });
 
   testWidgets('מציג "אל תציג" כשהצגת ספרים חיצוניים כבויה', (tester) async {
     await tester.pumpWidget(_wrap(_FakeSettingsBloc()));

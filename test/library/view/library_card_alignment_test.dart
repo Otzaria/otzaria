@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/library_grid_size.dart';
 import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -31,6 +32,10 @@ Future<void> _pumpGrid(
   WidgetTester tester, {
   required double width,
   required Book book,
+  LibraryGridSize size = LibraryGridSize.large,
+  double scale = 1.3,
+  Brightness brightness = Brightness.light,
+  AppThemeVariant variant = AppThemeVariant.standard,
   bool showTopics = false,
   List<(String, VoidCallback)> authorLinks = const [],
   List<(String, VoidCallback)> pathLinks = const [],
@@ -44,17 +49,18 @@ Future<void> _pumpGrid(
       theme: AppThemeData.light(
         AppThemeData.createColorScheme(
           AppSeedColors.defaultLight,
-          Brightness.light,
+          brightness,
         ),
         compactMenuMode: false,
+        variant: variant,
       ),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
-          textScaler: const TextScaler.linear(1.3),
+          textScaler: TextScaler.linear(scale),
         ),
         child: Directionality(
           textDirection: TextDirection.rtl,
-          child: child!,
+          child: LibraryGridSizeScope(size: size, child: child!),
         ),
       ),
       home: Scaffold(
@@ -104,6 +110,88 @@ void main() {
       bookVersionsProbeForTesting = originalVersionsProbe;
     });
   });
+
+  testWidgets('ארבעה גדלים ברשת, ופרטי הספר בריחוף במצב שורה אחת', (
+    tester,
+  ) async {
+    final book = TextBook(
+      title: 'שאלות ותשובות בענייני תפילה וברכות ומנהגי קהילות ישראל',
+      author: 'מחבר הספר',
+      categoryPath: 'הלכה, תפילה',
+    );
+    final heights = <double>[];
+    final columns = <int>[];
+    for (final size in LibraryGridSize.values) {
+      var opened = false;
+      await _pumpGrid(
+        tester,
+        width: 1280,
+        book: book,
+        size: size,
+        scale: 1,
+        showTopics: true,
+        onBookTap: () => opened = true,
+      );
+      final card = find.byType(BookGridItem);
+      heights.add(tester.getSize(card).height);
+      columns.add(
+        tester.widget<LibraryGridKeyNavigator>(
+          find.byType(LibraryGridKeyNavigator),
+        ).crossAxisCount,
+      );
+      if (size == LibraryGridSize.small) {
+        expect(tester.widget<Text>(find.text(book.title)).maxLines, 1);
+        expect(tester.widget<Text>(find.text('ספרים חיצונים')).maxLines, 1);
+        expect(find.text(book.author!), findsNothing);
+        expect(
+          find.byTooltip([book.title, book.author, book.categoryPath].join('\n')),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(book.title));
+        expect(opened, isTrue);
+      } else {
+        expect(find.text(book.author!), findsOneWidget);
+        expect(find.text(book.categoryPath!), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    }
+    expect(columns, [6, 6, 5, 3]);
+    for (var i = 1; i < heights.length; i++) {
+      expect(heights[i], greaterThan(heights[i - 1]));
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('הגדלים החדשים בחלון צר, בכתב מוגדל ועם כפתור גרסאות', (
+    tester,
+  ) async {
+    bookVersionsProbeForTesting = (_) async => true;
+    for (final size in [
+      LibraryGridSize.small,
+      LibraryGridSize.medium,
+      LibraryGridSize.extraLarge,
+    ]) {
+      for (final width in [320.0, 360.0, 1200.0]) {
+        await _pumpGrid(
+          tester,
+          width: width,
+          size: size,
+          scale: width == 320 ? 2 : 1.3,
+          brightness: width == 360 ? Brightness.dark : Brightness.light,
+          variant: width == 1200
+              ? AppThemeVariant.white
+              : AppThemeVariant.standard,
+          book: TextBook(
+            title: List.filled(8, 'אורח חיים').join(' '),
+            author: List.filled(6, 'רבי יוסף קארו').join(' '),
+            categoryPath: 'הלכה, שולחן ערוך, אורח חיים, הלכות תפילה',
+          ),
+          showTopics: true,
+        );
+        expect(find.byTooltip('אפשרויות נוספות'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   for (final width in [360.0, 1200.0]) {
     testWidgets('כותרת ספר יחידה ממורכזת כמו תיקייה, ברוחב $width', (
