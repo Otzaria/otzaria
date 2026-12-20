@@ -245,6 +245,39 @@ void main() {
     });
   });
 
+  group('markerHighlightKey', () {
+    tearDown(() => ShortcutHelper.isMacForTesting = null);
+
+    test('רשום ב-shortcutKeys וב-shortcutNames, ברירת המחדל ctrl+alt+h', () {
+      const key = ShortcutValidator.markerHighlightKey;
+      ShortcutHelper.isMacForTesting = false;
+      expect(ShortcutValidator.shortcutKeys, contains(key));
+      expect(ShortcutValidator.shortcutNames[key], isNotNull);
+      expect(ShortcutValidator.getShortcutValue(key), 'ctrl+alt+h');
+    });
+
+    test('ב-Mac ⌥⌘H שמור למערכת, ולכן הקיצור הוא ⌘⇧H בלי התנגשות', () {
+      ShortcutHelper.isMacForTesting = true;
+      final defaults = ShortcutValidator.defaultShortcuts;
+      expect(ShortcutValidator.macReservedShortcuts, contains('ctrl+alt+h'));
+      expect(defaults[ShortcutValidator.markerHighlightKey], 'ctrl+shift+h');
+      expect(
+        [
+          for (final entry in defaults.entries)
+            if (entry.key != ShortcutValidator.markerHighlightKey) entry.value,
+        ],
+        isNot(contains('ctrl+shift+h')),
+      );
+    });
+
+    test('קיצור פתיחת המרקר פותח את הכלי builtin.marker', () {
+      expect(
+        ShortcutValidator.openToolShortcutKeys['key-shortcut-open-tool-marker'],
+        'builtin.marker',
+      );
+    });
+  });
+
   group('openLibraryHomeKey', () {
     test('רשום ב-shortcutKeys, defaultShortcuts (ריק) ו-shortcutNames', () {
       const key = ShortcutValidator.openLibraryHomeKey;
@@ -331,7 +364,7 @@ void main() {
       pluginId: pluginId,
       shortcutId: shortcutId,
       label: 'הדגשה',
-      defaultKey: 'ctrl+alt+h',
+      defaultKey: 'ctrl+alt+u',
       command: null,
       contextMenuItemId: 'highlight-item',
     );
@@ -353,7 +386,7 @@ void main() {
 
     test('getShortcutValue נופל לקיצור ברירת המחדל שהתוסף הצהיר', () {
       ShortcutValidator.registerPluginShortcuts({key: target});
-      expect(ShortcutValidator.getShortcutValue(key), 'ctrl+alt+h');
+      expect(ShortcutValidator.getShortcutValue(key), 'ctrl+alt+u');
     });
 
     test(
@@ -559,7 +592,7 @@ void main() {
           contextMenuItemId: null,
         );
         final otherKey = ShortcutValidator.pluginShortcutKey('com.b', 'other');
-        await Settings.setValue<String>(otherKey, 'ctrl+alt+h');
+        await Settings.setValue<String>(otherKey, 'ctrl+alt+u');
         ShortcutValidator.registerPluginShortcuts({
           key: target,
           otherKey: other,

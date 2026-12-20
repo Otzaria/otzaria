@@ -29,6 +29,8 @@
 | `otzaria://open/gematria` | פותח את כלי הגימטריה |
 | `otzaria://open/gematria?q=<text>` | פותח את כלי הגימטריה ומחפש פסוקים בערך הגימטרי של `text`. מספר (`?q=26`) מחופש כערך עצמו |
 | `otzaria://open/notes` | פותח הערות אישיות |
+| `otzaria://open/marker` | פותח את המרקר |
+| `otzaria://open/marker?q=<text>` | פותח את המרקר ומסנן את הסימונים לפי `text` (בטקסט, בהערה ובתגיות) |
 | `otzaria://open/shamor_zachor` | פותח שמור וזכור |
 | `otzaria://open/measurements` | פותח מדות ושיעורים |
 | `otzaria://open/measurements?category=<קטגוריה>&value=<n>&from=<יחידה>&to=<יחידה>&opinion=<שיטה>` | פותח מדות ושיעורים עם החישוב. השמות כפי שהם מוצגים בכלי; `opinion` אופציונלי (אם נדרשת שיטה והיא חסרה, נבחרת שיטת ברירת המחדל). חישוב עם ערכים שגויים אינו מוחל. כפתור "העתק קישור לחישוב" בכלי יוצר את הקישור הזה |
@@ -468,7 +470,7 @@ _watchSub = _watchDirectory(queueFile.parent).listen((event) {
 | variant | מאיפה | תוכן |
 |---------|--------|------|
 | `OpenScreenAction(Screen)` | `otzaria://open/library`, ... | מסך עליון |
-| `OpenToolAction(String toolId, {ToolQuery? query})` | `otzaria://open/calendar`, `/shamor_zachor`, `/measurements`, `/tikkun_korim`, `/biographies`, `/aramaic_dictionary`, `/acronyms_dictionary`, `/gematria`, `/notes`, `/tool/<id>`, ... | לשונית כלי; `query` מ-`q=`/`from=` לכלים שתומכים בו |
+| `OpenToolAction(String toolId, {ToolQuery? query})` | `otzaria://open/calendar`, `/shamor_zachor`, `/measurements`, `/tikkun_korim`, `/biographies`, `/aramaic_dictionary`, `/acronyms_dictionary`, `/gematria`, `/notes`, `/marker`, `/tool/<id>`, ... | לשונית כלי; `query` מ-`q=`/`from=` לכלים שתומכים בו |
 | `OpenPluginAction(String pluginId)` | `otzaria://open/plugin/<plugin-id>` | פתיחת תוסף ישירות (גם לא-מוצמד) |
 | `SwitchToTabAction(int? index, {AppWindowId? window, String? key})` | `otzaria://open/tab/<index>`, `otzaria://open/tab?window=<id>&key=<id>` | מעבר לטאב פתוח לפי מיקום או מזהה חי (Jump List של Windows) |
 | `OpenBookAction(int bookId, {bool isUserBook, int? index, String? searchQuery, bool markSection, String? markText, bool selectLine})` | `otzaria://open/book/<id>?source=user&index=<n>&q=<text>&mark&m=<text>` | ספר בעיון; `source=user` נדרש לספר אישי, וקישור ללא `source` נשאר רשמי לתאימות לאחור |

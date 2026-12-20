@@ -252,6 +252,7 @@ void main() {
         'builtin.calendar',
         'builtin.shamor_zachor',
         'builtin.notes',
+        'builtin.marker',
         'builtin.measurements',
         'builtin.tikkun_korim',
         'builtin.gematria',
@@ -328,8 +329,11 @@ void main() {
         ToolUnavailableReason.pluginDisabled,
       );
       expect(
-        (lookup('p.net', state: state, offline: true) as ToolUnavailable)
-            .reason,
+        (lookup(
+          'p.net',
+          state: state,
+          offline: true,
+        ) as ToolUnavailable).reason,
         ToolUnavailableReason.pluginRequiresInternet,
       );
       expect(lookup('p.net', state: state), isA<ToolAvailable>());
