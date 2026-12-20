@@ -74,7 +74,8 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
   final GlobalKey _anchorKey = GlobalKey();
   final OverlayPortalController _portal = OverlayPortalController();
 
-  /// האם התפריט היה פתוח בלחיצת הכפתור האחרונה על השדה (ראו [_onFieldTap]).
+  int? _fieldPointer;
+  // בשולחן העבודה הפוקוס עשוי לפתוח את התפריט לפני שהלחיצה מסתיימת.
   bool _openAtPointerDown = false;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _fieldFocus = FocusNode();
@@ -238,11 +239,16 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     setState(() {});
   }
 
-  /// לחיצה על השדה או על ▾ כשהתפריט היה פתוח כבר בלחיצת הכפתור סוגרת אותו,
-  /// כמו תפריט נפתח רגיל; כשיש טקסט סינון הלחיצה רק ממקמת את הסמן. ב-Windows
-  /// וב-Linux השדה מקבל פוקוס כבר בלחיצת הכפתור (והתפריט נפתח ב-_onFocusChanged
-  /// לפני onTap), ולכן ההחלטה לפי מצב התפריט ב-[_openAtPointerDown]. השדה שומר
-  /// על הפוקוס, ולכן לחיצה נוספת פותחת שוב כאן ולא דרך _onFocusChanged.
+  void _onFieldPointerDown(PointerDownEvent event) {
+    if (_fieldPointer != null || event.buttons != kPrimaryButton) return;
+    _fieldPointer = event.pointer;
+    _openAtPointerDown = _portal.isShowing;
+  }
+
+  void _onFieldPointerEnd(PointerEvent event) {
+    if (event.pointer == _fieldPointer) _fieldPointer = null;
+  }
+
   void _onFieldTap() {
     if (_portal.isShowing) {
       if (_openAtPointerDown && _searchController.text.isEmpty) _portal.hide();
@@ -411,15 +417,19 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
 
     return TapRegion(
       groupId: _tapGroup,
+      onTapOutside: (_) => _close(),
       child: Focus(
         canRequestFocus: false,
         onKeyEvent: _handleFieldKey,
         child: Listener(
-          onPointerDown: (_) => _openAtPointerDown = _portal.isShowing,
+          onPointerDown: _onFieldPointerDown,
+          onPointerUp: _onFieldPointerEnd,
+          onPointerCancel: _onFieldPointerEnd,
           child: RtlTextField(
             controller: _searchController,
             focusNode: _fieldFocus,
             onTap: _onFieldTap,
+            onTapAlwaysCalled: _searchController.text.isEmpty,
             enabled: enabled,
             style: const TextStyle(fontSize: 14),
             decoration: InputDecoration(
@@ -569,7 +579,6 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
       delegate: _MenuLayoutDelegate(anchorRect: anchorRect),
       child: TapRegion(
         groupId: _tapGroup,
-        onTapOutside: (_) => _close(),
         child: Material(
           elevation: AppTokens.elevation2,
           shadowColor: AppShadows.color(colorScheme),
@@ -824,6 +833,10 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     _selection = Set<String>.from(widget.selected);
     _syncBaseFacetSet();
     widget.searchController.addListener(_onQueryChanged);
+    if (_hasActiveSearch) {
+      widget.onRequireTree();
+      unawaited(_fetchAuthors());
+    }
   }
 
   @override

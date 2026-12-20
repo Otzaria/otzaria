@@ -23,6 +23,9 @@ class RtlTextField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final GestureTapCallback? onTap;
+
+  /// מפעיל את [onTap] גם בלחיצות רצופות, כמו [TextField.onTapAlwaysCalled].
+  final bool onTapAlwaysCalled;
   final bool autofocus;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -48,6 +51,7 @@ class RtlTextField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.onTap,
+    this.onTapAlwaysCalled = false,
     this.autofocus = false,
     this.keyboardType,
     this.textInputAction,
@@ -393,6 +397,7 @@ class _RtlTextFieldState extends State<RtlTextField> {
       onSubmitted: _hardBreakWorkaroundActive
           ? _handleRawOnSubmitted
           : widget.onSubmitted,
+      onTapAlwaysCalled: widget.onTapAlwaysCalled,
       // קודם תיקון הסמן בשורת RTL, ואחריו ה-callback של הקורא (גם בשדה LTR).
       onTap: isRtl || widget.onTap != null
           ? () {
