@@ -27,6 +27,7 @@ import 'package:otzaria/plugins/services/webview_backend_observation.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'support/webview_probe_window.dart';
 
@@ -486,7 +487,7 @@ void main() {
   );
 
   testWidgets(
-    'report capture includes the live WebView2 WebGL texture',
+    'window capture includes the live WebView2 WebGL content',
     (tester) async {
       final dataDir = await Directory.systemTemp.createTemp(
         'wv2_report_capture',
@@ -516,18 +517,38 @@ void main() {
       expect(window['ready'], isTrue, reason: 'Runner window: $window');
       _report({'phase': 'reportCaptureWindow', ...window});
       await WebViewEnvironmentHolder.initialize();
-      final captureBoundaryKey = GlobalKey();
       final probe = await _renderProbe(
         tester,
         WebViewEnvironmentHolder.environment!,
         cycle: 1,
         onCreated: () {},
-        captureBoundaryKey: captureBoundaryKey,
       );
       addTearDown(() => _closeProbe(tester, probe.nativeChannel));
-      final painted = await probe.controller
-          .callAsyncJavaScript(
-            functionBody: r'''
+      final hwnd = await windowManager.getId().timeout(_nativeDeadline);
+      // An unattached key prevents Flutter capture from masking a native failure.
+      final absentBoundary = GlobalKey();
+      await expectLater(
+        AppReportScreenRecorder.captureWindowFrame(
+          boundaryKey: absentBoundary,
+          hwnd: GetDesktopWindow().address,
+          maxWidth: 16,
+          maxHeight: 16,
+        ),
+        throwsStateError,
+      );
+      _report({
+        'phase': 'reportCaptureBackend',
+        ...observeWebViewBackend(probe.controller),
+      });
+      const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
+      for (final color in const [
+        [17, 204, 68],
+        [204, 17, 68],
+      ]) {
+        final painted = await probe.controller
+            .callAsyncJavaScript(
+              arguments: {'color': color},
+              functionBody: r'''
       document.body.innerHTML = '<canvas id="capture"></canvas>';
       document.body.style.cssText = 'margin:0;overflow:hidden';
       const canvas = document.getElementById('capture');
@@ -535,95 +556,87 @@ void main() {
       canvas.height = window.innerHeight;
       const gl = canvas.getContext('webgl', {preserveDrawingBuffer: true});
       if (!gl) return {available:false};
-      gl.clearColor(17/255,204/255,68/255,1);
+      gl.clearColor(color[0]/255,color[1]/255,color[2]/255,1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return {available:true, renderer:gl.getParameter(gl.RENDERER)};
     ''',
-          )
-          .timeout(_nativeDeadline);
-      expect((painted!.value as Map)['available'], isTrue);
-      const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
-      final preview = await probe.controller.takeScreenshot().timeout(
-        _nativeDeadline,
-      );
-      expect(preview, isNotNull, reason: 'Chromium must capture the source');
-      final source = img.decodePng(preview!);
-      expect(source, isNotNull, reason: 'Chromium preview must be a PNG');
-      final sourceImage = source!;
-      final sourcePixels = points.map((point) {
-        final (x, y) = point;
-        final pixel = sourceImage.getPixel(
-          (sourceImage.width * x).floor(),
-          (sourceImage.height * y).floor(),
+            )
+            .timeout(_nativeDeadline);
+        expect((painted!.value as Map)['available'], isTrue);
+        final preview = await probe.controller.takeScreenshot().timeout(
+          _nativeDeadline,
         );
-        return [pixel.r, pixel.g, pixel.b, pixel.a];
-      }).toList();
-      _report({
-        'phase': 'reportCaptureSource',
-        'width': sourceImage.width,
-        'height': sourceImage.height,
-        'samples': sourcePixels,
-      });
-      for (final pixel in sourcePixels) {
-        _expectWebGlColor(pixel, source: 'Chromium preview');
+        expect(preview, isNotNull, reason: 'Chromium must capture the source');
+        final source = img.decodePng(preview!);
+        expect(source, isNotNull, reason: 'Chromium preview must be a PNG');
+        final sourceImage = source!;
+        final sourcePixels = points.map((point) {
+          final (x, y) = point;
+          final pixel = sourceImage.getPixel(
+            (sourceImage.width * x).floor(),
+            (sourceImage.height * y).floor(),
+          );
+          return [pixel.r, pixel.g, pixel.b, pixel.a];
+        }).toList();
+        _report({
+          'phase': 'reportCaptureSource',
+          'color': color,
+          'width': sourceImage.width,
+          'height': sourceImage.height,
+          'samples': sourcePixels,
+        });
+        for (final pixel in sourcePixels) {
+          _expectWebGlColor(pixel, color: color, source: 'Chromium preview');
+        }
+        await _pumpAndWaitForRaster(tester);
+        final frame = await AppReportScreenRecorder.captureWindowFrame(
+          boundaryKey: absentBoundary,
+          hwnd: hwnd,
+          maxWidth: 320,
+          maxHeight: 240,
+        ).timeout(_nativeDeadline);
+        expect(
+          frame,
+          isNotNull,
+          reason: 'Native window capture must produce a frame',
+        );
+        expect(frame!.width, lessThanOrEqualTo(320));
+        expect(frame.height, lessThanOrEqualTo(240));
+        final capturePixels = points.map((point) {
+          final (x, y) = point;
+          final offset =
+              ((frame.height * y).floor() * frame.width +
+                  (frame.width * x).floor()) *
+              4;
+          return frame.rgba.sublist(offset, offset + 4);
+        }).toList();
+        _report({
+          'phase': 'reportCapture',
+          'color': color,
+          'width': frame.width,
+          'height': frame.height,
+          'samples': capturePixels,
+          'webgl': painted.value,
+        });
+        for (final pixel in capturePixels) {
+          _expectWebGlColor(pixel, color: color, source: 'Application capture');
+        }
       }
-
-      _report({
-        'phase': 'reportCaptureBackend',
-        ...observeWebViewBackend(probe.controller),
-      });
-      expect(find.byType(Texture), findsOneWidget);
-      await _pumpAndWaitForRaster(tester);
-      var heartbeat = 0;
-      final timer = Timer.periodic(
-        const Duration(milliseconds: 5),
-        (_) => heartbeat++,
-      );
-      addTearDown(timer.cancel);
-      final frame = await AppReportScreenRecorder.captureWindowFrame(
-        boundaryKey: captureBoundaryKey,
-        maxWidth: 320,
-        maxHeight: 240,
-      ).timeout(_nativeDeadline);
-      expect(
-        frame,
-        isNotNull,
-        reason: 'The application capture boundary must produce a frame',
-      );
-      expect(frame!.width, lessThanOrEqualTo(320));
-      expect(frame.height, lessThanOrEqualTo(240));
-      final capturePixels = points.map((point) {
-        final (x, y) = point;
-        final offset =
-            ((frame.height * y).floor() * frame.width +
-                (frame.width * x).floor()) *
-            4;
-        return frame.rgba.sublist(offset, offset + 4);
-      }).toList();
-      _report({
-        'phase': 'reportCapture',
-        'width': frame.width,
-        'height': frame.height,
-        'samples': capturePixels,
-        'webgl': painted.value,
-        'textureWidgetPresent': find.byType(Texture).evaluate().isNotEmpty,
-      });
-      for (final pixel in capturePixels) {
-        _expectWebGlColor(pixel, source: 'Application capture');
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      timer.cancel();
-      expect(heartbeat, greaterThan(0));
     },
     skip: !Platform.isWindows,
   );
 }
 
-void _expectWebGlColor(List<num> rgba, {required String source}) {
-  final reason = '$source RGBA: $rgba';
-  expect(rgba[0], lessThan(70), reason: reason);
-  expect(rgba[1], greaterThan(170), reason: reason);
+void _expectWebGlColor(
+  List<num> rgba, {
+  required List<int> color,
+  required String source,
+}) {
+  final reason = '$source RGBA: $rgba, expected: $color';
+  final high = color[0] > color[1] ? 0 : 1;
+  expect(rgba[high], greaterThan(170), reason: reason);
+  expect(rgba[1 - high], lessThan(70), reason: reason);
   expect(rgba[2], inInclusiveRange(35, 110), reason: reason);
   expect(rgba[3], 255, reason: reason);
 }
@@ -734,7 +747,6 @@ Future<_RenderedProbe> _renderProbe(
   WebViewEnvironment environment, {
   required int cycle,
   required VoidCallback onCreated,
-  GlobalKey? captureBoundaryKey,
 }) async {
   final controllerCompleter = Completer<InAppWebViewController>();
   final loadedCompleter = Completer<void>();
@@ -756,12 +768,6 @@ Future<_RenderedProbe> _renderProbe(
   try {
     await tester.pumpWidget(
       MaterialApp(
-        builder: captureBoundaryKey == null
-            ? null
-            : (_, child) => RepaintBoundary(
-                key: captureBoundaryKey,
-                child: child!,
-              ),
         home: Scaffold(
           body: InAppWebView(
             key: webViewKey,

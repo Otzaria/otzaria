@@ -126,6 +126,12 @@ jobs:
             test/windows/window_centering_test.cpp -o "$RUNNER_TEMP/window_centering_test"
           "$RUNNER_TEMP/window_centering_test"
 
+      - name: Test window capture pixels
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I windows/runner \
+            test/windows/app_report_capture_pixels_test.cpp -o "$RUNNER_TEMP/app_report_capture_pixels_test"
+          "$RUNNER_TEMP/app_report_capture_pixels_test"
+
       - name: Test WebView backend choice
         run: |
           c++ -std=c++17 -Wall -Wextra -Werror -I windows/runner \

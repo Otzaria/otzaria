@@ -19,6 +19,7 @@ final _drainingEncoders = Expando<Future<void>>();
 /// מפעיל לכידה יחידה בחלון; סגירת החלון מבטלת אותה גם בזמן עיבוד.
 Future<AppReportImage?> runAppReportScreenCapture({
   required AppWindowKeys windowKeys,
+  int? hwnd,
   required AppReportCaptureMode mode,
   required int maxBudgetBytes,
   AppReportScreenRecorder? recorder,
@@ -39,6 +40,7 @@ Future<AppReportImage?> runAppReportScreenCapture({
       ? captureFrameOverride(maxWidth: maxWidth, maxHeight: maxHeight)
       : AppReportScreenRecorder.captureWindowFrame(
           boundaryKey: windowKeys.captureBoundary,
+          hwnd: hwnd,
           maxWidth: maxWidth,
           maxHeight: maxHeight,
         );

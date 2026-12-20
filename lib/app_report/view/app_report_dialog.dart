@@ -10,6 +10,7 @@ import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/core/diagnostics/app_context_snapshot.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
 import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/reports/view_scope.dart';
@@ -70,6 +71,7 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
 
   // שומרים את מצב החלון הפותח לפני שהמסלול נבנה והפוקוס עשוי לעבור.
   final readingSync = createBloc == null ? _captureReadingSync(context) : null;
+  final hwnd = DialogOwner.hwnd(context: context);
   final bloc =
       (createBloc?.call() ??
             AppReportBloc(
@@ -99,6 +101,7 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
         if (!host.mounted || !canCapture()) return null;
         final captured = await runAppReportScreenCapture(
           windowKeys: window,
+          hwnd: hwnd,
           mode: outcome.mode,
           maxBudgetBytes: outcome.maxBudgetBytes,
           recorder: captureRecorder,

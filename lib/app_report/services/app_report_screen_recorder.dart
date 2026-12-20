@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -10,6 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
 import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
+import 'package:otzaria/app_report/services/app_report_native_capture.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 /// חריגה כאשר הקלטה או צילום חורגים ממגבלת המשקל המותרת גם לאחר כיווץ.
@@ -74,12 +76,20 @@ class AppReportScreenRecorder {
 
   static final _pendingBoundaries = Expando<Future<CapturedRgbaFrame?>>();
 
-  /// מצלם את עץ הרינדור של החלון, כולל טקסטורות WebView2 ב-Windows.
+  /// ב-Windows מצלם את חלון המארח; בשאר המערכות את עץ Flutter.
   static Future<CapturedRgbaFrame?> captureWindowFrame({
     required GlobalKey boundaryKey,
+    int? hwnd,
     int? maxWidth,
     int? maxHeight,
   }) async {
+    if (!kIsWeb && Platform.isWindows && hwnd != null) {
+      return captureNativeReportFrame(
+        hwnd,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+    }
     // גם לאחר timeout, toImage של אותו חלון נשאר בבעלות הקריאה המקורית.
     if (_pendingBoundaries[boundaryKey] != null) return null;
     final pending = _captureBoundaryRgba(
