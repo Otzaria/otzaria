@@ -2756,6 +2756,8 @@ jobs:
           bash installer/download_bundled_plugins.sh android
           if [ -d installer/bundled_plugins ]; then
             cp installer/bundled_plugins/*.otzplugin assets/bundled_plugins/
+            # אסימוני האמון (<archive>.otztrust), כשהחנות החזירה כאלה.
+            cp installer/bundled_plugins/*.otztrust assets/bundled_plugins/ 2>/dev/null || true
           fi
 
       - name: Fetch biographies data

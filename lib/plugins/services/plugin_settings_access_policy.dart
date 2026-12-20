@@ -80,6 +80,8 @@ class PluginSettingsAccessPolicy {
     SettingsRepository.keyPublishedOfficialLibraries,
     SettingsRepository.keyRejectedOfficialPackages,
     SettingsRepository.keyErrorReportSenderEmail,
+    // מונה את התוספים המותקנים האחרים, כמו קיצור המקשים שלהם.
+    SettingsRepository.keyPluginStoreTrust,
   };
 
   static bool isBlocked(String key) {

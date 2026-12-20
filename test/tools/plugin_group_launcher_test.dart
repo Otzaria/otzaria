@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -26,6 +27,7 @@ import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../test_helpers/stub_settings_bloc.dart';
+import '../plugins/services/plugin_trust_token_test_support.dart';
 
 InstalledPlugin _plugin(
   String id,
@@ -376,6 +378,9 @@ void main() {
             BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            BlocProvider<PluginUpdatesCubit>(
+              create: (_) => allVerifiedUpdatesCubit(),
+            ),
           ],
           child: MaterialApp(
             theme: theme,

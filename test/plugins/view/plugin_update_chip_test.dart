@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_update_chip.dart';
 
@@ -51,6 +52,7 @@ Future<PluginUpdatesCubit> cubitWithUpdate() async {
       updatesAllowedReader: () => true,
     ),
     appVersionLoader: () async => '0.9.97',
+    trustStore: PluginTrustStore(reader: () => null, writer: (_) async {}),
   );
   await cubit.ensureChecked([buildPlugin(pluginId: 'org.a')]);
   return cubit;

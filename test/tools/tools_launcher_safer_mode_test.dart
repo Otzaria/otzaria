@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -29,6 +30,7 @@ import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../plugins/services/plugin_trust_token_test_support.dart';
 
 class _FakeSettingsRepository extends Fake implements SettingsRepository {
   @override
@@ -181,6 +183,9 @@ void main() {
                 BlocProvider<SettingsBloc>.value(value: settingsBloc),
                 BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
                 BlocProvider<TabsBloc>.value(value: tabsBloc),
+                BlocProvider<PluginUpdatesCubit>(
+                  create: (_) => allVerifiedUpdatesCubit(),
+                ),
               ],
               child: Scaffold(
                 body: SizedBox(

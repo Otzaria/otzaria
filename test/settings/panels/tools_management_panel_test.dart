@@ -9,18 +9,22 @@ import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/tools_management_panel.dart';
 import 'package:otzaria/settings/search/settings_search_index.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/settings/widgets/plugin_reorder_draggable.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
+import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 // ─── Test doubles ─────────────────────────────────────────────────────────────
@@ -130,6 +134,7 @@ InstalledPlugin _plugin({
 Widget _wrap({
   required SettingsBloc settingsBloc,
   required PluginSystemBloc pluginBloc,
+  PluginUpdatesCubit? pluginUpdates,
 }) {
   final selection = PluginSelection();
   return MaterialApp(
@@ -140,6 +145,12 @@ Widget _wrap({
           providers: [
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
+            if (pluginUpdates != null)
+              BlocProvider<PluginUpdatesCubit>.value(value: pluginUpdates)
+            else
+              BlocProvider<PluginUpdatesCubit>(
+                create: (_) => PluginUpdatesCubit(),
+              ),
           ],
           // כמו ToolsSettingsTab: הסרגל מחוץ לאזור הגלילה.
           child: Column(
@@ -198,6 +209,55 @@ Future<TestGesture> _hoverRow(WidgetTester tester, String name) async {
 
 void main() {
   setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
+
+  testWidgets('שורת תוסף מציגה את נקודת האמון מהחנות', (tester) async {
+    final updates = PluginUpdatesCubit(
+      trustStore: await trustStoreWithMarks(const {
+        'verified': PluginStoreTrust(isVerified: true),
+        'ai': PluginStoreTrust(aiTorahContent: true),
+      }, installRoot: '/x'),
+    );
+    addTearDown(updates.close);
+    await tester.pumpWidget(
+      _wrap(
+        settingsBloc: _FakeSettingsBloc(),
+        pluginBloc: _FakePluginSystemBloc([
+          _plugin(id: 'verified', name: 'מאומת'),
+          _plugin(id: 'ai', name: 'בינה'),
+          _plugin(id: 'plain', name: 'רגיל'),
+        ]),
+        pluginUpdates: updates,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder dotOf(String name) => find.descendant(
+      of: find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
+      matching: find.byType(PluginTrustDot),
+    );
+    expect(
+      tester.widget<PluginTrustDot>(dotOf('מאומת')).mark,
+      PluginTrustMark.verified,
+    );
+    expect(
+      tester.widget<PluginTrustDot>(dotOf('בינה')).mark,
+      PluginTrustMark.aiUnverified,
+    );
+    expect(
+      tester.widget<PluginTrustDot>(dotOf('רגיל')).mark,
+      PluginTrustMark.none,
+    );
+    expect(
+      find.byTooltip(
+        'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byTooltip('תוכן תורני שנכתב בבינה מלאכותית ולא אומת'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'built-in section is collapsed by default and expands on tap',

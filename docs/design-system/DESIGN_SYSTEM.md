@@ -177,6 +177,7 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 | שגיאה | `cs.error` / `cs.errorContainer` | M3 | M3 | קיים | — |
 | אזהרה | `AppSurfaces.warning`, `onWarning`, `warningContainer`, `onWarningContainer` | הגוון הקבוע `AppColors.warningHue` (`#FB8C00`) עובר `harmonize` מול `primary` של הערכה, ולכן משתנה מעט מערכה לערכה (DD-24, השלמה 2.11) | כנ"ל | קיים | באנרים, תגיות `warning` |
 | הצלחה | `cs.secondaryContainer` / `onSecondaryContainer` | הגוון הנייטרלי הקיים (חום בערכת ברירת המחדל), **לא ירוק** | M3 | קיים (DD-24, DD-13) | הודעת הצלחה, סמל ה־וי, תגית `success` |
+| נקודת "אומת" ליד תוסף | `AppSurfaces.pluginVerifiedMark` (`AppSurfaceColors.verifiedMark`) | ירוק קבוע, **לא מותאם לזרע**: `AppColors.verifiedHue` (`#2E7D32`) בטון 40, `#276C2B` | טון 80, `#90D889` | קיים (DD-33, חריג ל־DD-24) | רק הנקודה הירוקה של תוסף מאומת במשגר הכלים ובניהול הכלים. הנקודה האדומה היא `cs.error` (`AppSurfaces.pluginAiContentMark`) |
 | Hover / Pressed / Focus של כפתורים | `_hoverButtonStyle` (שקיפות 8%/12% על primary) | | | קיים בערכת הנושא | — |
 | שורה נבחרת | `AppSurfaces.selectedRow` / `onSelectedRow` = `secondaryContainer` (ב"לבן" בבהיר E0E0E0) | | | קיים (DD-06 C). "נבחר" מסומן גם במשקל, באייקון או ב"לבן" בקו הבחירה (`selectedBorder`) | רשימות, עצים, כרטיסיות |
 | שורה בפוקוס | `AppSurfaces.focusedRow` (`primary` 8%) + `focusRingDecoration` (טבעת `primary`, ‏`AppTokens.focusRingWidth` 2) | | | קיים | — |

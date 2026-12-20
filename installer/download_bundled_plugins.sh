@@ -61,6 +61,21 @@ echo "Downloading ${#store_ids[@]} bundled plugin(s) for Otzaria $app_version"
 rm -rf "$output_dir"
 mkdir -p "$output_dir"
 
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+}
+
+# האם ה-payload של האסימון (base64url בלי ריפוד) הוא v2 של המזהה, הגרסה
+# וה-SHA-256 של הארכיון שהורד. החנות מחזירה אסימון לגרסה הנוכחית בלבד.
+trust_token_matches() {
+  local token="$1" uid="$2" version="$3" sha="$4" payload
+  [[ "$token" =~ ^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$ ]] && [ "${#token}" -le 1024 ] || return 1
+  payload="$(printf '%s' "${token%%.*}" | tr '_-' '/+')"
+  while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
+  printf '%s' "$payload" | jq -Re --arg uid "$uid" --arg version "$version" --arg sha "$sha" \
+    '@base64d | fromjson | .v == 2 and .uid == $uid and .version == $version and .sha256 == $sha' >/dev/null 2>&1
+}
+
 id_re='^[A-Za-z0-9._-]+$'
 for i in "${!store_ids[@]}"; do
   store_id="${store_ids[$i]}"
@@ -100,6 +115,17 @@ for i in "${!store_ids[@]}"; do
 
   size_kb=$(( ($(wc -c < "$target") + 512) / 1024 ))
   echo "    ok ($size_kb KB, v$(printf '%s' "$manifest_json" | jq -r '.version'))"
+
+  # אסימון האמון החתום של החנות, לסימון "מאומת" במחשב בלי רשת. נשמר רק אם
+  # הוא מעיד על הארכיון שהורד; את החתימה מאמתת האפליקציה.
+  trust_token="$(curl -L --silent --fail --connect-timeout 10 --max-time 30 "$store_base_url/api/plugins/$store_id" | jq -r '.trustToken // empty' 2>/dev/null || true)"
+  archive_version="$(printf '%s' "$manifest_json" | jq -r '.version')"
+  if trust_token_matches "$trust_token" "$manifest_id" "$archive_version" "$(sha256_of "$target")"; then
+    printf '%s' "$trust_token" > "$target.otztrust"
+    echo "    trust token saved"
+  else
+    echo "    no trust token for this archive"
+  fi
 done
 
 # כל התוספים דולגו — תיקייה ריקה תשבור צרכן שמעתיק ממנה בגלוב, ולכן מתנהגים

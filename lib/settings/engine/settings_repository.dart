@@ -265,6 +265,10 @@ class SettingsRepository {
   static const String keyBundledPluginsUpgradeCheckedVersion =
       'key-bundled-plugins-upgrade-checked-version';
 
+  /// JSON של אמון החנות בתוספים המותקנים: הארכיון שהותקן (גרסה ו-SHA-256),
+  /// האסימון החתום שמעיד עליו וה-iat האחרון לכל תוסף (PluginTrustStore).
+  static const String keyPluginStoreTrust = 'key-plugin-store-trust';
+
   /// CSV של מזהי כלים מובנים שהמשתמש הצמיד לסרגל הניווט הראשי.
   static const String keyBuiltInToolsPinnedToNavRail =
       'key-builtin-tools-pinned-to-nav-rail';
@@ -442,6 +446,7 @@ class SettingsRepository {
     keyHiddenCategoryPaths,
     keySeededBundledPlugins,
     keyBundledPluginsUpgradeCheckedVersion,
+    keyPluginStoreTrust,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
     keyToolsSortMode,

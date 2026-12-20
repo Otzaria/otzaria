@@ -5,6 +5,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
 /// עדכון זמין לתוסף מותקן, כפי שהוחזר מבדיקת ה-batch מול החנות.
@@ -16,10 +17,28 @@ class PluginUpdateInfo {
   /// כתובת הורדה מוחלטת, מוצמדת לגרסה — מה שהוצג הוא מה שיותקן.
   final String downloadUrl;
 
+  /// אסימון האמון של הארכיון המוצע; נבדק מול הארכיון שהותקן בפועל.
+  final String? targetTrustToken;
+
   const PluginUpdateInfo({
     required this.pluginId,
     required this.version,
     required this.downloadUrl,
+    this.targetTrustToken,
+  });
+}
+
+/// תוצאת בדיקת ה-batch: עדכונים זמינים, והאסימונים של כל תוסף שבתשובה.
+@immutable
+class PluginStoreCheckResult {
+  final Map<String, PluginUpdateInfo> updates;
+
+  /// כל תוסף שהחנות החזירה, גם בלי עדכון; תוסף שנבדק ואינו כאן נעדר מהחנות.
+  final Map<String, PluginStoreTokens> present;
+
+  const PluginStoreCheckResult({
+    this.updates = const {},
+    this.present = const {},
   });
 }
 
@@ -65,33 +84,45 @@ class PluginUpdateCheckService {
 
   /// בודקת עדכונים לכל התוספים הנתונים בקריאה אחת.
   ///
-  /// מחזירה מפה `pluginId -> עדכון` רק עבור תוספים שיש להם גרסה תואמת חדשה
-  /// מהמותקנת; `null` = הבדיקה לא רצה או נכשלה (והכשל שקוף למשתמש).
-  Future<Map<String, PluginUpdateInfo>?> fetchUpdates(
+  /// העדכונים הם רק של תוספים שיש להם גרסה תואמת חדשה מהמותקנת; `null` =
+  /// הבדיקה לא רצה או נכשלה (והכשל שקוף למשתמש).
+  Future<PluginStoreCheckResult?> fetchUpdates(
     List<InstalledPlugin> plugins, {
     required String appVersion,
   }) async {
     if (!_updatesAllowedReader()) return null;
 
     final eligible = eligiblePlugins(plugins);
-    if (eligible.isEmpty) return const {};
+    if (eligible.isEmpty) return const PluginStoreCheckResult();
 
     try {
       final response = await _client
           .get(buildUpdatesUri(eligible, appVersion: appVersion))
           .timeout(requestTimeout);
       if (response.statusCode != 200) return null;
-      return parseUpdatesResponse(response.body);
+      final result = parseUpdatesResponse(response.body);
+      if (result == null) return null;
+      final requested = {for (final p in eligible) p.pluginId};
+      return PluginStoreCheckResult(
+        updates: result.updates,
+        present: {
+          for (final entry in result.present.entries)
+            if (requested.contains(entry.key)) entry.key: entry.value,
+        },
+      );
     } catch (_) {
       return null;
     }
   }
 
+  /// האם התוסף נבדק מול החנות; רק לו יכול להיות אמון מהחנות.
+  static bool isStoreChecked(InstalledPlugin plugin) =>
+      plugin.sourceType == 'packaged';
+
   /// התוספים שנבדקים מול החנות: הותקנו מארכיון (לא תוספי פיתוח). ההתאמה
   /// לחנות נעשית לפי מזהה המניפסט — גם תוסף חנות שהותקן ידנית מקובץ מכוסה.
-  @visibleForTesting
   static List<InstalledPlugin> eligiblePlugins(List<InstalledPlugin> plugins) =>
-      plugins.where((p) => p.sourceType == 'packaged').toList();
+      plugins.where(isStoreChecked).toList();
 
   @visibleForTesting
   static Uri buildUpdatesUri(
@@ -104,10 +135,11 @@ class PluginUpdateCheckService {
     );
   }
 
-  /// מפרסרת את תשובת ה-batch ומחזירה רק תוספים עם עדכון בפועל.
+  /// מפרסרת את תשובת ה-batch: עדכונים בפועל, והאסימונים לכל רשומה (גם בלי
+  /// עדכון). הבוליאנים הגלויים בתשובה אינם משמשים לסימון.
   /// תשובה שאינה במבנה הצפוי → `null` (כשל שקט), רשומה בודדת פגומה מדולגת.
   @visibleForTesting
-  static Map<String, PluginUpdateInfo>? parseUpdatesResponse(String body) {
+  static PluginStoreCheckResult? parseUpdatesResponse(String body) {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
@@ -119,21 +151,29 @@ class PluginUpdateCheckService {
     if (updates is! List) return null;
 
     final result = <String, PluginUpdateInfo>{};
+    final present = <String, PluginStoreTokens>{};
     for (final entry in updates) {
       if (entry is! Map) continue;
-      if (entry['hasUpdate'] != true) continue;
       final uid = entry['uid'];
+      if (uid is! String || uid.isEmpty) continue;
+      final trustToken = entry['trustToken'];
+      final targetTrustToken = entry['targetTrustToken'];
+      present[uid] = PluginStoreTokens(
+        trustToken: trustToken is String ? trustToken : null,
+        targetTrustToken: targetTrustToken is String ? targetTrustToken : null,
+      );
+      if (entry['hasUpdate'] != true) continue;
       final version = entry['version'];
       final downloadUrl = entry['downloadUrl'];
-      if (uid is! String || uid.isEmpty) continue;
       if (version is! String || version.isEmpty) continue;
       if (downloadUrl is! String || !downloadUrl.startsWith('/')) continue;
       result[uid] = PluginUpdateInfo(
         pluginId: uid,
         version: version,
         downloadUrl: '$storeBaseUrl$downloadUrl',
+        targetTrustToken: present[uid]!.targetTrustToken,
       );
     }
-    return result;
+    return PluginStoreCheckResult(updates: result, present: present);
   }
 }

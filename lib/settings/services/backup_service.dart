@@ -35,6 +35,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
@@ -393,6 +394,8 @@ class BackupService {
     SettingsRepository.keyCalendarEventNotificationIds,
     SettingsRepository.keyCalendarEventDuplicatesCleaned,
     SettingsRepository.keyGoogleCalendarLastSync,
+    // מטמון מהחנות; גיבוי אינו רשאי לסמן תוסף כמאומת.
+    SettingsRepository.keyPluginStoreTrust,
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
@@ -1421,17 +1424,11 @@ class BackupService {
   /// Restore settings
   static Future<void> _restoreSettings(Map<String, dynamic> settings) async {
     for (final entry in settings.entries) {
-      // גיבויים ישנים עשויים להכיל נתונים שאינם הגדרות בסעיף הזה.
-      if (isNonSettingKey(entry.key) ||
+      // קובץ גיבוי ישן או ערוך עשוי להכיל מפתחות שהגיבוי אינו מייצא, כמו אמון
+      // החנות בתוספים או נתיב ה-DB של מכשיר אחר; הם אינם משוחזרים לעולם.
+      if (!isPortableSettingKey(entry.key) ||
           entry.key == SettingsRepository.keyAttachedLibraries ||
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
-        continue;
-      }
-      // keyDbEffectivePath הוא setting פנימי ל-Android בלבד.
-      // אם backup נוצר ב-Android ומשוחזר על macOS/Windows — מדלגים,
-      // כדי למנוע נתיב /data/user/0/... להחליף את ה-DB path הנכון.
-      if (entry.key == SettingsRepository.keyDbEffectivePath &&
-          !Platform.isAndroid) {
         continue;
       }
       await Settings.setValue(entry.key, entry.value);
@@ -1697,6 +1694,8 @@ class BackupService {
           skipFileValidation: true,
         );
 
+        // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
+        await PluginTrustStore.instance.forget(pluginId);
         // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
         await _restoreDirFromBackup(
           installPath,

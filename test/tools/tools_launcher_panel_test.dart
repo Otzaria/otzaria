@@ -10,10 +10,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -29,13 +31,13 @@ import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
 import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
-import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
+import '../plugins/services/plugin_trust_token_test_support.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -149,6 +151,8 @@ Widget _launcherHost({
   double width = 520,
   double height = 600,
   bool showDevTools = false,
+  ToolsLauncherSection section = ToolsLauncherSection.tools,
+  PluginUpdatesCubit? pluginUpdates,
 }) => MaterialApp(
   theme: ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
@@ -162,11 +166,18 @@ Widget _launcherHost({
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
+            if (pluginUpdates != null)
+              BlocProvider<PluginUpdatesCubit>.value(value: pluginUpdates)
+            else
+              BlocProvider<PluginUpdatesCubit>(
+                create: (_) => allVerifiedUpdatesCubit(),
+              ),
           ],
           child: ToolsLauncherPanel(
             onToolSelected: onToolSelected,
             onClose: () {},
             showDevTools: showDevTools,
+            section: section,
           ),
         ),
       ),
@@ -251,6 +262,9 @@ void main() {
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
           BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
           BlocProvider<TabsBloc>.value(value: tabsBloc),
+          BlocProvider<PluginUpdatesCubit>(
+            create: (_) => allVerifiedUpdatesCubit(),
+          ),
         ],
         child: MaterialApp(
           home: Scaffold(body: _ToolsLauncherOverlayHarness(key: key)),
@@ -288,6 +302,9 @@ void main() {
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
+            BlocProvider<PluginUpdatesCubit>(
+              create: (_) => allVerifiedUpdatesCubit(),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(
@@ -343,6 +360,9 @@ void main() {
               BlocProvider<SettingsBloc>.value(value: settingsBloc),
               BlocProvider<PluginSystemBloc>.value(value: pluginSystemBloc),
               BlocProvider<TabsBloc>.value(value: tabsBloc),
+              BlocProvider<PluginUpdatesCubit>(
+                create: (_) => allVerifiedUpdatesCubit(),
+              ),
             ],
             child: MaterialApp(
               home: Scaffold(
@@ -1437,6 +1457,8 @@ void main() {
       double height = 600,
       bool showDevTools = false,
       SettingsLanguage language = SettingsLanguage.hebrew,
+      ToolsLauncherSection section = ToolsLauncherSection.tools,
+      PluginUpdatesCubit? pluginUpdates,
     }) async {
       settingsBloc = _RecordingSettingsBloc(
         settings ?? SettingsState.initial(),
@@ -1463,11 +1485,159 @@ void main() {
             width: width,
             height: height,
             showDevTools: showDevTools,
+            section: section,
+            pluginUpdates: pluginUpdates,
           ),
         ),
       );
       await tester.pump();
     }
+
+    group('כלים והרחבות', () {
+      const notice =
+          'הרחבות אלה אינן חלק מאוצריא: הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.';
+      const verifiedLabel =
+          'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.';
+      const aiLabel = 'תוכן תורני שנכתב בבינה מלאכותית ולא אומת';
+
+      Future<PluginUpdatesCubit> trusted(
+        Map<String, PluginStoreTrust> marks,
+      ) async {
+        final cubit = PluginUpdatesCubit(
+          trustStore: await trustStoreWithMarks(marks),
+        );
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      Future<void> pumpSection(
+        WidgetTester tester,
+        ToolsLauncherSection section, {
+        Map<String, PluginStoreTrust> marks = const {
+          'com.example.a': PluginStoreTrust(isVerified: true),
+          'com.example.b': PluginStoreTrust(aiTorahContent: true),
+        },
+        PluginSystemState? pluginState,
+        SettingsState? settings,
+      }) async {
+        final updates = await trusted(marks);
+        await pumpPanel(
+          tester,
+          section: section,
+          pluginUpdates: updates,
+          pluginState: pluginState,
+          settings: settings,
+          height: 900,
+        );
+        await tester.pump();
+      }
+
+      testWidgets('כלים: מובנים ותוסף מאומת בנקודה ירוקה, בלי הבהרה', (
+        tester,
+      ) async {
+        await pumpSection(tester, ToolsLauncherSection.tools);
+        expect(find.text(kBuiltInToolsGroupLabel), findsOneWidget);
+        expect(find.text(kPluginsGroupLabel), findsOneWidget);
+        expect(find.text('תוסף א'), findsOneWidget);
+        expect(find.text('תוסף ב'), findsNothing);
+        expect(find.byTooltip(verifiedLabel), findsOneWidget);
+        expect(find.text(notice), findsNothing);
+        expect(
+          find.text('התוספים אינם מפותחים ע"י אוצריא, ואין לפנות אליהם בנושא'),
+          findsNothing,
+        );
+      });
+
+      testWidgets('הרחבות: רק תוספים שלא אומתו, עם ההבהרה למעלה', (
+        tester,
+      ) async {
+        await pumpSection(tester, ToolsLauncherSection.extensions);
+        expect(find.text('הרחבות'), findsWidgets);
+        expect(find.text(notice), findsOneWidget);
+        expect(find.text('תוסף ב'), findsOneWidget);
+        expect(find.byTooltip(aiLabel), findsOneWidget);
+        expect(find.text('תוסף א'), findsNothing);
+        expect(find.text(kBuiltInToolsGroupLabel), findsNothing);
+        for (final tool in kBuiltInToolsCatalog) {
+          expect(find.text(tool.label), findsNothing, reason: tool.toolId);
+        }
+        // ההבהרה בראש התוכן הנגלל: מתחת לחיפוש ומעל הקוביות.
+        expect(
+          tester.getTopLeft(find.text(notice)).dy,
+          lessThan(tester.getTopLeft(find.text('תוסף ב')).dy),
+        );
+      });
+
+      testWidgets('הרחבות ריקות: מצב ריק וקישור לחנות', (tester) async {
+        await pumpSection(
+          tester,
+          ToolsLauncherSection.extensions,
+          marks: const {
+            'com.example.a': PluginStoreTrust(isVerified: true),
+            'com.example.b': PluginStoreTrust(isVerified: true),
+          },
+        );
+        expect(find.text('לא הותקנו הרחבות'), findsOneWidget);
+        expect(find.text('לחנות התוספים'), findsOneWidget);
+        expect(find.text(notice), findsOneWidget);
+      });
+
+      testWidgets('חיפוש בהרחבות אינו מחזיר כלים מובנים או תוסף מאומת', (
+        tester,
+      ) async {
+        await pumpSection(tester, ToolsLauncherSection.extensions);
+        await tester.enterText(find.byType(TextField).first, 'תוסף');
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('תוסף ב'), findsOneWidget);
+        expect(find.text('תוסף א'), findsNothing);
+      });
+
+      testWidgets(
+        'תיקייה של מאומתים בכלים; תיקייה מעורבת בהרחבות עם כל חבריה',
+        (
+          tester,
+        ) async {
+          final verifiedOnly = PluginGroup(
+            id: 'g-verified',
+            name: 'מאומתים',
+            pluginIds: const ['com.example.a'],
+          );
+          final mixed = PluginGroup(
+            id: 'g-mixed',
+            name: 'מעורבת',
+            pluginIds: const ['com.example.a', 'com.example.b'],
+          );
+          for (final (group, inTools) in [
+            (verifiedOnly, true),
+            (mixed, false),
+          ]) {
+            final state = PluginSystemLoaded(
+              plugins(),
+              groups: [group],
+              groupsLoaded: true,
+            );
+            await pumpSection(
+              tester,
+              ToolsLauncherSection.tools,
+              pluginState: state,
+            );
+            expect(
+              find.text(group.name),
+              inTools ? findsOneWidget : findsNothing,
+            );
+            await pumpSection(
+              tester,
+              ToolsLauncherSection.extensions,
+              pluginState: state,
+            );
+            expect(
+              find.text(group.name),
+              inTools ? findsNothing : findsOneWidget,
+            );
+          }
+        },
+      );
+    });
 
     Future<void> openMenu(WidgetTester tester, String label) async {
       await tester.tap(_menuButtonOf(label));
@@ -3017,29 +3187,16 @@ void main() {
         expect(find.text(storeLink), findsOneWidget);
       });
 
-      testWidgets('עם תוספים — הבהרה וקישור לחנות בתחתית הרשימה', (
-        tester,
-      ) async {
+      testWidgets('עם תוספים — קישור לחנות בלי ההבהרה הישנה', (tester) async {
         await pumpPanel(tester);
         await scrollToEnd(tester);
-        expect(find.text(disclaimer), findsOneWidget);
-        final banner = tester.widget<AppInfoBanner>(
-          find.ancestor(
-            of: find.text(disclaimer),
-            matching: find.byType(AppInfoBanner),
-          ),
-        );
-        expect(banner.tone, AppInfoBannerTone.warning);
-        // הטקסט ממורכז בתוך הבאנר, גם כשהאייקון צמוד לימין.
-        expect(
-          tester.widget<Text>(find.text(disclaimer)).textAlign,
-          TextAlign.center,
-        );
+        // ההבהרה עברה לראש מסך ההרחבות; בכלים נשארים רק תוספים מאומתים.
+        expect(find.text(disclaimer), findsNothing);
         expect(find.text(storeLink), findsOneWidget);
         expect(find.textContaining('מוסתרים במצב מנותק'), findsNothing);
       });
 
-      testWidgets('מצב מנותק — שורת ספירת התוספים המוסתרים מעל ההבהרה', (
+      testWidgets('מצב מנותק — שורת ספירת התוספים המוסתרים מעל קישור החנות', (
         tester,
       ) async {
         await pumpPanel(
@@ -3065,7 +3222,7 @@ void main() {
         expect(counter, findsOneWidget);
         expect(
           tester.getTopLeft(counter).dy,
-          lessThan(tester.getTopLeft(find.text(disclaimer)).dy),
+          lessThan(tester.getTopLeft(find.text(storeLink)).dy),
         );
       });
 
