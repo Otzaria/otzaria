@@ -2,7 +2,12 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/models/book.dart';
 import 'package:otzaria/migration/models/category.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -10,8 +15,14 @@ import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/sync/background_db_sync_worker.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
+import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
+import 'package:otzaria/user_content_import/services/user_sidecar_sync.dart';
 import 'package:path/path.dart' as p;
+
+import '../../helpers/seforim_fixture_db.dart';
+import '../../test_helpers/memory_cache_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +36,10 @@ void main() {
   late SeforimRepository userBooksRepository;
 
   setUp(() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    final previousRegistry = AttachedLibraryRegistry.instance;
+    AttachedLibraryRegistry.instance = AttachedLibraryRegistry();
+    addTearDown(() => AttachedLibraryRegistry.instance = previousRegistry);
     tempDir = await Directory.systemTemp.createTemp('otzaria-worker-test-');
     dbPath = p.join(tempDir.path, 'test.db');
     userBooksDbPath = p.join(tempDir.path, 'user_books.db');
@@ -169,6 +184,103 @@ void main() {
         books,
         hasLength(1),
         reason: 'סנכרון חוזר לא מכפיל — הספר נמצא דרך user_books',
+      );
+    });
+
+    test('קובצי קישורים ב-worker נפתרים מול המסדים המצורפים (#7842)', () async {
+      final attachedDir = Directory(p.join(tempDir.path, 'attached'))
+        ..createSync();
+      final attachedPath = SeforimFixtureDb.create(
+        attachedDir,
+        SeforimFixtureVariant.full,
+      );
+      final raw = sqlite3.sqlite3.open(attachedPath);
+      raw.execute("UPDATE book SET title = 'ספר מצורף' WHERE id = 1");
+      raw.close();
+      await const AttachedLibraryStore().saveLibraries([
+        AttachedLibrary(
+          slug: 'my-db',
+          displayName: 'ספרייה מצורפת',
+          path: attachedPath,
+          addedAt: DateTime(2026, 1, 1),
+        ),
+      ]);
+
+      final folderPath = await makeFolder('תיקייה-מצורף', 'מגילה');
+      final sidecar = File(p.join(folderPath, 'מגילה_links.json'))
+        ..writeAsStringSync(
+          '[{"line_index_1": 2, "line_index_2": 1, '
+          '"heRef_2": "ספר מצורף א", "path_2": "ספר מצורף.txt", '
+          '"Conection Type": "linker"}]',
+        );
+
+      final result = await runCustomFoldersDbSyncInIsolate(
+        dbPath: dbPath,
+        userBooksDbPath: userBooksDbPath,
+        customFolders: [
+          CustomFolder(
+            path: folderPath,
+            addToDatabase: true,
+            addedAt: DateTime(2026, 1, 1),
+          ),
+        ],
+      );
+
+      expect(result.errors, isEmpty);
+      final repo = UserContentRepository(userBooksDatabase);
+      expect(
+        await repo.forwardUserLinks(
+          'ספר מצורף',
+          sourceIsUserBook: false,
+          sourceDb: 'my-db',
+        ),
+        hasLength(1),
+      );
+
+      // אותה חותמת כמו בסריקה מה-UI: הקובץ אינו נקלט מחדש.
+      final signature = await repo.sidecarSignature(sidecar.path);
+      expect(signature, isNotNull);
+      expect(
+        await UserSidecarSync.applyForFolder(
+          userDb: userBooksDatabase,
+          folderPath: folderPath,
+          officialRepository: repository,
+        ),
+        isEmpty,
+      );
+      expect(await repo.sidecarSignature(sidecar.path), signature);
+    });
+
+    test('בלי רשימת מסדים מצורפים הקבצים הנלווים אינם נקלטים', () async {
+      final folderPath = await makeFolder('תיקייה-דילוג', 'מגילה');
+      final sidecar = File(p.join(folderPath, 'מגילה_links.json'))
+        ..writeAsStringSync('[]');
+
+      await AttachedLibraryPortability.instance.recordMove(
+        p.join(tempDir.path, 'old'),
+        p.join(tempDir.path, 'new'),
+      );
+      expect(AttachedLibraryRegistry.pathsPending, isTrue);
+
+      final result = await runCustomFoldersDbSyncInIsolate(
+        dbPath: dbPath,
+        userBooksDbPath: userBooksDbPath,
+        customFolders: [
+          CustomFolder(
+            path: folderPath,
+            addToDatabase: true,
+            addedAt: DateTime(2026, 1, 1),
+          ),
+        ],
+      );
+
+      expect(result.errors, isEmpty);
+      expect(result.addedBooks, 1);
+      expect(
+        await UserContentRepository(
+          userBooksDatabase,
+        ).sidecarSignature(sidecar.path),
+        isNull,
       );
     });
 
