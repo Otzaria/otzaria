@@ -82,10 +82,12 @@ Map<String, String>? smartTextElementCss(
       'font-family': kLinkAnchorSquareFont,
     };
   }
+  // הרווח המוסתר שאחרי "סעיף" אינו נשבר, ולכן אינו נמתח ביישור לשני הצדדים.
   if (tag == 'span' && classes.contains(kTurSeifHiddenClass)) {
     return const {
       'font-size': '${kTurSeifHiddenScale}em',
       'color': 'transparent',
+      'white-space': 'nowrap',
     };
   }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.

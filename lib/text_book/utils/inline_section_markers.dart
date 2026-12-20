@@ -73,6 +73,30 @@ String _markTurSeifText(String text) {
   return out.toString();
 }
 
+final RegExp _turSeifShownGap = RegExp('(?<![א-ת])(סעיפים|סעיף)\u00A0');
+
+/// בתצוגה הרווח שאחרי "סעיף" בתג הסעיף של הטור אינו נשבר (U+00A0), כדי
+/// שלא יימתח ביישור לשני הצדדים. בטקסט שנבחר להעתקה הוא חוזר לרווח רגיל,
+/// כמו בספר.
+String withTurSeifSpaces(String text) => text.contains('\u00A0')
+    ? text.replaceAllMapped(_turSeifShownGap, (gap) => '${gap[1]} ')
+    : text;
+
+/// להדפסה ולייצוא ל-PDF, שבהם הטקסט פשוט ובלי עיצוב: נשארת רק אות הסעיף,
+/// כמו בקורא (#4394). העתקה וייצוא לעריכה (Word) אינם עוברים כאן.
+String turSeifLettersOnly(String html) {
+  if (!html.contains(_turSeifOpen)) return html;
+  return html.replaceAllMapped(_turSeifTag, (tag) {
+    final inner = tag[1]!.replaceAllMapped(
+      _tagOrText,
+      (part) => part[0]!.startsWith('<')
+          ? part[0]!
+          : part[0]!.replaceAll(_turSeifHidden, ''),
+    );
+    return '$_turSeifOpen$inner</b>';
+  });
+}
+
 final RegExp _openingLetter = RegExp(r'^(?:\s|<[^>]*>)*\(([^()\s]+)\)');
 
 /// האם [html] כבר נפתח באות הסעיף של [label] ("סעיף ג" מול "(ג) ..."),

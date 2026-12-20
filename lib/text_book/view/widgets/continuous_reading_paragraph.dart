@@ -478,7 +478,12 @@ List<InlineSpan> _nodeToSpans(
 }) {
   if (node is dom.Text) {
     if (node.text.isEmpty) return const [];
-    return [TextSpan(text: node.text, style: style)];
+    // הרווח המוסתר שאחרי "סעיף" בתג הסעיף של הטור אינו נשבר (כמו
+    // white-space: nowrap ב-CSS), ולכן אינו נמתח ביישור לשני הצדדים.
+    final text = node.parent?.classes.contains(kTurSeifHiddenClass) == true
+        ? node.text.replaceAll(' ', '\u00A0')
+        : node.text;
+    return [TextSpan(text: text, style: style)];
   }
 
   if (node is! dom.Element) {

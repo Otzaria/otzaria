@@ -11,6 +11,8 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart'
+    show withTurSeifSpaces;
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart'
     show withCopiedAnchorMarkerSpaces;
@@ -390,6 +392,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   SourceSelection? source,
   BookNotes? sourceBookNotes,
 }) async {
+  plainText = withTurSeifSpaces(plainText);
   var profile = copyProfile;
   if (profile == null && copyTarget != null && textBookState != null) {
     profile = textBookState.displayProfile(
