@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image/image.dart' as img;
+import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
 import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -75,6 +76,7 @@ class AppReportScreenRecorder {
 
   // נשאר תפוס עד שהקריאה המקורית חוזרת, גם אם הממתין בוטל או חרג בזמן.
   static Future<CapturedRgbaFrame?>? _pendingNativeCapture;
+  static final _pendingBoundaries = Expando<Future<CapturedRgbaFrame?>>();
 
   /// Win32 רץ בעובד רקע יחיד; בשאר המערכות מצלם את עץ Flutter.
   static Future<CapturedRgbaFrame?> captureWindowFrame({
@@ -101,11 +103,19 @@ class AppReportScreenRecorder {
       );
       return pending;
     }
-    return _captureBoundaryRgba(
+    // גם לאחר timeout, toImage של אותו חלון נשאר בבעלות הקריאה המקורית.
+    if (_pendingBoundaries[boundaryKey] != null) return null;
+    final pending = _captureBoundaryRgba(
       boundaryKey,
       maxWidth: maxWidth,
       maxHeight: maxHeight,
     );
+    _pendingBoundaries[boundaryKey] = pending;
+    try {
+      return await pending;
+    } finally {
+      _pendingBoundaries[boundaryKey] = null;
+    }
   }
 
   static Future<CapturedRgbaFrame?> _captureBoundaryRgba(
@@ -162,16 +172,21 @@ class AppReportScreenRecorder {
     AppReportPointerSample? pointerSample,
     int maxBudgetBytes = AppReportImage.maxBytes,
     String? fileName,
+    AppReportCaptureEncoder? encoder,
   }) async {
+    final captureEncoder = encoder ?? AppReportCaptureEncoder();
     final raw = await captureFrame().timeout(captureTimeout);
-    if (raw == null) throw const AppReportCaptureFailedException();
+    if (raw == null || captureEncoder.isCancelled) {
+      throw const AppReportCaptureFailedException();
+    }
 
     final withPointer = pointerSample == null
         ? raw
         : paintPointerOnFrame(raw, pointerSample);
     final limit = math.min(maxBudgetBytes, AppReportImage.maxBytes);
-    final pngBytes = await Isolate.run(
-      () => _encodePngWithinLimit(withPointer, limit),
+    final pngBytes = await captureEncoder.run(
+      _encodePngWithinLimit,
+      (withPointer, limit),
     );
     if (pngBytes == null) throw const AppReportCaptureTooLargeException();
 
@@ -188,9 +203,11 @@ class AppReportScreenRecorder {
     AppReportPointerSample? Function()? readPointer,
     VoidCallback? onAutoStopReached,
     VoidCallback? onCaptureFailed,
+    AppReportCaptureEncoder? encoder,
   }) {
     return AppReportGifRecordingSession._(
       recorder: this,
+      encoder: encoder ?? AppReportCaptureEncoder(),
       captureFrame: captureFrame,
       readPointer: readPointer,
       onAutoStopReached: onAutoStopReached,
@@ -373,12 +390,9 @@ class AppReportScreenRecorder {
   }
 
   static _RecordedFrame _prepareRecordedFrame(
-    CapturedRgbaFrame raw,
-    AppReportPointerSample? pointer,
-    int maxWidth,
-    int maxHeight,
-    int timestampMs,
+    (CapturedRgbaFrame, AppReportPointerSample?, int, int, int) request,
   ) {
+    final (raw, pointer, maxWidth, maxHeight, timestampMs) = request;
     final scaled = _downsampleRgba(raw, maxWidth, maxHeight: maxHeight);
     final painted = pointer == null
         ? scaled
@@ -398,9 +412,9 @@ class AppReportScreenRecorder {
   }
 
   static Uint8List? _encodePngWithinLimit(
-    CapturedRgbaFrame frame,
-    int maxBytes,
+    (CapturedRgbaFrame, int) request,
   ) {
+    final (frame, maxBytes) = request;
     var current = frame;
     for (final scale in const [1.0, 0.75, 0.5]) {
       if (scale < 1.0) {
@@ -422,12 +436,22 @@ class AppReportScreenRecorder {
   }
 
   static Uint8List? _encodeGifWithinLimit(
-    List<_RecordedFrame> frames, {
-    required int maxBytes,
-    required int initialMaxWidth,
-    required int initialColors,
-    required int defaultDelayMs,
-  }) {
+    ({
+      List<_RecordedFrame> frames,
+      int maxBytes,
+      int initialMaxWidth,
+      int initialColors,
+      int defaultDelayMs,
+    })
+    request,
+  ) {
+    final (
+      :frames,
+      :maxBytes,
+      :initialMaxWidth,
+      :initialColors,
+      :defaultDelayMs,
+    ) = request;
     if (frames.isEmpty) return null;
     final tiers = <(int width, int colors)>[
       (initialMaxWidth, initialColors),
@@ -495,6 +519,7 @@ class AppReportScreenRecorder {
 class AppReportGifRecordingSession {
   AppReportGifRecordingSession._({
     required AppReportScreenRecorder recorder,
+    required this._encoder,
     required this._captureFrame,
     required this._readPointer,
     required this._onAutoStopReached,
@@ -525,6 +550,7 @@ class AppReportGifRecordingSession {
   }
 
   final AppReportScreenRecorder _recorder;
+  final AppReportCaptureEncoder _encoder;
   final RgbaWindowCapturer _captureFrame;
   final AppReportPointerSample? Function()? _readPointer;
   final VoidCallback? _onAutoStopReached;
@@ -571,14 +597,9 @@ class AppReportGifRecordingSession {
       if (raw == null || _disposed) return;
       final pointer = _readPointer?.call();
       final timestampMs = math.max(0, elapsed.inMilliseconds);
-      final frame = await Isolate.run(
-        () => AppReportScreenRecorder._prepareRecordedFrame(
-          raw,
-          pointer,
-          maxWidth,
-          maxHeight,
-          timestampMs,
-        ),
+      final frame = await _encoder.run(
+        AppReportScreenRecorder._prepareRecordedFrame,
+        (raw, pointer, maxWidth, maxHeight, timestampMs),
       );
       if (_disposed) return;
       if (_bufferedBytes + frame.png.length > _recorder.maxBufferedBytes) {
@@ -625,9 +646,10 @@ class AppReportGifRecordingSession {
     final defaultDelayMs = math.max(50, (1000 / _recorder.fps).round());
     final maxWidth = _recorder.maxGifWidth;
     final maxColors = _recorder.maxGifColors;
-    final gifBytes = await Isolate.run(
-      () => AppReportScreenRecorder._encodeGifWithinLimit(
-        framesSnapshot,
+    final gifBytes = await _encoder.run(
+      AppReportScreenRecorder._encodeGifWithinLimit,
+      (
+        frames: framesSnapshot,
         maxBytes: limit,
         initialMaxWidth: maxWidth,
         initialColors: maxColors,
@@ -648,6 +670,7 @@ class AppReportGifRecordingSession {
     _cancelSample?.complete(null);
     _cancelSample = null;
     _disposed = true;
+    unawaited(_encoder.cancel());
     stopSampling();
     _frames.clear();
     _bufferedBytes = 0;

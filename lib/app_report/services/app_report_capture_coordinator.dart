@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
@@ -13,6 +14,8 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 enum AppReportCaptureMode { screenshot, recordGif }
 
+final _drainingEncoders = Expando<Future<void>>();
+
 /// מפעיל לכידה יחידה בחלון; סגירת החלון מבטלת אותה גם בזמן עיבוד.
 Future<AppReportImage?> runAppReportScreenCapture({
   required AppWindowKeys windowKeys,
@@ -20,9 +23,11 @@ Future<AppReportImage?> runAppReportScreenCapture({
   required AppReportCaptureMode mode,
   required int maxBudgetBytes,
   AppReportScreenRecorder? recorder,
+  @visibleForTesting AppReportCaptureEncoder? encoderOverride,
   RgbaWindowCapturer? captureFrameOverride,
 }) async {
   final screenRecorder = recorder ?? AppReportScreenRecorder();
+  final encoder = encoderOverride ?? AppReportCaptureEncoder();
   final pointerTracker = windowKeys.capturePointerTracker;
   final completer = Completer<AppReportImage?>();
   Timer? ticker;
@@ -30,22 +35,15 @@ Future<AppReportImage?> runAppReportScreenCapture({
   var finishing = false;
   var elapsed = Duration.zero;
 
-  Future<CapturedRgbaFrame?> captureFrame({int? maxWidth, int? maxHeight}) {
-    final source = captureFrameOverride != null
-        ? captureFrameOverride(maxWidth: maxWidth, maxHeight: maxHeight)
-        : AppReportScreenRecorder.captureWindowFrame(
-            boundaryKey: windowKeys.captureBoundary,
-            hwnd: hwnd,
-            maxWidth: maxWidth,
-            maxHeight: maxHeight,
-          );
-    // ה-GIF מנהל ביטול לדגימה פעילה, כדי לשחרר פריימים שכבר עובדו.
-    if (mode == AppReportCaptureMode.recordGif) return source;
-    return Future.any([
-      source,
-      completer.future.then<CapturedRgbaFrame?>((_) => null),
-    ]);
-  }
+  Future<CapturedRgbaFrame?> captureFrame({int? maxWidth, int? maxHeight}) =>
+      captureFrameOverride != null
+      ? captureFrameOverride(maxWidth: maxWidth, maxHeight: maxHeight)
+      : AppReportScreenRecorder.captureWindowFrame(
+          boundaryKey: windowKeys.captureBoundary,
+          hwnd: hwnd,
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+        );
 
   void cancel() {
     if (!completer.isCompleted) completer.complete(null);
@@ -109,6 +107,7 @@ Future<AppReportImage?> runAppReportScreenCapture({
                   captureFrame: captureFrame,
                   pointerSample: pointerTracker.sample(),
                   maxBudgetBytes: maxBudgetBytes,
+                  encoder: encoder,
                 ),
               ),
             )
@@ -119,6 +118,11 @@ Future<AppReportImage?> runAppReportScreenCapture({
 
   if (!windowKeys.beginReportCapture(cancel)) return null;
   try {
+    final previousExit = _drainingEncoders[windowKeys];
+    if (previousExit != null) {
+      await Future.any<void>([previousExit, completer.future]);
+      if (completer.isCompleted) return null;
+    }
     pointerTracker.start();
     if (mode == AppReportCaptureMode.recordGif) {
       session = screenRecorder.startRecording(
@@ -126,6 +130,7 @@ Future<AppReportImage?> runAppReportScreenCapture({
         readPointer: pointerTracker.sample,
         onAutoStopReached: stopRecording,
         onCaptureFailed: stopRecording,
+        encoder: encoder,
       );
       ticker = Timer.periodic(const Duration(milliseconds: 250), (_) {
         elapsed = session!.elapsed;
@@ -136,8 +141,19 @@ Future<AppReportImage?> runAppReportScreenCapture({
     return await completer.future;
   } finally {
     ticker?.cancel();
+    final exit = encoder.cancel();
     session?.cancel();
     if (!windowKeys.isDisposed) {
+      if (exit != null) {
+        _drainingEncoders[windowKeys] = exit;
+        unawaited(
+          exit.then((_) {
+            if (identical(_drainingEncoders[windowKeys], exit)) {
+              _drainingEncoders[windowKeys] = null;
+            }
+          }),
+        );
+      }
       pointerTracker.stop();
       windowKeys.captureOverlay.value = null;
     }

@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:otzaria/app_report/services/app_report_capture_coordinator.dart';
+import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/app_report/services/app_report_win32_capture.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
@@ -22,7 +27,253 @@ CapturedRgbaFrame _frame(int width, int height, {required bool red}) {
   return CapturedRgbaFrame(rgba: bytes, width: width, height: height);
 }
 
+int? _nullableResult(bool omit) => omit ? null : 42;
+
+int _slowEncode(SendPort started) {
+  started.send(null);
+  final watch = Stopwatch()..start();
+  while (watch.elapsed < const Duration(seconds: 5)) {}
+  return 42;
+}
+
+class _HeldEncoder extends AppReportCaptureEncoder {
+  final exit = Completer<void>();
+  var started = false;
+
+  @override
+  Future<R> run<M, R>(R Function(M) encode, M message) async {
+    started = true;
+    await exit.future;
+    throw StateError('Capture cancelled');
+  }
+
+  @override
+  Future<void>? cancel() => started ? exit.future : null;
+}
+
+class _DelayedBoundary extends SingleChildRenderObjectWidget {
+  const _DelayedBoundary({
+    required super.key,
+    required this.image,
+    required super.child,
+  });
+
+  final Future<ui.Image> image;
+
+  @override
+  RenderRepaintBoundary createRenderObject(BuildContext context) =>
+      _DelayedRenderBoundary(image);
+}
+
+class _DelayedRenderBoundary extends RenderRepaintBoundary {
+  _DelayedRenderBoundary(this.image);
+
+  final Future<ui.Image> image;
+
+  @override
+  Future<ui.Image> toImage({double pixelRatio = 1}) => image;
+}
+
 void main() {
+  test(
+    'encoder waits for exit on success and error, then accepts another job',
+    () async {
+      final encoder = AppReportCaptureEncoder();
+      addTearDown(encoder.cancel);
+      expect(await encoder.run(_nullableResult, true), isNull);
+      await expectLater(
+        encoder.run(int.parse, 'invalid'),
+        throwsA(isA<RemoteError>()),
+      );
+      expect(await encoder.run(_nullableResult, false), 42);
+      expect(encoder.cancel(), isNull);
+    },
+  );
+
+  test('spawn failure releases encoder ownership', () async {
+    final encoder = AppReportCaptureEncoder();
+    addTearDown(encoder.cancel);
+    final unsendable = ReceivePort();
+    addTearDown(unsendable.close);
+    await expectLater(
+      encoder.run(identityHashCode, unsendable),
+      throwsArgumentError,
+    );
+    expect(await encoder.run(_nullableResult, false), 42);
+  });
+
+  test('a fast result still drains on cancellation during spawn', () async {
+    final encoder = AppReportCaptureEncoder();
+    addTearDown(encoder.cancel);
+    final rejected = expectLater(
+      encoder.run(_nullableResult, true),
+      throwsStateError,
+    );
+    await encoder.cancel()!.timeout(const Duration(seconds: 2));
+    await rejected;
+    expect(encoder.cancel(), isNull);
+  });
+
+  test('cancelling during spawn waits for worker exit', () async {
+    final encoder = AppReportCaptureEncoder();
+    final started = ReceivePort();
+    addTearDown(started.close);
+    addTearDown(encoder.cancel);
+    final rejected = expectLater(
+      encoder.run(_slowEncode, started.sendPort),
+      throwsStateError,
+    );
+    final exit = encoder.cancel();
+    expect(exit, isNotNull);
+    expect(encoder.cancel(), same(exit));
+    await exit!.timeout(const Duration(seconds: 2));
+    await rejected;
+    expect(encoder.cancel(), isNull);
+  });
+
+  test(
+    'active encoding is stopped without blocking another recording',
+    () async {
+      final encoder = AppReportCaptureEncoder();
+      final started = ReceivePort();
+      addTearDown(started.close);
+      addTearDown(encoder.cancel);
+      var finished = false;
+      final rejected = expectLater(
+        encoder.run(_slowEncode, started.sendPort),
+        throwsStateError,
+      ).whenComplete(() => finished = true);
+      await started.first.timeout(const Duration(seconds: 2));
+
+      await expectLater(encoder.run(_nullableResult, false), throwsStateError);
+      final stopped = Completer<void>();
+      final recording =
+          AppReportScreenRecorder(
+            maxDuration: const Duration(milliseconds: 150),
+          ).startRecording(
+            captureFrame: ({maxWidth, maxHeight}) async =>
+                _frame(32, 24, red: true),
+            onAutoStopReached: stopped.complete,
+          );
+      addTearDown(recording.cancel);
+      await stopped.future.timeout(const Duration(seconds: 2));
+      expect((await recording.stopAndEncode()).mimeType, 'image/gif');
+      expect(finished, isFalse);
+
+      await encoder.cancel()!.timeout(const Duration(seconds: 2));
+      await rejected;
+      expect(encoder.cancel(), isNull);
+      await expectLater(encoder.run(_nullableResult, false), throwsStateError);
+    },
+  );
+
+  testWidgets('a pending Flutter capture owns only its original boundary', (
+    tester,
+  ) async {
+    final a = GlobalKey();
+    final b = GlobalKey();
+    final firstImage = Completer<ui.Image>();
+    final secondImage = Completer<ui.Image>();
+    await tester.pumpWidget(
+      Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          _DelayedBoundary(
+            key: a,
+            image: firstImage.future,
+            child: const SizedBox.square(dimension: 32),
+          ),
+          _DelayedBoundary(
+            key: b,
+            image: secondImage.future,
+            child: const SizedBox.square(dimension: 32),
+          ),
+        ],
+      ),
+    );
+    final source = AppReportScreenRecorder.captureWindowFrame(boundaryKey: a);
+    final first = expectLater(source, throwsStateError);
+    final timedOut = expectLater(
+      source.timeout(const Duration(milliseconds: 10)),
+      throwsA(isA<TimeoutException>()),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+    await timedOut;
+    expect(
+      await AppReportScreenRecorder.captureWindowFrame(boundaryKey: a),
+      isNull,
+    );
+
+    final second = expectLater(
+      AppReportScreenRecorder.captureWindowFrame(boundaryKey: b),
+      throwsStateError,
+    );
+    secondImage.completeError(StateError('second boundary completed'));
+    await second;
+    expect(
+      await AppReportScreenRecorder.captureWindowFrame(boundaryKey: a),
+      isNull,
+    );
+    firstImage.completeError(StateError('first boundary completed'));
+    await first;
+    await expectLater(
+      AppReportScreenRecorder.captureWindowFrame(boundaryKey: a),
+      throwsStateError,
+    );
+  });
+
+  testWidgets('only the same window awaits a cancelled encoder', (
+    tester,
+  ) async {
+    final firstKeys = AppWindowKeys(id: const AppWindowId('encoder-drain'));
+    final secondKeys = AppWindowKeys(id: const AppWindowId('encoder-peer'));
+    AppWindowKeys.register(firstKeys);
+    AppWindowKeys.register(secondKeys);
+    addTearDown(() {
+      AppWindowKeys.unregister(firstKeys);
+      AppWindowKeys.unregister(secondKeys);
+    });
+
+    final held = _HeldEncoder();
+    Future<Object?> start(
+      AppWindowKeys keys, {
+      AppReportCaptureEncoder? encoder,
+    }) => runAppReportScreenCapture(
+      windowKeys: keys,
+      hwnd: null,
+      mode: AppReportCaptureMode.screenshot,
+      maxBudgetBytes: 1024 * 1024,
+      captureFrameOverride: ({maxWidth, maxHeight}) async =>
+          _frame(32, 24, red: true),
+      encoderOverride: encoder,
+    );
+
+    final first = start(firstKeys, encoder: held);
+    (firstKeys.captureOverlay.value! as AppReportRecordingOverlay).onConfirm();
+    await tester.pump();
+    await tester.pump();
+    expect(held.started, isTrue);
+
+    firstKeys.cancelReportCapture();
+    await tester.pump();
+    expect(await first, isNull);
+
+    final restarted = start(firstKeys);
+    final peer = start(secondKeys);
+    await tester.pump();
+    expect(firstKeys.captureOverlay.value, isNull);
+    expect(secondKeys.captureOverlay.value, isA<AppReportRecordingOverlay>());
+
+    held.exit.complete();
+    await tester.pump();
+    expect(firstKeys.captureOverlay.value, isA<AppReportRecordingOverlay>());
+    firstKeys.cancelReportCapture();
+    secondKeys.cancelReportCapture();
+    await tester.pump();
+    expect(await restarted, isNull);
+    expect(await peer, isNull);
+  });
+
   testWidgets('closing a window completes a pending screenshot', (
     tester,
   ) async {
