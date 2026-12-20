@@ -1611,6 +1611,21 @@ Future<void> main() async {
         expect(watch.elapsedMilliseconds, lessThan(200));
       });
 
+      test('תג הסעיף של הטור אינו מוקטן, ומרובעים אחריו כן', () {
+        const seif = '<b data-otzaria-tur-seif="true">[סעיף א]</b>';
+        expect(format(seif), seif);
+        expect(
+          format('$seif אמר [ועיין שם]'),
+          '$seif אמר $open[ועיין שם]$close',
+        );
+      });
+
+      test('הסוגריים שבתג הסעיף אינם מזדווגים עם סוגר שמחוצה לו', () {
+        const seif = '<b data-otzaria-tur-seif="true">[סעיף ב]</b>';
+        expect(format('[א $seif'), '[א $seif');
+        expect(format('$seif ג]'), '$seif ג]');
+      });
+
       test('תגי טקסט גולמי: אין הזרקה לתוכם ואין זיווג עמם', () {
         const textarea = '<textarea>[א]</textarea> ב';
         expect(format(textarea), textarea);

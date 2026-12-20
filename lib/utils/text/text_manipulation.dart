@@ -2417,6 +2417,15 @@ final RegExp _squareMarkerClass = RegExp(
   r'(?![\w-])',
   caseSensitive: false,
 );
+
+/// תג הסעיף של הטור (`<b data-otzaria-tur-seif="true">[סעיף א]</b>`): הסוגריים
+/// שבו הם חלק מן התג ואינם הערה, והאות שבו אינה מוקטנת.
+final RegExp _squareTurSeifAttribute = RegExp(
+  r'\sdata-otzaria-tur-seif\s*=\s*["'
+  "'"
+  r']?true',
+  caseSensitive: false,
+);
 final Map<String, RegExp> _squareSameTag = {};
 
 String? _squareTagName(String text, int start) =>
@@ -2450,7 +2459,8 @@ int _squareOpaqueElementEnd(String text, int start, int tagEnd) {
   final opening = text.substring(start, tagEnd + 1);
   if (!_squareMarkerTags.contains(name) &&
       !_squareMarkerClass.hasMatch(opening) &&
-      !((name == 'a' || name == 'span') && _hasLinkAnchorClass(opening))) {
+      !((name == 'a' || name == 'span') && _hasLinkAnchorClass(opening)) &&
+      !(name == 'b' && _squareTurSeifAttribute.hasMatch(opening))) {
     return -1;
   }
   final sameTag = _squareElementTag(name);
