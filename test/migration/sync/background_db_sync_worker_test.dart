@@ -2,6 +2,10 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/models/book.dart';
@@ -11,12 +15,14 @@ import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/sync/background_db_sync_worker.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_sidecar_sync.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/seforim_fixture_db.dart';
+import '../../test_helpers/memory_cache_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +36,10 @@ void main() {
   late SeforimRepository userBooksRepository;
 
   setUp(() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    final previousRegistry = AttachedLibraryRegistry.instance;
+    AttachedLibraryRegistry.instance = AttachedLibraryRegistry();
+    addTearDown(() => AttachedLibraryRegistry.instance = previousRegistry);
     tempDir = await Directory.systemTemp.createTemp('otzaria-worker-test-');
     dbPath = p.join(tempDir.path, 'test.db');
     userBooksDbPath = p.join(tempDir.path, 'user_books.db');
@@ -187,9 +197,14 @@ void main() {
       final raw = sqlite3.sqlite3.open(attachedPath);
       raw.execute("UPDATE book SET title = 'ספר מצורף' WHERE id = 1");
       raw.close();
-      final libraries = [
-        (slug: 'my-db', path: attachedPath, immutable: false, visible: true),
-      ];
+      await const AttachedLibraryStore().saveLibraries([
+        AttachedLibrary(
+          slug: 'my-db',
+          displayName: 'ספרייה מצורפת',
+          path: attachedPath,
+          addedAt: DateTime(2026, 1, 1),
+        ),
+      ]);
 
       final folderPath = await makeFolder('תיקייה-מצורף', 'מגילה');
       final sidecar = File(p.join(folderPath, 'מגילה_links.json'))
@@ -209,7 +224,6 @@ void main() {
             addedAt: DateTime(2026, 1, 1),
           ),
         ],
-        attachedLibraries: libraries,
       );
 
       expect(result.errors, isEmpty);
@@ -231,7 +245,6 @@ void main() {
           userDb: userBooksDatabase,
           folderPath: folderPath,
           officialRepository: repository,
-          attachedLibraries: libraries,
         ),
         isEmpty,
       );
@@ -243,20 +256,23 @@ void main() {
       final sidecar = File(p.join(folderPath, 'מגילה_links.json'))
         ..writeAsStringSync('[]');
 
-      final result =
-          await FileSyncService.createForWorker(
-            repository,
-            userBooksRepository: userBooksRepository,
-          ).syncCustomFoldersWithInputs(
-            customFolders: [
-              CustomFolder(
-                path: folderPath,
-                addToDatabase: true,
-                addedAt: DateTime(2026, 1, 1),
-              ),
-            ],
-            skipSidecars: true,
-          );
+      await AttachedLibraryPortability.instance.recordMove(
+        p.join(tempDir.path, 'old'),
+        p.join(tempDir.path, 'new'),
+      );
+      expect(AttachedLibraryRegistry.pathsPending, isTrue);
+
+      final result = await runCustomFoldersDbSyncInIsolate(
+        dbPath: dbPath,
+        userBooksDbPath: userBooksDbPath,
+        customFolders: [
+          CustomFolder(
+            path: folderPath,
+            addToDatabase: true,
+            addedAt: DateTime(2026, 1, 1),
+          ),
+        ],
+      );
 
       expect(result.errors, isEmpty);
       expect(result.addedBooks, 1);
