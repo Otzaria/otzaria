@@ -27,6 +27,7 @@ on:
       - "pubspec.yaml"
       - "pubspec.lock"
       - "windows/**"
+      - "test/windows/app_report_capture_pixels_test.cpp"
   workflow_dispatch:
 
 permissions:
@@ -42,6 +43,19 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+
+  capture_pixels:
+    name: Window capture pixel contracts
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Test window capture pixels
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I windows/runner \
+            test/windows/app_report_capture_pixels_test.cpp -o "$RUNNER_TEMP/app_report_capture_pixels_test"
+          "$RUNNER_TEMP/app_report_capture_pixels_test"
 
   smoke:
     name: Live WebView2 lifecycle
