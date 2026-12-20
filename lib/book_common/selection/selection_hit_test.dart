@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:otzaria/widgets/selection/paragraph_selection_container.dart';
 import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 
 /// המיקום של הטקסט המסומן בשורה מסוימת ביחס לטקסט המלא של הפסקה.
@@ -43,6 +44,32 @@ enum SelectionSegmentEdge { full, prefix, suffix, substring }
     return aDistance.abs() <= bDistance.abs() ? a : b;
   });
   return (lineIndex: pointerLineIndex, column: column);
+}
+
+typedef RenderedLineSelection = ({String text, int start, int end});
+
+/// קורא את הטווח החי מהפסקה שמתחת לתפריט.
+RenderedLineSelection? liveRenderedLineSelection({
+  required RenderObject root,
+  required Offset globalPosition,
+  required String selectedText,
+  TextRange? lineRange,
+}) {
+  if (selectedText.trim().isEmpty) return null;
+  final paragraph = _findParagraphContaining(root, globalPosition);
+  final registrar = paragraph?.registrar;
+  if (paragraph == null || registrar is! ParagraphSelectionDelegate) {
+    return null;
+  }
+  final range = registrar.selectedRangeOf(paragraph);
+  final line = _paragraphText(paragraph, lineRange);
+  if (range == null || line == null) return null;
+  final (first, last) = (range.startOffset, range.endOffset);
+  final from = (first < last ? first : last) - line.base;
+  final to = (first > last ? first : last) - line.base;
+  if (from < 0 || to <= from || to > line.text.length) return null;
+  if (line.text.substring(from, to).trim() != selectedText.trim()) return null;
+  return (text: line.text, start: from, end: to);
 }
 
 /// Returns the start offset of the occurrence under [globalPosition].

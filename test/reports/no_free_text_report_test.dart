@@ -166,6 +166,8 @@ void main() {
     WidgetTester tester, {
     required TextBook book,
     String? reportNote,
+    String text = 'לבדיקה',
+    String line = 'שורה לבדיקה',
   }) async {
     // תור מקור השורות הגלובלי נתקע כשפתיחת user_books.db רצה בזמן המדומה,
     // ואז סגירת המסד בניקוי של useReportSourceLibrary לא חוזרת.
@@ -190,12 +192,12 @@ void main() {
     unawaited(
       ErrorReportHelper.showErrorReportDialog(
         context: context,
-        selectedText: 'לבדיקה',
+        selectedText: text,
         state: null,
         fontSize: 18,
         bookTitle: book.title,
         savedSelectedIndex: 0,
-        reportContent: const ['שורה לבדיקה'],
+        reportContent: [line],
         reportBook: book,
         reportNote: reportNote,
       ),
@@ -203,6 +205,21 @@ void main() {
     await waitForReportOutcome(tester, context);
     return context;
   }
+
+  testWidgets('ספריא פותחת את עורך השורה ללא טווח בחירה מאומת', (
+    tester,
+  ) async {
+    const line = 'פעם לבדיקה ועוד לבדיקה בסוף';
+    final book = await useReportSourceLibrary(tester, const [
+      line,
+    ], sourceName: 'SefariaToOtzaria');
+    await report(tester, book: book, line: line);
+    final editor = tester.widget<TextCorrectionEditor>(
+      find.byType(TextCorrectionEditor),
+    );
+    expect(editor.original.originalLine, line);
+    expect(editor.original.hasSelection, isFalse);
+  });
 
   const selfEdit = 'לחץ כאן על מנת לתקן את הספר בעצמך';
 

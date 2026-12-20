@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 void main() {
@@ -98,6 +99,50 @@ void main() {
       }
     });
   }
+
+  test('maps the chosen occurrence past HTML and a UTF-16 surrogate pair', () {
+    const original = '😀 מילה <b title="מילה">מִילָּהּ</b> אחרונה';
+    const rendered = '😀 מילה מילה אחרונה';
+    final start = rendered.lastIndexOf('מילה');
+    final projected = projectCorrectionSelection(
+      originalLine: original,
+      selection: (text: rendered, start: start, end: start + 'מילה'.length),
+      settings: const RenderSettings(removeNikud: true),
+    )!;
+    final correction = projected.correction.withProposedText('נוסח חדש');
+    expect(correction.target, 'מִילָּהּ');
+    expect(
+      correction.contextBefore + correction.target + correction.contextAfter,
+      original,
+    );
+    expect(correction.toApiPayload()['selection_offset'], {
+      'unit': 'utf16_code_units',
+      'start': original.indexOf('מִילָּהּ'),
+      'end': original.indexOf('</b>'),
+    });
+  });
+
+  test('rejects a mismatch, a tag boundary, and partial entity spelling', () {
+    for (final (raw, visible, selected) in [
+      ('אחת מילה שתיים', 'אחת מילה', 'מילה'),
+      ('לפני מי<b>לה</b> אחרי', 'לפני מילה אחרי', 'מילה'),
+      ('לפני &amp; אחרי', 'לפני & אחרי', '&'),
+    ]) {
+      final start = visible.indexOf(selected);
+      expect(
+        projectCorrectionSelection(
+          originalLine: raw,
+          selection: (
+            text: visible,
+            start: start,
+            end: start + selected.length,
+          ),
+          settings: const RenderSettings(),
+        ),
+        isNull,
+      );
+    }
+  });
 
   test('the same visible text does not identify the original HTML', () {
     const bold = '<b>מילה</b>';

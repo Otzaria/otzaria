@@ -42,6 +42,20 @@ class ParagraphSelectionDelegate extends StaticSelectionContainerDelegate {
   final RenderObject? Function() _root;
   RenderParagraph? _selectedParagraph;
 
+  SelectedContentRange? selectedRangeOf(RenderParagraph paragraph) {
+    SelectedContentRange? range;
+    for (final selectable in selectables) {
+      if (selectable.value.status != SelectionStatus.uncollapsed) continue;
+      if (range != null ||
+          !paragraph.selectableBelongsToParagraph(selectable)) {
+        return null;
+      }
+      range = selectable.getSelection();
+      if (range == null) return null;
+    }
+    return range;
+  }
+
   @override
   SelectionResult dispatchSelectionEvent(SelectionEvent event) {
     _selectedParagraph = null;

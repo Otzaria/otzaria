@@ -26,6 +26,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
@@ -95,6 +96,49 @@ void main() {
       await tester.tap(find.text('ביטול'));
       await tester.pumpAndSettle();
       expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    });
+
+    testWidgets('$screen: דיווח לספריא ממקד את המופע המסומן במקור', (
+      tester,
+    ) async {
+      const raw =
+          'לפני מילה ראשונה אחת שתיים שלוש ארבע '
+          '<b title="מילה">מִילָּה</b> שנייה עוד מילים לסיום ואז סוף';
+      const data = ['שורה נפרדת', raw, 'שורת סיום'];
+      final book = await useReportSourceLibrary(
+        tester,
+        data,
+        sourceName: 'SefariaToOtzaria',
+      );
+      await _pump(
+        tester,
+        simple: simple,
+        book: book,
+        data: data,
+        adjust: (state) => state.copyWith(removeNikud: true),
+      );
+      final word = _textRect(tester, 'מילה', occurrence: 1);
+      await _selectWord(tester, word);
+      await _openMenuAt(tester, word);
+      await tester.tap(find.text('דווח על טעות בספר'));
+      await _pumpUntil(
+        tester,
+        () => find.byType(TextCorrectionEditor).evaluate().isNotEmpty,
+      );
+      final dialog = tester.widget<TabbedReportDialog>(
+        find.byType(TabbedReportDialog),
+      );
+      final editor = tester.widget<TextCorrectionEditor>(
+        find.byType(TextCorrectionEditor),
+      );
+      expect(dialog.currentLineNumber, 2);
+      expect(
+        dialog.draft!.target['contextText'],
+        'אחת שתיים שלוש ארבע מילה שנייה עוד מילים לסיום',
+      );
+      expect(editor.original.originalLine, raw);
+      expect(editor.original.target, 'מִילָּה');
+      expect(editor.original.selectionStart, raw.indexOf('מִילָּה'));
     });
 
     testWidgets('$screen: לחיצה בתוך פסקה בוחרת את השורה שנלחצה', (

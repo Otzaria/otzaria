@@ -1599,6 +1599,7 @@ class _CombinedViewState extends State<CombinedView> {
     String? selectedText,
     Offset tapPosition, {
     TextRange? lineRange,
+    RenderObject? reportRoot,
   }) {
     // מצב תצוגה מקדימה — תפריט מינימלי
     if (widget.isPreviewMode || _hasLocalCorrections) {
@@ -1847,6 +1848,14 @@ class _CombinedViewState extends State<CombinedView> {
     }
 
     final sourceText = source.text;
+    final reportSelection = reportRoot == null || selectedText == null
+        ? null
+        : liveRenderedLineSelection(
+            root: reportRoot,
+            globalPosition: tapPosition,
+            selectedText: selectedText,
+            lineRange: lineRange,
+          );
     final menuSelection = ReaderMenuSelection(
       sourceText,
       sourceLines: widget.data,
@@ -1940,8 +1949,17 @@ class _CombinedViewState extends State<CombinedView> {
           addTextSectionBookmark(context, state, paragraphIndex),
       onReportError: state.book.isOfficialLibraryBook
           ? () => _openErrorReportDialog(
-              selectedText ?? '',
-              fallbackLineIndex: paragraphIndex,
+              sourceText ?? '',
+              lineIndex: paragraphIndex,
+              renderedSelection: reportSelection == null
+                  ? null
+                  : (
+                      selection: reportSelection,
+                      settings: _selectionRenderSettings(
+                        state,
+                        context.read<SettingsBloc>().state,
+                      ),
+                    ),
             )
           : null,
       copyParagraph: (
@@ -2016,35 +2034,23 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   /// פתיחת דיאלוג דיווח על טעות בספר
-  void _openErrorReportDialog(String selectedText, {int? fallbackLineIndex}) {
+  void _openErrorReportDialog(
+    String selectedText, {
+    required int lineIndex,
+    required ({RenderedLineSelection selection, RenderSettings settings})?
+    renderedSelection,
+  }) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
-    final line = fallbackLineIndex ?? _savedSelectedIndex.value;
 
     ErrorReportHelper.showErrorReportDialog(
       context: context,
-      selectedText: SourceSelection.resolve(
-        _sourceSelection,
-        selectedText,
-        null,
-      ).text,
+      selectedText: selectedText,
       state: state,
       fontSize: widget.textSize,
       bookTitle: widget.tab.book.title,
-      savedSelectedIndex: line,
-      selectionOccurrence:
-          line != null &&
-              line == _selectionLineStart &&
-              line == _selectionLineEnd
-          ? ErrorReportHelper.occurrenceAt(
-              _selectionLineAt(
-                state,
-                context.read<SettingsBloc>().state,
-              )(line).text,
-              selectedText,
-              _selectionStartColumn,
-            )
-          : null,
+      savedSelectedIndex: lineIndex,
+      renderedSelection: renderedSelection,
     );
   }
 
@@ -2369,33 +2375,10 @@ class _CombinedViewState extends State<CombinedView> {
     SettingsState settingsState,
     int selectionLength,
   ) {
-    final lineAt = _selectionLineAt(state, settingsState);
-    final window = buildSelectionWindow(
-      visibleIndices: state.visibleIndices,
-      totalLines: widget.data.length,
-      selectionLength: selectionLength,
-      renderLine: (index) => lineAt(index).text,
-    );
-    final paragraphs = readerSelectionParagraphs(
-      layout: readingLayoutOf(state),
-      lines: widget.data,
-      baseIndex: window.baseIndex,
-      sectionHeadings: _sectionHeadingsByLine,
-      splitsAfter: (line) =>
-          widget.showCommentaryAsExpansionTiles &&
-          state.selectedIndices.contains(line) &&
-          _hasCommentaries(state, line),
-    );
-    return (window: window, lineAt: lineAt, paragraphs: paragraphs);
-  }
-
-  SelectionLine Function(int) _selectionLineAt(
-    TextBookLoaded state,
-    SettingsState settingsState,
-  ) {
-    return _selectionLineCache.lines(
+    final renderSettings = _selectionRenderSettings(state, settingsState);
+    final lineAt = _selectionLineCache.lines(
       widget.data,
-      _selectionRenderSettings(state, settingsState),
+      renderSettings,
       markerKey: (
         state.linksByLine,
         state.bookNotes,
@@ -2413,6 +2396,23 @@ class _CombinedViewState extends State<CombinedView> {
         _sectionMarkersByLine[index],
       ),
     );
+    final window = buildSelectionWindow(
+      visibleIndices: state.visibleIndices,
+      totalLines: widget.data.length,
+      selectionLength: selectionLength,
+      renderLine: (index) => lineAt(index).text,
+    );
+    final paragraphs = readerSelectionParagraphs(
+      layout: readingLayoutOf(state),
+      lines: widget.data,
+      baseIndex: window.baseIndex,
+      sectionHeadings: _sectionHeadingsByLine,
+      splitsAfter: (line) =>
+          widget.showCommentaryAsExpansionTiles &&
+          state.selectedIndices.contains(line) &&
+          _hasCommentaries(state, line),
+    );
+    return (window: window, lineAt: lineAt, paragraphs: paragraphs);
   }
 
   List<String> _selectionBlockHeadings(int index, TextBookLoaded state) =>
@@ -3563,6 +3563,8 @@ class _CombinedViewState extends State<CombinedView> {
                             _savedSelectedText.value,
                             tapPos,
                             lineRange: hit?.lineRange,
+                            reportRoot:
+                                hit?.root ?? itemContext.findRenderObject(),
                           ),
                         ];
                       },

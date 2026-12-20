@@ -604,11 +604,7 @@ void main() {
           preferredLineNumber: 0,
         );
 
-        // כשמילה מופיעה כמה פעמים באותה שורה, אי אפשר לדעת איזה מופע
-        // המשתמש בחר (SelectionArea לא חושף offset). לכן:
-        // 1. ההקשר חייב לכלול את כל השורה (שני המופעים)
-        // 2. usedLineFallback == true מסמן שהייתה עמימות
-        // 3. selectionStart/End מצביעים על כל השורה (לא על מופע בודד)
+        // בלי טווח מאומת, ההקשר כולל את שני המופעים בשורה.
         expect(result.usedLineFallback, isTrue);
         expect(result.selectionStart, equals(0)); // תחילת השורה
         expect(result.selectionEnd, equals(content.first.length)); // סוף השורה
@@ -724,92 +720,6 @@ void main() {
       expect(result.selectionStart, greaterThan(-1));
       expect(result.contextText, contains('מיוחדת'));
       expect(result.usedLineFallback, isFalse);
-    });
-
-    group('מופע ידוע מתוך כמה מופעים בשורה', () {
-      // השורה המוצגת שונה מהגולמית (תגיות), אבל סדר המופעים זהה.
-      const rendered = 'אחת שתיים במקום שלוש ארבע חמש שש במקום שבע שמונה';
-      const raw = '<b>אחת</b> שתיים במקום שלוש ארבע חמש שש במקום שבע שמונה';
-
-      test('occurrenceAt מזהה את המופע לפי עמודת ההתחלה', () {
-        final second = rendered.lastIndexOf('במקום');
-        expect(
-          ErrorReportHelper.occurrenceAt(rendered, 'במקום', second),
-          (index: 1, count: 2),
-        );
-        expect(ErrorReportHelper.occurrenceAt(rendered, 'במקום', 3), isNull);
-        expect(ErrorReportHelper.occurrenceAt(rendered, 'במקום', null), isNull);
-      });
-
-      test('ההקשר הוא ארבע מילים סביב המופע שנבחר, לא כל השורה', () {
-        final result = ErrorReportHelper.resolveSelectionContext(
-          content: const [raw],
-          selectedText: 'במקום',
-          preferredLineNumber: 0,
-          occurrence: (index: 1, count: 2),
-        );
-
-        expect(result.ambiguousOccurrences, 0);
-        expect(result.usedLineFallback, isFalse);
-        expect(result.selectionStart, raw.lastIndexOf('במקום'));
-        expect(result.contextText, 'שלוש ארבע חמש שש במקום שבע שמונה');
-      });
-
-      test('בלי מופע ידוע — העמימות מדווחת עם מספר המופעים', () {
-        final result = ErrorReportHelper.resolveSelectionContext(
-          content: const [raw],
-          selectedText: 'במקום',
-          preferredLineNumber: 0,
-        );
-
-        expect(result.ambiguousOccurrences, 2);
-      });
-
-      test('מספר מופעים שונה מהשורה המוצגת — לא מנחשים', () {
-        final result = ErrorReportHelper.resolveSelectionContext(
-          content: const ['$raw במקום'],
-          selectedText: 'במקום',
-          preferredLineNumber: 0,
-          occurrence: (index: 1, count: 2),
-        );
-
-        expect(result.ambiguousOccurrences, 3);
-        expect(result.usedLineFallback, isTrue);
-      });
-
-      test('מפרש מחלונית (שורה יחידה, מספר שורה מהספר) — עמימות מזוהה', () {
-        final result = ErrorReportHelper.resolveSelectionContext(
-          content: const [raw],
-          selectedText: 'במקום',
-          preferredLineNumber: 41,
-          exactOccurrence: true,
-        );
-
-        expect(result.ambiguousOccurrences, 2);
-      });
-
-      test('מפרש מחלונית בספר שאינו מספריא — כמו קודם, בלי עמימות', () {
-        final result = ErrorReportHelper.resolveSelectionContext(
-          content: const [raw],
-          selectedText: 'במקום',
-          preferredLineNumber: 41,
-        );
-
-        expect(result.ambiguousOccurrences, 0);
-        expect(result.usedLineFallback, isFalse);
-      });
-
-      test('הבקשה לסמן עוד טקסט רק בספרי ספריא', () {
-        bool needs({bool sefaria = true, int count = 2}) =>
-            ErrorReportHelper.needsWiderSelection(
-              isSefariaSource: sefaria,
-              ambiguousOccurrences: count,
-            );
-
-        expect(needs(), isTrue);
-        expect(needs(sefaria: false), isFalse);
-        expect(needs(count: 0), isFalse);
-      });
     });
   });
 

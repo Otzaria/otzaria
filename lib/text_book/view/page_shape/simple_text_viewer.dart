@@ -2286,6 +2286,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     Offset tapPosition,
     String? capturedText, {
     TextRange? lineRange,
+    RenderObject? reportRoot,
   }) {
     // גם לקישורים: linksByLine מכסה רק את חלון הטעינה סביב האזור הנראה.
     final section = widget.isMainText
@@ -2422,6 +2423,29 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       text: capturedText ?? '',
     );
 
+    final reportSelection =
+        reportRoot == null || capturedText == null || widget.isBookNotesColumn
+        ? null
+        : liveRenderedLineSelection(
+            root: reportRoot,
+            globalPosition: tapPosition,
+            selectedText: capturedText,
+            lineRange: lineRange,
+          );
+    void reportError() => _openErrorReportDialog(
+      capturedText ?? '',
+      matchedRow: reportSelection == null ? null : index,
+      renderedSelection: reportSelection == null
+          ? null
+          : (
+              selection: reportSelection,
+              settings: _selectionRenderSettings(
+                state: state,
+                settingsState: context.read<SettingsBloc>().state,
+              ),
+            ),
+    );
+
     if (widget.isMainText) {
       final menuSelection = ReaderMenuSelection(
         sourceText,
@@ -2514,7 +2538,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           bookmarkLabel: 'הוסף סימניה לקטע זה',
           onAddBookmark: () => addTextSectionBookmark(context, state, index),
           onReportError: (widget.reportBook ?? state.book).isOfficialLibraryBook
-              ? () => _openErrorReportDialog(capturedText ?? '')
+              ? reportError
               : null,
           copyParagraph: (
             enabled: index >= 0 && index < widget.content.length,
@@ -2605,7 +2629,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
     final onReportBookError = reportTargetBook.isOfficialLibraryBook
-        ? () => _openErrorReportDialog(capturedText ?? '')
+        ? reportError
         : null;
     entries.addAll([
       // לעמודת ההערות אין שורת אייקונים, ולכן "העתק" שלה נשאר ברשימה.
@@ -3091,7 +3115,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       index == null ? null : (widget.sourceIndexForIndex?.call(index) ?? index);
 
   /// פתיחת דיאלוג דיווח על טעות בספר
-  void _openErrorReportDialog(String selectedText) {
+  void _openErrorReportDialog(
+    String selectedText, {
+    int? matchedRow,
+    ({RenderedLineSelection selection, RenderSettings settings})?
+    renderedSelection,
+  }) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
 
@@ -3101,7 +3130,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         ? widget.bookTitle!
         : state.book.title;
     final hadSelectedText = selectedText.trim().isNotEmpty;
-    final noteRow = _savedSelectedIndex;
+    final noteRow = matchedRow ?? _savedSelectedIndex;
     final noteHtml =
         widget.isBookNotesColumn &&
             noteRow != null &&
@@ -3182,30 +3211,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           ? [?noteHtml]
           : state.content,
       reportBook: widget.reportBook,
+      renderedSelection: renderedSelection,
       reportNote: useNoteContext
           ? noteTarget?.contextText ?? reportSelectedText
-          : null,
-      selectionOccurrence:
-          !widget.isBookNotesColumn &&
-              noteRow != null &&
-              noteRow == _selectionLineStart &&
-              noteRow == _selectionLineEnd
-          ? ErrorReportHelper.occurrenceAt(
-              renderSelectionLineWithMarkers(
-                rawText: _selectionMarkerLine(
-                  noteRow,
-                  state,
-                  context.read<SettingsBloc>().state,
-                ),
-                settings: _selectionRenderSettings(
-                  state: state,
-                  settingsState: context.read<SettingsBloc>().state,
-                ),
-                blockHeadings: _selectionBlockHeadings(noteRow, state),
-              ).text,
-              selectedText,
-              _selectionStartColumn,
-            )
           : null,
     );
   }
@@ -4055,6 +4063,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   tapPos,
                   currentSelectedText,
                   lineRange: hit?.lineRange,
+                  reportRoot: hit?.root ?? itemContext.findRenderObject(),
                 ),
               ];
             },

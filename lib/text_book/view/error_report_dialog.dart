@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
@@ -38,6 +39,7 @@ import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/dialogs/error_report_sender_email_dialog.dart';
 import 'package:otzaria/reports/view/report_sender_email_field.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -100,20 +102,13 @@ class SelectionContextResolution {
   final int selectionEnd;
   final bool usedLineFallback;
 
-  /// מספר מופעי הבחירה בשורה כשלא ידוע איזה מהם נבחר; 0 כשאין עמימות.
-  final int ambiguousOccurrences;
-
   const SelectionContextResolution({
     required this.contextText,
     required this.selectionStart,
     required this.selectionEnd,
     required this.usedLineFallback,
-    this.ambiguousOccurrences = 0,
   });
 }
-
-/// המופע שנבחר ([index]) מתוך [count] מופעי הטקסט בשורה המוצגת.
-typedef SelectionOccurrence = ({int index, int count});
 
 class _DirectReportDetails extends StatelessWidget {
   final DirectErrorReport report;
@@ -568,15 +563,12 @@ class ErrorReportHelper {
 
   /// פותר את מיקום הבחירה והקשר סביבה בצורה יציבה.
   ///
-  /// נותן עדיפות לשורה שנבחרה. כמה מופעים בשורה מוכרעים לפי [occurrence];
-  /// בלעדיו לא מנחשים מופע אלא מחזירים הקשר ברמת השורה.
-  /// [exactOccurrence] (ספרי ספריא) מזהה גם שורה יחידה של מפרש מחלונית.
+  /// נותן עדיפות לשורה שנבחרה. אם יש בשורה כמה מופעים של אותו טקסט (עמימות),
+  /// לא בוחרים מופע שרירותי אלא מבצעים fallback בטוח להקשר ברמת השורה.
   static SelectionContextResolution resolveSelectionContext({
     required List<String> content,
     required String selectedText,
     int? preferredLineNumber,
-    SelectionOccurrence? occurrence,
-    bool exactOccurrence = false,
     int wordsBefore = 4,
     int wordsAfter = 4,
   }) {
@@ -595,12 +587,7 @@ class ErrorReportHelper {
         preferredLineNumber >= 0 &&
         preferredLineNumber < content.length;
 
-    // מפרש מחלונית מגיע כשורה יחידה, ו-[preferredLineNumber] הוא מספרה בספר המפרש.
-    final int? lineNumber = hasValidPreferredLine
-        ? preferredLineNumber
-        : exactOccurrence && content.length == 1
-        ? 0
-        : null;
+    final int? lineNumber = hasValidPreferredLine ? preferredLineNumber : null;
     final lineStart = lineNumber != null
         ? _lineStartOffset(content, lineNumber)
         : 0;
@@ -619,11 +606,8 @@ class ErrorReportHelper {
         if (occurrencesInLine.length == 1) {
           // מופע יחיד בשורה — חד-משמעי
           selectionStart = lineStart + occurrencesInLine.first;
-        } else if (occurrence != null &&
-            occurrence.count == occurrencesInLine.length) {
-          // ספירה שונה מהשורה המוצגת פירושה שהמופעים אינם מקבילים אחד לאחד.
-          selectionStart = lineStart + occurrencesInLine[occurrence.index];
         } else if (occurrencesInLine.length > 1) {
+          // בבחירה בלי טווח מאומת, כל השורה משמשת כהקשר למופעים החוזרים.
           usedLineFallback = true;
           final contextText = buildContextAroundSelection(
             allText,
@@ -637,7 +621,6 @@ class ErrorReportHelper {
             selectionStart: lineStart,
             selectionEnd: lineEnd,
             usedLineFallback: usedLineFallback,
-            ambiguousOccurrences: occurrencesInLine.length,
           );
         } else {
           // הטקסט לא נמצא בשורה המועדפת — מחפשים מהשורה ואילך
@@ -699,24 +682,6 @@ class ErrorReportHelper {
       offset += content[i].length + 1; // +1 עבור \n
     }
     return offset;
-  }
-
-  /// האם צריך לבקש מהמשתמש לסמן יותר טקסט. רק בספרי ספריא.
-  static bool needsWiderSelection({
-    required bool isSefariaSource,
-    required int ambiguousOccurrences,
-  }) => isSefariaSource && ambiguousOccurrences > 0;
-
-  /// המופע של [text] שמתחיל בעמודה [column] של [renderedLine]; null כשאין שם מופע.
-  static SelectionOccurrence? occurrenceAt(
-    String renderedLine,
-    String text,
-    int? column,
-  ) {
-    if (column == null) return null;
-    final starts = _findAllOccurrences(renderedLine, text);
-    final index = starts.indexOf(column);
-    return index < 0 ? null : (index: index, count: starts.length);
   }
 
   static List<int> _findAllOccurrences(String text, String pattern) {
@@ -980,8 +945,7 @@ class ErrorReportHelper {
   ///   הספר כולו (מפרש); בלעדיה אין מסלול הצעת תיקון.
   /// - [reportNote]: טקסט תצוגה של הערת שוליים ומיקומה. הצעת תיקון לא תחול
   ///   בטעות על שורת האב, ולכן אין לה טופס דיווח.
-  /// - [selectionOccurrence]: איזה מופע של [selectedText] בשורה נבחר, כשידוע.
-  ///   נלקח בחשבון רק בספרי ספריא; בשאר הספרים ההקשר הוא כל השורה כמו קודם.
+  /// - [renderedSelection]: טווח פעיל בתצוגה לאימות מול מקור של ספריא.
   static Future<void> showErrorReportDialog({
     required BuildContext context,
     required String selectedText,
@@ -993,7 +957,8 @@ class ErrorReportHelper {
     TextBook? reportBook,
     String? reportLine,
     String? reportNote,
-    SelectionOccurrence? selectionOccurrence,
+    ({RenderedLineSelection selection, RenderSettings settings})?
+    renderedSelection,
   }) async {
     final effectiveContent = resolveReportContent(
       state: state,
@@ -1083,45 +1048,42 @@ class ErrorReportHelper {
       effectiveBook,
     );
     if (!context.mounted) return;
-    final correctionTemplate = buildCorrectionTemplate(
-      source.originalLine,
-      selectedText,
-    );
     final directReportTargetLabel = resolveDirectReportTargetLabel(
       bookDetails['תיקיית המקור'],
     );
     final isDictaSource = isDictaSourceFolder(bookDetails['תיקיית המקור']);
     final isSefariaSource = isSefariaSourceFolder(bookDetails['תיקיית המקור']);
-    final selectionContext = resolveSelectionContext(
-      content: effectiveContent,
-      selectedText: resolvedSelectedText,
-      preferredLineNumber: currentLineNumber,
-      occurrence: isSefariaSource ? selectionOccurrence : null,
-      exactOccurrence: isSefariaSource,
-      wordsBefore: 4,
-      wordsAfter: 4,
-    );
-    // ספריא צריכה לדעת איזה מופע שגוי; בלי מופע ידוע היה נשלח כל הקטע כהקשר.
-    if (needsWiderSelection(
-      isSefariaSource: isSefariaSource,
-      ambiguousOccurrences: selectionContext.ambiguousOccurrences,
-    )) {
-      UiSnack.showError(
-        reportText(
-          context,
-          ReportMessages.ambiguousSelectionTemplate,
-          args: {'count': selectionContext.ambiguousOccurrences},
-        ),
-      );
-      return;
-    }
 
     final lineIndex = currentLineNumber;
 
     // Freeze all routing and source data before opening the form. A draft must
     // not pick up a different open book or a new library build on restoration.
-    final displayedText = resolvedSelectedText;
-    final contextText = sanitizeReportText(selectionContext.contextText);
+    final exact = isSefariaSource && renderedSelection != null
+        ? projectCorrectionSelection(
+            originalLine: source.originalLine,
+            selection: renderedSelection.selection,
+            settings: renderedSelection.settings,
+          )
+        : null;
+    final correctionTemplate = isSefariaSource
+        ? exact?.correction ??
+              TextCorrection.wholeLine(originalLine: source.originalLine)
+        : buildCorrectionTemplate(source.originalLine, selectedText);
+    final display = exact?.display;
+    final displayedText = display == null
+        ? resolvedSelectedText
+        : display.text.substring(display.start, display.end);
+    final contextText = !isSefariaSource
+        ? sanitizeReportText(
+            resolveSelectionContext(
+              content: effectiveContent,
+              selectedText: displayedText,
+              preferredLineNumber: lineIndex,
+            ).contextText,
+          )
+        : display == null
+        ? sanitizeReportText(source.originalLine)
+        : buildContextAroundSelection(display.text, display.start, display.end);
     final target = <String, dynamic>{
       'bookTitle': bookTitle,
       'selectedText': displayedText,
