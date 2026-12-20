@@ -58,6 +58,7 @@ import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/widgets/selection/item_selection_container.dart';
 import 'package:otzaria/widgets/selection/pen_selection_gestures.dart';
+import 'package:otzaria/widgets/selection/touch_selection_handles.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -692,6 +693,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   final GlobalKey<SelectableRegionState> _selectionRegionKey = GlobalKey();
+  late final _windowsTouchControls = WindowsTouchSelectionControls();
   late final FocusNode _selectionFocusNode;
 
   Map<String, int> _anchorStyles(TextBookLoaded state) {
@@ -3506,6 +3508,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                             materialTextSelectionHandleControls,
                           TargetPlatform.iOS =>
                             cupertinoTextSelectionHandleControls,
+                          TargetPlatform.windows => _windowsTouchControls,
                           _ => emptyTextSelectionControls,
                         },
                         // ביטול תפריט ברירת המחדל של Flutter - נשתמש רק ב-ContextMenuRegion
