@@ -604,11 +604,7 @@ void main() {
           preferredLineNumber: 0,
         );
 
-        // כשמילה מופיעה כמה פעמים באותה שורה, אי אפשר לדעת איזה מופע
-        // המשתמש בחר (SelectionArea לא חושף offset). לכן:
-        // 1. ההקשר חייב לכלול את כל השורה (שני המופעים)
-        // 2. usedLineFallback == true מסמן שהייתה עמימות
-        // 3. selectionStart/End מצביעים על כל השורה (לא על מופע בודד)
+        // בלי טווח מאומת, ההקשר כולל את שני המופעים בשורה.
         expect(result.usedLineFallback, isTrue);
         expect(result.selectionStart, equals(0)); // תחילת השורה
         expect(result.selectionEnd, equals(content.first.length)); // סוף השורה

@@ -102,6 +102,18 @@ class TextRendererService {
     return processed;
   }
 
+  /// HTML לפני תוספות תצוגה, עם היסט מקור לכל יחידת UTF-16.
+  static ({String html, List<int> offsets}) projectSource(
+    String rawText,
+    RenderSettings settings,
+  ) {
+    final offsets = List<int>.generate(rawText.length, (index) => index);
+    return (
+      html: _beforeHighlight(rawText, settings, sourceOffsets: offsets),
+      offsets: offsets,
+    );
+  }
+
   static String _processTextUncached(String rawText, RenderSettings settings) {
     String processed = _beforeHighlight(rawText, settings);
     final unhighlighted = processed;
@@ -188,14 +200,9 @@ class TextRendererService {
     void Function(Iterable<int> offsets, String style, int matchIndex) visit,
   ) {
     if (settings.searchText.isEmpty || rawText.isEmpty) return;
-    final offsets = List<int>.generate(rawText.length, (index) => index);
-    final processed = _beforeHighlight(
-      rawText,
-      settings,
-      sourceOffsets: offsets,
-    );
+    final (:html, :offsets) = projectSource(rawText, settings);
     _highlight(
-      processed,
+      html,
       settings,
       visit: (start, end, style, matchIndex) {
         visit(offsets.getRange(start, end), style, matchIndex);

@@ -18,6 +18,7 @@ import 'package:otzaria/plugins/services/reader_section_sync_gate.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
+import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -26,6 +27,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
@@ -37,6 +39,7 @@ import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
 import '../../../helpers/report_source_library.dart';
+import '../../../support/fake_line_source_engine.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -95,6 +98,67 @@ void main() {
       await tester.tap(find.text('ביטול'));
       await tester.pumpAndSettle();
       expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    });
+
+    testWidgets('$screen: דיווח לספריא ממקד את המופע המסומן במקור', (
+      tester,
+    ) async {
+      const raw =
+          'לפני מילה ראשונה אחת שתיים שלוש ארבע '
+          '<b title="מילה">מִילָּה</b> שנייה עוד מילים לסיום ואז סוף';
+      const data = ['שורה נפרדת', raw, 'שורת סיום'];
+      // מאפסים את תור מקור השורות לפני סגירת המסד ומחזירים את המנוע אחריה.
+      addTearDown(LibraryLineSource.debugReset);
+      final book = await useReportSourceLibrary(
+        tester,
+        data,
+        sourceName: 'SefariaToOtzaria',
+      );
+      addTearDown(
+        () => LibraryLineSource.debugReset(engine: FakeLineSourceEngine()),
+      );
+      await _pump(
+        tester,
+        simple: simple,
+        book: book,
+        data: data,
+        adjust: (state) => state.copyWith(removeNikud: true),
+      );
+      final word = _textRect(tester, 'מילה', occurrence: 1);
+      await _selectWord(tester, word);
+      final paragraph = tester.allRenderObjects
+          .whereType<RenderParagraph>()
+          .singleWhere((p) => p.text.toPlainText().contains('מילה שנייה'));
+      final start = paragraph.text.toPlainText().indexOf('מילה שנייה');
+      final active = paragraph.selections
+          .where((selection) => !selection.isCollapsed)
+          .single;
+      expect((active.start, active.end), (start, start + 'מילה'.length));
+      await _openMenuAt(tester, word);
+      await tester.tap(find.text('דווח על טעות בספר'));
+      await _pumpUntil(
+        tester,
+        () => find.byType(TextCorrectionEditor).evaluate().isNotEmpty,
+      );
+      final dialog = tester.widget<TabbedReportDialog>(
+        find.byType(TabbedReportDialog),
+      );
+      final editor = tester.widget<TextCorrectionEditor>(
+        find.byType(TextCorrectionEditor),
+      );
+      expect(dialog.currentLineNumber, 2);
+      expect(
+        dialog.draft!.target['contextText'],
+        'אחת שתיים שלוש ארבע מילה שנייה עוד מילים לסיום',
+      );
+      expect(editor.original.originalLine, raw);
+      expect(editor.original.target, 'מִילָּה');
+      final sourceStart = raw.indexOf('מִילָּה');
+      expect(editor.original.toApiPayload()['selection_offset'], {
+        'unit': 'utf16_code_units',
+        'start': sourceStart,
+        'end': sourceStart + 'מִילָּה'.length,
+      });
     });
 
     testWidgets('$screen: לחיצה בתוך פסקה בוחרת את השורה שנלחצה', (

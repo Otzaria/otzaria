@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
@@ -38,6 +39,7 @@ import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/dialogs/error_report_sender_email_dialog.dart';
 import 'package:otzaria/reports/view/report_sender_email_field.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -605,12 +607,7 @@ class ErrorReportHelper {
           // מופע יחיד בשורה — חד-משמעי
           selectionStart = lineStart + occurrencesInLine.first;
         } else if (occurrencesInLine.length > 1) {
-          // עמימות: אותו טקסט מופיע כמה פעמים באותה שורה.
-          // ל-SelectionArea של Flutter אין API שחושף את ה-offset המדויק
-          // של הבחירה, לכן אין לנו דרך לדעת איזה מופע נבחר.
-          // במקום לנחש (ראשון/אחרון), נחזיר את כל השורה כהקשר —
-          // כך מי שקורא את הדיווח יראה את כל המופעים ויוכל להבין
-          // בשילוב עם תיאור השגיאה של המשתמש.
+          // בבחירה בלי טווח מאומת, כל השורה משמשת כהקשר למופעים החוזרים.
           usedLineFallback = true;
           final contextText = buildContextAroundSelection(
             allText,
@@ -948,6 +945,7 @@ class ErrorReportHelper {
   ///   הספר כולו (מפרש); בלעדיה אין מסלול הצעת תיקון.
   /// - [reportNote]: טקסט תצוגה של הערת שוליים ומיקומה. הצעת תיקון לא תחול
   ///   בטעות על שורת האב, ולכן אין לה טופס דיווח.
+  /// - [renderedSelection]: טווח פעיל בתצוגה לאימות מול מקור של ספריא.
   static Future<void> showErrorReportDialog({
     required BuildContext context,
     required String selectedText,
@@ -959,6 +957,8 @@ class ErrorReportHelper {
     TextBook? reportBook,
     String? reportLine,
     String? reportNote,
+    ({RenderedLineSelection selection, RenderSettings settings})?
+    renderedSelection,
   }) async {
     final effectiveContent = resolveReportContent(
       state: state,
@@ -1048,10 +1048,6 @@ class ErrorReportHelper {
       effectiveBook,
     );
     if (!context.mounted) return;
-    final correctionTemplate = buildCorrectionTemplate(
-      source.originalLine,
-      selectedText,
-    );
     final directReportTargetLabel = resolveDirectReportTargetLabel(
       bookDetails['תיקיית המקור'],
     );
@@ -1062,16 +1058,32 @@ class ErrorReportHelper {
 
     // Freeze all routing and source data before opening the form. A draft must
     // not pick up a different open book or a new library build on restoration.
-    final displayedText = resolvedSelectedText;
-    final contextText = sanitizeReportText(
-      resolveSelectionContext(
-        content: effectiveContent,
-        selectedText: displayedText,
-        preferredLineNumber: lineIndex,
-        wordsBefore: 4,
-        wordsAfter: 4,
-      ).contextText,
-    );
+    final exact = isSefariaSource && renderedSelection != null
+        ? projectCorrectionSelection(
+            originalLine: source.originalLine,
+            selection: renderedSelection.selection,
+            settings: renderedSelection.settings,
+          )
+        : null;
+    final correctionTemplate = isSefariaSource && renderedSelection != null
+        ? exact?.correction ??
+              TextCorrection.wholeLine(originalLine: source.originalLine)
+        : buildCorrectionTemplate(source.originalLine, selectedText);
+    final display = exact?.display;
+    final displayedText = display == null
+        ? resolvedSelectedText
+        : display.text.substring(display.start, display.end);
+    final contextText = !isSefariaSource
+        ? sanitizeReportText(
+            resolveSelectionContext(
+              content: effectiveContent,
+              selectedText: displayedText,
+              preferredLineNumber: lineIndex,
+            ).contextText,
+          )
+        : display == null
+        ? sanitizeReportText(source.originalLine)
+        : buildContextAroundSelection(display.text, display.start, display.end);
     final target = <String, dynamic>{
       'bookTitle': bookTitle,
       'selectedText': displayedText,
