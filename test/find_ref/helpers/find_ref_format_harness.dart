@@ -104,9 +104,9 @@ class CountingFormatLibrary extends Library {
   int companionLookups = 0;
 
   @override
-  Book? getCompanionBook(Book book, Type companionType) {
+  Book? getUnambiguousCompanionBook(Book book, Type companionType) {
     companionLookups++;
-    return super.getCompanionBook(book, companionType);
+    return super.getUnambiguousCompanionBook(book, companionType);
   }
 }
 

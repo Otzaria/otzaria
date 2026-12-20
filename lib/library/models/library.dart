@@ -206,6 +206,36 @@ class Library extends Category {
         candidates.firstOrNull;
   }
 
+  /// כמו [getCompanionBook], אבל null כשכמה מהדורות מתאימות באותה מידה (גם
+  /// במדפים אחרים), במקום הראשונה בסריקה. ללחצן שמציע מהדורה מסוימת.
+  Book? getUnambiguousCompanionBook(Book book, Type companionType) {
+    final category = book.category;
+    if (category != null) {
+      final normalizedTitle = _normalizeTitle(book.title);
+      final sameShelf = category.books
+          .where(
+            (b) =>
+                b.runtimeType == companionType &&
+                _normalizedTitleOf(b) == normalizedTitle,
+          )
+          .toList();
+      // מועמדים באותו מדף מכריעים, גם כשהם עמומים: מדף אחר אינו מבהיר.
+      if (sameShelf.isNotEmpty) return _singleCompanion(book, sameShelf);
+    }
+    return _singleCompanion(book, getCompanionBooks(book, companionType));
+  }
+
+  /// המועמד היחיד מאותו מקור, או המועמד היחיד בכלל כשאין מאותו מקור.
+  Book? _singleCompanion(Book book, List<Book> candidates) {
+    final sameSource = candidates
+        .where((c) => _isSameBookSource(book, c))
+        .toList();
+    if (sameSource.isNotEmpty) {
+      return sameSource.length == 1 ? sameSource.single : null;
+    }
+    return candidates.length == 1 ? candidates.single : null;
+  }
+
   /// כל מהדורות ה-[companionType] בספרייה שכותרתן זהה ל-[book], אחרי סינון
   /// ההתנגשויות. יותר מאחת = כפילות שם, שבה זהות המלווה אינה חד-משמעית.
   List<Book> getCompanionBooks(Book book, Type companionType) {

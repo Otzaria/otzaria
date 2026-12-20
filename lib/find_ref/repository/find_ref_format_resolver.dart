@@ -7,9 +7,8 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 
-/// יעד לפתיחה חד-פעמית במהדורה המקבילה (PDF לשורת טקסט, טקסט לשורת PDF).
-/// null במיקום פירושו שאין מיפוי אמין: הקורא מציג את ההודעה הרגילה ואינו
-/// מזיז כרטיסייה שכבר פתוחה.
+/// יעד לפתיחה חד-פעמית במהדורה המקבילה. מיקום null = אין מיפוי אמין: מוצגת
+/// ההודעה הרגילה וכרטיסייה פתוחה אינה זזה.
 class FindRefFormatTarget {
   const FindRefFormatTarget({
     required this.book,
@@ -30,9 +29,8 @@ class FindRefFormatTarget {
   );
 }
 
-/// מציע לשורת טקסט לפתוח את מהדורת ה-PDF המקבילה, ולשורת PDF לפתוח את מהדורת
-/// הטקסט המקבילה. משתמש בזהות תוצאת האיתור ובמנגנון המהדורות הקיים. החיפוש במלווה נעשה
-/// רק לשורות שנבנו, פעם אחת לספר בדור הקטלוג; גם תוצאה שלילית נשמרת.
+/// מהדורה מקבילה לשורת איתור (PDF לטקסט ולהפך). המלווה נבדק רק לשורות שנבנו,
+/// פעם אחת לספר בכל דור קטלוג, וגם תשובה שלילית נשמרת.
 class FindRefFormatResolver {
   FindRefFormatResolver(this._indexes);
 
@@ -80,11 +78,13 @@ class FindRefFormatResolver {
     return book;
   }
 
+  // הלחצן מציע מהדורה מסוימת, ולכן רק מלווה ודאי: כשכמה מהדורות מתאימות
+  // באותה מידה אין לחצן, ולא המועמד הראשון לפי סדר הסריקה.
   PdfBook? _companion(TextBook source, LibraryBookIndex index) {
     final library = index.library;
     if (library is! Library) return null;
     final book = (_companions[source] ??= (
-      book: library.getCompanionBook(source, PdfBook),
+      book: library.getUnambiguousCompanionBook(source, PdfBook),
     )).book;
     return book is PdfBook && index.visibility.allowsBook(book) ? book : null;
   }
@@ -100,7 +100,7 @@ class FindRefFormatResolver {
     final library = index.library;
     if (library is! Library) return null;
     final book = (_textCompanions[source] ??= (
-      book: library.getCompanionBook(source, TextBook),
+      book: library.getUnambiguousCompanionBook(source, TextBook),
     )).book;
     return book is TextBook && index.visibility.allowsBook(book) ? book : null;
   }
