@@ -62,6 +62,7 @@ typedef _ContentFocus = ({
   WeakReference<FocusNode> target,
   WeakReference<KeepSelectionOnWindowBlurFocusNode>? selectionOwner,
 });
+typedef _PaneFocus = (WeakReference<OpenedTab>, _ContentFocus);
 
 /// האם [pane] מציג WebView של תוסף: טאב תוסף או ספר בקורא של תוסף.
 @visibleForTesting
@@ -98,8 +99,8 @@ class ReadingScreenState extends State<ReadingScreen>
   OpenedTab? _paneBeforeModal;
 
   /// לחיצה על לשונית עשויה להסיר פוקוס לפני המעבר; היעד נזכר עד לבחירה אחרת.
-  (WeakReference<OpenedTab>, _ContentFocus)? _lastContentFocus;
-  _ContentFocus? _selectionFocusBeforePageHide;
+  _PaneFocus? _lastContentFocus;
+  _PaneFocus? _selectionFocusBeforePageHide;
   bool get hasSelectionBeforePageHide => _selectionFocusBeforePageHide != null;
 
   /// הפניה חלשה כדי לא להחזיק בעץ של חלונית שנסגרה.
@@ -155,24 +156,29 @@ class ReadingScreenState extends State<ReadingScreen>
         : null;
   }
 
-  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס.
-  void rememberSelectionBeforePageHide() {
-    final focus = _lastContentFocus?.$2;
-    final owner = focus?.selectionOwner?.target;
-    if (owner == null || !owner.hasFocus) return;
-    final previousOwner = _selectionFocusBeforePageHide?.selectionOwner?.target;
+  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס; מחזיר אם נשמר.
+  bool rememberSelectionBeforePageHide() {
+    final focus = _lastContentFocus;
+    final owner = focus?.$2.selectionOwner?.target;
+    if (owner == null || !owner.hasFocus) return false;
+    final previousOwner =
+        _selectionFocusBeforePageHide?.$2.selectionOwner?.target;
     if (!identical(previousOwner, owner)) {
       previousOwner?.preserveSelectionWhilePageHidden = false;
     }
     _selectionFocusBeforePageHide = focus;
     owner.preserveSelectionWhilePageHidden = true;
+    return true;
   }
 
   /// מחזיר פוקוס לבחירה כשהעמוד שוב מוצג ומכבד פוקוס שניתן בינתיים.
   bool restoreSelectionAfterPageShow(OpenedTab? pane) {
-    final focus = _selectionFocusBeforePageHide;
+    final saved = _selectionFocusBeforePageHide;
+    if (saved == null) return false;
+    if (ModalRoute.isCurrentOf(context) == false) return true;
     _selectionFocusBeforePageHide = null;
-    final owner = focus?.selectionOwner?.target;
+    final (savedPane, focus) = saved;
+    final owner = focus.selectionOwner?.target;
     if (owner == null) return false;
 
     final manager = FocusManager.instance;
@@ -182,12 +188,12 @@ class ReadingScreenState extends State<ReadingScreen>
     final keepCurrentFocus =
         _viewBlurred ||
         !AppWindowKeys.isActiveWindow(context) ||
-        ModalRoute.isCurrentOf(context) == false ||
         isTextInputFocusNode(primary) ||
         (focusedPane != null && !identical(focusedPane, pane));
-    final target = focus?.target.target;
+    final target = focus.target.target;
     if (!keepCurrentFocus &&
         pane != null &&
+        identical(savedPane.target, pane) &&
         target != null &&
         target.canRequestFocus &&
         _isShowing(target) &&
@@ -207,11 +213,13 @@ class ReadingScreenState extends State<ReadingScreen>
   }
 
   void _rememberContentFocusOnTabChange(TabsState state) {
-    final last = _lastContentFocus;
+    final last = _lastContentFocus ?? _selectionFocusBeforePageHide;
     _lastContentFocus = null;
     if (last == null) return;
     final left = last.$1.target;
-    if (left != null && !identical(left, state.activePane)) {
+    if (left != null &&
+        !identical(left, state.activePane) &&
+        identical(_paneForFocus(last.$2.target.target), left)) {
       _contentFocusOnLeave[left] = last.$2;
       final current = state.currentTab;
       if (current == null ||
@@ -266,7 +274,8 @@ class ReadingScreenState extends State<ReadingScreen>
         state,
         restore:
             activePane != null &&
-            (!identical(activePane, _paneBeforeModal) ||
+            (hasSelectionBeforePageHide ||
+                !identical(activePane, _paneBeforeModal) ||
                 _contentFocusOnLeave[activePane] != null),
       );
       _paneBeforeModal = null;
@@ -321,7 +330,10 @@ class ReadingScreenState extends State<ReadingScreen>
           : null;
       if (pane != null) {
         final screen = context.read<NavigationBloc?>()?.state.currentScreen;
-        if (screen == null || screen == Screen.reading) {
+        if (screen == Screen.search) {
+          restoreSelectionAfterPageShow(pane);
+        } else if ((screen == null || screen == Screen.reading) &&
+            !restoreSelectionAfterPageShow(pane)) {
           _restoreTabContentFocus(pane, manager);
         }
       }
