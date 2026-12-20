@@ -24,6 +24,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
@@ -360,6 +361,7 @@ Future<void> closeUserDatabasesForMove(Future<void> reopenAfter) async {
     CacheDatabaseHolder.instance.close(reopenAfter: reopenAfter),
   ]);
   await PersonalNotesDatabase.instance.close(reopenAfter: reopenAfter);
+  await MarkerDatabase.instance.close(reopenAfter: reopenAfter);
   await PluginSystemDatabase.instance.close();
 }
 
