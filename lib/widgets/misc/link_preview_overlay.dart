@@ -32,6 +32,7 @@ class LinkPreviewOverlay {
   /// מקפיצה תצוגה מקדימה של [link] ליד [globalPosition]. סוגרת חלונית קודמת.
   /// [onDismissed] נקרא כשהחלונית נסגרת (גם בהחלפה בחלונית אחרת).
   /// [onOpen] — לחיצה על כותרת החלונית (פתיחת היעד); הסגירה באחריות הקורא.
+  /// [onReportTarget] — כפתור "דווח על יעד הקישור" בכותרת (#7631).
   /// [hoverMode] — חלונית שנפתחה מריחוף: בלי מחסום-הקשות מאחוריה (שלא תחסום
   /// את הלחיצה הבאה), והסגירה מתוזמנת דרך [scheduleHide] כשהסמן עוזב את העוגן.
   /// [removeNikud]/[removePunctuation] — מסלול תאימות; העדיפו [displayProfile].
@@ -43,19 +44,29 @@ class LinkPreviewOverlay {
     required Offset globalPosition,
     VoidCallback? onDismissed,
     VoidCallback? onOpen,
+    VoidCallback? onReportTarget,
     bool hoverMode = false,
     TextDisplayProfile? displayProfile,
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
   }) {
-    _show(
+    late final Object? token;
+    token = _show(
       context,
-      contentBuilder: (context) => LinkHoverPreviewContent(
+      contentBuilder: (_) => LinkHoverPreviewContent(
         link: link,
         maxContentLines: 4,
         compact: true,
         onOpen: onOpen,
+        onReportTarget: onReportTarget == null
+            ? null
+            : () {
+                final slot = token == null ? null : _slotFor(token, null);
+                if (slot == null) return;
+                _dismissSlot(slot);
+                if (context.mounted) onReportTarget();
+              },
         displayProfile: displayProfile,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,

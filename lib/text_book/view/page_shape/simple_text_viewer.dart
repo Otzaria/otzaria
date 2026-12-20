@@ -862,8 +862,34 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.fontSize,
         onOpen: () => _openAnchorTarget(link),
+        onReportTarget: _reportTargetAction(state, link),
       );
     });
+  }
+
+  VoidCallback? _reportTargetAction(
+    TextBookLoaded state,
+    Link link, {
+    bool fromCommentary = false,
+  }) {
+    LinkTargetReportContext? linkContext;
+    if (!fromCommentary) {
+      linkContext = linkTargetReportContextForText(state, link);
+    } else if (widget.reportBook case final book?
+        when link.index1 > 0 && link.index2 > 0) {
+      final index = link.index1 - 1;
+      final line = index < widget.content.length ? widget.content[index] : null;
+      linkContext = LinkTargetReportContext(
+        sourceBook: book,
+        link: link,
+        sourceLine: line == '' ? null : line,
+      );
+    }
+    return ContextMenuUtils.linkTargetReportAction(
+      context: context,
+      linkContext: linkContext,
+      fontSize: widget.fontSize,
+    );
   }
 
   bool _handlePreviewTap(String url) {
@@ -1014,7 +1040,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     final anchor = _anchorLinkFromUrl(url, state);
-    void show(Link link) {
+    void show(Link link, {Link? reportLink}) {
       LinkPreviewOverlay.show(
         context,
         link: link,
@@ -1024,6 +1050,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.fontSize,
         onOpen: () => _openAnchorTarget(link),
+        onReportTarget: _reportTargetAction(
+          state,
+          reportLink ?? link,
+          fromCommentary: anchor != null && widget.anchorLinksByLine != null,
+        ),
         onDismissed: anchor == null ? null : () => _setActiveAnchor(null, null),
       );
       if (anchor != null) _setActiveAnchor(anchor.line, anchor.index);
@@ -1033,7 +1064,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (source != null) {
       final heading = sectionHeadingFromUrl(url, widget.content);
       _dafHeadingPreview.resolve(source, heading, (link) {
-        if (_isCurrentSectionSource(url, heading)) show(link);
+        if (_isCurrentSectionSource(url, heading)) {
+          show(link, reportLink: source);
+        }
       });
       return;
     }

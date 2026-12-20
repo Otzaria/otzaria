@@ -19,6 +19,7 @@ import 'package:otzaria/text_book/utils/commentary_title_visibility.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
@@ -182,6 +183,10 @@ class LinkHoverPreviewContent extends StatefulWidget {
   /// כשמסופק — הכותרת הופכת ללחיצה (מעבר ליעד) ומופיע לצידה אייקון פתיחה.
   final VoidCallback? onOpen;
 
+  /// כשמסופק — כפתור "דווח על יעד הקישור" בשורת הכותרת, כמו בתפריטי הקישורים
+  /// (#7631). [LinkPreviewOverlay.show] סוגר את החלונית לפני פתיחת הדיווח.
+  final VoidCallback? onReportTarget;
+
   /// פרופיל תצוגת המפרשים של הכרטיסייה שממנה נפתחה החלונית. כשמסופק — גובר
   /// על ההגדרות הגלובליות, כדי שהתצוגה המקדימה תשקף את מה שהמשתמש רואה בטאב.
   final TextDisplayProfile? displayProfile;
@@ -206,6 +211,7 @@ class LinkHoverPreviewContent extends StatefulWidget {
     this.maxContentLines,
     this.compact = false,
     this.onOpen,
+    this.onReportTarget,
     this.displayProfile,
     this.removeNikud,
     this.removePunctuation,
@@ -338,20 +344,38 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                     maxLines: 2,
                     style: titleStyle,
                   );
-            if (onOpen == null) return titleText;
-            return InkWell(
-              onTap: onOpen,
-              child: Row(
-                children: [
-                  Expanded(child: titleText),
-                  const SizedBox(width: AppTokens.spaceSM),
-                  Icon(
-                    FluentIcons.open_24_regular,
-                    size: compact ? AppTokens.iconXS : AppTokens.iconSM,
-                    color: colorScheme.primary,
-                  ),
-                ],
-              ),
+            final iconSize = compact ? AppTokens.iconXS : AppTokens.iconSM;
+            final opener = onOpen == null
+                ? titleText
+                : InkWell(
+                    onTap: onOpen,
+                    child: Row(
+                      children: [
+                        Expanded(child: titleText),
+                        const SizedBox(width: AppTokens.spaceSM),
+                        Icon(
+                          FluentIcons.open_24_regular,
+                          size: iconSize,
+                          color: colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  );
+            final onReportTarget = widget.onReportTarget;
+            if (onReportTarget == null) return opener;
+            return Row(
+              children: [
+                Expanded(child: opener),
+                const SizedBox(width: AppTokens.spaceXS),
+                AppIconButton(
+                  icon: const Icon(FluentIcons.error_circle_24_regular),
+                  tooltip: context.settingsText('דווח על יעד הקישור'),
+                  size: AppIconButtonSize.small,
+                  extent: iconSize + AppTokens.spaceSM,
+                  foregroundColor: colorScheme.onSurfaceVariant,
+                  onPressed: onReportTarget,
+                ),
+              ],
             );
           },
         );

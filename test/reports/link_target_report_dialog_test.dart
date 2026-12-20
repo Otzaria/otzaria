@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -22,13 +23,17 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
@@ -37,9 +42,15 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/error_reports_panel.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
@@ -48,6 +59,9 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
+import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:path/path.dart' as path;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -55,6 +69,8 @@ import '../support/golden_fonts.dart';
 import '../test_helpers/link_target_report_fixture.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 import '../test_helpers/stub_personal_notes_bloc.dart';
+import '../test_helpers/stub_navigation_bloc.dart';
+import '../test_helpers/stub_tabs_bloc.dart';
 import 'reporting_test_pump.dart';
 
 const _sourceTitle = 'ספר מקור לדיווח קישור';
@@ -137,6 +153,73 @@ TextBook _pdfSource({
   categoryId: 2,
   source: source,
 );
+
+class _PreviewReaderBloc extends Bloc<TextBookEvent, TextBookState>
+    implements TextBookBloc {
+  _PreviewReaderBloc({
+    required TextBook book,
+    required List<String> content,
+    required bool pageShape,
+    Link? link,
+  }) : super(
+         TextBookLoaded(
+           book: book,
+           showLeftPane: false,
+           content: content,
+           fontSize: 20,
+           showSplitView: false,
+           showPageShapeView: pageShape,
+           activeCommentators: const [],
+           commentatorGroups: const [],
+           availableCommentators: const [],
+           links: [?link],
+           linksByLine: {
+             if (link != null) link.index1: [link],
+           },
+           tableOfContents: const [],
+           visibleIndices: [
+             for (var index = 0; index < content.length; index++) index,
+           ],
+           selectedIndex: null,
+           searchText: '',
+         ),
+       ) {
+    on<TextBookEvent>((event, emit) {});
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<LinkHoverPreviewContent> _hoverLinkPreview(
+  WidgetTester tester, {
+  required String selector,
+}) async {
+  final (text, url) = tester
+      .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
+      .map(
+        (widget) => (
+          widget,
+          html
+              .parseFragment(widget.text)
+              .querySelector(selector)
+              ?.attributes['href'],
+        ),
+      )
+      .firstWhere((preview) => preview.$2 != null);
+  text.onAnchorHover!(url!, const Offset(100, 100));
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump();
+  return tester.widget(find.byType(LinkHoverPreviewContent));
+}
+
+Future<TabbedReportDialog> _openLinkPreviewReport(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('דווח על יעד הקישור'));
+  await tester.pump();
+  expect(find.byType(LinkHoverPreviewContent), findsNothing);
+  await waitForReportDialog(tester, dialog: find.byType(TabbedReportDialog));
+  return tester.widget(find.byType(TabbedReportDialog));
+}
 
 class _Harness {
   _Harness(this.tester, {String language = 'he'})
@@ -421,6 +504,201 @@ void main() {
       }
     });
   }
+
+  for (final mainText in [true, false]) {
+    reportTest(
+      'a preview reports the book containing the anchor: main=$mainText',
+      (
+        tester,
+        harness,
+      ) async {
+        final link = _link();
+        final mainBook = _pdfSource();
+        final commentaryBook = TextBook(title: 'ספר המפרש', id: 8);
+        const mainLines = ['כותרת', _sourceLine, 'סיום'];
+        const commentaryLines = ['כותרת המפרש', 'מילות המפרש עם עוגן', 'סיום'];
+        final bloc = _PreviewReaderBloc(
+          book: mainBook,
+          content: mainLines,
+          pageShape: true,
+          link: mainText ? link : null,
+        );
+        addTearDown(bloc.close);
+        addTearDown(LinkPreviewOverlay.dismiss);
+        await harness.mount(
+          content: BlocProvider<TextBookBloc>.value(
+            value: bloc,
+            child: SimpleTextViewer(
+              content: mainText ? mainLines : commentaryLines,
+              fontSize: 20,
+              openBookCallback: (_) {},
+              isMainText: mainText,
+              reportBook: mainText ? null : commentaryBook,
+              bookTitle: mainText ? null : commentaryBook.title,
+              anchorLinksByLine: mainText
+                  ? null
+                  : {
+                      link.index1: [link],
+                    },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final preview = await _hoverLinkPreview(
+          tester,
+          selector: 'a[href*="ref=1_0"]',
+        );
+        expect(preview.link, same(link));
+        final report = await _openLinkPreviewReport(tester);
+        final context = report.linkContext!;
+        final source = mainText ? mainBook : commentaryBook;
+        expect(context['sourceBook'], containsPair('id', source.id));
+        expect(context['sourceBook'], containsPair('title', source.title));
+        expect(context['sourceLines'], {'first': 2, 'last': 3});
+        expect(
+          context['sourceText'],
+          mainText ? mainLines[1] : commentaryLines[1],
+        );
+        expect(context['targetLines'], containsPair('first', 11));
+      },
+    );
+  }
+
+  for (final pageShape in [false, true]) {
+    reportTest(
+      'a daf preview reports the original link range: pageShape=$pageShape',
+      (
+        tester,
+        harness,
+      ) async {
+        final link = Link(
+          heRef: 'עירובין, דף ב:',
+          index1: 2,
+          path2: 'עירובין',
+          index2: 26,
+          connectionType: 'SOURCE',
+          baseProvenance: 2,
+        );
+        debugDafHeadingSources = DafHeadingSources(
+          tractateOf: (_) async => TextBook(title: 'עירובין'),
+          tocOf: (_) async => [
+            TocEntry(text: 'דף ב.', index: 1),
+            TocEntry(text: 'דף ב:', index: 16),
+          ],
+        );
+        addTearDown(() => debugDafHeadingSources = const DafHeadingSources());
+        final book = _pdfSource();
+        const content = ['<h2>דף ב.</h2>', _sourceLine];
+        final bloc = _PreviewReaderBloc(
+          book: book,
+          content: content,
+          pageShape: pageShape,
+          link: link,
+        );
+        final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+        final navigation = StubNavigationBloc();
+        final tabs = StubTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+        addTearDown(bloc.close);
+        addTearDown(tab.dispose);
+        addTearDown(navigation.close);
+        addTearDown(tabs.close);
+        addTearDown(LinkPreviewOverlay.dismiss);
+        await harness.mount(
+          content: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: bloc),
+              BlocProvider<NavigationBloc>.value(value: navigation),
+              BlocProvider<TabsBloc>.value(value: tabs),
+            ],
+            child: pageShape
+                ? SimpleTextViewer(
+                    content: content,
+                    fontSize: 20,
+                    isMainText: true,
+                    tab: tab,
+                    openBookCallback: (_) {},
+                  )
+                : CombinedView(
+                    data: content,
+                    textSize: 20,
+                    tab: tab,
+                    openBookCallback: (_) {},
+                    openLeftPaneTab: (_, {searchText}) {},
+                    showCommentaryAsExpansionTiles: false,
+                  ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final preview = await _hoverLinkPreview(
+          tester,
+          selector: 'a.section-source',
+        );
+        expect((preview.link.index2, preview.link.index2End), (3, 16));
+        final report = await _openLinkPreviewReport(tester);
+        expect(report.linkContext!['targetLines'], {
+          'first': 26,
+          'last': 26,
+          'heRef': link.heRef,
+          'heRefEnd': null,
+        });
+      },
+    );
+  }
+
+  reportTest(
+    'the preview report tooltip follows the interface language',
+    (tester, harness) async {
+      await harness.mount(
+        content: SettingsTextScope(
+          language: SettingsLanguage.english,
+          child: LinkHoverPreviewContent(
+            link: _PdfReferenceLink(),
+            onReportTarget: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Report the link target'), findsOneWidget);
+    },
+    language: 'en',
+  );
+
+  reportTest(
+    'only the current link preview can open one report before the next frame',
+    (tester, harness) async {
+      var staleReports = 0;
+      var currentReports = 0;
+      const anchorPosition = Offset(100, 100);
+      final report = find.byTooltip('דווח על יעד הקישור');
+      addTearDown(LinkPreviewOverlay.dismiss);
+
+      LinkPreviewOverlay.show(
+        harness.context,
+        link: _PdfReferenceLink(),
+        globalPosition: anchorPosition,
+        onReportTarget: () => staleReports++,
+      );
+      await tester.pumpAndSettle();
+      final oldButton = tester.getCenter(report);
+      LinkPreviewOverlay.show(
+        harness.context,
+        link: _PdfReferenceLink(sourceLine: 3),
+        globalPosition: anchorPosition,
+        onReportTarget: () => currentReports++,
+      );
+      await tester.tapAt(oldButton);
+      await tester.pumpAndSettle();
+      expect(staleReports, 0);
+      expect(report, findsOneWidget);
+
+      final button = tester.getCenter(report);
+      await tester.tapAt(button);
+      await tester.tapAt(button);
+      await tester.pump();
+      expect(currentReports, 1);
+      expect(report, findsNothing);
+    },
+  );
 
   reportTest(
     'a source from Sefaria keeps its origin but offers an Otzaria link proposal',

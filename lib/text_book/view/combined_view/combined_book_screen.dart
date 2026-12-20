@@ -1,3 +1,4 @@
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -656,6 +657,7 @@ class _CombinedViewState extends State<CombinedView> {
     Offset globalPosition, {
     required bool hoverMode,
     ({int line, int index})? activeAnchor,
+    Link? reportLink,
   }) {
     final state = _textBookBloc.state;
     final loaded = state is TextBookLoaded ? state : null;
@@ -668,6 +670,16 @@ class _CombinedViewState extends State<CombinedView> {
       removePunctuation: loaded?.commentaryRemovePunctuation,
       maxFontSize: widget.textSize,
       onOpen: () => _openLinkTarget(link),
+      onReportTarget: loaded == null
+          ? null
+          : ContextMenuUtils.linkTargetReportAction(
+              context: context,
+              linkContext: linkTargetReportContextForText(
+                loaded,
+                reportLink ?? link,
+              ),
+              fontSize: widget.textSize,
+            ),
       onDismissed: activeAnchor == null
           ? null
           : () => _setActiveAnchor(null, null),
@@ -833,7 +845,12 @@ class _CombinedViewState extends State<CombinedView> {
       final heading = sectionHeadingFromUrl(url, widget.data);
       _dafHeadingPreview.resolve(source, heading, (link) {
         if (_isCurrentSectionSource(url, heading)) {
-          _showLinkPreview(link, globalPosition, hoverMode: hoverMode);
+          _showLinkPreview(
+            link,
+            globalPosition,
+            hoverMode: hoverMode,
+            reportLink: source,
+          );
         }
       });
       return;
