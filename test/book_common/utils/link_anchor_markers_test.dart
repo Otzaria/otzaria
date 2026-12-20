@@ -33,6 +33,73 @@ Link _anchorLink({
 }
 
 void main() {
+  group('טקסט שפותח באות הסימון של הקישור (issue #7824)', () {
+    final link = _anchorLink(
+      heRef: 'שער הציון, א, י',
+      path2: 'שער הציון',
+      anchorStart: 120,
+      anchorLabel: 'י',
+    );
+
+    test('אות זהה בסוגריים כלשהם, גם אחרי תגי HTML', () {
+      for (final content in [
+        '(י) אחרונים: וכן כתב',
+        '[י] אחרונים',
+        '{י} אחרונים',
+        'י) אחרונים',
+        '<b>(י)</b> אחרונים',
+        '<b>(י)</b><br>אחרונים',
+        '&#40;י&#41;&nbsp;אחרונים',
+        '  (י)',
+      ]) {
+        expect(
+          commentaryTextOpensWithMarker(content, link),
+          isTrue,
+          reason: content,
+        );
+      }
+    });
+
+    test('אות אחרת, אות בלי סוגריים או אות באמצע — לא', () {
+      for (final content in [
+        '(יא) אחרונים',
+        '(א) אחרונים',
+        'י אחרונים',
+        'ראה (י) לעיל',
+        '(יב)',
+      ]) {
+        expect(
+          commentaryTextOpensWithMarker(content, link),
+          isFalse,
+          reason: content,
+        );
+      }
+    });
+
+    test('אות עם גרשיים בטקסט ובתווית', () {
+      final elevenWithGershayim = _anchorLink(
+        heRef: 'שער הציון, א, יא',
+        path2: 'שער הציון',
+        anchorStart: 120,
+        anchorLabel: 'י"א',
+      );
+      expect(
+        commentaryTextOpensWithMarker('(יא) אחרונים', elevenWithGershayim),
+        isTrue,
+      );
+      expect(commentaryTextOpensWithMarker('(י״א) אחרונים', link), isFalse);
+    });
+
+    test('קישור בלי אות סימון — לא', () {
+      final noLetter = _anchorLink(
+        heRef: 'שער הציון, הקדמה',
+        path2: 'שער הציון',
+        anchorStart: 0,
+      );
+      expect(commentaryTextOpensWithMarker('(י) אחרונים', noLetter), isFalse);
+    });
+  });
+
   group('כותרת הערה אינה מכפילה מספר רשומה סותר (issue #1979)', () {
     // באר הגולה, שו"ע או"ח תרס"ד: הסימן המודפס [ג] מפנה לרשומה שה-heRef שלה
     // מסתיים ב-ד, כי לפניה הערה ללא מספר ([•]).
@@ -51,6 +118,10 @@ void main() {
       expect(
         anchoredLinkTitle(beerHagolah('ג'), '[ג]', reference),
         '[ג] באר הגולה על שולחן ערוך אורח חיים, תרסד, רשומה ד',
+      );
+      expect(
+        anchoredLinkTitle(beerHagolah('ג'), null, reference),
+        'באר הגולה על שולחן ערוך אורח חיים, תרסד, רשומה ד',
       );
     });
 

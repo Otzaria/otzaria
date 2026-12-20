@@ -1702,6 +1702,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           title: title,
           previousLink: previousLink,
           previousTitle: previousTitle,
+          content: raw,
           settings: settings,
         );
         return [
@@ -2576,38 +2577,43 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
             FutureBuilder<String>(
               future: previousLink?.displayReference,
               builder: (context, previousSnapshot) => FutureBuilder<String>(
-                future: link.displayReference,
-                builder: (context, snapshot) {
-                  final displayTitle = _pdfCommentaryItemTitle(
-                    link: link,
-                    title: snapshot.data ?? link.fallbackDisplayReference,
-                    previousLink: previousLink,
-                    previousTitle: previousSnapshot.data,
-                    settings: settingsState,
-                  );
-                  // דיווח ריק דורס כותרת שדווחה קודם — לשחזור העתקה נכון.
-                  final reportedTitle = displayTitle ?? '';
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    onLinkTitleRendered?.call(link, reportedTitle);
-                  });
-                  if (displayTitle == null) return const SizedBox.shrink();
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      bottom: density.spacing(AppTokens.spaceXS),
-                    ),
-                    child: Text(
-                      displayTitle,
-                      style: TextStyle(
-                        fontSize: fontSize - 4,
-                        fontWeight: FontWeight.normal,
-                        fontFamily: AppFonts.renderFontFamily(
-                          settingsState.commentatorsFontFamily,
-                        ),
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                future: link.content,
+                initialData: link.loadedContent,
+                builder: (context, contentSnapshot) => FutureBuilder<String>(
+                  future: link.displayReference,
+                  builder: (context, snapshot) {
+                    final displayTitle = _pdfCommentaryItemTitle(
+                      link: link,
+                      title: snapshot.data ?? link.fallbackDisplayReference,
+                      previousLink: previousLink,
+                      previousTitle: previousSnapshot.data,
+                      content: contentSnapshot.data,
+                      settings: settingsState,
+                    );
+                    // דיווח ריק דורס כותרת שדווחה קודם — לשחזור העתקה נכון.
+                    final reportedTitle = displayTitle ?? '';
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      onLinkTitleRendered?.call(link, reportedTitle);
+                    });
+                    if (displayTitle == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: density.spacing(AppTokens.spaceXS),
                       ),
-                    ),
-                  );
-                },
+                      child: Text(
+                        displayTitle,
+                        style: TextStyle(
+                          fontSize: fontSize - 4,
+                          fontWeight: FontWeight.normal,
+                          fontFamily: AppFonts.renderFontFamily(
+                            settingsState.commentatorsFontFamily,
+                          ),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
             AppContextMenuRegion(
@@ -2660,14 +2666,22 @@ String _pdfCommentaryTitle(String title, SettingsState settings) =>
     ? utils.replaceHolyNames(title, style: settings.holyNameStyle)
     : title;
 
+/// אות העוגן לכותרת הקטע; לא כשטקסט הקטע [content] כבר פותח בה (#7824).
+String? _pdfAnchorMarker(Link link, String? content) =>
+    link.anchorStart == null ||
+        (content != null && commentaryTextOpensWithMarker(content, link))
+    ? null
+    : anchorMarkerText(link);
+
 String _pdfCommentaryLinkTitle(
   Link link,
   String title,
+  String? content,
   SettingsState settings,
 ) {
-  final marker = link.anchorStart == null ? null : anchorMarkerText(link);
+  final marker = _pdfAnchorMarker(link, content);
   return _pdfCommentaryTitle(
-    marker == null ? title : anchoredLinkTitle(link, marker, title),
+    link.anchorStart == null ? title : anchoredLinkTitle(link, marker, title),
     settings,
   );
 }
@@ -2680,6 +2694,7 @@ String? _pdfCommentaryItemTitle({
   required String title,
   required Link? previousLink,
   required String? previousTitle,
+  required String? content,
   required SettingsState settings,
 }) {
   if (!commentaryTitleRepeatsPrevious(
@@ -2687,9 +2702,9 @@ String? _pdfCommentaryItemTitle({
     previousLink: previousLink,
     previousDisplayTitle: previousTitle,
   )) {
-    return _pdfCommentaryLinkTitle(link, title, settings);
+    return _pdfCommentaryLinkTitle(link, title, content, settings);
   }
-  final marker = link.anchorStart == null ? null : anchorMarkerText(link);
+  final marker = _pdfAnchorMarker(link, content);
   return marker == null ? null : _pdfCommentaryTitle(marker, settings);
 }
 

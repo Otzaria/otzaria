@@ -263,87 +263,110 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                 return FutureBuilder<String>(
                   future: previousLink?.displayReference,
                   builder: (context, previousSnapshot) => FutureBuilder<String>(
-                    future: link.displayReference,
-                    builder: (context, snapshot) {
-                      String displayTitle =
-                          snapshot.data ?? link.fallbackDisplayReference;
-                      final repeatsPrevious = commentaryTitleRepeatsPrevious(
-                        displayTitle: displayTitle,
-                        previousLink: previousLink,
-                        previousDisplayTitle: previousSnapshot.data,
-                      );
-                      final showTitle =
-                          !repeatsPrevious &&
-                          (widget.shouldShowItemTitle?.call(displayTitle) ??
-                              true);
-                      // קישור עם עוגן-מילה: אות הסימון שמופיעה בגוף הטקסט
-                      // נשמרת גם כשהכותרת מוסתרת — היא הקישור הוויזואלי להערה.
-                      final markerText =
-                          widget.showAnchorMarker && link.anchorStart != null
-                          ? anchorMarkerText(link)
-                          : null;
-                      if (!showTitle && markerText == null) {
-                        // דיווח ריק דורס כותרת שדווחה קודם — לשחזור העתקה נכון.
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (!mounted) return;
-                          widget.onLinkTitleRendered?.call(link, '', null);
-                        });
-                        return const SizedBox.shrink();
-                      }
-                      final groupBookTitle = widget.groupBookTitle;
-                      final originalTitle = displayTitle;
-                      if (showTitle && groupBookTitle != null) {
-                        displayTitle = commentaryTitleWithoutBook(
-                          displayTitle: displayTitle,
-                          groupBookTitle: groupBookTitle,
-                        );
-                      }
-                      final shortened = displayTitle != originalTitle;
-                      if (!showTitle) {
-                        displayTitle = markerText!;
-                      } else if (markerText != null) {
-                        displayTitle = anchoredLinkTitle(
-                          link,
-                          markerText,
-                          displayTitle,
-                        );
-                      }
-                      if (settingsState.replaceHolyNames) {
-                        displayTitle = utils.replaceHolyNames(
-                          displayTitle,
-                          style: settingsState.holyNameStyle,
-                        );
-                      }
-                      final reportedTitle = displayTitle;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted) return;
-                        widget.onLinkTitleRendered?.call(
-                          link,
-                          reportedTitle,
-                          shortened ? _titleKey : null,
-                        );
-                      });
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          top: density.spacing(AppTokens.spaceSM),
-                          bottom: density.spacing(AppTokens.spaceXS),
+                    future: link.content,
+                    initialData: link.loadedContent,
+                    builder: (context, contentSnapshot) =>
+                        FutureBuilder<String>(
+                          future: link.displayReference,
+                          builder: (context, snapshot) {
+                            String displayTitle =
+                                snapshot.data ?? link.fallbackDisplayReference;
+                            final repeatsPrevious =
+                                commentaryTitleRepeatsPrevious(
+                                  displayTitle: displayTitle,
+                                  previousLink: previousLink,
+                                  previousDisplayTitle: previousSnapshot.data,
+                                );
+                            final showTitle =
+                                !repeatsPrevious &&
+                                (widget.shouldShowItemTitle?.call(
+                                      displayTitle,
+                                    ) ??
+                                    true);
+                            // קישור עם עוגן-מילה: אות הסימון שמופיעה בגוף הטקסט
+                            // נשמרת גם כשהכותרת מוסתרת — היא הקישור הוויזואלי להערה,
+                            // אלא אם הקטע עצמו פותח בה (#7824).
+                            final content = contentSnapshot.data;
+                            final markerText =
+                                widget.showAnchorMarker &&
+                                    link.anchorStart != null &&
+                                    (content == null ||
+                                        !commentaryTextOpensWithMarker(
+                                          content,
+                                          link,
+                                        ))
+                                ? anchorMarkerText(link)
+                                : null;
+                            if (!showTitle && markerText == null) {
+                              // דיווח ריק דורס כותרת שדווחה קודם — לשחזור העתקה נכון.
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted) return;
+                                widget.onLinkTitleRendered?.call(
+                                  link,
+                                  '',
+                                  null,
+                                );
+                              });
+                              return const SizedBox.shrink();
+                            }
+                            final groupBookTitle = widget.groupBookTitle;
+                            final originalTitle = displayTitle;
+                            if (showTitle && groupBookTitle != null) {
+                              displayTitle = commentaryTitleWithoutBook(
+                                displayTitle: displayTitle,
+                                groupBookTitle: groupBookTitle,
+                              );
+                            }
+                            final shortened = displayTitle != originalTitle;
+                            if (!showTitle) {
+                              displayTitle = markerText!;
+                            } else if (widget.showAnchorMarker &&
+                                link.anchorStart != null) {
+                              displayTitle = anchoredLinkTitle(
+                                link,
+                                markerText,
+                                displayTitle,
+                              );
+                            }
+                            if (settingsState.replaceHolyNames) {
+                              displayTitle = utils.replaceHolyNames(
+                                displayTitle,
+                                style: settingsState.holyNameStyle,
+                              );
+                            }
+                            final reportedTitle = displayTitle;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              widget.onLinkTitleRendered?.call(
+                                link,
+                                reportedTitle,
+                                shortened ? _titleKey : null,
+                              );
+                            });
+                            return Padding(
+                              padding: EdgeInsets.only(
+                                top: density.spacing(AppTokens.spaceSM),
+                                bottom: density.spacing(AppTokens.spaceXS),
+                              ),
+                              child: Text(
+                                displayTitle,
+                                key: _titleKey,
+                                style: TextStyle(
+                                  fontSize: widget.fontSize * 0.75,
+                                  fontWeight: FontWeight.normal,
+                                  fontFamily: AppFonts.renderFontFamily(
+                                    settingsState.commentatorsFontFamily,
+                                  ),
+                                  color:
+                                      Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface
+                                          .withValues(alpha: 0.5),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                        child: Text(
-                          displayTitle,
-                          key: _titleKey,
-                          style: TextStyle(
-                            fontSize: widget.fontSize * 0.75,
-                            fontWeight: FontWeight.normal,
-                            fontFamily: AppFonts.renderFontFamily(
-                              settingsState.commentatorsFontFamily,
-                            ),
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      );
-                    },
                   ),
                 );
               },
