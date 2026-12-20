@@ -1,7 +1,8 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:otzaria/widgets/selection/paragraph_selection_container.dart';
+import 'package:flutter/widgets.dart'
+    show MultiSelectableSelectionContainerDelegate;
 import 'package:otzaria/widgets/smart_text/long_line_chunks.dart';
 
 /// המיקום של הטקסט המסומן בשורה מסוימת ביחס לטקסט המלא של הפסקה.
@@ -58,10 +59,20 @@ RenderedLineSelection? liveRenderedLineSelection({
   if (selectedText.trim().isEmpty) return null;
   final paragraph = _findParagraphContaining(root, globalPosition);
   final registrar = paragraph?.registrar;
-  if (paragraph == null || registrar is! ParagraphSelectionDelegate) {
+  // RichText עשוי לרשום את קטעי הפסקה אצל נציג בחירה פנימי של Flutter.
+  if (paragraph == null ||
+      registrar is! MultiSelectableSelectionContainerDelegate) {
     return null;
   }
-  final range = registrar.selectedRangeOf(paragraph);
+  SelectedContentRange? range;
+  for (final selectable in registrar.selectables) {
+    if (selectable.value.status != SelectionStatus.uncollapsed) continue;
+    if (range != null || !paragraph.selectableBelongsToParagraph(selectable)) {
+      return null;
+    }
+    range = selectable.getSelection();
+    if (range == null) return null;
+  }
   final line = _paragraphText(paragraph, lineRange);
   if (range == null || line == null) return null;
   final (first, last) = (range.startOffset, range.endOffset);

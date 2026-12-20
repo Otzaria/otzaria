@@ -119,6 +119,14 @@ void main() {
       );
       final word = _textRect(tester, 'מילה', occurrence: 1);
       await _selectWord(tester, word);
+      final paragraph = tester.allRenderObjects
+          .whereType<RenderParagraph>()
+          .singleWhere((p) => p.text.toPlainText().contains('מילה שנייה'));
+      final start = paragraph.text.toPlainText().indexOf('מילה שנייה');
+      final active = paragraph.selections
+          .where((selection) => !selection.isCollapsed)
+          .single;
+      expect((active.start, active.end), (start, start + 'מילה'.length));
       await _openMenuAt(tester, word);
       await tester.tap(find.text('דווח על טעות בספר'));
       await _pumpUntil(
@@ -138,7 +146,12 @@ void main() {
       );
       expect(editor.original.originalLine, raw);
       expect(editor.original.target, 'מִילָּה');
-      expect(editor.original.selectionStart, raw.indexOf('מִילָּה'));
+      final sourceStart = raw.indexOf('מִילָּה');
+      expect(editor.original.toApiPayload()['selection_offset'], {
+        'unit': 'utf16_code_units',
+        'start': sourceStart,
+        'end': sourceStart + 'מִילָּה'.length,
+      });
     });
 
     testWidgets('$screen: לחיצה בתוך פסקה בוחרת את השורה שנלחצה', (
