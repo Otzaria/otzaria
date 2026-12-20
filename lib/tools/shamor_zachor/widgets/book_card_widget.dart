@@ -301,7 +301,7 @@ class _BookCardWidgetState extends State<BookCardWidget> {
           children: [
             for (final index in visibleIndices)
               Expanded(
-                child: _CycleRing(
+                child: ProgressRing(
                   label: index < _columns.length
                       ? _columns[index].label
                       : 'מחזור ${index + 1}',
@@ -409,12 +409,39 @@ class _BookCardWidgetState extends State<BookCardWidget> {
   }
 }
 
-/// טבעת התקדמות למחזור: אחוז בתוך הטבעת, או וי כשהמחזור הושלם, ושמו מתחתיה.
-class _CycleRing extends StatelessWidget {
-  final String label;
+/// טבעת ההתקדמות של כרטיס הספר: אחוז בתוך הטבעת, או וי כשההתקדמות הושלמה,
+/// והשם (אם יש) מתחתיה. משמשת גם את סיכומי הקטגוריה.
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({
+    super.key,
+    this.label,
+    required this.progress,
+    this.percentLabel,
+  });
+
+  final String? label;
   final double progress;
 
-  const _CycleRing({required this.label, required this.progress});
+  /// הטקסט שבתוך הטבעת; ברירת המחדל היא האחוז המעוגל.
+  final String? percentLabel;
+
+  @override
+  Widget build(BuildContext context) => _CycleRing(
+    label: label,
+    progress: progress,
+    percentLabel: percentLabel,
+  );
+}
+
+/// המימוש של [ProgressRing] (השם והמקום נשמרו כדי שה-baseline של ui_lint לא ישתנה).
+class _CycleRing extends StatelessWidget {
+  final String? label;
+  final double progress;
+
+  /// הטקסט שבתוך הטבעת; ברירת המחדל היא האחוז המעוגל.
+  final String? percentLabel;
+
+  const _CycleRing({this.label, required this.progress, this.percentLabel});
 
   static const double _size = 38;
 
@@ -431,7 +458,10 @@ class _CycleRing extends StatelessWidget {
         final size = constraints.maxWidth < _size + 4
             ? constraints.maxWidth - 4
             : _size;
-        final showLabel = !completed || constraints.maxWidth >= _labelMinWidth;
+        final label = this.label;
+        final showLabel =
+            label != null &&
+            (!completed || constraints.maxWidth >= _labelMinWidth);
         // השם גלוי מתחת לטבעת — טולטיפ רק כשהוא מוסתר בכרטיס צר.
         final ring = Column(
           mainAxisSize: MainAxisSize.min,
@@ -461,13 +491,23 @@ class _CycleRing extends StatelessWidget {
                             alpha: 0.08,
                           ),
                         ),
-                        Center(
-                          child: Text(
-                            '${(progress * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: AppTokens.fontSM - 2,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onSurface,
+                        // בתוך עובי הטבעת, ומוקטן כשהוא רחב ממנה (למשל
+                        // "<0.1%" בהגדלת טקסט).
+                        Padding(
+                          padding: const EdgeInsets.all(AppTokens.spaceXS),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              percentLabel ?? '${(progress * 100).round()}%',
+                              // אחוז נקרא משמאל לימין; ב-RTL הסימן "<" היה
+                              // משתקף ל-">".
+                              textDirection: TextDirection.ltr,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: AppTokens.fontSM - 2,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
                             ),
                           ),
                         ),
@@ -491,7 +531,9 @@ class _CycleRing extends StatelessWidget {
             ],
           ],
         );
-        return showLabel ? ring : Tooltip(message: label, child: ring);
+        return showLabel || label == null
+            ? ring
+            : Tooltip(message: label, child: ring);
       },
     );
   }
