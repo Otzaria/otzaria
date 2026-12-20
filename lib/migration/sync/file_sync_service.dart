@@ -661,12 +661,14 @@ class FileSyncService {
   /// [onlyFolderPath] — כשמסופק, נסרקת רק התיקייה בעלת נתיב זה (למשל אחרי
   /// ייבוא לתיקיית הספרים האישיים). ה-prune של תיקיות שהוסרו עדיין רץ מול
   /// הרשימה המלאה, כך שספרי תיקיות אחרות לא נפגעים.
-  /// [attachedLibraries] חובה ב-worker: שם אין הגדרות לקרוא מהן את הרשימה.
+  /// מה-worker יש להעביר [attachedLibraries]: שם אין הגדרות לקרוא מהן אותה.
+  /// [skipSidecars] — כשהרשימה לא זמינה, הקבצים הנלווים נשארים כמות שהם.
   Future<FileSyncResult> syncCustomFoldersWithInputs({
     required List<CustomFolder> customFolders,
     void Function(double progress, String message)? onProgress,
     String? onlyFolderPath,
     List<AttachedLinkLibrary>? attachedLibraries,
+    bool skipSidecars = false,
   }) async {
     if (_isSyncing) {
       _log.warning('Sync already in progress, skipping');
@@ -745,14 +747,16 @@ class FileSyncService {
           updatedBookIds.addAll(result.updatedBookIds);
 
           // קובצי הכותרות והגרסאות של התיקייה — אחרי שספריה כבר ב-DB.
-          errors.addAll(
-            await UserSidecarSync.applyForFolder(
-              userDb: _customFoldersRepo.database,
-              folderPath: folder.path,
-              officialRepository: _repository,
-              attachedLibraries: attachedLibraries,
-            ),
-          );
+          if (!skipSidecars) {
+            errors.addAll(
+              await UserSidecarSync.applyForFolder(
+                userDb: _customFoldersRepo.database,
+                folderPath: folder.path,
+                officialRepository: _repository,
+                attachedLibraries: attachedLibraries,
+              ),
+            );
+          }
 
           // הסרת ספרים שקובצם נמחק רק אם הסריקה הושלמה (לא בוטלה) — אחרת
           // folderValidKeys חלקי ונמחקים ספרים שקבציהם עדיין קיימים.

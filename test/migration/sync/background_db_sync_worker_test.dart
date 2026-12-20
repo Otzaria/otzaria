@@ -238,6 +238,36 @@ void main() {
       expect(await repo.sidecarSignature(sidecar.path), signature);
     });
 
+    test('בלי רשימת מסדים מצורפים הקבצים הנלווים אינם נקלטים', () async {
+      final folderPath = await makeFolder('תיקייה-דילוג', 'מגילה');
+      final sidecar = File(p.join(folderPath, 'מגילה_links.json'))
+        ..writeAsStringSync('[]');
+
+      final result =
+          await FileSyncService.createForWorker(
+            repository,
+            userBooksRepository: userBooksRepository,
+          ).syncCustomFoldersWithInputs(
+            customFolders: [
+              CustomFolder(
+                path: folderPath,
+                addToDatabase: true,
+                addedAt: DateTime(2026, 1, 1),
+              ),
+            ],
+            skipSidecars: true,
+          );
+
+      expect(result.errors, isEmpty);
+      expect(result.addedBooks, 1);
+      expect(
+        await UserContentRepository(
+          userBooksDatabase,
+        ).sidecarSignature(sidecar.path),
+        isNull,
+      );
+    });
+
     test('שתי תיקיות באותו worker: שני ספרים נוצרים', () async {
       final f1 = await makeFolder('תיקייה-c1', 'ספר-c1');
       final f2 = await makeFolder('תיקייה-c2', 'ספר-c2');

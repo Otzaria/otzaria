@@ -60,29 +60,32 @@ Future<FileSyncResult> runCustomFoldersDbSyncInIsolate({
   // (קריאות dedup בלבד), ולכן החיבור הראשי אינו נסגר.
   return DatabaseLibraryProvider.operationQueue.enqueue(() async {
     await QueryLoader.initialize();
-    final libraries = attachedLibraries ?? await _attachedLibrariesOrEmpty();
+    final libraries = attachedLibraries ?? await _attachedLibrariesOrNull();
     final payload = buildPayload()
-      ..['attachedLibraries'] = [
-        for (final library in libraries)
-          <String, Object?>{
-            'slug': library.slug,
-            'path': library.path,
-            'immutable': library.immutable,
-            'visible': library.visible,
-          },
-      ];
+      ..['attachedLibraries'] = libraries == null
+          ? null
+          : [
+              for (final library in libraries)
+                <String, Object?>{
+                  'slug': library.slug,
+                  'path': library.path,
+                  'immutable': library.immutable,
+                  'visible': library.visible,
+                },
+            ];
     final resultMap = await _runWorkerIsolate(payload, isDelete: false);
     return _resultFromMap(resultMap);
   });
 }
 
-/// נתיבים שממתינים להעברה זורקים; הסנכרון ממשיך בלי קישורים למסדים מצורפים.
-Future<List<AttachedLinkLibrary>> _attachedLibrariesOrEmpty() async {
+/// null כשהרשימה לא זמינה (למשל נתיבים שממתינים להעברה): אז הקבצים הנלווים
+/// מדולגים, כי רשימה ריקה הייתה משנה את חותמתם וקולטת אותם בלי המסדים.
+Future<List<AttachedLinkLibrary>?> _attachedLibrariesOrNull() async {
   try {
     return await UserContentImporter.attachedLinkLibraries();
-  } on StateError catch (e) {
+  } catch (e) {
     debugPrint('⚠️ [sync worker] attached libraries unavailable: $e');
-    return const [];
+    return null;
   }
 }
 
@@ -252,10 +255,9 @@ Future<Map<String, Object?>> _syncWorkerEntryPoint(
   final rawFolders = (payload['customFolders'] as List)
       .cast<Map<String, dynamic>>();
   final customFolders = rawFolders.map(CustomFolder.fromJson).toList();
+  final rawLibraries = payload['attachedLibraries'] as List?;
   final attachedLibraries = <AttachedLinkLibrary>[
-    for (final raw
-        in ((payload['attachedLibraries'] as List?) ?? const [])
-            .cast<Map<String, Object?>>())
+    for (final raw in (rawLibraries ?? const []).cast<Map<String, Object?>>())
       (
         slug: raw['slug'] as String,
         path: raw['path'] as String,
@@ -269,6 +271,7 @@ Future<Map<String, Object?>> _syncWorkerEntryPoint(
       customFolders: customFolders,
       onlyFolderPath: onlyFolderPath,
       attachedLibraries: attachedLibraries,
+      skipSidecars: rawLibraries == null,
       onProgress: onProgress == null ? null : (_, _) => onProgress(),
     );
     return {
