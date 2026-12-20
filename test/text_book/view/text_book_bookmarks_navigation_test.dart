@@ -43,6 +43,9 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_pro
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 import 'package:provider/provider.dart';
 
 import '../../helpers/memory_settings_cache.dart';
@@ -102,6 +105,45 @@ void main() {
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
+  });
+
+  testWidgets('לשונית הסימניות מופיעה רק בשולחן שבו הסימנייה גלויה', (
+    tester,
+  ) async {
+    final workspaces = _WorkspaceBloc(
+      WorkspaceState(
+        workspaces: [
+          Workspace(id: 'a', name: 'א', tabs: []),
+          Workspace(id: 'b', name: 'ב', tabs: []),
+        ],
+        isLoading: false,
+        activeWorkspaceId: 'a',
+      ),
+    );
+    addTearDown(workspaces.close);
+    await _pumpReader(
+      tester,
+      workspaces: workspaces,
+      repository: _BookmarkRepository([
+        Bookmark(
+          ref: 'ספר הלימוד פרק א',
+          book: _book,
+          index: 0,
+          workspaceId: 'b',
+        ),
+      ]),
+    );
+    expect(_bookmarksIcon(), findsNothing);
+
+    workspaces.switchTo('b');
+    await tester.pumpAndSettle();
+    await _openBookmarks(tester);
+
+    workspaces.switchTo('a');
+    await tester.pumpAndSettle();
+    expect(_bookmarksIcon(), findsNothing);
+    expect(_selectedLabel(tester), 'ניווט');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ספר בלי סימניות אינו מציג את אייקון הסימניות', (tester) async {
@@ -534,6 +576,7 @@ Future<_ReaderFixture> _pumpReader(
   TextBook? book,
   _BookmarkRepository? repository,
   ThemeData? theme,
+  WorkspaceBloc? workspaces,
   double textScale = 1,
   GlobalKey? boundaryKey,
 }) async {
@@ -597,6 +640,8 @@ Future<_ReaderFixture> _pumpReader(
           BlocProvider<TextBookBloc>.value(value: reader),
           BlocProvider<TabsBloc>.value(value: tabs),
           BlocProvider<BookmarkBloc>.value(value: bookmarks),
+          if (workspaces != null)
+            BlocProvider<WorkspaceBloc>.value(value: workspaces),
           BlocProvider<NavigationBloc>.value(value: navigation),
           BlocProvider<SettingsBloc>.value(value: settings),
           BlocProvider<PersonalNotesBloc>.value(value: notes),
@@ -758,4 +803,13 @@ class _ShamorData extends ShamorZachorDataProvider {
 class _ShamorProgress extends ShamorZachorProgressProvider {
   @override
   Future<void> ensureLoaded() async {}
+}
+
+class _WorkspaceBloc extends Cubit<WorkspaceState> implements WorkspaceBloc {
+  _WorkspaceBloc(super.state);
+
+  void switchTo(String id) => emit(state.copyWith(activeWorkspaceId: id));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

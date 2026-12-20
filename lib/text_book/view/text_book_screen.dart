@@ -17,6 +17,7 @@ import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/book_common/view/parallel_editions_action.dart';
@@ -203,6 +204,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   late final StreamSubscription<TextBookState> _textBookSub;
   StreamSubscription<LibraryState>? _libraryReloadSub;
   StreamSubscription<BookmarkState>? _bookmarksSub;
+  WorkspaceScope _bookmarkScope = WorkspaceScope.all;
   bool _pendingTextDisplayPolicyReload = false;
   bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
@@ -517,6 +519,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _bookmarkScope = WorkspaceScope.of(context, listen: true);
+    final bookmarks = context.read<BookmarkBloc?>();
+    if (bookmarks != null) _updateBookBookmarks(bookmarks.state);
     _syncSearchHostActiveTab();
   }
 
@@ -601,33 +606,37 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   /// לשונית הסימניות קיימת רק כשיש לספר הזה סימניות.
   void _watchBookBookmarks() {
-    final BookmarkBloc bloc;
-    try {
-      bloc = context.read<BookmarkBloc>();
-    } on ProviderNotFoundException {
-      return; // בדיקות widget בונות את המסך בלי BookmarkBloc.
-    }
+    final bloc = context.read<BookmarkBloc?>();
+    if (bloc == null) return;
+    _bookmarkScope = WorkspaceScope.of(context);
+    _hasBookmarks = _hasVisibleBookmarks(bloc.state);
+    _bookmarksSub = bloc.stream.listen(_updateBookBookmarks);
+  }
+
+  bool _hasVisibleBookmarks(BookmarkState state) {
     final identity = bookIdentity(widget.tab.book);
-    bool hasAny(BookmarkState state) =>
-        state.bookmarks.any((b) => bookIdentity(b.book) == identity);
-    _hasBookmarks = hasAny(bloc.state);
-    _bookmarksSub = bloc.stream.listen((state) {
-      final has = hasAny(state);
-      if (!mounted || has == _hasBookmarks) return;
-      final index = tabController.index;
-      final wasShowing = _hasBookmarks && index == 0;
-      setState(() {
-        _hasBookmarks = has;
-        _replaceTabController(
-          wasShowing ? _navTabIndex : index + (has ? 1 : -1),
-        );
-      });
-      if (wasShowing) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _focusActiveTabSearchField();
-        });
-      }
+    return state.bookmarks.any(
+      (bookmark) =>
+          _bookmarkScope.isVisible(bookmark.workspaceId) &&
+          bookIdentity(bookmark.book) == identity,
+    );
+  }
+
+  void _updateBookBookmarks(BookmarkState state) {
+    if (!mounted) return;
+    final has = _hasVisibleBookmarks(state);
+    if (has == _hasBookmarks) return;
+    final index = tabController.index;
+    final wasShowing = _hasBookmarks && index == 0;
+    setState(() {
+      _hasBookmarks = has;
+      _replaceTabController(wasShowing ? _navTabIndex : index + (has ? 1 : -1));
     });
+    if (wasShowing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusActiveTabSearchField();
+      });
+    }
   }
 
   /// מאזין למעבר בין לשוניות הפאנל הצדדי. מעביר פוקוס לשדה החיפוש של
