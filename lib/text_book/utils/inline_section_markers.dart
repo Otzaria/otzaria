@@ -21,6 +21,58 @@ String prependSectionMarker(String html, String? label, {String? sourceUrl}) {
   return '<b class="section-marker">$marker</b> $html';
 }
 
+/// מחלקת תג הסעיף של הטור, `<b data-otzaria-tur-seif="true">[סעיף א]</b>`:
+/// מוצגת רק האות, מודגשת ומעט גדולה, בכתב מרובע (#4394, Bshlomecha).
+const String kTurSeifClass = 'tur-seif';
+
+/// "[", "סעיף "/"סעיפים " ו-"]" שבתג הסעיף: נשארים בטקסט — להעתקה, לבחירה,
+/// לחיפוש ולעוגני המפרשים, שנמדדים בתווים גלויים — אבל זעירים ושקופים.
+const String kTurSeifHiddenClass = 'tur-seif-hidden';
+
+/// גודל התווים המוסתרים של תג הסעיף ביחס לטקסט שסביבם.
+const double kTurSeifHiddenScale = 0.01;
+
+const String _turSeifOpen = '<b data-otzaria-tur-seif="true">';
+final RegExp _turSeifTag = RegExp(
+  '${RegExp.escape(_turSeifOpen)}(.*?)</b>',
+  dotAll: true,
+);
+final RegExp _tagOrText = RegExp(r'<[^>]*>|[^<]+');
+final RegExp _turSeifHidden = RegExp(r'\[|\]|סעיפים\s?|סעיף\s?');
+
+/// מסמן את תגי הסעיף של הטור לתצוגה בלבד; התווים עצמם אינם משתנים.
+String markTurSeifTags(String html) {
+  if (!html.contains(_turSeifOpen)) return html;
+  return html.replaceAllMapped(_turSeifTag, (tag) {
+    final inner = tag[1]!.replaceAllMapped(
+      _tagOrText,
+      (part) =>
+          part[0]!.startsWith('<') ? part[0]! : _markTurSeifText(part[0]!),
+    );
+    return '<b class="$kTurSeifClass" data-otzaria-tur-seif="true">$inner</b>';
+  });
+}
+
+/// גם החלק הגלוי עטוף ב-span: בלעדיו הרווח שבסוף "סעיף " עובר אל האות
+/// (כללי הרווחים של HTML) ונראה בגודלה.
+String _markTurSeifText(String text) {
+  final out = StringBuffer();
+  var written = 0;
+  void visible(int end) {
+    if (end > written) {
+      out.write('<span>${text.substring(written, end)}</span>');
+    }
+  }
+
+  for (final hidden in _turSeifHidden.allMatches(text)) {
+    visible(hidden.start);
+    out.write('<span class="$kTurSeifHiddenClass">${hidden[0]}</span>');
+    written = hidden.end;
+  }
+  visible(text.length);
+  return out.toString();
+}
+
 final RegExp _openingLetter = RegExp(r'^(?:\s|<[^>]*>)*\(([^()\s]+)\)');
 
 /// האם [html] כבר נפתח באות הסעיף של [label] ("סעיף ג" מול "(ג) ..."),

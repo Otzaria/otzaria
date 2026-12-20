@@ -75,6 +75,19 @@ Map<String, String>? smartTextElementCss(
   if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor-range')) {
     return {'text-decoration': 'none', 'color': linkColorCss};
   }
+  // תג הסעיף של הטור: רק האות נראית — מודגשת (<b>), מעט גדולה ובכתב מרובע.
+  if (tag == 'b' && classes.contains(kTurSeifClass)) {
+    return const {
+      'font-size': '${kHtmlLargerFontScale}em',
+      'font-family': kLinkAnchorSquareFont,
+    };
+  }
+  if (tag == 'span' && classes.contains(kTurSeifHiddenClass)) {
+    return const {
+      'font-size': '${kTurSeifHiddenScale}em',
+      'color': 'transparent',
+    };
+  }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.
   if (tag == 'h3' && classes.contains(kAliyahHeadingClass)) {
     return {
