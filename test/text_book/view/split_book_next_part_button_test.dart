@@ -15,6 +15,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -36,11 +37,24 @@ void main() {
   final requested = <String>[];
   late SplitBookPartLoader originalLoader;
   late Future<int> Function(TextBook) originalLastLine;
+  late Future<List<String>> Function(TextBook, TextBookBloc)
+  originalCommentators;
+  late void Function(String) originalOpenFailed;
+  final failures = <String>[];
 
   setUp(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     originalLoader = splitBookPartLoader;
     originalLastLine = splitBookPartLastLine;
+    originalCommentators = splitBookPartCommentators;
+    originalOpenFailed = splitBookPartOpenFailed;
+    failures.clear();
+    splitBookPartOpenFailed = failures.add;
+    splitBookPartCommentators = (book, _) async => [
+      'רש"י על ${book.title}',
+      'מצודת דוד על ${book.title}',
+      'הערות',
+    ];
     splitBookPartLastLine = (_) async => 842;
     requested.clear();
     splitBookPartLoader = (title, current) async {
@@ -52,6 +66,8 @@ void main() {
   tearDown(() {
     splitBookPartLoader = originalLoader;
     splitBookPartLastLine = originalLastLine;
+    splitBookPartCommentators = originalCommentators;
+    splitBookPartOpenFailed = originalOpenFailed;
   });
 
   Future<_RecordingTabsBloc> pumpPageShape(
@@ -125,6 +141,7 @@ void main() {
     required String title,
     bool isPreviewMode = false,
     int lineCount = 3,
+    List<String> activeCommentators = const [],
   }) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1.0;
@@ -136,6 +153,7 @@ void main() {
       true,
       pageShape: false,
       lineCount: lineCount,
+      activeCommentators: activeCommentators,
     );
     final textBookBloc = StubTextBookBloc(state);
     final personalNotesBloc = StubPersonalNotesBloc(
@@ -224,6 +242,14 @@ void main() {
     tester,
   ) async {
     final tabs = await pumpCombined(tester, title: 'מלכים א');
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('המשך למלכים ב')),
+      containsSemantics(
+        isButton: true,
+        hasTapAction: true,
+        label: 'המשך למלכים ב',
+      ),
+    );
 
     expect(find.text('המשך למלכים ב'), findsOneWidget);
     await tester.tap(nextButton);
@@ -306,6 +332,96 @@ void main() {
       lessThanOrEqualTo(tester.getRect(nextButton).top),
     );
   });
+
+  testWidgets('המפרשים עוברים לפי משפחה: רש"י על שמואל א ← רש"י על שמואל ב', (
+    tester,
+  ) async {
+    final tabs = await pumpCombined(
+      tester,
+      title: 'שמואל א',
+      activeCommentators: const [
+        'רש"י על שמואל א',
+        'הערות',
+        'מלבי"ם על שמואל א',
+      ],
+    );
+
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+
+    final next =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    // מלבי"ם אינו בין מפרשי שמואל ב שבמבחן — נשמט ואינו נשאר על שמואל א.
+    expect(next.commentators, ['רש"י על שמואל ב', 'הערות']);
+  });
+
+  testWidgets('רשימת מפרשי החלק הבא אינה נטענת — ברירת המחדל שלו', (
+    tester,
+  ) async {
+    splitBookPartCommentators = (_, _) async => throw StateError('busy');
+    final tabs = await pumpCombined(
+      tester,
+      title: 'שמואל א',
+      activeCommentators: const ['רש"י על שמואל א'],
+    );
+
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+
+    final next =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    expect(next.commentators, isNull);
+  });
+
+  testWidgets('פריסת הטורים של הלשונית עוברת לחלק הבא', (tester) async {
+    final tabs = await pumpCombined(tester, title: 'שמואל א');
+    final layout = PageShapeTabLayout(
+      commentators: const {'left': 'רש"י', 'right': 'מצודת דוד'},
+      visibility: const {'left': false},
+    );
+    (tabs.state.tabs.single as TextBookTab).pageShapeLayout.setOverride(
+      layout,
+    );
+
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+
+    final next =
+        tabs.events.whereType<ReplaceTab>().single.newTab as TextBookTab;
+    expect(next.pageShapeLayout.localLayout, layout);
+  });
+
+  testWidgets('כשל בטעינת החלק — הודעה, והקורא נשאר במקומו', (tester) async {
+    splitBookPartLoader = (_, _) async => throw StateError('DbReadWorkerBusy');
+    final tabs = await pumpCombined(tester, title: 'שמואל א');
+
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(tabs.events.whereType<ReplaceTab>(), isEmpty);
+    expect(failures, ['שמואל ב']);
+
+    // חלק שאינו בספרייה — כמו כשל.
+    splitBookPartLoader = (_, _) async => null;
+    await tester.tap(nextButton);
+    await tester.pumpAndSettle();
+    expect(tabs.events.whereType<ReplaceTab>(), isEmpty);
+    expect(failures, ['שמואל ב', 'שמואל ב']);
+  });
+
+  testWidgets('הגדלת החלון בקצה — הכפתור אינו נעלם אף לפריים אחד', (
+    tester,
+  ) async {
+    await pumpCombined(tester, title: 'שמואל א');
+    expect(nextButton, findsOneWidget);
+
+    tester.view.physicalSize = const Size(900, 900);
+    await tester.pump();
+    expect(nextButton, findsOneWidget);
+    await tester.pump();
+    expect(nextButton, findsOneWidget);
+  });
 }
 
 class _RecordingTabsBloc extends StubTabsBloc {
@@ -325,6 +441,7 @@ TextBookLoaded _loadedState(
   bool isTanach, {
   bool pageShape = true,
   int lineCount = 3,
+  List<String> activeCommentators = const [],
 }) => TextBookLoaded(
   book: book,
   showLeftPane: false,
@@ -332,7 +449,7 @@ TextBookLoaded _loadedState(
   fontSize: 18,
   showSplitView: false,
   showPageShapeView: pageShape,
-  activeCommentators: const [],
+  activeCommentators: activeCommentators,
   commentatorGroups: const [],
   availableCommentators: const [],
   links: const <Link>[],

@@ -4,6 +4,8 @@
 /// אינם משתנים.
 library;
 
+import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
+
 /// החלק הראשון ← החלק השני.
 const Map<String, String> kSplitBookNextPart = {
   'שמואל א': 'שמואל ב',
@@ -21,4 +23,43 @@ String? splitBookPreviousPart(String title) {
     if (value == title) return key;
   }
   return null;
+}
+
+/// מתאים את המפרשים הפעילים ב-[fromTitle] אל מפרשי [toTitle] ([available]):
+/// "רש"י על שמואל א" ← "רש"י על שמואל ב". מפרש שאינו קשור לספר מסוים (כגון
+/// "הערות") נשאר כשהוא זמין גם בחלק הבא. מפרש שאין לו בן-משפחה יחיד בחלק
+/// הבא — חסר או עמום — נשמט, ואינו נשאר משויך לחלק הקודם.
+List<String> splitBookCommentatorsFor({
+  required List<String> active,
+  required String fromTitle,
+  required String toTitle,
+  required List<String> available,
+}) {
+  final result = <String>[];
+  for (final commentator in active) {
+    final String? match;
+    if (available.contains(commentator)) {
+      match = commentator;
+    } else {
+      final base = commentatorBaseName(
+        commentator,
+        commentedBookTitle: fromTitle,
+      );
+      final family = base == null || base == commentator
+          ? const <String>[]
+          : [
+              for (final candidate in available)
+                if (candidate != base &&
+                    commentatorBaseName(
+                          candidate,
+                          commentedBookTitle: toTitle,
+                        ) ==
+                        base)
+                  candidate,
+            ];
+      match = family.length == 1 ? family.single : null;
+    }
+    if (match != null && !result.contains(match)) result.add(match);
+  }
+  return result;
 }
