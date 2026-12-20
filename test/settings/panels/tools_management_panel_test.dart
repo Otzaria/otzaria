@@ -247,7 +247,12 @@ void main() {
       tester.widget<PluginTrustDot>(dotOf('רגיל')).mark,
       PluginTrustMark.none,
     );
-    expect(find.byTooltip('אומת ואושר על ידי אוצריא'), findsOneWidget);
+    expect(
+      find.byTooltip(
+        'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.byTooltip('תוכן תורני שנכתב בבינה מלאכותית ולא אומת'),
       findsOneWidget,

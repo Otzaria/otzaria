@@ -18,7 +18,9 @@ class PluginTrustDot extends StatelessWidget {
     final (color, label) = switch (mark) {
       PluginTrustMark.verified => (
         AppSurfaces.pluginVerifiedMark(context),
-        context.settingsText('אומת ואושר על ידי אוצריא'),
+        context.settingsText(
+          'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.',
+        ),
       ),
       PluginTrustMark.aiUnverified => (
         AppSurfaces.pluginAiContentMark(cs),

@@ -39,8 +39,18 @@ void main() {
         .verifiedMark;
     expect(dotColor(tester), verified);
     expect(verified, isNot(theme.colorScheme.tertiary));
-    expect(find.byTooltip('אומת ואושר על ידי אוצריא'), findsOneWidget);
-    expect(find.bySemanticsLabel('אומת ואושר על ידי אוצריא'), findsOneWidget);
+    expect(
+      find.byTooltip(
+        'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.',
+      ),
+      findsOneWidget,
+    );
     semantics.dispose();
   });
 
