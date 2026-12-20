@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import '../../data/data_providers/database_library_provider.dart';
 import '../database/daos/database.dart';
 import '../database/line_content_encoder.dart';
 import '../database/repository/seforim_repository.dart';
 import '../database/query_loader.dart';
 import '../../settings/services/custom_folders/custom_folder.dart';
+import '../../user_content_import/services/user_content_importer.dart';
+import '../../user_content_import/services/user_link_ref_resolver.dart';
 import 'file_sync_service.dart';
 
 /// חלון "אין התקדמות" — האיזולייט נהרג רק אם לא דווחה שום התקדמות אמיתית
@@ -36,11 +40,13 @@ const String _workerHeartbeat = 'otzaria.sync.progress';
 ///
 /// [dbPath] — נתיב `seforim.db`, נפתח read-only (קריאות dedup בלבד).
 /// [userBooksDbPath] — נתיב `user_books.db` (יעד הכתיבה של התיקיות המותאמות).
+/// [attachedLibraries] — ברירת המחדל נקראת כאן: ב-worker אין הגדרות טעונות.
 Future<FileSyncResult> runCustomFoldersDbSyncInIsolate({
   required String dbPath,
   required String userBooksDbPath,
   required List<CustomFolder> customFolders,
   String? onlyFolderPath,
+  List<AttachedLinkLibrary>? attachedLibraries,
 }) async {
   Map<String, Object?> buildPayload() => <String, Object?>{
     'queryCache': QueryLoader.cacheSnapshot,
@@ -54,9 +60,30 @@ Future<FileSyncResult> runCustomFoldersDbSyncInIsolate({
   // (קריאות dedup בלבד), ולכן החיבור הראשי אינו נסגר.
   return DatabaseLibraryProvider.operationQueue.enqueue(() async {
     await QueryLoader.initialize();
-    final resultMap = await _runWorkerIsolate(buildPayload(), isDelete: false);
+    final libraries = attachedLibraries ?? await _attachedLibrariesOrEmpty();
+    final payload = buildPayload()
+      ..['attachedLibraries'] = [
+        for (final library in libraries)
+          <String, Object?>{
+            'slug': library.slug,
+            'path': library.path,
+            'immutable': library.immutable,
+            'visible': library.visible,
+          },
+      ];
+    final resultMap = await _runWorkerIsolate(payload, isDelete: false);
     return _resultFromMap(resultMap);
   });
+}
+
+/// נתיבים שממתינים להעברה זורקים; הסנכרון ממשיך בלי קישורים למסדים מצורפים.
+Future<List<AttachedLinkLibrary>> _attachedLibrariesOrEmpty() async {
+  try {
+    return await UserContentImporter.attachedLinkLibraries();
+  } on StateError catch (e) {
+    debugPrint('⚠️ [sync worker] attached libraries unavailable: $e');
+    return const [];
+  }
 }
 
 FileSyncResult _resultFromMap(Map<String, Object?> resultMap) => FileSyncResult(
@@ -225,11 +252,23 @@ Future<Map<String, Object?>> _syncWorkerEntryPoint(
   final rawFolders = (payload['customFolders'] as List)
       .cast<Map<String, dynamic>>();
   final customFolders = rawFolders.map(CustomFolder.fromJson).toList();
+  final attachedLibraries = <AttachedLinkLibrary>[
+    for (final raw
+        in ((payload['attachedLibraries'] as List?) ?? const [])
+            .cast<Map<String, Object?>>())
+      (
+        slug: raw['slug'] as String,
+        path: raw['path'] as String,
+        immutable: raw['immutable'] as bool,
+        visible: raw['visible'] as bool,
+      ),
+  ];
 
   return _withWorkerSyncService(payload, (service) async {
     final result = await service.syncCustomFoldersWithInputs(
       customFolders: customFolders,
       onlyFolderPath: onlyFolderPath,
+      attachedLibraries: attachedLibraries,
       onProgress: onProgress == null ? null : (_, _) => onProgress(),
     );
     return {

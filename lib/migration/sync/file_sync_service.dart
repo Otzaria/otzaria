@@ -16,6 +16,7 @@ import '../models/book.dart';
 import '../../utils/file/file_hidden_utils.dart';
 import '../../utils/file/document_converter.dart';
 import '../../utils/file/document_format.dart';
+import '../../user_content_import/services/user_link_ref_resolver.dart';
 import '../../user_content_import/services/user_sidecar_sync.dart';
 
 /// Result of a file sync operation
@@ -660,10 +661,12 @@ class FileSyncService {
   /// [onlyFolderPath] — כשמסופק, נסרקת רק התיקייה בעלת נתיב זה (למשל אחרי
   /// ייבוא לתיקיית הספרים האישיים). ה-prune של תיקיות שהוסרו עדיין רץ מול
   /// הרשימה המלאה, כך שספרי תיקיות אחרות לא נפגעים.
+  /// [attachedLibraries] חובה ב-worker: שם אין הגדרות לקרוא מהן את הרשימה.
   Future<FileSyncResult> syncCustomFoldersWithInputs({
     required List<CustomFolder> customFolders,
     void Function(double progress, String message)? onProgress,
     String? onlyFolderPath,
+    List<AttachedLinkLibrary>? attachedLibraries,
   }) async {
     if (_isSyncing) {
       _log.warning('Sync already in progress, skipping');
@@ -747,6 +750,7 @@ class FileSyncService {
               userDb: _customFoldersRepo.database,
               folderPath: folder.path,
               officialRepository: _repository,
+              attachedLibraries: attachedLibraries,
             ),
           );
 
