@@ -89,6 +89,7 @@ List<AppContextMenuEntry> buildPdfContextMenuEntries({
   required VoidCallback onCopySelection,
   required VoidCallback onAddBookmark,
   required VoidCallback onAddNote,
+  List<AppContextMenuEntry> markerEntries = const [],
 }) {
   return buildReaderContextMenu(
     actionsRow: buildReaderActionsRow(
@@ -100,6 +101,7 @@ List<AppContextMenuEntry> buildPdfContextMenuEntries({
       noteTooltip: 'הוסף הערה אישית',
       onAddNote: onAddNote,
     ),
+    markerEntries: markerEntries,
     searchLabel: 'חיפוש בספר',
     searchIcon: FluentIcons.search_24_regular,
     onSearchInBook: onSearchInBook,
