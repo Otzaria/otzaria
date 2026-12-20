@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:ui' show FrameTiming, PlatformDispatcher;
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart'
     show WindowsWebViewCreationFailures;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:integration_test/integration_test.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -24,6 +26,7 @@ import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
+import 'package:window_manager/window_manager.dart';
 
 const _nativeDeadline = Duration(seconds: 10);
 const _loadDeadline = Duration(seconds: 30);
@@ -501,6 +504,7 @@ void main() {
         cycle: 1,
         onCreated: () {},
       );
+      addTearDown(() => _closeProbe(tester, probe.nativeChannel));
       final painted = await probe.controller
           .callAsyncJavaScript(
             functionBody: r'''
@@ -519,8 +523,37 @@ void main() {
           )
           .timeout(_nativeDeadline);
       expect((painted!.value as Map)['available'], isTrue);
-      final hwnd = GetAncestor(GetForegroundWindow(), GA_ROOT);
+      const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
+      final preview = await probe.controller.takeScreenshot().timeout(
+        _nativeDeadline,
+      );
+      expect(preview, isNotNull, reason: 'Chromium must capture the source');
+      final source = img.decodePng(preview!);
+      expect(source, isNotNull, reason: 'Chromium preview must be a PNG');
+      final sourceImage = source!;
+      final sourcePixels = points.map((point) {
+        final (x, y) = point;
+        final pixel = sourceImage.getPixel(
+          (sourceImage.width * x).floor(),
+          (sourceImage.height * y).floor(),
+        );
+        return [pixel.r, pixel.g, pixel.b, pixel.a];
+      }).toList();
+      _report({
+        'phase': 'reportCaptureSource',
+        'width': sourceImage.width,
+        'height': sourceImage.height,
+        'samples': sourcePixels,
+      });
+      for (final pixel in sourcePixels) {
+        _expectWebGlColor(pixel, source: 'Chromium preview');
+      }
+
+      await windowManager.ensureInitialized().timeout(_nativeDeadline);
+      final windowId = await windowManager.getId().timeout(_nativeDeadline);
+      final hwnd = HWND(Pointer.fromAddress(windowId));
       expect(hwnd.isNull, isFalse);
+      expect(IsWindowVisible(hwnd), isTrue);
       using((arena) {
         final pid = arena<DWORD>();
         GetWindowThreadProcessId(hwnd, pid);
@@ -530,6 +563,7 @@ void main() {
           reason: 'Must capture this test app only',
         );
       });
+      await _pumpAndWaitForRaster(tester);
       var heartbeat = 0;
       final timer = Timer.periodic(
         const Duration(milliseconds: 5),
@@ -549,30 +583,70 @@ void main() {
       );
       expect(frame!.width, lessThanOrEqualTo(320));
       expect(frame.height, lessThanOrEqualTo(240));
-      for (final (x, y) in [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)]) {
+      final capturePixels = points.map((point) {
+        final (x, y) = point;
         final offset =
             ((frame.height * y).floor() * frame.width +
                 (frame.width * x).floor()) *
             4;
-        expect(frame.rgba[offset], lessThan(70));
-        expect(frame.rgba[offset + 1], greaterThan(170));
-        expect(frame.rgba[offset + 2], inInclusiveRange(35, 110));
-        expect(frame.rgba[offset + 3], 255);
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      timer.cancel();
-      expect(heartbeat, greaterThan(0));
+        return frame.rgba.sublist(offset, offset + 4);
+      }).toList();
       _report({
         'phase': 'reportCapture',
         'width': frame.width,
         'height': frame.height,
+        'samples': capturePixels,
         'webgl': painted.value,
-        'heartbeat': heartbeat,
+        'textureBacked': find.byType(Texture).evaluate().isNotEmpty,
       });
-      await _closeProbe(tester, probe.nativeChannel);
+      for (final pixel in capturePixels) {
+        _expectWebGlColor(pixel, source: 'Win32 capture');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      timer.cancel();
+      expect(heartbeat, greaterThan(0));
     },
     skip: !Platform.isWindows,
   );
+}
+
+void _expectWebGlColor(List<num> rgba, {required String source}) {
+  final reason = '$source RGBA: $rgba';
+  expect(rgba[0], lessThan(70), reason: reason);
+  expect(rgba[1], greaterThan(170), reason: reason);
+  expect(rgba[2], inInclusiveRange(35, 110), reason: reason);
+  expect(rgba[3], 255, reason: reason);
+}
+
+Future<void> _pumpAndWaitForRaster(WidgetTester tester) async {
+  final dispatcher = PlatformDispatcher.instance;
+  final previousFrame = dispatcher.frameData.frameNumber;
+  final rasterized = Completer<void>();
+  var latestRaster = -1;
+  int? requestedFrame;
+  void onTimings(List<FrameTiming> timings) {
+    for (final timing in timings) {
+      if (timing.frameNumber > latestRaster) latestRaster = timing.frameNumber;
+    }
+    final target = requestedFrame;
+    if (!rasterized.isCompleted && target != null && latestRaster >= target) {
+      rasterized.complete();
+    }
+  }
+
+  // pump מחכה ל-Dart; דיווח התזמון מגיע אחרי שלב הרסטר של המנוע.
+  final binding = tester.binding;
+  binding.addTimingsCallback(onTimings);
+  try {
+    await tester.pump().timeout(_nativeDeadline);
+    requestedFrame = dispatcher.frameData.frameNumber;
+    expect(requestedFrame, greaterThan(previousFrame));
+    if (latestRaster < requestedFrame) {
+      await rasterized.future.timeout(_nativeDeadline);
+    }
+  } finally {
+    binding.removeTimingsCallback(onTimings);
+  }
 }
 
 Future<String?> _pauseOutcome(InAppWebViewController controller) async {
