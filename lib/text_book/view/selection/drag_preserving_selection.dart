@@ -138,6 +138,20 @@ class _DragPreservingSelectableRegionState extends SelectableRegionState {
   _DeferredSelectable? _registered;
 
   @override
+  Widget build(BuildContext context) {
+    final child = super.build(context);
+    final controls = widget.selectionControls;
+    if (controls is! WindowsTouchSelectionControls) return child;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        if (controls.handlePointerDown(event)) hideToolbar();
+      },
+      child: child,
+    );
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final next = NativeDragSelectionScope.maybeOf(context);
@@ -193,6 +207,8 @@ class DragPreservingSelectionArea extends SelectionArea {
 }
 
 class _DragPreservingSelectionAreaState extends SelectionAreaState {
+  late final _windowsTouchControls = WindowsTouchSelectionControls();
+
   @override
   Widget build(BuildContext context) {
     // אותו מפתח דרוש ל־SelectionAreaState.selectableRegion של Flutter.
@@ -203,7 +219,7 @@ class _DragPreservingSelectionAreaState extends SelectionAreaState {
       selectionControls:
           widget.selectionControls == null &&
               Theme.of(context).platform == TargetPlatform.windows
-          ? windowsTouchSelectionControls
+          ? _windowsTouchControls
           : region.selectionControls,
       contextMenuBuilder: region.contextMenuBuilder,
       magnifierConfiguration: region.magnifierConfiguration,

@@ -693,6 +693,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   final GlobalKey<SelectableRegionState> _selectionRegionKey = GlobalKey();
+  late final _windowsTouchControls = WindowsTouchSelectionControls();
   late final FocusNode _selectionFocusNode;
 
   Map<String, int> _anchorStyles(TextBookLoaded state) {
@@ -3507,8 +3508,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                             materialTextSelectionHandleControls,
                           TargetPlatform.iOS =>
                             cupertinoTextSelectionHandleControls,
-                          TargetPlatform.windows =>
-                            windowsTouchSelectionControls,
+                          TargetPlatform.windows => _windowsTouchControls,
                           _ => emptyTextSelectionControls,
                         },
                         // ביטול תפריט ברירת המחדל של Flutter - נשתמש רק ב-ContextMenuRegion

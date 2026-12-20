@@ -1,38 +1,26 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-/// ידיות בחירה ב-Windows שמוצגות רק כשהבחירה נפתחה באצבע;
-/// בעכבר (למשל לחיצה ימנית) נשארת ההתנהגות של שולחן העבודה, בלי ידיות.
-TextSelectionControls get windowsTouchSelectionControls {
-  _TouchSelectionHandleControls._trackPointerKind();
-  return _controls;
-}
-
-final _controls = _TouchSelectionHandleControls();
-
-class _TouchSelectionHandleControls
+/// ידיות Windows שנפתחות בבחירה באצבע באזור הבחירה הזה.
+class WindowsTouchSelectionControls
     extends MaterialTextSelectionHandleControls {
-  static PointerDeviceKind? _lastKind;
-  static bool _tracking = false;
+  bool _isTouch = false;
 
-  static void _trackPointerKind() {
-    if (_tracking) return;
-    _tracking = true;
-    GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
-      if (event is PointerDownEvent) _lastKind = event.kind;
-    });
+  /// מחזיר true אם לחיצה ממכשיר אחר מחייבת להסתיר ידיות שכבר נבנו.
+  bool handlePointerDown(PointerDownEvent event) {
+    final wasTouch = _isTouch;
+    _isTouch = event.kind == PointerDeviceKind.touch;
+    return wasTouch && !_isTouch;
   }
-
-  bool get _isTouch => _lastKind == PointerDeviceKind.touch;
 
   @override
   Widget buildHandle(
     BuildContext context,
     TextSelectionHandleType type,
-    double textLineHeight, [
+    double textHeight, [
     VoidCallback? onTap,
   ]) => _isTouch
-      ? super.buildHandle(context, type, textLineHeight, onTap)
+      ? super.buildHandle(context, type, textHeight, onTap)
       : const SizedBox.shrink();
 
   @override
