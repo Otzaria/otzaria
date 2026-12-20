@@ -4,6 +4,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library_update/services/library_access_gate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -12,7 +13,7 @@ import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
-import 'package:sqlite3/sqlite3.dart' show SqliteException;
+import 'package:sqlite3/sqlite3.dart' show SqliteException, sqlite3;
 
 import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -99,6 +100,57 @@ void main() {
       () => db.execute("INSERT INTO category (title, level) VALUES ('x', 0)"),
       throwsA(isA<SqliteException>()),
     );
+  });
+
+  test('שני סשנים חופפים ממתינים לשחרור בדיקת הרקע', () async {
+    final provider = SqliteDataProvider.instance;
+    final database = provider.repository!.database;
+    database.close(); // מאפס את המטמון כדי שהקריאה תפתח חיבור בדיקה נפרד.
+    await database.database;
+    final writer = sqlite3.open(database.path);
+    addTearDown(writer.close);
+    writer.execute('BEGIN EXCLUSIVE');
+
+    final pending = expectLater(
+      database.capabilities,
+      throwsA(isA<DbReadWorkerSuspended>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+    var firstFinished = false;
+    final first = provider.closeForExternalWrite().then((_) {
+      firstFinished = true;
+    });
+    var secondFinished = false;
+    final second = provider.closeForExternalWrite().then((_) {
+      secondFinished = true;
+    });
+    try {
+      await Future<void>.delayed(Duration.zero);
+      expect(firstFinished, isFalse);
+      expect(secondFinished, isFalse);
+    } finally {
+      writer.execute('ROLLBACK');
+      await Future.wait([first, second]);
+      await provider.reopenAfterExternalWrite(reopenDatabase: false);
+      await provider.reopenAfterExternalWrite();
+    }
+    await pending;
+  });
+
+  test('מאגר שהושעה לכתיבה אינו יכול לפתוח מחדש את חיבור הקריאה', () async {
+    final provider = SqliteDataProvider.instance;
+    final oldDatabase = provider.repository!.database;
+    await provider.closeForExternalWrite();
+    try {
+      await expectLater(
+        oldDatabase.database,
+        throwsA(isA<DbReadWorkerSuspended>()),
+      );
+    } finally {
+      oldDatabase.close();
+      await provider.reopenAfterExternalWrite();
+    }
+    expect(provider.repository!.database, isNot(same(oldDatabase)));
   });
 
   test('initialize() בזמן כתיבה חיצונית ממתינה לפתיחה-מחדש ולא מחזירה null '

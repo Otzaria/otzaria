@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -98,7 +99,7 @@ void main() {
         path,
         readOnly: true,
         official: true,
-        capabilitiesInBackground: true,
+        runBackgroundCapabilitiesProbe: Isolate.run,
       );
       final writer = sqlite3.sqlite3.open(path);
       addTearDown(() {
@@ -133,7 +134,7 @@ void main() {
       path,
       readOnly: true,
       official: true,
-      capabilitiesInBackground: true,
+      runBackgroundCapabilitiesProbe: Isolate.run,
     );
     final writer = sqlite3.sqlite3.open(path);
     addTearDown(() {
@@ -145,7 +146,6 @@ void main() {
     final pending = database.capabilities;
     await Future<void>.delayed(Duration.zero);
     database.close();
-    await database.waitForBackgroundCapabilities();
     expect((await pending).hasCategories, isFalse);
 
     writer.execute(
@@ -159,11 +159,15 @@ void main() {
       tempDir,
       SeforimFixtureVariant.minimal,
     );
+    var probeCount = 0;
     final database = MyDatabase.withPath(
       path,
       readOnly: true,
       official: true,
-      capabilitiesInBackground: true,
+      runBackgroundCapabilitiesProbe: (probe) {
+        probeCount++;
+        return Isolate.run(probe);
+      },
     );
     addTearDown(database.close);
 
@@ -171,8 +175,90 @@ void main() {
     final pending = database.capabilities;
     database.close();
     await expectLater(pending, throwsA(anything));
-    await database.waitForBackgroundCapabilities();
+    expect(probeCount, 0);
     // אין חיבור פתוח לקובץ: אפשר למחוק אותו מיד.
     File(path).deleteSync();
+  });
+
+  test('נעילה במסד אינה מעבירה את בדיקת היכולות לחיבור ה-UI', () async {
+    final path = SeforimFixtureDb.create(
+      tempDir,
+      SeforimFixtureVariant.minimal,
+    );
+    final database = MyDatabase.withPath(
+      path,
+      readOnly: true,
+      official: true,
+      runBackgroundCapabilitiesProbe: Isolate.run,
+    );
+    final writer = sqlite3.sqlite3.open(path);
+    addTearDown(() {
+      writer.close();
+      database.close();
+    });
+
+    final uiConnection = await database.database;
+    var uiBusyCalls = 0;
+    uiConnection.busyHandler = (_) {
+      uiBusyCalls++;
+      return false;
+    };
+    expect(
+      writer.select('PRAGMA journal_mode=DELETE').single['journal_mode'],
+      'delete',
+    );
+    writer.execute('BEGIN EXCLUSIVE');
+    try {
+      await expectLater(
+        database.capabilities,
+        throwsA(
+          isA<sqlite3.SqliteException>().having(
+            (error) => error.resultCode,
+            'resultCode',
+            5,
+          ),
+        ),
+      );
+      expect(uiBusyCalls, 0);
+    } finally {
+      writer.execute('ROLLBACK');
+    }
+    expect((await database.capabilities).hasBooks, isTrue);
+  });
+
+  test('בדיקת יכולות מתאוששת מנעילה חולפת בלי לחסום את הקורא', () async {
+    final path = SeforimFixtureDb.create(
+      tempDir,
+      SeforimFixtureVariant.minimal,
+    );
+    final database = MyDatabase.withPath(
+      path,
+      readOnly: true,
+      official: true,
+      runBackgroundCapabilitiesProbe: Isolate.run,
+    );
+    final writer = sqlite3.sqlite3.open(path);
+    addTearDown(() {
+      writer.close();
+      database.close();
+    });
+
+    final uiConnection = await database.database;
+    var uiBusyCalls = 0;
+    uiConnection.busyHandler = (_) {
+      uiBusyCalls++;
+      return false;
+    };
+    writer.execute('BEGIN EXCLUSIVE');
+    final unlocking = Future<void>.delayed(
+      const Duration(milliseconds: 100),
+      () => writer.execute('ROLLBACK'),
+    );
+    try {
+      expect((await database.capabilities).hasBooks, isTrue);
+      expect(uiBusyCalls, 0);
+    } finally {
+      await unlocking;
+    }
   });
 }
