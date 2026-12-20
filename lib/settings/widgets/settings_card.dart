@@ -107,12 +107,17 @@ class SettingsCard extends StatelessWidget {
 
 /// כותרת שורת הגדרה: שורה אחת כרגיל; עד שתי שורות רק בחלון צר או בטקסט
 /// מוגדל, כדי שלא תיקטע ב"..." אחרי מילה אחת.
-Widget _settingTitle(String text) => _SettingTitle(text);
+Widget _settingTitle(String text, {bool narrowHost = false}) =>
+    _SettingTitle(text, narrowHost: narrowHost);
 
 class _SettingTitle extends StatelessWidget {
-  const _SettingTitle(this.text);
+  const _SettingTitle(this.text, {this.narrowHost = false});
 
   final String text;
+
+  /// השורה צרה גם בחלון רחב (למשל בחלונית צדדית), ולכן מותרות עד שלוש
+  /// שורות — ברוחב המינימלי של חלונית צפה שתיים לא מספיקות.
+  final bool narrowHost;
 
   /// מתחת לרוחב הזה (חלון צר) מותר לכותרת לעבור לשתי שורות.
   static const double _narrowWidth = 600;
@@ -125,7 +130,7 @@ class _SettingTitle extends StatelessWidget {
     return Text(
       text,
       style: AppTextStyles.settingTitle,
-      maxLines: twoLines ? 2 : 1,
+      maxLines: narrowHost ? 3 : (twoLines ? 2 : 1),
       overflow: TextOverflow.ellipsis,
     );
   }
@@ -322,6 +327,10 @@ class SettingsActionTile extends StatelessWidget {
   // תמיד כותרת למעלה ו-actions מתחתיה, בכל רוחב. לשורות בחלונית צדדית שניתנת
   // להרחבה, שבה הכפתור לא צריך לקפוץ לצד הטקסט כשמרחיבים אותה.
   final bool stacked;
+
+  /// בפריסה האנכית: הפעולות מתחת לטקסט, בהזחה שלו, ולא מתחת לאייקון.
+  final bool actionsUnderText;
+
   // טקסט גולמי לבדיקת גלישה עם TextPainter — מאוכלס רק ב-.text() ו-.path()
   final String? _rawTitle;
   // תת-כותרת גולמית, לאותה בדיקה — מאוכלסת רק ב-.text().
@@ -343,7 +352,8 @@ class SettingsActionTile extends StatelessWidget {
     this.leading,
     this.columnBelowWidth,
     this.stacked = false,
-  }) : _rawTitle = null,
+  }) : actionsUnderText = false,
+       _rawTitle = null,
        _rawSubtitle = null,
        assert(
          icon == null || rtlIcon == null,
@@ -368,6 +378,8 @@ class SettingsActionTile extends StatelessWidget {
     this.responsiveActions = true,
     this.leading,
     this.stacked = false,
+    this.actionsUnderText = false,
+    bool narrowHost = false,
   }) : assert(
          icon == null || rtlIcon == null,
          'העבר icon או rtlIcon — לא שניהם יחד',
@@ -379,7 +391,7 @@ class SettingsActionTile extends StatelessWidget {
        columnBelowWidth = null,
        _rawTitle = title,
        _rawSubtitle = subtitle,
-       title = _settingTitle(title),
+       title = _settingTitle(title, narrowHost: narrowHost),
        subtitle = subtitle != null
            ? _settingSubtitle(
                subtitle,
@@ -438,6 +450,7 @@ class SettingsActionTile extends StatelessWidget {
        ),
        columnBelowWidth = null,
        stacked = false,
+       actionsUnderText = false,
        _rawTitle = title,
        _rawSubtitle = description,
        title = _settingTitle(title),
@@ -549,9 +562,15 @@ class SettingsActionTile extends StatelessWidget {
     return false;
   }
 
-  Widget _buildColumnLayout() {
+  Widget _buildColumnLayout(BuildContext context) {
     final iconWidget = _buildIcon();
-    final content = Padding(
+    final actionsWrap = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.start,
+      children: actions,
+    );
+    Widget content = Padding(
       padding: AppTokens.listRowPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -574,6 +593,7 @@ class SettingsActionTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       subtitle!,
                     ],
+                    if (actionsUnderText && actions.isNotEmpty) actionsWrap,
                   ],
                 ),
               ),
@@ -583,18 +603,24 @@ class SettingsActionTile extends StatelessWidget {
               ],
             ],
           ),
-          if (actions.isNotEmpty) ...[
+          if (!actionsUnderText && actions.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.start,
-              children: actions,
-            ),
+            actionsWrap,
           ],
         ],
       ),
     );
+    if (!enabled) {
+      // כמו ListTile מושבת: טקסט ואייקונים באפור גם בפריסה האנכית.
+      final disabled = Theme.of(context).disabledColor;
+      content = IconTheme.merge(
+        data: IconThemeData(color: disabled),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: disabled),
+          child: content,
+        ),
+      );
+    }
     if (onTap == null) return content;
     // _buildListTile מעביר onTap ל-ListTile; ב-layout האנכי אין ListTile,
     // אז ה-InkWell הוא מה שמאפשר ללחוץ על השורה (למשל לפתוח ExpandableSection).
@@ -611,8 +637,8 @@ class SettingsActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (stacked) return _buildColumnLayout(context);
     if (!responsiveActions) return _buildListTile();
-    if (stacked) return _buildColumnLayout();
     return LayoutBuilder(
       builder: (context, constraints) =>
           (columnBelowWidth != null &&
@@ -622,7 +648,7 @@ class SettingsActionTile extends StatelessWidget {
                 Directionality.of(context),
                 MediaQuery.textScalerOf(context),
               )
-          ? _buildColumnLayout()
+          ? _buildColumnLayout(context)
           : _buildListTile(),
     );
   }
@@ -720,6 +746,12 @@ class SettingsSwitchTile extends StatefulWidget {
 }
 
 class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
+  /// ריפוד השורה (32), אייקון (56), מתג (68) ולפחות 120 לטקסט.
+  static const double _iconlessBelowWidth = 276;
+
+  /// גם בלי האייקון אין 120 לטקסט לצד המתג (32 + 68 + 120).
+  static const double _stackedBelowWidth = 220;
+
   late final FocusNode _focusNode;
 
   @override
@@ -759,11 +791,29 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
         }
         return KeyEventResult.ignored;
       },
-      child: _mergeRowSemantics(
+      // בחלונית צרה (כמו הגדרות צורת הדף) לא נשאר לטקסט מקום בין האייקון
+      // למתג והוא נשבר אות-אות. אז השורה מוותרת על האייקון, והכותרת עד שלוש
+      // שורות — המתג נשאר לצד הטקסט, שורה אחת להגדרה אחת. ברוחב המינימלי
+      // של החלונית גם זה לא מספיק: המתג יורד לשורה משלו, בהזחה של הטקסט,
+      // והאייקון נשאר (issue #7664).
+      child: LayoutBuilder(
+        builder: (context, constraints) => _buildTile(
+          narrow: constraints.maxWidth < _iconlessBelowWidth,
+          stacked: constraints.maxWidth < _stackedBelowWidth,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTile({required bool narrow, required bool stacked}) =>
+      _mergeRowSemantics(
         SettingsActionTile.text(
-          icon: widget.icon,
-          rtlIcon: widget.rtlIcon,
+          icon: narrow && !stacked ? null : widget.icon,
+          rtlIcon: narrow && !stacked ? null : widget.rtlIcon,
+          stacked: stacked,
+          actionsUnderText: stacked,
           iconColor: widget.iconColor,
+          narrowHost: narrow,
           title: widget.title,
           subtitle: widget.subtitle,
           subtitleLtr: widget.subtitleLtr,
@@ -787,9 +837,7 @@ class _SettingsSwitchTileState extends State<SettingsSwitchTile> {
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
 
   // צומת סמנטי אחד לשורה: שם, תיאור ומצב. בלי המיזוג הקורא מקריא את הטקסט
   // כ"כפתור" ואת המתג בנפרד; עם extraActions המיזוג היה בולע את כפתוריהן.
@@ -953,7 +1001,10 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode _, KeyEvent ev) {
-    if (ev is! KeyDownEvent) return KeyEventResult.ignored;
+    // מקטע ממוקד מטפל במקשים דרך הפקד עצמו.
+    if (ev is! KeyDownEvent || !_focusNode.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
     if (ev.logicalKey == LogicalKeyboardKey.arrowRight) {
       setState(
         () => _focusedIndex = (_focusedIndex + 1) % widget.options.length,
@@ -997,6 +1048,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
 
         final control = Focus(
           focusNode: _focusNode,
+          skipTraversal: true,
           child: AppSegmentedControl<T>(
             options: widget.options,
             currentValue: widget.currentValue,
@@ -1008,6 +1060,9 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
             // לכותרת, תווית יכולה להישבר לשתי שורות. אחרת פקד אחד נראה גבוה
             // מהאחרים בכרטיס (issue #1956).
             maxLabelLines: isNarrow ? 2 : 1,
+            // בחלונית צרה גם ברוחב מלא המקטעים צרים מהמילים שבתוויות, והן
+            // נשברו אות-אות ונקטעו; אז האפשרויות בשתי שורות (issue #7664).
+            twoRowsWhenClipped: isNarrow,
           ),
         );
 
@@ -1045,7 +1100,12 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
                   _leadingIcons.rtlIcon,
                   widget.iconColor,
                 ),
-                title: _settingTitle(widget.title),
+                title: _settingTitle(
+                  widget.title,
+                  narrowHost:
+                      constraints.maxWidth <
+                      _SettingsSwitchTileState._iconlessBelowWidth,
+                ),
                 subtitle: _resolvedSubtitle != null
                     ? _settingSubtitle(
                         _resolvedSubtitle!,
