@@ -49,7 +49,6 @@ class TourSteps {
           id: 'library',
           title: 'הספרייה',
           body: 'כאן מוצגים כל הספרים הזמינים. תוכל לדפדף לפי קטגוריות, לחפש לפי שם, או לפתוח ספר בלחיצה.\n\nקיצור: {shortcut}',
-
           area: TourSpotlightArea.fullScreen,
           action: TourStepAction.openLibrary,
           shortcut: TourShortcutHint.library,
@@ -102,7 +101,6 @@ class TourSteps {
           id: 'toc',
           title: 'תוכן עניינים',
           body: 'לחץ כדי לנווט ישירות לפרק או לסעיף בספר. פאנל ניווט נפתח בצד עם כל הפרקים.\n\nקיצור: {shortcut}',
-
           area: TourSpotlightArea.tableOfContents,
           action: TourStepAction.openReading,
           shortcut: TourShortcutHint.navPane,
@@ -119,7 +117,6 @@ class TourSteps {
           id: 'bookmark',
           title: 'סימניות והיסטוריה',
           body: 'כדי לסמן מקום, לחץ לחיצה ימנית על הטקסט ובחר "הוסף סימניה לקטע זה". כאן תמצא את הסימניות של הספר הנוכחי. ההיסטוריה הכללית נשמרת אוטומטית, ובקצה המסך העליון תמצא סימניות והיסטוריה.\n\nקיצור להוספת סימניה: {shortcut}',
-
           area: TourSpotlightArea.bookmark,
           action: TourStepAction.openReading,
           shortcut: TourShortcutHint.addBookmark,
@@ -166,8 +163,7 @@ class TourSteps {
       const TourStep(
         id: 'settings',
         title: 'הגדרות',
-body: 'כאן תוכל להתאים אישית מראה, טקסט, ספרייה, כלים, קיצורים, גיבוי ועוד.\n\nקיצור: {shortcut}',
-
+        body: 'כאן תוכל להתאים אישית מראה, כתב, ספרייה, כלים, קיצורים, גיבוי ועוד.\n\nקיצור: {shortcut}',
         area: TourSpotlightArea.settings,
         action: TourStepAction.openSettings,
         shortcut: TourShortcutHint.settings,
