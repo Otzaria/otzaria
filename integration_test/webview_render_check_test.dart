@@ -23,6 +23,7 @@ import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
+import 'package:otzaria/plugins/services/webview_backend_observation.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
@@ -568,6 +569,10 @@ void main() {
         _expectWebGlColor(pixel, source: 'Chromium preview');
       }
 
+      _report({
+        'phase': 'reportCaptureBackend',
+        ...observeWebViewBackend(probe.controller),
+      });
       expect(find.byType(Texture), findsOneWidget);
       await _pumpAndWaitForRaster(tester);
       var heartbeat = 0;
@@ -602,7 +607,7 @@ void main() {
         'height': frame.height,
         'samples': capturePixels,
         'webgl': painted.value,
-        'textureBacked': find.byType(Texture).evaluate().isNotEmpty,
+        'textureWidgetPresent': find.byType(Texture).evaluate().isNotEmpty,
       });
       for (final pixel in capturePixels) {
         _expectWebGlColor(pixel, source: 'Application capture');
