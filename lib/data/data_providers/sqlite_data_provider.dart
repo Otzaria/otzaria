@@ -124,6 +124,7 @@ class SqliteDataProvider {
         _dbPath,
         readOnly: true,
         official: true,
+        capabilitiesInBackground: true,
         bookReadDelegate: (operation, arguments, {required includeRelations}) =>
             _readBooks(
               database,
@@ -218,7 +219,9 @@ class SqliteDataProvider {
   Future<void> _dispose({required bool waitForWorker}) async {
     // אחרי החלפת ספרייה החסימה נבדקת מחדש רק בפתיחה הבאה.
     _unsupportedDbSchemaVersion = null;
+    Future<void>? capabilitiesProbe;
     if (_isInitialized) {
+      capabilitiesProbe = _repository.database.waitForBackgroundCapabilities();
       _repository.database.close();
       _isInitialized = false;
       _repositoryChanges.value = null;
@@ -235,6 +238,8 @@ class SqliteDataProvider {
       // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
       if (waitForWorker) await LibraryLineSource.closeNow();
     }
+    // בדיקת היכולות ברקע מחזיקה חיבור משלה, שחוסם החלפה או החלת עדכון.
+    if (waitForWorker || isClosedForExternalWrite) await capabilitiesProbe;
   }
 
   /// מספר ה-write-sessions הפעילים. כשהוא > 0 חיבור ה-RO סגור ו-[initialize]
