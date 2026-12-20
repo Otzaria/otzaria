@@ -131,9 +131,8 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     super.dispose();
   }
 
-  // לחיצה בחלון מפעילה אותו. ב-Windows חלון שנפתח כשהאפליקציה ברקע הוא כבר
-  // החלון הפעיל של ה-thread, ולחיצה שמביאה אותו לחזית אינה שולחת WM_ACTIVATE:
-  // הבקר אינו מודיע, וקישור חיצוני היה נפתח בראשי (#6956).
+  // ב-Windows לחיצה על חלון שכבר פעיל ב-thread שלו (נפתח כשהאפליקציה ברקע)
+  // אינה שולחת WM_ACTIVATE, והבקר לא מודיע — וקישור חיצוני נפתח בראשי.
   void _onPointerDown(PointerDownEvent _) =>
       AppWindowKeys.activateWindow(_entry.id);
 
