@@ -139,6 +139,23 @@ jobs:
           flutter test integration_test/webview_render_check_test.dart -d windows --timeout 3m 2>&1 |
             Tee-Object -FilePath (Join-Path $output 'lifecycle-smoke.log')
           $testExitCode = $LASTEXITCODE
+          if ($testExitCode -ne 0) {
+            # Keep the original result. Fresh-process and CPU-texture probes
+            # distinguish capture failures from renderer/lifecycle failures.
+            $isolated = Join-Path $output 'gpu-isolated'
+            New-Item -ItemType Directory -Force $isolated | Out-Null
+            $env:OTZARIA_WEBVIEW_CAPTURE_DIAGNOSTICS = $isolated
+            flutter test integration_test/webview_render_check_test.dart -d windows --timeout 3m --plain-name 'window capture' 2>&1 |
+              Tee-Object -FilePath (Join-Path $isolated 'capture.log')
+            $cpu = Join-Path $output 'cpu-texture'
+            New-Item -ItemType Directory -Force $cpu | Out-Null
+            $env:OTZARIA_WEBVIEW_CAPTURE_DIAGNOSTICS = $cpu
+            cmake -S windows -B build/windows/x64 -DFLUTTER_WEBVIEW_WINDOWS_USE_TEXTURE_FALLBACK=ON
+            if ($LASTEXITCODE -eq 0) {
+              flutter test integration_test/webview_render_check_test.dart -d windows --timeout 3m --plain-name 'window capture' 2>&1 |
+                Tee-Object -FilePath (Join-Path $cpu 'capture.log')
+            }
+          }
           exit $testExitCode
 
       - name: Collect native log additions

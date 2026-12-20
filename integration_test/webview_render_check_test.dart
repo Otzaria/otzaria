@@ -552,7 +552,9 @@ void main() {
           'phase': 'reportCaptureBackend',
           'framePolicy': binding.framePolicy.name,
           'mode': mode,
-          'textureRect': tester.getRect(find.byType(Texture)).toString(),
+          'textureRect': find.byType(Texture).evaluate().isEmpty
+              ? null
+              : tester.getRect(find.byType(Texture)).toString(),
           ...observeWebViewBackend(probe.controller),
         });
         const points = [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)];
