@@ -30,19 +30,38 @@ class HiddenLibrarySelection {
       bookKeys.contains(PerBookSettings.bookKey(book));
 
   /// בודק גם קטגוריות אב בלי להסתמך על categoryPath, שעשוי להיות חסר.
+  /// [categoryMemo] שומר בין קריאות בלולאה אחת את תוצאת שרשרת ההורים לכל
+  /// קטגוריה, כדי לא לבנות את [Category.path] לכל ספר מחדש (issue #7766).
   bool excludesFromIndex(
     Book book, {
     Set<Book> categoryHiddenBooks = const {},
+    Expando<bool>? categoryMemo,
   }) {
     if (isBookHidden(book) || categoryHiddenBooks.contains(book)) return true;
     if (categoryPaths.isEmpty) return false;
+    final visited = <Category>[];
+    var hidden = false;
     var category = book.category;
     while (category != null) {
-      if (isCategoryHidden(category)) return true;
+      final cached = categoryMemo?[category];
+      if (cached != null) {
+        hidden = cached;
+        break;
+      }
+      visited.add(category);
+      if (isCategoryHidden(category)) {
+        hidden = true;
+        break;
+      }
       final parent = category.parent;
       category = identical(parent, category) ? null : parent;
     }
-    return false;
+    if (categoryMemo != null) {
+      for (final c in visited) {
+        categoryMemo[c] = hidden;
+      }
+    }
+    return hidden;
   }
 
   /// העץ הוא מקור האמת לשיוך קטגוריה גם כש-Book.category חסר.
@@ -140,16 +159,20 @@ class HiddenLibraryUpdateQueue {
 ) {
   final beforeCategories = before.booksHiddenByCategory(library);
   final afterCategories = after.booksHiddenByCategory(library);
+  final beforeMemo = Expando<bool>();
+  final afterMemo = Expando<bool>();
   final newlyHidden = <Book>[];
   final newlyVisible = <Book>[];
   for (final book in library.getIndexableBooks()) {
     final wasHidden = before.excludesFromIndex(
       book,
       categoryHiddenBooks: beforeCategories,
+      categoryMemo: beforeMemo,
     );
     final isHidden = after.excludesFromIndex(
       book,
       categoryHiddenBooks: afterCategories,
+      categoryMemo: afterMemo,
     );
     if (!wasHidden && isHidden) newlyHidden.add(book);
     if (wasHidden && !isHidden) newlyVisible.add(book);

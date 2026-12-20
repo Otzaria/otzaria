@@ -18,12 +18,14 @@ class PdfCommentaryVisibility {
   PdfCommentaryVisibility(this.selection, Library library) {
     if (selection.isEmpty) return;
     final hiddenByCategory = selection.booksHiddenByCategory(library);
+    final categoryMemo = Expando<bool>();
     for (final book in library.getIndexableBooks()) {
       final key = (book.source, book.title);
       _booksByTitle.putIfAbsent(key, () => []).add(book);
       if (selection.excludesFromIndex(
         book,
         categoryHiddenBooks: hiddenByCategory,
+        categoryMemo: categoryMemo,
       )) {
         _hiddenBooks.add(book);
       }

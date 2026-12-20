@@ -121,6 +121,7 @@ class IndexingRepository {
     final categoryHiddenBooks = library == null
         ? const <Book>{}
         : hidden.booksHiddenByCategory(library);
+    final categoryMemo = Expando<bool>();
     return ordered
         .where(
           (book) =>
@@ -130,6 +131,7 @@ class IndexingRepository {
               !hidden.excludesFromIndex(
                 book,
                 categoryHiddenBooks: categoryHiddenBooks,
+                categoryMemo: categoryMemo,
               ),
         )
         .toList();
@@ -2866,12 +2868,14 @@ class IndexingRepository {
     if (hidden.isEmpty) return true;
     if (!await _tantivyDataProvider.indexedBooksReady()) return false;
     final categoryHiddenBooks = hidden.booksHiddenByCategory(library);
+    final categoryMemo = Expando<bool>();
     return dropBookIndexEntries(
       library.getIndexableBooks().where(
         (book) =>
             hidden.excludesFromIndex(
               book,
               categoryHiddenBooks: categoryHiddenBooks,
+              categoryMemo: categoryMemo,
             ) &&
             isBookIndexed(book),
       ),
