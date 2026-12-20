@@ -1574,6 +1574,78 @@ Future<void> main() async {
       });
     });
 
+    group('חוזי הטקסט (סקירת #7738)', () {
+      test('`<` מילולי: השורה אינה משתנה, והטקסט הקנוני נשמר', () {
+        for (final input in [
+          'א < 3 [ב] ג',
+          'א [ב] ג < 3',
+          'א <!-- [ב] ג',
+          'א <b [ב] ג',
+        ]) {
+          expect(
+            format(input),
+            formatTextWithParentheses(input),
+            reason: input,
+          );
+          expect(
+            removeHtmlTags(format(input)),
+            removeHtmlTags(formatTextWithParentheses(input)),
+            reason: input,
+          );
+        }
+      });
+
+      test('`<!--` רבים שלא נסגרו: זמן ליניארי', () {
+        final input = '[א] ${'<!-- ' * 20000}[ב]';
+        final watch = Stopwatch()..start();
+        expect(formatTextWithSquareBrackets(input), input);
+        expect(watch.elapsedMilliseconds, lessThan(200));
+      });
+
+      test('תגי טקסט גולמי: אין הזרקה לתוכם ואין זיווג עמם', () {
+        const textarea = '<textarea>[א]</textarea> ב';
+        expect(format(textarea), textarea);
+        const style = '<style>a[x]{} [</style>א] ב';
+        expect(format(style), style);
+        expect(
+          formatTextWithSquareBrackets('<script>if(a<b)x=[1];</script> [ג] ד'),
+          '<script>if(a<b)x=[1];</script> $open[ג]$close ד',
+        );
+      });
+
+      test('ציון הערה בתוך מרובעים: הציון עצמו אינו נעטף', () {
+        expect(
+          format('א [ב<sup class="footnote-marker">547</sup>] ג'),
+          'א $open[ב$close<sup class="footnote-marker">547</sup>$open]$close ג',
+        );
+        expect(
+          format('[א <span class="raised-sup">1</span>]'),
+          '$open[א $close<span class="raised-sup">1</span>$open]$close',
+        );
+        // ציון בראש קטע מפרש (#7669) נושא סוגריים משלו.
+        const head =
+            '<span class="link-anchor-head link-anchor-3">[ג]</span> ד';
+        expect(format(head), head);
+        const unclosed = '[א <sup>1] ב';
+        expect(format(unclosed), unclosed);
+      });
+
+      test('מיקרופדיה תלמודית, שורות 3026 ו-12833: אין span בתוך ה-sup', () {
+        for (final line in const [
+          r'''האומנים שהציבור ממנה אותם, שהפסידו, כגון: נוטע אילנות שקלקל; טבח [שוחט] שניבל; אומן [מקיז דם (שיטה מקובצת בבא מציעא קט א) או מוהל (רש"י שם)<sup class="footnote-marker">547</sup>] שחבל<sup class="footnote-marker">548</sup>; סופר שטעה בשטרות; מלמד תינוקות שפשע בתינוקות ולא לימד, או שלימד בטעות (כל אלה בבבא מציעא קט א). נחלקו הדעות אימתי מותר לסלקם:''',
+          r'''לדעת הסוברים שנקלף מקצתו כשר, יש אומרים שאפילו נשאר כל שהוא (רמב"ם ושו"ע שם), ויש אומרים דוקא כשנשאר כשיעור סלע [ראה ערכו<sup class="footnote-marker">1970</sup>] (תוספות שם, בשם רבינו חננאל; רא"ש שם; שו"ע שם, בשם יש אומרים). למכשירים כשנקלף מקצתו, אם על ידי הקילוף השתנה ממראה שאר האתרוג:''',
+        ]) {
+          final out = format(line);
+          expect(out, contains(open));
+          expect(
+            RegExp(r'<sup[^>]*>[^<]*<span').hasMatch(out),
+            isFalse,
+            reason: line,
+          );
+        }
+      });
+    });
+
     group('ישויות HTML', () {
       test('סוגריים כישויות מספריות ושמיות', () {
         expect(format('א &#91;ב&#93; ג'), 'א $open&#91;ב&#93;$close ג');

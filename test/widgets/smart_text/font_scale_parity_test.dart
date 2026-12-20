@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
+import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
@@ -19,14 +20,25 @@ void main() {
     fontFamily: 'FrankRuhlCLM',
   );
 
-  // span עם class אינו ברשימה הלבנה של המסלול המהיר ומכריח נפילה ל-HtmlWidget.
-  const forceHtmlWidget = ' <span class="x">.</span>';
+  // `id` חוסם את המסלול המהיר (`_blockingAttributes`) ומכריח נפילה ל-HtmlWidget;
+  // `class` לבדו אינו חוסם. כל שימוש נבדק ב-[expectHtmlWidgetPath].
+  const forceHtmlWidget = ' <span id="x">.</span>';
 
   Future<double?> sizeInWidget(
     WidgetTester tester,
     String html,
     String needle,
   ) async {
+    if (html.endsWith(forceHtmlWidget)) {
+      expect(
+        SimpleInlineHtml.tryParse(
+          TextRendererService.processText(html, settings),
+          base,
+        ),
+        isNull,
+        reason: 'המסלול המהיר היה מקבל את השורה, ולא HtmlWidget',
+      );
+    }
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -159,6 +171,21 @@ void main() {
         'המשך': fontSize * kSquareBracketFontScale,
         'חוץ': fontSize,
       });
+    });
+
+    test('מיקרופדיה תלמודית, שורה 3026: הציון שבתוך המרובעים כשאר הציונים', () {
+      const line =
+          r'''האומנים שהציבור ממנה אותם, שהפסידו, כגון: נוטע אילנות שקלקל; טבח [שוחט] שניבל; אומן [מקיז דם (שיטה מקובצת בבא מציעא קט א) או מוהל (רש"י שם)<sup class="footnote-marker">547</sup>] שחבל<sup class="footnote-marker">548</sup>; סופר שטעה בשטרות; מלמד תינוקות שפשע בתינוקות ולא לימד, או שלימד בטעות (כל אלה בבבא מציעא קט א). נחלקו הדעות אימתי מותר לסלקם:''';
+      final markers = RaisedMarkers.extract(
+        TextRendererService.processText(line, settings),
+      );
+      // תווי הבידוד (LRI/PDI) הם חלק מטקסט הציון.
+      RaisedMarker marker(String number) =>
+          markers.singleWhere((m) => m.text.contains(number));
+      for (final marker in markers) {
+        expect(marker.inlineHtml, isNull, reason: marker.text);
+      }
+      expect(marker('547').scale, marker('548').scale);
     });
 
     test('הערה מוסתרת אינה סוגרת סוגר גלוי', () {
