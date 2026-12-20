@@ -94,8 +94,7 @@ class NavRailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = Theme.of(context).colorScheme;
 
     final iconColor = isSelected
         ? cs.onSecondaryContainer
@@ -124,42 +123,15 @@ class NavRailItem extends StatelessWidget {
 
     // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
     if (!tooltipRepeatsLabel(tooltip, label)) {
-      final confineToRail = theme.platform == TargetPlatform.windows;
-      // מרכז הפריט (אייקון ותווית) נמוך ממרכז האייקון בחצי הרווח והתווית.
-      final labelStyle = theme.textTheme.labelSmall!;
-      final itemCenterShift =
-          (_labelGap +
-              MediaQuery.textScalerOf(context).scale(labelStyle.fontSize!) *
-                  (labelStyle.height ?? 1)) /
-          2;
       iconWidget = Tooltip(
         message: tooltip!,
+        // מעל הכפתור, כמקובל (ובראש החלון — מתחתיו): לא עליו, שם הסמן מסתיר
+        // את הקיצור (#7727). בשורה אחת, צמוד לכפתור (חצי האייקון + 8), הוא
+        // מכסה רק את התווית של הפריט שמעל ולא את האייקון שלו (#7333). מעל
+        // תוסף במצב HWND חלון התוסף נחתך סביב הבלון
+        // (Otzaria/flutter_inappwebview#81).
         preferBelow: false,
-        textAlign: confineToRail ? TextAlign.center : null,
-        constraints: confineToRail ? BoxConstraints(maxWidth: railWidth) : null,
-        // השוליים והריפוד הרגילים השאירו לטקסט 16px בסרגל המצומצם, והקיצור
-        // נשבר תו אחר תו (#7333). גודל bodySmall (12, ברירת המחדל של Flutter
-        // בדסקטופ), כדי שהקיצור יישבר לכל היותר לשלוש שורות ולא יגיע לשכנים.
-        margin: confineToRail ? EdgeInsets.zero : null,
-        textStyle: confineToRail
-            ? TooltipTheme.of(
-                    context,
-                  ).textStyle
-                  ?.copyWith(fontSize: theme.textTheme.bodySmall?.fontSize)
-            : null,
-        padding: confineToRail
-            ? const EdgeInsets.symmetric(
-                horizontal: AppTokens.space2XS,
-                vertical: AppTokens.spaceXS,
-              )
-            : null,
-        positionDelegate: confineToRail
-            ? (position) => _railTooltipPosition(
-                position,
-                railWidth: railWidth,
-                centerY: position.target.dy + itemCenterShift,
-              )
-            : null,
+        verticalOffset: AppTokens.spaceSMD + AppTokens.spaceSM,
         child: iconWidget,
       );
     }
@@ -257,38 +229,4 @@ class NavRailItem extends StatelessWidget {
       color: color,
     );
   }
-}
-
-/// ממקם את הטולטיפ בתוך רוחב סרגל הניווט כדי שלא יגלוש לשטח התוסף (WebView HWND).
-/// ברוחב הסרגל הקיצור נשבר לכמה שורות, ולכן הבלון ממורכז על הפריט עצמו
-/// ([centerY]) — מעליו או מתחתיו הוא הסתיר את הפריט השכן (#7333).
-Offset _railTooltipPosition(
-  TooltipPositionContext position, {
-  required double railWidth,
-  required double centerY,
-}) {
-  final railLeft = (position.target.dx - railWidth / 2).clamp(
-    0.0,
-    (position.overlaySize.width - railWidth).clamp(0.0, double.infinity),
-  );
-  final railRight = (railLeft + railWidth).clamp(
-    0.0,
-    position.overlaySize.width,
-  );
-  final maxX = (railRight - position.tooltipSize.width).clamp(
-    railLeft,
-    railRight,
-  );
-  final x = (position.target.dx - position.tooltipSize.width / 2).clamp(
-    railLeft,
-    maxX,
-  );
-  final y = (centerY - position.tooltipSize.height / 2).clamp(
-    0.0,
-    (position.overlaySize.height - position.tooltipSize.height).clamp(
-      0.0,
-      double.infinity,
-    ),
-  );
-  return Offset(x, y);
 }
