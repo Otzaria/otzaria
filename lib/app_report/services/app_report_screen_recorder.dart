@@ -162,18 +162,18 @@ class AppReportScreenRecorder {
     AppReportCaptureEncoder? encoder,
   }) async {
     final captureEncoder = encoder ?? AppReportCaptureEncoder();
-    final raw = await captureFrame().timeout(captureTimeout);
+    final raw = await captureFrame(
+      maxWidth: 1920,
+      maxHeight: 1080,
+    ).timeout(captureTimeout);
     if (raw == null || captureEncoder.isCancelled) {
       throw const AppReportCaptureFailedException();
     }
 
-    final withPointer = pointerSample == null
-        ? raw
-        : paintPointerOnFrame(raw, pointerSample);
     final limit = math.min(maxBudgetBytes, AppReportImage.maxBytes);
     final pngBytes = await captureEncoder.run(
       _encodePngWithinLimit,
-      (withPointer, limit),
+      (raw, pointerSample, limit),
     );
     if (pngBytes == null) throw const AppReportCaptureTooLargeException();
 
@@ -399,9 +399,10 @@ class AppReportScreenRecorder {
   }
 
   static Uint8List? _encodePngWithinLimit(
-    (CapturedRgbaFrame, int) request,
+    (CapturedRgbaFrame, AppReportPointerSample?, int) request,
   ) {
-    final (frame, maxBytes) = request;
+    final (raw, pointer, maxBytes) = request;
+    final frame = pointer == null ? raw : paintPointerOnFrame(raw, pointer);
     var current = frame;
     for (final scale in const [1.0, 0.75, 0.5]) {
       if (scale < 1.0) {

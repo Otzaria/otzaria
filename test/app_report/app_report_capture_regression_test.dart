@@ -12,6 +12,7 @@ import 'package:otzaria/app_report/services/app_report_capture_encoder.dart';
 import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/app_report/services/app_report_capture_frame.dart';
 import 'package:otzaria/app_report/services/app_report_native_capture.dart';
+import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_recording_overlay.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -76,6 +77,44 @@ class _DelayedRenderBoundary extends RenderRepaintBoundary {
 }
 
 void main() {
+  testWidgets(
+    'a 4K screenshot is bounded before pointer painting and encoding',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(3840, 2160);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final boundary = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: const ColoredBox(color: Color(0xffcc1144)),
+        ),
+      );
+      final image = await tester.runAsync(
+        () => AppReportScreenRecorder().captureScreenshot(
+          captureFrame: ({maxWidth, maxHeight}) =>
+              AppReportScreenRecorder.captureWindowFrame(
+                boundaryKey: boundary,
+                maxWidth: maxWidth,
+                maxHeight: maxHeight,
+              ),
+          pointerSample: const AppReportPointerSample(
+            position: Offset(1920, 1080),
+            viewportSize: Size(3840, 2160),
+            clickAge: null,
+          ),
+        ),
+      );
+      final png = img.decodePng(image!.bytes)!;
+      expect((png.width, png.height), (1920, 1080));
+      final pointer = png.getPixel(960, 540);
+      expect([pointer.r, pointer.g, pointer.b], [255, 255, 255]);
+    },
+  );
+
   test('native capture keeps genuine HRESULT failures fatal', () {
     expect(nativeReportFrameAvailable(0, 8), isTrue);
     expect(
