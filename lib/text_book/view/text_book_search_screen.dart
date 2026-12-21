@@ -567,6 +567,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
         );
         if (!mounted || requestId != _activeSearchRequestId) return;
         if (content != null &&
+            _matchPolicy.hasStandardWordMatching &&
             InBookSearchRouting.hasEnabledOptions(_searchOptions)) {
           // אפשרויות מילה מדגישות גם צורות שאינן המחרוזת עצמה ("ועירוי");
           // הגיבוי מחפש באותו מתאם שהקורא מדגיש בו (issue #7977).
@@ -581,9 +582,9 @@ class TextBookSearchViewState extends State<TextBookSearchView>
                   isFuzzy: _searchMode == SearchMode.fuzzy,
                   searchDistance: _searchDistance,
                   matchPolicy: _matchPolicy,
-                  isSearchResultLine: true,
                 )
                 .map((span) => (start: span[0], end: span[1])),
+            crossesLines: true,
             range: section == null
                 ? null
                 : (start: section.start, end: section.end),

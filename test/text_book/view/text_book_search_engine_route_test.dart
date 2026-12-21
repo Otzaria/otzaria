@@ -277,6 +277,49 @@ Future<void> main() async {
     skip: !engineReady,
   );
 
+  // הגיבוי באפשרויות מילה אינו מרחיב את מדיניות ההתאמה (טווח סעיף, רוב
+  // המילים) לשורה עם מילה אחת, ומוצא ביטוי שעובר משורה לשורה (issue #7977).
+  for (final policy in [
+    const SearchMatchPolicy(proximityScope: SearchScope.sameSection),
+    const SearchMatchPolicy(wordMatchMode: WordMatchMode.mostWords),
+  ]) {
+    testWidgets('המנוע ריק, אפשרויות מילה ומדיניות ${policy.toJson()}: '
+        'רק השורה עם הביטוי', (tester) async {
+      final repository = _RecordingSearchRepository(results: const []);
+      final harness = await pumpSearchView(
+        tester,
+        searchRepository: repository,
+        initialQuery: 'אבג דהו זחט',
+        initialSearchOptions: const {
+          'אבג_0': {'קידומות דקדוקיות': true},
+        },
+        matchPolicy: policy,
+        content: const ['אבג לבד', 'אבג דהו זחט כאן', 'דהו לבד'],
+      );
+      await harness.settle();
+
+      expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+    }, skip: !engineReady);
+  }
+
+  testWidgets('המנוע ריק ויש אפשרויות מילה: ביטוי שעובר לשורה הבאה נמצא', (
+    tester,
+  ) async {
+    final repository = _RecordingSearchRepository(results: const []);
+    final harness = await pumpSearchView(
+      tester,
+      searchRepository: repository,
+      initialQuery: 'דרך ביאה',
+      initialSearchOptions: const {
+        'דרך_0': {'קידומות דקדוקיות': true},
+      },
+      content: const ['וזהו דרך', 'ביאה שאמרו'],
+    );
+    await harness.settle();
+
+    expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+  }, skip: !engineReady);
+
   for (final scope in [SearchScope.sameParagraph, SearchScope.wordDistance]) {
     testWidgets('גיבוי למנוע ריק שומר על גבול הפסקה: $scope', (
       tester,
