@@ -1167,6 +1167,16 @@ class MyDatabase {
       );
       ''',
       'CREATE INDEX IF NOT EXISTS idx_user_import_file_kind ON user_import_file(kind);',
+
+      // קובץ בתיקייה אישית שנכשל בסריקה, במצב שבו נכשל. כל עוד הגודל ותאריך
+      // השינוי זהים הוא לא נסרק ולא מדווח שוב.
+      '''
+      CREATE TABLE IF NOT EXISTS user_scan_failure (
+          path TEXT PRIMARY KEY,
+          fileSize INTEGER NOT NULL,
+          lastModified INTEGER NOT NULL
+      ) WITHOUT ROWID;
+      ''',
     ];
   }
 }
