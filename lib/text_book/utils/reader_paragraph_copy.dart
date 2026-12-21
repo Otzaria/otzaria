@@ -1,5 +1,4 @@
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
-import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
@@ -10,12 +9,13 @@ import 'package:super_clipboard/super_clipboard.dart';
 final _anchorMarkerSpan = RegExp(
   r'(<span class="link-anchor [^>]*>)([^<]*)(</span>)',
 );
+final _space = RegExp(r'\s');
 
 /// Paragraph [index] ([text]) with the commentators' anchor markers, as the
 /// reader shows them, when both the body and [copyProfile] show them — so
-/// "copy the whole paragraph" copies what Ctrl+C copies (#7960). The thin
-/// space the display puts around a marker becomes a regular space, so the
-/// letter does not stick to the next word.
+/// "copy the whole paragraph" copies what Ctrl+C copies (#7960). The space
+/// the display puts around a marker (thin or regular) is copied as a regular
+/// space, so the letter does not stick to the next word.
 String withLinkAnchorMarkersForCopy({
   required String text,
   required int index,
@@ -40,7 +40,7 @@ String withLinkAnchorMarkersForCopy({
     baseTitle: state.book.title,
   ).replaceAllMapped(
     _anchorMarkerSpan,
-    (m) => '${m[1]}${m[2]!.replaceAll(kLinkAnchorInlineGap, ' ')}${m[3]}',
+    (m) => '${m[1]}${m[2]!.replaceAll(_space, ' ')}${m[3]}',
   );
 }
 
