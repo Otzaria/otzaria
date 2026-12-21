@@ -297,6 +297,27 @@ void main() {
       expect(workflow, isNot(contains('softprops/action-gh-release')));
     });
 
+    test('אינו מוחק נכסים משחרור שכבר פורסם', () {
+      // "Re-run failed jobs" after the publication reuses the release id; verify_release_draft.dart deletes
+      // every asset no job of this run reported, so the draft state is checked first.
+      final verify =
+          step('create_release', 'Verify the draft release')['run'] as String;
+      final check = verify.indexOf(
+        r'gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"',
+      );
+      expect(check, greaterThanOrEqualTo(0));
+      expect(
+        verify,
+        contains(
+          r"""'type == "object" and (.id | tostring) == $id and .draft == true'""",
+        ),
+      );
+      expect(
+        check,
+        lessThan(verify.indexOf('dart run tool/release/verify_release_draft.dart')),
+      );
+    });
+
     test('מאמת, בונה מניפסט והערות, ורק אז מפרסם', () {
       final names = steps('create_release').map((s) => s['name']).toList();
       final order = [
