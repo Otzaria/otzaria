@@ -948,6 +948,7 @@ class BackupService {
 
   static String? _additionalPendingKind(String section) => switch (section) {
     AppReportService.queueBoxName => AppReportService.currentPendingKind,
+    PluginReportService.queueBoxName => PluginReportService.pendingKindV2,
     DirectErrorReportService.queueBoxName =>
       DirectErrorReportService.linkTargetsPendingKind,
     _ => null,
@@ -1327,6 +1328,10 @@ class BackupService {
                     ...BackupReportQueue.reportList(
                       backedUp[appReportsBackupPendingV2],
                     ),
+                  if (queue.section == PluginReportService.queueBoxName)
+                    ...BackupReportQueue.reportList(
+                      backedUp[pluginReportsBackupPendingV2],
+                    ),
                 ],
               )
               .where(
@@ -1367,7 +1372,10 @@ class BackupService {
     for (final report in oldestFirst) {
       final destination = kind == DirectErrorReportService.pendingKind
           ? DirectErrorReportService.pendingKindForPayload(report)
-          : additionalKind != null && (report['schema'] ?? 1) != 1
+          : additionalKind != null &&
+                (kind == PluginReportService.pendingKind
+                    ? pluginReportHasImages(report)
+                    : (report['schema'] ?? 1) != 1)
           ? additionalKind
           : kind;
       await store.add(destination, report);

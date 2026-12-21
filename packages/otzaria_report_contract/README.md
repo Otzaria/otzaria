@@ -55,6 +55,18 @@ payload with Hebrew, an animated GIF, a gzip minidump and 200 attachment bytes.
 The same fixture is checked by the website and the offline updater so changes
 to serialization or byte accounting cannot silently diverge.
 
+## Plugin report images
+
+`PluginReportRecord` may carry up to 5 PNG/JPEG/GIF images, attached by the user
+in the confirmation dialog (the plugin itself never sends images). The API body
+adds an optional `attachments.images` array of `{fileName, mimeType, data}` (base64),
+only when images exist, with the same limits as app reports (10 MiB each, 20 MiB
+total). The server answers `images: N`; a missing count after images were sent
+means an old server that dropped them. The stored record keeps an optional
+`images` array in the same shape; history records are stored without images.
+Reports with images are queued under the separate kind
+`plugin_reports_queue/pending_reports_v2`, so offline updaters that only know the
+old kind never collect them and mark them sent without the images.
 
 ## Link target proposals
 

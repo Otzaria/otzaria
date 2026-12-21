@@ -481,6 +481,9 @@ Future<void> exportOfflineSendScript(
   if (isPartial) UiSnack.showWarning(ReportMessages.partialOfflineScriptExport);
   final target = await resolveOfflineSendTarget(context);
   if (target == null || !context.mounted) return;
+  if (PluginReportService.imagesBytes(pluginReports ?? const []) > 0) {
+    UiSnack.showWarning(ReportMessages.pluginReportScriptHasImages);
+  }
 
   final script = buildOfflineReportScript(
     target: target,

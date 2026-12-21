@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/app_report/view/widgets/app_report_images_section.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/panels/report_panel_widgets.dart';
@@ -191,6 +192,9 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
     if (status == PluginReportDeliveryStatus.sent) {
       setState(() {});
       UiSnack.showSuccess(ReportMessages.sentToOtzaria);
+    } else if (status == PluginReportDeliveryStatus.sentWithoutImages) {
+      setState(() {});
+      UiSnack.showWarning(ReportMessages.pluginReportImagesNotStored);
     } else {
       UiSnack.showWarning(ReportMessages.queuedAfterFailure('אוצריא'));
     }
@@ -199,6 +203,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
   Future<void> _editPendingPluginReport(PluginReportRecord record) async {
     var reportType = record.reportType;
     var details = record.details;
+    var images = record.images;
     final hasChanges = ValueNotifier(false);
 
     final confirmed = await showTwoActionsDialog(
@@ -215,12 +220,19 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
           child: _PluginReportEditFields(
             initialType: record.reportType,
             initialDetails: record.details,
+            initialImages: record.images,
             typeLabel: (type) => _pluginReportTypeLabel(context, type),
-            onChanged: (type, text) {
+            onChanged: (type, text, nextImages) {
               reportType = type;
               details = text;
+              images = nextImages;
               hasChanges.value =
-                  type != record.reportType || text != record.details;
+                  type != record.reportType ||
+                  text != record.details ||
+                  nextImages.length != record.images.length ||
+                  Iterable.generate(
+                    nextImages.length,
+                  ).any((i) => nextImages[i] != record.images[i]);
             },
           ),
         ),
@@ -238,6 +250,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
       record.reportId,
       reportType: reportType,
       details: details,
+      images: images,
     );
     if (!mounted) return;
     setState(() {});
@@ -293,6 +306,11 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
       subtitle: '$typeLabel · $date',
       entries: [
         ReportDetailEntry(context.settingsText('פירוט'), record.details),
+        if (record.images.isNotEmpty)
+          ReportDetailEntry(
+            context.settingsText('תמונות מצורפות'),
+            '${record.images.length}',
+          ),
       ],
     );
   }
@@ -345,12 +363,15 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
 class _PluginReportEditFields extends StatefulWidget {
   final String initialType;
   final String initialDetails;
+  final List<AppReportImage> initialImages;
   final String Function(String type) typeLabel;
-  final void Function(String type, String details) onChanged;
+  final void Function(String type, String details, List<AppReportImage> images)
+  onChanged;
 
   const _PluginReportEditFields({
     required this.initialType,
     required this.initialDetails,
+    required this.initialImages,
     required this.typeLabel,
     required this.onChanged,
   });
@@ -374,7 +395,10 @@ class _PluginReportEditFieldsState extends State<_PluginReportEditFields> {
     super.dispose();
   }
 
-  void _notifyChanged() => widget.onChanged(_type, _detailsController.text);
+  late List<AppReportImage> _images = widget.initialImages;
+
+  void _notifyChanged() =>
+      widget.onChanged(_type, _detailsController.text, _images);
 
   @override
   Widget build(BuildContext context) {
@@ -406,6 +430,14 @@ class _PluginReportEditFieldsState extends State<_PluginReportEditFields> {
             isDense: true,
             contentPadding: const EdgeInsets.only(top: 12, bottom: 12),
           ),
+        ),
+        const SizedBox(height: 12),
+        AppReportImagesSection(
+          images: _images,
+          onChanged: (images) {
+            setState(() => _images = List.unmodifiable(images));
+            _notifyChanged();
+          },
         ),
       ],
     );

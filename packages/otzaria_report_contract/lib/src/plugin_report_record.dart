@@ -1,3 +1,4 @@
+import 'app_report_image.dart';
 import 'reports_queue_format.dart';
 
 /// דיווח משתמש על תוסף, כפי שנשמר בתור המקומי ונשלח לשרת האתר.
@@ -12,6 +13,9 @@ class PluginReportRecord {
   final String? appVersion;
   final String platform;
   final DateTime createdAt;
+
+  /// תמונות שהמשתמש צירף בדיאלוג האישור. נשמרות בתור בלבד, לא בהיסטוריה.
+  final List<AppReportImage> images;
 
   /// בהיסטוריה: מי לקח את הדיווח לשליחה במקום אוצריא, ומתי.
   final String? carriedBy;
@@ -28,6 +32,7 @@ class PluginReportRecord {
     this.appVersion,
     required this.platform,
     required this.createdAt,
+    this.images = const [],
     this.carriedBy,
     this.carriedAt,
   });
@@ -48,6 +53,10 @@ class PluginReportRecord {
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
+      images: [
+        if (json['images'] case final List<dynamic> images)
+          for (final image in images.map(AppReportImage.fromJson)) ?image,
+      ],
       carriedBy: switch (json['carriedBy']) {
         final String value => value,
         _ => null,
@@ -71,6 +80,8 @@ class PluginReportRecord {
       if (appVersion != null) 'appVersion': appVersion,
       'platform': platform,
       'createdAt': createdAt.toIso8601String(),
+      if (images.isNotEmpty)
+        'images': [for (final image in images) image.toJson()],
       if (carriedBy != null) 'carriedBy': carriedBy,
       if (carriedAt != null) 'carriedAt': carriedAt!.toUtc().toIso8601String(),
     };
@@ -80,6 +91,7 @@ class PluginReportRecord {
     String? reportId,
     String? reportType,
     String? details,
+    List<AppReportImage>? images,
   }) {
     return PluginReportRecord(
       reportId: reportId ?? this.reportId,
@@ -92,12 +104,17 @@ class PluginReportRecord {
       appVersion: appVersion,
       platform: platform,
       createdAt: createdAt,
+      images: images ?? this.images,
       carriedBy: carriedBy,
       carriedAt: carriedAt,
     );
   }
 
+  /// רשומת היסטוריה: בלי התמונות, כדי שמאה דיווחים לא ינפחו את המסד.
+  PluginReportRecord withoutImages() => copyWith(images: const []);
+
   /// גוף הבקשה לשרת — שמות השדות קבועים בחוזה מול האתר.
+  /// `attachments.images` מופיע רק כשיש תמונות, במבנה של `AppReport`.
   Map<String, dynamic> toApiPayload() {
     return {
       'reportId': reportId,
@@ -110,6 +127,10 @@ class PluginReportRecord {
         'reporterEmail': reporterEmail,
       if (appVersion != null) 'appVersion': appVersion,
       'platform': platform,
+      if (images.isNotEmpty)
+        'attachments': {
+          'images': [for (final image in images) image.toJson()],
+        },
     };
   }
 }

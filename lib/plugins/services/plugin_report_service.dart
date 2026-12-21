@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -17,7 +18,8 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// תוצאת מסירה של דיווח תוסף: נשלח עכשיו או נשמר בתור לשליחה מאוחרת.
-enum PluginReportDeliveryStatus { sent, queued }
+/// [sentWithoutImages]: הדיווח נקלט, אך השרת לא אישר את התמונות (שרת ישן).
+enum PluginReportDeliveryStatus { sent, sentWithoutImages, queued }
 
 /// שליחת דיווח משתמש על תוסף לאתר אוצריא, שמאתר את מפתח התוסף ומעביר לו.
 ///
@@ -50,6 +52,9 @@ class PluginReportService {
   static const String sentReportsKey = 'sent_reports';
   static const int maxSentReportsToKeep = 100;
   static const Duration _timeout = Duration(seconds: 10);
+
+  /// תמונות הן מגה-בתים רבים; בחיבור איטי 10 שניות לא מספיקות.
+  static const Duration _timeoutWithImages = Duration(minutes: 2);
   static const int _maxQueuedFlushPerRun = 20;
 
   /// סוגי הדיווח המוכרים לשרת; ערך לא מוכר מתורגם ל-'other'.
@@ -67,6 +72,13 @@ class PluginReportService {
   /// סוגי התור במסד המשותף — זהים למפתחות שהמיגרציה מ-Hive יצרה.
   static const String pendingKind = '$queueBoxName/$pendingReportsKey';
   static const String sentKind = '$queueBoxName/$sentReportsKey';
+
+  /// דיווחים עם תמונות; מופרדים מ-[pendingKind] כדי שמעדכן אופליין ישן לא יאסוף
+  /// אותם ויסמן אותם כנשלחו בלי התמונות.
+  static const String pendingKindV2 = kPluginReportsPendingKindV2;
+
+  static String _kindFor(PluginReportRecord record) =>
+      record.images.isEmpty ? pendingKind : pendingKindV2;
 
   final http.Client _client;
   final PendingReportStore _reports;
@@ -104,6 +116,7 @@ class PluginReportService {
     required String details,
     String? reportType,
     String? reporterEmail,
+    List<AppReportImage> images = const [],
   }) async {
     final trimmedDetails = details.trim();
     if (trimmedDetails.isEmpty) {
@@ -129,6 +142,7 @@ class PluginReportService {
       appVersion: appVersion,
       platform: Platform.operatingSystem,
       createdAt: DateTime.now(),
+      images: images,
     );
   }
 
@@ -149,7 +163,9 @@ class PluginReportService {
     if (attemptResult.isSuccess) {
       await _saveSentReport(record);
       _flush.runInBackground(flushPendingReports);
-      return PluginReportDeliveryStatus.sent;
+      return attemptResult.imagesDropped
+          ? PluginReportDeliveryStatus.sentWithoutImages
+          : PluginReportDeliveryStatus.sent;
     }
 
     if (attemptResult.isPermanentFailure) {
@@ -173,10 +189,14 @@ class PluginReportService {
     return submitReport(record);
   }
 
-  Future<int> getPendingReportsCount() => _reports.countByKind(pendingKind);
+  Future<int> getPendingReportsCount() =>
+      _reports.countByKind(pendingKind, additionalKind: pendingKindV2);
 
   Future<List<PluginReportRecord>> getPendingReports() async {
-    return (await _reports.listByKind(pendingKind)).map(_decode).toList();
+    return (await _reports.listByKind(
+      pendingKind,
+      additionalKind: pendingKindV2,
+    )).map(_decode).toList();
   }
 
   /// היסטוריית הנשלחים מוצגת מהחדש לישן, ולכן הפוכה לסדר ההוספה.
@@ -186,7 +206,7 @@ class PluginReportService {
   Future<int> getSentReportsTotal() => _sentHistory.total();
 
   Future<void> deletePendingReport(String reportId) async {
-    await _reports.deleteIds(await _rowIdsOf(pendingKind, reportId));
+    await _reports.deleteIds(await _rowIdsOf(reportId));
   }
 
   /// מעדכן סוג ופירוט של דיווח בתור. שינוי בתוכן מקבל `reportId` חדש: השרת
@@ -195,10 +215,14 @@ class PluginReportService {
     String reportId, {
     required String reportType,
     required String details,
+    List<AppReportImage>? images,
   }) async {
-    final row = (await _reports.listByKind(
+    final row = await _reports.findByPayloadId(
       pendingKind,
-    )).where((row) => row.payload['reportId'] == reportId).firstOrNull;
+      reportId,
+      idField: 'reportId',
+      additionalKind: pendingKindV2,
+    );
     if (row == null) return;
 
     final current = _decode(row);
@@ -210,18 +234,28 @@ class PluginReportService {
     if (text.isEmpty) {
       throw Exception('details required');
     }
-    if (type == current.reportType && text == current.details) return;
+    final newImages = images ?? current.images;
+    if (type == current.reportType &&
+        text == current.details &&
+        _sameImages(newImages, current.images)) {
+      return;
+    }
 
     final updated = current.copyWith(
       reportId: generateReportId(),
       reportType: type,
       details: text,
+      images: newImages,
     );
-    await _reports.updatePayload(row.id, updated.toJson());
+    await _reports.updatePayload(
+      row.id,
+      updated.toJson(),
+      kind: _kindFor(updated),
+    );
   }
 
   Future<void> clearPendingReports() async {
-    await _reports.deleteAllOfKind(pendingKind);
+    await _reports.deleteAllOfKind(pendingKind, additionalKind: pendingKindV2);
   }
 
   Future<void> deleteSentReport(String reportId) =>
@@ -232,8 +266,20 @@ class PluginReportService {
   static PluginReportRecord _decode(PendingReport row) =>
       PluginReportRecord.fromJson(row.payload);
 
-  Future<List<int>> _rowIdsOf(String kind, String reportId) =>
-      _reports.idsWhere(kind, 'reportId', reportId);
+  Future<List<int>> _rowIdsOf(String reportId) => _reports.idsWhere(
+    pendingKind,
+    'reportId',
+    reportId,
+    additionalKind: pendingKindV2,
+  );
+
+  // הבתים נבדקים לפי זהות, כמו ב-AppReportImage.
+  static bool _sameImages(
+    List<AppReportImage> a,
+    List<AppReportImage> b,
+  ) =>
+      a.length == b.length &&
+      Iterable.generate(a.length).every((i) => a[i] == b[i]);
 
   /// מנסה לשלוח את הדיווחים השמורים; עוצר בכשל זמני ראשון, ומסיר מהתור
   /// דיווחים שנדחו סופית. מחזיר את מספר הדיווחים שנשלחו.
@@ -241,13 +287,22 @@ class PluginReportService {
     if (_isOfflineMode) return 0;
 
     return _flush.run(() async {
-      final rowsToAttempt = await _reports.listByKind(
+      // שורה אחת בכל פעם: תמונות הן מגה-בתים, ועשרים כאלה בזיכרון הן יותר מדי.
+      final rowIds = await _reports.listRowIds(
         pendingKind,
+        additionalKind: pendingKindV2,
+        afterId: 0,
         limit: _maxQueuedFlushPerRun,
       );
       var sentCount = 0;
 
-      for (final row in rowsToAttempt) {
+      for (final rowId in rowIds) {
+        final row = await _reports.findByRowId(
+          pendingKind,
+          rowId,
+          additionalKind: pendingKindV2,
+        );
+        if (row == null) continue;
         final record = _decode(row);
         final attemptResult = await _trySend(record);
 
@@ -282,6 +337,7 @@ class PluginReportService {
   OfflineReportBatch offlineSendBatch(List<PluginReportRecord> records) {
     return OfflineReportBatch(
       endpoint: endpoint.toString(),
+      // התמונות נכללות בגוף, ולכן הקובץ גדול לפי [imagesBytes].
       payloads: records.map((record) => record.toApiPayload()).toList(),
       ids: records.map((record) => record.reportId).toList(),
       idField: 'reportId',
@@ -289,32 +345,69 @@ class PluginReportService {
   }
 
   Future<void> _enqueueIfNeeded(PluginReportRecord record) async {
-    if ((await _rowIdsOf(pendingKind, record.reportId)).isNotEmpty) {
+    if ((await _rowIdsOf(record.reportId)).isNotEmpty) {
       return;
     }
 
-    await _reports.add(pendingKind, record.toJson());
+    await _reports.add(_kindFor(record), record.toJson());
   }
 
   Future<void> _saveSentReport(PluginReportRecord record) =>
-      _sentHistory.save(record.reportId, record.toJson());
+      _sentHistory.save(record.reportId, record.withoutImages().toJson());
+
+  /// סך בתי התמונות בדיווחים, להערכת גודל סקריפט שליחה (לפני base64).
+  static int imagesBytes(Iterable<PluginReportRecord> records) => records.fold(
+    0,
+    (sum, record) =>
+        sum +
+        record.images.fold<int>(
+          0,
+          (inner, image) => inner + image.bytes.length,
+        ),
+  );
+
+  /// התמונות עומדות במכסות החוזה (מספר, גודל לתמונה וסך הכול).
+  static bool _imagesWithinLimits(List<AppReportImage> images) =>
+      images.length <= AppReportImage.maxCount &&
+      images.every((image) => image.bytes.length <= AppReportImage.maxBytes) &&
+      images.fold<int>(0, (sum, image) => sum + image.bytes.length) <=
+          AppReportImage.maxTotalBytes;
+
+  // קידוד תמונות מקפיא את החלון; סטטי כדי שהסגירה לא תלכוד את `this`.
+  static Future<Uint8List> _encodeBody(PluginReportRecord record) {
+    Uint8List encode() => utf8.encode(jsonEncode(record.toApiPayload()));
+    return record.images.isEmpty ? Future.value(encode()) : Isolate.run(encode);
+  }
 
   Future<_SendAttemptResult> _trySend(PluginReportRecord record) async {
+    final hasImages = record.images.isNotEmpty;
+    if (hasImages && !_imagesWithinLimits(record.images)) {
+      return const _SendAttemptResult.permanentFailure(
+        'report images exceed limits',
+      );
+    }
     try {
+      final request = http.Request('POST', endpoint)
+        ..headers['Content-Type'] = 'application/json; charset=utf-8'
+        ..bodyBytes = await _encodeBody(record);
       final response = await _client
-          .post(
-            endpoint,
-            headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode(record.toApiPayload()),
-          )
-          .timeout(_timeout);
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(hasImages ? _timeoutWithImages : _timeout);
 
       switch (ReportServerResponse(response.statusCode, null).kind) {
         case ReportResponseKind.accepted:
-          return const _SendAttemptResult.success();
-        // תור התוספים מנסה שוב גם על 409 ו-413.
+          // שרת ישן מתעלם משדה לא מוכר ומוחק את התמונות בלי לספר.
+          final body = ReportServerResponse.decodeBody(response.bodyBytes);
+          final stored = body?['images'];
+          return _SendAttemptResult.success(
+            imagesDropped:
+                hasImages && !(stored is int && stored >= record.images.length),
+          );
+        // בלי תמונות תור התוספים מנסה שוב גם על 413; עם תמונות הגודל קבוע.
         case ReportResponseKind.rejected
-            when response.statusCode != HttpStatus.requestEntityTooLarge:
+            when hasImages ||
+                response.statusCode != HttpStatus.requestEntityTooLarge:
           return _SendAttemptResult.permanentFailure(
             'report rejected: HTTP ${response.statusCode}',
           );
@@ -347,14 +440,23 @@ class _SendAttemptResult {
   final String message;
   final bool isPermanentFailure;
 
+  /// נשלחו תמונות והשרת לא אישר אותן.
+  final bool imagesDropped;
+
   const _SendAttemptResult._({
     required this.isSuccess,
     required this.message,
     required this.isPermanentFailure,
+    this.imagesDropped = false,
   });
 
-  const _SendAttemptResult.success()
-    : this._(isSuccess: true, message: '', isPermanentFailure: false);
+  const _SendAttemptResult.success({bool imagesDropped = false})
+    : this._(
+        isSuccess: true,
+        message: '',
+        isPermanentFailure: false,
+        imagesDropped: imagesDropped,
+      );
 
   const _SendAttemptResult.transientFailure(String message)
     : this._(isSuccess: false, message: message, isPermanentFailure: false);
