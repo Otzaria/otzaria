@@ -24,7 +24,6 @@ class MissingLinkFileLog {
   static Future<void> record({
     required Link link,
     required ResolvedDbBookRecord resolved,
-    required bool viaLegacyTitle,
   }) async {
     try {
       final book = resolved.book;
@@ -46,7 +45,6 @@ class MissingLinkFileLog {
         'Link bookId': link.targetBookId?.toString(),
         'Link fileType': link.targetFileType,
         'Resolved source': resolved.source.wireKey,
-        'Resolved by legacy title': viaLegacyTitle.toString(),
         'Resolved book': '${book.id} "${book.title}"',
         'Resolved categoryId': book.categoryId.toString(),
         'Resolved fileType': book.fileType,

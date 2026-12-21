@@ -691,7 +691,6 @@ void main() {
       containsPair('Resolved source', library.source!.wireKey),
     );
     expect(reports.single, containsPair('Resolved fileType', 'txt'));
-    expect(reports.single, containsPair('Resolved by legacy title', 'false'));
     expect(
       reports.single,
       containsPair('File path', p.join(dir.path, 'txt', 'a.txt')),

@@ -5680,19 +5680,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
             candidates: [candidate],
             categoryId: link.targetCategoryId,
             fileType: link.targetFileType,
-            allowLegacyOfficialTitle: false,
           );
           if (resolvedBook != null) break findBook;
         }
-      }
-      final foundInCandidates = resolvedBook != null;
-      for (final title in targetTitles) {
-        if (resolvedBook != null) break;
-        resolvedBook = await BookDatabaseResolver.resolveLegacyOfficialBook(
-          title,
-          candidates,
-          fileType: link.targetFileType,
-        );
       }
       if (resolvedBook == null) {
         return [
@@ -5755,7 +5745,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           await MissingLinkFileLog.record(
             link: link,
             resolved: resolvedBook!,
-            viaLegacyTitle: !foundInCandidates,
           );
         }
 

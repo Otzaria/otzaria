@@ -1883,7 +1883,11 @@ void main() {
       final manager = LibraryProviderManager.instance;
       addTearDown(manager.resetForTesting);
       final resolving = ResolvingTab(
-        fallbackTab: _createTextTab('שות באר מרדכי', categoryId: 7),
+        fallbackTab: _createTextTab(
+          'שות באר מרדכי',
+          categoryId: 7,
+          id: 7458,
+        ),
         resolve: () async => _createTextTab('יעד מקורי', categoryId: 8),
       );
       addTearDown(resolving.dispose);
@@ -1907,7 +1911,11 @@ void main() {
       final manager = LibraryProviderManager.instance;
       addTearDown(manager.resetForTesting);
       try {
-        final restored = _createTextTab('שות באר מרדכי', categoryId: 7);
+        final restored = _createTextTab(
+          'שות באר מרדכי',
+          categoryId: 7,
+          id: 7458,
+        );
         bloc.add(AddTab(restored));
         await repo.firstSaveStarted.future;
 
@@ -1947,12 +1955,12 @@ void main() {
     });
 
     test(
-      'RefreshCatalogTitles מעדכן טאב ששוחזר לפני בניית הקטלוג (#2766)',
+      'RefreshCatalogTitles מעדכן טאב ששוחזר לפני בניית הקטלוג (#7831)',
       () async {
         final repo = _FakeTabsRepository();
         final bloc = _newBloc(repo);
         final restored = TextBookTab(
-          book: TextBook(title: 'שות באר מרדכי', categoryId: 7),
+          book: TextBook(id: 7458, title: 'שות באר מרדכי', categoryId: 7),
           index: 3,
         );
         bloc.add(AddTab(restored));
@@ -4056,9 +4064,14 @@ class _CountingTocBook extends TextBook {
   }
 }
 
-TextBookTab _createTextTab(String title, {int index = 0, int? categoryId}) {
+TextBookTab _createTextTab(
+  String title, {
+  int index = 0,
+  int? categoryId,
+  int? id,
+}) {
   return TextBookTab(
-    book: TextBook(title: title, categoryId: categoryId),
+    book: TextBook(id: id, title: title, categoryId: categoryId),
     index: index,
   );
 }

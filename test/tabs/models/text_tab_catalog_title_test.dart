@@ -38,10 +38,10 @@ void main() {
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
 
-  test('טאב מספר שנשמר בכותרת בלי גרשיים נבנה בכותרת הקטלוגית (#2766)', () {
+  test('טאב מספר ששמו שונה בעדכון נבנה בכותרת הנוכחית לפי המזהה (#7831)', () {
     _seedCatalog(BookSource.official);
     final tab = TextBookTab(
-      book: TextBook(title: 'שות באר מרדכי', categoryId: 7),
+      book: TextBook(id: 7458, title: 'שות באר מרדכי', categoryId: 7),
       index: 0,
     );
     addTearDown(tab.dispose);
@@ -52,10 +52,21 @@ void main() {
     expect((tab.bloc.state as TextBookInitial).book.title, 'שו״ת באר מרדכי');
   });
 
+  test('טאב בלי מזהה נשאר בכותרת שנשמרה', () {
+    _seedCatalog(BookSource.official);
+    final tab = TextBookTab(
+      book: TextBook(title: 'שות באר מרדכי', categoryId: 7),
+      index: 0,
+    );
+    addTearDown(tab.dispose);
+
+    expect(tab.book.title, 'שות באר מרדכי');
+  });
+
   test('כותרת קטלוגית ממקור אחר אינה מחליפה את הכותרת', () {
     _seedCatalog(BookSource.user);
     final tab = TextBookTab(
-      book: TextBook(title: 'שות באר מרדכי', categoryId: 7),
+      book: TextBook(id: 7458, title: 'שות באר מרדכי', categoryId: 7),
       index: 0,
     );
     addTearDown(tab.dispose);
