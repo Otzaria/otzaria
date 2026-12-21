@@ -71,6 +71,52 @@ class AppDensity extends ThemeExtension<AppDensity> {
     };
   }
 
+  // ── מידות סמנטיות לפי צפיפות ———————————————————————————————
+  // ברגיל כל מידה שווה לטוקן הסמנטי שב-[AppTokens], ולכן המראה הרגיל לא
+  // משתנה. במצומצם היא צעד אחד למטה בסולם, כמו [spacing]. רכיב שמשתמש
+  // בטוקן הקבוע ורוצה להגיב לצפיפות קורא את המידה מכאן במקומו.
+
+  /// ריפוד כרטיס תוצאה או פריט ([AppTokens.cardPadding]): 12, ובמצומצם 8.
+  EdgeInsets get cardPadding => isCompact
+      ? const EdgeInsets.all(AppTokens.spaceSM)
+      : AppTokens.cardPadding;
+
+  /// בין כרטיסים ושורות ברשימה ([AppTokens.listItemGap]): 8, ובמצומצם 4.
+  double get listItemGap => spacing(AppTokens.listItemGap);
+
+  /// בין מקטעים ([AppTokens.sectionGap]): 24, ובמצומצם 16.
+  double get sectionGap => isCompact ? AppTokens.spaceMD : AppTokens.sectionGap;
+
+  /// בין כותרת מקטע לתוכן ([AppTokens.titleContentGap]): 12, ובמצומצם 8.
+  double get titleContentGap => spacing(AppTokens.titleContentGap);
+
+  /// שוליים פנימיים של חלונית, מסך הגדרות או רשימה ארוכה: 16, ובמצומצם 8.
+  double get panelPadding => spacing(AppTokens.spaceMD);
+
+  /// ריפוד שורה ברשימה ([AppTokens.listRowPadding]): 16/12, ובמצומצם 12/8.
+  EdgeInsets get listRowPadding => isCompact
+      ? const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceSMD,
+          vertical: AppTokens.spaceSM,
+        )
+      : AppTokens.listRowPadding;
+
+  /// הריפוד האנכי של שורת עץ ניווט: 8, ובמצומצם 4.
+  double get treeRowVerticalPadding => spacing(AppTokens.spaceSM);
+
+  /// גובה לשונית בראש חלונית צד ([AppTokens.panelTabHeight]): 44, ובמצומצם
+  /// 36. שטח הלחיצה במגע נשמר ([minTapTarget]).
+  double get panelTabHeight =>
+      isCompact ? AppTokens.panelTabHeightCompact : AppTokens.panelTabHeight;
+
+  /// ריפוד התוכן של דיאלוג ([AppTokens.dialogPadding]): 24/16, ובמצומצם 16/8.
+  EdgeInsets get dialogPadding => isCompact
+      ? const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceSM,
+        )
+      : AppTokens.dialogPadding;
+
   @override
   AppDensity copyWith({bool? isCompact}) =>
       AppDensity(isCompact: isCompact ?? this.isCompact);
