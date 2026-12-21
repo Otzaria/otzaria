@@ -57,6 +57,10 @@ class AppDialog extends StatefulWidget {
   /// הגלילה יושב בשוליים ולא מעל הטקסט. להודעה ארוכה ב-[customContent].
   final bool scrollable;
 
+  /// גוף לקריאה בלבד (יומן, הודעה ארוכה): חיצים למעלה/למטה, PageUp/PageDown
+  /// ו-Home/End גוללים אותו ([AppDialogFrame.scrollBodyWithKeys]).
+  final bool scrollBodyWithKeys;
+
   /// מגביל את שורות הכותרת (עם "…"). לכותרת שמכילה שם שהמשתמש בחר: בהגדלת
   /// טקסט כותרת ארוכה תופסת את כל החלון ודוחקת את התוכן והכפתורים החוצה.
   final int? titleMaxLines;
@@ -78,6 +82,7 @@ class AppDialog extends StatefulWidget {
     this.headerTrailing,
     this.size = AppDialogSize.small,
     this.scrollable = false,
+    this.scrollBodyWithKeys = false,
     this.titleMaxLines,
   }) : assert(
          content != null || customContent != null,
@@ -102,6 +107,7 @@ class AppDialog extends StatefulWidget {
     this.headerTrailing,
     this.size = AppDialogSize.small,
     this.scrollable = false,
+    this.scrollBodyWithKeys = false,
     this.titleMaxLines,
     this.onConfirm,
   }) : assert(
@@ -127,7 +133,8 @@ class AppDialog extends StatefulWidget {
        onConfirm = null,
        isDirty = null,
        titleMaxLines = null,
-       scrollable = false;
+       scrollable = false,
+       scrollBodyWithKeys = false;
 
   @override
   State<AppDialog> createState() => _AppDialogState();
@@ -159,6 +166,7 @@ class _AppDialogState extends State<AppDialog> {
       trailing: widget.headerTrailing,
       size: widget.size,
       scrollable: widget.scrollable,
+      scrollBodyWithKeys: widget.scrollBodyWithKeys,
       isDirty: widget.isDirty,
       confirmDiscard: confirmDiscardChanges,
       onClose: _cancel,

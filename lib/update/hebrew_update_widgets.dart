@@ -119,6 +119,7 @@ void hebrewDefaultDialog({
         size: AppDialogSize.small,
         cancelText: 'מאוחר יותר',
         confirmText: 'עדכן כעת',
+        scrollBodyWithKeys: true,
         customContent: SizedBox(
           width: 420,
           child: SingleChildScrollView(

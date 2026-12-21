@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -72,4 +74,133 @@ class DialogKeyboardNavigator extends StatelessWidget {
       ),
     );
   }
+}
+
+/// גוף לקריאה בלבד של דיאלוג (יומן שינויים, הודעה ארוכה): חץ למעלה/למטה,
+/// PageUp/PageDown ו-Home/End גוללים את הגוף, גם כשהמיקוד על כפתורי הדיאלוג
+/// וגם כשאין רכיב ממוקד (issue #7878). הגלילה כמו [ScrollAction] של Flutter.
+/// חיצים לצדדים, Tab, Enter ו-Escape לא משתנים. לא לדיאלוג עם שדות, רשימות או
+/// אפשרויות בגוף: שם החיצים שייכים להם.
+class DialogBodyKeyboardScroll extends StatefulWidget {
+  const DialogBodyKeyboardScroll({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<DialogBodyKeyboardScroll> createState() =>
+      _DialogBodyKeyboardScrollState();
+}
+
+class _DialogBodyKeyboardScrollState extends State<DialogBodyKeyboardScroll> {
+  final FocusNode _node = FocusNode(
+    debugLabel: 'DialogBodyKeyboardScroll',
+    skipTraversal: true,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // בלי כפתור עם autofocus המיקוד נשאר על הנתיב, מעל הדיאלוג, והמקשים לא
+    // מגיעים לכאן. ה-autofocus של הכפתורים מוחל במיקרו־משימה אחרי הפריים,
+    // ולכן הבדיקה אחריו: מיקוד קיים בדיאלוג נשאר במקומו.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      scheduleMicrotask(() {
+        if (mounted && !_node.hasFocus) _node.requestFocus();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  /// הגלילה האנכית הראשונה בתוך הדיאלוג — הגוף.
+  ScrollableState? _bodyScrollable(BuildContext context) {
+    ScrollableState? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement &&
+          element.state is ScrollableState &&
+          axisDirectionToAxis(
+                (element.state as ScrollableState).axisDirection,
+              ) ==
+              Axis.vertical) {
+        found = element.state as ScrollableState;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found;
+  }
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final intent = switch (key) {
+      LogicalKeyboardKey.arrowUp => const ScrollIntent(
+        direction: AxisDirection.up,
+      ),
+      LogicalKeyboardKey.arrowDown => const ScrollIntent(
+        direction: AxisDirection.down,
+      ),
+      LogicalKeyboardKey.pageUp => const ScrollIntent(
+        direction: AxisDirection.up,
+        type: ScrollIncrementType.page,
+      ),
+      LogicalKeyboardKey.pageDown => const ScrollIntent(
+        direction: AxisDirection.down,
+        type: ScrollIncrementType.page,
+      ),
+      _ => null,
+    };
+    final edge =
+        key == LogicalKeyboardKey.home || key == LogicalKeyboardKey.end;
+    if (intent == null && !edge) return KeyEventResult.ignored;
+    final context = node.context;
+    final state = context == null ? null : _bodyScrollable(context);
+    if (state == null || !state.position.hasContentDimensions) {
+      return KeyEventResult.ignored;
+    }
+    final position = state.position;
+    if (position.maxScrollExtent <= position.minScrollExtent) {
+      return KeyEventResult.ignored;
+    }
+    final double target;
+    if (edge) {
+      final toStart = key == LogicalKeyboardKey.home;
+      final reversed = axisDirectionIsReversed(state.axisDirection);
+      target = toStart != reversed
+          ? position.minScrollExtent
+          : position.maxScrollExtent;
+    } else {
+      target =
+          (position.pixels +
+                  ScrollAction.getDirectionalIncrement(state, intent!))
+              .clamp(position.minScrollExtent, position.maxScrollExtent);
+    }
+    position.moveTo(
+      target,
+      duration: const Duration(milliseconds: 100),
+      curve: Curves.easeInOut,
+    );
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _node,
+    onKeyEvent: _onKeyEvent,
+    child: widget.child,
+  );
 }

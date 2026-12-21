@@ -1690,6 +1690,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
           icon: FluentIcons.history_24_regular,
           size: AppDialogSize.large,
           confirmText: ctx.settingsText('סגור'),
+          scrollBodyWithKeys: true,
           customContent: SizedBox(
             width: 600,
             height: 400,
