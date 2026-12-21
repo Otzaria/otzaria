@@ -1459,6 +1459,51 @@ void main() {
     expect(offset.dy + 210, lessThanOrEqualTo(484));
   });
 
+  // issue #7964: טיפ "הידעת?" (תיקיות מותאמות) מכוון לכל סרגל הניווט, ואין
+  // מקום לא מעליו ולא מתחתיו — הכרטיס נחת על תחתית הסרגל וכיסה את "הגדרות".
+  for (final direction in TextDirection.values) {
+    test(
+      'טיפ שמכוון לסרגל הניווט אינו מכסה אותו (issue #7964): $direction',
+      () {
+        const overlay = Size(1536, 832);
+        const card = Size(322, 234);
+        final rail = tourTargetRectFor(
+          TourSpotlightArea.navigation,
+          overlay,
+          direction,
+        );
+        final offset = liveTipCardOffsetFor(
+          overlaySize: overlay,
+          targetRect: rail,
+          cardSize: card,
+        );
+        final cardRect = offset & card;
+
+        expect(cardRect.overlaps(rail), isFalse);
+        expect(cardRect.left, greaterThanOrEqualTo(0));
+        expect(cardRect.right, lessThanOrEqualTo(overlay.width));
+        expect(cardRect.bottom, lessThanOrEqualTo(overlay.height));
+      },
+    );
+  }
+
+  test('יעד שממלא את אזור הקריאה — הכרטיס נשאר בפינה התחתונה כמו קודם', () {
+    const overlay = Size(1536, 832);
+    const card = Size(322, 234);
+    final reading = tourTargetRectFor(
+      TourSpotlightArea.reading,
+      overlay,
+      TextDirection.rtl,
+    );
+    final offset = liveTipCardOffsetFor(
+      overlaySize: overlay,
+      targetRect: reading,
+      cardSize: card,
+    );
+
+    expect(offset, Offset(reading.right - card.width, 832 - 234 - 16));
+  });
+
   group('טיפ Esc להדגשת קישור (issue #4919)', () {
     setUp(() async {
       await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
