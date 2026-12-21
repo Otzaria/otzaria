@@ -261,6 +261,10 @@ class _SearchDialogState extends State<SearchDialog> {
       );
   bool _semanticSubmitted = false;
   SemanticSearchHistory? _historySemanticSearch;
+  StreamSubscription<SemanticSearchState>? _semanticSubscription;
+
+  /// חיפוש שמור (עריכה או היסטוריה) שומר את מצב "מקורב" שבו נעשה.
+  bool _showsSavedSearch = false;
 
   String? _pendingCoverageQuery;
   int _semanticSubmitRevision = 0;
@@ -321,6 +325,28 @@ class _SearchDialogState extends State<SearchDialog> {
         covered.contains(BookIdentity.indexedFilePath(book));
   }
 
+  /// ההתאמה המילולית בחיפוש החכם מחליפה את המקורב רק כשהחכם שמיש בדיאלוג.
+  bool _smartSearchUsable(SemanticAvailability? availability) =>
+      availability != null &&
+      availability.isUsable &&
+      _semanticVisible(availability) &&
+      _semanticBookCovered(availability);
+
+  /// כשהחכם שמיש "מקורב" מוסתר, ומצב מקורב שאינו של חיפוש שמור עובר למדויק
+  /// (#6679, #7686).
+  void _leaveHiddenFuzzy(SemanticSearchState semanticState) {
+    final config = _searchTab.searchBloc.state.configuration;
+    if (_showsSavedSearch ||
+        config.searchMode != SearchMode.fuzzy ||
+        !_smartSearchUsable(semanticState.availability)) {
+      return;
+    }
+    _searchTab.searchBloc.add(
+      SetSearchModeWithoutSearch(SearchMode.exact),
+    );
+    _swapPreferencesForModeChange(config, SearchMode.exact);
+  }
+
   bool get _isSemanticActive =>
       _semanticSelected && _semanticVisible(_semanticBloc?.state.availability);
 
@@ -366,6 +392,7 @@ class _SearchDialogState extends State<SearchDialog> {
 
     // יצירת טאב עם ההקלדה האחרונה
     _ownsSearchTab = widget.existingTab == null;
+    _showsSavedSearch = widget.editTab != null;
     if (widget.existingTab != null) {
       _searchTab = widget.existingTab!;
     } else if (widget.editTab != null) {
@@ -400,6 +427,7 @@ class _SearchDialogState extends State<SearchDialog> {
         repository:
             widget.semanticRepository ?? SemanticSearchRepository.instance,
       )..add(const SemanticSearchStarted());
+      _semanticSubscription = _semanticBloc!.stream.listen(_leaveHiddenFuzzy);
       final book = widget.semanticBook;
       if (book != null && _hasOwnBookFacet(book)) {
         _semanticBloc!.add(const SemanticCoveredBooksRequested());
@@ -1132,6 +1160,7 @@ class _SearchDialogState extends State<SearchDialog> {
             if (configuration != null) {
               final scope = bookmark.searchScopeFacets;
               setState(() {
+                _showsSavedSearch = true;
                 _scopeSelection = scope == null || scope.isEmpty
                     ? {'/'}
                     : scope.toSet();
@@ -1180,6 +1209,7 @@ class _SearchDialogState extends State<SearchDialog> {
     if (restorer != null) _focus.unregisterActiveRestorer(restorer);
     _searchTab.queryController.removeListener(_queryListener);
     _advancedControlsHasFocus.dispose();
+    _semanticSubscription?.cancel();
     _semanticBloc?.close();
     final config = _searchTab.searchBloc.state.configuration;
     if (_usesDistanceSession && config.searchMode != SearchMode.fuzzy) {
@@ -1907,17 +1937,14 @@ class _SearchDialogState extends State<SearchDialog> {
     SemanticAvailability? semanticAvailability,
   ) {
     final semanticVisible = _semanticVisible(semanticAvailability);
-    final current = _semanticSelected && semanticVisible
+    var current = _semanticSelected && semanticVisible
         ? _ModeChoice.semantic
         : _ModeChoice.of(state.configuration.searchMode);
-
-    // ההתאמה המילולית בחיפוש החכם מחליפה את המקורב רק כשהחכם שמיש בדיאלוג.
-    final smartSearchUsable =
-        semanticVisible &&
-        semanticAvailability != null &&
-        semanticAvailability.isUsable &&
-        _semanticBookCovered(semanticAvailability);
-    final showFuzzy = !smartSearchUsable || current == _ModeChoice.fuzzy;
+    final showFuzzy =
+        !_smartSearchUsable(semanticAvailability) ||
+        (_showsSavedSearch && current == _ModeChoice.fuzzy);
+    // עד שהמעבר של [_leaveHiddenFuzzy] מגיע ל-bloc.
+    if (!showFuzzy && current == _ModeChoice.fuzzy) current = _ModeChoice.exact;
 
     return AppSegmentedControl<_ModeChoice>(
       expandToFillWidth: true,
