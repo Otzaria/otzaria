@@ -764,6 +764,32 @@ void main() {
     expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
   });
 
+  testWidgets('רשומת היסטוריה במקורב נשארת במקורב כשהחכם שמיש (#7686)', (
+    tester,
+  ) async {
+    final saved = Bookmark(
+      ref: 'צדקה',
+      book: TextBook(title: 'צדקה'),
+      index: 0,
+      isSearch: true,
+      searchMode: SearchMode.fuzzy,
+    );
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      historyEntries: [saved],
+    );
+    expect(find.text('מקורב'), findsNothing);
+    await chooseHistory(tester, saved.ref);
+    expect(find.text('מקורב'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SearchingTab;
+    addTearDown(tab.dispose);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
+  });
+
   testWidgets('חיפוש חדש במצב מקורב: חכם שמיש מעביר למדויק (#7686)', (
     tester,
   ) async {
