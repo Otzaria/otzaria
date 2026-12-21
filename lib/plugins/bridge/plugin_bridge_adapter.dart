@@ -1465,7 +1465,8 @@ class PluginBridgeAdapter {
   ) async {
     switch (action) {
       case 'resolve':
-        final scheme = _dependencies.themePayloadBuilder()['colorScheme'] as Map;
+        final scheme =
+            _dependencies.themePayloadBuilder()['colorScheme'] as Map;
         final context = rpcWindowContext;
         return resolvePluginIcons(
           args,
