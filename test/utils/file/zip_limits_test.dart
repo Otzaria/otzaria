@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/file/document_conversion_exceptions.dart';
 import 'package:otzaria/utils/file/document_format.dart';
+import 'package:otzaria/utils/file/embedded_media.dart';
 import 'package:otzaria/utils/file/odt_to_otzaria.dart';
 import 'package:otzaria/utils/file/zip_limits.dart';
 
@@ -89,6 +90,30 @@ void main() {
         () => assertSafeArchive(archive, format: DocumentFormat.odt),
         returnsNormally,
       );
+    });
+  });
+
+  group('קריאת רשומה', () {
+    test('תמונה מאוחסנת (stored) נקראת בהעתקה אחת (perf)', () {
+      final image = Uint8List(EmbeddedMediaLimits.maxImageBytes);
+      for (var i = 0; i < image.length; i++) {
+        image[i] = i * 31;
+      }
+      final zip = ZipEncoder().encodeBytes(
+        Archive()..add(
+          ArchiveFile.bytes('Pictures/a.png', image)
+            ..compression = CompressionType.none,
+        ),
+      );
+      final file = ZipDecoder().decodeBytes(zip).findFile('Pictures/a.png')!;
+
+      final watch = Stopwatch()..start();
+      final bytes = readArchiveEntry(file, format: DocumentFormat.odt);
+      watch.stop();
+
+      expect(bytes, image);
+      // בית אחר בית: כשנייה ל-4MB; העתקה אחת: מילישניות.
+      expect(watch.elapsedMilliseconds, lessThan(200));
     });
   });
 
