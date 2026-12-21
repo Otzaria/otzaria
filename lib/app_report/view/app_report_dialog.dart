@@ -38,6 +38,9 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
+// טופס עשוי להישאר מצויר עד סוף אנימציית היציאה.
+final _visibleReportDialogs = Expando<Set<Object>>();
+
 class _AppReportCaptureAction {
   const _AppReportCaptureAction({
     required this.mode,
@@ -64,6 +67,7 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
   final window = AppWindowKeys.of(context);
   // פתיחה בזמן לכידה מחזירה לטופס שמחזיק את הטיוטה.
   if (window.cancelReportCapture()) return null;
+  final visibleDialogs = _visibleReportDialogs[window] ??= {};
   bool canCapture() =>
       !window.isDisposed &&
       (window.id != AppWindowId.primary ||
@@ -86,27 +90,43 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
     var host = context;
     while (true) {
       if (!host.mounted) return null;
+      // מסירה קודמת שנכשלה בניקוי המקומי יכולה לפתוח טופס בזמן לכידה.
+      window.cancelReportCapture();
+      final dialog = Object();
+      visibleDialogs.add(dialog);
       ModalRoute<Object?>? dialogRoute;
-      final outcome = await showDialogUntilTornDown<Object?>(
-        context: host,
-        barrierDismissible: false,
-        builder: (context) {
-          dialogRoute = ModalRoute.of<Object?>(context);
-          return builder(context);
-        },
-      );
+      final Object? outcome;
+      try {
+        outcome = await showDialogUntilTornDown<Object?>(
+          context: host,
+          barrierDismissible: false,
+          builder: (context) {
+            dialogRoute = ModalRoute.of<Object?>(context);
+            return builder(context);
+          },
+        );
+      } finally {
+        final teardown = dialogRoute?.completed;
+        if (teardown == null) {
+          visibleDialogs.remove(dialog);
+        } else {
+          unawaited(teardown.then((_) => visibleDialogs.remove(dialog)));
+        }
+      }
       if (outcome is _AppReportCaptureAction) {
         // pop משלים את התוצאה לפני אנימציית היציאה; הטופס עשוי להכיל מידע פרטי.
         await dialogRoute!.completed;
         if (!host.mounted || !canCapture()) return null;
-        final captured = await runAppReportScreenCapture(
-          windowKeys: window,
-          hwnd: hwnd,
-          mode: outcome.mode,
-          maxBudgetBytes: outcome.maxBudgetBytes,
-          recorder: captureRecorder,
-          captureFrameOverride: captureFrameOverride,
-        );
+        final captured = visibleDialogs.isEmpty
+            ? await runAppReportScreenCapture(
+                windowKeys: window,
+                hwnd: hwnd,
+                mode: outcome.mode,
+                maxBudgetBytes: outcome.maxBudgetBytes,
+                recorder: captureRecorder,
+                captureFrameOverride: captureFrameOverride,
+              )
+            : null;
         if (!canCapture()) return null;
         final current = bloc.state;
         final feedback = window.navigator.currentContext;

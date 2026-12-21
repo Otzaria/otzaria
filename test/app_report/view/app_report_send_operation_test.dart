@@ -361,6 +361,88 @@ void main() {
     await clearSnack(tester);
   });
 
+  for (final recordingStarted in [false, true]) {
+    testWidgets(
+      'טופס ניקוי של דיווח קודם אינו מצולם (התחיל: $recordingStarted)',
+      (
+        tester,
+      ) async {
+        final first = _SlowService(failFirstCleanup: true);
+        await openAndFill(tester, first);
+        await sendAndClose(tester, first);
+
+        final cleanup = find.text('סיים שמירה מקומית', skipOffstage: false);
+        var samples = 0;
+        var cleanupSamples = 0;
+        Future<AppReportDeliveryResult?> openReport() => showAppReportDialog(
+          source.navigator.currentContext!,
+          createBloc: () => AppReportBloc(
+            trigger: AppReportTrigger.manual,
+            service: _SlowService(),
+            collector: FakeAppReportCollector(),
+            redactor: AppReportRedactor(environment: const {}),
+          ),
+          captureFrameOverride: ({maxWidth, maxHeight}) async {
+            samples++;
+            if (cleanup.evaluate().isNotEmpty) cleanupSamples++;
+            return null;
+          },
+        );
+        final secondResult = openReport();
+        await waitForAppReportForm(tester);
+        await tapKey(tester, 'app-report-record-gif');
+        if (recordingStarted) {
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(samples, 1);
+        }
+
+        first.release.complete();
+        await tester.pump();
+        expect(cleanup, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 250));
+
+        final captureStayedActive = source.cancelReportCapture();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(cleanupSamples, 0);
+        expect(captureStayedActive, isFalse);
+        expect(samples, recordingStarted ? 1 : 0);
+        expect(
+          find.byType(AppReportDialog, skipOffstage: false),
+          findsNWidgets(2),
+        );
+
+        source.navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+        await secondResult;
+        await clearSnack(tester);
+        await tapKey(tester, 'app-report-send');
+        await pumpUntilReport(
+          tester,
+          () => completed,
+          reason: 'הניקוי מסתיים.',
+        );
+        await clearSnack(tester);
+        await tester.pumpAndSettle();
+
+        final freshReport = openReport();
+        await waitForAppReportForm(tester);
+        await tapKey(tester, 'app-report-capture-screenshot');
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(source.captureOverlay.value, isNotNull);
+        expect(source.cancelReportCapture(), isTrue);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(AppReportDialog), findsOneWidget);
+        expect(source.cancelReportCapture(), isFalse);
+        source.navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+        await freshReport;
+      },
+    );
+  }
+
   testWidgets('ממצא 4: שמירת טיוטה איטית אינה עוברת לרקע — הטופס נשאר', (
     tester,
   ) async {
