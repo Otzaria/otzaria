@@ -53,7 +53,7 @@ class BarButton extends StatelessWidget {
     // הריווח שבין האייקון לתווית ב-FilledButton.icon.
     final scale = (scaler.scale(14.0) / 14.0).clamp(1.0, 2.0) - 1.0;
     final gap = 8.0 + (4.0 - 8.0) * scale;
-    return _labelPadding(compact).horizontal +
+    return _labelHorizontalPadding(compact) +
         _defaultIconSize +
         gap +
         labelWidth.ceilToDouble() +
@@ -64,9 +64,10 @@ class BarButton extends StatelessWidget {
 
   static double _labelFontSize(bool compact) => compact ? 12 : 14;
 
-  static EdgeInsets _labelPadding(bool compact) => compact
-      ? const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0)
-      : const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0);
+  /// הריפוד האופקי של כפתור עם תווית, משני הצדדים — כמו `padding` בבנייה
+  /// (bar_button_labeled_width_test מוודא שהם לא נפרדים).
+  static double _labelHorizontalPadding(bool compact) =>
+      (compact ? 10.0 : 14.0) * 2;
 
   static TextStyle _labelStyle(bool compact, bool selected) => TextStyle(
     fontSize: _labelFontSize(compact),
@@ -187,7 +188,9 @@ class BarButton extends StatelessWidget {
     final double minSize = compact
         ? compactIconButtonSize
         : regularIconButtonSize;
-    final EdgeInsets padding = _labelPadding(compact);
+    final EdgeInsets padding = compact
+        ? const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0)
+        : const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0);
 
     // IconTheme מאפשר לwidgets מורכבים (RotatedBox, Transform) לרשת את הצבע אוטומטית.
     final Widget iconEl = iconWidget != null
