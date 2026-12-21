@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/migration/generator/generator.dart';
+import 'package:otzaria/migration/models/category.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_content_importer.dart';
@@ -109,6 +111,92 @@ void main() {
       [bookId],
     ).toList();
   }
+
+  /// ספר אישי ששמור כעותק עצמאי ("שמירת עותק עצמאי"): השורות במסד, בלי
+  /// נתיב קובץ — דרך מסלול הייבוא האמיתי של תיקייה מותאמת (insertContent).
+  Future<int> addStoredBook(String fileName, String content) async {
+    final path = p.join(folder.path, fileName);
+    File(path).writeAsStringSync(content);
+    final repository = SeforimRepository(db);
+    await repository.ensureInitialized();
+    final categoryId = await repository.insertCategory(
+      const Category(title: 'ספרים אישיים', parentId: null, level: 0),
+    );
+    await DatabaseGenerator(
+      repository,
+    ).createAndProcessBook(path, categoryId, insertContent: true);
+    final raw = await db.database;
+    final row = raw.select('SELECT id, filePath FROM book WHERE title = ?', [
+      p.basenameWithoutExtension(fileName),
+    ]).single;
+    expect(row['filePath'], isNull, reason: 'הספר אמור להיות שמור במסד');
+    return row['id'] as int;
+  }
+
+  group('issue #7924: ספר אישי ששמור במסד (בלי קובץ)', () {
+    const book = 'הקדמה\nפרק ראשון\nפרק שני';
+
+    test('קובץ כותרות רוחבי בתיקייה נקלט לספר', () async {
+      final bookId = await addStoredBook('משנה.txt', book);
+      writeSidecar(
+        'כותרות.csv',
+        'ספר,מבנה,כותרת,שורה,טקסט\n'
+            'משנה,סימנים,סימן א,2,\n'
+            'משנה,סימנים,סימן ב,,פרק שני\n',
+      );
+
+      final errors = await UserSidecarSync.applyForFolder(
+        userDb: db,
+        folderPath: folder.path,
+      );
+
+      expect(errors, isEmpty);
+      final rows = await headingRows(bookId);
+      expect(rows.map((r) => r['text']), ['סימן א', 'סימן ב']);
+      expect(rows.map((r) => r['lineIndex']), [1, 2]);
+    });
+
+    test('קובץ כותרות של ספר בודד ליד הקובץ נקלט לספר', () async {
+      final bookId = await addStoredBook('משנה.txt', book);
+      writeSidecar(
+        'משנה.כותרות.csv',
+        'מבנה,כותרת,שורה,טקסט\nסימנים,סימן א,2,\nסימנים,סימן ב,,פרק שני\n',
+      );
+
+      final errors = await UserSidecarSync.applyForFolder(
+        userDb: db,
+        folderPath: folder.path,
+      );
+
+      expect(errors, isEmpty);
+      final rows = await headingRows(bookId);
+      expect(rows.map((r) => r['text']), ['סימן א', 'סימן ב']);
+      expect(rows.map((r) => r['lineIndex']), [1, 2]);
+    });
+
+    test('הוספת כותרות מהתפריט נקלטת לספר', () async {
+      final bookId = await addStoredBook('משנה.txt', book);
+
+      final result = await UserContentImporter.importContents(
+        const [
+          ImportedFile(
+            name: 'כותרות.csv',
+            content:
+                'ספר,מבנה,כותרת,שורה,טקסט\n'
+                'משנה,סימנים,סימן א,2,\n'
+                'משנה,סימנים,סימן ב,,פרק שני\n',
+            selected: true,
+          ),
+        ],
+        db,
+      );
+
+      expect(result.errors, isEmpty);
+      final rows = await headingRows(bookId);
+      expect(rows.map((r) => r['text']), ['סימן א', 'סימן ב']);
+      expect(rows.map((r) => r['lineIndex']), [1, 2]);
+    });
+  });
 
   test('קובץ כותרות של ספר נקלט לפי שם הקובץ', () async {
     final bookId = await addBook('משנה.txt', 'הקדמה\nפרק ראשון\nפרק שני');
