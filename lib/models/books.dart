@@ -830,8 +830,6 @@ class TocEntry {
 bool isBookTitleRoot(TocEntry entry) =>
     entry.parent == null && entry.level <= 1;
 
-/// משטח עץ [TocEntry] לרשימה אחת (pre-order), כולל כל הצאצאים.
-/// נחוץ למי שמחפש כותרת בכל העץ — `tableOfContents` מחזיר רק את שורשי העץ.
 /// [entries] בלי הרשומות שבשורות [hidden] (וילדיהן); אותה רשימה כשאין מה
 /// להסתיר. הרשומות מועתקות, כי עץ ה-TOC שמור במטמון ומשותף.
 List<TocEntry> tocWithoutLines(List<TocEntry> entries, Set<int> hidden) {
@@ -855,6 +853,8 @@ List<TocEntry> tocWithoutLines(List<TocEntry> entries, Set<int> hidden) {
   return build(entries, null);
 }
 
+/// משטח עץ [TocEntry] לרשימה אחת (pre-order), כולל כל הצאצאים.
+/// נחוץ למי שמחפש כותרת בכל העץ — `tableOfContents` מחזיר רק את שורשי העץ.
 List<TocEntry> flattenToc(List<TocEntry> entries) {
   final flat = <TocEntry>[];
   void visit(TocEntry e) {
