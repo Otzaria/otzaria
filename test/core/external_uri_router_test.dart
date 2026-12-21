@@ -10,6 +10,7 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart'
     show SearchMode;
 import 'package:otzaria/settings/view/settings_screen.dart' show SettingsTab;
+import 'package:otzaria/core/windowing/app_window_id.dart';
 
 void main() {
   group('ExternalUriRouter', () {
@@ -216,6 +217,23 @@ void main() {
           ExternalUriRouter.parseUri(Uri.parse('otzaria://open/tab/abc')),
           isNull,
         );
+      });
+
+      test('בלי window — החלון הפעיל', () {
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/tab/1'),
+        );
+
+        expect((action as SwitchToTabAction).window, isNull);
+      });
+
+      test('window מציין את החלון של הטאב (#7933)', () {
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/tab/3?window=window-view-2'),
+        );
+
+        expect((action as SwitchToTabAction).index, 3);
+        expect(action.window, const AppWindowId('window-view-2'));
       });
     });
 

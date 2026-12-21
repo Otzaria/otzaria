@@ -66,7 +66,8 @@
 | `otzaria://open/donate` | פותח את חלונית התרומה בנדרים+ (שם הקופה, מספר הקופה וכתובת הדף, עם העתקה). כינוי: `otzaria://open/nedarim`. הקישור פותח את החלונית עצמה תמיד, בלי בדיקת חיבור ובלי לפתוח דפדפן |
 | `otzaria://open/tool/<tool-id>` | פותח כרטיסיית כלי בעיון לפי מזהה מלא — תומך גם בתוספים |
 | `otzaria://open/plugin/<plugin-id>` | פותח כרטיסיית תוסף בעיון לפי מזהה התוסף |
-| `otzaria://open/tab/<index>` | מעבר לטאב פתוח לפי מיקומו (0-based). אינו פותח טאב חדש; אם המיקום לא קיים — מתעלם. נתמך לשימוש חיצוני; המיקום נפתר מול החלון הראשי |
+| `otzaria://open/tab/<index>` | מעבר לטאב פתוח לפי מיקומו (0-based). אינו פותח טאב חדש; אם המיקום לא קיים — מתעלם. המיקום נפתר מול החלון הפעיל האחרון |
+| `otzaria://open/tab/<index>?window=<id>` | כמו הקודם, בחלון [`AppWindowId`](../lib/core/windowing/app_window_id.dart) הנתון; אם החלון כבר אינו פתוח — מתעלם. נבנה אוטומטית ב-Jump List של שורת המשימות (Windows), קטגוריה לכל חלון גלוי |
 | `otzaria://open/book/<id>` | פותח ספר טקסט רשמי לפי מזהה מסד הנתונים. |
 | `otzaria://open/book/<id>?source=user` | פותח ספר טקסט אישי לפי מזהה מסד הנתונים. |
 | `otzaria://open/book/<id>?source=db:<slug>` | פותח ספר ממסד ספרים מצורף (`<id>` = `book.id` באותו מסד, `<slug>` = מזהה המסד). ראו [personal_databases.md](personal_databases.md). |
@@ -466,7 +467,7 @@ _watchSub = _watchDirectory(queueFile.parent).listen((event) {
 | `OpenScreenAction(Screen)` | `otzaria://open/library`, ... | מסך עליון |
 | `OpenToolAction(String toolId, {ToolQuery? query})` | `otzaria://open/calendar`, `/shamor_zachor`, `/measurements`, `/tikkun_korim`, `/biographies`, `/aramaic_dictionary`, `/acronyms_dictionary`, `/gematria`, `/notes`, `/tool/<id>`, ... | לשונית כלי; `query` מ-`q=`/`from=` לכלים שתומכים בו |
 | `OpenPluginAction(String pluginId)` | `otzaria://open/plugin/<plugin-id>` | פתיחת תוסף ישירות (גם לא-מוצמד) |
-| `SwitchToTabAction(int index)` | `otzaria://open/tab/<index>` | מעבר לטאב פתוח קיים לפי מיקומו |
+| `SwitchToTabAction(int index, {AppWindowId? window})` | `otzaria://open/tab/<index>?window=<id>` | מעבר לטאב פתוח קיים לפי מיקומו, בחלון הנתון (Jump List של Windows) |
 | `OpenBookAction(int bookId, {bool isUserBook, int? index, String? searchQuery, bool markSection, String? markText, bool selectLine})` | `otzaria://open/book/<id>?source=user&index=<n>&q=<text>&mark&m=<text>` | ספר בעיון; `source=user` נדרש לספר אישי, וקישור ללא `source` נשאר רשמי לתאימות לאחור |
 | `OpenSettingsTabAction({SettingsTab? tab, String? cardId})` | `otzaria://open/settings`, `/settings/design`, `/settings/library/attached-databases`, ... | פתיחת הגדרות, עם יעד אופציונלי ללשונית או לכרטיס קבוע |
 | `OpenHistoryAction()` | `otzaria://open/history` | דיאלוג היסטוריה |

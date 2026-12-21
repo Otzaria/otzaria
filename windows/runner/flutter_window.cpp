@@ -16,6 +16,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "drag_preview_window.h"
+#include "jump_list_manager.h"
 #include "phantom_mouse_button_filter.h"
 #include "shift_key_normalizer.h"
 #include "snap_layouts.h"
@@ -1080,6 +1081,65 @@ bool FlutterWindow::OnCreate() {
         result->NotImplemented();
       });
 
+  // ערוץ ה-Jump List: Dart שולח "updateTabs" עם קטגוריה לכל חלון גלוי.
+  // הבנייה עצמה רצה על thread עובד — ראו jump_list::UpdateAsync.
+  jumplist_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "otzaria/jumplist",
+          &flutter::StandardMethodCodec::GetInstance());
+  jumplist_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() != "updateTabs") {
+          result->NotImplemented();
+          return;
+        }
+        const auto text = [](const flutter::EncodableMap& map,
+                             const char* key) {
+          const auto it = map.find(flutter::EncodableValue(key));
+          const auto* value =
+              it == map.end() ? nullptr : std::get_if<std::string>(&it->second);
+          return value ? drag_preview::Utf16FromUtf8(*value) : std::wstring();
+        };
+        const auto list = [](const flutter::EncodableMap& map,
+                             const char* key) -> const flutter::EncodableList* {
+          const auto it = map.find(flutter::EncodableValue(key));
+          return it == map.end()
+                     ? nullptr
+                     : std::get_if<flutter::EncodableList>(&it->second);
+        };
+
+        std::vector<jump_list::Category> categories;
+        const auto* arguments =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        const auto* raw_categories =
+            arguments ? list(*arguments, "categories") : nullptr;
+        if (raw_categories) {
+          for (const auto& raw_category : *raw_categories) {
+            const auto* category_map =
+                std::get_if<flutter::EncodableMap>(&raw_category);
+            if (!category_map) continue;
+            jump_list::Category category{text(*category_map, "title"), {}};
+            if (const auto* raw_items = list(*category_map, "items")) {
+              for (const auto& raw_item : *raw_items) {
+                const auto* item = std::get_if<flutter::EncodableMap>(&raw_item);
+                if (!item) continue;
+                std::wstring uri = text(*item, "uri");
+                if (uri.empty()) continue;
+                category.items.push_back({text(*item, "title"), std::move(uri)});
+              }
+            }
+            if (!category.title.empty() && !category.items.empty()) {
+              categories.push_back(std::move(category));
+            }
+          }
+        }
+
+        jump_list::UpdateAsync(std::move(categories));
+        result->Success(flutter::EncodableValue(true));
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   InstallPhantomMouseButtonFilter(
       flutter_controller_->view()->GetNativeWindow());
@@ -1124,6 +1184,7 @@ void FlutterWindow::OnDestroy() {
   snap_layouts_channel_.reset();
   splash_channel_.reset();
   multiwindow_channel_.reset();
+  jumplist_channel_.reset();
   process_control_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_.reset();

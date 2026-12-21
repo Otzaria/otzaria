@@ -131,6 +131,7 @@ import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -811,6 +812,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
           _windowKeys.id,
           _handleExternalActivationUriString,
           isVisible: AppWindowScope.controllerOf(context).isVisible,
+        );
+      }
+
+      // כרטיסיות שנטענו לפני שהמאזין נרשם לא היו מגיעות ל-Jump List.
+      if (mounted) {
+        WindowsJumpListService.instance.updateWindow(
+          _windowKeys.id,
+          context.read<TabsBloc>().state.tabs,
         );
       }
 
@@ -2077,6 +2086,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _externalActivationService
       ?..detachWindow(_handleExternalActivationUriString)
       ..detachViewWindow(_windowKeys.id, _handleExternalActivationUriString);
+    WindowsJumpListService.instance.removeWindow(_windowKeys.id);
     _calendarCubit.close();
     _removeTourOverlay();
     if (LibraryChangesNotes.instance.beforeAutoShow == _tourFinished) {
@@ -3862,6 +3872,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 }
               }
             },
+          ),
+          // הכרטיסיות של החלון ב-Jump List של שורת המשימות (Windows; #7933).
+          BlocListener<TabsBloc, TabsState>(
+            listenWhen: (previous, current) =>
+                !identical(previous.tabs, current.tabs),
+            listener: (context, state) => WindowsJumpListService.instance
+                .updateWindow(_windowKeys.id, state.tabs),
           ),
           // המטמון שייך לחלון ומקבל שינויי רשימה גם כשעמוד הכרטיסיות מוסתר.
           BlocListener<TabsBloc, TabsState>(

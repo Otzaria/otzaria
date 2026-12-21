@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/utils/file/text_encoding.dart'
     show decodeTextBytesSmart;
 import 'package:path/path.dart' as p;
+import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/info/info_topic.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -118,7 +119,10 @@ class InstallLocalPluginAction extends ExternalUriAction {
 /// אם המיקום לא קיים, מתעלמים.
 class SwitchToTabAction extends ExternalUriAction {
   final int index;
-  const SwitchToTabAction(this.index);
+
+  /// החלון שהטאב שייך לו; `null` — החלון הפעיל.
+  final AppWindowId? window;
+  const SwitchToTabAction(this.index, {this.window});
 }
 
 /// פתיחת דיאלוג ההיסטוריה.
@@ -276,6 +280,7 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/tool/<tool-id>`        – כרטיסיית כלי בעיון לפי מזהה מלא
 /// * `otzaria://open/plugin/<plugin-id>`    – פתיחת תוסף ישירות לפי מזהה (גם לא-מוצמד)
 /// * `otzaria://open/tab/<index>`           – מעבר לטאב פתוח לפי מיקומו (0-based; Jump List)
+///   - `?window=<id>` החלון שהטאב שייך לו (ברירת מחדל: החלון הפעיל)
 /// * `otzaria://open/book/<id>`             – פתיחת ספר טקסט בעיון לפי מזהה DB
 ///   - `?index=<n>` קפיצה לסעיף התחלתי (n >= 0)
 ///   - `?q=<text>`  מחרוזת חיפוש להדגשה
@@ -800,7 +805,11 @@ class ExternalUriRouter {
       if (index == null || index < 0) {
         return null;
       }
-      return SwitchToTabAction(index);
+      final window = queryParameters['window']?.trim();
+      return SwitchToTabAction(
+        index,
+        window: window == null || window.isEmpty ? null : AppWindowId(window),
+      );
     }
 
     if (segments.length == 2 && firstLower == 'book') {

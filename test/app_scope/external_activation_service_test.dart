@@ -467,6 +467,48 @@ void main() {
       expect(delivered, [_newWindow]);
       expect(viewDelivered, isEmpty);
     });
+
+    group('Jump List tab of a given window (#7933)', () {
+      const tabOfB = 'otzaria://open/tab/1?window=window-view-3';
+      const tabOfMain = 'otzaria://open/tab/0?window=window-primary';
+      const tabOfClosed = 'otzaria://open/tab/0?window=window-view-9';
+
+      test('goes to its window, not the last active one', () async {
+        await queue.enqueueUriString(tabOfB);
+        await hybrid(viewA).processPending();
+
+        expect(viewDelivered, [(viewB, tabOfB)]);
+        expect(delivered, isEmpty);
+      });
+
+      test(
+        'a tab of main goes to main while a Dart window is active',
+        () async {
+          await queue.enqueueUriString(tabOfMain);
+          await hybrid(viewA).processPending();
+
+          expect(delivered, [tabOfMain]);
+          expect(viewDelivered, isEmpty);
+        },
+      );
+
+      test('a window that closed since is ignored, not redirected', () async {
+        await queue.enqueueUriString(tabOfClosed);
+        await hybrid(viewA).processPending();
+
+        expect(delivered, isEmpty);
+        expect(viewDelivered, isEmpty);
+      });
+
+      test('a hidden main is not raised for its tab', () async {
+        mainVisible = false;
+        await queue.enqueueUriString(tabOfMain);
+        await hybrid(viewA).processPending();
+
+        expect(delivered, isEmpty);
+        expect(viewDelivered, isEmpty);
+      });
+    });
   });
 }
 
