@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,7 +32,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchResult, TextStatus;
+    show MergedSibling, SearchResult, TextStatus;
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -57,7 +59,18 @@ class _SearchBloc extends SearchBloc {
 
   final events = <SearchEvent>[];
 
+  /// הרצת החיפוש הנוכחית; [publishRun] מדמה הרצה חדשה.
+  int run = 0;
+
+  @override
+  int get searchRunId => run;
+
   void publish(SearchState state) => emit(state);
+
+  void publishRun(SearchState state) {
+    run++;
+    emit(state);
+  }
 
   @override
   void add(SearchEvent event) {
@@ -69,6 +82,7 @@ SearchResult _result(
   int segment, {
   required int bookId,
   required String title,
+  List<MergedSibling> merged = const [],
 }) => SearchResult(
   id: BigInt.from(segment),
   title: title,
@@ -77,8 +91,8 @@ SearchResult _result(
   segment: BigInt.from(segment),
   isPdf: false,
   filePath: 'id:$bookId',
-  mergedCount: 1,
-  merged: const [],
+  mergedCount: merged.length + 1,
+  merged: merged,
   textStatus: TextStatus.ok,
   continuesToNextLine: false,
 );
@@ -99,7 +113,7 @@ const _counts = {
   '/משנה/id:2': 5,
 };
 
-Library _library() {
+Library _library({bool withMishna = true}) {
   Category category(String title, Book book) => Category(
     title: title,
     description: '',
@@ -117,7 +131,7 @@ Library _library() {
     'משנה',
     TextBook(id: 2, title: 'ברכות', categoryPath: '/משנה'),
   );
-  final library = Library(categories: [tanach, mishna]);
+  final library = Library(categories: [tanach, if (withMishna) mishna]);
   tanach.parent = library;
   mishna.parent = library;
   return library;
@@ -306,6 +320,137 @@ void main() {
     expect(bloc.events.whereType<LoadMoreResults>(), hasLength(1));
     expect(bloc.events.whereType<SetFacet>(), isEmpty);
   });
+
+  // סקירת PR #7737: בקשה מהרצה קודמת אינה גוללת ברשימה חדשה ואינה מבטלת
+  // את הבקשה האחרונה לאותה קטגוריה.
+  testWidgets('A→B→A עם החלפת קטלוג: הבקשה הישנה אינה מבטלת את האחרונה', (
+    tester,
+  ) async {
+    final runA = SearchState(
+      searchQuery: 'תדע',
+      totalResults: 35,
+      facetCounts: _counts,
+      results: [..._genesis, ..._berakhot],
+    );
+    final bloc = await pumpSearch(tester, runA);
+    final data = DataRepository.instance;
+    final oldCatalog = Completer<Library>();
+    data.library = oldCatalog.future;
+    await tester.tap(treeRow('משנה'));
+    await _settle(tester);
+
+    bloc.publishRun(
+      SearchState(
+        searchQuery: 'גר',
+        totalResults: 30,
+        facetCounts: const {'/': 30, '/תנ"ך': 30, '/תנ"ך/id:1': 30},
+        results: _genesis,
+      ),
+    );
+    await _settle(tester);
+    bloc.publishRun(runA.copyWith(results: [..._genesis, ..._berakhot]));
+    await _settle(tester);
+    final newCatalog = Completer<Library>();
+    data.library = newCatalog.future;
+    await tester.tap(treeRow('משנה'));
+    await _settle(tester);
+
+    // הקטלוג הישן (בלי ברכות במשנה) מגיע ראשון, ואחריו החדש.
+    oldCatalog.complete(_library(withMishna: false));
+    await _settle(tester);
+    newCatalog.complete(_library());
+    await _settle(tester);
+    await _settle(tester);
+
+    expect(bloc.events.whereType<SetFacet>(), isEmpty, reason: _decision);
+    expect(card(31), findsOneWidget);
+  });
+
+  testWidgets('הרצה חוזרת של אותו ביטוי עם שלילה: הבקשה הקודמת אינה גוללת', (
+    tester,
+  ) async {
+    final bloc = await pumpSearch(
+      tester,
+      SearchState(
+        searchQuery: 'תדע',
+        totalResults: 35,
+        facetCounts: _counts,
+        results: _genesis,
+      ),
+    );
+    await tester.tap(treeRow('משנה'));
+    await _settle(tester);
+    expect(bloc.events.whereType<LoadMoreResults>(), hasLength(1));
+
+    // אותו ביטוי עם ביטוי שלילי: הרצה חדשה, ובה ברכות כבר בעמוד הראשון.
+    bloc.publishRun(
+      SearchState(
+        searchQuery: 'תדע',
+        negativeQuery: 'זרעך',
+        totalResults: 35,
+        facetCounts: _counts,
+        results: [..._genesis, ..._berakhot],
+      ),
+    );
+    await _settle(tester);
+
+    expect(card(31), findsNothing, reason: 'הבקשה שייכת להרצה הקודמת');
+    expect(card(1), findsOneWidget);
+  });
+
+  testWidgets(
+    'איחוד טקסט זהה: גלילה לכרטיס שאחד המופעים המאוחדים בו בקטגוריה',
+    (
+      tester,
+    ) async {
+      // הנציג בבראשית, ואחד המופעים המאוחדים בו בברכות (משנה).
+      final grouped = [
+        for (var i = 1; i < 30; i++) _result(i, bookId: 1, title: 'בראשית'),
+        _result(
+          30,
+          bookId: 1,
+          title: 'בראשית',
+          merged: [
+            MergedSibling(
+              title: 'ברכות',
+              reference: 'ברכות, קטע 77',
+              id: BigInt.from(77),
+              segment: BigInt.from(77),
+              isPdf: false,
+              filePath: 'id:2',
+            ),
+          ],
+        ),
+      ];
+      final bloc = await pumpSearch(
+        tester,
+        SearchState(
+          searchQuery: 'תדע',
+          totalResults: 31,
+          totalGroups: 30,
+          facetCounts: const {
+            '/': 31,
+            '/תנ"ך': 30,
+            '/תנ"ך/id:1': 30,
+            '/משנה': 1,
+            '/משנה/id:2': 1,
+          },
+          results: grouped,
+          configuration: const SearchConfiguration(
+            resultGrouping: ResultGroupingMode.identicalText,
+          ),
+        ),
+      );
+      expect(card(30), findsNothing, reason: 'הכרטיס מתחת לחלון לפני הלחיצה');
+
+      await tester.tap(treeRow('משנה'));
+      await _settle(tester);
+
+      expect(bloc.events.whereType<SetFacet>(), isEmpty, reason: _decision);
+      expect(bloc.events.whereType<LoadMoreResults>(), isEmpty);
+      expect(card(30), findsOneWidget);
+    },
+  );
 
   testWidgets('קטגוריה מחוץ לסינון הפעיל עדיין מסננת אליה כמו קודם', (
     tester,
