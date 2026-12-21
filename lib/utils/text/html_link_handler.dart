@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -216,9 +217,10 @@ class HtmlLinkHandler {
 
       final externalUri = externalUriFor(url);
       if (externalUri != null) {
-        final launched = await launchUrl(
+        final launched = await launchExternalUrl(
           externalUri,
           mode: LaunchMode.externalApplication,
+          context: context,
         );
         if (!launched) throw Exception('מערכת ההפעלה לא פתחה את הקישור');
         return true;

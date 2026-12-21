@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
 import 'package:otzaria/core/connectivity_status_service.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -22,7 +23,10 @@ import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 /// בלי canLaunchUrl — באנדרואיד 11+ הוא מחזיר false ל-https ומשתיק את הפתיחה.
 Future<void> _launchUrl(String url) async {
   try {
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    await launchExternalUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
   } catch (e) {
     debugPrint('Could not launch $url: $e');
   }

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -110,7 +111,7 @@ class _BookSourceBannerState extends State<BookSourceBanner> {
     return TapGestureRecognizer()
       ..onTap = () async {
         if (await canLaunchUrl(uri)) {
-          await launchUrl(uri);
+          await launchExternalUrl(uri);
         }
       };
   }

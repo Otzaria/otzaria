@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -426,9 +427,10 @@ class _BiographyCardState extends State<BiographyCard> {
             for (final source in _bio.sources)
               AppInlineLink(
                 text: source.title ?? source.url,
-                onTap: () => launchUrl(
+                onTap: () => launchExternalUrl(
                   Uri.parse(source.url),
                   mode: LaunchMode.externalApplication,
+                  context: context,
                 ),
                 style: bodyStyle,
                 textDirection: source.title == null ? TextDirection.ltr : null,

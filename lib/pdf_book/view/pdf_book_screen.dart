@@ -1,3 +1,4 @@
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -107,8 +108,6 @@ import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'pdf_search_screen.dart';
-
-import 'package:url_launcher/url_launcher.dart';
 
 import 'pdf_outlines_screen.dart';
 
@@ -5721,7 +5720,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   Future<void> navigateToUrl(Uri url) async {
     if (await shouldOpenUrl(context, url)) {
-      await launchUrl(url);
+      await launchExternalUrl(url);
     }
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
@@ -115,7 +116,7 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     try {
       final uri = Uri.parse(url);
       if (!await canLaunchUrl(uri)) return;
-      await launchUrl(uri);
+      await launchExternalUrl(uri);
     } catch (error) {
       debugPrint('Could not launch "$url": $error');
     }

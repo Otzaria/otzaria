@@ -1,0 +1,27 @@
+import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/settings/services/safer_mode_guard.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// פתיחת קישור מחוץ לאוצריא (דפדפן, דואר, טלפון). כל יציאה כזו עוברת כאן,
+/// כדי שבמצב סייפר היא תדרוש סיסמה כמו שאר הפעולות המוגנות (issue #7990).
+///
+/// [context] — של המסך שממנו נפתח הקישור; בלעדיו נלקח ה-Navigator של החלון
+/// הפעיל. מחזיר `false` כשהסיסמה לא אומתה, כמו כשהקישור לא נפתח.
+Future<bool> launchExternalUrl(
+  Uri uri, {
+  LaunchMode mode = LaunchMode.platformDefault,
+  BuildContext? context,
+}) async {
+  final guardContext =
+      context ?? AppWindowKeys.current.navigator.currentContext;
+  if (guardContext != null && guardContext.mounted) {
+    try {
+      if (!await verifySaferModePassword(guardContext)) return false;
+    } on ProviderNotFoundException {
+      // אין הגדרות מעל ההקשר (למשל בבדיקות): אין מצב סייפר לאכוף.
+    }
+  }
+  return launchUrl(uri, mode: mode);
+}
