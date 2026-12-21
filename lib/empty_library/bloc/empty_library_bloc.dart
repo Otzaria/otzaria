@@ -1573,18 +1573,27 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
 
   /// תעודת השרת נדחתה, גם כשמנגנון ה-retry של ההורדה עטף את השגיאה.
   @visibleForTesting
-  static bool isCertificateRejected(Object error) {
+  static bool isCertificateRejected(Object error) =>
+      _certificateFailure(error) != null;
+
+  static String? _certificateFailure(Object error) {
     final cause = error is PatchNetworkException ? error.cause : error;
-    return cause is HandshakeException &&
-        (cause.osError?.message.contains('CERTIFICATE_VERIFY_FAILED') ?? false);
+    final message = cause is HandshakeException ? cause.osError?.message : null;
+    return message != null && message.contains('CERTIFICATE_VERIFY_FAILED')
+        ? message
+        : null;
   }
 
   /// הבטחת המשך רק כשההורדה נקטעה (רשת או מכסת הרקע) ונשמר קובץ חלקי.
   Future<String> _downloadFailureMessage(Object error, String fallback) async {
     if (error is LibraryDbNotReleased) return error.message;
     if (error is LibrarySuspendFailed) return error.message;
-    if (isCertificateRejected(error)) {
-      return LibraryMessages.libraryDownloadCertificateRejected;
+    final certificateFailure = _certificateFailure(error);
+    if (certificateFailure != null) {
+      // תעודה פגה מצביעה בדרך כלל על שעון מחשב שגוי או תעודת סינון ישנה.
+      return certificateFailure.contains('certificate has expired')
+          ? LibraryMessages.libraryDownloadCertificateExpired
+          : LibraryMessages.libraryDownloadCertificateRejected;
     }
     if (error is _LibraryReleaseTransportFailure) {
       return LibraryMessages.invalidLibraryReleaseResponse;
