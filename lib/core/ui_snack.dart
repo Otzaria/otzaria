@@ -83,9 +83,7 @@ class UiSnack {
       message: message,
       variant: _SnackVariant.error,
       icon: FluentIcons.error_circle_24_regular,
-      duration: isList
-          ? const Duration(days: 365)
-          : duration ?? const Duration(seconds: 3),
+      duration: isList ? null : duration ?? const Duration(seconds: 3),
       enableHaptic: true,
       onTap: onTap,
       showCloseButton: isList,
@@ -181,7 +179,7 @@ class UiSnack {
     Object? owner,
     required String message,
     required _SnackVariant variant,
-    required Duration duration,
+    required Duration? duration,
     IconData? icon,
     String? actionLabel,
     VoidCallback? onAction,
@@ -267,7 +265,7 @@ class UiSnack {
     OverlayState overlay, {
     required String message,
     required _SnackVariant variant,
-    required Duration duration,
+    required Duration? duration,
     required UiSnackActionPlacement actionPlacement,
     IconData? icon,
     String? actionLabel,
@@ -296,10 +294,13 @@ class UiSnack {
 
     overlay.insert(entry);
 
-    slot.dismissTimer = Timer(
-      duration + const Duration(milliseconds: 400),
-      () => hide(owner: owner),
-    );
+    // בלי duration ההודעה נשארת עד שסוגרים אותה.
+    if (duration != null) {
+      slot.dismissTimer = Timer(
+        duration + const Duration(milliseconds: 400),
+        () => hide(owner: owner),
+      );
+    }
   }
 
   static void _removeOverlay(_SnackSlot slot) {
@@ -419,7 +420,7 @@ extension on AppWindowKeys {
 class _SnackToast extends StatefulWidget {
   final String message;
   final _SnackVariant variant;
-  final Duration duration;
+  final Duration? duration;
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -474,7 +475,8 @@ class _SnackToastState extends State<_SnackToast>
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
     );
 
-    _closeTimer = Timer(widget.duration, _close);
+    final duration = widget.duration;
+    if (duration != null) _closeTimer = Timer(duration, _close);
   }
 
   @override
