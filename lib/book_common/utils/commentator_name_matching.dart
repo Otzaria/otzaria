@@ -1,3 +1,5 @@
+import 'package:otzaria/utils/text/hebrew_quote_marks.dart';
+
 /// מחזיר את שם המפרש בלי שם הספר שהוא מפרש.
 /// "רמב"ן על ברכות" → "רמב"ן"; "יכין מקואות" עם [commentedBookTitle]
 /// "משנה מקואות" → "יכין". יש משפחות מפרשים שאינן כוללות "על" בשם.
@@ -40,6 +42,9 @@ List<String> _splitWords(String value) =>
 ///
 /// [commentedBookTitle] מאפשר להתאים גם בחירה ישנה שנשמרה עם שם ספר אחר צרוב
 /// בתוכה ("יכין מקואות" בזמן קריאה במסכת נדה).
+///
+/// גרשיים ומירכאות (וגם גרש וגרש פשוט) נחשבים זהים: שם בסיס שנשמר מספר אחד
+/// ("רשב״א") מתאים למפרש שכתוב אחרת בספר הזה ("רשב"א על בבא קמא", #7962).
 String? findMatchingCommentator(
   String? selection,
   List<String> availableCommentators, {
@@ -48,7 +53,27 @@ String? findMatchingCommentator(
   if (selection == null) {
     return null;
   }
+  if (availableCommentators.contains(selection)) return selection;
 
+  final unified = [
+    for (final commentator in availableCommentators)
+      unifyHebrewQuoteMarks(commentator),
+  ];
+  final match = _findMatchingCommentator(
+    unifyHebrewQuoteMarks(selection),
+    unified,
+    commentedBookTitle == null
+        ? null
+        : unifyHebrewQuoteMarks(commentedBookTitle),
+  );
+  return match == null ? null : availableCommentators[unified.indexOf(match)];
+}
+
+String? _findMatchingCommentator(
+  String selection,
+  List<String> availableCommentators,
+  String? commentedBookTitle,
+) {
   for (final predicate in <bool Function(String)>[
     (commentator) => commentator == selection,
     // שם בסיס שנשמר לקטגוריה: המפרש של הספר הנוכחי קודם לשם זהה שמפרש ספר אחר
