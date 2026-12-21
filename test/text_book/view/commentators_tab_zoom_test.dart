@@ -406,7 +406,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(NavPanelToggleButton));
     await tester.pumpAndSettle();
-    final navigationField = find.widgetWithText(TextField, 'איתור כותרת...');
+    final navigationField = find.widgetWithText(TextField, 'איתור כותרת');
     EditableText field() => tester.widget<EditableText>(
       find.descendant(of: navigationField, matching: find.byType(EditableText)),
     );

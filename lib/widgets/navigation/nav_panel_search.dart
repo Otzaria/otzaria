@@ -10,6 +10,9 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
 /// הגדרת שדה החיפוש של לשונית אחת בחלונית הניווט.
 class NavPanelSearchDelegate {
+  /// רמז החיפוש בכותרות, אחיד בכל הלשוניות; בלי שלוש נקודות (#5165, #7994).
+  static const headingsHint = 'איתור כותרת';
+
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String hintText;
