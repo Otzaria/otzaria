@@ -1065,16 +1065,16 @@ bool FlutterWindow::OnCreate() {
           // never the actual present — hence the native callback.
           // ForceRedraw guarantees a frame is produced even if the previous
           // one was already presented before the callback was registered.
+          const auto reveal = [hwnd = GetHandle(), headless = headless_]() {
+            SetWindowCloaked(hwnd, false);
+            splash::Close();
+            if (!headless && ::IsWindow(hwnd)) taskbar_concealer::Start();
+          };
           if (flutter_controller_ && flutter_controller_->engine()) {
-            HWND hwnd = GetHandle();
-            flutter_controller_->engine()->SetNextFrameCallback([hwnd]() {
-              SetWindowCloaked(hwnd, false);
-              splash::Close();
-            });
+            flutter_controller_->engine()->SetNextFrameCallback(reveal);
             flutter_controller_->ForceRedraw();
           } else {
-            SetWindowCloaked(GetHandle(), false);
-            splash::Close();
+            reveal();
           }
           result->Success();
           return;
@@ -1145,7 +1145,6 @@ bool FlutterWindow::OnCreate() {
   InstallPhantomMouseButtonFilter(
       flutter_controller_->view()->GetNativeWindow());
   InstallShiftKeyNormalizer(flutter_controller_->view()->GetNativeWindow());
-  if (!headless_) taskbar_concealer::Start();
 
   // NOTE: the main window is intentionally NOT shown here. It stays hidden
   // until Dart reveals it (window_manager.show in presentMainWindow) once the

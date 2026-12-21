@@ -7,7 +7,7 @@
 // (issue #7981). ה-shell מייחס לחלון רגיל את מסך מלא של חלון אחר באותו thread.
 namespace taskbar_concealer {
 
-// מה-thread של החלונות (ה-UI), פעם אחת; קריאה חוזרת אינה עושה דבר.
+// אחרי החשיפה הראשונה, מה-thread של החלונות; קריאה חוזרת אינה עושה דבר.
 void Start();
 
 void Stop();
@@ -15,7 +15,7 @@ void Stop();
 // ההודעה ש-Explorer משדר כשהוא עולה מחדש; הסימונים שלו אבדו איתו.
 bool IsTaskbarCreatedMessage(UINT message);
 
-// מחשב מחדש מיד, ושולח שוב גם סימונים שלא השתנו.
+// מתזמן שליחה מחדש גם של סימונים שלא השתנו.
 void Refresh();
 
 }  // namespace taskbar_concealer
