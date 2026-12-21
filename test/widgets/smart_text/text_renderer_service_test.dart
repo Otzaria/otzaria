@@ -59,7 +59,7 @@ Future<void> main() async {
       for (final html in [
         'לפני<sup>1</sup><sup>2</sup> אחרי',
         '<b>לפני<sup style="color: gray">1</sup></b>',
-        '<sup><a href="x">קישור</a></sup>',
+        '<sup><a href="#x">קישור</a></sup>',
         'מספר<sub>12</sub> סוף',
         '<sup class="footnote-marker">א</sup>',
       ]) {
@@ -194,13 +194,13 @@ Future<void> main() async {
     });
 
     test('sup מורכב נשאר sup ושומר את ה-markup הפנימי', () {
-      const line = 'טקסט<sup><a href="x">קישור מורכב!</a></sup> המשך';
+      const line = 'טקסט<sup><a href="#x">קישור מורכב!</a></sup> המשך';
 
       final out = TextRendererService.processText(line, settings);
 
       expect(out, contains('<sup>'));
       expect(out, isNot(contains('class="raised-sup"')));
-      expect(out, contains('<a href="x">'));
+      expect(out, contains('<a href="#x">'));
     });
 
     test('sup מעוצב שומר attributes', () {

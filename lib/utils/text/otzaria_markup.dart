@@ -114,3 +114,33 @@ String? safeLinkTarget(String href, {bool allowBookLinks = false}) {
   }
   return kAllowedLinkSchemes.contains(scheme) ? trimmed : null;
 }
+
+/// `href` שיש לקורא מה לפתוח בו: עוגן פנימי, `//host` או כתובת עם סכימה.
+/// ישות לפני הנתיב עלולה להסתיר סכימה, ולכן גם היא נחשבת יעד.
+final RegExp _linkDestination = RegExp(
+  r'^\s*(?:#|//|[a-z][a-z0-9+.\-]*:|[^/?#]*&)',
+  caseSensitive: false,
+);
+
+// `<` עוצר את התג, אחרת סריקת HTML שבור ריבועית באורך השורה.
+final RegExp _linkTag = RegExp(
+  r'''<a(?=\s)(?:[^<>"']|"[^"<]*"|'[^'<]*')*>''',
+  caseSensitive: false,
+);
+final RegExp _tagAttribute = RegExp(
+  r'''\s+([^\s"'<>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?''',
+);
+
+/// מסיר מתגי `<a>` ב-[html] יעד שאי אפשר לפתוח: ריק או נתיב יחסי, כמו
+/// `/Rashi_on_Genesis.1.1` של ספריא. התג והטקסט נשארים, ולכן ההיסטים נשמרים.
+String stripDeadLinkTargets(String html) =>
+    html.replaceAllMapped(_linkTag, (tag) {
+      return tag[0]!.replaceAllMapped(_tagAttribute, (attribute) {
+        if (attribute[1]!.toLowerCase() != 'href') return attribute[0]!;
+        var target = attribute[2] ?? '';
+        if (target.startsWith('"') || target.startsWith("'")) {
+          target = target.substring(1, target.length - 1);
+        }
+        return _linkDestination.hasMatch(target) ? attribute[0]! : '';
+      });
+    });

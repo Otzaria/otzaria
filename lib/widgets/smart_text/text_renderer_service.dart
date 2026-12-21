@@ -6,6 +6,7 @@ import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/numeral_formats.dart';
+import 'package:otzaria/utils/text/otzaria_markup.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/line_direction.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
@@ -125,7 +126,7 @@ class TextRendererService {
     }
 
     // ההדגשה זקוקה ל-sup/sub המקוריים כדי לזהות גבולות מילים ואות תלויה.
-    processed = _fixSubscripts(_fixFootnoteMarkers(processed, unhighlighted));
+    processed = _prepareMarkup(processed, unhighlighted);
 
     // 4. סמני השמות שבמסד — אחרי ההדגשה (כמו שם הוי"ה) ולפני ה-regex, כדי
     // ששם שכבר הוחלף בסמן לא יוחלף שוב.
@@ -211,7 +212,7 @@ class TextRendererService {
     );
   }
 
-  /// מכין סימוני עילית ותחתית לציור המשותף; [unhighlighted] מכיל אותן תגיות
+  /// מכין סימוני עילית, תחתית וקישורים לציור המשותף; [unhighlighted] מכיל אותן תגיות
   /// sup באותו סדר, לפני הוספת סימוני הדגשה בלבד.
   static String prepareInlineMarkers(String html, {String? unhighlighted}) {
     final source = unhighlighted ?? html;
@@ -224,8 +225,14 @@ class TextRendererService {
         'Superscript mismatch',
       );
     }
-    return _fixSubscripts(_fixFootnoteMarkers(html, source));
+    return _prepareMarkup(html, source);
   }
+
+  /// קישור שאין לו יעד מוצג כטקסט רגיל, בכל מסלולי הרינדור.
+  static String _prepareMarkup(String html, String unhighlighted) =>
+      stripDeadLinkTargets(
+        _fixSubscripts(_fixFootnoteMarkers(html, unhighlighted)),
+      );
 
   // הקומפילציה משותפת לכל השורות כדי להימנע מהקצאה לכל סימון.
   static final RegExp _supRegex = RegExp(
