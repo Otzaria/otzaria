@@ -116,10 +116,12 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
     if (selectedFacets.every(categories.contains)) {
       categories.removeWhere(selectedFacets.contains);
     } else {
-      // כמו AddFacet: הקטגוריה מחליפה את השורש ולא מתווספת אליו (#7625).
+      // כמו AddFacet: הקטגוריה מחליפה את השורש או את ההורה שנבחר (#7625).
       categories
-        ..remove('/')
-        ..addAll(selectedFacets.where((f) => !categories.contains(f)));
+        ..removeWhere(
+          (c) => selectedFacets.any((f) => SearchBloc.facetContains(c, f)),
+        )
+        ..addAll(selectedFacets);
     }
     if (categories.isEmpty) {
       categories.addAll(FacetHelper.categoryFacetsOf(state.searchScopeFacets));

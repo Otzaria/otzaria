@@ -1104,9 +1104,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     final newFacets = List<String>.from(state.currentFacets);
     if (!newFacets.contains(event.facet)) {
       debugPrint('➕ AddFacet: ${event.facet} (before=$newFacets)');
-      // השורש מכיל כל קטגוריה; OR איתו היה משאיר את כל הספרייה (#7625).
+      // קטגוריה שמכילה את החדשה (השורש, או ההורה שלה) תשאיר ב-OR את כולה,
+      // ולכן החדשה מחליפה אותה (#7625).
       newFacets
-        ..remove('/')
+        ..removeWhere((facet) => facetContains(facet, event.facet))
         ..add(event.facet);
       final newConfig = state.configuration.copyWith(currentFacets: newFacets);
       final searchEvent = _rerunEvent();
