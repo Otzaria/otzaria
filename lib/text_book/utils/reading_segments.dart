@@ -382,8 +382,10 @@ int _firstIndexAtOrAbove(List<double> boundaries, double value) {
 
 /// גבולות [line] בפריט [item] (חלק 0..1 מגובה הפריט) כפי שנמדדו ברינדור;
 /// null כשהפריט אינו בנוי.
-typedef MeasuredLineExtent =
-    ({double top, double bottom})? Function(int item, int line);
+typedef MeasuredLineExtent = ({double top, double bottom})? Function(
+  int item,
+  int line,
+);
 
 /// אינדקס הפריט שמכיל את שורת המקור [lineIndex].
 int segmentIndexForLine(ReadingSegments segments, int lineIndex) =>
