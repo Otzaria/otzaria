@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -220,6 +221,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(rail, findsOneWidget);
       expect(hideButton, findsOneWidget);
+    });
+
+    // האייקון מראה את המצב: לוח בצד ימין (שם הסרגל ב-RTL) עם חץ פנימה כשהוא
+    // מוצג, והחוצה כשהוא מוסתר.
+    testWidgets('האייקון הוא לוח ימני שמראה אם הסרגל מוצג', (tester) async {
+      IconData iconOf(Finder button) => tester
+          .widget<Icon>(
+            find.descendant(of: button, matching: find.byType(Icon)),
+          )
+          .icon!;
+
+      await _pumpWindow(tester, size: const Size(1280, 800));
+      expect(
+        iconOf(hideButton),
+        FluentIcons.panel_right_contract_20_regular,
+      );
+
+      await tester.tap(hideButton);
+      await tester.pumpAndSettle();
+      expect(
+        iconOf(showButton),
+        FluentIcons.panel_right_expand_20_regular,
+      );
     });
 
     testWidgets('הסיור מחזיר סרגל מוסתר, והוא נשאר אחרי הסיור', (
