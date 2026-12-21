@@ -82,12 +82,20 @@ Map<String, String>? smartTextElementCss(
       'font-family': kLinkAnchorSquareFont,
     };
   }
-  // הרווח המוסתר שאחרי "סעיף" אינו נשבר, ולכן אינו נמתח ביישור לשני הצדדים.
+  // הרווח המוסתר שאחרי "סעיף" בתג שפותח שורה אינו נשבר, ולכן אינו נמתח.
   if (tag == 'span' && classes.contains(kTurSeifHiddenClass)) {
     return const {
       'font-size': '${kTurSeifHiddenScale}em',
       'color': 'transparent',
       'white-space': 'nowrap',
+    };
+  }
+  // הרווח שאחרי "סעיף" (U+00A0): בגודל הטקסט (לא בגודל האות) ושקוף. הוא
+  // אינו נמתח ביישור לשני הצדדים, אלא מוסיף רוחב רווח טבעי לפני האות.
+  if (tag == 'span' && classes.contains(kTurSeifGapClass)) {
+    return const {
+      'font-size': '${1 / kHtmlLargerFontScale}em',
+      'color': 'transparent',
     };
   }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.

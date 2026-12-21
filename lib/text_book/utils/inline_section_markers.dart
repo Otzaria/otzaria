@@ -32,30 +32,58 @@ const String kTurSeifHiddenClass = 'tur-seif-hidden';
 /// גודל התווים המוסתרים של תג הסעיף ביחס לטקסט שסביבם.
 const double kTurSeifHiddenScale = 0.01;
 
+/// הרווח שאחרי "סעיף" בתג הסעיף: שקוף, אינו נשבר, וברוחב רווח רגיל — כך
+/// שלפני האות יש מעט יותר ריווח מבין שתי מילים (#4394, Bshlomecha: האות
+/// "כמעט התחלה של סעיף חדש"). כשאין דבר מימין לאות הרווח זעיר כשאר התווים
+/// המוסתרים, והאות עומדת בשוליים: בתג שפותח את השורה בספר (תחילת פסקה,
+/// אחרי `<br>`) כבר כאן, ובשבירת שורה — בפריסה עצמה (tur_seif_gap_fit.dart).
+const String kTurSeifGapClass = 'tur-seif-gap';
+
 const String _turSeifOpen = '<b data-otzaria-tur-seif="true">';
 final RegExp _turSeifTag = RegExp(
   '${RegExp.escape(_turSeifOpen)}(.*?)</b>',
   dotAll: true,
 );
 final RegExp _tagOrText = RegExp(r'<[^>]*>|[^<]+');
-final RegExp _turSeifHidden = RegExp(r'\[|\]|סעיפים\s?|סעיף\s?');
+final RegExp _turSeifHidden = RegExp(r'\[|\]|(סעיפים|סעיף)(\s?)');
 
-/// מסמן את תגי הסעיף של הטור לתצוגה בלבד; התווים עצמם אינם משתנים.
+/// מסמן את תגי הסעיף של הטור לתצוגה בלבד; התווים עצמם אינם משתנים (מלבד
+/// הרווח שאחרי "סעיף", שמוצג כ-U+00A0 — ראו [withTurSeifSpaces]).
 String markTurSeifTags(String html) {
   if (!html.contains(_turSeifOpen)) return html;
   return html.replaceAllMapped(_turSeifTag, (tag) {
+    final wideGap = !_opensLine(html, tag.start);
     final inner = tag[1]!.replaceAllMapped(
       _tagOrText,
-      (part) =>
-          part[0]!.startsWith('<') ? part[0]! : _markTurSeifText(part[0]!),
+      (part) => part[0]!.startsWith('<')
+          ? part[0]!
+          : _markTurSeifText(part[0]!, wideGap: wideGap),
     );
     return '<b class="$kTurSeifClass" data-otzaria-tur-seif="true">$inner</b>';
   });
 }
 
+final RegExp _lineStartTag = RegExp(
+  r'<br\b[^>]*>|</?(?:p|div|h[1-6]|li|tr|td|blockquote)\b[^>]*>',
+  caseSensitive: false,
+);
+final RegExp _anyTag = RegExp(r'<[^>]*>');
+
+/// האם אין טקסט גלוי לפני [end] באותה שורה (מתחילת ה-HTML או מהמעבר האחרון).
+bool _opensLine(String html, int end) {
+  final before = html.substring(0, end);
+  final lineStart = _lineStartTag.allMatches(before).lastOrNull?.end ?? 0;
+  return before
+      .substring(lineStart)
+      .replaceAll(_anyTag, '')
+      .replaceAll('&nbsp;', ' ')
+      .trim()
+      .isEmpty;
+}
+
 /// גם החלק הגלוי עטוף ב-span: בלעדיו הרווח שבסוף "סעיף " עובר אל האות
 /// (כללי הרווחים של HTML) ונראה בגודלה.
-String _markTurSeifText(String text) {
+String _markTurSeifText(String text, {required bool wideGap}) {
   final out = StringBuffer();
   var written = 0;
   void visible(int end) {
@@ -66,7 +94,18 @@ String _markTurSeifText(String text) {
 
   for (final hidden in _turSeifHidden.allMatches(text)) {
     visible(hidden.start);
-    out.write('<span class="$kTurSeifHiddenClass">${hidden[0]}</span>');
+    final word = hidden[1];
+    final gap = hidden[2] ?? '';
+    if (word == null || gap.isEmpty || !wideGap) {
+      // הרווח (אם יש) נשאר בתוך החלק המוסתר, זעיר ואינו נשבר (nowrap).
+      out.write('<span class="$kTurSeifHiddenClass">${hidden[0]}</span>');
+    } else {
+      // U+00A0 כבר ב-HTML: ב-fwfh אלמנט שכולו רווח רגיל מקבל את סגנון הריצה
+      // שלפניו (הזעירה). רווח שאינו נשבר אינו נמתח ביישור לשני הצדדים, ובהעתקה
+      // הוא חוזר לרווח רגיל (withTurSeifSpaces).
+      out.write('<span class="$kTurSeifHiddenClass">$word</span>');
+      out.write('<span class="$kTurSeifGapClass">\u00A0</span>');
+    }
     written = hidden.end;
   }
   visible(text.length);
