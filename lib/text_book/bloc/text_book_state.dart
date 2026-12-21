@@ -471,6 +471,10 @@ class TextBookLoaded extends TextBookState {
   /// הערות השוליים מהמסד (`line_note`); ריק לספר שגוף ההערות נשאר בשורה.
   final BookNotes bookNotes;
 
+  /// שורות שלא מוצגות במהדורה חלקית (#7861): קטעים שאין בהם שום שורה של
+  /// המהדורה. המספור לא משתנה; ריק בלי מהדורה.
+  final Set<int> editionHiddenLines;
+
   /// טקסט להדגשה בלבד — לא מפעיל חלונית חיפוש.
   final String highlightText;
   final TextHighlightRange? highlightRange;
@@ -506,6 +510,7 @@ class TextBookLoaded extends TextBookState {
     this.shownCommentators,
     DivineNameSpans? divineNames,
     BookNotes? bookNotes,
+    this.editionHiddenLines = const {},
     required this.tableOfContents,
     bool? removeNikud,
     bool removePunctuation = false,
@@ -780,6 +785,7 @@ class TextBookLoaded extends TextBookState {
     Set<String>? shownCommentators,
     DivineNameSpans? divineNames,
     BookNotes? bookNotes,
+    Set<int>? editionHiddenLines,
     List<TocEntry>? tableOfContents,
     bool? removeNikud,
     bool? removePunctuation,
@@ -949,6 +955,7 @@ class TextBookLoaded extends TextBookState {
       shownCommentators: shownCommentators ?? this.shownCommentators,
       divineNames: divineNames ?? this.divineNames,
       bookNotes: bookNotes ?? this.bookNotes,
+      editionHiddenLines: editionHiddenLines ?? this.editionHiddenLines,
       tableOfContents: tableOfContents ?? this.tableOfContents,
       isTanach: isTanach ?? this.isTanach,
       protection: protection ?? this.protection,
@@ -1069,6 +1076,7 @@ class TextBookLoaded extends TextBookState {
     commentatorGroups,
     divineNames,
     bookNotes,
+    _SetProp(editionHiddenLines),
     availableCommentators.length,
     _SetProp(unresolvedCommentators),
     commentatorsLoaded,
