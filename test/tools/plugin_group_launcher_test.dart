@@ -591,6 +591,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
     });
+
+    testWidgets(
+      'a click on the scrollbar thumb does not leave the folder',
+      (tester) async {
+        final many = [
+          for (var i = 0; i < 40; i++) _plugin('com.test.p$i', 'כלי $i'),
+        ];
+        await pumpLauncher(
+          tester,
+          state: PluginSystemLoaded(
+            many,
+            groups: [
+              _group('big', [for (final plugin in many) plugin.pluginId]),
+            ],
+            groupsLoaded: true,
+          ),
+          theme: ThemeData(
+            scrollbarTheme: const ScrollbarThemeData(
+              thumbVisibility: WidgetStatePropertyAll(true),
+            ),
+          ),
+        );
+        await tester.tap(find.text('כתיבה'));
+        await tester.pumpAndSettle();
+        final grid = tester.getRect(find.byType(CustomScrollView));
+        final mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer(location: grid.center);
+
+        // האגודל בראש הפס, ברצועה הימנית: לחיצה בלי גרירה.
+        await mouse.down(Offset(grid.right - 3, grid.top + 10));
+        await tester.pump(const Duration(milliseconds: 50));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+        expect(opened, isEmpty);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
     testWidgets('folder navigation does not focus search on touch', (
       tester,
     ) async {

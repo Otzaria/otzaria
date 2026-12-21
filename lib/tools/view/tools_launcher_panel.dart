@@ -298,7 +298,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   String? _activeGroupId;
   // issue #7922: הקשה שעצרה גלילה בתנופה אינה הקשה על הרקע.
   bool _scrollJustStopped = false;
-  bool _tapStoppedScroll = false;
+  bool _ignoreBackgroundTap = false;
   Map<String, PluginGroup> _groupsById = const {};
   Map<String, PluginGroup> _groupsByPluginId = const {};
   Map<String, PluginGroup> _groupsByToolId = const {};
@@ -507,30 +507,38 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   // issue #7922: בתוך תיקייה, לחיצה על הרקע הריק (לא על קובייה או כפתור)
   // יוצאת ממנה, כמו תיקייה בתפריט התחל של Windows. קובייה וכפתור זוכים בזירת
-  // המחוות, וגרירה ולחיצה ימנית אינן הקשה. הקשה שעוצרת גלילה בתנופה (מגע)
-  // אינה הקשה על הרקע: הגלילה מתעלמת אז מהקוביות, וההקשה מגיעה לכאן.
+  // המחוות, וגרירה ולחיצה ימנית אינן הקשה. אינן הקשה על הרקע גם: הקשה שעוצרת
+  // גלילה בתנופה (מגע), שבה הגלילה מתעלמת מהקוביות, ולחיצה ברצועת פס הגלילה
+  // בימין הפיזי (kToolGridScrollbarGutter), כי גרירת האגודל מוותרת על לחיצה
+  // בלי תזוזה.
   Widget _leaveGroupOnBackgroundTap({
     required bool inGroup,
     required Widget child,
-  }) => NotificationListener<ScrollEndNotification>(
-    // נשלחת בתוך טיפול הגלילה בלחיצה עצמה, לפני ה-Listener שמעל.
-    onNotification: (_) {
-      _scrollJustStopped = true;
-      scheduleMicrotask(() => _scrollJustStopped = false);
-      return false;
-    },
-    child: Listener(
-      onPointerDown: (_) => _tapStoppedScroll = _scrollJustStopped,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: inGroup
-            ? () {
-                if (!_tapStoppedScroll) _leaveGroup();
-              }
-            : null,
-        child: child,
-      ),
-    ),
+  }) => LayoutBuilder(
+    builder: (context, constraints) =>
+        NotificationListener<ScrollEndNotification>(
+          // נשלחת בתוך טיפול הגלילה בלחיצה עצמה, לפני ה-Listener שמעל.
+          onNotification: (_) {
+            _scrollJustStopped = true;
+            scheduleMicrotask(() => _scrollJustStopped = false);
+            return false;
+          },
+          child: Listener(
+            onPointerDown: (event) => _ignoreBackgroundTap =
+                _scrollJustStopped ||
+                event.localPosition.dx >=
+                    constraints.maxWidth - kToolGridScrollbarGutter,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: inGroup
+                  ? () {
+                      if (!_ignoreBackgroundTap) _leaveGroup();
+                    }
+                  : null,
+              child: child,
+            ),
+          ),
+        ),
   );
 
   void _resetGridFocus() {
