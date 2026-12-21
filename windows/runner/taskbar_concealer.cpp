@@ -19,7 +19,11 @@ std::vector<HWINEVENTHOOK> g_hooks;
 UINT_PTR g_timer = 0;
 Microsoft::WRL::ComPtr<ITaskbarList2> g_taskbar;
 bool g_taskbar_failed = false;
-std::map<HWND, bool> g_marked;
+struct MarkState {
+  bool fullscreen = false;
+  bool covers = false;
+};
+std::map<HWND, MarkState> g_marked;
 
 bool IsCloaked(HWND hwnd) {
   DWORD cloaked = 0;
@@ -39,8 +43,10 @@ bool IsRelevant(HWND hwnd) {
   return (ex & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) == 0;
 }
 
-// כמו הזיהוי של ה-shell: אזור הלקוח מכסה את כל המסך.
+// מסך מלא (של window_manager ושל המנוע) מסיר את WS_THICKFRAME ומכסה את המסך.
+// חלון ממוקסם מכסה את המסך רק כששורת המשימות מוסתרת אוטומטית, ושומר עליו.
 bool CoversMonitor(HWND hwnd, HMONITOR monitor) {
+  if (::GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME) return false;
   MONITORINFO info = {sizeof(info)};
   RECT client;
   if (!::GetMonitorInfoW(monitor, &info) || !::GetClientRect(hwnd, &client)) {
@@ -66,13 +72,17 @@ ITaskbarList2* Taskbar() {
   return g_taskbar.Get();
 }
 
-void Mark(HWND hwnd, bool fullscreen, bool force) {
+// המנוע מסמן בעצמו בכניסה למסך מלא וביציאה ממנו, ולכן שינוי כיסוי שולח שוב.
+void Mark(HWND hwnd, bool fullscreen, bool covers, bool force) {
   const auto it = g_marked.find(hwnd);
-  if (!force && it != g_marked.end() && it->second == fullscreen) return;
+  if (!force && it != g_marked.end() && it->second.fullscreen == fullscreen &&
+      it->second.covers == covers) {
+    return;
+  }
   ITaskbarList2* taskbar = Taskbar();
   if (!taskbar) return;
   taskbar->MarkFullscreenWindow(hwnd, fullscreen ? TRUE : FALSE);
-  g_marked[hwnd] = fullscreen;
+  g_marked[hwnd] = {fullscreen, covers};
 }
 
 void Update(bool force) {
@@ -89,14 +99,14 @@ void Update(bool force) {
     if (topmost && !covers) continue;
     seen.insert(hwnd);
     const bool first_on_monitor = decided.insert(monitor).second;
-    Mark(hwnd, first_on_monitor && covers, force);
+    Mark(hwnd, first_on_monitor && covers, covers, force);
   }
   for (auto it = g_marked.begin(); it != g_marked.end();) {
     if (seen.count(it->first)) {
       ++it;
       continue;
     }
-    if (it->second && ::IsWindow(it->first) && Taskbar()) {
+    if (it->second.fullscreen && ::IsWindow(it->first) && Taskbar()) {
       g_taskbar->MarkFullscreenWindow(it->first, FALSE);
     }
     it = g_marked.erase(it);

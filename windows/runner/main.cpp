@@ -19,6 +19,7 @@
 #include "splash_window.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
+#include "taskbar_concealer.h"
 #include "utils.h"
 #include "webview_backend.h"
 
@@ -504,6 +505,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   hang_monitor::Stop();
   startup_watchdog::Stop();
+  // ביציאה בלי WM_DESTROY ה-ITaskbarList2 חייב להשתחרר לפני CoUninitialize.
+  taskbar_concealer::Stop();
   jump_list::WaitForPendingTasks(200);
   if (mutex) CloseHandle(mutex);
   ::CoUninitialize();
