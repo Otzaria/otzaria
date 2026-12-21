@@ -124,10 +124,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   bool _isAutoLoadInFlight = false;
 
   /// קטגוריה שנלחצה בעץ ועוד לא נמצאה בתוצאות הטעונות (#7625).
-  String? _pendingFacetScroll;
-
-  /// התוצאות שהיו כשביקשנו עמוד המשך עבור [_pendingFacetScroll].
-  List<SearchResult>? _pendingFacetScrollFrom;
+  _FacetScrollRequest? _facetScroll;
   late SearchResultParashaResolver _parashaResolver;
   StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
@@ -346,19 +343,26 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   }
 
   /// גלילה לתוצאה הראשונה שבתוך [facet] בלי לשנות את הסינון (#7625).
-  /// כשהיא עוד לא נטענה נטענים עמודי המשך עד שהיא מגיעה.
+  /// כשהיא עוד לא נטענה נטענים עמודי המשך עד שהיא מגיעה. הבקשה שייכת להרצת
+  /// החיפוש שבה נלחצה, ואינה עוברת להרצה אחרת גם של אותו ביטוי.
   void scrollToFacet(String facet) {
-    _pendingFacetScroll = facet;
-    _pendingFacetScrollFrom = null;
+    _facetScroll = _FacetScrollRequest(
+      facet,
+      context.read<SearchBloc>().searchRunId,
+    );
     unawaited(_scrollToPendingFacet());
   }
 
   Future<void> _scrollToPendingFacet() async {
-    final facet = _pendingFacetScroll;
-    if (facet == null) return;
+    final request = _facetScroll;
+    if (request == null) return;
     final bloc = context.read<SearchBloc>();
+    if (bloc.searchRunId != request.run) {
+      _facetScroll = null;
+      return;
+    }
     // עמודי המשך רק מצטרפים לסוף; סורקים רק את מה שנוסף מאז הבקשה הקודמת.
-    final from = _pendingFacetScrollFrom;
+    final from = request.loadedBefore;
     final results = bloc.state.results;
     final scanned =
         from != null &&
@@ -367,30 +371,41 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             identical(results[from.length - 1], from.last)
         ? from.length
         : 0;
-    final index = await bloc.firstLoadedResultIndexIn(facet, start: scanned);
-    if (!mounted || _pendingFacetScroll != facet) return;
+    final index = await bloc.firstResultIndexIn(
+      request.facet,
+      results,
+      start: scanned,
+    );
+    if (!mounted || !identical(_facetScroll, request)) return;
+    if (bloc.searchRunId != request.run) {
+      _facetScroll = null;
+      return;
+    }
     if (index < 0) {
       final state = bloc.state;
       // עמוד שנכשל או בוטל לא מוסיף תוצאות; בלי העצירה הבקשה חוזרת בלי סוף.
       if (state.hasMoreEngineResults &&
-          !identical(state.results, _pendingFacetScrollFrom)) {
-        _pendingFacetScrollFrom = state.results;
+          !identical(state.results, request.loadedBefore)) {
+        request.loadedBefore = state.results;
         _maybeLoadMore();
       } else if (!state.isLoading) {
-        _pendingFacetScroll = null;
+        _facetScroll = null;
       }
       return;
     }
-    _pendingFacetScroll = null;
-    // הכרטיס נוסף לרשימה רק בבנייה הבאה.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      _engineListController.jumpToItem(
-        index: index,
-        scrollController: _scrollController,
-        alignment: 0,
-      );
-    });
+    _facetScroll = null;
+    // הכרטיס נוסף לרשימה רק בבנייה הבאה. אחרי המתנה לקטלוג ייתכן שאף פריים
+    // אינו מתוכנן, ובלי בקשת פריים הקפיצה מחכה לאירוע אחר (תזוזת עכבר).
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        _engineListController.jumpToItem(
+          index: index,
+          scrollController: _scrollController,
+          alignment: 0,
+        );
+      })
+      ..ensureVisualUpdate();
   }
 
   void _handleScroll() {
@@ -1165,7 +1180,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
               _anchor.clear();
-              _pendingFacetScroll = null;
+              _facetScroll = null;
               _lastSearchSignature = signature;
               _lastFacets = facets;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1176,6 +1191,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             _syncFilteredOutPreview(state);
+            // הרצה חדשה משחררת מיד את הבקשה ואת רשימת התוצאות הקודמת שבה.
+            if (_facetScroll?.run != context.read<SearchBloc>().searchRunId) {
+              _facetScroll = null;
+            }
             if (!state.isLoading) unawaited(_scrollToPendingFacet());
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2081,4 +2100,15 @@ class EngineResultCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// בקשת גלילה לקטגוריה מהעץ (#7625): [run] היא ההרצה שבה נלחצה.
+class _FacetScrollRequest {
+  _FacetScrollRequest(this.facet, this.run);
+
+  final String facet;
+  final int run;
+
+  /// התוצאות שהיו כשביקשנו עמוד המשך עבור הבקשה הזו.
+  List<SearchResult>? loadedBefore;
 }

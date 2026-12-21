@@ -116,7 +116,10 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
     if (selectedFacets.every(categories.contains)) {
       categories.removeWhere(selectedFacets.contains);
     } else {
-      categories.addAll(selectedFacets.where((f) => !categories.contains(f)));
+      // כמו AddFacet: הקטגוריה מחליפה את השורש ולא מתווספת אליו (#7625).
+      categories
+        ..remove('/')
+        ..addAll(selectedFacets.where((f) => !categories.contains(f)));
     }
     if (categories.isEmpty) {
       categories.addAll(FacetHelper.categoryFacetsOf(state.searchScopeFacets));

@@ -1104,7 +1104,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     final newFacets = List<String>.from(state.currentFacets);
     if (!newFacets.contains(event.facet)) {
       debugPrint('➕ AddFacet: ${event.facet} (before=$newFacets)');
-      newFacets.add(event.facet);
+      // השורש מכיל כל קטגוריה; OR איתו היה משאיר את כל הספרייה (#7625).
+      newFacets
+        ..remove('/')
+        ..add(event.facet);
       final newConfig = state.configuration.copyWith(currentFacets: newFacets);
       final searchEvent = _rerunEvent();
       if (await _applyClientSideFacetNarrow(
@@ -1186,13 +1189,22 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     add(searchEvent);
   }
 
-  /// אינדקס התוצאה הטעונה הראשונה מ-[start] שספרה בתוך [facet], או -1 (#7625).
-  Future<int> firstLoadedResultIndexIn(String facet, {int start = 0}) async {
+  /// מזהה ההרצה של החיפוש הנוכחי. משתנה בכל הרצה חדשה, גם של אותו ביטוי,
+  /// בסינון מקומי, באיפוס ובעצירה, ולא בעמוד המשך (#7625).
+  int get searchRunId => _searchRequestId;
+
+  /// אינדקס התוצאה הראשונה ב-[results] מ-[start] שספרה, או הספר של אחד
+  /// המופעים המאוחדים בה, בתוך [facet]; -1 כשאין (#7625).
+  Future<int> firstResultIndexIn(
+    String facet,
+    List<SearchResult> results, {
+    int start = 0,
+  }) async {
     final books = _booksByIndexedFilePathFor(
       await DataRepository.instance.library,
     );
-    return state.results.indexWhere((result) {
-      final book = books[result.filePath];
+    bool inFacet(String filePath) {
+      final book = books[filePath];
       return book != null &&
           facetContains(
             facet,
@@ -1201,7 +1213,14 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               book,
             ),
           );
-    }, start);
+    }
+
+    return results.indexWhere(
+      (result) =>
+          inFacet(result.filePath) ||
+          result.merged.any((sibling) => inFacet(sibling.filePath)),
+      start,
+    );
   }
 
   /// האם [child] נמצא בתוך היקף ה-facet של [parent] (או שווה לו).
