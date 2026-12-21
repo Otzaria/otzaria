@@ -3167,6 +3167,27 @@ void main() {
           (lineIndex: 1, content: 'שורה רשמית שנייה'),
           (lineIndex: 3, content: '<b>תוכן</b><br>המשך'),
         ]);
+        // קישור לשם קודם של ספר רשמי נפתר לפי מזהה הספר (#7831).
+        expect(
+          await provider.getLinkContentLines(
+            Link(
+              heRef: 'מפרש רשמי',
+              index1: 1,
+              path2: 'שם קודם של המפרש הרשמי',
+              index2: 1,
+              index2End: 2,
+              connectionType: 'commentary',
+              targetSource: BookSource.official,
+              targetCategoryId: 1,
+              targetBookId: 2,
+              targetFileType: 'txt',
+            ),
+          ),
+          [
+            (lineIndex: 0, content: 'שורה רשמית ראשונה'),
+            (lineIndex: 1, content: 'שורה רשמית שנייה'),
+          ],
+        );
         expect(missingFileReports, isEmpty);
         expect(
           await provider.getLinkContent(officialLink.withTargetRange(3, 4)),

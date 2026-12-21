@@ -132,7 +132,8 @@ class LibraryProviderManager {
   }) {
     if (!source.isOfficial || bookId == null) return null;
     final exact = _keysByTitle[title];
-    if (exact != null && exact.any((key) => key.source.isOfficial)) {
+    if (exact != null &&
+        exact.any((key) => key.source.isOfficial && key.fileType == 'txt')) {
       return null;
     }
     final current = _officialKeysById[bookId]?.title;

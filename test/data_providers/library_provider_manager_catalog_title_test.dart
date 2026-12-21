@@ -150,6 +150,26 @@ void main() {
       );
     });
 
+    test('PDF רשמי שנשאר בשם הקודם אינו חוסם את ספר הטקסט', () {
+      final provider = _Provider();
+      final renamed = _key(_newTitle, 7);
+      final pdf = _key(_oldTitle, 7, fileType: 'pdf');
+      manager.seedMappingsForTesting(
+        mapping: {renamed: provider, pdf: provider},
+        providers: [provider],
+        bookIds: {renamed: 2463, pdf: 3000},
+      );
+
+      expect(
+        manager.catalogTitleFor(
+          _oldTitle,
+          source: BookSource.official,
+          bookId: 2463,
+        ),
+        _newTitle,
+      );
+    });
+
     test('ספר שאינו טקסט אינו ממופה לפי מזהה', () {
       final provider = _Provider();
       final pdf = _key(_newTitle, 7, fileType: 'pdf');

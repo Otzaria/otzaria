@@ -175,8 +175,8 @@ class TabsRepository {
     }).toList();
   }
 
-  /// טאב שספר טקסט בו נשמר בכותרת שהקטלוג תיקן נבנה מחדש מה-JSON, ו-
-  /// [TextBookTab] מקבל בבנייה את הכותרת שבקטלוג (#2766).
+  /// טאב שספר טקסט בו נשמר בכותרת שהקטלוג שינה נבנה מחדש מה-JSON, ו-
+  /// [TextBookTab] מקבל בבנייה את הכותרת שבקטלוג לפי המזהה (#7831).
   List<OpenedTab> refreshCatalogTitles(List<OpenedTab> tabs) => [
     for (final tab in tabs)
       _hasRenamedTextBook(tab) ? OpenedTab.fromJson(tab.toJson()) : tab,

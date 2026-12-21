@@ -273,7 +273,7 @@ class TextBook extends Book {
     return bookText ?? '';
   }
 
-  /// הספר בכותרת שבקטלוג, כשנשמר לפני שהספרייה החזירה לכותרתו גרשיים (#2766).
+  /// הספר בכותרת שבקטלוג, כשנשמר לפני שעדכון הספרייה שינה את שמו (#7831).
   TextBook withCatalogTitle() {
     final catalogTitle = LibraryProviderManager.instance.catalogTitleFor(
       title,

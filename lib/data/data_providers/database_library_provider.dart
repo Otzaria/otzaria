@@ -5684,6 +5684,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           if (resolvedBook != null) break findBook;
         }
       }
+      // יעד רשמי ששמו שונה בעדכון הספרייה נמצא לפי מזהה הספר.
+      final targetId = link.targetBookId;
+      if (resolvedBook == null &&
+          targetId != null &&
+          link.targetSource.isOfficial) {
+        resolvedBook = await BookDatabaseResolver.resolveBookById(targetId);
+      }
       if (resolvedBook == null) {
         return [
           (
