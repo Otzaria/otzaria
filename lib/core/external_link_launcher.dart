@@ -25,6 +25,14 @@ Future<bool> launchExternalUrl(
   return launchUrl(uri, mode: mode);
 }
 
+/// פתיחת קובץ מקומי שהאפליקציה עצמה הורידה ואימתה (קובץ ההתקנה של העדכון).
+/// זו אינה יציאה לקישור חיצוני, ולכן אין סיסמת סייפר — גם כי היא רצה בסגירת
+/// החלון, שם ביטול הדיאלוג היה מאבד את העדכון בשקט.
+Future<bool> launchLocalFile(Uri fileUri) {
+  assert(fileUri.scheme == 'file', 'launchLocalFile: $fileUri');
+  return launchUrl(fileUri);
+}
+
 /// ה-Navigator של החלון הפעיל; null כשאין עדיין binding (למשל בבדיקות Dart).
 BuildContext? _activeWindowContext() {
   try {

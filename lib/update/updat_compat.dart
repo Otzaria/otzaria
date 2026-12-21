@@ -42,5 +42,5 @@ Future<void> openInstaller(File file, String appName) async {
   }
   final uri = Uri(path: file.absolute.path, scheme: 'file');
   if (!await canLaunchUrl(uri)) throw 'Error';
-  await launchExternalUrl(uri);
+  await launchLocalFile(uri);
 }
