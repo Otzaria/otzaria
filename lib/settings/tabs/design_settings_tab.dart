@@ -128,6 +128,21 @@ class DesignSettingsTab extends StatelessWidget {
       keywords: ['סייד-בר', 'תפריט', 'ניווט', 'כותרות', 'הצגה', 'הסתרה'],
     ),
     SettingsSearchEntry(
+      id: 'design.layout.commentary_open',
+      title: 'פתיחת פאנל המפרשים בפתיחת ספר',
+      subtitle: 'פאנל המפרשים לצד הטקסט',
+      tab: SettingsTab.design,
+      cardId: 'design.layout',
+      keywords: [
+        'מפרשים',
+        'פתיחת מפרשים',
+        'חלונית המפרשים',
+        'פאנל',
+        'הצגה',
+        'הסתרה',
+      ],
+    ),
+    SettingsSearchEntry(
       id: 'design.layout.notes_collapsed',
       title: 'פתיחת הערות אישיות במצב סגור',
       subtitle: 'תצוגת רשימות הערות בפתיחה',
