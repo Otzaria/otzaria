@@ -1171,30 +1171,34 @@ class _SearchDialogState extends State<SearchDialog> {
     }
     _disposeHandedOffExistingTab();
     if (_ownsSearchTab) {
-      if (widget.editTab == null) {
-        // מצב החיפוש והפרמטרים (אפשרויות לפי מצב + מרווח) נשמרים לסשן
-        // הנוכחי; בהפעלה הבאה חוזרים לברירת המחדל (חיפוש רגיל).
-        _rememberSessionOptionsForMode(config.searchMode);
-        SearchDefaults.rememberSessionMode(
-          config.searchMode,
-          scope: _defaultsScope,
-        );
-        if (config.searchMode != SearchMode.fuzzy) {
-          SearchDefaults.rememberSessionAnyOrder(
-            config.anyOrder,
-            scope: _defaultsScope,
-          );
-        }
-        if (config.searchMode == SearchMode.advanced) {
-          SearchDefaults.rememberSessionMatchPolicy(
-            config.matchPolicy,
-            scope: _defaultsScope,
-          );
-        }
-      }
+      // מצב החיפוש והפרמטרים (אפשרויות לפי מצב + מרווח) נשמרים לסשן
+      // הנוכחי; בהפעלה הבאה חוזרים לברירת המחדל (חיפוש רגיל). עריכה
+      // נשמרת רק כשהוגשה — ב-[_applyEditToTarget].
+      if (widget.editTab == null) _rememberSessionSearchState(config);
       _searchTab.dispose();
     }
     super.dispose();
+  }
+
+  /// מצב החיפוש, האפשרויות לפי מצב, הסדר וטווח הקרבה — לזיכרון הסשן.
+  void _rememberSessionSearchState(SearchConfiguration config) {
+    _rememberSessionOptionsForMode(config.searchMode);
+    SearchDefaults.rememberSessionMode(
+      config.searchMode,
+      scope: _defaultsScope,
+    );
+    if (config.searchMode != SearchMode.fuzzy) {
+      SearchDefaults.rememberSessionAnyOrder(
+        config.anyOrder,
+        scope: _defaultsScope,
+      );
+    }
+    if (config.searchMode == SearchMode.advanced) {
+      SearchDefaults.rememberSessionMatchPolicy(
+        config.matchPolicy,
+        scope: _defaultsScope,
+      );
+    }
   }
 
   /// טאב זמני שנמסר לדיאלוג (איתור, ספרייה) ואינו פתוח — נסגר עם ה-bloc שלו.
@@ -1775,6 +1779,17 @@ class _SearchDialogState extends State<SearchDialog> {
     required SearchModeScopedParameters normalizedNegativeParameters,
   }) {
     final target = widget.editTab!;
+    // החיפוש שהוגש הוא עכשיו החיפוש האחרון: "חיפוש" בסרגל הצד חוזר אליו
+    // ולא לשאילתה שלפני העריכה (#7966). הקלדה בלי הגשה אינה נשמרת.
+    SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
+    if (mode != SearchMode.fuzzy) {
+      SearchDefaults.rememberSessionDistance(
+        distance,
+        mode,
+        scope: _defaultsScope,
+      );
+    }
+    _rememberSessionSearchState(configuration);
     _query.copyParametersTo(
       target,
       query: query,
