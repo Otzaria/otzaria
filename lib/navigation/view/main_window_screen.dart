@@ -1609,6 +1609,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
         return false;
       }
 
+      // פריט ישן ב-Jump List שאין לו כרטיסיה תואמת לא מקפיץ את החלון לחינם.
+      if (action case SwitchToTabAction(:final index, :final key)
+          when resolveSwitchToTabIndex(
+                context.read<TabsBloc>().state.tabs,
+                index: index,
+                key: key,
+              ) ==
+              null) {
+        return false;
+      }
+
       // קישור פנימי לכרטיס כבר התקבל בחלון שבו נלחץ.
       final isLocalCard =
           fromSourceWindow &&
