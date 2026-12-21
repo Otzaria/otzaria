@@ -3252,7 +3252,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             sourceLine: text,
             notes: sourceNotes.notesAt(index),
           )
-        : text;
+        : loaded == null || !widget.isMainText
+        ? text
+        : withLinkAnchorMarkersForCopy(
+            text: text,
+            index: index,
+            state: loaded,
+            copyProfile: copyProfile,
+            styleIndexByCommentator: _anchorStyles(loaded),
+          );
 
     await copyParagraphToClipboard(
       processedText: copyProfile == null
