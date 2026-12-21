@@ -25,6 +25,8 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/text_book/utils/commentators_context_menu.dart'
+    show kParagraphCommentatorsMenuLabel;
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
@@ -1673,6 +1675,108 @@ void main() {
       expect(target.book.categoryId, 7);
       expect(target.index, 2);
       expect(linksPaneOpen, isFalse);
+    });
+  }
+
+  // #7926: בתפריט "מפרשים על פסקה זו" לכל מפרש יש הצצה בריחוף (#7203), אבל
+  // לרשומת "הערות" לא הייתה — אפשר היה רק לבחור אותה ולראות בסרגל הצד.
+  for (final pageShape in [false, true]) {
+    testWidgets('ריחוף על "הערות" בתפריט המפרשים מציג את הערות הפסקה: '
+        'צורת הדף=$pageShape', (tester) async {
+      addTearDown(LinkPreviewOverlay.dismiss);
+      const raw =
+          'שורה<sup class="footnote-marker">א</sup><i class="footnote">גוף ההערה הראשונה</i>'
+          ' המשך<sup class="footnote-marker">ב</sup><i class="footnote">גוף ההערה השנייה</i>';
+      final loaded = _loadedState().copyWith(
+        content: const [raw, 'שורה אחרת'],
+        availableCommentators: const [kNotesCommentatorTitle],
+        commentatorGroups: const [
+          CommentatorGroup(
+            title: 'שאר מפרשים',
+            commentators: [kNotesCommentatorTitle],
+          ),
+        ],
+        visibleIndices: const [0, 1],
+      );
+      final textBloc = _RecordingTextBookBloc(loaded);
+      final tab = TextBookTab(
+        book: loaded.book,
+        index: 0,
+        blocOverride: textBloc,
+      );
+      addTearDown(tab.dispose);
+      final notesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(notesBloc.close);
+      addTearDown(settingsBloc.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: notesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: pageShape
+                  ? SimpleTextViewer(
+                      content: loaded.content,
+                      fontSize: 18,
+                      openBookCallback: (_) {},
+                      isMainText: true,
+                    )
+                  : CombinedView(
+                      data: loaded.content,
+                      tab: tab,
+                      openBookCallback: (_) {},
+                      openLeftPaneTab: (_, {searchText}) {},
+                      textSize: 18,
+                      showCommentaryAsExpansionTiles: false,
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final region = find.byType(AppContextMenuRegion).first;
+      final context = tester.element(region);
+      final menu = tester
+          .widget<AppContextMenuRegion>(region)
+          .menuBuilder(context, tester.getCenter(region));
+      final commentators = menu
+          .singleWhere(
+            (entry) => entry.label == kParagraphCommentatorsMenuLabel,
+          )
+          .childrenBuilder!();
+      await tester.pumpAndSettle();
+      final notesEntry = commentators.singleWhere(
+        (entry) => entry.label == kNotesCommentatorTitle,
+      );
+      expect(notesEntry.hoverPreviewBuilder, isNotNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider<SettingsBloc>.value(
+            value: settingsBloc,
+            child: Scaffold(
+              body: Builder(builder: notesEntry.hoverPreviewBuilder!),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final shown = tester
+          .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
+          .map((widget) => widget.text)
+          .join('\n');
+      expect(shown, contains('גוף ההערה הראשונה'));
+      expect(shown, contains('גוף ההערה השנייה'));
+      expect(shown, isNot(contains('שורה אחרת')));
+      expect(find.text(kNotesCommentatorTitle), findsOneWidget);
     });
   }
 
