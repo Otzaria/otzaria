@@ -1710,6 +1710,13 @@ class _CombinedViewState extends State<CombinedView> {
                   endIndex: section?.end,
                 ),
               ),
+        previewNotes: paragraphNotes(
+          content: state.content,
+          paragraphIndex: paragraphIndex,
+          endIndex: section?.end,
+          bookNotes: state.bookNotes,
+        ),
+        notesProtection: state.protection,
         displayProfile: state.commentaryDisplayProfile,
         maxFontSize: widget.textSize,
         linksLoading: state.linksLoading || isLoading,

@@ -177,17 +177,31 @@ List<String> paragraphCommentators({
       onParagraph.add(getTitleFromPath(link.path2));
     }
   }
-  if (inline_notes
-      .notesForLines(
-        content,
-        indices,
-        dbNotes: bookNotes,
-      )
-      .isNotEmpty) {
+  if (paragraphNotes(
+    content: content,
+    paragraphIndex: paragraphIndex,
+    endIndex: endIndex,
+    bookNotes: bookNotes,
+  ).isNotEmpty) {
     onParagraph.add(kNotesCommentatorTitle);
   }
   return availableCommentators.where(onParagraph.contains).toList();
 }
+
+/// הערות הפסקה או הטווח (inline ומהמסד), בסדר של חלונית ההערות.
+List<String> paragraphNotes({
+  required List<String> content,
+  required int paragraphIndex,
+  int? endIndex,
+  BookNotes? bookNotes,
+}) => inline_notes.notesForLines(content, [
+  for (
+    var index = paragraphIndex;
+    index <= (endIndex ?? paragraphIndex);
+    index++
+  )
+    index,
+], dbNotes: bookNotes);
 
 /// קטעי ההצצה של כל מפרש בפסקה או בטווח, לפי שורת המקור ואז מיקום היעד.
 /// [linksByLine] (חלון הטעינה) מאוחד עם [queriedLinks] (שאילתת הפסקה); יעד

@@ -2888,6 +2888,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 endIndex: section?.end,
               ),
             ),
+      previewNotes: paragraphNotes(
+        content: widget.content,
+        paragraphIndex: index,
+        endIndex: section?.end,
+        bookNotes: widget.isMainText ? state.bookNotes : null,
+      ),
+      notesProtection: state.protection,
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
       linksLoading: state.linksLoading || isLoading,
