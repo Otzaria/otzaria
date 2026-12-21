@@ -226,7 +226,7 @@ dependency_overrides:
   pdfrx:
     git:
       url: https://github.com/Otzaria/pdfrx
-      ref: 5ac52cd83997dd8786abf1ad90ebb297a17de1b7
+      ref: b6f53307731e6d0701d014f0f1c810ae341b1036
       path: packages/pdfrx
   # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
   bidi: 3.0.0
