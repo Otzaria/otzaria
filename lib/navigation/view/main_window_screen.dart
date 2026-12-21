@@ -285,6 +285,24 @@ bool externalActionRaisesWindow(
   required bool canOpenWindows,
 }) => action is! OpenNewWindowAction || !canOpenWindows;
 
+/// הכרטיסיה שקישור `open/tab` מבקש. עם [key] — הכרטיסיה במיקום אם הכותרת
+/// שלה תואמת, ואחרת הראשונה שתואמת (הרשימה זזה מאז שנבנתה); אין — `null`.
+@visibleForTesting
+int? resolveSwitchToTabIndex(
+  List<OpenedTab> tabs, {
+  required int index,
+  String? key,
+}) {
+  bool matches(int i) =>
+      key == null || WindowsJumpListService.tabKey(tabs[i].title) == key;
+  if (index >= 0 && index < tabs.length && matches(index)) return index;
+  if (key == null) return null;
+  for (var i = 0; i < tabs.length; i++) {
+    if (matches(i)) return i;
+  }
+  return null;
+}
+
 /// האם למקד אוטומטית את שדה החיפוש בכניסה למסך הספרייה — במובייל המקלדת
 /// הייתה נפתחת בכל כניסה, כולל בחזרה מההגדרות, ומכסה חצי מסך.
 @visibleForTesting
@@ -1767,12 +1785,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
       case OpenToolsLauncherAction():
         ToolsLauncherController.instance.open();
         return true;
-      case SwitchToTabAction(:final index):
+      case SwitchToTabAction(:final index, :final key):
         final tabsBloc = context.read<TabsBloc>();
-        if (index < 0 || index >= tabsBloc.state.tabs.length) {
-          return false;
-        }
-        tabsBloc.add(SetCurrentTab(index));
+        final target = resolveSwitchToTabIndex(
+          tabsBloc.state.tabs,
+          index: index,
+          key: key,
+        );
+        if (target == null) return false;
+        tabsBloc.add(SetCurrentTab(target));
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.reading),
         );

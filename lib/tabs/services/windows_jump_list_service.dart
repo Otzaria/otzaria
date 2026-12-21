@@ -33,6 +33,18 @@ class WindowsJumpListService {
   final JumpListSender _send;
   final bool _isSupported;
 
+  /// מפתח קצר לכותרת כרטיסיה (FNV-1a), שמוצמד לקישור.
+  ///
+  /// המיקום לבדו מצביע על כרטיסיה אחרת אחרי סידור מחדש, או כשחלון אחר
+  /// קיבל את אותה משבצת; וגם פריט שהמשתמש הסיר מהרשימה מזוהה לפיו.
+  static String tabKey(String title) {
+    var hash = 0x811c9dc5;
+    for (final unit in title.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
   /// הכותרות לפי חלון, בסדר הרישום; הראשי תמיד ראשון.
   final Map<AppWindowId, List<String>> _windows = {};
   final Set<AppWindowId> _hidden = {};
@@ -51,8 +63,9 @@ class WindowsJumpListService {
   /// מסיר חלון שנסגר; הכרטיסיות שלו כבר אינן יעד.
   void removeWindow(AppWindowId window) {
     if (!_isSupported) return;
-    final removed = _windows.remove(window) != null;
-    if (_hidden.remove(window) || removed) _schedule();
+    // הראשי נשאר מוסתר גם כשהעץ שלו נבנה מחדש; רק הצגה מחזירה אותו.
+    final unhidden = window != AppWindowId.primary && _hidden.remove(window);
+    if (_windows.remove(window) != null || unhidden) _schedule();
   }
 
   /// חלון מוסתר (הראשי, כשנסגר בזמן שחלון אחר פתוח) אינו מוצג ברשימה:
@@ -68,7 +81,9 @@ class WindowsJumpListService {
   List<Map<String, Object>> buildCategories() {
     final windows = [
       for (final id in _orderedWindows())
-        if (!_hidden.contains(id) && _windows[id]!.isNotEmpty) id,
+        if (!_hidden.contains(id) &&
+            _windows[id]!.any((title) => title.trim().isNotEmpty))
+          id,
     ];
     return [
       for (final (position, id) in windows.indexed)
@@ -77,8 +92,10 @@ class WindowsJumpListService {
               ? singleWindowCategory
               : 'חלון ${position + 1}',
           'items': [
+            // פריט בלי כותרת אינו מוצג ב-Jump List.
             for (final (index, title) in _windows[id]!.indexed)
-              {'title': title, 'uri': tabUri(id, index)},
+              if (title.trim().isNotEmpty)
+                {'title': title, 'uri': tabUri(id, index, title)},
           ],
         },
     ];
@@ -86,11 +103,11 @@ class WindowsJumpListService {
 
   /// הקישור שפריט ברשימה מריץ.
   @visibleForTesting
-  static String tabUri(AppWindowId window, int index) => Uri(
+  static String tabUri(AppWindowId window, int index, String title) => Uri(
     scheme: 'otzaria',
     host: 'open',
     path: '/tab/$index',
-    queryParameters: {'window': window.value},
+    queryParameters: {'window': window.value, 'key': tabKey(title)},
   ).toString();
 
   Iterable<AppWindowId> _orderedWindows() sync* {

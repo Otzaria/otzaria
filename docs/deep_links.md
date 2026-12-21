@@ -67,7 +67,7 @@
 | `otzaria://open/tool/<tool-id>` | פותח כרטיסיית כלי בעיון לפי מזהה מלא — תומך גם בתוספים |
 | `otzaria://open/plugin/<plugin-id>` | פותח כרטיסיית תוסף בעיון לפי מזהה התוסף |
 | `otzaria://open/tab/<index>` | מעבר לטאב פתוח לפי מיקומו (0-based). אינו פותח טאב חדש; אם המיקום לא קיים — מתעלם. המיקום נפתר מול החלון הפעיל האחרון |
-| `otzaria://open/tab/<index>?window=<id>` | כמו הקודם, בחלון [`AppWindowId`](../lib/core/windowing/app_window_id.dart) הנתון; אם החלון כבר אינו פתוח — מתעלם. נבנה אוטומטית ב-Jump List של שורת המשימות (Windows), קטגוריה לכל חלון גלוי |
+| `otzaria://open/tab/<index>?window=<id>` | כמו הקודם, בחלון [`AppWindowId`](../lib/core/windowing/app_window_id.dart) הנתון; אם החלון כבר אינו פתוח — מתעלם. `&key=<hex>` (מפתח הכותרת) בוחר את הטאב התואם גם אם זז, ואם אין כזה — מתעלם. נבנה אוטומטית ב-Jump List של שורת המשימות (Windows), קטגוריה לכל חלון גלוי |
 | `otzaria://open/book/<id>` | פותח ספר טקסט רשמי לפי מזהה מסד הנתונים. |
 | `otzaria://open/book/<id>?source=user` | פותח ספר טקסט אישי לפי מזהה מסד הנתונים. |
 | `otzaria://open/book/<id>?source=db:<slug>` | פותח ספר ממסד ספרים מצורף (`<id>` = `book.id` באותו מסד, `<slug>` = מזהה המסד). ראו [personal_databases.md](personal_databases.md). |

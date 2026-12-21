@@ -122,7 +122,10 @@ class SwitchToTabAction extends ExternalUriAction {
 
   /// החלון שהטאב שייך לו; `null` — החלון הפעיל.
   final AppWindowId? window;
-  const SwitchToTabAction(this.index, {this.window});
+
+  /// מפתח הכותרת (`WindowsJumpListService.tabKey`); `null` — לפי מיקום בלבד.
+  final String? key;
+  const SwitchToTabAction(this.index, {this.window, this.key});
 }
 
 /// פתיחת דיאלוג ההיסטוריה.
@@ -281,6 +284,7 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/plugin/<plugin-id>`    – פתיחת תוסף ישירות לפי מזהה (גם לא-מוצמד)
 /// * `otzaria://open/tab/<index>`           – מעבר לטאב פתוח לפי מיקומו (0-based; Jump List)
 ///   - `?window=<id>` החלון שהטאב שייך לו (ברירת מחדל: החלון הפעיל)
+///   - `?key=<hex>`   מפתח הכותרת; טאב שאינו תואם לא ייבחר
 /// * `otzaria://open/book/<id>`             – פתיחת ספר טקסט בעיון לפי מזהה DB
 ///   - `?index=<n>` קפיצה לסעיף התחלתי (n >= 0)
 ///   - `?q=<text>`  מחרוזת חיפוש להדגשה
@@ -806,9 +810,11 @@ class ExternalUriRouter {
         return null;
       }
       final window = queryParameters['window']?.trim();
+      final key = queryParameters['key']?.trim();
       return SwitchToTabAction(
         index,
         window: window == null || window.isEmpty ? null : AppWindowId(window),
+        key: key == null || key.isEmpty ? null : key,
       );
     }
 

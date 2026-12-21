@@ -142,6 +142,38 @@ void main() {
     expect(sent, hasLength(2));
   });
 
+  test('the link carries the title key', () {
+    service.updateWindow(AppWindowId.primary, [_Tab('א'), _Tab('ב')]);
+
+    final items = service.buildCategories().single['items'] as List;
+    final uri = Uri.parse((items[1] as Map)['uri'] as String);
+    final action = ExternalUriRouter.parseUri(uri) as SwitchToTabAction;
+    expect(action.key, WindowsJumpListService.tabKey('ב'));
+    expect(action.key, isNot(WindowsJumpListService.tabKey('א')));
+  });
+
+  test('untitled tabs are skipped but keep their position', () {
+    service.updateWindow(AppWindowId.primary, [_Tab(' '), _Tab('ב')]);
+    service.updateWindow(_view, [_Tab('')]);
+
+    final categories = service.buildCategories();
+    final items = categories.single['items'] as List;
+    expect(items, hasLength(1));
+    final uri = Uri.parse((items.single as Map)['uri'] as String);
+    expect((ExternalUriRouter.parseUri(uri) as SwitchToTabAction).index, 1);
+  });
+
+  test('a rebuilt hidden main stays hidden', () {
+    service
+      ..updateWindow(AppWindowId.primary, [_Tab('א')])
+      ..updateWindow(_view, [_Tab('ב')])
+      ..setWindowShown(AppWindowId.primary, shown: false)
+      ..removeWindow(AppWindowId.primary)
+      ..updateWindow(AppWindowId.primary, [_Tab('א')]);
+
+    expect(titlesOf(service.buildCategories().single), ['ב']);
+  });
+
   test('does nothing off Windows', () async {
     service = WindowsJumpListService(
       isSupported: false,
