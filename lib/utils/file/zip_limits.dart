@@ -152,9 +152,5 @@ class _LimitedArchiveOutput extends OutputStream {
   }
 
   @override
-  void writeStream(InputStream stream) {
-    while (!stream.isEOS) {
-      writeByte(stream.readByte());
-    }
-  }
+  void writeStream(InputStream stream) => writeBytes(stream.toUint8List());
 }
