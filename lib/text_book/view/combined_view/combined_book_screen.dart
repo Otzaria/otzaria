@@ -3202,6 +3202,14 @@ class _CombinedViewState extends State<CombinedView> {
         segment != null &&
         !segment.isHeader &&
         segment.sourceLineIndices.length > 1;
+    final hiddenLines = state.editionHiddenLines;
+    // מהדורה חלקית: קטע שאין בו שום שורה של המהדורה לא מוצג (#7861).
+    if (hiddenLines.isNotEmpty &&
+        (segment?.sourceLineIndices ?? [primaryLineIndex]).every(
+          hiddenLines.contains,
+        )) {
+      return const SizedBox.shrink();
+    }
     if (isMultiLine && !segment.isLoaded) {
       return UnloadedParagraphPlaceholder(
         lineCount: segment.sourceLineIndices.length,
