@@ -36,6 +36,7 @@ import 'package:otzaria/search/active_lexical_searches.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/search_defaults.dart';
+import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/view/full_text_settings_widgets.dart';
@@ -2407,7 +2408,7 @@ Future<void> main() async {
     late _PopCounter popCounter;
 
     /// דף "בית" ומעליו דיאלוג "עריכת חיפוש" במצב מתקדם, כמו במסך התוצאות.
-    Future<void> openEditDialog(WidgetTester tester) async {
+    Future<void> openEditDialog(WidgetTester tester, {int? distance}) async {
       final historyBloc = MockHistoryBloc();
       final indexingBloc = MockIndexingBloc();
       final navigationBloc = MockNavigationBloc();
@@ -2434,6 +2435,9 @@ Future<void> main() async {
       );
       editedTab = SearchingTab('חיפוש', 'חכמה');
       editedTab.searchBloc.add(SetSearchMode(SearchMode.advanced));
+      if (distance != null) {
+        editedTab.searchBloc.add(UpdateDistanceWithoutSearch(distance));
+      }
       popCounter = _PopCounter();
       addTearDown(() async {
         await tester.binding.setSurfaceSize(null);
@@ -2550,6 +2554,50 @@ Future<void> main() async {
       },
       skip: !engineReady,
     );
+
+    // issue #7966: "חיפוש" בסרגל הצד פותח דיאלוג חדש לפי ההקלדה האחרונה
+    // וזיכרון הסשן. חיפוש ערוך שהוגש הוא החיפוש האחרון — עם המרווח שלו.
+    testWidgets('הגשת עריכה הופכת אותה לחיפוש האחרון (issue #7966)', (
+      WidgetTester tester,
+    ) async {
+      await SearchDialogQuery.saveLastTyping('דרך ארץ קדמה לתורה');
+      await openEditDialog(tester, distance: 6);
+      await tester.enterText(queryField, 'דרך ארץ קדמה');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('חפש'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SearchDialog), findsNothing);
+      expect(SearchDialogQuery.loadLastTyping(), 'דרך ארץ קדמה');
+      expect(SearchDefaults.initialModeForNewSearch(), SearchMode.advanced);
+      expect(
+        SearchDefaults.initialDistanceForNewSearch(SearchMode.advanced),
+        6,
+      );
+    }, skip: !engineReady);
+
+    testWidgets('עריכה שנסגרה בלי חיפוש אינה דורסת את החיפוש האחרון', (
+      WidgetTester tester,
+    ) async {
+      await SearchDialogQuery.saveLastTyping('דרך ארץ קדמה לתורה');
+      final distanceBefore = SearchDefaults.initialDistanceForNewSearch(
+        SearchMode.advanced,
+      );
+      await openEditDialog(tester, distance: distanceBefore + 3);
+      await tester.enterText(queryField, 'קדמה לתורה');
+      await tester.pumpAndSettle();
+
+      Navigator.of(tester.element(find.byType(SearchDialog))).pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SearchDialog), findsNothing);
+      expect(SearchDialogQuery.loadLastTyping(), 'דרך ארץ קדמה לתורה');
+      expect(
+        SearchDefaults.initialDistanceForNewSearch(SearchMode.advanced),
+        distanceBefore,
+      );
+    }, skip: !engineReady);
 
     testWidgets('Enter בשדה מחיל את השאילתה על כותרת הטאב הנערך', (
       WidgetTester tester,
