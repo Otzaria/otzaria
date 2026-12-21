@@ -19,24 +19,28 @@ ActionButtonData buildParallelEditionsAction({
   required String companionMenuSuffix,
   required void Function(ParallelEdition edition) onOpen,
 }) {
+  // סמל המהדורה זהה בכפתור ובתפריט: לקורא — של המובנית, לשאר — ספר (#7925).
+  IconData iconOf(ParallelEdition edition) =>
+      edition.isCompanion ? companionIcon : OtzariaIcons.book_24_regular;
   final primary = editions.first;
+  final icon = iconOf(primary);
   final tooltip = primary.isCompanion ? companionTooltip : 'פתח מהדורה מקבילה';
   if (editions.length == 1) {
     return ActionButtonData(
       widget: BarButton.icon(
         tooltip: tooltip,
-        icon: companionIcon,
+        icon: icon,
         compact: compact,
         onPressed: () => onOpen(primary),
       ),
-      icon: companionIcon,
+      icon: icon,
       tooltip: tooltip,
       actionId: ToolbarActionId.parallelEdition,
       onPressed: () => onOpen(primary),
     );
   }
   return ActionButtonData.split(
-    icon: companionIcon,
+    icon: icon,
     tooltip: tooltip,
     compact: compact,
     actionId: ToolbarActionId.parallelEdition,
@@ -45,9 +49,7 @@ ActionButtonData buildParallelEditionsAction({
       for (final edition in editions)
         ActionButtonData(
           widget: const SizedBox.shrink(),
-          icon: edition.isCompanion
-              ? companionIcon
-              : OtzariaIcons.book_24_regular,
+          icon: iconOf(edition),
           tooltip: edition.isCompanion
               ? '${edition.book.title} — $companionMenuSuffix'
               : edition.label ?? edition.book.title,
