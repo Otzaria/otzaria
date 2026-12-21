@@ -171,6 +171,7 @@ class HtmlLinkHandler {
     String url,
     Function(TextBookTab) openBookCallback,
   ) async {
+    Uri? externalUri;
     try {
       // בדיקה אם זה קישור מבוסס תווים (inline-link)
       if (url.startsWith('otzaria://inline-link')) {
@@ -215,14 +216,17 @@ class HtmlLinkHandler {
             false;
       }
 
-      final externalUri = externalUriFor(url);
-      if (externalUri != null) {
-        final launched = await launchExternalUrl(
-          externalUri,
+      final uri = externalUri = externalUriFor(url);
+      if (uri != null) {
+        final launched = await withExternalUrlLauncher(
+          (launch) => launch(uri),
           mode: LaunchMode.externalApplication,
           context: context,
         );
-        if (!launched) throw Exception('מערכת ההפעלה לא פתחה את הקישור');
+        if (launched == false) {
+          throw Exception('מערכת ההפעלה לא פתחה את הקישור');
+        }
+        // ביטול האימות מטופל כאן, כדי שהרינדור לא ינסה לפתוח שוב.
         return true;
       }
 
@@ -237,7 +241,7 @@ class HtmlLinkHandler {
         UiSnack.show(CommonMessages.linkOpenError(e));
       }
 
-      return false;
+      return externalUri != null;
     }
   }
 

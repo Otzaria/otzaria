@@ -111,12 +111,13 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
 
   Future<void> _handleTap(String url) async {
     if (!mounted) return;
+    final context = this.context;
     final onTapUrl = widget.onTapUrl;
     if (onTapUrl != null && await onTapUrl(url)) return;
     try {
       final uri = Uri.parse(url);
-      if (!await canLaunchUrl(uri)) return;
-      await launchExternalUrl(uri);
+      if (!await canLaunchUrl(uri) || !context.mounted) return;
+      await launchExternalUrl(uri, context: context);
     } catch (error) {
       debugPrint('Could not launch "$url": $error');
     }
