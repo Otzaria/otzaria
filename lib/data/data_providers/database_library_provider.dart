@@ -2336,6 +2336,130 @@ Future<List<Map<String, dynamic>>> _runBookVersionsInIsolate({
   );
 }
 
+/// שורות שמוסתרות בתצוגת מהדורה (#7861): כותרת של קטע שאין בו שום שורה של
+/// המהדורה, וכל שורות הקטע עד הכותרת הבאה באותה רמה או גבוהה ממנה. מהדורה
+/// חלקית נטענת על שלד השורות של הספר, ובלי זה כותרות של קטעים שאינם בה מוצגות
+/// מעל שורות ריקות. המספור לא משתנה: השורות רק לא מוצגות. שורות 0–1 (שם הספר
+/// והמחבר) תמיד מוצגות, וחורים בתוך קטע שיש בו נוסח נשארים כמו שהם.
+Set<int> _loadEditionHiddenLinesInIsolate({
+  required ReadOnlyDbTarget target,
+  required String title,
+  required int categoryId,
+  required String versionTitle,
+}) {
+  sqlite3.Database? db;
+  try {
+    db = openReadOnlyTarget(target);
+    final capabilities = DbCapabilities.probe(db);
+    if (!capabilities.hasLines ||
+        !capabilities.hasBookVersions ||
+        !capabilities.hasColumn('line', 'heRef')) {
+      return const {};
+    }
+    final bookId = _selectBookId(
+      db,
+      capabilities,
+      title,
+      categoryId: categoryId,
+    );
+    if (bookId == null) return const {};
+    final versionId = firstIntValue(
+      db.select(
+        'SELECT id FROM book_version WHERE bookId = ? AND versionTitle = ? LIMIT 1',
+        [bookId, versionTitle],
+      ),
+    );
+    if (versionId == null) return const {};
+    final split = capabilities.hasSplitLineContent;
+    final rows = db.select(
+      '''
+      SELECT l.lineIndex AS lineIndex,
+             CASE WHEN l.heRef IS NULL
+                  THEN ${split ? 'lc.content' : 'l.content'} END AS structure,
+             vl.lineId IS NOT NULL AS hasText
+      FROM line l
+      ${split ? 'LEFT JOIN line_content lc ON lc.id = l.id' : ''}
+      LEFT JOIN version_line vl ON vl.versionId = ? AND vl.lineId = l.id
+      WHERE l.bookId = ?
+      ORDER BY l.lineIndex
+    ''',
+      [versionId, bookId],
+    );
+    final codec = LineContentCodec.of(db);
+    return editionHiddenLines([
+      for (final row in rows)
+        (
+          line: row['lineIndex'] as int,
+          headingLevel: _headingLevelOf(codec.text(row['structure'])),
+          hasText: (row['hasText'] as int) != 0,
+        ),
+    ]);
+  } finally {
+    db?.close();
+  }
+}
+
+final RegExp _headingLevelPattern = RegExp(
+  r'^\s*<h([1-6])',
+  caseSensitive: false,
+);
+
+int? _headingLevelOf(String? structure) {
+  if (structure == null) return null;
+  final match = _headingLevelPattern.firstMatch(structure);
+  return match == null ? null : int.parse(match.group(1)!);
+}
+
+/// ראו [_loadEditionHiddenLinesInIsolate]. [lines] לפי הסדר; [headingLevel] של
+/// שורת כותרת (h1–h6), אחרת null. מהדורה בלי שום נוסח לא מסתירה דבר.
+@visibleForTesting
+Set<int> editionHiddenLines(
+  List<({int line, int? headingLevel, bool hasText})> lines,
+) {
+  if (!lines.any((line) => line.hasText)) return const {};
+  final hidden = <int>{};
+  final open = <({int line, int level})>[];
+  final withText = <int>{};
+  void closeFrom(int level, int end) {
+    while (open.isNotEmpty && open.last.level >= level) {
+      final section = open.removeLast();
+      if (!withText.contains(section.line)) {
+        for (var line = section.line; line < end; line++) {
+          hidden.add(line);
+        }
+      }
+    }
+  }
+
+  for (final line in lines) {
+    final level = line.headingLevel;
+    if (level != null) {
+      closeFrom(level, line.line);
+      open.add((line: line.line, level: level));
+    } else if (line.hasText) {
+      withText.addAll(open.map((section) => section.line));
+    }
+  }
+  closeFrom(0, lines.last.line + 1);
+  return hidden..removeWhere((line) => line < 2);
+}
+
+Future<Set<int>> _runEditionHiddenLinesInIsolate({
+  required ReadOnlyDbTarget target,
+  required String title,
+  required int categoryId,
+  required String versionTitle,
+}) {
+  return Isolate.run(
+    () => _loadEditionHiddenLinesInIsolate(
+      target: target,
+      title: title,
+      categoryId: categoryId,
+      versionTitle: versionTitle,
+    ),
+  );
+}
+
 /// (title, categoryId) של ספרים שיש להם מהדורה לבחירה: 2+ גרסאות, או גרסה
 /// יחידה עם טקסט שמור. גרסה יחידה מטא-דאטה בלבד = הנוסח המוצג עצמו, ואינה
 /// נכללת. נטען פעם אחת ומשמש לקביעת הצגת תפריט 'גרסאות'.
@@ -3070,6 +3194,21 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       target: (path: dbPath, untrusted: untrusted, immutable: false),
       title: title,
       categoryId: categoryId,
+    );
+  }
+
+  @visibleForTesting
+  static Set<int> loadEditionHiddenLinesForTesting({
+    required String dbPath,
+    required String title,
+    required int categoryId,
+    required String versionTitle,
+  }) {
+    return _loadEditionHiddenLinesInIsolate(
+      target: (path: dbPath, untrusted: false, immutable: false),
+      title: title,
+      categoryId: categoryId,
+      versionTitle: versionTitle,
     );
   }
 
@@ -5600,6 +5739,27 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       );
       return rows.map(BookVersionInfo.fromDbRow).toList();
     });
+  }
+
+  /// השורות שמוסתרות כשהספר מוצג במהדורה [versionTitle] (#7861); ראו
+  /// [_loadEditionHiddenLinesInIsolate].
+  Future<Set<int>> getEditionHiddenLines(
+    String title,
+    int categoryId,
+    String versionTitle, {
+    BookSource source = BookSource.official,
+  }) async {
+    return _readTarget(
+      source,
+      const <int>{},
+      'getEditionHiddenLines "$title"',
+      (target) => _runEditionHiddenLinesInIsolate(
+        target: target,
+        title: title,
+        categoryId: categoryId,
+        versionTitle: versionTitle,
+      ),
+    );
   }
 
   /// האם להציג לספר תפריט 'גרסאות' — כלומר יש מהדורה לבחירה (2+ גרסאות, או
