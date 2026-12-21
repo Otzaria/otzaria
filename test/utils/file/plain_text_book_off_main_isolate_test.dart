@@ -142,6 +142,62 @@ void main() {
     expect(identical(later, texts.first), isFalse, reason: 'אין מטמון קבוע');
   });
 
+  // מפרשים רבים בקבצים שונים פוענחו יחד וניפחו את הזיכרון (#7971).
+  test('קריאות txt של קבצים שונים מוגבלות במספר הפענוחים המקבילים', () async {
+    final files = [
+      for (var i = 0; i < 8; i++)
+        File(p.join(tempDir.path, 'מפרש-$i.txt'))
+          ..writeAsBytesSync(legacyHebrewBytes((1 << 20) + i)),
+    ];
+    debugPlainTextDecodesPeak = 0;
+
+    final texts = await Future.wait([
+      for (final file in files) readFileBackedBookText(file, 'txt', 'מפרש'),
+    ]);
+
+    for (var i = 0; i < files.length; i++) {
+      expect(texts[i], decodeTextBytesSmart(files[i].readAsBytesSync()));
+    }
+    expect(debugPlainTextDecodesPeak, kMaxConcurrentPlainTextDecodes);
+  });
+
+  test('ספר שנפתח קודם לקריאות רקע של קישורים שממתינות', () async {
+    final background = [
+      for (var i = 0; i < 8; i++)
+        File(p.join(tempDir.path, 'רקע-$i.txt'))
+          ..writeAsBytesSync(legacyHebrewBytes((2 << 20) + i)),
+    ];
+    final opened = File(p.join(tempDir.path, 'נפתח.txt'))
+      ..writeAsBytesSync(legacyHebrewBytes(2 << 20));
+    final order = <String>[];
+
+    final reads = [
+      for (final file in background)
+        readFileBackedBookText(
+          file,
+          'txt',
+          'מפרש',
+          background: true,
+        ).then((_) => order.add(p.basename(file.path))),
+    ];
+    final clock = Stopwatch()..start();
+    while (debugBackgroundPlainTextDecodesWaiting < 4 &&
+        clock.elapsed < const Duration(seconds: 10)) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    final waiting = debugBackgroundPlainTextDecodesWaiting;
+    expect(waiting, greaterThanOrEqualTo(4));
+    await readFileBackedBookText(opened, 'txt', 'ספר');
+    order.add('נפתח');
+    await Future.wait(reads);
+
+    // לפני הספר הסתיימו לכל היותר הקריאות שכבר רצו כשהוא נכנס לתור.
+    expect(
+      order.indexOf('נפתח'),
+      lessThanOrEqualTo(background.length - waiting),
+    );
+  });
+
   for (final sameSize in [false, true]) {
     test(
       'קריאה אחרי שמירה אינה מצטרפת לקריאה הישנה (אותו גודל: $sameSize)',
@@ -187,9 +243,8 @@ void main() {
     await newSource.writeAsString('new content');
     final oldFile = File(await oldSource.resolveSymbolicLinks());
     final newFile = File(await newSource.resolveSymbolicLinks());
-    final link = await Link(
-      p.join(tempDir.path, 'קישור.txt'),
-    ).create(oldFile.path);
+    final link = await Link(p.join(tempDir.path, 'קישור.txt'))
+        .create(oldFile.path);
     final linkedFile = File(link.path);
     final paused = _PausedFirstReadFile(oldFile);
 
