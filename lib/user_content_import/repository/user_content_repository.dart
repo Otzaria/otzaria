@@ -423,6 +423,37 @@ class UserContentRepository {
     );
   }
 
+  /// ספר ששמור כעותק עצמאי (השורות במסד, בלי נתיב) שנוצר מהקובץ [title]
+  /// בגודל ובזמן השינוי האלה — הקובץ שלידו יושב קובץ כותרות של ספר בודד.
+  Future<({int id, String? fileType, int lastModified})?> storedBookOfFile({
+    required String title,
+    required int fileSize,
+    required int lastModified,
+  }) async {
+    final db = await _db.database;
+    final rows = db.select(
+      "SELECT id, fileType, lastModified FROM book WHERE title = ? "
+      "AND (filePath IS NULL OR trim(filePath) = '') "
+      'AND fileSize = ? AND lastModified = ? LIMIT 1',
+      [title, fileSize, lastModified],
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return (
+      id: row['id'] as int,
+      fileType: row['fileType'] as String?,
+      lastModified: row['lastModified'] as int? ?? 0,
+    );
+  }
+
+  /// שורות ספר ששמור כעותק עצמאי, כפי שהקורא מציג אותן (השורות מאוחות
+  /// ב-`\n` ומפוצלות שוב). null = אין לספר שורות במסד.
+  Future<List<String>?> storedBookLines(int bookId) async {
+    final rows = await _db.lineDao.selectContentByBookId(bookId);
+    if (rows.isEmpty) return null;
+    return rows.join('\n').split('\n');
+  }
+
   /// ספר אישי לפי נתיב הקובץ שלו.
   Future<({int id, String? fileType, int lastModified})?> bookByFilePath(
     String filePath,

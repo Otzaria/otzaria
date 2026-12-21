@@ -261,7 +261,9 @@ class UserSidecarSync {
     await repo.forgetSidecar(file.path);
     for (final entry in rowsByBook.entries) {
       final book = booksByKey[entry.key]!;
-      final lines = await readBookLines(
+      final lines = await readUserBookLines(
+        repo,
+        bookId: book.id,
         filePath: book.filePath,
         fileType: book.fileType,
         title: book.title,
@@ -340,6 +342,35 @@ class UserSidecarSync {
     }
   }
 
+  /// שורות ספר אישי לבניית הכותרות: מהקובץ, או מהמסד כשהספר שמור כעותק
+  /// עצמאי ואין לו קובץ ([filePath] null, issue #7924).
+  static Future<List<String>?> readUserBookLines(
+    UserContentRepository repo, {
+    required int bookId,
+    required String? filePath,
+    required String? fileType,
+    required String title,
+    required List<String> errors,
+    required String errorPrefix,
+  }) async {
+    if (filePath != null) {
+      return readBookLines(
+        filePath: filePath,
+        fileType: fileType,
+        title: title,
+        errors: errors,
+        errorPrefix: errorPrefix,
+      );
+    }
+    final lines = await repo.storedBookLines(bookId);
+    if (lines == null) {
+      errors.add(
+        SettingsMessages.customFolderBookReadFailed(errorPrefix, title),
+      );
+    }
+    return lines;
+  }
+
   /// שורות הספר באותה המרה שבה הסורק מפרסר את תוכן העניינים — כך מספרי
   /// השורות תואמים לניווט. סינכרוני ובלי מטמון, כי רץ גם ב-isolate הסנכרון.
   static Future<List<String>?> readBookLines({
@@ -386,7 +417,9 @@ class UserSidecarSync {
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
       if (p.basenameWithoutExtension(entity.path) != base) continue;
-      final book = await _bookAt(repo, entity.path);
+      final book =
+          await _bookAt(repo, entity.path) ??
+          await _storedBookOf(repo, entity, base);
       if (book != null) return book;
     }
     return null;
@@ -407,17 +440,40 @@ class UserSidecarSync {
     );
   }
 
+  /// ספר ששמור כעותק עצמאי מהקובץ [file]: אין לו נתיב במסד, ולכן הוא מזוהה
+  /// לפי השם, הגודל וזמן השינוי שנשמרו בייבוא.
+  static Future<_UserBookFile?> _storedBookOf(
+    UserContentRepository repo,
+    File file,
+    String title,
+  ) async {
+    final stat = await file.stat();
+    final row = await repo.storedBookOfFile(
+      title: title,
+      fileSize: stat.size,
+      lastModified: stat.modified.millisecondsSinceEpoch,
+    );
+    if (row == null) return null;
+    return _UserBookFile(
+      id: row.id,
+      title: title,
+      filePath: null,
+      fileType: row.fileType,
+      lastModified: row.lastModified,
+    );
+  }
+
   static Future<_UserBookFile?> _bookByTitle(
     UserContentRepository repo,
     String title,
     int? categoryId,
   ) async {
     final row = await repo.bookFileByTitle(title, categoryId: categoryId);
-    if (row == null || row.filePath == null) return null;
+    if (row == null) return null;
     return _UserBookFile(
       id: row.id,
       title: title,
-      filePath: row.filePath!,
+      filePath: row.filePath,
       fileType: row.fileType,
       lastModified: row.lastModified,
     );
@@ -493,7 +549,9 @@ enum _SidecarKind { bookHeadings, folderHeadings, versions, links }
 class _UserBookFile {
   final int id;
   final String title;
-  final String filePath;
+
+  /// null = ספר ששמור כעותק עצמאי במסד, בלי קובץ.
+  final String? filePath;
   final String? fileType;
   final int lastModified;
 
