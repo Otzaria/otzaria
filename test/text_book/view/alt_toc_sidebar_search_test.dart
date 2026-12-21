@@ -148,6 +148,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('רמז החיפוש בלשונית "כותרות" זהה ללשונית "ניווט" (#7994)', (
+    tester,
+  ) async {
+    // לשונית "ניווט" מציגה "איתור כותרת" בלי שלוש נקודות מאז #5165.
+    await pumpSidebar(tester);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration?.hintText, 'איתור כותרת');
+  });
+
   testWidgets('החיצים ואנטר עוברים על התוצאות משני המבנים', (tester) async {
     final lines = await pumpSidebar(tester);
     await search(tester, 'בראשית');
