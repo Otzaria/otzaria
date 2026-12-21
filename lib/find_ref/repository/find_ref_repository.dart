@@ -3863,7 +3863,20 @@ class FindRefRepository {
       start--;
     }
     if (start == 0) return const [];
-    return termTokens.sublist(start);
+    final section = termTokens.sublist(start);
+    // "תוספות בק" של "תוספות על בבא קמא": "בק" הוא ראשי התיבות של המשך השם, לא
+    // חלק בתוכו. בחיפוש ה-TOC הוא נקרא הפוך כדף קב (#7973).
+    final at = hit.titleTokens.indexOf(termTokens[start - 1]);
+    final rest = at < 0
+        ? const <String>[]
+        : hit.titleTokens.skip(at + 1).skipWhile((word) => word == 'על');
+    if (section.length == 1 &&
+        rest.length >= 2 &&
+        section.single.replaceAll(RegExp('["\'״׳]'), '') ==
+            rest.map((word) => word[0]).join()) {
+      return const [];
+    }
+    return section;
   }
 
   /// "חומ" ← "חושן משפט": צורת החלק המלאה, כפי שהיא ב-heRef, מתוך כינוי אחר
