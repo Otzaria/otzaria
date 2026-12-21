@@ -22,6 +22,7 @@
 #include "snap_layouts.h"
 #include "splash_window.h"
 #include "tab_drag_ole.h"
+#include "taskbar_concealer.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
 #include "utils.h"
@@ -1144,6 +1145,7 @@ bool FlutterWindow::OnCreate() {
   InstallPhantomMouseButtonFilter(
       flutter_controller_->view()->GetNativeWindow());
   InstallShiftKeyNormalizer(flutter_controller_->view()->GetNativeWindow());
+  if (!headless_) taskbar_concealer::Start();
 
   // NOTE: the main window is intentionally NOT shown here. It stays hidden
   // until Dart reveals it (window_manager.show in presentMainWindow) once the
@@ -1181,6 +1183,7 @@ void FlutterWindow::OnDestroy() {
     }
   }
 
+  taskbar_concealer::Stop();
   snap_layouts_channel_.reset();
   splash_channel_.reset();
   multiwindow_channel_.reset();
@@ -1235,6 +1238,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (IsAltEnterMenuCommand(message, wparam, lparam)) return 0;
+  if (taskbar_concealer::IsTaskbarCreatedMessage(message)) {
+    taskbar_concealer::Refresh();
+  }
   // נשלחת רק לחלון הראשי: ל-Dart שלו יש את ה-Navigator להצעת הדיווח.
   if (message == hang_monitor::kMsgAppHangRecovered) {
     if (process_control_channel_) {
