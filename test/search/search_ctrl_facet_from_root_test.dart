@@ -46,4 +46,33 @@ Future<void> main() async {
     },
     skip: engineReady ? null : searchEngineSkipReason,
   );
+
+  test(
+    'AddFacet של תת-קטגוריה מחליף את ההורה שנבחר',
+    () async {
+      const torah = '$tanakh/תורה';
+      final engine = RecordingSearchEngine();
+      final bloc = SearchBloc(
+        initialConfiguration: const SearchConfiguration(
+          currentFacets: [tanakh],
+        ),
+        repository: SearchRepository(engineProvider: () async => engine),
+      );
+      final searched = bloc.completions.first;
+      bloc.add(UpdateSearchQuery('בראשית ברא'));
+      await searched;
+
+      final rerun = bloc.completions.firstWhere(
+        (completion) => completion.facets.contains(torah),
+      );
+      bloc.add(AddFacet(torah));
+      await rerun;
+      final facets = bloc.state.currentFacets;
+      await bloc.close();
+
+      expect(facets, [torah]);
+      expect(engine.lastRequest!.facets, [torah]);
+    },
+    skip: engineReady ? null : searchEngineSkipReason,
+  );
 }
