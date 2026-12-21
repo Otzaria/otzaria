@@ -14,8 +14,7 @@ Future<bool> launchExternalUrl(
   LaunchMode mode = LaunchMode.platformDefault,
   BuildContext? context,
 }) async {
-  final guardContext =
-      context ?? AppWindowKeys.current.navigator.currentContext;
+  final guardContext = context ?? _activeWindowContext();
   if (guardContext != null && guardContext.mounted) {
     try {
       if (!await verifySaferModePassword(guardContext)) return false;
@@ -24,4 +23,13 @@ Future<bool> launchExternalUrl(
     }
   }
   return launchUrl(uri, mode: mode);
+}
+
+/// ה-Navigator של החלון הפעיל; null כשאין עדיין binding (למשל בבדיקות Dart).
+BuildContext? _activeWindowContext() {
+  try {
+    return AppWindowKeys.current.navigator.currentContext;
+  } on FlutterError {
+    return null;
+  }
 }
