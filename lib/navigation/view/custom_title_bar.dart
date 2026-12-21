@@ -34,6 +34,7 @@ import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
+import 'package:otzaria/widgets/misc/rtl_icon.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -561,7 +562,12 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                 child: AppIconButton(
                   size: AppIconButtonSize.small,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.line_horizontal_3_24_regular),
+                  // לוח בצד הסרגל: חץ פנימה כשהוא מוצג, החוצה כשהוא מוסתר.
+                  icon: RtlIcon(
+                    widget.isNavRailHidden
+                        ? FluentIcons.panel_left_expand_20_regular
+                        : FluentIcons.panel_left_contract_20_regular,
+                  ),
                   tooltip: context.settingsText(
                     widget.isNavRailHidden
                         ? 'הצג את סרגל הניווט'

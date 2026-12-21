@@ -39,6 +39,10 @@ class RtlIcon extends StatelessWidget {
     FluentIcons.panel_right_24_regular: FluentIcons.panel_left_24_regular,
     FluentIcons.panel_left_24_filled: FluentIcons.panel_right_24_filled,
     FluentIcons.panel_right_24_filled: FluentIcons.panel_left_24_filled,
+    FluentIcons.panel_left_contract_20_regular:
+        FluentIcons.panel_right_contract_20_regular,
+    FluentIcons.panel_left_expand_20_regular:
+        FluentIcons.panel_right_expand_20_regular,
   };
 
   // אייקונים ללא גרסת RTL בספריה — מותר להפוך גאומטרית.
