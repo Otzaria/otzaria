@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:ui' show Offset;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -14,6 +15,11 @@ class PdfFontFallback {
   PdfFontFallback._();
 
   static const String bundledFallbackAsset = 'fonts/Tinos-Regular.ttf';
+
+  /// סריקת רענון באמצע קריאה מוגבלת בזמן: העמוד המוצג נשאר שבור עד הפרסום.
+  /// גופן בעמוד שלא נסרק יגרום לרענון נוסף בהמשך.
+  @visibleForTesting
+  static Duration reloadScanBudget = const Duration(milliseconds: 1200);
 
   static final PdfFontManager _manager = PdfFontManager.platform(
     resolvers: [
@@ -41,6 +47,7 @@ class PdfFontFallback {
     Future<void> Function(PdfDocument document)? prepare,
     void Function()? onProgress,
     bool scanAllFirst = false,
+    Duration? scanBudget,
     bool Function()? isStale,
   }) async {
     final attempted = <_FontQueryKey>{};
@@ -54,6 +61,7 @@ class PdfFontFallback {
         prepare,
         onProgress,
         scanAll: scanAll,
+        scanBudget: scanBudget,
         isStale: isStale,
       );
       scanAll = false;
@@ -130,9 +138,10 @@ class PdfFontFallback {
         open,
         prepare: (document) => prepareOpeningPages(document, openingPages()),
         onProgress: onPreparationProgress,
-        // המסמך הקודם עדיין מוצג, לכן סורקים את כל העמודים ורושמים את כל
-        // הגופנים החסרים בסבב אחד, במקום רענון גלוי לכל גופן.
+        // המסמך הקודם עדיין מוצג, לכן סורקים עמודים נוספים (בתקציב זמן) ורושמים
+        // את כל הגופנים שנמצאו בסבב אחד, במקום רענון לכל גופן.
         scanAllFirst: previous != null,
+        scanBudget: previous == null ? null : reloadScanBudget,
         isStale: previous == null
             ? null
             : () => !identical(listenable.document, previous),
@@ -218,6 +227,7 @@ class PdfFontFallback {
     Future<void> Function(PdfDocument document)? prepare,
     void Function()? onProgress, {
     bool scanAll = false,
+    Duration? scanBudget,
     bool Function()? isStale,
   }) async {
     final subscription = document.events.listen((event) {
@@ -240,10 +250,12 @@ class PdfFontFallback {
       await Future<void>.delayed(Duration.zero);
       if ((scanAll || missing.isNotEmpty) &&
           document.pages.any((page) => !page.isLoaded)) {
+        final elapsed = Stopwatch()..start();
         await document.loadPagesProgressively(
           onPageLoadProgress: (_, _, _) {
             onProgress?.call();
-            return !(isStale?.call() ?? false);
+            if (isStale?.call() ?? false) return false;
+            return scanBudget == null || elapsed.elapsed < scanBudget;
           },
         );
         await Future<void>.delayed(Duration.zero);

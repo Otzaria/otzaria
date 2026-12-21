@@ -571,6 +571,63 @@ void main() {
     );
   });
 
+  for (final closeWhileScanning in [false, true]) {
+    test('סריקת רענון: תקציב זמן/סגירה (close=$closeWhileScanning)', () async {
+      await pdfrxFlutterInitialize();
+      final originalBackend = PdfrxEntryFunctions.instance;
+      final originalBudget = PdfFontFallback.reloadScanBudget;
+      final backend = _ScanBackend();
+      PdfrxEntryFunctions.instance = backend;
+      PdfFontFallback.reloadScanBudget = closeWhileScanning
+          ? const Duration(hours: 1)
+          : const Duration(milliseconds: 60);
+      addTearDown(() {
+        PdfrxEntryFunctions.instance = originalBackend;
+        PdfFontFallback.reloadScanBudget = originalBudget;
+      });
+
+      final listenable = PdfFontFallback.documentRef(
+        '${tempDir.path}/scan-$closeWhileScanning.pdf',
+      ).resolveListenable();
+      final release = listenable.addListener(() {});
+      var released = false;
+      addTearDown(() {
+        if (!released) release();
+      });
+      await listenable.load();
+      final original = listenable.document! as _ScanDocument;
+      expect(backend.documents, hasLength(1));
+      original.reportMissingFont('OtzariaScanFace$closeWhileScanning');
+      await backend.scanStarted.future.timeout(const Duration(seconds: 5));
+      final replacement = backend.documents[1];
+
+      if (closeWhileScanning) {
+        release();
+        released = true;
+        await replacement.disposed.future.timeout(const Duration(seconds: 5));
+        expect(replacement.scanStopped, isTrue);
+        expect(listenable.document, isNull);
+        expect(listenable.error, isNull);
+      } else {
+        final published = Completer<void>();
+        final releaseWatch = listenable.addListener(() {
+          if (identical(listenable.document, replacement) &&
+              !published.isCompleted) {
+            published.complete();
+          }
+        });
+        addTearDown(releaseWatch);
+        await published.future.timeout(const Duration(seconds: 3));
+        expect(replacement.scanStopped, isTrue);
+        expect(replacement.scanCallbacks, lessThan(_ScanDocument.maxCallbacks));
+        expect(listenable.revision, 2);
+        expect(replacement.disposed.isCompleted, isFalse);
+        await replacement.dispose();
+      }
+      expect(backend.documents, hasLength(2));
+    });
+  }
+
   for (final closeWhileLoading in [false, true]) {
     test('late PDF font replacement after close=$closeWhileLoading', () async {
       await pdfrxFlutterInitialize();
@@ -1066,6 +1123,66 @@ class _FontEventDocument extends PdfDocument {
     disposed.complete();
     await _events.close();
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// מסמכים שעמודיהם לא נמדדו, וסריקה מלאה שנמשכת עד שמבקשים לעצור אותה.
+class _ScanBackend extends _HeldFontBackend {
+  final documents = <_ScanDocument>[];
+  final scanStarted = Completer<void>();
+
+  @override
+  Future<PdfDocument> openFile(
+    String filePath, {
+    PdfPasswordProvider? passwordProvider,
+    bool firstAttemptByEmptyPassword = true,
+    bool useProgressiveLoading = false,
+  }) async {
+    final document = _ScanDocument('scan-${documents.length}', scanStarted);
+    documents.add(document);
+    return document;
+  }
+}
+
+class _ScanDocument extends _FontEventDocument
+    implements PdfPageMetadataLoader {
+  _ScanDocument(super.source, this._scanStarted);
+
+  static const maxCallbacks = 500;
+  final Completer<void> _scanStarted;
+  int scanCallbacks = 0;
+  bool scanStopped = false;
+
+  @override
+  late final List<PdfPage> pages = List.filled(40, _UnloadedPage());
+
+  @override
+  Future<void> loadPageMetadata({required List<int> pageNumbers}) async {}
+
+  @override
+  Future<void> loadPagesProgressively<T>({
+    PdfPageLoadingCallback<T>? onPageLoadProgress,
+    T? data,
+    Duration loadUnitDuration = const Duration(milliseconds: 250),
+    int? startPageNumber,
+  }) async {
+    if (!_scanStarted.isCompleted) _scanStarted.complete();
+    while (scanCallbacks < maxCallbacks) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      scanCallbacks++;
+      if (!await onPageLoadProgress!(0, pages.length, data)) {
+        scanStopped = true;
+        return;
+      }
+    }
+  }
+}
+
+class _UnloadedPage implements PdfPage {
+  @override
+  bool get isLoaded => false;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
