@@ -156,6 +156,7 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
   @override
   void dispose() {
     _panZoomPointer = null;
+    _releaseDrag();
     // dispose של המזהים לא קורא ל-onEnd/onCancel; בלי זה הסנכרון נשאר חסום.
     if (_expectedIndex != null) {
       _dragging = false;
@@ -227,6 +228,7 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
     }
     // בחירה או שינוי מבנה מבחוץ מחליפים את המחווה, כולל אנימציה שעדיין רצה.
     _dragging = false;
+    _releaseDrag();
     _generation++;
     _expectedIndex = null;
     _gestureTabs = const [];
@@ -294,13 +296,48 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
           textDirection: Directionality.of(context),
         );
     final before = position.pixels;
-    position.jumpTo(
-      (position.pixels + offsetDelta).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      ),
+    final target = (position.pixels + offsetDelta).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
     );
+    if (target != before) {
+      // לא jumpTo: הוא מסיים ב-goBallistic, וב-PageView זה קפיץ לעמוד הקרוב
+      // שמושך את הדף חזרה בכל פריים שעובר עד הדגימה הבאה — ואחרי האחרונה עד
+      // סוף המחווה (issue #7385). גרירת ScrollPosition אינה מפעילה קפיץ.
+      final drag = _drag ??= position.drag(
+        DragStartDetails(
+          globalPosition: details.globalPosition,
+          localPosition: details.localPosition,
+          kind: details.kind,
+        ),
+        () => _drag = null,
+      );
+      // applyUserOffset מחסר את הדלתא (והופך אותה בציר הפוך).
+      final pixelDelta = target - before;
+      final userDelta = axisDirectionIsReversed(position.axisDirection)
+          ? pixelDelta
+          : -pixelDelta;
+      drag.update(
+        DragUpdateDetails(
+          sourceTimeStamp: details.sourceTimeStamp,
+          globalPosition: details.globalPosition,
+          localPosition: details.localPosition,
+          delta: Offset(userDelta, 0),
+          primaryDelta: userDelta,
+        ),
+      );
+    }
     _draggedPages += (position.pixels - before) / position.viewportDimension;
+  }
+
+  /// גרירת ה-PageView בין עדכוני ההחלקה; ההתיישבות (או כל קפיצה אחרת) מחליפה
+  /// את הפעילות ומשחררת אותה.
+  Drag? _drag;
+
+  void _releaseDrag() {
+    final drag = _drag;
+    _drag = null;
+    drag?.cancel();
   }
 
   Future<void> _settle(
@@ -316,6 +353,7 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
     try {
       await _settleOnTarget(velocityDx, crossAxisDistance, targetIndex);
     } finally {
+      _releaseDrag();
       if (generation == _generation) {
         _expectedIndex = null;
         _gestureTabs = const [];
