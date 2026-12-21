@@ -634,9 +634,21 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   }
 
   void _applySearchResults(
-    List<TextSearchResult> results, {
+    List<TextSearchResult> found, {
     bool truncated = false,
   }) {
+    // מהדורה חלקית: שורה שלא מוצגת אינה תוצאה, כי לחיצה עליה לא תראה
+    // אותה (#7861).
+    final bookState = context.read<TextBookBloc>().state;
+    final hidden = bookState is TextBookLoaded
+        ? bookState.editionHiddenLines
+        : const <int>{};
+    final results = hidden.isEmpty
+        ? found
+        : [
+            for (final result in found)
+              if (!hidden.contains(result.index)) result,
+          ];
     // השורות שהתקבלו הן מקור האמת להדגשה במדיניות התאמה שאינה ברירת המחדל:
     // האפליקציה אינה מנחשת מה המנוע היה מחזיר (ראו TextBookLoaded).
     context.read<TextBookBloc>().add(
