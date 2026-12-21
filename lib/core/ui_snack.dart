@@ -69,20 +69,28 @@ class UiSnack {
     onTap: onTap,
   );
 
+  /// שגיאה של כמה שורות היא רשימה (סריקה, ייבוא) שאי אפשר לקרוא בשלוש
+  /// שניות, ולכן היא נשארת עד שסוגרים אותה (#7923).
   static void showError(
     String message, {
     AppWindowKeys? window,
     Duration? duration,
     VoidCallback? onTap,
-  }) => _showOverlay(
-    window: window,
-    message: message,
-    variant: _SnackVariant.error,
-    icon: FluentIcons.error_circle_24_regular,
-    duration: duration ?? const Duration(seconds: 3),
-    enableHaptic: true,
-    onTap: onTap,
-  );
+  }) {
+    final isList = duration == null && message.contains('\n');
+    _showOverlay(
+      window: window,
+      message: message,
+      variant: _SnackVariant.error,
+      icon: FluentIcons.error_circle_24_regular,
+      duration: isList
+          ? const Duration(days: 365)
+          : duration ?? const Duration(seconds: 3),
+      enableHaptic: true,
+      onTap: onTap,
+      showCloseButton: isList,
+    );
+  }
 
   static void showSuccess(
     String message, {
