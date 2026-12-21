@@ -3794,6 +3794,17 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         segment != null &&
         !segment.isHeader &&
         segment.sourceLineIndices.length > 1;
+    final hiddenLines = widget.isMainText
+        ? state.editionHiddenLines
+        : const <int>{};
+    // מהדורה חלקית: קטע שאין בו שום שורה של המהדורה לא מוצג (#7861), כמו
+    // בתצוגה הרגילה. רק בטקסט הראשי: עמודות המפרשים ממוספרות לפי ספר אחר.
+    if (hiddenLines.isNotEmpty &&
+        (segment?.sourceLineIndices ?? [primaryLineIndex]).every(
+          hiddenLines.contains,
+        )) {
+      return const SizedBox.shrink();
+    }
     // גם שורה בודדת: בגובה אפס, קפיצה לאזור שלא נטען בונה אלפי שורות בפריים.
     if (segment != null && !segment.isLoaded) {
       return UnloadedParagraphPlaceholder(
