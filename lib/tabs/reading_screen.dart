@@ -57,6 +57,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/tabs/view/recent_books_empty_state.dart';
 import 'package:otzaria/widgets/misc/keep_selection_focus_node.dart';
+import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
 
 typedef _ContentFocus = ({
   WeakReference<FocusNode> target,
@@ -643,9 +644,13 @@ class ReadingScreenState extends State<ReadingScreen>
                                               frozen: i != validIndex,
                                               controller: _pageController!,
                                               index: i,
-                                              child: _cachedTabView(
-                                                state.tabs[i],
-                                              ),
+                                              child:
+                                                  OffscreenSelectionToolbarGuard(
+                                                    offscreen: i != validIndex,
+                                                    child: _cachedTabView(
+                                                      state.tabs[i],
+                                                    ),
+                                                  ),
                                             ),
                                           ),
                                         ),
