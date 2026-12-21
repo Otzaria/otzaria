@@ -556,6 +556,41 @@ void main() {
       },
     );
 
+    testWidgets('a tap that stops a touch fling does not leave the folder', (
+      tester,
+    ) async {
+      final many = [
+        for (var i = 0; i < 40; i++) _plugin('com.test.p$i', 'כלי $i'),
+      ];
+      await pumpLauncher(
+        tester,
+        state: PluginSystemLoaded(
+          many,
+          groups: [
+            _group('big', [for (final plugin in many) plugin.pluginId]),
+          ],
+          groupsLoaded: true,
+        ),
+      );
+      await tester.tap(find.text('כתיבה'));
+      await tester.pumpAndSettle();
+      final grid = find.byType(CustomScrollView);
+
+      await tester.fling(grid, const Offset(0, -400), 3000);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(tester.getCenter(grid));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+      expect(opened, isEmpty);
+
+      // אחרי שהגלילה נעצרה מעצמה, הקשה על הרקע יוצאת כרגיל.
+      await tester.fling(grid, const Offset(0, -400), 3000);
+      await tester.pumpAndSettle();
+      final lastTile = tester.getRect(tile('כלי 39'));
+      await tester.tapAt(Offset(lastTile.center.dx, lastTile.bottom + 20));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+    });
     testWidgets('folder navigation does not focus search on touch', (
       tester,
     ) async {
