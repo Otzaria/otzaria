@@ -48,11 +48,12 @@ class NavigationRepository {
       return true;
     }
 
-    // בדיקה שקובץ seforim.db קיים בנתיב המתאים
+    // בדיקה אסינכרונית: stat סינכרוני תקע את ה-UI כשעדכון ספרייה מעמיס
+    // את הדיסק (#7215).
     final databasePath = DatabaseConstants.getDatabasePath();
     final databaseFile = File(databasePath);
 
-    if (!databaseFile.existsSync()) {
+    if (!await databaseFile.exists()) {
       return true;
     }
 
