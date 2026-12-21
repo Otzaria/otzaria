@@ -37,7 +37,11 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  Future<void> pumpView(WidgetTester tester, Set<int> hidden) async {
+  Future<void> pumpView(
+    WidgetTester tester,
+    Set<int> hidden, {
+    int index = 0,
+  }) async {
     tester.view.physicalSize = const Size(900, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -69,7 +73,7 @@ void main() {
       const PersonalNotesState.initial(),
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
-    final tab = TextBookTab(book: book, index: 0);
+    final tab = TextBookTab(book: book, index: index);
     addTearDown(textBookBloc.close);
     addTearDown(personalNotesBloc.close);
     addTearDown(settingsBloc.close);
@@ -121,6 +125,16 @@ void main() {
   ) async {
     await pumpView(tester, const {});
     expect(shownLines(tester), containsAll(<int>[0, 2, 10, 11, 12]));
+  });
+
+  testWidgets('קפיצה לשורה מוסתרת מראה את הנוסח שלפניה, לא מסך ריק', (
+    tester,
+  ) async {
+    await pumpView(tester, {for (var i = 11; i <= 31; i++) i}, index: 11);
+    await tester.pumpAndSettle();
+    final shown = shownLines(tester);
+    expect(shown, contains(10));
+    expect(shown.where((line) => line >= 11), isEmpty);
   });
 
   group('tocWithoutLines', () {
