@@ -469,7 +469,7 @@ void main() {
     });
 
     group('Jump List tab of a given window (#7933)', () {
-      const tabOfB = 'otzaria://open/tab/1?window=window-view-3';
+      const tabOfB = 'otzaria://open/tab?window=window-view-3&key=tab-b';
       const tabOfMain = 'otzaria://open/tab/0?window=window-primary';
       const tabOfClosed = 'otzaria://open/tab/0?window=window-view-9';
 
@@ -507,6 +507,27 @@ void main() {
 
         expect(delivered, isEmpty);
         expect(viewDelivered, isEmpty);
+      });
+
+      test(
+        'a retired view still attached until its next frame is ignored',
+        () async {
+          visible[viewB] = false;
+          await queue.enqueueUriString(tabOfB);
+          await hybrid(viewA).processPending();
+
+          expect(delivered, isEmpty);
+          expect(viewDelivered, isEmpty);
+        },
+      );
+
+      test('a hidden main stays hidden without any attached views', () async {
+        final svc = service()
+          ..attachWindow(handler, isVisible: () async => false);
+        await queue.enqueueUriString(tabOfMain);
+        await svc.processPending();
+
+        expect(delivered, isEmpty);
       });
     });
   });

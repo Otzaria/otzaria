@@ -193,6 +193,13 @@ bool jump_list::Commit(const std::vector<Category>& categories) {
     return false;
   }
 
+  PWSTR app_id = nullptr;
+  if (SUCCEEDED(::GetCurrentProcessExplicitAppUserModelID(&app_id))) {
+    hr = destination_list->SetAppID(app_id);
+    ::CoTaskMemFree(app_id);
+    if (FAILED(hr)) return false;
+  }
+
   UINT max_slots = 0;
   ComPtr<IObjectArray> removed;
   hr = destination_list->BeginList(&max_slots, IID_PPV_ARGS(&removed));

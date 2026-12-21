@@ -114,16 +114,15 @@ class InstallLocalPluginAction extends ExternalUriAction {
   const InstallLocalPluginAction(this.archivePath);
 }
 
-/// מעבר לטאב פתוח לפי מיקומו ברשימה (0-based). משמש את ה-Jump List של
-/// שורת המשימות ב-Windows, שבונה פריט לכל טאב פתוח. אינו פותח טאב חדש —
-/// אם המיקום לא קיים, מתעלמים.
+/// מעבר לכרטיסיה פתוחה לפי מיקומה (0-based) או לפי זהותה בזמן הריצה.
+/// פריטי ה-Jump List משתמשים בזהות הכרטיסיה ובחלון שבו היא מופיעה.
 class SwitchToTabAction extends ExternalUriAction {
-  final int index;
+  final int? index;
 
   /// החלון שהטאב שייך לו; `null` — החלון הפעיל.
   final AppWindowId? window;
 
-  /// מפתח הכותרת (`WindowsJumpListService.tabKey`); `null` — לפי מיקום בלבד.
+  /// מזהה הכרטיסיה החיה; `null` — לפי מיקום בלבד.
   final String? key;
   const SwitchToTabAction(this.index, {this.window, this.key});
 }
@@ -282,9 +281,9 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/donate`                – פותח את חלונית התרומה בנדרים+ (גם `nedarim`)
 /// * `otzaria://open/tool/<tool-id>`        – כרטיסיית כלי בעיון לפי מזהה מלא
 /// * `otzaria://open/plugin/<plugin-id>`    – פתיחת תוסף ישירות לפי מזהה (גם לא-מוצמד)
-/// * `otzaria://open/tab/<index>`           – מעבר לטאב פתוח לפי מיקומו (0-based; Jump List)
+/// * `otzaria://open/tab/<index>`           – מעבר לטאב פתוח לפי מיקומו (0-based)
 ///   - `?window=<id>` החלון שהטאב שייך לו (ברירת מחדל: החלון הפעיל)
-///   - `?key=<hex>`   מפתח הכותרת; טאב שאינו תואם לא ייבחר
+/// * `otzaria://open/tab?window=<id>&key=<id>` – מעבר לכרטיסיה חיה ב-Jump List
 /// * `otzaria://open/book/<id>`             – פתיחת ספר טקסט בעיון לפי מזהה DB
 ///   - `?index=<n>` קפיצה לסעיף התחלתי (n >= 0)
 ///   - `?q=<text>`  מחרוזת חיפוש להדגשה
@@ -688,6 +687,24 @@ class ExternalUriRouter {
 
     final firstLower = segments.first.toLowerCase();
 
+    if (firstLower == 'tab' && segments.length <= 2) {
+      final window = queryParameters['window']?.trim();
+      final rawKey = queryParameters['key']?.trim();
+      final key = rawKey == null || rawKey.isEmpty ? null : rawKey;
+      final windowId = window == null || window.isEmpty
+          ? null
+          : AppWindowId(window);
+      if (segments.length == 1) {
+        return windowId == null || key == null
+            ? null
+            : SwitchToTabAction(null, window: windowId, key: key);
+      }
+      final index = int.tryParse(segments[1].trim());
+      return index == null || index < 0
+          ? null
+          : SwitchToTabAction(index, window: windowId, key: key);
+    }
+
     if (segments.length == 1) {
       // search?q=<text> מקבל טיפול מיוחד — יוצר לשונית ומפעיל חיפוש.
       if (firstLower == 'search') {
@@ -801,21 +818,6 @@ class ExternalUriRouter {
         return null;
       }
       return OpenPluginAction(rawId);
-    }
-
-    // tab/<index> — מעבר לטאב פתוח לפי מיקומו (0-based). נבנה ע"י ה-Jump List.
-    if (segments.length == 2 && firstLower == 'tab') {
-      final index = int.tryParse(segments[1].trim());
-      if (index == null || index < 0) {
-        return null;
-      }
-      final window = queryParameters['window']?.trim();
-      final key = queryParameters['key']?.trim();
-      return SwitchToTabAction(
-        index,
-        window: window == null || window.isEmpty ? null : AppWindowId(window),
-        key: key == null || key.isEmpty ? null : key,
-      );
     }
 
     if (segments.length == 2 && firstLower == 'book') {

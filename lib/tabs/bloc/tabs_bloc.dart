@@ -534,6 +534,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
           ).every((i) => identical(remapped[i], state.tabs[i]));
       if (!unchanged) {
         for (var i = 0; i < remapped.length; i++) {
+          remapped[i].retainRuntimeIdOf(state.tabs[i]);
           _inheritViewTime(state.tabs[i], remapped[i]);
         }
         emit(state.copyWith(tabs: remapped));
@@ -565,6 +566,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     if (replaced.isEmpty) return;
     final previous = state.tabs;
     for (final i in replaced) {
+      refreshed[i].retainRuntimeIdOf(previous[i]);
       _inheritViewTime(previous[i], refreshed[i]);
     }
     _emitAndSaveTabs(emit, refreshed);
@@ -892,6 +894,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     event.newTab.isPinned = event.oldTab.isPinned;
     final newTabs = List<OpenedTab>.from(state.tabs);
     newTabs[index] = event.newTab;
+    event.newTab.retainRuntimeIdOf(event.oldTab);
     _inheritViewTime(event.oldTab, event.newTab);
 
     _emitAndSaveTabs(emit, newTabs);
@@ -1642,17 +1645,18 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     SetCurrentTab event,
     Emitter<TabsState> emit,
   ) async {
-    if (event.index >= 0 && event.index < state.tabs.length) {
-      final tabsToSave = state.tabs;
+    final tabsToSave = state.tabs;
+    final index = event.targetTabId == null
+        ? event.index
+        : tabsToSave.indexWhere((tab) => tab.runtimeId == event.targetTabId);
+    if (index >= 0 && index < tabsToSave.length) {
       final pane = event.pane;
       final paneInTab =
           pane != null &&
-          leafPanes(
-            state.tabs[event.index],
-          ).any((leaf) => identical(leaf, pane));
+          leafPanes(tabsToSave[index]).any((leaf) => identical(leaf, pane));
       emit(
         state.copyWith(
-          currentTabIndex: event.index,
+          currentTabIndex: index,
           activePane: paneInTab
               ? ActivePaneUpdate.set(pane)
               : const ActivePaneUpdate.unchanged(),
@@ -1660,7 +1664,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       );
       // מעבר טאב לא משנה את רשימת הטאבים — שומרים רק את האינדקס הנוכחי
       // במקום לקודד מחדש את כל הטאבים.
-      await _saveCurrentTabIndex(tabsToSave, event.index);
+      await _saveCurrentTabIndex(tabsToSave, index);
     }
   }
 

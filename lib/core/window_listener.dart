@@ -425,9 +425,9 @@ class AppWindowListener extends WindowListener {
         WindowTabsSession.current.suspend();
         await ViewWindowOpener.instance.beforeMainWindowHides(slot: slot);
         InProcessTabDrops.instance.setMainShown(false);
-        WindowsJumpListService.instance.setWindowShown(windowId, shown: false);
         // הנראות נשמרת לפי חלון: רק התוספים של הראשי מושהים.
         PluginRuntimeDispatcher.instance.setWindowShown(false);
+        WindowsJumpListService.instance.setWindowShown(windowId, shown: false);
 
         // ⚠️ דרך ה-runner ולא `quitApplication()`: האחרון הוא
         // `PostQuitMessage` — הוא סוגר את התוכנה כולה ולא את החלון הזה.

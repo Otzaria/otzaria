@@ -235,6 +235,25 @@ void main() {
         expect((action as SwitchToTabAction).index, 3);
         expect(action.window, const AppWindowId('window-view-2'));
       });
+
+      test('כתובת Jump List לפי מזהה אינה תלויה באינדקס', () {
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('otzaria://open/tab?window=window-view-2&key=tab-b'),
+        ) as SwitchToTabAction;
+
+        expect(action.index, isNull);
+        expect(action.window, const AppWindowId('window-view-2'));
+        expect(action.key, 'tab-b');
+      });
+
+      test('כתובת לפי מזהה דורשת חלון ומזהה', () {
+        for (final query in ['window=window-view-2', 'key=tab-b']) {
+          expect(
+            ExternalUriRouter.parseUri(Uri.parse('otzaria://open/tab?$query')),
+            isNull,
+          );
+        }
+      });
     });
 
     group('open/book/<id>', () {

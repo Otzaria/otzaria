@@ -210,10 +210,13 @@ class SetCurrentTab extends TabsEvent {
   /// חלונית בכרטיסייה המשולבת שתהפוך לפעילה; `null` משאיר את הקיימת.
   final OpenedTab? pane;
 
-  const SetCurrentTab(this.index, {this.pane});
+  /// יעד יציב כאשר המיקום עשוי להשתנות עד שהאירוע מטופל.
+  final String? targetTabId;
+
+  const SetCurrentTab(this.index, {this.pane, this.targetTabId});
 
   @override
-  List<Object?> get props => [index, pane];
+  List<Object?> get props => [index, pane, targetTabId];
 }
 
 class CloseAllTabs extends TabsEvent {}

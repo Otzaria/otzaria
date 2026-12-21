@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/external_uri_router.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 
@@ -27,6 +29,17 @@ void main() {
     for (final item in category['items'] as List) (item as Map)['title'],
   ];
 
+  String linkAt(int index) {
+    final items = service.buildCategories().single['items'] as List;
+    return (items[index] as Map)['uri'] as String;
+  }
+
+  int? resolve(String link, List<OpenedTab> tabs) {
+    final action =
+        ExternalUriRouter.parseUri(Uri.parse(link)) as SwitchToTabAction;
+    return resolveSwitchToTabIndex(tabs, index: action.index, key: action.key);
+  }
+
   test('one window — a single "open tabs" category', () async {
     service.updateWindow(AppWindowId.primary, [_Tab('בראשית'), _Tab('שמות')]);
     await pumpEventQueue();
@@ -40,15 +53,17 @@ void main() {
   });
 
   test('each item opens its tab in its window', () {
+    final target = _Tab('ג');
     service
       ..updateWindow(AppWindowId.primary, [_Tab('א')])
-      ..updateWindow(_view, [_Tab('ב'), _Tab('ג')]);
+      ..updateWindow(_view, [_Tab('ב'), target]);
 
     final items = service.buildCategories()[1]['items'] as List;
     final uri = Uri.parse((items[1] as Map)['uri'] as String);
     final action = ExternalUriRouter.parseUri(uri) as SwitchToTabAction;
-    expect(action.index, 1);
+    expect(action.index, isNull);
     expect(action.window, _view);
+    expect(action.key, target.runtimeId);
   });
 
   test('several windows — a category per window, main first', () {
@@ -92,9 +107,10 @@ void main() {
   });
 
   test('an unchanged list is not sent again', () async {
-    service.updateWindow(AppWindowId.primary, [_Tab('א')]);
+    final tab = _Tab('א');
+    service.updateWindow(AppWindowId.primary, [tab]);
     await pumpEventQueue();
-    service.updateWindow(AppWindowId.primary, [_Tab('א')]);
+    service.updateWindow(AppWindowId.primary, [tab]);
     await pumpEventQueue();
 
     expect(sent, hasLength(1));
@@ -142,25 +158,58 @@ void main() {
     expect(sent, hasLength(2));
   });
 
-  test('the link carries the title key', () {
-    service.updateWindow(AppWindowId.primary, [_Tab('א'), _Tab('ב')]);
+  test('duplicate titles remain distinct after tabs are moved or closed', () {
+    final first = _Tab('בראשית');
+    final second = _Tab('בראשית');
+    service.updateWindow(_view, [first, second]);
+    final link = linkAt(1);
 
-    final items = service.buildCategories().single['items'] as List;
-    final uri = Uri.parse((items[1] as Map)['uri'] as String);
-    final action = ExternalUriRouter.parseUri(uri) as SwitchToTabAction;
-    expect(action.key, WindowsJumpListService.tabKey('ב'));
-    expect(action.key, isNot(WindowsJumpListService.tabKey('א')));
+    expect(resolve(link, [second, first]), 0);
+    expect(resolve(link, [first]), isNull);
+    expect(link, isNot(linkAt(0)));
   });
 
-  test('untitled tabs are skipped but keep their position', () {
-    service.updateWindow(AppWindowId.primary, [_Tab(' '), _Tab('ב')]);
+  test('a replacement window in the same slot cannot consume an old link', () {
+    service.updateWindow(_view, [_Tab('בראשית')]);
+    final link = linkAt(0);
+    service.removeWindow(_view);
+
+    final reopened = _Tab('בראשית');
+    service.updateWindow(_view, [reopened]);
+    expect(resolve(link, [reopened]), isNull);
+  });
+
+  test('the removed destination arguments survive reorder and rename', () {
+    final first = _Tab('בראשית');
+    final second = _Tab('שמות');
+    service.updateWindow(_view, [first, second]);
+    final removedArguments = linkAt(1);
+    second.title = 'שמות א';
+    service.updateWindow(_view, [second, first]);
+    expect(linkAt(0), removedArguments);
+  });
+
+  test('copying a live split tab preserves the link, cloning does not', () {
+    final original = CombinedTab(rightTab: _Tab('א'), leftTab: _Tab('ב'));
+    service.updateWindow(_view, [original]);
+    final link = linkAt(0);
+    final swapped = original.copyWith(
+      rightTab: original.leftTab,
+      leftTab: original.rightTab,
+    );
+    expect(resolve(link, [swapped]), 0);
+    expect(resolve(link, [original.clone()]), isNull);
+  });
+
+  test('untitled tabs are skipped', () {
+    final tabs = [_Tab(' '), _Tab('ב')];
+    service.updateWindow(AppWindowId.primary, tabs);
     service.updateWindow(_view, [_Tab('')]);
 
     final categories = service.buildCategories();
     final items = categories.single['items'] as List;
     expect(items, hasLength(1));
-    final uri = Uri.parse((items.single as Map)['uri'] as String);
-    expect((ExternalUriRouter.parseUri(uri) as SwitchToTabAction).index, 1);
+    expect(resolve(linkAt(0), tabs), 1);
   });
 
   test('a rebuilt hidden main stays hidden', () {
@@ -193,7 +242,7 @@ class _Tab extends OpenedTab {
   _Tab(super.title);
 
   @override
-  OpenedTab clone() => this;
+  OpenedTab clone() => _Tab(title);
 
   @override
   Map<String, dynamic> toJson() => {'type': '_Tab', 'title': title};

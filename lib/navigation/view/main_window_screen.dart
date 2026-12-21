@@ -285,22 +285,18 @@ bool externalActionRaisesWindow(
   required bool canOpenWindows,
 }) => action is! OpenNewWindowAction || !canOpenWindows;
 
-/// הכרטיסיה שקישור `open/tab` מבקש. עם [key] — הכרטיסיה במיקום אם הכותרת
-/// שלה תואמת, ואחרת הראשונה שתואמת (הרשימה זזה מאז שנבנתה); אין — `null`.
+/// הכרטיסיה שקישור `open/tab` מבקש, לפי זהות או לפי מיקום בקישור הישן.
 @visibleForTesting
 int? resolveSwitchToTabIndex(
   List<OpenedTab> tabs, {
-  required int index,
+  required int? index,
   String? key,
 }) {
-  bool matches(int i) =>
-      key == null || WindowsJumpListService.tabKey(tabs[i].title) == key;
-  if (index >= 0 && index < tabs.length && matches(index)) return index;
-  if (key == null) return null;
-  for (var i = 0; i < tabs.length; i++) {
-    if (matches(i)) return i;
+  if (key == null) {
+    return index != null && index >= 0 && index < tabs.length ? index : null;
   }
-  return null;
+  final found = tabs.indexWhere((tab) => tab.runtimeId == key);
+  return found < 0 ? null : found;
 }
 
 /// האם למקד אוטומטית את שדה החיפוש בכניסה למסך הספרייה — במובייל המקלדת
@@ -1804,7 +1800,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           key: key,
         );
         if (target == null) return false;
-        tabsBloc.add(SetCurrentTab(target));
+        tabsBloc.add(SetCurrentTab(target, targetTabId: key));
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.reading),
         );

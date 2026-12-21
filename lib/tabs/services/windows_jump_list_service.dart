@@ -15,7 +15,7 @@ typedef JumpListSender = Future<bool> Function(
 /// מסנכרן את הכרטיסיות הפתוחות בכל החלונות ל-Jump List של שורת המשימות.
 ///
 /// ה-Jump List הוא משאב **פר-תהליך**, ולכן השירות יחיד וכל חלון מדווח לו
-/// את הכרטיסיות שלו. כל פריט מריץ `otzaria://open/tab/<index>?window=<id>`,
+/// את הכרטיסיות שלו. כל פריט מריץ `otzaria://open/tab?window=<id>&key=<id>`,
 /// והמארח מפנה את הקישור לחלון שבו הכרטיסיה נמצאת.
 class WindowsJumpListService {
   WindowsJumpListService({JumpListSender? sender, bool? isSupported})
@@ -33,20 +33,8 @@ class WindowsJumpListService {
   final JumpListSender _send;
   final bool _isSupported;
 
-  /// מפתח קצר לכותרת כרטיסיה (FNV-1a), שמוצמד לקישור.
-  ///
-  /// המיקום לבדו מצביע על כרטיסיה אחרת אחרי סידור מחדש, או כשחלון אחר
-  /// קיבל את אותה משבצת; וגם פריט שהמשתמש הסיר מהרשימה מזוהה לפיו.
-  static String tabKey(String title) {
-    var hash = 0x811c9dc5;
-    for (final unit in title.codeUnits) {
-      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-    }
-    return hash.toRadixString(16).padLeft(8, '0');
-  }
-
-  /// הכותרות לפי חלון, בסדר הרישום; הראשי תמיד ראשון.
-  final Map<AppWindowId, List<String>> _windows = {};
+  /// הפריטים לפי חלון, בסדר הרישום; הראשי תמיד ראשון.
+  final Map<AppWindowId, List<Map<String, String>>> _windows = {};
   final Set<AppWindowId> _hidden = {};
 
   List<Map<String, Object>>? _last;
@@ -56,7 +44,11 @@ class WindowsJumpListService {
   /// מעדכן את הכרטיסיות של [window], לפי הסדר שבו הן מוצגות.
   void updateWindow(AppWindowId window, List<OpenedTab> tabs) {
     if (!_isSupported) return;
-    _windows[window] = tabs.map((tab) => tab.title).toList(growable: false);
+    _windows[window] = [
+      for (final tab in tabs)
+        if (tab.title.trim().isNotEmpty)
+          {'title': tab.title, 'uri': _tabUri(window, tab.runtimeId)},
+    ];
     _schedule();
   }
 
@@ -81,9 +73,7 @@ class WindowsJumpListService {
   List<Map<String, Object>> buildCategories() {
     final windows = [
       for (final id in _orderedWindows())
-        if (!_hidden.contains(id) &&
-            _windows[id]!.any((title) => title.trim().isNotEmpty))
-          id,
+        if (!_hidden.contains(id) && _windows[id]!.isNotEmpty) id,
     ];
     return [
       for (final (position, id) in windows.indexed)
@@ -91,23 +81,17 @@ class WindowsJumpListService {
           'title': windows.length == 1
               ? singleWindowCategory
               : 'חלון ${position + 1}',
-          'items': [
-            // פריט בלי כותרת אינו מוצג ב-Jump List.
-            for (final (index, title) in _windows[id]!.indexed)
-              if (title.trim().isNotEmpty)
-                {'title': title, 'uri': tabUri(id, index, title)},
-          ],
+          'items': _windows[id]!,
         },
     ];
   }
 
-  /// הקישור שפריט ברשימה מריץ.
-  @visibleForTesting
-  static String tabUri(AppWindowId window, int index, String title) => Uri(
+  /// הארגומנט נשאר קבוע בסידור מחדש, כדי לשמר גם הסרה דרך ה-Shell.
+  static String _tabUri(AppWindowId window, String key) => Uri(
     scheme: 'otzaria',
     host: 'open',
-    path: '/tab/$index',
-    queryParameters: {'window': window.value, 'key': tabKey(title)},
+    path: '/tab',
+    queryParameters: {'window': window.value, 'key': key},
   ).toString();
 
   Iterable<AppWindowId> _orderedWindows() sync* {
@@ -135,7 +119,7 @@ class WindowsJumpListService {
         _sending = pending;
         try {
           // מעדכנים את הזיכרון רק בהצלחה: אחרת אותה רשימה תישלח שוב בשינוי
-          // הבא, במקום להיתקע על מצב שלא נכתב בפועל.
+          // הבא, במקום להיתקע על מצב שלא התקבל ב-runner.
           if (await _send(pending)) _last = pending;
         } catch (error, stackTrace) {
           if (kDebugMode) {

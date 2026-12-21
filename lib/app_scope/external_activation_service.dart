@@ -235,11 +235,14 @@ class ExternalActivationService {
   Future<bool> _deliverToWindow(AppWindowId window, String uriString) async {
     if (_disposed) return false;
     if (window == AppWindowId.primary) {
-      if (_views.isNotEmpty && !await _windowVisible()) return false;
+      if (!await _windowVisible()) return false;
       return _deliverHere(uriString);
     }
     final view = _views[window];
-    return view == null ? false : view.handler(uriString);
+    if (view == null || !await view.isVisible() || _views[window] != view) {
+      return false;
+    }
+    return view.handler(uriString);
   }
 
   Future<bool> _deliverHere(String uriString) {
