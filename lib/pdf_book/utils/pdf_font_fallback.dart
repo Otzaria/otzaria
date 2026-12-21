@@ -40,13 +40,24 @@ class PdfFontFallback {
     Future<PdfDocument> Function() open, {
     Future<void> Function(PdfDocument document)? prepare,
     void Function()? onProgress,
+    bool scanAllFirst = false,
+    bool Function()? isStale,
   }) async {
     final attempted = <_FontQueryKey>{};
+    var scanAll = scanAllFirst;
     while (true) {
       final document = await open();
       final missing = <_FontQueryKey, PdfFontQuery>{};
-      await _collectMissingFonts(document, missing, prepare, onProgress);
-      if (missing.isEmpty) return document;
+      await _collectMissingFonts(
+        document,
+        missing,
+        prepare,
+        onProgress,
+        scanAll: scanAll,
+        isStale: isStale,
+      );
+      scanAll = false;
+      if (missing.isEmpty || (isStale?.call() ?? false)) return document;
 
       final previousRequirements = attempted.length;
       attempted.addAll(missing.keys);
@@ -82,24 +93,49 @@ class PdfFontFallback {
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
     );
-    Future<void> prepareOpeningPages(PdfDocument document) async {
+    Future<void> prepareOpeningPages(
+      PdfDocument document,
+      Iterable<int> centers,
+    ) async {
       final count = document.pages.length;
       if (count == 0) return;
-      final page = initialPageNumber.clamp(1, count);
-      await document.loadPageMetadata(
-        pageNumbers: [
-          for (var number = page - 1; number <= page + 1; number++)
-            if (number >= 1 && number <= count) number,
-        ],
-      );
+      final pages = <int>{};
+      for (final center in centers) {
+        final page = center.clamp(1, count);
+        for (var number = page - 1; number <= page + 1; number++) {
+          if (number >= 1 && number <= count) pages.add(number);
+        }
+      }
+      await document.loadPageMetadata(pageNumbers: pages.toList()..sort());
     }
 
     late final PdfDocumentRef ref;
-    Future<PdfDocument> load(PdfDocumentListenable listenable) async {
+    // [previous] הוא המסמך המוצג כשגופן חסר התגלה בו באמצע קריאה.
+    Future<PdfDocument> load(
+      PdfDocumentListenable listenable, {
+      PdfDocument? previous,
+    }) async {
+      // נקרא בכל הכנה, כדי להכין את העמוד שמוצג כעת ולא עמוד הפתיחה.
+      List<int> openingPages() {
+        final shown = [
+          if (previous != null)
+            for (final viewport
+                in _viewports[previous] ?? const <PdfFontReloadViewport>{})
+              ?viewport._shownPage(previous),
+        ];
+        return shown.isEmpty ? [initialPageNumber] : shown;
+      }
+
       final document = await _openWithFallback(
         open,
-        prepare: prepareOpeningPages,
+        prepare: (document) => prepareOpeningPages(document, openingPages()),
         onProgress: onPreparationProgress,
+        // המסמך הקודם עדיין מוצג, לכן סורקים את כל העמודים ורושמים את כל
+        // הגופנים החסרים בסבב אחד, במקום רענון גלוי לכל גופן.
+        scanAllFirst: previous != null,
+        isStale: previous == null
+            ? null
+            : () => !identical(listenable.document, previous),
       );
       document.events
           .where((event) => event is PdfDocumentMissingFontsEvent)
@@ -112,7 +148,7 @@ class PdfFontFallback {
               return;
             }
 
-            final replacement = await load(listenable);
+            final replacement = await load(listenable, previous: document);
             if (!identical(listenable.document, document)) {
               await replacement.dispose();
               return;
@@ -180,8 +216,10 @@ class PdfFontFallback {
     PdfDocument document,
     Map<_FontQueryKey, PdfFontQuery> missing,
     Future<void> Function(PdfDocument document)? prepare,
-    void Function()? onProgress,
-  ) async {
+    void Function()? onProgress, {
+    bool scanAll = false,
+    bool Function()? isStale,
+  }) async {
     final subscription = document.events.listen((event) {
       if (event is PdfDocumentMissingFontsEvent) {
         for (final query in event.missingFonts) {
@@ -200,11 +238,12 @@ class PdfFontFallback {
       await prepare?.call(document);
       // גופן חסר מחייב פתיחה מחדש; אוספים גם גופנים מהעמודים הנסתרים לפני ההצגה.
       await Future<void>.delayed(Duration.zero);
-      if (missing.isNotEmpty && document.pages.any((page) => !page.isLoaded)) {
+      if ((scanAll || missing.isNotEmpty) &&
+          document.pages.any((page) => !page.isLoaded)) {
         await document.loadPagesProgressively(
           onPageLoadProgress: (_, _, _) {
             onProgress?.call();
-            return true;
+            return !(isStale?.call() ?? false);
           },
         );
         await Future<void>.delayed(Duration.zero);
@@ -263,6 +302,16 @@ class PdfFontReloadViewport {
       zoom: anchor.zoom,
     );
     return true;
+  }
+
+  int? _shownPage(PdfDocument document) {
+    final controller = _controller;
+    if (controller == null ||
+        !controller.isReady ||
+        !identical(controller.document, document)) {
+      return null;
+    }
+    return controller.pageNumber;
   }
 
   void _capture(PdfDocument replacement) {
