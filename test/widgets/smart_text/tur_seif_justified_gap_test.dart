@@ -11,10 +11,11 @@ import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 // #4394, Bshlomecha על #7669 (20.12): בטור, תג הסעיף מוצג כאות בלבד, ו"[",
-// "סעיף " ו-"]" זעירים ושקופים. ביישור לשני הצדדים כל רווח שאפשר לשבור בו
-// נמתח באותה מידה — גם הרווח המוסתר שאחרי "סעיף". לכן הרווח שלפני האות יצא
-// רחב מרווח רגיל. "בתחילת פסקה זה ממש לא מפריע. אם זה גם באמצע פסקה — באמת
-// כדאי ליישר." בספריה v42: 9,948 מתוך 11,128 התגים באמצע פסקה.
+// "סעיף" ו-"]" זעירים ושקופים. ביישור לשני הצדדים כל רווח שאפשר לשבור בו
+// נמתח באותה מידה, ולכן הרווח שאחרי "סעיף" אינו נשבר (U+00A0). Bshlomecha
+// ביקש בכל זאת מעט יותר ריווח לפני האות — "כמעט התחלה של סעיף חדש" — ורק
+// בלי לשבור את השוליים כשהאות פותחת שורה (tur_seif_line_start_gap_test).
+// לכן הרווח הזה שקוף ובגודל הטקסט: הוא אינו נמתח, ומוסיף רווח טבעי לפני האות.
 //
 // המדידה בגופן הקריאה FrankRuhlCLM בגודל 25, בשורה הראשונה (המתוחה) של פסקה
 // מיושרת לשני הצדדים: הרווח שלפני האות מול רווח רגיל בין שתי מילים באותה שורה.
@@ -80,7 +81,10 @@ TextRange _word(String text, String word, [int from = 0]) {
   );
 }
 
-void _expectNormalGap(
+/// באמצע שורה: לפני האות מעט יותר ריווח מבין שתי מילים — הרווח המתוח
+/// ועוד רווח טבעי שאינו נמתח (#4394, Bshlomecha 20.12: "דוקא ראיתי טעם בכך
+/// שיש מעט יותר ריווח לפני"). אחרי האות — רווח רגיל.
+void _expectWiderGapBefore(
   ({double beforeLetter, double afterLetter, double wordGap}) gaps,
   String label,
 ) {
@@ -90,19 +94,21 @@ void _expectNormalGap(
       'רווח רגיל ${gaps.wordGap.toStringAsFixed(2)}px';
   // השורה אכן מתוחה: רווח רגיל רחב בהרבה מרווח טבעי (כ-6px בגודל 25).
   expect(gaps.wordGap, greaterThan(9), reason: reason);
-  // הרווח שלפני האות כרווח רגיל: רק רוחב התווים המוסתרים (0.01em כל אחד,
-  // יחד כ-2px) נוסף עליו, ולא עוד מתיחה של רווח (לפני התיקון: כ-12px).
-  const hiddenGlyphs = _fontSize * 0.1;
-  expect(gaps.beforeLetter, greaterThan(gaps.wordGap - 0.5), reason: reason);
+  // רווח טבעי של הגופן בגודל 25 הוא כ-7px; התווים המוסתרים מוסיפים כ-1px.
   expect(
     gaps.beforeLetter,
-    lessThan(gaps.wordGap + hiddenGlyphs),
+    greaterThan(gaps.wordGap + _fontSize * 0.2),
+    reason: reason,
+  );
+  expect(
+    gaps.beforeLetter,
+    lessThan(gaps.wordGap + _fontSize * 0.45),
     reason: reason,
   );
   expect(gaps.afterLetter, greaterThan(gaps.wordGap - 0.5), reason: reason);
   expect(
     gaps.afterLetter,
-    lessThan(gaps.wordGap + hiddenGlyphs),
+    lessThan(gaps.wordGap + _fontSize * 0.1),
     reason: reason,
   );
 }
@@ -118,7 +124,7 @@ void main() {
 
   const settings = RenderSettings(fontSize: _fontSize, fontFamily: _font);
 
-  testWidgets('תצוגה רגילה (HTML): באמצע פסקה הרווח שלפני האות כרווח רגיל', (
+  testWidgets('תצוגה רגילה (HTML): באמצע שורה לפני האות מעט יותר ריווח', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -145,13 +151,13 @@ void main() {
         .firstWhere((p) => p.text.toPlainText().contains('לכן'));
     expect(paragraph.textAlign, TextAlign.justify);
     final text = paragraph.text.toPlainText();
-    _expectNormalGap(
+    _expectWiderGapBefore(
       _measure(text, paragraph.getBoxesForSelection),
       'תצוגה רגילה',
     );
   });
 
-  test('קריאה רציפה: באמצע פסקה הרווח שלפני האות כרווח רגיל', () {
+  test('קריאה רציפה: באמצע שורה לפני האות מעט יותר ריווח', () {
     const base = TextStyle(fontSize: _fontSize, fontFamily: _font);
     final spans = buildInlineHtmlSpans(
       TextRendererService.processText(_midParagraph, settings),
@@ -166,7 +172,7 @@ void main() {
     )..layout(maxWidth: _width);
     addTearDown(painter.dispose);
     final text = painter.text!.toPlainText();
-    _expectNormalGap(
+    _expectWiderGapBefore(
       _measure(text, painter.getBoxesForSelection),
       'קריאה רציפה',
     );

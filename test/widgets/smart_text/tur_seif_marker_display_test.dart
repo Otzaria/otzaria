@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+import 'package:otzaria/widgets/smart_text/simple_inline_html.dart'
+    show kHtmlLargerFontScale;
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
@@ -15,7 +17,8 @@ String _seif(String inner, {int ref = 0}) =>
     '<b data-otzaria-tur-seif="true">[<a class="link-anchor-range" '
     'href="otzaria://anchor?ref=13_$ref&range=1">$inner</a>]</b>';
 
-/// הרווח המוסתר שאחרי "סעיף" אינו נשבר בתצוגה, כדי שלא יימתח ביישור.
+/// הרווח שאחרי "סעיף" אינו נשבר בתצוגה, כדי שלא יימתח ביישור. הוא שקוף
+/// ובגודל הטקסט — מעט ריווח נוסף לפני האות (Bshlomecha, 20.12).
 const String _gap = '\u00A0';
 
 void main() {
@@ -59,11 +62,18 @@ void main() {
       expect(letter.fontWeight, FontWeight.bold);
       expect(letter.fontSize, greaterThan(base.fontSize!));
       expect(letter.color?.a, isNot(0));
-      for (final hidden in ['[', 'סעיף$_gap', ']']) {
+      for (final hidden in ['[', 'סעיף', ']']) {
         final style = _spanStyle(spans, hidden, base)!;
         expect(style.color?.a, 0, reason: hidden);
         expect(style.fontSize, lessThan(1), reason: hidden);
       }
+      final gap = _spanStyle(spans, _gap, base)!;
+      expect(gap.color?.a, 0);
+      // בגודל הטקסט: גודל האות חלקי הגדלת האות.
+      expect(
+        gap.fontSize,
+        closeTo(letter.fontSize! / kHtmlLargerFontScale, 0.01),
+      );
       expect(
         spans.map((span) => span.toPlainText()).join(),
         'לפני [סעיף$_gap'
@@ -84,11 +94,17 @@ void main() {
       expect(letter.fontSize, greaterThan(around.fontSize!));
       expect(letter.color, theme.colorScheme.primary);
 
-      for (final hidden in ['[', 'סעיף$_gap', ']']) {
+      for (final hidden in ['[', 'סעיף', ']']) {
         final style = _styleOf(tester, hidden, exact: true)!;
         expect(style.color?.a, 0, reason: hidden);
         expect(style.fontSize, lessThan(1), reason: hidden);
       }
+      final gap = _styleOf(tester, _gap, exact: true)!;
+      expect(gap.color?.a, 0);
+      expect(
+        gap.fontSize,
+        closeTo(letter.fontSize! / kHtmlLargerFontScale, 0.01),
+      );
       // הטקסט של השורה כמו שהוא בספר; רק הרווח המוסתר אינו נשבר (בהעתקה הוא
       // חוזר לרווח רגיל — tur_seif_justified_gap_test).
       expect(
@@ -108,6 +124,8 @@ void main() {
         expect(style.fontWeight, FontWeight.bold, reason: shown);
         expect(style.color?.a, isNot(0), reason: shown);
       }
+      // התג פותח את השורה: אין מימין לאות דבר, ולכן אין רווח נוסף — הרווח
+      // שאחרי "סעיפים" זעיר ושקוף כשאר החלק המוסתר.
       for (final hidden in ['[', 'סעיפים$_gap', ']']) {
         final style = _styleOf(tester, hidden, exact: true)!;
         expect(style.color?.a, 0, reason: hidden);
@@ -128,7 +146,7 @@ void main() {
         'לפני <b data-otzaria-tur-seif="true">[סעיף ב]</b> אחרי',
       );
       expect(_styleOf(tester, 'ב', exact: true)!.fontWeight, FontWeight.bold);
-      expect(_styleOf(tester, 'סעיף$_gap', exact: true)!.color?.a, 0);
+      expect(_styleOf(tester, 'סעיף', exact: true)!.color?.a, 0);
       expect(
         _plainText(tester),
         'לפני [סעיף$_gap'
