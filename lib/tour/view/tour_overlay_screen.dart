@@ -2,8 +2,10 @@
 // docs/guided_tour_developer_guide.md
 
 import 'dart:math' as math;
+
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -548,13 +550,27 @@ Offset liveTipCardOffsetFor({
     overlaySize.height - cardSize.height - margin,
   );
 
-  final top = belowTop + cardSize.height + margin <= overlaySize.height
-      ? belowTop
-      : aboveTop >= margin
-      ? aboveTop
-      : belowTop.clamp(margin, maxTop).toDouble();
+  if (belowTop + cardSize.height + margin <= overlaySize.height) {
+    return Offset(left, belowTop);
+  }
+  if (aboveTop >= margin) return Offset(left, aboveTop);
 
-  return Offset(left, top);
+  // יעד גבוה כמו סרגל הניווט: אין מקום מעליו או מתחתיו, והכרטיס היה נוחת
+  // עליו ומכסה את "הגדרות" (#7964). אם יש מקום לצדו — לצד הרחב יותר.
+  final besideLeft = targetRect.left - gap - cardSize.width;
+  final besideRight = targetRect.right + gap;
+  final fitsLeft = besideLeft >= margin;
+  final fitsRight = besideRight + cardSize.width + margin <= overlaySize.width;
+  if (fitsLeft || fitsRight) {
+    final useLeft =
+        fitsLeft &&
+        (!fitsRight || targetRect.left >= overlaySize.width - targetRect.right);
+    return Offset(
+      useLeft ? besideLeft : besideRight,
+      (targetRect.bottom - cardSize.height).clamp(margin, maxTop).toDouble(),
+    );
+  }
+  return Offset(left, belowTop.clamp(margin, maxTop).toDouble());
 }
 
 Rect tourTargetRectFor(
