@@ -25,6 +25,7 @@ import 'package:otzaria/text_book/models/search_results.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -220,6 +221,51 @@ Future<void> main() async {
           'וזהו דרך ביאה שאמרו',
           'שורה אחרת',
           'ועוד דרך ביאה כאן',
+        ],
+      );
+      await harness.settle();
+
+      expect(repository.requests, hasLength(1));
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(find.text('נמצאו 2 תוצאות'), findsOneWidget);
+    },
+    skip: !engineReady,
+  );
+
+  testWidgets(
+    'המנוע לא מצא דבר ויש אפשרויות מילה: הגיבוי מוצא את ההתאמות המודגשות',
+    (tester) async {
+      // #7977: "עירוי" עם קידומות, סיומות וכתיב מלא/חסר. הספר מדגיש את
+      // "ועירוי" ו"בעירוי", אבל הגיבוי חיפש רק את המחרוזת "עירוי" כמילה
+      // שלמה, והחלונית הציגה "אין תוצאות".
+      const options = {
+        'עירוי_0': {
+          'כתיב מלא/חסר': true,
+          'קידומות דקדוקיות': true,
+          'סיומות דקדוקיות': true,
+        },
+      };
+      // הקורא מדגיש את שתי ההתאמות באותן אפשרויות.
+      expect(
+        utils.computeHighlightRanges(
+          'ומשום הכי בעירוי בלבד',
+          'עירוי',
+          searchOptions: options,
+        ),
+        isNotEmpty,
+      );
+      final repository = _RecordingSearchRepository(results: const []);
+      final harness = await pumpSearchView(
+        tester,
+        searchRepository: repository,
+        initialQuery: 'עירוי',
+        initialSearchOptions: options,
+        bookTitle: 'תורת הבית הארוך',
+        content: const [
+          'פתיחה',
+          'הא דעירוי ככלי ראשון',
+          'שורה אחרת',
+          'ומשום הכי בעירוי בלבד',
         ],
       );
       await harness.settle();
