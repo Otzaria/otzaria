@@ -90,7 +90,11 @@ Map<String, String>? smartTextElementCss(
       'margin-bottom': '0',
     };
   }
-  if (tag == 'a' && hasHref) return {'color': linkColorCss};
+  // קו הקישור בצבע אותיותיו, כמו ב-CSS; בלי זה Flutter יורש את צבע הקו של
+  // ערכת הנושא, וקו כהה נצבע מתחת לקישור החום (issue #7404).
+  if (tag == 'a' && hasHref) {
+    return {'color': linkColorCss, 'text-decoration-color': 'currentcolor'};
+  }
   return null;
 }
 
