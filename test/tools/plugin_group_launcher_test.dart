@@ -500,6 +500,62 @@ void main() {
       expect(closed, 1);
     });
 
+    // issue #7922: בתוך תיקייה היציאה הייתה רק בחץ החזרה או ב-Escape. לחיצה
+    // על הרקע הריק סוגרת את התיקייה, כמו תיקייה בתפריט התחל של Windows.
+    Offset emptyGridSpot(WidgetTester tester) {
+      final grid = tester.getRect(find.byType(CustomScrollView));
+      final lastTile = tester.getRect(tile('עורך'));
+      return Offset(grid.center.dx, lastTile.bottom + 60);
+    }
+
+    testWidgets('a tap on the empty background leaves the folder', (
+      tester,
+    ) async {
+      await pumpLauncher(tester);
+      await tester.tap(find.text('כתיבה'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+      await tester.tapAt(emptyGridSpot(tester));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+      expect(tile('כתיבה'), findsOneWidget);
+      expect(tile('חזרות'), findsOneWidget);
+      expect(opened, isEmpty);
+      expect(closed, 0);
+    });
+
+    testWidgets(
+      'inside a folder: tiles, search and secondary click do not leave it',
+      (tester) async {
+        await pumpLauncher(tester);
+        await tester.tap(find.text('כתיבה'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('הערות'));
+        await tester.pumpAndSettle();
+        expect(opened.single.toolId, 'com.test.notes');
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+        await tester.tapAt(
+          emptyGridSpot(tester),
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+        await tester.tap(find.text('כתיבה'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+        expect(opened, hasLength(1));
+      },
+    );
+
     testWidgets('folder navigation does not focus search on touch', (
       tester,
     ) async {
