@@ -232,7 +232,7 @@ Future<bool> isSupportedBookFileByContent(String filePath) async {
 /// כטקסט: מכולה בינארית (ZIP/OLE) שנקראת כטקסט מייצרת ג'יבריש שנראה
 /// כספר תקין.
 ///
-/// [background] מציב את פענוח ה-txt אחרי קריאות של ספרים שהמשתמש פותח.
+/// [background] מכניס פענוח txt לתור הקישורים, שקוראי הספרים עוקפים.
 Future<String?> readFileBackedBookText(
   File file,
   String? fileType,
@@ -283,7 +283,6 @@ Future<String> _readPlainTextFile(File file, {bool background = false}) async {
     return shared.$1;
   }
   final ticket = _DecodeTicket(background: background);
-  // גוף בלוק: remove מחזיר את הרשומה, ו-whenComplete היה ממתין לה.
   final read = _readPlainTextFileOnce(resolvedFile, ticket).whenComplete(() {
     _plainTextReadsInFlight.remove(key);
   });
@@ -307,33 +306,32 @@ Future<String> _readPlainTextFileOnce(File file, _DecodeTicket ticket) async {
   return _textOf(result, path);
 }
 
-/// כל פענוח מחזיק את הקובץ ואת הטקסט; מפרשים רבים בקבצים שונים פוענחו יחד,
-/// ניפחו את ה-heap לעשרות GB ותקעו את כניסת ה-UI ל-isolate (#7971).
-const int kMaxConcurrentPlainTextDecodes = 2;
+/// כל פענוח מחזיק את הקובץ ואת הטקסט. פענוחי קישורים מקבילים ניפחו את
+/// ה-heap ותקעו את ה-UI (#7971). קריאות ספרים יכולות להתקדם גם אם קישור
+/// ממתין לקובץ איטי או תקוע.
+const int kMaxConcurrentBackgroundPlainTextDecodes = 2;
 
-int _plainTextDecodesRunning = 0;
-final Queue<_DecodeTicket> _foregroundDecodeWaiters = Queue();
+int _backgroundPlainTextDecodesRunning = 0;
 final Queue<_DecodeTicket> _backgroundDecodeWaiters = Queue();
 
 class _DecodeTicket {
   _DecodeTicket({required this.background});
 
   bool background;
-  final Completer<void> turn = Completer<void>();
+  final Completer<bool> backgroundSlotGranted = Completer<bool>();
 }
 
-/// קריאת רקע שקורא מצטרף אליה עוברת לתור הקדמי.
+/// קריאה שעדיין בתור מתחילה מיד אם קורא מצטרף אליה.
 void _promotePlainTextDecode(_DecodeTicket ticket) {
   if (!ticket.background) return;
   ticket.background = false;
   if (_backgroundDecodeWaiters.remove(ticket)) {
-    _foregroundDecodeWaiters.add(ticket);
+    ticket.backgroundSlotGranted.complete(false);
   }
 }
 
-/// מספר הפענוחים המרבי שרצו יחד.
 @visibleForTesting
-int debugPlainTextDecodesPeak = 0;
+Future<void> Function()? debugBeforeBackgroundPlainTextDecode;
 
 @visibleForTesting
 int get debugBackgroundPlainTextDecodesWaiting =>
@@ -343,26 +341,26 @@ Future<T> _withPlainTextDecodeSlot<T>(
   _DecodeTicket ticket,
   Future<T> Function() run,
 ) async {
-  if (_plainTextDecodesRunning < kMaxConcurrentPlainTextDecodes) {
-    _plainTextDecodesRunning++;
+  if (!ticket.background) return run();
+  if (_backgroundPlainTextDecodesRunning <
+      kMaxConcurrentBackgroundPlainTextDecodes) {
+    _backgroundPlainTextDecodesRunning++;
   } else {
-    // המקום עובר ישירות מהמשחרר, בלי שהמונה יורד ביניהם.
-    (ticket.background ? _backgroundDecodeWaiters : _foregroundDecodeWaiters)
-        .add(ticket);
-    await ticket.turn.future;
-  }
-  if (_plainTextDecodesRunning > debugPlainTextDecodesPeak) {
-    debugPlainTextDecodesPeak = _plainTextDecodesRunning;
+    _backgroundDecodeWaiters.add(ticket);
+    if (!await ticket.backgroundSlotGranted.future) return run();
   }
   try {
+    final beforeDecode = debugBeforeBackgroundPlainTextDecode;
+    if (beforeDecode != null) await beforeDecode();
     return await run();
   } finally {
-    if (_foregroundDecodeWaiters.isNotEmpty) {
-      _foregroundDecodeWaiters.removeFirst().turn.complete();
-    } else if (_backgroundDecodeWaiters.isNotEmpty) {
-      _backgroundDecodeWaiters.removeFirst().turn.complete();
+    if (_backgroundDecodeWaiters.isNotEmpty) {
+      // המקום עובר ישירות מהמשחרר, בלי שהמונה יורד ביניהם.
+      _backgroundDecodeWaiters.removeFirst().backgroundSlotGranted.complete(
+        true,
+      );
     } else {
-      _plainTextDecodesRunning--;
+      _backgroundPlainTextDecodesRunning--;
     }
   }
 }
