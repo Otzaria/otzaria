@@ -28,9 +28,8 @@ class BarButton extends StatelessWidget {
       ) +
       outerHorizontalPadding * 2;
 
-  /// הרוחב שכפתור אייקון עם [label] תופס בסרגל, כולל הריווח החיצוני — לפי
-  /// אותם ממדים שבהם הוא נבנה. מצב נבחר מודגש ולכן רחב יותר: סרגל שמעריך
-  /// רוחב קבוע גלש כשהכפתור נבחר (#7967).
+  /// רוחב כפתור עם אייקון בגודל ברירת המחדל ו־[label] בשורה אחת, כולל
+  /// הריווח החיצוני. מצב נבחר מודגש ולכן דורש רוחב מתאים בסרגל (#7967).
   static double labeledToolbarWidth(
     BuildContext context,
     String label, {
@@ -38,18 +37,25 @@ class BarButton extends StatelessWidget {
     bool selected = false,
   }) {
     final scaler = MediaQuery.textScalerOf(context);
-    final painter = TextPainter(
+    // Text מחיל העדפות נגישות גם מעל הסגנון של AnimatedDefaultTextStyle.
+    final style =
+        _labelStyle(
+          compact,
+          selected || MediaQuery.boldTextOf(context),
+        ).copyWith(
+          letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+          wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+        );
+    final labelWidth = TextPainter.computeWidth(
       text: TextSpan(
         text: label,
-        // כמו בבנייה: AnimatedDefaultTextStyle מחליף את סגנון ברירת המחדל.
-        style: _labelStyle(compact, selected),
+        style: style,
       ),
       textDirection: Directionality.of(context),
       textScaler: scaler,
+      locale: Localizations.maybeLocaleOf(context),
       maxLines: 1,
-    )..layout();
-    final labelWidth = painter.width;
-    painter.dispose();
+    );
     // הריווח שבין האייקון לתווית ב-FilledButton.icon.
     final scale = (scaler.scale(14.0) / 14.0).clamp(1.0, 2.0) - 1.0;
     final gap = 8.0 + (4.0 - 8.0) * scale;
