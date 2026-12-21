@@ -2581,20 +2581,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
     final tooltip = open != null ? 'הסתר את $title' : 'הצג את $title לצד הספר';
     void toggle() => unawaited(_toggleCompanionBook(open));
+    final label = companionLabelOf(title);
+    final compact = AppDensity.of(context).isCompact;
     return ActionButtonData(
       widget: BarButton.icon(
         tooltip: tooltip,
         icon: FluentIcons.split_vertical_24_regular,
-        label: companionLabelOf(title),
+        label: label,
         selected: open != null,
-        compact: AppDensity.of(context).isCompact,
+        compact: compact,
         onPressed: toggle,
       ),
       icon: FluentIcons.split_vertical_24_regular,
       tooltip: tooltip,
       actionId: ToolbarActionId.companionBook,
-      // The label makes it wider than an icon button.
-      toolbarWidth: 132,
+      // התווית (מודגשת כשבן הזוג פתוח) רחבה מכפתור אייקון (#7967).
+      toolbarWidth: BarButton.labeledToolbarWidth(
+        context,
+        label,
+        compact: compact,
+        selected: open != null,
+      ),
       onPressed: toggle,
     );
   }
@@ -2631,19 +2638,24 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     final label = state.book.title == 'טור' ? 'שולחן ערוך' : 'טור';
     final tooltip = 'פתח את $label באותו סימן';
     void open() => unawaited(_openTurShulchanAruchPair());
+    final compact = AppDensity.of(context).isCompact;
     return ActionButtonData(
       widget: BarButton.icon(
         tooltip: tooltip,
         icon: FluentIcons.book_open_24_regular,
         label: label,
-        compact: AppDensity.of(context).isCompact,
+        compact: compact,
         onPressed: open,
       ),
       icon: FluentIcons.book_open_24_regular,
       tooltip: tooltip,
       // Neither book has a companion pane, so they share its slot.
       actionId: ToolbarActionId.companionBook,
-      toolbarWidth: 132,
+      toolbarWidth: BarButton.labeledToolbarWidth(
+        context,
+        label,
+        compact: compact,
+      ),
       onPressed: open,
     );
   }

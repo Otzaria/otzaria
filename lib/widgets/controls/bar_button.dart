@@ -28,6 +28,51 @@ class BarButton extends StatelessWidget {
       ) +
       outerHorizontalPadding * 2;
 
+  /// הרוחב שכפתור אייקון עם [label] תופס בסרגל, כולל הריווח החיצוני — לפי
+  /// אותם ממדים שבהם הוא נבנה. מצב נבחר מודגש ולכן רחב יותר: סרגל שמעריך
+  /// רוחב קבוע גלש כשהכפתור נבחר (#7967).
+  static double labeledToolbarWidth(
+    BuildContext context,
+    String label, {
+    required bool compact,
+    bool selected = false,
+  }) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        // כמו בבנייה: AnimatedDefaultTextStyle מחליף את סגנון ברירת המחדל.
+        style: _labelStyle(compact, selected),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final labelWidth = painter.width;
+    painter.dispose();
+    // הריווח שבין האייקון לתווית ב-FilledButton.icon.
+    final scale = (scaler.scale(14.0) / 14.0).clamp(1.0, 2.0) - 1.0;
+    final gap = 8.0 + (4.0 - 8.0) * scale;
+    return _labelPadding(compact).horizontal +
+        _defaultIconSize +
+        gap +
+        labelWidth.ceilToDouble() +
+        outerHorizontalPadding * 2;
+  }
+
+  static const double _defaultIconSize = 20;
+
+  static double _labelFontSize(bool compact) => compact ? 12 : 14;
+
+  static EdgeInsets _labelPadding(bool compact) => compact
+      ? const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0)
+      : const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0);
+
+  static TextStyle _labelStyle(bool compact, bool selected) => TextStyle(
+    fontSize: _labelFontSize(compact),
+    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+  );
+
   /// האם ערכת הנושא במגע: כפתורי אייקון תופסים 48 (שאלה פתוחה 1).
   static bool isTouch(BuildContext context) =>
       Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
@@ -138,14 +183,11 @@ class BarButton extends StatelessWidget {
         ? theme.disabledColor
         : (selected ? cs.onSecondaryContainer : cs.onSurfaceVariant);
 
-    final double iconSize = this.iconSize ?? 20;
-    final double fontSize = compact ? 12 : 14;
+    final double iconSize = this.iconSize ?? _defaultIconSize;
     final double minSize = compact
         ? compactIconButtonSize
         : regularIconButtonSize;
-    final EdgeInsets padding = compact
-        ? const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0)
-        : const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0);
+    final EdgeInsets padding = _labelPadding(compact);
 
     // IconTheme מאפשר לwidgets מורכבים (RotatedBox, Transform) לרשת את הצבע אוטומטית.
     final Widget iconEl = iconWidget != null
@@ -172,11 +214,7 @@ class BarButton extends StatelessWidget {
         icon: iconEl,
         label: AnimatedDefaultTextStyle(
           duration: AppMotion.duration(context, AppTokens.animFast),
-          style: TextStyle(
-            fontSize: fontSize,
-            color: fg,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-          ),
+          style: _labelStyle(compact, selected).copyWith(color: fg),
           child: Text(label!),
         ),
       );
