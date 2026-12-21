@@ -3298,6 +3298,7 @@ export type OtzariaMethod =
   | 'feedback.sendEmail'
   | 'feedback.submitBookCorrection'
   | 'feedback.getBookCorrectionStatus'
+  // המשתמש יכול לצרף תמונות בדיאלוג האישור; אין פרמטר לכך ב-API.
   | 'feedback.report'
   | 'feedback.hasReporterEmail'
   | 'history.list'

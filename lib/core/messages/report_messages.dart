@@ -223,4 +223,8 @@ abstract class ReportMessages {
   static const String appReportCaptureFailed = 'לא ניתן היה ללכוד את המסך.';
   static const String appReportCaptureTooLarge =
       'הצילום או ההקלטה חורגים ממגבלת הגודל המותרת גם לאחר כיווץ.';
+  static const String pluginReportScriptHasImages =
+      'הדיווחים כוללים תמונות, ולכן קובץ השליחה גדול.';
+  static const String pluginReportImagesNotStored =
+      'הדיווח נשלח, אך השרת עדיין אינו מקבל תמונות ולכן הן לא נשמרו.';
 }

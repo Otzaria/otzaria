@@ -660,6 +660,178 @@ void main() {
       expect(restored.createdAt, record.createdAt);
     });
   });
+
+  group('PluginReportService: תמונות', () {
+    final image = AppReportImage(
+      bytes: Uint8List.fromList([1, 2, 3]),
+      fileName: 'a.png',
+      mimeType: 'image/png',
+    );
+    PluginReportRecord withImages(String id) =>
+        _buildRecord(id).copyWith(images: [image]);
+    final offline = MockClient((_) async => throw const SocketException('x'));
+
+    test('בלי רשת: דיווח עם תמונות נכנס לתור V2 בלבד', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(_buildRecord('t-1'));
+
+      expect(
+        (await _Queue(
+          store,
+          PluginReportService.pendingKindV2,
+        ).load()).map((r) => r.reportId),
+        ['i-1'],
+      );
+      expect(
+        (await _Queue(
+          store,
+          PluginReportService.pendingKind,
+        ).load()).map((r) => r.reportId),
+        ['t-1'],
+      );
+      expect(await service.getPendingReportsCount(), 2);
+      final pending = await service.getPendingReports();
+      expect(
+        pending.firstWhere((r) => r.reportId == 'i-1').images,
+        hasLength(1),
+      );
+    });
+
+    test('שליחה חוזרת של אותו מזהה אינה כופלת בין שני הסוגים', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(withImages('i-1'));
+      expect(await service.getPendingReportsCount(), 1);
+    });
+
+    test('גוף הבקשה כולל attachments.images', () async {
+      late Map<String, dynamic> body;
+      final service = buildService(
+        client: MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"success":true,"images":1}', 200);
+        }),
+      );
+      final status = await service.submitReport(withImages('i-2'));
+      expect(status, PluginReportDeliveryStatus.sent);
+      expect(
+        ((body['attachments'] as Map)['images'] as List).single['data'],
+        base64Encode([1, 2, 3]),
+      );
+      final sent = await _Queue(store, PluginReportService.sentKind).load();
+      expect(sent.single.images, isEmpty);
+    });
+
+    test('שרת ישן שלא מחזיר images: נשלח בלי תמונות, עם סטטוס מיוחד', () async {
+      final service = buildService(
+        client: MockClient((_) async => http.Response('{"success":true}', 200)),
+      );
+      expect(
+        await service.submitReport(withImages('i-3')),
+        PluginReportDeliveryStatus.sentWithoutImages,
+      );
+    });
+
+    test('413 עם תמונות קבוע: נזרק ולא נכנס לתור', () async {
+      final service = buildService(
+        client: MockClient((_) async => http.Response('', 413)),
+      );
+      await expectLater(
+        service.submitReport(withImages('i-4')),
+        throwsException,
+      );
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    test('413 בלי תמונות נשאר זמני (התנהגות קיימת)', () async {
+      final service = buildService(
+        client: MockClient((_) async => http.Response('', 413)),
+      );
+      expect(
+        await service.submitReport(_buildRecord('t-413')),
+        PluginReportDeliveryStatus.queued,
+      );
+    });
+
+    test('flush שולח משני הסוגים ומרוקן את התור', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response('{"success":true,"images":1}', 200);
+        }),
+      );
+      await _Queue(
+        store,
+        PluginReportService.pendingKind,
+      ).seed([_buildRecord('t-1')]);
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-1').toJson(),
+      );
+
+      expect(await service.flushPendingReports(), 2);
+      expect(bodies.map((b) => b['reportId']), ['t-1', 'i-1']);
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    test('עריכה: שינוי תמונות נותן מזהה חדש ומעביר בין הסוגים', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(_buildRecord('t-1'));
+      await service.updatePendingReport(
+        't-1',
+        reportType: 'bug',
+        details: 'התוסף קורס',
+        images: [image],
+      );
+      var moved = await _Queue(store, PluginReportService.pendingKindV2).load();
+      expect(moved.single.reportId, isNot('t-1'));
+      expect(
+        await _Queue(store, PluginReportService.pendingKind).load(),
+        isEmpty,
+      );
+
+      await service.updatePendingReport(
+        moved.single.reportId,
+        reportType: 'bug',
+        details: 'התוסף קורס',
+        images: const [],
+      );
+      moved = await _Queue(store, PluginReportService.pendingKind).load();
+      expect(moved.single.images, isEmpty);
+      expect(
+        await _Queue(store, PluginReportService.pendingKindV2).load(),
+        isEmpty,
+      );
+    });
+
+    test('מחיקה וניקוי פועלים על שני הסוגים', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(_buildRecord('t-1'));
+      await service.deletePendingReport('i-1');
+      expect(
+        (await service.getPendingReports()).map((r) => r.reportId),
+        ['t-1'],
+      );
+      await service.submitReport(withImages('i-2'));
+      await service.clearPendingReports();
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    test('סקריפט אופליין כולל את התמונות', () async {
+      final service = buildService(client: offline);
+      final script = buildOfflineReportScript(
+        target: OfflineSendScriptTarget.unix,
+        batches: [
+          service.offlineSendBatch([withImages('i-1')]),
+        ],
+      );
+      expect(script.content, contains(base64Encode([1, 2, 3])));
+      expect(PluginReportService.imagesBytes([withImages('i-1')]), 3);
+    });
+  });
 }
 
 PluginReportRecord _buildRecord(String id) {
