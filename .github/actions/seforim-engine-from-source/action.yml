@@ -2,13 +2,11 @@ name: otzaria_search engine from source
 description: >
   The search engine library (seforim_search_native) is built with cargo from
   the engine commit pinned in pubspec.lock, inside the build hook: the
-  engine's GitHub release for the package version (prebuilt) does not exist,
-  so a release build must not depend on it. Run after `flutter pub get`: it
+  engine's prebuilt release for the package version is an older commit than
+  the pin, so the library must come from the pinned sources. Run after `flutter pub get`: it
   checks that pub's checkout of otzaria_search is the pinned commit, fetches
-  the engine's submodules there (pub does not) and checks that the hook's
-  default source (prebuilt) has no pinned release for this package version,
-  so the hook takes its cargo route (lib/native_source.dart:
-  no pinned prebuilt + cargo + sources = cargo). No tracked file changes.
+  the engine's submodules there (pub does not) and checks that the app sets
+  the hook's source to cargo (pubspec.yaml hooks user_defines). No tracked file changes.
   The hook then runs cargo once per target
   architecture (a universal macOS build: arm64 and x86_64; Android: one per
   ABI). The hook keeps PATH and HOME but no CARGO_* / RUSTUP_* variable,
@@ -73,18 +71,9 @@ runs:
         test -f "$repo/engine/src/Cargo.toml"
         test -f "$repo/engine/tantivy/Cargo.toml"
         test -f "$repo/engine/SeforimSemanticSearch/crates/api/Cargo.toml"
-        # the hook's source stays its default (prebuilt): it builds with cargo
-        # only while no prebuilt release is pinned for this package version
-        n=$(perl -ne '$n++ if /^      source: prebuilt\r?$/; END { print $n + 0 }' pubspec.yaml)
-        [ "$n" = 1 ] || { echo "::error::expected the otzaria_search hook user-define 'source: prebuilt' in pubspec.yaml"; exit 1; }
-        version=$(perl -ne 'if (/^version:\s*(\S+)/) { print $1; exit }' "$root/pubspec.yaml")
-        # the generated declaration: const String? releaseTag = 'v..'; or = null;
-        hashes="$root/lib/native_asset_hashes.g.dart"
-        tag=$(perl -ne 'if (/^\s*const\s+String\??\s+releaseTag\s*=\s*(?:["\x27]([^"\x27]*)["\x27]|(null))\s*;/) { print defined $1 ? $1 : "null"; exit }' "$hashes" 2>/dev/null || true)
-        [ -n "$tag" ] || { echo "::error::cannot read releaseTag from $hashes: the hook's source cannot be checked"; exit 1; }
-        echo "otzaria_search $version; pinned prebuilt release: $tag"
-        [ -n "$version" ] || { echo "::error::no version in otzaria_search's pubspec.yaml"; exit 1; }
-        [ "$tag" != "v$version" ] || { echo "::error::otzaria_search $version has a pinned prebuilt release ($tag): the hook would download it, not build from source"; exit 1; }
+        # the hook builds from these sources: the app sets its source to cargo
+        n=$(perl -ne '$n++ if /^      source: cargo\r?$/; END { print $n + 0 }' pubspec.yaml)
+        [ "$n" = 1 ] || { echo "::error::expected the otzaria_search hook user-define 'source: cargo' in pubspec.yaml"; exit 1; }
         if [ -n "$RUST_HOST" ]; then
           host=$(rustc -vV | perl -ne 'print $1 if /^host:\s*(\S+)/')
           if [ "$host" != "$RUST_HOST" ]; then

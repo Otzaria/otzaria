@@ -124,7 +124,7 @@ dependencies:
     git:
       url: https://github.com/Otzaria/SeforimSearchEngine
       path: otzaria
-      ref: 5d34c9e24c0cbe35cb3567b00c62ffea5f810b0f
+      ref: 4b5629234e22691b92eb06c1e60b4ef18be210c2
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
@@ -497,13 +497,13 @@ dart_pre_commit:
   outdated: false
   pull-up-dependencies: false
 
-# The otzaria_search native library: the engine's prebuilt release library
-# (SHA-256 pinned in the package) when one is pinned for the package version;
-# otherwise the hook builds it with cargo from pub's checkout of the engine
-# (.github/actions/seforim-engine-from-source fetches its submodules). Local
+# The otzaria_search native library: built by the hook with cargo from pub's
+# checkout of the pinned engine commit (.github/actions/seforim-engine-from-source
+# fetches its submodules), so the library always matches the pinned Dart code
+# (the engine's prebuilt v0.3.0 release is an older commit). Local
 # development against an engine checkout: an untracked pubspec_overrides.yaml with
 #   dependency_overrides: {otzaria_search: {path: <engine>/otzaria}}
 hooks:
   user_defines:
     otzaria_search:
-      source: prebuilt
+      source: cargo
