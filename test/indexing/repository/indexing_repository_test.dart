@@ -4210,13 +4210,38 @@ void main() {
       expect(engine.optimizeCount, 0);
     });
 
-    test('ספרים חדשים בלבד ברשימה — אינו מאחד', () async {
+    // #7783: כל ריצה מוסיפה סגמנטים, והמיזוג ברקע של המנוע אינו מאחד אותם
+    // כשהסגמנט הקטן ביותר באינדקס בודד (כך באינדקס הספרייה המופץ). בלי
+    // איחוד אחרי ספרים חדשים חיפושי ההרחבה (קידומות, חלק ממילה, מקורב)
+    // מאטים עם כל ריצה, והחיפוש הרגיל לא.
+    test('ספרים חדשים בלבד ברשימה — מאחד בלי הודעת סיום', () async {
       final engine = _CancellationRecordingEngine();
       final book = TextBook(id: 101, title: 'ספר');
       final library = Library(categories: [])..books.add(book);
 
+      final result =
+          await _FakeExtractionRepository(
+            _RecordingTantivyDataProvider(engine),
+          ).runIndexing(
+            library,
+            books: [book],
+            onProgress: (_, _) {},
+            onFinalizing: () => fail('onFinalizing בהוספת ספרים בלבד'),
+          );
+
+      expect(result.completed, isTrue);
+      expect(engine.optimizeCount, 1);
+    });
+
+    test('ריצה שלא כתבה אף ספר — אינה מאחדת', () async {
+      final engine = _CancellationRecordingEngine();
+      final provider = _RecordingTantivyDataProvider(engine);
+      final book = TextBook(id: 101, title: 'ספר');
+      final library = Library(categories: [])..books.add(book);
+      provider.indexedFilePaths.add('id:101');
+
       await _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
+        provider,
       ).runIndexing(library, books: [book], onProgress: (_, _) {});
 
       expect(engine.optimizeCount, 0);
