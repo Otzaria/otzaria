@@ -571,9 +571,14 @@ void main() {
     await pumpDialog(tester, ReportsTab.books);
     expect(headerButton(), findsOneWidget);
     expect(
-      tester.widget<ActionButton>(
-        find.ancestor(of: headerButton(), matching: find.byType(ActionButton)),
-      ).onPressed,
+      tester
+          .widget<ActionButton>(
+            find.ancestor(
+              of: headerButton(),
+              matching: find.byType(ActionButton),
+            ),
+          )
+          .onPressed,
       isNull,
       reason: 'אין דיווחים שמורים',
     );
@@ -594,12 +599,14 @@ void main() {
       expect(headerButton(), findsOneWidget, reason: tab.name);
       expect(find.text(label), findsOneWidget, reason: tab.name);
       expect(
-        tester.widget<ActionButton>(
-          find.ancestor(
-            of: headerButton(),
-            matching: find.byType(ActionButton),
-          ),
-        ).onPressed,
+        tester
+            .widget<ActionButton>(
+              find.ancestor(
+                of: headerButton(),
+                matching: find.byType(ActionButton),
+              ),
+            )
+            .onPressed,
         isNotNull,
         reason: tab.name,
       );
