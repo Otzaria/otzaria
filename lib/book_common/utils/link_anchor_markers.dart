@@ -230,6 +230,11 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.braces,
   ),
+  // מ-v44 השם נכתב "חידושי"; עד v43 — "חדושי".
+  'חידושי הלכות נדה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
   // בטור: בית יוסף וב"ח — זוג מקביל כמו מג"א וט"ז, וב"י בכתב מרובע כמו
   // מג"א; דרכי משה "בהדרגה למטה מב"י [...] חצי" קומה, ו"מתאים לו מקורות"
   // (Bshlomecha על PR #7669) — באותה קומה, והב"י בולט ממנו בכתב המרובע;
@@ -257,6 +262,12 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
   // ברי"ף בבא קמא: רבינו אפרים נפגש עם שלטי הגיבורים, והשגות הראב"ד עם
   // חידושי אנשי שם — ובלי שורה כאן כל זוג היה מקבל אותו ציון.
   'רבינו אפרים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
+  // מ-v44 השם נכתב "רבנו"; עד v43 — "רבינו".
+  'רבנו אפרים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
     square: true,
