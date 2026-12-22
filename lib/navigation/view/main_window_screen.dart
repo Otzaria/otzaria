@@ -3997,8 +3997,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
               );
             },
           ),
-          // הסרת תוסף סוגרת את הכרטיסיה הפתוחה שלו. ההסרה יכולה להגיע מכמה
-          // מסכים, ולכן מגיבים לרשימה המעודכנת ולא לאירוע ההסרה עצמו.
+          // הסרת תוסף או השבתתו סוגרת את הכרטיסיות שלו. הפעולה יכולה להגיע
+          // מכמה מסכים, ולכן מגיבים לרשימה המעודכנת ולא לאירוע עצמו.
           BlocListener<PluginSystemBloc, PluginSystemState>(
             listenWhen: (_, current) => current is PluginSystemLoaded,
             listener: (context, _) {
@@ -4006,8 +4006,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
               retitleFallbackPluginTabs(context);
             },
           ),
-          // אותו ניקוי בכיוון ההפוך: כרטיסיה של תוסף שהוסר יכולה להגיע
-          // מסביבת עבודה שלא הייתה פעילה בזמן המחיקה, או משחזור הכרטיסיות
+          // אותו ניקוי בכיוון ההפוך: כרטיסיה של תוסף שהוסר או הושבת יכולה
+          // להגיע מסביבת עבודה שלא הייתה פעילה בזמן המחיקה, או משחזור הכרטיסיות
           // בעלייה — שם היא נטענת אחרי שרשימת התוספים כבר עודכנה.
           BlocListener<TabsBloc, TabsState>(
             listenWhen: (previous, current) =>

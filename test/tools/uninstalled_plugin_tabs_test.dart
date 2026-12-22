@@ -56,8 +56,7 @@ void main() {
       expect(orphaned, [removed]);
     });
 
-    test('תוסף שעדיין מותקן — הכרטיסיה נשארת (גם אם מושבת/מוסתר)', () {
-      // הרשימה שמגיעה מ-PluginSystemLoaded כוללת גם מושבתים ומוסתרים.
+    test('תוסף שברשימה — הכרטיסיה נשארת', () {
       final tab = ToolTab(toolId: 'some.plugin', title: 'תוסף');
 
       expect(orphanedPluginToolTabs([tab], ['some.plugin']), isEmpty);
