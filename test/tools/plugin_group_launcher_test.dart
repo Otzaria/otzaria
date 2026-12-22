@@ -500,6 +500,137 @@ void main() {
       expect(closed, 1);
     });
 
+    // issue #7922: בתוך תיקייה היציאה הייתה רק בחץ החזרה או ב-Escape. לחיצה
+    // על הרקע הריק סוגרת את התיקייה, כמו תיקייה בתפריט התחל של Windows.
+    Offset emptyGridSpot(WidgetTester tester) {
+      final grid = tester.getRect(find.byType(CustomScrollView));
+      final lastTile = tester.getRect(tile('עורך'));
+      return Offset(grid.center.dx, lastTile.bottom + 60);
+    }
+
+    testWidgets('a tap on the empty background leaves the folder', (
+      tester,
+    ) async {
+      await pumpLauncher(tester);
+      await tester.tap(find.text('כתיבה'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+      await tester.tapAt(emptyGridSpot(tester));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+      expect(tile('כתיבה'), findsOneWidget);
+      expect(tile('חזרות'), findsOneWidget);
+      expect(opened, isEmpty);
+      expect(closed, 0);
+    });
+
+    testWidgets(
+      'inside a folder: tiles, search and secondary click do not leave it',
+      (tester) async {
+        await pumpLauncher(tester);
+        await tester.tap(find.text('כתיבה'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('הערות'));
+        await tester.pumpAndSettle();
+        expect(opened.single.toolId, 'com.test.notes');
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+        await tester.tap(find.byType(TextField));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+        await tester.tapAt(
+          emptyGridSpot(tester),
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+
+        await tester.tap(find.text('כתיבה'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+        expect(opened, hasLength(1));
+      },
+    );
+
+    testWidgets('a tap that stops a touch fling does not leave the folder', (
+      tester,
+    ) async {
+      final many = [
+        for (var i = 0; i < 40; i++) _plugin('com.test.p$i', 'כלי $i'),
+      ];
+      await pumpLauncher(
+        tester,
+        state: PluginSystemLoaded(
+          many,
+          groups: [
+            _group('big', [for (final plugin in many) plugin.pluginId]),
+          ],
+          groupsLoaded: true,
+        ),
+      );
+      await tester.tap(find.text('כתיבה'));
+      await tester.pumpAndSettle();
+      final grid = find.byType(CustomScrollView);
+
+      await tester.fling(grid, const Offset(0, -400), 3000);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(tester.getCenter(grid));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+      expect(opened, isEmpty);
+
+      // אחרי שהגלילה נעצרה מעצמה, הקשה על הרקע יוצאת כרגיל.
+      await tester.fling(grid, const Offset(0, -400), 3000);
+      await tester.pumpAndSettle();
+      final lastTile = tester.getRect(tile('כלי 39'));
+      await tester.tapAt(Offset(lastTile.center.dx, lastTile.bottom + 20));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('חזרה לכל הכלים'), findsNothing);
+    });
+
+    testWidgets(
+      'a click on the scrollbar thumb does not leave the folder',
+      (tester) async {
+        final many = [
+          for (var i = 0; i < 40; i++) _plugin('com.test.p$i', 'כלי $i'),
+        ];
+        await pumpLauncher(
+          tester,
+          state: PluginSystemLoaded(
+            many,
+            groups: [
+              _group('big', [for (final plugin in many) plugin.pluginId]),
+            ],
+            groupsLoaded: true,
+          ),
+          theme: ThemeData(
+            scrollbarTheme: const ScrollbarThemeData(
+              thumbVisibility: WidgetStatePropertyAll(true),
+            ),
+          ),
+        );
+        await tester.tap(find.text('כתיבה'));
+        await tester.pumpAndSettle();
+        final grid = tester.getRect(find.byType(CustomScrollView));
+        final mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.addPointer(location: grid.center);
+
+        // האגודל בראש הפס, ברצועה הימנית: לחיצה בלי גרירה.
+        await mouse.down(Offset(grid.right - 3, grid.top + 10));
+        await tester.pump(const Duration(milliseconds: 50));
+        await mouse.up();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('חזרה לכל הכלים'), findsOneWidget);
+        expect(opened, isEmpty);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.linux),
+    );
     testWidgets('folder navigation does not focus search on touch', (
       tester,
     ) async {

@@ -296,6 +296,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   late final StreamSubscription<ToolSortMode> _sortModeChanges;
   int _sortModeRevision = 0;
   String? _activeGroupId;
+  // issue #7922: הקשה שעצרה גלילה בתנופה אינה הקשה על הרקע.
+  bool _scrollJustStopped = false;
+  bool _ignoreBackgroundTap = false;
   Map<String, PluginGroup> _groupsById = const {};
   Map<String, PluginGroup> _groupsByPluginId = const {};
   Map<String, PluginGroup> _groupsByToolId = const {};
@@ -501,6 +504,42 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     });
     _resetGridFocus();
   }
+
+  // issue #7922: בתוך תיקייה, לחיצה על הרקע הריק (לא על קובייה או כפתור)
+  // יוצאת ממנה, כמו תיקייה בתפריט התחל של Windows. קובייה וכפתור זוכים בזירת
+  // המחוות, וגרירה ולחיצה ימנית אינן הקשה. אינן הקשה על הרקע גם: הקשה שעוצרת
+  // גלילה בתנופה (מגע), שבה הגלילה מתעלמת מהקוביות, ולחיצה ברצועת פס הגלילה
+  // בימין הפיזי (kToolGridScrollbarGutter), כי גרירת האגודל מוותרת על לחיצה
+  // בלי תזוזה.
+  Widget _leaveGroupOnBackgroundTap({
+    required bool inGroup,
+    required Widget child,
+  }) => LayoutBuilder(
+    builder: (context, constraints) =>
+        NotificationListener<ScrollEndNotification>(
+          // נשלחת בתוך טיפול הגלילה בלחיצה עצמה, לפני ה-Listener שמעל.
+          onNotification: (_) {
+            _scrollJustStopped = true;
+            scheduleMicrotask(() => _scrollJustStopped = false);
+            return false;
+          },
+          child: Listener(
+            onPointerDown: (event) => _ignoreBackgroundTap =
+                _scrollJustStopped ||
+                event.localPosition.dx >=
+                    constraints.maxWidth - kToolGridScrollbarGutter,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: inGroup
+                  ? () {
+                      if (!_ignoreBackgroundTap) _leaveGroup();
+                    }
+                  : null,
+              child: child,
+            ),
+          ),
+        ),
+  );
 
   void _resetGridFocus() {
     _onDragEnded();
@@ -1172,51 +1211,54 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child:
-                              entries.isEmpty &&
-                                  widget.section ==
-                                      ToolsLauncherSection.extensions
-                              // ההבהרה גוללת עם התוכן, כדי שבמסך נמוך לא תדחק
-                              // את החיפוש מחוץ לחלון.
-                              ? SingleChildScrollView(
-                                  padding: EdgeInsets.only(
-                                    bottom: _gridBottomInset,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
+                          child: _leaveGroupOnBackgroundTap(
+                            inGroup: activeGroup != null,
+                            child:
+                                entries.isEmpty &&
+                                    widget.section ==
+                                        ToolsLauncherSection.extensions
+                                // ההבהרה גוללת עם התוכן, כדי שבמסך נמוך לא תדחק
+                                // את החיפוש מחוץ לחלון.
+                                ? SingleChildScrollView(
+                                    padding: EdgeInsets.only(
+                                      bottom: _gridBottomInset,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        const _IndependentExtensionsNotice(),
+                                        _buildEmptyState(
+                                          settingsState.isOfflineMode,
+                                          scrollable: false,
+                                        ),
+                                        pluginsFooter,
+                                      ],
+                                    ),
+                                  )
+                                : entries.isEmpty
+                                ? Column(
                                     children: [
-                                      const _IndependentExtensionsNotice(),
-                                      _buildEmptyState(
-                                        settingsState.isOfflineMode,
-                                        scrollable: false,
+                                      Expanded(
+                                        child: _buildEmptyState(
+                                          settingsState.isOfflineMode,
+                                        ),
                                       ),
-                                      pluginsFooter,
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                          bottom: _gridBottomInset,
+                                        ),
+                                        child: pluginsFooter,
+                                      ),
                                     ],
+                                  )
+                                : _buildGrid(
+                                    entries,
+                                    openToolIds,
+                                    footer: pluginsFooter,
+                                    bottomInset: _gridBottomInset,
                                   ),
-                                )
-                              : entries.isEmpty
-                              ? Column(
-                                  children: [
-                                    Expanded(
-                                      child: _buildEmptyState(
-                                        settingsState.isOfflineMode,
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        bottom: _gridBottomInset,
-                                      ),
-                                      child: pluginsFooter,
-                                    ),
-                                  ],
-                                )
-                              : _buildGrid(
-                                  entries,
-                                  openToolIds,
-                                  footer: pluginsFooter,
-                                  bottomInset: _gridBottomInset,
-                                ),
+                          ),
                         ),
                         PositionedDirectional(
                           bottom: AppTokens.spaceSM,
