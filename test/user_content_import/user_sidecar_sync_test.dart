@@ -158,7 +158,11 @@ void main() {
       expect(rows.map((r) => r['lineIndex']), [1, 2]);
     });
 
-    Future<FileSyncResult> syncStoredFolders(List<String> paths) async {
+    Future<FileSyncResult> syncStoredFolders(
+      List<String> paths, {
+      String? onlyFolderPath,
+      Set<String> externalPaths = const {},
+    }) async {
       final officialDb = MyDatabase.withPath(
         p.join(tempDir.path, 'official.db'),
       );
@@ -175,10 +179,11 @@ void main() {
             for (final path in paths)
               CustomFolder(
                 path: path,
-                addToDatabase: true,
+                addToDatabase: !externalPaths.contains(path),
                 addedAt: DateTime(2025),
               ),
           ],
+          onlyFolderPath: onlyFolderPath,
           attachedLibraries: [],
         );
       } finally {
@@ -266,6 +271,86 @@ void main() {
         },
       );
     }
+
+    test('תיקיות מקוננות משמרות כותרות קיימות במקרה של עמימות', () async {
+      final child = Directory(p.join(folder.path, 'ילד'))..createSync();
+      final original = File(p.join(child.path, 'משנה.txt'))
+        ..writeAsStringSync(book);
+      final headings = File(p.join(child.path, 'משנה.כותרות.csv'))
+        ..writeAsStringSync('כותרת,שורה\nכותרת מקורית,2\n');
+
+      final first = await syncStoredFolders([child.path]);
+      expect(first.errors, isEmpty);
+      expect(first.addedBooks, 1);
+      final raw = await db.database;
+      final childId = raw.select('SELECT id FROM book').single['id'] as int;
+      final repo = UserContentRepository(db);
+      final originalSignature = await repo.sidecarSignature(headings.path);
+      expect(originalSignature, isNotNull);
+
+      final paths = [folder.path, child.path];
+      await headings.writeAsString('כותרת,שורה\nכותרת מעודכנת,3\n');
+      final focused = await syncStoredFolders(
+        paths,
+        onlyFolderPath: folder.path,
+      );
+      expect(focused.errors.single, contains('יותר מעותק עצמאי אחד'));
+      expect(focused.addedBooks, 1);
+      final parentId =
+          raw.select('SELECT id FROM book WHERE id != ?', [
+                childId,
+              ]).single['id']
+              as int;
+      expect((await headingRows(childId)).single['text'], 'כותרת מקורית');
+      expect(await headingRows(parentId), isEmpty);
+      expect(await repo.sidecarSignature(headings.path), originalSignature);
+
+      for (final order in [paths, paths.reversed.toList()]) {
+        final result = await syncStoredFolders(order);
+        expect(result.errors, isNotEmpty);
+        expect(result.errors, everyElement(contains('יותר מעותק עצמאי אחד')));
+        expect((await headingRows(childId)).single['text'], 'כותרת מקורית');
+        expect(await headingRows(parentId), isEmpty);
+        expect(await repo.sidecarSignature(headings.path), originalSignature);
+      }
+
+      await original.delete();
+      final afterDisabling = await syncStoredFolders(
+        paths,
+        onlyFolderPath: folder.path,
+        externalPaths: {child.path},
+      );
+      expect(afterDisabling.errors.single, contains('יותר מעותק עצמאי אחד'));
+      expect((await headingRows(childId)).single['text'], 'כותרת מקורית');
+      expect(await headingRows(parentId), isEmpty);
+      expect(await repo.sidecarSignature(headings.path), originalSignature);
+
+      await headings.delete();
+      expect((await syncStoredFolders(paths)).errors, isEmpty);
+      expect(await headingRows(childId), isEmpty);
+      expect(await repo.sidecarSignature(headings.path), isNull);
+    });
+
+    test('תיקייה מקוננת חיצונית בלי עותק עצמאי אינה יוצרת עמימות', () async {
+      final child = Directory(p.join(folder.path, 'ילד'))..createSync();
+      final original = File(p.join(child.path, 'משנה.txt'))
+        ..writeAsStringSync(book);
+      final headings = File(p.join(child.path, 'משנה.כותרות.csv'))
+        ..writeAsStringSync('כותרת,שורה\nכותרת מקורית,2\n');
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      final raw = await db.database;
+      final parentId = raw.select('SELECT id FROM book').single['id'] as int;
+
+      await original.delete();
+      await headings.writeAsString('כותרת,שורה\nכותרת מעודכנת,3\n');
+      final result = await syncStoredFolders(
+        [folder.path, child.path],
+        onlyFolderPath: folder.path,
+        externalPaths: {child.path},
+      );
+      expect(result.errors, isEmpty);
+      expect((await headingRows(parentId)).single['text'], 'כותרת מעודכנת');
+    });
 
     test(
       'שני עותקים עצמאיים בשם זהה מדווחים עמימות ומשמרים כותרת קיימת',

@@ -39,6 +39,8 @@ class UserSidecarSync {
     Exception? officialError,
     List<AttachedLinkLibrary>? attachedLibraries,
     List<String> Function(String path)? storedBookCategoryPath,
+    Future<bool> Function(String path, String title)?
+    storedBookLocationOverlaps,
   }) async {
     final repo = UserContentRepository(userDb);
     final errors = <String>[];
@@ -76,6 +78,7 @@ class UserSidecarSync {
               attachedBooks: attachedBooks,
               sourceName: sourceName,
               storedBookCategoryPath: storedBookCategoryPath,
+              storedBookLocationOverlaps: storedBookLocationOverlaps,
             );
           } catch (e, stackTrace) {
             debugPrint('⚠️ [UserSidecarSync] $name: $e\n$stackTrace');
@@ -129,6 +132,8 @@ class UserSidecarSync {
     AttachedLinkBooks? attachedBooks,
     required String sourceName,
     required List<String> Function(String path)? storedBookCategoryPath,
+    required Future<bool> Function(String path, String title)?
+    storedBookLocationOverlaps,
   }) async {
     final name = p.basename(file.path);
     if (kind == _SidecarKind.links) {
@@ -233,13 +238,19 @@ class UserSidecarSync {
             categoryPath: storedBookCategoryPath?.call(file.path),
           )
         : const <_UserBookFile>[];
-    if (fileBooks.length > 1) {
+    final fileBook = fileBooks.firstOrNull;
+    // אותו נתיב מייצג קובץ כותרות אחד גם אם שני שורשים מקוננים
+    // שומרים לו עותקים עצמאיים. מזהים זאת גם לפני ייבוא השורש השני.
+    if (fileBooks.length > 1 ||
+        (fileBook != null &&
+            fileBook.filePath == null &&
+            await storedBookLocationOverlaps?.call(file.path, fileBook.title) ==
+                true)) {
       errors.add(
         SettingsMessages.headingsBookAmbiguous(name, _bookFileBaseName(file)),
       );
       return;
     }
-    final fileBook = fileBooks.firstOrNull;
     final fileBookTitle = perBook ? _bookFileBaseName(file) : null;
     final missing = <(String, int?), int>{};
     for (final row in parsed.rows) {
