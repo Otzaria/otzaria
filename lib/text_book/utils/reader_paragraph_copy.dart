@@ -35,25 +35,28 @@ String withLinkAnchorMarkersForCopy({
   }
   final anchorLinks = state.bodyAnchorLinksAt(index);
   if (anchorLinks.isEmpty) return text;
-  return injectLinkAnchorMarkers(
+  final marked = injectLinkAnchorMarkers(
     rawLine: text,
     sourceRawLine: text,
     anchorLinks: anchorLinks,
     styleIndexByCommentator: styleIndexByCommentator,
     notes: state.bookNotes.notesAt(index),
     baseTitle: state.book.title,
-  ).replaceAllMapped(
-    _anchorMarkerSpan,
-    (m) {
+  );
+  return withCopiedAnchorMarkerSpaces(marked);
+}
+
+/// [html] with each anchor marker's spaces (thin or regular) copied as one
+/// regular space, so the letter does not stick to the next word (#7960).
+String withCopiedAnchorMarkerSpaces(String html) =>
+    html.replaceAllMapped(_anchorMarkerSpan, (m) {
       var marker = m[2]!.replaceAll(_space, ' ');
       if (marker.endsWith(' ') &&
           _spaceAfterAnchor.matchAsPrefix(m.input, m.end) != null) {
         marker = marker.trimRight();
       }
       return '${m[1]}$marker${m[3]}';
-    },
-  );
-}
+    });
 
 /// The plain and HTML text that copying paragraph [index] puts on the
 /// clipboard: [processedText], the paragraph as the copy profile renders it,

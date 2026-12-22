@@ -12,6 +12,8 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
+import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart'
+    show withCopiedAnchorMarkerSpaces;
 import 'package:otzaria/utils/file/page_map_builder.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -42,12 +44,17 @@ String _selectionSourceLine(
   }
   final anchored = links?.where((link) => link.anchorStart != null).toList();
   if (anchored != null && anchored.isNotEmpty) {
+    // ציוני המפרשים שמוצגים הם חלק מהבחירה; בלעדיהם בשורת המקור החיתוך
+    // נכשל וכל העיצוב (למשל <small> של ההגה) נופל לטקסט פשוט (#7945).
     line = injectLinkAnchorMarkers(
       rawLine: line,
       sourceRawLine: rawLine,
       anchorLinks: anchored,
-      styleIndexByCommentator: const {},
-      rangesOnly: true,
+      styleIndexByCommentator: hideNoteMarkers
+          ? const {}
+          : anchorStyleIndexByCommentator(anchored),
+      rangesOnly: hideNoteMarkers,
+      baseTitle: sourceBook?.title,
       notes: bookNotes.notesAt(index),
       rangeHref: (link) => switch (link.targetBookId) {
         final id? => buildSectionLink(
@@ -58,6 +65,7 @@ String _selectionSourceLine(
         null => null,
       },
     );
+    if (!hideNoteMarkers) line = withCopiedAnchorMarkerSpaces(line);
   }
   if (!hideNoteMarkers) return line;
   final withoutNoteBodies = stripInlineNotes(
