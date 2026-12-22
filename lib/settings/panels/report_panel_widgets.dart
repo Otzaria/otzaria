@@ -18,6 +18,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
+import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Pieces shared by the book, plugin and app report panels.
@@ -435,7 +436,13 @@ Future<void> clearSentReports(
   UiSnack.show(ReportMessages.historyCleared);
 }
 
-/// Saves one script that sends every saved report — books, app and plugins —
+typedef _PendingReports = (
+  List<DirectErrorReport>?,
+  List<AppReport>?,
+  List<PluginReportRecord>?,
+);
+
+/// Saves one script that sends every readable saved report — books, app and plugins —
 /// from another computer (issue #7873).
 Future<void> exportOfflineSendScript(
   BuildContext context, {
@@ -446,19 +453,32 @@ Future<void> exportOfflineSendScript(
   final books = DirectErrorReportService(reportStore: reportStore);
   final app = AppReportService(reportStore: reportStore);
   final plugins = PluginReportService(reportStore: reportStore);
-  final (bookReports, appReports, pluginReports) = await (
-    books.getPendingReports(),
-    app.getPendingReports(),
-    plugins.getPendingReports(),
-  ).wait;
+  _PendingReports reports;
+  try {
+    reports = await (
+      books.getPendingReports(),
+      app.getPendingReports(),
+      plugins.getPendingReports(),
+    ).wait;
+  } on ParallelWaitError<_PendingReports, Object> catch (error) {
+    reports = error.values;
+  }
   if (!context.mounted) return;
-  final bookBatch = books.offlineSendBatch(bookReports);
+  final (bookReports, appReports, pluginReports) = reports;
+  final isPartial =
+      bookReports == null || appReports == null || pluginReports == null;
+  final bookBatch = books.offlineSendBatch(bookReports ?? const []);
   if (bookBatch.payloads.isEmpty &&
-      appReports.isEmpty &&
-      pluginReports.isEmpty) {
-    UiSnack.show(ReportMessages.noPendingToExport);
+      appReports?.isNotEmpty != true &&
+      pluginReports?.isNotEmpty != true) {
+    if (isPartial) {
+      UiSnack.showError(ReportMessages.reportQueueReadFailed);
+    } else {
+      UiSnack.show(ReportMessages.noPendingToExport);
+    }
     return;
   }
+  if (isPartial) UiSnack.showWarning(ReportMessages.partialOfflineScriptExport);
   final target = await resolveOfflineSendTarget(context);
   if (target == null || !context.mounted) return;
 
@@ -466,8 +486,8 @@ Future<void> exportOfflineSendScript(
     target: target,
     batches: [
       bookBatch,
-      app.offlineSendBatch(appReports),
-      plugins.offlineSendBatch(pluginReports),
+      app.offlineSendBatch(appReports ?? const []),
+      plugins.offlineSendBatch(pluginReports ?? const []),
     ],
   );
   final saveDialogTitle = context.settingsText(
@@ -494,11 +514,16 @@ Future<void> exportOfflineSendScript(
       await Process.run('chmod', ['+x', path]);
     }
     if (!context.mounted) return;
-    UiSnack.showSuccess(
-      target == OfflineSendScriptTarget.unix
-          ? ReportMessages.scriptSavedUnix(script.fileName)
-          : ReportMessages.scriptSavedWindows,
-    );
+    final savedMessage = target == OfflineSendScriptTarget.unix
+        ? ReportMessages.scriptSavedUnix(script.fileName)
+        : ReportMessages.scriptSavedWindows;
+    if (isPartial) {
+      UiSnack.showWarning(
+        ReportMessages.partialOfflineScriptSaved(savedMessage),
+      );
+    } else {
+      UiSnack.showSuccess(savedMessage);
+    }
   } catch (e) {
     if (context.mounted) UiSnack.showError(ReportMessages.scriptSaveError(e));
   } finally {

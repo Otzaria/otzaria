@@ -167,6 +167,8 @@ abstract class ReportMessages {
   static const String pendingCleared = 'הדיווחים השמורים נמחקו.';
   static const String noPendingToSend = 'לא נמצאו דיווחים שמורים לשליחה.';
   static const String noPendingToExport = 'אין דיווחים שמורים לייצוא.';
+  static const String partialOfflineScriptExport =
+      'חלק מהדיווחים השמורים לא נקראו ולא ייכללו בסקריפט.';
   static const String scriptSavedWindows =
       'סקריפט השליחה נשמר בהצלחה. לשליחת הדיווחים הפעילו את הקובץ '
       'במחשב מחובר.';
@@ -180,6 +182,9 @@ abstract class ReportMessages {
   static String scriptSavedUnix(String fileName) =>
       'סקריפט השליחה נשמר בהצלחה. הריצו אותו במחשב מחובר '
       '(אם הקובץ אינו ניתן להרצה: bash $fileName).';
+
+  static String partialOfflineScriptSaved(String savedMessage) =>
+      'חלק מהדיווחים השמורים לא נקראו ולא נכללו בסקריפט. $savedMessage';
 
   static String scriptSaveError(Object error) => 'שגיאה בשמירת הסקריפט: $error';
 
