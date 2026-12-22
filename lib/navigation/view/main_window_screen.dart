@@ -169,6 +169,7 @@ import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart'
     show openDafYomiBook;
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
+import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
 
 /// פריט מאוחד לסרגל הניווט הראשי — מייצג תוסף או כלי-מובנה שהוצמד לסרגל.
 ///
@@ -2342,7 +2343,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   /// עמוד חי מחוץ למסך אסור שיקבל פוקוס: מעבר Tab שנחת בו גלל אליו את
-  /// ה-PageView, והספרייה/ההגדרות הוצגו בתוך מסך העיון.
+  /// ה-PageView, והספרייה/ההגדרות הוצגו בתוך מסך העיון. גם סרגל הבחירה שלו
+  /// מוסר (issue #7959).
   @visibleForTesting
   static List<Widget> excludeOffscreenPagesFromFocus(
     List<Widget> pages,
@@ -2352,7 +2354,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
       ExcludeFocus(
         key: pages[i].key,
         excluding: i != currentIndex,
-        child: pages[i],
+        child: OffscreenSelectionToolbarGuard(
+          offscreen: i != currentIndex,
+          child: pages[i],
+        ),
       ),
   ];
 
