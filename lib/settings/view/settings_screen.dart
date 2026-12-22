@@ -595,6 +595,7 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
           }
 
           // ── מצב דסקטופ: KeyboardNavigator + sidebar + תוכן ──────────
+          final compact = AppDensity.of(context).isCompact;
           final desktopLayout = KeyboardNavigator(
             currentTabIndex: currentTabPosition,
             totalTabs: availableTabIndexes.length,
@@ -623,10 +624,17 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                       width: 210,
                       child: Container(
                         color: bgColor,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 28,
-                        ),
+                        // במצומצם פחות ריווח מעל הרשימה. הרוחב נשאר: בו
+                        // "Keyboard Shortcuts" עדיין נכנס בשורה אחת.
+                        padding: compact
+                            ? const EdgeInsets.symmetric(
+                                horizontal: AppTokens.spaceSM,
+                                vertical: AppTokens.spaceMD,
+                              )
+                            : const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 28,
+                              ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -634,10 +642,10 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                             // הכותרת של החלון, ולוקחת מהגובה של הרשימה.
                             if (!WindowClass.isShortOf(context))
                               Padding(
-                                padding: const EdgeInsets.only(
+                                padding: EdgeInsets.only(
                                   right: 12,
                                   left: 12,
-                                  bottom: 20,
+                                  bottom: compact ? AppTokens.spaceSMD : 20,
                                 ),
                                 child: Text(
                                   context.settingsText('הגדרות'),
@@ -763,6 +771,7 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return Focus(
       focusNode: widget.focusNode,
       child: ColoredBox(
@@ -777,10 +786,11 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
                   maxWidth: LayoutConstraints.panelContentMaxWidth,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.only(
-                    top: 28,
-                    right: 16,
-                    left: 16,
+                  // מיושר לתוכן ([SettingsTabScrollView]).
+                  padding: EdgeInsets.only(
+                    top: density.isCompact ? AppTokens.spaceMD : 28,
+                    right: density.panelPadding,
+                    left: density.panelPadding,
                     bottom: 4,
                   ),
                   child: Row(
@@ -809,13 +819,13 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
                   crossAxisMargin: 6,
                   mainAxisMargin: 0,
                 ),
-                // התוכן בריווח 16 משלו (SettingsTabScrollView), והפס יושב בתוכו.
+                // התוכן בריווח משלו (SettingsTabScrollView), והפס יושב בתוכו.
                 child: AppScrollbar(
                   controller: widget.scrollController,
                   side: SettingsScrollbar.sideOf(context),
                   thumbVisibility: true,
                   interactive: true,
-                  contentInset: AppTokens.spaceMD,
+                  contentInset: density.panelPadding,
                   child: widget.overrideContent ?? widget.child,
                 ),
               ),

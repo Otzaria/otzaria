@@ -53,7 +53,7 @@ class BookmarksDialog extends StatelessWidget {
       fitTitle: true,
       // הגוף והריפוד כמו ב־upstream (הערת בעל הפרויקט 4.11, DD-11).
       backgroundColor: AppSurfaces.cardDialogBackground(context),
-      padding: const EdgeInsets.all(AppTokens.spaceMD),
+      padding: EdgeInsets.all(AppDensity.of(context).panelPadding),
       title: bookFilter == null ? 'סימניות' : 'סימניות בספר זה',
       icon: FluentIcons.bookmark_multiple_24_regular,
       child: BookmarkView(bookFilter: bookFilter),
@@ -283,6 +283,7 @@ class _BookmarkViewState extends State<BookmarkView> {
   Widget _buildGroupsSection(BuildContext context, List<BookmarkGroup> groups) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final density = AppDensity.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -317,16 +318,17 @@ class _BookmarkViewState extends State<BookmarkView> {
                 return InkWell(
                   onTap: () => _openGroup(context, group),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.spaceMD,
-                      vertical: AppTokens.spaceSM,
+                    // 16/8, ובמצומצם 12/4, כמו שורות הרשימה.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: density.listRowPadding.left,
+                      vertical: density.treeRowVerticalPadding,
                     ),
                     child: Row(
                       children: [
                         const ListIconBadge(
                           icon: Icon(FluentIcons.bookmark_multiple_24_regular),
                         ),
-                        const SizedBox(width: AppTokens.spaceMD),
+                        SizedBox(width: density.spacing(AppTokens.spaceMD)),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

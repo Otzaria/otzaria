@@ -80,7 +80,7 @@ class HistoryDialog extends StatelessWidget {
       fitTitle: true,
       // הגוף והריפוד כמו ב־upstream (הערת בעל הפרויקט 4.11, DD-11).
       backgroundColor: AppSurfaces.cardDialogBackground(context),
-      padding: const EdgeInsets.all(AppTokens.spaceMD),
+      padding: EdgeInsets.all(AppDensity.of(context).panelPadding),
       title: 'היסטוריה',
       icon: FluentIcons.history_24_regular,
       child: HistoryView(),

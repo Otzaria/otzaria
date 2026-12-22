@@ -153,8 +153,10 @@ Widget _launcherHost({
   bool showDevTools = false,
   ToolsLauncherSection section = ToolsLauncherSection.tools,
   PluginUpdatesCubit? pluginUpdates,
+  ThemeData? theme,
 }) => MaterialApp(
-  theme: ThemeData(colorSchemeSeed: Colors.blue),
+  themeAnimationDuration: Duration.zero,
+  theme: theme ?? ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
@@ -602,6 +604,105 @@ void main() {
 
     test('רשימה ריקה', () {
       expect(orderedToolEntries(const []), isEmpty);
+    });
+  });
+
+  group('צפיפות מצומצמת', () {
+    ThemeData densityTheme({required bool compact}) => AppThemeData.light(
+      AppThemeData.createColorScheme(
+        AppSeedColors.defaultLight,
+        Brightness.light,
+      ),
+      compactMenuMode: compact,
+    );
+
+    /// הקוביות בפאנל ברוחב ברירת המחדל (440) בחלון 1024×600: גודל הקובייה
+    /// ומספר הקוביות שנראות במלואן.
+    Future<({Size tile, int visible})> pumpGrid(
+      WidgetTester tester, {
+      required bool compact,
+    }) async {
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      final pluginSystemBloc = _MockPluginSystemBloc();
+      final tabsBloc = _MockTabsBloc();
+      whenListen(
+        pluginSystemBloc,
+        const Stream<PluginSystemState>.empty(),
+        initialState: PluginSystemInitial(),
+      );
+      whenListen(
+        tabsBloc,
+        const Stream<TabsState>.empty(),
+        initialState: TabsState.initial(),
+      );
+      await tester.binding.setSurfaceSize(const Size(1024, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _launcherHost(
+          settingsBloc: settingsBloc,
+          pluginSystemBloc: pluginSystemBloc,
+          tabsBloc: tabsBloc,
+          onToolSelected: (_) {},
+          width: 440,
+          height: 600,
+          theme: densityTheme(compact: compact),
+        ),
+      );
+      await tester.pump();
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      final tiles = find.byType(ToolTile);
+      final visible = tiles
+          .evaluate()
+          .map((e) => tester.getRect(find.byWidget(e.widget)))
+          .where(
+            (r) => r.top >= viewport.top - 0.5 && r.bottom <= viewport.bottom,
+          )
+          .length;
+      return (tile: tester.getSize(tiles.first), visible: visible);
+    }
+
+    testWidgets('רגיל: ארבע קוביות בשורה, בגודל של היום', (tester) async {
+      final grid = await pumpGrid(tester, compact: false);
+      // (440 − 2×16 − 14 − 3×8) / 4.
+      expect(grid.tile.width, closeTo(92.5, 0.01));
+      expect(grid.tile.height, closeTo(92.5, 0.01));
+    });
+
+    testWidgets('מצומצם: חמש קוביות קטנות בשורה, ויותר קוביות נראות', (
+      tester,
+    ) async {
+      final regular = await pumpGrid(tester, compact: false);
+      final compact = await pumpGrid(tester, compact: true);
+      // (440 − 2×8 − 14 − 4×4) / 5.
+      expect(compact.tile.width, closeTo(78.8, 0.01));
+      expect(compact.tile.width, lessThan(regular.tile.width));
+      // בקטלוג הבדיקה כל הכלים נכנסים גם ברגיל; לא פחות קוביות נראות.
+      expect(compact.visible, greaterThanOrEqualTo(regular.visible));
+      expect(compact.tile.height, lessThan(regular.tile.height));
+      debugPrint(
+        'tool tiles visible 1024x600: regular ${regular.visible}, '
+        'compact ${compact.visible}',
+      );
+      // האייקון קטן עם הקובייה.
+      final icon = tester.widget<Icon>(
+        find
+            .descendant(
+              of: find.byType(ToolTile).first,
+              matching: find.byType(Icon),
+            )
+            .first,
+      );
+      expect(icon.size, ToolTile.maxIconSizeCompact);
+    });
+
+    test('עמודות במצומצם: קוביות של 72, עד שש', () {
+      expect(toolGridColumns(394), 4);
+      expect(toolGridColumns(410, compact: true), 5);
+      expect(
+        toolGridColumns(kToolTileTargetWidthCompact * 20, compact: true),
+        6,
+      );
+      expect(toolGridColumns(0, compact: true), 2);
     });
   });
 
