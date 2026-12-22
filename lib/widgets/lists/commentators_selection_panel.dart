@@ -118,6 +118,9 @@ class _CommentatorsSelectionPanelState
   List<String> _modern = [];
   List<String> _ungrouped = [];
   int _updateGeneration = 0;
+
+  /// הסינון הראשון הסתיים; לפניו רשימה ריקה אינה אומרת שאין מה להציג.
+  bool _listReady = false;
   CommentatorSearchIndex? _searchIndex;
   bool _listeningForSearchAliases = false;
 
@@ -337,6 +340,7 @@ class _CommentatorsSelectionPanelState
       _modern = modern;
       _ungrouped = ungrouped;
       _commentatorsList = merged;
+      _listReady = true;
     });
   }
 
@@ -549,6 +553,12 @@ class _CommentatorsSelectionPanelState
     );
   }
 
+  /// חיפוש, צ׳יפ דור או צ׳יפ סוג מצמצמים את הרשימה.
+  bool get _isFiltered =>
+      _searchController.text.trim().isNotEmpty ||
+      _selectedTopics.isNotEmpty ||
+      _titlesAllowedByType() != null;
+
   Iterable<String> get _visibleCommentators => _commentatorsList.where(
     (item) => !item.startsWith('__TITLE_') && !item.startsWith('__BUTTON_'),
   );
@@ -646,11 +656,8 @@ class _CommentatorsSelectionPanelState
       onClear: () => _onSearchChanged(''),
     );
     final hasVisibleCommentators = _commentatorsList.isNotEmpty;
-    final isSearchEmpty =
-        !hasVisibleCommentators && _searchController.text.trim().isNotEmpty;
-    final leadingItemCount = hasVisibleCommentators
-        ? 2
-        : (isSearchEmpty ? 2 : 1);
+    final isListEmpty = _listReady && !hasVisibleCommentators;
+    final leadingItemCount = hasVisibleCommentators || isListEmpty ? 2 : 1;
 
     return Column(
       children: [
@@ -694,14 +701,21 @@ class _CommentatorsSelectionPanelState
                       ),
                     );
                   }
-                  if (isSearchEmpty && listIndex == 1) {
-                    return const Padding(
-                      padding: EdgeInsets.only(top: 24.0),
-                      child: OtzariaEmptyState(
-                        isCompact: true,
-                        icon: OtzariaIcons.search_in_library_24_regular,
-                        title: 'לא נמצאו מפרשים תואמים',
-                      ),
+                  if (isListEmpty && listIndex == 1) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 24.0),
+                      child: _isFiltered
+                          ? const OtzariaEmptyState(
+                              isCompact: true,
+                              icon: OtzariaIcons.search_in_library_24_regular,
+                              title: 'לא נמצאו מפרשים תואמים',
+                            )
+                          // בלי סינון, רק מפרשים נדירים מוסתרים (#7927).
+                          : const OtzariaEmptyState(
+                              isCompact: true,
+                              icon: OtzariaIcons.links_24_regular,
+                              title: 'אין מפרשים לשורה זו',
+                            ),
                     );
                   }
                   if (hasVisibleCommentators && listIndex == 1) {
