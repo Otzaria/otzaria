@@ -349,6 +349,7 @@
 | עמידות סריקה לקובץ פגום (§76) | `test/migration/generator_corrupted_file_test.dart` |
 | אינטגרציה: סריקת תיקייה לכל הפורמטים → DB → פתיחה → זיהוי שינוי | `test/migration/sync/file_sync_document_formats_test.dart` |
 | ייבוא ספרים בכל קידוד לתוך SQLite (סריקה→שורות→TOC) | `test/migration/sync/file_sync_text_encodings_test.dart` |
+| כשלי סריקה בתיקיות האישיות (`user_scan_failure`: קובץ שנכשל ולא השתנה לא נסרק ולא מדווח שוב) | `test/migration/sync/file_sync_scan_failures_test.dart` |
 
 ### `test/tabs/`
 

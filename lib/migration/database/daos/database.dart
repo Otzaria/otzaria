@@ -320,6 +320,8 @@ class MyDatabase {
           'CREATE TABLE IF NOT EXISTS user_book_version',
         )) {
           _ensureUserBookVersionSchema(db);
+        } else if (script == _userScanFailureCreateSql) {
+          _ensureUserScanFailureSchema(db);
         }
       }
       return db;
@@ -327,6 +329,23 @@ class MyDatabase {
       db.close();
       rethrow;
     }
+  }
+
+  void _ensureUserScanFailureSchema(sqlite3.Database db) {
+    bool hasCurrentColumns() {
+      final columns = db
+          .select('PRAGMA table_info(user_scan_failure)')
+          .map((row) => row['name'])
+          .toSet();
+      return columns.containsAll({'fileChanged', 'converterVersion'});
+    }
+
+    if (hasCurrentColumns()) return;
+    withTransaction(db, () {
+      if (hasCurrentColumns()) return;
+      db.execute('DROP TABLE user_scan_failure');
+      db.execute(_userScanFailureCreateSql);
+    }, immediate: true);
   }
 
   void _ensureGenerationSchema(sqlite3.Database db) {
@@ -1167,8 +1186,21 @@ class MyDatabase {
       );
       ''',
       'CREATE INDEX IF NOT EXISTS idx_user_import_file_kind ON user_import_file(kind);',
+
+      _userScanFailureCreateSql,
     ];
   }
+
+  // כשל המרה בתיקייה אישית שכבר דווח, יחד עם חתימת הקובץ והממיר.
+  static const _userScanFailureCreateSql = '''
+    CREATE TABLE IF NOT EXISTS user_scan_failure (
+        path TEXT PRIMARY KEY,
+        fileSize INTEGER NOT NULL,
+        lastModified INTEGER NOT NULL,
+        fileChanged INTEGER NOT NULL,
+        converterVersion TEXT NOT NULL
+    ) WITHOUT ROWID;
+    ''';
 }
 
 typedef _OfficialCapabilities = ({

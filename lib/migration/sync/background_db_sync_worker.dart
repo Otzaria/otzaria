@@ -41,12 +41,14 @@ const String _workerHeartbeat = 'otzaria.sync.progress';
 /// [dbPath] — נתיב `seforim.db`, נפתח read-only (קריאות dedup בלבד).
 /// [userBooksDbPath] — נתיב `user_books.db` (יעד הכתיבה של התיקיות המותאמות).
 /// [attachedLibraries] — ברירת המחדל נקראת כאן: ב-worker אין הגדרות טעונות.
+/// [rememberNewScanFailures] — לסריקה שאינה מציגה את תוצאתה יש להעביר false.
 Future<FileSyncResult> runCustomFoldersDbSyncInIsolate({
   required String dbPath,
   required String userBooksDbPath,
   required List<CustomFolder> customFolders,
   String? onlyFolderPath,
   List<AttachedLinkLibrary>? attachedLibraries,
+  bool rememberNewScanFailures = true,
 }) async {
   Map<String, Object?> buildPayload() => <String, Object?>{
     'queryCache': QueryLoader.cacheSnapshot,
@@ -54,6 +56,7 @@ Future<FileSyncResult> runCustomFoldersDbSyncInIsolate({
     'userBooksDbPath': userBooksDbPath,
     'customFolders': customFolders.map((f) => f.toJson()).toList(),
     'onlyFolderPath': onlyFolderPath,
+    'rememberNewScanFailures': rememberNewScanFailures,
   };
 
   // כתיבת הספרים האישיים ל-user_books.db בלבד. seforim.db נפתח read-only
@@ -272,6 +275,7 @@ Future<Map<String, Object?>> _syncWorkerEntryPoint(
       onlyFolderPath: onlyFolderPath,
       attachedLibraries: attachedLibraries,
       skipSidecars: rawLibraries == null,
+      rememberNewScanFailures: payload['rememberNewScanFailures'] as bool,
       onProgress: onProgress == null ? null : (_, _) => onProgress(),
     );
     return {

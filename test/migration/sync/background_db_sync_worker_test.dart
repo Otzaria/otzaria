@@ -77,6 +77,29 @@ void main() {
   // ── sync worker ───────────────────────────────────────────────────────────
 
   group('runCustomFoldersDbSyncInIsolate', () {
+    test('סריקה שקטה משאירה את הדיווח הראשון לסריקה ידנית', () async {
+      final folderPath = await makeFolder('תיקייה עם כשל', 'ספר תקין');
+      File(p.join(folderPath, 'תשובה.doc'))
+          .writeAsStringSync('<html>שלום</html>');
+      final folders = [
+        CustomFolder(path: folderPath, addedAt: DateTime(2026, 1, 1)),
+      ];
+
+      Future<FileSyncResult> scan({bool rememberNew = true}) =>
+          runCustomFoldersDbSyncInIsolate(
+            dbPath: dbPath,
+            userBooksDbPath: userBooksDbPath,
+            customFolders: folders,
+            attachedLibraries: const [],
+            rememberNewScanFailures: rememberNew,
+          );
+
+      expect((await scan(rememberNew: false)).errors, hasLength(1));
+      expect((await scan()).errors, hasLength(1));
+      expect((await scan(rememberNew: false)).errors, isEmpty);
+      expect((await scan()).errors, isEmpty);
+    });
+
     test('addToDatabase=true: ספר נוצר ב-DB עם filePath=null', () async {
       final folderPath = await makeFolder('תיקייה-א', 'ספר-א');
 
