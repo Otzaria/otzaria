@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/app_report/models/app_report_draft.dart';
@@ -487,10 +488,15 @@ void main() {
           ),
         );
         final legacy = current.copyWith(schema: 1, reportId: 'legacy-export');
-        final script = service.buildOfflineSendScript([
-          current,
-          legacy,
-        ], target: target);
+        final script = buildOfflineReportScript(
+          target: target,
+          batches: [
+            service.offlineSendBatch([
+              current,
+              legacy,
+            ]),
+          ],
+        );
         final bodies = const LineSplitter()
             .convert(script.content)
             .where((line) => line.startsWith('{"schema":'))
@@ -833,9 +839,14 @@ void main() {
     );
     final queued = (await service.getPendingReports()).single;
     expect(queued.toJson(), updated.toJson());
-    final script = service.buildOfflineSendScript([
-      queued,
-    ], target: OfflineSendScriptTarget.unix);
+    final script = buildOfflineReportScript(
+      target: OfflineSendScriptTarget.unix,
+      batches: [
+        service.offlineSendBatch([
+          queued,
+        ]),
+      ],
+    );
     expect(script.content, contains(jsonEncode(updated.toApiPayload())));
     expect(await service.flushPendingReports(), 1);
     expect(bodies.single, updated.toApiPayload());

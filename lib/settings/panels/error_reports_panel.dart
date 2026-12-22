@@ -39,7 +39,6 @@ class ErrorReportsPanel extends StatefulWidget {
 class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
   bool _isFlushingPendingReports = false;
   bool _isClearingPendingReports = false;
-  bool _isExportingPendingReports = false;
   bool _isClearingSentReports = false;
   bool _isPendingReportsExpanded = false;
   bool _isSentReportsExpanded = false;
@@ -139,8 +138,6 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
                     isSending: _isFlushingPendingReports,
                     onClear: _clearPendingReports,
                     isClearing: _isClearingPendingReports,
-                    onExport: _exportPendingReportsScript,
-                    isExporting: _isExportingPendingReports,
                   ),
                 if (widget.isOfflineMode) buildOfflineQueueNote(context),
                 if (pendingReports.isNotEmpty)
@@ -491,18 +488,6 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
     setBusy: (busy) => setState(() => _isClearingPendingReports = busy),
     onPendingReportsChanged: widget.onPendingReportsChanged,
   );
-
-  Future<void> _exportPendingReportsScript() {
-    final reportService = DirectErrorReportService();
-    return exportOfflineSendScript(
-      context,
-      directoryPurpose: 'error-reports.export-script',
-      loadPending: reportService.getPendingReports,
-      buildScript: (reports, target) =>
-          reportService.buildOfflineSendScript(reports, target: target),
-      setBusy: (busy) => setState(() => _isExportingPendingReports = busy),
-    );
-  }
 
   String _reportSummary(BuildContext context, DirectErrorReport report) {
     if (report.linkTarget case final link?) {
