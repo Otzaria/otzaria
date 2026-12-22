@@ -197,9 +197,12 @@ void main() {
       expect(shown(halacha, ['/הלכה', '/era/ראשונים', '/base']), isTrue);
       expect(shown(halacha, ['/base']), isFalse);
       expect(
-        shown({
-          'bookCategories': ['/base'],
-        }, ['/base']),
+        shown(
+          {
+            'bookCategories': ['/base'],
+          },
+          ['/base'],
+        ),
         isFalse,
       );
     });
@@ -217,9 +220,12 @@ void main() {
 
     test('סוג ומקור אינם ידועים בהיקף חיפוש', () {
       expect(
-        shown({
-          'bookTypes': ['text'],
-        }, ['/הלכה']),
+        shown(
+          {
+            'bookTypes': ['text'],
+          },
+          ['/הלכה'],
+        ),
         isFalse,
       );
     });

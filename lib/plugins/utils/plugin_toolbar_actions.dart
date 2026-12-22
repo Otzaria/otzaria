@@ -10,8 +10,10 @@ import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 
-typedef PluginHostActionDispatcher =
-    Future<void> Function(String pluginId, CompiledDeclarativeAction action);
+typedef PluginHostActionDispatcher = Future<void> Function(
+  String pluginId,
+  CompiledDeclarativeAction action,
+);
 
 /// בונה את פקדי התוספים לשורת הפקדים של מסך העיון.
 ///

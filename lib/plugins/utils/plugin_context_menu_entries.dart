@@ -18,12 +18,11 @@ import 'package:provider/provider.dart';
 
 /// ביצוע פעולת host דקלרטיבית של פריט תפריט הקשר (`item.action`) —
 /// מסופק ע"י DeclarativePluginHost, בלי להעיר את מנוע התוסף.
-typedef PluginSelectionActionDispatcher =
-    Future<void> Function(
-      String pluginId,
-      Map<String, dynamic> actionTemplate,
-      Map<String, dynamic> selectionPayload,
-    );
+typedef PluginSelectionActionDispatcher = Future<void> Function(
+  String pluginId,
+  Map<String, dynamic> actionTemplate,
+  Map<String, dynamic> selectionPayload,
+);
 
 /// איתור מבצע פעולות הסימון מעץ ה-widgets. עץ בלי PluginSystemBloc
 /// (בדיקות widget) מחזיר null — פריט עם action פשוט לא יבצע דבר.

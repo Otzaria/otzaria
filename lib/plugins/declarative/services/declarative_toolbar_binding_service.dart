@@ -7,8 +7,11 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 
-typedef DeclarativeToolbarBindingErrorHandler =
-    void Function(String pluginId, Object error, StackTrace stackTrace);
+typedef DeclarativeToolbarBindingErrorHandler = void Function(
+  String pluginId,
+  Object error,
+  StackTrace stackTrace,
+);
 
 class DeclarativeToolbarBindingService {
   final DeclarativeProgramRepository programRepository;
