@@ -52,9 +52,10 @@ void main() {
     expect(find.widgetWithText(NavTreeTile, rashi), findsNothing);
     expect(find.byType(OtzariaEmptyState), findsOneWidget);
     expect(find.text('אין מפרשים לשורה זו'), findsOneWidget);
+    // הודעה פשוטה בלבד, בלי שורת הסבר שנייה (Y-PLONI, #7952).
     expect(
-      find.text('מפרשים עם קישורים מעטים מוצגים רק בשורות שיש בהן קישור מהם'),
-      findsOneWidget,
+      tester.widget<OtzariaEmptyState>(find.byType(OtzariaEmptyState)).message,
+      isNull,
     );
   });
 
