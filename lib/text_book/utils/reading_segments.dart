@@ -145,8 +145,19 @@ class ReadingSegments {
     return segment;
   }
 
+  List<int>? _retainedVisibleLines;
+
+  /// כמו [retainVisibleItems] לפי שורות מקור; מדלג כשהרשימה לא הוחלפה, כי
+  /// נקרא בבנייה של כל פריט.
+  void _retainVisibleLines(List<int> lines) {
+    if (identical(lines, _retainedVisibleLines)) return;
+    retainVisibleItems(lines.map(layout.itemForLine));
+    _retainedVisibleLines = lines;
+  }
+
   /// שומר את פריטי המסך גם כשהטקסט שלהם חורג מתקציב המטמון.
   void retainVisibleItems(Iterable<int> items) {
+    _retainedVisibleLines = null;
     _visibleItems
       ..clear()
       ..addAll(items);
@@ -266,7 +277,7 @@ ReadingSegments readingSegmentsOf(TextBookLoaded state) {
       identical(cached.readerIdentity, state.readerIdentity) &&
       cached.contentVersion == state.contentVersion &&
       identical(cached.contentChanges, state.contentChanges)) {
-    cached.retainVisibleItems(state.visibleIndices.map(layout.itemForLine));
+    cached._retainVisibleLines(state.visibleIndices);
     return cached;
   }
   final segments = ReadingSegments(
@@ -284,7 +295,7 @@ ReadingSegments readingSegmentsOf(TextBookLoaded state) {
     if (before != null) segments._reuseUnchanged(before, changes);
   }
   _segmentsByContent[state.content] = segments;
-  segments.retainVisibleItems(state.visibleIndices.map(layout.itemForLine));
+  segments._retainVisibleLines(state.visibleIndices);
   return segments;
 }
 
@@ -371,8 +382,10 @@ int _firstIndexAtOrAbove(List<double> boundaries, double value) {
 
 /// גבולות [line] בפריט [item] (חלק 0..1 מגובה הפריט) כפי שנמדדו ברינדור;
 /// null כשהפריט אינו בנוי.
-typedef MeasuredLineExtent =
-    ({double top, double bottom})? Function(int item, int line);
+typedef MeasuredLineExtent = ({double top, double bottom})? Function(
+  int item,
+  int line,
+);
 
 /// אינדקס הפריט שמכיל את שורת המקור [lineIndex].
 int segmentIndexForLine(ReadingSegments segments, int lineIndex) =>
