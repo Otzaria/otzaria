@@ -29,7 +29,9 @@ StrutStyle? exactLineHeightStrut(TextStyle baseStyle, InlineSpan content) {
   final lineHeight = baseStyle.height;
   if (fontSize == null || lineHeight == null) return null;
   final maxRunFontSize = fontSize * math.min(kHtmlLargerFontScale, lineHeight);
-  final maxSeifFontSize = fontSize * math.min(kTurSeifLetterScale, lineHeight);
+  // אות הסעיף אינה תלויה במרווח השורות: גם במרווח צפוף היא אות אחת, ושורה
+  // גבוהה רק בשורות שיש בהן אות הייתה בולטת יותר מן האות עצמה.
+  final maxSeifFontSize = fontSize * kTurSeifLetterScale;
   if (!_fitsLineBox(content, maxRunFontSize, maxSeifFontSize, baseStyle)) {
     return null;
   }
