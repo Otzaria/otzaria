@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/ui_snack.dart' show navigatorKey, UiSnack;
@@ -30,6 +31,19 @@ Future<void> _selectAll(WidgetTester tester) async {
       .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
       .selectAll();
   await tester.pump();
+}
+
+/// מרכז האותיות של [text] (ולא של תיבת ה-Text, שעשויה להיות רחבה מהן).
+Offset _glyphsCenter(WidgetTester tester, String text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: find.text(text), matching: find.byType(RichText)),
+  );
+  final box = paragraph
+      .getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: text.length),
+      )
+      .first;
+  return paragraph.localToGlobal(box.toRect().center);
 }
 
 void _expectOtzariaMenuOnly(WidgetTester tester) {
@@ -135,7 +149,9 @@ void main() {
 
     expect(find.byType(AppSelectionArea), findsOneWidget);
     await _selectAll(tester);
-    await _rightClickAt(tester, tester.getCenter(find.text('אבא')));
+    // על האותיות עצמן: מרכז התיבה של Text רחב נמצא מחוץ לבחירה, ושם
+    // הלחיצה מבטלת אותה (#7928).
+    await _rightClickAt(tester, _glyphsCenter(tester, 'אבא'));
     _expectOtzariaMenuOnly(tester);
   });
 

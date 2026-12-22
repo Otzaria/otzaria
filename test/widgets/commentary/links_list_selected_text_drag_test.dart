@@ -69,10 +69,12 @@ class _ProtectedRepository extends Fake implements SeforimRepository {
   );
 }
 
-Future<void> _openLink(WidgetTester tester, Link link) async {
+Future<void> _openLinks(WidgetTester tester, List<Link> links) async {
   final settings = StubSettingsBloc();
   addTearDown(settings.close);
-  CommentaryService.seedEraCache({link.path2: CommentaryEra.other});
+  CommentaryService.seedEraCache({
+    for (final link in links) link.path2: CommentaryEra.other,
+  });
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(platform: TargetPlatform.windows),
@@ -88,8 +90,8 @@ Future<void> _openLink(WidgetTester tester, Link link) async {
               copyDisplayProfile: const TextDisplayProfile(
                 punctuation: MarkVisibility.hide,
               ),
-              links: [link],
-              chipSourceLinks: [link],
+              links: links,
+              chipSourceLinks: links,
               openBookTitle: 'ספר מקור',
               selectedLinkTypes: const {},
               onSelectedLinkTypesChanged: (_) {},
@@ -102,13 +104,15 @@ Future<void> _openLink(WidgetTester tester, Link link) async {
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.descendant(
-      of: find.byType(ExpansionTile),
-      matching: find.text(link.path2),
-    ),
-  );
-  await tester.pumpAndSettle();
+  for (final link in links) {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(ExpansionTile),
+        matching: find.text(link.path2),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 }
 
 Offset _textPoint(WidgetTester tester, String word) {
@@ -165,7 +169,7 @@ void main() {
   testWidgets('טקסט נבחר בקישור פתוח נגרר החוצה כמו בקורא', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await _openLink(tester, _Link('ספר קישור'));
+    await _openLinks(tester, [_Link('ספר קישור')]);
 
     final regionFinder = find.byType(SelectedTextDragRegion);
     expect(
@@ -191,12 +195,58 @@ void main() {
     expect(content?.plainText, contains('תוכן קישור לגרירה'));
   });
 
+  testWidgets('תפריט של קישור אחר אינו משתמש בבחירה שבוטלה', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final first = _Link('מקור ראשון', sourceLines: ['סימון']);
+    final second = _Link('מקור שני', sourceLines: ['סימון יעד']);
+    await _openLinks(tester, [first, second]);
+
+    final firstBody = find.byWidgetPredicate(
+      (widget) => widget is PanelAnchoredText && widget.link == first,
+    );
+    final firstRegion = tester.state<SelectableRegionState>(
+      find.ancestor(
+        of: firstBody,
+        matching: find.bySubtype<SelectableRegion>(),
+      ),
+    );
+    firstRegion.widget.focusNode?.requestFocus();
+    firstRegion.selectAll();
+    await tester.pumpAndSettle();
+
+    final regions = tester.widgetList<SelectedTextDragRegion>(
+      find.byType(SelectedTextDragRegion),
+    );
+    expect(
+      regions.map((region) => region.selectedText()),
+      unorderedEquals([
+        'סימון',
+        null,
+      ]),
+    );
+
+    final right = await tester.startGesture(
+      _textPoint(tester, 'יעד'),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await right.up();
+    await tester.pumpAndSettle();
+
+    expect(regions.map((region) => region.selectedText()), [null, null]);
+    expect(find.byTooltip('חיפוש "סימון" בכל הספרים'), findsNothing);
+    expect(find.byTooltip('חיפוש בכל הספרים'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('גרירת הטקסט הנבחר החוצה לא מוחקת את הבחירה בקישור', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    await _openLink(tester, _Link('ספר קישור לשימור בחירה'));
+    await _openLinks(tester, [_Link('ספר קישור לשימור בחירה')]);
     await expectSelectedTextDragKeepsSelection(tester);
     debugDefaultTargetPlatformOverride = null;
   });
@@ -221,7 +271,7 @@ void main() {
         );
         var clipboardWrites = 0;
         debugSelectedTextCopyHandler = (_) => clipboardWrites++;
-        await _openLink(tester, link);
+        await _openLinks(tester, [link]);
         // The link view also reads source lines when loading its annotations.
         final initialSourceReads = link.sourceReads;
 

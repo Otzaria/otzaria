@@ -2,7 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderCustomPaint, SelectedContent;
+import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart'
+    show RenderCustomPaint, RenderParagraph, SelectedContent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -2042,6 +2044,116 @@ void main() {
       );
       expect(openedPane, 1);
     },
+  );
+
+  testWidgets(
+    'לחיצה ימנית מחוץ לבחירה: התפריט לא מציע חיפוש על הטקסט שבוטל (#7928)',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(900, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const lines = ['שורה ראשונה בספר', 'שורה שנייה בספר'];
+      final textBookBloc = _RecordingTextBookBloc(
+        _loadedState().copyWith(content: lines, visibleIndices: const [0, 1]),
+      );
+      addTearDown(textBookBloc.close);
+      final personalNotesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      addTearDown(personalNotesBloc.close);
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(settingsBloc.close);
+      final tab = TextBookTab(book: TextBook(title: 'ספר בדיקה'), index: 0);
+      addTearDown(tab.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBookBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: CombinedView(
+                data: lines,
+                openBookCallback: (_) {},
+                openLeftPaneTab: (_, {searchText}) {},
+                textSize: 18,
+                showCommentaryAsExpansionTiles: false,
+                tab: tab,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // מרכז המילה [word] בפסקה המצוירת שמכילה אותה.
+      Offset wordCenter(String word) {
+        final paragraph = tester.allRenderObjects
+            .whereType<RenderParagraph>()
+            .firstWhere((p) => p.text.toPlainText().contains(word));
+        final start = paragraph.text.toPlainText().indexOf(word);
+        final box = paragraph
+            .getBoxesForSelection(
+              TextSelection(
+                baseOffset: start,
+                extentOffset: start + word.length,
+              ),
+            )
+            .first;
+        return paragraph.localToGlobal(box.toRect().center);
+      }
+
+      // לחיצה כפולה בוחרת מילה בשורה הראשונה.
+      final first = wordCenter('ראשונה');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: first);
+      await mouse.down(first);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      await mouse.down(first);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await mouse.removePointer();
+
+      Future<void> rightClick(Offset at) async {
+        final right = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryButton,
+        );
+        await right.addPointer(location: at);
+        await right.down(at);
+        await tester.pump(const Duration(milliseconds: 200));
+        await right.up();
+        await tester.pumpAndSettle();
+        await right.removePointer();
+      }
+
+      // על הבחירה: החיפוש מוצע על הטקסט הנבחר (ההתנהגות של b3cf323a0).
+      await rightClick(first);
+      final selectedSearch = find.byWidgetPredicate(
+        (w) =>
+            w is Tooltip &&
+            (w.message ?? '').startsWith('חיפוש "') &&
+            (w.message ?? '').endsWith('בכל הספרים'),
+      );
+      expect(selectedSearch, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // מחוץ לבחירה (שורה אחרת): הבחירה מתבטלת, ולכן גם התפריט שנפתח
+      // באותה לחיצה בנוי כמו בלי בחירה.
+      await rightClick(wordCenter('שנייה'));
+      expect(find.byTooltip('חיפוש בכל הספרים'), findsOneWidget);
+      expect(
+        selectedSearch,
+        findsNothing,
+        reason: 'הבחירה בוטלה, ואין להציע חיפוש על טקסט שאינו מסומן',
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
   group('applyDisplayTextPreferences', () {

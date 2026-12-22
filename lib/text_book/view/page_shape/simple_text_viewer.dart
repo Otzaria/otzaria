@@ -565,6 +565,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   /// זמן הלחיצה הימנית האחרונה — לזיהוי אירוע בחירה ריקה רגעי שהיא פולטת.
   DateTime? _secondaryTapDownAt;
 
+  /// הלחיצה הימנית האחרונה הייתה מחוץ לבחירה וביטלה אותה (#7928).
+  bool _menuForClearedSelection = false;
   bool get _isWithinSecondaryTapWindow =>
       _secondaryTapDownAt != null &&
       DateTime.now().difference(_secondaryTapDownAt!) <
@@ -4033,10 +4035,20 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                       selectedSegment: selectedTextAtSecondaryTap,
                       lineRange: hit?.lineRange,
                     );
+              // לחיצה מחוץ לבחירה מבטלת אותה מיד אחרי הקריאה הזו (#7928), ולכן
+              // התפריט לא ייפול לטקסט שנתפס בבנייה.
+              _menuForClearedSelection = !_shouldPreserveSelectionAt(
+                details.globalPosition,
+                hit?.lineIndex ?? primaryLineIndex,
+                context,
+                hit: hit,
+              );
               setState(() {
-                _contextMenuSelectedText = selectedTextAtSecondaryTap;
+                _contextMenuSelectedText = _menuForClearedSelection
+                    ? null
+                    : selectedTextAtSecondaryTap;
                 _savedSelectedIndex = hit?.lineIndex ?? primaryLineIndex;
-                if (occurrenceStart != null) {
+                if (!_menuForClearedSelection && occurrenceStart != null) {
                   _selectionStartColumn =
                       occurrenceStart +
                       _selectionBlockPrefixLength(primaryLineIndex, state);
@@ -4061,6 +4073,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   ? _contextMenuSelectedText
                   : _savedSelectedText?.trim().isNotEmpty == true
                   ? _savedSelectedText
+                  : _menuForClearedSelection
+                  ? null
                   : savedTextAtBuild;
               return [
                 ...ContextMenuUtils.buildInlineLinkContextMenuEntries(
@@ -4108,9 +4122,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Builder(
-          builder: (headingContext) => AppContextMenuRegion(
-            touchLongPressBehavior: touchLongPressBehavior,
-            shouldPreserveSelectionOnSecondaryTap: (position) {
+          builder: (headingContext) {
+            bool preservesSelectionAt(Offset position) {
               final range = renderedParagraphRangeAtPosition(
                 root: headingContext.findRenderObject()!,
                 globalPosition: position,
@@ -4122,33 +4135,42 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                     headingContext,
                     blockRange: range,
                   );
-            },
-            menuBuilder: (menuContext, position) => _buildContextMenu(
-              state,
-              primaryLineIndex,
-              menuContext,
-              position,
-              _savedSelectedText ?? savedTextAtBuild,
-            ),
-            child: Listener(
-              onPointerDown: (event) {
-                if (event.buttons != kPrimaryMouseButton) return;
-                _selectionPointerLineIndex = primaryLineIndex;
-                _selectionPointerColumn = renderedTextOffsetAtPosition(
-                  root: headingContext.findRenderObject()!,
-                  globalPosition: event.position,
-                );
-                final range = renderedParagraphRangeAtPosition(
-                  root: headingContext.findRenderObject()!,
-                  globalPosition: event.position,
-                );
-                if (_selectionPointerColumn != null && range != null) {
-                  _selectionPointerColumn = _selectionPointerColumn! + range.$1;
-                }
-              },
-              child: _sectionHeadingsText(state, sectionHeadings),
-            ),
-          ),
+            }
+
+            return AppContextMenuRegion(
+              touchLongPressBehavior: touchLongPressBehavior,
+              onSecondaryTapDown: (details) => _menuForClearedSelection =
+                  !preservesSelectionAt(details.globalPosition),
+              shouldPreserveSelectionOnSecondaryTap: preservesSelectionAt,
+              menuBuilder: (menuContext, position) => _buildContextMenu(
+                state,
+                primaryLineIndex,
+                menuContext,
+                position,
+                _savedSelectedText ??
+                    (_menuForClearedSelection ? null : savedTextAtBuild),
+              ),
+              child: Listener(
+                onPointerDown: (event) {
+                  if (event.buttons != kPrimaryMouseButton) return;
+                  _selectionPointerLineIndex = primaryLineIndex;
+                  _selectionPointerColumn = renderedTextOffsetAtPosition(
+                    root: headingContext.findRenderObject()!,
+                    globalPosition: event.position,
+                  );
+                  final range = renderedParagraphRangeAtPosition(
+                    root: headingContext.findRenderObject()!,
+                    globalPosition: event.position,
+                  );
+                  if (_selectionPointerColumn != null && range != null) {
+                    _selectionPointerColumn =
+                        _selectionPointerColumn! + range.$1;
+                  }
+                },
+                child: _sectionHeadingsText(state, sectionHeadings),
+              ),
+            );
+          },
         ),
 
         item,
