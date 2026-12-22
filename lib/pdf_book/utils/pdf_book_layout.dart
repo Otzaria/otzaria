@@ -24,7 +24,8 @@ PdfPageLayout buildBookViewPageLayout({
 }) {
   bool isRightPage(int i) =>
       !(hasCover && i == 0) && (hasCover ? i - 1 : i).isEven;
-  double leftWidth = 0;
+  // ללא שער, עמוד יחיד משאיר חצי שמאלי ריק כדי לשמר את זום הפתיחה.
+  double leftWidth = pageSizes.length == 1 ? pageSizes.single.width : 0;
   for (int i = 0; i < pageSizes.length; i++) {
     if (!isRightPage(i)) leftWidth = max(leftWidth, pageSizes[i].width);
   }
