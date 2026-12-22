@@ -131,6 +131,11 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
     super.dispose();
   }
 
+  // ב-Windows לחיצה על חלון שכבר פעיל ב-thread שלו (נפתח כשהאפליקציה ברקע)
+  // אינה שולחת WM_ACTIVATE, והבקר לא מודיע — וקישור חיצוני נפתח בראשי.
+  void _onPointerDown(PointerDownEvent _) =>
+      AppWindowKeys.activateWindow(_entry.id);
+
   @override
   Widget build(BuildContext context) => AppWindowScope(
     controller: _entry.controller,
@@ -148,7 +153,11 @@ class _ViewWindowScopeState extends State<ViewWindowScope>
       child: _ViewWindowFullscreenSync(
         key: ObjectKey(_entry.handle),
         handle: _entry.handle,
-        child: widget.child,
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onPointerDown,
+          child: widget.child,
+        ),
       ),
     ),
   );
