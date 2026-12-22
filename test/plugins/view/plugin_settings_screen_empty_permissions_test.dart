@@ -19,6 +19,9 @@ import '../../helpers/memory_settings_cache.dart';
 
 class _FakeRepo extends Mock implements PluginRegistryRepository {
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async => [];
   @override
   Future<List<InstalledPlugin>> getDevelopmentPlugins() async => [];

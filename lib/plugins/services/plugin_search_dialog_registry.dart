@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 
 /// רישום שורות חיפוש סטטיות של תוספים.
 ///
@@ -13,26 +15,48 @@ class PluginSearchDialogRegistry extends ChangeNotifier {
       PluginSearchDialogRegistry._();
   PluginSearchDialogRegistry._() {
     _attachEvaluator(PluginConditionEvaluator.instance);
+    _attachAreaAccess(PluginUiAreaAccess.instance);
   }
 
   @visibleForTesting
-  PluginSearchDialogRegistry.forTesting({PluginConditionEvaluator? evaluator}) {
+  PluginSearchDialogRegistry.forTesting({
+    PluginConditionEvaluator? evaluator,
+    PluginUiAreaAccess? areaAccess,
+  }) {
     if (evaluator != null) _attachEvaluator(evaluator);
+    if (areaAccess != null) _attachAreaAccess(areaAccess);
   }
 
   PluginSearchDialogRegistry.detached();
 
   final Map<PluginInstanceKey, List<PluginSearchDialogItem>> _items = {};
   PluginConditionEvaluator? _evaluator;
+  PluginUiAreaAccess? _areaAccess;
 
   void _attachEvaluator(PluginConditionEvaluator evaluator) {
     _evaluator = evaluator;
     evaluator.addListener(notifyListeners);
   }
 
+  void _attachAreaAccess(PluginUiAreaAccess areaAccess) {
+    _areaAccess = areaAccess;
+    areaAccess.addListener(notifyListeners);
+  }
+
+  /// שורה של מקור חיצוני שייכת לשני האזורים: בלי מדור התוצאות אין לסימון
+  /// שלה משמעות.
+  bool _isAreaAllowed(String pluginId, PluginSearchDialogItem item) {
+    final access = _areaAccess;
+    return access == null ||
+        access.allows(pluginId, PluginUiArea.searchDialog) &&
+            (item.resultsProvider == null ||
+                access.allows(pluginId, PluginUiArea.externalSearch));
+  }
+
   @override
   void dispose() {
     _evaluator?.removeListener(notifyListeners);
+    _areaAccess?.removeListener(notifyListeners);
     super.dispose();
   }
 
@@ -102,6 +126,7 @@ class PluginSearchDialogRegistry extends ChangeNotifier {
       final pluginId = entry.key.pluginId;
       for (final item in entry.value) {
         if (!(_evaluator?.isVisible(pluginId, item.when) ?? true)) continue;
+        if (!_isAreaAllowed(pluginId, item)) continue;
         final dedupeKey = (pluginId, item.id);
         if (!deduped.containsKey(dedupeKey) ||
             entry.key.instanceId != PluginInstanceIds.pluginLevel) {
@@ -110,5 +135,21 @@ class PluginSearchDialogRegistry extends ChangeNotifier {
       }
     }
     return List.unmodifiable(deduped.values);
+  }
+
+  /// [selections] (`<pluginId>/<itemId>`) בלי שורות באזור שהמשתמש חסם. הבחירה
+  /// עצמה נשארת שמורה וחוזרת לתוקף כשהאזור נפתח.
+  Map<String, bool> withoutBlockedAreas(Map<String, bool> selections) {
+    final blocked = {
+      for (final MapEntry(key: (:pluginId, instanceId: _), value: items)
+          in _items.entries)
+        for (final item in items)
+          if (!_isAreaAllowed(pluginId, item)) '$pluginId/${item.id}',
+    };
+    if (blocked.isEmpty) return selections;
+    return {
+      for (final entry in selections.entries)
+        if (!blocked.contains(entry.key)) entry.key: entry.value,
+    };
   }
 }

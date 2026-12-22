@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 
 sealed class PluginSystemEvent extends Equatable {
@@ -207,6 +208,22 @@ class SetPluginPermissionRequested extends PluginSystemEvent {
 
   @override
   List<Object?> get props => [pluginId, permission, granted];
+}
+
+/// בחירת המשתמש אם תוסף רשאי להציג רכיבים באזור אחד (ראו PluginUiAreaAccess).
+class SetPluginUiAreaRequested extends PluginSystemEvent {
+  final String pluginId;
+  final PluginUiArea area;
+  final bool allowed;
+
+  const SetPluginUiAreaRequested({
+    required this.pluginId,
+    required this.area,
+    required this.allowed,
+  });
+
+  @override
+  List<Object?> get props => [pluginId, area, allowed];
 }
 
 class PinPluginToNavRailRequested extends PluginSystemEvent {

@@ -48,11 +48,13 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_shortcut_registry.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/services/plugin_network_access_resolver.dart';
@@ -89,6 +91,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
+import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
@@ -110,6 +113,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/dst_days.dart';
 import '../../test_helpers/memory_cache_provider.dart';
+import '../ui_area_test_support.dart';
 
 class _MockHistoryBloc extends Mock implements HistoryBloc {}
 
@@ -7201,6 +7205,39 @@ Future<void> main() async {
         verifyZeroInteractions(mockCoordinator);
       },
     );
+
+    test('reader.openBook מוסר התאמות רק כשמקורות החיפוש פתוחים', () async {
+      final access = PluginUiAreaAccess.instance;
+      addTearDown(() => access.load(MemoryUiAreaRepository()));
+      final book = TextBook(id: 5, title: 'ויקרא');
+      final adapter = buildAdapter(books: [book]);
+      const args = {
+        'id': 5,
+        'index': 0,
+        'matchPages': [3],
+      };
+
+      expect(await adapter.execute('reader', 'openBook', args), isTrue);
+      await access.setAllowed(
+        MemoryUiAreaRepository(),
+        adapter.plugin.pluginId,
+        PluginUiArea.externalSearch,
+        allowed: false,
+      );
+      expect(await adapter.execute('reader', 'openBook', args), isTrue);
+
+      final matches = verify(
+        mockCoordinator.openBook(
+          book,
+          0,
+          '',
+          ignoreHistory: true,
+          externalMatches: captureAnyNamed('externalMatches'),
+        ),
+      ).captured;
+      expect((matches.first as ExternalBookMatches).pages, [3]);
+      expect(matches.last, isNull);
+    });
 
     test('reader.openBook פותח לפי id בלבד', () async {
       final book = TextBook(id: 5, title: 'ויקרא');

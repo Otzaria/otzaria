@@ -1,16 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 
-typedef ExternalSearchEventDispatcher =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      bool preferBackground,
-    });
+typedef ExternalSearchEventDispatcher = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  bool preferBackground,
+});
 
 /// תוצאת ספר יחידה ממקור חיפוש חיצוני של תוסף (למשל היברובוקס).
 class ExternalSearchResult {
@@ -96,12 +97,22 @@ class PluginExternalSearchService {
             topic,
             payload,
             preferBackground: preferBackground,
-          ));
+          )),
+      _areaAccess = PluginUiAreaAccess.instance {
+    _areaAccess.addListener(_failBlockedRequests);
+  }
   static final PluginExternalSearchService instance =
       PluginExternalSearchService._();
 
   @visibleForTesting
-  PluginExternalSearchService.forTesting(this._dispatch);
+  PluginExternalSearchService.forTesting(
+    this._dispatch, {
+    PluginUiAreaAccess? areaAccess,
+  }) : _areaAccess = areaAccess ?? PluginUiAreaAccess.instance {
+    _areaAccess.addListener(_failBlockedRequests);
+  }
+
+  final PluginUiAreaAccess _areaAccess;
 
   static const requestTopic = 'search.external.requested';
 
@@ -137,14 +148,31 @@ class PluginExternalSearchService {
     debugPrint('PluginExternalSearchService: $pluginId provides "$provider"');
   }
 
-  bool hasProvider(String provider) => _providerToPlugin.containsKey(provider);
+  /// האם יש ל-[provider] ספק שהמשתמש לא חסם.
+  bool hasProvider(String provider) => _allowedPluginOf(provider) != null;
+
+  String? _allowedPluginOf(String provider) {
+    final pluginId = _providerToPlugin[provider];
+    return pluginId != null &&
+            _areaAccess.allows(pluginId, PluginUiArea.externalSearch)
+        ? pluginId
+        : null;
+  }
 
   /// מסיר את כל הספקים של התוסף ומכשיל מיד בקשות פעילות שלו.
   void removePlugin(String pluginId) {
     _providerToPlugin.removeWhere((_, owner) => owner == pluginId);
+    _failPending((owner) => owner == pluginId);
+  }
+
+  void _failBlockedRequests() => _failPending(
+    (owner) => !_areaAccess.allows(owner, PluginUiArea.externalSearch),
+  );
+
+  void _failPending(bool Function(String pluginId) test) {
     for (final entry in _pending.entries.toList()) {
       final pending = entry.value;
-      if (pending.pluginId != pluginId) continue;
+      if (!test(pending.pluginId)) continue;
       _pending.remove(entry.key);
       if (!pending.completer.isCompleted) {
         pending.completer.completeError(
@@ -171,7 +199,7 @@ class PluginExternalSearchService {
     Map<String, Map<String, bool>> wordOptions = const {},
     void Function(ExternalSearchPage partial)? onUpdate,
   }) async {
-    final pluginId = _providerToPlugin[provider];
+    final pluginId = _allowedPluginOf(provider);
     if (pluginId == null) {
       throw StateError('No external search provider for "$provider"');
     }

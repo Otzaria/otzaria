@@ -6,6 +6,7 @@ import 'package:otzaria/find_ref/bloc/find_ref_event.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_state.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
@@ -15,9 +16,11 @@ import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_runtime.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../plugins/ui_area_test_support.dart';
 
 class _FindRefRepository extends Fake implements FindRefRepository {
   @override
@@ -340,4 +343,43 @@ void main() {
       expect(opened, isEmpty);
     },
   );
+  test('ספק שהמשתמש חסם: ההפניות שלו יורדות מהדיאלוג הפתוח', () async {
+    final areas = MemoryUiAreaRepository();
+    final access = PluginUiAreaAccess.instance;
+    addTearDown(() => access.load(MemoryUiAreaRepository()));
+    final runtime = _Runtime();
+    dispatcher.registerRuntime(plugin, runtime, instanceId: 'foreground');
+    final bloc = FindRefBloc(
+      findRefRepository: _FindRefRepository(),
+      externalService: service,
+    );
+    addTearDown(bloc.close);
+    Future<FindRefSuccess> next(bool Function(FindRefSuccess) test) async =>
+        await bloc.stream
+                .firstWhere((state) => state is FindRefSuccess && test(state))
+                .timeout(const Duration(seconds: 2))
+            as FindRefSuccess;
+
+    final found = next((state) => state.externalRefs.isNotEmpty);
+    bloc.add(const SearchRefRequested('בראשית'));
+    while (runtime.forTopic(request).isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    service.respond(
+      plugin,
+      requestId(runtime.forTopic(request).single),
+      results: rows,
+    );
+    final hit = (await found).externalRefs.single;
+
+    final dropped = next((state) => state.externalRefs.isEmpty);
+    await access.setAllowed(
+      areas,
+      plugin,
+      PluginUiArea.libraryLookup,
+      allowed: false,
+    );
+    expect((await dropped).refs.single.title, 'בראשית');
+    expect(service.offers(hit), isFalse);
+  });
 }

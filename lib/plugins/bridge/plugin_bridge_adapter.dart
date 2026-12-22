@@ -157,6 +157,7 @@ import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 import 'package:otzaria/plugins/services/plugin_restore_state_store.dart';
 import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/plugin_tab_info.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
@@ -166,6 +167,7 @@ import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/models/plugin_network_allowlist.dart';
 import 'package:otzaria/plugins/models/plugin_network_permission_mode.dart';
 import 'package:otzaria/plugins/services/plugin_network_gate.dart';
@@ -3589,7 +3591,15 @@ class PluginBridgeAdapter {
           final navigateToPositionIfReused =
               args['navigateToPositionIfReused'] as bool? ?? false;
           final openInSidePane = args['openInSidePane'] as bool? ?? false;
-          final externalMatches = _parseExternalMatches(args, searchQuery);
+          // הקלט נבדק גם כשהמשתמש חסם את האזור; אז הספר נפתח בלי סרגל ההתאמות.
+          final parsedMatches = _parseExternalMatches(args, searchQuery);
+          final externalMatches =
+              PluginUiAreaAccess.instance.allows(
+                plugin.pluginId,
+                PluginUiArea.externalSearch,
+              )
+              ? parsedMatches
+              : null;
           final reader = args['reader'];
           if (args['external'] == null) _requireBookIdentity(args);
           if (reader == 'plugin') {

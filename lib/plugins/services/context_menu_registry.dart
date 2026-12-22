@@ -2,21 +2,29 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/declarative/compiler/declarative_selection_action.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_item_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 
 class ContextMenuRegistry extends PluginItemRegistry<PluginContextMenuItem> {
   static const maxNestingDepth = 2;
   static const maxChildren = 30;
   static final ContextMenuRegistry instance = ContextMenuRegistry._();
-  ContextMenuRegistry._() : super(evaluator: PluginConditionEvaluator.instance);
+  ContextMenuRegistry._()
+    : super(
+        evaluator: PluginConditionEvaluator.instance,
+        areaAccess: PluginUiAreaAccess.instance,
+      );
 
   @visibleForTesting
-  ContextMenuRegistry.forTesting({super.evaluator});
+  ContextMenuRegistry.forTesting({super.evaluator, super.areaAccess});
 
   /// מופע מנותק לפרסינג-יבש בוולידציה (אריזה/התקנה) — לא נוגע ב-UI.
   ContextMenuRegistry.detached();
 
+  @override
+  PluginUiArea areaOf(PluginContextMenuItem item) => PluginUiArea.contextMenus;
   @override
   Exception exception(String code, String message) =>
       PluginContextMenuException(code, message);
@@ -53,11 +61,14 @@ class ContextMenuRegistry extends PluginItemRegistry<PluginContextMenuItem> {
   }
 
   /// הפריט ושורשו מאותו רישום שמוצג בתפריט, אחרי קדימות המופעים ו-when.
+  ///
+  /// משמש קיצורי מקלדת, שהמשתמש שולט בהם בנפרד (`app.shortcuts`), ולכן מחזיר
+  /// גם פריט שהמשתמש הסתיר מהתפריט עצמו.
   ({PluginContextMenuItem root, PluginContextMenuItem item})? findVisibleItem(
     String pluginId,
     String itemId,
   ) {
-    for (final (id, root) in getAll()) {
+    for (final (id, root) in itemsInAnyArea()) {
       if (id != pluginId) continue;
       final item = _findInTree(root, itemId);
       if (item != null) return (root: root, item: item);

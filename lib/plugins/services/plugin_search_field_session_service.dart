@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 
 /// מצב התצוגה של כפתור פעולה בזמן סשן, כפי שהתוסף מדווח.
 enum PluginSearchFieldActionState { idle, active, busy }
@@ -100,16 +102,15 @@ class PluginSearchFieldSession {
   });
 }
 
-typedef PluginSearchFieldEventDispatcher =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      bool preferBackground,
-      String? instanceId,
-      int? viewId,
-      AppWindowKeys? windowKeys,
-    });
+typedef PluginSearchFieldEventDispatcher = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  bool preferBackground,
+  String? instanceId,
+  int? viewId,
+  AppWindowKeys? windowKeys,
+});
 
 class PluginSearchFieldSessionException implements Exception {
   final String code;
@@ -145,10 +146,18 @@ class PluginSearchFieldSessionService extends ChangeNotifier {
         ),
       );
 
-  PluginSearchFieldSessionService._(this._dispatch);
+  PluginSearchFieldSessionService._(this._dispatch)
+    : _areaAccess = PluginUiAreaAccess.instance {
+    _areaAccess.addListener(_closeBlockedSessions);
+  }
 
   @visibleForTesting
-  PluginSearchFieldSessionService.forTesting(this._dispatch);
+  PluginSearchFieldSessionService.forTesting(
+    this._dispatch, {
+    PluginUiAreaAccess? areaAccess,
+  }) : _areaAccess = areaAccess ?? PluginUiAreaAccess.instance {
+    _areaAccess.addListener(_closeBlockedSessions);
+  }
 
   static const invokedTopic = 'search.fieldAction.invoked';
   static const stopRequestedTopic = 'search.fieldAction.stopRequested';
@@ -164,6 +173,7 @@ class PluginSearchFieldSessionService extends ChangeNotifier {
   static const int maxTooltipLength = 120;
 
   final PluginSearchFieldEventDispatcher _dispatch;
+  final PluginUiAreaAccess _areaAccess;
   final Map<String, PluginSearchFieldSession> _sessions = {};
 
   /// האם ל-[pluginId] יש סשן פתוח בשדה חיפוש.
@@ -353,6 +363,16 @@ class PluginSearchFieldSessionService extends ChangeNotifier {
   /// הכפתור הוסר מהמניפסט.
   void removeAction(String pluginId, String actionId) => _closeWhere(
     (s) => s.pluginId == pluginId && s.actionId == actionId,
+  );
+
+  @override
+  void dispose() {
+    _areaAccess.removeListener(_closeBlockedSessions);
+    super.dispose();
+  }
+
+  void _closeBlockedSessions() => _closeWhere(
+    (s) => !_areaAccess.allows(s.pluginId, PluginUiArea.searchFields),
   );
 
   void _closeWhere(bool Function(PluginSearchFieldSession) test) {

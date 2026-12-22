@@ -473,7 +473,7 @@ class _ResponsiveActionBarState extends State<ResponsiveActionBar> {
         );
 
         final visibleActions = partition.visible;
-        final hiddenActions = partition.hidden;
+        final hiddenActions = partition.hidden.where((a) => a.canOverflow);
 
         final allHiddenActions = [
           ...topBarFolds,
@@ -772,6 +772,9 @@ class ActionButtonData {
   /// אינו נדרש לפריטים שקיימים רק בתוך submenu/alwaysInMenu.
   final ToolbarActionId? actionId;
 
+  /// false: פעולה שאין לה מקום בסרגל אינה מוצגת, במקום לעבור לתפריט "...".
+  final bool canOverflow;
+
   const ActionButtonData({
     required this.widget,
     this.icon,
@@ -780,7 +783,20 @@ class ActionButtonData {
     this.submenuItems,
     this.toolbarWidth,
     this.actionId,
+    this.canOverflow = true,
   });
+
+  /// אותה פעולה, עם [canOverflow] לפי [allowed].
+  ActionButtonData withOverflow(bool allowed) => ActionButtonData(
+    widget: widget,
+    icon: icon,
+    tooltip: tooltip,
+    onPressed: onPressed,
+    submenuItems: submenuItems,
+    toolbarWidth: toolbarWidth,
+    actionId: actionId,
+    canOverflow: allowed,
+  );
 
   /// אופן הבנייה של כפתור פשוט.
   static const ActionButtonVisual defaultVisual = ActionButtonVisual.toolbar;

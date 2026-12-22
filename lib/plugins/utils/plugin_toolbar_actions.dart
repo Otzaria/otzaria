@@ -4,8 +4,10 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
@@ -34,8 +36,10 @@ List<ActionButtonData> buildPluginToolbarActions({
   int? viewId,
   AppWindowKeys? windowKeys,
   PluginHostActionDispatcher? hostActionDispatcher,
+  PluginUiAreaAccess? areaAccess,
 }) {
   final runtime = dispatcher ?? PluginRuntimeDispatcher.instance;
+  final access = areaAccess ?? PluginUiAreaAccess.instance;
   return [
     for (final record in records)
       if (record.$2.contexts.contains(context) &&
@@ -51,7 +55,8 @@ List<ActionButtonData> buildPluginToolbarActions({
           viewId: viewId,
           windowKeys: windowKeys,
           hostActionDispatcher: hostActionDispatcher,
-        ),
+          // בסרגל צר הפקד עובר לתפריט "עוד פעולות"; לתוסף שחסום בו זו עקיפה.
+        ).withOverflow(access.allows(record.$1, PluginUiArea.overflowMenus)),
   ];
 }
 

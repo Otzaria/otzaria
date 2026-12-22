@@ -87,6 +87,7 @@ import 'package:otzaria/library/services/parallel_editions_service.dart';
 import 'package:otzaria/pdf_book/view/pdf_external_matches_bar.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/services/plugin_in_book_search_service.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
@@ -4702,6 +4703,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
+  bool _externalMatchesBlocked() {
+    final external = PluginBookIdentity.externalOf(widget.tab.book);
+    return external != null &&
+        PluginInBookSearchService.instance.isProviderBlocked(external.provider);
+  }
+
   Widget _buildContent(BuildContext context) => PdfNavigationBackScope(
     bloc: _bloc,
     onBack: _returnToPreviousLocation,
@@ -4772,10 +4779,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               ),
             ),
             // עמודי התאמה ממנוע חיפוש חיצוני (תוסף): סרגל ניווט בין המופעים.
-            PdfExternalMatchesBar(
-              tab: widget.tab,
-              onNavigateToPage: _jumpToPage,
-              onProviderSearch: _externalMatchesProviderSearch(),
+            // הסרגל יורד מיד כשהמשתמש חוסם את מקורות החיפוש של התוסף.
+            ListenableBuilder(
+              listenable: PluginUiAreaAccess.instance,
+              builder: (context, _) => _externalMatchesBlocked()
+                  ? const SizedBox.shrink()
+                  : PdfExternalMatchesBar(
+                      tab: widget.tab,
+                      onNavigateToPage: _jumpToPage,
+                      onProviderSearch: _externalMatchesProviderSearch(),
+                    ),
             ),
             Expanded(
               child: BlocBuilder<PdfBookBloc, PdfBookState>(

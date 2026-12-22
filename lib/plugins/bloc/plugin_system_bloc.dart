@@ -21,6 +21,7 @@ import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/plugins/services/plugin_network_policy.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_registry.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/plugins/services/plugin_startup_contributions_service.dart';
@@ -147,6 +148,10 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       _onSetPluginPermissionRequested,
       transformer: sequential(),
     );
+    on<SetPluginUiAreaRequested>(
+      _onSetPluginUiAreaRequested,
+      transformer: sequential(),
+    );
     on<RefreshPlugins>((event, emit) => add(LoadPlugins()));
     on<LoadDevelopmentPluginRequested>(_onLoadDevelopmentPluginRequested);
     on<DetachDevelopmentPluginRequested>(_onDetachDevelopmentPluginRequested);
@@ -225,6 +230,8 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final groupRead = _groupsRequested ? _refreshPluginGroups() : null;
       final plugins = await repository.getAllPlugins();
       if (groupRead != null) await groupRead;
+      // לפני כל רישום, כדי שרכיב באזור חסום לא יופיע לרגע בעלייה.
+      await PluginUiAreaAccess.instance.load(repository);
       if (PluginSafeMode.isActive) {
         devWatchService.syncWatchers(const []);
         // Listing only. Contribution sync treats a disabled plugin as removed
@@ -1146,6 +1153,26 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       add(LoadPlugins());
     } catch (e) {
       UiSnack.showError(PluginMessages.updatePermissionError(e));
+    }
+  }
+
+  /// הבחירה שמורה בצד אוצריא בלבד; התוסף אינו מקבל עליה אירוע, והרישומים
+  /// מאזינים ל-[PluginUiAreaAccess] ומתעדכנים בעצמם.
+  Future<void> _onSetPluginUiAreaRequested(
+    SetPluginUiAreaRequested event,
+    Emitter<PluginSystemState> emit,
+  ) async {
+    try {
+      await PluginUiAreaAccess.instance.setAllowed(
+        repository,
+        event.pluginId,
+        event.area,
+        allowed: event.allowed,
+      );
+    } catch (e) {
+      UiSnack.showError(
+        _errorText(e, (_) => PluginMessages.updateUiAreaError),
+      );
     }
   }
 

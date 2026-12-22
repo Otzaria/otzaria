@@ -91,11 +91,34 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
         ),
       );
     });
+    on<_ExternalProvidersChanged>((_, emit) {
+      final current = state;
+      if (current is! FindRefSuccess ||
+          current.externalRefs.every(this.externalService.offers)) {
+        return;
+      }
+      emit(
+        FindRefSuccess(
+          current.refs,
+          query: current.query,
+          includePersonalBooks: current.includePersonalBooks,
+          externalRefs: current.externalRefs
+              .where(this.externalService.offers)
+              .toList(),
+          externalPending: current.externalPending,
+        ),
+      );
+    });
+    this.externalService.addListener(_onExternalProvidersChanged);
     on<_UserBooksChanged>(_onUserBooksChanged, transformer: restartable());
     _userBooksChanges = findRefRepository.userBooksChanges.listen(
       (_) => add(const _UserBooksChanged()),
     );
     _liveBlocs.add(this);
+  }
+
+  void _onExternalProvidersChanged() {
+    if (!isClosed) add(const _ExternalProvidersChanged());
   }
 
   static final Set<FindRefBloc> _liveBlocs = <FindRefBloc>{};
@@ -114,6 +137,7 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
     _externalGeneration++;
     _externalDelay?.cancel();
     externalService.cancel(this);
+    externalService.removeListener(_onExternalProvidersChanged);
     _liveBlocs.remove(this);
     await _userBooksChanges.cancel();
     findRefRepository.dispose();
@@ -301,6 +325,10 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
 
 class _UserBooksChanged extends FindRefEvent {
   const _UserBooksChanged();
+}
+
+class _ExternalProvidersChanged extends FindRefEvent {
+  const _ExternalProvidersChanged();
 }
 
 class _ExternalRefsUpdated extends FindRefEvent {

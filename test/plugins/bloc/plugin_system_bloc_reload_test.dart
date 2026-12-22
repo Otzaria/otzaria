@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
@@ -107,6 +108,9 @@ class _FakeRepo implements PluginRegistryRepository {
 
   @override
   Future<String?> getNewTabPageOwner() async => null;
+
+  @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
 
   @override
   Future<List<InstalledPlugin>> getAllPlugins() async => List.of(plugins);

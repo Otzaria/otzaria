@@ -348,6 +348,16 @@ class PluginRegistryRepository {
     bool Function()? isCurrent,
   }) => _db.grantPromptedPermission(plugin, permission, isCurrent: isCurrent);
 
+  /// האזורים שהמשתמש חסם, לפי תוסף (ראו PluginUiAreaAccess).
+  Future<Map<String, Set<String>>> getBlockedUiAreas() =>
+      _db.getBlockedUiAreas();
+
+  Future<void> setUiAreaBlocked(
+    String pluginId,
+    String area, {
+    required bool blocked,
+  }) => _db.setUiAreaBlocked(pluginId, area, blocked: blocked);
+
   Future<void> clearNewTabPageRegistration(String pluginId) =>
       _db.clearNewTabPageRegistration(pluginId);
 

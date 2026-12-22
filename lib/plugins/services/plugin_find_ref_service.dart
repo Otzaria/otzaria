@@ -5,12 +5,11 @@ import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 
-typedef FindRefDispatch =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload,
-    );
+typedef FindRefDispatch = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 @immutable
 class PluginFindRefHit {
@@ -31,7 +30,9 @@ class PluginFindRefHit {
 }
 
 /// מראי מקומות חיצוניים נשארים נפרדים ממזהי הספרים המקומיים.
-class PluginFindRefService {
+///
+/// מודיע כשהספקים הזמינים משתנים, כדי שתוצאות של ספק שנעלם ירדו מהמסך.
+class PluginFindRefService extends ChangeNotifier {
   PluginFindRefService._()
     : _providers = (() =>
           PluginLibraryBooksRegistry.instance.referenceProviders),
@@ -83,7 +84,16 @@ class PluginFindRefService {
     for (final entry in _pending.entries.toList()) {
       if (!_available(entry.value.provider)) _finish(entry.key, const []);
     }
+    notifyListeners();
   }
+
+  /// האם הספק של [hit] עדיין זמין.
+  bool offers(PluginFindRefHit hit) => _providers().any(
+    (p) =>
+        p.referenceSearch &&
+        p.pluginId == hit.pluginId &&
+        p.provider == hit.provider,
+  );
 
   void _finish(String id, List<PluginFindRefHit> hits) {
     final pending = _pending.remove(id);
@@ -201,12 +211,7 @@ class PluginFindRefService {
   }
 
   Future<void> open(PluginFindRefHit hit) async {
-    if (!_providers().any(
-      (p) =>
-          p.referenceSearch &&
-          p.pluginId == hit.pluginId &&
-          p.provider == hit.provider,
-    )) {
+    if (!offers(hit)) {
       throw StateError('Reference provider unavailable');
     }
     await _dispatch(hit.pluginId, openTopic, {

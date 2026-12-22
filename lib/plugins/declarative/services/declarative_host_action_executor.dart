@@ -8,11 +8,13 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/plugins/declarative/compiler/declarative_action_compiler.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_network_fetch_service.dart';
 import 'package:otzaria/plugins/services/plugin_network_gate.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 
 abstract interface class DeclarativeBookOpener {
@@ -221,8 +223,10 @@ final Set<String> _localServiceInFlight = {};
 
 /// האם התוסף רשאי לפנות ל-[uri]: אותה בדיקה של `network.fetchStream`
 /// (`network.enabled`, הרשאה מוענקת ו-allowlist).
-typedef DeclarativeNetworkGate =
-    Future<PluginNetworkDecision> Function(Uri uri, InstalledPlugin plugin);
+typedef DeclarativeNetworkGate = Future<PluginNetworkDecision> Function(
+  Uri uri,
+  InstalledPlugin plugin,
+);
 
 Future<PluginNetworkDecision> _defaultNetworkGate(
   Uri uri,
@@ -298,7 +302,13 @@ class DeclarativeHostActionExecutor {
           index: action.args['index'] as int? ?? 0,
           searchQuery: action.args['searchQuery'] as String? ?? '',
           inSidePane: action.type == 'reader.openBookInSidePane',
-          externalMatches: matchPages == null || matchPages.isEmpty
+          externalMatches:
+              matchPages == null ||
+                  matchPages.isEmpty ||
+                  !PluginUiAreaAccess.instance.allows(
+                    plugin.pluginId,
+                    PluginUiArea.externalSearch,
+                  )
               ? null
               : ExternalBookMatches(
                   pages: matchPages,

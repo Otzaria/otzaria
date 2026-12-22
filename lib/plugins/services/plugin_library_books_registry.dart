@@ -7,32 +7,32 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/models/plugin_library_books_filter.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 
 /// ספרים לרשומות שהשתנו, ולכל רשומה מקומה ברשימה הקודמת (‎-1: ספר חדש
 /// מ-`fresh`, לפי הסדר).
 typedef _BuiltBooks = ({List<ExternalLibraryBook> fresh, Int32List reused});
 
-typedef PluginLibraryBooksDispatch =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      int? viewId,
-      AppWindowKeys? windowKeys,
-    });
+typedef PluginLibraryBooksDispatch = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  int? viewId,
+  AppWindowKeys? windowKeys,
+});
 
 /// ביצוע `openAction` של ספק — מסופק ע"י DeclarativePluginHost, בלי להעיר את
 /// מנוע התוסף.
-typedef PluginLibraryBookActionDispatcher =
-    Future<void> Function(
-      String pluginId,
-      Map<String, dynamic> actionTemplate,
-      Map<String, dynamic> bookPayload,
-    );
+typedef PluginLibraryBookActionDispatcher = Future<void> Function(
+  String pluginId,
+  Map<String, dynamic> actionTemplate,
+  Map<String, dynamic> bookPayload,
+);
 
 /// ספרים שתוספים מוסיפים לאיתור הספרים במסך הספרייה. הרשימה נשמרת ב-DB
 /// ונטענת בסנכרון התוספים, כדי שתופיע גם לפני שמנוע התוסף עולה.
@@ -40,8 +40,10 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
   PluginLibraryBooksRegistry._()
     : _dispatch = _dispatchToPlugin,
       _conditions = PluginConditionEvaluator.instance,
+      _areaAccess = PluginUiAreaAccess.instance,
       _repository = PluginRegistryRepository() {
     _conditions.addListener(_onConditionsChanged);
+    _areaAccess.addListener(_onAreaAccessChanged);
   }
 
   static PluginLibraryBooksRegistry _instance = PluginLibraryBooksRegistry._();
@@ -56,8 +58,11 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
     PluginLibraryBooksDispatch? dispatch,
     required this._conditions,
     required this._repository,
-  }) : _dispatch = dispatch ?? _dispatchToPlugin {
+    PluginUiAreaAccess? areaAccess,
+  }) : _dispatch = dispatch ?? _dispatchToPlugin,
+       _areaAccess = areaAccess ?? PluginUiAreaAccess.instance {
     _conditions.addListener(_onConditionsChanged);
+    _areaAccess.addListener(_onAreaAccessChanged);
   }
 
   static Future<void> _dispatchToPlugin(
@@ -82,6 +87,7 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
 
   final PluginLibraryBooksDispatch _dispatch;
   final PluginConditionEvaluator _conditions;
+  final PluginUiAreaAccess _areaAccess;
   final PluginRegistryRepository _repository;
 
   final Map<String, PluginLibraryBookProvider> _providers = {};
@@ -118,13 +124,20 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
   @visibleForTesting
   Iterable<PluginLibraryBookProvider> get providers => _providers.values;
 
-  /// ספקים שתנאי ההצגה שלהם מאפשרים איתור כעת.
+  /// ספקים שתנאי ההצגה שלהם והמשתמש מאפשרים איתור כעת.
   Iterable<PluginLibraryBookProvider> get referenceProviders =>
-      _providers.values.where(
-        (p) => p.referenceSearch && _conditions.isVisible(p.pluginId, p.when),
-      );
+      _providers.values.where((p) => p.referenceSearch && _isVisible(p));
 
+  bool _isVisible(PluginLibraryBookProvider provider) =>
+      _isAreaAllowed(provider.pluginId) &&
+      _conditions.isVisible(provider.pluginId, provider.when);
+
+  bool _isAreaAllowed(String pluginId) =>
+      _areaAccess.allows(pluginId, PluginUiArea.libraryLookup);
+
+  /// האם ל-[pluginId] יש ספק רשום שהמשתמש לא חסם.
   bool hasProviderFor(String pluginId) =>
+      _isAreaAllowed(pluginId) &&
       _providers.values.any((provider) => provider.pluginId == pluginId);
 
   bool isOwner(String pluginId, String provider) =>
@@ -202,7 +215,7 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
     AppWindowKeys? windowKeys,
   }) {
     final owner = providerOf(book);
-    if (owner == null) return false;
+    if (owner == null || !_isAreaAllowed(owner.pluginId)) return false;
     final payload = {
       'provider': owner.provider,
       'id': book.id!,
@@ -549,10 +562,14 @@ class PluginLibraryBooksRegistry extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _onAreaAccessChanged() {
+    _onConditionsChanged();
+    _dropOrphanedSourceFilter();
+  }
+
   Set<String> _computeVisibleProviders() => {
     for (final provider in _providers.values)
-      if (_conditions.isVisible(provider.pluginId, provider.when))
-        provider.provider,
+      if (_isVisible(provider)) provider.provider,
   };
 
   @override

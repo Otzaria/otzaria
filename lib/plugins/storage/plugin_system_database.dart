@@ -356,6 +356,16 @@ class PluginSystemDatabase {
       )
     ''');
 
+    // אזורים שהמשתמש חסם. נפרד מההרשאות, שנכתבות מחדש בכל עדכון, ומה-KV,
+    // שנמחק באיפוס נתוני התוסף.
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS plugin_blocked_ui_area (
+        plugin_id TEXT NOT NULL,
+        area TEXT NOT NULL,
+        PRIMARY KEY (plugin_id, area)
+      )
+    ''');
+
     // 3. plugin_kv_store
     db.execute('''
       CREATE TABLE IF NOT EXISTS plugin_kv_store (
@@ -1104,6 +1114,7 @@ class PluginSystemDatabase {
     ('DELETE FROM plugin_group_member WHERE plugin_id = ?', [pluginId]),
     ('DELETE FROM plugin_installation WHERE plugin_id = ?', [pluginId]),
     ('DELETE FROM plugin_permission_grant WHERE plugin_id = ?', [pluginId]),
+    ('DELETE FROM plugin_blocked_ui_area WHERE plugin_id = ?', [pluginId]),
     ..._pluginDataDeletes(pluginId),
   ]);
 
@@ -1201,6 +1212,35 @@ class PluginSystemDatabase {
       db.execute('RELEASE SAVEPOINT $savepoint');
       rethrow;
     }
+  }
+
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async {
+    final db = await database;
+    final blocked = <String, Set<String>>{};
+    for (final row in db.select(
+      'SELECT plugin_id, area FROM plugin_blocked_ui_area',
+    )) {
+      blocked
+          .putIfAbsent(row['plugin_id'] as String, () => {})
+          .add(row['area'] as String);
+    }
+    return blocked;
+  }
+
+  Future<void> setUiAreaBlocked(
+    String pluginId,
+    String area, {
+    required bool blocked,
+  }) async {
+    final db = await database;
+    db.execute(
+      blocked
+          ? 'INSERT OR IGNORE INTO plugin_blocked_ui_area (plugin_id, area) '
+                'VALUES (?, ?)'
+          : 'DELETE FROM plugin_blocked_ui_area '
+                'WHERE plugin_id = ? AND area = ?',
+      [pluginId, area],
+    );
   }
 
   // --- CRUD for Permissions ---
