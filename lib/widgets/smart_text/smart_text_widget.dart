@@ -252,7 +252,12 @@ class SmartTextWidget extends StatelessWidget {
         if (document.plainText.isEmpty) {
           return const SizedBox.shrink();
         }
-        final lineStyle = line.style;
+        // על סגנון השורה ולא על הרצפים: צבע שנכתב בטקסט הספר גובר.
+        final lineStyle = line.isHeading
+            ? line.style.copyWith(
+                color: AppSurfaces.headingTone(colorScheme, line.headingTag),
+              )
+            : line.style;
         final staticSpan = document.staticSpan;
         final ltr = line.isLtr;
         final textAlign = settings.justifyText
@@ -341,6 +346,8 @@ class SmartTextWidget extends StatelessWidget {
               colorScheme.surfaceContainerHighest,
               colorScheme.outlineVariant,
               colorScheme.onSurfaceVariant,
+              colorScheme.onSurface,
+              colorScheme.surface,
               onAnchorHover != null,
               onOpenBook != null,
               settings.justifyText,
@@ -382,10 +389,14 @@ class SmartTextWidget extends StatelessWidget {
                 headingColorCss: headingColorCss,
               );
               if (elementCss != null) return elementCss;
-              final headingCss = smartTextHeadingCss(
+              final headingTone = AppSurfaces.headingTone(
+                colorScheme,
                 element.localName,
-                fontFamily,
               );
+              final headingCss = {
+                ...smartTextHeadingCss(element.localName, fontFamily),
+                if (headingTone != null) 'color': toCssHex(headingTone),
+              };
               if (!hasMarkdownBlock) {
                 return headingCss.isEmpty ? null : headingCss;
               }

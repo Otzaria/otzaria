@@ -170,6 +170,19 @@ class AppSurfaces {
   static Color anchorMarkerTone(Color link, double opacity) =>
       link.withValues(alpha: link.a * opacity);
 
+  /// גוון כותרת בגוף הספר לפי רמתה (`h1`–`h6`): h1 ו-h2 בצבע הטקסט, ומ-h3
+  /// ומטה בהיר יותר בכל רמה. `null`: צבע הטקסט. הבהיר ביותר נשאר בניגודיות
+  /// 4.5:1 לפחות מול רקע הקריאה בכל הזרעים.
+  static Color? headingTone(ColorScheme cs, String? tag) {
+    final step = switch (tag) {
+      'h3' => 0.18,
+      'h4' => 0.28,
+      'h5' || 'h6' => 0.36,
+      _ => null,
+    };
+    return step == null ? null : Color.lerp(cs.onSurface, cs.surface, step);
+  }
+
   /// תג "לפי הגדרה אחרת" ("כמו הניקוד", DD-32) כשהוא בחור: מילוי ומסגרת.
   static Color followChipFill(ColorScheme cs) =>
       cs.primary.withValues(alpha: 0.10);
