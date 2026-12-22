@@ -15,6 +15,12 @@ class _FakeRelease {
   final assets = <int, Map<String, Object?>>{};
   final uploads = <String>[];
   final deleted = <String>[];
+  final mutations = <String>[];
+  final mutationsAfterPublication = <String>[];
+  var draft = true;
+  var releaseReads = 0;
+  Object? releaseDocument;
+  void Function(HttpRequest request)? afterRequest;
   var failUploads = 0;
   final rejectedUploads = <String>{};
   var _nextId = 1;
@@ -44,7 +50,21 @@ class _FakeRelease {
     final path = request.uri.path;
     final response = request.response;
     final body = await request.fold<List<int>>([], (all, b) => all..addAll(b));
+    if (request.method == 'DELETE' || request.method == 'POST') {
+      mutations.add(request.method);
+      if (!draft) {
+        mutationsAfterPublication.add(request.method);
+      }
+    }
     if (request.method == 'GET' &&
+        path == '/repos/$_repo/releases/$_releaseId') {
+      releaseReads++;
+      response.write(
+        jsonEncode(
+          releaseDocument ?? {'id': int.parse(_releaseId), 'draft': draft},
+        ),
+      );
+    } else if (request.method == 'GET' &&
         path == '/repos/$_repo/releases/$_releaseId/assets') {
       final page = int.parse(request.uri.queryParameters['page'] ?? '1');
       final perPage = int.parse(
@@ -74,6 +94,7 @@ class _FakeRelease {
     } else {
       response.statusCode = 404;
     }
+    afterRequest?.call(request);
     await response.close();
   }
 }
@@ -455,6 +476,141 @@ fi''',
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       expect(release.uploads, ['a.zip']);
     }, skip: skip);
+
+    test('published identical assets are recorded without a mutation or draft read', () async {
+      final bytes = utf8.encode('already published');
+      release
+        ..draft = false
+        ..add('a.zip', bytes);
+      file('a.zip', bytes);
+      final result = await upload(['a.zip']);
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(release.mutations, isEmpty);
+      expect(release.releaseReads, 0);
+      expect(recorded().single['sha256'], sha256.convert(bytes).toString());
+    }, skip: skip);
+
+    for (final replace in [false, true]) {
+      test(
+        'published releases reject ${replace ? 'replacement' : 'new'} best-effort assets',
+        () async {
+          release.draft = false;
+          if (replace) {
+            release.add('a.zip', utf8.encode('published'));
+          }
+          final original = jsonEncode(release.assets.values.toList());
+          file('a.zip', utf8.encode('new bytes'));
+          final result = await upload(['--best-effort', 'a.zip']);
+          expect(result.exitCode, isNot(0));
+          expect(result.stderr, contains('is no longer a draft'));
+          expect(release.mutations, isEmpty);
+          expect(jsonEncode(release.assets.values.toList()), original);
+          expect(
+            File(p.join(temp.path, 'release-record', kUploadRecordName))
+                .existsSync(),
+            isFalse,
+          );
+        },
+        skip: skip,
+      );
+    }
+
+    test(
+      'publication after deletion prevents the replacement upload',
+      () async {
+        release
+          ..add('a.zip', utf8.encode('old'))
+          ..afterRequest = (request) {
+            if (request.method == 'DELETE') {
+              release.draft = false;
+            }
+          };
+        file('a.zip', utf8.encode('new'));
+        final result = await upload(['a.zip']);
+        expect(result.exitCode, isNot(0));
+        expect(release.deleted, ['a.zip']);
+        expect(release.mutations, ['DELETE']);
+        expect(release.mutationsAfterPublication, isEmpty);
+        expect(release.uploads, isEmpty);
+      },
+      skip: skip,
+    );
+
+    test('publication after a failed upload stops the next attempt', () async {
+      release
+        ..failUploads = 1
+        ..afterRequest = (request) {
+          if (request.method == 'POST') {
+            release.draft = false;
+          }
+        };
+      file('a.zip', utf8.encode('new'));
+      final result = await upload(['a.zip']);
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('is no longer a draft'));
+      expect(release.mutations, ['POST']);
+      expect(release.mutationsAfterPublication, isEmpty);
+      expect(release.uploads, isEmpty);
+    }, skip: skip);
+
+    test(
+      'publication after the last failure prevents cleanup deletion',
+      () async {
+        release
+          ..failUploads = 1
+          ..afterRequest = (request) {
+            if (request.method == 'POST') {
+              release.add('a.zip', [], state: 'starter');
+              release.draft = false;
+            }
+          };
+        file('a.zip', utf8.encode('new'));
+        final result = await upload(
+          ['--best-effort', 'a.zip'],
+          env: {'RELEASE_UPLOAD_ATTEMPTS': '1'},
+        );
+        expect(result.exitCode, isNot(0));
+        expect(release.mutations, ['POST']);
+        expect(release.mutationsAfterPublication, isEmpty);
+        expect(release.deleted, isEmpty);
+        expect(release.assets.values.single['state'], 'starter');
+      },
+      skip: skip,
+    );
+
+    test('publication between files stops the remaining uploads', () async {
+      release.afterRequest = (request) {
+        if (request.method == 'POST') {
+          release.draft = false;
+        }
+      };
+      file('a.zip', utf8.encode('a'));
+      file('b.zip', utf8.encode('b'));
+      final result = await upload(['a.zip', 'b.zip']);
+      expect(result.exitCode, isNot(0));
+      expect(release.uploads, ['a.zip']);
+      expect(release.mutations, ['POST']);
+      expect(release.mutationsAfterPublication, isEmpty);
+    }, skip: skip);
+
+    test(
+      'a draft response must identify the target and contain a boolean flag',
+      () async {
+        file('a.zip', utf8.encode('a'));
+        for (final document in <Object>[
+          {'id': 8, 'draft': true},
+          {'id': 7, 'draft': 'true'},
+          {'id': 7},
+          [],
+        ]) {
+          release.releaseDocument = document;
+          final result = await upload(['a.zip']);
+          expect(result.exitCode, isNot(0), reason: '$document');
+          expect(release.mutations, isEmpty, reason: '$document');
+        }
+      },
+      skip: skip,
+    );
 
     test('כשל סמלים ברשות אינו מונע העלאת מתקין ורשומה', () async {
       const symbols = 'otzaria-native-symbols-x64.zip';

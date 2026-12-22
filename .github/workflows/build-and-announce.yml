@@ -4242,6 +4242,15 @@ jobs:
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
         run: |
           set -euo pipefail
+          # Re-running failed jobs after the release was published reuses this release id. The check below
+          # deletes every asset that no job of this run reported, i.e. the signed metadata of the previous
+          # attempt, so it must never run against a published release.
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          if ! jq -e --arg id "$RELEASE_ID" \
+              'type == "object" and (.id | tostring) == $id and .draft == true' <<<"$release" >/dev/null; then
+            echo "::error::release $RELEASE_ID is no longer a draft or its response is invalid; refusing to change assets" >&2
+            exit 1
+          fi
           required=(library windows windows-installer android android-full macos)
           for target in deb rpm raw full; do
             for arch in x86_64 aarch64; do
