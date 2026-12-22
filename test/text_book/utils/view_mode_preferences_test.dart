@@ -82,6 +82,37 @@ void main() {
     );
   });
 
+  test('פיצול יעדי המפרשים שומר את קבוצת התצוגה בתיקייה כללית', () async {
+    const folder = 'ספרים אישיים, מאגר א, תנ״ך';
+    final direct = _book('ספר א', folder: 'אוצריא, $folder');
+    final branch = _book('ספר ב', folder: '$folder, הלכה');
+    final ascii = _book('ספר ג', folder: 'אוצריא, $folder, הלכה, שו"ת');
+
+    ViewModePreferences.rememberPosition(direct, beside: false);
+    ViewModePreferences.rememberKind(direct, ReaderViewKind.columns);
+    await _settle();
+
+    expect(
+      Settings.getValue<String>('reader-view-mode:position:folder:$folder'),
+      'below',
+    );
+    for (final book in [branch, ascii]) {
+      expect(ViewModePreferences.positionOf(book), isFalse);
+      expect(ViewModePreferences.kindOf(book), ReaderViewKind.columns);
+      expect(ViewModePreferences.scopeOf(book), 'folder:$folder');
+    }
+
+    ViewModePreferences.rememberPosition(branch, beside: true);
+    await _settle();
+    expect(ViewModePreferences.positionOf(direct), isTrue);
+    expect(
+      ViewModePreferences.scopeOf(
+        _book('ספר ד', folder: 'אוצריא, הלכה, תלמוד'),
+      ),
+      'folder:הלכה, תלמוד',
+    );
+  });
+
   test('מיקום המפרשים אינו מבטל את סוג התצוגה של הקבוצה', () async {
     final peah = _book('פאה', folder: _zeraim);
     ViewModePreferences.rememberKind(peah, ReaderViewKind.columns);

@@ -11,7 +11,15 @@ class CategoryCommentatorsService {
   static const String _separator = '||';
 
   static String _key(String category) =>
-      categorySettingsStorageKey(commentatorsCategorySettingsPrefix, category);
+      categorySettingsWriteKey(commentatorsCategorySettingsPrefix, category);
+
+  static String? _read(String category) {
+    final key = categorySettingsReadKey(
+      commentatorsCategorySettingsPrefix,
+      category,
+    );
+    return key == null ? null : Settings.getValue<String>(key);
+  }
 
   static String _legacyKey(String category) =>
       '$commentatorsCategorySettingsPrefix${categoryDisplayName(category)}';
@@ -46,7 +54,7 @@ class CategoryCommentatorsService {
   static List<String>? loadBaseNames(String? heCategories) {
     final category = getActiveCategory(heCategories);
     if (category == null) return null;
-    final raw = Settings.getValue<String>(_key(category));
+    final raw = _read(category);
     if (raw == null || raw.isEmpty) return null;
     if (raw == _emptyMarker) return const [];
     return raw.split(_separator).where((name) => name.isNotEmpty).toList();
@@ -55,10 +63,7 @@ class CategoryCommentatorsService {
   /// האם קיימת קביעה לקטגוריה [category].
   static bool hasCategorySettings(String category) {
     if (!Settings.isInitialized) return false;
-    final raw = Settings.getValue<String>(_key(category));
-    return raw != null &&
-        raw.isNotEmpty &&
-        raw != categoryCommentatorsResetMarker;
+    return _read(category)?.isNotEmpty ?? false;
   }
 
   /// הקטגוריה שממנה תיטען הקביעה עבור [heCategories], או null.
@@ -70,7 +75,13 @@ class CategoryCommentatorsService {
     if (!Settings.isInitialized) return false;
     for (final category in parseBookCategories(heCategories).reversed) {
       final key = _key(category);
-      final saved = Settings.getValue<String>(key);
+      final fullKey = categorySettingsStorageKey(
+        commentatorsCategorySettingsPrefix,
+        category,
+      );
+      final saved =
+          Settings.getValue<String>(key) ??
+          (key == fullKey ? null : Settings.getValue<String>(fullKey));
       if (saved != null) {
         if (saved.isNotEmpty && saved != categoryCommentatorsResetMarker) {
           return false;
@@ -78,7 +89,7 @@ class CategoryCommentatorsService {
         continue;
       }
       final oldKey = _legacyKey(category);
-      if (key != oldKey &&
+      if (fullKey != oldKey &&
           Settings.getValue<String>(oldKey)?.isNotEmpty == true) {
         return true;
       }
@@ -86,14 +97,15 @@ class CategoryCommentatorsService {
     return false;
   }
 
-  /// מסמן איפוס גם לפני הטעינה, כשההגדרה לפי השם עדיין יכולה לעבור לנתיב.
+  /// מסמן איפוס גם כשהקביעה יכולה לחזור ממפתח ישן או מקטגוריה שפוצלה.
   static Future<void> reset(String category) async {
     final key = _key(category);
     final pending = pendingCategorySettingsMigration(key);
     if (pending != null) await pending;
     final oldKey = _legacyKey(category);
     final hasLegacySetting =
-        oldKey != key && Settings.getValue<String>(oldKey) != null;
+        hasSplitCategorySettingsFallback(category) ||
+        (oldKey != key && Settings.getValue<String>(oldKey) != null);
     await Settings.setValue<String?>(
       key,
       hasLegacySetting ? categoryCommentatorsResetMarker : null,
@@ -117,7 +129,6 @@ class CategoryCommentatorsService {
   /// האם נקבעו "כל המפרשים" לקטגוריה הרלוונטית ביותר של הספר.
   static bool loadsAll(String? heCategories) {
     final category = getActiveCategory(heCategories);
-    return category != null &&
-        Settings.getValue<String>(_key(category)) == _allMarker;
+    return category != null && _read(category) == _allMarker;
   }
 }

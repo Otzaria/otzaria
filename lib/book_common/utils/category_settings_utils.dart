@@ -39,16 +39,15 @@ String? bookCategoriesSource(Book book) {
 /// מפתחות הקטגוריות של [heCategories], מהכללית לספציפית, בלי הכלליות מדי.
 /// כל מפתח הוא הנתיב המלא מהשורש, כי אותו שם חוזר בענפים שונים.
 List<String> parseBookCategories(String? heCategories) {
-  if (heCategories == null || heCategories.isEmpty) {
-    return [];
-  }
-  final allCategories = _categoryParts(heCategories);
-  // שורש הספרייה אינו קטגוריה; בלעדיו המפתח זהה בכל מקורות השרשרת.
-  if (allCategories.firstOrNull == 'אוצריא') allCategories.removeAt(0);
-
+  final allCategories = _bookCategoryParts(heCategories);
+  // לספר בקטגוריה כללית שאין תחתיה יעד ספציפי, העלה עדיין יעד שמירה.
+  final splitLeaf = allCategories.reversed
+      .takeWhile(_isTooGeneral)
+      .any(_isLegacySplitCategory);
   final keys = [
     for (var i = 0; i < allCategories.length; i++)
-      if (!tooGeneralCategories.contains(allCategories[i]))
+      if (!_isTooGeneral(allCategories[i]) ||
+          (splitLeaf && i == allCategories.length - 1))
         allCategories.take(i + 1).join(', '),
   ];
   if (keys.isNotEmpty) return keys;
@@ -58,11 +57,35 @@ List<String> parseBookCategories(String? heCategories) {
   ];
 }
 
+/// תיקיית התצוגה לפי כללי ההשוואה שלפיהם נשמרו העדפות המיקום וסוג התצוגה.
+String? viewModeCategoryPath(String? heCategories) {
+  final parts = _bookCategoryParts(heCategories);
+  if (parts.isEmpty) return null;
+
+  final end =
+      parts.lastIndexWhere((part) => !tooGeneralCategories.contains(part)) + 1;
+  return end == 0 ? parts.join(', ') : parts.take(end).join(', ');
+}
+
 /// שם התצוגה של מפתח קטגוריה: הקטגוריה עצמה, בלי הנתיב שמעליה.
 String categoryDisplayName(String category) => category.split(',').last.trim();
 
+bool _isTooGeneral(String category) =>
+    tooGeneralCategories.contains(category.replaceAll('״', '"'));
+
+bool _isLegacySplitCategory(String category) =>
+    !tooGeneralCategories.contains(category) && _isTooGeneral(category);
+
 List<String> _categoryParts(String path) =>
     path.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+
+List<String> _bookCategoryParts(String? path) {
+  if (path == null || path.isEmpty) return [];
+  final parts = _categoryParts(path);
+  // שורש הספרייה אינו קטגוריה; בלעדיו המפתח זהה בכל מקורות השרשרת.
+  if (parts.firstOrNull == 'אוצריא') parts.removeAt(0);
+  return parts;
+}
 
 /// הקידומות של הגדרות הקטגוריה בצורת הדף ובמפרשים הקבועים.
 const pageShapeCategorySettingsPrefix = 'page_shape_category_';
@@ -74,18 +97,57 @@ const _categorySettingsPrefixes = [
 
 const categoryHiddenColumnsSuffix = '_hidden_columns';
 const categoryCommentatorsResetMarker = '__CATEGORY_SETTINGS_REMOVED__';
+const _hashPrefix = 'sha256:';
 
 /// Hive שומר את אורך המפתח בבית אחד. משאירים מקום גם לסיומת הטורים.
 String categorySettingsStorageKey(String prefix, String path) {
-  const hashPrefix = 'sha256:';
   final key = '$prefix$path';
   const maxLength = 255 - categoryHiddenColumnsSuffix.length;
-  if (!path.startsWith(hashPrefix) &&
+  if (!path.startsWith(_hashPrefix) &&
       !path.endsWith(categoryHiddenColumnsSuffix) &&
       (key.length * 3 <= maxLength || utf8.encode(key).length <= maxLength)) {
     return key;
   }
-  return '$prefix$hashPrefix${sha256.convert(utf8.encode(path))}';
+  return _hashedCategorySettingsKey(prefix, path);
+}
+
+String _hashedCategorySettingsKey(String prefix, String path) =>
+    '$prefix$_hashPrefix${sha256.convert(utf8.encode(path))}';
+
+/// שינוי לספרים בקטגוריה כללית עצמה לא משנה את ברירת המחדל הישנה לענפיה.
+String categorySettingsWriteKey(String prefix, String category) =>
+    _isLegacySplitCategory(categoryDisplayName(category))
+    // פסיק בתחילת הנתיב מפריד את מפתח הכתיבה ממפתחות של נתיבים רגילים.
+    ? _hashedCategorySettingsKey(prefix, ', $category')
+    : categorySettingsStorageKey(prefix, category);
+
+Iterable<String> _legacySplitCategoryPaths(String category) sync* {
+  final parts = _categoryParts(category);
+  for (var i = parts.length - 1; i >= 0; i--) {
+    if (i < parts.length - 1 && !_isTooGeneral(parts[i])) break;
+    if (_isLegacySplitCategory(parts[i])) yield parts.take(i + 1).join(', ');
+  }
+}
+
+/// איפוס לענף מונע חזרה לבחירה שהייתה שמורה לפני ההפרדה.
+bool hasSplitCategorySettingsFallback(String category) =>
+    _legacySplitCategoryPaths(category).isNotEmpty;
+
+/// מפתח הקריאה בפועל, כולל בחירה שהייתה שמורה לכל הקטגוריה לפני ההפרדה.
+String? categorySettingsReadKey(String prefix, String category) {
+  final key = categorySettingsWriteKey(prefix, category);
+  final value = Settings.getValue<String>(key);
+  if (value != null) {
+    return value == categoryCommentatorsResetMarker ? null : key;
+  }
+  for (final path in _legacySplitCategoryPaths(category)) {
+    final legacyKey = categorySettingsStorageKey(prefix, path);
+    final legacyValue = Settings.getValue<String>(legacyKey);
+    if (legacyValue != null && legacyValue != categoryCommentatorsResetMarker) {
+      return legacyKey;
+    }
+  }
+  return null;
 }
 
 final _pendingCategoryMigrations = <String, Future<void>>{};
@@ -94,8 +156,7 @@ final _pendingCategoryMigrations = <String, Future<void>>{};
 Future<void>? pendingCategorySettingsMigration(String key) =>
     _pendingCategoryMigrations[key];
 
-/// מעביר הגדרות קטגוריה שגרסאות קודמות שמרו לפי השם בלבד אל הנתיב המלא,
-/// כשהשם מזהה ב-[library] קטגוריה אחת. המפתח הישן נמחק.
+/// מעביר הגדרות שנשמרו לפי השם בלבד כשהשם מזהה ב-[library] קטגוריה יחידה.
 Future<void> migrateNameOnlyCategorySettings(Library library) async {
   if (!Settings.isInitialized) return;
   final byName = <String, Category?>{};
@@ -125,6 +186,7 @@ Future<void> migrateNameOnlyCategorySettings(Library library) async {
             _migrateCategorySetting(
               oldKey: oldKey,
               key: key,
+              category: path,
               withHiddenColumns: prefix == pageShapeCategorySettingsPrefix,
             ).whenComplete(() {
               _pendingCategoryMigrations.remove(key);
@@ -138,6 +200,7 @@ Future<void> migrateNameOnlyCategorySettings(Library library) async {
 Future<void> _migrateCategorySetting({
   required String oldKey,
   required String key,
+  required String category,
   required bool withHiddenColumns,
 }) async {
   try {
@@ -157,11 +220,15 @@ Future<void> _migrateCategorySetting({
       }
       await Settings.setValue<String>(key, value);
     }
-    if (hidden != null) {
-      await Settings.setValue<String?>(oldVisibilityKey, null);
+    // ייתכן שהקטלוג הנוכחי חסר שורש שעדיין משתמש במפתח כמקור לענפים.
+    if (!_isLegacySplitCategory(categoryDisplayName(category))) {
+      if (hidden != null) {
+        await Settings.setValue<String?>(oldVisibilityKey, null);
+      }
+      await Settings.setValue<String?>(oldKey, null);
     }
-    await Settings.setValue<String?>(oldKey, null);
     if (!withHiddenColumns &&
+        !hasSplitCategorySettingsFallback(category) &&
         Settings.getValue<String>(key) == categoryCommentatorsResetMarker) {
       await Settings.setValue<String?>(key, null);
     }
