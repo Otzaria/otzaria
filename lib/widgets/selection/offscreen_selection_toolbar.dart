@@ -2,9 +2,8 @@ import 'package:flutter/widgets.dart';
 
 /// מסיר את סרגל הבחירה של Flutter כשהעמוד ([child]) יוצא מהמסך.
 ///
-/// עמוד שנשמר חי מחוץ למסך מקבל מטריצת ציור אפס, ו־Flutter מחשב ממנה היסט
-/// NaN לסרגל אם הוא נבנה מחדש שם. כשהעמוד חוזר, כל פריים זורק
-/// "Matrix4 entries must be finite" והמסך קופא (issue #7959).
+/// יש למקם בתוך ה־[ExcludeFocus] של העמוד. בלי הסרה, בניית הסרגל מחדש
+/// כשהעמוד שמור מחוץ למסך עלולה לתת לו היסט NaN (issue #7959).
 class OffscreenSelectionToolbarGuard extends StatefulWidget {
   const OffscreenSelectionToolbarGuard({
     super.key,
@@ -25,9 +24,27 @@ class _OffscreenSelectionToolbarGuardState
   @override
   void didUpdateWidget(OffscreenSelectionToolbarGuard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // הסרגל המוצג שייך לעמוד שיצא: בכל פעם מוצג רק סרגל אחד.
-    if (widget.offscreen && !oldWidget.offscreen) {
-      ContextMenuController.removeAny();
+    if (!widget.offscreen || oldWidget.offscreen) return;
+
+    final scope = Focus.maybeOf(context, createDependency: false);
+    final owners = Set<TextSelectionDelegate>.identity();
+    for (final node in scope?.descendants ?? const <FocusNode>[]) {
+      TextSelectionDelegate? owner;
+      node.context?.visitAncestorElements((element) {
+        if (identical(element, context)) {
+          if (owner case final delegate?) owners.add(delegate);
+          return false;
+        }
+        if (element case StatefulElement(
+          state: final TextSelectionDelegate delegate,
+        )) {
+          owner ??= delegate;
+        }
+        return true;
+      });
+    }
+    for (final owner in owners) {
+      owner.hideToolbar(false);
     }
   }
 
