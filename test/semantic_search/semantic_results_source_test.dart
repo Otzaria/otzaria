@@ -230,7 +230,11 @@ Future<void> main() async {
 
     final marked = await source.passageHighlights('כבוד אב', items, cancel);
 
-    expect(backend.calls.last, 'highlight:כבוד אב:2');
+    // the repository's background generation retirement may log a call after it
+    expect(
+      backend.calls.lastWhere((c) => c.startsWith('highlight:')),
+      'highlight:כבוד אב:2',
+    );
     expect(backend.highlightTargets.map((t) => t.window), [3, 0]);
     expect(identical(backend.highlightHandles.single, cancel), isTrue);
     expect(marked.map((h) => h.id), [BigInt.from(4), BigInt.from(2)]);
