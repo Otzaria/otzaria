@@ -95,10 +95,6 @@ class PdfOpeningNavPaneSizeDelegateProvider
   PdfViewerSizeDelegate create() => _OpeningNavPaneSizeDelegate(this);
 }
 
-/// How far (document units) the view's top may be off the opening page's
-/// top for the push to keep anchoring it.
-const double _openingTopDrift = 24;
-
 class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
   _OpeningNavPaneSizeDelegate(this.provider)
     : super(
@@ -141,12 +137,32 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
         newWidth < oldWidth &&
         newWidth >= opening.finalWidth - tolerance &&
         pages != null &&
-        opening.pageIndex < pages.length &&
-        // a step whose new matrix landed a little off the page top (live run
-        // 51172523432, Windows: 808 -> 801.8 at 894 px) is still the opening
-        // page, re-anchored below; a user's scroll moves it farther
-        (pages[opening.pageIndex].top - oldVisibleRect.top).abs() <
-            _openingTopDrift;
+        // each step's matrix lands a little further off the page top (live
+        // runs 51172523432 / 51185430840, Windows: 808 -> 806.5 -> 801.8 ->
+        // 793.8 -> 782.6 ... during the push), so the top is not checked
+        // here: the last step puts the opening page back at the top
+        opening.pageIndex < pages.length;
+    // the push's last step: once the frame has the final view size, the
+    // opening page's top goes back to the view's top
+    if (preserveTop && newWidth <= opening.finalWidth + tolerance) {
+      final pageIndex = opening.pageIndex;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_controller.isReady) return;
+        final layouts = _controller.layout.pageLayouts;
+        if (pageIndex >= layouts.length) return;
+        final top = layouts[pageIndex].top;
+        if ((_controller.visibleRect.top - top).abs() <= 0.001) return;
+        _controller.value = _controller.calcMatrixFor(
+          pdfTopAnchoredCenter(
+            anchorDocTop: top,
+            currentCenter: _controller.centerPosition,
+            viewSize: _controller.viewSize,
+            zoom: _controller.currentZoom,
+          ),
+        );
+        tracePdfOpening('final anchor top $top');
+      });
+    }
     if (oldWidth != newWidth) {
       // diagnostic (live test, PDF opening page): which condition held
       tracePdfOpening(
