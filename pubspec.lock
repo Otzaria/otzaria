@@ -1361,10 +1361,10 @@ packages:
     dependency: "direct main"
     description:
       name: pdfium_dart
-      sha256: b8cfc581c0267075f7052d803a46bbc05c7b3ced8537f432060366edd61679aa
+      sha256: "1f9eeb39e3106d6fdf3de2b90dffde59865f020a405289030bde0442fa5c7210"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.4"
+    version: "0.4.5"
   pdfium_flutter:
     dependency: transitive
     description:
@@ -1376,19 +1376,20 @@ packages:
   pdfrx:
     dependency: "direct main"
     description:
-      name: pdfrx
-      sha256: "820387d60b80dc831d3b557dc4a382f659bf72a6beb2bc726926ec563dba6234"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.7.0"
+      path: "packages/pdfrx"
+      ref: "b6f53307731e6d0701d014f0f1c810ae341b1036"
+      resolved-ref: "b6f53307731e6d0701d014f0f1c810ae341b1036"
+      url: "https://github.com/Otzaria/pdfrx"
+    source: git
+    version: "3.8.1"
   pdfrx_engine:
     dependency: "direct main"
     description:
       name: pdfrx_engine
-      sha256: "1a03fb2d61263ede11a4335027e72afa7ed30127e6f1e684ad69d043b11f471d"
+      sha256: f3947b108d430870efccf98198d609b698269d49c1e7b2b97c0d00e6cda9b7c7
       url: "https://pub.dev"
     source: hosted
-    version: "0.10.7"
+    version: "0.10.9"
   petitparser:
     dependency: transitive
     description:
