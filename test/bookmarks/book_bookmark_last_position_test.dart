@@ -25,6 +25,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../test_helpers/book_bookmark_guard.dart';
 
 class _History extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -260,5 +261,37 @@ void main() {
     await tester.pump();
     expect(bloc.addedBookBookmarks, [textBook]);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  // החלטת מתחזקים ב-PR #8022: סימניית הספר נוספת רק מ"סימניות בספר זה",
+  // לא ממסך הסימניות הכללי (וגם לא מתפריט הקליק הימני — ראו
+  // book_bookmark_menu_guard_test.dart).
+  for (final count in [0, 1]) {
+    testWidgets('מסך הסימניות הכללי לא מציע סימניית ספר ($count סימניות)', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        bookmarks: [
+          if (count == 1)
+            Bookmark(ref: 'משנה ברורה, רנ', book: textBook, index: 4180),
+        ],
+        history: HistoryLoaded(const []),
+      );
+      expect(find.text(kBookBookmarkLabel), findsNothing);
+      expect(find.byTooltip(kBookBookmarkLabel), findsNothing);
+    });
+  }
+
+  testWidgets('"סימניות בספר זה" עם סימניות מציע סימניית ספר בכפתור', (
+    tester,
+  ) async {
+    await pumpView(
+      tester,
+      bookmarks: [Bookmark(ref: 'משנה ברורה, רנ', book: textBook, index: 4180)],
+      history: HistoryLoaded(const []),
+      bookFilter: textBook,
+    );
+    expect(find.byTooltip(kBookBookmarkLabel), findsOneWidget);
   });
 }

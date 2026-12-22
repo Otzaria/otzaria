@@ -28,6 +28,7 @@ import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/plugin_menu_click_recorder.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+import '../../../test_helpers/book_bookmark_guard.dart';
 
 /// Pins every entry of the page shape view's context menus, so that sharing
 /// their code with the combined view cannot change them unnoticed.
@@ -237,6 +238,26 @@ void main() {
       ],
     );
   });
+
+  // החלטת מתחזקים ב-PR #8022: סימניית הספר (פתיחה במקום האחרון) לא נכנסת
+  // לתפריט הקליק הימני; הסימניה שבתפריט נשארת למיקום קבוע.
+  for (final isMainText in [true, false]) {
+    testWidgets('#8022 אין סימניית ספר בתפריט, טקסט ראשי: $isMainText', (
+      tester,
+    ) async {
+      final menu = await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        isMainText: isMainText,
+        withIcons: true,
+      );
+      expect(bookBookmarkMenuLines(menu), isEmpty);
+      if (isMainText) {
+        expect(menu, contains(startsWith('הוסף סימניה לקטע זה')));
+      }
+    });
+  }
 
   testWidgets('a commentary column', (tester) async {
     expect(await menuFor(tester, isMainText: false), [
