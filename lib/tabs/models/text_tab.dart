@@ -164,15 +164,20 @@ class TextBookTab extends OpenedTab {
   ReadingAnchor openingReadingAnchor(TextBookLoaded state) {
     final current = lines.captureAnchor();
     if (current != null) return current;
-    final line = index;
+    if (state.content.isEmpty) {
+      return const ReadingAnchor(line: 0, alignment: 0);
+    }
+    final line = index.clamp(0, state.content.length - 1);
     final marker = markerReference;
-    return ReadingAnchor(
+    final anchor = ReadingAnchor(
       line: line,
       alignment: initialReadingAlignment(line),
-      intraLineFraction: marker != null && line < state.content.length
+      intraLineFraction: marker != null
           ? bracketMarkerFractionForReference(state.content[line], marker)
           : 0,
     );
+    lines.openedAt(anchor);
+    return anchor;
   }
 
   /// הכותרת הנוכחית של המיקום בספר (למשל "בראשית פרק ד")
