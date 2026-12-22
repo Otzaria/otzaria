@@ -715,7 +715,6 @@ class _CommentatorsSelectionPanelState
                               isCompact: true,
                               icon: OtzariaIcons.links_24_regular,
                               title: 'אין מפרשים לשורה זו',
-                              message: 'מפרשים עם קישורים מעטים מוצגים רק בשורות שיש בהן קישור מהם',
                             ),
                     );
                   }
