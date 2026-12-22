@@ -11,8 +11,10 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart'
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_library_book_access.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_in_book_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
@@ -234,16 +236,26 @@ class _ExternalSearchResultsSectionState
 
   /// שם המקור לתגית שעל כל שורה — [resultsTitle] של שורת התוסף.
   String _sourceTag = '';
+  PluginFilterSearchScope _pluginScope = PluginFilterSearchScope(const []);
 
   /// שורת התוסף הפעילה: מסומנת בטאב, מצהירה resultsProvider והספק רשום.
   (String provider, String title)? _activeProvider(SearchState state) {
     final selections = state.configuration.pluginSearchSelections;
+    final scope = _pluginScope = _pluginScope.withSelection(
+      state.searchScopeFacets,
+      context.read<LibraryBloc?>()?.state.loadedLibrary,
+    );
     for (final (pluginId, item)
         in PluginSearchDialogRegistry.instance.getAll()) {
       final provider = item.resultsProvider;
       if (provider == null) continue;
       if (selections['$pluginId/${item.id}'] != true) continue;
-      if (!item.isVisibleIn(state.configuration.searchMode)) continue;
+      if (!item.isVisibleIn(
+        state.configuration.searchMode,
+        scope,
+      )) {
+        continue;
+      }
       if (!PluginExternalSearchService.instance.hasProvider(provider)) {
         continue;
       }
@@ -706,7 +718,7 @@ class _ExternalSearchResultsSectionState
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<SearchBloc, SearchState>(
+    final results = BlocConsumer<SearchBloc, SearchState>(
       bloc: widget.tab.searchBloc,
       listener: (context, state) => _syncWithState(state),
       builder: (context, state) {
@@ -717,6 +729,15 @@ class _ExternalSearchResultsSectionState
         _sourceTag = active.$2;
         return _buildSection(context, state);
       },
+    );
+    final libraryBloc = context.read<LibraryBloc?>();
+    if (libraryBloc == null) return results;
+    return BlocListener<LibraryBloc, LibraryState>(
+      bloc: libraryBloc,
+      listenWhen: (previous, current) =>
+          !identical(previous.loadedLibrary, current.loadedLibrary),
+      listener: (_, _) => _syncWithState(widget.tab.searchBloc.state),
+      child: results,
     );
   }
 

@@ -6,6 +6,7 @@ import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/utils/highlight_click_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
@@ -313,6 +314,7 @@ List<AppContextMenuEntry> buildReaderPluginMenuEntries({
         tabId: tabId,
       ),
       context: 'reader-book',
+      book: pluginFilterBookOf(state.book),
       additionalSection: highlight == null
           ? null
           : (context: 'reader-highlight', selection: highlight),
@@ -342,6 +344,7 @@ List<AppContextMenuEntry> buildReaderPluginMenuEntries({
       records: items,
       selection: selection,
       context: selectionContext,
+      book: pluginFilterBookOf(state.book),
       selectionActionDispatcher: pluginSelectionActionDispatcherOf(menuContext),
     ),
   ];

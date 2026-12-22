@@ -3,6 +3,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/pdf_plugin_menu_entries.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
@@ -106,6 +107,26 @@ void main() {
           entry.onTap!();
           await Future<void>.delayed(Duration.zero);
         });
+
+    testWidgets('פריט עם מסנני ספר מוצג רק ב-PDF שמתאים להם', (tester) async {
+      PluginContextMenuItem item(String id, PluginBookFilter filter) =>
+          PluginContextMenuItem(
+            id: id,
+            label: id,
+            contexts: const ['reader-pdf'],
+            bookFilter: filter,
+          );
+      final menu = await entries(
+        tester,
+        records: [
+          ('a', item('הספר', const PluginBookFilter(uids: ['id:9']))),
+          ('b', item('ספר אחר', const PluginBookFilter(uids: ['id:8']))),
+          ('c', item('טקסט', const PluginBookFilter(types: ['text']))),
+          ('d', item('הלכה', const PluginBookFilter(categories: ['/הלכה']))),
+        ],
+      );
+      expect(labels(menu), ['---', 'הספר']);
+    });
 
     testWidgets('כל הקשר מציג את הפריטים שלו בלבד', (tester) async {
       expect(labels(await entries(tester)), ['---', 'פעולה על העמוד']);

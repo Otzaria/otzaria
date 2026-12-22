@@ -566,6 +566,11 @@ Future<List<Book>> getBooksByCategory(String category) async {
 
 **אם נתקלת בהערה קיימת שמפרה את ההנחיה משמעותית** (ארוכה מדי, מתעדת היסטוריה, מיותרת) - **תקן/מחק אותה** כחלק מהעבודה על אותו קובץ.
 
+## Plugin SDK
+
+- Writing or changing an Otzaria plugin: follow `docs/plugin-sdk/AGENTS.md`, first of all its rule that a component is shown in the narrowest scope it needs.
+- A new place in the UI where plugins can add components checks `PluginBookFilter.allows` against its own local place (`PluginFilterPlace`: that pane's book, the open category or the search scope), never against the active tab, and is added to the table in `docs/plugin-sdk/API_REFERENCE.md` ("מסנני ספר").
+
 ## Testing Strategy
 
 ### Before Every Commit (MANDATORY)

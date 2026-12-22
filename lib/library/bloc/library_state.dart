@@ -80,6 +80,10 @@ class LibraryState extends Equatable {
     this.userContentChanged = false,
   });
 
+  /// הקטלוג שממנו אפשר לפתור זהות של ספרים וקטגוריות. בעת טעינה העץ
+  /// יכול להיות מציין מקום או עץ שנמצא בתהליך החלפה.
+  Library? get loadedLibrary => isLoading ? null : library;
+
   /// התאמה לסינון הפעיל בתוצאות, בתצוגה המקדימה ובפתיחה מהמקלדת.
   bool matchesSearchBook(Book book) {
     if (!searchScope.matchesBook(book)) return false;

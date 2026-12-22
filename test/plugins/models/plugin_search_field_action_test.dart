@@ -309,6 +309,84 @@ void main() {
     );
   });
 
+  group('מסנני ספר', () {
+    PluginSearchFieldAction parse(
+      Map<String, dynamic> filter, [
+      List<String>? fields,
+    ]) => PluginSearchFieldAction.fromPayload({
+      'id': 'dictate',
+      'title': 'חיפוש בדיבור',
+      'fields': ?fields,
+      ...filter,
+    });
+
+    test('בלי מסנן אין שדה חסום', () {
+      expect(parse({}).bookFilter.isEmpty, isTrue);
+      expect(parse({}).fieldsBlockedByBookFilter, isEmpty);
+    });
+
+    test('שדה שאין בו מה לבדוק מול המסנן מדווח', () {
+      for (final (filter, blocked) in [
+        (
+          {
+            'bookTypes': ['pdf'],
+          },
+          {
+            PluginSearchField.fullText,
+            PluginSearchField.library,
+            PluginSearchField.findRef,
+          },
+        ),
+        (
+          {
+            'bookUids': ['id:5'],
+          },
+          {PluginSearchField.library, PluginSearchField.findRef},
+        ),
+        (
+          {
+            'bookCategories': ['/הלכה'],
+          },
+          {PluginSearchField.findRef},
+        ),
+      ]) {
+        expect(parse(filter).fieldsBlockedByBookFilter.toSet(), blocked);
+      }
+    });
+
+    test('כפתור שלא יוצג לעולם נדחה', () {
+      for (final (filter, fields) in [
+        (
+          {
+            'bookTypes': ['pdf'],
+          },
+          ['fullText', 'library'],
+        ),
+        (
+          {
+            'bookCategories': ['/הלכה'],
+          },
+          ['findRef'],
+        ),
+      ]) {
+        expect(
+          () => parse(filter, fields),
+          throwsA(isA<PluginSearchFieldActionException>()),
+        );
+      }
+    });
+
+    test('אינם משתלבים עם providerBooksFilter', () {
+      expect(
+        () => parse({
+          'mode': 'providerBooksFilter',
+          'bookCategories': ['/הלכה'],
+        }),
+        throwsA(isA<PluginSearchFieldActionException>()),
+      );
+    });
+  });
+
   group('PluginSearchFieldActionsRegistry', () {
     test('מסנן לפי שדה, מגביל 2 לתוסף ו-3 לשדה', () {
       final registry = PluginSearchFieldActionsRegistry.forTesting();

@@ -1,3 +1,4 @@
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_query_builder.dart';
@@ -57,6 +58,9 @@ class PluginSearchDialogItem {
   /// תנאי הצגה על ערכי הגדרות/אחסון — null = מוצג תמיד.
   final PluginWhenCondition? when;
 
+  /// נבדק מול היקף החיפוש, ולכן רק לפי ספרים מסוימים ולפי קטגוריות.
+  final PluginBookFilter bookFilter;
+
   const PluginSearchDialogItem({
     required this.id,
     this.type = PluginSearchDialogItemType.checkbox,
@@ -71,11 +75,14 @@ class PluginSearchDialogItem {
     required this.visibleInModes,
     required this.disabledSearchOptionIds,
     this.when,
+    this.bookFilter = PluginBookFilter.none,
   }) : resultsTitle = resultsTitle ?? title;
 
   bool get isSwitch => type == PluginSearchDialogItemType.switchToggle;
 
-  bool isVisibleIn(SearchMode mode) => visibleInModes.contains(mode);
+  /// האם להציג במצב [mode] ובהיקף החיפוש [scope].
+  bool isVisibleIn(SearchMode mode, PluginFilterSearchScope scope) =>
+      visibleInModes.contains(mode) && bookFilter.allows(scope);
 
   Set<String> disabledOptionsFor(SearchMode mode) =>
       disabledSearchOptionIds[mode] ?? const {};
@@ -95,6 +102,7 @@ class PluginSearchDialogItem {
       'visibleInModes',
       'disabledSearchOptions',
       'when',
+      ...PluginBookFilter.fields,
     };
     final unknownFields = payload.keys
         .where((key) => !allowedFields.contains(key))
@@ -209,6 +217,12 @@ class PluginSearchDialogItem {
     return PluginSearchDialogItem(
       id: id,
       when: when,
+      bookFilter: PluginBookFilter.parse(
+        payload,
+        fail: PluginSearchDialogItemException.new,
+        supported: PluginFilterSearchScope.supportedFields,
+        unsupportedMessage: 'cannot be checked against a search scope',
+      ),
       type: type,
       title: title,
       defaultValue: defaultValue as bool? ?? false,
