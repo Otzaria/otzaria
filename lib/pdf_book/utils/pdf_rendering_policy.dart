@@ -151,12 +151,18 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
       isLayoutChanged: isLayoutChanged,
       isViewSizeChanged: isViewSizeChanged,
     );
-    if (preserveTop &&
-        !isLayoutChanged &&
-        (_controller.visibleRect.top - oldVisibleRect.top).abs() > 0.001) {
+    // The opening page's top stays at the view's top at every step of the
+    // pane's push, also when the narrower view changes the fit zoom (a
+    // Windows window: 919 -> 787 -> 638 -> 621 px wide, zoom 1.464 -> 1.424,
+    // left the opening page 2 below a view showing page 1).
+    final anchorTop = preserveTop
+        ? (newState.layout?.pageLayouts ?? pages)[opening.pageIndex].top
+        : null;
+    if (anchorTop != null &&
+        (_controller.visibleRect.top - anchorTop).abs() > 0.001) {
       _controller.value = _controller.calcMatrixFor(
         pdfTopAnchoredCenter(
-          anchorDocTop: oldVisibleRect.top,
+          anchorDocTop: anchorTop,
           currentCenter: _controller.centerPosition,
           viewSize: newState.viewSize,
           zoom: _controller.currentZoom,
