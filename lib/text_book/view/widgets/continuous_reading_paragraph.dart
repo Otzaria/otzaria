@@ -14,7 +14,8 @@ import 'package:otzaria/text_book/utils/inline_section_markers.dart'
         kTurSeifClass,
         kTurSeifGapClass,
         kTurSeifHiddenClass,
-        kTurSeifHiddenScale;
+        kTurSeifHiddenScale,
+        kTurSeifLetterScale;
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/view/plugin_highlight_frame_overlay.dart';
@@ -656,7 +657,7 @@ TextStyle _styleForElement(
   // תג הסעיף של הטור: רק האות נראית, מעט גדולה ובכתב מרובע (כמו ב-CSS).
   if (classes.contains(kTurSeifClass)) {
     style = style.copyWith(
-      fontSize: (style.fontSize ?? 18) * kHtmlLargerFontScale,
+      fontSize: (style.fontSize ?? 18) * kTurSeifLetterScale,
       fontFamily: kLinkAnchorSquareFont,
     );
   }
@@ -668,7 +669,7 @@ TextStyle _styleForElement(
   }
   if (classes.contains(kTurSeifGapClass)) {
     style = style.copyWith(
-      fontSize: (style.fontSize ?? 18) / kHtmlLargerFontScale,
+      fontSize: (style.fontSize ?? 18) / kTurSeifLetterScale,
       color: const Color(0x00000000),
     );
   }

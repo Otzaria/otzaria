@@ -25,6 +25,13 @@ String prependSectionMarker(String html, String? label, {String? sourceUrl}) {
 /// מוצגת רק האות, מודגשת ומעט גדולה, בכתב מרובע (#4394, Bshlomecha).
 const String kTurSeifClass = 'tur-seif';
 
+/// גודל אות הסעיף ביחס לטקסט. בגופן קבוע (הכתב המרובע של הציונים), ולכן
+/// הגודל נבחר לפי גובה האותיות: פי 1.3 נותן אות גבוהה לפחות פי 1.25 מאותיות
+/// הטקסט בפרנק, בדוד ובכתר (Bshlomecha, 22.12: "אינה גדולה משאר הכתב ...
+/// יש להיזהר לא להגדיל יתר על המידה"). גובה השורה אינו משתנה
+/// (exactLineHeightStrut).
+const double kTurSeifLetterScale = 1.3;
+
 /// "[", "סעיף "/"סעיפים " ו-"]" שבתג הסעיף: נשארים בטקסט — להעתקה, לבחירה,
 /// לחיפוש ולעוגני המפרשים, שנמדדים בתווים גלויים — אבל זעירים ושקופים.
 const String kTurSeifHiddenClass = 'tur-seif-hidden';

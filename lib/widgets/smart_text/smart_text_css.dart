@@ -78,7 +78,7 @@ Map<String, String>? smartTextElementCss(
   // תג הסעיף של הטור: רק האות נראית — מודגשת (<b>), מעט גדולה ובכתב מרובע.
   if (tag == 'b' && classes.contains(kTurSeifClass)) {
     return const {
-      'font-size': '${kHtmlLargerFontScale}em',
+      'font-size': '${kTurSeifLetterScale}em',
       'font-family': kLinkAnchorSquareFont,
     };
   }
@@ -94,7 +94,7 @@ Map<String, String>? smartTextElementCss(
   // אינו נמתח ביישור לשני הצדדים, אלא מוסיף רוחב רווח טבעי לפני האות.
   if (tag == 'span' && classes.contains(kTurSeifGapClass)) {
     return const {
-      'font-size': '${1 / kHtmlLargerFontScale}em',
+      'font-size': '${1 / kTurSeifLetterScale}em',
       'color': 'transparent',
     };
   }

@@ -9,6 +9,10 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/book_common/utils/link_anchor_variants.dart'
+    show kLinkAnchorSquareFont;
+import 'package:otzaria/text_book/utils/inline_section_markers.dart'
+    show kTurSeifLetterScale;
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 
 /// [StrutStyle] שמקבע כל שורה לגובה `fontSize × height` של [baseStyle] — הגובה
@@ -18,13 +22,17 @@ import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 /// מחזיר null כשאסור לקבע: ווידג'ט inline (שגובהו אמיתי ולא מטריקה של גופן), או
 /// ריצה שגדולה מ-`<big>` או מתיבת השורה עצמה — כותרת בתוך שורה, וגם `<big>`
 /// במרווח שורות צפוף, באמת צריכות יותר מקום, וקיבוע היה מפיל אותן על השורה
-/// שמעליה.
+/// שמעליה. היוצא מן הכלל: אות הסעיף של הטור ([kTurSeifLetterScale], מודגשת
+/// בכתב המרובע), אות אחת שנכנסת בתיבת השורה.
 StrutStyle? exactLineHeightStrut(TextStyle baseStyle, InlineSpan content) {
   final fontSize = baseStyle.fontSize;
   final lineHeight = baseStyle.height;
   if (fontSize == null || lineHeight == null) return null;
   final maxRunFontSize = fontSize * math.min(kHtmlLargerFontScale, lineHeight);
-  if (!_fitsLineBox(content, maxRunFontSize)) return null;
+  final maxSeifFontSize = fontSize * math.min(kTurSeifLetterScale, lineHeight);
+  if (!_fitsLineBox(content, maxRunFontSize, maxSeifFontSize, baseStyle)) {
+    return null;
+  }
 
   return StrutStyle.fromTextStyle(
     baseStyle,
@@ -38,14 +46,32 @@ StrutStyle? exactLineHeightStrut(TextStyle baseStyle, InlineSpan content) {
 
 /// רקורסיה ידנית ולא `visitChildren`: זה מדלג על ספאן שאין לו `text`, ולכן
 /// ספאן-אב שנושא את הגופן הגדול היה חומק מהבדיקה.
-bool _fitsLineBox(InlineSpan content, double maxRunFontSize) {
+bool _fitsLineBox(
+  InlineSpan content,
+  double maxRunFontSize,
+  double maxSeifFontSize,
+  TextStyle inherited,
+) {
   if (content is! TextSpan) return false;
+  final style = inherited.merge(content.style);
   final fontSize = content.style?.fontSize;
-  if (fontSize != null && fontSize > maxRunFontSize + _epsilon) return false;
+  if (fontSize != null &&
+      fontSize > maxRunFontSize + _epsilon &&
+      !(_isTurSeifLetter(style) && fontSize <= maxSeifFontSize + _epsilon)) {
+    return false;
+  }
   for (final child in content.children ?? const <InlineSpan>[]) {
-    if (!_fitsLineBox(child, maxRunFontSize)) return false;
+    if (!_fitsLineBox(child, maxRunFontSize, maxSeifFontSize, style)) {
+      return false;
+    }
   }
   return true;
 }
+
+/// אות הסעיף של הטור: מודגשת בכתב המרובע. כותרת בגופן הזה אינה מודגשת
+/// (AppFonts.headingFontWeightOverride), ולכן אינה נכללת.
+bool _isTurSeifLetter(TextStyle style) =>
+    style.fontFamily == kLinkAnchorSquareFont &&
+    (style.fontWeight?.value ?? 400) >= FontWeight.bold.value;
 
 const double _epsilon = 0.01;
