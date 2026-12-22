@@ -119,6 +119,54 @@ void main() {
     expect(pluginFilterBookOf(book).categoryPath, '/הלכה');
   });
 
+  test('שם ספר רשמי ששונה בקטלוג ממשיך להתאים דרך המיפוי המאומת', () async {
+    const oldTitle = 'חדושי הר"י מיגאש על שבועות';
+    const newTitle = 'חידושי הר"י מיגאש על שבועות';
+    late TextBook openBook;
+    await load((library) {
+      final oldShelf = _category('ישן', library);
+      openBook = TextBook(id: 2463, title: oldTitle, category: oldShelf);
+      oldShelf.books.add(openBook);
+    });
+    await load((library) {
+      final shelf = _category('שבועות', library);
+      shelf.books.add(TextBook(id: 2463, title: newTitle, category: shelf));
+      final other = _category('אחר', library);
+      other.books.add(TextBook(id: 2464, title: newTitle, category: other));
+    });
+
+    final place = pluginFilterBookOf(openBook);
+    expect((place.uid, place.categoryPath), ('id:2463', '/שבועות'));
+    final wrongId = TextBook(id: 2464, title: oldTitle, categoryPath: '/ישן');
+    expect(pluginFilterBookOf(wrongId).categoryPath, '/ישן');
+  });
+
+  test('ספר טקסט ו־PDF עם מזהה משותף מקבלים את הקטגוריות שלהם', () async {
+    await load((library) {
+      final text = _category('טקסט', library);
+      final pdf = _category('סריקות', library);
+      text.books.add(TextBook(id: 9, title: 'טור', category: text));
+      pdf.books.add(
+        PdfBook(id: 9, title: 'טור', path: 'tur.pdf', category: pdf),
+      );
+    });
+    for (final (book, path) in [
+      (TextBook(id: 9, title: 'טור', categoryPath: '/ישן'), '/טקסט'),
+      (PdfBook(id: 9, title: 'טור', path: 'tur.pdf'), '/סריקות'),
+    ]) {
+      final place = pluginFilterBookOf(book);
+      expect((place.uid, place.categoryPath), ('id:9', path));
+      final payloadPlace = pluginFilterBookOfPayload({
+        'bookUid': place.uid,
+        'bookId': book.title,
+        'type': place.type,
+        'source': place.source,
+      });
+      expect(payloadPlace.categoryPath, path);
+    }
+    expect(pluginFilterBookOfPayload({'bookUid': 'id:9'}).categoryPath, isNull);
+  });
+
   test('בחירת תיקייה ששמה מזהה ספר אינה בוחרת את הספר', () async {
     await load((library) {
       _category('id:9', _category('הלכה', library));

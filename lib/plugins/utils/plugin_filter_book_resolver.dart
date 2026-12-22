@@ -1,3 +1,4 @@
+import 'package:otzaria/data/official_book_title_renames.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -27,16 +28,28 @@ PluginFilterBook pluginFilterBookOf(Book book) {
 /// הספר שמתואר ב-payload של לחיצה, כשאין בידינו [Book].
 PluginFilterBook pluginFilterBookOfPayload(Map<String, dynamic> payload) {
   final uid = payload['bookUid'] as String?;
+  final type = payload['type'] as String?;
+  final source = payload['source'] as String?;
+  final title = payload['bookId'];
   return PluginFilterBook(
-    type: payload['type'] as String?,
-    source: payload['source'] as String?,
+    type: type,
+    source: source,
     uid: () => uid,
     categoryPath: () {
       if (payload['categoryPath'] case final String path) return path;
       final book = uid == null
           ? null
           : _catalogOf(DataRepository.instance.lastSuccessfulLibrary)
-                ?.byUid[uid];
+                ?.booksWithUid(uid)
+                .where(
+                  (candidate) => PluginBookIdentity.matches(
+                    candidate,
+                    bookId: title is String ? title : null,
+                    type: type,
+                    source: source,
+                  ),
+                )
+                .singleOrNull;
       return book == null ? null : FacetHelper.resolveCategoryPath(book);
     },
   );
@@ -56,14 +69,28 @@ bool _belongsToLibrary(Category? category, Library? library) {
 Book? _catalogBookOf(Book book, Library? library) {
   final catalog = _catalogOf(library);
   if (catalog == null) return null;
-  final candidates = catalog.byIdentity[_identityOf(book)];
-  final uid = PluginBookIdentity.uidOf(book);
-  final exact = candidates
-      ?.where((candidate) => PluginBookIdentity.uidOf(candidate) == uid)
+  final identity = _identityOf(book);
+  final candidates = catalog.booksWithUid(PluginBookIdentity.uidOf(book));
+  Book? byTitle(String title) => candidates
+      .where(
+        (candidate) =>
+            _identityOf(candidate) ==
+            (title: title, type: identity.type, source: identity.source),
+      )
       .firstOrNull;
-  if (exact != null || _hasStableId(book)) return exact;
+
+  final exact = byTitle(identity.title);
+  if (exact != null) return exact;
+  if (_hasStableId(book)) {
+    final rename = identity.type == 'text' && book.isOfficialLibraryBook
+        ? officialBookTitleRenames[identity.title]
+        : null;
+    return rename != null && rename.id == book.id
+        ? byTitle(rename.title)
+        : null;
+  }
   // בכותרת בלבד: רק התאמה יחידה, כדי לא לייחס לספר זהות של ספר אחר.
-  return candidates?.length == 1 ? candidates!.single : null;
+  return catalog.byIdentity[identity]?.singleOrNull;
 }
 
 typedef _Identity = ({String title, String type, BookSource source});
@@ -75,12 +102,20 @@ _Identity _identityOf(Book book) => (
 );
 
 class _Catalog {
-  final Map<String, Book> byUid = {};
+  final Map<String, Book> _byUid = {};
+  final Map<String, List<Book>> _sharedUids = {};
   final Map<_Identity, List<Book>> byIdentity = {};
+
+  Iterable<Book> booksWithUid(String uid) => _sharedUids[uid] ?? [?_byUid[uid]];
 
   _Catalog(Library library) {
     for (final book in library.getIndexableBooks()) {
-      byUid.putIfAbsent(PluginBookIdentity.uidOf(book), () => book);
+      final uid = PluginBookIdentity.uidOf(book);
+      final first = _byUid.putIfAbsent(uid, () => book);
+      // למשל PDF מקומי ששאל את מזהה הספר המקביל בטקסט.
+      if (!identical(first, book)) {
+        _sharedUids.putIfAbsent(uid, () => [first]).add(book);
+      }
       byIdentity.putIfAbsent(_identityOf(book), () => []).add(book);
     }
   }
