@@ -466,7 +466,7 @@ void main() {
           ],
         },
       );
-      expect(result, ['רמב"ן', 'מלבי"ם']);
+      expect(result.commentators, ['רמב"ן', 'מלבי"ם']);
     });
 
     test('שאילת הטווח מציגה גם מפרש שאינו פעיל בתפריט', () {
@@ -481,7 +481,7 @@ void main() {
       );
       final entries = build(
         active: const ['רש"י'],
-        availableCommentators: onParagraph,
+        availableCommentators: onParagraph.commentators,
       );
 
       expect(entryNamed(entries, 'רש"י').isSelected, isTrue);
@@ -500,18 +500,17 @@ void main() {
           content: content,
           paragraphIndex: 0,
           linksByLine: const {},
-        ),
+        ).commentators,
         isEmpty,
       );
-      expect(
-        paragraphCommentators(
-          availableCommentators: available,
-          content: content,
-          paragraphIndex: 1,
-          linksByLine: const {},
-        ),
-        [kNotesCommentatorTitle],
+      final result = paragraphCommentators(
+        availableCommentators: available,
+        content: content,
+        paragraphIndex: 1,
+        linksByLine: const {},
       );
+      expect(result.commentators, [kNotesCommentatorTitle]);
+      expect(result.notes, [(lineIndex: 1, html: '<sup>1</sup> הערה')]);
     });
   });
 

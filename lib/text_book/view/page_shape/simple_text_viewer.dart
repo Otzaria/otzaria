@@ -2857,24 +2857,25 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     bool canApplySelection() =>
         mounted && !bloc.isClosed && identical(widget.tab, tab);
 
+    final paragraph = paragraphCommentators(
+      availableCommentators: state.availableCommentators,
+      content: widget.content,
+      bookNotes: widget.isMainText ? state.bookNotes : null,
+      paragraphIndex: index,
+      endIndex: section?.end,
+      linksByLine: state.linksByLine,
+      queriedCommentators: isLoading
+          ? const <String>[]
+          : _paragraphCommentatorsCache.value(
+              state.book,
+              index,
+              endIndex: section?.end,
+            ),
+    );
     return buildCommentatorsContextMenuChildren(
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       getActiveCommentators: () => selection.current,
-      availableCommentators: paragraphCommentators(
-        availableCommentators: state.availableCommentators,
-        content: widget.content,
-        bookNotes: widget.isMainText ? state.bookNotes : null,
-        paragraphIndex: index,
-        endIndex: section?.end,
-        linksByLine: state.linksByLine,
-        queriedCommentators: isLoading
-            ? const <String>[]
-            : _paragraphCommentatorsCache.value(
-                state.book,
-                index,
-                endIndex: section?.end,
-              ),
-      ),
+      availableCommentators: paragraph.commentators,
       commentatorGroups: state.commentatorGroups,
       previewLinksByCommentator: isLoading
           ? const {}
@@ -2888,6 +2889,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 endIndex: section?.end,
               ),
             ),
+      previewNotes: paragraph.notes,
+      notesProtection: state.protection,
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
       linksLoading: state.linksLoading || isLoading,

@@ -1,15 +1,22 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
 /// כמה קטעים נבנים בפתיחת ההצצה, וכמה נוספים בכל לחיצה על "הצג עוד".
 /// מפרש יכול להיות מקושר למאות קטעים באותה פסקה; בנייתם יחד בריחוף אחד
@@ -154,6 +161,181 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// הצצה להערות הפסקה בריחוף על "הערות" בתפריט המפרשים (#7926): כותרת כמו
+/// בהצצת מפרש, ומתחתיה ההערות כפי שהן בחלונית ההערות, באותה הדרגה ("הצג
+/// עוד"). ההערות הן מגוף הספר, ולכן ההעתקה מהן כפופה להגנת הספר.
+class CommentatorNotesPreview extends StatefulWidget {
+  /// ההערות בסדר של חלונית ההערות, עם שורות המקור להגנת ההעתקה.
+  final List<BookNoteWithSource> notes;
+  final BookProtection protection;
+  final TextDisplayProfile? displayProfile;
+  final double? maxFontSize;
+
+  /// נקרא בלחיצה על הכותרת, אחרי סגירת החלונית.
+  final VoidCallback onOpen;
+
+  const CommentatorNotesPreview({
+    super.key,
+    required this.notes,
+    required this.onOpen,
+    this.protection = BookProtection.none,
+    this.displayProfile,
+    this.maxFontSize,
+  });
+
+  @override
+  State<CommentatorNotesPreview> createState() =>
+      _CommentatorNotesPreviewState();
+}
+
+class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
+  int _visibleCount = kCommentatorPreviewInitialCount;
+  AppSelectionAreaState? _selectionArea;
+  final _noteKeys = <int, GlobalKey>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateProtectionScope();
+  }
+
+  @override
+  void didUpdateWidget(CommentatorNotesPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateProtectionScope();
+  }
+
+  void _updateProtectionScope() {
+    final area = widget.protection.isProtected
+        ? AppSelectionArea.maybeOf(context)
+        : null;
+    if (identical(area, _selectionArea)) return;
+    _selectionArea?.removeProtectionScope(this);
+    _selectionArea = area?..addProtectionScope(this, _captureProtection);
+  }
+
+  AppSelectionProtectionGuard _captureProtection() {
+    final protection = widget.protection;
+    final sourceLines = <int>{};
+    for (final (index, note) in widget.notes.take(_visibleCount).indexed) {
+      final key = _noteKeys[index];
+      final capture = key == null
+          ? null
+          : CommentarySelectionTracker.captureIn(key);
+      // כשמעקב הבחירה חסר, סופרים את שורת המקור המוצגת.
+      if (capture == null || capture.selection != null) {
+        sourceLines.add(note.lineIndex);
+      }
+    }
+    return () async =>
+        (protection: protection, segmentCount: sourceLines.length);
+  }
+
+  Widget _noteBody(
+    BookNoteWithSource note,
+    int index,
+    RenderSettings settings,
+  ) {
+    final body = SmartTextWidget(text: note.html, settings: settings);
+    if (_selectionArea == null) return body;
+    return CommentarySelectionTracker(
+      key: _noteKeys.putIfAbsent(index, GlobalKey.new),
+      child: body,
+    );
+  }
+
+  @override
+  void dispose() {
+    _selectionArea?.removeProtectionScope(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settingsState = context.watch<SettingsBloc>().state;
+    final colorScheme = Theme.of(context).colorScheme;
+    final fontSize = previewFontSize(settingsState, widget.maxFontSize);
+    final scrollPadding = LinkPreviewOverlay.scrollPaddingOf(context);
+    final renderSettings = RenderSettings.fromProfile(
+      widget.displayProfile ?? commentaryProfileFromLegacyFlags(settingsState),
+      fontSize: fontSize,
+      fontFamily: settingsState.commentatorsFontFamily,
+      fontWeight: settingsState.commentatorsFontBold ? FontWeight.bold : null,
+      lineHeight: settingsState.lineHeight,
+      justifyText: true,
+    );
+    final shown = widget.notes.take(_visibleCount).toList();
+    final remaining = widget.notes.length - shown.length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: scrollPadding,
+          child: InkWell(
+            onTap: () {
+              LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+              widget.onOpen();
+            },
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    kNotesCommentatorTitle,
+                    style: TextStyle(
+                      fontSize: compactPreviewTitleFontSize(fontSize),
+                      fontWeight: FontWeight.bold,
+                      fontFamily: AppFonts.renderFontFamily(
+                        settingsState.commentatorsFontFamily,
+                      ),
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppTokens.spaceSM),
+                Icon(
+                  FluentIcons.open_24_regular,
+                  size: AppTokens.iconSM,
+                  color: colorScheme.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: scrollPadding,
+          child: const Divider(height: AppTokens.spaceMD),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            primary: false,
+            padding: scrollPadding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, note) in shown.indexed) ...[
+                  if (index > 0) const SizedBox(height: AppTokens.spaceSM),
+                  _noteBody(note, index, renderSettings),
+                ],
+                if (remaining > 0) ...[
+                  const SizedBox(height: AppTokens.spaceSM),
+                  ActionButton.ghost(
+                    text: 'הצג עוד ($remaining)',
+                    onPressed: () => setState(
+                      () => _visibleCount += kCommentatorPreviewStep,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:otzaria/book_common/models/book_sort_order.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 
@@ -69,6 +71,8 @@ class CommentatorsMenuSelection {
 /// [previewLinksByCommentator] — קטעי כל מפרש; ריחוף על שמו מציג אותם בלי
 /// לשנות את הבחירה, ולחיצה ממשיכה להוסיף אותו. [displayProfile] ו-
 /// [maxFontSize] מעצבים את ההצצה כמו חלונית המפרשים ולא גדולה מהטקסט.
+/// [previewNotes] — הערות הפסקה, להצצה בריחוף על "הערות" (#7926), בהגנת
+/// [notesProtection] של הספר.
 List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   required Iterable<String> Function() getActiveCommentators,
   required List<String> availableCommentators,
@@ -79,6 +83,8 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   ValueChanged<String>? onCommentatorPicked,
   BookSortOrder sortOrder = BookSortOrder.catalog,
   Map<String, List<Link>> previewLinksByCommentator = const {},
+  List<BookNoteWithSource> previewNotes = const [],
+  BookProtection notesProtection = BookProtection.none,
   TextDisplayProfile? displayProfile,
   double? maxFontSize,
   bool linksLoading = false,
@@ -105,7 +111,17 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
       isSelected: isActive,
       keepOpen: true,
       onTap: pick,
-      hoverPreviewBuilder: previewLinks == null || previewLinks.isEmpty
+      hoverPreviewBuilder: title == kNotesCommentatorTitle
+          ? previewNotes.isEmpty
+                ? null
+                : (context) => CommentatorNotesPreview(
+                    notes: previewNotes,
+                    protection: notesProtection,
+                    displayProfile: displayProfile,
+                    maxFontSize: maxFontSize,
+                    onOpen: pick,
+                  )
+          : previewLinks == null || previewLinks.isEmpty
           ? null
           : (context) => CommentatorLinksPreview(
               links: previewLinks,

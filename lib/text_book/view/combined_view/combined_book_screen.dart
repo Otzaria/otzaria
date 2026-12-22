@@ -1679,24 +1679,25 @@ class _CombinedViewState extends State<CombinedView> {
         paragraphIndex,
         endIndex: section?.end,
       );
+      final paragraph = paragraphCommentators(
+        availableCommentators: state.availableCommentators,
+        content: state.content,
+        bookNotes: state.bookNotes,
+        paragraphIndex: paragraphIndex,
+        endIndex: section?.end,
+        linksByLine: state.linksByLine,
+        queriedCommentators: isLoading
+            ? const <String>[]
+            : _paragraphCommentatorsCache.value(
+                state.book,
+                paragraphIndex,
+                endIndex: section?.end,
+              ),
+      );
       return buildCommentatorsContextMenuChildren(
         sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
         getActiveCommentators: () => selection.current,
-        availableCommentators: paragraphCommentators(
-          availableCommentators: state.availableCommentators,
-          content: state.content,
-          bookNotes: state.bookNotes,
-          paragraphIndex: paragraphIndex,
-          endIndex: section?.end,
-          linksByLine: state.linksByLine,
-          queriedCommentators: isLoading
-              ? const <String>[]
-              : _paragraphCommentatorsCache.value(
-                  state.book,
-                  paragraphIndex,
-                  endIndex: section?.end,
-                ),
-        ),
+        availableCommentators: paragraph.commentators,
         commentatorGroups: state.commentatorGroups,
         previewLinksByCommentator: isLoading
             ? const {}
@@ -1710,6 +1711,8 @@ class _CombinedViewState extends State<CombinedView> {
                   endIndex: section?.end,
                 ),
               ),
+        previewNotes: paragraph.notes,
+        notesProtection: state.protection,
         displayProfile: state.commentaryDisplayProfile,
         maxFontSize: widget.textSize,
         linksLoading: state.linksLoading || isLoading,
