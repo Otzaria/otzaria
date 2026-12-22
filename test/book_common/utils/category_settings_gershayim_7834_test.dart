@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/services/category_commentators_service.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
@@ -22,14 +23,18 @@ const _shutAcharonim = 'שו״ת, אחרונים';
 const _chumashConfig = 'left|רמב"ן על דברים||right|null||bottom|null';
 const _nachConfig = 'left|מצודת דוד על ישעיהו||right|null||bottom|null';
 
-Category _category(String title, [List<Category> children = const []]) {
+Category _category(
+  String title, [
+  List<Category> children = const [],
+  List<Book> books = const [],
+]) {
   final category = Category(
     title: title,
     description: '',
     shortDescription: '',
     order: 0,
     subCategories: children,
-    books: [],
+    books: [...books],
     parent: null,
   );
   for (final child in children) {
@@ -38,19 +43,21 @@ Category _category(String title, [List<Category> children = const []]) {
   return category;
 }
 
-Library _catalog() => Library(
+Library _catalog({List<Book> tanachBooks = const []}) => Library(
   categories: [
     _category('תנ״ך', [
       _category('תורה'),
       _category('נביאים'),
       _category('כתובים'),
-    ]),
+    ], tanachBooks),
     _category('שו״ת', [_category('ראשונים'), _category('אחרונים')]),
+    // ב-v44: שני ספרים ישירות תחת "קבלה" לצד 16 ענפים.
+    _category('קבלה', [_category('זוהר')], [TextBook(title: 'ספר יצירה')]),
   ],
 );
 
-Future<void> _loadCatalog() async {
-  DataRepository.instance.library = Future.value(_catalog());
+Future<void> _loadCatalog([Library? library]) async {
+  DataRepository.instance.library = Future.value(library ?? _catalog());
   await DataRepository.instance.library;
   await DataRepository.activeCategorySettingsMigration;
 }
@@ -171,5 +178,32 @@ void main() {
       Settings.getValue<String>('page_shape_category_$_yeshayahu'),
       _nachConfig,
     );
+  });
+
+  test(
+    'בחירה של ספר שיושב ישירות תחת קטגוריה כללית נשמרת אחרי טעינה',
+    () async {
+      const config = 'left|פירוש הגר"א||right|null||bottom|null';
+      await Settings.setValue('page_shape_category_קבלה', config);
+      expect(_panelDefaultCategory('קבלה'), 'קבלה');
+
+      await _loadCatalog();
+
+      expect(Settings.getValue<String>('page_shape_category_קבלה'), config);
+      expect(
+        Settings.getValue<String>('page_shape_category_קבלה, זוהר'),
+        isNull,
+      );
+    },
+  );
+
+  test('ספר אישי ישירות תחת "תנ״ך": הבחירה שלו לא מתפצלת לענפים', () async {
+    const config = 'left|פירוש אישי||right|null||bottom|null';
+    await Settings.setValue('page_shape_category_תנ״ך', config);
+
+    await _loadCatalog(_catalog(tanachBooks: [TextBook(title: 'ספר אישי')]));
+
+    expect(Settings.getValue<String>('page_shape_category_תנ״ך'), config);
+    expect(Settings.getValue<String>('page_shape_category_$_devarim'), isNull);
   });
 }
