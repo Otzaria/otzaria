@@ -6,13 +6,12 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/file/hive_utils.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
+import 'package:path/path.dart' as p;
 
 /// מחזירה מזהה יציב לספר לצורך השוואה בין סימניות/טאבים.
 ///
-/// מועדף לפי החזק ביותר: db id → externalLibraryId → נתיב קובץ → filePath →
-/// categoryId+title → title בלבד. שתי מהדורות של אותו ספר (אותה כותרת אבל
-/// id/נתיב שונים) יקבלו זהויות שונות, כך שאפשר לסמן בהן סימניות נפרדות באותו
-/// אינדקס בלי שתידחה סימניה.
+/// לספר PDF רשמי אין בהכרח מזהה מסד משלו. מזהים אותו לפי המזהה החיצוני
+/// היציב שלו או לפי נתיב הקובץ. לספר אישי או מצורף מזהה המסד שורד העברה.
 String bookIdentity(Book book) {
   final base = '${_baseBookIdentity(book)}${book.sourceIdentitySuffix}';
   // מהדורה חלופית (book_version) חולקת את אותו db id עם הנוסח הממוזג —
@@ -22,12 +21,17 @@ String bookIdentity(Book book) {
 }
 
 String _baseBookIdentity(Book book) {
+  final externalId = book.externalLibraryId;
+  if (book is PdfBook) {
+    if (!book.source.isOfficial && book.id != null) return 'id:${book.id}|pdf';
+    if (externalId != null && externalId.isNotEmpty) {
+      return 'external:$externalId|pdf';
+    }
+    if (book.path.isNotEmpty) return 'file:${p.normalize(book.path)}|pdf';
+  }
   if (book.id != null) {
-    // PDF של מסכת בבלי נבנה עם ה-id של מהדורת הטקסט; בלי הסיומת אינדקס שורה
-    // בטקסט היה משוחזר כמספר עמוד ב-PDF.
     return book is PdfBook ? 'id:${book.id}|pdf' : 'id:${book.id}';
   }
-  final externalId = book.externalLibraryId;
   if (externalId != null && externalId.isNotEmpty) {
     return 'external:$externalId';
   }

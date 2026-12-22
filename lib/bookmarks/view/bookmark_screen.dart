@@ -70,11 +70,15 @@ class BookmarkView extends StatefulWidget {
   /// בחלונית הניווט החיפוש משתתף במיקוד של הלשונית הפעילה.
   final bool useNavigationSearch;
 
+  /// ניווט בספר שכבר מוצג אצל המארח. סימניות למפרשים נפתחות כרגיל.
+  final ValueChanged<int>? onOpenPosition;
+
   const BookmarkView({
     super.key,
     this.bookFilter,
     this.onOpened,
     this.useNavigationSearch = false,
+    this.onOpenPosition,
   });
 
   @override
@@ -163,6 +167,13 @@ class _BookmarkViewState extends State<BookmarkView> {
     Bookmark bookmark, {
     String? targetTitle,
   }) {
+    final openPosition = widget.onOpenPosition;
+    if (openPosition != null &&
+        bookmark.targetKind == BookmarkTargetKind.book) {
+      openPosition(bookmark.index);
+      _finishOpening(context);
+      return;
+    }
     final tab = _tabHighlightingBookmark(
       bookmark,
       readingLayoutWidthOf(context),
