@@ -12,8 +12,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
-/// קטגוריות כלליות מדי שלא כדאי לשמור עליהן הגדרות. ההשוואה מנורמלת:
-/// ב-seforim.db השמות בגרשיים עבריים ("תנ״ך", "שו״ת", issue #7834).
+/// קטגוריות כלליות מדי שלא כדאי לשמור עליהן הגדרות.
 const List<String> tooGeneralCategories = [
   'אוצריא',
   'הלכה',
@@ -47,9 +46,14 @@ List<String> parseBookCategories(String? heCategories) {
   // שורש הספרייה אינו קטגוריה; בלעדיו המפתח זהה בכל מקורות השרשרת.
   if (allCategories.firstOrNull == 'אוצריא') allCategories.removeAt(0);
 
+  // לספר בקטגוריה כללית שאין תחתיה יעד ספציפי, העלה עדיין יעד שמירה.
+  final splitLeaf = allCategories.reversed
+      .takeWhile(_isTooGeneral)
+      .any(_isLegacySplitCategory);
   final keys = [
     for (var i = 0; i < allCategories.length; i++)
-      if (!_isTooGeneral(allCategories[i]))
+      if (!_isTooGeneral(allCategories[i]) ||
+          (splitLeaf && i == allCategories.length - 1))
         allCategories.take(i + 1).join(', '),
   ];
   if (keys.isNotEmpty) return keys;
@@ -62,12 +66,11 @@ List<String> parseBookCategories(String? heCategories) {
 /// שם התצוגה של מפתח קטגוריה: הקטגוריה עצמה, בלי הנתיב שמעליה.
 String categoryDisplayName(String category) => category.split(',').last.trim();
 
-final _tooGeneralCategoryTitles = tooGeneralCategories
-    .map(normalizeBookTitle)
-    .toSet();
-
 bool _isTooGeneral(String category) =>
-    _tooGeneralCategoryTitles.contains(normalizeBookTitle(category));
+    tooGeneralCategories.contains(category.replaceAll('״', '"'));
+
+bool _isLegacySplitCategory(String category) =>
+    !tooGeneralCategories.contains(category) && _isTooGeneral(category);
 
 List<String> _categoryParts(String path) =>
     path.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
@@ -82,18 +85,57 @@ const _categorySettingsPrefixes = [
 
 const categoryHiddenColumnsSuffix = '_hidden_columns';
 const categoryCommentatorsResetMarker = '__CATEGORY_SETTINGS_REMOVED__';
+const _hashPrefix = 'sha256:';
 
 /// Hive שומר את אורך המפתח בבית אחד. משאירים מקום גם לסיומת הטורים.
 String categorySettingsStorageKey(String prefix, String path) {
-  const hashPrefix = 'sha256:';
   final key = '$prefix$path';
   const maxLength = 255 - categoryHiddenColumnsSuffix.length;
-  if (!path.startsWith(hashPrefix) &&
+  if (!path.startsWith(_hashPrefix) &&
       !path.endsWith(categoryHiddenColumnsSuffix) &&
       (key.length * 3 <= maxLength || utf8.encode(key).length <= maxLength)) {
     return key;
   }
-  return '$prefix$hashPrefix${sha256.convert(utf8.encode(path))}';
+  return _hashedCategorySettingsKey(prefix, path);
+}
+
+String _hashedCategorySettingsKey(String prefix, String path) =>
+    '$prefix$_hashPrefix${sha256.convert(utf8.encode(path))}';
+
+/// שינוי לספרים בקטגוריה כללית עצמה לא משנה את ברירת המחדל הישנה לענפיה.
+String categorySettingsWriteKey(String prefix, String category) =>
+    _isLegacySplitCategory(categoryDisplayName(category))
+    // פסיק בתחילת הנתיב מפריד את מפתח הכתיבה ממפתחות של נתיבים רגילים.
+    ? _hashedCategorySettingsKey(prefix, ', $category')
+    : categorySettingsStorageKey(prefix, category);
+
+Iterable<String> _legacySplitCategoryPaths(String category) sync* {
+  final parts = _categoryParts(category);
+  for (var i = parts.length - 1; i >= 0; i--) {
+    if (i < parts.length - 1 && !_isTooGeneral(parts[i])) break;
+    if (_isLegacySplitCategory(parts[i])) yield parts.take(i + 1).join(', ');
+  }
+}
+
+/// איפוס לענף מונע חזרה לבחירה שהייתה שמורה לפני ההפרדה.
+bool hasSplitCategorySettingsFallback(String category) =>
+    _legacySplitCategoryPaths(category).isNotEmpty;
+
+/// מפתח הקריאה בפועל, כולל בחירה שהייתה שמורה לכל הקטגוריה לפני ההפרדה.
+String? categorySettingsReadKey(String prefix, String category) {
+  final key = categorySettingsWriteKey(prefix, category);
+  final value = Settings.getValue<String>(key);
+  if (value != null) {
+    return value == categoryCommentatorsResetMarker ? null : key;
+  }
+  for (final path in _legacySplitCategoryPaths(category)) {
+    final legacyKey = categorySettingsStorageKey(prefix, path);
+    final legacyValue = Settings.getValue<String>(legacyKey);
+    if (legacyValue != null && legacyValue != categoryCommentatorsResetMarker) {
+      return legacyKey;
+    }
+  }
+  return null;
 }
 
 final _pendingCategoryMigrations = <String, Future<void>>{};
@@ -102,8 +144,7 @@ final _pendingCategoryMigrations = <String, Future<void>>{};
 Future<void>? pendingCategorySettingsMigration(String key) =>
     _pendingCategoryMigrations[key];
 
-/// מעביר הגדרות קטגוריה שגרסאות קודמות שמרו לפי השם בלבד אל הנתיב המלא,
-/// כשהשם מזהה ב-[library] קטגוריה אחת. המפתח הישן נמחק.
+/// מעביר הגדרות שנשמרו לפי השם בלבד כשהשם מזהה ב-[library] קטגוריה יחידה.
 Future<void> migrateNameOnlyCategorySettings(Library library) async {
   if (!Settings.isInitialized) return;
   final byName = <String, Category?>{};
@@ -133,6 +174,7 @@ Future<void> migrateNameOnlyCategorySettings(Library library) async {
             _migrateCategorySetting(
               oldKey: oldKey,
               key: key,
+              category: path,
               withHiddenColumns: prefix == pageShapeCategorySettingsPrefix,
             ).whenComplete(() {
               _pendingCategoryMigrations.remove(key);
@@ -141,64 +183,13 @@ Future<void> migrateNameOnlyCategorySettings(Library library) async {
     }
   }
   await Future.wait(writes);
-  await _splitTooGeneralCategorySettings(library);
-}
-
-/// גרסאות קודמות שמרו בחירה לכל "תנ״ך" או "שו״ת", כי הגרשיים העבריים לא זוהו
-/// כקטגוריה כללית מדי (issue #7834). הבחירה עוברת לכל ענף שאין לו בחירה משלו,
-/// ומשם כל ענף נשמר לחוד. המפתח הישן נמחק רק כשכל הענפים קיבלו אותה.
-/// קטגוריה שיש בה ספרים ישירות (למשל "קבלה") נשארת: זה יעד השמירה שלהם.
-Future<void> _splitTooGeneralCategorySettings(Library library) async {
-  for (final category in library.getAllCategories()) {
-    if (tooGeneralCategories.contains(category.title) ||
-        !_isTooGeneral(category.title) ||
-        category.books.isNotEmpty) {
-      continue;
-    }
-    final path = _categoryKey(category);
-    if (path.isEmpty || category.subCategories.isEmpty) continue;
-    for (final prefix in _categorySettingsPrefixes) {
-      final oldKey = categorySettingsStorageKey(prefix, path);
-      final value = Settings.getValue<String>(oldKey);
-      if (value == null) continue;
-      final withHiddenColumns = prefix == pageShapeCategorySettingsPrefix;
-      final keys = [
-        if (value != categoryCommentatorsResetMarker)
-          for (final child in category.subCategories)
-            categorySettingsStorageKey(prefix, _categoryKey(child)),
-      ];
-      for (final key in keys) {
-        await (_pendingCategoryMigrations[key] ??=
-            _migrateCategorySetting(
-              oldKey: oldKey,
-              key: key,
-              withHiddenColumns: withHiddenColumns,
-              keepOld: true,
-            ).whenComplete(() {
-              _pendingCategoryMigrations.remove(key);
-            }));
-      }
-      if (keys.any((key) => Settings.getValue<String>(key) == null)) continue;
-      try {
-        if (withHiddenColumns) {
-          await Settings.setValue<String?>(
-            '$oldKey$categoryHiddenColumnsSuffix',
-            null,
-          );
-        }
-        await Settings.setValue<String?>(oldKey, null);
-      } catch (error, stackTrace) {
-        debugPrint('Category settings migration failed: $error\n$stackTrace');
-      }
-    }
-  }
 }
 
 Future<void> _migrateCategorySetting({
   required String oldKey,
   required String key,
+  required String category,
   required bool withHiddenColumns,
-  bool keepOld = false,
 }) async {
   try {
     final value = Settings.getValue<String>(oldKey);
@@ -217,13 +208,15 @@ Future<void> _migrateCategorySetting({
       }
       await Settings.setValue<String>(key, value);
     }
-    if (!keepOld) {
+    // ייתכן שהקטלוג הנוכחי חסר שורש שעדיין משתמש במפתח כמקור לענפים.
+    if (!_isLegacySplitCategory(categoryDisplayName(category))) {
       if (hidden != null) {
         await Settings.setValue<String?>(oldVisibilityKey, null);
       }
       await Settings.setValue<String?>(oldKey, null);
     }
     if (!withHiddenColumns &&
+        !hasSplitCategorySettingsFallback(category) &&
         Settings.getValue<String>(key) == categoryCommentatorsResetMarker) {
       await Settings.setValue<String?>(key, null);
     }

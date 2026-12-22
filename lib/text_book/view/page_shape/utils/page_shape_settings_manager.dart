@@ -86,9 +86,6 @@ class PageShapeSettingsManager {
   static List<String> parseCategories(String? heCategories) =>
       category_utils.parseBookCategories(heCategories);
 
-  static String _categoryConfigKey(String category) => category_utils
-      .categorySettingsStorageKey(_categoryConfigPrefix, category);
-
   /// קבלת קטגוריית האב הראשית (למשל "משנה תורה" מתוך "הלכה, משנה תורה, ספר מדע")
   static String? getParentCategory(String? heCategories) =>
       category_utils.parentBookCategory(heCategories);
@@ -258,11 +255,16 @@ class PageShapeSettingsManager {
       if (workspaceId != null && workspaceId.isNotEmpty)
         _workspaceConfigKey(workspaceId, bookTitle),
       '$_bookConfigPrefix$bookTitle',
-      // מהקטגוריה הספציפית ביותר לכללית ביותר
-      ...parseCategories(heCategories).reversed.map(_categoryConfigKey),
     ];
     for (final key in candidates) {
       if (Settings.getValue<String>(key) != null) return key;
+    }
+    for (final category in parseCategories(heCategories).reversed) {
+      final key = category_utils.categorySettingsReadKey(
+        _categoryConfigPrefix,
+        category,
+      );
+      if (key != null) return key;
     }
     return null;
   }
@@ -299,10 +301,11 @@ class PageShapeSettingsManager {
 
   /// בדיקה אם יש הגדרות לקטגוריה מסוימת
   static bool hasCategorySettings(String category) {
-    final savedConfig = Settings.getValue<String>(
-      _categoryConfigKey(category),
+    final key = category_utils.categorySettingsReadKey(
+      _categoryConfigPrefix,
+      category,
     );
-    return savedConfig != null && savedConfig.isNotEmpty;
+    return key != null && (Settings.getValue<String>(key)?.isNotEmpty ?? false);
   }
 
   /// קבלת הקטגוריה שממנה נטענו ההגדרות (אם יש)
@@ -341,12 +344,27 @@ class PageShapeSettingsManager {
   }) async {
     final String key;
     var savedConfig = config;
+    String? hiddenColumns;
     if (saveToWorkspaceId != null && saveToWorkspaceId.isNotEmpty) {
       key = _workspaceConfigKey(saveToWorkspaceId, bookTitle);
     } else if (saveToCategory != null) {
-      key = _categoryConfigKey(saveToCategory);
+      key = category_utils.categorySettingsWriteKey(
+        _categoryConfigPrefix,
+        saveToCategory,
+      );
       final pending = category_utils.pendingCategorySettingsMigration(key);
       if (pending != null) await pending;
+      if (columnVisibility == null && Settings.getValue<String>(key) == null) {
+        final source = category_utils.categorySettingsReadKey(
+          _categoryConfigPrefix,
+          saveToCategory,
+        );
+        if (source != null) {
+          hiddenColumns = Settings.getValue<String>(
+            '$source$_hiddenColumnsSuffix',
+          );
+        }
+      }
       // שמירה לקטגוריה - שומרים רק את השמות הבסיסיים של המפרשים
       final baseConfig = config.map((key, value) {
         if (isPageShapeRemainingCommentatorsValue(value) ||
@@ -375,14 +393,16 @@ class PageShapeSettingsManager {
       key = '$_bookConfigPrefix$bookTitle';
     }
 
+    if (columnVisibility != null) {
+      hiddenColumns = _columns
+          .where((c) => columnVisibility[c] == false)
+          .join(',');
+    }
     // שני הערכים נכנסים למטמון לפני שמאזינים יכולים לקרוא את הצירוף.
     await Future.wait([
       Settings.setValue<String>(key, _serializeConfiguration(savedConfig)),
-      if (columnVisibility != null)
-        Settings.setValue<String>(
-          '$key$_hiddenColumnsSuffix',
-          _columns.where((c) => columnVisibility[c] == false).join(','),
-        ),
+      if (hiddenColumns != null)
+        Settings.setValue<String>('$key$_hiddenColumnsSuffix', hiddenColumns),
     ]);
   }
 

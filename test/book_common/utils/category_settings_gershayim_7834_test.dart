@@ -112,7 +112,7 @@ void main() {
   });
 
   test(
-    'בחירה שנשמרה לכל התנ"ך עוברת לכל ענף, ומשם נפרדת לחומש ולנ"ך',
+    'בחירה ישנה זמינה לכל ענף שמשתמש בה עד שנשמרת בחירה לענף',
     () async {
       await Settings.setValue('page_shape_category_תנ״ך', _nachConfig);
       await Settings.setValue(
@@ -120,8 +120,6 @@ void main() {
         'bottom',
       );
       await Settings.setValue('commentators_category_תנ״ך', 'מצודת דוד');
-
-      await _loadCatalog();
 
       for (final heCategories in [_devarim, _yeshayahu, 'תנ״ך, כתובים']) {
         final loaded = PageShapeSettingsManager.loadReaderConfiguration(
@@ -134,12 +132,26 @@ void main() {
           'מצודת דוד',
         ]);
       }
-      expect(Settings.getValue<String>('page_shape_category_תנ״ך'), isNull);
+      expect(
+        Settings.getValue<String>('page_shape_category_תנ״ך'),
+        _nachConfig,
+      );
       expect(
         Settings.getValue<String>('page_shape_category_תנ״ך_hidden_columns'),
+        'bottom',
+      );
+      expect(
+        Settings.getValue<String>('commentators_category_תנ״ך'),
+        'מצודת דוד',
+      );
+      expect(
+        Settings.getValue<String>('commentators_category_$_devarim'),
         isNull,
       );
-      expect(Settings.getValue<String>('commentators_category_תנ״ך'), isNull);
+      expect(
+        Settings.getValue<String>('page_shape_category_$_devarim'),
+        isNull,
+      );
 
       await PageShapeSettingsManager.saveConfiguration('דברים', {
         'left': 'רמב"ן על דברים',
@@ -161,10 +173,17 @@ void main() {
         ).commentators?['left'],
         'מצודת דוד על ישעיהו',
       );
+      expect(
+        PageShapeSettingsManager.loadReaderConfiguration(
+          'דברים',
+          heCategories: _devarim,
+        ).visibility['bottom'],
+        isFalse,
+      );
     },
   );
 
-  test('העברה אינה דורסת בחירה שכבר נשמרה לענף', () async {
+  test('בחירה לענף קודמת לבחירה ישנה לכל התנ"ך', () async {
     await Settings.setValue('page_shape_category_תנ״ך', _nachConfig);
     await Settings.setValue('page_shape_category_$_devarim', _chumashConfig);
 
@@ -175,8 +194,11 @@ void main() {
       _chumashConfig,
     );
     expect(
-      Settings.getValue<String>('page_shape_category_$_yeshayahu'),
-      _nachConfig,
+      PageShapeSettingsManager.loadReaderConfiguration(
+        'ישעיהו',
+        heCategories: _yeshayahu,
+      ).commentators?['left'],
+      'מצודת דוד על ישעיהו',
     );
   });
 
