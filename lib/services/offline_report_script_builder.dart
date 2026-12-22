@@ -15,8 +15,8 @@ class OfflineSendScript {
 
 const String _psBodyMarker = 'OTZARIA_REPORTS_PS_BODY';
 
-/// שרת הדיווחים מגביל כל IP ל-[_rateLimitBatchSize] דיווחים בדקה; שליחה
-/// רצופה מעבר לכך נחסמת ב-429, ולכן הסקריפט ממתין בין אצוות (issue #1074).
+/// שרת הדיווחים מגביל לכל כתובת IP עד [_rateLimitBatchSize] ניסיונות בדקה
+/// לכל נתיב דיווח; שליחה רצופה מעבר לכך נחסמת ב-429 (issue #1074).
 const int _rateLimitBatchSize = 8;
 const int _rateLimitPauseSeconds = 65;
 
@@ -25,7 +25,7 @@ const String _rerunSafeNote =
     'ולא יישלח פעמיים.';
 
 const String _pauseExplanation =
-    'שרת הדיווחים מקבל עד $_rateLimitBatchSize דיווחים בדקה, לכן ממתינים '
+    'שרת הדיווחים מקבל עד $_rateLimitBatchSize דיווחים בדקה לכל סוג, לכן ממתינים '
     '$_rateLimitPauseSeconds שניות לפני המשך השליחה. נא לא לסגור את החלון - '
     'השליחה תמשיך אוטומטית.';
 
@@ -107,17 +107,19 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
 \$batches = @()
 $batchesCode
-\$items = @()
-foreach (\$batch in \$batches) {
-  foreach (\$line in @(\$batch[2] -split "`r?`n" | Where-Object { \$_ -ne '' })) {
-    \$items += ,@(\$batch[0], \$batch[1], \$line)
+\$items = @(
+  foreach (\$batch in \$batches) {
+    foreach (\$line in @(\$batch[2] -split "`r?`n" | Where-Object { \$_ -ne '' })) {
+      ,@(\$batch[0], \$batch[1], \$line)
+    }
   }
-}
+)
 \$total = \$items.Count
 \$sent = 0
 \$failed = 0
 \$index = 0
 \$lines = @()
+\$attemptsByEndpoint = @{}
 foreach (\$item in \$items) {
   \$endpoint = \$item[0]
   \$idField = \$item[1]
@@ -132,7 +134,13 @@ foreach (\$item in \$items) {
     \$requiresLinkTarget = \$payload.report_kind -eq 'link_target'
   } catch {}
   try {
+    \$attempts = [int]\$attemptsByEndpoint[\$endpoint]
+    if (\$attempts -gt 0 -and (\$attempts % $_rateLimitBatchSize) -eq 0) {
+      Write-Host '$_pauseExplanation'
+      Start-Sleep -Seconds $_rateLimitPauseSeconds
+    }
     \$bodyBytes = [System.Text.Encoding]::UTF8.GetBytes(\$body)
+    \$attemptsByEndpoint[\$endpoint] = \$attempts + 1
     \$response = Invoke-WebRequest -Uri \$endpoint -Method Post -ContentType 'application/json; charset=utf-8' -Body \$bodyBytes -UseBasicParsing
     \$supported = -not \$requiresLinkTarget
     if (\$requiresLinkTarget) {
@@ -163,10 +171,6 @@ foreach (\$item in \$items) {
   }
   \$lines += \$line
   Write-Host \$line
-  if ((\$index % $_rateLimitBatchSize) -eq 0 -and \$index -lt \$total) {
-    Write-Host '$_pauseExplanation'
-    Start-Sleep -Seconds $_rateLimitPauseSeconds
-  }
 }
 
 \$summary = "נשלחו בהצלחה: \$sent`r`nנכשלו: \$failed`r`n`r`n" + (\$lines -join "`r`n") + "`r`n`r`n$_rerunSafeNote"
@@ -177,18 +181,17 @@ if (\$failed -gt 0) { exit 1 }''';
 /// בונה קובץ .sh ל-Linux/macOS: שולח כל דיווח ב-curl ומציג את הסיכום בחלון
 /// גרפי (zenity/kdialog/osascript) עם נפילה חזרה לפלט במסוף אם אין כלי גרפי.
 String _buildUnixShellScript(List<OfflineReportBatch> batches) {
-  final payloads = [for (final batch in batches) ...batch.payloads];
+  final total = batches.fold<int>(
+    0,
+    (count, batch) => count + batch.payloads.length,
+  );
   final buffer = StringBuffer()
     ..writeln('#!/usr/bin/env bash')
-    ..writeln(
-      payloads.any((payload) => payload['report_kind'] == 'link_target')
-          ? "command -v python3 >/dev/null 2>&1 || { echo 'לשליחת הצעות קישור נדרש Python 3.'; exit 1; }"
-          : '',
-    )
-    ..writeln('total=${payloads.length}')
+    ..writeln('total=$total')
     ..writeln('sent=0')
     ..writeln('failed=0')
     ..writeln('index=0')
+    ..writeln('attempts_by_endpoint=()')
     ..writeln('results=""')
     ..writeln('response_file="\$(mktemp)" || exit 1')
     ..writeln('trap \'rm -f "\$response_file"\' EXIT')
@@ -202,43 +205,63 @@ String _buildUnixShellScript(List<OfflineReportBatch> batches) {
     ..writeln('  body="\$(cat)"')
     ..writeln('  index=\$((index + 1))')
     ..writeln('  echo "שולח דיווח \${index} מתוך \${total}..."')
-    ..writeln('  : > "\$response_file"')
     ..writeln(
-      "  if code=\$(printf '%s' \"\$body\" | curl -s -o \"\$response_file\" -w '%{http_code}' -X POST -H 'Content-Type: application/json; charset=utf-8' --data-binary @- \"\$endpoint\"); then transport_ok=1; else transport_ok=0; fi",
+      '  if [ "\$requires_link_target" = "1" ] && ! command -v python3 >/dev/null 2>&1; then',
     )
-    ..writeln('  supported=1')
-    ..writeln('  if [ "\$requires_link_target" = "1" ]; then')
-    ..writeln('    supported=0')
-    ..writeln(
-      '''    if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True else 1)' < "\$response_file" 2>/dev/null; then supported=1; fi''',
-    )
-    ..writeln('  fi')
-    ..writeln(
-      '  if [ "\$transport_ok" = "1" ] && [ "\$code" = "200" ] && [ "\$supported" = "1" ]; then',
-    )
-    ..writeln('    sent=\$((sent + 1))')
-    ..writeln('    line="נשלח: \${id}"')
-    ..writeln('  else')
     ..writeln('    failed=\$((failed + 1))')
-    ..writeln('    line="נכשל: \${id} (סטטוס \${code})"')
     ..writeln(
-      '    if [ "\$requires_link_target" = "1" ] && [ "\$supported" = "0" ]; then line="נכשל: \${id} (השרת לא אישר תמיכה בהצעות קישור)"; fi',
+      '    line="נכשל: \$id (לשליחת הצעות קישור נדרש Python 3.)"',
     )
+    ..writeln('  else')
+    ..writeln(
+      '    local attempts="\${attempts_by_endpoint[endpoint_index]:-0}"',
+    )
+    ..writeln(
+      '    if [ "\$attempts" -gt 0 ] && [ \$((attempts % $_rateLimitBatchSize)) -eq 0 ]; then',
+    )
+    ..writeln("      echo '$_pauseExplanation'")
+    ..writeln('      sleep $_rateLimitPauseSeconds')
+    ..writeln('    fi')
+    ..writeln('    attempts_by_endpoint[endpoint_index]=\$((attempts + 1))')
+    ..writeln('    : > "\$response_file"')
+    ..writeln(
+      "    if code=\$(printf '%s' \"\$body\" | curl -s -o \"\$response_file\" -w '%{http_code}' -X POST -H 'Content-Type: application/json; charset=utf-8' --data-binary @- \"\$endpoint\"); then transport_ok=1; else transport_ok=0; fi",
+    )
+    ..writeln('    supported=1')
+    ..writeln('    if [ "\$requires_link_target" = "1" ]; then')
+    ..writeln('      supported=0')
+    ..writeln(
+      '''      if python3 -c 'import json,sys; value=json.load(sys.stdin); sys.exit(0 if isinstance(value,dict) and value.get("link_target_supported") is True else 1)' < "\$response_file" 2>/dev/null; then supported=1; fi''',
+    )
+    ..writeln('    fi')
+    ..writeln(
+      '    if [ "\$transport_ok" = "1" ] && [ "\$code" = "200" ] && [ "\$supported" = "1" ]; then',
+    )
+    ..writeln('      sent=\$((sent + 1))')
+    ..writeln('      line="נשלח: \${id}"')
+    ..writeln('    else')
+    ..writeln('      failed=\$((failed + 1))')
+    ..writeln('      line="נכשל: \${id} (סטטוס \${code})"')
+    ..writeln(
+      '      if [ "\$requires_link_target" = "1" ] && [ "\$supported" = "0" ]; then line="נכשל: \${id} (השרת לא אישר תמיכה בהצעות קישור)"; fi',
+    )
+    ..writeln('    fi')
     ..writeln('  fi')
     ..writeln('  results="\${results}\\n\${line}"')
     ..writeln('  echo "\$line"')
-    ..writeln(
-      '  if [ \$((index % $_rateLimitBatchSize)) -eq 0 ] && [ "\$index" -lt "\$total" ]; then',
-    )
-    ..writeln("    echo '$_pauseExplanation'")
-    ..writeln('    sleep $_rateLimitPauseSeconds')
-    ..writeln('  fi')
     ..writeln('}')
     ..writeln('');
 
+  final endpointIndexes = <String, int>{};
   var index = 0;
   for (final batch in batches) {
-    buffer.writeln("endpoint='${batch.endpoint}'");
+    final endpointIndex = endpointIndexes.putIfAbsent(
+      batch.endpoint,
+      () => endpointIndexes.length,
+    );
+    buffer
+      ..writeln("endpoint='${batch.endpoint}'")
+      ..writeln('endpoint_index=$endpointIndex');
     for (var i = 0; i < batch.payloads.length; i++, index++) {
       final payload = batch.payloads[i];
       final requiresLinkTarget = payload['report_kind'] == 'link_target';

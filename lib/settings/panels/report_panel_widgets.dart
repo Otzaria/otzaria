@@ -451,20 +451,25 @@ Future<void> exportOfflineSendScript(
     app.getPendingReports(),
     plugins.getPendingReports(),
   ).wait;
-  final batches = [
-    books.offlineSendBatch(bookReports),
-    app.offlineSendBatch(appReports),
-    plugins.offlineSendBatch(pluginReports),
-  ];
-  if (batches.every((batch) => batch.payloads.isEmpty)) {
-    if (context.mounted) UiSnack.show(ReportMessages.noPendingToExport);
+  if (!context.mounted) return;
+  final bookBatch = books.offlineSendBatch(bookReports);
+  if (bookBatch.payloads.isEmpty &&
+      appReports.isEmpty &&
+      pluginReports.isEmpty) {
+    UiSnack.show(ReportMessages.noPendingToExport);
     return;
   }
-  if (!context.mounted) return;
   final target = await resolveOfflineSendTarget(context);
   if (target == null || !context.mounted) return;
 
-  final script = buildOfflineReportScript(target: target, batches: batches);
+  final script = buildOfflineReportScript(
+    target: target,
+    batches: [
+      bookBatch,
+      app.offlineSendBatch(appReports),
+      plugins.offlineSendBatch(pluginReports),
+    ],
+  );
   final saveDialogTitle = context.settingsText(
     'בחר מיקום לשמירת סקריפט השליחה',
   );

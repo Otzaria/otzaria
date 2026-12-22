@@ -55,13 +55,20 @@ const _endpoints = {
 };
 
 /// שרת מקומי שאוסף את גופי הבקשות לפי הנתיב.
-Future<(HttpServer, List<(String, String)>)> _collector() async {
+Future<(HttpServer, List<(String, String)>)> _collector({
+  String? failId,
+}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final requests = <(String, String)>[];
   server.listen((request) async {
-    requests.add((request.uri.path, await utf8.decoder.bind(request).join()));
+    final body = await utf8.decoder.bind(request).join();
+    requests.add((request.uri.path, body));
+    final payload = jsonDecode(body) as Map<String, dynamic>;
+    final failed =
+        failId != null &&
+        (payload['reportId'] ?? payload['report_id']) == failId;
     request.response
-      ..statusCode = 200
+      ..statusCode = failed ? 500 : 200
       ..write('{"success":true}');
     await request.response.close();
   });
@@ -75,6 +82,7 @@ String _local(String script, HttpServer server) {
       'http://127.0.0.1:${server.port}${entry.value}',
     );
   }
+  expect(script, isNot(contains('https://otzaria.org')));
   return script;
 }
 
@@ -90,6 +98,69 @@ void _expectAllThree(List<(String, String)> requests) {
     jsonEncode(_app.forCompatibleTransport().toApiPayload()),
   );
   expect(requests[2].$2, jsonEncode(_plugin.toApiPayload()));
+}
+
+Future<ProcessResult?> _runScript(
+  OfflineSendScriptTarget target,
+  String script,
+) async {
+  final directory = await Directory.systemTemp.createTemp('send-all-');
+  addTearDown(() => directory.delete(recursive: true));
+  if (target == OfflineSendScriptTarget.unix) {
+    final file = File('${directory.path}/send.sh');
+    await file.writeAsString(
+      script
+          .replaceFirst(
+            RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
+            'cat "\$tmp"\n',
+          )
+          .replaceAll('sleep 65', r'echo "QA_PAUSE:$index"'),
+    );
+    return Process.run('/bin/bash', [file.path]);
+  }
+
+  final command = Platform.isWindows ? 'powershell.exe' : 'pwsh';
+  try {
+    final available = await Process.run(command, [
+      '-NoProfile',
+      '-Command',
+      'exit 0',
+    ]);
+    if (available.exitCode != 0) throw ProcessException(command, []);
+  } on ProcessException {
+    markTestSkipped('PowerShell is not installed on this test host');
+    return null;
+  }
+  final body = script
+      .split('#OTZARIA_REPORTS_PS_BODY')
+      .last
+      .replaceFirst(
+        'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
+        '',
+      )
+      .replaceFirst(
+        RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
+        r'Write-Output $summary',
+      )
+      .replaceAll(
+        'Start-Sleep -Seconds 65',
+        r'Write-Host ("QA_PAUSE:" + $index)',
+      );
+  final file = File('${directory.path}/send.ps1');
+  await file.writeAsBytes([0xef, 0xbb, 0xbf, ...utf8.encode(body)]);
+  return Process.run(
+    command,
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      file.path,
+    ],
+    stdoutEncoding: utf8,
+    stderrEncoding: utf8,
+  );
 }
 
 void main() {
@@ -125,27 +196,17 @@ void main() {
     }
   });
 
-  test(
-    'Bash שולח כל דיווח ליעד של הסוג שלו',
-    () async {
+  for (final target in OfflineSendScriptTarget.values) {
+    final skip = target == OfflineSendScriptTarget.unix && Platform.isWindows;
+    test('${target.name}: שולח כל דיווח ליעד של הסוג שלו', () async {
       final (server, requests) = await _collector();
       addTearDown(() => server.close(force: true));
-      final directory = await Directory.systemTemp.createTemp('send-all-');
-      addTearDown(() => directory.delete(recursive: true));
-      final script =
-          _local(
-            buildOfflineReportScript(
-              target: OfflineSendScriptTarget.unix,
-              batches: _batches(),
-            ).content,
-            server,
-          ).replaceFirst(
-            RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
-            'cat "\$tmp"\n',
-          );
-      final file = File('${directory.path}/send.sh');
-      await file.writeAsString(script);
-      final result = await Process.run('/bin/bash', [file.path]);
+      final script = buildOfflineReportScript(
+        target: target,
+        batches: _batches(),
+      );
+      final result = await _runScript(target, _local(script.content, server));
+      if (result == null) return;
       expect(result.exitCode, 0, reason: '${result.stdout} ${result.stderr}');
       _expectAllThree(requests);
       expect(result.stdout, contains('שולח דיווח 3 מתוך 3'));
@@ -153,63 +214,57 @@ void main() {
       for (final id in ['book-1', 'app-1', 'plugin-1']) {
         expect(result.stdout, contains('נשלח: $id'));
       }
-    },
-    skip: Platform.isWindows ? 'Bash probe runs on macOS/Linux' : false,
-  );
+    }, skip: skip);
 
-  test('PowerShell שולח כל דיווח ליעד של הסוג שלו', () async {
-    final command = Platform.isWindows ? 'powershell.exe' : 'pwsh';
-    try {
-      final available = await Process.run(command, [
-        '-NoProfile',
-        '-Command',
-        'exit 0',
-      ]);
-      if (available.exitCode != 0) throw const ProcessException('pwsh', []);
-    } on ProcessException {
-      markTestSkipped('PowerShell is not installed on this test host');
-      return;
+    for (final (workload, pauses) in <(List<(int, int)>, List<String>)>[
+      ([(0, 4), (1, 4), (2, 1)], []),
+      ([(0, 8), (1, 1)], []),
+      ([(0, 9)], ['9']),
+      ([(0, 4), (1, 1), (0, 5)], ['10']),
+    ]) {
+      test('${target.name}: מונה ניסיונות לפי יעד $workload', () async {
+        final (server, requests) = await _collector(failId: 'report-1');
+        addTearDown(() => server.close(force: true));
+        var count = 0;
+        final batches = <OfflineReportBatch>[];
+        final expected = <(String, String)>[];
+        for (final (kind, size) in workload) {
+          final endpoint = _endpoints.entries.elementAt(kind);
+          final idField = kind == 0 ? 'report_id' : 'reportId';
+          final ids = [for (var i = 0; i < size; i++) 'report-${++count}'];
+          final payloads = [
+            for (final id in ids) {idField: id},
+          ];
+          batches.add(
+            OfflineReportBatch(
+              endpoint: endpoint.key,
+              payloads: payloads,
+              ids: ids,
+              idField: idField,
+            ),
+          );
+          expected.addAll(
+            payloads.map((body) => (endpoint.value, jsonEncode(body))),
+          );
+        }
+        final script = buildOfflineReportScript(
+          target: target,
+          batches: batches,
+        );
+        final result = await _runScript(target, _local(script.content, server));
+        if (result == null) return;
+        expect(result.exitCode, 1, reason: '${result.stdout} ${result.stderr}');
+        expect(requests, expected);
+        expect(result.stdout, contains('נשלחו בהצלחה: ${count - 1}'));
+        expect(result.stdout, contains('נכשלו: 1'));
+        expect(result.stdout, contains('נכשל: report-1'));
+        expect(
+          RegExp(r'QA_PAUSE:(\d+)')
+              .allMatches(result.stdout as String)
+              .map((match) => match.group(1)),
+          pauses,
+        );
+      }, skip: skip);
     }
-    final (server, requests) = await _collector();
-    addTearDown(() => server.close(force: true));
-    final directory = await Directory.systemTemp.createTemp('send-all-ps-');
-    addTearDown(() => directory.delete(recursive: true));
-    final script =
-        _local(
-              buildOfflineReportScript(
-                target: OfflineSendScriptTarget.windows,
-                batches: _batches(),
-              ).content.split('#OTZARIA_REPORTS_PS_BODY').last,
-              server,
-            )
-            .replaceFirst(
-              'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
-              '',
-            )
-            .replaceFirst(
-              RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-              r'Write-Output $summary',
-            );
-    final file = File('${directory.path}/send.ps1');
-    await file.writeAsBytes([0xef, 0xbb, 0xbf, ...utf8.encode(script)]);
-    final result = await Process.run(
-      command,
-      [
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        file.path,
-      ],
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
-    );
-    expect(result.exitCode, 0, reason: '${result.stdout} ${result.stderr}');
-    _expectAllThree(requests);
-    expect(result.stdout, contains('נשלחו בהצלחה: 3'));
-    for (final id in ['book-1', 'app-1', 'plugin-1']) {
-      expect(result.stdout, contains('נשלח: $id'));
-    }
-  });
+  }
 }

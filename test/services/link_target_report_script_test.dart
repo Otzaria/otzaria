@@ -170,39 +170,86 @@ void main() {
     );
   }
 
-  test('Bash without a JSON parser stops before any HTTP request', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    var requests = 0;
-    server.listen((request) async {
-      requests++;
-      await request.response.close();
-    });
-    final directory = await Directory.systemTemp.createTemp(
-      'link-script-no-parser-',
-    );
-    addTearDown(() => directory.delete(recursive: true));
-    final script =
-        buildOfflineReportScript(
-          target: OfflineSendScriptTarget.unix,
-          batches: [
-            service.offlineSendBatch([report]),
-          ],
-        ).content.replaceFirst(
-          'https://otzaria.org/api/reportingerrors',
-          'http://127.0.0.1:${server.port}/',
+  for (final withOtherReports in [false, true]) {
+    test(
+      'Bash without Python skips only link targets (other types: $withOtherReports)',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final requests = <(String, String)>[];
+        server.listen((request) async {
+          requests.add((
+            request.uri.path,
+            await utf8.decoder.bind(request).join(),
+          ));
+          await request.response.close();
+        });
+        final directory = await Directory.systemTemp.createTemp(
+          'link-script-no-parser-',
         );
-    final file = File('${directory.path}/send.sh');
-    await file.writeAsString(script);
-    final result = await Process.run(
-      '/bin/bash',
-      [file.path],
-      environment: {'PATH': directory.path},
+        addTearDown(() => directory.delete(recursive: true));
+        for (final tool in ['cat', 'curl', 'mktemp', 'rm']) {
+          final result = await Process.run('/bin/bash', [
+            '-c',
+            r'command -v "$1"',
+            'bash',
+            tool,
+          ]);
+          expect(result.exitCode, 0, reason: 'Missing test dependency $tool');
+          await Link('${directory.path}/$tool').create(
+            (result.stdout as String).trim(),
+          );
+        }
+        const appBody = {'reportId': 'app-1'};
+        const pluginBody = {'reportId': 'plugin-1'};
+        final script =
+            buildOfflineReportScript(
+              target: OfflineSendScriptTarget.unix,
+              batches: [
+                service.offlineSendBatch([report]),
+                if (withOtherReports) ...[
+                  OfflineReportBatch(
+                    endpoint: 'http://127.0.0.1:${server.port}/app-reports',
+                    payloads: const [appBody],
+                    ids: const ['app-1'],
+                    idField: 'reportId',
+                  ),
+                  OfflineReportBatch(
+                    endpoint: 'http://127.0.0.1:${server.port}/plugin-reports',
+                    payloads: const [pluginBody],
+                    ids: const ['plugin-1'],
+                    idField: 'reportId',
+                  ),
+                ],
+              ],
+            ).content.replaceFirst(
+              'https://otzaria.org/api/reportingerrors',
+              'http://127.0.0.1:${server.port}/reportingerrors',
+            );
+        final file = File('${directory.path}/send.sh');
+        await file.writeAsString(script);
+        final result = await Process.run(
+          '/bin/bash',
+          [file.path],
+          environment: {'PATH': directory.path},
+        );
+        expect(result.exitCode, 1);
+        expect(result.stdout, contains('Python 3'));
+        expect(
+          result.stdout,
+          contains('נשלחו בהצלחה: ${withOtherReports ? 2 : 0}'),
+        );
+        expect(result.stdout, contains('נכשלו: 1'));
+        expect(requests, [
+          if (withOtherReports) ...[
+            ('/app-reports', jsonEncode(appBody)),
+            ('/plugin-reports', jsonEncode(pluginBody)),
+          ],
+        ]);
+      },
+      skip: Platform.isWindows ? 'Bash probe runs on macOS/Linux' : false,
     );
-    expect(result.exitCode, 1);
-    expect(result.stdout, contains('Python 3'));
-    expect(requests, 0);
-  }, skip: Platform.isWindows ? 'Bash probe runs on macOS/Linux' : false);
+  }
   test('a truncated second HTTP 200 cannot reuse the first acknowledgement', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
