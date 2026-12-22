@@ -28,6 +28,58 @@ class BarButton extends StatelessWidget {
       ) +
       outerHorizontalPadding * 2;
 
+  /// רוחב כפתור עם אייקון בגודל ברירת המחדל ו־[label] בשורה אחת, כולל
+  /// הריווח החיצוני. מצב נבחר מודגש ולכן דורש רוחב מתאים בסרגל (#7967).
+  static double labeledToolbarWidth(
+    BuildContext context,
+    String label, {
+    required bool compact,
+    bool selected = false,
+  }) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // Text מחיל העדפות נגישות גם מעל הסגנון של AnimatedDefaultTextStyle.
+    final style =
+        _labelStyle(
+          compact,
+          selected || MediaQuery.boldTextOf(context),
+        ).copyWith(
+          letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+          wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+        );
+    final labelWidth = TextPainter.computeWidth(
+      text: TextSpan(
+        text: label,
+        style: style,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    );
+    // הריווח שבין האייקון לתווית ב-FilledButton.icon.
+    final scale = (scaler.scale(14.0) / 14.0).clamp(1.0, 2.0) - 1.0;
+    final gap = 8.0 + (4.0 - 8.0) * scale;
+    return _labelHorizontalPadding(compact) +
+        _defaultIconSize +
+        gap +
+        labelWidth.ceilToDouble() +
+        outerHorizontalPadding * 2;
+  }
+
+  static const double _defaultIconSize = 20;
+
+  static double _labelFontSize(bool compact) => compact ? 12 : 14;
+
+  /// הריפוד האופקי של כפתור עם תווית, משני הצדדים — כמו `padding` בבנייה
+  /// (bar_button_labeled_width_test מוודא שהם לא נפרדים).
+  static double _labelHorizontalPadding(bool compact) =>
+      (compact ? 10.0 : 14.0) * 2;
+
+  static TextStyle _labelStyle(bool compact, bool selected) => TextStyle(
+    fontSize: _labelFontSize(compact),
+    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+  );
+
   /// האם ערכת הנושא במגע: כפתורי אייקון תופסים 48 (שאלה פתוחה 1).
   static bool isTouch(BuildContext context) =>
       Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
@@ -138,8 +190,7 @@ class BarButton extends StatelessWidget {
         ? theme.disabledColor
         : (selected ? cs.onSecondaryContainer : cs.onSurfaceVariant);
 
-    final double iconSize = this.iconSize ?? 20;
-    final double fontSize = compact ? 12 : 14;
+    final double iconSize = this.iconSize ?? _defaultIconSize;
     final double minSize = compact
         ? compactIconButtonSize
         : regularIconButtonSize;
@@ -172,11 +223,7 @@ class BarButton extends StatelessWidget {
         icon: iconEl,
         label: AnimatedDefaultTextStyle(
           duration: AppMotion.duration(context, AppTokens.animFast),
-          style: TextStyle(
-            fontSize: fontSize,
-            color: fg,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-          ),
+          style: _labelStyle(compact, selected).copyWith(color: fg),
           child: Text(label!),
         ),
       );
