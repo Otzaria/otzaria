@@ -525,7 +525,11 @@ Map<String, String>? _markdownElementCss(
     'h4' => _markdownHeadingCss('1.1em', top: 16, bottom: 7),
     'h5' || 'h6' => _markdownHeadingCss('1em', top: 14, bottom: 6),
     'p' => {'margin': '0 0 10px 0', 'line-height': '1.7'},
-    'a' => {'color': linkColorCss, 'text-decoration': 'underline'},
+    'a' => {
+      'color': linkColorCss,
+      'text-decoration': 'underline',
+      'text-decoration-color': 'currentcolor',
+    },
     'blockquote' => {
       'border-right': '4px solid $borderCss',
       'padding': '4px 12px',
