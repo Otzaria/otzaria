@@ -494,6 +494,65 @@ Future<void> main() async {
       },
     );
 
+    testWidgets('bookCategories: שורה וכפתור לפי ההיקף, גם במעבר בין מצבים', (
+      tester,
+    ) async {
+      const filter = {
+        'bookCategories': ['/הלכה'],
+      };
+      registry.registerPayload('test.plugin', {
+        'id': 'halacha',
+        'type': 'checkbox',
+        'title': 'חפש גם בשו"ת',
+        'visibleInModes': ['exact', 'fuzzy'],
+        ...filter,
+      });
+      addTearDown(registry.dispose);
+      final fields = PluginSearchFieldActionsRegistry.instance;
+      fields.registerPayload('test.plugin', {
+        'id': 'halacha-field',
+        'title': 'כפתור הלכה',
+        'fields': ['fullText'],
+        ...filter,
+      });
+      addTearDown(() => fields.removeAll('test.plugin'));
+
+      await pumpDialog(tester, const ValueKey('first'));
+      await _openMoreOptions(tester);
+      Future<void> setScope(Set<String> scope) async {
+        tester
+            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
+            .onChanged(scope);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> setMode(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      void expectShown({required bool row_, required bool button}) {
+        expect(row('halacha'), row_ ? findsOneWidget : findsNothing);
+        expect(
+          find.byTooltip('כפתור הלכה'),
+          button ? findsOneWidget : findsNothing,
+        );
+      }
+
+      // כל הספרייה אינה חיפוש בהלכה.
+      expectShown(row_: false, button: false);
+      await setScope({'/הלכה/טור'});
+      expectShown(row_: true, button: true);
+      await setMode(SearchMode.advanced.shortLabel);
+      expectShown(row_: false, button: true);
+      await setMode(SearchMode.exact.shortLabel);
+      // מעבר מצב מקפל את "אפשרויות נוספות".
+      await _openMoreOptions(tester);
+      expectShown(row_: true, button: true);
+      await setScope({'/הלכה', '/תנ"ך'});
+      expectShown(row_: false, button: false);
+    });
+
     testWidgets('הקשר לכפתור תוסף בשדה: בקשת החיפוש הנוכחית ובחירות השורות', (
       tester,
     ) async {

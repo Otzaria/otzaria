@@ -243,7 +243,12 @@ class _ExternalSearchResultsSectionState
       final provider = item.resultsProvider;
       if (provider == null) continue;
       if (selections['$pluginId/${item.id}'] != true) continue;
-      if (!item.isVisibleIn(state.configuration.searchMode)) continue;
+      if (!item.isVisibleIn(
+        state.configuration.searchMode,
+        state.searchScopeFacets,
+      )) {
+        continue;
+      }
       if (!PluginExternalSearchService.instance.hasProvider(provider)) {
         continue;
       }

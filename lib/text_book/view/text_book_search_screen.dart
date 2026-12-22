@@ -2,6 +2,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
 
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
@@ -1050,8 +1051,9 @@ class TextBookSearchViewState extends State<TextBookSearchView>
 
     return SearchPaneBase(
       searchController: searchTextController,
-      searchFieldExtraActions: const PluginSearchFieldExtraActions(
+      searchFieldExtraActions: PluginSearchFieldExtraActions(
         PluginSearchField.inBook,
+        place: pluginFilterBookOf(context.read<TextBookBloc>().state.book),
       ),
       focusNode: widget.focusNode,
       progressWidget: _isSearching

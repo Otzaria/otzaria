@@ -1992,6 +1992,97 @@ void main() {
     });
   });
 
+  group('bookUids ו-bookCategories', () {
+    const search = [
+      'app.startup_contributions',
+      'app.run_on_startup',
+      'search.dialog',
+      'search.field_actions',
+      'reader.toolbar',
+      'reader.context_menu',
+    ];
+    final items = {
+      'toolbarItems': {'icon': 'book_24_regular'},
+      'contextMenuItems': <String, dynamic>{},
+      'searchDialogItems': {'type': 'checkbox'},
+      'searchFieldActions': {
+        'fields': ['fullText'],
+      },
+    };
+
+    PluginValidationReport run(
+      String category,
+      Map<String, dynamic> filter, {
+      String minAppVersion = '0.9.99',
+    }) => _run(
+      tempDir,
+      _manifest(
+        permissions: search,
+        minAppVersion: minAppVersion,
+        startup: {
+          category: [
+            {'id': 'item', 'title': 'פריט', ...?items[category], ...filter},
+          ],
+        },
+      ),
+    );
+
+    for (final category in items.keys) {
+      test('$category: תקין מ-0.9.99, ונדחה בגרסה ישנה או בערך פגום', () {
+        for (final (filter, broken) in [
+          (
+            {
+              'bookCategories': ['/תנ"ך/תורה'],
+            },
+            {
+              'bookCategories': ['/'],
+            },
+          ),
+          (
+            {
+              'bookUids': ['id:5'],
+            },
+            {
+              'bookUids': [5],
+            },
+          ),
+        ]) {
+          final valid = run(category, filter);
+          expect(valid.errors, isEmpty);
+          expect(valid.warnings.where((w) => w.contains('bookUids')), isEmpty);
+          expect(
+            run(category, filter, minAppVersion: '0.9.98.3').errors,
+            contains(contains('bookCategories נתמך החל מגרסה 0.9.99')),
+          );
+          expect(run(category, broken).errors, isNotEmpty);
+        }
+      });
+    }
+
+    test('מזהה של ספר אישי — אזהרה, כי הוא שייך למחשב אחד', () {
+      final report = run('toolbarItems', {
+        'bookUids': ['id:5', 'uid:5'],
+      });
+      expect(report.errors, isEmpty);
+      expect(
+        report.warnings.where((w) => w.contains('bookUids')).single,
+        contains('uid:5'),
+      );
+    });
+
+    test('שדה חיפוש שהמסנן אינו מתקיים בו — אזהרה', () {
+      final report = run('searchFieldActions', {
+        'fields': ['inBook', 'findRef'],
+        'bookTypes': ['pdf'],
+      });
+      expect(report.errors, isEmpty);
+      expect(
+        report.warnings,
+        contains(allOf(contains('"findRef"'), contains('לא יוצג'))),
+      );
+    });
+  });
+
   group('toolbarItems — bookTypes', () {
     Map<String, dynamic> withBookTypes(
       Object? bookTypes, {
@@ -2023,7 +2114,7 @@ void main() {
       );
       expect(
         report.errors,
-        contains(contains('bookSources נתמך החל מגרסה 0.9.99')),
+        contains(contains('bookCategories נתמך החל מגרסה 0.9.99')),
       );
     });
 
@@ -2044,7 +2135,7 @@ void main() {
       expect(_run(tempDir, withSources('0.9.99')).errors, isEmpty);
       expect(
         _run(tempDir, withSources('0.9.98.3')).errors,
-        contains(contains('bookSources נתמך החל מגרסה 0.9.99')),
+        contains(contains('bookCategories נתמך החל מגרסה 0.9.99')),
       );
     });
 
@@ -2068,7 +2159,8 @@ void main() {
         _run(tempDir, menu(['text'], '0.9.98.3')).errors,
         contains(
           contains(
-            'contextMenuItems: המסנן bookTypes/bookSources נתמך החל מגרסה',
+            'contextMenuItems: המסנן '
+            'bookTypes/bookSources/bookUids/bookCategories נתמך החל מגרסה',
           ),
         ),
       );
@@ -2140,7 +2232,7 @@ void main() {
       expect(_run(tempDir, bound(['docx'], '0.9.99')).errors, isEmpty);
       expect(
         _run(tempDir, bound(['docx'], '0.9.98.3')).errors,
-        contains(contains('bookSources נתמך החל מגרסה 0.9.99')),
+        contains(contains('bookCategories נתמך החל מגרסה 0.9.99')),
       );
       expect(_run(tempDir, bound(['word'], '0.9.99')).errors, isNotEmpty);
     });

@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_library_books_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -48,6 +49,7 @@ void main() {
       WidgetTester tester, {
       PluginSearchField? field,
       String text = '',
+      PluginFilterPlace? place,
     }) async {
       final controller = TextEditingController(text: text);
       addTearDown(controller.dispose);
@@ -59,7 +61,7 @@ void main() {
               hintText: 'חיפוש',
               extraActions: field == null
                   ? null
-                  : PluginSearchFieldExtraActions(field),
+                  : PluginSearchFieldExtraActions(field, place: place),
               autofocus: true,
             ),
           ),
@@ -86,6 +88,35 @@ void main() {
       expect(find.byKey(_buttonKey), findsNothing);
       await pumpField(tester);
       expect(find.byKey(_buttonKey), findsNothing);
+    });
+
+    testWidgets('מסנני הספר נבדקים מול המקום של אותו שדה', (tester) async {
+      PluginSearchFieldActionsRegistry.instance.registerPayload('voice', {
+        'id': 'dictate',
+        'title': 'חיפוש בדיבור',
+        'fields': ['library', 'inBook'],
+        'bookCategories': ['/הלכה'],
+      });
+      PluginFilterBook at(String? path) =>
+          PluginFilterBook(type: 'pdf', categoryPath: () => path);
+      for (final (field, place, shown) in [
+        (PluginSearchField.library, at('/הלכה/טור'), true),
+        (PluginSearchField.library, at('/'), false),
+        (PluginSearchField.inBook, at('/הלכה'), true),
+        (PluginSearchField.inBook, at('/תנ"ך'), false),
+        (PluginSearchField.inBook, null, false),
+      ]) {
+        await pumpField(tester, field: field, place: place);
+        expect(
+          find.byKey(_buttonKey),
+          shown ? findsOneWidget : findsNothing,
+          reason: '${field.name} ${place?.categoryPath}',
+        );
+        expect(
+          PluginSearchFieldExtraActions(field, place: place).maxButtonCount,
+          shown ? 1 : 0,
+        );
+      }
     });
 
     testWidgets(

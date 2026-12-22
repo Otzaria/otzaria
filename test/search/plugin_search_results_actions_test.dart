@@ -118,6 +118,33 @@ Future<void> main() async {
     );
   }
 
+  testWidgets('bookCategories: הכפתור מוצג לפי היקף החיפוש של הטאב הזה', (
+    tester,
+  ) async {
+    registry.registerPayload('test.plugin', {
+      'id': 'halacha',
+      'type': 'checkbox',
+      'title': 'הלכה',
+      'openPluginOnSubmit': true,
+      'resultsAction': 'המשך בהלכה',
+      'bookCategories': ['/הלכה'],
+    });
+    await pump(tester);
+    expect(find.text('המשך בהלכה'), findsOneWidget);
+
+    searchBloc.set(
+      finished.copyWith(
+        configuration: finished.configuration.copyWith(
+          currentFacets: ['/'],
+          searchScopeFacets: ['/'],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('המשך בהלכה'), findsNothing);
+    expect(find.text('המשך במקור החיצוני'), findsOneWidget);
+  });
+
   testWidgets('תפריט פתוח מפעיל את הפעולה שנבחרה אחרי שינוי ברשימת התוספים', (
     tester,
   ) async {

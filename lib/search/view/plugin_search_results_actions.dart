@@ -87,7 +87,8 @@ class PluginSearchResultsActions extends StatelessWidget {
         .getAll()
         .where(
           (record) =>
-              record.$2.resultsAction != null && record.$2.isVisibleIn(mode),
+              record.$2.resultsAction != null &&
+              record.$2.isVisibleIn(mode, state.searchScopeFacets),
         )
         .toList();
   }

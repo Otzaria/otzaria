@@ -39,6 +39,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
@@ -277,6 +278,18 @@ class _SearchDialogState extends State<SearchDialog> {
   String? get _lockedSemanticBookFacet =>
       _editedSemanticTab?.lockedBookFacet ??
       _historySemanticSearch?.lockedBookFacet;
+
+  /// הספר שהדיאלוג נעול לחיפוש בו, אם יש.
+  String? get _semanticBookFacet {
+    final book = widget.semanticBook;
+    return _lockedSemanticBookFacet ??
+        (book == null
+            ? null
+            : FacetHelper.buildBookFacet(
+                FacetHelper.resolveCategoryPath(book),
+                book,
+              ));
+  }
 
   /// כרטיסייה חכמה בעריכה נשארת חכמה גם לפני שהזמינות נבדקה; אחרת הדיאלוג
   /// נפתח במצב רגיל ו"עדכן חיפוש" פותח כרטיסייה רגילה חדשה (issue #1892).
@@ -1495,14 +1508,7 @@ class _SearchDialogState extends State<SearchDialog> {
       return;
     }
     final book = widget.semanticBook;
-    final bookFacet =
-        _lockedSemanticBookFacet ??
-        (book == null
-            ? null
-            : FacetHelper.buildBookFacet(
-                FacetHelper.resolveCategoryPath(book),
-                book,
-              ));
+    final bookFacet = _semanticBookFacet;
     final input = _searchTab.queryController.text;
     final parsedCategory =
         bookFacet == null && input != _historySemanticSearch?.options.query
@@ -1748,7 +1754,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final targets = _pluginSearchDialogRegistry.getAll().where((record) {
       final item = record.$2;
       return item.openPluginOnSubmit &&
-          item.isVisibleIn(mode) &&
+          item.isVisibleIn(mode, _scopeSelection) &&
           selections[_pluginSelectionKey(record.$1, item.id)] == true;
     }).toList();
     if (targets.isEmpty) return false;
@@ -2031,6 +2037,13 @@ class _SearchDialogState extends State<SearchDialog> {
         scopeSelection: _scopeSelection,
         pluginSelections: _allPluginSearchSelections(),
       ),
+      // דיאלוג שנעול לספר מחפש בו, ולא בהיקף שנבחר לחיפוש בספרייה.
+      pluginPlace: PluginFilterSearchScope([
+        if (_semanticBookFacet case final facet?)
+          facet
+        else if (_hasScopeFilter)
+          ..._scopeSelection,
+      ]),
     );
 
     final distanceWidget = FuzzyDistance(
@@ -2280,7 +2293,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final mode = state.configuration.searchMode;
     return {
       for (final record in _pluginSearchDialogRegistry.getAll())
-        if (record.$2.isVisibleIn(mode) &&
+        if (record.$2.isVisibleIn(mode, _scopeSelection) &&
             _pluginSelectionValue(record.$1, record.$2))
           ...record.$2.disabledOptionsFor(mode),
     };
@@ -2314,7 +2327,7 @@ class _SearchDialogState extends State<SearchDialog> {
     if (!_supportsPluginSearchDialogItems) return const [];
     return _pluginSearchDialogRegistry
         .getAll()
-        .where((record) => record.$2.isVisibleIn(mode))
+        .where((record) => record.$2.isVisibleIn(mode, _scopeSelection))
         .toList();
   }
 

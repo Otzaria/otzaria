@@ -1,3 +1,4 @@
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 
 /// שדות החיפוש שבהם תוסף יכול להוסיף כפתור פעולה. השם (`name`) הוא המזהה
@@ -14,6 +15,15 @@ enum PluginSearchField {
 
   /// שדה "איתור מקור".
   findRef;
+
+  /// מסנני הספר שלשדה יש מה לבדוק מולם: בתוך ספר זה הספר עצמו, בחיפוש
+  /// בספרייה היקף החיפוש, באיתור הספרים התיקייה הפתוחה, ובאיתור מקור אין.
+  Set<String> get supportedBookFilters => switch (this) {
+    inBook => PluginBookFilter.fields,
+    fullText => PluginFilterSearchScope.supportedFields,
+    library => const {PluginBookFilter.categoriesField},
+    findRef => const {},
+  };
 
   static PluginSearchField? fromName(String name) {
     for (final field in values) {
@@ -91,6 +101,9 @@ class PluginSearchFieldAction {
   /// (וסופר במכסות); התנאי קובע רק אם הוא מצויר כרגע.
   final PluginWhenCondition? when;
 
+  /// נבדק מול המקום של השדה שבו הכפתור מצויר.
+  final PluginBookFilter bookFilter;
+
   const PluginSearchFieldAction({
     required this.id,
     required this.title,
@@ -103,6 +116,7 @@ class PluginSearchFieldAction {
     this.visibleWhen = PluginSearchFieldActionVisibility.always,
     this.mode = PluginSearchFieldActionMode.session,
     this.when,
+    this.bookFilter = PluginBookFilter.none,
   });
 
   bool showsIn(PluginSearchField field) => fields.contains(field);
@@ -115,6 +129,16 @@ class PluginSearchFieldAction {
 
   /// האם הכפתור מוצג בשדה שהטקסט שלו [text].
   bool isVisibleFor(String text) => !showOnlyWithText || text.isNotEmpty;
+
+  /// השדות שהצהיר עליהם ואין בהם מה לבדוק מול [bookFilter], ולכן הכפתור לא
+  /// יוצג בהם לעולם.
+  List<PluginSearchField> get fieldsBlockedByBookFilter {
+    final declared = bookFilter.toJson().keys;
+    return [
+      for (final field in fields)
+        if (!field.supportedBookFilters.containsAll(declared)) field,
+    ];
+  }
 
   /// [fields] חסר = כל השדות הנתמכים. ערך לא מוכר מדולג, כדי שתוסף שנכתב
   /// לגרסה חדשה עם שדה נוסף ימשיך לעבוד בגרסה ישנה יותר.
@@ -131,6 +155,7 @@ class PluginSearchFieldAction {
       'visibleWhen',
       'mode',
       'when',
+      ...PluginBookFilter.fields,
     };
     if (payload.keys.any((key) => !allowedFields.contains(key))) {
       throw const PluginSearchFieldActionException(
@@ -230,7 +255,14 @@ class PluginSearchFieldAction {
         'mode providerBooksFilter is valid only for the library field',
       );
     }
-    return PluginSearchFieldAction(
+    final bookFilter = PluginBookFilter.parse(
+      payload,
+      fail: PluginSearchFieldActionException.new,
+      // כפתור סינון שנעלם היה משאיר את איתור הספרים מסונן בלי דרך לבטל.
+      supported: isFilter ? const {} : PluginBookFilter.fields,
+      unsupportedMessage: 'cannot be combined with mode providerBooksFilter',
+    );
+    final action = PluginSearchFieldAction(
       id: id,
       title: title,
       icon: icon,
@@ -242,7 +274,15 @@ class PluginSearchFieldAction {
       visibleWhen: visibleWhen,
       mode: mode,
       when: when,
+      bookFilter: bookFilter,
     );
+    if (fields.isNotEmpty &&
+        action.fieldsBlockedByBookFilter.length == fields.length) {
+      throw const PluginSearchFieldActionException(
+        'the declared fields never match these book filters',
+      );
+    }
+    return action;
   }
 
   /// שמות ב-[payload] `fields` שהגרסה הנוכחית אינה מכירה — לאזהרת אריזה.

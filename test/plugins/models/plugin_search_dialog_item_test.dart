@@ -32,9 +32,9 @@ void main() {
 
     expect(parsed.defaultValue, isTrue);
     expect(parsed.openPluginOnSubmit, isTrue);
-    expect(parsed.isVisibleIn(SearchMode.exact), isTrue);
-    expect(parsed.isVisibleIn(SearchMode.advanced), isTrue);
-    expect(parsed.isVisibleIn(SearchMode.fuzzy), isFalse);
+    expect(parsed.isVisibleIn(SearchMode.exact, const ['/']), isTrue);
+    expect(parsed.isVisibleIn(SearchMode.advanced, const ['/']), isTrue);
+    expect(parsed.isVisibleIn(SearchMode.fuzzy, const ['/']), isFalse);
     expect(parsed.disabledOptionsFor(SearchMode.advanced), {
       'word.partial',
       'word.typo-tolerance',
@@ -283,5 +283,25 @@ void main() {
       registry.getAll().where((record) => record.$1 == attacker),
       isEmpty,
     );
+  });
+
+  test('bookCategories ו-bookUids נבדקים מול היקף החיפוש, יחד עם המצב', () {
+    final parsed = PluginSearchDialogItem.fromPayload({
+      ...item(),
+      'bookCategories': ['/הלכה'],
+    });
+    expect(parsed.isVisibleIn(SearchMode.exact, ['/הלכה/טור']), isTrue);
+    expect(parsed.isVisibleIn(SearchMode.exact, ['/']), isFalse);
+    // item() אינו מוצג במצב המקורב.
+    expect(parsed.isVisibleIn(SearchMode.fuzzy, ['/הלכה/טור']), isFalse);
+    for (final field in ['bookTypes', 'bookSources']) {
+      expect(
+        () => PluginSearchDialogItem.fromPayload({
+          ...item(),
+          field: ['text'],
+        }),
+        throwsA(isA<PluginSearchDialogItemException>()),
+      );
+    }
   });
 }
