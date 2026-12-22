@@ -45,6 +45,10 @@ const EdgeInsets kNavTreeListPadding = EdgeInsets.symmetric(vertical: 6);
 class NavTreeTile extends StatelessWidget {
   final String title;
 
+  /// קו אנכי דק לכל רמת אב בתחילת השורה, כדי שרמת הכותרת תיראה גם בחלונית
+  /// צרה ולא רק בהזחה (#7855). בשורות כותרת ([NavTreeTile.heading]) בלבד.
+  final bool showLevelGuides;
+
   /// מאפשר להציג רמז בריחוף כשהשורה עצמה מטפלת בלחיצה ארוכה.
   final TooltipTriggerMode? titleTooltipTriggerMode;
 
@@ -94,6 +98,7 @@ class NavTreeTile extends StatelessWidget {
     super.key,
     required this.title,
     required this.level,
+    this.showLevelGuides = false,
     this.titleTooltipTriggerMode,
     this.subtitle,
     this.isSelected = false,
@@ -203,6 +208,7 @@ class NavTreeTile extends StatelessWidget {
       key: key,
       title: title,
       level: level,
+      showLevelGuides: true,
       titleTooltipTriggerMode: titleTooltipTriggerMode,
       subtitle: subtitle,
       isSelected: isSelected,
@@ -269,6 +275,8 @@ class NavTreeTile extends StatelessWidget {
       expanded: hasChildren ? isExpanded : null,
       child: _NavTreeRowSurface(
         isSelected: isSelected,
+        levelGuides: showLevelGuides ? level : 0,
+        guideStep: indentPerLevel,
         onTap: onTap,
         focusOnTap: focusOnTap,
         child: Container(
@@ -357,12 +365,19 @@ class NavTreeTile extends StatelessWidget {
 /// אחרת ה-InkWell נבנה מחדש והפוקוס שעליו הולך לאיבוד.
 class _NavTreeRowSurface extends StatefulWidget {
   final bool isSelected;
+
+  /// מספר קווי הרמה ([NavTreeTile.showLevelGuides]) ו-[NavTreeTile.indentPerLevel].
+  final int levelGuides;
+  final double guideStep;
+
   final VoidCallback? onTap;
   final bool focusOnTap;
   final Widget child;
 
   const _NavTreeRowSurface({
     required this.isSelected,
+    this.levelGuides = 0,
+    this.guideStep = 12,
     required this.onTap,
     this.focusOnTap = false,
     required this.child,
@@ -418,11 +433,59 @@ class _NavTreeRowSurfaceState extends State<_NavTreeRowSurface> {
                   onTap();
                 },
           hoverColor: AppSurfaces.hoverRow(cs),
-          child: widget.child,
+          child: widget.levelGuides <= 0
+              ? widget.child
+              : CustomPaint(
+                  foregroundPainter: _LevelGuidesPainter(
+                    count: widget.levelGuides,
+                    step: widget.guideStep,
+                    color: cs.outlineVariant,
+                    textDirection: Directionality.of(context),
+                  ),
+                  child: widget.child,
+                ),
         ),
       ),
     );
   }
+}
+
+/// קווי הרמה של שורת כותרת: קו לכל רמת אב, לכל גובה השורה, כך שהקווים של
+/// שורות סמוכות מתחברים לקו רציף לאורך הענף. הקו של רמה i יושב 4 פיקסלים
+/// אחרי תחילת הטקסט של אותה רמה (12 + i × [step]), כלומר לפני טקסט השורה.
+class _LevelGuidesPainter extends CustomPainter {
+  final int count;
+  final double step;
+  final Color color;
+  final TextDirection textDirection;
+
+  const _LevelGuidesPainter({
+    required this.count,
+    required this.step,
+    required this.color,
+    required this.textDirection,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = AppTokens.borderThin;
+    for (var i = 0; i < count; i++) {
+      final fromStart = 16 + i * step;
+      final x = textDirection == TextDirection.rtl
+          ? size.width - fromStart
+          : fromStart;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LevelGuidesPainter old) =>
+      old.count != count ||
+      old.step != step ||
+      old.color != color ||
+      old.textDirection != textDirection;
 }
 
 /// כותרת שורש עץ הניווט — יושבת על רקע החלונית (ללא כרטיס/קופסת-אייקון),
