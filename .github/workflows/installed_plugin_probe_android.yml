@@ -129,7 +129,6 @@ jobs:
         run: |
           bash .github/scripts/sdkmanager-install.sh emulator 'system-images;android-34;google_apis;x86_64' \
             'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
-      - name: Run real plugins, Home/resume and PDF viewing, indexing and raster
       - name: Flutter dependencies (for the search engine step)
         shell: bash
         run: |
@@ -140,7 +139,7 @@ jobs:
         with:
           android: 'true'
           rust-targets: x86_64-linux-android
-      - name: Run real app hosts, Home/resume, protected states and store restoration
+      - name: Run real plugins, Home/resume and PDF viewing, indexing and raster
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

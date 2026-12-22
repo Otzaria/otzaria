@@ -62,6 +62,10 @@ on:
         description: "מספר תיקון חירום לגרסה שהוזנה (0–99)"
         type: string
         default: "0"
+      match_upstream_version:
+        description: "Fork without new_version: take Otzaria's latest release version (pushes a version commit when it differs). Off = build this commit as is, push nothing"
+        type: boolean
+        default: true
       library_tag:
         description: "signing_validation בלבד: תג של SeforimLibrary לשימוש במקום ה-Latest (למשל כשהמהדורה האחרונה עוד בלי רשומת האינדקס). בכל ריצה אחרת חייב להיות ריק"
         type: string
