@@ -502,6 +502,7 @@ class LineScrollController {
     } else if (notification is ScrollUpdateNotification && _navigating == 0) {
       // רק גלילה של המשתמש מוותרת על דיוק ממתין; שינוי גובה אינו גולל.
       _awaitingLoad = null;
+      if ((notification.scrollDelta ?? 0) != 0) _landed = null;
     }
     return false;
   }
