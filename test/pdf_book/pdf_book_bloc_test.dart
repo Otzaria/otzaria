@@ -422,6 +422,31 @@ void main() {
       );
     }
 
+    // #4278 ("הדף ממש קופץ ... כאשר מגדילים את הדף"): pdfrx פותח את הספר
+    // בהתאמה לרוחב (כאן 2.05) לפני Loaded, וה-state נשאר על 1.0 עד תזוזה
+    // ראשונה. "הגדל" הראשון חושב מ-1.0 — הדף הוקטן ל-1.1 וקפץ הצידה.
+    for (final (event, factor) in <(PdfBookEvent, double)>[
+      (const ZoomIn(), 1.1),
+      (const ZoomOut(), 1 / 1.1),
+    ]) {
+      test('$event הראשון אחרי הפתיחה יוצא מהזום שעל המסך', () async {
+        final tab = _tab();
+        final controller = _ReadyPdfViewerController();
+        tab.pdfViewerController = controller;
+        final bloc = _makeBloc(tab);
+        addTearDown(bloc.close);
+        bloc.seed(_loaded(zoom: 1.0));
+
+        await _addAndAwaitState(bloc, event);
+
+        expect(controller.lastZoom, closeTo(2.05 * factor, 1e-9));
+        expect(
+          (bloc.state as PdfBookLoaded).zoom,
+          closeTo(2.05 * factor, 1e-9),
+        );
+      });
+    }
+
     blocTest<PdfBookBloc, PdfBookState>(
       'SetShowZoomBar(true) מציג את פס הזום',
       build: () => _makeBloc(_tab()),
