@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
@@ -241,6 +242,9 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final library = context.select(
+      (LibraryBloc? bloc) => bloc?.state.loadedLibrary,
+    );
     // אותו child מונע מפעימות ההורה לעקוף את buildWhen של עץ הסינון.
     final facetPane = SearchFacetFiltering(tab: widget.tab);
     return MultiBlocListener(
@@ -295,7 +299,8 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                         collapsed: collapsed,
                       ),
                     ),
-                extraTrailingItems: _buildTrailingControls,
+                extraTrailingItems: (collapseMenus) =>
+                    _buildTrailingControls(collapseMenus, library),
                 additionalToolbarWidth:
                     BarButton.toolbarWidth(
                       AppDensity.of(context).isCompact,
@@ -529,13 +534,18 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
 
   void _onPluginActionsChanged() => setState(() {});
 
-  bool get _hasPluginResultsActions => PluginSearchResultsActions.hasActions(
-    PluginSearchDialogRegistry.instance,
-    widget.tab.searchBloc.state,
-  );
+  bool _hasPluginResultsActions(Library? library) =>
+      PluginSearchResultsActions.hasActions(
+        PluginSearchDialogRegistry.instance,
+        widget.tab.searchBloc.state,
+        library: library,
+      );
 
   /// בוררי המיון, האיחוד ומיקום התוצאות החיצוניות שבסוף הסרגל.
-  List<AppTopBarItem> _buildTrailingControls(bool collapseMenus) => [
+  List<AppTopBarItem> _buildTrailingControls(
+    bool collapseMenus,
+    Library? library,
+  ) => [
     AppTopBarItem(
       widget: SearchResultsExportAction(
         tab: widget.tab,
@@ -564,7 +574,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         ),
       ),
     ),
-    if (_hasPluginResultsActions)
+    if (_hasPluginResultsActions(library))
       AppTopBarItem(
         flexible: true,
         widget: PluginSearchResultsActions(

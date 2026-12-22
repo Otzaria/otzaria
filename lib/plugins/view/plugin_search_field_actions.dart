@@ -34,17 +34,13 @@ class PluginSearchFieldExtraActions extends OtzariaSearchFieldExtraActions {
   PluginSearchFieldActionsRegistry get _registry =>
       PluginSearchFieldActionsRegistry.instance;
 
-  Iterable<PluginSearchFieldAction> get _actionsHere => _registry
+  @override
+  int get maxButtonCount => _registry.actionsFor(field).length;
+
+  @override
+  bool get mayShowLabels => _registry
       .actionsFor(field)
-      .map((entry) => entry.$2)
-      .where((action) => action.bookFilter.allows(place));
-
-  @override
-  int get maxButtonCount => _actionsHere.length;
-
-  @override
-  bool get mayShowLabels =>
-      _actionsHere.any((action) => action.isProviderBooksFilter);
+      .any((entry) => entry.$2.isProviderBooksFilter);
 
   @override
   void addListener(VoidCallback listener) => _registry.addListener(listener);

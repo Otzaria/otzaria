@@ -1,6 +1,8 @@
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/search/book_facet.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
+import 'package:otzaria/search/utils/scope_tree.dart';
 
 /// המקום שבו רכיב של תוסף עומד להיות מוצג: ספר, תיקייה פתוחה או היקף חיפוש.
 /// כל אזור בממשק מוסר את המקום שלו עצמו, ולא את הספר הפעיל בחלון.
@@ -178,8 +180,16 @@ class PluginFilterBook implements PluginFilterPlace {
 /// על המסנן: חיפוש בכל הספרייה אינו חיפוש בקטגוריה מסוימת.
 class PluginFilterSearchScope implements PluginFilterPlace {
   final Iterable<String> facets;
+  final Library? library;
 
-  const PluginFilterSearchScope(this.facets);
+  PluginFilterSearchScope(this.facets, {this.library});
+
+  PluginFilterSearchScope withSelection(
+    Iterable<String> facets,
+    Library? library,
+  ) => identical(this.facets, facets) && identical(this.library, library)
+      ? this
+      : PluginFilterSearchScope(facets, library: library);
 
   /// המסננים שהיקף חיפוש יודע לענות עליהם; סוג ומקור של ספר אינם בהיקף.
   static const Set<String> supportedFields = {
@@ -187,17 +197,64 @@ class PluginFilterSearchScope implements PluginFilterPlace {
     PluginBookFilter.categoriesField,
   };
 
+  late final _selected = FacetHelper.categoryFacetsOf(facets).toSet();
+  late final _places = _resolvePlaces();
+
   @override
   bool satisfies(PluginBookFilter filter) {
-    if (filter.types.isNotEmpty || filter.sources.isNotEmpty) return false;
-    final selected = FacetHelper.categoryFacetsOf(facets);
-    // facet של ספר הוא נתיב הקטגוריה ואחריו ה-uid.
-    return selected.isNotEmpty &&
-        selected.every(
-          (facet) =>
-              (filter.uids.isEmpty ||
-                  filter.uids.any((uid) => facet.endsWith('/$uid'))) &&
-              (filter.categories.isEmpty || filter.coversCategory(facet)),
-        );
+    if (filter.types.isNotEmpty ||
+        filter.sources.isNotEmpty ||
+        _selected.isEmpty ||
+        _selected.contains('/')) {
+      return false;
+    }
+    return _selected.every((facet) {
+      final place = _places[facet];
+      return place != null &&
+          (filter.uids.isEmpty || filter.uids.contains(place.uid)) &&
+          (filter.categories.isEmpty || filter.coversCategory(place.category));
+    });
+  }
+
+  Map<String, ({String? uid, String? category})?> _resolvePlaces() {
+    final root = library;
+    if (root == null) return const {};
+    final ancestors = ScopeTree.ancestorsOfSelectedFacets(_selected);
+    final places = <String, ({String? uid, String? category})?>{};
+
+    void record(String facet, {String? uid, String? category}) {
+      final place = (uid: uid, category: category);
+      // פורמט ה-facet משותף לספרים ולתיקיות. בהתנגשות אין דרך להכריע.
+      if (places.containsKey(facet) && places[facet] != place) {
+        places[facet] = null;
+      } else {
+        places[facet] = place;
+      }
+    }
+
+    void visit(Category category) {
+      final path = FacetHelper.categoryFacet(category);
+      if (_selected.contains(path)) record(path, category: path);
+      if (!ancestors.contains(path == '/' ? '' : path)) return;
+      for (final book in category.books) {
+        final bookPath = identical(book.category, category)
+            ? path
+            : FacetHelper.resolveCategoryPath(book);
+        final facet = FacetHelper.buildBookFacet(bookPath, book);
+        if (_selected.contains(facet)) {
+          record(
+            facet,
+            uid: PluginBookIdentity.uidOf(book),
+            category: bookPath,
+          );
+        }
+      }
+      for (final child in category.subCategories) {
+        visit(child);
+      }
+    }
+
+    visit(root);
+    return places;
   }
 }

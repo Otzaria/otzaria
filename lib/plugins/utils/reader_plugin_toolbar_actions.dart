@@ -2,8 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
+import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
@@ -33,7 +35,7 @@ List<ActionButtonData> buildReaderPluginActions(
     compact: AppDensity.of(context).isCompact,
     locationPayload: () async =>
         (await resolveReaderLocation(tab))?.toJson() ?? const {},
-    book: readerFilterBookOf(tab),
+    book: _toolbarBook(context, tab, records),
     hostActionDispatcher: context
         .read<PluginSystemBloc?>()
         ?.declarativeHost
@@ -60,12 +62,27 @@ List<(int, ActionButtonData)> buildReaderPluginOverflowActions(
     compact: AppDensity.of(context).isCompact,
     locationPayload: () async =>
         (await resolveReaderLocation(tab))?.toJson() ?? const {},
-    book: readerFilterBookOf(tab),
+    book: _toolbarBook(context, tab, records),
     hostActionDispatcher: context
         .read<PluginSystemBloc?>()
         ?.declarativeHost
         ?.dispatchAction,
   );
+}
+
+PluginFilterBook? _toolbarBook(
+  BuildContext context,
+  OpenedTab tab,
+  List<(String, PluginToolbarItem)> records,
+) {
+  if (records.any(
+    (record) =>
+        record.$2.bookFilter.uids.isNotEmpty ||
+        record.$2.bookFilter.categories.isNotEmpty,
+  )) {
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
+  }
+  return readerFilterBookOf(tab);
 }
 
 /// הספר שהסרגל של [tab] מציג, או null בלשונית שאינה ספר. כל חלונית בתצוגה

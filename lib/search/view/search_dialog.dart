@@ -232,6 +232,13 @@ class _SearchDialogState extends State<SearchDialog> {
   /// בחירת היקף החיפוש המאוחדת — facets קטגוריאליים (עץ/ספרים) וממדיים
   /// (תקופה/מחבר/ספרי יסוד) יחד. נשלט ע"י [SearchScopeMenuButton].
   Set<String> _scopeSelection = {'/'};
+  PluginFilterSearchScope _pluginScope = PluginFilterSearchScope(const []);
+
+  PluginFilterSearchScope get _pluginSearchScope =>
+      _pluginScope = _pluginScope.withSelection(
+        _scopeSelection,
+        context.read<LibraryBloc?>()?.state.loadedLibrary,
+      );
   List<String>? _historyResultFilter;
   final ValueNotifier<bool> _advancedControlsHasFocus = ValueNotifier(false);
   final MenuController _historyMenuController = MenuController();
@@ -1751,10 +1758,11 @@ class _SearchDialogState extends State<SearchDialog> {
     required SearchModeScopedParameters normalizedNegativeParameters,
   }) {
     final selections = _allPluginSearchSelections();
+    final scope = _pluginSearchScope;
     final targets = _pluginSearchDialogRegistry.getAll().where((record) {
       final item = record.$2;
       return item.openPluginOnSubmit &&
-          item.isVisibleIn(mode, _scopeSelection) &&
+          item.isVisibleIn(mode, scope) &&
           selections[_pluginSelectionKey(record.$1, item.id)] == true;
     }).toList();
     if (targets.isEmpty) return false;
@@ -2038,12 +2046,13 @@ class _SearchDialogState extends State<SearchDialog> {
         pluginSelections: _allPluginSearchSelections(),
       ),
       // דיאלוג שנעול לספר מחפש בו, ולא בהיקף שנבחר לחיפוש בספרייה.
-      pluginPlace: PluginFilterSearchScope([
-        if (_semanticBookFacet case final facet?)
-          facet
-        else if (_hasScopeFilter)
-          ..._scopeSelection,
-      ]),
+      pluginPlace: switch (_semanticBookFacet) {
+        final facet? => PluginFilterSearchScope(
+          [facet],
+          library: context.read<LibraryBloc?>()?.state.loadedLibrary,
+        ),
+        null => _hasScopeFilter ? _pluginSearchScope : null,
+      },
     );
 
     final distanceWidget = FuzzyDistance(
@@ -2291,9 +2300,10 @@ class _SearchDialogState extends State<SearchDialog> {
   Set<String> _disabledSearchOptionIds(SearchState state) {
     if (!_supportsPluginSearchDialogItems) return const {};
     final mode = state.configuration.searchMode;
+    final scope = _pluginSearchScope;
     return {
       for (final record in _pluginSearchDialogRegistry.getAll())
-        if (record.$2.isVisibleIn(mode, _scopeSelection) &&
+        if (record.$2.isVisibleIn(mode, scope) &&
             _pluginSelectionValue(record.$1, record.$2))
           ...record.$2.disabledOptionsFor(mode),
     };
@@ -2325,9 +2335,10 @@ class _SearchDialogState extends State<SearchDialog> {
 
   List<(String, PluginSearchDialogItem)> _visiblePluginItems(SearchMode mode) {
     if (!_supportsPluginSearchDialogItems) return const [];
+    final scope = _pluginSearchScope;
     return _pluginSearchDialogRegistry
         .getAll()
-        .where((record) => record.$2.isVisibleIn(mode, _scopeSelection))
+        .where((record) => record.$2.isVisibleIn(mode, scope))
         .toList();
   }
 
@@ -2429,6 +2440,7 @@ class _SearchDialogState extends State<SearchDialog> {
 
   @override
   Widget build(BuildContext context) {
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
     final screenHeight = MediaQuery.sizeOf(context).height;
     final isCompact = WindowClass.of(context).isCompact;
     // גובה קבוע: פתיחת "אפשרויות נוספות" או מעבר מצב לא מקפיצים את החלון.

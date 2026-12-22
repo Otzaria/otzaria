@@ -517,7 +517,31 @@ Future<void> main() async {
       });
       addTearDown(() => fields.removeAll('test.plugin'));
 
-      await pumpDialog(tester, const ValueKey('first'));
+      final halacha = Category(
+        title: 'הלכה',
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [],
+        parent: null,
+      );
+      halacha.subCategories.add(
+        Category(
+          title: 'טור',
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: [],
+          books: [],
+          parent: halacha,
+        ),
+      );
+      await pumpDialog(
+        tester,
+        const ValueKey('first'),
+        library: Library(categories: [halacha]),
+      );
       await _openMoreOptions(tester);
       Future<void> setScope(Set<String> scope) async {
         tester

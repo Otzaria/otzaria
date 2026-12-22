@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 
 PluginBookFilter _parse(Map<String, dynamic> json) =>
@@ -178,8 +181,38 @@ void main() {
   });
 
   group('היקף חיפוש', () {
+    final library = Library(categories: []);
+    Category shelf(Category parent, String title) {
+      final category = Category(
+        title: title,
+        description: '',
+        shortDescription: '',
+        order: 1,
+        subCategories: [],
+        books: [],
+        parent: parent,
+      );
+      parent.subCategories.add(category);
+      return category;
+    }
+
+    final halachaShelf = shelf(library, 'הלכה');
+    final rambam = shelf(halachaShelf, 'רמב"ם');
+    final tur = shelf(halachaShelf, 'טור');
+    shelf(library, 'תנ"ך');
+    rambam.books.addAll([
+      TextBook(id: 7, title: 'משנה תורה', category: rambam),
+      TextBook(id: 77, title: 'ספר המצוות', category: rambam),
+      TextBook(
+        id: 7,
+        title: 'ספר אישי',
+        category: rambam,
+        source: BookSource.user,
+      ),
+    ]);
+    tur.books.add(TextBook(id: 8, title: 'טור', category: tur));
     bool shown(Map<String, dynamic> json, List<String> facets) =>
-        _parse(json).allows(PluginFilterSearchScope(facets));
+        _parse(json).allows(PluginFilterSearchScope(facets, library: library));
     const halacha = {
       'bookCategories': ['/הלכה'],
     };
@@ -207,7 +240,7 @@ void main() {
       );
     });
 
-    test('ספר מסוים מזוהה לפי סוף ה-facet', () {
+    test('ספר מסוים מזוהה לפי מזהה הספר בקטלוג', () {
       const book = {
         'bookUids': ['id:7'],
       };

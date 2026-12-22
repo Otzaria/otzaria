@@ -3,7 +3,11 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
+import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -89,14 +93,83 @@ void main() {
   });
 
   test('ספר שעבר תיקייה בעדכון: הקטלוג קודם לנתיב שנשמר בכרטיסייה', () async {
+    late TextBook openBook;
+    await load((library) {
+      final oldShelf = _category('ישן', library);
+      openBook = TextBook(id: 9, title: 'טור', category: oldShelf);
+      oldShelf.books.add(openBook);
+    });
     final saved = TextBook(id: 9, title: 'טור', categoryPath: '/ישן');
-    // לפני שהספרייה נטענה משמש הנתיב השמור.
     expect(pluginFilterBookOf(saved).categoryPath, '/ישן');
+    expect(pluginFilterBookOf(openBook).categoryPath, '/ישן');
     await load((library) {
       final halacha = _category('הלכה', library);
       halacha.books.add(TextBook(id: 9, title: 'טור', category: halacha));
     });
     expect(pluginFilterBookOf(saved).categoryPath, '/הלכה');
+    expect(pluginFilterBookOf(openBook).categoryPath, '/הלכה');
+  });
+
+  test('מזהה קטלוג ששויך לספר אחר אינו קובע את קטגוריית הספר הפתוח', () async {
+    await load((library) {
+      final mishnah = _category('משנה', library);
+      mishnah.books.add(TextBook(id: 9, title: 'ברכות', category: mishnah));
+    });
+    final book = TextBook(id: 9, title: 'טור', categoryPath: '/הלכה');
+    expect(pluginFilterBookOf(book).categoryPath, '/הלכה');
+  });
+
+  test('בחירת תיקייה ששמה מזהה ספר אינה בוחרת את הספר', () async {
+    await load((library) {
+      _category('id:9', _category('הלכה', library));
+      final other = _category('משנה', library);
+      other.books.add(TextBook(id: 9, title: 'ברכות', category: other));
+    });
+    final tree = ScopeTree.fromLibrary(repository.lastSuccessfulLibrary!);
+    final category = tree.nodesByFacet['/הלכה/id:9']!;
+    final book = tree.nodesByFacet['/משנה/id:9']!;
+    expect(category, isA<CategoryScopeNode>());
+    expect(book, isA<BookScopeNode>());
+
+    final registry = PluginSearchDialogRegistry.detached();
+    addTearDown(registry.dispose);
+    registry.registerPayload('test', {
+      'id': 'book-only',
+      'type': 'checkbox',
+      'title': 'ברכות בלבד',
+      'bookUids': ['id:9'],
+    });
+    registry.registerPayload('test', {
+      'id': 'category-only',
+      'type': 'checkbox',
+      'title': 'תיקייה בלבד',
+      'bookCategories': ['/משנה/id:9'],
+    });
+    final [(_, bookItem), (_, categoryItem)] = registry.getAll();
+    PluginFilterSearchScope scope(String facet) => PluginFilterSearchScope(
+      [facet],
+      library: repository.lastSuccessfulLibrary,
+    );
+    expect(bookItem.isVisibleIn(SearchMode.exact, scope(book.facet)), isTrue);
+    expect(
+      bookItem.isVisibleIn(SearchMode.exact, scope(category.facet)),
+      isFalse,
+    );
+    expect(
+      categoryItem.isVisibleIn(SearchMode.exact, scope(book.facet)),
+      isFalse,
+    );
+
+    await load((library) {
+      final shelf = _category('משנה', library);
+      _category('id:9', shelf);
+      shelf.books.add(TextBook(id: 9, title: 'ברכות', category: shelf));
+    });
+    expect(bookItem.isVisibleIn(SearchMode.exact, scope(book.facet)), isFalse);
+    expect(
+      categoryItem.isVisibleIn(SearchMode.exact, scope(book.facet)),
+      isFalse,
+    );
   });
 
   test(

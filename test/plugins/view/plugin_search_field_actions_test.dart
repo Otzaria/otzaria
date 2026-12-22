@@ -50,9 +50,12 @@ void main() {
       PluginSearchField? field,
       String text = '',
       PluginFilterPlace? place,
+      TextEditingController? controller,
     }) async {
-      final controller = TextEditingController(text: text);
-      addTearDown(controller.dispose);
+      if (controller == null) {
+        controller = TextEditingController(text: text);
+        addTearDown(controller.dispose);
+      }
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -112,11 +115,56 @@ void main() {
           shown ? findsOneWidget : findsNothing,
           reason: '${field.name} ${place?.categoryPath}',
         );
-        expect(
-          PluginSearchFieldExtraActions(field, place: place).maxButtonCount,
-          shown ? 1 : 0,
-        );
       }
+    });
+
+    testWidgets('תקציב השדה כולל כפתור של סשן גם אחרי מעבר קטגוריה', (
+      tester,
+    ) async {
+      const field = PluginSearchField.library;
+      final registry = PluginSearchFieldActionsRegistry.instance;
+      registry.registerPayload('voice', {
+        'id': 'dictate',
+        'title': 'חיפוש בדיבור',
+        'fields': [field.name],
+        'bookCategories': ['/הלכה'],
+      });
+      registry.registerPayload('voice', {
+        'id': 'always',
+        'title': 'חיפוש כללי',
+        'fields': [field.name],
+      });
+      final controller = await pumpField(
+        tester,
+        field: field,
+        place: PluginFilterBook(categoryPath: () => '/הלכה'),
+      );
+      await tester.tap(find.byKey(_buttonKey));
+      await tester.pump();
+
+      final newPlace = PluginFilterBook(categoryPath: () => '/מקרא');
+      await pumpField(
+        tester,
+        field: field,
+        place: newPlace,
+        controller: controller,
+      );
+      expect(find.byKey(_buttonKey), findsOneWidget);
+      expect(find.byTooltip('חיפוש כללי'), findsOneWidget);
+      expect(
+        PluginSearchFieldExtraActions(field, place: newPlace).maxButtonCount,
+        2,
+      );
+
+      final sessions = PluginSearchFieldSessionService.instance;
+      final binding = tester.state(
+        find.byType(PluginSearchFieldActions),
+      ) as PluginSearchFieldBinding;
+      final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
+      sessions.endSession('voice', session.id);
+      await tester.pump();
+      expect(find.byKey(_buttonKey), findsNothing);
+      expect(find.byTooltip('חיפוש כללי'), findsOneWidget);
     });
 
     testWidgets(

@@ -2059,6 +2059,27 @@ void main() {
       });
     }
 
+    test('מפתחות מסנן ריקים עדיין דורשים גרסה שמכירה אותם בחיפוש', () {
+      for (final value in [const <String>[], null]) {
+        final filter = {'bookUids': value};
+        for (final category in ['searchDialogItems', 'searchFieldActions']) {
+          expect(run(category, filter).errors, isEmpty);
+          expect(
+            run(category, filter, minAppVersion: '0.9.98.3').errors,
+            contains(contains('bookCategories נתמך החל מגרסה 0.9.99')),
+            reason: '$category on 0.9.98.3 with $filter',
+          );
+          expect(run(category, {}, minAppVersion: '0.9.98.3').errors, isEmpty);
+        }
+        for (final category in ['toolbarItems', 'contextMenuItems']) {
+          expect(
+            run(category, filter, minAppVersion: '0.9.98.3').errors,
+            isEmpty,
+          );
+        }
+      }
+    });
+
     test('מזהה של ספר אישי — אזהרה, כי הוא שייך למחשב אחד', () {
       final report = run('toolbarItems', {
         'bookUids': ['id:5', 'uid:5'],

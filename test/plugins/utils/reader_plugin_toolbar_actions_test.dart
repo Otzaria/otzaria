@@ -1,8 +1,14 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_event.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -49,6 +55,9 @@ class _SettingsBloc implements SettingsBloc {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
+    implements LibraryBloc {}
+
 /// לשונית מדומה: לשונית אמיתית קוראת הגדרות בבנאי, והבדיקה צריכה רק את הספר.
 class _TextTab implements TextBookTab {
   @override
@@ -82,6 +91,90 @@ class _PdfTab implements PdfBookTab {
 /// `type`/`source` של זהות הספר, אחרת תוסף שמסנן לפי מה שהוא רואה באירוע
 /// הלחיצה (`currentType`, `currentSource`) היה מקבל סרגל אחר.
 void main() {
+  testWidgets('סרגל פתוח מעדכן מסנן כשלחלון מגיע קטלוג חדש', (tester) async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    final repository = DataRepository.instance..invalidateLibraryCache();
+    addTearDown(repository.invalidateLibraryCache);
+    final libraryBloc = _MockLibraryBloc();
+    final libraryStates = StreamController<LibraryState>();
+    addTearDown(libraryStates.close);
+    whenListen(
+      libraryBloc,
+      libraryStates.stream,
+      initialState: LibraryState.initial(),
+    );
+
+    final registry = PluginToolbarRegistry.instance;
+    const plugin = 'test.catalog.toolbar';
+    addTearDown(() => registry.removeAll(plugin));
+    for (final (id, filter) in [
+      ('all', <String, dynamic>{}),
+      (
+        'specific',
+        {
+          'bookUids': ['id:9'],
+          'bookCategories': ['/הלכה'],
+        },
+      ),
+    ]) {
+      registry.registerPayload(plugin, {
+        'id': id,
+        'title': id,
+        'icon': 'book_24_regular',
+        'contexts': ['reader-text'],
+        ...filter,
+      });
+    }
+
+    final tab = _BookTab(TextBook(title: 'טור'));
+    late int count;
+    await tester.pumpWidget(
+      BlocProvider<LibraryBloc>.value(
+        value: libraryBloc,
+        child: BlocProvider<SettingsBloc>.value(
+          value: _SettingsBloc(),
+          child: Builder(
+            builder: (context) {
+              count = buildReaderPluginActions(
+                context,
+                tab: tab,
+                pluginContext: 'reader-text',
+              ).length;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(count, 1);
+
+    Future<void> publish(String title) async {
+      final category = Category(
+        title: title,
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [],
+        parent: null,
+      );
+      category.books.add(TextBook(id: 9, title: 'טור', category: category));
+      final library = Library(categories: [category]);
+      category.parent = library;
+      repository.library = Future.value(library);
+      await repository.library;
+      final place = readerFilterBookOf(tab)!;
+      expect((place.uid, place.categoryPath), ('id:9', '/$title'));
+      libraryStates.add(LibraryState(library: library));
+      await tester.pumpAndSettle();
+    }
+
+    await publish('הלכה');
+    expect(count, 2);
+    await publish('אחר');
+    expect(count, 1);
+  });
+
   for (final placement in ['primary', 'overflow']) {
     testWidgets('לחיצה ב-$placement שולחת את מזהה הקטלוג — 6263', (
       tester,

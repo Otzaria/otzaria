@@ -1,5 +1,6 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 
@@ -1485,6 +1486,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
     final List<Object> items;
     if (identical(_searchResults, _simpleResults)) {
       items = _simpleResults.groupedItems;

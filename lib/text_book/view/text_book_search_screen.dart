@@ -2,6 +2,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
 
+import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
@@ -1011,6 +1012,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
     final hiddenMarks = context.select((TextBookBloc bloc) {
       final state = bloc.state;
       final profile = state is TextBookLoaded ? state.bodyDisplayProfile : null;

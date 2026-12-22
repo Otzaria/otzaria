@@ -380,7 +380,7 @@ class PluginExtendedValidator {
   /// מסנני הספר ([PluginBookFilter]) בפקדים, בפריטי תפריט ההקשר ובחיפוש.
   static const String _bookFiltersMinVersion = '0.9.99';
 
-  /// פריט שמסנן בפועל: `null` או `[]` אינם משנים דבר גם במארח ישן.
+  /// פריט שמסנן בפועל, באזורים שבהם מארח ישן מתעלם ממפתח לא מוכר.
   static bool _declaresBookFilter(Map<String, dynamic> item) => PluginBookFilter
       .fields
       .map((field) => item[field])
@@ -393,9 +393,16 @@ class PluginExtendedValidator {
     String category,
     List<Map<String, dynamic>> items,
     List<String> errors,
-    List<String> warnings,
-  ) {
-    if (!items.any(_declaresBookFilter)) return;
+    List<String> warnings, {
+    bool keysRequireVersion = false,
+  }) {
+    if (!items.any(
+      (item) => keysRequireVersion
+          ? PluginBookFilter.fields.any(item.containsKey)
+          : _declaresBookFilter(item),
+    )) {
+      return;
+    }
     _requireMinVersion(
       manifest,
       _bookFiltersMinVersion,
@@ -747,6 +754,7 @@ class PluginExtendedValidator {
       startup.searchFieldActions,
       errors,
       warnings,
+      keysRequireVersion: true,
     );
     // כפתור סינון אינו שולח אירוע ואינו פותח דף, ולכן ההרשאה לא משנה לו.
     final hasSessionAction = startup.searchFieldActions.any(
@@ -1236,6 +1244,7 @@ class PluginExtendedValidator {
         startup.searchDialogItems,
         errors,
         warnings,
+        keysRequireVersion: true,
       );
       final itemIds = <String>{};
       for (final item in startup.searchDialogItems) {

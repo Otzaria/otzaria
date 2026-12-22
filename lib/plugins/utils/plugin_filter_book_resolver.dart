@@ -9,16 +9,17 @@ import 'package:otzaria/search/utils/facet_helper.dart';
 /// [book] כמקום הצגה לפריטי תוספים. ספר שנפתח מקישור או בכותרת בלבד אינו
 /// מחזיק מזהה או קטגוריה, ולכן הם נקראים מהקטלוג הטעון כשהם חסרים.
 PluginFilterBook pluginFilterBookOf(Book book) {
-  late final catalogBook = _catalogBookOf(book);
+  late final library = DataRepository.instance.lastSuccessfulLibrary;
+  late final catalogBook = _catalogBookOf(book, library);
   return PluginFilterBook(
     type: PluginBookIdentity.typeOf(book),
     source: PluginBookIdentity.sourceOf(book),
     uid: () => PluginBookIdentity.uidOf(
       _hasStableId(book) ? book : catalogBook ?? book,
     ),
-    // הקטלוג קודם לנתיב שנשמר בכרטיסייה: עדכון ספרייה יכול להעביר ספר.
+    // קטגוריה שנשמרה בספר פתוח יכולה להשתנות ברענון הספרייה.
     categoryPath: () => FacetHelper.resolveCategoryPath(
-      book.category != null ? book : catalogBook ?? book,
+      _belongsToLibrary(book.category, library) ? book : catalogBook ?? book,
     ),
   );
 }
@@ -32,7 +33,10 @@ PluginFilterBook pluginFilterBookOfPayload(Map<String, dynamic> payload) {
     uid: () => uid,
     categoryPath: () {
       if (payload['categoryPath'] case final String path) return path;
-      final book = uid == null ? null : _loadedCatalog()?.byUid[uid];
+      final book = uid == null
+          ? null
+          : _catalogOf(DataRepository.instance.lastSuccessfulLibrary)
+                ?.byUid[uid];
       return book == null ? null : FacetHelper.resolveCategoryPath(book);
     },
   );
@@ -41,13 +45,24 @@ PluginFilterBook pluginFilterBookOfPayload(Map<String, dynamic> payload) {
 bool _hasStableId(Book book) =>
     book.id != null || (book.externalLibraryId ?? '').isNotEmpty;
 
-Book? _catalogBookOf(Book book) {
-  final catalog = _loadedCatalog();
+bool _belongsToLibrary(Category? category, Library? library) {
+  if (library == null) return false;
+  while (category != null && !identical(category.parent, category)) {
+    category = category.parent;
+  }
+  return identical(category, library);
+}
+
+Book? _catalogBookOf(Book book, Library? library) {
+  final catalog = _catalogOf(library);
   if (catalog == null) return null;
-  final exact = catalog.byUid[PluginBookIdentity.uidOf(book)];
+  final candidates = catalog.byIdentity[_identityOf(book)];
+  final uid = PluginBookIdentity.uidOf(book);
+  final exact = candidates
+      ?.where((candidate) => PluginBookIdentity.uidOf(candidate) == uid)
+      .firstOrNull;
   if (exact != null || _hasStableId(book)) return exact;
   // בכותרת בלבד: רק התאמה יחידה, כדי לא לייחס לספר זהות של ספר אחר.
-  final candidates = catalog.byIdentity[_identityOf(book)];
   return candidates?.length == 1 ? candidates!.single : null;
 }
 
@@ -65,10 +80,8 @@ class _Catalog {
 
   _Catalog(Library library) {
     for (final book in library.getIndexableBooks()) {
-      if (byUid.putIfAbsent(PluginBookIdentity.uidOf(book), () => book) ==
-          book) {
-        byIdentity.putIfAbsent(_identityOf(book), () => []).add(book);
-      }
+      byUid.putIfAbsent(PluginBookIdentity.uidOf(book), () => book);
+      byIdentity.putIfAbsent(_identityOf(book), () => []).add(book);
     }
   }
 }
@@ -76,7 +89,5 @@ class _Catalog {
 // נבנה פעם אחת לכל טעינה של הספרייה, ורק כשפריט מסנן לפי ספר או קטגוריה.
 final Expando<_Catalog> _catalogs = Expando();
 
-_Catalog? _loadedCatalog() {
-  final library = DataRepository.instance.lastSuccessfulLibrary;
-  return library == null ? null : _catalogs[library] ??= _Catalog(library);
-}
+_Catalog? _catalogOf(Library? library) =>
+    library == null ? null : _catalogs[library] ??= _Catalog(library);

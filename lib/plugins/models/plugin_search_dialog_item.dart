@@ -80,10 +80,9 @@ class PluginSearchDialogItem {
 
   bool get isSwitch => type == PluginSearchDialogItemType.switchToggle;
 
-  /// האם להציג במצב [mode] כשהיקף החיפוש הוא [scopeFacets].
-  bool isVisibleIn(SearchMode mode, Iterable<String> scopeFacets) =>
-      visibleInModes.contains(mode) &&
-      bookFilter.allows(PluginFilterSearchScope(scopeFacets));
+  /// האם להציג במצב [mode] ובהיקף החיפוש [scope].
+  bool isVisibleIn(SearchMode mode, PluginFilterSearchScope scope) =>
+      visibleInModes.contains(mode) && bookFilter.allows(scope);
 
   Set<String> disabledOptionsFor(SearchMode mode) =>
       disabledSearchOptionIds[mode] ?? const {};
