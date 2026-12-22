@@ -1211,6 +1211,15 @@ class _LinksListViewState extends State<LinksListView> {
       }
     }
 
+    final instanceKey = buildSelectedLinkInstanceKey(link);
+    String? selectionForThisLink() {
+      final selectedLink = _savedSelectedLink;
+      return selectedLink != null &&
+              buildSelectedLinkInstanceKey(selectedLink) == instanceKey
+          ? _savedSelectedText
+          : null;
+    }
+
     // יירוט Ctrl+C ממוקם *מעל* ה-SelectionArea — שם מנגנון ה-override של
     // CopySelectionTextIntent מאתר אותו (מתחתיו הוא נשאר בלתי-נראה).
     return SelectionCopyShortcuts(
@@ -1248,7 +1257,7 @@ class _LinksListViewState extends State<LinksListView> {
           },
           child: DragPreservingSelectionArea(
             key: ValueKey(
-              'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
+              'selected_link_${instanceKey}_$_selectionRevision',
             ),
             focusNode: focusNode,
             contextMenuBuilder: (context, selectableRegionState) {
@@ -1264,12 +1273,9 @@ class _LinksListViewState extends State<LinksListView> {
                     TargetLineLinksService.instance.prefetchOnHover(link),
                 onSecondaryTapDown: (_) =>
                     TargetLineLinksService.instance.prefetch(link),
-                // לחיצה ימנית על הטקסט המסומן בפועל לא תשחרר את הבחירה (התנהגות ברירת
-                // המחדל של SelectableRegion ב-Windows); לחיצה על חלק לא-מסומן מבטלת
-                // כרגיל. הבחירה מנוהלת ע"י SelectionArea פר-קישור, לכן מחשבים את קטע
-                // הבחירה ישירות מול הפסקה שעליה לחצו.
+                // לכל קישור אזור בחירה משלו. שימור תלוי בבחירה של אותו מופע.
                 shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
-                  final selected = _savedSelectedText;
+                  final selected = selectionForThisLink();
                   if (selected == null || selected.isEmpty) return false;
                   final root = context.findRenderObject();
                   if (root == null) return true; // סלחני
@@ -1280,37 +1286,39 @@ class _LinksListViewState extends State<LinksListView> {
                       ) ??
                       true; // לא הוכרע — סלחני
                 },
-                menuBuilder: (menuCtx, _) =>
-                    ContextMenuUtils.buildCommentaryContextMenu(
-                      context: menuCtx,
-                      link: link,
-                      onReportLinkTarget: widget.reportActionForLink?.call(
-                        menuCtx,
-                        link,
-                      ),
-                      openBookCallback: widget.openBookCallback,
-                      fontSize: widget.fontSize,
-                      displayProfile: widget.displayProfile,
-                      copyDisplayProfile: widget.copyDisplayProfile,
-                      savedSelectedText: _savedSelectedText,
-                      onNavigateToLink: _navigateToLink,
-                      onCopySelected: () => ContextMenuUtils.copyFormattedText(
-                        context: menuCtx,
-                        savedSelectedText: _savedSelectedText,
-                        fontSize: widget.fontSize,
-                        link: _savedSelectedLink,
-                        copyProfile: widget.copyDisplayProfile,
-                      ),
-                      onCopySelectedWithoutNikud: () =>
-                          ContextMenuUtils.copyFormattedText(
-                            context: menuCtx,
-                            savedSelectedText: _savedSelectedText,
-                            fontSize: widget.fontSize,
-                            link: _savedSelectedLink,
-                            copyProfile: widget.copyDisplayProfile,
-                            removeNikud: true,
-                          ),
+                menuBuilder: (menuCtx, _) {
+                  final selected = selectionForThisLink();
+                  return ContextMenuUtils.buildCommentaryContextMenu(
+                    context: menuCtx,
+                    link: link,
+                    onReportLinkTarget: widget.reportActionForLink?.call(
+                      menuCtx,
+                      link,
                     ),
+                    openBookCallback: widget.openBookCallback,
+                    fontSize: widget.fontSize,
+                    displayProfile: widget.displayProfile,
+                    copyDisplayProfile: widget.copyDisplayProfile,
+                    savedSelectedText: selected,
+                    onNavigateToLink: _navigateToLink,
+                    onCopySelected: () => ContextMenuUtils.copyFormattedText(
+                      context: menuCtx,
+                      savedSelectedText: selected,
+                      fontSize: widget.fontSize,
+                      link: link,
+                      copyProfile: widget.copyDisplayProfile,
+                    ),
+                    onCopySelectedWithoutNikud: () =>
+                        ContextMenuUtils.copyFormattedText(
+                          context: menuCtx,
+                          savedSelectedText: selected,
+                          fontSize: widget.fontSize,
+                          link: link,
+                          copyProfile: widget.copyDisplayProfile,
+                          removeNikud: true,
+                        ),
+                  );
+                },
                 child: MiddleClickOpen(
                   onMiddleClick: () =>
                       ContextMenuUtils.openLinkTargetInBackground(

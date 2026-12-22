@@ -4048,7 +4048,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                     ? null
                     : selectedTextAtSecondaryTap;
                 _savedSelectedIndex = hit?.lineIndex ?? primaryLineIndex;
-                if (occurrenceStart != null) {
+                if (!_menuForClearedSelection && occurrenceStart != null) {
                   _selectionStartColumn =
                       occurrenceStart +
                       _selectionBlockPrefixLength(primaryLineIndex, state);

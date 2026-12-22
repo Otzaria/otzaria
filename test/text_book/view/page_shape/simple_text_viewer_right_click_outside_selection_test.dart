@@ -25,7 +25,7 @@ import '../../../test_helpers/stub_text_book_bloc.dart';
 
 /// issue #7928 בצורת הדף (כמו הטור): לחיצה ימנית מחוץ לבחירה מבטלת אותה, ולכן
 /// התפריט שנפתח באותה לחיצה לא יציע חיפוש על הטקסט שכבר אינו מסומן.
-const lines = ['שורה ראשונה בספר', 'שורה שנייה בספר'];
+const lines = ['שורה ראשונה ועוד ראשונה בספר', 'שורה שנייה בספר'];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -80,11 +80,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      Offset wordCenter(String word) {
+      Offset wordCenter(String word, {bool last = false}) {
         final paragraph = tester.allRenderObjects
             .whereType<RenderParagraph>()
             .firstWhere((p) => p.text.toPlainText().contains(word));
-        final start = paragraph.text.toPlainText().indexOf(word);
+        final text = paragraph.text.toPlainText();
+        final start = last ? text.lastIndexOf(word) : text.indexOf(word);
         final box = paragraph
             .getBoxesForSelection(
               TextSelection(
@@ -97,15 +98,17 @@ void main() {
       }
 
       final first = wordCenter('ראשונה');
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer(location: first);
-      await mouse.down(first);
-      await mouse.up();
-      await tester.pump(const Duration(milliseconds: 50));
-      await mouse.down(first);
-      await mouse.up();
-      await tester.pumpAndSettle();
-      await mouse.removePointer();
+      Future<void> selectFirstWord() async {
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: first);
+        await mouse.down(first);
+        await mouse.up();
+        await tester.pump(const Duration(milliseconds: 50));
+        await mouse.down(first);
+        await mouse.up();
+        await tester.pumpAndSettle();
+        await mouse.removePointer();
+      }
 
       Future<void> rightClick(Offset at) async {
         final right = await tester.createGesture(
@@ -127,21 +130,28 @@ void main() {
             (w.message ?? '').endsWith('בכל הספרים'),
       );
 
-      // על הבחירה: התפריט פועל עליה (b3cf323a0).
+      Future<void> closeMenu() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> expectMenuWithoutSelection(Offset position) async {
+        await rightClick(position);
+        expect(find.byTooltip('חיפוש בכל הספרים'), findsOneWidget);
+        expect(selectedSearch, findsNothing);
+      }
+
+      await selectFirstWord();
       await rightClick(first);
       expect(selectedSearch, findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
+      await closeMenu();
 
-      // מחוץ לבחירה: הבחירה מתבטלת, והתפריט בנוי כמו בלי בחירה.
-      await rightClick(wordCenter('שנייה'));
-      expect(find.byTooltip('חיפוש בכל הספרים'), findsOneWidget);
-      expect(
-        selectedSearch,
-        findsNothing,
-        reason: 'הבחירה בוטלה, ואין להציע חיפוש על טקסט שאינו מסומן',
-      );
+      await expectMenuWithoutSelection(wordCenter('ראשונה', last: true));
+      await closeMenu();
+
+      await selectFirstWord();
+      await expectMenuWithoutSelection(wordCenter('שנייה'));
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
