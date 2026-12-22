@@ -1154,20 +1154,28 @@ void main() {
       return copied?.plainText;
     }
 
-    Future<String> wholeParagraph(TextDisplayPatch copy) async {
-      final state = _state(line, link, copy);
+    Future<({String plainText, String htmlText})> wholeParagraph(
+      TextDisplayPatch copy, {
+      String source = line,
+      List<Link>? anchorLinks,
+    }) async {
+      final links = anchorLinks ?? [link];
+      final state = _state(source, links.first, copy).copyWith(
+        links: links,
+        linksByLine: {1: links},
+      );
       final profile = state.displayProfile(
         target: TextTarget.body,
         channel: TextChannel.copy,
       );
-      final copied = await buildParagraphCopyText(
+      return buildParagraphCopyText(
         processedText: applyTextDisplayProfile(
           withLinkAnchorMarkersForCopy(
-            text: line,
+            text: source,
             index: 0,
             state: state,
             copyProfile: profile,
-            styleIndexByCommentator: styles,
+            styleIndexByCommentator: anchorStyleIndexByCommentator(links),
           ),
           profile,
         ),
@@ -1175,7 +1183,6 @@ void main() {
         copyWithHeaders: 'none',
         copyHeaderFormat: '',
       );
-      return copied.plainText;
     }
 
     test('Ctrl+C: אות הציון מופרדת ברווח מהמילה שאחריה', () async {
@@ -1187,7 +1194,7 @@ void main() {
 
     test('העתק את כל הפסקה: הציון מועתק כמו ב-Ctrl+C', () async {
       expect(
-        await wholeParagraph(const TextDisplayPatch()),
+        (await wholeParagraph(const TextDisplayPatch())).plainText,
         '(ג) $marker לכתחלה צריך לקרות ק"ש',
       );
     });
@@ -1195,8 +1202,35 @@ void main() {
     test('המתג "ציוני המפרשים" כבוי — שתי הדרכים משמיטות את הציון', () async {
       const hide = TextDisplayPatch(anchorMarkers: MarkVisibility.hide);
       expect(await ctrlC(hide), line);
-      expect(await wholeParagraph(hide), line);
+      expect((await wholeParagraph(hide)).plainText, line);
     });
+
+    for (final (source, offset, labels, plain, html) in [
+      ('<b>אָב</b> xyz', 2, ['ח', 'ט'], 'אָ (ח) (ט) ב xyz', '<b>אָ'),
+      ('<b>אָב</b><br>xyz', 3, ['ח'], 'אָב (ח) xyz', '<br>xyz'),
+      ('<b>אָב</b>  xyz', 5, ['ח'], 'אָב  (ח) xyz', '<b>אָב</b>  '),
+    ]) {
+      test('העתק את כל הפסקה שומר על רווחי המקור והעיצוב: $source', () async {
+        final copied = await wholeParagraph(
+          const TextDisplayPatch(),
+          source: source,
+          anchorLinks: [
+            for (final label in labels)
+              Link(
+                heRef: 'מפרש בדיקה רלה, $label',
+                index1: 1,
+                path2: link.path2,
+                index2: 1,
+                connectionType: 'commentary',
+                anchorStart: offset,
+                anchorLabel: label,
+              ),
+          ],
+        );
+        expect(copied.plainText, plain);
+        expect(copied.htmlText, contains(html));
+      });
+    }
   });
 }
 

@@ -10,6 +10,10 @@ final _anchorMarkerSpan = RegExp(
   r'(<span class="link-anchor [^>]*>)([^<]*)(</span>)',
 );
 final _space = RegExp(r'\s');
+final _spaceAfterAnchor = RegExp(
+  r'(?:<[^>]+>)*(?:\s|<br(?:\s[^>]*)?/?>)',
+  caseSensitive: false,
+);
 
 /// Paragraph [index] ([text]) with the commentators' anchor markers, as the
 /// reader shows them, when both the body and [copyProfile] show them — so
@@ -40,7 +44,14 @@ String withLinkAnchorMarkersForCopy({
     baseTitle: state.book.title,
   ).replaceAllMapped(
     _anchorMarkerSpan,
-    (m) => '${m[1]}${m[2]!.replaceAll(_space, ' ')}${m[3]}',
+    (m) {
+      var marker = m[2]!.replaceAll(_space, ' ');
+      if (marker.endsWith(' ') &&
+          _spaceAfterAnchor.matchAsPrefix(m.input, m.end) != null) {
+        marker = marker.trimRight();
+      }
+      return '${m[1]}$marker${m[3]}';
+    },
   );
 }
 
