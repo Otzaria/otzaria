@@ -39,13 +39,7 @@ String? bookCategoriesSource(Book book) {
 /// מפתחות הקטגוריות של [heCategories], מהכללית לספציפית, בלי הכלליות מדי.
 /// כל מפתח הוא הנתיב המלא מהשורש, כי אותו שם חוזר בענפים שונים.
 List<String> parseBookCategories(String? heCategories) {
-  if (heCategories == null || heCategories.isEmpty) {
-    return [];
-  }
-  final allCategories = _categoryParts(heCategories);
-  // שורש הספרייה אינו קטגוריה; בלעדיו המפתח זהה בכל מקורות השרשרת.
-  if (allCategories.firstOrNull == 'אוצריא') allCategories.removeAt(0);
-
+  final allCategories = _bookCategoryParts(heCategories);
   // לספר בקטגוריה כללית שאין תחתיה יעד ספציפי, העלה עדיין יעד שמירה.
   final splitLeaf = allCategories.reversed
       .takeWhile(_isTooGeneral)
@@ -63,6 +57,16 @@ List<String> parseBookCategories(String? heCategories) {
   ];
 }
 
+/// תיקיית התצוגה לפי כללי ההשוואה שלפיהם נשמרו העדפות המיקום וסוג התצוגה.
+String? viewModeCategoryPath(String? heCategories) {
+  final parts = _bookCategoryParts(heCategories);
+  if (parts.isEmpty) return null;
+
+  final end =
+      parts.lastIndexWhere((part) => !tooGeneralCategories.contains(part)) + 1;
+  return end == 0 ? parts.join(', ') : parts.take(end).join(', ');
+}
+
 /// שם התצוגה של מפתח קטגוריה: הקטגוריה עצמה, בלי הנתיב שמעליה.
 String categoryDisplayName(String category) => category.split(',').last.trim();
 
@@ -74,6 +78,14 @@ bool _isLegacySplitCategory(String category) =>
 
 List<String> _categoryParts(String path) =>
     path.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
+
+List<String> _bookCategoryParts(String? path) {
+  if (path == null || path.isEmpty) return [];
+  final parts = _categoryParts(path);
+  // שורש הספרייה אינו קטגוריה; בלעדיו המפתח זהה בכל מקורות השרשרת.
+  if (parts.firstOrNull == 'אוצריא') parts.removeAt(0);
+  return parts;
+}
 
 /// הקידומות של הגדרות הקטגוריה בצורת הדף ובמפרשים הקבועים.
 const pageShapeCategorySettingsPrefix = 'page_shape_category_';
