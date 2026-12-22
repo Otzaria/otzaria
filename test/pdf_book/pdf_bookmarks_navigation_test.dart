@@ -16,6 +16,7 @@ import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -79,17 +80,24 @@ void main() {
     }
   }
 
-  Future<({PdfBookTab tab, BookmarkBloc bookmarks, PdfBook book})> open(
+  Future<
+    ({PdfBookTab tab, BookmarkBloc bookmarks, PdfBook book, TabsBloc tabs})
+  >
+  open(
     WidgetTester tester, {
     List<Bookmark> Function(PdfBook book)? bookmarks,
+    PdfBook Function(String path)? createBook,
     String searchText = '',
+    bool bookView = false,
     WorkspaceBloc? workspaces,
   }) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final file = File('${directory.path}/book.pdf');
-    final book = PdfBook(title: 'ספר בדיקה', path: file.path);
+    final book =
+        createBook?.call(file.path) ??
+        PdfBook(title: 'ספר בדיקה', path: file.path);
     final other = PdfBook(
       title: 'ספר אחר',
       path: '${directory.path}/other.pdf',
@@ -113,7 +121,7 @@ void main() {
     );
     final tabsBloc = TabsBloc(repository: _TabsRepository());
     tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
-    final settings = _SettingsBloc();
+    final settings = _SettingsBloc(bookView: bookView);
     final tour = TourCubit();
     final navigation = _NavigationBloc();
     final bookmarkBloc = BookmarkBloc(
@@ -160,7 +168,7 @@ void main() {
       if (document != null) await tester.runAsync(document.dispose);
     });
     await settle(tester, 30);
-    return (tab: tab, bookmarks: bookmarkBloc, book: book);
+    return (tab: tab, bookmarks: bookmarkBloc, book: book, tabs: tabsBloc);
   }
 
   List<Bookmark> twoBookmarks(PdfBook book) => [
@@ -216,6 +224,101 @@ void main() {
     expect(header(tester).leadingTab, isNull);
     expect(header(tester).controller.length, 3);
     expect(selectedLabel(tester), 'ניווט');
+  });
+
+  testWidgets('מזהה טקסט משותף לא מערבב סימניות של מהדורות PDF', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      createBook: (path) => PdfBook(id: 42, title: 'ספר בדיקה', path: path),
+      bookmarks: (book) => [
+        ...twoBookmarks(PdfBook(title: book.title, path: book.path)),
+        Bookmark(
+          ref: 'ספר בדיקה עמוד 2',
+          book: PdfBook(id: 42, title: book.title, path: '${book.path}.other'),
+          index: 2,
+          label: 'מהדורה אחרת',
+        ),
+        Bookmark(
+          ref: 'ספר בדיקה שורה 2',
+          book: TextBook(id: 42, title: book.title),
+          index: 2,
+          label: 'מהדורת טקסט',
+        ),
+      ],
+    );
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    expect(find.text('פרק חדש'), findsOneWidget);
+    expect(find.text('מהדורה אחרת'), findsNothing);
+    expect(find.text('מהדורת טקסט'), findsNothing);
+
+    expect(fixture.bookmarks.clearBookmarksForBook(fixture.book), isTrue);
+    await settle(tester);
+    expect(bookmarksIcon(), findsNothing);
+    expect(
+      fixture.bookmarks.state.bookmarks.map((item) => item.label),
+      unorderedEquals(['מהדורה אחרת', 'מהדורת טקסט', 'זר']),
+    );
+  });
+
+  testWidgets('סימנייה בספר אישי שהועבר מנווטת בכרטיסייה הנוכחית', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      createBook: (path) => PdfBook(
+        id: 42,
+        title: 'ספר בדיקה',
+        path: path,
+        source: BookSource.user,
+      ),
+      bookmarks: (book) => twoBookmarks(
+        PdfBook(
+          id: book.id,
+          title: book.title,
+          path: '${book.path}.old',
+          source: book.source,
+        ),
+      ),
+    );
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    for (final (label, page) in [('פרק חדש', 3), ('פתיחה', 1)]) {
+      await tester.tap(find.text(label));
+      await settle(tester, 20);
+      expect(fixture.tabs.state.tabs, [same(fixture.tab)]);
+      expect(fixture.tab.pdfViewerController.pageNumber, page);
+      expect(fixture.tab.pageNumber, page);
+    }
+  });
+
+  testWidgets('סימנייה בתצוגת ספר עוברת לכפולה בגבולות המסמך', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      bookView: true,
+      bookmarks: (book) => [
+        Bookmark(ref: 'לפני השער', book: book, index: 0),
+        Bookmark(ref: 'אחרי סוף הספר', book: book, index: 4),
+      ],
+    );
+    final viewer = fixture.tab.pdfViewerController;
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+
+    await tester.tap(find.text('אחרי סוף הספר'));
+    await settle(tester, 20);
+    expect(viewer.visibleRect.overlaps(viewer.layout.pageLayouts[2]), isTrue);
+    expect(viewer.visibleRect.overlaps(viewer.layout.pageLayouts[0]), isFalse);
+
+    await tester.tap(find.text('לפני השער'));
+    await settle(tester, 20);
+    expect(viewer.pageNumber, 1);
+    expect(fixture.tab.pageNumber, viewer.pageNumber);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('סימנייה חדשה מציגה את הלשונית, ומחיקת האחרונה חוזרת לניווט', (
@@ -362,7 +465,8 @@ class _TabsRepository implements TabsRepository {
 
 class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
     implements SettingsBloc {
-  _SettingsBloc() : super(SettingsState.initial()) {
+  _SettingsBloc({required bool bookView})
+    : super(SettingsState.initial().copyWith(pdfBookViewByDefault: bookView)) {
     on<SettingsEvent>((event, _) {});
   }
 

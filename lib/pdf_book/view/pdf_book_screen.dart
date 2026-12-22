@@ -5229,6 +5229,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     index: 0,
                     child: BookmarkView(
                       bookFilter: widget.tab.book,
+                      onOpenPosition: (page) => unawaited(_jumpToPage(page)),
                       onOpened: () {
                         if (!_leftPaneUsesPushLayout) {
                           _setLeftPaneVisibility(false);
