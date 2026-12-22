@@ -1795,6 +1795,132 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
 
+    for (final layout in const [
+      (name: 'בתפריט תצוגת המפרשים', size: Size(1600, 900)),
+      (name: 'ב-overflow', size: Size(250, 900)),
+    ]) {
+      testWidgets(
+        '"פתח כרטיסיית מפרשים" מוסתר ${layout.name} בספר בלי מפרשים (#7847)',
+        (tester) async {
+          final book = TextBook(title: 'ספר בדיקה');
+          // הרשימה עוד נטענת: הפריט מוצג כמו היום (בלי הבהוב בספר עם מפרשים).
+          final bloc = _TestTextBookBloc(_loadedState(book));
+          final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+          final tabsBloc = _TestTabsBloc(
+            TabsState(tabs: [tab], currentTabIndex: 0),
+          );
+          final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+
+          addTearDown(() async {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await bloc.close();
+            await tabsBloc.close();
+            await settingsBloc.close();
+            tab.dispose();
+          });
+
+          await _setSurfaceSize(tester, layout.size);
+          await _pumpTextBookScreen(
+            tester,
+            tab: tab,
+            textBookBloc: bloc,
+            tabsBloc: tabsBloc,
+            settingsBloc: settingsBloc,
+            focusRepository: focusRepository,
+            shamorZachorDataProvider: shamorZachorDataProvider,
+            shamorZachorProgressProvider: shamorZachorProgressProvider,
+            bookmarkBloc: bookmarkBloc,
+            personalNotesBloc: personalNotesBloc,
+            tourCubit: tourCubit,
+            isInCombinedView: false,
+          );
+
+          Future<Finder> openViewModeMenu() async {
+            if (layout.size.width > 1000) {
+              await tester.tap(find.byTooltip('בחר תצוגה'));
+              await tester.pumpAndSettle();
+            } else {
+              await tester.tap(
+                find.byIcon(FluentIcons.more_vertical_24_regular),
+              );
+              await tester.pumpAndSettle();
+              // תת-התפריט של מצבי התצוגה נקרא לפי המצב הנוכחי.
+              await tester.tap(find.text('מפרשים מתחת').last);
+              await tester.pumpAndSettle();
+            }
+            expect(find.text('תצוגת טורים'), findsOneWidget);
+            return find.text('פתח כרטיסיית מפרשים');
+          }
+
+          Future<void> closeMenus() async {
+            for (var i = 0; i < 3; i++) {
+              await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+              await tester.pumpAndSettle();
+            }
+          }
+
+          expect(await openViewModeMenu(), findsOneWidget);
+          await closeMenus();
+
+          // הטעינה הסתיימה ואין אף מפרש: הפריט אינו מוצג.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsNothing);
+          await closeMenus();
+
+          // כשל טעינה אינו מוכיח שאין מפרשים; השארת הפעולה מאפשרת ניסיון חוזר.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(commentatorsLoaded: true),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsOneWidget);
+          await closeMenus();
+
+          // ניסיון חוזר שהצליח ואישר רשימה ריקה מסתיר את הפעולה.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsNothing);
+          await closeMenus();
+
+          // ספר עם מפרשים: הפריט מוצג כמו היום.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+              availableCommentators: const ['רש"י'],
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsOneWidget);
+          await closeMenus();
+
+          // מפרש ההערות הווירטואלי שומר על אפשרות פתיחת הטאב.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+              availableCommentators: const ['הערות'],
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsOneWidget);
+          await closeMenus();
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+
     testWidgets(
       'אייקון "מפרשים בצד" בסרגל תואם לתפריט ומראה חלונית משמאל ב-RTL (#1868)',
       (tester) async {

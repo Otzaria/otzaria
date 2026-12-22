@@ -149,6 +149,13 @@ const String _viewModeFixed = 'fixed';
 // פעולה (לא מצב תצוגה): פתיחת כרטיסיית מפרשים נפרדת
 const String _actionOpenCommentatorsTab = 'open_commentators_tab';
 
+/// כרטיסיית מפרשים מוצעת אלא אם הטעינה הסתיימה ולספר אין אף מפרש (#7847).
+/// בזמן הטעינה הפריט נשאר, כדי שלא יהבהב בספר שיש בו מפרשים.
+bool _offersCommentatorsTab(TextBookLoaded state) =>
+    !state.commentatorsLoaded ||
+    !state.commentatorsLoadSucceeded ||
+    state.availableCommentators.isNotEmpty;
+
 /// האם רענון הספרייה [libState] שינה את תוכן ספר אישי [book] או את כותרותיו.
 bool _userBookChangedByLibraryReload(TextBook book, LibraryState libState) {
   if (!book.isUserBook) return false;
@@ -1623,13 +1630,17 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               onPressed: () =>
                   _onViewModeSelected(context, state, _viewModeFixed),
             ),
-          ActionButtonData(
-            widget: const SizedBox.shrink(),
-            icon: FluentIcons.open_24_regular,
-            tooltip: 'פתח כרטיסיית מפרשים',
-            onPressed: () =>
-                _onViewModeSelected(context, state, _actionOpenCommentatorsTab),
-          ),
+          if (_offersCommentatorsTab(state))
+            ActionButtonData(
+              widget: const SizedBox.shrink(),
+              icon: FluentIcons.open_24_regular,
+              tooltip: 'פתח כרטיסיית מפרשים',
+              onPressed: () => _onViewModeSelected(
+                context,
+                state,
+                _actionOpenCommentatorsTab,
+              ),
+            ),
         ],
       ),
 
@@ -2138,11 +2149,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 ? OtzariaIcons.book_open_tzurat_hadaf_24_filled
                 : OtzariaIcons.book_open_tzurat_hadaf_24_regular,
           ),
-        const AppMenuEntry(
-          value: _actionOpenCommentatorsTab,
-          label: 'פתח כרטיסיית מפרשים',
-          icon: FluentIcons.open_24_regular,
-        ),
+        if (_offersCommentatorsTab(state))
+          const AppMenuEntry(
+            value: _actionOpenCommentatorsTab,
+            label: 'פתח כרטיסיית מפרשים',
+            icon: FluentIcons.open_24_regular,
+          ),
       ],
     );
   }

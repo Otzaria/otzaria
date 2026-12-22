@@ -891,6 +891,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     Set<String> existingUnresolvedCommentators = const {};
     List<CommentatorGroup> existingCommentatorGroups = const [];
     var existingCommentatorsLoaded = false;
+    var existingCommentatorsLoadSucceeded = false;
 
     if (state is TextBookLoaded && event.preserveState) {
       final currentState = state as TextBookLoaded;
@@ -919,6 +920,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       existingUnresolvedCommentators = currentState.unresolvedCommentators;
       existingCommentatorGroups = currentState.commentatorGroups;
       existingCommentatorsLoaded = currentState.commentatorsLoaded;
+      existingCommentatorsLoadSucceeded =
+          currentState.commentatorsLoadSucceeded;
       pinpointHighlightIndex = currentState.pinpointHighlightIndex;
       pinpointHighlightText = currentState.pinpointHighlightText;
     } else if (state is TextBookInitial) {
@@ -1313,6 +1316,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         availableCommentators: existingAvailableCommentators,
         unresolvedCommentators: existingUnresolvedCommentators,
         commentatorsLoaded: existingCommentatorsLoaded,
+        commentatorsLoadSucceeded: existingCommentatorsLoadSucceeded,
         tableOfContents: tableOfContents,
         fontSize: _pendingFontSizes[TextTarget.body] ?? event.fontSize,
         commentatorsFontSize:
@@ -3886,6 +3890,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         ),
         unresolvedCommentators: event.unresolvedCommentators,
         commentatorsLoaded: true,
+        commentatorsLoadSucceeded: event.loadSucceeded,
         activeCommentators: _withoutHiddenCommentators(
           restoredSelection ?? currentState.activeCommentators,
         ),
@@ -4034,6 +4039,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             current.commentatorGroups,
             rareCommentators: current.rareCommentators,
             unresolvedCommentators: current.unresolvedCommentators,
+            loadSucceeded: false,
           ),
         );
       }
