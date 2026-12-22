@@ -104,6 +104,11 @@ enum _LibraryListItemStyle { root, grouped, search }
 /// (כמו ב-TOC) — מתחתיו נשמר העץ המקונן עם אנימציות ההרחבה.
 const int _kLibraryTreeFlattenThreshold = 500;
 
+/// הזחה לכל רמה של תיקייה מקוננת ושל ספר בתוכה בתצוגת הרשימה: 18, ובמצומצם
+/// 12.
+const double _kTreeIndent = 18;
+const double _kCompactTreeIndent = AppTokens.spaceSMD;
+
 /// מכסת הספרים המוצגים לקטגוריה; מעבר לה מופיעה שורת "הצג עוד".
 const int _kCategoryBooksCap = 500;
 
@@ -1210,8 +1215,12 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     if (state.searchResults == null) return null;
     final author = state.authorFilter;
     if (author != null) {
+      final density = AppDensity.of(context);
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+        padding: EdgeInsets.symmetric(
+          horizontal: density.spacing(AppTokens.spaceSM),
+          vertical: density.spacing(AppTokens.spaceXS),
+        ),
         child: Center(
           child: Chip(
             label: Text(
@@ -1279,7 +1288,10 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     selectedItems: selectedItems,
     labelBuilder: labelBuilder,
     wrapAlignment: WrapAlignment.center,
-    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+    padding: EdgeInsets.symmetric(
+      horizontal: AppDensity.of(context).spacing(AppTokens.spaceSM),
+      vertical: AppDensity.of(context).spacing(AppTokens.spaceXS),
+    ),
     onSelectionChanged: onSelectionChanged,
     chipBuilder: (context, item, isSelected) {
       final theme = Theme.of(context);
@@ -1320,10 +1332,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       ),
     );
 
+    final density = AppDensity.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.spaceSM,
-        vertical: AppTokens.spaceXS,
+      padding: EdgeInsets.symmetric(
+        horizontal: density.spacing(AppTokens.spaceSM),
+        vertical: density.spacing(AppTokens.spaceXS),
       ),
       child: Center(
         child: Wrap(
@@ -2098,10 +2111,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
             ? KeyedSubtree(key: _tourBookCardKey, child: item)
             : item;
       },
-      // בחלון קטן (AppDensity.isSmallWindow) כרטיסי התיקייה נמוכים מכרטיסי
-      // הספר (q12 Q8, ss4), רק כשאין ספר מוביל לפני התיקיות.
+      // בחלון קטן (AppDensity.isSmallWindow) ובמצומצם כרטיסי התיקייה נמוכים
+      // מכרטיסי הספר (q12 Q8, ss4), רק כשאין ספר מוביל לפני התיקיות.
       leadingCategoryCount:
-          AppDensity.isSmallWindow(MediaQuery.sizeOf(context)) &&
+          (AppDensity.isSmallWindow(MediaQuery.sizeOf(context)) ||
+                  AppDensity.of(context).isCompact) &&
               shelf.leadingBooks.isEmpty
           ? shelf.subCategories.length
           : 0,
@@ -2721,14 +2735,18 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
   /// שורת "הצג עוד" לקטגוריה שחצתה את מכסת הספרים המוצגים.
   Widget _buildShowMoreRow(List<Book> books, int level) {
+    final density = AppDensity.of(context);
     return InkWell(
       onTap: () => _showAllBooksDialog(books),
       child: Padding(
-        padding: EdgeInsets.only(
-          right: 16.0 + level * 18,
-          left: 16,
-          top: 10,
-          bottom: 10,
+        // ברגיל 16 בצדדים ו-10 מעל ומתחת; במצומצם 8 ו-4.
+        padding: EdgeInsetsDirectional.only(
+          start:
+              (density.isCompact ? density.panelPadding : AppTokens.spaceMD) +
+              level * (density.isCompact ? _kCompactTreeIndent : _kTreeIndent),
+          end: density.isCompact ? density.panelPadding : AppTokens.spaceMD,
+          top: density.isCompact ? density.treeRowVerticalPadding : 10,
+          bottom: density.isCompact ? density.treeRowVerticalPadding : 10,
         ),
         child: Text(
           context.settingsText(
@@ -2752,9 +2770,11 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     final cs = theme.colorScheme;
     const double iconBoxSize = 26.0;
     const double iconSize = 14.0;
-    const double horizontalPadding = 12.0;
-    const double verticalPadding = 8.0;
-    final indent = level * 18.0;
+    final density = AppDensity.of(context);
+    final horizontalPadding = density.spacing(AppTokens.spaceSMD);
+    final verticalPadding = density.treeRowVerticalPadding;
+    final indent =
+        level * (density.isCompact ? _kCompactTreeIndent : _kTreeIndent);
     final titleStyle = theme.textTheme.titleMedium?.merge(
       AppTextStyles.settingTitle.copyWith(
         fontWeight: level == 0 ? FontWeight.w700 : FontWeight.w600,
@@ -2895,9 +2915,14 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     final cs = theme.colorScheme;
     final isGrouped = itemStyle == _LibraryListItemStyle.grouped;
     final isSearch = itemStyle == _LibraryListItemStyle.search;
-    final horizontalPadding = isSearch ? 8.0 : 12.0;
-    const double verticalPadding = 8.0;
-    final indent = isGrouped ? level * 18.0 : level * 24.0;
+    final density = AppDensity.of(context);
+    final horizontalPadding = density.spacing(
+      isSearch ? AppTokens.spaceSM : AppTokens.spaceSMD,
+    );
+    final verticalPadding = density.treeRowVerticalPadding;
+    final indent = isGrouped
+        ? level * (density.isCompact ? _kCompactTreeIndent : _kTreeIndent)
+        : level * (density.isCompact ? AppTokens.spaceMD : AppTokens.spaceLG);
     final titleStyle = _libraryListTitleStyle(
       theme.textTheme,
       cs,
@@ -3935,9 +3960,13 @@ class _LibraryBrowserListState extends State<_LibraryBrowserList> {
 
   @override
   Widget build(BuildContext context) {
-    final padding = widget.forPanel
-        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
-        : const EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+    final density = AppDensity.of(context);
+    final padding = EdgeInsets.symmetric(
+      horizontal: density.spacing(
+        widget.forPanel ? AppTokens.spaceSMD : AppTokens.spaceMD,
+      ),
+      vertical: density.spacing(AppTokens.spaceSM),
+    );
 
     // ListView בונה בקפיצה של פס הגלילה כל שורה שבדרך (אלפי תוצאות) ומפרק את
     // כולן. גם רשימת children עוברת כאן, כדי שחציית סף השיטוח לא תאפס את הגלילה.

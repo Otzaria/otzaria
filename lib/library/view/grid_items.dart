@@ -245,6 +245,24 @@ Color _iconBadgeColor(BuildContext context, bool cardSelected) => cardSelected
     ? AppSurfaces.card(context)
     : Theme.of(context).colorScheme.secondaryContainer;
 
+// ── מידות הכרטיס לפי הצפיפות; ברגיל הערכים הקודמים בדיוק ──────────────────
+
+/// ריפוד כרטיס ספר ותיקייה במצומצם (ברגיל 14/10).
+const EdgeInsets _kCompactCardPadding = EdgeInsets.symmetric(
+  horizontal: AppTokens.spaceSM,
+  vertical: AppTokens.spaceXS,
+);
+
+/// תג האייקון בכרטיס: 32, ובמצומצם 24.
+double _cardIconBoxSize(bool isCompact) => isCompact ? AppTokens.iconLG : 32;
+
+/// האייקון שבתג: 16, ובמצומצם 14.
+double _cardIconSize(bool isCompact) =>
+    isCompact ? AppTokens.iconXS : AppTokens.iconSM;
+
+/// בין הטקסט לטור האייקונים במצומצם (ברגיל 18).
+const double _kCompactCardIconGap = AppTokens.spaceSM;
+
 class CategoryGridItem extends StatelessWidget {
   final Category category;
   final VoidCallback onCategoryClickCallback;
@@ -276,9 +294,11 @@ class CategoryGridItem extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final personalSource = category.personalSource;
+    final isCompact = AppDensity.of(context).isCompact;
+    final iconBoxSize = _cardIconBoxSize(isCompact);
     final folderIcon = Container(
-      width: 32,
-      height: 32,
+      width: iconBoxSize,
+      height: iconBoxSize,
       decoration: BoxDecoration(
         color: _iconBadgeColor(context, isSelected),
         borderRadius: AppTokens.borderRadiusAll,
@@ -286,7 +306,7 @@ class CategoryGridItem extends StatelessWidget {
       child: Icon(
         FluentIcons.folder_24_regular,
         color: cs.onSecondaryContainer,
-        size: AppTokens.iconSM,
+        size: _cardIconSize(isCompact),
       ),
     );
     return AppCard(
@@ -299,7 +319,9 @@ class CategoryGridItem extends StatelessWidget {
       selected: isSelected,
       child: Padding(
         // הריפוד האנכי נכנס לחישוב ב-narrowCategoryCardHeight.
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: isCompact
+            ? _kCompactCardPadding
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           // שומר על סדר אייקונים משמאל וטקסט מימין בתוך ממשק RTL.
           children: [
@@ -326,7 +348,10 @@ class CategoryGridItem extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 18),
+            if (isCompact)
+              const SizedBox(width: _kCompactCardIconGap)
+            else
+              const SizedBox(width: 18),
             if (infoText != null)
               ExcludeFocusTraversal(
                 child: _libraryInfoButton(
@@ -343,7 +368,7 @@ class CategoryGridItem extends StatelessWidget {
                     tooltip: personalSource.isAttached
                         ? 'ממסד ספרים אישי'
                         : 'תיקייה אישית',
-                    size: 32,
+                    size: iconBoxSize,
                     child: folderIcon,
                   ),
             ExcludeFocusTraversal(
@@ -472,6 +497,7 @@ class BookGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     int? linkPointer;
+    final isCompact = AppDensity.of(context).isCompact;
     final card = AppCard(
       onTap: onBookClickCallback,
       focusNode: focusNode,
@@ -482,7 +508,9 @@ class BookGridItem extends StatelessWidget {
       selected: isSelected,
       child: SizedBox.expand(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: isCompact
+              ? _kCompactCardPadding
+              : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
               Expanded(
@@ -496,9 +524,12 @@ class BookGridItem extends StatelessWidget {
                       : (event) => linkPointer = event.pointer,
                 ),
               ),
-              const SizedBox(width: 18),
+              if (isCompact)
+                const SizedBox(width: _kCompactCardIconGap)
+              else
+                const SizedBox(width: 18),
               SizedBox(
-                width: 32,
+                width: isCompact ? _kLibraryInfoButtonExtent : 32,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   mainAxisSize: MainAxisSize.max,
@@ -564,8 +595,9 @@ class _BookGridMediaColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    const double iconBoxSize = 32.0;
-    const double iconSize = 16.0;
+    final isCompact = AppDensity.of(context).isCompact;
+    final iconBoxSize = _cardIconBoxSize(isCompact);
+    final iconSize = _cardIconSize(isCompact);
 
     final iconContainer = Container(
       width: iconBoxSize,
@@ -710,7 +742,6 @@ class _BookGridTextColumn extends StatelessWidget {
               cache: _libraryOverflowCache,
             );
 
-        final authorMaxLines = titleOverflow ? 1 : 2;
         final hasAuthor = (book.author ?? '').isNotEmpty;
         // בתוצאות חיפוש מוצג נתיב הקטגוריות — הוא שמסביר למשתמש למה הספר
         // הותאם, ובספרים אישיים שם הספר יושב עליו ולא על הקובץ.
@@ -719,9 +750,13 @@ class _BookGridTextColumn extends StatelessWidget {
             : book.topics.trim();
         final hasTopics =
             showTopics && (pathLinks.isNotEmpty || pathText.isNotEmpty);
+        // במצומצם הכרטיס בגובה כותרת ושתי שורות ([compactBookCardHeight]):
+        // כשיש נתיב, המחבר והנתיב בשורה אחת כל אחד.
+        final compactWithTopics = hasTopics && AppDensity.of(context).isCompact;
+        final authorMaxLines = titleOverflow || compactWithTopics ? 1 : 2;
         final topicsMaxLines = !hasTopics
             ? 0
-            : constraints.maxHeight < 110
+            : compactWithTopics || constraints.maxHeight < 110
             ? 1
             : constraints.maxHeight < 140 || hasAuthor || titleOverflow
             ? 2
@@ -739,6 +774,7 @@ class _BookGridTextColumn extends StatelessWidget {
               style: titleStyle,
             ),
             if (hasAuthor) ...[
+              // כמו [_kBookCardTitleGap], שנכנס לחישוב [compactBookCardHeight].
               const SizedBox(height: 3),
               if (authorLinks.isNotEmpty)
                 _BookGridLinksFocus(
@@ -1100,6 +1136,10 @@ Future<void> _showDeleteFolderDialog(
 /// ריווח אחיד בין כרטיסי הרשת — משותף לתצוגת הספרייה ולתוצאות החיפוש.
 const double kLibraryGridSpacing = 14;
 
+/// הריווח בין כרטיסי הרשת לפי הצפיפות: [kLibraryGridSpacing], ובמצומצם 8.
+double libraryGridSpacing(BuildContext context) =>
+    AppDensity.of(context).isCompact ? AppTokens.spaceSM : kLibraryGridSpacing;
+
 /// גובה מינימלי לכרטיס ספר בתצוגה צרה — מספיק לכותרת (עד 2 שורות), למחבר
 /// ולטור האייקונים בלי גלישה.
 const double kNarrowGridCardMinHeight = 112;
@@ -1114,20 +1154,56 @@ const double _kCategoryCardPaddingV = 10;
 /// גובה כרטיס תיקייה בתצוגה צרה: שם התיקייה בשתי שורות ([LibraryItemTitle])
 /// והריפוד, ולא פחות מ־[kNarrowCategoryCardHeight] כפול מידת הטקסט. גובה
 /// השורה נמדד בגופן בפועל, כי גופן הממשק הוא גופן המערכת (DD-01).
+///
+/// במצומצם הרצפה [_kCompactNarrowCategoryCardHeight] והריפוד של
+/// [_kCompactCardPadding].
 double narrowCategoryCardHeight(BuildContext context) {
   final textScaler = MediaQuery.textScalerOf(context);
+  final isCompact = AppDensity.of(context).isCompact;
+  final twoLines =
+      2 * _lineHeight(context, LibraryItemTitle.styleOf(context, true));
+  return max(
+    textScaler.scale(
+      isCompact ? _kCompactNarrowCategoryCardHeight : kNarrowCategoryCardHeight,
+    ),
+    (twoLines +
+            2 *
+                (isCompact
+                    ? _kCompactCardPadding.vertical / 2
+                    : _kCategoryCardPaddingV))
+        .ceilToDouble(),
+  );
+}
+
+/// רצפת הגובה של כרטיס תיקייה בתצוגה צרה במצומצם (ברגיל 64).
+const double _kCompactNarrowCategoryCardHeight = 48;
+
+/// גובה שורה אחת של [style] בגופן ובמידת הטקסט בפועל.
+double _lineHeight(BuildContext context, TextStyle? style) {
   final painter = TextPainter(
-    text: TextSpan(text: 'א', style: LibraryItemTitle.styleOf(context, true)),
+    text: TextSpan(text: 'א', style: style),
     textDirection: TextDirection.rtl,
-    textScaler: textScaler,
+    textScaler: MediaQuery.textScalerOf(context),
     maxLines: 1,
   )..layout();
-  final twoLines = 2 * painter.height;
+  final height = painter.height;
   painter.dispose();
-  return max(
-    textScaler.scale(kNarrowCategoryCardHeight),
-    (twoLines + 2 * _kCategoryCardPaddingV).ceilToDouble(),
-  );
+  return height;
+}
+
+/// הרווח בין הכותרת לשורת המחבר בכרטיס ספר ([_BookGridTextColumn]).
+const double _kBookCardTitleGap = 3;
+
+/// גובה כרטיס ספר במצומצם, בכל רוחב: כותרת בשתי שורות, מחבר ונתיב בשורה
+/// אחת כל אחד, או טור האייקונים (תג ושני כפתורים) אם הוא גבוה יותר, ועוד
+/// הריפוד. נמדד בגופן בפועל, כמו [narrowCategoryCardHeight].
+double compactBookCardHeight(BuildContext context) {
+  final text =
+      2 * _lineHeight(context, LibraryItemTitle.styleOf(context, true)) +
+      _kBookCardTitleGap +
+      2 * _lineHeight(context, Theme.of(context).textTheme.bodySmall);
+  const icons = AppTokens.iconLG + 2 * _kLibraryInfoButtonExtent;
+  return (max(text, icons) + _kCompactCardPadding.vertical).ceilToDouble();
 }
 
 /// הריפוד האנכי של משבצת מדף מצומצמת ([CategoryGridItem.compact]).
@@ -1168,21 +1244,9 @@ double _compactCategoryCardHeight(
     }
   }
 
-  double lineHeight(TextStyle? style) {
-    final painter = TextPainter(
-      text: TextSpan(text: 'א', style: style),
-      textDirection: TextDirection.rtl,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-    final height = painter.height;
-    painter.dispose();
-    return height;
-  }
-
   final lines =
-      titleLines * lineHeight(titleStyle) +
-      lineHeight(_compactPathStyle(context));
+      titleLines * _lineHeight(context, titleStyle) +
+      _lineHeight(context, _compactPathStyle(context));
   return (max(lines, _kLibraryInfoButtonExtent) +
           2 * _kCompactCategoryCardPaddingV)
       .ceilToDouble();
@@ -1190,6 +1254,17 @@ double _compactCategoryCardHeight(
 
 /// השוליים של רשת הספרייה — משמשים גם בחישוב רוחב התא בפועל.
 const double _kGridPadding = 30;
+
+/// השוליים של הרשת במצומצם: בצדדים ולמטה 16, ולמעלה 8.
+const double _kCompactGridPadding = AppTokens.spaceMD;
+const double _kCompactGridTopPadding = AppTokens.spaceSM;
+
+/// רוחב היעד של עמודה ברשת, והמספר המרבי של עמודות: 250 ו-5, ובמצומצם 200
+/// ו-6.
+const double _kGridColumnWidth = 250;
+const double _kCompactGridColumnWidth = 200;
+const int _kGridMaxColumns = 5;
+const int _kCompactGridMaxColumns = 6;
 
 /// ספי הרוחב של יחס הגובה-רוחב של כרטיסי הרשת.
 const double _kGridWideMinWidth = 1400;
@@ -1493,16 +1568,29 @@ class MyGridView extends StatelessWidget {
         final textAdjustment = textScale <= 1.0
             ? 1.0
             : (1.0 / (1.0 + ((textScale - 1.0) * 0.65)));
-        final crossAxisCount = max(1, min(width ~/ 250, 5));
+        final isCompact = AppDensity.of(context).isCompact;
+        final crossAxisCount = isCompact
+            ? max(
+                1,
+                min(width ~/ _kCompactGridColumnWidth, _kCompactGridMaxColumns),
+              )
+            : max(1, min(width ~/ _kGridColumnWidth, _kGridMaxColumns));
+        final spacing = libraryGridSpacing(context);
+        final sidePadding = isCompact ? _kCompactGridPadding : _kGridPadding;
+        final topPadding = isCompact
+            ? _kCompactGridTopPadding
+            : _kGridTopPadding;
 
         // בתצוגה צרה (<800) הכרטיסים גבוהים במיוחד: מקטינים את גובהם בחצי,
         // עם רצפת גובה שמותירה מקום לשם הספר, למחבר ולטור האייקונים.
-        final gridWidth = width - 2 * _kGridPadding;
+        // במצומצם הגובה לפי התוכן בכל רוחב ([compactBookCardHeight]).
+        final gridWidth = width - 2 * sidePadding;
         final cellWidth =
-            (gridWidth - kLibraryGridSpacing * (crossAxisCount - 1)) /
-            crossAxisCount;
+            (gridWidth - spacing * (crossAxisCount - 1)) / crossAxisCount;
         final double childAspectRatio;
-        if (width < _kGridNarrowBelow) {
+        if (isCompact) {
+          childAspectRatio = cellWidth / compactBookCardHeight(context);
+        } else if (width < _kGridNarrowBelow) {
           final halfHeight = cellWidth / (2 * baseRatio * textAdjustment);
           final minHeight = kNarrowGridCardMinHeight * textScale;
           childAspectRatio = cellWidth / max(minHeight, halfHeight);
@@ -1521,10 +1609,11 @@ class MyGridView extends StatelessWidget {
             ? max(minItemHeight, cellWidth / childAspectRatio)
             : cellWidth / childAspectRatio;
 
-        // בתצוגה צרה כרטיסי התיקייה נמוכים מכרטיסי הספר (ss4).
+        // בתצוגה צרה, ובמצומצם בכל רוחב, כרטיסי התיקייה נמוכים מכרטיסי
+        // הספר (ss4).
         final categoryCount =
             (compactLeadingHeight != null ||
-                width < _kGridNarrowBelow && minItemHeight <= 0)
+                (width < _kGridNarrowBelow || isCompact) && minItemHeight <= 0)
             ? min(leadingCategoryCount, itemCount)
             : 0;
         final SliverGridDelegate gridDelegate = categoryCount > 0
@@ -1538,7 +1627,7 @@ class MyGridView extends StatelessWidget {
                       )
                     : narrowCategoryCardHeight(context),
                 restExtent: childHeight,
-                spacing: kLibraryGridSpacing,
+                spacing: spacing,
               )
             : SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: crossAxisCount,
@@ -1546,13 +1635,13 @@ class MyGridView extends StatelessWidget {
                 mainAxisExtent: minItemHeight > 0
                     ? max(minItemHeight, cellWidth / childAspectRatio)
                     : null,
-                crossAxisSpacing: kLibraryGridSpacing,
-                mainAxisSpacing: kLibraryGridSpacing,
+                crossAxisSpacing: spacing,
+                mainAxisSpacing: spacing,
               );
         double rowOffsetOf(int index) =>
             gridDelegate is LibraryBandedGridDelegate
             ? gridDelegate.scrollOffsetOf(index)
-            : (index ~/ crossAxisCount) * (childHeight + kLibraryGridSpacing);
+            : (index ~/ crossAxisCount) * (childHeight + spacing);
 
         return LibraryGridKeyNavigator(
           crossAxisCount: crossAxisCount,
@@ -1567,7 +1656,7 @@ class MyGridView extends StatelessWidget {
                       ? null
                       : Scrollable.maybeOf(focusContext);
                   if (index == null || scrollableState == null) return false;
-                  final rowOffset = _kGridTopPadding + rowOffsetOf(index);
+                  final rowOffset = topPadding + rowOffsetOf(index);
                   // כרטיס ממוקד שנשמר מחוץ ל-sliver חסר bounds עד לפריסת השורה.
                   scrollableState.position.jumpTo(
                     rowOffset.clamp(
@@ -1582,11 +1671,11 @@ class MyGridView extends StatelessWidget {
             policy: ReadingOrderTraversalPolicy(),
             child: GridView.builder(
               controller: controller,
-              padding: const EdgeInsets.fromLTRB(
-                _kGridPadding,
-                _kGridTopPadding,
-                _kGridPadding,
-                _kGridPadding,
+              padding: EdgeInsets.fromLTRB(
+                sidePadding,
+                topPadding,
+                sidePadding,
+                sidePadding,
               ),
               gridDelegate: gridDelegate,
               itemCount: itemCount,
