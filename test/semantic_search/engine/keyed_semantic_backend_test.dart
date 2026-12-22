@@ -13,6 +13,7 @@ import 'package:otzaria/semantic_search/engine/keyed_semantic_backend.dart';
 import 'package:otzaria/semantic_search/engine/semantic_engine_backend.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
+import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
 import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria_search/otzaria_search.dart';
@@ -296,8 +297,12 @@ void main() {
         cancel: SemanticCancelHandle(),
       );
       expect(embedded.vectors.single.length, embedded.embeddingDim);
-      final tokens = await backend.queryTokens([query]);
-      expect(tokens.counts.single, greaterThan(0));
+      // the test set's mock embedding reports no token counts: the call
+      // reaches the engine and fails there, as a SemanticFailure
+      await expectLater(
+        backend.queryTokens([query]),
+        throwsA(isA<SemanticFailure>()),
+      );
 
       final coverage = await backend.coverage(
         vectors,

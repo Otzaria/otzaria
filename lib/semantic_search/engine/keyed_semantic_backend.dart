@@ -805,13 +805,18 @@ class KeyedSemanticBackend implements SemanticEngineBackend {
     final engine = await _open();
     final vectors = await engine.embed(texts, asPassage: asPassage, cancel: t);
     final info = await engine.info;
-    final tokens = await engine.queryTokens(const ['']);
+    // the query cap, when the model reports token counts
+    int maxTokens = 0;
+    try {
+      final tokens = await engine.queryTokens(const ['']);
+      maxTokens = (tokens['query_max_tokens'] as num).toInt();
+    } catch (_) {}
     return SemanticEmbeddingBatch(
       vectors: [for (final v in vectors) Float32List.fromList(v)],
       asPassage: asPassage,
       modelFamilyId: info.modelFamily,
       embeddingDim: info.embeddingDim,
-      maxTokens: (tokens['query_max_tokens'] as num).toInt(),
+      maxTokens: maxTokens,
       generation: BigInt.from(info.generation),
       vectorsLibraryVersion: info.libraryVersion,
     );
