@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
@@ -119,6 +120,38 @@ void main() {
     expect(copy!.plainText, 'אמר, רבי');
     expect(copy.htmlText, '<b>אמר</b>, רבי');
     expect(settings.copyWithHeaders, 'book_name');
+  });
+
+  test('preserves HTML when the reader hid commentary markers', () async {
+    const line = '<small>אמר רבי</small>';
+    final link = Link(
+      heRef: 'מפרש א',
+      index1: 1,
+      path2: 'מפרש',
+      index2: 1,
+      connectionType: 'commentary',
+      anchorStart: 'אמר '.length,
+      anchorLabel: 'א',
+    );
+    final state = _loaded(lines: const [line]).copyWith(
+      links: [link],
+      linksByLine: {
+        1: [link],
+      },
+      displayOverrides: TextDisplayLayer({
+        TextDisplaySlot.root: const TextDisplayPatch(
+          anchorMarkers: MarkVisibility.hide,
+        ),
+      }),
+    );
+    expect(state.bodyDisplayProfile.showAnchorMarkers, isFalse);
+    final copy = await _snapshot(state: state, text: 'אמר רבי').prepare(
+      const ReaderSelectionCopyOptions(
+        profile: TextDisplayPatch(anchorMarkers: MarkVisibility.show),
+      ),
+    );
+    expect(copy!.htmlText, line);
+    expect(copy.plainText, 'אמר רבי');
   });
 
   for (final count in [40, 41]) {

@@ -12,6 +12,8 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
+import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart'
+    show withCopiedAnchorMarkerSpaces;
 import 'package:otzaria/utils/file/page_map_builder.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -30,24 +32,33 @@ String _selectionSourceLine(
   required BookNotes bookNotes,
   TextBook? sourceBook,
   List<Link>? links,
+  Set<String>? shownCommentators,
+  bool anchorRangesOnly = false,
   required bool hideNoteMarkers,
   required bool keepNoteMarkers,
 }) {
-  var line = rawLine;
-  if (divineNames != null && !divineNames.isEmpty) {
-    line = resolveDivineNameMarkers(
-      injectDivineNameMarkers(line, divineNames, index),
-      substituteOtherNames: true,
-    );
-  }
-  final anchored = links?.where((link) => link.anchorStart != null).toList();
+  var line = divineNames == null
+      ? rawLine
+      : injectDivineNameMarkers(rawLine, divineNames, index);
+  final rangesOnly = anchorRangesOnly || hideNoteMarkers;
+  // שורת המקור חייבת לכלול את אותם ציונים שהופיעו בבחירה.
+  final anchored = links
+      ?.where(
+        (link) => rangesOnly
+            ? link.anchorStart != null
+            : isBodyAnchorLink(link, shownCommentators),
+      )
+      .toList();
   if (anchored != null && anchored.isNotEmpty) {
     line = injectLinkAnchorMarkers(
       rawLine: line,
       sourceRawLine: rawLine,
       anchorLinks: anchored,
-      styleIndexByCommentator: const {},
-      rangesOnly: true,
+      styleIndexByCommentator: rangesOnly
+          ? const {}
+          : anchorStyleIndexByCommentator(anchored),
+      rangesOnly: rangesOnly,
+      baseTitle: sourceBook?.title,
       notes: bookNotes.notesAt(index),
       rangeHref: (link) => switch (link.targetBookId) {
         final id? => buildSectionLink(
@@ -58,6 +69,11 @@ String _selectionSourceLine(
         null => null,
       },
     );
+    if (!rangesOnly) line = withCopiedAnchorMarkerSpaces(line);
+  }
+  // החלפת שם עשויה לשנות את אורך הטקסט שעליו מבוססים אופסטי העוגנים.
+  if (divineNames != null && !divineNames.isEmpty) {
+    line = resolveDivineNameMarkers(line, substituteOtherNames: true);
   }
   if (!hideNoteMarkers) return line;
   final withoutNoteBodies = stripInlineNotes(
@@ -83,6 +99,9 @@ String _selectionSourceLine(
 /// שהשורה תושווה לבחירה כפי שהיא על המסך.
 /// [linksByLine] — קישורי הספר לפי שורה (1-based): ציטוט מעוגן (למשל של
 /// הלינקר) נכתב ב-HTML כקישור ישיר ליעדו, כמו שהוא לחיץ בקורא (issue #5290).
+/// [shownCommentators] — המפרשים שאותיותיהם מוצגות בגוף (ראו
+/// [isBodyAnchorLink]).
+/// [anchorRangesOnly] — בחירה ממקור שאינו כולל את ציוני הגוף, כמו צורת הדף הקבועה.
 String resolveHtmlTextForSelection({
   required String plainText,
   required int? selectedIndex,
@@ -95,6 +114,8 @@ String resolveHtmlTextForSelection({
   bool hideNoteMarkers = false,
   String? textWithNoteMarkers,
   Map<int, List<Link>>? linksByLine,
+  Set<String>? shownCommentators,
+  bool anchorRangesOnly = false,
   Set<int> omittedLines = const {},
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -111,6 +132,8 @@ String resolveHtmlTextForSelection({
       bookNotes: bookNotes,
       sourceBook: sourceBook,
       links: linksByLine?[index + 1],
+      shownCommentators: shownCommentators,
+      anchorRangesOnly: anchorRangesOnly,
       hideNoteMarkers: hideNoteMarkers,
       keepNoteMarkers: keepNoteMarkers,
     );
@@ -475,6 +498,10 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     linksByLine: isBookContent && textBookState?.book.versionTitle == null
         ? textBookState?.linksByLine
         : null,
+    shownCommentators: textBookState?.shownCommentators,
+    anchorRangesOnly:
+        copyTarget == TextTarget.body &&
+        textBookState?.showFixedPageView == true,
     omittedLines: omittedLines,
   );
   ({String plainText, String htmlText}) applyPreferences(
