@@ -14,6 +14,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1351,8 +1353,13 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     bool isAtFirstResult,
     bool isAtLastResult,
   ) {
+    final side = AppDensity.of(context).spacing(AppTokens.spaceSMD);
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 12, end: 12, bottom: 2),
+      padding: EdgeInsetsDirectional.only(
+        start: side,
+        end: side,
+        bottom: AppTokens.space2XS,
+      ),
       child: Align(
         alignment: AlignmentDirectional.centerEnd,
         child: SearchResultNavigator(

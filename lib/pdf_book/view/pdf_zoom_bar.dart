@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
@@ -23,11 +24,21 @@ class PdfZoomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final zoomPercentage = (currentZoom * 100).round();
     final divider = Theme.of(context).colorScheme.outlineVariant;
+    final density = AppDensity.of(context);
+    final dividerMargin = EdgeInsets.symmetric(
+      horizontal: density.spacing(AppTokens.spaceXS),
+    );
 
     return FloatingPanel(
       color: AppSurfaces.card(context),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        // במצומצם הסרגל נמוך וצר יותר; הכפתורים נשארים 36.
+        padding: density.isCompact
+            ? const EdgeInsets.symmetric(
+                horizontal: AppTokens.spaceSM,
+                vertical: AppTokens.spaceXS,
+              )
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           borderRadius: AppTokens.borderRadiusAll,
           border: Border.all(
@@ -44,7 +55,7 @@ class PdfZoomBar extends StatelessWidget {
               width: 1,
               height: 24,
               color: divider,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              margin: dividerMargin,
             ),
             // כפתור הגדלה
             IconButton(
@@ -64,7 +75,7 @@ class PdfZoomBar extends StatelessWidget {
               width: 1,
               height: 24,
               color: divider,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
+              margin: dividerMargin,
             ),
             // כפתור הקטנה
             IconButton(
@@ -80,7 +91,7 @@ class PdfZoomBar extends StatelessWidget {
                 minHeight: 36,
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: density.spacing(AppTokens.spaceSMD)),
             // תצוגת אחוזים
             SizedBox(
               width: 50,

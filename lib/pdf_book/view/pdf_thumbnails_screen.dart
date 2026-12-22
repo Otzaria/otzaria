@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:otzaria/pdf_book/utils/bounded_image_cache.dart';
 import 'package:otzaria/pdf_book/utils/pdf_image_budget.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -37,6 +38,33 @@ class ThumbnailsView extends StatefulWidget {
   /// חלונית סגורה או לשונית מוסתרת נשארות בעץ; בלי זה כל דפדוף גולל ובונה אותן.
   final bool isPaneOpen;
 
+  // פריט: שוליים, עמוד ומספר עמוד מתחתיו. במצומצם הפריט נמוך יותר, כך
+  // שבחלונית נכנסות יותר תמונות; המידות גם קובעות את הגלילה אל העמוד.
+  static const double _itemHeight = 250;
+  static const double _itemHeightCompact = 172;
+  static const double _thumbHeight = 220;
+  static const double _thumbHeightCompact = 146;
+
+  /// גובה הפריט בלי השוליים: 250, ובמצומצם 172.
+  @visibleForTesting
+  static double itemHeightFor(AppDensity density) =>
+      density.isCompact ? _itemHeightCompact : _itemHeight;
+
+  /// גובה תמונת העמוד: 220, ובמצומצם 146.
+  @visibleForTesting
+  static double thumbHeightFor(AppDensity density) =>
+      density.isCompact ? _thumbHeightCompact : _thumbHeight;
+
+  /// השוליים סביב הפריט: 8, ובמצומצם 4.
+  @visibleForTesting
+  static double itemMarginFor(AppDensity density) =>
+      density.spacing(AppTokens.spaceSM);
+
+  /// גובה הפריט ועוד השוליים: 266, ובמצומצם 180 — גם לגלילה אל העמוד.
+  @visibleForTesting
+  static double itemExtentFor(AppDensity density) =>
+      itemHeightFor(density) + 2 * itemMarginFor(density);
+
   @override
   State<ThumbnailsView> createState() => _ThumbnailsViewState();
 }
@@ -54,8 +82,7 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
   PdfThumbnailCache get _thumbnailCache =>
       widget.thumbnailCache ?? (_ownCache ??= createPdfThumbnailCache());
 
-  /// גובה הפריט (250) ועוד השוליים (8 מכל צד) — גם לגלילה אל העמוד הנוכחי.
-  static const double _itemExtent = 266;
+  AppDensity? _density;
 
   @override
   bool get wantKeepAlive => true;
@@ -69,6 +96,20 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
       if (mounted) setState(() {});
       _scrollToActiveItem();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final density = AppDensity.of(context);
+    final changed = _density != null && _density != density;
+    _density = density;
+    if (!changed) return;
+    // גובה הפריט השתנה: העמוד הנוכחי חוזר למרכז לפי המידה החדשה.
+    _lastScrolledPage = null;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollToActiveItem(animate: false),
+    );
   }
 
   @override
@@ -130,7 +171,7 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
     if (currentPage == null || _lastScrolledPage == currentPage) return;
     if (!_scrollController.hasClients) return;
 
-    const itemExtent = _itemExtent;
+    final itemExtent = ThumbnailsView.itemExtentFor(AppDensity.of(context));
     final viewportHeight = _scrollController.position.viewportDimension;
     final target =
         itemExtent * (currentPage - 1) -
@@ -175,73 +216,78 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
     );
   }
 
-  Widget _buildThumbnails(BuildContext context, PdfDocument? document) =>
-      NotificationListener<ScrollNotification>(
-        onNotification: (notification) {
-          if (notification is ScrollStartNotification &&
-              notification.dragDetails != null) {
-            _isManuallyScrolling = true;
-          } else if (notification is ScrollEndNotification) {
-            _isManuallyScrolling = false;
-          }
-          return false;
-        },
-        child: ListView.builder(
-          key: const PageStorageKey('pdfThumbnails'),
-          controller: _scrollController,
-          itemExtent: _itemExtent,
-          itemCount: document?.pages.length ?? 0,
-          itemBuilder: (context, index) {
-            final currentPage = _currentPage;
-            final shown = currentPage == null
-                ? null
-                : widget.shownPagesFor?.call(currentPage) ??
-                      (
-                        startPage: currentPage,
-                        endPageExclusive: currentPage + 1,
-                      );
-            final isSelected =
-                shown != null &&
-                index + 1 >= shown.startPage &&
-                index + 1 < shown.endPageExclusive;
-            return Container(
-              margin: const EdgeInsets.all(8),
-              height: 250,
-              decoration: isSelected
-                  ? BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                      borderRadius: AppTokens.borderRadiusAll,
-                    )
-                  : null,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 220,
-                    child: InkWell(
-                      onTap: () =>
-                          widget.onNavigateToPage?.call(index + 1) ??
-                          widget.controller?.goToPage(
-                            pageNumber: index + 1,
-                            anchor: PdfPageAnchor.top,
-                          ),
-                      child: document == null || !widget.isPaneOpen
-                          ? const SizedBox()
-                          : _PageThumbnail(
-                              page: document.pages[index],
-                              cache: _thumbnailCache,
-                            ),
+  Widget _buildThumbnails(BuildContext context, PdfDocument? document) {
+    final density = AppDensity.of(context);
+    final margin = ThumbnailsView.itemMarginFor(density);
+    final itemHeight = ThumbnailsView.itemHeightFor(density);
+    final thumbHeight = ThumbnailsView.thumbHeightFor(density);
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification &&
+            notification.dragDetails != null) {
+          _isManuallyScrolling = true;
+        } else if (notification is ScrollEndNotification) {
+          _isManuallyScrolling = false;
+        }
+        return false;
+      },
+      child: ListView.builder(
+        key: const PageStorageKey('pdfThumbnails'),
+        controller: _scrollController,
+        itemExtent: ThumbnailsView.itemExtentFor(density),
+        itemCount: document?.pages.length ?? 0,
+        itemBuilder: (context, index) {
+          final currentPage = _currentPage;
+          final shown = currentPage == null
+              ? null
+              : widget.shownPagesFor?.call(currentPage) ??
+                    (
+                      startPage: currentPage,
+                      endPageExclusive: currentPage + 1,
+                    );
+          final isSelected =
+              shown != null &&
+              index + 1 >= shown.startPage &&
+              index + 1 < shown.endPageExclusive;
+          return Container(
+            margin: EdgeInsets.all(margin),
+            height: itemHeight,
+            decoration: isSelected
+                ? BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
+                    borderRadius: AppTokens.borderRadiusAll,
+                  )
+                : null,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: thumbHeight,
+                  child: InkWell(
+                    onTap: () =>
+                        widget.onNavigateToPage?.call(index + 1) ??
+                        widget.controller?.goToPage(
+                          pageNumber: index + 1,
+                          anchor: PdfPageAnchor.top,
+                        ),
+                    child: document == null || !widget.isPaneOpen
+                        ? const SizedBox()
+                        : _PageThumbnail(
+                            page: document.pages[index],
+                            cache: _thumbnailCache,
+                          ),
                   ),
-                  Text('${index + 1}'),
-                ],
-              ),
-            );
-          },
-        ),
-      );
+                ),
+                Text('${index + 1}'),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 /// עמוד שנמדד מחדש הוא אובייקט [PdfPage] חדש, ולכן תמונה ישנה לא תוחזר עבורו.
