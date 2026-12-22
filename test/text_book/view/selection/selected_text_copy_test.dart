@@ -12,6 +12,8 @@ import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/file/toc_parser.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show stripHtmlIfNeeded;
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -1232,6 +1234,103 @@ void main() {
       });
     }
   });
+
+  group(
+    'הגה (<small>) נשמר ב-HTML של Ctrl+C כשציוני המפרשים מוצגים (#7945)',
+    () {
+      // שו"ע או"ח ג, ב (ספרייה 44): דברי הרמ"א בתוך <small>, כמו שהקורא מציג.
+      const title = 'שולחן ערוך, אורח חיים';
+      const line =
+          '(ב) יהא צנוע בבית הכסא ולא יגלה עצמו עד שישב: <small>הגה ולא '
+          'ילכו שני אנשים ביחד גם לא ידבר שם ויסגור הדלת בעדו משום צניעות. '
+          '(אור זרוע):</small>';
+      final visible = line.replaceAll(RegExp('<[^>]*>'), '');
+      Link anchor(String commentator, String before, String label) => Link(
+        heRef: '$commentator ג, $label',
+        index1: 1,
+        path2: commentator,
+        index2: 1,
+        connectionType: 'commentary',
+        anchorStart: visible.indexOf(before),
+        anchorLabel: label,
+      );
+      final links = [
+        anchor('משנה ברורה', 'עד שישב', 'ב'),
+        anchor('מגן אברהם', 'ולא ילכו', 'א'),
+        // פרי מגדים אינו מוצג בתוך השו"ע (#4394) — ולכן גם לא בעותק.
+        anchor('פרי מגדים', 'שני אנשים', 'ג'),
+      ];
+
+      Future<({String plainText, String htmlText})> ctrlC({
+        bool fromRema = false,
+      }) async {
+        final shown = renderSelectionLineWithMarkers(
+          rawText: injectLinkAnchorMarkers(
+            rawLine: line,
+            anchorLinks: links,
+            styleIndexByCommentator: anchorStyleIndexByCommentator(links),
+            lineIndex: 0,
+            baseTitle: title,
+          ),
+          settings: const RenderSettings(),
+        );
+        final start = fromRema ? shown.text.indexOf('הגה') : 0;
+        final state = TextBookLoaded(
+          book: TextBook(title: title),
+          showLeftPane: false,
+          content: const [line],
+          fontSize: 18,
+          showSplitView: false,
+          showPageShapeView: false,
+          activeCommentators: const [],
+          commentatorGroups: const [],
+          availableCommentators: const [],
+          links: links,
+          linksByLine: {1: links},
+          tableOfContents: const [],
+          removeNikud: false,
+          visibleIndices: const [0],
+          selectedIndex: 0,
+          searchText: '',
+        );
+        return (await buildSelectedTextCopy(
+          plainText: shown.text.substring(start),
+          selectedIndex: 0,
+          sourceContent: const [line],
+          textBookState: state,
+          settingsState: SettingsState.initial(),
+          copyTarget: TextTarget.body,
+          source: SourceSelection.strip(
+            shownText: shown.text,
+            lines: [shown],
+            startColumn: start,
+          ),
+        ))!;
+      }
+
+      for (final fromRema in [false, true]) {
+        test('בחירה ${fromRema ? 'מתוך ההגה' : 'של כל הסעיף'}', () async {
+          final copied = await ctrlC(fromRema: fromRema);
+          final ma = anchorMarkerText(links[1])!.trim();
+          expect(copied.plainText, contains(ma));
+          expect(copied.htmlText, contains('<small>הגה'));
+          expect(copied.htmlText, contains(ma));
+          expect(
+            copied.htmlText,
+            isNot(contains(anchorMarkerText(links[2])!.trim())),
+          );
+          if (!fromRema) {
+            expect(copied.htmlText, startsWith('(ב) יהא צנוע'));
+            expect(copied.htmlText, contains('עד שישב: <small>הגה'));
+          }
+          expect(
+            stripHtmlIfNeeded(copied.htmlText).replaceAll(RegExp(r'\s+'), ' '),
+            copied.plainText.replaceAll(RegExp(r'\s+'), ' '),
+          );
+        });
+      }
+    },
+  );
 }
 
 TextBookLoaded _state(String line, Link link, TextDisplayPatch copy) {
