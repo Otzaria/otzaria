@@ -477,6 +477,58 @@ class SnippetBuilder {
     return spans;
   }
 
+  /// גזיר קומפקטי מתוך [spans] של [fromHighlightedHtml]: מעברי השורה
+  /// הופכים לרווחים, והטקסט שלפני ההתאמה הראשונה (הקטע ש-[isHighlight]
+  /// מזהה) מקוצר ל-[leadingChars] תווים לכל היותר, בגבול מילה ועם "... "
+  /// בראשו — כדי שההתאמה תיראה גם כשהגזיר מוגבל לשורות ספורות. ההדגשות
+  /// והסגנונות נשמרים; בלי התאמה רק מעברי השורה מוחלפים.
+  static List<InlineSpan> focusOnFirstHighlight(
+    List<InlineSpan> spans, {
+    required bool Function(TextStyle? style) isHighlight,
+    required int leadingChars,
+  }) {
+    final flat = [
+      for (final span in spans)
+        span is TextSpan && span.children == null && span.text != null
+            ? TextSpan(
+                text: span.text!.replaceAll('\n', ' '),
+                style: span.style,
+              )
+            : span,
+    ];
+    final first = flat.indexWhere(
+      (span) => span is TextSpan && isHighlight(span.style),
+    );
+    if (first <= 0) return flat;
+
+    var budget = leadingChars;
+    for (var i = first - 1; i >= 0; i--) {
+      final span = flat[i];
+      if (span is! TextSpan || span.text == null) return flat;
+      final text = span.text!;
+      if (text.length <= budget) {
+        budget -= text.length;
+        continue;
+      }
+      var kept = text.substring(text.length - budget);
+      // חיתוך בגבול מילה: מילה חלקית בראש הגזיר נשמטת.
+      final cutsWord =
+          !text[text.length - budget - 1].contains(_whitespace) &&
+          !kept.startsWith(_whitespace);
+      if (cutsWord) {
+        final space = kept.indexOf(_whitespace);
+        kept = space == -1 ? '' : kept.substring(space);
+      }
+      kept = kept.trimLeft();
+      return [
+        TextSpan(text: '... ', style: span.style),
+        if (kept.isNotEmpty) TextSpan(text: kept, style: span.style),
+        ...flat.skip(i + 1),
+      ];
+    }
+    return flat;
+  }
+
   /// מחזיר קטע טקסט סביב ההופעה הליטרלית הראשונה של [query], מוגבל
   /// ל-[maxChars] תווים, עם חיתוך בגבולות מילים והוספת "..." בקצוות.
   ///

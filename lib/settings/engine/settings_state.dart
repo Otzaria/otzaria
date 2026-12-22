@@ -3,6 +3,7 @@ import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/material.dart';
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/search/models/search_snippet_density.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -70,6 +71,12 @@ class SettingsState extends Equatable {
   /// מיקום בלוק התוצאות ממקור חיצוני (תוסף) במסך החיפוש: true — קודמות
   /// (בראש הרשימה והעץ), false — מאוחרות (בסופם; ברירת המחדל).
   final bool externalResultsFirst;
+
+  /// צפיפות כרטיסי התוצאות בחיפוש (רגילה / גזירים / שורה אחת).
+  final SearchSnippetDensity searchSnippetDensity;
+
+  /// שורות ההקשר בתצוגת הגזירים (1–3).
+  final int searchSnippetLines;
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
@@ -183,6 +190,8 @@ class SettingsState extends Equatable {
     required this.sidebarWidth,
     required this.facetFilteringWidth,
     required this.externalResultsFirst,
+    this.searchSnippetDensity = SearchSnippetDensity.regular,
+    this.searchSnippetLines = defaultSearchSnippetLines,
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
@@ -308,6 +317,8 @@ class SettingsState extends Equatable {
     double? sidebarWidth,
     double? facetFilteringWidth,
     bool? externalResultsFirst,
+    SearchSnippetDensity? searchSnippetDensity,
+    int? searchSnippetLines,
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
@@ -400,6 +411,8 @@ class SettingsState extends Equatable {
       sidebarWidth: sidebarWidth ?? this.sidebarWidth,
       facetFilteringWidth: facetFilteringWidth ?? this.facetFilteringWidth,
       externalResultsFirst: externalResultsFirst ?? this.externalResultsFirst,
+      searchSnippetDensity: searchSnippetDensity ?? this.searchSnippetDensity,
+      searchSnippetLines: searchSnippetLines ?? this.searchSnippetLines,
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
@@ -504,6 +517,8 @@ class SettingsState extends Equatable {
     sidebarWidth,
     facetFilteringWidth,
     externalResultsFirst,
+    searchSnippetDensity,
+    searchSnippetLines,
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,

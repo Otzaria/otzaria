@@ -13,6 +13,7 @@ import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_snippet_density.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
@@ -889,6 +890,96 @@ class GroupingOfResults extends StatelessWidget {
               ),
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// בורר תצוגת התוצאות: רגילה, גזירים (1–3 שורות הקשר) או שורה אחת צפופה.
+///
+/// הבחירה נשמרת בהגדרות ([SettingsState.searchSnippetDensity],
+/// [SettingsState.searchSnippetLines]) ומשנה את הכרטיסים בלבד, בלי חיפוש
+/// מחדש.
+class SnippetDensityControl extends StatelessWidget {
+  const SnippetDensityControl({super.key});
+
+  static String _linesLabel(int lines) =>
+      lines == 1 ? 'שורה אחת' : '$lines שורות';
+
+  static final _entries = [
+    const AppMenuEntry(
+      value: (SearchSnippetDensity.regular, defaultSearchSnippetLines),
+      label: 'תצוגה רגילה',
+      subtitle: 'כל הטקסט של כל תוצאה',
+    ),
+    for (
+      var lines = minSearchSnippetLines;
+      lines <= maxSearchSnippetLines;
+      lines++
+    )
+      AppMenuEntry(
+        value: (SearchSnippetDensity.snippets, lines),
+        label: 'גזירים · ${_linesLabel(lines)}',
+        subtitle: 'קטע קצר סביב מילות החיפוש',
+      ),
+    const AppMenuEntry(
+      value: (SearchSnippetDensity.singleLine, 1),
+      label: 'שורה אחת צפופה',
+      subtitle: 'ספר, מיקום וגזיר באותה שורה',
+    ),
+  ];
+
+  /// הערך שבתפריט; בתצוגה הרגילה ובשורה האחת מספר השורות אינו משנה.
+  static (SearchSnippetDensity, int) _valueOf(SettingsState settings) =>
+      switch (settings.searchSnippetDensity) {
+        SearchSnippetDensity.regular => (
+          SearchSnippetDensity.regular,
+          defaultSearchSnippetLines,
+        ),
+        SearchSnippetDensity.snippets => (
+          SearchSnippetDensity.snippets,
+          settings.searchSnippetLines,
+        ),
+        SearchSnippetDensity.singleLine => (SearchSnippetDensity.singleLine, 1),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: (p, c) =>
+          p.searchSnippetDensity != c.searchSnippetDensity ||
+          p.searchSnippetLines != c.searchSnippetLines,
+      builder: (context, settings) {
+        final value = _valueOf(settings);
+        final label = _entries
+            .firstWhere((entry) => entry.value == value)
+            .label;
+        void onSelected((SearchSnippetDensity, int) selected) {
+          final (density, lines) = selected;
+          // הבחירה ב"רגילה" או ב"שורה אחת" שומרת את מספר שורות הגזירים.
+          context.read<SettingsBloc>().add(
+            UpdateSearchSnippetView(
+              density,
+              density == SearchSnippetDensity.snippets
+                  ? lines
+                  : settings.searchSnippetLines,
+            ),
+          );
+        }
+
+        // כפתור אייקון בכל רוחב: dropdown נוסף היה דוחק את שדה החיפוש.
+        return AppPopupMenuButton<(SearchSnippetDensity, int)>(
+          tooltip: 'תצוגת תוצאות: $label',
+          icon: const Icon(
+            FluentIcons.text_density_24_regular,
+            size: AppTokens.iconMD,
+          ),
+          highlighted: true,
+          constraints: _iconOnlyConstraints,
+          initialValue: value,
+          entries: _entries,
+          onSelected: onSelected,
         );
       },
     );

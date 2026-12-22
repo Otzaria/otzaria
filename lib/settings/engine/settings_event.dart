@@ -3,6 +3,7 @@ import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/search/models/search_snippet_density.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -283,6 +284,17 @@ class UpdateExternalResultsFirst extends SettingsEvent {
 
   @override
   List<Object?> get props => [externalResultsFirst];
+}
+
+/// צפיפות כרטיסי התוצאות בחיפוש וכמות שורות ההקשר בתצוגת הגזירים.
+class UpdateSearchSnippetView extends SettingsEvent {
+  final SearchSnippetDensity density;
+  final int lines;
+
+  const UpdateSearchSnippetView(this.density, this.lines);
+
+  @override
+  List<Object?> get props => [density, lines];
 }
 
 class UpdateCommentaryPaneWidth extends SettingsEvent {

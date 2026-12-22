@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/external_search_status.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_snippet_density.dart';
+import 'package:otzaria/search/utils/snippet_builder.dart';
+import 'package:otzaria/search/view/search_result_rank_badge.dart';
+import 'package:otzaria/search/view/tantivy_search_results.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show SearchResult, TextStatus;
+
+const _plain = TextStyle(color: Colors.black);
+const _hit = TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
+
+bool _isHit(TextStyle? style) => style?.color == _hit.color;
+
+String _text(List<InlineSpan> spans) =>
+    spans.whereType<TextSpan>().map((span) => span.text ?? '').join();
+
+SearchResult _result() => SearchResult(
+  id: BigInt.one,
+  title: 'בראשית',
+  reference: 'בראשית, א',
+  text: 'טקסט',
+  segment: BigInt.one,
+  isPdf: false,
+  filePath: 'book.txt',
+  mergedCount: 1,
+  merged: const [],
+  textStatus: TextStatus.ok,
+  continuesToNextLine: false,
+);
+
+const _full = [
+  TextSpan(text: 'פתיחה ארוכה מאוד לפני ההתאמה ', style: _plain),
+  TextSpan(text: 'משה', style: _hit),
+  TextSpan(text: ' וסוף הקטע', style: _plain),
+];
+const _focused = [
+  TextSpan(text: '... ', style: _plain),
+  TextSpan(text: 'משה', style: _hit),
+  TextSpan(text: ' וסוף הקטע', style: _plain),
+];
+
+Widget _host({
+  required SearchSnippetDensity density,
+  int lines = 2,
+  bool expanded = false,
+  VoidCallback? onToggleExpanded,
+}) => MaterialApp(
+  home: Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 600,
+          child: EngineResultCard(
+            result: _result(),
+            rank: 1,
+            titleText: 'בראשית',
+            wrappedTitleText: 'תורה / בראשית',
+            snippetSpans: _full,
+            focusedSnippetSpans: _focused,
+            density: density,
+            snippetLines: lines,
+            expanded: expanded,
+            onToggleExpanded: onToggleExpanded ?? () {},
+            externalSearchStatus: ValueNotifier<ExternalSearchStatus?>(null),
+            groupingMode: ResultGroupingMode.none,
+            onCopy: () async => true,
+            onOpenSibling: (_) {},
+            onOpenSiblingInBackground: (_) {},
+            onPreviewSibling: null,
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+RichText _snippet(WidgetTester tester) => tester.widget<RichText>(
+  find.byWidgetPredicate(
+    (widget) =>
+        widget is RichText && widget.text.toPlainText().contains('וסוף הקטע'),
+  ),
+);
+
+void main() {
+  group('SnippetBuilder.focusOnFirstHighlight', () {
+    test('מקצר את הפתיחה בגבול מילה ומשאיר את ההתאמה וההמשך', () {
+      final spans = SnippetBuilder.focusOnFirstHighlight(
+        _full,
+        isHighlight: _isHit,
+        leadingChars: 10,
+      );
+      // 10 התווים האחרונים הם "ני ההתאמה " — המילה החלקית נשמטת.
+      expect(_text(spans), '... ההתאמה משה וסוף הקטע');
+      final hit = spans.whereType<TextSpan>().singleWhere(
+        (span) => _isHit(span.style),
+      );
+      expect(hit.text, 'משה');
+    });
+
+    test('פתיחה קצרה מהתקציב נשארת כמו שהיא', () {
+      final spans = SnippetBuilder.focusOnFirstHighlight(
+        _full,
+        isHighlight: _isHit,
+        leadingChars: 200,
+      );
+      expect(_text(spans), _text(_full));
+    });
+
+    test('מעברי שורה הופכים לרווחים, גם בלי התאמה', () {
+      final spans = SnippetBuilder.focusOnFirstHighlight(
+        const [TextSpan(text: 'שורה א\nשורה ב', style: _plain)],
+        isHighlight: _isHit,
+        leadingChars: 5,
+      );
+      expect(_text(spans), 'שורה א שורה ב');
+    });
+
+    test('התקציב נספר על פני כמה קטעים לפני ההתאמה', () {
+      final spans = SnippetBuilder.focusOnFirstHighlight(
+        const [
+          TextSpan(text: 'אאא בבב ', style: _plain),
+          TextSpan(text: 'גגג ', style: _plain),
+          TextSpan(text: 'דבר', style: _hit),
+        ],
+        isHighlight: _isHit,
+        leadingChars: 9,
+      );
+      expect(_text(spans), '... בבב גגג דבר');
+    });
+  });
+
+  group('SearchSnippetDensity', () {
+    test('שם לא מוכר נופל לתצוגה הרגילה', () {
+      expect(SearchSnippetDensity.fromName(null), SearchSnippetDensity.regular);
+      expect(SearchSnippetDensity.fromName('x'), SearchSnippetDensity.regular);
+      expect(
+        SearchSnippetDensity.fromName('singleLine'),
+        SearchSnippetDensity.singleLine,
+      );
+    });
+
+    test('מספר השורות נחסם ל-1–3', () {
+      expect(clampSearchSnippetLines(null), defaultSearchSnippetLines);
+      expect(clampSearchSnippetLines(0), 1);
+      expect(clampSearchSnippetLines(9), 3);
+    });
+  });
+
+  group('EngineResultCard בתצוגת גזירים', () {
+    testWidgets('תצוגה רגילה: כל הטקסט, בלי כפתור הרחבה', (tester) async {
+      await tester.pumpWidget(_host(density: SearchSnippetDensity.regular));
+
+      final snippet = _snippet(tester);
+      expect(snippet.maxLines, isNull);
+      expect(snippet.text.toPlainText(), contains('פתיחה ארוכה'));
+      expect(find.byTooltip('הרחב גזיר'), findsNothing);
+    });
+
+    testWidgets('גזירים: מוגבל לשורות שנבחרו וממוקד בהתאמה', (tester) async {
+      await tester.pumpWidget(
+        _host(density: SearchSnippetDensity.snippets, lines: 3),
+      );
+
+      final snippet = _snippet(tester);
+      expect(snippet.maxLines, 3);
+      expect(snippet.overflow, TextOverflow.ellipsis);
+      expect(snippet.text.toPlainText(), isNot(contains('פתיחה ארוכה')));
+      expect(find.text('תורה / בראשית'), findsOneWidget);
+    });
+
+    testWidgets('כפתור ההרחבה מפעיל את הקריאה, וכרטיס מורחב מציג הכל', (
+      tester,
+    ) async {
+      var toggled = 0;
+      await tester.pumpWidget(
+        _host(
+          density: SearchSnippetDensity.snippets,
+          onToggleExpanded: () => toggled++,
+        ),
+      );
+      await tester.tap(find.byTooltip('הרחב גזיר'));
+      expect(toggled, 1);
+
+      await tester.pumpWidget(
+        _host(density: SearchSnippetDensity.snippets, expanded: true),
+      );
+      final snippet = _snippet(tester);
+      expect(snippet.maxLines, isNull);
+      expect(snippet.text.toPlainText(), contains('פתיחה ארוכה'));
+      expect(find.byTooltip('צמצם גזיר'), findsOneWidget);
+    });
+
+    testWidgets('שורה אחת: הספר, המיקום והגזיר באותה שורה', (tester) async {
+      await tester.pumpWidget(
+        _host(density: SearchSnippetDensity.singleLine, lines: 3),
+      );
+
+      expect(tester.takeException(), isNull);
+      final snippet = _snippet(tester);
+      expect(snippet.maxLines, 1);
+      final badge = tester.getRect(find.byType(SearchResultRankBadge));
+      final title = tester.getRect(
+        find.textContaining('בראשית', findRichText: true).first,
+      );
+      final text = tester.getRect(find.byWidget(snippet));
+      expect(title.center.dy, closeTo(badge.center.dy, 2));
+      expect(text.center.dy, closeTo(badge.center.dy, 2));
+      // RTL: הגזיר משמאל לשם הספר.
+      expect(text.right, lessThanOrEqualTo(title.left));
+    });
+  });
+}

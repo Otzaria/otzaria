@@ -296,12 +296,16 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                       ),
                     ),
                 extraTrailingItems: _buildTrailingControls,
+                // שני כפתורי אייקון קבועים: ייצוא ותצוגת התוצאות.
                 additionalToolbarWidth:
-                    BarButton.toolbarWidth(
-                      AppDensity.of(context).isCompact,
-                      touch: BarButton.isTouch(context),
-                    ) +
-                    AppTopBar.itemSpacing(AppDensity.of(context).isCompact),
+                    2 *
+                    (BarButton.toolbarWidth(
+                          AppDensity.of(context).isCompact,
+                          touch: BarButton.isTouch(context),
+                        ) +
+                        AppTopBar.itemSpacing(
+                          AppDensity.of(context).isCompact,
+                        )),
                 banners: [
                   if (_shouldShowFacetFilterBanner(state))
                     _buildFacetFilterBanner(context, state),
@@ -534,7 +538,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
     widget.tab.searchBloc.state,
   );
 
-  /// בוררי המיון, האיחוד ומיקום התוצאות החיצוניות שבסוף הסרגל.
+  /// בוררי המיון, האיחוד, צפיפות התצוגה ומיקום התוצאות החיצוניות שבסוף הסרגל.
   List<AppTopBarItem> _buildTrailingControls(bool collapseMenus) => [
     AppTopBarItem(
       widget: SearchResultsExportAction(
@@ -555,6 +559,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         child: GroupingOfResults(iconOnly: collapseMenus),
       ),
     ),
+    const AppTopBarItem(widget: SnippetDensityControl()),
     AppTopBarItem(
       widget: SearchResultsLayout.animatedBarControl(
         collapsed: collapseMenus,

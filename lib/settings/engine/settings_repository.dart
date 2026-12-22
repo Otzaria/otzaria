@@ -79,6 +79,8 @@ class SettingsRepository {
   static const String keySidebarWidth = 'key-sidebar-width';
   static const String keyFacetFilteringWidth = 'key-facet-filtering-width';
   static const String keyExternalResultsFirst = 'key-external-results-first';
+  static const String keySearchSnippetDensity = 'key-search-snippet-density';
+  static const String keySearchSnippetLines = 'key-search-snippet-lines';
   static const String keyCommentaryPaneWidth = 'key-commentary-pane-width';
   static const String keyCalendarType = 'key-calendar-type';
   static const String keyCalendarDayTransition = 'key-calendar-day-transition';
@@ -368,6 +370,8 @@ class SettingsRepository {
     keySidebarWidth,
     keyFacetFilteringWidth,
     keyExternalResultsFirst,
+    keySearchSnippetDensity,
+    keySearchSnippetLines,
     keyCommentaryPaneWidth,
     keyCalendarType,
     keyCalendarDayTransition,
@@ -605,6 +609,14 @@ class SettingsRepository {
       'externalResultsFirst': _settings.getValue<bool>(
         keyExternalResultsFirst,
         defaultValue: false,
+      ),
+      'searchSnippetDensity': _settings.getValue<String>(
+        keySearchSnippetDensity,
+        defaultValue: 'regular',
+      ),
+      'searchSnippetLines': _settings.getValue<int>(
+        keySearchSnippetLines,
+        defaultValue: 2,
       ),
       'commentaryPaneWidth': _settings.getValue<double>(
         keyCommentaryPaneWidth,
@@ -993,6 +1005,11 @@ class SettingsRepository {
 
   Future<void> updateExternalResultsFirst(bool value) async {
     await _settings.setValue(keyExternalResultsFirst, value);
+  }
+
+  Future<void> updateSearchSnippetView(String density, int lines) async {
+    await _settings.setValue(keySearchSnippetDensity, density);
+    await _settings.setValue(keySearchSnippetLines, lines);
   }
 
   Future<void> updateCommentaryPaneWidth(double value) async {

@@ -13,17 +13,23 @@ class ResultCardFrame extends StatelessWidget {
   final bool isPreviewed;
   final Widget child;
 
+  /// מרווח מצומצם בין הכרטיסים (תצוגת הגזירים בחיפוש).
+  final bool compact;
+
   const ResultCardFrame({
     super.key,
     required this.child,
     this.isPreviewed = false,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.listItemGap),
+      padding: EdgeInsets.only(
+        bottom: compact ? AppTokens.spaceXS : AppTokens.listItemGap,
+      ),
       child: Material(
         color: isPreviewed
             ? AppSurfaces.selectedRow(cs)

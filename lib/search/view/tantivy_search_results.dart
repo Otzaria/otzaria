@@ -30,6 +30,7 @@ import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_snippet_density.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/cross_line_result.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
@@ -116,9 +117,17 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
           utils.HolyNameStyle? holyNameStyle,
           TextStyle defaultStyle,
           TextStyle highlightStyle,
+          int? focusChars,
         }),
-        ({String displayHtml, List<InlineSpan> spans})
+        ({
+          String displayHtml,
+          List<InlineSpan> spans,
+          List<InlineSpan>? focusedSpans,
+        })
       >{};
+
+  /// כרטיסים שהורחבו בתצוגת הגזירים (לפי נתיב ומזהה); מתאפס בחיפוש חדש.
+  final Set<(String, Object?)> _expandedResults = {};
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
@@ -1111,6 +1120,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
               _anchor.clear();
+              _expandedResults.clear();
               _lastSearchSignature = signature;
               _lastFacets = facets;
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1472,6 +1482,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
               final fontFamily = AppFonts.renderFontFamily(
                 settingsState.fontFamily,
               );
+              final density = settingsState.searchSnippetDensity;
+              final snippetLines = density == SearchSnippetDensity.singleLine
+                  ? 1
+                  : settingsState.searchSnippetLines;
               final snippetKey = (
                 html: result.text,
                 removeNikud: profile.removeNikud,
@@ -1491,6 +1505,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                   fontFamily: fontFamily,
                   color: colorScheme.error,
                 ),
+                // כמה תווים יישארו לפני ההתאמה הראשונה בגזיר המקוצר.
+                focusChars: density.isCompact
+                    ? (snippetLines == 1 ? 30 : 60)
+                    : null,
               );
               final snippet = _snippetCache.putIfAbsent(snippetKey, () {
                 var displayHtml = utils.removeMarks(
@@ -1505,15 +1523,26 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                     style: holyNameStyle,
                   );
                 }
+                final spans = SnippetBuilder.fromHighlightedHtml(
+                  html: displayHtml,
+                  defaultStyle: snippetKey.defaultStyle,
+                  highlightStyle: snippetKey.highlightStyle,
+                );
+                final focusChars = snippetKey.focusChars;
                 return (
                   displayHtml: displayHtml,
-                  spans: SnippetBuilder.fromHighlightedHtml(
-                    html: displayHtml,
-                    defaultStyle: snippetKey.defaultStyle,
-                    highlightStyle: snippetKey.highlightStyle,
-                  ),
+                  spans: spans,
+                  focusedSpans: focusChars == null
+                      ? null
+                      : SnippetBuilder.focusOnFirstHighlight(
+                          spans,
+                          isHighlight: (style) =>
+                              style?.color == snippetKey.highlightStyle.color,
+                          leadingChars: focusChars,
+                        ),
                 );
               });
+              final expandKey = (result.filePath, result.id);
               if (_snippetCache.length > _snippetCacheCapacity) {
                 _snippetCache.remove(_snippetCache.keys.first);
               }
@@ -1532,6 +1561,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                       );
                   return ResultCardFrame(
                     isPreviewed: isPreviewed,
+                    compact: density.isCompact,
                     child: child!,
                   );
                 },
@@ -1582,6 +1612,15 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                         titleText: titleText,
                         wrappedTitleText: wrappedTitleText,
                         snippetSpans: snippet.spans,
+                        focusedSnippetSpans: snippet.focusedSpans,
+                        density: density,
+                        snippetLines: snippetLines,
+                        expanded: _expandedResults.contains(expandKey),
+                        onToggleExpanded: () => setState(() {
+                          if (!_expandedResults.remove(expandKey)) {
+                            _expandedResults.add(expandKey);
+                          }
+                        }),
                         externalSearchStatus: widget.tab.externalSearchStatus,
                         groupingMode: state.resultGrouping,
                         onCopy: !hasCopyableResultText(result)
@@ -1865,6 +1904,11 @@ class EngineResultCard extends StatelessWidget {
     required this.onOpenSiblingInBackground,
     required this.onPreviewSibling,
     this.referenceForSibling,
+    this.focusedSnippetSpans,
+    this.density = SearchSnippetDensity.regular,
+    this.snippetLines = defaultSearchSnippetLines,
+    this.expanded = false,
+    this.onToggleExpanded,
   });
 
   final SearchResult result;
@@ -1874,7 +1918,27 @@ class EngineResultCard extends StatelessWidget {
   final String titleText;
   final String wrappedTitleText;
   final List<InlineSpan> snippetSpans;
+
+  /// הגזיר המקוצר סביב ההתאמה הראשונה, לתצוגת הגזירים;
+  /// null — [snippetSpans] כמו שהם.
+  final List<InlineSpan>? focusedSnippetSpans;
+
+  /// צפיפות הכרטיס; בתצוגה רגילה הכרטיס מוצג במלואו.
+  final SearchSnippetDensity density;
+
+  /// כמה שורות הגזיר תופס כשהכרטיס מכווץ.
+  final int snippetLines;
+
+  /// כרטיס מורחב בתצוגת הגזירים מציג את כל הטקסט ואת התוצאות שאוחדו אליו.
+  final bool expanded;
+  final VoidCallback? onToggleExpanded;
   final ValueListenable<ExternalSearchStatus?> externalSearchStatus;
+
+  /// ריפוד מצומצם לכרטיס בתצוגת הגזירים ובשורה האחת.
+  static const EdgeInsets _compactPadding = EdgeInsets.symmetric(
+    horizontal: AppTokens.spaceSM,
+    vertical: AppTokens.spaceXS,
+  );
   final ResultGroupingMode groupingMode;
 
   /// null: אין טקסט להעתקה, והכפתור מושבת.
@@ -1891,8 +1955,101 @@ class EngineResultCard extends StatelessWidget {
       fontSize: 13,
       color: colorScheme.onSurfaceVariant,
     );
+    final compact = density.isCompact;
+    final collapsed = compact && !expanded;
+    final textUnavailable = isResultTextUnavailable(result);
+    final expandButton = compact && onToggleExpanded != null
+        ? _CardIconButton(
+            icon: expanded
+                ? FluentIcons.chevron_up_24_regular
+                : FluentIcons.chevron_down_24_regular,
+            tooltip: expanded ? 'צמצם גזיר' : 'הרחב גזיר',
+            onPressed: onToggleExpanded,
+          )
+        : null;
+    final copyButton = CopyFeedbackBuilder(
+      copyIdentity: (result.filePath, result.id),
+      onCopy: onCopy,
+      builder: (context, icon, onPressed) => _CardIconButton(
+        icon: icon,
+        animated: true,
+        tooltip: 'העתק טקסט',
+        onPressed: onPressed,
+      ),
+    );
+    final maxSnippetLines = density == SearchSnippetDensity.singleLine
+        ? 1
+        : snippetLines;
+    final snippetText = textUnavailable
+        ? Text(
+            unavailableResultText,
+            style: secondaryLineStyle,
+            maxLines: collapsed ? maxSnippetLines : null,
+            overflow: collapsed ? TextOverflow.ellipsis : null,
+          )
+        : RichText(
+            textScaler: MediaQuery.textScalerOf(context),
+            textAlign: collapsed ? TextAlign.start : TextAlign.justify,
+            maxLines: collapsed ? maxSnippetLines : null,
+            overflow: collapsed ? TextOverflow.ellipsis : TextOverflow.clip,
+            text: TextSpan(
+              style: TextStyle(
+                fontSize: 16,
+                color: colorScheme.onSurface,
+                height: 1.5,
+              ),
+              children: collapsed
+                  ? (focusedSnippetSpans ?? snippetSpans)
+                  : snippetSpans,
+            ),
+          );
+
+    // שורה אחת צפופה: שם הספר והמיקום, ואחריהם הגזיר עד סוף השורה.
+    if (collapsed && density == SearchSnippetDensity.singleLine) {
+      return Padding(
+        padding: _compactPadding,
+        child: Row(
+          children: [
+            SearchResultRankBadge(rank: rank),
+            const SizedBox(width: AppTokens.spaceSM),
+            Flexible(
+              flex: 2,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: result.title,
+                      style: TextStyle(
+                        fontSize: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.fontSize,
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    if (wrappedTitleText.isNotEmpty)
+                      TextSpan(
+                        text: ' · $wrappedTitleText',
+                        style: secondaryLineStyle,
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: AppTokens.spaceSM),
+            Expanded(flex: 5, child: snippetText),
+            ?expandButton,
+            copyButton,
+          ],
+        ),
+      );
+    }
+
     return Padding(
-      padding: AppTokens.cardPadding,
+      padding: compact ? _compactPadding : AppTokens.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1946,24 +2103,8 @@ class EngineResultCard extends StatelessWidget {
                         ],
                       ),
               ),
-              CopyFeedbackBuilder(
-                copyIdentity: (result.filePath, result.id),
-                onCopy: onCopy,
-                builder: (context, icon, onPressed) => IconButton(
-                  icon: AnimatedSwapIcon(icon, size: AppTokens.iconSM),
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant,
-                  tooltip: 'העתק טקסט',
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
-                  ),
-                  onPressed: onPressed,
-                ),
-              ),
+              ?expandButton,
+              copyButton,
             ],
           ),
           if (wrappedTitleText.isNotEmpty)
@@ -1974,35 +2115,14 @@ class EngineResultCard extends StatelessWidget {
                 style: secondaryLineStyle,
                 textAlign: TextAlign.start,
                 softWrap: true,
-                maxLines: 2,
+                maxLines: compact ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? AppTokens.spaceXS : 8),
           // הטקסט שנמצא
-          if (isResultTextUnavailable(result))
-            Text(
-              unavailableResultText,
-              style: secondaryLineStyle,
-            )
-          else
-            RichText(
-              textScaler: MediaQuery.textScalerOf(
-                context,
-              ),
-              textAlign: TextAlign.justify,
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface,
-                  height: 1.5,
-                ),
-                children: snippetSpans,
-              ),
-            ),
-          if (result.continuesToNextLine && !isResultTextUnavailable(result))
+          snippetText,
+          if (result.continuesToNextLine && !textUnavailable && !collapsed)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
@@ -2011,7 +2131,7 @@ class EngineResultCard extends StatelessWidget {
               ),
             ),
           // תוצאות שאוחדו לכרטיס זה (במצב איחוד תוצאות)
-          if (result.mergedCount > 1)
+          if (result.mergedCount > 1 && !collapsed)
             MergedSiblingsSection(
               mergedCount: result.mergedCount,
               siblings: result.merged,
@@ -2023,6 +2143,38 @@ class EngineResultCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// כפתור אייקון קטן בשורת הכותרת של כרטיס תוצאה (העתקה, הרחבה).
+class _CardIconButton extends StatelessWidget {
+  const _CardIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.animated = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// אייקון שמתחלף באנימציה (משוב ההעתקה).
+  final bool animated;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: animated
+          ? AnimatedSwapIcon(icon, size: AppTokens.iconSM)
+          : Icon(icon, size: AppTokens.iconSM),
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+      onPressed: onPressed,
     );
   }
 }
