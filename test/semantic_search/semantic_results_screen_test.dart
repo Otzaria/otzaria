@@ -117,6 +117,9 @@ class _RecordingIndexingBloc extends Bloc<IndexingEvent, IndexingState>
 
 class _WarnerProvider implements TantivyDataProvider {
   @override
+  int indexedFilePathsGeneration = 0;
+
+  @override
   final ValueNotifier<bool> isIndexing = ValueNotifier(false);
 
   @override
@@ -447,6 +450,7 @@ void main() {
     warner
       ..resetForTesting()
       ..providerResolver = (() => provider)
+      ..debugIndexHash = ((_) async => BigInt.one)
       ..debugBookVerifier = (book, _) async {
         checkedBooks.add(book.title);
         return false;
@@ -482,6 +486,7 @@ void main() {
     warner
       ..resetForTesting()
       ..providerResolver = (() => provider)
+      ..debugIndexHash = ((_) async => BigInt.one)
       ..debugNotifier = (_) {}
       ..debugBookVerifier = (book, _) {
         checks.add(book.title);
@@ -548,6 +553,7 @@ void main() {
     warner
       ..resetForTesting()
       ..providerResolver = (() => provider)
+      ..debugIndexHash = ((_) async => BigInt.one)
       ..debugBookVerifier = (book, _) {
         checkedBooks.add(book.title);
         return checkedBooks.length == 1
