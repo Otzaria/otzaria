@@ -83,7 +83,7 @@ and the trusted roots with `gh attestation trusted-root` while online. Pass them
 
 * Windows: `Get-AuthenticodeSignature .\\otzaria.exe | Format-List` — compare the signer
   certificate's SHA-256 with the one published at otzaria.org/security.
-* macOS: `codesign --verify --deep --strict --verbose=2 Otzaria.app`
+* macOS: `codesign --verify --deep --strict --verbose=2 "/Applications/אוצריא.app"` (the bundle is named אוצריא.app)
 * Linux RPM: import the dedicated RPM public key listed on otzaria.org/security, then run
   `rpm --checksig package.rpm`.
 * Android: `apksigner verify --print-certs otzaria-android.apk` — the certificate SHA-256
