@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 /// חוזה המקלדת של דיאלוג (DESIGN_SYSTEM §3.1):
 /// - Escape סוגר דרך [Navigator.maybePop], ולכן עובר בשומר שינויים שלא נשמרו
@@ -96,22 +98,52 @@ class _DialogBodyKeyboardScrollState extends State<DialogBodyKeyboardScroll> {
     debugLabel: 'DialogBodyKeyboardScroll',
     skipTraversal: true,
   );
+  late final _focusRepository = FocusRepository.of(context);
+  late final FocusRestorer _focusRestorer;
+  ModalRoute<dynamic>? _route;
 
   @override
   void initState() {
     super.initState();
-    // בלי כפתור עם autofocus המיקוד נשאר על הנתיב, מעל הדיאלוג, והמקשים לא
-    // מגיעים לכאן. ה-autofocus של הכפתורים מוחל במיקרו־משימה אחרי הפריים,
-    // ולכן הבדיקה אחריו: מיקוד קיים בדיאלוג נשאר במקומו.
+    _focusRestorer = _focusRepository.registerActiveRestorer(
+      canRestore: _canRestore,
+      restore: _restore,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+    if (_route?.isCurrent == false) return;
+    // מחכים ל-autofocus של הכפתורים לפני שממקדים את העוטף.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       scheduleMicrotask(() {
-        if (mounted && !_node.hasFocus) _node.requestFocus();
+        if (_canRestore()) _restore();
       });
     });
   }
 
+  bool _canRestore() =>
+      mounted &&
+      AppWindowKeys.isActiveWindow(context) &&
+      _node.canRequestFocus &&
+      (_route?.isCurrent ?? true) &&
+      (_route?.requestFocus ?? true);
+
+  void _restore() {
+    if (_node.hasFocus) return;
+    final scope = _node.enclosingScope;
+    if (scope != null && (scope.focusedChild?.canRequestFocus ?? false)) {
+      scope.requestFocus();
+    } else {
+      _node.requestFocus();
+    }
+  }
+
   @override
   void dispose() {
+    _focusRepository.unregisterActiveRestorer(_focusRestorer);
     _node.dispose();
     super.dispose();
   }
@@ -200,6 +232,7 @@ class _DialogBodyKeyboardScrollState extends State<DialogBodyKeyboardScroll> {
   @override
   Widget build(BuildContext context) => Focus(
     focusNode: _node,
+    includeSemantics: false,
     onKeyEvent: _onKeyEvent,
     child: widget.child,
   );

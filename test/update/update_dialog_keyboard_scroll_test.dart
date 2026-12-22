@@ -4,15 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/update/hebrew_update_widgets.dart';
 import 'package:otzaria/update/updat_compat.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 
 // המדווח ב-Windows; בדסקטופ החיצים מעבירים מיקוד בין כפתורים.
 final _desktop = TargetPlatformVariant.only(TargetPlatform.windows);
 
 void main() {
-  Future<ScrollPosition> openDialog(WidgetTester tester) async {
+  Future<ScrollPosition> openDialog(
+    WidgetTester tester, {
+    FocusNode? openerFocus,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(900, 600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final changelog = [
@@ -23,6 +28,7 @@ void main() {
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
+              focusNode: openerFocus,
               onPressed: () => hebrewDefaultDialog(
                 context: context,
                 latestVersion: '0.10.2',
@@ -100,5 +106,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(focusedButton(), 'מאוחר יותר');
     expect(position.pixels, 0);
+  }, variant: _desktop);
+
+  testWidgets('שינוי גודל משאיר את המיקוד והגלילה בחלון העדכון', (
+    tester,
+  ) async {
+    final opener = FocusNode();
+    addTearDown(opener.dispose);
+    final focus = FocusRepository.current;
+    addTearDown(focus.resetForTesting);
+    final position = await openDialog(tester, openerFocus: opener);
+    focus.setScreenRestorer(
+      restore: opener.requestFocus,
+      canRestore: () => opener.canRequestFocus,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(focusedButton(), 'מאוחר יותר');
+
+    await tester.binding.setSurfaceSize(const Size(800, 500));
+    focus.scheduleRestoreDebounced();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.pumpAndSettle();
+    expect(focusedButton(), 'מאוחר יותר');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+
+    // סגירה אחרי בקשת שחזור ובטרם רץ ה-callback.
+    focus.scheduleRestore();
+    Navigator.of(tester.element(find.byType(MarkdownBody))).pop(false);
+    await tester.pumpAndSettle();
+    expect(opener.hasPrimaryFocus, isTrue);
+  }, variant: _desktop);
+
+  testWidgets('שחזור במקסום מכבד דיאלוג קלט מעל חלון העדכון', (
+    tester,
+  ) async {
+    final position = await openDialog(tester);
+    final focus = FocusRepository.current;
+    final changelog = find.byType(MarkdownBody);
+    final input = showInputDialog(
+      context: tester.element(changelog),
+      title: 'אימות',
+      labelText: 'סיסמה',
+    );
+    await tester.pumpAndSettle();
+
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.focusNode.hasPrimaryFocus, isTrue);
+    focus.scheduleRestore();
+    await tester.pumpAndSettle();
+    expect(editable.focusNode.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(await input, isNull);
+    expect(focusedButton(), 'עדכן כעת');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
   }, variant: _desktop);
 }
