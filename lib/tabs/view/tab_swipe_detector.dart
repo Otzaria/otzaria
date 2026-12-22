@@ -317,9 +317,10 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
       final userDelta = axisDirectionIsReversed(position.axisDirection)
           ? pixelDelta
           : -pixelDelta;
+      // בלי sourceTimeStamp: עם זמן, BouncingScrollPhysics (ב-macOS) בולע את
+      // תחילת התנועה (dragStartDistanceMotionThreshold) והעמוד מפגר באצבעות.
       drag.update(
         DragUpdateDetails(
-          sourceTimeStamp: details.sourceTimeStamp,
           globalPosition: details.globalPosition,
           localPosition: details.localPosition,
           delta: Offset(userDelta, 0),

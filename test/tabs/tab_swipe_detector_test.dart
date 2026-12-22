@@ -846,6 +846,66 @@ void main() {
       expect(bloc.state.currentTabIndex, 1);
     },
   );
+
+  // #7385: ב-macOS הפיזיקה של ה-PageView היא Bouncing. גרירה שמקבלת זמן דגימה
+  // בולעת את תחילת התנועה (dragStartDistanceMotionThreshold), והעמוד מפגר.
+  testWidgets(
+    'macOS: העמוד צמוד לאצבעות גם בצעדים קטנים של לוח המגע (#7385)',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final tabs = [
+        for (var i = 0; i < 2; i++)
+          PdfBookTab(
+            book: PdfBook(title: '$i', path: '/tmp/$i.pdf'),
+            pageNumber: 1,
+          ),
+      ];
+      final bloc = TabsBloc(repository: _FakeTabsRepository());
+      addTearDown(bloc.close);
+      bloc.emit(TabsState(tabs: tabs, currentTabIndex: 0));
+      final controller = PageController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: bloc,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: TabSwipeDetector(
+                controller: controller,
+                onActiveChanged: (_) {},
+                child: PageView(
+                  controller: controller,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: const [SizedBox.expand(), SizedBox.expand()],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final center = tester.getCenter(find.byType(PageView));
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      await gesture.panZoomStart(center, timeStamp: Duration.zero);
+      var time = Duration.zero;
+      for (var i = 1; i <= 20; i++) {
+        time += const Duration(milliseconds: 16);
+        await gesture.panZoomUpdate(
+          center,
+          pan: Offset(10.0 * i, 0),
+          timeStamp: time,
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(controller.page! * 1280, moreOrLessEquals(200, epsilon: 0.5));
+      await gesture.panZoomEnd(timeStamp: time);
+      await tester.pumpAndSettle();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }
 
 class _FakeTabsRepository implements TabsRepository {
