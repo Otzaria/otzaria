@@ -3664,7 +3664,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final tab = widget.tab;
     final anchor =
         currentAnchor ??
-        (widget.isMainText && tab is TextBookTab && tab.markerReference != null
+        (widget.isMainText && tab is TextBookTab
             ? tab.openingReadingAnchor(state)
             : _initialAnchor);
     TargetRectResolver? initialResolver;

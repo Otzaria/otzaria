@@ -71,7 +71,8 @@ class _Target {
         viewHint: anchor.viewHint,
       );
 
-  final int line;
+  // יעד שמור נתחם לאורך הספר כשהתצוגה מחוברת.
+  int line;
   final double alignment;
   final String? viewHint;
   double _fraction;
@@ -638,6 +639,7 @@ class LineScrollController {
   Future<void> _run(_Target target) async {
     final segments = _segments;
     if (segments == null || segments.isEmpty) return;
+    target.line = target.line.clamp(0, segments.layout.lineCount - 1);
     final token = ++_token;
     _navigating++;
     _activeTarget = target;
@@ -670,7 +672,8 @@ class LineScrollController {
     final landed = _segments;
     if (landed != null && landed.isNotEmpty) {
       final item = landed.layout.itemForLine(target.line);
-      if (item != segments.layout.itemForLine(target.line) ||
+      if (target.line >= landed.layout.lineCount ||
+          item != segments.layout.itemForLine(target.line) ||
           target.intraLineFraction != fraction) {
         if (!_nativeReady) {
           _pending = target.instant;
@@ -802,10 +805,12 @@ class LineScrollController {
       _measuredAnchor = null;
       return;
     }
+    ReadingAnchor? landedAnchor;
     if (landed != null &&
         position.topLine != landed.line &&
         (_restsAt(segments, landed) ||
             position.topLine < landed.line && _holds(segments, landed))) {
+      landedAnchor = landed.anchor;
       position = ReadingPosition(
         topLine: landed.line,
         intraLineFraction: landed.intraLineFraction,
@@ -817,12 +822,14 @@ class LineScrollController {
         windowLastLine: position.windowLastLine,
       );
     }
-    _measuredAnchor = readingAnchorAt(
-      segments,
-      positions,
-      position,
-      measure: itemBoxes.lineExtent,
-    );
+    _measuredAnchor =
+        landedAnchor ??
+        readingAnchorAt(
+          segments,
+          positions,
+          position,
+          measure: itemBoxes.lineExtent,
+        );
     _publish(position);
   }
 

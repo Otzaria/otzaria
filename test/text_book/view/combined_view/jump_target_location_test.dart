@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -14,11 +16,13 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
+import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/reading_toc.dart';
+import '../../../test_helpers/stub_navigation_bloc.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -87,6 +91,8 @@ Future<_Fixture> _mount(
   WidgetTester tester,
   TextBookLoaded initial, {
   int index = 0,
+  ReadingAnchor? initialAnchor,
+  bool pageShape = false,
   bool preview = false,
   bool outerScope = false,
   void Function(TextBookTab tab)? beforeMount,
@@ -94,10 +100,18 @@ Future<_Fixture> _mount(
   final bloc = _TestTextBookBloc(initial);
   final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
   final settings = StubSettingsBloc(SettingsState.initial());
-  final tab = TextBookTab(book: initial.book, index: index);
+  final navigation = StubNavigationBloc(
+    const NavigationState(currentScreen: Screen.library),
+  );
+  final tab = TextBookTab(
+    book: initial.book,
+    index: index,
+    initialReadingAnchor: initialAnchor,
+  );
   addTearDown(bloc.close);
   addTearDown(notes.close);
   addTearDown(settings.close);
+  addTearDown(navigation.close);
   addTearDown(tab.dispose);
   beforeMount?.call(tab);
   final view = CombinedView(
@@ -116,9 +130,19 @@ Future<_Fixture> _mount(
           BlocProvider<TextBookBloc>.value(value: bloc),
           BlocProvider<PersonalNotesBloc>.value(value: notes),
           BlocProvider<SettingsBloc>.value(value: settings),
+          BlocProvider<NavigationBloc>.value(value: navigation),
         ],
         child: Scaffold(
-          body: outerScope
+          body: pageShape
+              ? SimpleTextViewer(
+                  content: initial.content,
+                  fontSize: 18,
+                  openBookCallback: (_) {},
+                  isMainText: true,
+                  lines: tab.lines,
+                  tab: tab,
+                )
+              : outerScope
               ? LineScrollScope(controller: tab.lines, child: view)
               : view,
         ),
@@ -171,6 +195,95 @@ void main() {
     expect(fixture.tab.index, target);
     expect(fixture.lines.captureAnchor()?.line, target);
   }
+
+  testWidgets('מעבר למצב רציף שומר על עוגן החיפוש בתוך השורה', (
+    tester,
+  ) async {
+    final fixture = await _mount(tester, _state(continuous: false));
+    final target = _line(21, 1);
+    await searchJump(fixture, tester, target);
+    const fraction = 0.5;
+    const alignment = kSearchResultAnchorAlignment;
+    final anchor = ReadingAnchor(
+      line: target,
+      intraLineFraction: fraction,
+      alignment: alignment,
+    );
+    expect(fixture.lines.captureAnchor(), anchor);
+
+    fixture.bloc.emitForTest(_state(continuous: true));
+    await tester.pumpAndSettle();
+
+    expect(fixture.lines.captureAnchor(), anchor);
+  });
+
+  testWidgets('טורי צורת הדף נפתחים בפרק האחרון גם בלי סמן', (tester) async {
+    final last = _line(_chapters, 0);
+    final fixture = await _mount(
+      tester,
+      _state(continuous: false).copyWith(showPageShapeView: true),
+      index: last,
+      pageShape: true,
+    );
+    expect(_lineEdge(fixture, last)!, greaterThan(kReadingAnchorAlignment));
+    expectAtTarget(fixture, last);
+  });
+
+  testWidgets('טאב שנפתח מעבר לסוף הספר נצמד לשורה האחרונה', (tester) async {
+    final fixture = await _mount(
+      tester,
+      _state(continuous: false),
+      index: _lines.length + 10,
+    );
+    expectAtTarget(fixture, _lines.length - 1);
+  });
+
+  testWidgets('עוגן שמור מעבר לסוף ספר שהתקצר נצמד לשורה האחרונה', (
+    tester,
+  ) async {
+    final fixture = await _mount(
+      tester,
+      _state(continuous: false),
+      initialAnchor: ReadingAnchor(line: _lines.length + 10),
+    );
+    expectAtTarget(fixture, _lines.length - 1);
+  });
+
+  testWidgets('ספר שכולו בתצוגה שומר על המיקום שנמדד מתחילתו', (
+    tester,
+  ) async {
+    final content = _lines.take(4).toList();
+    final fixture = await _mount(
+      tester,
+      _state(continuous: false).copyWith(
+        content: content,
+        tableOfContents: headerToc(content),
+      ),
+      index: 3,
+    );
+    expectAtTarget(fixture, 0);
+  });
+
+  test('עוגן פתיחה תקין גם בספר ריק או כשהאינדקס עם סמן חורג', () {
+    final state = _state(continuous: false);
+    for (final (index, expected) in [
+      (-1, 0),
+      (_lines.length, _lines.length - 1),
+    ]) {
+      final tab = TextBookTab(
+        book: state.book,
+        index: index,
+        markerReference: 'סימן א סעיף א',
+      );
+      addTearDown(tab.dispose);
+
+      expect(
+        tab.openingReadingAnchor(state.copyWith(content: const [])).line,
+        0,
+      );
+      expect(tab.openingReadingAnchor(state).line, expected);
+    }
+  });
 
   for (final continuous in [false, true]) {
     final mode = continuous ? 'רציף' : 'רגיל';
