@@ -35,6 +35,7 @@ import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 import 'package:otzaria/utils/calendar_days.dart';
+import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 
@@ -167,6 +168,13 @@ class _BookmarkViewState extends State<BookmarkView> {
     Bookmark bookmark, {
     String? targetTitle,
   }) {
+    if (bookmark.followsLastPosition) {
+      // בלי מיקום, ולפני הניווט במארח: ספר פתוח נשאר במקומו ולא קופץ
+      // לתחילתו, ואחר נפתח במקום הקריאה האחרון.
+      bookOpenCoordinatorOf(context).openBook(bookmark.book, null, '');
+      _finishOpening(context);
+      return;
+    }
     final openPosition = widget.onOpenPosition;
     if (openPosition != null &&
         bookmark.targetKind == BookmarkTargetKind.book) {
@@ -373,7 +381,24 @@ class _BookmarkViewState extends State<BookmarkView> {
     required bool hasSharedBookmarks,
   }) {
     final sortButton = _buildSortButton(context);
-    if (widget.bookFilter != null) return sortButton;
+    final bookFilter = widget.bookFilter;
+    if (bookFilter != null) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: IconButton(
+              icon: const Icon(FluentIcons.bookmark_add_24_regular),
+              color: Theme.of(context).colorScheme.primary,
+              tooltip: _addBookBookmarkText,
+              onPressed: () => _addBookBookmark(context, bookFilter),
+            ),
+          ),
+          sortButton,
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -394,6 +419,18 @@ class _BookmarkViewState extends State<BookmarkView> {
         ),
         sortButton,
       ],
+    );
+  }
+
+  static const _addBookBookmarkText = 'הוסף סימניה לספר (פתיחה במקום האחרון)';
+
+  void _addBookBookmark(BuildContext context, Book book) {
+    final added = context.read<BookmarkBloc>().addBookBookmark(
+      book: book,
+      workspaceId: activeWorkspaceIdOf(context),
+    );
+    UiSnack.showQuick(
+      added ? NotesMessages.bookmarkAdded : NotesMessages.bookmarkAlreadyExists,
     );
   }
 
@@ -586,6 +623,24 @@ class _BookmarkViewState extends State<BookmarkView> {
                 ),
               ),
             ],
+          );
+        }
+
+        // בלי סימניות אין שורת חיפוש, ולכן כפתור סימניית הספר מוצג במרכז.
+        if (bookFilter != null &&
+            !state.bookmarks.any(
+              (b) =>
+                  scope.isVisible(b.workspaceId) &&
+                  bookIdentity(b.book) == filterIdentity,
+            )) {
+          return OtzariaEmptyState(
+            icon: OtzariaIcons.search_in_bookmarks_24_regular,
+            title: 'אין סימניות בספר זה',
+            action: ActionButton.neutral(
+              text: _addBookBookmarkText,
+              icon: FluentIcons.bookmark_add_24_regular,
+              onPressed: () => _addBookBookmark(context, bookFilter),
+            ),
           );
         }
 
