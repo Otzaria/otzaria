@@ -369,7 +369,7 @@ class _AramaicDictionaryScreenState extends State<AramaicDictionaryScreen>
   }
 
   Widget _buildResultsList() {
-    if (_searchController.text.isEmpty) return _buildBrowseList();
+    if (_searchController.text.trim().isEmpty) return _buildBrowseList();
 
     if (_filteredResults.isEmpty) {
       // הצעה בלבד, בכיוון ארמי-עברי: המילה עם קידומת נפוצה. אינה מוצגת כפירוש.

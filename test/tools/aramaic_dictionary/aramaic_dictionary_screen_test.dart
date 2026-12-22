@@ -388,4 +388,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AramaicResultCard), findsWidgets);
   });
+
+  testWidgets('שאילתה שמנורמלת לריקה מציגה את מצב העיון', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pumpAndSettle();
+
+    expect(find.text('לא נמצאו תוצאות'), findsNothing);
+    expect(find.byType(AramaicResultCard), findsWidgets);
+  });
 }
