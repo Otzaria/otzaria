@@ -360,6 +360,38 @@ void main() {
         },
       );
 
+      testWidgets('התיישבות קודמת אינה מבטלת גרירה חדשה', (tester) async {
+        final (:bloc, :pageController, scrollController: _, pinchUpdates: _) =
+            await pumpTextReaderHarness(tester);
+        final center = tester.getCenter(find.byType(PageView));
+        final first = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+        await first.panZoomStart(center);
+        await first.panZoomUpdate(center, pan: const Offset(-500, 0));
+        await first.panZoomEnd();
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(bloc.state.currentTabIndex, 2);
+        final settlingPage = pageController.page!;
+        expect(settlingPage, inExclusiveRange(1.5, 2));
+
+        final second = await tester.createGesture(
+          kind: PointerDeviceKind.trackpad,
+        );
+        await second.panZoomStart(center);
+        await second.panZoomUpdate(center, pan: const Offset(300, 0));
+        final draggedPage =
+            settlingPage - 300 / pageController.position.viewportDimension;
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(pageController.page, closeTo(draggedPage, 0.001));
+
+        await second.panZoomEnd();
+        await tester.pumpAndSettle();
+        expect(bloc.state.currentTabIndex, 1);
+        expect(pageController.page, 1);
+      });
+
       testWidgets('גלילה אנכית בלוח מגע זזה מתחילת המחווה (#3975)', (
         tester,
       ) async {

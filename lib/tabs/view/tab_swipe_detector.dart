@@ -354,8 +354,8 @@ class _TabSwipeDetectorState extends State<TabSwipeDetector> {
     try {
       await _settleOnTarget(velocityDx, crossAxisDistance, targetIndex);
     } finally {
-      _releaseDrag();
       if (generation == _generation) {
+        _releaseDrag();
         _expectedIndex = null;
         _gestureTabs = const [];
         widget.onActiveChanged(false);
