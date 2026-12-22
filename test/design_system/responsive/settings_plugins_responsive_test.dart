@@ -33,12 +33,14 @@ import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/external_catalog/view/external_catalog_settings_helper.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/view/plugin_confirmation_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_ui_areas_section.dart';
 import 'package:otzaria/settings/dialogs/books_list_dialog.dart';
 import 'package:otzaria/settings/dialogs/color_picker_dialog.dart';
 import 'package:otzaria/settings/dialogs/offline_donation_dialog.dart';
@@ -54,6 +56,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
+import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
@@ -61,6 +64,7 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as p;
 
+import '../../plugins/ui_area_test_support.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import 'responsive_harness.dart';
 
@@ -707,6 +711,43 @@ void main() {
       verify: dialogChecks([offline ? 'הבנתי' : 'הורד']),
     );
   }
+
+  // ── התאמה לפי אזורים: שבעת המתגים נגישים, גם כשחלקם מנוטרלים ────────────────
+
+  testResponsive(
+    'תוסף: התאמה לפי אזורים, פתוח',
+    viewports: _matrix(),
+    wrapApp: _settingsWrap(),
+    build: (_) => SingleChildScrollView(
+      child: SettingsCard(
+        title: 'הרשאות',
+        children: [
+          PluginUiAreasSection(
+            plugin: uiAreaPlugin(
+              permissions: allAreasPermissions,
+              startup: allAreasStartup,
+            ),
+            isGranted: (permission) =>
+                permission != 'app.startup_contributions',
+          ),
+        ],
+      ),
+    ),
+    act: (tester, run) async {
+      await tester.tap(find.text('התאמה לפי אזורים'));
+      await tester.pumpAndSettle();
+    },
+    verify: (tester, run) async {
+      for (final area in PluginUiArea.values) {
+        await expectReachable(
+          tester,
+          run,
+          find.byKey(ValueKey('plugin-ui-area-${area.name}')),
+          name: area.name,
+        );
+      }
+    },
+  );
 
   // ── סרגל פקדי תוספים בקורא: כל פקד נשאר זמין, ישירות או בתפריט "עוד פעולות" ──
 
