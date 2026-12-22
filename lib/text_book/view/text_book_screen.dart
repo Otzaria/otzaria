@@ -3139,27 +3139,25 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 }
 
 /// אזורי הבחירה בולעים את Alt+חיצים כפעולת בחירה ריקה, ואז קיצור הניווט לא
-/// מגיע ל-late handler הגלובלי: Alt+↑/↓ לקטע הקודם/הבא, Alt+←/→ למיקום
-/// הקודם/הבא (issue #7987). בשדה טקסט המקשים נשארים להזזת הסמן.
+/// מגיע ל-late handler הגלובלי. בשדה טקסט המקשים נשארים להזזת הסמן.
 @visibleForTesting
 KeyEventResult passSegmentArrowsToGlobalShortcuts(FocusNode _, KeyEvent event) {
   final keyboard = HardwareKeyboard.instance;
-  final isSegmentArrow = _altArrows.any(
-    (arrow) => arrow.accepts(event, keyboard),
-  );
+  final isSegmentArrow =
+      const SingleActivator(
+        LogicalKeyboardKey.arrowUp,
+        alt: true,
+      ).accepts(event, keyboard) ||
+      const SingleActivator(
+        LogicalKeyboardKey.arrowDown,
+        alt: true,
+      ).accepts(event, keyboard);
   if (!isSegmentArrow ||
       isTextInputFocusNode(FocusManager.instance.primaryFocus)) {
     return KeyEventResult.ignored;
   }
   return KeyEventResult.skipRemainingHandlers;
 }
-
-const _altArrows = [
-  SingleActivator(LogicalKeyboardKey.arrowUp, alt: true),
-  SingleActivator(LogicalKeyboardKey.arrowDown, alt: true),
-  SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
-  SingleActivator(LogicalKeyboardKey.arrowRight, alt: true),
-];
 
 /// [label] followed by the shortcut the user set for [settingKey], or the
 /// label alone when the shortcut is cleared.
