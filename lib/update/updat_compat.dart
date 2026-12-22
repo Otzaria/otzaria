@@ -6,6 +6,7 @@
 
 import 'dart:io';
 
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -41,5 +42,5 @@ Future<void> openInstaller(File file, String appName) async {
   }
   final uri = Uri(path: file.absolute.path, scheme: 'file');
   if (!await canLaunchUrl(uri)) throw 'Error';
-  await launchUrl(uri);
+  await launchLocalFile(uri);
 }

@@ -29,8 +29,33 @@ import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
+// ignore: depend_on_referenced_packages
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
 import '../helpers/memory_settings_cache.dart';
 import '../plugins/services/plugin_trust_token_test_support.dart';
+
+/// קולט את הכתובות שנשלחו לדפדפן, במקום לפתוח אותן באמת.
+class _RecordingUrlLauncher extends UrlLauncherPlatform
+    with MockPlatformInterfaceMixin {
+  final List<String> launched = [];
+
+  @override
+  Future<bool> canLaunch(String url) async => true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+}
 
 class _FakeSettingsRepository extends Fake implements SettingsRepository {
   @override
@@ -416,6 +441,34 @@ void main() {
       expect(moves.single.pluginId, 'builtin.calendar');
       expect(moves.single.groupId, isNull);
       expect(navigation, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'הקישור לחנות התוספים במצב סייפר דורש סיסמה ואינו פותח דפדפן בביטול',
+    (tester) async {
+      // #7990: במצב סייפר הקישור פתח את הדפדפן בלי שום בדיקה.
+      final launcher = _RecordingUrlLauncher();
+      final previousLauncher = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = previousLauncher);
+      await pumpPanel(tester);
+
+      final storeLink = find.text('לחנות התוספים');
+      await tester.ensureVisible(storeLink);
+      await tester.pumpAndSettle();
+      await tester.tap(storeLink);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(launcher.launched, isEmpty);
+
+      await tester.tap(storeLink);
+      await tester.pumpAndSettle();
+      await confirmPassword(tester);
+      expect(launcher.launched, [kPluginStoreUrl]);
     },
   );
 }

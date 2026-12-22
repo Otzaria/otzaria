@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:kosher_dart/kosher_dart.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/book_common/view/book_author_biographies.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -515,7 +516,7 @@ class _SourceCredit extends StatelessWidget {
   Future<void> _openSource() async {
     final uri = Uri.parse(info.url);
     if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+      await launchExternalUrl(uri);
     }
   }
 
@@ -758,7 +759,7 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
       ..onTap = () async {
         final uri = Uri.parse(_tashmaUrl);
         if (await canLaunchUrl(uri)) {
-          await launchUrl(uri);
+          await launchExternalUrl(uri);
         }
       };
   }

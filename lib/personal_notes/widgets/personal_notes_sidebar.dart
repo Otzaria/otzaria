@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -1077,7 +1078,13 @@ Future<void> openNoteLink(
   // zayit:// נמסר לאפליקציית זית: מזהי הספרים שלה אינם מזהי אוצריא (#7316).
   if (uri.scheme == 'http' || uri.scheme == 'https' || uri.scheme == 'zayit') {
     try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      if (await launchExternalUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+        context: context,
+      )) {
+        return;
+      }
     } on PlatformException {
       // כשאין יישום מתאים, Android ו-Linux עשויות להחזיר חריגה במקום false.
     }

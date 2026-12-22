@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/android_update/view/android_update_host.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -51,7 +52,6 @@ import 'tree_swap.dart';
 import 'verified_artifact.dart';
 import 'windows_installer.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 
 export 'differential/swap_recovery.dart' show differentialWorkDirectory;
@@ -1361,7 +1361,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _latestVersion!,
       ).timeout(_kGithubTimeout);
       final url = release['html_url'];
-      if (url is! String || !await launchUrl(Uri.parse(url))) {
+      if (url is! String || !await launchExternalUrl(Uri.parse(url))) {
         throw Exception('the release page could not be opened');
       }
       if (!mounted) return;

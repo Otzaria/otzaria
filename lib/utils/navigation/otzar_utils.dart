@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:path/path.dart' as path;
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class OtzarUtils {
@@ -225,6 +227,7 @@ class OtzarUtils {
   }
 
   static Future<bool> launchOtzarWeb(String url) async {
-    return await canLaunchUrlString(url) && await launchUrlString(url);
+    return await canLaunchUrlString(url) &&
+        await launchExternalUrl(Uri.parse(url));
   }
 }

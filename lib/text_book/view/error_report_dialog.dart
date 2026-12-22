@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/reports/view_scope.dart';
@@ -2213,7 +2214,10 @@ Future<bool> launchDictaEditPage(
       ErrorReportHelper.dictaEditUrlFor(bookTitle, selectedText: selectedText),
     );
     if (await canLaunchUrl(uri)) {
-      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+      return await launchExternalUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
     }
   } catch (e) {
     debugPrint('פתיחת עמוד עריכת דיקטה נכשלה: $e');

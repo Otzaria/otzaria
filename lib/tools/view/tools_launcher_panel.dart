@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -1876,9 +1877,10 @@ class _PluginsFooter extends StatelessWidget {
           Align(
             child: ActionButton.inline(
               text: context.settingsText('לחנות התוספים'),
-              onPressed: () => launchUrl(
+              onPressed: () => launchExternalUrl(
                 Uri.parse(kPluginStoreUrl),
                 mode: LaunchMode.externalApplication,
+                context: context,
               ),
             ),
           ),

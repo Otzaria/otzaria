@@ -1,3 +1,4 @@
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/android_update/view/android_update_view.dart';
 
@@ -63,7 +64,6 @@ import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:otzaria/widgets/misc/restart_widget.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:otzaria/update/my_update_widget.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/theme/app_motion.dart';
 
@@ -1706,7 +1706,9 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                     data: changelog,
                     styleSheet: changelogMarkdownStyle(Theme.of(ctx)),
                     onTapLink: (text, href, title) {
-                      if (href != null) launchUrl(Uri.parse(href));
+                      if (href != null) {
+                        launchExternalUrl(Uri.parse(href), context: ctx);
+                      }
                     },
                   ),
                 ),

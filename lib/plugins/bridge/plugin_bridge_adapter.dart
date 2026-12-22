@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart' show ProviderNotFoundException;
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
@@ -1465,7 +1466,8 @@ class PluginBridgeAdapter {
   ) async {
     switch (action) {
       case 'resolve':
-        final scheme = _dependencies.themePayloadBuilder()['colorScheme'] as Map;
+        final scheme =
+            _dependencies.themePayloadBuilder()['colorScheme'] as Map;
         final context = rpcWindowContext;
         return resolvePluginIcons(
           args,
@@ -1589,9 +1591,10 @@ class PluginBridgeAdapter {
             !await _confirmOpenUrl(uri)) {
           return false;
         }
-        final launched = await launchUrl(
+        final launched = await launchExternalUrl(
           uri,
           mode: LaunchMode.externalApplication,
+          context: rpcWindowContext,
         );
         if (!launched) {
           throw Exception('error.internal: failed to open URL');
@@ -8394,9 +8397,10 @@ class PluginBridgeAdapter {
         );
 
         try {
-          final launched = await launchUrl(
+          final launched = await launchExternalUrl(
             emailUri,
             mode: LaunchMode.externalApplication,
+            context: rpcWindowContext,
           );
           if (!launched) {
             throw Exception('Failed to launch email client');

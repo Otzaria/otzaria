@@ -5,6 +5,7 @@ import 'package:googleapis_auth/auth_io.dart' as auth_io;
 import 'package:googleapis_auth/googleapis_auth.dart' as auth;
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 
 import 'google_calendar_credentials.dart';
@@ -22,6 +23,7 @@ class GoogleCalendarApiClient {
 class GoogleCalendarService {
   GoogleCalendarService({
     SettingsRepository? settingsRepository,
+    this._clientId,
   }) : _settingsRepository = settingsRepository ?? SettingsRepository();
 
   // calendarList.list דורש scope נפרד מ-calendar.events — בלעדיו בחירת
@@ -32,6 +34,7 @@ class GoogleCalendarService {
   ];
 
   final SettingsRepository _settingsRepository;
+  final auth_io.ClientId? _clientId;
 
   /// בהרשאה מחודשת לאחר טוקן ישן אפשר לבחור חשבון Google אחר.
   bool get replacesStoredAuthorization {
@@ -66,9 +69,10 @@ class GoogleCalendarService {
     required bool interactive,
   }) async {
     // Check if credentials are configured
-    if (GoogleCalendarCredentials.clientId ==
-            'YOUR_CLIENT_ID.apps.googleusercontent.com' ||
-        GoogleCalendarCredentials.clientSecret == 'YOUR_CLIENT_SECRET') {
+    if (_clientId == null &&
+        (GoogleCalendarCredentials.clientId ==
+                'YOUR_CLIENT_ID.apps.googleusercontent.com' ||
+            GoogleCalendarCredentials.clientSecret == 'YOUR_CLIENT_SECRET')) {
       // Credentials not configured yet
       throw Exception(
         'Google Calendar OAuth credentials not configured.\n'
@@ -77,10 +81,12 @@ class GoogleCalendarService {
       );
     }
 
-    final id = auth_io.ClientId(
-      GoogleCalendarCredentials.clientId,
-      GoogleCalendarCredentials.clientSecret,
-    );
+    final id =
+        _clientId ??
+        auth_io.ClientId(
+          GoogleCalendarCredentials.clientId,
+          GoogleCalendarCredentials.clientSecret,
+        );
     final storedJson = _settingsRepository.getGoogleCalendarCredentialsJson();
 
     if (storedJson.isNotEmpty) {
@@ -97,17 +103,20 @@ class GoogleCalendarService {
     if (!interactive) return null;
 
     try {
-      final authClient = await auth_io.clientViaUserConsent(
-        id,
-        scopes,
-        (url) async {
-          await launchUrl(
-            Uri.parse(url),
-            mode: LaunchMode.externalApplication,
-          );
-        },
+      // clientViaUserConsent מחכה להחזרה מהדפדפן גם אם הפותח מחזיר false.
+      // מבקשים סיסמה לפני שפותחים את שרת ה-OAuth המקומי.
+      final authClient = await withExternalUrlLauncher(
+        (launch) => auth_io.clientViaUserConsent(
+          id,
+          scopes,
+          (url) async {
+            await launch(Uri.parse(url));
+          },
+        ),
+        mode: LaunchMode.externalApplication,
       );
 
+      if (authClient == null) return null;
       await _persistCredentials(authClient);
       return authClient;
     } catch (e) {
