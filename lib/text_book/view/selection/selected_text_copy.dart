@@ -32,6 +32,7 @@ String _selectionSourceLine(
   required BookNotes bookNotes,
   TextBook? sourceBook,
   List<Link>? links,
+  Set<String>? shownCommentators,
   required bool hideNoteMarkers,
   required bool keepNoteMarkers,
 }) {
@@ -42,10 +43,17 @@ String _selectionSourceLine(
       substituteOtherNames: true,
     );
   }
-  final anchored = links?.where((link) => link.anchorStart != null).toList();
+  // ציוני המפרשים שמוצגים הם חלק מהבחירה; בלעדיהם בשורת המקור החיתוך
+  // נכשל וכל העיצוב (למשל <small> של ההגה) נופל לטקסט פשוט (#7945).
+  // לכן רק הציונים שהקורא מציג בגוף, לא של מפרש שרק נטען (#6994).
+  final anchored = links
+      ?.where(
+        (link) => hideNoteMarkers
+            ? link.anchorStart != null
+            : isBodyAnchorLink(link, shownCommentators),
+      )
+      .toList();
   if (anchored != null && anchored.isNotEmpty) {
-    // ציוני המפרשים שמוצגים הם חלק מהבחירה; בלעדיהם בשורת המקור החיתוך
-    // נכשל וכל העיצוב (למשל <small> של ההגה) נופל לטקסט פשוט (#7945).
     line = injectLinkAnchorMarkers(
       rawLine: line,
       sourceRawLine: rawLine,
@@ -91,6 +99,8 @@ String _selectionSourceLine(
 /// שהשורה תושווה לבחירה כפי שהיא על המסך.
 /// [linksByLine] — קישורי הספר לפי שורה (1-based): ציטוט מעוגן (למשל של
 /// הלינקר) נכתב ב-HTML כקישור ישיר ליעדו, כמו שהוא לחיץ בקורא (issue #5290).
+/// [shownCommentators] — המפרשים שאותיותיהם מוצגות בגוף (ראו
+/// [isBodyAnchorLink]).
 String resolveHtmlTextForSelection({
   required String plainText,
   required int? selectedIndex,
@@ -103,6 +113,7 @@ String resolveHtmlTextForSelection({
   bool hideNoteMarkers = false,
   String? textWithNoteMarkers,
   Map<int, List<Link>>? linksByLine,
+  Set<String>? shownCommentators,
   Set<int> omittedLines = const {},
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -119,6 +130,7 @@ String resolveHtmlTextForSelection({
       bookNotes: bookNotes,
       sourceBook: sourceBook,
       links: linksByLine?[index + 1],
+      shownCommentators: shownCommentators,
       hideNoteMarkers: hideNoteMarkers,
       keepNoteMarkers: keepNoteMarkers,
     );
@@ -483,6 +495,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     linksByLine: isBookContent && textBookState?.book.versionTitle == null
         ? textBookState?.linksByLine
         : null,
+    shownCommentators: textBookState?.shownCommentators,
     omittedLines: omittedLines,
   );
   ({String plainText, String htmlText}) applyPreferences(
