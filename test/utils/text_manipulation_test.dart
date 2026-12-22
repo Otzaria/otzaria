@@ -1,4 +1,5 @@
 import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -248,14 +249,14 @@ Future<void> main() async {
         () {
           const text = 'אמר רבי שמעון בן לקיש';
           expect(
-            highLight(text, 'אמר שמעון לקיש', spacingValues: const {'0-1': '1'}),
+            highLight(
+              text,
+              'אמר שמעון לקיש',
+              spacingValues: const {'0-1': '1'},
+            ),
             text,
           );
         },
-        // The engine's customSpacing still follows Otzaria 7.2.0 (a missing
-        // pair takes the largest custom value); its 7.6.2 fix is pending on
-        // Otzaria/SeforimSearchEngine.
-        skip: true,
       );
 
       test(
@@ -275,10 +276,6 @@ Future<void> main() async {
             '<span style="color: otzaria-search-hit">לקיש</span>',
           );
         },
-        // The engine's customSpacing still follows Otzaria 7.2.0 (a missing
-        // pair takes the largest custom value); its 7.6.2 fix is pending on
-        // Otzaria/SeforimSearchEngine.
-        skip: true,
       );
 
       test('single word with nikud in text - highlights correctly', () {

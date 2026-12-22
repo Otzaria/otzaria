@@ -61,6 +61,15 @@ const _regularPdfSizeDelegate = PdfViewerSizeDelegateProviderSmart(
   maxPagesVisible: 1,
 );
 
+/// Diagnostic trace of a PDF's opening (the live test logs it): the state
+/// at ready and each width change while the opening page is anchored.
+final List<String> pdfOpeningTrace = [];
+
+void tracePdfOpening(String line) {
+  if (pdfOpeningTrace.length >= 100) pdfOpeningTrace.removeAt(0);
+  pdfOpeningTrace.add(line);
+}
+
 /// שומר על ראש עמוד הפתיחה בזמן שהחלונית המוצמדת דוחקת את הקורא.
 class PdfOpeningNavPaneSizeDelegateProvider
     extends PdfViewerSizeDelegateProvider {
@@ -132,8 +141,8 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
         (pages[opening.pageIndex].top - oldVisibleRect.top).abs() < tolerance;
     if (oldWidth != newWidth) {
       // diagnostic (live test, PDF opening page): which condition held
-      debugPrint(
-        '[pdf-open] width $oldWidth -> $newWidth opening=${opening != null}'
+      tracePdfOpening(
+        'width $oldWidth -> $newWidth opening=${opening != null}'
         '${opening == null ? '' : ' isOpening=${opening.isOpening()} final=${opening.finalWidth}'
                   ' pageTop=${pages != null && opening.pageIndex < pages.length ? pages[opening.pageIndex].top : null}'}'
         ' oldTop=${oldVisibleRect.top} preserve=$preserveTop'

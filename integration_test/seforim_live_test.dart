@@ -27,6 +27,8 @@ import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/main.dart' as app;
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/pdf_book/utils/pdf_rendering_policy.dart'
+    show pdfOpeningTrace;
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -602,6 +604,9 @@ void main() {
                   last = state;
                 }
                 await Future<void>.delayed(const Duration(milliseconds: 100));
+              }
+              for (final line in pdfOpeningTrace) {
+                log('pdf-open $line');
               }
               log('pdf opened at page ${pt.pageNumber} (expected 2)');
               if (pt.pageNumber != 2) {

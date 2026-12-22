@@ -1659,8 +1659,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         // בטעינה מחדש מספר העמוד עשוי להתעדכן לפני המטריצה.
         // מעגנים לפני פרסום המסמך כדי לשמור על זום וניווט עקביים.
         // diagnostic (live test, PDF opening page)
-        debugPrint(
-          '[pdf-open] ready page=$initialTargetPage restored=$restoredViewport'
+        tracePdfOpening(
+          'ready page=$initialTargetPage restored=$restoredViewport'
           ' bookView=${layoutMode.isBookView} push=$_leftPaneUsesPushLayout'
           ' loaded=${_bloc.state is PdfBookLoaded} pane=${widget.tab.showLeftPane.value}'
           ' view=${controller.viewSize} reader=${context.size}',
