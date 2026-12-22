@@ -7,6 +7,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -168,8 +169,8 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
 /// בהצצת מפרש, ומתחתיה ההערות כפי שהן בחלונית ההערות, באותה הדרגה ("הצג
 /// עוד"). ההערות הן מגוף הספר, ולכן ההעתקה מהן כפופה להגנת הספר.
 class CommentatorNotesPreview extends StatefulWidget {
-  /// ה-HTML של ההערות, בסדר של חלונית ההערות.
-  final List<String> notes;
+  /// ההערות בסדר של חלונית ההערות, עם שורות המקור להגנת ההעתקה.
+  final List<BookNoteWithSource> notes;
   final BookProtection protection;
   final TextDisplayProfile? displayProfile;
   final double? maxFontSize;
@@ -194,21 +195,62 @@ class CommentatorNotesPreview extends StatefulWidget {
 class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
   int _visibleCount = kCommentatorPreviewInitialCount;
   AppSelectionAreaState? _selectionArea;
-
-  Future<BookProtection> _protection() async => widget.protection;
+  final _noteKeys = <int, GlobalKey>{};
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final area = AppSelectionArea.maybeOf(context);
+    _updateProtectionScope();
+  }
+
+  @override
+  void didUpdateWidget(CommentatorNotesPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateProtectionScope();
+  }
+
+  void _updateProtectionScope() {
+    final area = widget.protection.isProtected
+        ? AppSelectionArea.maybeOf(context)
+        : null;
     if (identical(area, _selectionArea)) return;
-    _selectionArea?.removeProtectionSource(_protection);
-    _selectionArea = area?..addProtectionSource(_protection);
+    _selectionArea?.removeProtectionScope(this);
+    _selectionArea = area?..addProtectionScope(this, _captureProtection);
+  }
+
+  AppSelectionProtectionGuard _captureProtection() {
+    final protection = widget.protection;
+    final sourceLines = <int>{};
+    for (final (index, note) in widget.notes.take(_visibleCount).indexed) {
+      final key = _noteKeys[index];
+      final capture = key == null
+          ? null
+          : CommentarySelectionTracker.captureIn(key);
+      // כשמעקב הבחירה חסר, סופרים את שורת המקור המוצגת.
+      if (capture == null || capture.selection != null) {
+        sourceLines.add(note.lineIndex);
+      }
+    }
+    return () async =>
+        (protection: protection, segmentCount: sourceLines.length);
+  }
+
+  Widget _noteBody(
+    BookNoteWithSource note,
+    int index,
+    RenderSettings settings,
+  ) {
+    final body = SmartTextWidget(text: note.html, settings: settings);
+    if (_selectionArea == null) return body;
+    return CommentarySelectionTracker(
+      key: _noteKeys.putIfAbsent(index, GlobalKey.new),
+      child: body,
+    );
   }
 
   @override
   void dispose() {
-    _selectionArea?.removeProtectionSource(_protection);
+    _selectionArea?.removeProtectionScope(this);
     super.dispose();
   }
 
@@ -278,7 +320,7 @@ class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
               children: [
                 for (final (index, note) in shown.indexed) ...[
                   if (index > 0) const SizedBox(height: AppTokens.spaceSM),
-                  SmartTextWidget(text: note, settings: renderSettings),
+                  _noteBody(note, index, renderSettings),
                 ],
                 if (remaining > 0) ...[
                   const SizedBox(height: AppTokens.spaceSM),

@@ -442,27 +442,42 @@ List<String> notesForLines(
   Iterable<int> indexes, {
   BookNotes? dbNotes,
   BookNoteBodyDecorator? decorateBody,
-}) {
-  final results = <String>[];
+}) => [
+  for (final note in notesWithSourceForLines(
+    content,
+    indexes,
+    dbNotes: dbNotes,
+    decorateBody: decorateBody,
+  ))
+    note.html,
+];
+
+/// אותן הערות, עם אינדקס שורת המקור של כל אחת.
+Iterable<BookNoteWithSource> notesWithSourceForLines(
+  List<String> content,
+  Iterable<int> indexes, {
+  BookNotes? dbNotes,
+  BookNoteBodyDecorator? decorateBody,
+}) sync* {
   for (final idx in indexes) {
     if (idx < 0) continue;
     if (idx < content.length && content[idx].contains('footnote')) {
       final line = content[idx];
       for (final iMatch in _footnoteBodies(line)) {
-        results.add(_inlineNoteHtml(line, iMatch));
+        yield (lineIndex: idx, html: _inlineNoteHtml(line, iMatch));
       }
     }
     for (final (position, note) in _dbNotesAt(dbNotes, idx).indexed) {
       final body = bookNoteBodyWithDivineNames(dbNotes!, idx, note);
-      results.add(
-        BookNotes.toInlineHtml(
+      yield (
+        lineIndex: idx,
+        html: BookNotes.toInlineHtml(
           note,
           body: decorateBody?.call(idx, position, body) ?? body,
         ),
       );
     }
   }
-  return results;
 }
 
 // lastIndexOf ולא regex עם $: אחרת נצמד רצף של <sup>-ים קודמים עם התוכן שביניהם.

@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 
@@ -82,7 +83,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   ValueChanged<String>? onCommentatorPicked,
   BookSortOrder sortOrder = BookSortOrder.catalog,
   Map<String, List<Link>> previewLinksByCommentator = const {},
-  List<String> previewNotes = const [],
+  List<BookNoteWithSource> previewNotes = const [],
   BookProtection notesProtection = BookProtection.none,
   TextDisplayProfile? displayProfile,
   double? maxFontSize,
