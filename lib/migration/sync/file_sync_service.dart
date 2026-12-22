@@ -3,12 +3,14 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:logging/logging.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:path/path.dart' as path;
 import 'package:otzaria/core/messages/settings_messages.dart';
 
 import '../database/repository/off_ui_deletion.dart';
 import '../database/repository/seforim_repository.dart';
 import '../database/database_compaction.dart';
+import '../database/sqlite3_utils.dart';
 import '../../settings/services/custom_folders/custom_folder.dart';
 import '../generator/generator.dart';
 import '../services/external_book_import.dart';
@@ -448,22 +450,12 @@ class FileSyncService {
   Future<void> _compactCustomFoldersDb() =>
       compactDatabaseIfFragmented(_customFoldersRepo.database);
 
-  /// כשל של קובץ שנמחק לא יחזור.
-  Future<void> _pruneScanFailures() async {
-    final db = await _customFoldersRepo.database.database;
-    for (final row in db.select('SELECT path FROM user_scan_failure')) {
-      final filePath = row['path'] as String;
-      if (!await File(filePath).exists()) {
-        db.execute('DELETE FROM user_scan_failure WHERE path = ?', [filePath]);
-      }
-    }
-  }
-
   /// Internal method to scan a single path and import files
   Future<FileSyncResult> _scanAndImportPath({
     required String rootPath,
     required List<String> categoryPrefix,
     required bool insertContent,
+    required _ScanFailures scanFailures,
     String? customSourceName,
     required DatabaseGenerator generator,
     Set<String>? validBookKeys,
@@ -476,8 +468,16 @@ class FileSyncService {
     final errors = <String>[];
     final updatedBookIds = <int>[];
 
-    // Find new files
-    final newFiles = await _findNewFiles(rootPath);
+    final folderFailures = scanFailures.paths
+        .where((filePath) => _isPathInsideFolder(filePath, rootPath))
+        .toList();
+    final unlistedFailures = folderFailures.map(_normalizeFolderPath).toSet();
+    final newFiles = await _findNewFiles(rootPath, unlistedFailures);
+    for (final filePath in folderFailures) {
+      if (unlistedFailures.contains(_normalizeFolderPath(filePath))) {
+        scanFailures.set(filePath, null);
+      }
+    }
 
     if (newFiles.isEmpty) {
       _log.info('No files found in $rootPath');
@@ -503,6 +503,7 @@ class FileSyncService {
           generator: generator,
           validBookKeys: validBookKeys,
           caches: caches,
+          scanFailures: scanFailures,
         );
 
         if (result.wasAdded) {
@@ -549,6 +550,7 @@ class FileSyncService {
     required DatabaseGenerator generator,
     Set<String>? validBookKeys,
     required _FolderScanCaches caches,
+    required _ScanFailures scanFailures,
   }) async {
     final title = path.basenameWithoutExtension(filePath);
     final format = documentFormatFromExtension(filePath);
@@ -594,7 +596,8 @@ class FileSyncService {
       validBookKeys?.add('$categoryId|$title|$fileType');
     }
 
-    final stat = await File(filePath).stat();
+    final file = File(filePath);
+    final stat = await file.stat();
     if (existingBook != null) {
       final fileChanged =
           existingBook.fileSize != stat.size ||
@@ -612,35 +615,29 @@ class FileSyncService {
       }
     }
 
-    // קובץ שתוכנו לא ניתן להמרה ולא השתנה מאז לא נסרק שוב, ולכן גם לא מדווח
-    // שוב (#7681). כשל קלט/פלט (קובץ נעול, הרשאות) לא נזכר ונוסה שוב.
-    final fileState = (stat.size, stat.modified.millisecondsSinceEpoch);
-    if ((await caches.scanFailures(_customFoldersRepo))[filePath] ==
-        fileState) {
-      return const _FileProcessResult(wasAdded: false, wasUpdated: false);
-    }
-    Future<T> rememberFailure<T>(Future<T> Function() read) async {
-      try {
-        return await read();
-      } on DocumentConversionException {
-        await caches.setScanFailure(_customFoldersRepo, filePath, fileState);
-        rethrow;
-      }
-    }
-
     if (effectiveInsertContent) {
-      await rememberFailure(
-        () => generator.createAndProcessBook(
-          filePath,
-          categoryId,
-          insertContent: true,
-          sourceName: customSourceName,
-        ),
+      await generator.createAndProcessBook(
+        filePath,
+        categoryId,
+        insertContent: true,
+        sourceName: customSourceName,
       );
     } else {
-      final prepared = await rememberFailure(
-        () => prepareExternalBookInIsolate(filePath, stat, format),
-      );
+      final version = _scanConverterVersion(format);
+      final fileState = _scanFailureSignature(stat, version);
+      if (scanFailures[filePath] == fileState) {
+        return const _FileProcessResult(wasAdded: false, wasUpdated: false);
+      }
+      final PreparedExternalBook prepared;
+      try {
+        prepared = await prepareExternalBookInIsolate(filePath, stat, format);
+      } on DocumentConversionException {
+        if (scanFailures.rememberNew &&
+            _scanFailureSignature(await file.stat(), version) == fileState) {
+          scanFailures.set(filePath, fileState);
+        }
+        rethrow;
+      }
       final sourceId = await caches.sourceIdFor(
         customSourceName ?? 'Personal',
         _customFoldersRepo,
@@ -675,7 +672,7 @@ class FileSyncService {
 
     // ספר חדש נחשב תקין ל-prune רק לאחר שהעיבוד הצליח.
     validBookKeys?.add('$categoryId|$title|$fileType');
-    await caches.setScanFailure(_customFoldersRepo, filePath, null);
+    scanFailures.set(filePath, null);
 
     return _FileProcessResult(
       wasAdded: existingBook == null,
@@ -692,12 +689,14 @@ class FileSyncService {
   /// הרשימה המלאה, כך שספרי תיקיות אחרות לא נפגעים.
   /// מה-worker יש להעביר [attachedLibraries]: שם אין הגדרות לקרוא מהן אותה.
   /// [skipSidecars] — כשהרשימה לא זמינה, הקבצים הנלווים נשארים כמות שהם.
+  /// [rememberNewScanFailures] — רק סריקה שמעבירה כשלים לקורא זוכרת כשל חדש.
   Future<FileSyncResult> syncCustomFoldersWithInputs({
     required List<CustomFolder> customFolders,
     void Function(double progress, String message)? onProgress,
     String? onlyFolderPath,
     List<AttachedLinkLibrary>? attachedLibraries,
     bool skipSidecars = false,
+    bool rememberNewScanFailures = true,
   }) async {
     if (_isSyncing) {
       _log.warning('Sync already in progress, skipping');
@@ -723,6 +722,10 @@ class FileSyncService {
       );
 
       _reportProgress(0.4, 'סורק תיקיות מותאמות אישית...');
+      final scanFailures = _ScanFailures(
+        await _customFoldersRepo.database.database,
+        rememberNew: rememberNewScanFailures,
+      );
 
       if (customFolders.isNotEmpty) {
         _log.info('Found ${customFolders.length} custom folders to sync');
@@ -762,6 +765,7 @@ class FileSyncService {
             rootPath: folder.path,
             categoryPrefix: ['ספרים אישיים', folder.name],
             insertContent: folder.addToDatabase,
+            scanFailures: scanFailures,
             customSourceName: _buildCustomFolderSourceName(folder.path),
             generator: customFoldersGenerator,
             validBookKeys: folderValidKeys,
@@ -804,13 +808,18 @@ class FileSyncService {
         }
       }
 
-      await _pruneScanFailures();
-
       // category_closure מתעדכן אינקרמנטלית בכל insertCategory, אז אין צורך
       // ב-rebuild גלובלי כאן גם כשהוספו קטגוריות חדשות.
 
       // בסריקה ממוקדת רשימת התיקיות לא השתנתה — אין תיקיות שהוסרו לנקות.
       if (onlyFolderPath == null) {
+        for (final filePath in scanFailures.paths.toList()) {
+          if (!customFolders.any(
+            (folder) => _isPathInsideFolder(filePath, folder.path),
+          )) {
+            scanFailures.set(filePath, null);
+          }
+        }
         await pruneRemovedCustomFoldersFromDatabase(customFolders);
       }
 
@@ -819,6 +828,11 @@ class FileSyncService {
       await _compactCustomFoldersDb();
 
       _reportProgress(1.0, 'הסנכרון הושלם');
+      try {
+        scanFailures.save();
+      } on sqlite3.SqliteException catch (error, stackTrace) {
+        _log.warning('Could not save scan failure cache', error, stackTrace);
+      }
     } catch (e, stackTrace) {
       _log.severe('Error during sync', e, stackTrace);
       errors.add(SettingsMessages.customFolderSyncFailed);
@@ -843,13 +857,17 @@ class FileSyncService {
 
   /// Find new or updated files to sync to the database
   /// Returns all supported files - the processing logic will determine if they should be added or updated
-  Future<List<String>> _findNewFiles(String basePath) async {
+  Future<List<String>> _findNewFiles(
+    String basePath,
+    Set<String> unlistedFailures,
+  ) async {
     final newFiles = <String>[];
     final dir = Directory(basePath);
-    if (!await dir.exists()) return newFiles;
-
     await for (final entity in dir.list(recursive: true)) {
       if (entity is File) {
+        if (unlistedFailures.isNotEmpty) {
+          unlistedFailures.remove(_normalizeFolderPath(entity.path));
+        }
         if (isHiddenOrSystem(entity.path)) continue;
         if (await isSupportedBookFileByContent(entity.path)) {
           newFiles.add(entity.path);
@@ -933,42 +951,6 @@ class _FolderScanCaches {
   final Map<String, ({int categoryId, int categoriesCreated})> categoryChains =
       {};
 
-  /// נתיב → (גודל, תאריך שינוי) של קובץ בזמן שנכשל בסריקה.
-  Map<String, (int, int)>? _scanFailures;
-
-  Future<Map<String, (int, int)>> scanFailures(SeforimRepository repo) async =>
-      _scanFailures ??= {
-        for (final row in (await repo.database.database).select(
-          'SELECT path, fileSize, lastModified FROM user_scan_failure',
-        ))
-          row['path'] as String: (
-            row['fileSize'] as int,
-            row['lastModified'] as int,
-          ),
-      };
-
-  /// [state] null — הקובץ נסרק בהצלחה, והכשל שנזכר נמחק.
-  Future<void> setScanFailure(
-    SeforimRepository repo,
-    String path,
-    (int, int)? state,
-  ) async {
-    final failures = await scanFailures(repo);
-    if (failures[path] == state) return;
-    final db = await repo.database.database;
-    if (state == null) {
-      failures.remove(path);
-      db.execute('DELETE FROM user_scan_failure WHERE path = ?', [path]);
-    } else {
-      failures[path] = state;
-      db.execute(
-        'INSERT OR REPLACE INTO user_scan_failure '
-        '(path, fileSize, lastModified) VALUES (?, ?, ?)',
-        [path, state.$1, state.$2],
-      );
-    }
-  }
-
   Future<String?> sourceNameById(int sourceId, SeforimRepository repo) async {
     if (_sourceNamesById.containsKey(sourceId)) {
       return _sourceNamesById[sourceId];
@@ -976,6 +958,82 @@ class _FolderScanCaches {
     return _sourceNamesById[sourceId] = (await repo.getSourceById(
       sourceId,
     ))?.name;
+  }
+}
+
+typedef _ScanFailureSignature = ({
+  int size,
+  int modified,
+  int changed,
+  String version,
+});
+
+String _scanConverterVersion(DocumentFormat format) => [
+  const String.fromEnvironment('OTZARIA_BUILD_COMMIT'),
+  converterVersionFor(format),
+  // מנוע ההמרה ל-WBK תלוי בתוכן הקובץ.
+  if (format == DocumentFormat.wbk) ...[
+    converterVersionFor(DocumentFormat.doc),
+    converterVersionFor(DocumentFormat.docx),
+  ],
+].join(':');
+
+_ScanFailureSignature _scanFailureSignature(FileStat stat, String version) => (
+  size: stat.size,
+  modified: stat.modified.millisecondsSinceEpoch,
+  changed: stat.changed.millisecondsSinceEpoch,
+  version: version,
+);
+
+/// כשלים שכבר דווחו, עם עדכון אטומי בסוף הסריקה.
+class _ScanFailures {
+  _ScanFailures(this._db, {required this.rememberNew});
+
+  final sqlite3.Database _db;
+  final bool rememberNew;
+  late final Map<String, _ScanFailureSignature> _failures = {
+    for (final row in _db.select(
+      'SELECT path, fileSize, lastModified, fileChanged, converterVersion '
+      'FROM user_scan_failure',
+    ))
+      row['path'] as String: (
+        size: row['fileSize'] as int,
+        modified: row['lastModified'] as int,
+        changed: row['fileChanged'] as int,
+        version: row['converterVersion'] as String,
+      ),
+  };
+  final _pending = <String, _ScanFailureSignature?>{};
+
+  Iterable<String> get paths => _failures.keys;
+  _ScanFailureSignature? operator [](String path) => _failures[path];
+
+  void set(String path, _ScanFailureSignature? state) {
+    if (_failures[path] == state) return;
+    if (state == null) {
+      _failures.remove(path);
+    } else {
+      _failures[path] = state;
+    }
+    _pending[path] = state;
+  }
+
+  void save() {
+    if (_pending.isEmpty) return;
+    withTransaction(_db, () {
+      for (final MapEntry(key: path, value: state) in _pending.entries) {
+        if (state == null) {
+          _db.execute('DELETE FROM user_scan_failure WHERE path = ?', [path]);
+        } else {
+          _db.execute(
+            'INSERT OR REPLACE INTO user_scan_failure '
+            '(path, fileSize, lastModified, fileChanged, converterVersion) '
+            'VALUES (?, ?, ?, ?, ?)',
+            [path, state.size, state.modified, state.changed, state.version],
+          );
+        }
+      }
+    });
   }
 }
 

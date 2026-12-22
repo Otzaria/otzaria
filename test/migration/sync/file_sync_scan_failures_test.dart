@@ -54,12 +54,15 @@ void main() {
     }
   });
 
-  Future<FileSyncResult> sync() async {
+  Future<FileSyncResult> sync({String? onlyFolderPath}) async {
     final service = await FileSyncService.getInstance(
       repository,
       userBooksRepository: repository,
     );
-    return service!.syncCustomFoldersWithInputs(customFolders: folders);
+    return service!.syncCustomFoldersWithInputs(
+      customFolders: folders,
+      onlyFolderPath: onlyFolderPath,
+    );
   }
 
   /// דף אינטרנט שנשמר בשם .doc, כמו הקבצים של "המשיב" בדיווח.
@@ -119,6 +122,91 @@ void main() {
     expect(await failurePaths(), isEmpty);
   });
 
+  test('כשל מגרסת ממיר קודמת נבדק שוב גם בלי שינוי בקובץ', () async {
+    writeWebPageDoc('תשובה.doc');
+    expect((await sync()).errors, hasLength(1));
+    expect((await sync()).errors, isEmpty);
+
+    (await database.database).execute(
+      "UPDATE user_scan_failure SET converterVersion = 'older-build'",
+    );
+    expect((await sync()).errors, hasLength(1));
+    expect((await sync()).errors, isEmpty);
+  });
+
+  test('חתימה שנמדדה לפני שינוי במהלך הסריקה אינה נשמרת', () async {
+    final file = File(path.join(booksDir.path, 'ספר.docx'))
+      ..writeAsBytesSync(buildDocx(document: documentXml(para('שלום'))));
+    final result = await IOOverrides.runWithIOOverrides(
+      sync,
+      _ScanFileOverrides(file.path, _ChangeAfterFirstStat.new),
+    );
+    expect(result.errors, hasLength(1));
+    expect(await failurePaths(), isEmpty);
+
+    expect((await sync()).errors, hasLength(1));
+    expect(await failurePaths(), [file.path]);
+    expect((await sync()).errors, isEmpty);
+  });
+
+  test('סריקה ממוקדת מנקה כשלים רק בתיקייה שנסרקה', () async {
+    final file = writeWebPageDoc('תשובה.doc');
+    final other = Directory(path.join(tempDir.path, 'תיקייה אחרת'))
+      ..createSync();
+    final otherFile = File(path.join(other.path, 'תשובה.doc'))
+      ..writeAsStringSync('<html>שלום</html>');
+    final originalFolders = [...folders];
+    folders.add(
+      CustomFolder(path: other.path, addedAt: DateTime(2026, 12, 21)),
+    );
+    expect((await sync()).errors, hasLength(2));
+
+    file.deleteSync();
+    final rejectOtherFile = _ScanFileOverrides(otherFile.path, (_) {
+      fail('הסריקה ניגשה לקובץ מחוץ לתיקיית היעד');
+    });
+    expect(
+      (await IOOverrides.runWithIOOverrides(
+        () => sync(onlyFolderPath: booksDir.path),
+        rejectOtherFile,
+      )).errors,
+      isEmpty,
+    );
+    expect(await failurePaths(), [otherFile.path]);
+
+    folders = originalFolders;
+    expect(
+      (await IOOverrides.runWithIOOverrides(sync, rejectOtherFile)).errors,
+      isEmpty,
+    );
+    expect(await failurePaths(), isEmpty);
+    expect(await otherFile.exists(), isTrue);
+  });
+
+  test('כשל בניקוי המטמון אינו מעלים את עדכון הספר', () async {
+    final file = File(path.join(booksDir.path, 'ספר.docx'))
+      ..writeAsBytesSync(buildDocx(document: documentXml(para('שלום'))));
+    expect((await sync()).addedBooks, 1);
+    final bookId = (await repository.getAllBooksLean()).single.id;
+    file.writeAsBytesSync([1, 2, 3, 4]);
+    expect((await sync()).errors, hasLength(1));
+
+    final db = await database.database;
+    db.execute('''
+      CREATE TRIGGER reject_scan_failure_delete
+      BEFORE DELETE ON user_scan_failure
+      BEGIN
+        SELECT RAISE(ABORT, 'cache write failed');
+      END;
+    ''');
+    file.writeAsBytesSync(buildDocx(document: documentXml(para('שלום שוב'))));
+
+    final result = await sync();
+    expect(result.errors, isEmpty);
+    expect(result.updatedBookIds, [bookId]);
+    expect(await failurePaths(), [file.path]);
+  });
+
   test('ספר שיובא ואז נפגם נשאר בספרייה ומדווח פעם אחת', () async {
     final file = File(path.join(booksDir.path, 'ספר.docx'))
       ..writeAsBytesSync(buildDocx(document: documentXml(para('שלום'))));
@@ -168,4 +256,61 @@ void main() {
     expect((await sync()).errors, hasLength(1));
     expect((await sync()).errors, isEmpty);
   });
+
+  test('מטמון ישן עם חתימה חלקית נפסל בפתיחה', () async {
+    final file = writeWebPageDoc('תשובה.doc');
+    final stat = file.statSync();
+    final db = await database.database;
+    db.execute('DROP TABLE user_scan_failure');
+    db.execute('''
+      CREATE TABLE user_scan_failure (
+        path TEXT PRIMARY KEY, fileSize INTEGER, lastModified INTEGER
+      ) WITHOUT ROWID;
+    ''');
+    db.execute('INSERT INTO user_scan_failure VALUES (?, ?, ?)', [
+      file.path,
+      stat.size,
+      stat.modified.millisecondsSinceEpoch,
+    ]);
+    database.close();
+    database = MyDatabase.withPath(dbPath);
+    repository = SeforimRepository(database);
+    await repository.ensureInitialized();
+
+    expect((await sync()).errors, hasLength(1));
+    expect((await sync()).errors, isEmpty);
+  });
+}
+
+final class _ScanFileOverrides extends IOOverrides {
+  _ScanFileOverrides(this.target, this.overrideFile);
+
+  final String target;
+  final File Function(File) overrideFile;
+
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return path == target ? overrideFile(file) : file;
+  }
+}
+
+class _ChangeAfterFirstStat implements File {
+  _ChangeAfterFirstStat(this.file);
+
+  final File file;
+  bool _changed = false;
+
+  @override
+  Future<FileStat> stat() async {
+    final previous = await file.stat();
+    if (!_changed) {
+      _changed = true;
+      await file.writeAsBytes([1, 2, 3, 4]);
+    }
+    return previous;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
