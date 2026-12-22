@@ -423,27 +423,38 @@ class UserContentRepository {
     );
   }
 
-  /// ספר ששמור כעותק עצמאי (השורות במסד, בלי נתיב) שנוצר מהקובץ [title]
-  /// בגודל ובזמן השינוי האלה — הקובץ שלידו יושב קובץ כותרות של ספר בודד.
-  Future<({int id, String? fileType, int lastModified})?> storedBookOfFile({
-    required String title,
-    required int fileSize,
-    required int lastModified,
+  /// מועמדים לכותרות של עותק עצמאי באותה תיקייה. שתי תוצאות הן עמימות.
+  Future<List<({int id, String fileType, int lastModified})>>
+  storedBooksInFolder(
+    String title, {
+    required List<String> categoryPath,
+    required String sourceName,
   }) async {
+    int? categoryId;
+    for (final name in categoryPath) {
+      final category = await _db.categoryDao.getCategoryByTitleAndParent(
+        name,
+        categoryId,
+      );
+      if (category == null) return const [];
+      categoryId = category.id;
+    }
     final db = await _db.database;
-    final rows = db.select(
-      "SELECT id, fileType, lastModified FROM book WHERE title = ? "
-      "AND (filePath IS NULL OR trim(filePath) = '') "
-      'AND fileSize = ? AND lastModified = ? LIMIT 1',
-      [title, fileSize, lastModified],
-    );
-    if (rows.isEmpty) return null;
-    final row = rows.first;
-    return (
-      id: row['id'] as int,
-      fileType: row['fileType'] as String?,
-      lastModified: row['lastModified'] as int? ?? 0,
-    );
+    return [
+      for (final row in db.select(
+        'SELECT id, fileType, lastModified FROM book '
+        'WHERE title = ? AND categoryId = ? '
+        'AND sourceId = (SELECT id FROM source WHERE name = ?) '
+        "AND (filePath IS NULL OR trim(filePath) = '') "
+        "AND fileType IN ('txt', 'text') LIMIT 2",
+        [title, categoryId, sourceName],
+      ))
+        (
+          id: row['id'] as int,
+          fileType: row['fileType'] as String,
+          lastModified: row['lastModified'] as int? ?? 0,
+        ),
+    ];
   }
 
   /// שורות ספר ששמור כעותק עצמאי, כפי שהקורא מציג אותן (השורות מאוחות

@@ -760,10 +760,11 @@ class FileSyncService {
             await _customFoldersRepo.getAllBooksLean(),
           );
 
+          final categoryPrefix = ['ספרים אישיים', folder.name];
           final folderValidKeys = <String>{};
           final result = await _scanAndImportPath(
             rootPath: folder.path,
-            categoryPrefix: ['ספרים אישיים', folder.name],
+            categoryPrefix: categoryPrefix,
             insertContent: folder.addToDatabase,
             scanFailures: scanFailures,
             customSourceName: _buildCustomFolderSourceName(folder.path),
@@ -787,6 +788,10 @@ class FileSyncService {
                 folderPath: folder.path,
                 officialRepository: _repository,
                 attachedLibraries: attachedLibraries,
+                storedBookCategoryPath: (filePath) => [
+                  ...categoryPrefix,
+                  ..._parsePathToCategories(filePath, folder.path),
+                ],
               ),
             );
           }
