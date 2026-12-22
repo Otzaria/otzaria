@@ -48,6 +48,7 @@ void main() {
   });
 
   tearDown(() {
+    debugBeforeBackgroundPlainTextDecode = null;
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
@@ -142,6 +143,83 @@ void main() {
     expect(identical(later, texts.first), isFalse, reason: 'אין מטמון קבוע');
   });
 
+  Future<void> expectBackgroundWaiters(int count) async {
+    final clock = Stopwatch()..start();
+    while (debugBackgroundPlainTextDecodesWaiting < count &&
+        clock.elapsed < const Duration(seconds: 5)) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(debugBackgroundPlainTextDecodesWaiting, count);
+  }
+
+  File makeBook(String name) =>
+      File(p.join(tempDir.path, '$name.txt'))
+        ..writeAsBytesSync(legacyHebrewBytes(4096));
+
+  Future<String?> readLink(File file) =>
+      readFileBackedBookText(file, 'txt', 'מפרש', background: true);
+
+  // מפרשים רבים בקבצים שונים פוענחו יחד וניפחו את הזיכרון (#7971).
+  test('עד שני פענוחים לקישורי txt בקבצים שונים מתחילים במקביל', () async {
+    final release = Completer<void>();
+    var started = 0;
+    debugBeforeBackgroundPlainTextDecode = () {
+      started++;
+      return release.future;
+    };
+    final files = [for (var i = 0; i < 8; i++) makeBook('מפרש-$i')];
+    final reads = Future.wait(files.map(readLink));
+    try {
+      await expectBackgroundWaiters(6);
+      expect(started, 2);
+    } finally {
+      release.complete();
+      await reads;
+    }
+    expect(started, files.length);
+    expect(
+      await reads,
+      files.map((file) => decodeTextBytesSmart(file.readAsBytesSync())),
+    );
+  });
+
+  test('פתיחת txt עוקפת פענוחי קישורים תקועים ומקדמת קריאה משותפת', () async {
+    final release = Completer<void>();
+    debugBeforeBackgroundPlainTextDecode = () => release.future;
+    final running = Future.wait([
+      readLink(makeBook('מפרש-א')),
+      readLink(makeBook('מפרש-ב')),
+    ]);
+    Future<String?>? shared;
+    try {
+      final queuedFile = makeBook('מפרש-ג');
+      shared = readLink(queuedFile);
+      await expectBackgroundWaiters(1);
+
+      final otherFile = makeBook('ספר אחר');
+      final other = await readFileBackedBookText(
+        otherFile,
+        'txt',
+        'ספר אחר',
+      ).timeout(const Duration(seconds: 5));
+      expect(other, decodeTextBytesSmart(otherFile.readAsBytesSync()));
+      expect(debugBackgroundPlainTextDecodesWaiting, 1);
+
+      final opened = await readFileBackedBookText(
+        queuedFile,
+        'txt',
+        'מפרש',
+      ).timeout(const Duration(seconds: 5));
+      expect(opened, decodeTextBytesSmart(queuedFile.readAsBytesSync()));
+      expect(identical(await shared, opened), isTrue);
+      expect(debugBackgroundPlainTextDecodesWaiting, 0);
+    } finally {
+      release.complete();
+      await running;
+      await shared;
+    }
+  });
+
   for (final sameSize in [false, true]) {
     test(
       'קריאה אחרי שמירה אינה מצטרפת לקריאה הישנה (אותו גודל: $sameSize)',
@@ -187,9 +265,8 @@ void main() {
     await newSource.writeAsString('new content');
     final oldFile = File(await oldSource.resolveSymbolicLinks());
     final newFile = File(await newSource.resolveSymbolicLinks());
-    final link = await Link(
-      p.join(tempDir.path, 'קישור.txt'),
-    ).create(oldFile.path);
+    final link = await Link(p.join(tempDir.path, 'קישור.txt'))
+        .create(oldFile.path);
     final linkedFile = File(link.path);
     final paused = _PausedFirstReadFile(oldFile);
 

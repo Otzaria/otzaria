@@ -5728,6 +5728,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
                 file,
                 dbBook.fileType,
                 dbBook.title,
+                background: true,
               ) ??
               '';
           final start = link.index2 - 1;
