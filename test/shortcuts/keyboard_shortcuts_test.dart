@@ -59,6 +59,7 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -1917,6 +1918,9 @@ void main() {
             'key-shortcut-next-segment': 'alt+arrowdown',
             'key-shortcut-prev-toc': 'alt+pageup',
             'key-shortcut-next-toc': 'alt+pagedown',
+            // "חזרה" נשאר בברירת המחדל (alt+arrowleft); ל"קדימה" אין ברירת
+            // מחדל, ולכן הוא מוגדר כאן כמו שמשתמש מגדיר בהגדרות הקיצורים.
+            ShortcutValidator.nextPdfLocationKey: 'alt+arrowright',
           },
         ),
       );
@@ -2083,6 +2087,38 @@ void main() {
 
       expect(tab.navPreviousSegmentNotifier.value, 0);
     });
+
+    testWidgets(
+      'Alt+חץ שמאלה / ימינה חוזר ומתקדם בהיסטוריית המיקומים של ספר טקסט '
+      '(issue #7987)',
+      (tester) async {
+        final tab = TextBookTab(
+          book: TextBook(title: 'ספר בדיקה'),
+          index: 0,
+          blocOverride: _StubTextBookBloc(),
+        );
+        addTearDown(tab.dispose);
+        tab.lines.restoreHistory({
+          'back': [const ReadingAnchor(line: 2).toJson()],
+          'forward': [const ReadingAnchor(line: 7).toJson()],
+        });
+
+        await pumpWithTab(tester, tab);
+        expect(tab.lines.history.value.back, const ReadingAnchor(line: 2));
+        expect(tab.lines.history.value.forward, const ReadingAnchor(line: 7));
+
+        // ברירת המחדל של "חזרה למיקום הקודם" — alt+arrowleft.
+        await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+        expect(tab.lines.history.value.back, isNull);
+
+        await sendAlt(tester, LogicalKeyboardKey.arrowRight);
+        expect(tab.lines.history.value.forward, isNull);
+        expect(tester.takeException(), isNull);
+        // קיצורי הניווט בקטעים לא הופעלו בדרך.
+        expect(tab.navPreviousSegmentNotifier.value, 0);
+        expect(tab.navNextSegmentNotifier.value, 0);
+      },
+    );
 
     testWidgets(
       'קיצור ניווט ב-PdfBookTab אינו מגלגל notifier (TextBook בלבד)',
