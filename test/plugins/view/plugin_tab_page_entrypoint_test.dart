@@ -946,7 +946,7 @@ void main() {
             isForMainFrame: true,
             navigationType: NavigationType.LINK_ACTIVATED,
           );
-          // כך הבקשה מגיעה ב-Windows: isForMainFrame תמיד true.
+          // הפורק של Windows מסמן true לבקשת מסמך של המסגרת הראשית.
           final document = WebResourceRequest(
             url: github,
             isForMainFrame: true,
@@ -1000,6 +1000,40 @@ void main() {
         ),
       );
     },
+  );
+
+  testWidgets(
+    'WPE אינו מציג הודעה על ניווט חסום של iframe ללא שם',
+    (tester) async {
+      final window = AppWindowKeys.current;
+      addTearDown(() => UiSnack.hide(window: window));
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final controller = InAppWebViewController.fromPlatform(
+          platform: platform.controller,
+        );
+        // ב-WPE גם מסגרת משנה ללא שם מגיעה עם isForMainFrame: true.
+        final action = NavigationAction(
+          request: URLRequest(url: WebUri('https://blocked.example/')),
+          isForMainFrame: true,
+        );
+        expect(
+          await platform.views.last.shouldOverrideUrlLoading!(
+            controller,
+            action,
+          ),
+          NavigationActionPolicy.CANCEL,
+        );
+        await tester.pump();
+        expect(
+          find.text(PluginMessages.websiteBlocked('blocked.example')),
+          findsNothing,
+        );
+        expect(find.byType(InAppWebView), findsOneWidget);
+      }, navigator: window.navigator);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
   );
 
   testWidgets('קובץ כניסה קיים מציג WebView לאחר הבדיקה', (tester) async {

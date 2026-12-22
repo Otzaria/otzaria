@@ -940,9 +940,12 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
             onDeepLink: (uri, action) async {
               if (currentAttempt()) await _dispatchPluginDeepLink(uri, action);
             },
-            onBlockedWebsite: (uri) {
-              if (currentAttempt()) _showBlockedWebsiteNotice(uri);
-            },
+            // ב-WPE גם iframe ללא שם מסווג כמסגרת ראשית בשער הזה.
+            onBlockedWebsite: defaultTargetPlatform == TargetPlatform.linux
+                ? null
+                : (uri) {
+                    if (currentAttempt()) _showBlockedWebsiteNotice(uri);
+                  },
           ),
       shouldInterceptRequest: (controller, request) => interceptPluginRequest(
         request,
