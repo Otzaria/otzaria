@@ -32,6 +32,9 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -80,6 +83,7 @@ void main() {
     WidgetTester tester, {
     List<Bookmark> Function(PdfBook book)? bookmarks,
     String searchText = '',
+    WorkspaceBloc? workspaces,
   }) async {
     tester.view.physicalSize = const Size(1600, 1000);
     tester.view.devicePixelRatio = 1;
@@ -141,6 +145,8 @@ void main() {
             BlocProvider<TourCubit>.value(value: tour),
             BlocProvider<NavigationBloc>.value(value: navigation),
             BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
+            if (workspaces != null)
+              BlocProvider<WorkspaceBloc>.value(value: workspaces),
           ],
           child: PdfBookScreen(tab: tab),
         ),
@@ -263,6 +269,86 @@ void main() {
     expect(find.byType(PdfBookSearchView), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('לשונית "דפים" נשארת נבחרת כשהסימניות מופיעות ונעלמות', (
+    tester,
+  ) async {
+    final fixture = await open(tester);
+    header(tester).controller.animateTo(2);
+    await settle(tester);
+    expect(selectedLabel(tester), 'דפים');
+
+    fixture.bookmarks.addBookmark(
+      ref: 'ספר בדיקה עמוד 2',
+      book: fixture.book,
+      index: 2,
+      label: 'חדשה',
+    );
+    await settle(tester);
+    expect(bookmarksIcon(), findsOneWidget);
+    expect(selectedLabel(tester), 'דפים');
+
+    fixture.bookmarks.removeBookmark(
+      fixture.bookmarks.state.bookmarks.indexWhere((b) => b.label == 'חדשה'),
+    );
+    await settle(tester);
+    expect(bookmarksIcon(), findsNothing);
+    expect(selectedLabel(tester), 'דפים');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('מעבר שולחן עבודה: הלשונית מוצגת רק לסימניות של השולחן הפעיל', (
+    tester,
+  ) async {
+    final workspaces = _StubWorkspaceBloc(
+      WorkspaceState(
+        workspaces: [
+          Workspace(id: 'a', name: 'גמרא', tabs: []),
+          Workspace(id: 'b', name: 'הלכה', tabs: []),
+        ],
+        activeWorkspaceId: 'a',
+      ),
+    );
+    addTearDown(workspaces.close);
+    await open(
+      tester,
+      workspaces: workspaces,
+      bookmarks: (book) => [
+        Bookmark(
+          ref: 'ספר בדיקה עמוד 3',
+          book: book,
+          index: 3,
+          label: 'של הלכה',
+          workspaceId: 'b',
+        ),
+      ],
+    );
+    expect(bookmarksIcon(), findsNothing);
+    expect(selectedLabel(tester), 'ניווט');
+
+    workspaces.update(workspaces.state.copyWith(activeWorkspaceId: 'b'));
+    await settle(tester);
+    expect(bookmarksIcon(), findsOneWidget);
+    expect(selectedLabel(tester), 'ניווט');
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    expect(find.text('של הלכה'), findsOneWidget);
+
+    workspaces.update(workspaces.state.copyWith(activeWorkspaceId: 'a'));
+    await settle(tester);
+    expect(bookmarksIcon(), findsNothing);
+    expect(selectedLabel(tester), 'ניווט');
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _StubWorkspaceBloc extends Cubit<WorkspaceState>
+    implements WorkspaceBloc {
+  _StubWorkspaceBloc(super.state);
+
+  void update(WorkspaceState state) => emit(state);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TabsRepository implements TabsRepository {
