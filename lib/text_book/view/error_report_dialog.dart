@@ -1689,7 +1689,61 @@ class RegularReportTab extends StatefulWidget {
 const String _sendShortcut = 'ctrl+enter';
 
 /// מה המשתמש מדווח על קישור (#7976): רק בהגדרת היעד הנכון נדרש יעד.
-enum LinkProblem { notALink, wrongTarget, correctTarget }
+enum LinkProblem {
+  notALink,
+  wrongTarget,
+  correctTarget;
+
+  /// בלי יעד ידוע נשלח לעורך תיאור קבוע בשדה היעד, ולכן החוזה לא משתנה.
+  String targetFor(String typed) => switch (this) {
+    notALink => ReportMessages.linkProblemNotALink,
+    wrongTarget => ReportMessages.linkProblemWrongTarget,
+    correctTarget => typed,
+  };
+
+  /// הבחירה שממנה נוצר יעד שמור (עריכת דיווח בתור).
+  static LinkProblem ofTarget(String? target) => values.firstWhere(
+    (problem) => problem != correctTarget && problem.targetFor('') == target,
+    orElse: () => correctTarget,
+  );
+}
+
+/// בורר [LinkProblem], בחלון הדיווח ובעריכת דיווח שמור.
+class LinkProblemChoice extends StatelessWidget {
+  const LinkProblemChoice({
+    super.key = const ValueKey('link-problem-choice'),
+    required this.value,
+    required this.onChanged,
+  });
+
+  final LinkProblem value;
+  final ValueChanged<LinkProblem> onChanged;
+
+  @override
+  Widget build(BuildContext context) => AppSegmentedControl<LinkProblem>(
+    options: [
+      SegmentOption(
+        value: LinkProblem.notALink,
+        label: context.settingsText('זה לא קישור'),
+        icon: FluentIcons.link_dismiss_24_regular,
+      ),
+      SegmentOption(
+        value: LinkProblem.wrongTarget,
+        label: context.settingsText('קישור לא נכון'),
+        icon: FluentIcons.warning_24_regular,
+      ),
+      SegmentOption(
+        value: LinkProblem.correctTarget,
+        label: context.settingsText('הגדרת היעד הנכון'),
+        icon: FluentIcons.link_edit_24_regular,
+      ),
+    ],
+    currentValue: value,
+    expandToFillWidth: true,
+    twoRowsWhenClipped: true,
+    onChanged: onChanged,
+  );
+}
 
 class _RegularReportTabState extends State<RegularReportTab> {
   bool _isDark(BuildContext context) =>
@@ -1716,13 +1770,6 @@ class _RegularReportTabState extends State<RegularReportTab> {
       !hasLoneSurrogate(_targetController.text);
 
   bool get _hasDetails => _detailsController.text.trim().isNotEmpty;
-
-  /// בלי יעד ידוע נשלח לעורך תיאור קבוע בשדה היעד, ולכן החוזה לא משתנה.
-  String get _proposedTarget => switch (_linkProblem) {
-    LinkProblem.notALink => ReportMessages.linkProblemNotALink,
-    LinkProblem.wrongTarget => ReportMessages.linkProblemWrongTarget,
-    LinkProblem.correctTarget => _targetController.text,
-  };
 
   bool get _isDirty {
     final draft = _draft;
@@ -2081,28 +2128,8 @@ class _RegularReportTabState extends State<RegularReportTab> {
           ],
         ),
         const SizedBox(height: AppTokens.spaceMD),
-        AppSegmentedControl<LinkProblem>(
-          key: const ValueKey('link-problem-choice'),
-          options: [
-            SegmentOption(
-              value: LinkProblem.notALink,
-              label: context.settingsText('זה לא קישור'),
-              icon: FluentIcons.link_dismiss_24_regular,
-            ),
-            SegmentOption(
-              value: LinkProblem.wrongTarget,
-              label: context.settingsText('קישור לא נכון'),
-              icon: FluentIcons.warning_24_regular,
-            ),
-            SegmentOption(
-              value: LinkProblem.correctTarget,
-              label: context.settingsText('הגדרת היעד הנכון'),
-              icon: FluentIcons.link_edit_24_regular,
-            ),
-          ],
-          currentValue: _linkProblem,
-          expandToFillWidth: true,
-          twoRowsWhenClipped: true,
+        LinkProblemChoice(
+          value: _linkProblem,
           onChanged: (problem) {
             setState(() => _linkProblem = problem);
             _draftChanged();
@@ -2142,7 +2169,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
     linkTarget: _isLinkTarget
         ? LinkTargetReportData(
             context: widget.linkContext!,
-            proposedTarget: _proposedTarget,
+            proposedTarget: _linkProblem.targetFor(_targetController.text),
           )
         : null,
   );

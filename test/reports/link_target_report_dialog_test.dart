@@ -966,6 +966,66 @@ void main() {
     },
   );
 
+  // #7976: דיווח "זה לא קישור" בתור נערך עם אותה בחירה, והטקסט הקבוע אינו
+  // מוצג כיעד שהמשתמש כתב.
+  reportTest('a queued "not a link" report is edited with its choice', (
+    tester,
+    harness,
+  ) async {
+    final previousInline = UserStateDatabase.debugWriteInline;
+    UserStateDatabase.debugWriteInline = true;
+    addTearDown(() => UserStateDatabase.debugWriteInline = previousInline);
+    final fixture = buildLinkTargetReport();
+    final original = fixture.copyWith(
+      linkTarget: LinkTargetReportData(
+        context: fixture.linkTarget!.context,
+        proposedTarget: ReportMessages.linkProblemNotALink,
+      ),
+    );
+    final service = DirectErrorReportService();
+    await reportIo(tester, () => service.queueReport(original));
+    await harness.mount(
+      content: const SingleChildScrollView(
+        child: ErrorReportsPanel(isOfflineMode: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ניהול דיווחים שמורים'));
+    await tester.pumpAndSettle();
+    final edit = find.text('ערוך');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-problem-choice')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('book-report-edit-proposed-target')),
+      findsNothing,
+      reason: 'The fixed text is not a target the user typed',
+    );
+    await _chooseLinkProblem(tester, 'קישור לא נכון');
+    await tester.tap(find.text('שמור'));
+    for (
+      var i = 0;
+      i < 100 && find.text('עריכת דיווח שמור').evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('עריכת דיווח שמור'), findsNothing);
+    final updated = (await reportIo(
+      tester,
+      service.getPendingReportsSnapshot,
+    )).reports.single;
+    expect(
+      updated.linkTarget!.proposedTarget,
+      ReportMessages.linkProblemWrongTarget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   reportTest(
     'reader capture during widget build tolerates a long source and explains report limits',
     (tester, harness) async {
