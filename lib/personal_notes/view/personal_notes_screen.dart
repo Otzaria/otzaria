@@ -93,6 +93,9 @@ class _PersonalNotesManagerScreenState
   String? _selectedFilter; // null = all notes
   String? _selectedTag;
   bool _isLoadingBooks = true;
+
+  /// כרטיסים שנפתחו להצגת כל נוסח ההערה (#7982).
+  final Set<String> _expandedNoteIds = {};
   String? _booksError;
   late final PersonalNotesSearch _search;
   late final PersonalNotesSearch _snapshotSearch;
@@ -1388,46 +1391,46 @@ class _PersonalNotesManagerScreenState
                 ),
               );
             }
+            final rowNotes = group.notes.skip(start).take(crossAxisCount);
+            // ספר שכל הערותיו נכנסות בשורה אחת פורש אותן לכל הרוחב, בלי
+            // משבצות ריקות לצדן (#7982).
+            final slots = group.notes.length < crossAxisCount
+                ? group.notes.length
+                : crossAxisCount;
+            final rowHeight =
+                (Theme.of(context).materialTapTargetSize ==
+                        MaterialTapTargetSize.padded
+                    ? _noteCardHeightTouch
+                    : _noteCardHeight) +
+                (rowNotes.any((entry) => entry.note.tags.isNotEmpty)
+                    ? MediaQuery.textScalerOf(context).scale(
+                            AppTokens.iconSM + AppTokens.spaceSM,
+                          ) +
+                          AppTokens.spaceXS
+                    : 0);
             return FutureBuilder<List<TocEntry>?>(
               key: ValueKey((group.bookId, group.notes.first.note.id, start)),
               future: _tocFor(group.bookId),
               builder: (context, tocSnapshot) => Padding(
                 padding: EdgeInsets.only(top: start == 0 ? 0 : spacing),
-                child: SizedBox(
-                  height:
-                      (Theme.of(context).materialTapTargetSize ==
-                              MaterialTapTargetSize.padded
-                          ? _noteCardHeightTouch
-                          : _noteCardHeight) +
-                      (group.notes
-                              .skip(start)
-                              .take(crossAxisCount)
-                              .any(
-                                (entry) => entry.note.tags.isNotEmpty,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var c = 0; c < slots; c++) ...[
+                      if (c > 0) const SizedBox(width: spacing),
+                      Expanded(
+                        child: start + c < group.notes.length
+                            ? _buildNoteCard(
+                                group.notes[start + c].note,
+                                group.notes[start + c].isMissing,
+                                height: rowHeight,
+                                tableOfContents: tocSnapshot.data,
+                                snippet: group.notes[start + c].snippet,
                               )
-                          ? MediaQuery.textScalerOf(context).scale(
-                                  AppTokens.iconSM + AppTokens.spaceSM,
-                                ) +
-                                AppTokens.spaceXS
-                          : 0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var c = 0; c < crossAxisCount; c++) ...[
-                        if (c > 0) const SizedBox(width: spacing),
-                        Expanded(
-                          child: start + c < group.notes.length
-                              ? _buildNoteCard(
-                                  group.notes[start + c].note,
-                                  group.notes[start + c].isMissing,
-                                  tableOfContents: tocSnapshot.data,
-                                  snippet: group.notes[start + c].snippet,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
+                            : const SizedBox.shrink(),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             );
@@ -1485,6 +1488,7 @@ class _PersonalNotesManagerScreenState
   Widget _buildNoteCard(
     PersonalNote note,
     bool isMissing, {
+    required double height,
     List<TocEntry>? tableOfContents,
     String? snippet,
   }) {
@@ -1510,13 +1514,21 @@ class _PersonalNotesManagerScreenState
             includeBookTitle: false,
           );
 
-    return AppCard(
+    final isExpanded = _expandedNoteIds.contains(note.id);
+    final contentStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: cs.onSurfaceVariant,
+      height: 1.45,
+    );
+    // פתוח: הכרטיס גדל לפי כל נוסח ההערה; סגור: גובה השורה ותצוגה מקדימה.
+    final card = AppCard(
       onTap: isMissing
           ? () => _repositionMissing(note)
           : () => _viewNote(note, locationRef),
       padding: AppTokens.cardPadding,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: isExpanded
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: Column(
@@ -1549,29 +1561,34 @@ class _PersonalNotesManagerScreenState
                   ),
                 ],
                 const SizedBox(height: 8),
-                // מקצרים את התוכן (maxPreviewChars) והכרטיס חותך אותו בגובהו; גובה בלתי מוגבל מונע overflow של התצוגה בתוך החיתוך.
-                Expanded(
-                  child: ClipRect(
-                    child: OverflowBox(
-                      alignment: Alignment.topCenter,
-                      minHeight: 0,
-                      maxHeight: double.infinity,
-                      child: IgnorePointer(
-                        child: PersonalNoteContentView(
-                          note: note,
-                          maxPreviewChars: 280,
-                          previewText: snippet,
-                          interactive: false,
-                          textStyle: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: cs.onSurfaceVariant,
-                                height: 1.45,
-                              ),
+                if (isExpanded)
+                  IgnorePointer(
+                    child: PersonalNoteContentView(
+                      note: note,
+                      interactive: false,
+                      textStyle: contentStyle,
+                    ),
+                  )
+                else
+                  // מקצרים את התוכן (maxPreviewChars) והכרטיס חותך אותו בגובהו; גובה בלתי מוגבל מונע overflow של התצוגה בתוך החיתוך.
+                  Expanded(
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: 0,
+                        maxHeight: double.infinity,
+                        child: IgnorePointer(
+                          child: PersonalNoteContentView(
+                            note: note,
+                            maxPreviewChars: 280,
+                            previewText: snippet,
+                            interactive: false,
+                            textStyle: contentStyle,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 // הכפתורים בטור משלהם, ולכן התאריך מקבל את מלוא רוחב התוכן
                 // ולא נחתך במסכים צרים.
@@ -1584,25 +1601,51 @@ class _PersonalNotesManagerScreenState
                   ),
                   const SizedBox(height: AppTokens.spaceXS),
                 ],
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                Row(
                   children: [
-                    Tooltip(
-                      message: '$dateLabel: $hebrewDate $time',
-                      child: MetaChip(
-                        icon: OtzariaIcons.calendar_24_regular,
-                        label: _sortOrder == PersonalNotesSortOrder.bookLocation
-                            ? hebrewDate
-                            : '$hebrewDate $time',
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Tooltip(
+                            message: '$dateLabel: $hebrewDate $time',
+                            child: MetaChip(
+                              icon: OtzariaIcons.calendar_24_regular,
+                              label:
+                                  _sortOrder ==
+                                      PersonalNotesSortOrder.bookLocation
+                                  ? hebrewDate
+                                  : '$hebrewDate $time',
+                            ),
+                          ),
+                          if (isMissing && note.lastKnownLineNumber != null)
+                            MetaChip(
+                              icon: FluentIcons.location_24_regular,
+                              label: 'שורה קודמת: ${note.lastKnownLineNumber}',
+                            ),
+                        ],
                       ),
                     ),
-                    if (isMissing && note.lastKnownLineNumber != null)
-                      MetaChip(
-                        icon: FluentIcons.location_24_regular,
-                        label: 'שורה קודמת: ${note.lastKnownLineNumber}',
+                    // כמו בכרטיס ההערה ליד הספר (NoteTile).
+                    AppIconButton(
+                      size: AppIconButtonSize.small,
+                      tooltip: isExpanded ? 'סגור' : 'פתח',
+                      icon: AnimatedRotation(
+                        turns: isExpanded ? 0.5 : 0.0,
+                        duration: AppMotion.duration(
+                          context,
+                          AppTokens.animPanelOpacity,
+                        ),
+                        child: const Icon(FluentIcons.chevron_down_24_regular),
                       ),
+                      onPressed: () => setState(() {
+                        if (!_expandedNoteIds.remove(note.id)) {
+                          _expandedNoteIds.add(note.id);
+                        }
+                      }),
+                    ),
                   ],
                 ),
               ],
@@ -1653,6 +1696,12 @@ class _PersonalNotesManagerScreenState
         ],
       ),
     );
+    return isExpanded
+        ? ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
+            child: card,
+          )
+        : SizedBox(height: height, child: card);
   }
 
   Future<PersonalNote?> _resolveNote(PersonalNote note) async {
