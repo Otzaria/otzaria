@@ -219,7 +219,8 @@ class UserSidecarSync {
     final booksByKey = <String, _UserBookFile>{};
     final booksByTitle = <(String, int?), Future<_UserBookFile?>>{};
     final fileBook = perBook ? await _bookOfPerBookFile(repo, file) : null;
-    final missing = <String, int>{};
+    final fileBookTitle = perBook ? _bookFileBaseName(file) : null;
+    final missing = <(String, int?), int>{};
     for (final row in parsed.rows) {
       final book = perBook
           ? fileBook
@@ -228,16 +229,26 @@ class UserSidecarSync {
               row.categoryId,
             ), () => _bookByTitle(repo, row.bookTitle!, row.categoryId));
       if (book == null) {
-        final title = row.bookTitle ?? _bookFileBaseName(file);
-        missing[title] = (missing[title] ?? 0) + 1;
+        final key = fileBookTitle != null
+            ? (fileBookTitle, null)
+            : (row.bookTitle!, row.categoryId);
+        missing[key] = (missing[key] ?? 0) + 1;
         continue;
       }
       final key = '${book.id}';
       booksByKey[key] = book;
       (rowsByBook[key] ??= []).add(row);
     }
-    for (final MapEntry(key: title, value: headings) in missing.entries) {
-      errors.add(SettingsMessages.headingsBookNotFound(name, title, headings));
+    for (final MapEntry(key: (title, categoryId), value: headings)
+        in missing.entries) {
+      errors.add(
+        SettingsMessages.headingsBookNotFound(
+          name,
+          title,
+          headings,
+          categoryId: categoryId,
+        ),
+      );
     }
 
     final signature = StringBuffer(await _fileStamp(file));

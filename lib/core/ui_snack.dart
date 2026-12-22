@@ -69,8 +69,8 @@ class UiSnack {
     onTap: onTap,
   );
 
-  /// שגיאה של כמה שורות היא רשימה (סריקה, ייבוא) שאי אפשר לקרוא בשלוש
-  /// שניות, ולכן היא נשארת עד שסוגרים אותה (#7923).
+  /// שגיאה של כמה שורות בלי משך מפורש מוצגת עם כפתור סגירה
+  /// ואינה נסגרת אוטומטית.
   static void showError(
     String message, {
     AppWindowKeys? window,
@@ -294,7 +294,6 @@ class UiSnack {
 
     overlay.insert(entry);
 
-    // בלי duration ההודעה נשארת עד שסוגרים אותה.
     if (duration != null) {
       slot.dismissTimer = Timer(
         duration + const Duration(milliseconds: 400),

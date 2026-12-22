@@ -103,9 +103,12 @@ abstract class SettingsMessages {
   static String headingsBookNotFound(
     String fileName,
     String title,
-    int headings,
-  ) =>
-      '$fileName: הספר "$title" לא נמצא בספרייה האישית — '
+    int headings, {
+    int? categoryId,
+  }) =>
+      '$fileName: הספר "$title"'
+      '${categoryId == null ? '' : ' בקטגוריה $categoryId'} '
+      'לא נמצא בספרייה האישית — '
       '${headings == 1 ? 'כותרת אחת לא נקלטה' : '$headings כותרות לא נקלטו'}';
 
   static String customFolderFileScanFailed(String fileName) =>

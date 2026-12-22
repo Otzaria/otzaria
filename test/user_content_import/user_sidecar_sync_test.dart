@@ -237,6 +237,46 @@ void main() {
     expect(result.headingsApplied, 0);
   });
 
+  test('שם ספר חסר נספר בנפרד לכל קטגוריה', () async {
+    final sidecar = writeSidecar(
+      'כותרות.csv',
+      'ספר,קטגוריה,כותרת,שורה\n'
+          'משותף,1,א,1\nמשותף,2,ב,1\nמשותף,1,ג,2\n',
+    );
+    const expected = [
+      'כותרות.csv: הספר "משותף" בקטגוריה 1 לא נמצא בספרייה האישית — '
+          '2 כותרות לא נקלטו',
+      'כותרות.csv: הספר "משותף" בקטגוריה 2 לא נמצא בספרייה האישית — '
+          'כותרת אחת לא נקלטה',
+    ];
+
+    final errors = await UserSidecarSync.applyForFolder(
+      userDb: db,
+      folderPath: folder.path,
+    );
+    final imported = await UserContentImporter.importFiles([sidecar.path], db);
+
+    expect(errors, expected);
+    expect(imported.errors, expected);
+  });
+
+  test('קובץ כותרות של ספר חסר מדווח את יעד החיפוש לפי שם הקובץ', () async {
+    await addBook('קיים.txt', 'שורה\nשורה');
+    writeSidecar(
+      'חסר.כותרות.csv',
+      'ספר,קטגוריה,כותרת,שורה\nקיים,1,א,1\nאחר,2,ב,2\n',
+    );
+
+    final errors = await UserSidecarSync.applyForFolder(
+      userDb: db,
+      folderPath: folder.path,
+    );
+
+    expect(errors, [
+      'חסר.כותרות.csv: הספר "חסר" לא נמצא בספרייה האישית — 2 כותרות לא נקלטו',
+    ]);
+  });
+
   test('עריכת הקובץ מחליפה את הכותרות, ומחיקתו מסירה אותן', () async {
     final bookId = await addBook('ספר.txt', 'א\nב\nג');
     final sidecar = writeSidecar('ספר.כותרות.csv', 'כותרת,שורה\nישן,1\n');

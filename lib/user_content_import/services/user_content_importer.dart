@@ -432,7 +432,12 @@ class UserContentImporter {
       final filePath = book?.filePath;
       if (book == null || filePath == null) {
         errors.add(
-          SettingsMessages.headingsBookNotFound(fileName, title, rows.length),
+          SettingsMessages.headingsBookNotFound(
+            fileName,
+            title,
+            rows.length,
+            categoryId: categoryId,
+          ),
         );
         continue;
       }
