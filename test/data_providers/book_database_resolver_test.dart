@@ -482,11 +482,12 @@ void main() {
         expect(record?.book.title, 'שות באר מרדכי');
       });
 
-      test('כותרת ישנה אינה נפתרת לפי כותרת — רק לפי מזהה (#7831)', () async {
-        await addOfficialRename();
+      test('כותרת ישנה מוצאת רק את המזהה הרשמי מהדלתא', () async {
+        await insertBookFor(repo: seforimRepo, title: 'שו״ת באר מרדכי');
         expect(await resolvedTitle('שות באר מרדכי'), isNull);
+        await seforimRepo.executeRawQuery('UPDATE book SET id = 7458');
+        expect(await resolvedTitle('שות באר מרדכי'), 'שו״ת באר מרדכי');
         expect(await resolvedTitle('שו"ת באר מרדכי'), isNull);
-        expect(await resolvedTitle('שו״ת באר מרדכי'), 'שו״ת באר מרדכי');
       });
 
       test('כותרת קודמת של טקסט לא מחליפה בקשת PDF', () async {

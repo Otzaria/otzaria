@@ -5,6 +5,7 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/file_system_library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/official_book_title_renames.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -25,8 +26,7 @@ class LibraryProviderManager {
   /// מפתחות לפי כותרת בסדר ההכנסה — לאיתור ספרים ויעדי קישורים.
   final Map<String, List<BookCompositeKey>> _keysByTitle = {};
 
-  /// ספרי הטקסט הרשמיים לפי מזהה — לפתיחת ספר שמור שכותרתו שונתה בעדכון.
-  final Map<int, BookCompositeKey> _officialKeysById = {};
+  final Map<String, BookCompositeKey> _legacyOfficialKeys = {};
 
   bool _isInitialized = false;
   Future<void>? _initializationFuture;
@@ -41,7 +41,7 @@ class LibraryProviderManager {
   void _clearBookMapping() {
     _bookToProvider.clear();
     _keysByTitle.clear();
-    _officialKeysById.clear();
+    _legacyOfficialKeys.clear();
   }
 
   /// Singleton instance
@@ -115,34 +115,45 @@ class LibraryProviderManager {
     String? fileType,
     BookSource preferSource = BookSource.official,
   }) {
-    return _resolveMappedBookKey(
+    final exact = _resolveMappedBookKey(
       title,
       categoryId: categoryId,
       fileType: fileType,
       preferSource: preferSource,
     );
+    if (exact != null ||
+        preferSource.isAttached ||
+        BookCompositeKey.normalizeFileType(fileType) != 'txt') {
+      return exact;
+    }
+    return _legacyOfficialKeys[title];
   }
 
-  /// הכותרת הנוכחית בקטלוג של ספר רשמי שנשמר בכותרת שכבר אינה קיימת,
-  /// לפי מזהה הספר. מזהי הספרים הרשמיים נשמרים בין גרסאות הספרייה.
+  /// הכותרת הרשמית החדשה של ספר שמור, אם הספר כבר נטען בקטלוג.
   String? catalogTitleFor(
     String title, {
     required BookSource source,
     int? bookId,
   }) {
-    if (!source.isOfficial || bookId == null) return null;
+    if (!source.isOfficial) return null;
     final exact = _keysByTitle[title];
-    if (exact != null &&
-        exact.any((key) => key.source.isOfficial && key.fileType == 'txt')) {
-      return null;
+    if (exact != null) {
+      if (bookId == null || exact.any((key) => key.source.isOfficial)) {
+        return null;
+      }
     }
-    final current = _officialKeysById[bookId]?.title;
-    return current == title ? null : current;
+    final rename = officialBookTitleRenames[title];
+    if (rename == null || (bookId != null && bookId != rename.id)) return null;
+    return _legacyOfficialKeys[title]?.title;
   }
 
-  void _mapOfficialBookId(BookCompositeKey key, int bookId) {
+  void _mapLegacyOfficialKey(BookCompositeKey key, int bookId) {
     if (!key.source.isOfficial || key.fileType != 'txt') return;
-    _officialKeysById[bookId] = key;
+    final oldTitle = officialBookOldTitlesById[bookId];
+    if (oldTitle != null &&
+        officialBookTitleRenames[oldTitle]?.title == key.title) {
+      _legacyOfficialKeys[oldTitle] = key;
+    }
   }
 
   BookCompositeKey? _resolveMappedBookKey(
@@ -503,7 +514,7 @@ class LibraryProviderManager {
   }) {
     _clearBookMapping();
     mapping.forEach(_mapBook);
-    bookIds.forEach(_mapOfficialBookId);
+    bookIds.forEach(_mapLegacyOfficialKey);
     _providers
       ..clear()
       ..addAll(providers);
@@ -688,7 +699,7 @@ class LibraryProviderManager {
         if (dbKeys.contains(key)) {
           _mapBook(key, databaseProvider);
           final id = book.id;
-          if (id != null && book is TextBook) _mapOfficialBookId(key, id);
+          if (id != null && book is TextBook) _mapLegacyOfficialKey(key, id);
         } else {
           _mapBook(key, fileSystemProvider);
         }
