@@ -84,6 +84,19 @@ test('a cancelled or neutral run after a passing one takes the pass back, and on
   assert.equal(decide({ changed: l10n, runs: [passed, { ...neutral, run: { ...neutral.run, run_number: 3 } }, ...guards()] }).state, 'pending');
 });
 
+test('only the latest run of a workflow proves a job, whatever order GitHub created the checks in', () => {
+  const l10n = files('lib/settings/l10n/settings_en.arb');
+  const passed = flutter();
+  const without = run('flutter_tests.yml', [GATE, ['CI result', 'skipped']], { runNumber: 2 });
+  assert.match(decide({ changed: l10n, runs: [passed, without, ...guards()] }).description, /Analyze did not run \(missing\)/);
+  // A run that is replaced can leave its cancelled jobs behind after the new run has started.
+  const replaced = run('goldens_guard.yml', [], { conclusion: 'cancelled' });
+  const current = run('goldens_guard.yml', [['Golden image changes', 'success']], { runNumber: 2 });
+  replaced.checks.push({ id: nextId++, name: 'Golden image changes', suite: replaced.run.check_suite_id, status: 'completed', conclusion: 'cancelled' });
+  const others = guards().filter(entry => !entry.run.path.endsWith('goldens_guard.yml'));
+  assert.equal(decide({ changed: l10n, runs: [flutter(), ...others, replaced, current] }).state, 'success');
+});
+
 test('startup_failure and timed_out are failures, cancelled and neutral never are', () => {
   for (const [conclusion, state] of [['startup_failure', 'failure'], ['timed_out', 'failure'], ['cancelled', 'pending'], ['neutral', 'pending']]) {
     const result = decide({ changed: files('lib/settings/l10n/settings_en.arb'), runs: [flutter(conclusion), ...guards()] });
@@ -101,76 +114,98 @@ test('a neutral job of Signing Guard does not release a signing change', () => {
 
 // --- the sweep ---------------------------------------------------------------------------
 
-function sweepGithub({ open, statuses, prs = {}, check = () => ({}) }) {
+const sha = n => String(n).padStart(40, '0');
+// A small repository: every PR changes one documentation file, and `green` heads have passing guards.
+function sweepGithub({ prs, statuses = {}, green = [], broken = [] }) {
+  const passing = guards();
   const calls = [];
+  const reply = (name, value) => async args => { calls.push([name, args]); return { data: value(args) }; };
   return {
     calls,
-    paginate: async (method, args) => method(args),
+    paginate: async (method, args) => (await method(args)).data,
     rest: {
       pulls: {
-        list: async args => { calls.push(['list', args]); return { data: open }; },
-        get: async args => ({ data: prs[args.pull_number] }),
-        listFiles: async () => [{ filename: 'docs/user_guide.md' }],
+        list: reply('list', args => (args.state === 'open' ? prs : [])),
+        get: reply('get', args => prs.find(pr => pr.number === args.pull_number)),
+        listFiles: reply('files', () => [{ filename: 'docs/user_guide.md' }]),
       },
+      issues: { listEvents: reply('events', () => []) },
       repos: {
-        getCombinedStatusForRef: async args => { calls.push(['combined', args.ref]); return { data: { statuses: statuses[args.ref] ?? [] } }; },
-        createCommitStatus: async args => { calls.push(['status', args]); },
+        getCombinedStatusForRef: reply('combined', args => ({ statuses: statuses[args.ref] ?? [] })),
+        createCommitStatus: reply('status', () => ({})),
       },
-      actions: { listWorkflowRunsForRepo: async () => [] },
-      checks: { listForRef: async () => [] },
+      actions: { listWorkflowRunsForRepo: reply('runs', args => {
+        if (broken.includes(args.head_sha)) throw new Error('Server Error');
+        return green.includes(args.head_sha) ? passing.map(entry => ({ ...entry.run, head_sha: args.head_sha, event: 'pull_request',
+          head_branch: 'topic', head_repository: { id: 5 }, created_at: '2026-12-22T10:01:00Z' })) : [];
+      }) },
+      checks: { listForRef: reply('checks', args => (green.includes(args.ref)
+        ? passing.flatMap(entry => entry.checks).map(({ suite, ...check }) => ({ ...check, check_suite: { id: suite } })) : [])) },
     },
   };
 }
 const core = { info() {} };
-const pull = (number, sha) => ({ number, state: 'open', changed_files: 1, labels: [], head: { sha }, base: { ref: 'dev' } });
-const own = state => [{ context: 'CI required', state }, { context: 'other', state: 'success' }];
+const pull = (number, head = sha(number)) => ({ number, state: 'open', changed_files: 1, labels: [], created_at: '2026-12-22T10:00:00Z',
+  head: { sha: head, ref: 'topic', repo: { id: 5, owner: { login: 'contributor' } } }, base: { ref: 'dev' } });
+const own = (state, description) => [{ context: 'CI required', state, description }, { context: 'other', state: 'success' }];
 const SWEEP = { repo: { owner: 'Otzaria', repo: 'otzaria' }, payload: {}, eventName: 'schedule' };
+const find = (github, options = {}) => report.find({ github, context: SWEEP, core, workflowsDir: WORKFLOWS_DIR, ...options });
+const PASSED = '4 required checks passed; extended suite not required';
 
-test('the sweep evaluates only open PRs whose own status is not success, on their current heads', async () => {
+test('the sweep finds every status that does not match the checks, a wrong success too, and writes nothing', async () => {
   const github = sweepGithub({
-    open: [pull(1, 'a1'), pull(2, 'b2'), pull(3, 'c3'), pull(4, 'd4')],
-    statuses: { a1: own('success'), b2: own('pending'), c3: [{ context: 'other', state: 'success' }], d4: own('failure') },
-    prs: { 2: pull(2, 'b2'), 3: pull(3, 'c3'), 4: pull(4, 'd4') },
+    prs: [1, 2, 3, 4, 5].map(number => pull(number)),
+    green: [sha(1), sha(3), sha(5)],
+    statuses: {
+      [sha(1)]: own('success', `${PASSED} [#1 dev]`), // right
+      [sha(2)]: own('success', `${PASSED} [#2 dev]`), // wrong: nothing ran on this head
+      [sha(3)]: own('pending', 'Lockfile Guard running [#3 dev]'), // a lost event
+      [sha(4)]: [{ context: 'other', state: 'success' }], // no status at all
+      [sha(5)]: own('success', `${PASSED} [#5 main]`), // decided for another base
+    },
   });
-  await report({ github, context: SWEEP, core, workflowsDir: WORKFLOWS_DIR });
-  const posted = github.calls.filter(call => call[0] === 'status').map(call => call[1].sha);
-  assert.deepEqual(posted.sort(), ['b2', 'c3', 'd4']);
-  assert.ok(github.calls.filter(call => call[0] === 'status').every(call => call[1].context === 'CI required'));
+  assert.deepEqual(await find(github), [sha(2), sha(3), sha(4), sha(5)]);
+  assert.equal(github.calls.some(([name]) => name === 'status'), false);
 });
 
-test('a stale success is never carried over: a PR whose head has no CI run is pending after the sweep', async () => {
-  // The sweep reads the status of the current head only; a success on an older commit is a different SHA.
-  const github = sweepGithub({ open: [pull(5, 'new-head')], statuses: { 'old-head': own('success') }, prs: { 5: pull(5, 'new-head') } });
-  await report({ github, context: SWEEP, core, workflowsDir: WORKFLOWS_DIR });
-  const status = github.calls.find(call => call[0] === 'status')[1];
-  assert.equal(status.sha, 'new-head');
-  assert.equal(status.state, 'pending');
+test('a head that the sweep cannot read is reported on, and does not stop the others', async () => {
+  const github = sweepGithub({ prs: [pull(1), pull(2)], broken: [sha(1)] });
+  assert.deepEqual(await find(github), [sha(1), sha(2)]);
 });
 
-test('the sweep is bounded', async () => {
-  const open = Array.from({ length: 100 }, (_, i) => pull(i + 1, `sha${i + 1}`));
-  const github = sweepGithub({ open, statuses: {}, prs: Object.fromEntries(open.map(entry => [entry.number, entry])) });
-  await report({ github, context: SWEEP, core, workflowsDir: WORKFLOWS_DIR });
-  assert.equal(github.calls.filter(call => call[0] === 'status').length, 40);
-  assert.equal(github.calls.filter(call => call[0] === 'list').length, 1, 'one page of PRs');
-});
-
-test('a manual run evaluates the PR that was typed, and rejects anything that is not a number', async () => {
-  const github = sweepGithub({ open: [], statuses: {}, prs: { 7: pull(7, 'x7') } });
-  await report({ github, context: { ...SWEEP, eventName: 'workflow_dispatch', payload: { inputs: { pr: ' 7 ' } } }, core, workflowsDir: WORKFLOWS_DIR });
-  assert.deepEqual(github.calls.filter(call => call[0] === 'status').map(call => call[1].sha), ['x7']);
-  for (const typed of ['7; rm -rf', '../7', '0', '-1', '1e3']) {
-    await assert.rejects(report({ github, context: { ...SWEEP, payload: { inputs: { pr: typed } } }, core, workflowsDir: WORKFLOWS_DIR }),
-      /Not a pull request number/, typed);
+test('the sweep is bounded, and reaches every PR in turn', async () => {
+  const prs = Array.from({ length: 100 }, (_, i) => pull(i + 1));
+  const seen = new Set();
+  for (let hour = 0; hour < 5; hour++) {
+    const github = sweepGithub({ prs });
+    const found = await find(github, { now: hour * 3600000 });
+    assert.equal(found.length, 40);
+    assert.equal(github.calls.filter(([name, args]) => name === 'list' && args.state === 'open').length, 1);
+    found.forEach(head => seen.add(head));
   }
+  assert.equal(seen.size, 100);
 });
 
-test('the sweep workflow reads the state again and writes only the status', () => {
+test('a manual run finds the head of the PR that was typed, and rejects anything that is not a number', async () => {
+  const github = sweepGithub({ prs: [pull(7), { ...pull(8), state: 'closed' }] });
+  const typed = pr => find(github, { context: { ...SWEEP, eventName: 'workflow_dispatch', payload: { inputs: { pr } } } });
+  assert.deepEqual(await typed(' 7 '), [sha(7)]);
+  assert.deepEqual(await typed('8'), []);
+  for (const text of ['7; rm -rf', '../7', '0', '-1', '1e3']) await assert.rejects(typed(text), /Not a pull request number/, text);
+});
+
+test('the sweep workflow only reads, and hands the commits to the job that writes', () => {
   const source = text('ci_required.yml');
   assert.match(source, /schedule:\n\s+- cron: '/);
   assert.match(source, /workflow_dispatch:\n\s+inputs:\n\s+pr:/);
   assert.ok(!/^\s+run:/m.test(source), 'no shell step: the typed number reaches only the script, as data');
   assert.ok(!/inputs\.pr/.test(source), 'the typed number is read from the event payload by the script');
+  const [findJob, reportJob] = source.split(/^  report:$/m);
+  assert.doesNotMatch(findJob, /statuses: write/);
+  assert.match(reportJob, /needs: find\n/);
+  assert.equal(source.match(/statuses: write/g).length, 1, 'one job writes the status');
+  assert.match(reportJob, /concurrency:\n\s+group: ci-required-\$\{\{ matrix\.sha \}\}\n\s+cancel-in-progress: true/);
+  assert.match(reportJob, /sha: \$\{\{ fromJSON\(needs\.find\.outputs\.shas \|\| format\('\["\{0\}"\]', github\.event\.pull_request\.head\.sha \|\| github\.event\.workflow_run\.head_sha\)\) \}\}/);
 });
 
 // --- direct pushes: a required status rejects a push of an unchecked commit --------------

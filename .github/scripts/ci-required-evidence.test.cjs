@@ -1,8 +1,9 @@
 'use strict';
 
 // What counts as proof for "CI required". Each group replays one way in which the status could be
-// green although nothing showed that the required checks passed: required jobs that were cancelled,
-// and a changed-file list that could not be read. The real workflows of this checkout and the production report()
+// green although nothing showed that the required checks passed: runs of another PR or of an
+// earlier base, required jobs that were cancelled, two writers of one status, and a changed-file
+// list that could not be read. The real workflows of this checkout and the production report()
 // are used; only the GitHub API is a fake.
 
 const test = require('node:test');
@@ -10,6 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const report = require('./ci-required.cjs');
+const { attributeRuns } = require('./ci-required-runs.cjs');
 
 const WORKFLOWS_DIR = path.join(__dirname, '../workflows');
 const workflowText = file => fs.readFileSync(path.join(WORKFLOWS_DIR, file), 'utf8');
@@ -132,7 +134,137 @@ class Repo {
   }
 }
 
-// --- 1. required jobs that were cancelled -------------------------------------------------------
+// --- 1. runs of another PR, or of an earlier base ---------------------------------------------
+
+test('control: the PR\'s own passing runs release it', async () => {
+  const repo = new Repo();
+  repo.pr(7, 'dev');
+  repo.guards(7);
+  repo.flutter(7);
+  assert.equal((await repo.event(7)).state, 'success');
+});
+
+test('the runs of a PR from the same branch to main do not release the PR to dev', async () => {
+  const repo = new Repo();
+  repo.pr(8, 'main', { created: 0 });
+  repo.guards(8, { at: 1 });
+  repo.flutter(8, { at: 1 });
+  repo.pr(7, 'dev', { created: 5 });
+  assert.equal((await repo.event(7)).state, 'pending');
+});
+
+test('runs from before the PR was retargeted to dev do not release it', async () => {
+  const repo = new Repo();
+  const pr = repo.pr(7, 'main');
+  repo.guards(7, { at: 1 });
+  repo.flutter(7, { at: 1 });
+  repo.retarget(pr, 'dev', 5);
+  assert.equal((await repo.event(7)).state, 'pending');
+});
+
+test('runs created after the base change release it', async () => {
+  const repo = new Repo();
+  const pr = repo.pr(7, 'main');
+  repo.guards(7, { at: 1 });
+  repo.flutter(7, { at: 1 });
+  repo.retarget(pr, 'dev', 5);
+  repo.guards(7, { at: 6, number: 2 });
+  assert.match((await repo.event(7)).description, /^Analyze must run again for this base; push or reopen the PR \[#7 dev\]$/);
+  // A rerun of the old run tests the old merge ref again.
+  const old = repo.runs.find(run => run.path.endsWith('flutter_tests.yml'));
+  repo.attempt(Object.assign(old, { run_attempt: 2, run_started_at: T(8) }), [['Analyze', 'success']]);
+  assert.equal((await repo.event(7)).state, 'pending');
+  repo.flutter(7, { at: 7, number: 2 });
+  assert.equal((await repo.event(7)).state, 'success');
+});
+
+for (const event of ['automatic_base_change_succeeded', 'base_ref_force_pushed']) {
+  test(`${event} is a base change too`, async () => {
+    const repo = new Repo();
+    const pr = repo.pr(7, 'dev');
+    repo.guards(7);
+    repo.flutter(7);
+    assert.equal((await repo.event(7)).state, 'success');
+    repo.retarget(pr, 'dev', 5, event);
+    assert.equal((await repo.event(7)).state, 'pending');
+  });
+}
+
+test('while two PRs of one branch are open, only a run that names its PR counts', async () => {
+  const repo = new Repo();
+  repo.pr(8, 'main', { created: 0 });
+  repo.pr(7, 'dev', { created: 0 });
+  repo.flutter(8);
+  repo.guards(8);
+  repo.flutter(7, { number: 2 });
+  repo.guards(7, { number: 2 });
+  const status = await repo.event(7);
+  assert.equal(status.state, 'pending');
+  assert.match(status.description, /^#\d: .*may have run for #\d, from the same branch; close one of the PRs/);
+});
+
+test('which runs of a shared head belong to a PR', () => {
+  const repo = new Repo();
+  const pr = repo.pr(7, 'dev', { created: 3 });
+  const count = run => attributeRuns({ pr, runs: [run] }).runs.length;
+  const analyze = [GATE, ['Analyze', 'success']];
+  const guard = [['Golden image changes', 'success']];
+  assert.equal(count(repo.run('flutter_tests.yml', analyze, { from: 7, at: 4 })), 1);
+  assert.equal(count(repo.run('flutter_tests.yml', analyze, { from: 8, at: 4 })), 0, 'it tested the merge ref of #8');
+  assert.equal(count(repo.run('goldens_guard.yml', guard, { at: 4 })), 1);
+  assert.equal(count(repo.run('goldens_guard.yml', guard, { at: 2 })), 0, 'it is older than the PR');
+  assert.equal(count({ ...repo.run('goldens_guard.yml', guard, { at: 4 }), created_at: undefined }), 0, 'its time is not known');
+  assert.equal(count({ ...repo.run('goldens_guard.yml', guard, { at: 4 }), event: 'push' }), 0);
+  pr.head.repo = null;
+  assert.equal(count(repo.run('goldens_guard.yml', guard, { at: 4 })), 0, 'the fork was deleted');
+  assert.equal(count(repo.run('flutter_tests.yml', analyze, { from: 7, at: 4 })), 1);
+});
+
+test('a PR of the same branch that was closed before the runs were created is no rival', async () => {
+  const repo = new Repo();
+  repo.pr(6, 'main', { created: 0, closed: 2 });
+  repo.pr(7, 'dev', { created: 3 });
+  repo.guards(7, { at: 3 });
+  repo.flutter(7, { at: 3 });
+  assert.equal((await repo.event(7)).state, 'success');
+});
+
+test('runs of another branch or fork with the same commit do not count', async () => {
+  for (const other of [{ branch: 'copy' }, { repoId: 6 }]) {
+    const repo = new Repo();
+    repo.pr(7, 'dev');
+    repo.flutter(7);
+    repo.guards(undefined, other);
+    assert.match((await repo.event(7)).description, /Goldens Guard has not run on this commit/);
+  }
+});
+
+test('a failed run that may belong to the PR is not ignored', async () => {
+  const repo = new Repo();
+  repo.pr(8, 'main', { created: 0, closed: 4 });
+  repo.pr(7, 'dev', { created: 0 });
+  repo.run('signing_dart_tests.yml', [['update verification tests (ubuntu-latest)', 'failure']], { at: 2 });
+  repo.guards(7, { at: 5, number: 2 });
+  repo.flutter(7, { at: 5, number: 2 });
+  const status = await repo.event(7);
+  assert.equal(status.state, 'pending');
+  assert.match(status.description, /signing_dart_tests\.yml failed, but may have run for #8/);
+});
+
+test('two PRs with one head share its status: the strictest result, naming both', async () => {
+  const repo = new Repo();
+  repo.files = [{ filename: 'docs/user_guide.md' }];
+  repo.pr(7, 'dev', { branch: 'a' });
+  repo.pr(8, 'dev', { branch: 'b' });
+  repo.guards(7, { branch: 'a' });
+  assert.match((await repo.event(7)).description, /^#8: Goldens Guard has not run on this commit.*\[#7 dev\]\[#8 dev\]$/);
+  repo.guards(8, { branch: 'b' });
+  const status = await repo.event(8);
+  assert.equal(status.state, 'success');
+  assert.match(status.description, /\[#7 dev\]\[#8 dev\]$/);
+});
+
+// --- 2. required jobs that were cancelled -------------------------------------------------------
 
 test('control: installer/otzaria.iss passes when every leg of its workflows passed', async () => {
   const repo = new Repo();
@@ -150,6 +282,17 @@ test('three passing legs of Signing Install Windows do not make up for a cancell
   repo.installer(7, { arm: 'cancelled' });
   assert.equal((await repo.event(7)).state, 'pending');
 });
+
+for (const arm of ['skipped', 'missing']) {
+  test(`a ${arm} arm64 leg is not a pass either`, async () => {
+    const repo = new Repo();
+    repo.files = INSTALLER;
+    repo.pr(7, 'dev', { labels: ['run-ci'] });
+    repo.installer(7, { arm });
+    if (arm === 'missing') repo.checks = repo.checks.filter(check => check.name !== 'install and uninstall (windows-11-arm, arm64)');
+    assert.match((await repo.event(7)).description, /install and uninstall \(windows-11-arm, arm64\) did not run/);
+  });
+}
 
 test('a cancelled lockfile job is not made up for by the metadata job next to it', async () => {
   const repo = new Repo();
@@ -172,7 +315,50 @@ for (const conclusion of ['cancelled', 'skipped', 'neutral']) {
   });
 }
 
-// --- 2. a changed-file list that could not be read ----------------------------------------------
+// --- 3. two writers of one status ---------------------------------------------------------------
+
+test('a label that is added while the state is being read is not lost', async () => {
+  const repo = new Repo();
+  const pr = repo.pr(7, 'dev');
+  repo.guards(7);
+  repo.flutter(7);
+  let added = false;
+  // The label arrives after the PR was read and before the status is posted.
+  repo.hooks.checks = () => { if (!added) { added = true; pr.labels = [{ name: 'run-ci' }]; } };
+  assert.equal((await repo.event(7)).state, 'pending');
+  assert.equal(repo.statuses.some(status => status.state === 'success'), false, 'the stale success was never posted');
+});
+
+test('a PR that changes on every read ends pending', async () => {
+  const repo = new Repo();
+  const pr = repo.pr(7, 'dev');
+  repo.guards(7);
+  repo.flutter(7);
+  let n = 0;
+  repo.hooks.checks = () => { pr.labels = [{ name: `label-${n++}` }]; };
+  assert.deepEqual([(await repo.event(7)).state, n, repo.statuses.length], ['pending', 3, 1]);
+});
+
+test('the old success does not outlive a state that cannot be read', async () => {
+  const repo = new Repo();
+  repo.pr(7, 'dev');
+  repo.guards(7);
+  repo.flutter(7);
+  assert.equal((await repo.event(7)).state, 'success');
+  for (const read of ['pulls', 'events', 'runs', 'checks']) {
+    repo.statuses = repo.statuses.slice(0, 1);
+    repo.hooks = { [read]: () => { throw Object.assign(new Error('Server Error'), { status: 502 }); } };
+    await assert.rejects(repo.event(7), /Server Error/, read);
+    assert.equal(repo.status().state, 'pending', read);
+  }
+});
+
+test('every writer of the status of one commit is in one concurrency group', () => {
+  const group = workflowText('ci_required.yml').match(/^\s+group: (.*)$/m)[1];
+  assert.equal(group, 'ci-required-${{ matrix.sha }}');
+});
+
+// --- 4. a changed-file list that could not be read ----------------------------------------------
 
 test('an HTTP 502 on the changed files never releases a PR', async () => {
   const repo = new Repo();

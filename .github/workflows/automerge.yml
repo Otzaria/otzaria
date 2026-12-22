@@ -171,9 +171,10 @@ jobs:
             esac
 
             # בוחרים ריצה עדכנית לכל workflow ואירוע, בלי לאחד jobs של workflows שונים.
-            # ריצות של automerge עצמו אינן CI: ריצה שנכשלה הייתה חוסמת את ה-PR לתמיד.
+            # ריצות של automerge ושל CI required אינן CI: ריצה שנכשלה, או שבוטלה לטובת חדשה, הייתה חוסמת את ה-PR לתמיד.
+            # התוצאה של CI required נבדקת למטה, בסטטוס.
             workflows=$(gh api --paginate "repos/$R/actions/runs?head_sha=$head&per_page=100" \
-              --jq '.workflow_runs[] | select(.path != ".github/workflows/automerge.yml")
+              --jq '.workflow_runs[] | select(.path | IN(".github/workflows/automerge.yml", ".github/workflows/ci_required.yml") | not)
                 | {workflow_id, event, run_number, name, status, conclusion, check_suite_id}' \
               | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))')
             waiting=$(jq -r '.[] | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not)) | .name' <<< "$workflows")
@@ -199,8 +200,10 @@ jobs:
             fi
             statuses=$(gh api "repos/$R/commits/$head/status")
             # GitHub דורש את הסטטוס הזה למיזוג ל-dev; בלעדיו המיזוג היה נדחה וה-automerge מבוטל.
-            if ! jq -e 'any(.statuses[]?; .context == "CI required" and .state == "success")' <<< "$statuses" > /dev/null; then
-              echo "Waiting for a successful CI required status on $head"
+            # הסטטוס שייך ל-SHA; התג בתיאור אומר לאיזה PR ולאיזה בסיס הוא נקבע, ולכן סטטוס מלפני שינוי בסיס לא נספר.
+            if ! jq -e --arg tag "[#$PR $base]" 'any(.statuses[]?; .context == "CI required" and .state == "success"
+                and ((.description // "") | contains($tag)))' <<< "$statuses" > /dev/null; then
+              echo "Waiting for a successful CI required status on $head for #$PR into $base"
               exit 0
             fi
             if [ "$(jq .total_count <<< "$statuses")" -gt 0 ] && [ "$(jq -r .state <<< "$statuses")" != success ]; then

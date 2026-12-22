@@ -2,7 +2,7 @@
 
 // Which checks a PR must pass before it merges, and whether its runs prove that they passed.
 // Pure functions only: ci-required.cjs reads GitHub and posts the status, ci-required-workflows.cjs
-// reads the workflow files.
+// reads the workflow files, ci-required-runs.cjs decides which runs belong to the PR.
 //
 // What is required follows from the workflows themselves (their pull_request branches and paths
 // filters, and whether they call ci_gate.yml):

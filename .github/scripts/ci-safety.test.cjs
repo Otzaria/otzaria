@@ -48,7 +48,7 @@ function fixture(t, overrides = {}) {
     devHead: 'dev-head', devHeads: [], behind: 0, devAncestry: 'ahead',
     devRuns: [{ head_sha: 'dev-head', status: 'completed', conclusion: 'success' }],
     workflowRuns: [workflow(1, 10)], checks: [check('CI result', 10)],
-    status: { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success' }] },
+    status: { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success', description: 'passed [#17 dev][#18 dev][#19 dev]' }] },
     originalPr: { merge_commit_sha: 'squash', commits: 3 }, ...overrides,
   };
   const fixturePath = path.join(dir, 'fixture.json');
@@ -143,7 +143,10 @@ ${mergeScript}`, { BOT_SLUG: 'otzaria-bot' });
 for (const [name, status] of [
   ['missing', { total_count: 0, state: 'pending', statuses: [] }],
   ['pending', { total_count: 1, state: 'pending', statuses: [{ context: 'CI required', state: 'pending' }] }],
-  ['failed', { total_count: 1, state: 'failure', statuses: [{ context: 'CI required', state: 'failure' }] }],
+  ['failed', { total_count: 1, state: 'failure', statuses: [{ context: 'CI required', state: 'failure', description: 'Failed: Analyze [#17 dev]' }] }],
+  // The status belongs to the commit, so a success may be left from another base or another PR.
+  ['other-base', { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success', description: 'passed [#17 main]' }] }],
+  ['other-PR', { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success', description: 'passed [#170 dev]' }] }],
 ]) {
   test(`a ${name} CI required status blocks the merge even when CI result passed`, t => {
     const s = fixture(t, { status });
@@ -151,6 +154,13 @@ for (const [name, status] of [
     assert.equal(s.merged(), false);
   });
 }
+
+test('a cancelled run of CI required itself does not hold the merge; its status decides', t => {
+  const s = fixture(t, { workflowRuns: [workflow(1, 10), { ...workflow(2, 20, 'cancelled'), event: 'pull_request_target',
+    name: 'CI required', path: '.github/workflows/ci_required.yml' }], checks: [check('CI result', 10), check('Report CI required status', 20, 'cancelled')] });
+  s.execute();
+  assert.equal(s.merged(), true);
+});
 
 test('a finished CI required run makes automerge check every labeled PR', t => {
   const s = fixture(t, { openPrs: [{ number: 17, isDraft: false }, { number: 18, isDraft: true }] });

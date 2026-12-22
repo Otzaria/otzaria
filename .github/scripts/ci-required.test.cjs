@@ -6,12 +6,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const report = require('./ci-required.cjs');
 
-const HEAD = 'current-head';
+const HEAD = 'c'.repeat(40);
 const WORKFLOWS_DIR = path.join(__dirname, '../workflows');
 const workflowText = file => fs.readFileSync(path.join(WORKFLOWS_DIR, file), 'utf8');
 
 const run = (file, suite, overrides = {}) => ({ id: suite, path: `.github/workflows/${file}`, name: file,
-  run_number: 1, check_suite_id: suite, head_sha: HEAD, status: 'completed', conclusion: 'success',
+  run_number: 1, check_suite_id: suite, head_sha: HEAD, event: 'pull_request',
+  head_branch: 'feature', head_repository: { id: 5 }, created_at: '2026-12-22T10:05:00Z', status: 'completed', conclusion: 'success',
   html_url: `https://github.com/Otzaria/otzaria/actions/runs/${suite}`, ...overrides });
 const check = (id, name, suite, conclusion = 'success') => ({ id, name, status: 'completed', conclusion, check_suite: { id: suite } });
 // Without run-ci: Analyze and the guards pass, the rest is skipped. The test file changes are inert (strings only).
@@ -24,86 +25,75 @@ const passingChecks = () => [check(10, 'gate / run-ci label', 1), check(11, 'Ana
 
 function github(state) {
   const calls = [];
+  const read = (name, value) => async args => { calls.push([name, args]); const data = value(args); if (data instanceof Error) throw data; return { data }; };
   return {
     calls,
-    paginate: async (method, args) => method(args),
+    paginate: async (method, args) => (await method(args)).data,
     rest: {
       pulls: {
-        list: async args => { calls.push(['list', args]); return state.open ?? []; },
-        get: async args => ({ data: state.prs[args.pull_number] }),
-        listFiles: async () => { if (state.files instanceof Error) throw state.files; return state.files; },
+        list: read('list', args => (args.state === 'open' ? state.prs.filter(entry => entry.state === 'open') : state.prs)),
+        get: read('get', args => state.prs.find(entry => entry.number === args.pull_number)),
+        listFiles: read('files', () => state.files),
       },
-      actions: {
-        listWorkflowRunsForRepo: async args => { calls.push(['runs', args]); return state.runs; },
-      },
-      checks: {
-        listForRef: async args => { calls.push(['checks', args]); return state.checks; },
-      },
-      repos: { createCommitStatus: async args => { calls.push(['status', args]); } },
+      issues: { listEvents: read('events', () => state.events ?? []) },
+      actions: { listWorkflowRunsForRepo: read('runs', () => state.runs) },
+      checks: { listForRef: read('checks', () => state.checks) },
+      repos: { createCommitStatus: read('status', () => ({})) },
     },
   };
 }
 const core = { info() {} };
-const pr = (overrides = {}) => ({ number: 9, state: 'open', changed_files: 1, labels: [],
-  head: { sha: HEAD }, base: { ref: 'dev' }, ...overrides });
-const statusOf = gh => gh.calls.find(c => c[0] === 'status')?.[1];
-const prEvent = { repo: { owner: 'Otzaria', repo: 'otzaria' }, payload: { pull_request: { number: 9 } } };
+const pr = (overrides = {}) => ({ number: 9, state: 'open', changed_files: 1, labels: [], created_at: '2026-12-22T10:00:00Z', closed_at: null,
+  head: { sha: HEAD, ref: 'feature', repo: { id: 5, owner: { login: 'contributor' } } }, base: { ref: 'dev' }, ...overrides });
+const L10N = [{ filename: 'lib/settings/l10n/settings_en.arb' }];
+const passing = (overrides = {}) => github({ prs: [pr()], runs: passingRuns(), checks: passingChecks(), files: L10N, ...overrides });
+const run9 = gh => report({ github: gh, context: { repo: { owner: 'Otzaria', repo: 'otzaria' } }, core, sha: HEAD, workflowsDir: WORKFLOWS_DIR });
+const posted = gh => gh.calls.filter(call => call[0] === 'status').map(call => call[1]);
 
-test('a pull_request_target event reports on the head of its PR', async () => {
-  const gh = github({ prs: { 9: pr() }, runs: passingRuns(), checks: passingChecks(), files: [{ filename: 'lib/settings/l10n/settings_en.arb' }] });
-  await report({ github: gh, context: prEvent, core, workflowsDir: WORKFLOWS_DIR });
+test('the status is posted on the commit, and names the PR and the base it was decided for', async () => {
+  const gh = passing();
+  await run9(gh);
   assert.equal(gh.calls.find(c => c[0] === 'runs')[1].head_sha, HEAD);
   assert.equal(gh.calls.find(c => c[0] === 'checks')[1].filter, 'all');
-  const status = statusOf(gh);
-  assert.deepEqual({ sha: status.sha, context: status.context, state: status.state },
-    { sha: HEAD, context: 'CI required', state: 'success' });
-  assert.equal(status.target_url, 'https://github.com/Otzaria/otzaria/actions/runs/1');
+  assert.deepEqual(posted(gh), [{ owner: 'Otzaria', repo: 'otzaria', sha: HEAD, context: 'CI required', state: 'success',
+    description: '5 required checks passed; extended suite not required [#9 dev]', target_url: 'https://github.com/Otzaria/otzaria/actions/runs/1' }]);
 });
 
 test('runs of another commit do not count for the head', async () => {
-  const runs = passingRuns().map(r => (r.path.endsWith('flutter_tests.yml') ? { ...r, head_sha: 'older-head' } : r));
-  const gh = github({ prs: { 9: pr() }, runs, checks: passingChecks(), files: [{ filename: 'lib/settings/l10n/settings_en.arb' }] });
-  await report({ github: gh, context: prEvent, core, workflowsDir: WORKFLOWS_DIR });
-  assert.equal(statusOf(gh).state, 'pending');
-  assert.match(statusOf(gh).description, /Analyze has not run/);
+  const gh = passing({ runs: passingRuns().map(r => (r.path.endsWith('flutter_tests.yml') ? { ...r, head_sha: 'd'.repeat(40) } : r)) });
+  await run9(gh);
+  assert.equal(posted(gh)[0].state, 'pending');
+  assert.match(posted(gh)[0].description, /Analyze has not run/);
 });
 
 test('the labels are read from the PR, not from the event', async () => {
-  const gh = github({ prs: { 9: pr({ labels: [{ name: 'run-ci' }] }) }, runs: passingRuns(), checks: passingChecks(),
-    files: [{ filename: 'lib/settings/l10n/settings_en.arb' }] });
-  await report({ github: gh, context: prEvent, core, workflowsDir: WORKFLOWS_DIR });
-  assert.equal(statusOf(gh).state, 'pending');
-  assert.match(statusOf(gh).description, /CI result/);
+  const gh = passing({ prs: [pr({ labels: [{ name: 'run-ci' }] })] });
+  await run9(gh);
+  assert.equal(posted(gh)[0].state, 'pending');
+  assert.match(posted(gh)[0].description, /CI result/);
 });
 
 test('an unreadable or incomplete file list is pending and says so', async () => {
-  for (const [files, changed] of [[new Error('502'), 1], [[{ filename: 'lib/settings/l10n/settings_en.arb' }], 2]]) {
-    const gh = github({ prs: { 9: pr({ changed_files: changed }) }, runs: passingRuns(), checks: passingChecks(), files });
-    await report({ github: gh, context: prEvent, core, workflowsDir: WORKFLOWS_DIR });
-    assert.equal(statusOf(gh).state, 'pending');
-    assert.match(statusOf(gh).description, /changed files could not be read in full/);
+  for (const [files, changed] of [[new Error('502'), 1], [L10N, 2], [L10N, 3001]]) {
+    const gh = passing({ files, prs: [pr({ changed_files: changed })] });
+    await run9(gh);
+    assert.equal(posted(gh)[0].state, 'pending');
+    assert.match(posted(gh)[0].description, /changed files could not be read in full/);
   }
 });
 
-test('reports on the current head of a fork PR found by its branch', async () => {
-  const gh = github({ open: [{ number: 9 }], prs: { 9: pr() }, runs: passingRuns(), checks: passingChecks(),
-    files: [{ filename: 'lib/settings/l10n/settings_en.arb' }] });
-  const context = { repo: { owner: 'Otzaria', repo: 'otzaria' }, payload: { repository: { id: 1 },
-    workflow_run: { head_sha: 'older-head', head_branch: 'feature', pull_requests: [],
-      head_repository: { owner: { login: 'contributor' } } } } };
-  await report({ github: gh, context, core, workflowsDir: WORKFLOWS_DIR });
-  assert.deepEqual(gh.calls.find(c => c[0] === 'list')[1].head, 'contributor:feature');
-  assert.equal(statusOf(gh).sha, HEAD);
-  assert.equal(statusOf(gh).state, 'success');
+test('nothing is posted on a commit that no open PR has as its head', async () => {
+  for (const prs of [[], [pr({ state: 'closed' })], [pr({ head: { ...pr().head, sha: 'd'.repeat(40) } })]]) {
+    const gh = passing({ prs });
+    await run9(gh);
+    assert.deepEqual(posted(gh), []);
+  }
 });
 
-test('uses the PRs of a same-repository run and skips closed ones', async () => {
-  const gh = github({ prs: { 4: pr({ number: 4, state: 'closed' }) }, runs: [], checks: [], files: [] });
-  const context = { repo: { owner: 'Otzaria', repo: 'otzaria' }, payload: { repository: { id: 1 },
-    workflow_run: { head_branch: 'feature', pull_requests: [{ number: 4, base: { repo: { id: 1 } } },
-      { number: 5, base: { repo: { id: 2 } } }] } } };
-  await report({ github: gh, context, core, workflowsDir: WORKFLOWS_DIR });
-  assert.equal(gh.calls.some(c => c[0] === 'list' || c[0] === 'status'), false);
+test('only a full commit id is accepted', async () => {
+  for (const sha of [undefined, '', 'dev', 'abc123', `${HEAD}\n`]) {
+    await assert.rejects(report({ github: passing(), context: { repo: {} }, core, sha, workflowsDir: WORKFLOWS_DIR }), /Not a commit/);
+  }
 });
 
 // --- wiring ----------------------------------------------------------------------------
@@ -124,4 +114,6 @@ test('the other workflow_run listeners ignore CI required, and automerge waits f
   }
   assert.doesNotMatch(workflowText('automerge.yml'), /'!CI required'/);
   assert.match(workflowText('automerge.yml'), /\.context == "CI required" and \.state == "success"/);
+  // Its own runs on the PR are replaced (cancelled) all the time; only the status tells the result.
+  assert.match(workflowText('automerge.yml'), /select\(\.path \| IN\("\.github\/workflows\/automerge\.yml", "\.github\/workflows\/ci_required\.yml"\) \| not\)/);
 });

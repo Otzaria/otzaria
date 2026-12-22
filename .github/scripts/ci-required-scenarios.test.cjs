@@ -38,8 +38,11 @@ const JOBS = {
     ['policy, keyring and key expiry', 'skipped'], ['unit tests (${{ matrix.os }})', 'skipped']],
 };
 
+const commit = name => Buffer.from(name.padEnd(20, '.')).toString('hex');
+const [SHA1, SHA2, REBASED, BUMPED, FORK, OLD_FORK] = ['sha-1', 'sha-2', 'rebased', 'bumped', 'fork', 'old-fork'].map(commit);
+
 class FakeRepo {
-  constructor({ head = 'sha-1', base = 'dev', labels = [], actor = 'contributor', files = [{ filename: 'lib/search/search_page.dart' }],
+  constructor({ head = SHA1, base = 'dev', labels = [], actor = 'contributor', files = [{ filename: 'lib/search/search_page.dart' }],
     fork = false, sloppyRunFilter = false } = {}) {
     Object.assign(this, { head, base, labels, actor, files, fork, sloppyRunFilter });
     this.runs = [];
@@ -47,6 +50,16 @@ class FakeRepo {
     this.statuses = [];
     this.nextId = 1;
     this.calls = [];
+    this.events = [];
+    this.clock = 0;
+  }
+
+  // Every run and every base change happens a minute after the one before.
+  tick() { return new Date(Date.UTC(2026, 11, 22, 10, this.clock++)).toISOString(); }
+
+  retarget(base) {
+    this.base = base;
+    this.events.push({ event: 'base_ref_changed', created_at: this.tick() });
   }
 
   // A workflow run (event pull_request) on a commit; its check runs get ids in creation order.
@@ -57,7 +70,7 @@ class FakeRepo {
       id: this.nextId++, name, status: state, conclusion: state === 'completed' ? result : null, check_suite: { id: suite } }));
     const failed = checks.some(c => ['failure', 'timed_out'].includes(c.conclusion));
     const entry = { id: suite, path: `.github/workflows/${file}`, name: nameOf(file), run_number: runNumber, check_suite_id: suite,
-      head_sha: sha, event, status, conclusion: status === 'completed' ? (conclusion ?? (failed ? 'failure' : 'success')) : null,
+      head_sha: sha, head_branch: 'feature', head_repository: { id: 5 }, created_at: this.tick(), event, status, conclusion: status === 'completed' ? (conclusion ?? (failed ? 'failure' : 'success')) : null,
       html_url: `https://example.test/runs/${suite}` };
     this.runs.push(entry);
     this.checks.push(...checks);
@@ -112,7 +125,8 @@ class FakeRepo {
 
   pr() {
     return { number: 7, state: 'open', changed_files: this.files.length, labels: this.labels.map(name => ({ name })),
-      user: { login: this.actor }, head: { sha: this.head, ref: 'feature', repo: { fork: this.fork } }, base: { ref: this.base } };
+      user: { login: this.actor }, created_at: '2026-12-22T09:00:00Z',
+      head: { sha: this.head, ref: 'feature', repo: { id: 5, fork: this.fork, owner: { login: 'contributor' } } }, base: { ref: this.base } };
   }
 
   github() {
@@ -120,9 +134,10 @@ class FakeRepo {
     return {
       paginate: async (method, args) => method(args),
       rest: {
+        issues: { listEvents: async () => self.events },
         pulls: {
           get: async () => ({ data: self.pr() }),
-          list: async () => [{ number: 7 }],
+          list: async () => [self.pr()],
           listFiles: async () => self.files,
         },
         actions: {
@@ -137,16 +152,9 @@ class FakeRepo {
     };
   }
 
-  // An event: pull_request_target on the PR, or the end of a workflow run of some commit.
-  async event({ type = 'pull_request_target', runHead } = {}) {
-    const context = { repo: { owner: 'Otzaria', repo: 'otzaria' } };
-    if (type === 'pull_request_target') context.payload = { pull_request: { number: 7 } };
-    else {
-      context.payload = { repository: { id: 1 }, workflow_run: { head_sha: runHead ?? this.head, head_branch: 'feature',
-        pull_requests: this.fork ? [] : [{ number: 7, base: { repo: { id: 1 } } }],
-        head_repository: { owner: { login: 'contributor' } } } };
-    }
-    await report({ github: this.github(), context, core: { info() {} }, workflowsDir: WORKFLOWS_DIR });
+  // An event of the PR, or the end of a workflow run of some commit: the status of that commit is decided.
+  async event({ runHead = this.head } = {}) {
+    await report({ github: this.github(), context: { repo: { owner: 'Otzaria', repo: 'otzaria' } }, core: { info() {} }, sha: runHead, workflowsDir: WORKFLOWS_DIR });
     return this.status();
   }
 
@@ -170,19 +178,19 @@ test('a late-finishing workflow run keeps the status pending until it finishes, 
   repo.checks = repo.checks.filter(c => c.check_suite.id !== flutter.check_suite_id);
   repo.runs = repo.runs.filter(r => r !== flutter);
   repo.settleExtended();
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'success');
+  assert.equal((await repo.event()).state, 'success');
 });
 
 test('a run of an older commit finishing late changes nothing on the new head', async () => {
   const repo = new FakeRepo({ labels: ['run-ci'] });
-  repo.settle('sha-1');
-  repo.settleExtended('sha-1');
-  repo.push('sha-2');
+  repo.settle(SHA1);
+  repo.settleExtended(SHA1);
+  repo.push(SHA2);
   // The event of the old commit's slow job arrives after the push: the head has nothing yet.
-  const late = await repo.event({ type: 'workflow_run', runHead: 'sha-1' });
-  assert.equal(late.sha, 'sha-2');
-  assert.equal(late.state, 'pending');
-  assert.equal(repo.statuses.filter(s => s.sha === 'sha-1').length, 0, 'the old commit is never touched');
+  assert.equal((await repo.event({ runHead: SHA1 })).state, 'expected');
+  assert.equal(repo.statuses.length, 0, 'the old commit is not the head of an open PR, so nothing is posted');
+  const own = await repo.event();
+  assert.deepEqual([own.sha, own.state], [SHA2, 'pending']);
 });
 
 test('a late failure turns a green status red', async () => {
@@ -192,7 +200,7 @@ test('a late failure turns a green status red', async () => {
   assert.equal((await repo.event()).state, 'success');
   // A slow job of a rerun attempt finishes red after the status was already green.
   repo.rerun(flutter, [['Test (Windows)', 'failure']]);
-  const status = await repo.event({ type: 'workflow_run' });
+  const status = await repo.event();
   assert.equal(status.state, 'failure');
   assert.match(status.description, /Test \(Windows\)/);
 });
@@ -202,50 +210,53 @@ test('a late failure turns a green status red', async () => {
 
 test('a force push or rebase is evaluated again: results of the old SHA do not count', async () => {
   const repo = new FakeRepo({ labels: ['run-ci'] });
-  repo.settle('sha-1');
-  repo.settleExtended('sha-1');
+  repo.settle(SHA1);
+  repo.settleExtended(SHA1);
   assert.equal((await repo.event()).state, 'success');
-  repo.push('sha-rebased');
+  repo.push(REBASED);
   assert.equal(repo.status().state, 'expected', 'a new SHA starts without a status');
   const fresh = await repo.event();
   assert.equal(fresh.state, 'pending');
   assert.match(fresh.description, /has not run on this commit/);
-  assert.equal(repo.status('sha-1').state, 'success', 'the old SHA keeps its own result');
+  assert.equal(repo.status(SHA1).state, 'success', 'the old SHA keeps its own result');
 });
 
 test('the SHA filter of the policy holds even if the API returned runs of other commits', async () => {
   const repo = new FakeRepo({ labels: ['run-ci'], sloppyRunFilter: true });
-  repo.settle('sha-1');
-  repo.settleExtended('sha-1');
-  repo.push('sha-2');
+  repo.settle(SHA1);
+  repo.settleExtended(SHA1);
+  repo.push(SHA2);
   const status = await repo.event();
   assert.equal(status.state, 'pending');
 });
 
 test('a failure on the old SHA does not fail the rebased head', async () => {
   const repo = new FakeRepo({ labels: ['run-ci'] });
-  repo.settle('sha-1');
-  repo.settleExtended('sha-1', { 'Test (Windows)': 'failure' });
+  repo.settle(SHA1);
+  repo.settleExtended(SHA1, { 'Test (Windows)': 'failure' });
   assert.equal((await repo.event()).state, 'failure');
-  repo.push('sha-2');
-  repo.settle('sha-2');
-  repo.settleExtended('sha-2');
+  repo.push(SHA2);
+  repo.settle(SHA2);
+  repo.settleExtended(SHA2);
   assert.equal((await repo.event()).state, 'success');
 });
 
 // ----------------------------------------------------------------------------------------
 // base branch change
 
-test('a base change decides the required checks again, on the same head', async () => {
-  const repo = new FakeRepo({ labels: [] });
+test('a base change decides the required checks again, and needs runs against the new base', async () => {
+  const repo = new FakeRepo({ files: [{ filename: 'docs/user_guide.md' }] });
   repo.settle();
-  assert.equal((await repo.event()).state, 'pending', 'a code change is not covered by Analyze alone (see functional tests)');
-  repo.base = 'some-topic-branch';
+  assert.equal((await repo.event()).state, 'success');
+  repo.retarget('some-topic-branch');
   const other = await repo.event();
-  assert.equal(other.state, 'success');
-  assert.doesNotMatch(other.description, /documentation/, 'a base without CI is not "only documentation"');
-  repo.base = 'dev';
-  assert.equal((await repo.event()).state, 'pending');
+  assert.equal(other.state, 'pending');
+  assert.match(other.description, /must run again for this base; push or reopen the PR/);
+  repo.retarget('dev');
+  assert.match((await repo.event()).description, /must run again for this base; push or reopen the PR.*\[#7 dev\]$/);
+  // Reopening the PR starts every workflow again, against dev.
+  repo.settle();
+  assert.equal((await repo.event()).state, 'success');
 });
 
 test('a PR retargeted to dev without CI having run on its head is not released', async () => {
@@ -253,7 +264,7 @@ test('a PR retargeted to dev without CI having run on its head is not released',
   // Only the workflows without a branches filter (Signing Guard) ran for a base the others do not listen to.
   repo.run('signing_guard.yml', JOBS.signingGuard());
   assert.equal((await repo.event()).state, 'success');
-  repo.base = 'dev';
+  repo.retarget('dev');
   const status = await repo.event();
   assert.equal(status.state, 'pending');
   assert.match(status.description, /has not run on this commit/);
@@ -305,9 +316,9 @@ test('cancel and rerun: green once the rerun passes, pending while it runs', asy
     { conclusion: 'cancelled' });
   assert.equal((await repo.event()).state, 'pending');
   repo.rerun(flutter, [['Build (Linux)', 'queued', 'in_progress'], ['CI result', 'queued', 'in_progress']], { status: 'in_progress' });
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'pending');
+  assert.equal((await repo.event()).state, 'pending');
   repo.rerun(flutter, [['Build (Linux)', 'success'], ['CI result', 'success']]);
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'success');
+  assert.equal((await repo.event()).state, 'success');
 });
 
 test('a rerun that is cancelled after a green attempt is pending, not green and not red', async () => {
@@ -316,7 +327,7 @@ test('a rerun that is cancelled after a green attempt is pending, not green and 
   const flutter = repo.run('flutter_tests.yml', JOBS.flutterOpen());
   assert.equal((await repo.event()).state, 'success');
   repo.rerun(flutter, [['Build (Linux)', 'cancelled']], { status: 'completed' });
-  const status = await repo.event({ type: 'workflow_run' });
+  const status = await repo.event();
   assert.equal(status.state, 'pending');
   assert.match(status.description, /Analyze did not run \(cancelled\); run it again/);
 });
@@ -330,7 +341,7 @@ test('a failed attempt followed by a green rerun of the same job is green', asyn
   const flutter = repo.run('flutter_tests.yml', JOBS.flutterOpen({ 'Build (Windows)': 'failure' }));
   assert.equal((await repo.event()).state, 'failure');
   repo.rerun(flutter, [['Build (Windows)', 'success'], ['CI result', 'success']]);
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'success');
+  assert.equal((await repo.event()).state, 'success');
 });
 
 test('a green attempt followed by a red rerun of the same job is red', async () => {
@@ -339,7 +350,7 @@ test('a green attempt followed by a red rerun of the same job is red', async () 
   const flutter = repo.run('flutter_tests.yml', JOBS.flutterOpen());
   assert.equal((await repo.event()).state, 'success');
   repo.rerun(flutter, [['Build (Windows)', 'failure'], ['CI result', 'failure']]);
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'failure');
+  assert.equal((await repo.event()).state, 'failure');
 });
 
 test('a failure that disappears: red, green, red again ends red', async () => {
@@ -380,23 +391,25 @@ test('a fork PR whose runs wait for approval stays pending and never passes', as
   for (const file of ['flutter_tests.yml', 'lockfile_guard.yml', 'goldens_guard.yml', 'ui_baseline_guard.yml', 'signing_guard.yml']) {
     repo.run(file, [], { conclusion: 'action_required' });
   }
-  const status = await repo.event({ type: 'workflow_run' });
+  const status = await repo.event();
   assert.equal(status.state, 'pending');
   assert.match(status.description, /waits for approval/);
 });
 
-test('the status is posted on the head of the PR that the API returns, also for a fork PR', async () => {
-  const repo = new FakeRepo({ fork: true, labels: ['run-ci'], head: 'fork-head' });
+test('the status of a fork PR is posted on its head, and never on a commit it has left', async () => {
+  const repo = new FakeRepo({ fork: true, labels: ['run-ci'], head: FORK });
   repo.settle();
-  const status = await repo.event({ type: 'workflow_run', runHead: 'an-older-fork-head' });
-  assert.equal(status.sha, 'fork-head');
+  await repo.event({ runHead: OLD_FORK });
+  assert.equal(repo.statuses.length, 0);
+  assert.equal((await repo.event()).sha, FORK);
 });
 
 test('the reporting workflow runs no code of the PR and holds only the permissions it uses', () => {
   const text = workflowText('ci_required.yml');
   // pull_request_target gives a write token: the workflow may check out only the base.
-  const withoutGroup = text.replace(/^\s+group:.*$/m, '');
-  assert.doesNotMatch(withoutGroup, /github\.event\.pull_request\.(head|title|body)|github\.head_ref|github\.event\.workflow_run\.(head_branch|display_title|head_commit)/);
+  // The head SHA is a commit id, and the only thing of the PR that the workflow uses.
+  const withoutSha = text.replaceAll('github.event.pull_request.head.sha', '');
+  assert.doesNotMatch(withoutSha, /github\.event\.pull_request\.(head|title|body)|github\.head_ref|github\.event\.workflow_run\.(head_branch|display_title|head_commit)/);
   assert.match(text, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(text, /persist-credentials: false/);
   assert.match(text, /sparse-checkout: \|\n\s+\.github\/scripts\n\s+\.github\/workflows\n/);
@@ -410,9 +423,14 @@ test('the reporting workflow runs no code of the PR and holds only the permissio
 });
 
 test('the status script reads only the GitHub API and the trusted workflows directory', () => {
-  const source = fs.readFileSync(path.join(__dirname, 'ci-required.cjs'), 'utf8');
-  assert.doesNotMatch(source, /child_process|\bexec\(|\beval\(|new Function|process\.env/);
-  assert.doesNotMatch(source, /require\((?!['"]node:(fs|path)['"]|['"]\.\/ci-required-policy\.cjs['"])/);
+  const scripts = ['ci-required.cjs', 'ci-required-policy.cjs', 'ci-required-runs.cjs', 'ci-required-workflows.cjs'];
+  for (const file of scripts) {
+    const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    assert.doesNotMatch(source, /child_process|\bexec\(|\beval\(|new Function|process\.env/, file);
+    for (const [, required] of source.matchAll(/require\(([^)]*)\)/g)) {
+      assert.ok(["'node:fs'", "'node:path'", ...scripts.map(name => `'./${name}'`)].includes(required), `${file}: ${required}`);
+    }
+  }
 });
 
 // ----------------------------------------------------------------------------------------
@@ -441,21 +459,22 @@ test(`a bump_version or release run on the same commit neither counts nor fails 
 
 test('a version bump pushed to the PR branch is a new head and is evaluated from scratch', async () => {
   const repo = new FakeRepo({ labels: ['run-ci'] });
-  repo.settle('sha-1');
-  repo.settleExtended('sha-1');
+  repo.settle(SHA1);
+  repo.settleExtended(SHA1);
   assert.equal((await repo.event()).state, 'success');
-  repo.push('sha-bumped');
+  repo.push(BUMPED);
   const status = await repo.event();
   assert.equal(status.state, 'pending');
-  assert.equal(status.sha, 'sha-bumped');
+  assert.equal(status.sha, BUMPED);
 });
 
 test('the listeners that follow every workflow skip the release workflow, and the status job runs only for PR events', () => {
   const text = workflowText('ci_required.yml');
   // The job runs for PR events, for the sweep and the manual run, and for a workflow_run only when that run was a PR's.
   const condition = text.match(/^    if: >-\n((?: {6}.*\n)+)/m)[1].replace(/\s+/g, ' ').trim();
-  assert.equal(condition, "github.event_name == 'pull_request_target' || github.event_name == 'schedule' || " +
-    "github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request'");
+  assert.equal(condition, "!cancelled() && (github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' || " +
+    "(needs.find.result == 'success' && needs.find.outputs.shas != '[]'))");
+  assert.match(text, /^    if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'$/m);
   assert.match(workflowText('build-and-announce.yml'), /^on:\n  workflow_dispatch:/m);
   assert.doesNotMatch(workflowText('build-and-announce.yml').split(/^jobs:/m)[0], /pull_request/);
 });
@@ -473,7 +492,7 @@ test('Goldens Guard: red without the approval label, green after the label rerun
   assert.equal((await repo.event()).state, 'failure');
   repo.labels = ['goldens-approved'];
   repo.rerun(guard, [['Golden image changes', 'success']]);
-  const approved = await repo.event({ type: 'workflow_run' });
+  const approved = await repo.event();
   assert.equal(approved.state, 'pending');
   assert.match(approved.description, /CI result/, 'the approval does not replace the Windows goldens');
   repo.labels = ['goldens-approved', 'run-ci'];
@@ -493,15 +512,15 @@ test('flaky-ci: a shard that fails once and passes on the automatic retry ends g
   assert.equal(failed.state, 'failure');
   assert.match(failed.description, /Test \(shard 2\/5\)/);
   repo.rerun(flutter, [['Test (shard 2/5)', 'queued', 'in_progress'], ['CI result', 'queued', 'in_progress']], { status: 'in_progress' });
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'pending', 'not failed while the retry runs');
+  assert.equal((await repo.event()).state, 'pending', 'not failed while the retry runs');
   repo.rerun(flutter, [['Test (shard 2/5)', 'success'], ['CI result', 'success']]);
-  assert.equal((await repo.event({ type: 'workflow_run' })).state, 'success');
+  assert.equal((await repo.event()).state, 'success');
 });
 
 test('automerge needs CI result and the CI required status, merges only a head that has both, and never right after its own rebase', () => {
   const text = workflowText('automerge.yml');
   assert.match(text, /any\(\.\[\]; \.name == "CI result" and \.conclusion == "success"\)/);
-  assert.match(text, /any\(\.statuses\[\]\?; \.context == "CI required" and \.state == "success"\)/);
+  assert.match(text, /any\(\.statuses\[\]\?; \.context == "CI required" and \.state == "success"/);
   assert.ok(text.indexOf('"CI required" and .state == "success"') < text.indexOf('gh pr merge'));
   assert.match(text, /--match-head-commit "\$head"/);
   const afterRebase = text.slice(text.indexOf('Rebased and pushed'), text.indexOf('Rebased and pushed') + 400);
