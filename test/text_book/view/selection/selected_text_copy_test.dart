@@ -1263,18 +1263,9 @@ void main() {
 
       Future<({String plainText, String htmlText})> ctrlC({
         bool fromRema = false,
+        List<Link> loaded = const [],
+        Set<String>? shownCommentators,
       }) async {
-        final shown = renderSelectionLineWithMarkers(
-          rawText: injectLinkAnchorMarkers(
-            rawLine: line,
-            anchorLinks: links,
-            styleIndexByCommentator: anchorStyleIndexByCommentator(links),
-            lineIndex: 0,
-            baseTitle: title,
-          ),
-          settings: const RenderSettings(),
-        );
-        final start = fromRema ? shown.text.indexOf('הגה') : 0;
         final state = TextBookLoaded(
           book: TextBook(title: title),
           showLeftPane: false,
@@ -1285,14 +1276,29 @@ void main() {
           activeCommentators: const [],
           commentatorGroups: const [],
           availableCommentators: const [],
-          links: links,
-          linksByLine: {1: links},
+          links: [...links, ...loaded],
+          linksByLine: {
+            1: [...links, ...loaded],
+          },
+          shownCommentators: shownCommentators,
           tableOfContents: const [],
           removeNikud: false,
           visibleIndices: const [0],
           selectedIndex: 0,
           searchText: '',
         );
+        // הקורא מזריק את אותיות המפרשים המוצגים בלבד (#6994).
+        final shown = renderSelectionLineWithMarkers(
+          rawText: injectLinkAnchorMarkers(
+            rawLine: line,
+            anchorLinks: state.bodyAnchorLinksAt(0),
+            styleIndexByCommentator: anchorStyleIndexByCommentator(state.links),
+            lineIndex: 0,
+            baseTitle: title,
+          ),
+          settings: const RenderSettings(),
+        );
+        final start = fromRema ? shown.text.indexOf('הגה') : 0;
         return (await buildSelectedTextCopy(
           plainText: shown.text.substring(start),
           selectedIndex: 0,
@@ -1329,6 +1335,22 @@ void main() {
           );
         });
       }
+
+      test('מפרש שנטען (קטע מלא) ואינו מוצג בגוף — בלי האות שלו', () async {
+        // בחירת כותרת טוענת קישורים של כל המפרשים; הקורא מציג רק את אלה
+        // שב-shownCommentators, ולכן גם שורת המקור של העותק.
+        final hidden = anchor('באר היטב', 'ביחד', 'ד');
+        final copied = await ctrlC(
+          loaded: [hidden],
+          shownCommentators: {'משנה ברורה', 'מגן אברהם', 'פרי מגדים'},
+        );
+        expect(copied.htmlText, contains('עד שישב: <small>הגה'));
+        expect(copied.htmlText, contains(anchorMarkerText(links[1])!.trim()));
+        expect(
+          copied.htmlText,
+          isNot(contains(anchorMarkerText(hidden)!.trim())),
+        );
+      });
     },
   );
 }
