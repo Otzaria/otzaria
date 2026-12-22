@@ -5,6 +5,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 import '../../helpers/memory_settings_cache.dart';
@@ -25,9 +26,10 @@ final String _taggedSiman =
 const String _plainSiman =
     'אלף בית גימל דלת הא וו זין חית טית יוד כף למד מם נון סמך עין פא צדי';
 
-double _inSeif(String seif) =>
-    (_taggedSiman.indexOf(_tag(seif)) + _tag(seif).length + 2) /
-    _taggedSiman.length;
+double _inSeif(String seif) {
+  final clean = cleanLineForSearch(_taggedSiman);
+  return (clean.indexOf('[סעיף $seif]') + 2) / clean.length;
+}
 
 TextBookTab _tab({
   String title = 'טור',
@@ -65,7 +67,7 @@ TextBookTab _tab({
     searchText: '',
     searchMode: SearchMode.exact,
   );
-  final bloc = StubTextBookBloc(state);
+  final bloc = EmittingStubTextBookBloc(state);
   final tab = TextBookTab(
     book: book,
     index: 1,
@@ -132,6 +134,88 @@ void main() {
       final tab = _tab(loaded: [for (var i = 0; i < 60; i++) i != 1]);
       final anchor = ReadingAnchor(line: 1, intraLineFraction: _inSeif('ג'));
       expect(_label(tab, anchor), 'סימן א');
+    });
+
+    test('שני מיקומים מחכים לטעינת הסימן ונשמרים בנפרד', () async {
+      final tab = _tab(loaded: [for (var i = 0; i < 60; i++) i != 1]);
+      final back = await _visit(tab, [(1, _inSeif('ג')), (40, 0)]);
+      expect(back.map((anchor) => anchor.intraLineFraction), [
+        _inSeif('ג'),
+        0.05,
+      ]);
+      expect(back.map((anchor) => _label(tab, anchor)), ['סימן א', 'סימן א']);
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      final state = bloc.state as TextBookLoaded;
+      bloc.emitState(
+        state.copyWith(
+          loadedLineFlags: List.filled(state.content.length, true),
+          contentVersion: 1,
+        ),
+      );
+      expect(
+        back.map((anchor) => _label(tab, anchor)),
+        ['סימן א, סעיף ג', 'סימן א, סעיף א'],
+      );
+
+      final restored = _tab();
+      restored.lines.restoreHistory(tab.lines.historyToJson());
+      expect(
+        restored.lines.backHistory.anchors.map(
+          (anchor) => _label(restored, anchor),
+        ),
+        ['סימן א, סעיף ג', 'סימן א, סעיף א'],
+      );
+      await restored.lines.goBack();
+      expect(restored.readingAnchor, back.first);
+      await restored.lines.goBack();
+      expect(restored.readingAnchor, back.last);
+      expect(
+        _label(restored, restored.lines.history.value.forward!),
+        'סימן א, סעיף ג',
+      );
+    });
+
+    test('המטמון משתמש בתוכן העדכני של השורה', () {
+      final tab = _tab();
+      final anchor = ReadingAnchor(line: 1, intraLineFraction: _inSeif('ג'));
+      expect(_label(tab, anchor), 'סימן א, סעיף ג');
+
+      final bloc = tab.bloc as EmittingStubTextBookBloc;
+      final state = bloc.state as TextBookLoaded;
+      final nextContent = [...state.content]
+        ..[1] = _taggedSiman.replaceFirst(
+          _tag('ג'),
+          _tag('ד'),
+        );
+      bloc.emitState(state.copyWith(content: nextContent, contentVersion: 1));
+      expect(_label(tab, anchor), 'סימן א, סעיף ד');
+    });
+
+    test('שני מקומות בסמן משותף מתאחדים תחת הסעיף הראשון', () async {
+      final shared = _taggedSiman.replaceFirst('[סעיף ג]', '[סעיפים ג, ד]');
+      final tab = _tab(siman: shared);
+      final back = await _visit(tab, [(1, 0.8), (1, 0.95), (40, 0)]);
+      expect(
+        back.map((anchor) => _label(tab, anchor)),
+        ['סימן א, סעיף ג', 'סימן א, סעיף א'],
+      );
+    });
+
+    test('הסיווג מעגל לסמן רק בטווח של חצי תו נקי', () {
+      final tab = _tab();
+      final clean = cleanLineForSearch(_taggedSiman);
+      final offset = clean.indexOf('[סעיף ג]');
+      String at(double delta) => _label(
+        tab,
+        ReadingAnchor(
+          line: 1,
+          intraLineFraction: (offset + delta) / clean.length,
+        ),
+      );
+
+      expect(at(-0.75), 'סימן א, סעיף ב');
+      expect(at(-0.25), 'סימן א, סעיף ג');
+      expect(at(0.25), 'סימן א, סעיף ג');
     });
 
     test('מעבר בין סימנים: כל סימן בשורה משלו, עם הסעיף', () async {

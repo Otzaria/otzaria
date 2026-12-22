@@ -319,13 +319,17 @@ class TextBookTab extends OpenedTab {
     lines = LineScrollController(
       initialAnchor: initialReadingAnchor,
       historyEntryOf: (anchor) => switch (blocState) {
-        final TextBookLoaded state => switch (headingEntryFromTocList(
-          anchor.line,
-          state.tableOfContents,
-        )) {
-          null => null,
-          final heading => (heading, _turSeifAt(state, anchor)),
-        },
+        // בטור אין לאחד שני מיקומים אם תוכן הסימן הדרוש לזיהוי הסעיף חסר.
+        final TextBookLoaded state
+            when !isOfficialTur(this.book) ||
+                _loadedLineAt(state, anchor.line) != null =>
+          switch (headingEntryFromTocList(
+            anchor.line,
+            state.tableOfContents,
+          )) {
+            null => null,
+            final heading => (heading, _turSeifAt(state, anchor)),
+          },
         _ => null,
       },
     );
@@ -405,13 +409,14 @@ class TextBookTab extends OpenedTab {
   }
 
   String? _turSeifAt(TextBookLoaded state, ReadingAnchor anchor) =>
-      turSeifAtAnchor(
-        book,
-        anchor,
-        (line) => line < state.content.length && state.isContentLineLoaded(line)
-            ? state.content[line]
-            : null,
-      );
+      turSeifAtAnchor(book, anchor, (line) => _loadedLineAt(state, line));
+
+  static String? _loadedLineAt(TextBookLoaded state, int line) =>
+      line >= 0 &&
+          line < state.content.length &&
+          state.isContentLineLoaded(line)
+      ? state.content[line]
+      : null;
 
   static String _tabTitle(TextBook book) => book.versionDisplayTitle == null
       ? book.title
