@@ -33,22 +33,18 @@ String _selectionSourceLine(
   TextBook? sourceBook,
   List<Link>? links,
   Set<String>? shownCommentators,
+  bool anchorRangesOnly = false,
   required bool hideNoteMarkers,
   required bool keepNoteMarkers,
 }) {
-  var line = rawLine;
-  if (divineNames != null && !divineNames.isEmpty) {
-    line = resolveDivineNameMarkers(
-      injectDivineNameMarkers(line, divineNames, index),
-      substituteOtherNames: true,
-    );
-  }
-  // ציוני המפרשים שמוצגים הם חלק מהבחירה; בלעדיהם בשורת המקור החיתוך
-  // נכשל וכל העיצוב (למשל <small> של ההגה) נופל לטקסט פשוט (#7945).
-  // לכן רק הציונים שהקורא מציג בגוף, לא של מפרש שרק נטען (#6994).
+  var line = divineNames == null
+      ? rawLine
+      : injectDivineNameMarkers(rawLine, divineNames, index);
+  final rangesOnly = anchorRangesOnly || hideNoteMarkers;
+  // שורת המקור חייבת לכלול את אותם ציונים שהופיעו בבחירה.
   final anchored = links
       ?.where(
-        (link) => hideNoteMarkers
+        (link) => rangesOnly
             ? link.anchorStart != null
             : isBodyAnchorLink(link, shownCommentators),
       )
@@ -58,10 +54,10 @@ String _selectionSourceLine(
       rawLine: line,
       sourceRawLine: rawLine,
       anchorLinks: anchored,
-      styleIndexByCommentator: hideNoteMarkers
+      styleIndexByCommentator: rangesOnly
           ? const {}
           : anchorStyleIndexByCommentator(anchored),
-      rangesOnly: hideNoteMarkers,
+      rangesOnly: rangesOnly,
       baseTitle: sourceBook?.title,
       notes: bookNotes.notesAt(index),
       rangeHref: (link) => switch (link.targetBookId) {
@@ -73,7 +69,11 @@ String _selectionSourceLine(
         null => null,
       },
     );
-    if (!hideNoteMarkers) line = withCopiedAnchorMarkerSpaces(line);
+    if (!rangesOnly) line = withCopiedAnchorMarkerSpaces(line);
+  }
+  // החלפת שם עשויה לשנות את אורך הטקסט שעליו מבוססים אופסטי העוגנים.
+  if (divineNames != null && !divineNames.isEmpty) {
+    line = resolveDivineNameMarkers(line, substituteOtherNames: true);
   }
   if (!hideNoteMarkers) return line;
   final withoutNoteBodies = stripInlineNotes(
@@ -101,6 +101,7 @@ String _selectionSourceLine(
 /// הלינקר) נכתב ב-HTML כקישור ישיר ליעדו, כמו שהוא לחיץ בקורא (issue #5290).
 /// [shownCommentators] — המפרשים שאותיותיהם מוצגות בגוף (ראו
 /// [isBodyAnchorLink]).
+/// [anchorRangesOnly] — בחירה ממקור שאינו כולל את ציוני הגוף, כמו צורת הדף הקבועה.
 String resolveHtmlTextForSelection({
   required String plainText,
   required int? selectedIndex,
@@ -114,6 +115,7 @@ String resolveHtmlTextForSelection({
   String? textWithNoteMarkers,
   Map<int, List<Link>>? linksByLine,
   Set<String>? shownCommentators,
+  bool anchorRangesOnly = false,
   Set<int> omittedLines = const {},
 }) {
   String normalize(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -131,6 +133,7 @@ String resolveHtmlTextForSelection({
       sourceBook: sourceBook,
       links: linksByLine?[index + 1],
       shownCommentators: shownCommentators,
+      anchorRangesOnly: anchorRangesOnly,
       hideNoteMarkers: hideNoteMarkers,
       keepNoteMarkers: keepNoteMarkers,
     );
@@ -496,6 +499,9 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
         ? textBookState?.linksByLine
         : null,
     shownCommentators: textBookState?.shownCommentators,
+    anchorRangesOnly:
+        copyTarget == TextTarget.body &&
+        textBookState?.showFixedPageView == true,
     omittedLines: omittedLines,
   );
   ({String plainText, String htmlText}) applyPreferences(

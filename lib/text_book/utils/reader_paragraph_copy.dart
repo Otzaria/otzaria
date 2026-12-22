@@ -46,8 +46,7 @@ String withLinkAnchorMarkersForCopy({
   return withCopiedAnchorMarkerSpaces(marked);
 }
 
-/// [html] with each anchor marker's spaces (thin or regular) copied as one
-/// regular space, so the letter does not stick to the next word (#7960).
+/// מנרמל רווחים בתוך ציוני המפרשים ב-[html] כדי שהציון יישאר מופרד מהמילה.
 String withCopiedAnchorMarkerSpaces(String html) =>
     html.replaceAllMapped(_anchorMarkerSpan, (m) {
       var marker = m[2]!.replaceAll(_space, ' ');

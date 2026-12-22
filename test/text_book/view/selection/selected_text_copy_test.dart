@@ -1351,6 +1351,55 @@ void main() {
           isNot(contains(anchorMarkerText(hidden)!.trim())),
         );
       });
+
+      test('הרחבת שם מוצג אינה מזיזה ציון מפרש מן המילה שלו', () async {
+        const sourceLine = '<small>אדני אמר רבי</small>';
+        final link = Link(
+          heRef: 'משנה ברורה א',
+          index1: 1,
+          path2: 'משנה ברורה',
+          index2: 1,
+          connectionType: 'commentary',
+          anchorStart: 'אדני '.length,
+          anchorLabel: 'א',
+        );
+        final state = _state(sourceLine, link, TextDisplayPatch.empty).copyWith(
+          divineNames:
+              (DivineNameSpansBuilder()
+                    ..add(0, 0, 'אדני'.length, DivineNameKind.adnut))
+                  .build(),
+          displayOverrides: TextDisplayLayer({
+            TextDisplaySlot.root: const TextDisplayPatch(
+              divineNames: DivineNamesDisplay.substitute,
+            ),
+          }),
+        );
+        final shown = renderSelectionLineWithMarkers(
+          rawText: injectLinkAnchorMarkers(
+            rawLine: injectDivineNameMarkers(sourceLine, state.divineNames, 0),
+            anchorLinks: [link],
+            styleIndexByCommentator: anchorStyleIndexByCommentator([link]),
+            lineIndex: 0,
+          ),
+          settings: RenderSettings.fromProfile(state.bodyDisplayProfile),
+        );
+        final copied = await buildSelectedTextCopy(
+          plainText: shown.text,
+          selectedIndex: 0,
+          sourceContent: state.content,
+          textBookState: state,
+          settingsState: SettingsState.initial(),
+          copyTarget: TextTarget.body,
+          source: SourceSelection.strip(
+            shownText: shown.text,
+            lines: [shown],
+            startColumn: 0,
+          ),
+        );
+        expect(copied!.plainText, 'אד-\u2060ני {א} אמר רבי');
+        expect(copied.htmlText, contains('<small>אד-\u2060ני'));
+        expect(copied.htmlText, contains('{א}'));
+      });
     },
   );
 }
