@@ -1395,6 +1395,9 @@ class _SearchDialogState extends State<SearchDialog> {
       normalizedParameters: normalizedParameters,
       normalizedNegativeParameters: normalizedNegativeParameters,
     )) {
+      if (widget.editTab != null) {
+        SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
+      }
       Navigator.of(context).pop();
       return;
     }
