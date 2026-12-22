@@ -98,7 +98,7 @@ test('only a full commit id is accepted', async () => {
 
 // --- wiring ----------------------------------------------------------------------------
 
-test('the status is re-evaluated on every push, label and base change, and after every PR check', () => {
+test('the status is re-evaluated on PR changes, at the start of a retry and after every PR check', () => {
   const text = workflowText('ci_required.yml');
   assert.match(text, /pull_request_target:\n\s+types: \[opened, reopened, synchronize, labeled, unlabeled, edited, ready_for_review\]/);
   assert.match(text, /workflow_run:\n(?:\s+#.*\n)?\s+workflows: \['\*\*', '!CI required', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health'\]/);
@@ -113,6 +113,8 @@ test('the other workflow_run listeners ignore CI required, and automerge waits f
     assert.match(workflowText(file), /workflows: \['\*\*', '!CI required', /, file);
   }
   assert.doesNotMatch(workflowText('automerge.yml'), /'!CI required'/);
+  assert.match(workflowText('ci_required.yml'), /run-name: CI required \(\$\{\{ github\.event\.action \|\| github\.event_name \}\}\)/);
+  assert.match(workflowText('automerge.yml'), /github\.event\.workflow_run\.display_title != 'CI required \(in_progress\)'/);
   assert.match(workflowText('automerge.yml'), /\.context == "CI required" and \.state == "success"/);
   // Its own runs on the PR are replaced (cancelled) all the time; only the status tells the result.
   assert.match(workflowText('automerge.yml'), /select\(\.path \| IN\("\.github\/workflows\/automerge\.yml", "\.github\/workflows\/ci_required\.yml"\) \| not\)/);

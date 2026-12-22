@@ -315,6 +315,28 @@ for (const conclusion of ['cancelled', 'skipped', 'neutral']) {
   });
 }
 
+test('a running retry revokes the previously posted success until it finishes', async () => {
+  const repo = new Repo();
+  repo.pr(7, 'dev');
+  repo.guards(7);
+  const flutter = repo.flutter(7);
+  assert.equal((await repo.event(7)).state, 'success');
+
+  flutter.status = 'in_progress';
+  flutter.conclusion = null;
+  flutter.run_attempt += 1;
+  const workflowRun = workflowText('ci_required.yml').split(/^  workflow_run:\s*$/m)[1];
+  const types = workflowRun.match(/^    types: \[([^\]]+)\]/m)[1].split(', ');
+  if (types.includes('in_progress')) await repo.event(7);
+  assert.equal(repo.status().state, 'pending');
+
+  flutter.status = 'completed';
+  flutter.conclusion = 'success';
+  repo.attempt(flutter, [['Analyze', 'success']]);
+  if (types.includes('completed')) await repo.event(7);
+  assert.equal(repo.status().state, 'success');
+});
+
 // --- 3. two writers of one status ---------------------------------------------------------------
 
 test('a label that is added while the state is being read is not lost', async () => {

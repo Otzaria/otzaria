@@ -472,7 +472,8 @@ test('the listeners that follow every workflow skip the release workflow, and th
   const text = workflowText('ci_required.yml');
   // The job runs for PR events, for the sweep and the manual run, and for a workflow_run only when that run was a PR's.
   const condition = text.match(/^    if: >-\n((?: {6}.*\n)+)/m)[1].replace(/\s+/g, ' ').trim();
-  assert.equal(condition, "!cancelled() && (github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' || " +
+  assert.equal(condition, "!cancelled() && (github.event_name == 'pull_request_target' || (github.event.workflow_run.event == 'pull_request' && " +
+    "(github.event.action == 'completed' || github.event.workflow_run.run_attempt > 1)) || " +
     "(needs.find.result == 'success' && needs.find.outputs.shas != '[]'))");
   assert.match(text, /^    if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'$/m);
   assert.match(workflowText('build-and-announce.yml'), /^on:\n  workflow_dispatch:/m);

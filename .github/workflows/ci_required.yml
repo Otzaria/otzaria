@@ -1,4 +1,5 @@
 name: CI required
+run-name: CI required (${{ github.event.action || github.event_name }})
 
 # הסטטוס "CI required" על ה-head של ה-PR הוא הבדיקה שמיזוג ל-dev דורש (ידני או automerge).
 # "CI result" מדולג בלי run-ci, ו-GitHub סופר check שדולג כעובר; לכן הוא לא יכול להיות חובה בעצמו.
@@ -30,7 +31,7 @@ on:
   workflow_run:
     # המאזינים מוחרגים זה מזה: אחרת כל סיום של אחד מפעיל את האחרים.
     workflows: ['**', '!CI required', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health']
-    types: [completed]
+    types: [in_progress, completed]
 
 permissions: {}
 
@@ -73,8 +74,10 @@ jobs:
     # find מדולג באירוע של PR.
     if: >-
       !cancelled() &&
-      (github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' ||
-      (needs.find.result == 'success' && needs.find.outputs.shas != '[]'))
+      (github.event_name == 'pull_request_target' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        (github.event.action == 'completed' || github.event.workflow_run.run_attempt > 1)) ||
+       (needs.find.result == 'success' && needs.find.outputs.shas != '[]'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
