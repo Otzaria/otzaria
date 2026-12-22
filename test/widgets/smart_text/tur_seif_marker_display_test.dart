@@ -21,6 +21,10 @@ String _seif(String inner, {int ref = 0}) =>
 /// ובגודל הטקסט — מעט ריווח נוסף לפני האות (Bshlomecha, 20.12).
 const String _gap = '\u00A0';
 
+/// גם הרווח שאחרי התג אינו נשבר: האות והמילה שאחריה יחידה אחת (Bshlomecha,
+/// 21.12). בהעתקה שניהם חוזרים לרווח רגיל (withTurSeifSpaces).
+const String _glue = '\u00A0';
+
 void main() {
   final theme = ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: Colors.brown),
@@ -77,7 +81,8 @@ void main() {
       expect(
         spans.map((span) => span.toPlainText()).join(),
         'לפני [סעיף$_gap'
-        'א] אחרי',
+        'א]$_glue'
+        'אחרי',
       );
     });
   });
@@ -105,12 +110,13 @@ void main() {
         gap.fontSize,
         closeTo(letter.fontSize! / kHtmlLargerFontScale, 0.01),
       );
-      // הטקסט של השורה כמו שהוא בספר; רק הרווח המוסתר אינו נשבר (בהעתקה הוא
-      // חוזר לרווח רגיל — tur_seif_justified_gap_test).
+      // הטקסט של השורה כמו שהוא בספר; רק הרווח המוסתר והרווח שאחרי התג אינם
+      // נשברים (בהעתקה הם חוזרים לרווח רגיל — tur_seif_justified_gap_test).
       expect(
         _plainText(tester),
         'לפני [סעיף$_gap'
-        'א] אחרי',
+        'א]$_glue'
+        'אחרי',
       );
     });
 
@@ -134,7 +140,8 @@ void main() {
       expect(
         _plainText(tester),
         '[סעיפים$_gap'
-        'ט, י] גוף',
+        'ט, י]$_glue'
+        'גוף',
       );
     });
 
@@ -150,7 +157,8 @@ void main() {
       expect(
         _plainText(tester),
         'לפני [סעיף$_gap'
-        'ב] אחרי',
+        'ב]$_glue'
+        'אחרי',
       );
     });
 

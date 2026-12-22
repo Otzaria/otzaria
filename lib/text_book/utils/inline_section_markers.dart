@@ -44,14 +44,23 @@ final RegExp _turSeifTag = RegExp(
   '${RegExp.escape(_turSeifOpen)}(.*?)</b>',
   dotAll: true,
 );
+
+/// התג עם הרווח שאחריו, אם יש — ראו [markTurSeifTags].
+final RegExp _turSeifTagAndSpace = RegExp(
+  '${RegExp.escape(_turSeifOpen)}(.*?)</b>( ?)',
+  dotAll: true,
+);
 final RegExp _tagOrText = RegExp(r'<[^>]*>|[^<]+');
 final RegExp _turSeifHidden = RegExp(r'\[|\]|(סעיפים|סעיף)(\s?)');
 
-/// מסמן את תגי הסעיף של הטור לתצוגה בלבד; התווים עצמם אינם משתנים (מלבד
-/// הרווח שאחרי "סעיף", שמוצג כ-U+00A0 — ראו [withTurSeifSpaces]).
+/// מסמן את תגי הסעיף של הטור לתצוגה בלבד; התווים עצמם אינם משתנים, מלבד
+/// שני רווחים שמוצגים כ-U+00A0 (ראו [withTurSeifSpaces]): זה שאחרי "סעיף",
+/// וזה שאחרי התג — אות הסעיף והמילה שאחריה הן יחידה אחת, ובשבירת שורה האות
+/// אינה נשארת לבדה בסוף השורה (#4394, Bshlomecha: "כל המשמעות שלה זה ביחס
+/// למה שנכתב אחריה").
 String markTurSeifTags(String html) {
   if (!html.contains(_turSeifOpen)) return html;
-  return html.replaceAllMapped(_turSeifTag, (tag) {
+  return html.replaceAllMapped(_turSeifTagAndSpace, (tag) {
     final wideGap = !_opensLine(html, tag.start);
     final inner = tag[1]!.replaceAllMapped(
       _tagOrText,
@@ -59,7 +68,9 @@ String markTurSeifTags(String html) {
           ? part[0]!
           : _markTurSeifText(part[0]!, wideGap: wideGap),
     );
-    return '<b class="$kTurSeifClass" data-otzaria-tur-seif="true">$inner</b>';
+    final glue = tag[2]!.isEmpty ? '' : '\u00A0';
+    return '<b class="$kTurSeifClass" data-otzaria-tur-seif="true">$inner</b>'
+        '$glue';
   });
 }
 
@@ -112,13 +123,19 @@ String _markTurSeifText(String text, {required bool wideGap}) {
   return out.toString();
 }
 
-final RegExp _turSeifShownGap = RegExp('(?<![א-ת])(סעיפים|סעיף)\u00A0');
+final RegExp _turSeifShownGap = RegExp(
+  '(?<![א-ת])(סעיפים|סעיף)\u00A0|'
+  '(?<=(?<![א-ת])(?:סעיפים|סעיף)[^\\[\\]\\n]{1,12}\\])\u00A0',
+);
 
 /// בתצוגה הרווח שאחרי "סעיף" בתג הסעיף של הטור אינו נשבר (U+00A0), כדי
-/// שלא יימתח ביישור לשני הצדדים. בטקסט שנבחר להעתקה הוא חוזר לרווח רגיל,
-/// כמו בספר.
+/// שלא יימתח ביישור לשני הצדדים, וגם הרווח שאחרי התג — כדי שהאות לא תיפרד
+/// מהמילה שאחריה. בטקסט שנבחר להעתקה שניהם חוזרים לרווח רגיל, כמו בספר.
 String withTurSeifSpaces(String text) => text.contains('\u00A0')
-    ? text.replaceAllMapped(_turSeifShownGap, (gap) => '${gap[1]} ')
+    ? text.replaceAllMapped(
+        _turSeifShownGap,
+        (gap) => gap[1] == null ? ' ' : '${gap[1]} ',
+      )
     : text;
 
 /// להדפסה ולייצוא ל-PDF, שבהם הטקסט פשוט ובלי עיצוב: נשארת רק אות הסעיף,

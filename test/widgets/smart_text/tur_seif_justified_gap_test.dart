@@ -83,7 +83,9 @@ TextRange _word(String text, String word, [int from = 0]) {
 
 /// באמצע שורה: לפני האות מעט יותר ריווח מבין שתי מילים — הרווח המתוח
 /// ועוד רווח טבעי שאינו נמתח (#4394, Bshlomecha 20.12: "דוקא ראיתי טעם בכך
-/// שיש מעט יותר ריווח לפני"). אחרי האות — רווח רגיל.
+/// שיש מעט יותר ריווח לפני"). אחרי האות — רווח טבעי שאינו נשבר ולכן אינו
+/// נמתח: האות צמודה מעט יותר למילה שאחריה, ואינה נפרדת ממנה בשבירת שורה
+/// (Bshlomecha 21.12: "כל המשמעות שלה זה ביחס למה שנכתב אחריה").
 void _expectWiderGapBefore(
   ({double beforeLetter, double afterLetter, double wordGap}) gaps,
   String label,
@@ -105,12 +107,9 @@ void _expectWiderGapBefore(
     lessThan(gaps.wordGap + _fontSize * 0.45),
     reason: reason,
   );
-  expect(gaps.afterLetter, greaterThan(gaps.wordGap - 0.5), reason: reason);
-  expect(
-    gaps.afterLetter,
-    lessThan(gaps.wordGap + _fontSize * 0.1),
-    reason: reason,
-  );
+  // רווח טבעי של הגופן (כ-7px בגודל 25): קטן מהרווח המתוח ואינו נצמד.
+  expect(gaps.afterLetter, greaterThan(_fontSize * 0.2), reason: reason);
+  expect(gaps.afterLetter, lessThan(gaps.wordGap - 1), reason: reason);
 }
 
 void main() {
@@ -183,7 +182,7 @@ void main() {
         'לכן <b data-otzaria-tur-seif="true">[סעיף א]</b> צריך '
         '<b data-otzaria-tur-seif="true">[סעיפים ט, י]</b> סוף';
     // הטקסט שנבחר על המסך, כפי שהוא מוצג.
-    const shown = 'לכן [סעיף\u00A0א] צריך [סעיפים\u00A0ט, י] סוף';
+    const shown = 'לכן [סעיף\u00A0א]\u00A0צריך [סעיפים\u00A0ט, י]\u00A0סוף';
     final copy = await buildSelectedTextCopy(
       plainText: shown,
       selectedIndex: 0,
