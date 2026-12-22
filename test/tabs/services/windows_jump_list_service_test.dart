@@ -52,6 +52,110 @@ void main() {
     expect(titlesOf(categories.single), ['בראשית', 'שמות']);
   });
 
+  test(
+    'the first send waits for reveal and publishes the latest tabs',
+    () async {
+      service = WindowsJumpListService(
+        isSupported: true,
+        waitForReveal: true,
+        sender: (categories) async {
+          sent.add(categories);
+          return true;
+        },
+      );
+      service
+        ..updateWindow(AppWindowId.primary, [_Tab('א')])
+        ..updateWindow(_view, [_Tab('ב')])
+        ..updateWindow(AppWindowId.primary, [_Tab('ג')])
+        ..removeWindow(_view);
+      await pumpEventQueue();
+      expect(sent, isEmpty);
+
+      service.windowRevealed(AppWindowId.primary);
+      await pumpEventQueue();
+      expect(titlesOf(sent.single.single), ['ג']);
+    },
+  );
+
+  test('an empty startup still sends the new-window task once', () async {
+    service = WindowsJumpListService(
+      isSupported: true,
+      waitForReveal: true,
+      sender: (categories) async {
+        sent.add(categories);
+        return true;
+      },
+    );
+    service
+      ..windowRevealed(AppWindowId.primary)
+      ..windowRevealed(AppWindowId.primary);
+    await pumpEventQueue();
+
+    expect(sent, [isEmpty]);
+  });
+
+  test('a view revealed first omits both unrevealed windows', () async {
+    const otherView = AppWindowId('window-view-3');
+    service = WindowsJumpListService(
+      isSupported: true,
+      waitForReveal: true,
+      sender: (categories) async {
+        sent.add(categories);
+        return true;
+      },
+    );
+    service
+      ..updateWindow(AppWindowId.primary, [_Tab('א')])
+      ..updateWindow(_view, [_Tab('ב')])
+      ..updateWindow(otherView, [_Tab('ג')])
+      ..setWindowShown(AppWindowId.primary, shown: true)
+      ..windowRevealed(_view);
+    await pumpEventQueue();
+    expect(titlesOf(sent.single.single), ['ב']);
+
+    service.windowRevealed(AppWindowId.primary);
+    await pumpEventQueue();
+    expect(sent.last.map(titlesOf), [
+      ['א'],
+      ['ב'],
+    ]);
+
+    service.windowRevealed(otherView);
+    await pumpEventQueue();
+    expect(sent.last.map(titlesOf), [
+      ['א'],
+      ['ב'],
+      ['ג'],
+    ]);
+  });
+
+  test(
+    'a rebuilt view is still revealed, a reused slot must reveal again',
+    () async {
+      service = WindowsJumpListService(
+        isSupported: true,
+        waitForReveal: true,
+        sender: (categories) async {
+          sent.add(categories);
+          return true;
+        },
+      );
+      service
+        ..updateWindow(_view, [_Tab('א')])
+        ..windowRevealed(_view)
+        ..removeWindowTabs(_view)
+        ..updateWindow(_view, [_Tab('ב')]);
+      expect(titlesOf(service.buildCategories().single), ['ב']);
+
+      service
+        ..removeWindow(_view)
+        ..updateWindow(_view, [_Tab('ג')]);
+      expect(service.buildCategories(), isEmpty);
+      service.windowRevealed(_view);
+      expect(titlesOf(service.buildCategories().single), ['ג']);
+    },
+  );
+
   test('each item opens its tab in its window', () {
     final target = _Tab('ג');
     service
@@ -217,7 +321,7 @@ void main() {
       ..updateWindow(AppWindowId.primary, [_Tab('א')])
       ..updateWindow(_view, [_Tab('ב')])
       ..setWindowShown(AppWindowId.primary, shown: false)
-      ..removeWindow(AppWindowId.primary)
+      ..removeWindowTabs(AppWindowId.primary)
       ..updateWindow(AppWindowId.primary, [_Tab('א')]);
 
     expect(titlesOf(service.buildCategories().single), ['ב']);

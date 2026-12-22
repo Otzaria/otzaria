@@ -2114,7 +2114,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _externalActivationService
       ?..detachWindow(_handleExternalActivationUriString)
       ..detachViewWindow(_windowKeys.id, _handleExternalActivationUriString);
-    WindowsJumpListService.instance.removeWindow(_windowKeys.id);
+    WindowsJumpListService.instance.removeWindowTabs(_windowKeys.id);
     _calendarCubit.close();
     _removeTourOverlay();
     if (LibraryChangesNotes.instance.beforeAutoShow == _tourFinished) {

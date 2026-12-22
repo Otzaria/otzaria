@@ -18,11 +18,18 @@ typedef JumpListSender = Future<bool> Function(
 /// את הכרטיסיות שלו. כל פריט מריץ `otzaria://open/tab?window=<id>&key=<id>`,
 /// והמארח מפנה את הקישור לחלון שבו הכרטיסיה נמצאת.
 class WindowsJumpListService {
-  WindowsJumpListService({JumpListSender? sender, bool? isSupported})
-    : _send = sender ?? _sendToRunner,
-      _isSupported = isSupported ?? (!kIsWeb && Platform.isWindows);
+  WindowsJumpListService({
+    JumpListSender? sender,
+    bool? isSupported,
+    bool waitForReveal = false,
+  }) : _send = sender ?? _sendToRunner,
+       _isSupported = isSupported ?? (!kIsWeb && Platform.isWindows),
+       _started = !waitForReveal,
+       _revealedWindows = waitForReveal ? {} : null;
 
-  static final WindowsJumpListService instance = WindowsJumpListService();
+  static final WindowsJumpListService instance = WindowsJumpListService(
+    waitForReveal: true,
+  );
 
   static const MethodChannel _channel = MethodChannel('otzaria/jumplist');
   static const _equality = DeepCollectionEquality();
@@ -32,32 +39,44 @@ class WindowsJumpListService {
 
   final JumpListSender _send;
   final bool _isSupported;
+  bool _started;
 
-  /// הפריטים לפי חלון, בסדר הרישום; הראשי תמיד ראשון.
-  final Map<AppWindowId, List<Map<String, String>>> _windows = {};
+  /// רשימות הכרטיסיות לפי חלון, בסדר הרישום; הראשי תמיד ראשון.
+  final Map<AppWindowId, List<OpenedTab>> _windows = {};
+  final Set<AppWindowId>? _revealedWindows;
   final Set<AppWindowId> _hidden = {};
 
   List<Map<String, Object>>? _last;
   List<Map<String, Object>>? _sending;
   List<Map<String, Object>>? _queued;
 
-  /// מעדכן את הכרטיסיות של [window], לפי הסדר שבו הן מוצגות.
-  void updateWindow(AppWindowId window, List<OpenedTab> tabs) {
+  /// החשיפה הראשונה מפרסמת את המצב שהצטבר באתחול, גם ללא כרטיסיות.
+  void windowRevealed(AppWindowId window) {
     if (!_isSupported) return;
-    _windows[window] = [
-      for (final tab in tabs)
-        if (tab.title.trim().isNotEmpty)
-          {'title': tab.title, 'uri': _tabUri(window, tab.runtimeId)},
-    ];
+    final added = _revealedWindows?.add(window) ?? false;
+    if (_started && !added) return;
+    _started = true;
     _schedule();
   }
 
-  /// מסיר חלון שנסגר; הכרטיסיות שלו כבר אינן יעד.
+  /// מעדכן את הכרטיסיות של [window], לפי הסדר שבו הן מוצגות.
+  void updateWindow(AppWindowId window, List<OpenedTab> tabs) {
+    if (!_isSupported) return;
+    _windows[window] = tabs;
+    _schedule();
+  }
+
+  /// מסיר חלון Dart שנסגר, לפני שאותה משבצת יכולה לשמש חלון אחר.
   void removeWindow(AppWindowId window) {
     if (!_isSupported) return;
-    // הראשי נשאר מוסתר גם כשהעץ שלו נבנה מחדש; רק הצגה מחזירה אותו.
-    final unhidden = window != AppWindowId.primary && _hidden.remove(window);
-    if (_windows.remove(window) != null || unhidden) _schedule();
+    _revealedWindows?.remove(window);
+    _hidden.remove(window);
+    removeWindowTabs(window);
+  }
+
+  /// פירוק העץ מסיר את הכרטיסיות. החלון עצמו עשוי לשרוד ולבנות עץ חדש.
+  void removeWindowTabs(AppWindowId window) {
+    if (_windows.remove(window) != null) _schedule();
   }
 
   /// חלון מוסתר (הראשי, כשנסגר בזמן שחלון אחר פתוח) אינו מוצג ברשימה:
@@ -71,17 +90,25 @@ class WindowsJumpListService {
   /// הקטגוריות שיישלחו, לפי המצב הנוכחי.
   @visibleForTesting
   List<Map<String, Object>> buildCategories() {
-    final windows = [
-      for (final id in _orderedWindows())
-        if (!_hidden.contains(id) && _windows[id]!.isNotEmpty) id,
-    ];
+    final windows = <List<Map<String, String>>>[];
+    for (final id in _orderedWindows()) {
+      if (_hidden.contains(id) || _revealedWindows?.contains(id) == false) {
+        continue;
+      }
+      final items = [
+        for (final tab in _windows[id]!)
+          if (tab.title.trim().isNotEmpty)
+            {'title': tab.title, 'uri': _tabUri(id, tab.runtimeId)},
+      ];
+      if (items.isNotEmpty) windows.add(items);
+    }
     return [
-      for (final (position, id) in windows.indexed)
+      for (final (position, items) in windows.indexed)
         {
           'title': windows.length == 1
               ? singleWindowCategory
               : 'חלון ${position + 1}',
-          'items': _windows[id]!,
+          'items': items,
         },
     ];
   }
@@ -102,6 +129,7 @@ class WindowsJumpListService {
   /// עדכון שמגיע בזמן ששליחה רצה מחליף את התור במקום להצטבר: פתיחת ספרים
   /// ברצף מייצרת עדכון לכל ספר, וכל שליחה בונה את הרשימה מחדש ב-Shell.
   void _schedule() {
+    if (!_started) return;
     final categories = buildCategories();
     // ההשוואה היא מול היעד שאליו מתקדמים: חזרה למצב קודם בזמן שליחה
     // לא תיבלע, וה-Jump List לא יישאר על מצב שאינו קיים.

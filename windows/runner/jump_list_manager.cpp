@@ -279,8 +279,6 @@ void RunPendingUpdates() {
 
 }  // namespace
 
-void jump_list::AddUserTasksAsync() { UpdateAsync({}); }
-
 void jump_list::UpdateAsync(std::vector<Category> categories) {
   WorkerState& state = State();
   std::lock_guard<std::mutex> lock(state.mutex);

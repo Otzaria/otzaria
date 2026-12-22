@@ -408,12 +408,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::SetCurrentProcessExplicitAppUserModelID(
       IsPortable(ExeDir()) ? L"Otzaria.Otzaria.Portable" : L"Otzaria.Otzaria");
 
-  // משימות ה-Jump List נרשמות פעם אחת לתהליך, ורק אחרי ה-AppUserModelID —
-  // אחרת הרשימה נקשרת למזהה אחר ולא מופיעה תחת הסמל המוצמד.
-  if (!is_cli_invocation) {
-    jump_list::AddUserTasksAsync();
-  }
-
   // Show the independent, non-activating splash before loading the engine.
   // Dart closes it via "otzaria/splash" when the main window is revealed.
   if (!is_cli_invocation) {

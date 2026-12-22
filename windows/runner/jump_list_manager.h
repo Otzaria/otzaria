@@ -25,9 +25,6 @@ struct Category {
 // עדכון. חובה לקרוא מ-thread שאיתחל COM. מחזיר true בהצלחה.
 bool Commit(const std::vector<Category>& categories);
 
-// רושם את המשימה בלבד, ברקע. עדכון קטגוריות מאוחר יותר מחליף אותו.
-void AddUserTasksAsync();
-
 // כמו [Commit], אך על thread עובד עם STA משלו, וחוזר מיד.
 //
 // ⚠️ אסור להריץ את הבנייה על ה-UI thread: CommitList של ה-Shell נמשך
