@@ -1,5 +1,6 @@
 import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/utils/text/hebrew_quote_marks.dart';
 
 /// Utilities for reproducing the same catalogue order used by the search tree.
 class SearchCatalogueOrderHelper {
@@ -81,10 +82,7 @@ class SearchCatalogueOrderHelper {
   }
 
   static int topCategoryOrder(Category cat) {
-    final normalized = cat.title
-        .replaceAll('\u05F4', '"')
-        .replaceAll('\u05F3', "'");
-    return _topCategoryRanks[normalized] ??
+    return _topCategoryRanks[unifyHebrewQuoteMarks(cat.title)] ??
         _orderedTopCategories.length + cat.order;
   }
 
