@@ -91,6 +91,10 @@ class FlutterWindow : public Win32Window {
   // החלונות הגלויים, בכל שינוי.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       jumplist_channel_;
+  // ערוץ מקלדת המגע (otzaria/touch_keyboard): Dart שולח show/hide בנגיעה
+  // מפורשת בשדה כתיבה ובעזיבתו (issue #6563).
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      touch_keyboard_channel_;
   std::atomic_bool force_exit_watchdog_armed_ = false;
 
   // Win32 Job Object that contains this process plus any child processes

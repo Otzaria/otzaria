@@ -23,6 +23,7 @@
 #include "splash_window.h"
 #include "tab_drag_ole.h"
 #include "taskbar_concealer.h"
+#include "touch_keyboard.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
 #include "utils.h"
@@ -1141,6 +1142,25 @@ bool FlutterWindow::OnCreate() {
         result->Success(flutter::EncodableValue(true));
       });
 
+  // ערוץ מקלדת המגע: Dart מחליט מתי (נגיעה מפורשת בשדה כתיבה), כאן רק
+  // מציגים או מסתירים את ה-InputPane של החלון — ראו touch_keyboard.cpp.
+  touch_keyboard_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "otzaria/touch_keyboard",
+          &flutter::StandardMethodCodec::GetInstance());
+  touch_keyboard_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const std::string& method = call.method_name();
+        if (method != "show" && method != "hide") {
+          result->NotImplemented();
+          return;
+        }
+        result->Success(flutter::EncodableValue(
+            touch_keyboard::SetVisible(GetHandle(), method == "show")));
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   InstallPhantomMouseButtonFilter(
       flutter_controller_->view()->GetNativeWindow());
@@ -1187,6 +1207,7 @@ void FlutterWindow::OnDestroy() {
   splash_channel_.reset();
   multiwindow_channel_.reset();
   jumplist_channel_.reset();
+  touch_keyboard_channel_.reset();
   process_control_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_.reset();

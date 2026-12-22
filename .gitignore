@@ -67,6 +67,8 @@ windows/runner/*
 !windows/runner/snap_layouts.h
 !windows/runner/taskbar_concealer.cpp
 !windows/runner/taskbar_concealer.h
+!windows/runner/touch_keyboard.cpp
+!windows/runner/touch_keyboard.h
 !windows/runner/window_centering.h
 !windows/runner/activation_gate.h
 !windows/runner/crash_record.cpp
