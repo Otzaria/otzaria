@@ -46,6 +46,41 @@ void main() {
         reason: 'marker=$k',
       );
 
+      // חוצים סמן גלוי וחוזרים לפני שטורי המפרשים התחילו לזוז.
+      final nextMarker = k + 1;
+      for (final viewer in tester.widgetList<SimpleTextViewer>(
+        markersCommentaryViewer(),
+      )) {
+        expect(
+          viewer.positionsListener!.itemPositions.value.map((p) => p.index + 1),
+          contains(markerCommentaryLine(nextMarker)),
+        );
+      }
+      final mainPosition = tab.lines.itemController.scrollController!.position;
+      final paragraph = tab.lines.positionsListener.itemPositions.value
+          .firstWhere((p) => p.index == markersLongLine);
+      final paragraphHeight =
+          (paragraph.itemTrailingEdge - paragraph.itemLeadingEdge) *
+          mainPosition.viewportDimension;
+      final passed =
+          (1 / 3 - paragraph.itemLeadingEdge) * mainPosition.viewportDimension;
+      final originalOffset = mainPosition.pixels;
+      final nextMarkerOffset =
+          ((nextMarker + 0.1) *
+                  markerStep /
+                  markersContent[markersLongLine].length) *
+              paragraphHeight -
+          passed;
+      expectMarkersCommentaryTarget(tester, equals(markerCommentaryLine(k)));
+      mainPosition.jumpTo(originalOffset + nextMarkerOffset);
+      await tester.pump();
+      expect(markerAtSyncLine(tab), nextMarker);
+      mainPosition.jumpTo(originalOffset);
+      await tester.pump();
+      expect(markerAtSyncLine(tab), k);
+      await tester.pumpAndSettle();
+      expectMarkersCommentaryTarget(tester, equals(markerCommentaryLine(k)));
+
       // שורה נבחרת בלי סמנים — המפרש נצמד אליה כמו היום.
       bloc.add(const UpdateSelectedIndex(30));
       await tester.pumpAndSettle();

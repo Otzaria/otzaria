@@ -48,8 +48,8 @@ const markersLongLine = 18;
 const markerStep = 300;
 const markerCount = 18;
 
-List<String> _lines(String title) => [
-  for (var i = 0; i < _lineCount; i++) '$title paragraph $i: שבת ' * 8,
+List<String> _lines() => [
+  for (var i = 0; i < _lineCount; i++) 'שבת קודש $i',
 ];
 
 final markersContent = [
@@ -311,7 +311,7 @@ class _FakeCommentaryProvider extends Fake implements LibraryProvider {
     int categoryId,
     String fileType, {
     BookSource preferSource = BookSource.official,
-  }) async => _lines(title).join('\n');
+  }) async => _lines().join('\n');
 
   @override
   Future<List<TocEntry>?> getBookToc(

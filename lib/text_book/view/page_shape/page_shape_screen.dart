@@ -3298,6 +3298,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       epsilon: _glideEpsilonPixels,
     );
     if (delta == null) {
+      if (targetIndex != _lastSyncedIndex) {
+        // היעד החדש כבר מיושר, אבל גלילה קודמת עוד יכולה להזיז אותו.
+        _scrollOffsetController.jumpBy(0);
+      }
       return;
     }
 
