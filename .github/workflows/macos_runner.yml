@@ -21,7 +21,7 @@ jobs:
   macos_runner:
     name: macOS runner build and XCTest
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 95
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -40,6 +40,11 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Build macOS app (debug, with retry)
         env:

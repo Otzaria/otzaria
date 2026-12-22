@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_search_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';

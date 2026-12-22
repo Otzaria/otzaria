@@ -1,10 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/content_line_changes.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope;
 
 void main() {
   test('דלתת תוכן נשמרת בשינוי UI ונמחקת בהחלפת תוכן לא מוכרת', () {

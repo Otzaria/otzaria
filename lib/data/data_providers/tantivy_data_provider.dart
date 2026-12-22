@@ -2,123 +2,23 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:path/path.dart' as p;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/data/constants/database_constants.dart';
-import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
-import 'package:otzaria/search/library_line_source.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria/search/magic_dictionary_downloader.dart';
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
-import 'package:otzaria/core/app_paths.dart';
-import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 
-/// A singleton class that manages search functionality using Tantivy search engine.
+/// The app's full-text index state over the seforim engine
+/// ([SeforimBackend]: seforim.db + the engine's library index, and the user
+/// index of the app's own documents).
 ///
-/// This provider handles the search operations for both text-based and PDF books,
-/// maintaining an index for full-text search capabilities.
-///
-/// מצב האינדקס (אילו ספרים מאונדקסים, האם נדרשת בנייה מחדש) נקרא מהאינדקס
-/// עצמו דרך מנוע החיפוש — לא מאחסון חיצוני של האפליקציה.
+/// Which books are indexed is read from the index itself (the user index's
+/// documents and the library catalogue), never from app storage.
 class TantivyDataProvider {
   static const SearchEngineGateway _searchGateway = SearchEngineGateway();
 
-  /// סטטוסים של [checkIndexCompatibility] שמשמעותם שהאינדקס הקיים אינו
-  /// תואם למנוע הנוכחי וחובה לאפס ולבנות אותו מחדש.
-  static const Set<String> _rebuildRequiredStatuses = {
-    'rebuild_required',
-    'engine_too_old',
-  };
-
-  /// Instance of the search engine pointing to the index directory
-  Future<SearchEngine> get engine {
-    AttachedLibraryRegistry.instance.noteEngineUse();
-    return _lifecycleOperation == null ? _availableEngine() : _afterLifecycle();
-  }
-
-  set engine(Future<SearchEngine> value) {
-    _engineClosed = false;
-    _engineInit.start(() => value.then(_restoreEconomyIndexing));
-  }
-
-  bool _engineClosed = false;
-  Future<void>? _lifecycleOperation;
-
-  Future<SearchEngine> _availableEngine() => _engineClosed
-      ? Future.error(StateError('The search engine is closed'))
-      : _engineInit.ensure(_createEngine);
-
-  Future<SearchEngine> _afterLifecycle() async {
-    while (_lifecycleOperation != null) {
-      final pending = _lifecycleOperation!;
-      await pending;
-    }
-    return _availableEngine();
-  }
-
-  Future<T> _runLifecycle<T>(Future<T> Function() action) {
-    final result = (_lifecycleOperation ?? Future<void>.value()).then(
-      (_) => action(),
-    );
-    final settled = result.then<void>((_) {}, onError: (Object _) {});
-    _lifecycleOperation = settled;
-    unawaited(
-      settled.whenComplete(() {
-        if (identical(_lifecycleOperation, settled)) _lifecycleOperation = null;
-      }),
-    );
-    return result;
-  }
-
-  bool _economyIndexing = false;
-  Future<void> _economyUpdate = Future<void>.value();
-  bool get isEconomyIndexing => _economyIndexing;
-
-  /// בחירת המשתמש נשמרת בהפעלה, גם כששחזור פותח מנוע חדש.
-  Future<void> setEconomyIndexing(bool enabled) {
-    final update = _economyUpdate.then((_) async {
-      while (true) {
-        final value = await engine;
-        final current = _engineInit.current;
-        if (current == null ||
-            !identical(value, await current) ||
-            _lifecycleOperation != null) {
-          continue;
-        }
-        try {
-          await value.setEconomyIndexing(enabled: enabled);
-        } catch (_) {
-          if (_lifecycleOperation != null ||
-              !identical(current, _engineInit.current)) {
-            continue;
-          }
-          rethrow;
-        }
-        if (!identical(current, _engineInit.current)) continue;
-        _economyIndexing = enabled;
-        return;
-      }
-    });
-    _economyUpdate = update.then<void>((_) {}, onError: (Object _) {});
-    return update;
-  }
-
-  Future<SearchEngine> _restoreEconomyIndexing(SearchEngine engine) async {
-    try {
-      if (_economyIndexing) await engine.setEconomyIndexing(enabled: true);
-    } catch (_) {
-      await _closeEngine(engine);
-      rethrow;
-    }
-    return engine;
-  }
-
-  final RetryableInit<SearchEngine> _engineInit = RetryableInit<SearchEngine>();
-
-  /// Track if index is being reopened to prevent concurrent reopens
   final ReopenGate _reopenGate = ReopenGate();
 
   static TantivyDataProvider? _instance;
@@ -126,535 +26,150 @@ class TantivyDataProvider {
       _instance ??= TantivyDataProvider._internal();
   static set instance(TantivyDataProvider value) => _instance = value;
 
-  /// מחזיר את הספק רק אם כבר נוצר; תחזוקת זיכרון אינה פותחת מנוע.
+  /// The provider only when it already exists; memory upkeep opens nothing.
   static TantivyDataProvider? get instanceIfCreated => _instance;
-
-  /// תוצאת בדיקת התאימות של האינדקס, כפי שנקראה מהאינדקס עצמו
-  /// (otzaria_index_meta.json או meta.json של Tantivy) דרך מנוע החיפוש.
-  IndexCompatibility? _indexCompatibility;
-  IndexCompatibility? get indexCompatibility => _indexCompatibility;
-  @visibleForTesting
-  set indexCompatibility(IndexCompatibility? value) =>
-      _indexCompatibility = value;
 
   /// Indicates whether the indexing process is currently running
   ValueNotifier<bool> isIndexing = ValueNotifier(false);
 
-  /// ספרים חסרים באינדקס, והאינדוקס שלהם ממתין לסיום עדכון הספרייה בעלייה.
+  /// Books missing from the index whose indexing waits for the startup
+  /// library update to finish.
   final ValueNotifier<bool> isIndexingDeferred = ValueNotifier(false);
 
-  /// המנוע רץ על אינדקס זמני כי פתיחת אינדקס הדיסק נכשלה. במצב זה אסור
-  /// לאנדקס — הכתיבות היו הולכות לתיקייה זמנית שנזרקת בהפעלה הבאה.
+  /// The seforim index opens on its own folder; there is no temporary
+  /// fallback index (kept for the indexing run's guard).
   bool isTempFallback = false;
 
-  /// התיקייה שהמנוע נפתח עליה בפועל. שונה מ-[AppPaths.getIndexPath] כשהפתיחה
-  /// נפלה למסלול חלופי (הסגר אינדקס פגום, או fallback זמני).
+  /// The folder of the index the indexing run writes (the seforim user
+  /// index), where the run keeps its pending / crash-canary state.
   String? activeIndexPath;
 
-  /// מסמן שקריאת מצב האינדקס מהאינדקס עצמו ([indexedFilePaths]) הסתיימה.
-  /// עד שהערך הופך ל-true, אסור להסיק "אין אינדקס" מ-indexedFilePaths.isEmpty.
+  /// Set once [indexedFilePaths] was read from the index; until then an empty
+  /// set says nothing about the index.
   final ValueNotifier<bool> isInitialized = ValueNotifier(false);
 
-  /// נתיבי הספרים (שדה filePath של המסמכים) שיש להם לפחות מסמך חי באינדקס.
-  /// נקרא מהאינדקס עצמו בעת פתיחת המנוע, ומתעדכן בזיכרון תוך כדי אינדוקס.
+  /// The indexed books' keys (the file path the results carry).
   final Set<String> indexedFilePaths = {};
 
-  final Future<SearchEngine> Function()? _createEngineForTesting;
+  /// Bumped whenever [indexedFilePaths] is reloaded from the index.
+  int indexedFilePathsGeneration = 0;
 
-  TantivyDataProvider._internal() : _createEngineForTesting = null {
-    _startEngineInit();
+  final Future<List<String>> Function() _loadIndexed;
+
+  TantivyDataProvider._internal() : _loadIndexed = _indexedOfBackend {
+    unawaited(
+      _init().then(
+        (_) {},
+        onError: (Object e) => debugPrint('index open failed: $e'),
+      ),
+    );
   }
 
+  /// A provider over [loadIndexed] instead of the seforim backend; [open]
+  /// false leaves it unopened (not initialized) until [reopenIndex].
   @visibleForTesting
-  TantivyDataProvider.forTesting(
-    Future<SearchEngine> initialEngine, {
-    Future<SearchEngine> Function()? createEngine,
-  }) : _createEngineForTesting = createEngine {
-    engine = initialEngine;
+  TantivyDataProvider.forTesting({
+    Future<List<String>> Function()? loadIndexed,
+    bool open = true,
+  }) : _loadIndexed = loadIndexed ?? (() async => const <String>[]) {
+    if (open) unawaited(_init().then((_) {}, onError: (Object _) {}));
   }
 
-  Future<SearchEngine> _createEngine() =>
-      _createEngineForTesting?.call().then(_restoreEconomyIndexing) ??
-      _initAll();
-
-  Future<SearchEngine> _startEngineInit() {
-    _engineClosed = false;
-    return _engineInit.start(_createEngine);
+  static Future<List<String>> _indexedOfBackend() async {
+    final backend = SeforimBackend.instance;
+    await backend.operations();
+    return (await backend.indexWriter()).getIndexedFilePaths();
   }
 
-  /// בודק את תאימות האינדקס, פותח את המנוע, וקורא ממנו את רשימת
-  /// הספרים המאונדקסים. בדיקת התאימות רצה לפני פתיחת המנוע, כי המנוע
-  /// יוצר את תיקיית האינדקס (וכותב otzaria_index_meta.json) אם אינה קיימת.
-  Future<SearchEngine> _initAll() async {
-    // בפתיחה מחדש (reopen/clear) הערך כבר true; איפוס מונע מהצרכנים
-    // להסיק "אין אינדקס" מ-indexedFilePaths בזמן שהטעינה מחדש רצה.
+  /// Opens the index and reads which books it holds.
+  Future<void> _init() async {
     isInitialized.value = false;
-    isTempFallback = false;
-    activeIndexPath = null;
-
-    final indexPath = await AppPaths.getIndexPath();
-    await _prepareLibraryLineSource();
-    _indexCompatibility = await _checkIndexCompatibility(indexPath);
-
-    // אינדקס בסכמה לא תואמת אינו נפתח כלל: המנוע נכנס לפאניקה בפתיחתו,
-    // והכשל היה נספר בסנטינל ככשל-פתיחה ומזיז אינדקס תקין הצידה כ"פגום".
-    final SearchEngine engine;
-    if (isRebuildRequiredStatus(_indexCompatibility?.status)) {
-      debugPrint('⚠️ האינדקס דורש בנייה מחדש — המנוע נפתח על אינדקס זמני');
-      engine = await _openTempFallbackEngine();
-    } else {
-      engine = await _initEngine();
-    }
-    // תקציר התוצאות מגיע עם הניקוד והטעמים; התצוגה מסירה אותם לפי הגדרות הספר.
-    setVocalizedSnippets(enabled: true);
-    await _loadIndexedFilePaths(engine);
-
-    // indexedFilePaths כעת משקפת את מצב האינדקס בפועל. צרכנים שמסיקים
-    // "אין אינדקס" מתוך הקבוצה צריכים לחכות לסימן הזה כדי לא להציג שגוי בהפעלה.
-    await _restoreEconomyIndexing(engine);
-    isInitialized.value = true;
-    return engine;
-  }
-
-  /// מוסר למנוע את ה-SQLite של Dart ואת נתיב seforim.db — לפני כל שימוש שלו
-  /// ב-SQLite (המילון המורפולוגי וקריאת שורות התוצאה). כשל אינו עוצר אתחול.
-  Future<void> _prepareLibraryLineSource() async {
-    await LibraryLineSource.ensureHostSqlite();
-    await LibraryLineSource.configure(DatabaseConstants.getDatabasePath());
-    // המסד נפתח לפני שהמנוע נטען — ההגדרה בפתיחתו לא הגיעה אליו.
-    final userBooksDbPath = UserBooksDatabaseHolder.instance.openDbPath;
-    if (userBooksDbPath != null) {
-      await UserBooksDatabaseHolder.configureSearchLineSource(userBooksDbPath);
-    }
-    await AttachedLibraryRegistry.instance.enableEngineSources();
-  }
-
-  /// קורא את תוצאת בדיקת התאימות מהאינדקס עצמו. כשל בבדיקה אינו עוצר את
-  /// האתחול — המנוע ייפתח כרגיל והסטטוס יישאר לא ידוע (null).
-  Future<IndexCompatibility?> _checkIndexCompatibility(String indexPath) async {
     try {
-      final compatibility = await checkIndexCompatibility(path: indexPath);
-      debugPrint(
-        '🔎 תאימות אינדקס: ${compatibility.status} '
-        '(נמצא: ${compatibility.foundSchemaVersion}, '
-        'נדרש: ${compatibility.requiredSchemaVersion})',
-      );
-      return compatibility;
-    } catch (e) {
-      debugPrint('⚠️ בדיקת תאימות האינדקס נכשלה: $e');
-      return null;
+      activeIndexPath = await SeforimBackend.userIndexDir();
+    } catch (_) {
+      activeIndexPath = null;
     }
+    await _loadIndexedFilePaths();
+    isInitialized.value = true;
   }
 
-  /// טוען מהאינדקס עצמו את רשימת הספרים שיש להם מסמכים חיים.
-  /// מחזיר האם הקריאה הצליחה — קבוצה ריקה אחרי כשל אינה "אינדקס ריק".
-  Future<bool> _loadIndexedFilePaths(SearchEngine engine) async {
+  /// Reads the indexed books from the index; false when the read failed (an
+  /// empty set after a failure is not an empty index).
+  Future<bool> _loadIndexedFilePaths() async {
+    indexedFilePathsGeneration++;
     indexedFilePaths.clear();
     try {
-      indexedFilePaths.addAll(await engine.getIndexedFilePaths());
-      debugPrint(
-        '📚 נקראו ${indexedFilePaths.length} ספרים מאונדקסים מהאינדקס',
-      );
+      indexedFilePaths.addAll(await _loadIndexed());
       return true;
     } catch (e) {
-      debugPrint('⚠️ קריאת הספרים המאונדקסים מהאינדקס נכשלה: $e');
+      debugPrint('reading the indexed books failed: $e');
       return false;
     }
   }
 
-  /// טוען את מילון `lexical.db` (חיפוש מקורב) אל המנוע, אם הוא קיים.
-  /// פעולה best-effort: כשל או קובץ חסר אינם שוברים את אתחול המנוע —
-  /// החיפוש המקורב פשוט ימשיך ללא הרחבה מורפולוגית. מחזיר האם המילון נטען.
-  Future<bool> _attachMagicDictionary(SearchEngine engine) async {
-    try {
-      final dictPath = await AppPaths.getMagicDictionaryPath();
-      final loaded = await engine.setMagicDictionaryPath(path: dictPath);
-      debugPrint(
-        loaded
-            ? '🔤 מילון מורפולוגי נטען לחיפוש המקורב: $dictPath'
-            : 'ℹ️ אין מילון מורפולוגי ($dictPath) — חיפוש מקורב ללא הרחבה',
-      );
-      return loaded;
-    } catch (e) {
-      debugPrint('⚠️ טעינת המילון המורפולוגי נכשלה: $e');
-      return false;
-    }
+  /// The index the indexing run writes (the seforim user index).
+  Future<IndexWriteEngine> indexWriter() async =>
+      await SeforimBackend.instance.indexWriter();
+
+  bool _economyIndexing = false;
+  bool get isEconomyIndexing => _economyIndexing;
+
+  /// The user's choice: the next user-index commit runs one indexing thread
+  /// at background priority (SeforimBackend.economyIndexing).
+  Future<void> setEconomyIndexing(bool enabled) async {
+    _economyIndexing = enabled;
+    SeforimBackend.instance.economyIndexing = enabled;
   }
 
-  /// מריץ את [replace] כשהמנוע אינו מחזיק את המילון — Windows חוסם החלפת
-  /// קובץ פתוח — ואחריו טוען אותו מחדש, כדי שגם ב-POSIX ייקרא הקובץ החדש.
+  /// Runs [replace] while the engine does not hold the morphology dictionary
+  /// (Windows locks an open file); the next search reopens it.
   Future<void> replaceMagicDictionaryDetached(
     Future<void> Function() replace,
   ) async {
-    // מילון פתוח ב-Windows מוחלף בפתיחת המנוע הבאה כשהאינדוקס פעיל.
     if (isIndexing.value) return replace();
-    final searchEngine = await engine;
-    final dictPath = await AppPaths.getMagicDictionaryPath();
-    // פתיחת נתיב שאינו קיים נכשלת, והמנוע משחרר את המילון הקודם.
-    await searchEngine.setMagicDictionaryPath(path: '$dictPath.detached');
-    try {
-      await replace();
-    } finally {
-      await _attachMagicDictionary(searchEngine);
-    }
+    await SeforimBackend.instance.close();
+    await replace();
   }
 
-  /// מחלץ את מילוני ההרחבה המוטמעים וטוען אותם למנוע החיפוש.
-  Future<void> _attachSearchLexicons(SearchEngine engine) async {
-    final translationPath = await _materializeBundledAsset(
-      'assets/dictionary.json',
-      'dictionary.json',
-    );
-    if (translationPath != null) {
-      final loaded = await engine.setTranslationDictionaryPath(
-        path: translationPath,
-      );
-      debugPrint(
-        loaded
-            ? '🔤 מילון תרגום ארמי נטען: $translationPath'
-            : '⚠️ מילון התרגום הארמי לא נטען ($translationPath)',
-      );
-    }
-    final acronymsPath = await _materializeBundledAsset(
-      'assets/search_acronyms.json',
-      'search_acronyms.json',
-    );
-    if (acronymsPath != null) {
-      final loaded = await engine.setAcronymsDictionaryPath(path: acronymsPath);
-      debugPrint(
-        loaded
-            ? '🔤 מילון ראשי-תיבות נטען: $acronymsPath'
-            : '⚠️ מילון ראשי-התיבות לא נטען ($acronymsPath)',
-      );
-    }
-  }
+  /// The seforim index never needs a manual rebuild: an index of another
+  /// format is rebuilt by the engine when the library opens.
+  bool get requiresManualReindex => false;
 
-  /// מחלץ asset לדיסק, או מחזיר null בכשל. השוואת בייטים מזהה
-  /// גם עדכון פירוש שאינו משנה את גודל הקובץ.
-  Future<String?> _materializeBundledAsset(
-    String assetKey,
-    String fileName,
-  ) async {
-    try {
-      final data = await rootBundle.load(assetKey);
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
-      final dir = Directory(
-        p.join(await AppPaths.getDataRootPath(), 'dictionaries'),
-      );
-      await dir.create(recursive: true);
-      final file = File(p.join(dir.path, fileName));
-      final upToDate =
-          await file.exists() &&
-          await file.length() == bytes.length &&
-          _bytesEqual(await file.readAsBytes(), bytes);
-      if (!upToDate) {
-        await file.writeAsBytes(bytes, flush: true);
-      }
-      return file.path;
-    } catch (e) {
-      debugPrint('⚠️ חילוץ $assetKey נכשל: $e');
-      return null;
-    }
-  }
+  /// True (once) when the engine recreated the user index from an older
+  /// layout: the user's own documents must be indexed again even with
+  /// automatic index updates off.
+  bool takeUserIndexRebuilt() => SeforimBackend.instance.takeUserIndexRebuilt();
 
-  static bool _bytesEqual(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
-  /// מספר ניסיונות הפתיחה שנכשלו לפי תוכן קובץ הסנטינל. תוכן לא-מספרי
-  /// (פורמט ישן ששמר תאריך) נספר ככישלון יחיד.
-  @visibleForTesting
-  static int sentinelFailedAttempts(String? content) =>
-      int.tryParse(content?.trim() ?? '') ?? 1;
-
-  /// האם להזיז את האינדקס הצידה: רק אחרי שני כשלונות פתיחה רצופים.
-  /// כישלון בודד עשוי להיות kill של המשתמש בזמן האתחול — ניגוב מיידי
-  /// היה זורק אינדקס תקין של שעות עבודה.
-  @visibleForTesting
-  static bool shouldDiscardIndex(int failedAttempts) => failedAttempts >= 2;
-
-  Future<SearchEngine> _initEngine() async {
-    String? indexPath;
-    File? sentinelFile;
-
-    try {
-      indexPath = await AppPaths.getIndexPath();
-      final canonicalIndexPath = indexPath;
-      final parentDir = Directory(indexPath).parent;
-      if (!await parentDir.exists()) {
-        await parentDir.create(recursive: true);
-      }
-
-      sentinelFile = File('${parentDir.path}/.engine_init_started');
-
-      // סנטינל שנשאר = הריצה הקודמת מתה בזמן פתיחת המנוע.
-      var failedAttempts = 0;
-      if (await sentinelFile.exists()) {
-        String? content;
-        try {
-          content = await sentinelFile.readAsString();
-        } catch (_) {}
-        failedAttempts = sentinelFailedAttempts(content);
-        debugPrint('⚠️ נמצא סנטינל פתיחה ($failedAttempts כשלונות קודמים)');
-      }
-
-      if (shouldDiscardIndex(failedAttempts)) {
-        debugPrint('⚠️ שני כשלונות פתיחה רצופים — מזיז את האינדקס הצידה');
-        try {
-          if (await Directory(indexPath).exists()) {
-            // Use rename instead of delete - much safer on Windows
-            final corruptedPath =
-                '${indexPath}_corrupted_${DateTime.now().millisecondsSinceEpoch}';
-            await Directory(indexPath).rename(corruptedPath);
-            debugPrint('📦 Moved corrupted index to $corruptedPath');
-          }
-        } catch (e) {
-          debugPrint('❌ Failed to rename corrupted index: $e');
-          // If rename fails, force use a new path
-          indexPath =
-              '${indexPath}_new_${DateTime.now().millisecondsSinceEpoch}';
-        }
-        failedAttempts = 0;
-      }
-
-      // הסנטינל מכסה רק את קריאת הפתיחה הנייטיבית: קריסה בטעינת המילונים
-      // שאחריה אינה מעידה על אינדקס פגום ואסור שתנגב אותו.
-      try {
-        await sentinelFile.writeAsString('${failedAttempts + 1}');
-      } catch (e) {
-        debugPrint('⚠️ Failed to create sentinel file: $e');
-      }
-
-      // Ensure the index directory exists before opening the engine.
-      final indexDir = Directory(indexPath);
-      if (!await indexDir.exists()) {
-        await indexDir.create(recursive: true);
-      }
-
-      // Try to open engine
-      // If this CRASHES the process, the sentinel remains for next run.
-      // If it throws an Exception, we catch it below.
-      final engine = await SearchEngine.newInstance(path: indexPath);
-
-      // הפתיחה הנייטיבית הצליחה — האינדקס תקין, הסנטינל מוסר מיד.
-      activeIndexPath = indexPath;
-      try {
-        await sentinelFile.delete();
-      } catch (_) {}
-      await RustSearchEngineOperations.prepareCancellation(engine);
-
-      // ניקוי שרידי ההסגר רץ ברקע; fallback פעיל מסוג _new_ מוחרג ממנו.
-      unawaited(
-        deleteQuarantinedIndexSiblings(
-          canonicalIndexPath,
-          activeIndexPath: indexPath,
-        ),
-      );
-
-      // טעינת מילון מורפולוגי לחיפוש המקורב (best-effort, לא חוסם). עותק
-      // ממתין מותקן לפני הטעינה, כשהקובץ עוד אינו פתוח.
-      await MagicDictionaryDownloader.installStagedBeforeAttach(
-        await AppPaths.getMagicDictionaryPath(),
-      );
-      await _attachMagicDictionary(engine);
-
-      // מילוני החיפוש המתקדם: תרגום ארמי + ראשי-תיבות (best-effort).
-      await _attachSearchLexicons(engine);
-
-      return engine;
-    } catch (e, stackTrace) {
-      debugPrint('❌ Failed to initialize search engine: $e');
-      _reportOpenFailure(indexPath, e, stackTrace);
-
-      // כשל פתיחה חייב להצטבר בסנטינל, כדי שאינדקס שנכשל שוב ושוב
-      // יגיע לסף ההסגר ולא יישאר תקוע בכל הפעלה.
-
-      // Recover by falling back to temp memory index
-      debugPrint('⚠️ Falling back to temporary in-memory index');
-      try {
-        return await _openTempFallbackEngine();
-      } catch (e2) {
-        debugPrint('❌ CRITICAL: Failed to create temp index: $e2');
-        rethrow;
-      }
-    }
-  }
-
-  /// כותב את כשל פתיחת האינדקס ל-errors.txt; מוחלף בטסטים.
-  @visibleForTesting
-  static void Function(String? indexPath, Object error, StackTrace? stackTrace)
-  openFailureLog = _appendOpenFailureToErrorLog;
-
-  static void _reportOpenFailure(
-    String? indexPath,
-    Object error,
-    StackTrace? stackTrace,
-  ) {
-    try {
-      openFailureLog(indexPath, error, stackTrace);
-    } catch (_) {
-      // כשל בכתיבת הלוג אינו עוצר את המעבר לאינדקס הזמני.
-    }
-  }
-
-  static void _appendOpenFailureToErrorLog(
-    String? indexPath,
-    Object error,
-    StackTrace? stackTrace,
-  ) {
-    if (kDebugMode) return;
-    ErrorLogFile.appendInBackground(
-      title: 'Search Index Open Failure',
-      error: error,
-      stackTrace: stackTrace,
-      details: indexOpenFailureDetails(indexPath),
-    );
-  }
-
-  /// פרטים שכבר ידועים בזמן הכשל, בלי לפנות שוב לכונן שנכשל.
-  @visibleForTesting
-  static Map<String, String?> indexOpenFailureDetails(String? indexPath) => {
-    'Phase': 'open index',
-    'Index path': indexPath,
-  };
-
-  /// מנוע על תיקייה זמנית, כשאינדקס הדיסק אינו ניתן לפתיחה. במצב זה
-  /// האינדוקס חסום ([isTempFallback]) כדי שכתיבות לא ילכו לתיקייה שנזרקת.
-  Future<SearchEngine> _openTempFallbackEngine() async {
-    final tempDir = await Directory.systemTemp.createTemp(
-      'otzaria_temp_index_',
-    );
-    final engine = await SearchEngine.newInstance(path: tempDir.path);
-    await RustSearchEngineOperations.prepareCancellation(engine);
-    isTempFallback = true;
-    activeIndexPath = tempDir.path;
-    return engine;
-  }
-
-  /// האם האינדקס הקיים דורש איפוס ובנייה מחדש — לפי בדיקת התאימות שנקראה
-  /// מהאינדקס עצמו.
-  bool get requiresManualReindex =>
-      isRebuildRequiredStatus(_indexCompatibility?.status);
-
-  /// האם סטטוס תאימות נתון מחייב בנייה מחדש של האינדקס.
-  @visibleForTesting
-  static bool isRebuildRequiredStatus(String? status) =>
-      _rebuildRequiredStatuses.contains(status);
-
-  Future<void> _handleSchemaError() async {
-    try {
-      String indexPath = await AppPaths.getIndexPath();
-      await resetIndex(indexPath);
-      // force: אחרי reset המנוע סגור וחייב פתיחה; בלי force מגבלת חמש
-      // השניות (פתיחה קודמת זה עתה) הייתה מדלגת ומשאירה מנוע סגור.
-      await reopenIndex(force: true);
-    } catch (e) {
-      debugPrint('❌ Error handling schema error: $e');
-    }
-  }
-
-  /// פותח את המנוע מחדש וקורא את מצב האינדקס מהדיסק. מחזיר האם הפתיחה
-  /// אכן בוצעה (או הושלמה ע"י reopen שכבר רץ) — false רק בדילוג throttle.
-  ///
-  /// [force] עוקף את מגבלת חמש-השניות ומבטיח פתיחה שמתחילה אחרי הקריאה —
-  /// למסלולי שחזור אחרי כשל כתיבה, שבהם reopen ישן עלול לקרוא מצב מעופש.
+  /// Reopens the library and reads the index state again. False only when
+  /// throttled; [force] bypasses the five-second limit.
   Future<bool> reopenIndex({bool force = false}) =>
-      _reopenGate.run(() => _runLifecycle(_doReopen), force: force);
+      _reopenGate.run(_doReopen, force: force);
 
   Future<void> _doReopen() async {
-    debugPrint('🔄 Reopening search index...');
-
-    // Dispose previous engine to release locks
-    await _disposeCurrentEngine();
-
-    // Reset engines (כולל קריאה מחדש של מצב האינדקס מהאינדקס עצמו)
-    // await יחיד: כשל ב-_initAll מופץ לקורא, וגם מאפס את השדה כדי שהחיפוש
-    // הבא ינסה לפתוח מחדש. ההמתנה מבטיחה ש-indexedFilePaths נקרא מחדש.
-    final value = await _startEngineInit();
-    debugPrint('✅ Search index reopened successfully');
-
-    // בדיקת שפיות של המנוע — try/catch יחיד. שגיאת סכימה מפעילה איפוס
-    // ובנייה מחדש; הקריאה fire-and-forget כי היא חוזרת ל-reopenIndex,
-    // וההמתנה לה מתוך פתיחה פעילה הייתה ננעלת על השער (re-entrant).
-    try {
-      await _searchGateway.search(
-        RustSearchEngineOperations(value),
-        const SearchEngineRequest(
-          query: 'a',
-          limit: 10,
-          offset: 0,
-          facets: ["/"],
-          order: ResultsOrder.catalogue,
-          searchMode: SearchMode.exact,
-        ),
-      );
-      debugPrint('✅ Search engine test successful');
-    } catch (e) {
-      debugPrint('❌ Engine test error: $e');
-      if (e.toString() ==
-          "PanicException(Failed to create index: SchemaError(\"An index exists but the schema does not match.\"))") {
-        unawaited(_handleSchemaError());
-      }
-    }
+    await SeforimBackend.instance.close();
+    await _init();
   }
 
-  Future<void> resetIndex(String indexPath) =>
-      _runLifecycle(() => _resetIndex(indexPath));
-
-  Future<void> _resetIndex(String indexPath) async {
-    debugPrint('🔄 Resetting index at: $indexPath');
-
-    // Close engines first to release locks
-    try {
-      await _disposeCurrentEngine();
-      debugPrint('🔒 Engines disposed before reset');
-    } catch (e) {
-      debugPrint('⚠️ Error disposing engines before reset: $e');
-    }
-
-    Directory indexDirectory = Directory(indexPath);
-    if (await indexDirectory.exists()) {
-      try {
-        await indexDirectory.delete(recursive: true);
-      } catch (e) {
-        debugPrint('❌ Failed to delete index directory: $e');
-        // On Windows, sometimes files are locked for a bit longer
-        await Future.delayed(const Duration(seconds: 1));
-        if (await indexDirectory.exists()) {
-          await indexDirectory.delete(recursive: true);
-        }
-      }
-    }
-
-    await indexDirectory.create(recursive: true);
-
-    debugPrint('✅ Index reset completed');
+  /// Deletes the index at [indexPath] and the user index; the next open
+  /// builds them again.
+  Future<void> resetIndex(String indexPath) async {
+    await SeforimBackend.instance.close();
+    final dir = Directory(indexPath);
+    if (await dir.exists()) await dir.delete(recursive: true);
+    await SeforimBackend.instance.clearUserIndex();
   }
 
-  /// מפנה מטמונים דרך ה-worker רק במנוע שכבר השלים אתחול ולא הוחלף.
+  /// Releases the engine's caches when the library is open.
   Future<void> releaseMemoryIfInitialized() async {
     if (!isInitialized.value) return;
-    final current = _engineInit.current;
-    if (current == null) return;
-    final index = await current;
-    if (!identical(current, _engineInit.current) || index.isDisposed) return;
-    await index.releaseMemory();
+    await SeforimBackend.instance.releaseMemoryIfOpen();
   }
 
-  /// מבטל במנוע את קריאות החיפוש של [requestId]. מנוע שלא נפתח לא התחיל אותן.
-  Future<void> cancelLexicalSearch(int requestId) async {
-    final current = _engineInit.current;
-    if (current == null) return;
-    final engine = await current;
-    await RustSearchEngineOperations(engine).cancelLexicalSearch(requestId);
-  }
+  /// Cancels the engine calls of [requestId].
+  Future<void> cancelLexicalSearch(int requestId) async =>
+      (await SearchRepository.engineOperations()).cancelLexicalSearch(
+        requestId,
+      );
 
   Future<Map<String, int>> countByBook(
     String query,
@@ -680,7 +195,7 @@ class TantivyDataProvider {
     int? cancelRequestId,
   }) async {
     final results = await _searchGateway.countByBook(
-      RustSearchEngineOperations(await engine),
+      await SearchRepository.engineOperations(),
       SearchEngineRequest(
         query: query,
         facets: facets,
@@ -704,135 +219,24 @@ class TantivyDataProvider {
         cancelRequestId: cancelRequestId,
       ),
     );
-
     return Map<String, int>.from(results);
   }
 
-  /// Clears the index and resets the list of indexed books.
-  ///
-  /// מוחק פיזית את תיקיית האינדקס הפעילה וכל תיקיות אינדקס ישנות שנשארו
-  /// בנתיבי ברירת מחדל אחרים, ואז פותח מנוע חדש. כך, אם המשתמש העביר
-  /// את הספרייה לכונן אחר, האינדקס הבא ייבנה ליד הספרייה החדשה.
-  Future<void> clear() => _runLifecycle(_clear);
-
-  Future<void> _clear() async {
+  /// Clears the index of the app's own documents (the user index); the
+  /// library index is seforim.db's own and follows it. The indexed books are
+  /// read again.
+  Future<void> clear() async {
     isIndexing.value = false;
     indexedFilePaths.clear();
     PendingReindexStore.clearMemory();
-
-    // שחרור משאבים לפני מחיקה פיזית של הקבצים (חשוב במיוחד ב-Windows
-    // שבו קבצים פתוחים אינם ניתנים למחיקה).
-    try {
-      await _disposeCurrentEngine();
-    } catch (e) {
-      debugPrint('⚠️ Engine dispose during clear failed: $e');
-    }
-
-    // מחיקת תיקיית האינדקס הפעילה + כל ברירות המחדל הישנות. בלי זה,
-    // אם נשארת תיקייה ב-APPDATA למשל, getIndexPath בהפעלה הבאה היה
-    // ממשיך לבחור בה במקום בנתיב החדש ליד הספרייה.
-    await _deleteAllKnownIndexDirectories();
-
-    // פתיחה מחדש: getIndexPath יחזיר עכשיו את ברירת המחדל הנוכחית
-    // (ליד הספרייה, אם אין הגדרה ידנית ב-keyIndexPath). ההמתנה מבטיחה
-    // שתאימות האינדקס ורשימת הספרים נקראו מחדש לפני שממשיכים.
-    await _startEngineInit();
+    await SeforimBackend.instance.clearUserIndex();
+    await _init();
   }
 
-  Future<void> _deleteAllKnownIndexDirectories() async {
-    final paths = <String>{
-      await AppPaths.getIndexPath(),
-      ...await AppPaths.getStaleDefaultIndexPaths(),
-    };
-
-    for (final path in paths) {
-      final dir = Directory(path);
-      if (await dir.exists()) {
-        // גם נתיב ישן עשוי להיבחר מחדש; כשל מחיקה אינו איפוס מוצלח.
-        await dir.delete(recursive: true);
-        debugPrint('🧹 נמחקה תיקיית אינדקס: $path');
-      }
-      await deleteQuarantinedIndexSiblings(path);
-    }
-  }
-
-  /// האם שם תיקייה הוא אינדקס שהועבר להסגר או fallback ישן מסוג `_new_`.
-  @visibleForTesting
-  static bool isQuarantinedIndexSiblingName(
-    String siblingName,
-    String activeIndexDirName,
-  ) =>
-      siblingName.startsWith('${activeIndexDirName}_corrupted_') ||
-      siblingName.startsWith('${activeIndexDirName}_new_');
-
-  /// מוחק, best-effort, תיקיות שריד-הסגר ליד [indexPath]. לא זורק —
-  /// נקרא גם באתחול רגיל (unawaited) וגם מ-[_deleteAllKnownIndexDirectories].
-  @visibleForTesting
-  static Future<void> deleteQuarantinedIndexSiblings(
-    String indexPath, {
-    String? activeIndexPath,
-  }) async {
-    final parent = Directory(indexPath).parent;
-    if (!await parent.exists()) return;
-    final activeDirName = p.basename(indexPath);
-    final normalizedActivePath = activeIndexPath == null
-        ? null
-        : p.normalize(p.absolute(activeIndexPath));
-
-    try {
-      await for (final entry in parent.list(followLinks: false)) {
-        if (entry is! Directory) continue;
-        final name = p.basename(entry.path);
-        if (!isQuarantinedIndexSiblingName(name, activeDirName)) continue;
-        if (normalizedActivePath != null &&
-            p.equals(
-              p.normalize(p.absolute(entry.path)),
-              normalizedActivePath,
-            )) {
-          continue;
-        }
-        try {
-          await entry.delete(recursive: true);
-          debugPrint('🧹 נמחקה תיקיית אינדקס נטושה: ${entry.path}');
-        } catch (e) {
-          debugPrint('⚠️ כשל במחיקת תיקיית אינדקס נטושה ${entry.path}: $e');
-        }
-      }
-    } catch (e) {
-      debugPrint('⚠️ כשל בסריקת תיקיות אינדקס נטושות: $e');
-    }
-  }
-
-  /// משחרר את המנוע ומשאיר אותו סגור עד פתיחה מפורשת, גם במהלך החלפת קבצים.
-  Future<void> dispose() => _runLifecycle(_disposeCurrentEngine);
-
-  Future<void> _disposeCurrentEngine() async {
-    _engineClosed = true;
+  /// Releases the engine and keeps it closed until it is opened again.
+  Future<void> dispose() async {
     isInitialized.value = false;
-    final current = _engineInit.current;
-    if (current == null) return;
-    try {
-      await _closeEngine(await current);
-    } catch (e) {
-      debugPrint('⚠️ Error disposing search engine: $e');
-    } finally {
-      // הביטול עדיין משתמש במנוע הישן בזמן ש-close ממתין לחיפושים פעילים.
-      if (identical(_engineInit.current, current)) _engineInit.current = null;
-    }
-  }
-
-  Future<void> _closeEngine(SearchEngine index) async {
-    try {
-      // שחרור ה-writer מחכה לתהליכוני האינדוקס; ההמתנה רצה ב-worker.
-      await index.closeIndexWriter();
-    } catch (e) {
-      debugPrint('⚠️ Error closing the index writer: $e');
-    }
-    try {
-      index.dispose();
-    } finally {
-      await RustSearchEngineOperations.disposeCancellation(index);
-    }
+    await SeforimBackend.instance.close();
   }
 }
 

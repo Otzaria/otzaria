@@ -64,7 +64,7 @@ jobs:
   webview:
     name: Live WebView2 resource scenario (profile)
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: subosito/flutter-action@v2
@@ -77,6 +77,10 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Validate process coverage with the real Windows host sampler
         shell: pwsh
         run: |
@@ -144,7 +148,7 @@ jobs:
     name: Optional Windows measurements
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: subosito/flutter-action@v2
@@ -158,6 +162,10 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Run isolated measurements
         shell: pwsh
         env:

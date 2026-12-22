@@ -30,28 +30,6 @@ import 'package:otzaria/settings/widgets/expandable_settings_tile.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
-
-class _IdleSearchEngine implements SearchEngine {
-  @override
-  Future<SemanticStatus> semanticStatus() async => const SemanticStatus(
-    state: SemanticState.notConfigured,
-    enabled: false,
-    available: false,
-    modelLoaded: false,
-    indexedBookCount: 0,
-    vectorCount: 0,
-    modelId: '',
-    embeddingDim: 0,
-    vectorBackend: '',
-    vectorsPersisted: false,
-    vectorSegments: 0,
-    needsCompaction: false,
-  );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -93,9 +71,7 @@ void main() {
     cache = _DelayedHiveCache();
     await Settings.init(cacheProvider: cache);
     // הכרטיס הסמנטי קורא מצב מנוע; בטסט גיבוי אין לפתוח אינדקס ברקע.
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(_IdleSearchEngine()),
-    );
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     DataRepository.instance.library = Future.value(Library(categories: []));
     final warmUp = await BackupService.createBackup(
       includeSettings: true,

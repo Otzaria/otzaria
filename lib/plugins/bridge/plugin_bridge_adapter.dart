@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 // dart:io מגדיר Link משלו (קישור בקובץ־מערכת) שמתנגש ב-Link של הקישורים.
@@ -60,8 +61,6 @@ import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_save_target.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchStreamUpdate;
 import 'package:otzaria/utils/file/text_encoding.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show SemanticResultSource, SemanticPassageHighlight;
 
 import 'semantic_ui_test_support.dart';

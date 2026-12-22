@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,12 +16,9 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria/search/library_line_source.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as path;
 
 import '../../test_helpers/memory_cache_provider.dart';
-import '../../support/search_engine_test_init.dart';
 
 /// [IndexingRepository.loadTextBookSource] האמיתי מול seforim.db: רק ספר שהטקסט
 /// שנמסר למנוע הוא בדיוק שורות המסד יכול להיות מאונדקס בלי הטקסט.
@@ -195,71 +193,6 @@ void main() {
       );
     },
   );
-
-  test('אינדוקס באצווה משחזר הערות כמו מסלול ספר יחיד', () async {
-    expect(await tryInitSearchEngine(), isTrue, reason: searchEngineSkipReason);
-    expect(await LibraryLineSource.ensureHostSqlite(), isTrue);
-    await LibraryLineSource.configure(path.join(tempDir.path, 'seforim.db'));
-    final index = await Directory(path.join(tempDir.path, 'index')).create();
-    final engine = await SearchEngine.newInstance(path: index.path);
-    final token = IndexingCancellationToken();
-    try {
-      final source = await repository.loadTextBookSource(
-        TextBook(id: 305, title: 'ספר הערות', categoryId: 7),
-      );
-      await engine.openIndexWriter();
-      final result = (await engine.addLibraryBooks(
-        books: const [
-          LibraryBookInput(
-            source: LibraryBookSource.library_,
-            bookId: 305,
-            dbTitle: 'ספר הערות',
-            title: 'ספר הערות',
-            topics: '/test',
-            filePath: 'id:305',
-            textStorage: TextStorage.libraryDb,
-          ),
-        ],
-        cancel: token,
-      )).single;
-      expect(result.status, LibraryBookStatus.indexed);
-      expect(result.textStorage, TextStorage.inIndex);
-      expect(
-        result.textHash,
-        await computeContentFingerprintBytes(text: source.bytes!),
-      );
-      expect(
-        await libraryBookContentFingerprint(
-          source: LibraryBookSource.library_,
-          bookId: 305,
-          dbTitle: 'ספר הערות',
-        ),
-        result.textHash,
-      );
-      await engine.commit();
-      final hits = await engine.searchExact(
-        query: 'מילתנסיוןנדירה',
-        facets: [],
-        limit: 10,
-        offset: 0,
-        order: ResultsOrder.catalogue,
-        matchNikud: false,
-        matchTaamim: false,
-      );
-      expect(hits, hasLength(1));
-      expect(hits.single.text, contains('מילה_בהערה '));
-      expect(
-        hits.single.text,
-        contains('<font color=red>מילתנסיוןנדירה</font>'),
-      );
-      expect(hits.single.textStatus, TextStatus.ok);
-      expect(hits.single.segment, BigInt.zero);
-    } finally {
-      token.dispose();
-      engine.dispose();
-      await LibraryLineSource.closeNow();
-    }
-  });
 
   test('טקסט שנלקח מהקובץ ולא מהמסד — הטקסט נשמר באינדקס', () async {
     final file = File(path.join(tempDir.path, 'תמונה בלבד.html'));

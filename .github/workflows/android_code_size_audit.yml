@@ -13,7 +13,7 @@ permissions:
 jobs:
   analyze-size:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       RUSTUP_HOME: ${{ github.workspace }}/.rustup
       CARGO_HOME: ${{ github.workspace }}/.cargo
@@ -54,6 +54,18 @@ jobs:
             -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 1 \
             -dname "CN=Otzaria Size Audit, O=Otzaria, C=IL"
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+
       - name: Resolve locked dependencies and generate source catalogs
         shell: bash
         run: |

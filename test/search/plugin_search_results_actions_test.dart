@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -11,8 +12,6 @@ import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder, SearchResult, SearchScope, TextStatus, WordMatchMode;
 
 import '../support/search_engine_test_init.dart';
 

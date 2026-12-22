@@ -1,0 +1,215 @@
+name: Build library index
+run-name: library-index ${{ inputs.library_tag || 'latest' }}
+
+# Builds the prebuilt library search index with THIS repository's engine
+# (seforim_search) and publishes it on release library-index-<library tag>,
+# where build-and-announce.yml (tool/release/fetch_prebuilt_library_index.sh)
+# downloads it. Same contract as Otzaria/SeforimLibrary's build-library-index.yml:
+# otzaria-library-index.tar.zst (split above GitHub's asset limit) plus
+# otzaria-library-index.provenance.json (schemaVersion 1).
+#
+# The index is built by the app's own `otzaria build-release-index` CLI on the
+# Windows build (the index holds no paths and opens on every platform).
+
+on:
+  # Daily: a new SeforimLibrary release gets its index before a release build needs it
+  # (schedules fire only from the default branch).
+  schedule:
+    - cron: '17 3 * * *'
+  # A push of this file builds the index for the latest library (and registers
+  # the workflow, which lives off the default branch, for dispatch).
+  push:
+    branches: [seforim-engine]
+    paths: [.github/workflows/build-library-index.yml]
+  workflow_dispatch:
+    inputs:
+      library_tag:
+        description: Otzaria/SeforimLibrary release tag (empty = latest)
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: library-index
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip a scheduled run when the latest library already has a current index
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo build=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          tag=$(gh api repos/Otzaria/SeforimLibrary/releases/latest --jq .tag_name)
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/library-index-$tag"
+          want=$(bash tool/release/engine_index_schema.sh pubspec.lock)
+          # The schema is read from the shipped archive's meta only by the release build;
+          # here the release's notes carry it (written by the publish step below).
+          have=$(gh release view "library-index-$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null \
+            | tr -d '\r' | sed -n 's/^Index schema: //p' | head -n1 || true)
+          if [ "$have" = "$want" ]; then
+            echo "library-index-$tag already holds $want"; echo build=false >> "$GITHUB_OUTPUT"
+          else
+            echo "library-index-$tag: have '$have', want '$want'"; echo build=true >> "$GITHUB_OUTPUT"
+          fi
+
+  index:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 300
+    env:
+      UseMultiToolTask: 'true'
+      EnforceProcessCountAcrossBuilds: 'true'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      GH_TOKEN: ${{ github.token }}
+      INDEX_ARCHIVE: otzaria-library-index.tar.zst
+      PROVENANCE_ASSET: otzaria-library-index.provenance.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve the library release
+        id: library
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.library_tag }}
+        run: |
+          set -euo pipefail
+          tag=$INPUT_TAG
+          [ -n "$tag" ] || tag=$(gh api repos/Otzaria/SeforimLibrary/releases/latest --jq .tag_name)
+          printf '%s' "$tag" | grep -Eq '^[A-Za-z0-9._-]+$' || { echo "::error::bad library tag '$tag'"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "RELEASE_TAG=library-index-$tag" >> "$GITHUB_ENV"
+          # A POSIX path: tar reads the colon of D:\... as a remote host.
+          echo "WORK=$(cygpath -u "$RUNNER_TEMP")/work" >> "$GITHUB_ENV"
+          echo "Library release $tag"
+
+      - name: Download the library assets (as build-and-announce.yml does)
+        shell: bash
+        env:
+          SEFORIM_LIBRARY_TAG: ${{ steps.library.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p full_installer/library_db
+          bash tool/release/download_library_db.sh full_installer/library_db/seforim.db.zst
+          curl -L --fail https://github.com/Otzaria/otzar-HB_catalog/releases/latest/download/otzar-HB_catalog.db.zst -o full_installer/library_db/otzar-HB_catalog.db.zst
+          curl -L --fail https://github.com/Otzaria/otzaria-library/releases/latest/download/talmud_bavli_latest.tar.zst -o full_installer/library_db/talmud_bavli_latest.tar.zst
+          curl -L --fail https://github.com/Otzaria/SeforimMagicIndexer/releases/latest/download/lexical-v2.db -o full_installer/library_db/lexical.db \
+            || curl -L --fail https://github.com/Otzaria/SeforimMagicIndexer/releases/latest/download/lexical.db -o full_installer/library_db/lexical.db
+          bash tool/release/stage_bundled_library.sh full_installer/library_db "$WORK/books"
+          ls -l "$WORK/books" | sed 's/[^ -~]/?/g'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+          cache: true
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
+      - name: Build the app (Windows, release)
+        shell: bash
+        run: |
+          set -o pipefail
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+          flutter build windows --release 2>&1 | tee build_windows.log
+          code=${PIPESTATUS[0]}
+          ls -l build/windows/x64/runner/Release/otzaria.exe || true
+          exit $code
+
+      - name: Build the index with build-release-index
+        shell: bash
+        run: |
+          set -o pipefail
+          work=$WORK
+          start=$(date +%s)
+          build/windows/x64/runner/Release/otzaria.exe build-release-index \
+            --library "$(cygpath -w "$work/books")" --index "$(cygpath -w "$work/index")" \
+            --data "$(cygpath -w "$work/data")" 2>&1 \
+            | sed 's/[^ -~]/?/g' | tee "$work/index-build.log"
+          code=${PIPESTATUS[0]}
+          echo "INDEX BUILD exit=$code in $(( ($(date +%s) - start) / 60 )) min"
+          [ "$code" = 0 ] || exit "$code"
+          [ -f "$work/index/otzaria_index_meta.json" ] || { echo "::error::no otzaria_index_meta.json"; exit 1; }
+          [ -f "$work/index/library/app_order.stamp" ] || { echo "::error::no library/app_order.stamp"; exit 1; }
+          [ ! -e "$work/index/user" ] || { echo "::error::a user index would ship"; exit 1; }
+          cat "$work/index/otzaria_index_meta.json"; echo
+          du -sh "$work/index"/*
+
+      - name: Pack, describe and split the index
+        shell: bash
+        env:
+          LIBRARY_TAG: ${{ steps.library.outputs.tag }}
+        run: |
+          set -euo pipefail
+          work=$WORK
+          mkdir -p "$work/parts"
+          tar -C "$work" -cf - index | zstd -19 -T0 -o "$work/$INDEX_ARCHIVE"
+          archive_sha=$(sha256sum "$work/$INDEX_ARCHIVE" | awk '{print $1}')
+          db_sha=$(sha256sum full_installer/library_db/seforim.db.zst | awk '{print $1}')
+          engine=$(awk '$1 == "seforim_search:" { f = 1; next } f && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
+          [ -n "$engine" ] || { echo "::error::pubspec.lock pins no seforim_search"; exit 1; }
+          jq -n \
+            --arg libraryReleaseTag "$LIBRARY_TAG" \
+            --arg seforimDbZstSha256 "$db_sha" \
+            --arg indexArchive "$INDEX_ARCHIVE" \
+            --arg indexArchiveSha256 "$archive_sha" \
+            --arg searchEngineVersion "seforim_search@$engine" \
+            --arg sha "$GITHUB_SHA" --arg ref "$GITHUB_REF_NAME" \
+            --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" \
+            --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{schemaVersion: 1, libraryReleaseTag: $libraryReleaseTag,
+              seforimDbZstSha256: $seforimDbZstSha256, indexArchive: $indexArchive,
+              indexArchiveSha256: $indexArchiveSha256, includesPdfBooks: false,
+              searchEngineVersion: $searchEngineVersion,
+              otzaria: {repository: $repo, ref: $ref, sha: $sha, runId: null},
+              builtBy: {repository: $repo, runId: $run}, builtAt: $builtAt}' \
+            > "$work/parts/$PROVENANCE_ASSET"
+          if [ "$(stat -c %s "$work/$INDEX_ARCHIVE")" -le 1992294400 ]; then
+            mv "$work/$INDEX_ARCHIVE" "$work/parts/"
+          else
+            bash tool/release/split_release_asset.sh "$work/$INDEX_ARCHIVE" "$work/split" 1992294400
+            mv "$work/split"/* "$work/parts/"
+            rm -f "$work/$INDEX_ARCHIVE"
+          fi
+          ls -l "$work/parts"
+
+      - name: Publish on release library-index-<library tag>
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$WORK
+          notes="Prebuilt seforim_search library index for SeforimLibrary release ${RELEASE_TAG#library-index-}.
+
+          Index schema: $(bash tool/release/engine_index_schema.sh pubspec.lock)"
+          # A prerelease that is never "latest": the app's updater reads the latest release.
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+                 --prerelease --latest=false --title "$RELEASE_TAG" \
+                 --notes "$notes"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes "$notes"
+          # Replace every older asset, so a rebuild never leaves stale parts beside new ones.
+          for name in $(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+            gh release delete-asset "$RELEASE_TAG" "$name" --repo "$GITHUB_REPOSITORY" --yes
+          done
+          gh release upload "$RELEASE_TAG" "$work/parts"/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fetch the prebuilt library search index that Otzaria/SeforimLibrary publishes
-# alongside every database release, and verify it belongs to THIS build.
+# Fetch the prebuilt library search index that this repository's
+# build-library-index.yml publishes for every database release (release
+# library-index-<library tag>), and verify it belongs to THIS build.
 #
 #   fetch_prebuilt_library_index.sh <index-dir> <seforim.db.zst> <pubspec.lock>
 #
@@ -22,7 +23,7 @@ pubspec_lock=${3:?$usage}
 
 # The same release the database itself is taken from. Overridable so the
 # packaging test can serve a fixture instead of the network.
-base_url=${PREBUILT_LIBRARY_INDEX_BASE_URL:-https://github.com/Otzaria/SeforimLibrary/releases/latest/download}
+base_url=${PREBUILT_LIBRARY_INDEX_BASE_URL:?set PREBUILT_LIBRARY_INDEX_BASE_URL to the library-index release download URL}
 provenance_name=otzaria-library-index.provenance.json
 archive_name=otzaria-library-index.tar.zst
 manifest_name="$archive_name.manifest.json"
@@ -65,25 +66,15 @@ library_tag=$(read_provenance '.libraryReleaseTag')
 expected_database=$(read_provenance '.seforimDbZstSha256')
 actual_database=$(hash_file "$database_archive")
 [ "$expected_database" = "$actual_database" ] || fail \
-  "the stored index was built from seforim.db.zst $expected_database (release $library_tag) but this build packages $actual_database — rerun build-library-index.yml in Otzaria/SeforimLibrary for the current database release"
+  "the stored index was built from seforim.db.zst $expected_database (release $library_tag) but this build packages $actual_database — run build-library-index.yml in this repository for the current database release"
 
 # 2. סכמת האינדקס של המנוע שנפתר כאן. זו אותה השוואה שהאפליקציה עושה אצל
 # המשתמש — גרסת חבילה שונה בלי שינוי סכמה אינה פוסלת (ה-lock אינו ב-git ו-^ נפתר מחדש).
 expected_engine=$(read_provenance '.searchEngineVersion')
-package_config="$(dirname "$pubspec_lock")/.dart_tool/package_config.json"
-[ -f "$package_config" ] || fail "package_config.json not found next to $pubspec_lock — run flutter pub get first"
-engine_root=$(jq -er '.packages[] | select(.name == "otzaria_search_engine") | .rootUri' "$package_config") \
-  || fail "package_config.json resolves no otzaria_search_engine"
-engine_root=${engine_root#file://}
-engine_source="$engine_root/rust/src/api/search_engine.rs"
-[ -f "$engine_source" ] || fail "search engine source not found: $engine_source"
-engine_const() { # engine_const <NAME>
-  sed -nE "s/^(pub(\([a-z]+\))? )?const $1: [^=]+= \"?([^\";]+)\"?;.*/\3/p" "$engine_source" | head -n1
-}
-required_format=$(engine_const INDEX_FORMAT)
-required_schema=$(engine_const INDEX_SCHEMA_VERSION)
-[ -n "$required_format" ] && [ -n "$required_schema" ] \
-  || fail "cannot read INDEX_FORMAT / INDEX_SCHEMA_VERSION from $engine_source"
+read -r required_format required_schema < <(bash "$(dirname "$0")/engine_index_schema.sh" "$pubspec_lock") \
+  || fail "cannot read the search engine's index schema from $pubspec_lock"
+[ -n "${required_format:-}" ] && [ -n "${required_schema:-}" ] \
+  || fail "cannot read the search engine's index schema from $pubspec_lock"
 
 echo "Prebuilt index: release $library_tag, engine $expected_engine, $(jq -r '.catalogueBooks // "an unreported number of"' "$work/$provenance_name") books in the catalogue"
 
@@ -120,7 +111,7 @@ found_format=$(jq -er '.format' "$index_meta") || fail "otzaria_index_meta.json 
 found_schema=$(jq -er '.schema_version' "$index_meta") || fail "otzaria_index_meta.json has no schema_version"
 if [ "$found_format" != "$required_format" ] || [ "$found_schema" != "$required_schema" ]; then
   [ -z "${PREBUILT_INDEX_REBUILD_TAG_FILE:-}" ] || printf '%s\n' "$library_tag" > "$PREBUILT_INDEX_REBUILD_TAG_FILE"
-  echo "::error::the stored index is $found_format schema $found_schema (engine $expected_engine) but this build's otzaria_search_engine requires $required_format schema $required_schema — rerun build-library-index.yml in Otzaria/SeforimLibrary with otzaria_run_id set to a build of this revision" >&2
+  echo "::error::the stored index is $found_format schema $found_schema (engine $expected_engine) but this build's search engine requires $required_format schema $required_schema — run build-library-index.yml in this repository on this revision" >&2
   exit 3
 fi
 mv "$work/extract/index" "$index_dir"

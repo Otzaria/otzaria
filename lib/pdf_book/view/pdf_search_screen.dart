@@ -1,4 +1,5 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'dart:async';
@@ -41,7 +42,6 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/navigation/search_pane_base.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class PdfBookSearchView extends StatefulWidget {
   const PdfBookSearchView({
@@ -601,15 +601,35 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
       final range = searcher.getMatchesRangeForPage(pageNumber);
       if (onlyIfShown || revealed) {
         final state = context.read<PdfBookBloc>().state;
-        if (state is! PdfBookLoaded || _currentPage(state) != pageNumber) {
-          return null;
-        }
+        if (state is! PdfBookLoaded) return null;
+        // While the book opens the viewer can land a page early; an open
+        // target is still centered then, but not after the user scrolled away.
+        final off = (_currentPage(state) - pageNumber).abs();
+        if (revealed ? off != 0 : off > 1) return null;
       }
       if (range == null || range.end <= range.start) return revealed;
       final pageMatches = searcher.matches.sublist(range.start, range.end);
       final index = pick(pageMatches).clamp(0, pageMatches.length - 1);
       if (!revealed) beforeNavigate?.call();
       await searcher.goToMatchOfIndex(range.start + index);
+      if (!isCurrent()) return null;
+      // Centering a match near the top of the page the book opened on leaves
+      // the previous page topmost, so the viewer reported that page instead.
+      // Keep the opened page: put its top back at the top of the view.
+      // pdfrx's searcher forces pageNumber to the match's page; the real
+      // topmost page is guessed in the next build (pdfrx _updateLayout).
+      if (onlyIfShown) await WidgetsBinding.instance.endOfFrame;
+      if (!isCurrent()) return null;
+      final controller = searcher.controller;
+      if (onlyIfShown &&
+          controller != null &&
+          controller.isReady &&
+          controller.pageNumber != pageNumber) {
+        await controller.goToPage(
+          pageNumber: pageNumber,
+          duration: Duration.zero,
+        );
+      }
       return isCurrent() ? true : null;
     } finally {
       if (identical(waiter, _pageScanWaiter)) _pageScanWaiter = null;

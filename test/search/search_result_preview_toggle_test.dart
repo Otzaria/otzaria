@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +23,6 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 

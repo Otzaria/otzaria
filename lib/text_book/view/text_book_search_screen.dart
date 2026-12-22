@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:seforim_search/seforim_search.dart'
+    show UserRegexKind;
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
@@ -30,7 +33,6 @@ import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/result_text_status.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/book_facet.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/models/books.dart';

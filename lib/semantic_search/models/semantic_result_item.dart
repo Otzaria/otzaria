@@ -1,9 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/search/utils/result_text_status.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
         MergedSibling,
-        SearchResult,
         SemanticResultSource,
         SemanticSearchResult,
         TextStatus;
@@ -79,20 +78,32 @@ class SemanticResultItem extends Equatable {
       );
 
   /// תוצאה מילולית בתצוגה המקדימה; הציון מדומה במכוון (לפי המיקום).
-  factory SemanticResultItem.debugFromLexical(SearchResult result, int rank) {
+  factory SemanticResultItem.debugFromLexical({
+    required String title,
+    required String reference,
+    required String text,
+    required TextStatus textStatus,
+    required BigInt id,
+    required int segment,
+    required bool isPdf,
+    required String filePath,
+    required int mergedCount,
+    required List<MergedSibling> merged,
+    required int rank,
+  }) {
     final fakeScore = 1 / rank;
     return SemanticResultItem(
-      title: result.title,
-      reference: result.reference,
-      snippetHtml: result.text,
+      title: title,
+      reference: reference,
+      snippetHtml: text,
       isHighlighted: true,
-      textStatus: result.textStatus,
-      id: result.id,
-      segment: result.segment.toInt(),
-      isPdf: result.isPdf,
-      filePath: result.filePath,
-      mergedCount: result.mergedCount,
-      merged: result.merged,
+      textStatus: textStatus,
+      id: id,
+      segment: segment,
+      isPdf: isPdf,
+      filePath: filePath,
+      mergedCount: mergedCount,
+      merged: merged,
       lexicalScore: fakeScore,
       fusedScore: fakeScore,
       source: SemanticResultSource.lexical,

@@ -12,7 +12,7 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show MergedSibling, SemanticResultSource, TextStatus;
 
 /// תווית מקור ההתאמה של [source].
@@ -196,6 +196,7 @@ class SemanticResultCard extends StatelessWidget {
           MergedSiblingsSection(
             mergedCount: item.mergedCount,
             siblings: item.merged,
+            label: (s) => '${s.title} — ${s.reference}',
             groupingMode: groupIdenticalText
                 ? ResultGroupingMode.identicalText
                 : ResultGroupingMode.none,

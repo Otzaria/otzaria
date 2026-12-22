@@ -1,6 +1,6 @@
 import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/tabs/models/tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 abstract class HistoryEvent {}
 

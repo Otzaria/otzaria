@@ -37,7 +37,7 @@ jobs:
     # Match the supported full-app build_linux recipe in flutter_tests.yml.
     container:
       image: debian:bookworm-slim
-    timeout-minutes: 90
+    timeout-minutes: 110
     defaults:
       run:
         shell: bash
@@ -138,6 +138,9 @@ jobs:
           flutter pub get --enforce-lockfile 2>&1 | tee "$INSTALLED_PROBE_ROOT/pub-get.log"
           flutter analyze --no-pub 2>&1 | tee "$INSTALLED_PROBE_ROOT/analyze.log"
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Validate the runner, fixture and evidence contracts
         run: |
           set -euo pipefail
@@ -157,7 +160,7 @@ jobs:
             2>&1 | tee "$INSTALLED_PROBE_ROOT/contract-tests.log"
 
       - name: Build the actual app scenario in profile
-        timeout-minutes: 40
+        timeout-minutes: 60
         run: |
           set -euo pipefail
           flutter build linux --profile --no-pub \

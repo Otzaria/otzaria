@@ -1,4 +1,5 @@
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/saved_alternatives_store.dart';
@@ -9,7 +10,6 @@ import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// ה-`request` של `search.requested` — אותו חוזה בשליחת הדיאלוג עם שורת
 /// תוסף מסומנת ובכפתור `resultsAction` שבטאב החיפוש.

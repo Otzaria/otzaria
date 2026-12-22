@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,7 +9,9 @@ import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/utils/book_fingerprints.dart';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +29,6 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
 
 import '../../helpers/memory_settings_cache.dart';
-import '../../support/search_engine_test_init.dart';
 
 class _Files extends Fake implements FileSystemData {
   _Files(this.next);
@@ -91,7 +93,6 @@ TextBook _officialBook(Category category) =>
     TextBook(id: 9, title: 'משנה ברורה', category: category);
 
 Future<void> main() async {
-  final nativeAvailable = await tryInitSearchEngine();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FileSystemData previousFiles;
@@ -376,7 +377,7 @@ Future<void> main() async {
         expect((await index.pending.read()).isEmpty, isTrue);
       },
     );
-  }, skip: nativeAvailable ? false : searchEngineSkipReason);
+  });
 
   group('רענון שמעביר ספר לקטגוריה אחרת (issue #1977)', () {
     test('שינוי תוכן גובר על הזזת קטגוריה, גם ב־PDF ממסד מצורף', () async {
@@ -442,16 +443,9 @@ Future<void> main() async {
     test(
       'מיזוג אישי: רק הספר שעבר מאונדקס, הסדר מהמיפוי והמזהים יציבים',
       () async {
-        final directory = await Directory.systemTemp.createTemp(
-          'moved_book_index_',
-        );
-        final engine = await SearchEngine.newInstance(path: directory.path);
-        final provider = _NativeIndex(engine)..activeIndexPath = directory.path;
-        addTearDown(() async {
-          provider.isIndexing.dispose();
-          engine.dispose();
-          await directory.delete(recursive: true);
-        });
+        final engine = _MemoryEngine();
+        final provider = _NativeIndex(engine);
+        addTearDown(provider.isIndexing.dispose);
         final indexer = _MemoryTextRepository(provider);
         TextBook earlyBook(Category category) =>
             TextBook(id: 1, title: 'ספר מוקדם', category: category);
@@ -473,18 +467,10 @@ Future<void> main() async {
           ['הלכה']: [_officialBook],
           ['מצורף']: [attachedBook],
         });
-        Future<List<SearchResult>> search(
+        Future<List<String>> search(
           String query, [
           List<String> facets = const [],
-        ]) => engine.searchExact(
-          query: query,
-          facets: facets,
-          limit: 10,
-          offset: 0,
-          order: ResultsOrder.catalogue,
-          matchNikud: false,
-          matchTaamim: false,
-        );
+        ]) async => engine.search(query, facets);
 
         final initial = await indexer.runIndexing(
           before,
@@ -492,14 +478,12 @@ Future<void> main() async {
           onProgress: (_, _) {},
         );
         expect(initial.isClean, isTrue);
-        final originalIds = {
-          for (final hit in await search('שלום')) hit.filePath: hit.id,
-        };
-        // ספרים אישיים אחרי הספרייה והמסדים המצורפים, כפי שהיו.
+        final originalKeys = await search('שלום');
+        // Which books hold the text; their catalog order and document ids
+        // were the old engine's (setBookOrder / book numbers), not app logic.
         expect(
-          originalIds.keys,
-          ['id:1', 'id:9', 'db:reference:5', 'uid:5'],
-          reason: 'סדר הקטלוג של העץ הקודם',
+          originalKeys,
+          unorderedEquals(['id:1', 'id:9', 'db:reference:5', 'uid:5']),
         );
         expect(await search('שלום', ['/מדרש']), isEmpty);
 
@@ -514,17 +498,9 @@ Future<void> main() async {
         );
         expect(result.isClean, isTrue);
         expect(result.indexedBooks, 1);
-        final hits = await search('שלום');
-        expect(hits.map((hit) => hit.filePath), [
-          'id:1',
-          'id:9',
-          'db:reference:5',
-          'uid:5',
-        ]);
-        // מספר הספר יציב: גם הספר שנכתב מחדש שומר על המזהים שלו.
-        expect({for (final hit in hits) hit.filePath: hit.id}, originalIds);
-        expect((await search('שלום עולם')).map((r) => r.filePath), ['uid:5']);
-        expect((await search('שלום', ['/מדרש'])).map((r) => r.filePath), [
+        expect(await search('שלום'), unorderedEquals(originalKeys));
+        expect((await search('שלום עולם')), ['uid:5']);
+        expect((await search('שלום', ['/מדרש'])), [
           'uid:5',
         ]);
         expect(await search('שלום', ['/ספרים אישיים']), isEmpty);
@@ -538,29 +514,20 @@ Future<void> main() async {
           changedBooks: reversed!,
           onProgress: (_, _) {},
         );
+        expect(await search('שלום'), unorderedEquals(originalKeys));
         expect(
-          (await search('שלום')).map((hit) => hit.filePath),
-          originalIds.keys,
-        );
-        expect(
-          (await search('שלום', ['/ספרים אישיים'])).map((r) => r.filePath),
+          (await search('שלום', ['/ספרים אישיים'])),
           ['uid:5'],
         );
       },
-      skip: nativeAvailable ? false : searchEngineSkipReason,
     );
 
     test(
       'בדיקה מלאה מול המנוע: שינוי סדר אינו מאנדקס, שינוי קטגוריה כן',
       () async {
-        final directory = await Directory.systemTemp.createTemp('stamp_check_');
-        final engine = await SearchEngine.newInstance(path: directory.path);
-        final provider = _NativeIndex(engine)..activeIndexPath = directory.path;
-        addTearDown(() async {
-          provider.isIndexing.dispose();
-          engine.dispose();
-          await directory.delete(recursive: true);
-        });
+        final engine = _MemoryEngine();
+        final provider = _NativeIndex(engine);
+        addTearDown(provider.isIndexing.dispose);
         final indexer = _MemoryTextRepository(provider);
         TextBook earlyBook(Category category) =>
             TextBook(id: 1, title: 'ספר מוקדם', category: category);
@@ -602,18 +569,12 @@ Future<void> main() async {
         };
         expect(stamps.keys.toSet(), {'id:1', 'id:9', 'uid:5'});
       },
-      skip: nativeAvailable ? false : searchEngineSkipReason,
     );
 
     test('סמן של ספר ריק נושא את טביעת הטקסט הריק של המנוע', () async {
-      final directory = await Directory.systemTemp.createTemp('empty_marker_');
-      final engine = await SearchEngine.newInstance(path: directory.path);
-      final provider = _NativeIndex(engine)..activeIndexPath = directory.path;
-      addTearDown(() async {
-        provider.isIndexing.dispose();
-        engine.dispose();
-        await directory.delete(recursive: true);
-      });
+      final engine = _MemoryEngine();
+      final provider = _NativeIndex(engine);
+      addTearDown(provider.isIndexing.dispose);
       final library = _libraryOf({
         ['הלכה']: [
           (category) => TextBook(id: 3, title: _emptyTitle, category: category),
@@ -632,7 +593,7 @@ Future<void> main() async {
         await computeContentFingerprintBytes(text: const []),
       );
       expect(stamp.textHash, isNot(BigInt.zero));
-    }, skip: nativeAvailable ? false : searchEngineSkipReason);
+    });
 
     test('רענון שלא הזיז ספרים — אין אינדוקס מחדש (issue #1977)', () async {
       Library build() => _libraryOf({
@@ -670,16 +631,16 @@ Future<void> main() async {
 class _NativeIndex extends Fake implements TantivyDataProvider {
   _NativeIndex(this.value);
 
+  final _MemoryEngine value;
+
   @override
   bool isEconomyIndexing = false;
 
   @override
   Future<void> setEconomyIndexing(bool enabled) async {
-    await value.setEconomyIndexing(enabled: enabled);
     isEconomyIndexing = enabled;
   }
 
-  final SearchEngine value;
   @override
   final indexedFilePaths = <String>{};
   @override
@@ -691,7 +652,7 @@ class _NativeIndex extends Fake implements TantivyDataProvider {
   @override
   bool get isTempFallback => false;
   @override
-  Future<SearchEngine> get engine async => value;
+  Future<IndexWriteEngine> indexWriter() async => value;
   @override
   Future<bool> reopenIndex({bool force = false}) async {
     indexedFilePaths
@@ -699,6 +660,181 @@ class _NativeIndex extends Fake implements TantivyDataProvider {
       ..addAll(await value.getIndexedFilePaths());
     return true;
   }
+}
+
+/// One committed book in [_MemoryEngine].
+class _Doc {
+  _Doc(this.topics, this.text, this.stamps);
+  final String topics;
+  final String text;
+  final BookStamps stamps;
+}
+
+/// A persistent index engine in memory: writes are buffered until [commit]
+/// (dropped by [rollback] and by a restart), the committed books outlive the
+/// repository, as the old engine's index on disk did. Text books and empty
+/// markers keep the change stamps the app reads back (getBookStamps).
+class _MemoryEngine implements IndexWriteEngine {
+  final committed = <String, _Doc>{};
+  final _puts = <String, _Doc>{};
+  final _deletes = <String>{};
+
+  /// A simulated process restart: the writer buffer is lost.
+  void dropBuffer() {
+    _puts.clear();
+    _deletes.clear();
+  }
+
+  /// Committed books whose topics lie under every facet and whose text holds
+  /// every word of [query].
+  List<String> search(String query, [List<String> facets = const []]) {
+    final words = query.split(' ').where((w) => w.isNotEmpty);
+    return [
+      for (final MapEntry(:key, :value) in committed.entries)
+        if (facets.every(
+              (f) => value.topics == f || value.topics.startsWith('$f/'),
+            ) &&
+            words.every(value.text.contains))
+          key,
+    ]..sort();
+  }
+
+  _Doc _doc(
+    String filePath,
+    String topics,
+    String text, {
+    required BigInt metadataHash,
+    required BigInt textHash,
+    BigInt? sourceHash,
+  }) => _Doc(
+    topics,
+    text,
+    BookStamps(
+      filePath: filePath,
+      bookNumber: 0,
+      documents: 1,
+      contentHash: BigInt.zero,
+      textHash: textHash,
+      metadataHash: metadataHash,
+      sourceHash: sourceHash ?? BigInt.zero,
+    ),
+  );
+
+  @override
+  Future<List<String>> getIndexedFilePaths() async => committed.keys.toList();
+
+  @override
+  Future<List<BookStamps>> getBookStamps() async => [
+    for (final doc in committed.values) doc.stamps,
+  ];
+
+  @override
+  Future<void> deleteDocumentsByFilePaths({
+    required List<String> filePaths,
+  }) async {
+    for (final key in filePaths) {
+      _puts.remove(key);
+      _deletes.add(key);
+    }
+  }
+
+  @override
+  Future<int> addTextBookBytes({
+    required String title,
+    required String topics,
+    required String filePath,
+    required List<int> text,
+    List<String>? extraFacets,
+    required TextStorage textStorage,
+    Uint32List? storedLines,
+    BigInt? sourceHash,
+  }) async {
+    _puts[filePath] = _doc(
+      filePath,
+      topics,
+      utf8.decode(text, allowMalformed: true),
+      metadataHash: computeBookMetadataFingerprint(
+        title: title,
+        topics: topics,
+        extraFacets: extraFacets,
+      ),
+      textHash: await computeContentFingerprintBytes(text: text),
+      sourceHash: sourceHash,
+    );
+    return 1;
+  }
+
+  @override
+  Future<int> addPdfBookBytes({
+    required String title,
+    required String topics,
+    required String filePath,
+    required List<int> bytes,
+    required List<int> ends,
+    required List<int> pageIndexes,
+    List<String>? extraFacets,
+  }) async => throw UnimplementedError('no PDFs here');
+
+  @override
+  Future<void> openIndexWriter() async {}
+
+  /// Every book goes the per-book path.
+  @override
+  Future<List<LibraryBookResult>> addLibraryBooks({
+    required List<LibraryBookInput> books,
+    required IndexingCancellationToken cancel,
+  }) async => [
+    for (final b in books)
+      LibraryBookResult(
+        bookId: b.bookId,
+        status: LibraryBookStatus.unavailable,
+        docs: 0,
+        textStorage: b.textStorage,
+        bookNumber: 0,
+        contentHash: BigInt.zero,
+        textHash: BigInt.zero,
+        metadataHash: BigInt.zero,
+        sourceHash: BigInt.zero,
+      ),
+  ];
+
+  /// Empty markers: the stamps come with the documents.
+  @override
+  Future<void> addDocumentsBatch({required List<DocumentInput> docs}) async {
+    for (final d in docs) {
+      _puts[d.filePath] = _doc(
+        d.filePath,
+        d.topics,
+        d.text,
+        metadataHash: computeBookMetadataFingerprint(
+          title: d.title,
+          topics: d.topics,
+          extraFacets: d.extraFacets,
+        ),
+        textHash: d.textHash ?? BigInt.zero,
+        sourceHash: d.sourceHash,
+      );
+    }
+  }
+
+  @override
+  Future<void> commit() async {
+    for (final key in _deletes) {
+      committed.remove(key);
+    }
+    committed.addAll(_puts);
+    dropBuffer();
+  }
+
+  @override
+  Future<void> rollback() async => dropBuffer();
+
+  @override
+  Future<void> optimize() async {}
+
+  @override
+  Future<BigInt> setBookOrder({required List<BookOrderEntry> entries}) async =>
+      BigInt.zero;
 }
 
 class _MemoryTextRepository extends IndexingRepository {
@@ -749,56 +885,47 @@ class _MemoryTextRepository extends IndexingRepository {
 }
 
 class _PersistentIndex {
-  _PersistentIndex(this.directory);
+  _PersistentIndex(this.path);
 
-  final Directory directory;
+  /// The index directory: holds the pending-reindex file, which survives
+  /// the restart as on disk.
+  final String path;
   final texts = <String, String>{};
+  final engine = _MemoryEngine();
   late _NativeIndex provider;
   late _MemoryTextRepository repository;
 
-  PendingReindexStore get pending =>
-      PendingReindexStore.forIndex(directory.path)!;
+  PendingReindexStore get pending => PendingReindexStore.forIndex(path)!;
 
   static Future<_PersistentIndex> open() async {
     final index = _PersistentIndex(
-      await Directory.systemTemp.createTemp('cancel_merge_'),
+      (await Directory.systemTemp.createTemp('cancel_merge_')).path,
     );
     await index._open();
     return index;
   }
 
   Future<void> _open() async {
-    provider = _NativeIndex(
-      await SearchEngine.newInstance(path: directory.path),
-    )..activeIndexPath = directory.path;
+    provider = _NativeIndex(engine)..activeIndexPath = path;
     await provider.reopenIndex();
     repository = _MemoryTextRepository(provider)..texts = texts;
   }
 
+  /// A process restart: the writer buffer and in-memory state are lost,
+  /// the committed index and the pending-reindex file survive.
   Future<void> restart() async {
-    provider.value.dispose();
     provider.isIndexing.dispose();
+    engine.dropBuffer();
     PendingReindexStore.resetMemoryForTesting();
     await _open();
   }
 
-  Future<List<String>> pathsIn(String facet, {String query = 'שלום'}) async => [
-    for (final hit in await provider.value.searchExact(
-      query: query,
-      facets: [facet],
-      limit: 10,
-      offset: 0,
-      order: ResultsOrder.catalogue,
-      matchNikud: false,
-      matchTaamim: false,
-    ))
-      hit.filePath,
-  ];
+  Future<List<String>> pathsIn(String facet, {String query = 'שלום'}) async =>
+      engine.search(query, [facet]);
 
   Future<void> close() async {
-    provider.value.dispose();
     provider.isIndexing.dispose();
     PendingReindexStore.resetMemoryForTesting();
-    await directory.delete(recursive: true);
+    await Directory(path).delete(recursive: true);
   }
 }

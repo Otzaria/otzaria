@@ -11,8 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
-import 'package:otzaria/search/search_engine_gateway.dart'
-    show SemanticSearchRequest;
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/search_feedback/search_feedback_service.dart';
 import 'package:otzaria/semantic_search/engine/semantic_engine_backend.dart';
@@ -36,7 +35,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
         SemanticHighlightTarget,
         SemanticPassageHighlight,

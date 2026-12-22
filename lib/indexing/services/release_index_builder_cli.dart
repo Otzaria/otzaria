@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -5,10 +6,12 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
-import 'package:otzaria/indexing/repository/indexing_repository.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/search/seforim/app_sql_connection.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:seforim_search/seforim_db.dart';
+import 'package:seforim_search/seforim_search.dart';
 import 'package:path/path.dart' as p;
 
 class ReleaseIndexBuilderCliExitCode {
@@ -158,84 +161,130 @@ class ReleaseIndexBuilderCli {
         ),
       }),
     );
-    await RustLib.init();
-
     final libraryProvider = DatabaseLibraryProvider.instance;
     await libraryProvider.initialize();
     final library = await libraryProvider.buildLibraryCatalog(
       const {},
       config.libraryPath,
     );
-    final books = library.getAllBooks();
-    if (books.isEmpty) {
+    if (library.getAllBooks().isEmpty) {
       throw StateError('מסד הספרייה אינו מכיל ספרים לאינדוקס');
     }
+    DataRepository.instance.library = Future.value(library);
 
-    log('נמצאו ${books.length} ספרים; מתחיל אינדוקס...');
-    var lastReported = 0;
-    final repository = IndexingRepository(TantivyDataProvider.instance);
-    final engine = await TantivyDataProvider.instance.engine;
-    await withBulkIndexing(engine, () async {
-      final result = await repository.indexAllBooks(
-        library,
-        onProgress: (processed, total) {
-          if (processed == total || processed - lastReported >= 100) {
-            lastReported = processed;
-            log('התקדמות אינדוקס: $processed/$total');
-          }
-        },
-      );
-      if (!result.completed) {
-        throw StateError('האינדוקס בוטל או לא הושלם');
+    // The app's own open: builds the library index, then re-sorts it into the
+    // app's catalogue order (app_order.stamp), as on a user's first start.
+    log('בונה את אינדקס הספרייה...');
+    SeforimBackend.migrateLegacyIndexes = false;
+    final backend = SeforimBackend.instance;
+    var lastStage = '';
+    void report() {
+      final state = backend.progress.value;
+      if (state == null) return;
+      final line = '${state.stage.name} ${state.done}/${state.total}';
+      if (line != lastStage &&
+          (state.done % 500000 < 1000 || state.done == state.total)) {
+        lastStage = line;
+        log('התקדמות: $line');
       }
-      if (!result.isClean) {
-        throw StateError(
-          'האינדקס נוצר עם ${result.failures.length} כשלים',
-        );
-      }
-      if (books.any(
-        (book) =>
-            IndexingRepository.isIndexableBook(book) &&
-            !repository.isBookIndexed(book),
-      )) {
-        throw StateError('האינדקס נוצר, אך חסרים בו ספרים הניתנים לאינדוקס');
-      }
-      await engine.setBookOrder(
-        entries: await IndexingRepository.buildBookOrder(library),
-      );
-      verifyBookOrderFiles(
-        TantivyDataProvider.instance.activeIndexPath ?? config.indexPath,
-      );
-    });
+    }
+
+    backend.progress.addListener(report);
+    try {
+      await backend.operations();
+    } finally {
+      backend.progress.removeListener(report);
+      await backend.close();
+    }
+    // The user's own index is made on their machine; never ship one.
+    final userIndex = Directory(await SeforimBackend.userIndexDir());
+    if (userIndex.existsSync()) userIndex.deleteSync(recursive: true);
+    final libraryIndex = await SeforimBackend.indexDir();
+    verifyReleaseIndex(libraryIndex);
+    verifyIndexComplete(libraryIndex, database.path, log);
+    writeIndexMeta(config.indexPath);
   }
 
-  /// בונה ומאחד להפצה עם bulk, ומשחזר מצב רגיל גם בכשל.
+  /// The file the release pipeline reads to tell whether this build's engine
+  /// opens the shipped index (tool/release/fetch_prebuilt_library_index.sh).
+  static const indexMetaFileName = 'otzaria_index_meta.json';
+
   @visibleForTesting
-  static Future<T> withBulkIndexing<T>(
-    SearchEngine engine,
-    Future<T> Function() build,
-  ) async {
-    await engine.setBulkIndexing(enabled: true);
-    try {
-      final result = await build();
-      await engine.optimize();
-      return result;
-    } finally {
-      await engine.setBulkIndexing(enabled: false);
+  static void writeIndexMeta(String indexPath) {
+    File(p.join(indexPath, indexMetaFileName)).writeAsStringSync(
+      jsonEncode({'format': indexFormat, 'schema_version': indexSchemaVersion}),
+    );
+  }
+
+  @visibleForTesting
+  static void verifyReleaseIndex(String libraryIndexPath) {
+    if (SeforimLibrary.needsBuild(
+      libraryIndexPath,
+      options: SeforimBackend.indexOptions,
+    )) {
+      throw StateError('האינדקס נוצר, אך המנוע אינו פותח אותו כמות שהוא');
+    }
+    if (!File(p.join(libraryIndexPath, 'app_order.stamp')).existsSync()) {
+      throw StateError('האינדקס נוצר בלי app_order.stamp');
     }
   }
 
-  /// קבצי מספרי הספרים ומיפוי הסדר נארזים עם האינדקס; בלעדיהם מיון לפי
-  /// הקטלוג שגוי עד שהתוכנה דוחפת מיפוי משלה.
+  /// Otzaria's completeness check for this engine: the build feeds every
+  /// line of every catalogue book in one pass, so the index is complete when
+  /// it holds exactly the lines seforim.db has for its catalogue (a book left
+  /// out, or cut short, shows as fewer lines).
+  static void verifyIndexComplete(
+    String libraryIndexPath,
+    String databasePath,
+    void Function(String message) log,
+  ) {
+    final db = appSeforimOpener(databasePath)();
+    final int books;
+    final int expected;
+    try {
+      final order = db.catalogBookOrder();
+      final counts = db.bookLineCounts();
+      books = order.length;
+      expected = order.fold<int>(0, (sum, b) => sum + (counts[b] ?? 0));
+    } finally {
+      db.close();
+    }
+    final index = SeforimIndex.open(libraryIndexPath);
+    final IndexInfo info;
+    try {
+      info = index.info();
+    } finally {
+      index.close();
+    }
+    log(
+      'catalogue: $books books, $expected lines; index: ${info.numLines} lines',
+    );
+    checkLineCounts(
+      expected: expected,
+      indexed: info.numLines,
+      payload: info.payload,
+    );
+  }
+
   @visibleForTesting
-  static void verifyBookOrderFiles(String indexPath) {
-    for (final name in const [
-      'otzaria_book_order.json',
-      'otzaria_book_numbers.json',
-    ]) {
-      if (!File(p.join(indexPath, name)).existsSync()) {
-        throw StateError('האינדקס נוצר בלי $name');
-      }
+  static void checkLineCounts({
+    required int expected,
+    required int indexed,
+    required String? payload,
+  }) {
+    if (expected <= 0) {
+      throw StateError('the catalogue has no lines to index');
+    }
+    Object? built;
+    try {
+      final json = payload == null ? null : jsonDecode(payload);
+      built = json is Map ? json['lines'] : null;
+    } catch (_) {}
+    if (built != expected || indexed != expected) {
+      throw StateError(
+        'incomplete index: the catalogue has $expected lines, the build fed '
+        '$built and the index holds $indexed',
+      );
     }
   }
 

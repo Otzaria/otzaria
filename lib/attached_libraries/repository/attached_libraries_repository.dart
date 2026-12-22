@@ -293,7 +293,6 @@ class AttachedLibrariesRepository {
   /// משחרר את נעילת הקובץ. הוא ייפתח שוב בגישה הבאה לספר ממנו.
   Future<void> release(AttachedLibrary library) async {
     await _registry.close(library.slug);
-    await _registry.syncEngineSources();
   }
 
   /// מתקין קובץ מסד מעודכן במקום הקובץ של [library] (עדכון במקום, גם בקישור).
@@ -325,8 +324,6 @@ class AttachedLibrariesRepository {
       await _registry.close(current.slug);
       await swap.restore(current.path);
       rethrow;
-    } finally {
-      await _registry.syncEngineSources();
     }
     await swap.discardBackup(current.path);
     _clearStoredLineCaches();
@@ -456,8 +453,6 @@ class AttachedLibrariesRepository {
           for (var i = 0; i < resolved.length; i++) before[i] != resolved[i],
         ].any((differs) => differs);
     if (!changed) {
-      // מסד שנסגר לפני פעולת קובץ חוזר למנוע גם כשהרשימה לא השתנתה.
-      await _registry.syncEngineSources();
       return false;
     }
     final contentChanged = _contentChangedSlugs(before, resolved);

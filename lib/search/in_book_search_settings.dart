@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
@@ -8,7 +9,6 @@ import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// The settings of an in-book search besides the query, shared by the text
 /// and PDF search panes: the mode, the distance, the match policy and the

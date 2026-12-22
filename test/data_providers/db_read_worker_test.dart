@@ -24,13 +24,11 @@ import 'package:otzaria/migration/models/book.dart' as db_models;
 import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 void _failWorkerStartup() => throw StateError('worker startup failure');
@@ -1981,57 +1979,6 @@ void main() {
       },
     );
 
-    test(
-      'an unreleased read stays suspended when releaseOnFailure is false',
-      () async {
-        final lineSource = FakeLineSourceEngine();
-        LibraryLineSource.debugReset(engine: lineSource);
-        addTearDown(LibraryLineSource.debugReset);
-        final provider = DatabaseLibraryProvider.instance;
-        expect(await provider.getLinkContent(link('מפרש', 2)), isNotEmpty);
-
-        // גם כשל ב-assert לא ישאיר שער כתיבה סגור לבדיקות הבאות.
-        addTearDown(
-          () => SqliteDataProvider.instance.reopenAfterExternalWrite(
-            reopenDatabase: false,
-          ),
-        );
-        final release = Completer<void>();
-        final reading = DbReadWorker.trackTemporaryRead(
-          () => release.future,
-        ).then<Object?>((_) => null, onError: (Object error) => error);
-        DbReadWorker.lifecycleCommandTimeout = Duration.zero;
-        try {
-          await expectLater(
-            SqliteDataProvider.instance.closeForExternalWrite(
-              releaseOnFailure: false,
-            ),
-            throwsA(isA<DbReadWorkerNotReleased>()),
-          );
-        } finally {
-          DbReadWorker.lifecycleCommandTimeout = const Duration(seconds: 4);
-          release.complete();
-          await reading;
-        }
-        await expectLater(
-          DbReadWorker.request('textRange', textRangeArgs(dbPath, 'בראשית')),
-          throwsA(isA<DbReadWorkerSuspended>()),
-        );
-        expect(lineSource.depth, 1, reason: 'גם מקור השורות נשאר מושהה');
-
-        await SqliteDataProvider.instance.reopenAfterExternalWrite();
-        expect(
-          await DbReadWorker.request(
-            'textRange',
-            textRangeArgs(dbPath, 'בראשית'),
-          ),
-          isNotNull,
-        );
-        expect(lineSource.depth, 0);
-        expect(lineSource.resumes, 1);
-      },
-    );
-
     test('קטלוג אחרי timeout אינו חוזר לחיבור ה-UI', () async {
       final provider = DatabaseLibraryProvider.instance;
       provider.clearCache();
@@ -2088,39 +2035,5 @@ void main() {
       }
     });
 
-    test(
-      'a failed close releases the line source exactly once by default',
-      () async {
-        final lineSource = FakeLineSourceEngine();
-        LibraryLineSource.debugReset(engine: lineSource);
-        addTearDown(LibraryLineSource.debugReset);
-        final provider = DatabaseLibraryProvider.instance;
-        expect(await provider.getLinkContent(link('מפרש', 2)), isNotEmpty);
-
-        final release = Completer<void>();
-        final reading = DbReadWorker.trackTemporaryRead(
-          () => release.future,
-        ).then<Object?>((_) => null, onError: (Object error) => error);
-        DbReadWorker.lifecycleCommandTimeout = Duration.zero;
-        try {
-          await expectLater(
-            SqliteDataProvider.instance.closeForExternalWrite(),
-            throwsA(isA<DbReadWorkerNotReleased>()),
-          );
-        } finally {
-          DbReadWorker.lifecycleCommandTimeout = const Duration(seconds: 4);
-          release.complete();
-          await reading;
-        }
-        expect(lineSource.suspends, 1);
-        expect(lineSource.resumes, 1);
-        expect(lineSource.depth, 0);
-
-        // reopen עודף אינו מחדש בלי השעיה תואמת.
-        await SqliteDataProvider.instance.reopenAfterExternalWrite();
-        expect(lineSource.resumes, 1);
-        expect(lineSource.depth, 0);
-      },
-    );
   });
 }

@@ -1,13 +1,14 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:seforim_search/seforim_search.dart' as se;
 
 import '../support/search_engine_test_init.dart';
+import '../support/seforim_prime_engine.dart';
 
 const _name = '\u05d9\u05d4\u05d5\u05d4';
 
@@ -32,37 +33,59 @@ List<String> _paintedWords(
 Future<void> main() async {
   final ready = await tryInitSearchEngine();
   group('הדגשת חיפוש חכם בספר פתוח', () {
-    late Directory temporary;
-    late SearchEngine engine;
+    // The words of the index the old test built (one line per document);
+    // the engine's index patterns are made from the terms it matched there.
+    const lines = ['$_name טוב ידוד', 'אב גד הו אבב טוב', 'יקוק', _name];
+    final vocabulary = {for (final line in lines) ...line.split(' ')};
 
-    setUpAll(() async {
-      temporary = await Directory.systemTemp.createTemp('smart-reader-');
-      engine = await SearchEngine.newInstance(path: temporary.path);
-      const lines = ['$_name טוב ידוד', 'אב גד הו אבב טוב', 'יקוק', _name];
-      for (var i = 0; i < lines.length; i++) {
-        await engine.addDocument(
-          ordinal: i,
-          title: 'ספר',
-          reference: 'שורה $i',
-          topics: '/reader',
-          text: lines[i],
-          segment: BigInt.from(i),
-          isPdf: false,
-          filePath: 'reader',
+    int distanceOf(String a, String b) {
+      var previous = List<int>.generate(b.length + 1, (i) => i);
+      for (var i = 1; i <= a.length; i++) {
+        final current = [i, ...List<int>.filled(b.length, 0)];
+        for (var j = 1; j <= b.length; j++) {
+          final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+          current[j] = [
+            previous[j] + 1,
+            current[j - 1] + 1,
+            previous[j - 1] + cost,
+          ].reduce((x, y) => x < y ? x : y);
+        }
+        previous = current;
+      }
+      return previous[b.length];
+    }
+
+    List<String> termsNear(String word, int distance) => [
+      for (final term in vocabulary)
+        if (distanceOf(term, word) <= distance) term,
+    ];
+
+    Future<HighlightPattern?> indexSmart(String query, int distance) async =>
+        HighlightPattern.of(
+          se.generateIndexSmartHighlightPattern(
+            query: query,
+            exact: false,
+            terms: {
+              for (final word in se.smartIndexHighlightWords(
+                query,
+                exact: false,
+              ))
+                word: termsNear(word, distance),
+            },
+          ),
         );
-      }
-      await engine.commit();
-    });
 
-    tearDownAll(() async {
-      engine.dispose();
-      if (Platform.isWindows) return;
-      try {
-        await temporary.delete(recursive: true);
-      } on FileSystemException {
-        // תהליכוני מיזוג עשויים עדיין להחזיק קובצי אינדקס זמניים.
-      }
-    });
+    Future<HighlightPattern?> indexFuzzy(String query, int distance) async =>
+        HighlightPattern.of(
+          se.generateIndexFuzzyHighlightPattern(
+            query: query,
+            perTokenTerms: [
+              for (final token
+                  in se.fuzzyIndexHighlightTokens(query) ?? const <String>[])
+                termsNear(token, distance),
+            ],
+          ),
+        );
 
     Future<void> prime(
       String query,
@@ -80,15 +103,8 @@ Future<void> main() async {
       fetch:
           fetch ??
           () => semantics == SearchQuerySemantics.smart
-              ? engine.generateIndexSmartHighlightPattern(
-                  query: query,
-                  lexicalMode: SemanticLexicalMode.fuzzy,
-                  maxDistance: distance,
-                )
-              : engine.generateIndexFuzzyHighlightPattern(
-                  query: query,
-                  maxDistance: distance,
-                ),
+              ? indexSmart(query, distance)
+              : indexFuzzy(query, distance),
     );
 
     test('לפני priming הכינוי החכם מדגיש כתיב קנוני מנוקד בלבד במצב חכם', () {
@@ -179,10 +195,7 @@ Future<void> main() async {
       await prime(query, SearchQuerySemantics.smart);
       expect(_paintedWords('ב$_name', query), ['ב$_name']);
       pending.complete(
-        await engine.generateIndexFuzzyHighlightPattern(
-          query: query,
-          maxDistance: 0,
-        ),
+        await indexFuzzy(query, 0),
       );
       await regular;
       expect(_paintedWords('ב$_name', query), ['ב$_name']);
@@ -272,8 +285,11 @@ Future<void> main() async {
       ]);
     });
 
-    test('הכנת תבנית חכמה דרך ה־gateway פועלת גם בלי שליפה', () async {
-      const query = '"ידוד טוב"';
+    test('engine smart prime through the operations needs no fetch', () async {
+      const tov = '\u05d8\u05d5\u05d1';
+      const query = '"\u05d9\u05d3\u05d5\u05d3 $tov"';
+      final index = await PrimeIndex.create(lines);
+      addTearDown(index.dispose);
       final prepared = Completer<void>();
       void changed() {
         if (!prepared.isCompleted) prepared.complete();
@@ -281,7 +297,7 @@ Future<void> main() async {
 
       utils.highlightPatternRevision.addListener(changed);
       try {
-        RustSearchEngineOperations(engine).primeSmartHighlightPattern(
+        PrimingSearchEngine(index).primeSmartHighlightPattern(
           const SearchEngineRequest(
             query: query,
             facets: [],
@@ -292,7 +308,45 @@ Future<void> main() async {
       } finally {
         utils.highlightPatternRevision.removeListener(changed);
       }
-      expect(_paintedWords('$_name טוב', query), [_name, 'טוב']);
+      expect(_paintedWords('$_name $tov', query), [_name, tov]);
+    });
+
+    test('engine advanced prime paints the walk\'s matched terms', () async {
+      // a prefix walk: the index term that extends the typed word
+      const query = '\u05d0\u05d1';
+      final index = await PrimeIndex.create(lines);
+      addTearDown(index.dispose);
+      final prepared = Completer<void>();
+      void changed() {
+        if (!prepared.isCompleted) prepared.complete();
+      }
+
+      utils.highlightPatternRevision.addListener(changed);
+      try {
+        PrimingSearchEngine(index).primeHighlightPattern(
+          const SearchEngineRequest(
+            query: query,
+            facets: [],
+            searchMode: SearchMode.advanced,
+            searchOptions: {
+              '${query}_0': {'\u05e7\u05d9\u05d3\u05d5\u05de\u05d5\u05ea': false, '\u05e1\u05d9\u05d5\u05de\u05d5\u05ea': true},
+            },
+          ),
+        );
+        await prepared.future.timeout(const Duration(seconds: 30));
+      } finally {
+        utils.highlightPatternRevision.removeListener(changed);
+      }
+      expect(
+        utils.highLight(
+          '\u05d0\u05d1\u05d1',
+          query,
+          searchOptions: const {
+            '${query}_0': {'\u05e7\u05d9\u05d3\u05d5\u05de\u05d5\u05ea': false, '\u05e1\u05d9\u05d5\u05de\u05d5\u05ea': true},
+          },
+        ),
+        contains('color: otzaria-search-hit'),
+      );
     });
 
     test('מדיניות smart שנשמרה במצב לא מקורב משתמשת במטמון הרגיל', () async {
@@ -305,7 +359,7 @@ Future<void> main() async {
         searchDistance: 0,
         isFuzzy: false,
         anyOrder: true,
-        fetch: () async => const HighlightPattern(
+        fetch: () async => HighlightPattern(
           combinedPattern: 'חלופה',
           wordPatterns: ['חלופה'],
           wordBoundaryEligible: [true],

@@ -23,7 +23,7 @@ jobs:
   windows-io-regression:
     name: Windows I/O and file-handle regressions
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: subosito/flutter-action@v2
@@ -36,6 +36,10 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Check async reads and Windows DB/file cleanup
         shell: pwsh
         run: |

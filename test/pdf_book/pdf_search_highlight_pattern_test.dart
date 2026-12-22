@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +18,6 @@ import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -89,6 +89,20 @@ class _FakeReadyController extends PdfViewerController {
     reveals++;
     viewerPage = _plannedPage;
     await revealGate?.future;
+  }
+
+  // the search view puts the opened page back on top after centering a
+  // match (pdf_search_screen.dart _goToMatchOnPage); a real controller needs
+  // a mounted viewer for it; here it is counted, the page left as it is
+  int pageResets = 0;
+
+  @override
+  Future<void> goToPage({
+    required int pageNumber,
+    PdfPageAnchor? anchor,
+    Duration duration = const Duration(milliseconds: 200),
+  }) async {
+    pageResets++;
   }
 
   @override

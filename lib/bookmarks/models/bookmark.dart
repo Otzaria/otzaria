@@ -1,8 +1,8 @@
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/bookmarks/utils/search_history_key.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/file/hive_utils.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
 /// מחזירה מזהה יציב לספר לצורך השוואה בין סימניות/טאבים.

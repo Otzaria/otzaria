@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -24,8 +22,12 @@ import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as highlights;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/search_repository.dart';
+import 'package:seforim_search/seforim_search.dart'
+    show generateHighlightPattern, generateIndexHighlightPattern;
 
+import '../../support/recording_search_engine.dart';
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -41,38 +43,45 @@ const _options = {
 };
 const _bodyKey = ValueKey('book-body');
 
-class _DelayedEngine implements SearchEngine {
+/// An engine whose index highlight pattern arrives when the test completes
+/// [pattern]: it primes the app's highlight cache the way an index-backed
+/// engine does (through `primeHighlightPattern` of text_manipulation).
+class _DelayedEngine extends RecordingSearchEngine {
   final pattern = Completer<HighlightPattern?>();
   int patternRequests = 0;
 
   @override
-  Future<HighlightPattern?> generateIndexHighlightPattern({
-    required String query,
-    required int distance,
-    required Map<String, String> customSpacing,
-    required Map<int, List<String>> alternativeWords,
-    required Map<String, Map<String, bool>> searchOptions,
-    bool? anyOrder,
-    int? cancelRequestId,
-  }) {
-    patternRequests++;
-    expectSync(query, _query);
-    expectSync(searchOptions, _options);
-    return pattern.future;
+  void primeHighlightPattern(SearchEngineRequest request) {
+    expectSync(request.query.trim(), _query);
+    expectSync(request.searchOptions, _options);
+    unawaited(
+      highlights.primeHighlightPattern(
+        searchQuery: request.query,
+        searchOptions: request.searchOptions,
+        alternativeWords: request.alternativeWords,
+        spacingValues: request.customSpacing,
+        searchDistance: request.distance,
+        isFuzzy: request.searchMode == SearchMode.fuzzy,
+        anyOrder: request.anyOrder,
+        // Counted as the old index fetch was: only when the app's cache
+        // misses and really asks the engine for the pattern.
+        fetch: () {
+          patternRequests++;
+          return pattern.future;
+        },
+      ),
+    );
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Provider extends TantivyDataProvider {
-  _Provider(this.searchEngine) : super.forTesting(Future.value(searchEngine));
+/// Counts how often the app reads the engine (SearchRepository.debugEngine).
+class _Provider {
+  _Provider(this.searchEngine);
 
-  final SearchEngine searchEngine;
+  final _DelayedEngine searchEngine;
   int engineReads = 0;
 
-  @override
-  Future<SearchEngine> get engine {
+  Future<SearchEngineOperations> engine() {
     engineReads++;
     return Future.value(searchEngine);
   }
@@ -200,7 +209,7 @@ Future<void> main() async {
     for (var i = 0; i < 8; i++) {
       await prime(
         'cache$generation-$i',
-        const HighlightPattern(
+        HighlightPattern(
           combinedPattern: 'cache',
           wordPatterns: ['cache'],
           wordBoundaryEligible: [true],
@@ -210,65 +219,35 @@ Future<void> main() async {
   }
 
   group('תבנית הדגשה של חיפוש מדויק עם הרחבות', () {
-    setUpAll(() async {
+    setUpAll(() {
       if (!engineReady) return;
-      final directory = Directory.systemTemp.createTempSync(
-        'highlight-native-',
+      // The index pattern an index-backed engine returns for the expanded
+      // query: the line's own words (the query's prefix / spelling variants).
+      indexedPattern = HighlightPattern.of(
+        generateIndexHighlightPattern(
+          query: _query,
+          distance: 0,
+          searchOptions: _options,
+          perWordTerms: [
+            for (final word in _text.split(' ')) [word],
+          ],
+        ),
+      )!;
+      final local = generateHighlightPattern(
+        query: _query,
+        distance: 0,
+        customSpacing: const {},
+        alternativeWords: const {},
+        searchOptions: _options,
+      )!;
+      expect(
+        local.matcher.findMatches(
+          _text,
+          requireTokenBoundaries: local.wordBoundaryEligible,
+        ),
+        isEmpty,
+        reason: 'The query-shape fallback alone must not mark the line.',
       );
-      final engine = await SearchEngine.newInstance(path: directory.path);
-      try {
-        await engine.addDocument(
-          ordinal: 0,
-          title: 'ספר בדיקה',
-          reference: 'קטע ראשון',
-          topics: '/highlight',
-          text: _text,
-          segment: BigInt.zero,
-          isPdf: false,
-          filePath: 'highlight:book',
-        );
-        await engine.commit();
-        final results = await RustSearchEngineOperations(engine).searchExact(
-          const SearchEngineRequest(
-            query: _query,
-            facets: ['/highlight'],
-            limit: 10,
-            searchOptions: _options,
-          ),
-        );
-        expect(results, hasLength(1));
-        indexedPattern = (await engine.generateIndexHighlightPattern(
-          query: _query,
-          distance: 0,
-          customSpacing: const {},
-          alternativeWords: const {},
-          searchOptions: _options,
-        ))!;
-        final local = generateHighlightPattern(
-          query: _query,
-          distance: 0,
-          customSpacing: const {},
-          alternativeWords: const {},
-          searchOptions: _options,
-        )!;
-        expect(
-          local.matcher!.findMatches(
-            data: _text,
-            requireTokenBoundaries: local.wordBoundaryEligible,
-          ),
-          isEmpty,
-        );
-        expect(
-          indexedPattern.matcher!.findMatches(
-            data: _text,
-            requireTokenBoundaries: indexedPattern.wordBoundaryEligible,
-          ),
-          hasLength(1),
-        );
-      } finally {
-        engine.dispose();
-        directory.deleteSync(recursive: true);
-      }
     });
 
     setUp(() async {
@@ -297,7 +276,8 @@ Future<void> main() async {
     }) async {
       final engine = _DelayedEngine();
       final provider = _Provider(engine);
-      TantivyDataProvider.instance = provider;
+      SearchRepository.debugEngine = provider.engine;
+      addTearDown(() => SearchRepository.debugEngine = null);
       final bloc = TextBookBloc(
         repository: _Repository(),
         protectionLoader: (_) async => BookProtection.none,

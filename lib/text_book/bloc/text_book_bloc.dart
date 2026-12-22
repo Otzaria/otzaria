@@ -27,7 +27,7 @@ import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
@@ -300,7 +300,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     SearchEngineRequest request, {
     SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
   }) {
-    _highlightRequest = RustSearchEngineOperations.indexHighlightRequest(
+    _highlightRequest = IndexHighlightRequests.indexHighlightRequest(
       request,
     );
     _highlightSemantics = querySemantics;
@@ -326,12 +326,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     previousRelease?.call();
     if (request == null) return;
     unawaited(
-      TantivyDataProvider.instance.engine.then(
-        (engine) {
+      SearchRepository.engineOperations().then<void>(
+        (operations) {
           if (!isClosed &&
               _isTabVisible &&
               identical(request, _highlightRequest)) {
-            final operations = RustSearchEngineOperations(engine);
             if (_highlightSemantics == SearchQuerySemantics.smart) {
               operations.primeSmartHighlightPattern(request);
             } else {

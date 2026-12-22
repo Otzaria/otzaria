@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -13,7 +13,6 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/recording_search_engine.dart';
@@ -349,53 +348,6 @@ Future<void> main() async {
     });
   }, skip: ready ? false : searchEngineSkipReason);
 
-  test(
-    'commit במנוע האמיתי משנה snapshot ופוסל offset מהתוצאות הקודמות',
-    () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'search-snapshot-',
-      );
-      final engine = await SearchEngine.newInstance(path: directory.path);
-      addTearDown(() async {
-        engine.dispose();
-        if (!Platform.isWindows) await directory.delete(recursive: true);
-      });
-      Future<void> add(int ordinal) => engine.addDocument(
-        ordinal: ordinal,
-        title: 'ספר',
-        reference: 'שורה $ordinal',
-        topics: '/scope',
-        text: 'שלום $ordinal',
-        segment: BigInt.from(ordinal),
-        isPdf: false,
-        filePath: 'id:1',
-      );
-      await add(10);
-      await add(20);
-      await engine.commit();
-      final operations = RustSearchEngineOperations(engine);
-      final repository = SearchRepository(
-        engineProvider: () async => operations,
-      );
-      final initial = await repository
-          .searchTextsStreamWithCounts(_request())
-          .toList();
-      final snapshot = (initial.first as SearchSnapshotUpdate).snapshot;
-      await add(0);
-      await engine.commit();
-      final current = await operations.searchSnapshot();
-      expect(current, isNot(snapshot));
-      await expectLater(
-        repository.searchTexts(_request(snapshot: snapshot)),
-        throwsA(isA<SearchSnapshotChanged>()),
-      );
-      expect(
-        await repository.searchTexts(_request(snapshot: current)),
-        hasLength(1),
-      );
-    },
-    skip: ready ? false : searchEngineSkipReason,
-  );
 }
 
 SearchEngineRequest _request({String? snapshot}) => SearchEngineRequest(

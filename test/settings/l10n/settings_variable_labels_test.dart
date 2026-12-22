@@ -3,13 +3,12 @@
 // "לכל מפתח בקוד יש תרגום": הן הוצגו בעברית גם כשההגדרות באנגלית.
 
 import 'dart:io';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope, WordMatchMode;
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/view/advanced_search_controls.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';

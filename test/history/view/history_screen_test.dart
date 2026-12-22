@@ -17,7 +17,6 @@ import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -26,9 +25,10 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../../support/search_engine_test_init.dart';
+import '../../support/recording_search_engine.dart';
+import 'package:otzaria/search/search_repository.dart';
 import '../../helpers/memory_settings_cache.dart';
 
 class MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
@@ -93,15 +93,11 @@ Future<void> main() async {
       if (!engineReady) return;
       FileSystemData.instance = _HistoryFileSystem();
       temp = await Directory.systemTemp.createTemp('history-search-');
-      final engine = await SearchEngine.newInstance(path: temp.path);
-      // A tab closes with an unawaited cancellation request. Prepare its native
-      // handle in the real async zone, before any widget FakeAsync can own it.
-      await RustSearchEngineOperations.prepareCancellation(engine);
       // Assign the test provider without first reading the production singleton,
-      // whose constructor starts loading real library/index sources.
-      provider = TantivyDataProvider.forTesting(Future.value(engine));
+      // whose constructor opens the real library index.
+      provider = TantivyDataProvider.forTesting();
       TantivyDataProvider.instance = provider;
-      await provider.engine;
+      SearchRepository.debugEngine = () async => RecordingSearchEngine();
     });
     setUp(() {
       DataRepository.instance.library = Future.value(
@@ -110,6 +106,7 @@ Future<void> main() async {
     });
     tearDownAll(() async {
       if (!engineReady) return;
+      SearchRepository.debugEngine = null;
       await provider.dispose();
       DataRepository.instance.invalidateLibraryCache();
       if (!Platform.isWindows) await temp.delete(recursive: true);

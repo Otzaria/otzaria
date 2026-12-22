@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'dart:math';
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -12,7 +13,6 @@ import 'package:otzaria/search/utils/search_catalogue_order_helper.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -351,7 +351,7 @@ Library _library({bool withAttached = false}) {
   return library;
 }
 
-class _Engine implements SearchEngine {
+class _Engine implements IndexWriteEngine {
   final List<String> removed = [];
 
   @override
@@ -387,7 +387,7 @@ class _Provider implements TantivyDataProvider {
   final ValueNotifier<bool> isIndexing = ValueNotifier<bool>(false);
 
   @override
-  Future<SearchEngine> get engine async => _engine;
+  Future<IndexWriteEngine> indexWriter() async => _engine;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

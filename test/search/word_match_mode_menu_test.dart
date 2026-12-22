@@ -1,4 +1,5 @@
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_spinbox/flutter_spinbox.dart';
@@ -8,7 +9,6 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 void main() {
   Widget harness(SearchBloc bloc, SearchingTab tab) {

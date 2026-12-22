@@ -15,7 +15,7 @@ jobs:
   regenerate:
     name: Regenerate goldens (Windows)
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 40
 
     steps:
       - name: Checkout code
@@ -33,6 +33,9 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Update golden files
         run: flutter test --update-goldens test/goldens/

@@ -130,7 +130,12 @@ dependencies:
   googleapis_auth: ^2.3.5
   characters: ^1.4.1
   collection: ^1.19.1
-  otzaria_search_engine: ^7.2.0
+  # seforim-engine branch: the full-text and semantic search engine (KleiKodesh).
+  seforim_search:
+    git:
+      url: https://github.com/Otzaria/SeforimSearchEngine
+      path: dart/seforim_search
+      ref: 58de2e513b29ced0d4b0a6e53f5558239c311903
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
@@ -542,3 +547,16 @@ dart_pre_commit:
   # כבויים: תלויות רבות מוצמדות בכוונה, וזה היה חוסם כל קומיט.
   outdated: false
   pull-up-dependencies: false
+
+# seforim-engine branch: the seforim_search native library is the engine's
+# prebuilt release library (Otzaria/SeforimSearchEngine release
+# v<package version>), SHA-256 pinned in the package; a version with no pinned
+# release (0.3.0 at the ref above) is built with cargo from a checkout of the
+# engine at that ref with its submodules, handed over as `source: file`
+# (semantic_engine_live.yml, seforim_live_test.yml). Local development against a sibling
+# engine checkout: an untracked pubspec_overrides.yaml with
+#   dependency_overrides: {seforim_search: {path: ../SeforimdbSerachEngine/dart/seforim_search}}
+hooks:
+  user_defines:
+    seforim_search:
+      source: prebuilt

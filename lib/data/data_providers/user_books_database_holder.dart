@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
-import 'package:otzaria/search/library_line_source.dart';
 
 /// סינגלטון שמחזיק את ה-DB וה-repository של ספרי המשתמש (תיקיות
 /// מותאמות אישית).
@@ -57,11 +56,6 @@ class UserBooksDatabaseHolder {
   /// נתיב המסד הפתוח, או null כשהוא סגור.
   String? get openDbPath => _repository == null ? null : _dbPath;
 
-  /// מקור השורות של המנוע, גלובלי לתהליך.
-  static Future<void> configureSearchLineSource(String? dbPath) async {
-    await LibraryLineSource.configureUserBooks(dbPath);
-  }
-
   /// נתיב ה-DB. שימושי בזרימות isolate שצריכות לפתוח את הקובץ ישירות.
   static Future<String> resolveDbPath() => AppPaths.resolveUserBooksDbPath();
 
@@ -81,7 +75,6 @@ class UserBooksDatabaseHolder {
     _database = db;
     _repository = repo;
     _dbPath = dbPath;
-    await configureSearchLineSource(dbPath);
     return repo;
   }
 
@@ -131,8 +124,6 @@ class UserBooksDatabaseHolder {
     _releasing = true;
     // אתחול שהתחיל לפני הסגירה לא יפרסם חיבור אחרי שהיא הסתיימה.
     await _initFuture?.then<void>((_) {}, onError: (Object _) {});
-    // המנוע מחזיק את הקובץ פתוח לקריאה; בלי זה החלפתו נכשלת ב-Windows.
-    await configureSearchLineSource(null);
     for (final listener in _closeListeners.toList()) {
       await listener();
     }

@@ -43,7 +43,7 @@ jobs:
     needs: report-contracts
     name: Actual WKWebView / ${{ inputs.platform || 'macos' }}
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       CI: 'true'
       BOT: 'true'
@@ -82,6 +82,11 @@ jobs:
           set -euo pipefail
           flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios-sim
+
       - name: Create only an owned iOS Simulator
         if: env.PROBE_PLATFORM == 'ios'
         shell: bash
@@ -119,7 +124,7 @@ jobs:
           flutter devices --machine > "$RUNNER_TEMP/apple-webview-ios/devices.json"
 
       - name: Run real native WebView scenario (no mocks, no threshold waivers)
-        timeout-minutes: 35
+        timeout-minutes: 55
         shell: bash
         run: |
           set -euo pipefail

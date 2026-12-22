@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -24,7 +25,6 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
@@ -385,7 +385,7 @@ class _RecordingProvider implements TantivyDataProvider {
   @override
   String? get activeIndexPath => indexPath;
   @override
-  Future<SearchEngine> get engine async => recordingEngine;
+  Future<IndexWriteEngine> indexWriter() async => recordingEngine;
   @override
   bool get isTempFallback => false;
   @override
@@ -399,7 +399,7 @@ class _RecordingProvider implements TantivyDataProvider {
       throw UnimplementedError('$invocation');
 }
 
-class _RecordingEngine implements SearchEngine {
+class _RecordingEngine implements IndexWriteEngine {
   final List<String> deleted = [];
   @override
   Future<void> deleteDocumentsByFilePaths({

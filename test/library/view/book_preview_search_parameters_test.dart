@@ -1,11 +1,10 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope;
 
 import '../../helpers/memory_settings_cache.dart';
 

@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +24,6 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -699,10 +699,10 @@ void main() {
         final warner = IndexFreshnessWarner.instance;
         final checkedBooks = <String>[];
         final notifications = <String>[];
-        final engine = _FingerprintEngine();
         warner
           ..resetForTesting()
-          ..providerResolver = (() => _WarnerProvider(engine))
+          ..providerResolver = (() => _WarnerProvider())
+          ..debugIndexHash = ((_) async => BigInt.one)
           ..debugBookVerifier = (book, _) async {
             checkedBooks.add(book.title);
             return false;
@@ -922,20 +922,9 @@ void main() {
   });
 }
 
-class _FingerprintEngine implements SearchEngine {
-  @override
-  Future<BigInt> getBookTextFingerprint({required String filePath}) =>
-      Future.value(BigInt.one);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _WarnerProvider implements TantivyDataProvider {
-  _WarnerProvider(SearchEngine engine) : engine = Future.value(engine);
-
   @override
-  Future<SearchEngine> engine;
+  int indexedFilePathsGeneration = 0;
 
   @override
   ValueNotifier<bool> isIndexing = ValueNotifier(false);

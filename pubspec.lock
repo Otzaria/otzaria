@@ -133,14 +133,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.11"
-  build_cli_annotations:
-    dependency: transitive
-    description:
-      name: build_cli_annotations
-      sha256: e563c2e01de8974566a1998410d3f6f03521788160a02503b0b1f1a46c7b3d95
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.1.1"
   build_config:
     dependency: transitive
     description:
@@ -734,14 +726,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.5.3"
-  flutter_rust_bridge:
-    dependency: transitive
-    description:
-      name: flutter_rust_bridge
-      sha256: ec69331e2335ab4d456c0a9fc700892c2c85b72b9c0cb39df3ecfe8833d5d5c8
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.13.0"
   flutter_spinbox:
     dependency: "direct main"
     description:
@@ -1226,14 +1210,6 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
-  otzaria_search_engine:
-    dependency: "direct main"
-    description:
-      name: otzaria_search_engine
-      sha256: "872926c44901838ae5dc6bbf65628c950dc45e7bf2022d0983a8455d46d984bd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.2.0"
   package_config:
     dependency: transitive
     description:
@@ -1635,6 +1611,15 @@ packages:
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
     version: "0.9.1"
+  seforim_search:
+    dependency: "direct main"
+    description:
+      path: "dart/seforim_search"
+      ref: "58de2e513b29ced0d4b0a6e53f5558239c311903"
+      resolved-ref: "58de2e513b29ced0d4b0a6e53f5558239c311903"
+      url: "https://github.com/Otzaria/SeforimSearchEngine"
+    source: git
+    version: "0.3.0"
   sentry:
     dependency: transitive
     description:
@@ -1913,6 +1898,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  unorm_dart:
+    dependency: transitive
+    description:
+      name: unorm_dart
+      sha256: b4f4d2aff27d65a5fc37f400d4c09e55d7535359315acbe3b895a9add4de3a23
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.3"
   url_launcher:
     dependency: "direct main"
     description:

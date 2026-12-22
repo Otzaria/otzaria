@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/search/models/external_search_summary.dart';
@@ -7,7 +8,6 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/tabs/models/tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class SearchingTab extends OpenedTab {
   late final SearchBloc searchBloc;

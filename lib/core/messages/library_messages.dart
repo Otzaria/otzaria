@@ -81,6 +81,8 @@ abstract class LibraryMessages {
   static String categoryOrBookNotFound(List<String> names) =>
       'הקטגוריה או הספר "${names.join('", "')}" לא נמצאו';
 
+  /// A user regex crossing spaces: library search rejects it (engine ABI 45).
+  static const String lineRegexOnlyInBook = 'חיפוש ביטוי רגולרי שחוצה רווחים זמין רק בתוך ספר';
   static const String searchError = 'אירעה שגיאה בעת החיפוש';
 
   static const String loadMoreResultsError = 'אירעה שגיאה בטעינת תוצאות נוספות';

@@ -38,7 +38,7 @@ jobs:
   android:
     name: Native Android / ${{ matrix.flavor }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +75,13 @@ jobs:
             'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+
       - name: Generate settings catalogs
         run: |
           dart run tool/generate_search_index.dart

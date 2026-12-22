@@ -37,7 +37,7 @@ jobs:
   contracts:
     name: Host negatives and push control contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: subosito/flutter-action@v2
@@ -50,6 +50,15 @@ jobs:
         run: |
           python3 -m unittest -v tool/perf_probe/test_installed_plugin_android.py
           node --test tool/perf_probe/test_installed_plugin_fixture.mjs
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Verify sources, dependencies, analysis and original scenario contracts
         env:
           INSTALLED_PROBE_STORE_SOURCE: ${{ runner.temp }}/installed-android-store
@@ -66,7 +75,7 @@ jobs:
   android:
     name: Actual installed plugins / Android emulator / debug
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Free hosted runner space for the emulator and native engine
@@ -91,6 +100,16 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: x86_64-linux-android
       - name: Run real app hosts, Home/resume, protected states and store restoration
         uses: reactivecircus/android-emulator-runner@v2
         with:

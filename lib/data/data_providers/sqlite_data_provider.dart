@@ -19,7 +19,7 @@ import 'package:otzaria/migration/models/model_adapters.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
-import 'package:otzaria/search/library_line_source.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart' show SeforimBackend;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' show SqliteException;
@@ -157,7 +157,6 @@ class SqliteDataProvider {
       _isInitialized = true;
       _canReopenAfterClose = true;
       DbReadWorker.allowReopen();
-      unawaited(LibraryLineSource.configure(_dbPath));
       if (_externalWriteGate == null) {
         _repositoryChanges.value = _repository;
       }
@@ -226,14 +225,14 @@ class SqliteDataProvider {
     // אחרי החלפת ספרייה החסימה נבדקת מחדש רק בפתיחה הבאה.
     _unsupportedDbSchemaVersion = null;
     if (_isInitialized) {
+      // seforim-engine branch: the seforim backend reads this connection
+      await SeforimBackend.instance.holdForExternalWrite();
       _repository.database.close();
       _isInitialized = false;
       _repositoryChanges.value = null;
     }
     // ה-worker פותח לפי הנתיב של החיבור הזה, ולכן לא יחזיק את הקובץ אחריו.
     await DbReadWorker.closeConnectionIfRunning(wait: waitForWorker);
-    // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
-    if (waitForWorker) await LibraryLineSource.closeNow();
   }
 
   /// מספר ה-write-sessions הפעילים. כשהוא > 0 חיבור ה-RO סגור ו-[initialize]
@@ -291,7 +290,7 @@ class SqliteDataProvider {
     _externalWriteGate ??= Completer<void>();
     _activeWriteSessions++;
     try {
-      await LibraryLineSource.holdForExternalWrite();
+      await SeforimBackend.instance.holdForExternalWrite();
       try {
         await _initializationFuture;
       } finally {
@@ -338,7 +337,7 @@ class SqliteDataProvider {
       // וקטלוג עד סוף ה-session.
       await FindRefDbIsolate.resumeAfterExternalWrite();
       await DbReadWorker.resumeAfterExternalWrite();
-      await LibraryLineSource.releaseExternalWriteHold();
+      SeforimBackend.instance.releaseExternalWriteHold(reopened: reopenDatabase && _isInitialized);
       _repositoryChanges.value = repository;
       // משחררים את הקוראים הממתינים. ה-finally מבטיח שחרור גם אם הפתיחה-מחדש
       // נכשלה (אחרת היו נתקעים לנצח).

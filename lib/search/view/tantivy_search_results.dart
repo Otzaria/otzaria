@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
 import 'package:otzaria/theme/app_fonts.dart';
@@ -47,8 +48,6 @@ import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/theme/app_motion.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show MergedSibling, SearchResult, TextStatus;
 
 /// אזור התוצאות של טאב החיפוש — רשימת גלילה אחת לשני המקורות: תוצאות
 /// המנוע המובנה, ואיתן (כשספק חיצוני של תוסף פעיל) בלוק התוצאות החיצוניות
@@ -1252,11 +1251,12 @@ class SearchResultOpenInNewTabRegion extends StatelessWidget {
 
 /// חיווי "תוצאות מאוחדות" בתחתית כרטיס: מונה שנפתח לשאר חברות הקבוצה,
 /// ולחיצה על שורה פותחת את המיקום כמו תוצאה ראשית.
-class MergedSiblingsSection extends StatefulWidget {
+class MergedSiblingsSection<S> extends StatefulWidget {
   const MergedSiblingsSection({
     super.key,
     required this.mergedCount,
     required this.siblings,
+    required this.label,
     required this.groupingMode,
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
@@ -1267,23 +1267,28 @@ class MergedSiblingsSection extends StatefulWidget {
   final int mergedCount;
 
   /// שאר חברות הקבוצה (עד התקרה במנוע — ייתכן ש-mergedCount גדול יותר).
-  final List<MergedSibling> siblings;
+  final List<S> siblings;
+
+  /// The row text of a sibling (title and reference).
+  final String Function(S sibling) label;
 
   final ResultGroupingMode groupingMode;
-  final ValueChanged<MergedSibling> onOpenSibling;
+  final ValueChanged<S> onOpenSibling;
 
   /// "פתח בכרטיסייה חדשה" (תפריט הקשר / לחיצת גלגל) על שורת sibling.
-  final ValueChanged<MergedSibling> onOpenSiblingInBackground;
+  final ValueChanged<S> onOpenSiblingInBackground;
 
   /// כשהתצוגה המקדימה פעילה: לחיצה אחת על שורה עוברת לכאן (טוגל תצוגה)
   /// ולחיצה כפולה פותחת בעיון; null = לחיצה אחת פותחת בעיון כרגיל.
-  final ValueChanged<MergedSibling>? onPreviewSibling;
+  final ValueChanged<S>? onPreviewSibling;
 
   @override
-  State<MergedSiblingsSection> createState() => _MergedSiblingsSectionState();
+  State<MergedSiblingsSection<S>> createState() =>
+      _MergedSiblingsSectionState<S>();
 }
 
-class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
+class _MergedSiblingsSectionState<S>
+    extends State<MergedSiblingsSection<S>> {
   bool _expanded = false;
 
   String get _badgeText => switch (widget.groupingMode) {
@@ -1364,7 +1369,7 @@ class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
                             vertical: 4.0,
                           ),
                           child: Text(
-                            '${sibling.title} — ${sibling.reference}',
+                            widget.label(sibling),
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.primary,
@@ -1569,6 +1574,7 @@ class EngineResultCard extends StatelessWidget {
                   MergedSiblingsSection(
                     mergedCount: result.mergedCount,
                     siblings: result.merged,
+                    label: (s) => '${s.title} — ${s.reference}',
                     groupingMode: groupingMode,
                     onOpenSibling: onOpenSibling,
                     onOpenSiblingInBackground: onOpenSiblingInBackground,

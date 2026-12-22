@@ -28,16 +28,9 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/library_settings_panel.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/tabs/library_settings_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/memory_settings_cache.dart';
-
-class _OpenEngine implements SearchEngine {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('$invocation');
-}
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -131,9 +124,7 @@ void main() {
   }) async {
     // מנוע פתוח בלי צורך באיפוס. נוצר בתוך הבדיקה, כדי שההמתנה לו תסתיים
     // ב-pump.
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(_OpenEngine()),
-    );
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     // הלשונית קוראת את הנתיבים מ־SettingsState, שנטען מההגדרות השמורות.
     settingsState = SettingsState.initial().copyWith(
       libraryPath: Settings.getValue<String>(SettingsRepository.keyLibraryPath),

@@ -428,7 +428,8 @@ class AppPaths {
         : p.join(systemWideRoot, 'index');
     // תיקייה ריקה מהמתקין אינה אינדקס; אינדקס קיים עשוי להיות עדכני מה-prebuilt.
     if (systemIndexPath != null &&
-        await File(p.join(systemIndexPath, 'meta.json')).exists()) {
+        (await File(p.join(systemIndexPath, 'meta.json')).exists() ||
+            await File(p.join(systemIndexPath, 'library', 'meta.json')).exists())) {
       return systemIndexPath;
     }
 

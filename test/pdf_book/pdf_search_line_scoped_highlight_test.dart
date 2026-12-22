@@ -1,11 +1,10 @@
-import 'dart:io';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -236,51 +235,6 @@ Future<void> main() async {
           (i, term(i)),
           (i, term((i + 1) % 50)),
         ],
-      ]);
-    });
-
-    test('מקורב באינדקס PDF אמיתי: שני כתיבים נשארים מודגשים', () async {
-      final directory = await Directory.systemTemp.createTemp('pdf_highlight_');
-      final engine = await SearchEngine.newInstance(path: directory.path);
-      addTearDown(() async {
-        engine.dispose();
-        await directory.delete(recursive: true);
-      });
-      const page = 'Hello world\nhello word\nhello לבד';
-      await engine.addPdfBook(
-        title: 'בדיקת כתיבים',
-        topics: '/test',
-        filePath: 'case.pdf',
-        pages: [
-          const PdfPageInput(reference: 'עמוד א', text: page, pageIndex: 0),
-        ],
-      );
-      await engine.commit();
-      final hits = await engine.searchFuzzy(
-        query: 'hello world',
-        facets: [],
-        limit: 20,
-        offset: 0,
-        maxDistance: 1,
-        order: ResultsOrder.catalogue,
-        matchNikud: false,
-        matchTaamim: false,
-      );
-      expect(hits, hasLength(2));
-      final pattern = PdfBookSearchView.buildAdvancedHighlightPattern(
-        hits.map((hit) => hit.text),
-        query: 'hello world',
-        settings: const InBookSearchSettings(
-          searchMode: SearchMode.fuzzy,
-          distance: 1,
-        ).forQuery('hello world'),
-      )!;
-
-      expect(_highlighted(pattern, page), [
-        (0, 'Hello'),
-        (0, 'world'),
-        (1, 'hello'),
-        (1, 'word'),
       ]);
     });
 

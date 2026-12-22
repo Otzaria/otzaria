@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:seforim_search/seforim_search.dart' as engine;
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 class SearchModeScopedParameters {
   final Map<String, String> customSpacing;
@@ -152,11 +152,11 @@ class SearchQueryBuilder {
   /// - `''` בין אותיות מאוחד ל-`"` (מוסכמת `רמב''ם` בקבצים ישנים);
   ///   ״/׳ עבריים מנורמלים ל-"/' לפני הפיצול.
   static List<String> splitQueryWords(String query) =>
-      engine.splitQueryWords(query: query);
+      engine.splitQueryWords(query);
 
   /// האם יש בשאילתה יותר ממילת-מנוע אחת — "בכל סדר" חסר משמעות למילה אחת.
   static bool hasMultipleWords(String query) =>
-      engine.queryWordSpans(query: query).length > 1;
+      engine.queryWordSpans(query).length > 1;
 
   /// האם מוגדר מרווח ידני כלשהו בין מילים (ערכים ריקים אינם נחשבים).
   static bool hasCustomSpacing(Map<String, String> spacing) =>
@@ -164,7 +164,7 @@ class SearchQueryBuilder {
 
   /// הטוקנייזר ממפה את השאילתה כולה, כולל קרי/כתיב ונרמול משנה-אורך.
   static List<QueryWordSpan> queryWordSpans(String text) {
-    final words = engine.queryWordSpans(query: text);
+    final words = engine.queryWordSpans(text);
     return [
       for (var i = 0; i < words.length; i++)
         QueryWordSpan(words[i].word, i, words[i].start, words[i].end),
@@ -361,7 +361,7 @@ class SearchQueryBuilder {
   /// גרשיים וגרש עבריים (״ ׳) מומרים לגרשיים וגרש לועזיים (" ');
   /// המקף העברי (־) והמקף הלועזי (-) מומרים לרווח; רווחים מרובים מצומצמים.
   static String sanitizeQuery(String query) =>
-      engine.sanitizeQuery(query: query);
+      engine.sanitizeQuery(query);
 
   /// השאילתה כפי שהיא נשלחת למנוע: `/…/` תקין נשאר כפי שהוקלד (המנוע מסווג
   /// אותו בעצמו), וכל השאר — כולל רג'קס שהמנוע דחה — מנוקה כטקסט רגיל.

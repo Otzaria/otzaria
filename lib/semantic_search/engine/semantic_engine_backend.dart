@@ -1,11 +1,10 @@
-import 'package:otzaria/semantic_search/engine/onnx_semantic_engine_adapter.dart';
+import 'package:otzaria/semantic_search/engine/seforim_semantic_backend.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
-import 'package:otzaria/search/search_engine_gateway.dart'
-    show SemanticSearchRequest;
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show SemanticHighlightTarget, SemanticPassageHighlight;
 
 /// החוזה של שכבת החיפוש הסמנטי מול המנוע.
@@ -137,8 +136,9 @@ class UnavailableSemanticEngineBackend implements SemanticEngineBackend {
   }) => Future.error(_unavailable);
 }
 
-/// בוחר את מתאם ONNX רק בפלטפורמות הנתמכות.
+/// The semantic backend: the seforim engine where semantic search is
+/// supported, else the unavailable backend (no other engine, no fallback).
 SemanticEngineBackend createSemanticEngineBackend() =>
     isSemanticSearchPlatformSupported()
-    ? OnnxSemanticEngineAdapter()
+    ? SeforimSemanticBackend()
     : const UnavailableSemanticEngineBackend();

@@ -2,6 +2,9 @@ name: "Build, Release and Announce"
 
 permissions:
   contents: write
+  # deploy-microsoft-store.yml (a called workflow) asks for actions: read; a called workflow
+  # may not get more than its caller, or the run fails at startup.
+  actions: read
 
 on:
   workflow_dispatch:
@@ -13,27 +16,27 @@ on:
       build_windows_arm64:
         description: בניית גרסת Windows ARM64
         type: boolean
-        default: true
+        default: false
       build_linux:
         description: בניית גרסת Linux
         type: boolean
-        default: true
+        default: false
       build_android:
         description: בניית גרסת Android
         type: boolean
-        default: true
+        default: false
       build_macos:
         description: בניית גרסת macOS
         type: boolean
-        default: true
+        default: false
       create_release:
         description: יצירת release ב-GitHub
         type: boolean
-        default: true
+        default: false
       announce_release:
         description: פרסום הודעה בפורום והתראה בימות המשיח
         type: boolean
-        default: true
+        default: false
       new_version:
         description: "העלאת גרסה (X.Y.Z) לפני הבנייה: מריץ את סקריפט הגרסה, מקמט לענף הזה ובונה מהקומיט החדש. ריק = בלי שינוי גרסה"
         type: string
@@ -42,6 +45,10 @@ on:
         description: "מספר תיקון חירום לגרסה שהוזנה (0–99)"
         type: string
         default: "0"
+      match_upstream_version:
+        description: "Fork without new_version: take Otzaria's latest release version (pushes a version commit when it differs). Off = build this commit as is, push nothing"
+        type: boolean
+        default: true
 
   # טריגר לפרסום בלבד. published נשלח גם על prerelease —
   # הוספת prereleased לרשימה גורמת להרצה כפולה (שני פוסטים בפורום)
@@ -73,6 +80,34 @@ jobs:
           echo "SeforimLibrary release for this run: $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+      # A fork's build without a typed version takes Otzaria's latest release
+      # version, so its builds always match the official one.
+      - name: Match Otzaria's release version
+        id: upstream_version
+        if: github.event_name == 'workflow_dispatch' && github.repository != 'Otzaria/otzaria' && inputs.new_version == '' && inputs.match_upstream_version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/Otzaria/otzaria/releases/latest --jq .tag_name)
+          base=${tag%%+*}
+          if ! printf '%s' "$base" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::cannot read a version from Otzaria's release tag '$tag'"
+            exit 1
+          fi
+          version=$(printf '%s' "$base" | cut -d. -f1-3)
+          hotfix=$(printf '%s' "$base" | cut -s -d. -f4)
+          hotfix=${hotfix:-0}
+          current=$(gh api "repos/$REPO/contents/tool/version/version.json?ref=$REF_SHA" --jq .content | base64 -d | jq -r '"\(.version) \(.hotfix // 0)"')
+          echo "Otzaria's latest release: $tag -> $version hotfix $hotfix; this branch: $current"
+          if [ "$current" = "$version $hotfix" ]; then
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "hotfix=$hotfix" >> "$GITHUB_OUTPUT"
+
       - name: Validate requested version
         if: github.event_name == 'workflow_dispatch' && (inputs.new_version != '' || inputs.hotfix != '0')
         env:
@@ -93,17 +128,17 @@ jobs:
           fi
 
       - name: Clone branch
-        if: github.event_name == 'workflow_dispatch' && inputs.new_version != ''
+        if: github.event_name == 'workflow_dispatch' && (inputs.new_version != '' || steps.upstream_version.outputs.version != '')
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
 
       - name: Run version script and push
         id: push
-        if: github.event_name == 'workflow_dispatch' && inputs.new_version != ''
+        if: github.event_name == 'workflow_dispatch' && (inputs.new_version != '' || steps.upstream_version.outputs.version != '')
         env:
-          NEW_VERSION: ${{ inputs.new_version }}
-          HOTFIX: ${{ inputs.hotfix }}
+          NEW_VERSION: ${{ inputs.new_version || steps.upstream_version.outputs.version }}
+          HOTFIX: ${{ inputs.new_version != '' && inputs.hotfix || steps.upstream_version.outputs.hotfix }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -e
@@ -249,8 +284,9 @@ jobs:
       - name: Pack library and search index assets
         shell: bash
         env:
-          SEFORIM_LIBRARY_DISPATCH_TOKEN: ${{ secrets.SEFORIM_LIBRARY_DISPATCH_TOKEN }}
-          PREBUILT_LIBRARY_INDEX_BASE_URL: https://github.com/Otzaria/SeforimLibrary/releases/download/${{ needs.bump_version.outputs.library_tag }}
+          LIBRARY_TAG: ${{ needs.bump_version.outputs.library_tag }}
+          # Our engine's index, built by this repository's build-library-index.yml.
+          PREBUILT_LIBRARY_INDEX_BASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download/library-index-${{ needs.bump_version.outputs.library_tag }}
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
@@ -273,24 +309,10 @@ jobs:
               "$LIBRARY_ROOT/index" \
               full_installer/library_db/seforim.db.zst \
               pubspec.lock || fetch_status=$?
-          if [ "$fetch_status" = 3 ]; then
-            rebuild_tag=$(cat "$rebuild_tag_file")
-            rebuild_hint="build-library-index.yml in Otzaria/SeforimLibrary (release_tag=$rebuild_tag, otzaria_run_id=$GITHUB_RUN_ID)"
-            if [ -z "$SEFORIM_LIBRARY_DISPATCH_TOKEN" ]; then
-              echo "::warning::SEFORIM_LIBRARY_DISPATCH_TOKEN is not set — dispatch $rebuild_hint manually, then rerun the failed jobs"
-            elif jq -nc --arg tag "$rebuild_tag" --arg run "$GITHUB_RUN_ID" --arg ref "$GITHUB_REF_NAME" \
-                '{ref: "otzaria", inputs: {release_tag: $tag, otzaria_run_id: $run, otzaria_ref: $ref}}' \
-              | curl -fsS -X POST \
-                  -H "Authorization: Bearer $SEFORIM_LIBRARY_DISPATCH_TOKEN" \
-                  -H "Accept: application/vnd.github+json" \
-                  --data-binary @- \
-                  https://api.github.com/repos/Otzaria/SeforimLibrary/actions/workflows/build-library-index.yml/dispatches; then
-              echo "::notice::Dispatched $rebuild_hint — rerun the failed jobs of this run once it finishes: https://github.com/Otzaria/SeforimLibrary/actions/workflows/build-library-index.yml"
-            else
-              echo "::warning::Could not dispatch $rebuild_hint — dispatch it manually, then rerun the failed jobs"
-            fi
+          if [ "$fetch_status" != 0 ]; then
+            echo "::error::no prebuilt index of this build's search engine for library release $LIBRARY_TAG - run build-library-index.yml in $GITHUB_REPOSITORY (library_tag=$LIBRARY_TAG, ref=$GITHUB_REF_NAME), then rerun the failed jobs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/build-library-index.yml"
+            exit "$fetch_status"
           fi
-          [ "$fetch_status" = 0 ] || exit "$fetch_status"
           touch "$LIBRARY_ROOT/index/.otzaria_prebuilt_index"
 
           VERSION=$(awk '/^version:/ {split($2, v, "+"); print v[1]; exit}' pubspec.yaml)
@@ -455,6 +477,15 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
@@ -918,6 +949,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-host: aarch64-pc-windows-msvc
 
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
@@ -1477,6 +1519,15 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Prepare Flutter dependencies for Linux release
         shell: bash
         run: |
@@ -1487,8 +1538,8 @@ jobs:
           dart run tool/generate_settings_l10n.dart
 
       # The container's glibc decides compatibility, so native code is compiled
-      # here instead of downloaded: the user define reaches the engine's build
-      # hook, cargokit_options.yaml the cargokit plugins (super_native_extensions).
+      # here instead of downloaded: the search engine by its build hook (above),
+      # cargokit_options.yaml the cargokit plugins (super_native_extensions).
       - name: Build the search engine inside the compatibility container
         shell: bash
         run: |
@@ -1497,13 +1548,6 @@ jobs:
             'use_precompiled_binaries: false' \
             'verbose_logging: true' \
             > cargokit_options.yaml
-          printf '%s\n' \
-            '' \
-            'hooks:' \
-            '  user_defines:' \
-            '    otzaria_search_engine:' \
-            '      build_from_source: true' \
-            >> pubspec.yaml
 
       # התוסף קורא ל-webkit_web_view_get_theme_color (קיים רק מ-WebKit 2.50) בלי guard גרסה;
       # ה-SDK הוא 2.48 — עוטפים ב-WEBKIT_CHECK_VERSION עד שיתוקן בחבילה.
@@ -1573,13 +1617,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          search_lib="${FLUTTER_BUILD_DIR}/bundle/lib/libsearch_engine.so"
+          search_lib="${FLUTTER_BUILD_DIR}/bundle/lib/libseforim_search_native.so"
           test -f "$search_lib"
           incompatible=$(strings "$search_lib" \
             | grep -Eo 'GLIBC_2\.(3[7-9]|[4-9][0-9])' \
             | sort -Vu || true)
           if [ -n "$incompatible" ]; then
-            echo "::error::libsearch_engine.so requires a glibc newer than Bookworm"
+            echo "::error::libseforim_search_native.so requires a glibc newer than Bookworm"
             printf '%s\n' "$incompatible"
             exit 1
           fi
@@ -1845,7 +1889,7 @@ jobs:
           path: linux-build/*
 
       # build-library-index.yml שבמאגר SeforimLibrary בונה את אינדקס הספרייה
-      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search_engine נבנה. הנעילה
+      # מחבילת ה-raw הזו, וחותם באיזו גרסת seforim_search נבנה. הנעילה
       # נוסעת לשם כארטיפקט לצד החבילה — הבנייה כאן מסרבת לאינדקס שנבנה בגרסה אחרת.
       - name: Upload index build inputs
         if: matrix.target == 'raw' && matrix.arch == 'x86_64'
@@ -2223,6 +2267,18 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+          android: 'true'
+
       - name: Build Android APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/keystore/otzaria-keystore.jks
@@ -2434,6 +2490,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Prepare Flutter dependencies for macOS release
         run: |
@@ -2971,9 +3038,20 @@ jobs:
           flutter-version: 3.47.7
           cache: true
 
+      - name: Flutter dependencies (for the search engine step)
+        continue-on-error: true
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        continue-on-error: true
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Publish differential update packages
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 50
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
@@ -3037,9 +3115,20 @@ jobs:
           flutter-version: 3.47.7
           cache: true
 
+      - name: Flutter dependencies (for the search engine step)
+        continue-on-error: true
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        continue-on-error: true
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Publish differential update packages (Linux)
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 50
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
@@ -3101,9 +3190,20 @@ jobs:
           flutter-version: 3.47.7
           cache: true
 
+      - name: Flutter dependencies (for the search engine step)
+        continue-on-error: true
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        continue-on-error: true
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Publish differential update packages (macOS)
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 50
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
@@ -3188,6 +3288,15 @@ jobs:
 
       # כל job שבנה נכסי שחרור חייב רשומה. חסר או גודל שגוי מפילים כאן, לפני
       # הפרסום; "Re-run failed jobs" מעלה מחדש עם clobber.
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Verify the draft release
         env:
           GH_TOKEN: ${{ github.token }}

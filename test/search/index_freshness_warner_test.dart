@@ -1,3 +1,5 @@
+import 'package:otzaria/search/models/search_engine_types.dart' show BookStamps;
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -17,9 +19,7 @@ import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
-import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// האזהרה הלא-חוסמת על דריפט תוכן (issue #828): התוצאה נפתחת תמיד,
@@ -27,7 +27,6 @@ import '../test_helpers/memory_cache_provider.dart';
 /// בכל התחלפות דור (אינדקס/ספרייה) או שינוי בקובץ המקור.
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final engineReady = await tryInitSearchEngine();
 
   final warner = IndexFreshnessWarner.instance;
   late _FakeTantivyDataProvider provider;
@@ -40,6 +39,8 @@ Future<void> main() async {
     warner.resetForTesting();
     provider = _FakeTantivyDataProvider(_FakeSearchEngine());
     warner.providerResolver = () => provider;
+    warner.debugIndexHash = (key) =>
+        provider.fakeEngine.getBookTextFingerprint(filePath: key);
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
@@ -703,79 +704,6 @@ Future<void> main() async {
     });
   });
 
-  group('אינטגרציה מול המנוע האמיתי', () {
-    late Directory indexDir;
-    late SearchEngine engine;
-    const bookText = '<h1>ספר</h1>\nשורה ראשונה של תוכן\nשורה שנייה';
-
-    setUp(() async {
-      if (!engineReady) return;
-      indexDir = Directory.systemTemp.createTempSync('freshness_warner');
-      engine = await SearchEngine.newInstance(path: indexDir.path);
-    });
-
-    tearDown(() {
-      if (!engineReady) return;
-      try {
-        indexDir.deleteSync(recursive: true);
-      } on FileSystemException {
-        // ב-Windows המנוע עדיין מחזיק קבצים פתוחים; אין להפיל את הריצה.
-      }
-    });
-
-    Future<void> indexBook(String text) async {
-      await engine.addTextBook(
-        title: 'ספר',
-        topics: '/root/ספר',
-        filePath: 'id:1',
-        text: text,
-        textStorage: TextStorage.inIndex,
-      );
-      await engine.commit();
-    }
-
-    test('אינדוקס → getBookTextFingerprint → שינוי תוכן מזוהה', () async {
-      await indexBook(bookText);
-
-      // ה-API הממוקד — זה שהאזהרה קוראת בפועל — ובאותו נשימה גם parity
-      // מול הגרסה האסינכרונית שהאימות משתמש בה.
-      final indexed = await engine.getBookTextFingerprint(filePath: 'id:1');
-      expect(
-        indexed,
-        await computeContentFingerprintBytes(text: utf8Bytes(bookText)),
-        reason: 'החתימה באינדקס זהה לחישוב האסינכרוני על תוכן הספר',
-      );
-      expect(
-        indexed,
-        computeContentFingerprint(text: bookText),
-        reason: 'parity בין המסלול הסינכרוני לאסינכרוני',
-      );
-
-      const editedText = '$bookText\nשורה שנוספה בעריכה';
-      expect(
-        indexed,
-        isNot(
-          await computeContentFingerprintBytes(text: utf8Bytes(editedText)),
-        ),
-        reason: 'תוכן שהשתנה אינו תואם את החתימה הישנה',
-      );
-
-      await engine.deleteDocumentsByFilePath(filePath: 'id:1');
-      await indexBook(editedText);
-      expect(
-        await engine.getBookTextFingerprint(filePath: 'id:1'),
-        await computeContentFingerprintBytes(text: utf8Bytes(editedText)),
-      );
-    }, skip: !engineReady);
-
-    test('ספר שאינו באינדקס מוכרע "לא ניתן לאימות" (0)', () async {
-      await indexBook(bookText);
-      expect(
-        await engine.getBookTextFingerprint(filePath: 'id:404'),
-        BigInt.zero,
-      );
-    }, skip: !engineReady);
-  });
 }
 
 Uint8List utf8Bytes(String text) =>
@@ -793,12 +721,11 @@ class _RecordingIndexingBloc extends IndexingBloc {
   }
 }
 
-class _FakeSearchEngine implements SearchEngine {
+class _FakeSearchEngine {
   final List<String> requestedPaths = [];
   final Map<String, BigInt> textFingerprints = {};
   int failuresBeforeSuccess = 0;
 
-  @override
   Future<BigInt> getBookTextFingerprint({required String filePath}) {
     requestedPaths.add(filePath);
     if (failuresBeforeSuccess > 0) {
@@ -807,20 +734,15 @@ class _FakeSearchEngine implements SearchEngine {
     }
     return Future.value(textFingerprints[filePath] ?? BigInt.zero);
   }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeTantivyDataProvider implements TantivyDataProvider {
-  _FakeTantivyDataProvider(this.fakeEngine) {
-    engine = Future.value(fakeEngine);
-  }
+  _FakeTantivyDataProvider(this.fakeEngine);
 
   _FakeSearchEngine fakeEngine;
 
   @override
-  late Future<SearchEngine> engine;
+  int indexedFilePathsGeneration = 0;
 
   @override
   ValueNotifier<bool> isIndexing = ValueNotifier(false);
@@ -837,12 +759,26 @@ class _FakeTantivyDataProvider implements TantivyDataProvider {
   @override
   bool get requiresManualReindex => false;
 
+  @override
+  Future<IndexWriteEngine> indexWriter() async => _IdleWriter();
+
   /// מדמה reopen: המנוע (וזהות ה-Future) מוחלפים, כמו ב-_doReopen האמיתי.
   void replaceEngine(_FakeSearchEngine next) {
     fakeEngine = next;
-    engine = Future.value(next);
+    indexedFilePathsGeneration++;
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IdleWriter implements IndexWriteEngine {
+  @override
+  Future<List<String>> getIndexedFilePaths() async => const [];
+
+  @override
+  Future<List<BookStamps>> getBookStamps() async => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }

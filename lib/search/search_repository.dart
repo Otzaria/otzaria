@@ -1,7 +1,8 @@
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 
 export 'package:otzaria/search/search_engine_gateway.dart'
     show SearchEngineRequest;
@@ -41,67 +42,17 @@ class SearchRepository {
     final provider = _engineProvider;
     if (provider != null) return provider();
 
-    final engine = await TantivyDataProvider.instance.engine;
-    await AttachedLibraryRegistry.instance.engineSourcesSettled;
-    return RustSearchEngineOperations(engine);
+    return engineOperations();
   }
 
-  Future<SemanticSearchEngineOperations> _semanticEngine() async {
-    final engine = await _engine();
-    if (engine case final SemanticSearchEngineOperations semanticEngine) {
-      return semanticEngine;
-    }
-    throw StateError('מנוע החיפוש שסופק אינו תומך בפעולות סמנטיות');
-  }
+  /// The app's search engine operations (the seforim engine).
+  static Future<SearchEngineOperations> engineOperations() =>
+      (debugEngine ?? SeforimBackend.instance.operations)();
 
-  /// מבצע חיפוש לקסיקלי, היברידי או סמנטי דרך חוזה המנוע המאוחד.
-  Future<SemanticSearchResponse> searchSemantic(
-    SemanticSearchRequest request,
-  ) async {
-    return _gateway.searchSemantic(await _semanticEngine(), request);
-  }
-
-  /// פותח session סמנטי. המודל נטען עצלנית בתחילת האינדוקס.
-  Future<SemanticStatus> configureSemantic(SemanticConfigInput config) async {
-    return _gateway.configureSemantic(await _semanticEngine(), config);
-  }
-
-  /// סוגר את ה-session הסמנטי ומאפשר להגדיר מודל או שורש אחרים.
-  Future<void> disableSemantic() async {
-    return _gateway.disableSemantic(await _semanticEngine());
-  }
-
-  /// מחזיר את זמינות ה-backend, מצב המודל ונתוני האינדקס הסמנטי.
-  Future<SemanticStatus> semanticStatus() async {
-    return _gateway.semanticStatus(await _semanticEngine());
-  }
-
-  /// מחשב אילו ספרים נוספו, השתנו או הוסרו מאז האינדוקס האחרון.
-  Future<SemanticIndexDiff> semanticIndexDiff() async {
-    return _gateway.semanticIndexDiff(await _semanticEngine());
-  }
-
-  /// מוסיף או מעדכן ספרים באינדקס הסמנטי.
-  Future<SemanticIndexingSummary> semanticIndexBooks(
-    List<SemanticBookInput> books,
-  ) async {
-    return _gateway.semanticIndexBooks(await _semanticEngine(), books);
-  }
-
-  /// מסיר ספרים מהאינדקס הסמנטי לפי מפתחות המקור שלהם.
-  Future<SemanticRemoveResult> removeSemanticBooks(
-    List<String> sourceBookKeys,
-  ) async {
-    return _gateway.removeSemanticBooks(
-      await _semanticEngine(),
-      sourceBookKeys,
-    );
-  }
-
-  /// מוחק את כל הווקטורים וה-manifest של האינדקס הסמנטי.
-  Future<SemanticResetResult> resetSemanticIndex() async {
-    return _gateway.resetSemanticIndex(await _semanticEngine());
-  }
+  /// Replaces the seforim engine for every repository without its own
+  /// provider (widget tests that search through the app's own blocs).
+  @visibleForTesting
+  static Future<SearchEngineOperations> Function()? debugEngine;
 
   /// ביטוי ליטרלי בסדר הקטלוג, ללא הרחבות של מילות השאילתה.
   Future<List<SearchResult>> searchLiteralPhrase(

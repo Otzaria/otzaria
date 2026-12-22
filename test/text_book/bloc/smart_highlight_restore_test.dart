@@ -1,11 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
-import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -17,8 +14,9 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/search_repository.dart';
 
+import '../../support/seforim_prime_engine.dart';
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -45,40 +43,11 @@ Future<void> main() async {
     'LoadContent בטאב משוחזר מכין הדגשה חכמה מבוססת אינדקס בלי חיפוש חדש',
     () async {
       await Settings.init(cacheProvider: MemoryCacheProvider());
-      final temporary = await Directory.systemTemp.createTemp('smart-restore-');
-      AppPaths.debugOverrideDataRootPath(temporary.path);
-      addTearDown(() async {
-        AppPaths.debugOverrideDataRootPath(null);
-        if (Platform.isWindows) return;
-        // תהליכוני המיזוג של המנוע עשויים עוד לכתוב לתיקייה.
-        try {
-          await temporary.delete(recursive: true);
-        } on FileSystemException {
-          // ignore
-        }
-      });
-      await Directory('${temporary.path}/index').create();
-      final engine = await SearchEngine.newInstance(
-        path: '${temporary.path}/index',
-      );
-      await engine.addDocument(
-        ordinal: 0,
-        title: 'ספר משוחזר',
-        reference: 'שורה 0',
-        topics: '/restored',
-        text: _line,
-        segment: BigInt.zero,
-        isPdf: false,
-        filePath: 'restored',
-      );
-      await engine.commit();
-      final previousProvider = TantivyDataProvider.instance;
-      final provider = TantivyDataProvider.forTesting(Future.value(engine));
-      TantivyDataProvider.instance = provider;
-      addTearDown(() async {
-        TantivyDataProvider.instance = previousProvider;
-        await provider.dispose();
-      });
+      final index = await PrimeIndex.create(const [_line]);
+      addTearDown(index.dispose);
+      final engine = PrimingSearchEngine(index);
+      SearchRepository.debugEngine = () async => engine;
+      addTearDown(() => SearchRepository.debugEngine = null);
 
       final original = TextBookTab(
         book: TextBook(title: 'ספר משוחזר'),
@@ -131,12 +100,25 @@ Future<void> main() async {
       );
       final state = await loaded.timeout(const Duration(seconds: 30));
       expect(state, isA<TextBookLoaded>());
-      await prepared.future.timeout(const Duration(seconds: 30));
       final content = state as TextBookLoaded;
       expect(content.searchText, _query);
+      expect(content.searchMode, SearchMode.fuzzy);
+      expect(content.searchDistance, 1);
       expect(content.matchPolicy, SearchMatchPolicy.smart);
       expect(content.content, [_line]);
-      expect(_paintedWords(initial), [_name, 'טוב', 'מסלולם']);
+      // The restored reader asks the engine for the query's index highlight
+      // pattern without running a new search.
+      await prepared.future.timeout(const Duration(seconds: 30));
+      expect(engine.primed, hasLength(1));
+      final (request, semantics) = engine.primed.single;
+      expect(semantics, SearchQuerySemantics.smart);
+      expect(request.query, _query);
+      expect(request.searchMode, SearchMode.fuzzy);
+      expect(request.distance, 1);
+      expect(engine.lastRequest, isNull, reason: 'No search may run.');
+      // The engine's matched terms make the index pattern: the fuzzy word
+      // outside the quote now paints its indexed variant too.
+      expect(_paintedWords(initial), _line.split(' '));
       expect(
         utils.highLight(
           content.content.single,

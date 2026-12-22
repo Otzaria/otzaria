@@ -81,6 +81,10 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Test native SHA-256 (macOS)
         run: flutter test test/utils/file/native_sha256_test.dart
 
@@ -115,6 +119,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # חילול אינדקס חיפוש בהגדרות. ה-.g.dart נדחף לרפו, אבל הסקריפט הזה
       # יוודא שהוא עדכני בכל הרצה (אם searchEntries השתנו במהלך ה-PR).
@@ -210,6 +217,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # flutter test runs the build hooks of the engine and the shaper. A crate
       # hash with no published binary (a Git-pinned engine) compiles from
@@ -434,7 +444,7 @@ jobs:
     # מדידה מקומית: בנייה קרה 6 דקות. ראנר CI איטי יותר ומוסיף checkout,
     # setup ו-pub get, ועוד בדיקת ריבוי התצוגות. 40 נותן מרווח בלי לתת ל-job תקוע לשרוף שעה שלמה.
     # לכווץ אחרי הריצה הראשונה לפי הזמן שנמדד בפועל.
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
@@ -457,6 +467,9 @@ jobs:
           # עץ חלקי, ואז הבנייה נופלת על קובץ חסר במקום על ה-clone.
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # The Git-pinned engine may not have precompiled release assets yet.
       - name: Install Rust for native source fallback
@@ -506,11 +519,6 @@ jobs:
           }
           Write-Output "::error::Native asset build hooks failed in 3 attempts"
           exit 1
-
-      # המנוע בבניית האפליקציה בלי SQLite משלו; כשל ברישום אינו נראה בשום טסט
-      # יחידה. רץ על הבנייה הנייטיבית שלמעלה, ולכן מוסיף רק קומפילציה וריצה.
-      - name: Engine SQLite integration test (Windows)
-        run: flutter test integration_test/external_line_text_test.dart -d windows --timeout 5m
 
       - name: Native report clipboard and keyboard (Windows)
         shell: pwsh
@@ -566,7 +574,7 @@ jobs:
     runs-on: windows-2025
     env:
       OTZARIA_REQUIRE_SEARCH_ENGINE: '1'
-    timeout-minutes: 30
+    timeout-minutes: 50
 
     steps:
       - name: Checkout code
@@ -584,6 +592,9 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # ההיקף מכוון וצר: הסוללה המלאה רצה על Linux ב-5 shards. כאן רצות
       # רק הקבוצות שאומתו כירוקות ב-Windows (1,073 בדיקות, ועוד 146 של
@@ -602,7 +613,7 @@ jobs:
   goldens_windows:
     name: Goldens (Windows)
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 40
 
     steps:
       - name: Checkout code
@@ -620,6 +631,9 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Run golden tests
         run: flutter test test/goldens/
@@ -641,7 +655,7 @@ jobs:
     # שה-PC modules נמצאים, ולכן אינו מייצג build נתמך של המוצר.
     container:
       image: debian:bookworm-slim
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         shell: bash
@@ -727,6 +741,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Test fractional scaling policy
         run: linux/runner/test/run_fractional_scaling_test.sh
 
@@ -735,9 +752,3 @@ jobs:
 
       - name: Build Linux (debug)
         run: flutter build linux --debug
-
-      # ראו את הצעד המקביל ב-build_windows. ה-runner של GTK צריך תצוגה.
-      - name: Engine SQLite integration test (Linux)
-        run: >-
-          xvfb-run -a flutter test integration_test/external_line_text_test.dart
-          -d linux --timeout 5m

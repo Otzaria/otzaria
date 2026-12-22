@@ -38,7 +38,7 @@ jobs:
   reporting-qa:
     name: Reporting forms, storage and visual QA (Linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       CI: 'true'
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -78,6 +78,9 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile 2>&1 | tee build/reporting_qa/dependencies.log
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Generate and verify the translation catalog
         shell: bash

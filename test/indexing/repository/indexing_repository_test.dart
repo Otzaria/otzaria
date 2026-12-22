@@ -1,4 +1,7 @@
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/utils/book_fingerprints.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
@@ -24,7 +27,6 @@ import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import '../../test_helpers/memory_cache_provider.dart';
-import '../../support/fake_line_source_engine.dart';
 
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
@@ -47,12 +49,10 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/utils/file/document_conversion_exceptions.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:path/path.dart' as p;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 void main() {
@@ -60,10 +60,12 @@ void main() {
   setUp(() {
     IndexingCrashCanary.writeLog = (_) {};
     IndexingRepository.contentFingerprint = _fakeContentFingerprint;
+    IndexingRepository.hostReadsDatabases = false;
   });
   tearDown(() {
     IndexingCrashCanary.writeLog = ErrorLogFile.appendText;
     IndexingRepository.contentFingerprint = computeContentFingerprintBytes;
+    IndexingRepository.hostReadsDatabases = true;
   });
   group('הסתרות ואינדקס מלא', () {
     test('סטטוס כולל מהדורה גלויה מחוץ לעץ ומחריג קטגוריה מוסתרת', () async {
@@ -4375,83 +4377,6 @@ void main() {
       expect(decide(r'C:\books\a.txt', 5), TextStorage.inIndex);
     });
 
-    group('במסלול האינדוקס', () {
-      tearDown(LibraryLineSource.debugReset);
-
-      Future<_CancellationRecordingEngine> index({
-        required bool hostApiReady,
-        bool userBooksConfigured = false,
-      }) async {
-        LibraryLineSource.debugReset(engine: FakeLineSourceEngine());
-        if (userBooksConfigured) {
-          await LibraryLineSource.configureUserBooks('/db/user_books.db');
-        }
-        LibraryLineSource.debugHostApiReady = hostApiReady;
-        final engine = _CancellationRecordingEngine();
-        final provider = _RecordingTantivyDataProvider(engine);
-        final repository = _FakeExtractionRepository(provider)
-          ..libraryDbBookIdByTitle['מהמסד'] = 301
-          ..userBooksDbBookIdByTitle['אישי'] = 7
-          ..dataUriLinesByTitle['מהמסד'] = Uint32List.fromList([0, 2])
-          ..dataUriLinesByTitle['אישי'] = Uint32List.fromList([3])
-          ..dataUriLinesByTitle['מקובץ'] = Uint32List.fromList([1]);
-        final fromDb = TextBook(id: 301, title: 'מהמסד');
-        final fromFile = TextBook(id: 302, title: 'מקובץ');
-        final personal = TextBook(
-          id: 7,
-          title: 'אישי',
-          source: BookSource.user,
-        );
-        final library = Library(categories: [])
-          ..books.addAll([fromDb, fromFile, personal]);
-        final result = await repository.runIndexing(
-          library,
-          books: [fromDb, fromFile, personal],
-          onProgress: (_, _) {},
-        );
-        expect(result.completed, isTrue);
-        return engine;
-      }
-
-      test('רק הספר שנקרא מהמסד מאונדקס בלי טקסט', () async {
-        final engine = await index(hostApiReady: true);
-        expect(engine.textStorageByFilePath, {
-          'id:301': TextStorage.libraryDb,
-          'id:302': TextStorage.inIndex,
-          'uid:7': TextStorage.inIndex,
-        });
-        // שורות התמונות נשמרות באינדקס רק בספר שטקסטו נקרא מהמסד.
-        expect(engine.storedLinesByFilePath, {
-          'id:301': [0, 2],
-          'id:302': null,
-          'uid:7': null,
-        });
-      });
-
-      test('ספר אישי מהמסד מאונדקס בלי טקסט כשהמקור מוגדר', () async {
-        final engine = await index(
-          hostApiReady: true,
-          userBooksConfigured: true,
-        );
-        expect(engine.textStorageByFilePath['uid:7'], TextStorage.libraryDb);
-        expect(engine.storedLinesByFilePath['uid:7'], [3]);
-        expect(engine.textStorageByFilePath['id:302'], TextStorage.inIndex);
-      });
-
-      test('כשהמנוע לא קיבל SQLite — הכול נשמר באינדקס', () async {
-        final engine = await index(hostApiReady: false);
-        expect(engine.textStorageByFilePath, {
-          'id:301': TextStorage.inIndex,
-          'id:302': TextStorage.inIndex,
-          'uid:7': TextStorage.inIndex,
-        });
-        expect(engine.storedLinesByFilePath, {
-          'id:301': null,
-          'id:302': null,
-          'uid:7': null,
-        });
-      });
-    });
   });
 
   group('IndexingRepository.optimizeIndexBestEffort', () {
@@ -4687,10 +4612,7 @@ class FakeTantivyDataProvider implements TantivyDataProvider {
   bool get requiresManualReindex => _requiresManualReindexValue;
 
   @override
-  Future<SearchEngine> get engine async => _FakeSearchEngine();
-
-  @override
-  set engine(Future<SearchEngine> value) {}
+  Future<IndexWriteEngine> indexWriter() async => _FakeSearchEngine();
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -4698,7 +4620,7 @@ class FakeTantivyDataProvider implements TantivyDataProvider {
   }
 }
 
-class _FakeSearchEngine implements SearchEngine {
+class _FakeSearchEngine implements IndexWriteEngine {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     throw UnimplementedError('Unexpected call: $invocation');
@@ -4749,10 +4671,7 @@ class _RecordingTantivyDataProvider implements TantivyDataProvider {
   bool get requiresManualReindex => false;
 
   @override
-  Future<SearchEngine> get engine async => _engine;
-
-  @override
-  set engine(Future<SearchEngine> value) {}
+  Future<IndexWriteEngine> indexWriter() async => _engine;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -4766,10 +4685,10 @@ class _DelayedTempFallbackProvider extends _RecordingTantivyDataProvider {
   _DelayedTempFallbackProvider(super.engine);
 
   @override
-  Future<SearchEngine> get engine async {
+  Future<IndexWriteEngine> indexWriter() async {
     await Future<void>.delayed(Duration.zero);
     isTempFallback = true;
-    return super.engine;
+    return super.indexWriter();
   }
 }
 
@@ -4976,7 +4895,6 @@ class _CancellationRecordingEngine extends _RecordingSearchEngine {
     return 1;
   }
 
-  @override
   Future<int> addTextBook({
     required String title,
     required String topics,
@@ -5054,7 +4972,7 @@ class _CancellationRecordingEngine extends _RecordingSearchEngine {
   }
 }
 
-class _RecordingSearchEngine implements SearchEngine {
+class _RecordingSearchEngine implements IndexWriteEngine {
   final List<String> removedFilePaths = [];
   final List<DocumentInput> addedDocuments = [];
   final List<String> addedPdfTitles = [];
@@ -5124,7 +5042,6 @@ class _RecordingSearchEngine implements SearchEngine {
   @override
   Future<List<String>> getIndexedFilePaths() async => committedFilePaths;
 
-  @override
   Future<void> setBulkIndexing({required bool enabled}) async {}
 
   int optimizeCount = 0;
@@ -5154,7 +5071,6 @@ class _RecordingSearchEngine implements SearchEngine {
     commitCount++;
   }
 
-  @override
   Future<Map<String, BigInt>> getBookFingerprints() async => fingerprints;
 
   /// חותמות כמו של המנוע: textHash מ-[fingerprints], ו-metadata של [_metadata].

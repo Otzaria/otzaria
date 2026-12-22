@@ -14,6 +14,10 @@ enum StartupIndexingDecision {
   /// שינויי הסתרה שלא הושלמו מחייבים התאמת אינדקס גם כשהעדכון האוטומטי כבוי.
   reconcileHiddenIndex,
 
+  /// The engine recreated the user index (older layout) and updates are
+  /// manual: index again only the user's own documents it lost.
+  refeedUserDocuments,
+
   /// רק לבדוק את סטטוס האינדקס - כשהעדכון האוטומטי כבוי, או שכל
   /// הספרים כבר מאונדקסים ואין עבודה אמיתית להריץ.
   checkIndexStatus,
@@ -29,6 +33,7 @@ StartupIndexingDecision decideStartupIndexing({
   required bool autoUpdateIndex,
   required bool hasUnindexedBooks,
   bool hasPendingHiddenReconciliation = false,
+  bool hasUnindexedUserDocuments = false,
 }) {
   if (requiresManualReindex) {
     return autoUpdateIndex
@@ -38,7 +43,13 @@ StartupIndexingDecision decideStartupIndexing({
   if (hasPendingHiddenReconciliation) {
     return StartupIndexingDecision.reconcileHiddenIndex;
   }
-  return autoUpdateIndex && hasUnindexedBooks
-      ? StartupIndexingDecision.startIndexing
+  if (autoUpdateIndex && hasUnindexedBooks) {
+    return StartupIndexingDecision.startIndexing;
+  }
+  // [hasUnindexedUserDocuments]: the user index was recreated this run and
+  // the user's documents are missing from it. Restoring what was indexed is
+  // not an update, so it runs with manual updates too (and only for them).
+  return hasUnindexedUserDocuments
+      ? StartupIndexingDecision.refeedUserDocuments
       : StartupIndexingDecision.checkIndexStatus;
 }

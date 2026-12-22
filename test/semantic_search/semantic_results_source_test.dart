@@ -1,4 +1,8 @@
 import 'dart:io';
+import 'package:otzaria/search/models/search_engine_types.dart'
+    hide MergedSibling, TextStatus;
+import 'package:otzaria/search/models/search_engine_types.dart' as ose
+    show TextStatus;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
@@ -9,7 +13,7 @@ import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/semantic_search/repository/semantic_results_source.dart';
 import 'package:otzaria/semantic_search/services/semantic_fallback_log.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
 
 import '../support/search_engine_test_init.dart';
 import 'semantic_test_support.dart';
@@ -45,7 +49,7 @@ class _LexicalEngine extends Fake implements SearchEngineOperations {
             filePath: 'id:${request.offset + i}',
             mergedCount: 1,
             merged: const [],
-            textStatus: TextStatus.ok,
+            textStatus: ose.TextStatus.ok,
             continuesToNextLine: false,
           ),
       ],
@@ -138,7 +142,7 @@ Future<void> main() async {
         executedMode: SemanticExecutedMode.lexicalOnly,
         semanticAvailable: false,
         fallbackReason: 'embedding failed',
-        fallbackKind: SemanticErrorKind.queryFailed,
+        fallbackKind: SemanticFailureKind.queryFailed,
         latencyMs: BigInt.one,
         candidateWindowTruncated: false,
         truncated: false,

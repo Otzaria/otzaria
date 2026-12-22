@@ -1,4 +1,3 @@
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
@@ -6,61 +5,8 @@ import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 void main() {
-  test('כל התווים השקופים תואמים למתכון הטקסט של המנוע', () {
-    const controls = [
-      0x200B,
-      0x200C,
-      0x200D,
-      0x200E,
-      0x200F,
-      0x202A,
-      0x202B,
-      0x202C,
-      0x202D,
-      0x202E,
-      0x2066,
-      0x2067,
-      0x2068,
-      0x2069,
-      0xFEFF,
-      0x034F,
-      0xFB1E,
-    ];
-    for (final unit in controls) {
-      final c = String.fromCharCode(unit);
-      for (final (html, expected) in [
-        ('מ$c<sup>נ</sup>שה', 'מנשה'),
-        ('מ<sup>$cנ</sup>שה', 'מנשה'),
-        ('מ<sup>נ$c</sup>שה', 'מנשה'),
-        ('מ<sup>נ</sup>$cשה', 'מנשה'),
-        ('מ$c<b>$c<SUB>$c<i>$cנ$cַ$c</i>$c</SUB>$c</b>$cשה', 'מנשה'),
-        ('מ$c<sup>נ</sup>$cַשה', 'מנשה'),
-        ('מ$c<sup>נ$cש</sup>ה', 'מ נש ה'),
-        ('מ$c <sup>נ</sup>$cשה', 'מ נ שה'),
-        ('מ$c<sup>נ</sup> $cשה', 'מ נ שה'),
-        ('מ$c<br><sup>נ</sup>$cשה', 'מ נ שה'),
-        ('מ$c<sup>נ</sup><br>$cשה', 'מ נ שה'),
-        ('מ$c<sup><b>נ<br></b></sup>$cשה', 'מ נ שה'),
-        ('מ$c<sup class="footnote-marker">נ</sup>$cשה', 'מ שה'),
-        ('מ$c<sup>נ</sub>$cשה', 'מ נ שה'),
-        ('ַ$c<sup>נ</sup>$cשה', 'נ שה'),
-      ]) {
-        expect(cleanLineForSearch(html), expected, reason: html);
-        final indexed = text.removeSearchInvisibles(
-          engine.normalizeTextForIndexing(input: html),
-        );
-        final searchText = text
-            .collapseWhitespace(
-              text.removeVolwels(text.stripHtmlForSearch(html)),
-            )
-            .trim();
-        expect(searchText, indexed.trim(), reason: html);
-      }
-    }
-  });
 
   test('סימני combining נשארים צמודים מעבר לעיצוב ולא מחליפים אות בסיס', () {
     for (final (html, expected) in [
@@ -143,10 +89,4 @@ void main() {
     );
   });
 
-  test('המנוע המקובע דורש סכמה 11', () async {
-    final root = Directory.systemTemp.createTempSync('script_schema_');
-    addTearDown(() => root.deleteSync(recursive: true));
-    final compatibility = await engine.checkIndexCompatibility(path: root.path);
-    expect(compatibility.requiredSchemaVersion, 11);
-  });
 }
