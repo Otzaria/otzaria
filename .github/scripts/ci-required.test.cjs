@@ -76,12 +76,12 @@ test('the labels are read from the PR, not from the event', async () => {
   assert.match(statusOf(gh).description, /CI result/);
 });
 
-test('an unreadable or incomplete file list requires the extended suite', async () => {
+test('an unreadable or incomplete file list is pending and says so', async () => {
   for (const [files, changed] of [[new Error('502'), 1], [[{ filename: 'lib/settings/l10n/settings_en.arb' }], 2]]) {
     const gh = github({ prs: { 9: pr({ changed_files: changed }) }, runs: passingRuns(), checks: passingChecks(), files });
     await report({ github: gh, context: prEvent, core, workflowsDir: WORKFLOWS_DIR });
     assert.equal(statusOf(gh).state, 'pending');
-    assert.match(statusOf(gh).description, /CI result/);
+    assert.match(statusOf(gh).description, /changed files could not be read in full/);
   }
 });
 

@@ -1,26 +1,31 @@
 'use strict';
 
-// Which checks a PR must pass before it merges, and whether they passed on its head.
-// Pure functions only: the workflow (ci-required.cjs) reads GitHub and posts the status.
+// Which checks a PR must pass before it merges, and whether its runs prove that they passed.
+// Pure functions only: ci-required.cjs reads GitHub and posts the status, ci-required-workflows.cjs
+// reads the workflow files.
 //
-// The policy is derived from the workflows themselves (their pull_request branches and
-// paths filters, and whether they call ci_gate.yml):
-//   - checks that run on every PR without a label (Analyze, the guards, ungated
-//     path-filtered workflows such as CI Automation Tests) are required whenever they
+// What is required follows from the workflows themselves (their pull_request branches and paths
+// filters, and whether they call ci_gate.yml):
+//   - checks that run on every PR without a label (Analyze, the guards, ungated path-filtered
+//     workflows such as CI Automation Tests, the private-key scan of Signing Guard) whenever they
 //     apply to the PR; Analyze is not required for documentation-only PRs;
-//   - the extended suite (CI result and the gated path-filtered workflows) is required
-//     only when the PR changes what Analyze cannot check (EXTENDED_PATHS), when the file
-//     list is incomplete, or while the PR carries run-ci;
-//   - a check that ran on the head and failed blocks, required or not, until the same
-//     job passes again on the same head. Removing a label or rerunning without run-ci
-//     cannot hide it;
-//   - a job of a gated workflow that does not wait for the gate (Analyze, the private-key
-//     scan of Signing Guard) runs on every PR and is required like a guard;
-//   - code changes are also required to pass the unit tests (the test shards of Flutter
-//     Tests), unless every changed file is inert for them (documentation, localization
-//     strings, icons, CI definitions, signing and release tooling that has its own checks);
-//   - a gated workflow whose own paths filter matches a changed file outside lib/ and
-//     test/ is required: its authors listed that file as one the workflow verifies.
+//   - the unit tests (the test shards of Flutter Tests), unless every changed file is inert for them
+//     (documentation, localization strings, icons, CI definitions, signing and release tooling);
+//   - a gated workflow whose own paths filter matches a changed file outside lib/ and test/: its
+//     authors listed that file as one the workflow verifies;
+//   - the extended suite (CI result and the gated path-filtered workflows) when the PR changes what
+//     only it checks (EXTENDED_PATHS), or while the PR carries run-ci.
+//
+// What proves it:
+//   - each requirement is a list of check runs by name (legs), one per job and matrix combination.
+//     All of them must have succeeded in the latest run of the workflow. A leg that is missing,
+//     cancelled, neutral or skipped is pending, also after an earlier success. Only a job that the
+//     workflow itself decides about while it runs may be skipped;
+//   - a job that failed blocks, required or not, until the same job passes. Removing a label, or a
+//     rerun that is skipped or cancelled, does not hide it;
+//   - without the complete list of changed files nothing is known to be unnecessary: never success.
+
+const { globToRegExp, matchesFilters, parseWorkflow } = require('./ci-required-workflows.cjs');
 
 const CONTEXT = 'CI required';
 const RUN_CI = 'run-ci';
@@ -70,159 +75,6 @@ const EXTENDED_PATHS = [
   ['.github/actions/**', 'CI actions (every build job)'],
 ].map(([pattern, reason]) => ({ pattern, reason, regex: globToRegExp(pattern) }));
 
-// GitHub filter pattern syntax: ** crosses directories, * does not, [..] is a class,
-// ? and + repeat the preceding character, a leading ! negates.
-function globToRegExp(pattern) {
-  let source = '';
-  for (let i = 0; i < pattern.length; i++) {
-    const char = pattern[i];
-    if (char === '*') {
-      if (pattern[i + 1] === '*') {
-        i++;
-        if (pattern[i + 1] === '/') { i++; source += '(?:.*/)?'; } else source += '.*';
-      } else source += '[^/]*';
-    } else if (char === '[') {
-      const end = pattern.indexOf(']', i);
-      if (end < 0) { source += '\\['; continue; }
-      source += pattern.slice(i, end + 1);
-      i = end;
-    } else if (char === '?' || char === '+') source += char;
-    else source += char.replace(/[.^$|(){}\\/]/g, '\\$&');
-  }
-  return new RegExp(`^${source}$`);
-}
-
-function matchesFilters(patterns, value) {
-  let matched = false;
-  for (const pattern of patterns) {
-    const negated = pattern.startsWith('!');
-    if (globToRegExp(negated ? pattern.slice(1) : pattern).test(value)) matched = !negated;
-  }
-  return matched;
-}
-
-function unquote(value) {
-  const trimmed = value.trim();
-  return /^(['"]).*\1$/.test(trimmed) ? trimmed.slice(1, -1) : trimmed;
-}
-
-function inlineList(value) {
-  const trimmed = value.trim();
-  if (!trimmed.startsWith('[')) return trimmed ? [unquote(trimmed)] : null;
-  return trimmed.slice(1, trimmed.lastIndexOf(']')).split(',').map(unquote).filter(Boolean);
-}
-
-const indentOf = line => line.search(/\S/);
-
-// Children of the key at lines[index]: [key, value, line index] at the first deeper indent.
-function children(lines, index) {
-  const parent = indentOf(lines[index]);
-  const result = [];
-  let childIndent = null;
-  for (let i = index + 1; i < lines.length; i++) {
-    const indent = indentOf(lines[i]);
-    if (indent <= parent) break;
-    childIndent ??= indent;
-    const match = indent === childIndent && lines[i].match(/^\s*([\w-]+):\s*(.*)$/);
-    if (match) result.push([match[1], match[2], i]);
-  }
-  return result;
-}
-
-function listValue(lines, [, value, index]) {
-  const inline = inlineList(value.replace(/\s+#.*$/, ''));
-  if (inline) return inline;
-  const items = [];
-  const parent = indentOf(lines[index]);
-  for (let i = index + 1; i < lines.length && indentOf(lines[i]) > parent; i++) {
-    const match = lines[i].match(/^\s*-\s*(.+?)\s*$/);
-    if (match) items.push(unquote(match[1]));
-  }
-  return items;
-}
-
-// The parts of a workflow file the policy needs. Handles the block and inline forms used
-// in .github/workflows; anything else counts as "no pull_request trigger".
-function parseWorkflow(text, file) {
-  const lines = text.replace(/\r\n/g, '\n').split('\n')
-    .filter(line => line.trim() && !line.trim().startsWith('#'));
-  const name = lines.map(line => line.match(/^name:\s*(.+)$/)).find(Boolean);
-  const onIndex = lines.findIndex(line => /^(on|'on'|"on"):/.test(line));
-  let pullRequest = null;
-  if (onIndex >= 0) {
-    const inline = lines[onIndex].replace(/^[^:]+:\s*/, '');
-    if (inline) {
-      if ((inlineList(inline) ?? []).includes('pull_request')) pullRequest = { branches: null, paths: null, pathsIgnore: null };
-    } else {
-      const trigger = children(lines, onIndex).find(([key]) => key === 'pull_request');
-      if (trigger) {
-        const options = children(lines, trigger[2]);
-        const option = key => { const found = options.find(([k]) => k === key); return found ? listValue(lines, found) : null; };
-        pullRequest = { branches: option('branches'), paths: option('paths'), pathsIgnore: option('paths-ignore') };
-      }
-    }
-  }
-  return {
-    file: `.github/workflows/${file.replace(/^.*[\\/]/, '')}`,
-    name: name ? unquote(name[1]) : file,
-    pullRequest,
-    gated: /uses:\s*\.\/\.github\/workflows\/ci_gate\.yml/.test(text),
-    jobs: parseJobs(lines),
-  };
-}
-
-// The jobs of a workflow and whether they wait for the run-ci gate (a job that calls
-// ci_gate.yml, or needs a job that does, directly or through other jobs). A gated
-// workflow can still have jobs that run on every PR: Analyze, the private-key scan of
-// Signing Guard. Those cannot be hidden by leaving run-ci off.
-function parseJobs(lines) {
-  const jobsIndex = lines.findIndex(line => /^jobs:\s*$/.test(line));
-  if (jobsIndex < 0) return [];
-  const jobs = children(lines, jobsIndex).map(([id, , index]) => {
-    const props = children(lines, index);
-    const prop = key => props.find(([name]) => name === key);
-    const strategy = prop('strategy');
-    const matrixIndex = strategy && children(lines, strategy[2]).find(([name]) => name === 'matrix');
-    let size = 1;
-    if (matrixIndex) {
-      for (const dimension of children(lines, matrixIndex[2])) {
-        if (['include', 'exclude'].includes(dimension[0])) continue;
-        size *= Math.max(1, listValue(lines, dimension).length);
-      }
-    }
-    return {
-      id,
-      name: prop('name') ? unquote(prop('name')[1].replace(/\s+#.*$/, '')) : id,
-      needs: prop('needs') ? listValue(lines, prop('needs')) : [],
-      calls: prop('uses') ? unquote(prop('uses')[1]) : null,
-      matrixSize: size,
-    };
-  }).map((job, _, all) => ({
-    ...job,
-    // The name of a matrix job ("unit tests (${{ matrix.os }})") also matches the fixed name of a sibling
-    // ("unit tests (ubuntu-latest)"); that job's result must not count as one of the matrix legs.
-    exclude: job.name.includes('${{') ? all.map(other => other.name).filter(name => name !== job.name && !name.includes('${{')) : [],
-  }));
-  const gate = new Set(jobs.filter(job => /(^|\/)ci_gate\.yml$/.test(job.calls ?? '')).map(job => job.id));
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const job of jobs) {
-      if (!gate.has(job.id) && job.needs.some(need => gate.has(need))) { gate.add(job.id); grew = true; }
-    }
-  }
-  return jobs.map(job => {
-    const isGate = /(^|\/)ci_gate\.yml$/.test(job.calls ?? '');
-    return { ...job, isGate, gated: gate.has(job.id) && !isGate };
-  });
-}
-
-// The check run name of a job: a job name may hold ${{ matrix.x }}, which GitHub leaves
-// unresolved when the job is skipped, so the name is matched as a pattern.
-const displayName = name => name.replace(/\$\{\{[^}]*\}\}/g, '*');
-const jobNamePattern = name => new RegExp(`^${name.split(/\$\{\{[^}]*\}\}/).map(part =>
-  part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`);
-
 // Markdown under docs/ that no build, test or tool reads. The design-system, plugin
 // SDK and agent documents are read by tests (agent_docs_paths_test.dart, the plugin
 // spec generator), and so are README.md, AGENTS.md and everything under .github/.
@@ -259,11 +111,12 @@ function classifyChange({ files = [], filesComplete = false, labels = [] }) {
   };
 }
 
+// With an incomplete file list a path filter is taken to match: the workflow may be needed.
 function appliesTo(workflow, { baseRef, files, incomplete }) {
   const trigger = workflow.pullRequest;
   if (!trigger) return false;
   if (trigger.branches && !matchesFilters(trigger.branches, baseRef)) return false;
-  if (incomplete) return trigger.paths || trigger.pathsIgnore ? 'unknown' : true;
+  if (incomplete) return true;
   const paths = pathsOf(files);
   if (trigger.paths && !paths.some(path => matchesFilters(trigger.paths, path))) return false;
   if (trigger.pathsIgnore && paths.every(path => matchesFilters(trigger.pathsIgnore, path))) return false;
@@ -276,64 +129,64 @@ function extendedReason(change) {
   return 'the PR carries run-ci';
 }
 
-// The jobs of a gated workflow that wait for the gate, as groups of check runs.
-const gatedJobs = workflow => workflow.jobs.filter(job => job.gated).map(job =>
-  ({ name: displayName(job.name), pattern: jobNamePattern(job.name), exclude: job.exclude, expected: job.matrixSize }));
+const displayName = name => name.replace(/\$\{\{[^}]*\}\}/g, '*');
 
-// The checks this PR must pass. kind:
-//   job      - this job of the workflow must pass (Analyze, CI result, the unit tests);
-//   workflow - the workflow must run and every job in it pass (guards, ungated workflows);
-//   extended - a gated workflow: it must run with the gate open and pass (strict: every
-//              job that waits for the gate, not just one of them).
-// ifRun: the file list is incomplete, so a path-filtered workflow is required only if it ran.
+// The check runs that jobs must leave behind. template: the name a matrix job has while it is skipped.
+// optional: a job before this one decides whether it runs, so skipped is an answer too.
+const legsOf = (jobs, { decided = false } = {}) => jobs.filter(job => job.runs !== 'never' && !job.informational)
+  .flatMap(job => (job.legs ?? [null]).map(name => ({ name, template: job.name, optional: job.runs === 'sometimes' && !decided })));
+
+// The checks this PR must pass, each with its legs. kind:
+//   job      - one job of the workflow (Analyze, CI result, the unit tests);
+//   workflow - every job of an ungated workflow (the guards, CI Automation Tests);
+//   extended - every job of a gated workflow that waits for the gate.
 // needsLabel: the check runs only with run-ci. explain: say in the status why it is required.
 function requiredChecks({ workflows, baseRef, files = [], filesComplete = false, labels = [] }) {
   const change = classifyChange({ files, filesComplete, labels });
   const paths = pathsOf(files);
   const required = [];
   for (const workflow of workflows) {
-    const applies = appliesTo(workflow, { baseRef, files, incomplete: change.incomplete });
-    if (!applies) continue;
-    const base = { file: workflow.file, workflow: workflow.name, ifRun: applies === 'unknown' };
-    // Jobs of a gated workflow that run on every PR, whatever the label says.
-    const everyPr = workflow.gated && workflow.file !== FLUTTER_TESTS
-      ? workflow.jobs.filter(job => !job.gated && !job.isGate && !job.needs.length) : [];
-    for (const job of everyPr) {
-      required.push({ ...base, kind: 'job', job: displayName(job.name), pattern: jobNamePattern(job.name), exclude: job.exclude, expected: job.matrixSize, reason: 'runs on every PR' });
-    }
+    if (!appliesTo(workflow, { baseRef, files, incomplete: change.incomplete })) continue;
+    const base = { file: workflow.file, workflow: workflow.name };
+    const requireJob = (job, details) => required.push({ ...base, kind: 'job', job: displayName(job.name), legs: legsOf([job], details), ...details });
+    const requireGated = details => required.push({ ...base, kind: 'extended', extended: true, needsLabel: true, explain: !change.runCi,
+      legs: legsOf(workflow.jobs.filter(job => job.gated), details), ...details });
     if (workflow.file === FLUTTER_TESTS) {
-      if (!change.docsOnly) required.push({ ...base, kind: 'job', job: ANALYZE, reason: 'runs on every PR' });
-      const tests = workflow.jobs.find(job => job.id === TEST_JOB_ID && job.gated);
+      const job = name => workflow.jobs.find(entry => entry.name === name) ?? { name, runs: 'always', legs: null };
+      const tests = workflow.jobs.find(entry => entry.id === TEST_JOB_ID && entry.gated);
+      if (!change.docsOnly) requireJob(job(ANALYZE), { reason: 'runs on every PR' });
       if (change.extended) {
-        required.push({ ...base, kind: 'job', job: RESULT_JOB, extended: true, needsLabel: true, explain: !change.runCi, reason: extendedReason(change) });
+        requireJob(job(RESULT_JOB), { extended: true, needsLabel: true, explain: !change.runCi, reason: extendedReason(change) });
       } else if (change.functional && tests) {
-        required.push({ ...base, kind: 'job', job: displayName(tests.name), pattern: jobNamePattern(tests.name), exclude: tests.exclude, expected: tests.matrixSize,
-          needsLabel: true, explain: true, reason: 'the change can affect the unit tests' });
+        requireJob(tests, { needsLabel: true, explain: true, reason: 'the change can affect the unit tests' });
       } else if (change.functional) {
         // The workflow no longer has the job this policy knows: fall back to the whole suite.
-        required.push({ ...base, kind: 'job', job: RESULT_JOB, extended: true, needsLabel: true, explain: true, reason: 'the unit tests job was not found' });
+        requireJob(job(RESULT_JOB), { extended: true, needsLabel: true, explain: true, reason: 'the unit tests job was not found' });
       }
-    } else if (!workflow.gated) {
-      required.push({ ...base, kind: 'workflow', reason: workflow.pullRequest.paths ? 'its paths changed' : 'runs on every PR' });
-    } else if (workflow.file === SIGNING_GUARD) {
-      // Its policy and unit-test jobs run only for signing changes; then all of them must pass. The jobs that wait
-      // only for the private-key scan (policy, Ubuntu unit tests) run without run-ci; the Windows and macOS legs
-      // wait for the gate.
-      if (change.signing) {
-        for (const job of workflow.jobs.filter(job => !job.gated && !job.isGate && job.needs.length)) {
-          required.push({ ...base, kind: 'job', job: displayName(job.name), pattern: jobNamePattern(job.name), exclude: job.exclude,
-            expected: job.matrixSize, reason: 'changes signing files' });
-        }
-        required.push({ ...base, kind: 'extended', strict: true, jobs: gatedJobs(workflow), extended: true, needsLabel: true,
-          explain: !change.runCi, reason: 'changes signing files' });
-      }
+      continue;
+    }
+    if (!workflow.gated) {
+      required.push({ ...base, kind: 'workflow', legs: legsOf(workflow.jobs), reason: workflow.pullRequest.paths ? 'its paths changed' : 'runs on every PR' });
+      continue;
+    }
+    // Jobs of a gated workflow that do not wait for the gate run on every PR, whatever the label says.
+    const signing = workflow.file === SIGNING_GUARD;
+    const open = workflow.jobs.filter(job => !job.gated && !job.isGate);
+    for (const job of open.filter(entry => !signing || !entry.needs.length)) requireJob(job, { reason: 'runs on every PR' });
+    if (signing) {
+      // Its policy and unit-test jobs run only for signing changes, and then all of them must pass: policy and the
+      // Ubuntu tests without run-ci, the Windows and macOS legs behind the gate.
+      if (!change.signing) continue;
+      const details = { decided: true, reason: 'changes signing files' };
+      for (const job of open.filter(entry => entry.needs.length)) requireJob(job, details);
+      requireGated(details);
     } else if (change.extended) {
-      required.push({ ...base, kind: 'extended', extended: true, needsLabel: true, explain: !change.runCi, reason: extendedReason(change) });
+      requireGated({ reason: extendedReason(change) });
     } else {
       // A workflow whose paths filter names a changed file outside lib/ and test/ exists to verify that file.
       const filters = workflow.pullRequest.paths;
       const hit = filters && paths.find(path => !AREAS_WITHOUT_DEDICATED_WORKFLOW.test(path) && matchesFilters(filters, path));
-      if (hit) required.push({ ...base, kind: 'extended', extended: true, needsLabel: true, explain: true, reason: `its paths changed: ${hit}` });
+      if (hit) requireGated({ explain: true, reason: `its paths changed: ${hit}` });
     }
   }
   // Flutter Tests first: its jobs are the ones a status description should name first.
@@ -341,132 +194,95 @@ function requiredChecks({ workflows, baseRef, files = [], filesComplete = false,
   return { change, required };
 }
 
-const isGateJob = name => /^gate \/ /.test(name) || name === 'run-ci label';
-
-// Per job of one workflow, across every run and attempt on the head (oldest first):
-// the last decisive result (success or failure) wins; skipped and cancelled leave it;
-// a job that is not finished is running.
+// Per job of one workflow, over its runs and their attempts (oldest first): the last result counts. A failure
+// stays until the same job passes; skipped, cancelled and neutral do not clear it. run: the run of that result.
 function jobOutcomes(checks) {
   const outcomes = new Map();
-  for (const check of [...checks].sort((a, b) => a.id - b.id)) {
-    const previous = outcomes.get(check.name) ?? { state: 'missing' };
-    let state = previous.decisive ?? check.conclusion ?? 'missing';
-    if (check.status !== 'completed') state = 'running';
-    else if (PASSED.has(check.conclusion)) state = 'success';
-    else if (FAILED.has(check.conclusion)) state = 'failure';
-    const decisive = state === 'success' || state === 'failure' ? state : previous.decisive;
-    outcomes.set(check.name, { state, decisive, name: check.name });
+  for (const check of [...checks].sort((a, b) => a.run - b.run || a.id - b.id)) {
+    const failed = FAILED.has(check.conclusion) || (Boolean(outcomes.get(check.name)?.failed) && !PASSED.has(check.conclusion));
+    const state = check.status !== 'completed' ? 'running' : failed ? 'failure' : check.conclusion ?? 'missing';
+    outcomes.set(check.name, { name: check.name, state, failed, run: check.run });
   }
   return outcomes;
 }
 
-// runs: the pull_request workflow runs on the head (any run number); checks: every check
-// run of those runs, all attempts, with suite = the run's check_suite_id.
+// runs: the workflow runs that belong to this PR; checks: every check run on the head, all attempts,
+// with suite = the check_suite_id of its run.
 function workflowHistory(runs, checks) {
   const byFile = new Map();
   for (const run of runs) {
-    const entry = byFile.get(run.path) ?? { file: run.path, name: run.name, runs: [], checks: [] };
+    const entry = byFile.get(run.path) ?? { name: run.name, runs: [] };
     entry.runs.push(run);
     byFile.set(run.path, entry);
   }
-  const fileOfSuite = new Map(runs.map(run => [run.check_suite_id, run.path]));
-  for (const check of checks) {
-    const file = fileOfSuite.get(check.suite);
-    if (file) byFile.get(file).checks.push(check);
-  }
   for (const entry of byFile.values()) {
+    const numberOf = new Map(entry.runs.map(run => [run.check_suite_id, run.run_number]));
     entry.latest = entry.runs.reduce((a, b) => (b.run_number > a.run_number ? b : a));
-    entry.outcomes = jobOutcomes(entry.checks);
-    entry.running = entry.latest.status !== 'completed' ||
-      [...entry.outcomes.values()].some(outcome => outcome.state === 'running');
+    entry.outcomes = jobOutcomes(checks.filter(check => numberOf.has(check.suite)).map(check => ({ ...check, run: numberOf.get(check.suite) })));
+    entry.running = entry.runs.some(run => run.status !== 'completed') || [...entry.outcomes.values()].some(outcome => outcome.state === 'running');
   }
   return byFile;
 }
 
-// A group of check runs (one job, or the legs of a matrix) against what it takes to pass:
-// no leg failed or still runs, and `expected` legs succeeded. A leg that was skipped
-// (a closed gate leaves the unresolved matrix name behind) neither passes nor fails.
-function groupState(entry, { pattern, exclude = [], expected = 1 }) {
-  const legs = [...entry.outcomes.values()].filter(outcome => pattern.test(outcome.name) && !exclude.includes(outcome.name));
-  if (legs.some(leg => leg.state === 'failure')) return { state: 'failure' };
-  if (legs.some(leg => leg.state === 'running')) return { state: 'running' };
-  if (legs.filter(leg => leg.state === 'success').length >= expected) return { state: 'success' };
-  const seen = [...new Set(legs.map(leg => leg.state))].filter(state => state !== 'missing' && state !== 'success');
-  return { state: seen.join('/') || 'missing' };
+// The result of one leg in the latest run. GitHub cuts long generated names ("job (a, b, ...").
+function legState(entry, { name, template }) {
+  if (name === null) return 'unknown';
+  const current = [...entry.outcomes.values()].filter(outcome => outcome.run === entry.latest.run_number);
+  const own = current.find(outcome => outcome.name === name) ??
+    current.find(outcome => outcome.name.endsWith('...') && outcome.name.length > template.length + 5 && name.startsWith(outcome.name.slice(0, -3)));
+  if (own) return own.state;
+  const skipped = current.find(outcome => outcome.name === template)?.state;
+  return skipped && skipped !== 'success' ? skipped : 'missing';
 }
 
-function judge(requirement, history) {
-  const entry = history.get(requirement.file);
+function judge(requirement, history, { change, rejected }) {
   const label = requirement.kind === 'job' ? requirement.job : requirement.workflow;
-  const hint = requirement.needsLabel ? 'add run-ci' : 'run it again';
-  if (!entry) {
-    if (requirement.ifRun) return { label, state: 'not relevant', note: 'did not run' };
-    return { label, state: 'pending', note: 'has not run on this commit' };
-  }
-  if (entry.latest.conclusion === 'action_required') return { label, state: 'pending', note: 'waits for approval to run' };
-  const verdict = (outcome, running = entry.running) => {
-    if (outcome === 'success') return { label, state: 'success' };
-    if (outcome === 'failure') return { label, state: 'failure' };
-    if (outcome === 'running' || (outcome === 'missing' && running)) return { label, state: 'pending', note: 'running' };
-    return { label, state: 'pending', note: `did not run (${outcome}); ${hint}` };
-  };
-  if (requirement.kind === 'job') {
-    if (requirement.pattern) return verdict(groupState(entry, requirement).state);
-    return verdict(entry.outcomes.get(requirement.job)?.state ?? 'missing');
-  }
-  if (entry.running) return { label, state: 'pending', note: 'running' };
-  const outcomes = [...entry.outcomes.values()];
-  if (outcomes.some(outcome => outcome.state === 'failure')) return { label, state: 'failure' };
-  if (requirement.strict) {
-    const states = requirement.jobs.map(job => groupState(entry, job).state);
-    const missing = requirement.jobs.find((job, i) => states[i] !== 'success');
-    if (!missing) return { label, state: 'success' };
-    return { label, state: 'pending', note: `${missing.name} did not run (${states[requirement.jobs.indexOf(missing)]}); ${hint}` };
-  }
-  const work = requirement.kind === 'extended' ? outcomes.filter(outcome => !isGateJob(outcome.name)) : outcomes;
-  if (work.some(outcome => outcome.state === 'success')) return { label, state: 'success' };
-  return { label, state: 'pending', note: `did not run (${entry.latest.conclusion ?? 'no jobs'}); ${hint}` };
+  const pending = (note, subject = label) => ({ label, state: 'pending', note: `${subject} ${note}` });
+  const entry = history.get(requirement.file);
+  if (!entry) return pending(rejected.get(requirement.file) ?? 'has not run on this commit');
+  if (entry.latest.conclusion === 'action_required') return pending('waits for approval to run');
+  const states = requirement.legs.map(leg => legState(entry, leg));
+  if (states.includes('failure')) return { label, state: 'failure', note: `${label} failed` };
+  if (entry.running) return pending('running');
+  const hint = requirement.needsLabel && !change.runCi ? 'add run-ci' : 'run it again';
+  // Attempts of one run share their checks, so after a cancelled attempt an older success may still show.
+  if (entry.latest.conclusion === 'cancelled') return pending(`did not run (cancelled); ${hint}`);
+  const open = requirement.legs.findIndex((leg, i) => states[i] !== 'success' && !(leg.optional && states[i] === 'skipped'));
+  if (open < 0 && requirement.legs.length) return { label, state: 'success', note: '' };
+  const leg = requirement.legs[open]?.name;
+  return pending(`did not run (${states[open] ?? 'no jobs'}); ${hint}`, requirement.kind === 'job' || !leg ? label : `${label}: ${leg}`);
 }
 
-function status(state, description) {
-  return { state, description: description.length > 140 ? `${description.slice(0, 139)}…` : description };
-}
-
+const LIMIT = 140; // of a commit status description
+const cut = (text, limit = LIMIT) => (text.length > limit ? `${text.slice(0, Math.max(0, limit - 3))}...` : text);
 const unique = values => [...new Set(values)];
 
-// The status for the head: failure if a job failed, pending while a required check has
-// not passed or anything still runs, success otherwise.
-function evaluate({ change, required, runs = [], checks = [] }) {
+// runs: the runs attributed to this PR (ci-required-runs.cjs). rejected: workflow file -> why its runs do not
+// count. unclear: failed runs that may belong to this PR.
+function evaluate({ change, required, runs, checks, rejected = new Map(), unclear = [] }) {
   const history = workflowHistory(runs, checks);
-  const rows = required.map(requirement => ({ ...requirement, ...judge(requirement, history) }));
-  const failed = [];
-  for (const entry of history.values()) {
-    for (const outcome of entry.outcomes.values()) {
-      if (outcome.state === 'failure' && !IGNORED_FAILURES.has(outcome.name)) failed.push(outcome.name);
-    }
-  }
-  for (const row of rows) if (row.state === 'failure' && !failed.length) failed.push(row.label);
-  if (failed.length) return { ...status('failure', `Failed: ${unique(failed).join(', ')}`), rows };
-  const waiting = rows.filter(row => row.state === 'pending');
+  const rows = required.map(requirement => ({ ...requirement, ...judge(requirement, history, { change, rejected }) }));
+  const result = (state, description) => ({ state, description: cut(description), rows });
+  const failed = [...history.values()].flatMap(entry => [...entry.outcomes.values()])
+    .filter(outcome => outcome.state === 'failure' && !IGNORED_FAILURES.has(outcome.name)).map(outcome => outcome.name);
+  if (failed.length) return result('failure', `Failed: ${unique(failed).join(', ')}`);
+  if (change.incomplete) return result('pending', 'The changed files could not be read in full, so what is required is not known; read again within the hour');
+  if (unclear.length) return result('pending', unclear[0]);
+  const waiting = rows.filter(row => row.state !== 'success');
   if (waiting.length) {
-    const first = waiting[0];
-    const why = first.explain ? ` (${first.reason})` : '';
-    const more = waiting.length > 1 ? ` (+${waiting.length - 1} more)` : '';
-    return { ...status('pending', `${first.label} ${first.note}${why}${more}`), rows };
+    const [first] = waiting;
+    return result('pending', `${first.note}${first.explain ? ` (${first.reason})` : ''}${waiting.length > 1 ? ` (+${waiting.length - 1} more)` : ''}`);
   }
   const running = [...history.values()].filter(entry => entry.running).map(entry => entry.name);
-  if (running.length) return { ...status('pending', `Still running: ${unique(running).join(', ')}`), rows };
-  const passed = rows.filter(row => row.state === 'success').map(row => row.label);
-  if (!passed.length) {
-    return { ...status('success', change.docsOnly ? 'Not required: only documentation changed' : 'No checks apply to this base branch'), rows };
-  }
+  if (running.length) return result('pending', `Still running: ${unique(running).join(', ')}`);
+  if (!rows.length) return result('success', change.docsOnly ? 'Not required: only documentation changed' : 'No checks apply to this base branch');
   const testsRequired = rows.some(row => row.needsLabel && !row.extended);
   const scope = change.extended ? 'extended suite passed' : testsRequired ? 'unit tests passed' : 'extended suite not required';
-  return { ...status('success', `${passed.length} required checks passed; ${scope}`), rows };
+  return result('success', `${rows.length} required checks passed; ${scope}`);
 }
 
 module.exports = {
-  CONTEXT, RUN_CI, EXTENDED_PATHS,
-  globToRegExp, matchesFilters, parseWorkflow, isDocumentationOnly,
+  CONTEXT, RUN_CI, EXTENDED_PATHS, LIMIT,
+  cut, globToRegExp, matchesFilters, parseWorkflow, isDocumentationOnly,
   classifyChange, requiredChecks, jobOutcomes, evaluate,
 };

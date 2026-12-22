@@ -60,7 +60,10 @@ const guards = (overrides = {}) => [
 // The gate was open for the unit tests only (what a label that was removed afterwards leaves behind).
 const flutterTestsOnly = () => run('flutter_tests.yml', [['gate / run-ci label', 'success'], ['Analyze', 'success'],
   ['Detect native changes', 'skipped'], ...SHARDS.map(name => [name, 'success']), ['Build (Windows)', 'skipped'], ['CI result', 'skipped']]);
-const gated = (file, result = 'success') => run(file, [['gate / run-ci label', 'success'], ['probe', result]]);
+// A gated workflow with its gate open: every check run its jobs leave behind; `overrides` by name.
+const gated = (file, result = 'success', overrides = {}) => run(file, [['gate / run-ci label', 'success'],
+  ...byFile(file).jobs.filter(job => job.gated && job.runs !== 'never').flatMap(job => job.legs.map(name =>
+    [name, overrides[name] ?? (job.runs === 'sometimes' ? 'skipped' : result)]))]);
 
 const files = (...names) => names.map(filename => ({ filename }));
 const LIB = files('lib/search/view/search_page.dart', 'test/search/search_page_test.dart');
@@ -146,7 +149,6 @@ test('a code change requires Analyze, the guards and the unit tests, not the ext
   assert.equal(result.change.functional, true);
 });
 
-// Changed from the earlier design, where Analyze alone released a code change.
 test('a code change without run-ci waits for the unit tests and says what to do', () => {
   const result = decide({ runs: [flutterClosed(), ...guards()] });
   assert.equal(result.state, 'pending');
@@ -263,7 +265,6 @@ test('a native change passes with run-ci once CI result and its path-filtered wo
   assert.match(result.description, /extended suite passed/);
 });
 
-// Changed from the draft, which looked only at Flutter Tests.
 test('a required path-filtered workflow whose jobs were skipped keeps the PR pending', () => {
   const skipped = run('webview2_smoke.yml', [['gate / run-ci label', 'success'], ['probe', 'skipped']]);
   const runs = [flutterOpen(), ...guards(), skipped, ...dedicatedRuns('windows/runner/main.cpp', { except: ['webview2_smoke.yml'] })];
@@ -283,7 +284,7 @@ test('a failed path-filtered workflow fails the PR even when CI result passed', 
   const runs = [flutterOpen(), ...guards(), gated('webview2_smoke.yml', 'failure'), gated('installed_plugin_probe.yml')];
   const result = decide({ files: files('windows/runner/main.cpp'), labels: ['run-ci'], runs });
   assert.equal(result.state, 'failure');
-  assert.match(result.description, /probe/);
+  assert.match(result.description, /Live WebView2 lifecycle/);
 });
 
 test('gated path-filtered workflows are not relevant without an extended change or run-ci', () => {
@@ -293,7 +294,6 @@ test('gated path-filtered workflows are not relevant without an extended change 
   assert.equal(result.state, 'success');
 });
 
-// Changed from the draft: the guards were not part of the status.
 test('a failed guard fails the PR', () => {
   const result = decide({ runs: [flutterOpen(), ...guards({ goldens: 'failure' })], labels: ['run-ci'] });
   assert.equal(result.state, 'failure');
@@ -313,7 +313,6 @@ test('approving golden images passes the guard but still requires the Windows go
   assert.match(result.description, /CI result/);
 });
 
-// Changed from the draft: CI Automation Tests was not part of the status.
 test('CI Automation Tests is required when the CI scripts change', () => {
   const changed = files('.github/scripts/auto-draft-failed-ci.cjs');
   const missing = decide({ files: changed, runs: [flutterClosed(), ...guards()] });
@@ -340,7 +339,6 @@ test('documentation-only changes need only the guards', () => {
   assert.equal(result.state, 'success');
 });
 
-// Changed from the draft, which was pending whenever the Flutter Tests run was cancelled.
 test('a cancelled Analyze does not block a documentation-only change', () => {
   const result = decide({ files: DOCS, runs: [flutterClosed('cancelled'), ...guards()] });
   assert.equal(result.state, 'success');
@@ -384,12 +382,14 @@ test('a check that is not required but still runs keeps the PR pending', () => {
   assert.match(result.description, /Still running: Installed plugin resource scenario/);
 });
 
-test('a path-filtered workflow is required only if it ran when the file list is incomplete', () => {
-  const notRun = decide({ complete: false, labels: ['run-ci'], runs: [flutterOpen(), ...guards()] });
-  assert.equal(notRun.state, 'success');
-  const ran = decide({ complete: false, labels: ['run-ci'],
-    runs: [flutterOpen(), ...guards(), run('webview2_smoke.yml', [['gate / run-ci label', 'success'], ['probe', 'skipped']])] });
-  assert.equal(ran.state, 'pending');
+test('an incomplete file list never passes, and a failure still shows', () => {
+  const everything = () => [flutterOpen(), ...guards(), ...dedicatedRuns('windows/runner/main.cpp')];
+  const result = decide({ complete: false, labels: ['run-ci'], runs: everything() });
+  assert.equal(result.state, 'pending');
+  assert.match(result.description, /could not be read in full/);
+  // Every path filter counts as matched, so a workflow that did not run is a requirement, not "not relevant".
+  assert.ok(result.rows.some(row => row.workflow === 'Signing Install Windows' && row.state === 'pending'));
+  assert.equal(decide({ complete: false, runs: [flutterOpen({ 'Test (Windows)': 'failure' }), ...guards()] }).state, 'failure');
 });
 
 // --- labels cannot bypass ---------------------------------------------------------------
@@ -410,7 +410,6 @@ test('removing run-ci or adding another label does not drop a requirement that c
   }
 });
 
-// Changed from the draft, which became pending ("add run-ci") after such a rerun.
 test('a failure stays after run-ci is removed and the run is retried without it', () => {
   const first = flutterOpen({ 'Test (shard 1/5)': 'failure' });
   const retried = attempt(first, [['gate / run-ci label', 'success'], ['Analyze', 'success'],
@@ -468,14 +467,14 @@ test('reads which jobs wait for the run-ci gate, through other jobs too', () => 
   const gated = Object.fromEntries(synthetic.jobs.map(job => [job.id, job.gated]));
   assert.deepEqual(gated, { gate: false, scan: false, heavy: true, later: true, matrix: true });
   assert.equal(synthetic.jobs.find(job => job.id === 'gate').isGate, true);
-  assert.equal(synthetic.jobs.find(job => job.id === 'matrix').matrixSize, 3);
+  assert.deepEqual(synthetic.jobs.find(job => job.id === 'matrix').legs, ['m (a)', 'm (b)', 'm (c)']);
 });
 
 test('the jobs of the real workflows: Analyze and the private-key scan do not wait for the gate, the tests do', () => {
   const flutter = byFile('flutter_tests.yml').jobs;
   assert.equal(flutter.find(job => job.name === 'Analyze').gated, false);
   const tests = flutter.find(job => job.id === 'test');
-  assert.deepEqual([tests.gated, tests.matrixSize, tests.name], [true, 5, 'Test (shard ${{ matrix.shard }}/5)']);
+  assert.deepEqual([tests.gated, tests.legs], [true, SHARDS]);
   const signing = byFile('signing_guard.yml').jobs;
   assert.equal(signing.find(job => job.id === 'secrets').gated, false);
   // The policy job and the Ubuntu unit tests run for every signing change, without run-ci; only the
@@ -483,10 +482,9 @@ test('the jobs of the real workflows: Analyze and the private-key scan do not wa
   assert.equal(signing.find(job => job.id === 'policy').gated, false);
   assert.equal(signing.find(job => job.id === 'tests').gated, false);
   const otherOs = signing.find(job => job.id === 'tests_other_os');
-  assert.deepEqual([otherOs.gated, otherOs.matrixSize], [true, 2]);
+  assert.deepEqual([otherOs.gated, otherOs.legs], [true, ['unit tests (windows-latest)', 'unit tests (macos-latest)']]);
 });
 
-// Before: Signing Guard counted as a gated workflow, so a PR passed without its secret scan.
 test('the private-key scan of Signing Guard is required on every PR, also for documentation', () => {
   for (const changed of [LIB, DOCS, L10N]) {
     const withoutIt = guards().slice(0, 3);
@@ -506,9 +504,7 @@ test('a failed private-key scan fails the PR', () => {
 const OS = ['ubuntu-latest', 'windows-latest', 'macos-latest'];
 const signingGuardAllJobs = () => run('signing_guard.yml', [['gate / run-ci label', 'success'], [SECRET_SCAN, 'success'],
   ['policy, keyring and key expiry', 'success'], ...OS.map(os => [`unit tests (${os})`, 'success'])]);
-const smokeRuns = () => [
-  run('signing_native_smoke.yml', [['gate / run-ci label', 'success'], ['Windows (x)', 'success'], ['macOS', 'success']]),
-  run('signing_real_artifacts_smoke.yml', [['gate / run-ci label', 'success'], ['published APK verifies against the production keyring', 'success']])];
+const smokeRuns = () => [gated('signing_native_smoke.yml'), gated('signing_real_artifacts_smoke.yml')];
 
 test('signing changes require every job of Signing Guard, not only the scan', () => {
   for (const filename of ['tool/signing/common/secret_guard.py', 'docs/security/key-policy.md', 'CODE_SIGNING_POLICY.md',
@@ -530,7 +526,7 @@ test('a signing change passes with run-ci once Signing Guard, its smoke workflow
   assert.match(skippedPolicy.description, /policy, keyring and key expiry did not run/);
 });
 
-// Since dev moved, Signing Guard's policy job and its Ubuntu unit tests run for every signing change without run-ci
+// Signing Guard's policy job and its Ubuntu unit tests run for every signing change without run-ci
 // (they need only the scan); the Windows and macOS legs still wait for the gate.
 const signingRows = result => result.rows.filter(row => row.workflow === 'Signing Guard');
 const signingRun = (overrides = {}) => run('signing_guard.yml', [['gate / run-ci label', 'success'], [SECRET_SCAN, 'success'],

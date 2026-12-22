@@ -50,7 +50,8 @@ class FakeRepo {
   }
 
   // A workflow run (event pull_request) on a commit; its check runs get ids in creation order.
-  run(file, jobs, { sha = this.head, runNumber = 1, status = 'completed', conclusion, event = 'pull_request' } = {}) {
+  run(file, jobs, { sha = this.head, runNumber, status = 'completed', conclusion, event = 'pull_request' } = {}) {
+    runNumber ??= 1 + this.runs.filter(r => r.path === `.github/workflows/${file}`).length;
     const suite = this.nextId++;
     const checks = jobs.map(([name, result, state = 'completed']) => ({
       id: this.nextId++, name, status: state, conclusion: state === 'completed' ? result : null, check_suite: { id: suite } }));
@@ -103,7 +104,7 @@ class FakeRepo {
     for (const requirement of wanted) {
       const file = requirement.file.replace('.github/workflows/', '');
       this.runs = this.runs.filter(r => !(r.head_sha === sha && r.path === requirement.file));
-      this.run(file, [...(requirement.kind === 'extended' ? [GATE] : []), ...(requirement.jobs ?? [{ name: 'probe' }]).map(job => [job.name, 'success'])], { sha });
+      this.run(file, [...(requirement.kind === 'extended' ? [GATE] : []), ...requirement.legs.map(leg => [leg.name, leg.optional ? 'skipped' : 'success'])], { sha });
     }
   }
 
@@ -309,14 +310,15 @@ test('cancel and rerun: green once the rerun passes, pending while it runs', asy
   assert.equal((await repo.event({ type: 'workflow_run' })).state, 'success');
 });
 
-test('a rerun that is cancelled after a green attempt does not turn the same commit red or unknown', async () => {
+test('a rerun that is cancelled after a green attempt is pending, not green and not red', async () => {
   const repo = new FakeRepo({ labels: ['run-ci'] });
   repo.settle();
   const flutter = repo.run('flutter_tests.yml', JOBS.flutterOpen());
   assert.equal((await repo.event()).state, 'success');
   repo.rerun(flutter, [['Build (Linux)', 'cancelled']], { status: 'completed' });
   const status = await repo.event({ type: 'workflow_run' });
-  assert.notEqual(status.state, 'failure');
+  assert.equal(status.state, 'pending');
+  assert.match(status.description, /Analyze did not run \(cancelled\); run it again/);
 });
 
 // ----------------------------------------------------------------------------------------

@@ -74,13 +74,14 @@ test('a neutral conclusion after a failure does not clear the failure', () => {
   assert.match(result.description, /Analyze/);
 });
 
-test('a neutral or cancelled attempt after a success keeps the success, and one before it does not matter', () => {
+test('a cancelled or neutral run after a passing one takes the pass back, and one before it does not matter', () => {
   const neutral = run('flutter_tests.yml', [GATE, ['Analyze', 'neutral'], ['CI result', 'skipped']]);
   const passed = run('flutter_tests.yml', [GATE, ['Analyze', 'success'], ['CI result', 'skipped']], { runNumber: 2 });
   const cancelled = run('flutter_tests.yml', [GATE, ['Analyze', 'cancelled'], ['CI result', 'skipped']], { runNumber: 3 });
   const l10n = files('lib/settings/l10n/settings_en.arb');
   assert.equal(decide({ changed: l10n, runs: [neutral, passed, ...guards()] }).state, 'success');
-  assert.equal(decide({ changed: l10n, runs: [passed, cancelled, ...guards()] }).state, 'success');
+  assert.equal(decide({ changed: l10n, runs: [passed, cancelled, ...guards()] }).state, 'pending');
+  assert.equal(decide({ changed: l10n, runs: [passed, { ...neutral, run: { ...neutral.run, run_number: 3 } }, ...guards()] }).state, 'pending');
 });
 
 test('startup_failure and timed_out are failures, cancelled and neutral never are', () => {
