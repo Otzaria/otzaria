@@ -34,14 +34,14 @@ String _paragraph() =>
     '$_words ${_seif('סעיף א')} צריך האדם להתגבר כארי $_words '
     '${_seif('סעיפים ט, י')} ולהודות $_words ${_seif('סעיף ב')} סוף';
 
-RenderSettings _settings(String font) =>
-    RenderSettings(fontSize: _fontSize, fontFamily: font);
+RenderSettings _settings(String font, [double height = 1.5]) =>
+    RenderSettings(fontSize: _fontSize, fontFamily: font, lineHeight: height);
 
-TextStyle _base(String font) => TextStyle(
+TextStyle _base(String font, [double height = 1.5]) => TextStyle(
   fontSize: _fontSize,
   fontFamily: font,
   letterSpacing: 0.25,
-  height: 1.5,
+  height: height,
 );
 
 void main() {
@@ -56,13 +56,16 @@ void main() {
     }
   });
 
-  List<InlineSpan> continuousSpans(String html, String font) =>
-      buildInlineHtmlSpans(
-        TextRendererService.processText(html, _settings(font)),
-        _base(font),
-        onTapUrl: (_) async => true,
-        linkStyle: const TextStyle(color: Color(0xFF805610)),
-      );
+  List<InlineSpan> continuousSpans(
+    String html,
+    String font, [
+    double height = 1.5,
+  ]) => buildInlineHtmlSpans(
+    TextRendererService.processText(html, _settings(font, height)),
+    _base(font, height),
+    onTapUrl: (_) async => true,
+    linkStyle: const TextStyle(color: Color(0xFF805610)),
+  );
 
   Widget frame(Widget child) => MaterialApp(
     home: Scaffold(
@@ -76,21 +79,22 @@ void main() {
     ),
   );
 
-  Widget smartText(String html, String font) => SmartTextWidget(
-    text: html,
-    settings: _settings(font),
-    onAnchorTap: (_) {},
-  );
+  Widget smartText(String html, String font, [double height = 1.5]) =>
+      SmartTextWidget(
+        text: html,
+        settings: _settings(font, height),
+        onAnchorTap: (_) {},
+      );
 
-  Widget continuous(String html, String font) {
+  Widget continuous(String html, String font, [double height = 1.5]) {
     final span = TextSpan(
-      style: _base(font),
-      children: continuousSpans(html, font),
+      style: _base(font, height),
+      children: continuousSpans(html, font, height),
     );
     return RichText(
       text: span,
       textAlign: TextAlign.justify,
-      strutStyle: exactLineHeightStrut(_base(font), span),
+      strutStyle: exactLineHeightStrut(_base(font, height), span),
     );
   }
 
@@ -133,60 +137,64 @@ void main() {
         expect(gap.fontSize, closeTo(_fontSize, 0.01));
       });
 
-      testWidgets('$view, גופן $font: שורה שיש בה אות סעיף אינה גבוהה '
-          'משאר השורות', (tester) async {
-        await tester.pumpWidget(
-          frame(
-            isContinuous
-                ? continuous(_paragraph(), font)
-                : smartText(_paragraph(), font),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final rich = tester
-            .widgetList<RichText>(find.byType(RichText))
-            .firstWhere((r) => r.text.toPlainText().contains('סעיף'));
-        final width = paragraph(tester).size.width;
-        final painter = TextPainter(
-          text: rich.text,
-          textDirection: TextDirection.rtl,
-          textAlign: rich.textAlign,
-          strutStyle: rich.strutStyle,
-          textScaler: rich.textScaler,
-        )..layout(maxWidth: width);
-        addTearDown(painter.dispose);
-        final text = rich.text.toPlainText();
-        final lines = painter.computeLineMetrics();
-        expect(lines.length, greaterThan(4));
-        int lineOf(int offset) {
-          final box = painter
-              .getBoxesForSelection(
-                TextSelection(baseOffset: offset, extentOffset: offset + 1),
-              )
-              .first;
-          final y = (box.top + box.bottom) / 2;
-          return lines.indexWhere(
-            (l) => y >= l.baseline - l.ascent && y <= l.baseline + l.descent,
+      // גם במרווח שורות צפוף (ההגדרה יורדת עד 1.0): אות אחת אינה צריכה
+      // שורה גבוהה יותר.
+      for (final height in [1.0, 1.2, 1.5]) {
+        testWidgets('$view, גופן $font, מרווח $height: שורה שיש בה אות סעיף '
+            'אינה גבוהה משאר השורות', (tester) async {
+          await tester.pumpWidget(
+            frame(
+              isContinuous
+                  ? continuous(_paragraph(), font, height)
+                  : smartText(_paragraph(), font, height),
+            ),
           );
-        }
+          await tester.pumpAndSettle();
+          final rich = tester
+              .widgetList<RichText>(find.byType(RichText))
+              .firstWhere((r) => r.text.toPlainText().contains('סעיף'));
+          final width = paragraph(tester).size.width;
+          final painter = TextPainter(
+            text: rich.text,
+            textDirection: TextDirection.rtl,
+            textAlign: rich.textAlign,
+            strutStyle: rich.strutStyle,
+            textScaler: rich.textScaler,
+          )..layout(maxWidth: width);
+          addTearDown(painter.dispose);
+          final text = rich.text.toPlainText();
+          final lines = painter.computeLineMetrics();
+          expect(lines.length, greaterThan(4));
+          int lineOf(int offset) {
+            final box = painter
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: offset, extentOffset: offset + 1),
+                )
+                .first;
+            final y = (box.top + box.bottom) / 2;
+            return lines.indexWhere(
+              (l) => y >= l.baseline - l.ascent && y <= l.baseline + l.descent,
+            );
+          }
 
-        final withLetter = {
-          for (final m in RegExp('סעיף').allMatches(text)) lineOf(m.end + 1),
-        };
-        expect(withLetter, isNot(contains(-1)));
-        expect(withLetter.length, greaterThan(1));
-        // LineMetrics.height מדווח את גובה הריצות גם כשה-strut מקבע את השורה,
-        // ולכן נמדד המרחק בין קווי הבסיס.
-        final spacing = [
-          for (var i = 1; i < lines.length; i++)
-            (lines[i].baseline - lines[i - 1].baseline).toStringAsFixed(2),
-        ];
-        expect(
-          spacing.toSet().length,
-          1,
-          reason: 'מרחקי קווי הבסיס: $spacing, שורות עם אות: $withLetter',
-        );
-      });
+          final withLetter = {
+            for (final m in RegExp('סעיף').allMatches(text)) lineOf(m.end + 1),
+          };
+          expect(withLetter, isNot(contains(-1)));
+          expect(withLetter.length, greaterThan(1));
+          // LineMetrics.height מדווח את גובה הריצות גם כשה-strut מקבע את השורה,
+          // ולכן נמדד המרחק בין קווי הבסיס.
+          final spacing = [
+            for (var i = 1; i < lines.length; i++)
+              (lines[i].baseline - lines[i - 1].baseline).toStringAsFixed(2),
+          ];
+          expect(
+            spacing.toSet().length,
+            1,
+            reason: 'מרחקי קווי הבסיס: $spacing, שורות עם אות: $withLetter',
+          );
+        });
+      }
     }
   }
 }
