@@ -147,9 +147,14 @@ Future<void> migrateNameOnlyCategorySettings(Library library) async {
 /// גרסאות קודמות שמרו בחירה לכל "תנ״ך" או "שו״ת", כי הגרשיים העבריים לא זוהו
 /// כקטגוריה כללית מדי (issue #7834). הבחירה עוברת לכל ענף שאין לו בחירה משלו,
 /// ומשם כל ענף נשמר לחוד. המפתח הישן נמחק רק כשכל הענפים קיבלו אותה.
+/// קטגוריה שיש בה ספרים ישירות (למשל "קבלה") נשארת: זה יעד השמירה שלהם.
 Future<void> _splitTooGeneralCategorySettings(Library library) async {
   for (final category in library.getAllCategories()) {
-    if (!_isTooGeneral(category.title)) continue;
+    if (tooGeneralCategories.contains(category.title) ||
+        !_isTooGeneral(category.title) ||
+        category.books.isNotEmpty) {
+      continue;
+    }
     final path = _categoryKey(category);
     if (path.isEmpty || category.subCategories.isEmpty) continue;
     for (final prefix in _categorySettingsPrefixes) {
