@@ -1,7 +1,8 @@
 name: Automerge
 
 # ממזג בשם Otzaria Bot, בקומיט מיזוג, PR עם תווית automerge כשכל הבדיקות עברו על ה-head שלו.
-# ענף שמאחורי הבסיס עובר קודם ריבייס ודחיפה בכוח, ומיד אחריהם מתבצע המיזוג, בלי להמתין ל-CI על הקומיט המורבס.
+# כולל הסטטוס CI required (ci_required.yml), שגם GitHub דורש למיזוג ל-dev.
+# ענף שמאחורי הבסיס עובר ריבייס ודחיפה בכוח; המיזוג מתבצע בריצה הבאה, אחרי שה-CI עבר על הקומיט המורבס.
 # אחרי מיזוג, אותו job ממשיך לשאר ה-PRs המוכנים, כדי שסדרת מיזוגים לא תמתין לרץ חדש בכל פעם.
 # אין כאן הרצה של קוד מה-PR: רק git rebase ו-push.
 on:
@@ -29,7 +30,9 @@ jobs:
       (github.event_name == 'workflow_run' &&
        ((github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success') ||
         (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'dev' &&
-         github.event.workflow_run.name == 'Flutter Tests')))
+         github.event.workflow_run.name == 'Flutter Tests') ||
+        (github.event.workflow_run.name == 'CI required' && github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.display_title != 'CI required (in_progress)')))
     runs-on: ubuntu-latest
     # כל workflow שמסתיים על אותו head מפעיל חיפוש; רק האחרון רלוונטי, ושאר החיפושים תופסים runner לשווא.
     concurrency:
@@ -47,12 +50,14 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
         run: |
           set -euo pipefail
           R=$GITHUB_REPOSITORY
           if [ -n "$PR" ]; then
             prs="[$PR]"
-          elif [ "$RUN_EVENT" = push ] || [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          # CI required רץ על workflow_run, וה-SHA שלו הוא של dev: בודקים את כל ה-PRs.
+          elif [ "$RUN_EVENT" = push ] || [ "$RUN_NAME" = 'CI required' ] || [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             prs=$(gh pr list -R "$R" --state open --label automerge --limit 1000 --json number,isDraft --jq 'map(select(.isDraft == false) | .number)')
           else
             prs=$(gh pr list -R "$R" --state open --label automerge --limit 1000 --json number,headRefOid,isDraft \
@@ -167,9 +172,10 @@ jobs:
             esac
 
             # בוחרים ריצה עדכנית לכל workflow ואירוע, בלי לאחד jobs של workflows שונים.
-            # ריצות של automerge עצמו אינן CI: ריצה שנכשלה הייתה חוסמת את ה-PR לתמיד.
+            # ריצות של automerge ושל CI required אינן CI: ריצה שנכשלה, או שבוטלה לטובת חדשה, הייתה חוסמת את ה-PR לתמיד.
+            # התוצאה של CI required נבדקת למטה, בסטטוס.
             workflows=$(gh api --paginate "repos/$R/actions/runs?head_sha=$head&per_page=100" \
-              --jq '.workflow_runs[] | select(.path != ".github/workflows/automerge.yml")
+              --jq '.workflow_runs[] | select(.path | IN(".github/workflows/automerge.yml", ".github/workflows/ci_required.yml") | not)
                 | {workflow_id, event, run_number, name, status, conclusion, check_suite_id}' \
               | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))')
             waiting=$(jq -r '.[] | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not)) | .name' <<< "$workflows")
@@ -194,6 +200,13 @@ jobs:
               exit 0
             fi
             statuses=$(gh api "repos/$R/commits/$head/status")
+            # GitHub דורש את הסטטוס הזה למיזוג ל-dev; בלעדיו המיזוג היה נדחה וה-automerge מבוטל.
+            # הסטטוס שייך ל-SHA; התג בתיאור אומר לאיזה PR ולאיזה בסיס הוא נקבע, ולכן סטטוס מלפני שינוי בסיס לא נספר.
+            if ! jq -e --arg tag "[#$PR $base]" 'any(.statuses[]?; .context == "CI required" and .state == "success"
+                and ((.description // "") | contains($tag)))' <<< "$statuses" > /dev/null; then
+              echo "Waiting for a successful CI required status on $head for #$PR into $base"
+              exit 0
+            fi
             if [ "$(jq .total_count <<< "$statuses")" -gt 0 ] && [ "$(jq -r .state <<< "$statuses")" != success ]; then
               echo "Commit statuses are $(jq -r .state <<< "$statuses")"
               exit 0
@@ -271,8 +284,10 @@ jobs:
                 fi
                 give_up "הדחיפה אחרי הריבייס נכשלה (קוד יציאה $push_status). [לוג האבחון](https://github.com/$R/actions/runs/$GITHUB_RUN_ID)."
               fi
-              head=$rebased_head
-              echo "Rebased and pushed $head; merging without waiting for CI"
+              # הקומיט המורבס לא נבדק, ו-GitHub לא ימזג אותו בלי CI required. הדחיפה של הבוט
+              # שומרת על run-ci (pr_labels.yml), ה-CI רץ עליו, וסיומו מפעיל שוב את המיזוג.
+              echo "Rebased and pushed $rebased_head; merging after CI passes on it"
+              exit 0
             fi
 
             if [ "$(gh api "repos/$R/git/ref/heads/$base" --jq .object.sha)" != "$base_head" ]; then
