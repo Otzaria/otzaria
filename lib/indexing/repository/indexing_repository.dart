@@ -1202,6 +1202,10 @@ class IndexingRepository {
         // מחיקה רק מסמנת את המסמכים הישנים; בלי איחוד הם נשארים בדיסק.
         final compact = wholeLibrary || replacing;
         if (compact) onFinalizing?.call();
+        // גם ספרים חדשים מוסיפים סגמנטים, והמיזוג ברקע אינו מאחד אותם כשהסגמנט
+        // הקטן באינדקס בודד. כל סגמנט מייקר את חיפושי ההרחבה (#7783).
+        // עד 8 סגמנטים optimize אינו עושה דבר.
+        final consolidate = compact || actuallyIndexed > 0;
         debugPrint('✅ אינדוקס הושלם!');
         debugPrint('   📊 סה"כ: $totalBooks ספרים');
         debugPrint('   ✅ מאונדקסים: $actuallyIndexed');
@@ -1214,7 +1218,7 @@ class IndexingRepository {
         final index = await _commitIndex(diagnostics);
         debugPrint('💾 commit סופי: ${commitStopwatch.elapsedMilliseconds}ms');
         await savePendingAfterCommit();
-        if (compact) {
+        if (consolidate) {
           final optimizeStopwatch = Stopwatch()..start();
           await diagnostics.measure(
             IndexingStage.optimize,
