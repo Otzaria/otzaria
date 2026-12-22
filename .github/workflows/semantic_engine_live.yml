@@ -139,40 +139,6 @@ jobs:
         run: |
           brew list zstd >/dev/null 2>&1 || brew install zstd
 
-      # Runner only: the pinned ONNX Runtime 1.28.0 DLL from Microsoft's NuGet
-      # package in the release zip's layout (the GitHub release has answered 404
-      # on runners; seforim_live_test.yml).
-      - name: ONNX Runtime 1.28.0 from NuGet (Windows)
-        if: steps.on.outputs.run == 'true' && runner.os == 'Windows'
-        run: |
-          python -I - <<'PY'
-          import hashlib, io, os, pathlib, re, urllib.request, zipfile
-          url = 'https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/1.28.0'
-          nupkg = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url, timeout=300).read()))
-          names = nupkg.namelist()
-          stem = 'onnxruntime-win-x64-1.28.0'
-          def first(*cands):
-              for c in cands:
-                  for n in names:
-                      if n.lower() == c.lower():
-                          return nupkg.read(n)
-              return b'see https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.28.0\n'
-          cache = pathlib.Path(os.environ['LOCALAPPDATA']) / 'otzaria-build-cache' / 'onnxruntime'
-          cache.mkdir(parents=True, exist_ok=True)
-          out = cache / f'{stem}.zip'
-          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-              z.writestr(f'{stem}/lib/onnxruntime.dll', nupkg.read('runtimes/win-x64/native/onnxruntime.dll'))
-              z.writestr(f'{stem}/LICENSE', first('LICENSE', 'LICENSE.txt'))
-              z.writestr(f'{stem}/ThirdPartyNotices.txt', first('ThirdPartyNotices.txt'))
-          sha = hashlib.sha256(out.read_bytes()).hexdigest()
-          pin = pathlib.Path('tool/onnxruntime/onnxruntime_release.txt')
-          text = pin.read_text(encoding='utf-8')
-          text, n = re.subn(r'(?m)^windows-x64 (\S+) [0-9a-f]+$', rf'windows-x64 \1 {sha}', text)
-          assert n == 1
-          pin.write_text(text, encoding='utf-8')
-          print('ORT zip', out.stat().st_size, sha)
-          PY
-
       - name: seforim.db into the app's default library folder
         if: steps.on.outputs.run == 'true'
         run: |
@@ -198,7 +164,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.47.7
+          flutter-version: 3.50.1
           cache: true
 
       - name: Install dependencies

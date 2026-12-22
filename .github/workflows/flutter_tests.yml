@@ -810,6 +810,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Cache native build hook output
         uses: actions/cache@v6.1.0
         with:
@@ -1021,6 +1024,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Search engine from source (pinned commit)
         uses: ./.github/actions/seforim-engine-from-source
