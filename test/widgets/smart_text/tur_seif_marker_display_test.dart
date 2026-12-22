@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart'
+    show kTurSeifLetterScale;
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
-import 'package:otzaria/widgets/smart_text/simple_inline_html.dart'
-    show kHtmlLargerFontScale;
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
@@ -76,7 +76,7 @@ void main() {
       // בגודל הטקסט: גודל האות חלקי הגדלת האות.
       expect(
         gap.fontSize,
-        closeTo(letter.fontSize! / kHtmlLargerFontScale, 0.01),
+        closeTo(letter.fontSize! / kTurSeifLetterScale, 0.01),
       );
       expect(
         spans.map((span) => span.toPlainText()).join(),
@@ -108,7 +108,7 @@ void main() {
       expect(gap.color?.a, 0);
       expect(
         gap.fontSize,
-        closeTo(letter.fontSize! / kHtmlLargerFontScale, 0.01),
+        closeTo(letter.fontSize! / kTurSeifLetterScale, 0.01),
       );
       // הטקסט של השורה כמו שהוא בספר; רק הרווח המוסתר והרווח שאחרי התג אינם
       // נשברים (בהעתקה הם חוזרים לרווח רגיל — tur_seif_justified_gap_test).
