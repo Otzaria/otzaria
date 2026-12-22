@@ -104,8 +104,7 @@ void main() {
       job('build_library_assets', 'build_windows'),
       contains(
         'PREBUILT_LIBRARY_INDEX_BASE_URL: '
-        r'${{ github.server_url }}/${{ github.repository }}/releases/download/'
-        'library-index-$tagOutput',
+        'https://github.com/Otzaria/SeforimLibrary/releases/download/$tagOutput',
       ),
     );
   });

@@ -426,9 +426,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     SearchEngineRequest request, {
     SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
   }) {
-    _highlightRequest = IndexHighlightRequests.indexHighlightRequest(
-      request,
-    );
+    _highlightRequest = request;
     _highlightSemantics = querySemantics;
     _syncHighlightPattern();
   }
@@ -441,24 +439,6 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         : retainReaderHighlightPattern(request, _highlightSemantics);
     // Acquire first: reloading the same query must not briefly unpin it.
     previousRelease?.call();
-    if (request == null) return;
-    unawaited(
-      SearchRepository.engineOperations().then<void>(
-        (operations) {
-          if (!isClosed &&
-              _isTabVisible &&
-              identical(request, _highlightRequest)) {
-            if (_highlightSemantics == SearchQuerySemantics.smart) {
-              operations.primeSmartHighlightPattern(request);
-            } else {
-              operations.primeHighlightPattern(request);
-            }
-          }
-        },
-        onError: (Object error) =>
-            debugPrint('highlight prime skipped: $error'),
-      ),
-    );
   }
 
   /// מפנה הפניות מחוץ לחלון; מפרשים וקישורי מקור נשמרים, כי הסנכרון

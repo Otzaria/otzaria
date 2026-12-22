@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -27,6 +33,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/models/books.dart';
@@ -43,14 +50,25 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/search/models/search_engine_types.dart'
+    show ResultsOrder;
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../support/search_engine_test_init.dart';
 import 'semantic_test_support.dart';
 import 'semantic_ui_test_support.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
-    implements HistoryBloc {}
+    implements HistoryBloc {
+  final events = <HistoryEvent>[];
+
+  @override
+  void add(HistoryEvent event) => events.add(event);
+}
 
 class _MockIndexingBloc extends MockBloc<IndexingEvent, IndexingState>
     implements IndexingBloc {}
@@ -81,6 +99,8 @@ class _FakeRepository extends SemanticSearchRepository {
   final _controller = StreamController<SemanticAvailability>.broadcast();
   int downloads = 0;
   int cancels = 0;
+  Completer<void>? coverageGate;
+  Set<String>? coveredFilePaths;
 
   @override
   SemanticAvailability get availability => current;
@@ -102,6 +122,12 @@ class _FakeRepository extends SemanticSearchRepository {
 
   @override
   Future<void> cancelDownload() async => cancels++;
+
+  @override
+  Future<Set<String>?> loadCoveredBookFilePaths() async {
+    await coverageGate?.future;
+    return coveredFilePaths;
+  }
 }
 
 SemanticAvailability _availability(
@@ -137,9 +163,23 @@ class _DelayedConsent extends FakeConsentStore {
 }
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     registerFallbackValue(_FakeTabsEvent());
     registerFallbackValue(_FakeNavigationEvent());
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+    for (final entry in manifest.cast<Map<String, dynamic>>()) {
+      final family = entry['family'] as String;
+      if (family == 'Rubik' ||
+          family.contains('FluentSystemIcons') ||
+          family.contains('OtzariaIcons')) {
+        final loader = FontLoader(family);
+        for (final font in (entry['fonts'] as List).cast<Map>()) {
+          loader.addFont(rootBundle.load(font['asset'] as String));
+        }
+        await loader.load();
+      }
+    }
   });
 
   setUp(() async {
@@ -155,6 +195,7 @@ void main() {
       _MockTabsBloc tabs,
       List<TabsEvent> addedEvents,
       _MockNavigationBloc navigation,
+      _MockHistoryBloc history,
     })
   >
   pumpDialog(
@@ -166,7 +207,12 @@ void main() {
     SearchingTab? editTab,
     FakeConsentStore? injectedConsent,
     Library? library,
+    List<Bookmark> historyEntries = const [],
     bool showMessages = false,
+    ThemeData? theme,
+    TextScaler? textScaler,
+    TextDirection? textDirection,
+    GlobalKey? captureKey,
   }) async {
     final repository = _FakeRepository(availability);
     final consent =
@@ -188,7 +234,7 @@ void main() {
     whenListen(
       history,
       const Stream<HistoryState>.empty(),
-      initialState: HistoryLoaded([]),
+      initialState: HistoryLoaded(historyEntries),
     );
     whenListen(
       indexing,
@@ -227,18 +273,39 @@ void main() {
           BlocProvider<LibraryBloc>.value(value: libraryBloc),
           BlocProvider<TabsBloc>.value(value: tabs),
         ],
-        child: MaterialApp(
-          navigatorKey: showMessages ? navigatorKey : null,
-          home: Scaffold(
-            body: Center(
-              child: ElevatedButtonLauncher(
-                dialog: SearchDialog(
-                  initialSearchMode: initialMode,
-                  existingTab: existingTab,
-                  editTab: editTab,
-                  semanticRepository: repository,
-                  semanticConsent: consent,
-                  semanticDebugPreview: debug,
+        child: RepaintBoundary(
+          key: captureKey,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme,
+            builder: (context, child) {
+              Widget result = child!;
+              if (textScaler != null) {
+                result = MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                  child: result,
+                );
+              }
+              if (textDirection != null) {
+                result = Directionality(
+                  textDirection: textDirection,
+                  child: result,
+                );
+              }
+              return result;
+            },
+            navigatorKey: showMessages ? navigatorKey : null,
+            home: Scaffold(
+              body: Center(
+                child: ElevatedButtonLauncher(
+                  dialog: SearchDialog(
+                    initialSearchMode: initialMode,
+                    existingTab: existingTab,
+                    editTab: editTab,
+                    semanticRepository: repository,
+                    semanticConsent: consent,
+                    semanticDebugPreview: debug,
+                  ),
                 ),
               ),
             ),
@@ -254,6 +321,7 @@ void main() {
       tabs: tabs,
       addedEvents: addedEvents,
       navigation: navigation,
+      history: history,
     );
   }
 
@@ -261,10 +329,380 @@ void main() {
     find.byKey(const ValueKey('search-dialog-submit')),
   );
 
-  testWidgets('בורר המצב: ארבעה מקטעים באותו גובה, והסבר המצב החכם ב-tooltip', (
+  for (final variant in [
+    ('light', AppSeedColors.blue, Brightness.light),
+    ('dark', AppSeedColors.blue, Brightness.dark),
+    ('white', AppSeedColors.white, Brightness.light),
+  ]) {
+    for (final width in [320.0, 360.0, 900.0]) {
+      testWidgets('בחירת סדר דורות — ${variant.$1}, רוחב $width, RTL וטקסט1.3', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 700);
+        addTearDown(tester.view.reset);
+        final theme = AppThemeData.light(
+          AppThemeData.createColorScheme(variant.$2, variant.$3),
+          compactMenuMode: false,
+          variant: AppThemeVariant.ofSeed(variant.$2),
+        );
+        final captureKey = GlobalKey();
+        final harness = await pumpDialog(
+          tester,
+          _availability(SemanticAvailabilityPhase.ready),
+          theme: theme.copyWith(
+            textTheme: theme.textTheme.apply(fontFamily: 'Rubik'),
+            chipTheme: theme.chipTheme.copyWith(
+              labelStyle: theme.chipTheme.labelStyle?.copyWith(
+                fontFamily: 'Rubik',
+              ),
+            ),
+          ),
+          textScaler: const TextScaler.linear(1.3),
+          textDirection: TextDirection.rtl,
+          captureKey: captureKey,
+        );
+        await tester.tap(_semanticSegment);
+        await tester.pumpAndSettle();
+        await tester.enterText(_queryField, 'הלכות שבת');
+        final order = find.byKey(const ValueKey('semantic-order'));
+        await tester.ensureVisible(order);
+        await tester.tap(order);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('לפי סדר הדורות').last);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AppDropdownField<ResultsOrder>>(order).value,
+          ResultsOrder.generation,
+        );
+        final bounds = tester.getRect(order);
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(width));
+        expect(tester.takeException(), isNull);
+
+        if (Platform.environment['OTZARIA_CAPTURE_UI'] == '1') {
+          final boundary =
+              captureKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            final bytes = await image.toByteData(
+              format: ui.ImageByteFormat.png,
+            );
+            final file = File(
+              'docs/screenshots/issue-2445/order-${variant.$1}-${width.toInt()}.png',
+            );
+            await file.parent.create(recursive: true);
+            await file.writeAsBytes(bytes!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+
+        final submit = find.byKey(const ValueKey('search-dialog-submit'));
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        final tab =
+            harness.addedEvents.whereType<AddTab>().single.tab
+                as SemanticSearchTab;
+        addTearDown(tab.dispose);
+        expect(tab.options.query, 'הלכות שבת');
+        expect(tab.options.order, ResultsOrder.generation);
+      });
+    }
+  }
+
+  Bookmark semanticHistory({
+    String query = 'השבת אבדה',
+    String? lockedBookFacet,
+    String? order,
+  }) => Bookmark.fromJson({
+    'ref': 'חיפוש חכם: $query',
+    'book': TextBook(title: query).toJson(),
+    'index': 0,
+    'isSearch': true,
+    'semanticSearch': {
+      'query': query,
+      'facets': [lockedBookFacet ?? '/', '/era/ראשונים'],
+      'includeLexical': false,
+      'groupIdenticalText': false,
+      'lockedBookFacet': ?lockedBookFacet,
+      'order': ?order,
+    },
+  });
+
+  Future<void> chooseHistory(WidgetTester tester, String title) async {
+    await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(searchHistoryMenuKey),
+        matching: find.text(title),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'semantic history restores the saved order and defaults legacy entries',
+    (
+      tester,
+    ) async {
+      final ordered = semanticHistory(order: 'generation');
+      final legacy = semanticHistory(query: 'הלכות שבת');
+      final harness = await pumpDialog(
+        tester,
+        _availability(SemanticAvailabilityPhase.ready),
+        historyEntries: [ordered, legacy],
+      );
+      final orderField = find.byKey(const ValueKey('semantic-order'));
+      ResultsOrder selectedOrder() =>
+          tester.widget<AppDropdownField<ResultsOrder>>(orderField).value!;
+
+      await chooseHistory(tester, ordered.ref);
+      expect(selectedOrder(), ResultsOrder.generation);
+      await chooseHistory(tester, legacy.ref);
+      expect(selectedOrder(), ResultsOrder.relevance);
+      await chooseHistory(tester, ordered.ref);
+      await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+      await tester.pumpAndSettle();
+
+      final tab =
+          harness.addedEvents.whereType<AddTab>().single.tab
+              as SemanticSearchTab;
+      addTearDown(tab.dispose);
+      expect(tab.options.order, ResultsOrder.generation);
+    },
+  );
+
+  testWidgets('semantic history: submitting a smart query records history', (
     tester,
   ) async {
-    await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+    );
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.enterText(_queryField, 'השבת אבדה');
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(
+      harness.history.events.whereType<AddHistory>(),
+      hasLength(1),
+      reason: 'Semantic submission must publish history once.',
+    );
+    expect(
+      harness.history.events.whereType<AddHistory>().single.tab,
+      same(tab),
+    );
+    expect(tab.options.query, 'השבת אבדה');
+    expect(tab.createdResultsBloc, isNull);
+  });
+
+  testWidgets('לחיצה על סמל החיפוש בשדה החכם מתחילה חיפוש', (tester) async {
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+    );
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.enterText(_queryField, 'השבת אבדה');
+    await tester.tap(find.byKey(const ValueKey('semantic-query-search')));
+    await tester.pumpAndSettle();
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.query, 'השבת אבדה');
+  });
+
+  for (final lock in <String?>[null, '/הלכה/id:7']) {
+    testWidgets(
+      'semantic history: menu restores typed options and scope ($lock)',
+      (tester) async {
+        final saved = semanticHistory(lockedBookFacet: lock);
+        final literal = Bookmark(
+          ref: 'צדקה',
+          book: TextBook(title: 'צדקה'),
+          index: 0,
+          isSearch: true,
+          searchScopeFacets: const ['/מחשבה'],
+        );
+        final harness = await pumpDialog(
+          tester,
+          _availability(SemanticAvailabilityPhase.ready),
+          historyEntries: [saved, literal],
+        );
+        expect(_queryField, findsNothing);
+        await chooseHistory(tester, saved.ref);
+        expect(
+          _queryField,
+          findsOneWidget,
+          reason: 'Selecting smart history must restore the smart mode.',
+        );
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: _queryField,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .controller
+              .text,
+          'השבת אבדה',
+        );
+        expect(harness.addedEvents, isEmpty);
+        expect(harness.history.events, isEmpty);
+        for (final key in [
+          'semantic-include-lexical',
+          'semantic-group-identical',
+        ]) {
+          final chip = tester.widget<FilterChip>(find.byKey(ValueKey(key)));
+          expect(chip.selected, isFalse);
+        }
+        await chooseHistory(tester, literal.ref);
+        expect(_queryField, findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(
+                  of: _queryField,
+                  matching: find.byType(EditableText),
+                ),
+              )
+              .controller
+              .text,
+          'צדקה',
+        );
+        for (final key in [
+          'semantic-include-lexical',
+          'semantic-group-identical',
+        ]) {
+          expect(
+            tester.widget<FilterChip>(find.byKey(ValueKey(key))).selected,
+            isFalse,
+          );
+        }
+        expect(harness.addedEvents, isEmpty);
+        expect(harness.history.events, isEmpty);
+        await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+        await tester.pumpAndSettle();
+        final tab =
+            harness.addedEvents.whereType<AddTab>().single.tab
+                as SemanticSearchTab;
+        addTearDown(tab.dispose);
+        expect(tab.options.query, 'צדקה');
+        expect(tab.options.facets, [lock ?? '/', '/era/ראשונים']..sort());
+        expect(tab.options.includeLexical, isFalse);
+        expect(tab.options.groupIdenticalText, isFalse);
+        expect(tab.lockedBookFacet, lock);
+        expect(harness.history.events.whereType<AddHistory>(), hasLength(1));
+      },
+    );
+  }
+
+  testWidgets(
+    'semantic history: restoration waits for availability without lexical fallback',
+    (tester) async {
+      final saved = semanticHistory();
+      final harness = await pumpDialog(
+        tester,
+        SemanticAvailability.initial,
+        historyEntries: [saved],
+      );
+      await chooseHistory(tester, saved.ref);
+      expect(
+        _semanticSegment,
+        findsOneWidget,
+        reason: 'Unverified availability must not turn smart history into a literal query.',
+      );
+      expect(submitButton(tester).onPressed, isNull);
+      expect(harness.addedEvents, isEmpty);
+      expect(harness.history.events, isEmpty);
+      harness.repository.emit(_availability(SemanticAvailabilityPhase.ready));
+      await tester.pumpAndSettle();
+      expect(_queryField, findsOneWidget);
+      expect(submitButton(tester).onPressed, isNotNull);
+      expect(harness.addedEvents, isEmpty);
+    },
+  );
+
+  testWidgets('חיפוש חכם מההיסטוריה משמר @ שהיה חלק מהשאילתה', (
+    tester,
+  ) async {
+    const query = 'מה פירוש an@example.com';
+    final saved = semanticHistory(query: query);
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      historyEntries: [saved],
+    );
+    await chooseHistory(tester, saved.ref);
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.query, query);
+    expect(tab.options.facets, ['/', '/era/ראשונים']);
+  });
+
+  testWidgets(
+    'semantic history: editing a locked book filters incompatible entries',
+    (tester) async {
+      const lock = '/הלכה/id:7';
+      final tab = SemanticSearchTab(
+        options: const SemanticQueryOptions(query: 'שאלה קודמת'),
+        lockedBookFacet: lock,
+        createResultsBloc: (_) =>
+            buildResultsBloc(source: null, recorder: RecordingRecorder()),
+      );
+      addTearDown(tab.dispose);
+      final matching = semanticHistory(lockedBookFacet: lock);
+      final other = semanticHistory(
+        query: 'ספר אחר',
+        lockedBookFacet: '/הלכה/id:8',
+      );
+      final global = semanticHistory(query: 'כל הספרייה');
+      final harness = await pumpDialog(
+        tester,
+        _availability(SemanticAvailabilityPhase.ready),
+        editTab: tab,
+        historyEntries: [matching, other, global],
+      );
+      await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(other.ref),
+        findsNothing,
+        reason: 'History cannot change the edited tab book owner.',
+      );
+      expect(find.text(global.ref), findsNothing);
+      await tester.tap(find.text(matching.ref));
+      await tester.pumpAndSettle();
+      expect(tab.options.query, 'שאלה קודמת');
+      await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+      await tester.pumpAndSettle();
+      expect(tab.options.query, 'השבת אבדה');
+      expect(tab.options.facets, ['/era/ראשונים', lock]);
+      expect(tab.lockedBookFacet, lock);
+      expect(harness.addedEvents, isEmpty);
+      expect(harness.history.events.whereType<AddHistory>(), hasLength(1));
+    },
+  );
+
+  testWidgets('בורר המצב: מקטעים באותו גובה, והסבר המצב החכם ב-tooltip', (
+    tester,
+  ) async {
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.consentRequired, consent: false),
+    );
 
     double heightOf(Finder label) => tester
         .getSize(
@@ -287,6 +725,37 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('חכם שמיש מסתיר את "מקורב" (#6679)', (tester) async {
+    await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
+    expect(find.text('מקורב'), findsNothing);
+    expect(find.text('מתקדם'), findsOneWidget);
+  });
+
+  testWidgets('בלי נתוני חכם "מקורב" נשאר בבורר (#6679)', (tester) async {
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.needsDownload),
+    );
+    expect(find.text('מקורב'), findsOneWidget);
+  });
+
+  testWidgets('בעריכת חיפוש מקורב שמור המצב נשאר בבורר (#6679)', (
+    tester,
+  ) async {
+    final tab = SearchingTab.newSearch('חיפוש', 'צדקה', mode: SearchMode.fuzzy);
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      editTab: tab,
+    );
+    expect(find.text('מקורב'), findsOneWidget);
+    await tester.tap(find.text('מתקדם'));
+    await tester.pumpAndSettle();
+    expect(find.text('מקורב'), findsNothing);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
   });
 
   testWidgets('בורר המצב בארבעה מקטעים אינו גולש במסך צר', (tester) async {
@@ -592,8 +1061,9 @@ void main() {
     expect(tab.runOnFirstShow, isTrue);
   });
 
-  // אחרי השליחה שלמעלה הסשן "זוכר" את המצב הסמנטי.
   testWidgets('בלי מצב מבוקש — נפתח במצב הסמנטי שנזכר', (tester) async {
+    SearchDefaults.rememberSessionSemantic(true);
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
     await pumpDialog(
       tester,
       _availability(SemanticAvailabilityPhase.ready),
@@ -603,6 +1073,8 @@ void main() {
   });
 
   testWidgets('מצב מבוקש במפורש גובר על זיכרון הסשן', (tester) async {
+    SearchDefaults.rememberSessionSemantic(true);
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
     await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
     expect(_queryField, findsNothing);
   });
@@ -610,6 +1082,9 @@ void main() {
   testWidgets('טאב זמני מבחוץ (איתור/ספרייה) נסגר אחרי שליחה סמנטית', (
     tester,
   ) async {
+    // הטאב מבחוץ גובר על זיכרון הסשן — ולכן הדיאלוג נפתח לא סמנטי.
+    SearchDefaults.rememberSessionSemantic(true);
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
     final existing = SearchingTab('חיפוש', 'צדקה');
     final harness = await pumpDialog(
       tester,
@@ -676,6 +1151,104 @@ void main() {
     await completionCheck;
     expect(tester.takeException(), isNull);
   });
+  testWidgets('חיפוש חכם בכל הספרייה נשלח בזמן שסריקת הכיסוי ממתינה', (
+    tester,
+  ) async {
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+    );
+    final gate = harness.repository.coverageGate = Completer<void>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('semantic-include-lexical')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(_queryField, 'בריאת העולם');
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.facets, ['/']);
+    expect(tab.options.includeLexical, isFalse);
+    gate.complete();
+    await tester.pumpAndSettle();
+  });
+
+  for (final changeMode in [false, true]) {
+    testWidgets(
+      'שינוי ${changeMode ? "מצב" : "שאילתה"} מבטל שליחה שממתינה לכיסוי',
+      (tester) async {
+        final harness = await pumpDialog(
+          tester,
+          _availability(SemanticAvailabilityPhase.ready),
+        );
+        final gate = harness.repository.coverageGate = Completer<void>();
+        addTearDown(() {
+          if (!gate.isCompleted) gate.complete();
+        });
+        await tester.tap(_semanticSegment);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('semantic-include-lexical')),
+        );
+        await tester.pumpAndSettle();
+        tester
+            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
+            .onChanged({'/הלכה'});
+        await tester.enterText(_queryField, 'שאילתה ראשונה');
+        await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+        await tester.pump();
+        expect(submitButton(tester).isLoading, isTrue);
+
+        if (changeMode) {
+          await tester.tap(find.text('מדויק'));
+          await tester.pump();
+          await tester.tap(_semanticSegment);
+        } else {
+          await tester.enterText(_queryField, 'שאילתה אחרת');
+        }
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(harness.addedEvents.whereType<AddTab>(), isEmpty);
+        expect(submitButton(tester).isLoading, isFalse);
+      },
+    );
+  }
+
+  testWidgets('עריכת חיפוש מתוך ספר שומרת את ההיקף ואת השאילתה עם @', (
+    tester,
+  ) async {
+    const bookFacet = '/תנ״ך/id:1';
+    final tab = SemanticSearchTab(
+      options: const SemanticQueryOptions(query: 'בריאה', facets: [bookFacet]),
+      lockedBookFacet: bookFacet,
+      createResultsBloc: (_) =>
+          buildResultsBloc(source: null, recorder: RecordingRecorder()),
+    );
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      editTab: tab,
+    );
+
+    expect(find.byType(SearchScopeMenuButton), findsNothing);
+    expect(find.text('מדויק'), findsNothing);
+    await tester.enterText(_queryField, 'בריאת העולם@הלכה');
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+
+    expect(tab.options.query, 'בריאת העולם@הלכה');
+    expect(tab.options.facets, [bookFacet]);
+  });
+
   testWidgets('ספר יחיד, ספר אישי וממד נשלחים כמו שהם בחיפוש משולב', (
     tester,
   ) async {
@@ -752,7 +1325,7 @@ void main() {
     expect(tab.options.facets, ['/הלכה']);
   });
   group('תחביר @ שומר על ההיקף המפורש', () {
-    Library scopeLibrary() {
+    Library scopeLibrary({String? author}) {
       Category category(String title, List<Book> books) {
         final result = Category(
           title: title,
@@ -769,7 +1342,12 @@ void main() {
       return Library(
         categories: [
           category('הלכה', [
-            TextBook(id: 1, title: 'ספר רשמי', categoryPath: '/הלכה'),
+            TextBook(
+              id: 1,
+              title: 'ספר רשמי',
+              author: author,
+              categoryPath: '/הלכה',
+            ),
             TextBook(id: 5, title: 'שם משותף', categoryPath: '/הלכה'),
             TextBook(
               id: 6,
@@ -780,6 +1358,7 @@ void main() {
             TextBook(
               id: 2,
               title: 'מחברת פרטית',
+              author: author,
               categoryPath: '/הלכה',
               source: BookSource.user,
             ),
@@ -807,6 +1386,87 @@ void main() {
 
     const unsupportedMessage =
         'הצמצום המבוקש אינו נתמך במלואו בחיפוש החכם. בחרו צמצום אחר או עברו לחיפוש רגיל.';
+
+    for (final (query, coverage, expected) in [
+      ('חסד@נפתלי צבי', {'id:1'}, ['/הלכה/id:1']),
+      ('חסד@מחברת פרטית@נפתלי צבי', {'id:1'}, <String>[]),
+      ('חסד@נפתלי צבי@בראשית', {'id:7'}, <String>[]),
+    ]) {
+      testWidgets('בחירת מחבר בחיפוש חכם בלבד: $query', (tester) async {
+        final harness = await pumpDialog(
+          tester,
+          _availability(SemanticAvailabilityPhase.ready),
+          library: scopeLibrary(author: 'נפתלי צבי'),
+          showMessages: true,
+        );
+        harness.repository.coveredFilePaths = coverage;
+        await tester.tap(_semanticSegment);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('semantic-include-lexical')),
+        );
+        await tester.enterText(_queryField, query);
+        await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+        await tester.pumpAndSettle();
+
+        if (expected.isEmpty) {
+          expect(harness.addedEvents, isEmpty);
+          expect(find.text(unsupportedMessage), findsOneWidget);
+          UiSnack.hide();
+          await tester.pump();
+        } else {
+          final tab =
+              harness.addedEvents.whereType<AddTab>().single.tab
+                  as SemanticSearchTab;
+          addTearDown(tab.dispose);
+          expect(tab.options.facets, expected);
+        }
+      });
+    }
+
+    testWidgets('סינון ספרים פתוח מתעדכן בלי לאבד הקלדה כשהכיסוי מגיע', (
+      tester,
+    ) async {
+      expect(await tester.runAsync(tryInitSearchEngine), isTrue);
+      final harness = await pumpDialog(
+        tester,
+        _availability(SemanticAvailabilityPhase.ready),
+        library: scopeLibrary(),
+      );
+      final gate = harness.repository.coverageGate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      harness.repository.coveredFilePaths = {'uid:2', 'db:lib:3'};
+
+      await tester.tap(_semanticSegment);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('semantic-include-lexical')));
+      await tester.pumpAndSettle();
+      final field = find.descendant(
+        of: find.byType(SearchScopeMenuButton),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, 'מחברת');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('מחברת פרטית'), findsNothing);
+
+      gate.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final editable = tester.widget<EditableText>(field);
+      expect(editable.controller.text, 'מחברת');
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(find.text('מחברת פרטית'), findsOneWidget);
+      await tester.enterText(field, 'ספר');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('ספר מצורף'), findsOneWidget);
+      expect(find.text('ספר רשמי'), findsNothing);
+    });
+
     testWidgets('היקף משולב שומר ספרים אישיים ומצורפים (issue #2538)', (
       tester,
     ) async {
@@ -1062,6 +1722,51 @@ void main() {
       });
     }
 
+    testWidgets('בחירה מההיסטוריה משאירה את היקף החיפוש החכם', (
+      tester,
+    ) async {
+      final tab = SemanticSearchTab(
+        options: const SemanticQueryOptions(
+          query: 'צדקה',
+          facets: ['/הלכה', '/era/ראשונים'],
+          includeLexical: false,
+          groupIdenticalText: false,
+        ),
+        createResultsBloc: (_) =>
+            buildResultsBloc(source: null, recorder: RecordingRecorder()),
+      );
+      addTearDown(tab.dispose);
+      await pumpDialog(
+        tester,
+        _availability(SemanticAvailabilityPhase.ready),
+        editTab: tab,
+        library: scopeLibrary(),
+        historyEntries: [
+          Bookmark(
+            ref: 'חסד',
+            book: TextBook(title: 'חסד'),
+            index: 0,
+            isSearch: true,
+            searchScopeFacets: const ['/הלכה/uid:2'],
+          ),
+        ],
+      );
+      await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(searchHistoryMenuKey),
+          matching: find.text('חסד'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+      await tester.pumpAndSettle();
+
+      expect(tab.options.query, 'חסד');
+      expect(tab.options.facets, ['/era/ראשונים', '/הלכה']);
+    });
+
     testWidgets('עריכת חיפוש חכם אינה מחליפה את ההיקף כשהצמצום לא נתמך', (
       tester,
     ) async {
@@ -1101,6 +1806,29 @@ void main() {
     });
   });
 
+  testWidgets(
+    'קביעת המצב החכם כברירת מחדל — בלי סימון אפשרויות (issue #5185)',
+    (tester) async {
+      addTearDown(() => SearchDefaults.rememberSessionSemantic(false));
+      await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
+      await tester.tap(_semanticSegment);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('search-dialog-defaults-menu')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('search-dialog-default-mode')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('כולל האפשרויות הנוכחיות'), findsNothing);
+      await tester.tap(find.text('קבע כברירת מחדל'));
+      await tester.pumpAndSettle();
+      expect(SearchDefaults.loadSemanticDefault(), isTrue);
+      expect(SearchDefaults.loadDistanceDefault(SearchMode.exact), 0);
+    },
+  );
+
   testWidgets('בשדה החיפוש החכם יש ניקוי והיסטוריה', (tester) async {
     await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));
     await tester.tap(_semanticSegment);
@@ -1119,6 +1847,39 @@ void main() {
       isEmpty,
     );
     expect(clear, findsNothing);
+  });
+
+  testWidgets('עזרה לניסוח שאלה ליד השדה, ושאילתה קצרה עדיין נשלחת '
+      '(issue #3170)', (tester) async {
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+    );
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+
+    final help = find.byTooltip('איך לנסח שאלה לחיפוש החכם');
+    expect(help, findsOneWidget);
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('במילים שלכם'), findsWidgets);
+    expect(find.textContaining('פרטים רלוונטיים'), findsOneWidget);
+    expect(find.textContaining('15 עד 30 מילים'), findsNothing);
+    expect(find.textContaining('דוגמה:'), findsOneWidget);
+    await tester.tap(find.byType(ActionButton).last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('דוגמה:'), findsNothing);
+
+    // ההמלצה אינה חוסמת: שאילתה של מילה אחת נשלחת כרגיל.
+    await tester.enterText(_queryField, 'צדקה');
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    final added = verify(
+      () => harness.tabs.add(captureAny()),
+    ).captured.whereType<AddTab>().single;
+    final tab = added.tab as SemanticSearchTab;
+    addTearDown(tab.dispose);
+    expect(tab.options.query, 'צדקה');
   });
 
   testWidgets('מעבר מצבים: הקלדה נקלטת בלי לחיצה על השדה (issue #2536)', (
@@ -1315,6 +2076,7 @@ void main() {
         facets: ['/הלכה'],
         includeLexical: false,
         groupIdenticalText: false,
+        order: ResultsOrder.generation,
       ),
       createResultsBloc: (_) =>
           buildResultsBloc(source: null, recorder: RecordingRecorder()),
@@ -1339,6 +2101,7 @@ void main() {
     expect(tab.options.facets, ['/הלכה']);
     expect(tab.options.includeLexical, isFalse);
     expect(tab.options.groupIdenticalText, isFalse);
+    expect(tab.options.order, ResultsOrder.generation);
   });
 
   group('זכירת אפשרויות החיפוש החכם (issue #2511)', () {
@@ -1507,13 +2270,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(SearchDefaults.loadSemanticDefault(), isTrue);
 
-    await tester.tap(find.text('מקורב'));
+    await tester.tap(find.text('מתקדם'));
     await tester.pumpAndSettle();
     await setCurrentModeAsDefault();
     await tester.tap(find.text('קבע כברירת מחדל'));
     await tester.pumpAndSettle();
     expect(SearchDefaults.loadSemanticDefault(), isFalse);
-    expect(SearchDefaults.loadModeDefault(), SearchMode.fuzzy);
+    expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
   });
 }
 

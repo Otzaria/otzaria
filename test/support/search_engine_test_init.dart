@@ -4,6 +4,8 @@ bool? _initResult;
 Object? _lastInitError;
 
 /// The native search engine's version once loaded, or null.
+/// The native library file the tests load, when one was given explicitly;
+/// null: the package's own native asset (each isolate finds it itself).
 String? searchEngineLoadedLibraryPath;
 
 /// Loads the native search engine (package:seforim_search, through its native
@@ -13,7 +15,7 @@ String? searchEngineLoadedLibraryPath;
 Future<bool> tryInitSearchEngine() async {
   if (_initResult != null) return _initResult!;
   try {
-    searchEngineLoadedLibraryPath = SeforimNative.instance.nativeVersion;
+    SeforimNative.instance.nativeVersion; // loads the native asset
     return _initResult = true;
   } catch (error) {
     _lastInitError = error;

@@ -4631,6 +4631,9 @@ class _FakeSearchEngine implements IndexWriteEngine {
 /// ספק עם מנוע יציב המקליט קריאות — לבדיקת ניקוי רשומות אינדקס שהועברו.
 class _RecordingTantivyDataProvider implements TantivyDataProvider {
   @override
+  Future<bool> indexedBooksReady() async => true;
+
+  @override
   bool isEconomyIndexing = false;
 
   @override
