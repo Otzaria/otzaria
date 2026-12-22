@@ -442,6 +442,23 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
         navNotifier.value++;
         return KeyEventResult.handled;
       }
+
+      // חזרה למיקום הקודם / מעבר קדימה — אותם קיצורים כמו ב-PDF (שם המסך
+      // מטפל בהם בעצמו), ואותה פעולה כמו כפתורי החזרה והקדימה בסרגל הקורא.
+      final previousLocationShortcut = shortcutOf(
+        ShortcutValidator.previousPdfLocationKey,
+      );
+      final nextLocationShortcut = shortcutOf(
+        ShortcutValidator.nextPdfLocationKey,
+      );
+      if (ShortcutHelper.matchesShortcut(event, previousLocationShortcut)) {
+        unawaited(navTab.lines.goBack());
+        return KeyEventResult.handled;
+      }
+      if (ShortcutHelper.matchesShortcut(event, nextLocationShortcut)) {
+        unawaited(navTab.lines.goForward());
+        return KeyEventResult.handled;
+      }
     }
 
     if (ShortcutHelper.matchesShortcut(event, libraryShortcut)) {

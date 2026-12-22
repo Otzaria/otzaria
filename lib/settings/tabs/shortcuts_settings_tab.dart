@@ -1162,13 +1162,13 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.previousPdfLocationKey,
-              label: context.settingsText('חזרה למיקום הקודם (PDF)'),
+              label: context.settingsText('חזרה למיקום הקודם'),
               icon: FluentIcons.arrow_left_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.nextPdfLocationKey,
-              label: context.settingsText('מעבר קדימה למיקום הבא (PDF)'),
+              label: context.settingsText('מעבר קדימה למיקום הבא'),
               icon: FluentIcons.arrow_right_24_regular,
               allShortcuts: _shortcutsList,
             ),
