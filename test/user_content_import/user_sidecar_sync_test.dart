@@ -188,6 +188,8 @@ void main() {
 
     test('קובץ כותרות של ספר בודד נקלט גם לאחר מחיקת קובץ הספר', () async {
       final original = writeSidecar('משנה.txt', book);
+      final stamp = DateTime(2025);
+      await original.setLastModified(stamp);
       final headings = writeSidecar(
         'משנה.כותרות.csv',
         'מבנה,כותרת,שורה,טקסט\nסימנים,סימן א,2,\nסימנים,סימן ב,,פרק שני\n',
@@ -202,7 +204,7 @@ void main() {
       expect((await headingRows(bookId)).map((r) => r['lineIndex']), [1, 2]);
 
       await original.writeAsString('פתיח חדש\n$book');
-      await original.setLastModified(DateTime(2025));
+      await original.setLastModified(stamp);
       expect((await syncStoredFolders([folder.path])).errors, isEmpty);
       expect((await headingRows(bookId)).map((r) => r['lineIndex']), [1, 3]);
 

@@ -399,17 +399,25 @@ class UserContentRepository {
   }
 
   /// ספר אישי לפי כותרת (ואם צוינה — קטגוריה), עם נתיב הקובץ שלו.
-  Future<({int id, String? filePath, String? fileType, int lastModified})?>
+  Future<
+    ({
+      int id,
+      String? filePath,
+      String? fileType,
+      int lastModified,
+      int? fileSize,
+    })?
+  >
   bookFileByTitle(String title, {int? categoryId}) async {
     final db = await _db.database;
     final rows = categoryId != null
         ? db.select(
-            'SELECT id, filePath, fileType, lastModified FROM book '
+            'SELECT id, filePath, fileType, lastModified, fileSize FROM book '
             'WHERE title = ? AND categoryId = ? LIMIT 1',
             [title, categoryId],
           )
         : db.select(
-            'SELECT id, filePath, fileType, lastModified FROM book '
+            'SELECT id, filePath, fileType, lastModified, fileSize FROM book '
             'WHERE title = ? LIMIT 1',
             [title],
           );
@@ -420,11 +428,12 @@ class UserContentRepository {
       filePath: row['filePath'] as String?,
       fileType: row['fileType'] as String?,
       lastModified: row['lastModified'] as int? ?? 0,
+      fileSize: row['fileSize'] as int?,
     );
   }
 
   /// מועמדים לכותרות של עותק עצמאי באותה תיקייה. שתי תוצאות הן עמימות.
-  Future<List<({int id, String fileType, int lastModified})>>
+  Future<List<({int id, String fileType, int lastModified, int? fileSize})>>
   storedBooksInFolder(
     String title, {
     required List<String> categoryPath,
@@ -442,7 +451,7 @@ class UserContentRepository {
     final db = await _db.database;
     return [
       for (final row in db.select(
-        'SELECT id, fileType, lastModified FROM book '
+        'SELECT id, fileType, lastModified, fileSize FROM book '
         'WHERE title = ? AND categoryId = ? '
         'AND sourceId = (SELECT id FROM source WHERE name = ?) '
         "AND (filePath IS NULL OR trim(filePath) = '') "
@@ -453,6 +462,7 @@ class UserContentRepository {
           id: row['id'] as int,
           fileType: row['fileType'] as String,
           lastModified: row['lastModified'] as int? ?? 0,
+          fileSize: row['fileSize'] as int?,
         ),
     ];
   }

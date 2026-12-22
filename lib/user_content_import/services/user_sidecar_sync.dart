@@ -281,6 +281,7 @@ class UserSidecarSync {
     for (final key in rowsByBook.keys.toList()..sort()) {
       final book = booksByKey[key]!;
       signature.write('|${book.id}:${book.lastModified}');
+      if (book.storedFileSize case final size?) signature.write(':$size');
     }
     if (await _isUnchanged(repo, file.path, signature.toString())) return;
 
@@ -468,6 +469,7 @@ class UserSidecarSync {
           filePath: null,
           fileType: row.fileType,
           lastModified: row.lastModified,
+          storedFileSize: row.fileSize,
         ),
     ];
   }
@@ -500,6 +502,9 @@ class UserSidecarSync {
       filePath: row.filePath,
       fileType: row.fileType,
       lastModified: row.lastModified,
+      storedFileSize: row.filePath?.trim().isNotEmpty == true
+          ? null
+          : row.fileSize,
     );
   }
 
@@ -578,6 +583,7 @@ class _UserBookFile {
   final String? filePath;
   final String? fileType;
   final int lastModified;
+  final int? storedFileSize;
 
   const _UserBookFile({
     required this.id,
@@ -585,5 +591,6 @@ class _UserBookFile {
     required this.filePath,
     required this.fileType,
     required this.lastModified,
+    this.storedFileSize,
   });
 }
