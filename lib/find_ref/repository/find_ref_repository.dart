@@ -1518,7 +1518,9 @@ class FindRefRepository {
         _findByEra(eraQuery.era, eraQuery.topicTokens, visibility, personal),
       );
       if (eraResults.isNotEmpty) {
-        if (!includePersonalBooks) return eraResults;
+        if (!includePersonalBooks || !await _hasSecondaryBooks(userBooks)) {
+          return eraResults;
+        }
         // ספר אישי או מצורף אינו משויך לדור, ונמצא רק לפי שמו: "ראשונים
         // בענין" הוא גם תחילת השם "ראשונים בענין עירוי..." (#7973).
         final named = await _findRefsForQuery(
@@ -3009,6 +3011,24 @@ class FindRefRepository {
     } catch (e) {
       debugPrint('[FindRef] Personal books search failed: $e');
       return const [];
+    }
+  }
+
+  /// האם יש ספר אישי או מסד מצורף שהמסלול הרגיל יכול למצוא בשמו. בלעדיהם
+  /// ריצה שנייה של שאילתת דור רק מאטה אותה (#7973).
+  Future<bool> _hasSecondaryBooks(Future<_SecondaryIndex>? userBooks) async {
+    try {
+      final index = await _awaitCurrent(userBooks ?? _loadUserBooks());
+      if (index.books.isNotEmpty) return true;
+    } on FindRefQueryCancelled {
+      rethrow;
+    } catch (_) {}
+    try {
+      return AttachedLibraryRegistry.instance.visibleLibraries.any(
+        (library) => library.isOk,
+      );
+    } catch (_) {
+      return false;
     }
   }
 

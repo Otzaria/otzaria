@@ -186,11 +186,15 @@ void main() {
     FindRefRepository eraRepo({
       required List<_Book> books,
       List<List<String>>? eraTopics,
+      List<String>? regularSearches,
     }) => FindRefRepository(
       dataRepository: MockDataRepository(),
       isReferenceBooksCacheLoaded: () => true,
       warmUpReferenceBooksCache: () async {},
-      searchReferenceBooks: (_, {limit = 50}) => const [],
+      searchReferenceBooks: (query, {limit = 50}) {
+        regularSearches?.add(query);
+        return const [];
+      },
       getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
       getCategoryPathSync: (_) => null,
       getCategoryPath: (_) async => '',
@@ -263,6 +267,20 @@ void main() {
       expect(titles.first, acharonTitle);
       expect(titles, contains(rishonTitle));
       expect(titles.toSet(), hasLength(titles.length));
+    });
+
+    test('בלי ספרים אישיים שאילתת דור אינה רצה שוב במסלול הרגיל', () async {
+      final regular = <String>[];
+      final repo = eraRepo(books: const [], regularSearches: regular);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים בענין',
+        includePersonalBooks: true,
+      );
+
+      expect(results.map((r) => r.title), [rishonTitle]);
+      expect(regular, isEmpty);
     });
 
     test('בלי ספרים אישיים — רק תוצאות הדור, כמו קודם', () async {
