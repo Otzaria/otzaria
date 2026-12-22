@@ -138,7 +138,7 @@ runs:
               echo '#!/bin/bash'
               # defaults only: a later step's own values win; the hook
               # (no such variables) gets these
-              printf 'export RUSTUP_HOME="${RUSTUP_HOME-%s}" CARGO_HOME="${CARGO_HOME-%s}" RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN-%s}"\n' "$rustup_home" "$cargo_home" "$toolchain"
+              printf 'export RUSTUP_HOME="${RUSTUP_HOME-%s}" CARGO_HOME="${CARGO_HOME-%s}"\n' "$rustup_home" "$cargo_home"
               for v in $exports; do printf '[ -n "${%s+x}" ] || export %s=%q\n' "$v" "$v" "${!v}"; done
               [ -z "$sdkroot" ] || printf '[ -n "${SDKROOT+x}" ] || export SDKROOT=%q\n' "$sdkroot"
               # settings later steps of this action add (Android linkers)
@@ -147,12 +147,11 @@ runs:
             } > "$wrap/$tool"
             chmod +x "$wrap/$tool"
           done
-          echo "wrappers in $wrap carry: RUSTUP_HOME CARGO_HOME RUSTUP_TOOLCHAIN" $exports ${sdkroot:+SDKROOT=$sdkroot}
+          echo "wrappers in $wrap carry: RUSTUP_HOME CARGO_HOME" $exports ${sdkroot:+SDKROOT=$sdkroot}
           export PATH="$wrap:$PATH"
           echo "$wrap" >> "$GITHUB_PATH"
         fi
         {
-          echo "RUSTUP_TOOLCHAIN=$toolchain"
           echo "RUSTUP_HOME=$rustup_home"
           echo "CARGO_HOME=$cargo_home"
         } >> "$GITHUB_ENV"
