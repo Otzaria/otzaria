@@ -1048,9 +1048,63 @@ jobs:
 
   # סיכום אחד לכל ה-jobs, שהמיזוג האוטומטי דורש. job שדולג נראה כהצלחה, ולכן
   # הסיכום רץ רק כשהשער פתוח: בלי run-ci הוא מדולג ולא מאפשר מיזוג.
+  keyed_semantic:
+    name: Keyed semantic search (engine test set)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
+      - name: Cache native build hook output
+        uses: actions/cache@v6.1.0
+        with:
+          path: .dart_tool/hooks_runner/shared
+          key: ${{ runner.os }}-native-hooks-v1-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      # The engine's own test set (dev/semantic-test-library: a keyed vector
+      # set, mock embedding) and a native library built with its test
+      # feature, from pub's checkout of the pinned engine commit.
+      - name: Engine test vector set and test native library
+        shell: bash
+        run: |
+          set -euo pipefail
+          uri=$(perl -0ne 'print $1 if /"name":\s*"otzaria_search",\s*"rootUri":\s*"([^"]+)"/' .dart_tool/package_config.json)
+          repo=$(git -C "${uri#file://}" rev-parse --show-toplevel)
+          cd "$repo"
+          export OTZARIA_FAISS_DIR="$(dev/faiss-prebuilt/fetch_prebuilt.sh)"
+          cargo build --release --locked -p seforim-engine --no-default-features --features semantic-test,faiss --target-dir "$RUNNER_TEMP/sss" 2>&1 | tail -3
+          cargo build --release --locked -p semantic-test-library --target-dir "$RUNNER_TEMP/sss" 2>&1 | tail -3
+          "$RUNNER_TEMP/sss/release/semantic-test-library" "$RUNNER_TEMP/sss-fixture" > "$RUNNER_TEMP/sss-fixture.json"
+          test -s "$RUNNER_TEMP/sss-fixture.json"
+          echo "SEFORIM_SEMANTIC_TEST_LIBRARY=$RUNNER_TEMP/sss-fixture.json" >> "$GITHUB_ENV"
+          echo "SEFORIM_SEARCH_NATIVE=$RUNNER_TEMP/sss/release/libseforim_search_native.so" >> "$GITHUB_ENV"
+
+      - name: Generate settings search index
+        run: dart run tool/generate_search_index.dart
+
+      - name: Generate settings translation catalog
+        run: dart run tool/generate_settings_l10n.dart
+
+      - name: Keyed semantic backend against the test set
+        run: flutter test test/semantic_search/engine/keyed_semantic_backend_test.dart -r expanded
+
   ci_result:
     name: CI result
-    needs: [gate, changes, native_linux, native_macos, analyze, test, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
+    needs: [gate, changes, native_linux, native_macos, analyze, test, keyed_semantic, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     steps:

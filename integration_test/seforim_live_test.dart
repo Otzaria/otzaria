@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -33,6 +34,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/search_feedback/search_feedback_service.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
+import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/search/seforim/request_translation.dart'
     show OtzariaOption;
 import 'package:otzaria/search/view/tantivy_search_results.dart';
@@ -287,7 +289,9 @@ void main() {
             if (s.errorMessage != null) {
               throw StateError('search error ${esc(s.errorMessage)}');
             }
-            if (first == null && s.searchQuery == query && s.results.isNotEmpty) {
+            if (first == null &&
+                s.searchQuery == query &&
+                s.results.isNotEmpty) {
               first = sw.elapsedMilliseconds;
             }
             return s.searchQuery == query && !s.isLoading && !s.isCounting;
@@ -434,6 +438,17 @@ void main() {
         await closeAll();
         // model + vectors through the app's own download (consent first, as a user gives it)
         final repo = SemanticSearchRepository.instance;
+        final first = await repo.refresh();
+        // the engine serves keyed vector sets only; Otzaria publishes OXV
+        // sets, whose backend is not in this build: nothing to search yet
+        // (the keyed path is covered by keyed_semantic_backend_test.dart)
+        if (first.hiddenReason == SemanticHiddenReason.engineNotInBuild) {
+          log(
+            'semantic: no keyed vector set installed; OXV sets are not served by this build',
+          );
+          results['4_semantic'] = 'SKIP: no keyed vector set published';
+          return;
+        }
         if (repo.availability.phase.name != 'ready') {
           await SearchFeedbackService.instance.grant();
           final dl = Stopwatch()..start();
@@ -558,15 +573,35 @@ void main() {
                 'pdf tab',
               );
               final pt = tabs.state.currentTab! as PdfBookTab;
-              for (var i = 0; i <= 6; i++) {
+              // every change of the viewer's state over 6 s (100 ms steps):
+              // view size, zoom, the page tops, the matrix's position, the
+              // page the controller reports and the tab's page
+              String? last;
+              final watch = Stopwatch()..start();
+              while (watch.elapsedMilliseconds <= 6000) {
                 final c = pt.pdfViewerController;
-                log(
-                  'pdf t=${i}s tab page=${pt.pageNumber} viewer ready=${c.isReady}'
-                  ' page=${c.isReady ? c.pageNumber : null} pages=${c.isReady ? c.pageCount : null}',
-                );
-                if (i < 6) {
-                  await Future<void>.delayed(const Duration(seconds: 1));
+                final String state;
+                if (!c.isReady) {
+                  state = 'tab page=${pt.pageNumber} viewer ready=false';
+                } else {
+                  final tops = [
+                    for (final l in c.layout.pageLayouts.take(3))
+                      l.top.toStringAsFixed(0),
+                  ].join('/');
+                  state =
+                      'tab page=${pt.pageNumber} viewer page=${c.pageNumber}'
+                      ' pages=${c.pageCount} view=${c.viewSize.width.toStringAsFixed(0)}'
+                      'x${c.viewSize.height.toStringAsFixed(0)}'
+                      ' zoom=${c.currentZoom.toStringAsFixed(3)}'
+                      ' center=${c.centerPosition.dx.toStringAsFixed(0)},'
+                      '${c.centerPosition.dy.toStringAsFixed(0)}'
+                      ' pageTops=$tops';
                 }
+                if (state != last) {
+                  log('pdf t=${watch.elapsedMilliseconds}ms $state');
+                  last = state;
+                }
+                await Future<void>.delayed(const Duration(milliseconds: 100));
               }
               log('pdf opened at page ${pt.pageNumber} (expected 2)');
               if (pt.pageNumber != 2) {
@@ -665,7 +700,7 @@ void main() {
       results.forEach((k, v) => log('  $k: $v'));
       final failed = {
         for (final e in results.entries)
-          if (e.value != 'PASS') e.key: e.value,
+          if (e.value != 'PASS' && !e.value.startsWith('SKIP')) e.key: e.value,
       };
       log('failures: ${failed.length}');
       releaseExit = failed.isEmpty ? 0 : 1;

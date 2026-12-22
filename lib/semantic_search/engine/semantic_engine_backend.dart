@@ -1,3 +1,4 @@
+import 'package:otzaria/semantic_search/engine/keyed_semantic_backend.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
@@ -206,11 +207,155 @@ class UnavailableSemanticEngineBackend implements SemanticEngineBackend {
   }) => Future.error(_unavailable);
 }
 
-/// The semantic backend. The engine opens keyed vector sets only and
-/// Otzaria's releases publish OXV sets (ROADMAP-OTZARIA.md, "Semantic vectors:
-/// OXV to keyed"): until keyed sets are published, semantic search reports
-/// itself unavailable on every platform.
+/// Serves each vectors folder by its format ([isKeyedVectorsDir], the one
+/// place that decides): a keyed set on [keyed] (the otzaria_search engine),
+/// any other on [other] (the app's existing backend). Search, highlights,
+/// nearest, embedding and token calls go to the backend that opened the set.
+class RoutingSemanticBackend implements SemanticEngineBackend {
+  RoutingSemanticBackend({
+    required this.keyed,
+    required this.other,
+    this.isKeyed = isKeyedVectorsDir,
+  });
+
+  final SemanticEngineBackend keyed;
+  final SemanticEngineBackend other;
+
+  /// The format decision ([isKeyedVectorsDir]).
+  final Future<bool> Function(String dir) isKeyed;
+
+  SemanticEngineBackend? _opened;
+
+  SemanticEngineBackend get _active => _opened ?? other;
+
+  Future<SemanticEngineBackend> _for(String dir) async =>
+      await isKeyed(dir) ? keyed : other;
+
+  @override
+  bool get supportsLongLineWindows =>
+      keyed.supportsLongLineWindows || other.supportsLongLineWindows;
+
+  @override
+  Future<SemanticBackendStatus> status() => _active.status();
+
+  @override
+  Future<SemanticVectorsSummary> vectorsInfo(String vectorsDir) async =>
+      (await _for(vectorsDir)).vectorsInfo(vectorsDir);
+
+  @override
+  Future<SemanticInstallSummary> installVectors(
+    SemanticInstallRequest request, {
+    required SemanticCancelHandle cancel,
+  }) async => (await _for(
+    request.vectorsDir,
+  )).installVectors(request, cancel: cancel);
+
+  @override
+  Future<void> verifyVectors(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) async =>
+      (await _for(vectorsDir)).verifyVectors(vectorsDir, cancel: cancel);
+
+  @override
+  Future<SemanticCoverageSummary> coverage(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) async => (await _for(vectorsDir)).coverage(vectorsDir, cancel: cancel);
+
+  @override
+  Future<String?> coveredBooksStamp(String vectorsDir) async =>
+      (await _for(vectorsDir)).coveredBooksStamp(vectorsDir);
+
+  @override
+  Future<SemanticCoveredBooksSummary> coveredBooks(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) async => (await _for(vectorsDir)).coveredBooks(vectorsDir, cancel: cancel);
+
+  @override
+  Future<SemanticBackendStatus> open(SemanticOpenRequest request) async {
+    final target = await _for(request.vectorsDir);
+    final previous = _opened;
+    if (previous != null && !identical(previous, target)) {
+      await previous.disable();
+    }
+    _opened = null;
+    final status = await target.open(request);
+    _opened = target;
+    return status;
+  }
+
+  @override
+  Future<void> compactVectors(
+    String vectorsDir, {
+    int? liveLibraryVersion,
+    required SemanticCancelHandle cancel,
+  }) async => (await _for(vectorsDir)).compactVectors(
+    vectorsDir,
+    liveLibraryVersion: liveLibraryVersion,
+    cancel: cancel,
+  );
+
+  @override
+  Future<bool> retirePreviousGeneration(
+    String vectorsDir, {
+    required SemanticCancelHandle cancel,
+  }) async => (await _for(
+    vectorsDir,
+  )).retirePreviousGeneration(vectorsDir, cancel: cancel);
+
+  @override
+  Future<void> disable() async {
+    final opened = _opened;
+    _opened = null;
+    await (opened ?? other).disable();
+  }
+
+  @override
+  Future<void> endResultSession(String id) => _active.endResultSession(id);
+
+  @override
+  Future<SemanticSearchOutcome> search(
+    SemanticSearchRequest request, {
+    required SemanticCancelHandle cancel,
+    SemanticRankingConfig? ranking,
+  }) => _active.search(request, cancel: cancel, ranking: ranking);
+
+  @override
+  Future<List<SemanticPassageHighlight>> passageHighlights(
+    String query,
+    List<SemanticHighlightTarget> targets, {
+    required SemanticCancelHandle cancel,
+  }) => _active.passageHighlights(query, targets, cancel: cancel);
+
+  @override
+  Future<SemanticNearestResponse> nearest(
+    SemanticNearestInput input, {
+    required SemanticCancelHandle cancel,
+  }) => _active.nearest(input, cancel: cancel);
+
+  @override
+  Future<SemanticQueryTokens> queryTokens(List<String> texts) =>
+      _active.queryTokens(texts);
+
+  @override
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticCancelHandle cancel,
+  }) => _active.embed(texts, asPassage: asPassage, cancel: cancel);
+}
+
+/// The semantic backend: a vectors folder in the engine's keyed format is
+/// served by the otzaria_search engine ([KeyedSemanticBackend]); any other
+/// (Otzaria's published OXV sets) by [UnavailableSemanticEngineBackend], as
+/// before this change: the engine does not read OXV sets (ROADMAP-OTZARIA.md,
+/// "Semantic vectors: OXV to keyed").
 SemanticEngineBackend createSemanticEngineBackend() {
   isSemanticSearchPlatformSupported();
-  return const UnavailableSemanticEngineBackend();
+  return RoutingSemanticBackend(
+    keyed: KeyedSemanticBackend(),
+    other: const UnavailableSemanticEngineBackend(),
+  );
 }

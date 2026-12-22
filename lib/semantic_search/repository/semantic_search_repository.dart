@@ -951,7 +951,10 @@ class SemanticSearchRepository {
       );
     }
     final status = await _safeStatus();
-    if (status.state == SemanticBackendState.notInBuild) {
+    // a keyed set is served by the engine even where the other backend is
+    // not in the build
+    if (status.state == SemanticBackendState.notInBuild &&
+        !await _engineManaged((await _basePaths()).vectorsDirectory)) {
       return of(
         SemanticAvailabilityPhase.hidden,
         hiddenReason: SemanticHiddenReason.engineNotInBuild,
@@ -978,9 +981,23 @@ class SemanticSearchRepository {
     );
   }
 
+  /// The vectors folder holds a set in the engine's keyed format: the
+  /// engine opens and maintains it, the OXV download path stays out
+  /// ([RoutingSemanticBackend.isKeyed], the one decision).
+  Future<bool> _engineManaged(String dir) async {
+    final backend = _backend;
+    return backend is RoutingSemanticBackend && await backend.isKeyed(dir);
+  }
+
   Future<bool> _isInstalled() async {
     try {
       final base = await _basePaths();
+      if (await _engineManaged(base.vectorsDirectory)) {
+        final vectors = _vectors = await _backend.vectorsInfo(
+          base.vectorsDirectory,
+        );
+        return vectors.present && !_needsRepair;
+      }
       final vectors = _vectors = await _backend.vectorsInfo(
         base.vectorsDirectory,
       );
@@ -1053,7 +1070,10 @@ class SemanticSearchRepository {
     // פתיחה מחדש של האינדקס יוצרת מנוע חדש בלי session; בלי הבדיקה כל
     // חיפוש נופל למילולי עד הפעלה מחדש של התוכנה.
     if (_openQuantization == quantization &&
-        (await _safeStatus()).state != SemanticBackendState.notConfigured) {
+        !{
+          SemanticBackendState.notConfigured,
+          SemanticBackendState.notInBuild,
+        }.contains((await _safeStatus()).state)) {
       if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
         throw const SemanticFailure(SemanticFailureKind.cancelled);
       }
@@ -1061,7 +1081,10 @@ class SemanticSearchRepository {
     }
     await _closeSession(waitForOpening: false, invalidateOpening: false);
     final paths = await _paths();
-    final identity = await _loadIdentity(await _installedFamily(_vectors));
+    final keyed = await _engineManaged(paths.vectorsDirectory);
+    final identity = keyed
+        ? null
+        : await _loadIdentity(await _installedFamily(_vectors));
     if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
       throw const SemanticFailure(SemanticFailureKind.cancelled);
     }
@@ -1069,8 +1092,9 @@ class SemanticSearchRepository {
       await _backend.open(
         SemanticOpenRequest(
           vectorsDir: paths.vectorsDirectory,
-          modelPath: paths.modelFile(quantization),
-          modelIdentityJson: identity.rawJson,
+          // a keyed set carries its own model
+          modelPath: keyed ? '' : paths.modelFile(quantization),
+          modelIdentityJson: identity?.rawJson ?? '',
           onnxRuntimePath: _onnxRuntimePath(),
         ),
       );
@@ -1515,6 +1539,8 @@ class SemanticSearchRepository {
     if ((await _safeStatus()).state == SemanticBackendState.notInBuild) return;
 
     var paths = await _paths(model: modelChoice);
+    // a keyed set is the engine's: its own update keeps it current
+    if (await _engineManaged(paths.vectorsDirectory)) return;
     final version = await _libraryVersion();
     if (version == null) {
       throw const SemanticFailure(SemanticFailureKind.libraryVersionUnknown);
