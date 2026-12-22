@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,7 +36,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_actions_registry.dart';
 import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
@@ -245,6 +247,12 @@ DbReferenceResult _ref(String reference, {String path = 'תנ"ך, תורה'}) =>
 /// משך שממתין בנדיבות ל-debounce של 250ms שב-BLoC.
 const _pastDebounce = Duration(milliseconds: 400);
 
+/// גובה שורת תוצאה (עם תת-כותרת) בצפיפות רגילה, כפי שהיה לפני הצפיפות.
+const _regularRowHeights = {
+  TargetPlatform.android: 72.0,
+  TargetPlatform.windows: 72.0,
+};
+
 Future<void> _pumpDialog(
   WidgetTester tester, {
   List<DbReferenceResult> results = const [],
@@ -257,6 +265,7 @@ Future<void> _pumpDialog(
   String query = '',
   PluginFindRefService? externalService,
   bool queryFromLink = false,
+  ThemeData? theme,
 }) async {
   if (screenSize != null) {
     tester.view.physicalSize = screenSize;
@@ -290,10 +299,14 @@ Future<void> _pumpDialog(
     MaterialApp(
       navigatorObservers: [?observer],
       locale: const Locale('he', 'IL'),
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB85C38)),
-      ),
+      theme:
+          theme ??
+          ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFFB85C38),
+            ),
+          ),
       home: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(
@@ -350,6 +363,65 @@ List<String> _chipLabels(WidgetTester tester) => [
 ];
 
 void main() {
+  group('צפיפות', () {
+    ThemeData appTheme({required bool compact}) => AppThemeData.light(
+      AppThemeData.createColorScheme(
+        AppSeedColors.defaultLight,
+        Brightness.light,
+      ),
+      compactMenuMode: compact,
+    );
+
+    // גובה שורת תוצאה והמרחק בין שתי שורות סמוכות.
+    Future<(double, double)> measure(
+      WidgetTester tester, {
+      required bool compact,
+    }) async {
+      await _pumpDialog(
+        tester,
+        results: [_ref('בראשית א'), _ref('בראשית ב')],
+        screenSize: const Size(1000, 800),
+        theme: appTheme(compact: compact),
+      );
+      await tester.enterText(find.byType(TextField), 'בראשית');
+      await tester.pump(_pastDebounce);
+      await tester.pumpAndSettle();
+      final first = tester.getRect(
+        find.ancestor(
+          of: find.text('בראשית א'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      final second = tester.getRect(
+        find.ancestor(
+          of: find.text('בראשית ב'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      return (first.height, second.top - first.top);
+    }
+
+    for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+      testWidgets('שורת תוצאה נמוכה יותר במצומצם ($platform)', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        final (regularHeight, regularPitch) = await measure(
+          tester,
+          compact: false,
+        );
+        final (compactHeight, compactPitch) = await measure(
+          tester,
+          compact: true,
+        );
+        debugDefaultTargetPlatformOverride = null;
+        // ברגיל: הגובה הקודם (VisualDensity.compact) ו-6 בין שורות.
+        expect(regularHeight, _regularRowHeights[platform]);
+        expect(regularPitch, regularHeight + 6);
+        expect(compactHeight, lessThan(regularHeight));
+        expect(compactPitch, compactHeight + AppTokens.spaceXS);
+      });
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {

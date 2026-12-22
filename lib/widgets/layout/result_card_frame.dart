@@ -3,10 +3,10 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 
 /// מסגרת אחת לכרטיסי התוצאה בחיפוש ובכלים (DD-11): צבע כרטיס, מסגרת
-/// `outlineVariant` ומרווח [AppTokens.listItemGap] מתחת לכרטיס.
+/// `outlineVariant` ומרווח [AppDensity.listItemGap] מתחת לכרטיס (8, ובמצומצם 4).
 ///
 /// [child] הוא האזור הלחיץ (בדרך כלל [InkWell]) עם ריפוד
-/// [AppTokens.cardPadding]; המסגרת היא ה-Material שעליו נצבע אפקט הלחיצה.
+/// [AppDensity.cardPadding]; המסגרת היא ה-Material שעליו נצבע אפקט הלחיצה.
 /// תוצאה שמוצגת בתצוגה המקדימה ([isPreviewed]) מקבלת רקע מסומן ומסגרת בצבע
 /// ערכת הנושא.
 class ResultCardFrame extends StatelessWidget {
@@ -23,7 +23,7 @@ class ResultCardFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.listItemGap),
+      padding: EdgeInsets.only(bottom: AppDensity.of(context).listItemGap),
       child: Material(
         color: isPreviewed
             ? AppSurfaces.selectedRow(cs)

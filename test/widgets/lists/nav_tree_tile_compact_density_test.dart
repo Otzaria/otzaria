@@ -106,7 +106,7 @@ void main() {
     }
   }
 
-  testWidgets('category rows (search tree, notes) are not changed by density', (
+  testWidgets('category rows (search tree, notes) follow the density too', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -121,8 +121,10 @@ void main() {
       );
       await pump(tester, compact: false, tile: category());
       final regular = rowHeight(tester);
+      expect(regular, 48);
       await pump(tester, compact: true, tile: category());
-      expect(rowHeight(tester), regular);
+      // ריפוד 4 במקום 8 סביב החץ (32): 40, ולא פחות מיעד הלחיצה.
+      expect(rowHeight(tester), 40);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
