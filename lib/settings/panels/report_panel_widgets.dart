@@ -4,7 +4,11 @@ import 'dart:io';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
+import 'package:otzaria/core/user_state/pending_report_store.dart';
+import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -45,8 +49,8 @@ Widget buildManagedActionButton({
   );
 }
 
-/// The send, clear and download buttons above the saved reports; a column
-/// on a narrow panel.
+/// The send and clear buttons above the saved reports; a column on a narrow
+/// panel. The download script for all kinds is in the dialog header.
 Widget buildPendingQueueToolbar({
   required bool canSend,
   required bool hasReports,
@@ -54,8 +58,6 @@ Widget buildPendingQueueToolbar({
   required bool isSending,
   required VoidCallback onClear,
   required bool isClearing,
-  required VoidCallback onExport,
-  required bool isExporting,
 }) {
   return Padding(
     padding: const EdgeInsets.only(right: 16, left: 16, top: 8, bottom: 16),
@@ -80,15 +82,6 @@ Widget buildPendingQueueToolbar({
             isLoading: isClearing,
           ),
         );
-        final export = buildManagedActionButton(
-          enabled: hasReports,
-          child: ActionButton.neutral(
-            text: context.settingsText('הורד לשליחה במחשב מחובר'),
-            icon: FluentIcons.arrow_download_24_regular,
-            onPressed: onExport,
-            isLoading: isExporting,
-          ),
-        );
         if (isNarrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,8 +89,6 @@ Widget buildPendingQueueToolbar({
               send,
               const SizedBox(height: 8),
               clear,
-              const SizedBox(height: 8),
-              export,
             ],
           );
         }
@@ -106,8 +97,6 @@ Widget buildPendingQueueToolbar({
             Expanded(child: send),
             const SizedBox(width: 12),
             Expanded(child: clear),
-            const SizedBox(width: 12),
-            Expanded(child: export),
           ],
         );
       },
@@ -446,21 +435,28 @@ Future<void> clearSentReports(
   UiSnack.show(ReportMessages.historyCleared);
 }
 
-/// Saves a script that sends the queued reports from another computer.
-Future<void> exportOfflineSendScript<T>(
+/// Saves one script that sends every saved report — books, app and plugins —
+/// from another computer (issue #7873).
+Future<void> exportOfflineSendScript(
   BuildContext context, {
-  required Future<List<T>> Function() loadPending,
-  required OfflineSendScript Function(
-    List<T> reports,
-    OfflineSendScriptTarget target,
-  )
-  buildScript,
   required ValueChanged<bool> setBusy,
-  String? directoryPurpose,
+  PendingReportStore? reportStore,
 }) async {
   if (!await verifySaferModePassword(context)) return;
-  final reports = await loadPending();
-  if (reports.isEmpty) {
+  final books = DirectErrorReportService(reportStore: reportStore);
+  final app = AppReportService(reportStore: reportStore);
+  final plugins = PluginReportService(reportStore: reportStore);
+  final (bookReports, appReports, pluginReports) = await (
+    books.getPendingReports(),
+    app.getPendingReports(),
+    plugins.getPendingReports(),
+  ).wait;
+  final batches = [
+    books.offlineSendBatch(bookReports),
+    app.offlineSendBatch(appReports),
+    plugins.offlineSendBatch(pluginReports),
+  ];
+  if (batches.every((batch) => batch.payloads.isEmpty)) {
     if (context.mounted) UiSnack.show(ReportMessages.noPendingToExport);
     return;
   }
@@ -468,7 +464,7 @@ Future<void> exportOfflineSendScript<T>(
   final target = await resolveOfflineSendTarget(context);
   if (target == null || !context.mounted) return;
 
-  final script = buildScript(reports, target);
+  final script = buildOfflineReportScript(target: target, batches: batches);
   final saveDialogTitle = context.settingsText(
     'בחר מיקום לשמירת סקריפט השליחה',
   );
@@ -481,7 +477,7 @@ Future<void> exportOfflineSendScript<T>(
     initialDirectory: downloadsDirectory?.path,
     extension: target == OfflineSendScriptTarget.windows ? 'bat' : 'sh',
     bytes: Uint8List.fromList(utf8.encode(script.content)),
-    directoryPurpose: directoryPurpose,
+    directoryPurpose: 'reports.export-script',
   );
   if (path == null || !context.mounted) return;
 

@@ -368,21 +368,15 @@ class DirectErrorReportService {
     return result;
   }
 
-  /// סקריפט שליחה קריא (ללא Base64) של הדיווחים השמורים למחשב המחובר; התוצאה
-  /// מוצגת בחלון מערכת כדי להימנע מג'יבריש עברית בקונסול.
-  OfflineSendScript buildOfflineSendScript(
-    List<DirectErrorReport> reports, {
-    required OfflineSendScriptTarget target,
-  }) {
+  /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
+  OfflineReportBatch offlineSendBatch(List<DirectErrorReport> reports) {
     // דיווח פסול היה נדחה בשרת ממילא; הוא נשאר בתור לעריכה ולא מפיל את הייצוא.
     final sendable = reports.where((r) => _digestOrNull(r) != null).toList();
-    return buildOfflineReportScript(
-      target: target,
+    return OfflineReportBatch(
       endpoint: _endpoint,
       payloads: sendable.map((report) => report.toApiPayload()).toList(),
       ids: sendable.map((report) => report.id).toList(),
       idField: 'report_id',
-      baseFileName: 'otzaria_send_saved_reports',
     );
   }
 

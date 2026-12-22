@@ -534,20 +534,15 @@ class AppReportService {
     _flush.start(flushPendingReports);
   }
 
-  /// סקריפט שליחה של הדיווחים השמורים למחשב מחובר.
-  OfflineSendScript buildOfflineSendScript(
-    List<AppReport> reports, {
-    required OfflineSendScriptTarget target,
-  }) {
-    return buildOfflineReportScript(
-      target: target,
+  /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
+  OfflineReportBatch offlineSendBatch(List<AppReport> reports) {
+    return OfflineReportBatch(
       endpoint: endpoint.toString(),
       payloads: reports
           .map((r) => r.forCompatibleTransport().toApiPayload())
           .toList(),
       ids: reports.map((r) => r.reportId).toList(),
       idField: 'reportId',
-      baseFileName: 'otzaria_send_app_reports',
     );
   }
 

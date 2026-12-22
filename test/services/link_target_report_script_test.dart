@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 
 import '../test_helpers/link_target_report_fixture.dart';
@@ -11,9 +12,14 @@ void main() {
   final service = DirectErrorReportService();
 
   test('PowerShell parses JSON and requires a boolean acknowledgement', () {
-    final script = service.buildOfflineSendScript([
-      report,
-    ], target: OfflineSendScriptTarget.windows).content;
+    final script = buildOfflineReportScript(
+      target: OfflineSendScriptTarget.windows,
+      batches: [
+        service.offlineSendBatch([
+          report,
+        ]),
+      ],
+    ).content;
     expect(script, contains('ConvertFrom-Json'));
     expect(script, contains(r'($ack -is [bool]) -and $ack'));
     expect(script, isNot(contains('ConvertTo-Json')));
@@ -47,20 +53,24 @@ void main() {
         });
         final directory = await Directory.systemTemp.createTemp('link-script-');
         addTearDown(() => directory.delete(recursive: true));
-        final script = service
-            .buildOfflineSendScript([
-              report,
-            ], target: OfflineSendScriptTarget.unix)
-            .content
-            .replaceFirst(
-              'https://otzaria.org/api/reportingerrors',
-              'http://127.0.0.1:${server.port}/',
-            )
-            .replaceFirst(
-              RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
-              r'cat "$tmp"'
-              '\n',
-            );
+        final script =
+            buildOfflineReportScript(
+                  target: OfflineSendScriptTarget.unix,
+                  batches: [
+                    service.offlineSendBatch([
+                      report,
+                    ]),
+                  ],
+                ).content
+                .replaceFirst(
+                  'https://otzaria.org/api/reportingerrors',
+                  'http://127.0.0.1:${server.port}/',
+                )
+                .replaceFirst(
+                  RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
+                  r'cat "$tmp"'
+                  '\n',
+                );
         final file = File('${directory.path}/send.sh');
         await file.writeAsString(script);
         final result = await Process.run('/bin/bash', [file.path]);
@@ -106,9 +116,14 @@ void main() {
           'link-script-powershell-',
         );
         addTearDown(() => directory.delete(recursive: true));
-        final generated = service.buildOfflineSendScript([
-          report,
-        ], target: OfflineSendScriptTarget.windows).content;
+        final generated = buildOfflineReportScript(
+          target: OfflineSendScriptTarget.windows,
+          batches: [
+            service.offlineSendBatch([
+              report,
+            ]),
+          ],
+        ).content;
         final script = generated
             .split('#OTZARIA_REPORTS_PS_BODY')
             .last
@@ -167,10 +182,13 @@ void main() {
       'link-script-no-parser-',
     );
     addTearDown(() => directory.delete(recursive: true));
-    final script = service
-        .buildOfflineSendScript([report], target: OfflineSendScriptTarget.unix)
-        .content
-        .replaceFirst(
+    final script =
+        buildOfflineReportScript(
+          target: OfflineSendScriptTarget.unix,
+          batches: [
+            service.offlineSendBatch([report]),
+          ],
+        ).content.replaceFirst(
           'https://otzaria.org/api/reportingerrors',
           'http://127.0.0.1:${server.port}/',
         );
@@ -208,21 +226,25 @@ void main() {
       'link-script-truncated-',
     );
     addTearDown(() => directory.delete(recursive: true));
-    final script = service
-        .buildOfflineSendScript([
-          report.withId('first'),
-          report.withId('second'),
-        ], target: OfflineSendScriptTarget.unix)
-        .content
-        .replaceFirst(
-          'https://otzaria.org/api/reportingerrors',
-          'http://127.0.0.1:${server.port}/',
-        )
-        .replaceFirst(
-          RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
-          r'cat "$tmp"'
-          '\n',
-        );
+    final script =
+        buildOfflineReportScript(
+              target: OfflineSendScriptTarget.unix,
+              batches: [
+                service.offlineSendBatch([
+                  report.withId('first'),
+                  report.withId('second'),
+                ]),
+              ],
+            ).content
+            .replaceFirst(
+              'https://otzaria.org/api/reportingerrors',
+              'http://127.0.0.1:${server.port}/',
+            )
+            .replaceFirst(
+              RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
+              r'cat "$tmp"'
+              '\n',
+            );
     final file = File('${directory.path}/send.sh');
     await file.writeAsString(script);
     final result = await Process.run('/bin/bash', [file.path]);

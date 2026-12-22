@@ -278,18 +278,13 @@ class PluginReportService {
     _flush.start(flushPendingReports);
   }
 
-  /// בונה סקריפט שליחה של הדיווחים השמורים למחשב מחובר, לפי מערכת ההפעלה.
-  OfflineSendScript buildOfflineSendScript(
-    List<PluginReportRecord> records, {
-    required OfflineSendScriptTarget target,
-  }) {
-    return buildOfflineReportScript(
-      target: target,
+  /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
+  OfflineReportBatch offlineSendBatch(List<PluginReportRecord> records) {
+    return OfflineReportBatch(
       endpoint: endpoint.toString(),
       payloads: records.map((record) => record.toApiPayload()).toList(),
       ids: records.map((record) => record.reportId).toList(),
       idField: 'reportId',
-      baseFileName: 'otzaria_send_plugin_reports',
     );
   }
 

@@ -29,29 +29,43 @@ const String _pauseExplanation =
     '$_rateLimitPauseSeconds שניות לפני המשך השליחה. נא לא לסגור את החלון - '
     'השליחה תמשיך אוטומטית.';
 
-/// בונה סקריפט שליחה של דיווחים שמורים, מותאם למערכת ההפעלה של המחשב
-/// המחובר שבו יופעל. משותף לדיווחי טעויות בספרים ולדיווחי תוספים.
-///
-/// [payloads] - גופי ה-JSON לשליחה, [ids] - מזהה קריא לכל דיווח (מיושר
-/// ל-payloads), [idField] - שם שדה המזהה בתוך ה-payload (להצגה ב-PowerShell).
+/// הדיווחים השמורים של סוג אחד (ספרים, תוכנה או תוספים) לשליחה מהסקריפט.
+class OfflineReportBatch {
+  /// [payloads] - גופי ה-JSON לשליחה, [ids] - מזהה קריא לכל דיווח (מיושר
+  /// ל-payloads), [idField] - שם שדה המזהה בתוך ה-payload (להצגה ב-PowerShell).
+  const OfflineReportBatch({
+    required this.endpoint,
+    required this.payloads,
+    required this.ids,
+    required this.idField,
+  });
+
+  final String endpoint;
+  final List<Map<String, dynamic>> payloads;
+  final List<String> ids;
+  final String idField;
+}
+
+/// שם קובץ הסקריפט, בלי הסיומת.
+const String offlineSendScriptBaseName = 'otzaria_send_reports';
+
+/// בונה סקריפט אחד ששולח את כל הדיווחים השמורים מכל הסוגים, מותאם למערכת
+/// ההפעלה של המחשב המחובר שבו יופעל (issue #7873). סוג בלי דיווחים מדולג.
 OfflineSendScript buildOfflineReportScript({
   required OfflineSendScriptTarget target,
-  required String endpoint,
-  required List<Map<String, dynamic>> payloads,
-  required List<String> ids,
-  required String idField,
-  required String baseFileName,
+  required List<OfflineReportBatch> batches,
 }) {
+  final nonEmpty = batches.where((b) => b.payloads.isNotEmpty).toList();
   switch (target) {
     case OfflineSendScriptTarget.windows:
       return OfflineSendScript(
-        content: _buildWindowsBatchScript(endpoint, payloads, idField),
-        fileName: '$baseFileName.bat',
+        content: _buildWindowsBatchScript(nonEmpty),
+        fileName: '$offlineSendScriptBaseName.bat',
       );
     case OfflineSendScriptTarget.unix:
       return OfflineSendScript(
-        content: _buildUnixShellScript(endpoint, payloads, ids),
-        fileName: '$baseFileName.sh',
+        content: _buildUnixShellScript(nonEmpty),
+        fileName: '$offlineSendScriptBaseName.sh',
       );
   }
 }
@@ -59,19 +73,8 @@ OfflineSendScript buildOfflineReportScript({
 /// בונה קובץ .bat קריא: שורת הפעלה קצרה שקוראת את הקובץ עצמו, מחלצת את גוף
 /// ה-PowerShell שאחרי הסמן ומריצה אותו. הסמן נבנה ב-PowerShell מ-[char]35
 /// כדי שלא יופיע כפי שהוא בשורת הפקודה ויתנגש עם החיפוש.
-String _buildWindowsBatchScript(
-  String endpoint,
-  List<Map<String, dynamic>> payloads,
-  String idField,
-) {
-  // שורת JSON לכל דיווח, שנשלחת כמות שהיא: פענוח וקידוד מחדש ב-PowerShell
-  // עלולים לשנות ערכים, והשרת מאמת digest על התוכן.
-  final payloadLines = payloads.map(jsonEncode).join('\n');
-  final powerShellBody = _buildWindowsPowerShellBody(
-    endpoint,
-    payloadLines,
-    idField,
-  );
+String _buildWindowsBatchScript(List<OfflineReportBatch> batches) {
+  final powerShellBody = _buildWindowsPowerShellBody(batches);
   // chcp 65001 כדי שהודעות ההתקדמות בעברית יוצגו בקונסול ולא כג'יבריש.
   final script =
       '''@echo off
@@ -84,35 +87,48 @@ $powerShellBody''';
   return script.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
 }
 
-String _buildWindowsPowerShellBody(
-  String endpoint,
-  String payloadLines,
-  String idField,
-) {
+String _buildWindowsPowerShellBody(List<OfflineReportBatch> batches) {
+  // שורת JSON לכל דיווח, שנשלחת כמות שהיא: פענוח וקידוד מחדש ב-PowerShell
+  // עלולים לשנות ערכים, והשרת מאמת digest על התוכן.
+  final batchesCode = StringBuffer();
+  for (final batch in batches) {
+    batchesCode
+      ..writeln('\$payloadLines = @\'')
+      ..writeln(batch.payloads.map(jsonEncode).join('\n'))
+      ..writeln("'@")
+      ..writeln(
+        "\$batches += ,@('${batch.endpoint}', '${batch.idField}', \$payloadLines)",
+      );
+  }
   return '''Add-Type -AssemblyName System.Windows.Forms | Out-Null
 \$ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-\$endpoint = '$endpoint'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-\$payloadLines = @'
-$payloadLines
-'@
-
-\$bodies = @(\$payloadLines -split "`r?`n" | Where-Object { \$_ -ne '' })
-\$total = \$bodies.Count
+\$batches = @()
+$batchesCode
+\$items = @()
+foreach (\$batch in \$batches) {
+  foreach (\$line in @(\$batch[2] -split "`r?`n" | Where-Object { \$_ -ne '' })) {
+    \$items += ,@(\$batch[0], \$batch[1], \$line)
+  }
+}
+\$total = \$items.Count
 \$sent = 0
 \$failed = 0
 \$index = 0
 \$lines = @()
-foreach (\$body in \$bodies) {
+foreach (\$item in \$items) {
+  \$endpoint = \$item[0]
+  \$idField = \$item[1]
+  \$body = \$item[2]
   \$index++
   Write-Host ('שולח דיווח ' + \$index + ' מתוך ' + \$total + '...')
   \$reportId = '?'
   \$requiresLinkTarget = \$false
   try {
     \$payload = \$body | ConvertFrom-Json
-    \$reportId = \$payload.$idField
+    \$reportId = \$payload.\$idField
     \$requiresLinkTarget = \$payload.report_kind -eq 'link_target'
   } catch {}
   try {
@@ -160,14 +176,10 @@ if (\$failed -gt 0) { exit 1 }''';
 
 /// בונה קובץ .sh ל-Linux/macOS: שולח כל דיווח ב-curl ומציג את הסיכום בחלון
 /// גרפי (zenity/kdialog/osascript) עם נפילה חזרה לפלט במסוף אם אין כלי גרפי.
-String _buildUnixShellScript(
-  String endpoint,
-  List<Map<String, dynamic>> payloads,
-  List<String> ids,
-) {
+String _buildUnixShellScript(List<OfflineReportBatch> batches) {
+  final payloads = [for (final batch in batches) ...batch.payloads];
   final buffer = StringBuffer()
     ..writeln('#!/usr/bin/env bash')
-    ..writeln("endpoint='$endpoint'")
     ..writeln(
       payloads.any((payload) => payload['report_kind'] == 'link_target')
           ? "command -v python3 >/dev/null 2>&1 || { echo 'לשליחת הצעות קישור נדרש Python 3.'; exit 1; }"
@@ -224,16 +236,20 @@ String _buildUnixShellScript(
     ..writeln('}')
     ..writeln('');
 
-  for (var index = 0; index < payloads.length; index++) {
-    final payloadJson = jsonEncode(payloads[index]);
-    final requiresLinkTarget = payloads[index]['report_kind'] == 'link_target';
-    final delimiter = 'OTZARIA_PAYLOAD_$index';
-    buffer
-      ..writeln(
-        "send_one ${_shellSingleQuote(ids[index])} ${requiresLinkTarget ? 1 : 0} <<'$delimiter'",
-      )
-      ..writeln(payloadJson)
-      ..writeln(delimiter);
+  var index = 0;
+  for (final batch in batches) {
+    buffer.writeln("endpoint='${batch.endpoint}'");
+    for (var i = 0; i < batch.payloads.length; i++, index++) {
+      final payload = batch.payloads[i];
+      final requiresLinkTarget = payload['report_kind'] == 'link_target';
+      final delimiter = 'OTZARIA_PAYLOAD_$index';
+      buffer
+        ..writeln(
+          "send_one ${_shellSingleQuote(batch.ids[i])} ${requiresLinkTarget ? 1 : 0} <<'$delimiter'",
+        )
+        ..writeln(jsonEncode(payload))
+        ..writeln(delimiter);
+    }
   }
 
   buffer
