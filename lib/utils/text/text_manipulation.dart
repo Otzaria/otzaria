@@ -1,5 +1,15 @@
 import 'dart:async';
 import 'dart:collection';
+import 'package:otzaria/search/models/search_engine_types.dart'
+    show HighlightPattern;
+import 'package:seforim_search/seforim_search.dart'
+    show
+        UserRegexKind,
+        HighlightMatcher,
+        HighlightMatch,
+        generateHighlightPattern,
+        generateSmartHighlightPattern,
+        splitQueryWords;
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -13,20 +23,10 @@ import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/utils/many_listener_value_notifier.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show
-        HighlightPattern,
-        HighlightMatcher,
-        HighlightMatch,
-        SemanticLexicalMode,
-        UserRegexKind,
-        UserRegexMatcher,
-        generateHighlightPattern,
-        generateSmartHighlightPattern,
-        splitQueryWords;
 import 'package:otzaria/search/utils/literal_search_pattern.dart'
     show LiteralEdgeCheck, isOverlongSearchQuery, literalEdgeCheck;
 import 'package:otzaria/search/utils/user_regex_query.dart';
+import 'package:otzaria/search/seforim/seforim_highlight.dart';
 
 export 'find_ref_text_matching.dart';
 
@@ -986,7 +986,7 @@ class _CompiledHighlightPattern {
   final bool allowsCrossLine;
 
   /// שאילתת `/…/`: ההתאמות כולן מהמתאם של המנוע, בלי פרמטרי החיפוש.
-  final UserRegexMatcher? userRegex;
+  final HighlightMatcher? userRegex;
 
   /// רצף מילים של `/…/` יכול להימשך לשורה הבאה, כמו בחיפוש בספרייה.
   final bool userRegexCrossesLines;
@@ -1281,19 +1281,21 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   }
 
   final compiled = _compileHighlightPattern(
-    querySemantics == SearchQuerySemantics.smart
-        ? generateSmartHighlightPattern(
-            query: searchQuery,
-            lexicalMode: SemanticLexicalMode.fuzzy,
-          )
-        : generateHighlightPattern(
-            query: searchQuery,
-            distance: searchDistance < 0 ? 0 : searchDistance,
-            customSpacing: spacingValues,
-            alternativeWords: alternativeWords,
-            searchOptions: searchOptions,
-            anyOrder: anyOrder,
-          ),
+    HighlightPattern.of(
+      querySemantics == SearchQuerySemantics.smart
+          ? generateSmartHighlightPattern(
+              query: searchQuery,
+              exact: false,
+            )
+          : generateHighlightPattern(
+              query: searchQuery,
+              distance: searchDistance < 0 ? 0 : searchDistance,
+              customSpacing: spacingValues,
+              alternativeWords: alternativeWords,
+              searchOptions: searchOptions,
+              anyOrder: anyOrder,
+            ),
+    ),
   );
 
   _highlightCacheKey = key;
@@ -1458,10 +1460,7 @@ List<_HighlightMatch> _findHighlightMatches(
 }) {
   final userRegex = compiled.userRegex;
   if (userRegex != null) {
-    return userRegex
-        .findMatches(data: data)
-        .map(_HighlightMatch.fromNative)
-        .toList();
+    return userRegex.findMatches(data).map(_HighlightMatch.fromNative).toList();
   }
   if (!matchPolicy.hasStandardWordMatching) {
     if (!isSearchResultLine) return const [];
@@ -1475,7 +1474,7 @@ List<_HighlightMatch> _findHighlightMatches(
   final phraseMatches = matcher != null
       ? matcher
             .findMatches(
-              data: data,
+              data,
               requireTokenBoundaries: requireTokenBoundaries,
             )
             .map(_HighlightMatch.fromNative)
@@ -1515,7 +1514,7 @@ List<_HighlightMatch> _findPerWordHighlightMatches(
   if (matcher != null) {
     return matcher
         .findWordMatches(
-          data: data,
+          data,
           requireTokenBoundaries: requireTokenBoundaries,
         )
         .map(_HighlightMatch.fromNative)
@@ -1657,9 +1656,9 @@ List<_HighlightMatch> _crossLineMatches(
   final rightOffset = leftEnd + 1 - rightStart;
   final result = <_HighlightMatch>[];
   final found =
-      userRegex?.findMatches(data: joined) ??
+      userRegex?.findMatches(joined) ??
       matcher!.findMatches(
-        data: joined,
+        joined,
         requireTokenBoundaries: requireTokenBoundaries,
       );
   for (final match in found) {
@@ -1901,6 +1900,9 @@ List<List<int>> computeHighlightRanges(
   bool isSearchResultLine = false,
   bool partialWordMatch = false,
 }) {
+  // seforim-engine branch: the words the engine matched (phase 2)
+  final engine = SeforimHighlight.rangesFor(data, searchQuery);
+  if (engine != null) return engine;
   final matches = _computeHighlightMatches(
     data,
     searchQuery,
@@ -1937,6 +1939,9 @@ List<List<int>> computeHighlightSpans(
   bool isSearchResultLine = false,
   bool partialWordMatch = false,
 }) {
+  // seforim-engine branch: the words the engine matched (phase 2)
+  final engine = SeforimHighlight.rangesFor(data, searchQuery);
+  if (engine != null) return engine;
   // שורת תוצאה ב"בכל סדר" מודגשת מילה-מילה; כאן נדרש הרצף שהמתאם מצא.
   final anyOrderPhrase =
       matchPolicy.anyOrder &&
@@ -2798,7 +2803,7 @@ Map<int, List<String>> withHolyNameAlternatives(
   );
   if (!mentioned) return alternativeWords;
   Map<int, List<String>>? result;
-  final words = splitQueryWords(query: query);
+  final words = splitQueryWords(query);
   for (var i = 0; i < words.length; i++) {
     final existing = alternativeWords[i] ?? const <String>[];
     final added = <String>{

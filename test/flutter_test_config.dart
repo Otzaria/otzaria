@@ -6,8 +6,11 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
 import 'package:otzaria/personal_notes/search/personal_notes_search_normalizer.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/search/search_repository.dart';
 
 import 'support/profiler_signal.dart';
+import 'support/recording_search_engine.dart';
 import 'support/search_engine_test_init.dart';
 
 /// אתחול גלובלי לכל חבילת הטסטים: פונקציות נרמול/טוקניזציה של החיפוש
@@ -26,6 +29,12 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   PersonalNotesSearchNormalizer.debugLibraryPath =
       searchEngineLoadedLibraryPath;
   ignoreProfilerSignalOnLinux();
+  // The production index provider opens (and on first use builds) the seforim
+  // library index; tests that need the index state install their own.
+  TantivyDataProvider.instance = TantivyDataProvider.forTesting(open: false);
+  // Searches through the app's own blocs get an empty engine (no seforim.db
+  // under test); tests of real searches install their own.
+  SearchRepository.debugEngine = () async => RecordingSearchEngine();
   // חלון יחיד כברירת מחדל; בדיקות של פתיחת חלונות מדליקות את הדגל בעצמן.
   MultiViewMode.debugOverride = false;
   // קורא צורת הדף נסגר עם המשתמש האחרון; בדיקת השמירה מגדירה זמן משלה.

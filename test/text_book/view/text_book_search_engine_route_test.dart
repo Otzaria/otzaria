@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,6 @@ import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/memory_cache_provider.dart';

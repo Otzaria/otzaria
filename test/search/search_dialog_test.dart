@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -50,8 +51,6 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder, SearchScope, WordMatchMode;
 
 import '../support/golden_fonts.dart';
 import '../support/search_engine_test_init.dart';

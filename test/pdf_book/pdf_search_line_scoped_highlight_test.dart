@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
@@ -7,7 +7,6 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';

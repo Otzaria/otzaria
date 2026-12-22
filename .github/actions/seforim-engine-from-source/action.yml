@@ -1,0 +1,220 @@
+name: seforim_search engine from source
+description: >
+  The search engine library (seforim_search_native) is built with cargo from
+  the engine commit pinned in pubspec.lock, inside the build hook: the
+  engine's GitHub release for the package version (prebuilt) does not exist,
+  so a release build must not depend on it. Run after `flutter pub get`: it
+  checks that pub's checkout of seforim_search is the pinned commit, fetches
+  the engine's submodules there (pub does not) and checks that the hook's
+  default source (prebuilt) has no pinned release for this package version,
+  so the hook takes its cargo route (lib/src/hook/native_source.dart:
+  no pinned prebuilt + cargo + sources = cargo). No tracked file changes.
+  The hook then runs cargo once per target
+  architecture (a universal macOS build: arm64 and x86_64; Android: one per
+  ABI). The hook keeps PATH and HOME but no CARGO_* / RUSTUP_* variable,
+  so cargo, rustc and rustup wrappers first on PATH carry the job's
+  toolchain and homes (Windows: default homes, rustup's default); Android gets the NDK compilers by name
+  on PATH and its linkers through the cargo wrapper.
+
+inputs:
+  rust-targets:
+    description: Extra Rust targets to install (comma-separated), for cross builds.
+    default: ''
+  android:
+    description: "'true': the NDK's clang and llvm-ar for the API level, on PATH under the names cargo and the cc crate look for."
+    default: 'false'
+  android-api:
+    description: The Android API level the NDK compilers are for (as the engine's own release, cargo ndk --platform 24).
+    default: '24'
+  rust-host:
+    description: "The host triple rustc must report (empty = not checked). The hook passes --target only for a triple other than the Dart VM's own architecture, so a rustc of another host would build the wrong architecture."
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: ${{ inputs.rust-targets }}
+
+    - name: Engine sources at the pinned commit
+      shell: bash
+      env:
+        RUST_HOST: ${{ inputs.rust-host }}
+        RUST_TARGETS: ${{ inputs.rust-targets }}
+      run: |
+        set -euo pipefail
+        # rustup's cargo first on PATH, here and in later steps (a job may
+        # move CARGO_HOME while the image's own cargo stays on PATH)
+        cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+        if command -v cygpath >/dev/null; then
+          export PATH="$(cygpath -u "$cargo_bin"):$PATH"
+          cygpath -w "$cargo_bin" >> "$GITHUB_PATH"
+        else
+          export PATH="$cargo_bin:$PATH"
+          echo "$cargo_bin" >> "$GITHUB_PATH"
+        fi
+        # Windows checkouts may have CRLF lines: perl matches either ending
+        pinned=$(perl -ne 'if (/^  seforim_search:/) { $f = 1 } if ($f && /resolved-ref:\s*"?([0-9a-f]{40})/) { print $1; exit }' pubspec.lock)
+        [ -n "$pinned" ] || { echo "::error::no resolved-ref for seforim_search in pubspec.lock"; exit 1; }
+        uri=$(perl -0ne 'print $1 if /"name":\s*"seforim_search",\s*"rootUri":\s*"([^"]+)"/' .dart_tool/package_config.json)
+        case "$uri" in
+          file:///[A-Za-z]:*) root="${uri#file:///}" ;;
+          file://*) root="${uri#file://}" ;;
+          *) echo "::error::seforim_search is not a pub git checkout: '$uri'"; exit 1 ;;
+        esac
+        repo=$(git -C "$root" rev-parse --show-toplevel)
+        head=$(git -C "$repo" rev-parse HEAD)
+        echo "seforim_search: $repo at $head (pinned $pinned)"
+        [ "$head" = "$pinned" ] || { echo "::error::pub's seforim_search checkout is $head, pubspec.lock pins $pinned"; exit 1; }
+        git -C "$repo" -c core.longpaths=true submodule update --init --recursive --depth 1
+        git -C "$repo" submodule status --recursive
+        test -f "$repo/engine-ffi/Cargo.toml"
+        # the hook's source stays its default (prebuilt): it builds with cargo
+        # only while no prebuilt release is pinned for this package version
+        n=$(perl -ne '$n++ if /^      source: prebuilt\r?$/; END { print $n + 0 }' pubspec.yaml)
+        [ "$n" = 1 ] || { echo "::error::expected the seforim_search hook user-define 'source: prebuilt' in pubspec.yaml"; exit 1; }
+        version=$(perl -ne 'if (/^version:\s*(\S+)/) { print $1; exit }' "$root/pubspec.yaml")
+        # the generated declaration: const String? releaseTag = 'v..'; or = null;
+        hashes="$root/lib/src/hook/asset_hashes.g.dart"
+        tag=$(perl -ne 'if (/^\s*const\s+String\??\s+releaseTag\s*=\s*(?:["\x27]([^"\x27]*)["\x27]|(null))\s*;/) { print defined $1 ? $1 : "null"; exit }' "$hashes" 2>/dev/null || true)
+        [ -n "$tag" ] || { echo "::error::cannot read releaseTag from $hashes: the hook's source cannot be checked"; exit 1; }
+        echo "seforim_search $version; pinned prebuilt release: $tag"
+        [ -n "$version" ] || { echo "::error::no version in seforim_search's pubspec.yaml"; exit 1; }
+        [ "$tag" != "v$version" ] || { echo "::error::seforim_search $version has a pinned prebuilt release ($tag): the hook would download it, not build from source"; exit 1; }
+        if [ -n "$RUST_HOST" ]; then
+          host=$(rustc -vV | perl -ne 'print $1 if /^host:\s*(\S+)/')
+          if [ "$host" != "$RUST_HOST" ]; then
+            echo "rustc host $host: installing the stable toolchain for $RUST_HOST"
+            rustup toolchain install "stable-$RUST_HOST" --profile minimal --force-non-host
+            rustup default "stable-$RUST_HOST"
+            for target in ${RUST_TARGETS//,/ }; do rustup target add --toolchain "stable-$RUST_HOST" "$target"; done
+            host=$(rustc -vV | perl -ne 'print $1 if /^host:\s*(\S+)/')
+          fi
+          echo "rustc host: $host"
+          [ "$host" = "$RUST_HOST" ] || { echo "::error::rustc host is $host, this build needs $RUST_HOST"; exit 1; }
+        fi
+        # The hook's environment (hooks_runner 1.5.0, Flutter 3.47.7,
+        # hook_environment.dart) keeps PATH, HOME and a few OS variables but
+        # NO CARGO_* / RUSTUP_* variable. So the hook's cargo gets the job's
+        # toolchain and homes from wrappers first on PATH (Linux, macOS); on
+        # Windows the homes must be the default ones and the toolchain is
+        # rustup's default there.
+        toolchain=$(rustup show active-toolchain | perl -ne 'print $1 if /^(\S+)/')
+        [ -n "$toolchain" ] || { echo "::error::no active Rust toolchain"; exit 1; }
+        rustup default "$toolchain"
+        rustup_home=$(rustup show home)
+        if command -v cygpath >/dev/null; then cargo_home="${CARGO_HOME:-$USERPROFILE\\.cargo}"; else cargo_home="${CARGO_HOME:-$HOME/.cargo}"; fi
+        # rustup's own proxies, not this action's wrappers of an earlier run
+        proxies=$(PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$RUNNER_TEMP/seforim-cargo-env" | paste -sd: -) sh -c 'dirname "$(command -v rustup)"')
+        case "$proxies" in /*|[A-Za-z]:*) ;; *) echo "::error::rustup not found on PATH"; exit 1 ;; esac
+        [ -e "$proxies/cargo" ] || [ -e "$proxies/cargo.exe" ] || { echo "::error::no cargo proxy beside $proxies/rustup"; exit 1; }
+        if command -v cygpath >/dev/null; then
+          cargo_home=$(cygpath -w "$cargo_home")
+          for pair in "$rustup_home|$USERPROFILE\\.rustup" "$cargo_home|$USERPROFILE\\.cargo"; do
+            [ "$(cygpath -u "${pair%%|*}")" = "$(cygpath -u "${pair##*|}")" ] || { echo "::error::${pair%%|*} is not the default home ${pair##*|}: the hook would not see it"; exit 1; }
+          done
+        else
+          wrap="$RUNNER_TEMP/seforim-cargo-env"
+          mkdir -p "$wrap"
+          rm -f "$wrap/env"
+          # the job's own build settings (CARGO_BUILD_JOBS, ...; no
+          # credentials, no target paths) as well, as they are now
+          exports=$(env | perl -ne 'print "$1\n" if /^(CARGO_BUILD_JOBS|CARGO_NET_(?:RETRY|GIT_FETCH_WITH_CLI|OFFLINE)|CARGO_INCREMENTAL|CARGO_PROFILE_[A-Z0-9_]+|CARGO_TERM_[A-Z0-9_]+|RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS)=/' || true)
+          # macOS: Xcode's build sets SDKROOT, which the hook drops; the C
+          # code cargo builds (zstd-sys) then finds no system headers. The
+          # macOS SDK as the default, for host code too in iOS builds (cc-rs
+          # ignores an SDKROOT of another platform and passes the iOS SDK)
+          sdkroot=''
+          if [ "$(uname)" = Darwin ]; then
+            sdkroot=$(xcrun --sdk macosx --show-sdk-path)
+            [ -d "$sdkroot" ] || { echo "::error::no macOS SDK ($sdkroot)"; exit 1; }
+          fi
+          for tool in cargo rustc rustup; do
+            {
+              echo '#!/bin/bash'
+              # defaults only: a later step's own values win; the hook
+              # (no such variables) gets these
+              printf 'export RUSTUP_HOME="${RUSTUP_HOME-%s}" CARGO_HOME="${CARGO_HOME-%s}" RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN-%s}" RUSTUP_AUTO_INSTALL="${RUSTUP_AUTO_INSTALL-0}"\n' "$rustup_home" "$cargo_home" "$toolchain"
+              for v in $exports; do printf '[ -n "${%s+x}" ] || export %s=%q\n' "$v" "$v" "${!v}"; done
+              [ -z "$sdkroot" ] || printf '[ -n "${SDKROOT+x}" ] || export SDKROOT=%q\n' "$sdkroot"
+              # settings later steps of this action add (Android linkers)
+              printf '[ ! -f %q ] || . %q\n' "$wrap/env" "$wrap/env"
+              printf 'exec %q "$@"\n' "$proxies/$tool"
+            } > "$wrap/$tool"
+            chmod +x "$wrap/$tool"
+          done
+          echo "wrappers in $wrap carry: RUSTUP_HOME CARGO_HOME RUSTUP_TOOLCHAIN RUSTUP_AUTO_INSTALL" $exports ${sdkroot:+SDKROOT=$sdkroot}
+          export PATH="$wrap:$PATH"
+          echo "$wrap" >> "$GITHUB_PATH"
+        fi
+        {
+          echo "RUSTUP_TOOLCHAIN=$toolchain"
+          echo "RUSTUP_HOME=$rustup_home"
+          echo "CARGO_HOME=$cargo_home"
+          echo "RUSTUP_AUTO_INSTALL=0"
+        } >> "$GITHUB_ENV"
+        echo "toolchain $toolchain, RUSTUP_HOME $rustup_home, CARGO_HOME $cargo_home, proxies $proxies"
+        # cargo as the hook runs it: only the variables hooks_runner keeps
+        hook_env=(PATH="$PATH" HOME="$HOME")
+        for v in USERPROFILE SYSTEMROOT SYSTEMDRIVE WINDIR TEMP TMP TMPDIR APPDATA LOCALAPPDATA PROGRAMDATA PROCESSOR_ARCHITECTURE; do
+          [ -n "${!v:-}" ] && hook_env+=("$v=${!v}")
+        done
+        hook_toolchain=$(env -i "${hook_env[@]}" rustup show active-toolchain | perl -ne 'print $1 if /^(\S+)/')
+        [ "$hook_toolchain" = "$toolchain" ] || { echo "::error::the hook's rustup would use '$hook_toolchain', not $toolchain"; exit 1; }
+        # the cargo the hook takes first (PATH) must be a rustup proxy (rustup
+        # beside it), which honours the toolchain and its targets, not another
+        # installed cargo
+        resolved=$(env -i "${hook_env[@]}" sh -c 'command -v cargo')
+        proxy_dir=$(dirname "$resolved")
+        [ -e "$proxy_dir/rustup" ] || [ -e "$proxy_dir/rustup.exe" ] || { echo "::error::the hook would run $resolved, which is not a rustup proxy"; exit 1; }
+        hook_cargo=$(env -i "${hook_env[@]}" cargo -V)
+        hook_rustc=$(env -i "${hook_env[@]}" rustc -vV | perl -ne 'print $1 if /^release:\s*(\S+)/')
+        echo "in the hook's environment: $hook_cargo, rustc $hook_rustc"
+        installed=$(env -i "${hook_env[@]}" rustup target list --installed)
+        for target in ${RUST_TARGETS//,/ }; do
+          grep -qx "$target" <<<"$installed" || { echo "::error::Rust target $target is not installed for $toolchain"; exit 1; }
+        done
+
+    - name: NDK compilers for the hook's cargo (Android)
+      if: inputs.android == 'true'
+      shell: bash
+      env:
+        API: ${{ inputs.android-api }}
+      run: |
+        set -euo pipefail
+        ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+        [ -d "$ndk" ] || { echo "::error::no Android NDK (ANDROID_NDK_LATEST_HOME / ANDROID_NDK_HOME)"; exit 1; }
+        bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+        test -x "$bin/aarch64-linux-android$API-clang"
+        shim="$RUNNER_TEMP/ndk-shims"
+        mkdir -p "$shim"
+        # "<triple>-clang" / "<triple>-ar": the names the cc crate tries first
+        # (armv7 as arm-); only these are put on PATH, not the NDK's bin folder
+        # (its clang of every API level, and host-looking clang / ld)
+        for pair in aarch64-linux-android:aarch64-linux-android x86_64-linux-android:x86_64-linux-android \
+                    i686-linux-android:i686-linux-android arm-linux-androideabi:armv7a-linux-androideabi \
+                    armv7-linux-androideabi:armv7a-linux-androideabi; do
+          name=${pair%%:*}; ndkname=${pair##*:}
+          # wrappers, not links: the NDK's <triple><API>-clang scripts find
+          # clang beside their own path ($0)
+          for cc in clang clang++; do
+            printf '#!/bin/sh\nexec "%s" "$@"\n' "$bin/$ndkname$API-$cc" > "$shim/$name-$cc"
+            chmod +x "$shim/$name-$cc"
+          done
+          ln -sf "$bin/llvm-ar" "$shim/$name-ar"
+        done
+        echo "$shim" >> "$GITHUB_PATH"
+        # linkers as variables (they outrank every cargo config), read by
+        # the cargo wrapper the step above wrote: the hook drops
+        # CARGO_TARGET_*_LINKER from its own environment
+        wrapenv="$RUNNER_TEMP/seforim-cargo-env/env"
+        [ -d "$(dirname "$wrapenv")" ] || { echo "::error::no cargo wrappers (the step above)"; exit 1; }
+        : > "$wrapenv"
+        for t in aarch64-linux-android x86_64-linux-android i686-linux-android armv7-linux-androideabi; do
+          v="CARGO_TARGET_$(echo "$t" | tr 'a-z-' 'A-Z_')_LINKER"
+          printf '[ -n "${%s+x}" ] || export %s=%q\n' "$v" "$v" "$shim/$t-clang" >> "$wrapenv"
+        done
+        cat "$wrapenv"
+        ls -l "$shim"

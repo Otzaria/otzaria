@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/semantic_search/engine/seforim_semantic_backend.dart' show SeforimLibraryPort;
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
-    show SemanticSearchRequest;
+    show identicalTextLexicalGrouping;
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
@@ -16,10 +17,11 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/services/semantic_fallback_log.dart';
 import 'package:otzaria/semantic_search/services/semantic_slow_search_log.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
-        ResultGrouping,
+        MergedSibling,
         SemanticGroupingMode,
+        TextStatus,
         SemanticHighlightTarget,
         SemanticPassageHighlight,
         SemanticRetrievalMode,
@@ -249,7 +251,7 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
         limit: limit,
         offset: offset,
         grouping: options.groupIdenticalText
-            ? ResultGrouping.identicalText
+            ? identicalTextLexicalGrouping
             : null,
         order: options.order,
       ),
@@ -258,7 +260,7 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
     return SemanticResultsPage(
       items: [
         for (var i = 0; i < page.results.length; i++)
-          SemanticResultItem.debugFromLexical(page.results[i], offset + i + 1),
+          _debugItem(page.results[i], offset + i + 1),
       ],
       hasMore:
           offset + page.results.length < (page.groupCount ?? page.totalCount),
@@ -280,6 +282,32 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
 
   @override
   Future<void> endSession() async {}
+  /// A lexical hit as a preview item; the score is fake on purpose (by rank).
+  static SemanticResultItem _debugItem(dynamic result, int rank) =>
+      SemanticResultItem.debugFromLexical(
+        title: result.title as String,
+        reference: result.reference as String,
+        text: result.text as String,
+        // the lexical TextStatus has the same values in the same order
+        textStatus: TextStatus.values[result.textStatus.index as int],
+        id: result.id as BigInt,
+        segment: (result.segment as BigInt).toInt(),
+        isPdf: result.isPdf as bool,
+        filePath: result.filePath as String,
+        mergedCount: result.mergedCount as int,
+        merged: [
+          for (final m in result.merged as List)
+            MergedSibling(
+              title: m.title as String,
+              reference: m.reference as String,
+              id: m.id as BigInt,
+              segment: m.segment as BigInt,
+              isPdf: m.isPdf as bool,
+              filePath: m.filePath as String,
+            ),
+        ],
+        rank: rank,
+      );
 
   /// בתצוגה המקדימה אין מודל, ולכן אין מה לסמן.
   @override
@@ -293,12 +321,13 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
   Future<SemanticEngineSnapshot> engineSnapshot() => _engineSnapshot();
 }
 
-/// השורה המלאה של התוצאה מהאינדקס (ב-Rust, מחוץ ל-UI); `null` כשלא נמצאה.
+/// The result's full line, read by its line id from seforim.db (the seforim
+/// engine's index keeps no text); `null` when it is gone.
 Future<String?> resolveSemanticPassage(SemanticResultItem item) async {
-  final engine = await TantivyDataProvider.instance.engine;
-  final document = await engine
-      .getDocumentById(id: item.id)
+  final texts = await SeforimLibraryPort()
+      .texts([item.id.toInt()])
       .timeout(const Duration(seconds: 5));
-  if (document == null || document.filePath != item.filePath) return null;
-  return utils.stripHtmlIfNeeded(document.text).trim();
+  final text = texts[item.id.toInt()]?.text;
+  if (text == null) return null;
+  return utils.stripHtmlIfNeeded(text).trim();
 }

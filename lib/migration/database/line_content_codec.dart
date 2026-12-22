@@ -3,7 +3,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
+import 'package:collection/collection.dart' show ListEquality;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/utils/file/zstd_library.dart';
 import 'package:zstandard_native/zstandard_native_bindings.dart';
@@ -19,7 +19,7 @@ final class LineContentCodec implements Finalizable {
   static final _byDatabase = Expando<LineContentCodec>();
 
   /// טוען את libzstd; בדיקות מחליפות אותו.
-  @visibleForTesting
+  // visible for testing (no flutter import: the codec also serves dart-run tools)
   static DynamicLibrary Function() openLibrary = openZstandardLib;
 
   /// libzstd של הפענוח, גם לדחיסה ב-[LineContentEncoder].
@@ -95,7 +95,7 @@ final class LineContentCodec implements Finalizable {
 
   bool _reloadIfDictionariesChanged() {
     final rows = _dictionaryRowIds(_db);
-    if (rows == null || listEquals(rows, _dictionaryRows)) return false;
+    if (rows == null || const ListEquality<int>().equals(rows, _dictionaryRows)) return false;
     _decoder = _load(_db);
     _dictionaryRows = rows;
     return true;

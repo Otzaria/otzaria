@@ -95,5 +95,59 @@ void main() {
 
       expect(decision, StartupIndexingDecision.promptManualReindex);
     });
+
+    test(
+      'a recreated user index re-feeds only the user documents under manual updates',
+      () {
+        // library books pending too: still only the user documents
+        expect(
+          decideStartupIndexing(
+            requiresManualReindex: false,
+            autoUpdateIndex: false,
+            hasUnindexedBooks: true,
+            hasUnindexedUserDocuments: true,
+          ),
+          StartupIndexingDecision.refeedUserDocuments,
+        );
+        // no rebuild: manual updates only check the status
+        expect(
+          decideStartupIndexing(
+            requiresManualReindex: false,
+            autoUpdateIndex: false,
+            hasUnindexedBooks: true,
+          ),
+          StartupIndexingDecision.checkIndexStatus,
+        );
+      },
+    );
+
+    test(
+      'a recreated user index with nothing unindexed only checks the status',
+      () {
+        expect(
+          decideStartupIndexing(
+            requiresManualReindex: false,
+            autoUpdateIndex: false,
+            hasUnindexedBooks: false,
+          ),
+          StartupIndexingDecision.checkIndexStatus,
+        );
+      },
+    );
+
+    test(
+      'automatic updates index everything missing, user documents included',
+      () {
+        expect(
+          decideStartupIndexing(
+            requiresManualReindex: false,
+            autoUpdateIndex: true,
+            hasUnindexedBooks: true,
+            hasUnindexedUserDocuments: true,
+          ),
+          StartupIndexingDecision.startIndexing,
+        );
+      },
+    );
   });
 }

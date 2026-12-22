@@ -32,7 +32,6 @@ import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class _IdleSearchEngine implements SearchEngine {
   @override
@@ -95,9 +94,7 @@ void main() {
     cache = _DelayedHiveCache();
     await Settings.init(cacheProvider: cache);
     // הכרטיס הסמנטי קורא מצב מנוע; בטסט גיבוי אין לפתוח אינדקס ברקע.
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(_IdleSearchEngine()),
-    );
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     DataRepository.instance.library = Future.value(Library(categories: []));
     final warmUp = await BackupService.createBackup(
       includeSettings: true,

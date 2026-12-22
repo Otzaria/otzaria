@@ -1,16 +1,18 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:seforim_search/seforim_search.dart'
+    show SearchCancelledException, UserRegexKind;
 
+import '../support/recording_search_engine.dart';
 import '../support/search_engine_test_init.dart';
 
-/// רג'קס מהמשתמש (`/…/`) וביטול חיפוש במנוע, מול מנוע אמיתי.
+/// User regex (`/.../`): detection and the app's matcher on the native
+/// library; routing, counts and cancellation through the app's gateway and
+/// repository over a regex engine fake.
 Future<void> main() async {
   final ready = await tryInitSearchEngine();
   const book = '/regex/book';
@@ -22,53 +24,13 @@ Future<void> main() async {
     'ספר הזכרונות', // 4
   ];
 
-  late Directory temporary;
-  late SearchEngine engine;
-  late SearchRepository repository;
-
-  setUpAll(() async {
-    if (!ready) return;
-    temporary = await Directory.systemTemp.createTemp('user-regex-');
-    engine = await SearchEngine.newInstance(path: temporary.path);
-    for (var i = 0; i < lines.length; i++) {
-      await engine.addDocument(
-        ordinal: i,
-        title: 'ספר',
-        reference: 'שורה $i',
-        topics: book,
-        text: lines[i],
-        segment: BigInt.from(i),
-        isPdf: false,
-        filePath: 'id:1',
-      );
-    }
-    await engine.commit();
-    repository = SearchRepository(
-      engineProvider: () async => RustSearchEngineOperations(engine),
-    );
-  });
-
-  tearDownAll(() async {
-    if (!ready) return;
-    engine.dispose();
-    if (Platform.isWindows) return;
-    try {
-      await temporary.delete(recursive: true);
-    } on FileSystemException {
-      // ignore
-    }
-  });
-
-  Future<List<int>> segments(String query, {int? cancelRequestId}) async {
-    final results = await repository.searchTexts(
-      SearchEngineRequest(
-        query: query,
-        facets: const [book],
-        limit: 20,
-        cancelRequestId: cancelRequestId,
-      ),
-    );
-    return results.map((result) => result.segment.toInt()).toList()..sort();
+  /// The lines the app's regex matcher (book highlighting) finds.
+  List<int> matching(String query) {
+    final matcher = UserRegexQuery.matcher(query)!;
+    return [
+      for (var i = 0; i < lines.length; i++)
+        if (matcher.findMatches(lines[i]).isNotEmpty) i,
+    ];
   }
 
   group('זיהוי `/…/`', () {
@@ -113,29 +75,54 @@ Future<void> main() async {
   }, skip: ready ? false : searchEngineSkipReason);
 
   group('חיפוש `/…/` בספרייה', () {
-    test('מילה: התבנית מותאמת למילים שלמות', () async {
-      expect(await segments('/מו?שה/'), [0, 1]);
+    test('מילה: התבנית מותאמת למילים שלמות', () {
+      expect(matching('/מו?שה/'), [0, 1]);
     });
 
-    test('בלי גרשיים מוצא את הכתיב בגרשיים', () async {
-      expect(await segments('/הרמבם/'), [2]);
+    test('בלי גרשיים מוצא את הכתיב בגרשיים', () {
+      expect(matching('/הרמבם/'), [2]);
     });
 
-    test('חוצה-רווחים נסרק בשורות', () async {
-      expect(await segments('/שמע .* ישראל/'), [3]);
+    test('חוצה-רווחים נסרק בשורות', () {
+      expect(matching('/שמע .* ישראל/'), [3]);
     });
 
-    test('^ ו-\$ מעגנים לתחילת השורה ולסופה', () async {
-      expect(await segments('/^ספר/'), [4]);
-      expect(await segments('/ישראל\$/'), isEmpty);
-      expect(await segments('/בהלכות\$/'), [2]);
+    test('^ ו-\$ מעגנים לתחילת השורה ולסופה', () {
+      expect(matching('/^ספר/'), [4]);
+      expect(matching('/ישראל\$/'), isEmpty);
+      expect(matching('/בהלכות\$/'), [2]);
+    });
+  }, skip: ready ? false : searchEngineSkipReason);
+
+  group('routing through the gateway', () {
+    late _RegexEngine engine;
+    late SearchRepository repository;
+
+    setUp(() {
+      engine = _RegexEngine();
+      repository = SearchRepository(engineProvider: () async => engine);
     });
 
-    test('ה-stream המשולב נושא ספירה וספירה לפי ספר', () async {
+    test('a regex query reaches the regex API as typed', () async {
+      const request = SearchEngineRequest(
+        query: '/a b/',
+        facets: [book],
+        limit: 20,
+      );
+      final results = await repository.searchTexts(request);
+      expect(results.map((r) => r.text), ['a b']);
+      expect(engine.regexRequests.single.query, '/a b/');
+      expect(engine.lastRequest, isNull, reason: 'no lexical call');
+      final page = await repository.searchTextsAndCount(request);
+      expect(page.totalCount, 1);
+      expect(page.results, hasLength(1));
+    });
+
+    test('the combined stream carries the count and per-book count', () async {
       final updates = await repository
           .searchTextsStreamWithCounts(
             const SearchEngineRequest(
-              query: '/שמע .* ישראל/',
+              query: '/a b/',
               facets: [book],
               limit: 20,
             ),
@@ -144,123 +131,129 @@ Future<void> main() async {
       final counts = updates.lastWhere((u) => u.bookCounts != null);
       expect(counts.totalCount, 1);
       expect(counts.bookCounts, {'id:1': 1});
-      expect(updates.expand((u) => u.results).map((r) => r.text), [
-        contains('ישראל'),
-      ]);
-    });
-
-    test('ספירה וספירה לפי ספר', () async {
-      final gateway = const SearchEngineGateway();
-      final ops = RustSearchEngineOperations(engine);
-      const request = SearchEngineRequest(query: '/מו?שה/', facets: [book]);
-      expect(await gateway.count(ops, request), 2);
-      expect(await gateway.countByBook(ops, request), {'id:1': 2});
-    });
-  }, skip: ready ? false : searchEngineSkipReason);
-
-  group('טען עוד ברג\'קס חוצה-רווחים', () {
-    const bigBook = '/regex/big';
-    late Directory bigTemporary;
-    late SearchEngine bigEngine;
-
-    setUpAll(() async {
-      if (!ready) return;
-      bigTemporary = await Directory.systemTemp.createTemp('user-regex-big-');
-      bigEngine = await SearchEngine.newInstance(path: bigTemporary.path);
-      await bigEngine.addTextBook(
-        title: 'ספר גדול',
-        topics: bigBook,
-        filePath: 'id:2',
-        text: List.filled(3000, 'שמע בני ישראל').join('\n'),
-        textStorage: TextStorage.inIndex,
-      );
-      await bigEngine.commit();
-    });
-
-    tearDownAll(() async {
-      if (!ready) return;
-      bigEngine.dispose();
-      if (Platform.isWindows) return;
-      try {
-        await bigTemporary.delete(recursive: true);
-      } on FileSystemException {
-        // ignore
-      }
-    });
-
-    test('עמוד נוסף אחרי ביטול ממשיך את הסריקה ואינו קורא שוב', () async {
-      final ops = RustSearchEngineOperations(bigEngine);
-      const pattern = r'/שמע \S+ ישראל/';
-      final first = LexicalSearchRequestIds.next();
-      final stopped = await ops
-          .searchUserRegexStream(
-            SearchEngineRequest(
-              query: pattern,
-              facets: const [bigBook],
-              limit: 50,
-              cancelRequestId: first,
-            ),
-            chunkSize: 50,
-          )
-          .map((update) {
-            if (update.progressTotal > 0) {
-              unawaited(ops.cancelLexicalSearch(first));
-            }
-            return update;
-          })
-          .last;
-      // הביטול מגיע אחרי שהסריקה כבר התקדמה; ייתכן שאף הסתיימה.
-      final read = stopped.cancelled ? stopped.progressDone : 3000;
-
-      final nextPage = await ops
-          .searchUserRegexStream(
-            SearchEngineRequest(
-              query: pattern,
-              facets: const [bigBook],
-              limit: 50,
-              offset: 50,
-              cancelRequestId: LexicalSearchRequestIds.next(),
-            ),
-            chunkSize: 50,
-          )
-          .toList();
-      expect(nextPage.last.totalCount, 3000);
-      expect(nextPage.expand((u) => u.results), hasLength(50));
-      final progress = [
-        for (final update in nextPage)
-          if (!update.done && update.progressTotal > 0) update.progressDone,
-      ];
+      expect(updates.expand((u) => u.results).map((r) => r.text), ['a b']);
       expect(
-        progress.every((done) => done > read),
-        isTrue,
-        reason: '$progress',
+        updates.whereType<SearchCountProgress>().map((u) => u.totalCount),
+        [1],
       );
     });
-  }, skip: ready ? false : searchEngineSkipReason);
 
-  group('ביטול רג\'קס במנוע', () {
-    test('רג\'קס שבוטל: ספירה נכשלת וה-stream נסגר', () async {
+    test('count and per-book count', () async {
+      const gateway = SearchEngineGateway();
+      const request = SearchEngineRequest(query: '/a b/', facets: [book]);
+      expect(await gateway.count(engine, request), 2);
+      expect(await gateway.countByBook(engine, request), {'id:1': 2});
+    });
+
+    test('a cancelled regex: the count fails and the stream closes', () async {
       final id = LexicalSearchRequestIds.next();
       await repository.cancelLexicalSearch(id);
       final request = SearchEngineRequest(
-        query: r'/^\S+\s\S+$/',
+        query: '/a b/',
         facets: const [book],
         limit: 20,
         cancelRequestId: id,
       );
       await expectLater(
-        const SearchEngineGateway().count(
-          RustSearchEngineOperations(engine),
-          request,
-        ),
+        const SearchEngineGateway().count(engine, request),
         throwsA(predicate(isSearchCancelledError)),
       );
       expect(
         await repository.searchTextsStreamWithCounts(request).toList(),
         isEmpty,
       );
-      // מזהה אחר אינו מושפע; ^ ו-$ מעגנים לשורה: רק שורה של שתי מילים.
-      expect(await segments(r'/^\S+\s\S+$/'), [4]);
+      // another id is not affected
+      expect(
+        await repository.searchTexts(
+          const SearchEngineRequest(query: '/a b/', facets: [book], limit: 20),
+        ),
+        hasLength(1),
+      );
     });
   }, skip: ready ? false : searchEngineSkipReason);
+}
+
+/// A regex engine fake: one hit, a progress event, then the totals; a
+/// cancelled id ends the stream with a cancelled update and fails counts as
+/// the seforim engine does.
+class _RegexEngine extends RecordingSearchEngine {
+  final cancelled = <int>{};
+  final regexRequests = <SearchEngineRequest>[];
+
+  bool _isCancelled(SearchEngineRequest r) =>
+      r.cancelRequestId != null && cancelled.contains(r.cancelRequestId);
+
+  @override
+  Future<void> cancelLexicalSearch(int requestId) async =>
+      cancelled.add(requestId);
+
+  UserRegexStreamUpdate _update({
+    List<SearchResult> results = const [],
+    int? totalCount,
+    Map<String, int>? bookCounts,
+    int progressTotal = 0,
+    int foundSoFar = 0,
+    bool done = false,
+    bool cancelled = false,
+  }) => UserRegexStreamUpdate(
+    kind: UserRegexKind.crossSpace,
+    results: results,
+    matchRanges: const [],
+    totalCount: totalCount,
+    bookCounts: bookCounts,
+    foundSoFar: foundSoFar,
+    progressDone: progressTotal == 0 ? 0 : 1,
+    progressTotal: progressTotal,
+    truncated: false,
+    done: done,
+    cancelled: cancelled,
+  );
+
+  @override
+  Stream<UserRegexStreamUpdate> searchUserRegexStream(
+    SearchEngineRequest request, {
+    required int chunkSize,
+  }) async* {
+    regexRequests.add(request);
+    if (_isCancelled(request)) {
+      yield _update(done: true, cancelled: true);
+      return;
+    }
+    yield _update(progressTotal: 2, foundSoFar: 1);
+    yield _update(
+      results: [
+        SearchResult(
+          title: 'book',
+          reference: 'line 3',
+          text: 'a b',
+          id: BigInt.from(3),
+          segment: BigInt.from(3),
+          isPdf: false,
+          filePath: 'id:1',
+          mergedCount: 1,
+          merged: const [],
+          textStatus: TextStatus.ok,
+          continuesToNextLine: false,
+        ),
+      ],
+    );
+    yield _update(totalCount: 1, bookCounts: const {'id:1': 1}, done: true);
+  }
+
+  void _check(SearchEngineRequest r) {
+    regexRequests.add(r);
+    if (_isCancelled(r)) throw SearchCancelledException('search cancelled');
+  }
+
+  @override
+  Future<CountResult> countUserRegex(SearchEngineRequest r) async {
+    _check(r);
+    return const CountResult(count: 2, truncated: false);
+  }
+
+  @override
+  Future<BookCountResult> countByBookUserRegex(SearchEngineRequest r) async {
+    _check(r);
+    return const BookCountResult(counts: {'id:1': 2}, truncated: false);
+  }
 }

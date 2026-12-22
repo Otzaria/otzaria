@@ -35,17 +35,10 @@ import 'package:otzaria/settings/tabs/library_settings_tab.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
-
-class _OpenEngine implements SearchEngine {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('$invocation');
-}
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -145,6 +138,7 @@ void main() {
     TantivyDataProvider.instance = TantivyDataProvider.forTesting(
       Future.value(_OpenEngine()),
     )..indexCompatibility = compatibility;
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     // הלשונית קוראת את הנתיבים מ־SettingsState, שנטען מההגדרות השמורות.
     settingsState = SettingsState.initial().copyWith(
       libraryPath: Settings.getValue<String>(SettingsRepository.keyLibraryPath),

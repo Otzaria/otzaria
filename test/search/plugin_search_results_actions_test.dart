@@ -1,5 +1,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -18,8 +19,6 @@ import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder, SearchResult, SearchScope, TextStatus, WordMatchMode;
 
 import '../support/search_engine_test_init.dart';
 

@@ -1,5 +1,7 @@
 import 'package:otzaria/data/book_identity.dart';
-
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:seforim_search/seforim_search.dart'
+    show UserRegexKind;
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -18,6 +20,7 @@ import 'package:otzaria/search/models/search_result_pages.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/search/seforim/request_translation.dart' show LineRegexInLibrarySearch;
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -30,7 +33,6 @@ import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:flutter/foundation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// צילום קלטי ספירת ה-facets ברגע בניית החתימה. אירועי *WithoutSearch יכולים
 /// לשנות את ה-state בזמן שהספירה רצה ברקע — הספירה חייבת לרוץ בדיוק עם
@@ -562,6 +564,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             isSlowSearch: false,
           ),
         );
+        return;
+      }
+      if (e is LineRegexInLibrarySearch) {
+        UiSnack.showError(LibraryMessages.lineRegexOnlyInBook);
+        emit(state.copyWith(results: [], totalResults: 0, totalGroups: null, isLoading: false, isCounting: false));
         return;
       }
       // שגיאת החיפוש מוצגת בהודעה וב-state כדי שלא תיראה כ"0 תוצאות".

@@ -1,4 +1,5 @@
 import 'dart:math' show max;
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -16,7 +17,6 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class FuzzyDistance extends StatefulWidget {
   const FuzzyDistance({

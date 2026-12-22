@@ -1,11 +1,12 @@
 import 'dart:convert';
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/utils/book_fingerprints.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/attached_libraries/models/attached_library.dart';
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/models/index_commit_policy.dart';
 import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
@@ -17,12 +18,9 @@ import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/search/library_line_source.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import 'package:path/path.dart' as p;
 
-import '../../support/fake_line_source_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -206,8 +204,6 @@ void main() {
     late _Repository repository;
 
     setUp(() {
-      LibraryLineSource.debugReset(engine: FakeLineSourceEngine());
-      LibraryLineSource.debugHostApiReady = true;
       IndexingRepository.newCancellationToken = _FakeToken.new;
       engine = _BatchEngine();
       provider = _Provider(engine);
@@ -215,7 +211,6 @@ void main() {
     });
 
     tearDown(() {
-      LibraryLineSource.debugReset();
       IndexingRepository.newCancellationToken = IndexingCancellationToken.new;
       IndexingRepository.libraryFingerprint = libraryBookContentFingerprint;
     });
@@ -290,7 +285,6 @@ void main() {
     );
 
     test('ספר אישי משורות המסד נשלח באותה אצווה מ-user_books.db', () async {
-      await LibraryLineSource.configureUserBooks('/db/user_books.db');
       final official = TextBook(id: 1, title: 'רשמי', categoryId: 1);
       final personal = TextBook(
         id: 4,
@@ -924,7 +918,7 @@ class _Provider implements TantivyDataProvider {
   bool get requiresManualReindex => false;
 
   @override
-  Future<SearchEngine> get engine async {
+  Future<IndexWriteEngine> indexWriter() async {
     final before = beforeEngine;
     beforeEngine = null;
     await before?.call();
@@ -932,15 +926,12 @@ class _Provider implements TantivyDataProvider {
   }
 
   @override
-  set engine(Future<SearchEngine> value) {}
-
-  @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('Unexpected call: $invocation');
 }
 
 /// כמו writer: commit חותם את מה שנוסף ולא נמחק עד אליו.
-class _BatchEngine implements SearchEngine {
+class _BatchEngine implements IndexWriteEngine {
   final batches = <List<String>>[];
   final batchStorage = <String, TextStorage>{};
   final batchDbTitles = <String, String?>{};

@@ -33,6 +33,8 @@ import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/attached_libraries/external_link_work_status.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
+import 'package:otzaria/search/seforim/seforim_index_work_status.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/indexing/indexing_work_status.dart';
 import 'package:otzaria/indexing/indexing_resource_mode_listener.dart';
@@ -713,6 +715,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   StreamSubscription<Object?>? _semanticWorkStatusSub;
   SemanticWorkStatusReporter? _semanticWorkStatus;
   ExternalLinkWorkStatusReporter? _externalLinkWorkStatus;
+  SeforimIndexWorkStatusReporter? _seforimIndexWorkStatus;
 
   SemanticWorkStatusReporter _createSemanticWorkStatus() {
     final cubit = context.read<WorkStatusCubit>();
@@ -745,6 +748,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final workStatus = context.read<WorkStatusCubit>();
     _externalLinkWorkStatus = ExternalLinkWorkStatusReporter(
       repository: ExternalLinkRepository.instance,
+      upsert: workStatus.upsert,
+      remove: workStatus.remove,
+    );
+    _seforimIndexWorkStatus = SeforimIndexWorkStatusReporter(
+      progress: SeforimBackend.instance.progress,
+      books: SeforimBackend.instance.bookProgress,
       upsert: workStatus.upsert,
       remove: workStatus.remove,
     );
@@ -1440,6 +1449,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       return;
     }
 
+    final userDocuments = _indexingRepository
+        .unindexedUserDocumentsAfterRebuild(library);
     final pendingReconciliation = _pendingHiddenReconciliation(
       library,
       onSettled: _onStartupIndexingSettled,
@@ -1449,6 +1460,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       autoUpdateIndex: autoUpdateIndex,
       hasUnindexedBooks: hasUnindexedBooks,
       hasPendingHiddenReconciliation: pendingReconciliation != null,
+      hasUnindexedUserDocuments: userDocuments.isNotEmpty,
     );
 
     switch (decision) {
@@ -1485,6 +1497,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
         _tryStartDeferredStartupWork();
         context.read<IndexingBloc>().add(
           StartIndexing(library, onSettled: _onStartupIndexingSettled),
+        );
+        return;
+      case StartupIndexingDecision.refeedUserDocuments:
+        _startupWorkGate.markIndexingDecisionResolved(expectIndexing: true);
+        _tryStartDeferredStartupWork();
+        context.read<IndexingBloc>().add(
+          RunIndexing(
+            library,
+            books: userDocuments,
+            onSettled: _onStartupIndexingSettled,
+          ),
         );
         return;
       case StartupIndexingDecision.checkIndexStatus:
@@ -2128,6 +2151,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _readerLocationTracker?.dispose();
     _semanticWorkStatusSub?.cancel();
     _externalLinkWorkStatus?.dispose();
+    _seforimIndexWorkStatus?.dispose();
     pageController.dispose();
     super.dispose();
   }

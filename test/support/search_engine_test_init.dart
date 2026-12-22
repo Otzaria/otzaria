@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// מאתר את שורש חבילת המנוע דרך package_config.json (תחת `flutter test`
 /// Isolate.resolvePackageUri מחזיר null, ולכן קוראים את הקובץ ישירות;
@@ -137,53 +136,30 @@ void _pruneStaleCopies(String keepName) {
 
 /// אותו בינארי לכל isolates של טסט, כדי שישתפו את מצב המנוע התהליכי.
 String? searchEngineLoadedLibraryPath;
+import 'package:seforim_search/seforim_search.dart' show SeforimNative;
 
 bool? _initResult;
 Object? _lastInitError;
 
-/// טוען את ספריית מנוע החיפוש הנייטיבית ומאתחל את [RustLib]. פונקציות כמו
-/// `sanitizeQuery`/`splitQueryWords`/`normalizeTextForIndexing` מאצילות למנוע,
-/// כך שהטסטים שלהן דורשים את הספרייה; כשאין build זמין מוחזר `false` והקבוצה
-/// תדולג. מנסה את הבניות מהחדשה לישנה — build מיושן שנכשל בבדיקת
-/// ה-content hash אינו חוסם build תואם בפרופיל אחר. אידמפוטנטי — האתחול
-/// קורה פעם אחת ל-isolate ותוצאתו נשמרת, כך שאפשר לקרוא גם
-/// מ-`flutter_test_config.dart` וגם מ-`main` של כל טסט.
+/// The native search engine's version once loaded, or null.
+String? searchEngineLoadedLibraryPath;
+
+/// Loads the native search engine (package:seforim_search, through its native
+/// asset). Helpers such as `sanitizeQuery` / `splitQueryWords` and the
+/// highlight matchers call into it, so their tests need the library; without
+/// a build this returns `false` and those groups skip. Idempotent per isolate.
 Future<bool> tryInitSearchEngine() async {
   if (_initResult != null) return _initResult!;
-  final expectedDigest =
-      Platform.environment['OTZARIA_EXPECTED_SEARCH_ENGINE_SHA256'];
-  for (final path in searchEngineLibraryCandidates()) {
-    try {
-      final loadPath = _testLoadCopy(path) ?? path;
-      if (expectedDigest != null &&
-          sha256.convert(File(loadPath).readAsBytesSync()).toString() !=
-              expectedDigest) {
-        throw StateError('Native search engine SHA-256 mismatch: $loadPath');
-      }
-      await RustLib.init(externalLibrary: ExternalLibrary.open(loadPath));
-      searchEngineLoadedLibraryPath = File(loadPath).absolute.path;
-      // מנקים רק אחרי טעינה מוצלחת — מועמד שנדחה לא ימחק עותק תקין.
-      if (loadPath != path) _pruneStaleCopies(_fileName(loadPath));
-      return _initResult = true;
-    } catch (error) {
-      // המועמדים ממוינים מהחדש לישן — השגיאה של הבנייה החדשה היא הרלוונטית.
-      _lastInitError ??= error;
-      // אתחול כושל עלול להשאיר instance חלקי שחוסם ניסיון נוסף.
-      try {
-        RustLib.dispose();
-      } catch (_) {}
-    }
+  try {
+    searchEngineLoadedLibraryPath = SeforimNative.instance.nativeVersion;
+    return _initResult = true;
+  } catch (error) {
+    _lastInitError = error;
+    return _initResult = false;
   }
-  if (expectedDigest != null) {
-    throw StateError(
-      'No native search engine matches $expectedDigest: $_lastInitError',
-    );
-  }
-  return _initResult = false;
 }
 
-/// הודעת דילוג אחידה לקבוצות טסט שתלויות במנוע הנייטיבי. ספרייה שנמצאה ולא
-/// נטענה (ארכיטקטורה, חתימה, linker) מציגה את השגיאה במקום "לא נמצאה".
+/// The skip message of test groups that need the native engine.
 String get searchEngineSkipReason => _lastInitError == null
-    ? 'ספריית מנוע החיפוש הנייטיבית לא נמצאה — הריצו cargo build בחבילה'
-    : 'ספריית מנוע החיפוש נמצאה אך לא נטענה: $_lastInitError';
+    ? 'the native search engine (seforim_search) was not found'
+    : 'the native search engine (seforim_search) did not load: $_lastInitError';

@@ -37,6 +37,7 @@ import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/reader_highlight_pattern.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -425,7 +426,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     SearchEngineRequest request, {
     SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
   }) {
-    _highlightRequest = request;
+    _highlightRequest = IndexHighlightRequests.indexHighlightRequest(
+      request,
+    );
     _highlightSemantics = querySemantics;
     _syncHighlightPattern();
   }
@@ -438,6 +441,24 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         : retainReaderHighlightPattern(request, _highlightSemantics);
     // Acquire first: reloading the same query must not briefly unpin it.
     previousRelease?.call();
+    if (request == null) return;
+    unawaited(
+      SearchRepository.engineOperations().then<void>(
+        (operations) {
+          if (!isClosed &&
+              _isTabVisible &&
+              identical(request, _highlightRequest)) {
+            if (_highlightSemantics == SearchQuerySemantics.smart) {
+              operations.primeSmartHighlightPattern(request);
+            } else {
+              operations.primeHighlightPattern(request);
+            }
+          }
+        },
+        onError: (Object error) =>
+            debugPrint('highlight prime skipped: $error'),
+      ),
+    );
   }
 
   /// מפנה הפניות מחוץ לחלון; מפרשים וקישורי מקור נשמרים, כי הסנכרון

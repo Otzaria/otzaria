@@ -1,13 +1,14 @@
 import 'dart:collection';
+import 'package:seforim_search/seforim_search.dart'
+    show UserRegexKind, UserRegexPlan, parseUserRegex, HighlightMatcher, prepareUserRegexMatcher;
 
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// שאילתה שהמשתמש עטף ב-`/…/` והמנוע מקבל כביטוי רגולרי. הסיווג כולו
 /// במנוע ([parseUserRegex]); שאילתה שהוא דוחה מחופשת כטקסט רגיל.
 abstract final class UserRegexQuery {
   static const int _cacheSize = 16;
   static final LinkedHashMap<String, UserRegexPlan?> _plans = LinkedHashMap();
-  static final LinkedHashMap<String, UserRegexMatcher?> _matchers =
+  static final LinkedHashMap<String, HighlightMatcher?> _matchers =
       LinkedHashMap();
 
   /// מסנן זול לפני קריאת המנוע: רק שאילתה עטופה בלוכסנים יכולה להיות רג'קס.
@@ -25,7 +26,7 @@ abstract final class UserRegexQuery {
     final trimmed = raw.trim();
     if (!_isWrapped(trimmed)) return null;
     return _cached(_plans, trimmed, () {
-      final plan = parseUserRegex(raw: trimmed);
+      final plan = parseUserRegex(trimmed);
       return plan.kind == UserRegexKind.invalid ? null : plan;
     });
   }
@@ -33,13 +34,13 @@ abstract final class UserRegexQuery {
   static bool isValid(String raw) => plan(raw) != null;
 
   /// המתאם של [raw] לטקסט הספר, או null כשאינה רג'קס תקין.
-  static UserRegexMatcher? matcher(String raw) {
+  static HighlightMatcher? matcher(String raw) {
     final trimmed = raw.trim();
     if (!isValid(trimmed)) return null;
     return _cached(
       _matchers,
       trimmed,
-      () => prepareUserRegexMatcher(raw: trimmed),
+      () => prepareUserRegexMatcher(trimmed),
     );
   }
 

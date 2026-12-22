@@ -33,7 +33,7 @@ for name in "${names[@]}"; do
   while IFS= read -r part; do
     case "$part" in ''|*/*|.|..) echo "::error::unsafe part name in $name.manifest.json: $part" >&2; exit 1 ;; esac
     fetch "$download/$part" "$work/$part"
-  done < <(jq -r '.parts[].name' "$manifest")
+  done < <(jq -r '.parts[].name' "$manifest" | tr -d '\r')
   bash "$here/assemble_split_asset.sh" "$manifest" "$out"
   echo "Downloaded $name from $tag in $(jq '.parts | length' "$manifest") parts"
   exit 0

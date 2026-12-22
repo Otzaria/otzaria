@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -10,14 +9,10 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/settings_exports.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
-import '../../support/search_engine_test_init.dart';
-import '../../test_helpers/memory_cache_provider.dart';
 
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final ready = await tryInitSearchEngine();
 
   test('כל נתוני הרחבות החיפוש נשמרים בזמן העשרת כלי המילון', () async {
     final source = await rootBundle.load('assets/search_acronyms.json');

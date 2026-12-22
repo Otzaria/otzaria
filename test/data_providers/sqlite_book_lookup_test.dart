@@ -7,13 +7,11 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/daos/book_dao.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/models/book.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 void _failWorkerStartup() => throw StateError('worker unavailable for test');
@@ -58,7 +56,6 @@ void main() {
     } finally {
       connection.close();
     }
-    LibraryLineSource.debugReset(engine: FakeLineSourceEngine());
     await Settings.init(cacheProvider: MemoryCacheProvider());
     AppPaths.debugOverrideDataRootPath(path.join(directory.path, 'data'));
     await Settings.setValue(SettingsRepository.keyDbEffectivePath, dbPath);
@@ -71,7 +68,6 @@ void main() {
     await DbReadWorker.resumeAfterExternalWrite();
     await provider.dispose();
     DbReadWorker.disposeForTesting();
-    LibraryLineSource.debugReset();
     AppPaths.debugOverrideDataRootPath(null);
     await directory.delete(recursive: true);
   });

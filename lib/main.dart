@@ -47,7 +47,6 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/update/differential/swap_recovery.dart';
 import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:otzaria/app_bloc_observer.dart';
@@ -61,7 +60,6 @@ import 'package:otzaria/empty_library/bloc/empty_library_bloc.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/library_update/services/startup_recovery_check.dart';
 
-import 'package:otzaria/search/search_engine_library.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/single_instance_lock.dart';
 import 'package:otzaria/core/otzaria_capabilities.dart';
@@ -360,8 +358,6 @@ void main(List<String> args) async {
     return;
   }
   StartupTimeline.instance.start();
-  // נטען ב-isolate עזר במקביל לעלייה; ההמתנה לו בסוף ה-bootstrap.
-  if (Platform.isWindows) SearchEngineLibrary.ensureLoaded().ignore();
   // SQLite סינכרוני יכול לחסום גם טיימרים: אין לעקוף את החשיפה עם timeout.
   AttachedLibrariesRepository.portableMigrationGate = () async {
     await _mainWindowRevealedCompleter.future;
@@ -969,8 +965,6 @@ Future<void> _initializeRestartableRuntime() async {
       );
     }),
   );
-  // המסך הראשי קורא למנוע סינכרונית (פיצול שאילתה, הדגשה) כבר בבנייתו.
-  await _timedPhase('searchEngine', SearchEngineLibrary.ensureLoaded);
   final previousPluginDecision = PluginSafeMode.ready;
   PluginSafeMode.ready = _runDeferredPluginSafeMode(previousPluginDecision);
 
@@ -990,23 +984,6 @@ Future<void> _initializeRestartableRuntime() async {
   unawaited(_runDeferredAttachedLibraries());
   unawaited(_runDeferredLibraryChangesNotes());
   unawaited(_runDeferredCapabilitiesWrite());
-  unawaited(_runDeferredBookOrderWarmUp());
-}
-
-/// בונה את טבלאות סדר הקטלוג במנוע, כדי שהחיפוש הממוין הראשון לא ישלם עליהן.
-Future<void> _runDeferredBookOrderWarmUp() async {
-  try {
-    await _mainWindowRevealedCompleter.future.timeout(
-      const Duration(seconds: 20),
-    );
-  } on TimeoutException {
-    // ממשיכים בכל זאת — בלי חימום החיפוש הראשון בונה את הטבלאות בעצמו.
-  }
-  try {
-    await (await TantivyDataProvider.instance.engine).warmBookOrder();
-  } catch (error, stackTrace) {
-    _logNonFatalInitializationError('Book order warm-up', error, stackTrace);
-  }
 }
 
 /// כשקונטיינמנט ה-Job Object לא הוקם, תהליכי msedgewebview2.exe שורדים את

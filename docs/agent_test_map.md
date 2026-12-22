@@ -61,7 +61,6 @@
 | טעינת `line_dh.dhDisplay` (מסד ישן בלי טבלה/עמודה → מפה ריקה) | `test/data_providers/database_library_provider_dibburim_test.dart` |
 | UserBooksDB | `test/data_providers/user_books_database_holder_test.dart` |
 | FileSystemLibraryProvider | `test/data_providers/file_system_library_provider_test.dart` |
-| TantivyDataProvider (search index) | `test/data/data_providers/tantivy_data_provider_test.dart` |
 | External books scanner | `test/data/data_providers/scan_external_books_test.dart` |
 | Library book search (fuzzy + acronyms) | `test/data/repository/book_search_fuzzy_match_test.dart` |
 | מפת היכולות של מסד (טבלאות אופציונליות, VIEW/וירטואלית אינן יכולת) | `test/data/db_capabilities_test.dart` |
@@ -113,12 +112,11 @@
 | זיהוי ספר של תוצאת חיפוש לפי מפתח האינדקס היציב | `test/search/search_result_book_resolution_test.dart` |
 | ניתוב חיפוש-בספר: פשוט מול מנוע | `test/search/utils/in_book_search_routing_test.dart` |
 | מדיניות ההתאמה (טווח קרבה + התאמת מילים) | `test/search/search_match_policy_test.dart` |
-| "שמור על סדר המילים המקורי" (BLoC, מנוע אמיתי, צ'קבוקס) | `test/search/search_bloc_word_order_test.dart`, `test/search/any_word_order_engine_test.dart`, `test/search/word_match_mode_menu_test.dart` |
+| "שמור על סדר המילים המקורי" (BLoC, מנוע אמיתי, צ'קבוקס) | `test/search/search_bloc_word_order_test.dart`, `test/search/word_match_mode_menu_test.dart` |
 | ברירת מחדל לטווח הקרבה ולסדר המילים (חיפוש חדש, בספר, דיאלוג) | `test/tabs/models/searching_tab_new_search_test.dart`, `test/search/search_dialog_test.dart` |
 | פתיחת תוצאה: העברת הקונפיגורציה לטאב הקריאה | `test/search/tantivy_search_results_in_book_routing_test.dart` |
 | זיהוי הספר של תוצאה מול הקטלוג (מפתח האינדקס + אימות כותרת) | `test/search/search_result_book_resolution_test.dart` |
 | פתיחת תוצאה מאינדקס שאינו מסונכרן (מסלול הלחיצה) | `test/search/search_result_stale_index_open_test.dart` |
-| שקילות מנוע ↔ הדגשה במרווח בין מילים | `test/search/highlight_engine_distance_parity_test.dart` |
 | הדגשה במדיניות התאמה — רק בשורות שהמנוע החזיר | `test/utils/highlight_match_policy_test.dart` |
 | שימור קונפיגורציית החיפוש בשכפול/שחזור טאב ובשמירה ל-JSON | `test/tabs/models/tab_search_state_clone_test.dart` |
 | איחוד התוצאות וטווח הקרבה ב-JSON של טאב החיפוש | `test/tabs/models/searching_tab_json_config_test.dart` |

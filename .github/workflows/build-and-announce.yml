@@ -29,19 +29,19 @@ on:
       build_windows_arm64:
         description: בניית גרסת Windows ARM64
         type: boolean
-        default: true
+        default: false
       build_linux:
         description: בניית גרסת Linux
         type: boolean
-        default: true
+        default: false
       build_android:
         description: בניית גרסת Android
         type: boolean
-        default: true
+        default: false
       build_macos:
         description: בניית גרסת macOS
         type: boolean
-        default: true
+        default: false
       create_release:
         description: יצירת release ב-GitHub
         type: boolean
@@ -53,7 +53,7 @@ on:
       announce_release:
         description: פרסום הודעה בפורום והתראה בימות המשיח
         type: boolean
-        default: true
+        default: false
       new_version:
         description: "העלאת גרסה (X.Y.Z) לפני הבנייה: מריץ את סקריפט הגרסה, מקמט לענף הזה ובונה מהקומיט החדש. ריק = בלי שינוי גרסה"
         type: string
@@ -191,6 +191,34 @@ jobs:
           done
           echo "SeforimLibrary release for this run: $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # A fork's build without a typed version takes Otzaria's latest release
+      # version, so its builds always match the official one.
+      - name: Match Otzaria's release version
+        id: upstream_version
+        if: github.event_name == 'workflow_dispatch' && github.repository != 'Otzaria/otzaria' && inputs.new_version == '' && inputs.match_upstream_version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/Otzaria/otzaria/releases/latest --jq .tag_name)
+          base=${tag%%+*}
+          if ! printf '%s' "$base" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::cannot read a version from Otzaria's release tag '$tag'"
+            exit 1
+          fi
+          version=$(printf '%s' "$base" | cut -d. -f1-3)
+          hotfix=$(printf '%s' "$base" | cut -s -d. -f4)
+          hotfix=${hotfix:-0}
+          current=$(gh api "repos/$REPO/contents/tool/version/version.json?ref=$REF_SHA" --jq .content | base64 -d | jq -r '"\(.version) \(.hotfix // 0)"')
+          echo "Otzaria's latest release: $tag -> $version hotfix $hotfix; this branch: $current"
+          if [ "$current" = "$version $hotfix" ]; then
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "hotfix=$hotfix" >> "$GITHUB_OUTPUT"
 
       - name: Validate requested version
         if: github.event_name == 'workflow_dispatch' && (inputs.new_version != '' || inputs.hotfix != '0' || inputs.signing_validation == true)
@@ -647,6 +675,15 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
@@ -1251,6 +1288,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-host: aarch64-pc-windows-msvc
 
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
@@ -1905,6 +1953,15 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Prepare Flutter dependencies for Linux release
         shell: bash
         run: |
@@ -1914,19 +1971,17 @@ jobs:
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
 
-      # The container's glibc decides compatibility. The clipboard hook already
-      # builds from source; this user define also rebuilds the search engine here.
+      # The container's glibc decides compatibility, so native code is compiled
+      # here instead of downloaded: the search engine by its build hook (above),
+      # cargokit_options.yaml the cargokit plugins (super_native_extensions).
       - name: Build the search engine inside the compatibility container
         shell: bash
         run: |
           set -euo pipefail
           printf '%s\n' \
-            '' \
-            'hooks:' \
-            '  user_defines:' \
-            '    otzaria_search_engine:' \
-            '      build_from_source: true' \
-            >> pubspec.yaml
+            'use_precompiled_binaries: false' \
+            'verbose_logging: true' \
+            > cargokit_options.yaml
 
       # התוסף קורא ל-webkit_web_view_get_theme_color (קיים רק מ-WebKit 2.50) בלי guard גרסה;
       # ה-SDK הוא 2.48 — עוטפים ב-WEBKIT_CHECK_VERSION עד שיתוקן בחבילה.
@@ -1996,13 +2051,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          search_lib="${FLUTTER_BUILD_DIR}/bundle/lib/libsearch_engine.so"
+          search_lib="${FLUTTER_BUILD_DIR}/bundle/lib/libseforim_search_native.so"
           test -f "$search_lib"
           incompatible=$(strings "$search_lib" \
             | grep -Eo 'GLIBC_2\.(3[7-9]|[4-9][0-9])' \
             | sort -Vu || true)
           if [ -n "$incompatible" ]; then
-            echo "::error::libsearch_engine.so requires a glibc newer than Bookworm"
+            echo "::error::libseforim_search_native.so requires a glibc newer than Bookworm"
             printf '%s\n' "$incompatible"
             exit 1
           fi
@@ -2325,7 +2380,7 @@ jobs:
           path: linux-build/*
 
       # build-library-index.yml שבמאגר SeforimLibrary בונה את אינדקס הספרייה
-      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search_engine נבנה. הנעילה
+      # מחבילת ה-raw הזו, וחותם באיזו גרסת seforim_search נבנה. הנעילה
       # נוסעת לשם כארטיפקט לצד החבילה — הבנייה כאן מסרבת לאינדקס שנבנה בגרסה אחרת.
       - name: Upload index build inputs
         if: matrix.target == 'raw' && matrix.arch == 'x86_64'
@@ -2763,6 +2818,18 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+          android: 'true'
+
       - name: Build Android APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/keystore/otzaria-keystore.jks
@@ -3111,6 +3178,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Prepare Flutter dependencies for macOS release
         run: |
@@ -3955,6 +4033,17 @@ jobs:
           flutter-version: 3.50.1
           cache: true
 
+      - name: Flutter dependencies (for the search engine step)
+        continue-on-error: true
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        continue-on-error: true
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Publish differential update packages
         id: publish_updates
         continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
@@ -4035,6 +4124,17 @@ jobs:
           flutter-version: 3.50.1
           cache: true
 
+      - name: Flutter dependencies (for the search engine step)
+        continue-on-error: true
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        continue-on-error: true
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Publish differential update packages (Linux)
         id: publish_updates
         continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
@@ -4112,6 +4212,17 @@ jobs:
         with:
           flutter-version: 3.50.1
           cache: true
+
+      - name: Flutter dependencies (for the search engine step)
+        continue-on-error: true
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        continue-on-error: true
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Publish differential update packages (macOS)
         id: publish_updates
@@ -4235,6 +4346,15 @@ jobs:
 
       # כל job שבנה נכסי שחרור חייב רשומה. חסר או גודל שגוי מפילים כאן, לפני
       # הפרסום; "Re-run failed jobs" מעלה מחדש עם clobber.
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Verify the draft release
         env:
           GH_TOKEN: ${{ github.token }}

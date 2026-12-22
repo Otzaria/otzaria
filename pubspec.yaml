@@ -117,9 +117,14 @@ dependencies:
   googleapis_auth: ^2.4.0
   characters: ^1.4.1
   collection: ^1.19.1
-  # ה-runtime של גשר Rust חייב להתאים ל-ABI של מנוע החיפוש.
-  flutter_rust_bridge: "2.13.0"
-  otzaria_search_engine: 7.6.2
+  # The full-text and semantic search engine (Otzaria/SeforimSearchEngine,
+  # Dart package otzaria/): one native library, seforim_search_native, built by
+  # the package's build hook. Pinned to an engine master commit.
+  otzaria_search:
+    git:
+      url: https://github.com/Otzaria/SeforimSearchEngine
+      path: otzaria
+      ref: 0a6ab10c80a11e16b08d3e8995bfb2b40d1e34b3
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
@@ -491,3 +496,14 @@ dart_pre_commit:
   # כבויים: תלויות רבות מוצמדות בכוונה, וזה היה חוסם כל קומיט.
   outdated: false
   pull-up-dependencies: false
+
+# The otzaria_search native library: the engine's prebuilt release library
+# (SHA-256 pinned in the package) when one is pinned for the package version;
+# otherwise the hook builds it with cargo from pub's checkout of the engine
+# (.github/actions/seforim-engine-from-source fetches its submodules). Local
+# development against an engine checkout: an untracked pubspec_overrides.yaml with
+#   dependency_overrides: {otzaria_search: {path: <engine>/otzaria}}
+hooks:
+  user_defines:
+    otzaria_search:
+      source: prebuilt

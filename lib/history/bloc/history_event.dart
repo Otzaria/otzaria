@@ -3,7 +3,8 @@ import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/tabs/models/tab.dart';
 
 abstract class HistoryEvent {}
 

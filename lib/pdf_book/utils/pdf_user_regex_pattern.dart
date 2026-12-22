@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/pdf_book/utils/proximity_highlight_pattern.dart';
+import 'package:seforim_search/seforim_search.dart'
+    show HighlightMatcher;
 import 'package:otzaria/search/utils/user_regex_query.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// `/…/` as the [RegExp] pdfrx's text search requires (no other Pattern);
-/// matching is the engine's [UserRegexMatcher] over the page's text layer.
+/// matching is the engine's [HighlightMatcher] over the page's text layer.
 // ignore: deprecated_implement
 class PdfUserRegexPattern implements RegExp {
   PdfUserRegexPattern._(this.pattern, this._matcher, this._lineAnchored);
@@ -23,7 +24,7 @@ class PdfUserRegexPattern implements RegExp {
     );
   }
 
-  final UserRegexMatcher _matcher;
+  final HighlightMatcher _matcher;
 
   /// An edge `^`/`$` (`\A`/`\z` in the engine's pattern) belongs to a layout
   /// line, even when the index stores the whole page as one document.
@@ -104,7 +105,7 @@ class PdfUserRegexPattern implements RegExp {
       return true;
     }());
     final text = _asPlainText(input.substring(start, end));
-    for (final match in _matcher.findMatches(data: text)) {
+    for (final match in _matcher.findMatches(text)) {
       if (match.end > match.start) {
         yield _Match(this, input, start + match.start, start + match.end);
       }

@@ -1,0 +1,11 @@
+# mode<TAB>query (one per line), for tool/seforim_ab.dart
+exact	בראשית
+exact	אברהם יצחק
+advanced	משה רבינו
+advanced	שמע ישראל
+advanced	ואהבת לרעך כמוך
+exact	רמב"ם
+advanced	תשובה
+fuzzy	ירושלים
+exact	שבת שלום
+advanced	אליהו הנביא

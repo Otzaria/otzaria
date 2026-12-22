@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -9,8 +10,6 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope;
 
 /// שער הבנייה מחדש של עץ תצוגת הספר.
 ///

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -41,7 +42,6 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../support/search_engine_test_init.dart';
@@ -491,7 +491,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 class _IdleIndex extends Fake implements TantivyDataProvider {
   @override
-  final Future<SearchEngine> engine = Future.value(_EmptyEngine());
+  int indexedFilePathsGeneration = 0;
   @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(false);
   @override
@@ -504,8 +504,3 @@ class _IdleIndex extends Fake implements TantivyDataProvider {
   final Set<String> indexedFilePaths = {};
 }
 
-class _EmptyEngine extends Fake implements SearchEngine {
-  @override
-  Future<BigInt> getBookTextFingerprint({required String filePath}) async =>
-      BigInt.zero;
-}

@@ -44,7 +44,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-flutter
@@ -53,6 +53,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Validate host runner contracts
         run: python3 -m unittest tool/perf_probe/test_android_startup_probe.py
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Validate fixture, SDK and existing coordinator contracts
         run: |
           node --version
@@ -70,7 +79,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       CARGO_BUILD_JOBS: 2
     steps:
@@ -101,6 +110,16 @@ jobs:
         run: |
           bash .github/scripts/sdkmanager-install.sh emulator 'system-images;android-34;google_apis;x86_64' \
             'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: x86_64-linux-android
       - name: Run all five cases with AB/BA order in one dedicated APK
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -1,3 +1,4 @@
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -6,7 +7,6 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 void main() {
   group('שער ההשהיה של האינדוקס', () {
@@ -175,10 +175,7 @@ class _PauseProbeProvider implements TantivyDataProvider {
   final _PauseFlag isIndexing = _PauseFlag();
 
   @override
-  Future<SearchEngine> get engine async => engineInstance;
-
-  @override
-  set engine(Future<SearchEngine> value) {}
+  Future<IndexWriteEngine> indexWriter() async => engineInstance;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -192,11 +189,10 @@ class _PauseFlag extends ValueNotifier<bool> {
   bool get hasActiveListeners => hasListeners;
 }
 
-class _EconomyRecordingEngine implements SearchEngine {
+class _EconomyRecordingEngine implements IndexWriteEngine {
   final economyCalls = <bool>[];
   Object? economyError;
 
-  @override
   Future<void> setEconomyIndexing({required bool enabled}) async {
     economyCalls.add(enabled);
     final error = economyError;

@@ -11,12 +11,8 @@ import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_feedback_snapshots.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show
-        MergedSibling,
-        SemanticPassageHighlight,
-        SemanticResultSource,
-        SemanticVote;
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
+    show MergedSibling, SemanticPassageHighlight, SemanticResultSource;
 
 import 'semantic_ui_test_support.dart';
 

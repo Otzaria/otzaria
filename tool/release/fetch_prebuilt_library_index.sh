@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fetch the prebuilt library search index that Otzaria/SeforimLibrary publishes
-# alongside every database release, and verify it belongs to THIS build.
+# Fetch the prebuilt library search index that this repository's
+# build-library-index.yml publishes for every database release (release
+# library-index-<library tag>), and verify it belongs to THIS build.
 #
 #   fetch_prebuilt_library_index.sh <index-dir> <seforim.db.zst> <pubspec.lock>
 #

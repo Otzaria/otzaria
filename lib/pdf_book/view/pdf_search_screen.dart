@@ -1,4 +1,5 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 
@@ -47,7 +48,6 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/navigation/search_pane_base.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class PdfBookSearchView extends StatefulWidget {
   const PdfBookSearchView({
@@ -697,9 +697,11 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
           : null;
       if (onlyIfShown || revealed) {
         final state = context.read<PdfBookBloc>().state;
-        if (state is! PdfBookLoaded || _currentPage(state) != pageNumber) {
-          return null;
-        }
+        if (state is! PdfBookLoaded) return null;
+        // While the book opens the viewer can land a page early; an open
+        // target is still centered then, but not after the user scrolled away.
+        final off = (_currentPage(state) - pageNumber).abs();
+        if (revealed ? off != 0 : off > 1) return null;
       }
       // בזמן הצגת העמוד, המסמך יכול לפסול התאמות שהחילוץ כבר החזיר.
       if (pageHighlighter != null &&

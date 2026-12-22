@@ -1,25 +1,14 @@
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/data/sqlite/sqlite_auto_extension.dart';
-import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 import '../support/search_engine_test_init.dart';
 
 Future<void> main() async {
   final ready = await tryInitSearchEngine();
-  const settings = InBookSearchSettings(
-    searchMode: SearchMode.fuzzy,
-    matchPolicy: SearchMatchPolicy.smart,
-  );
 
   test('מדיניות חכמה נשמרת ומשוחזרת; JSON ישן נשאר רגיל', () {
     expect(
@@ -484,6 +473,3 @@ Future<void> main() async {
   }, skip: ready ? false : searchEngineSkipReason);
 }
 
-/// מקום השורה בספר לפי מזהה המסמך (המנוע מקצה את חציו העליון לספר).
-int _ordinal(SearchResult result) =>
-    (result.id & BigInt.from(0xFFFFFFFF)).toInt() - 1;

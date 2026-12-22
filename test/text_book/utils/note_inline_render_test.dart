@@ -489,6 +489,7 @@ void main() {
       html,
       startsWith('<b class="section-marker">[א]</b> אבגד $linkOpenהוזח</a> '),
     );
+    expect(html, startsWith('<b class="section-marker">[א]</b> אבגד $linkOpenהוזח</a> '));
     expect(html, endsWith('$noteOpenטיכל</a>'));
   });
 

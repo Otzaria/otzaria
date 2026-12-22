@@ -1,0 +1,162 @@
+name: Seforim engine test build
+
+# dev branch: a downloadable Windows x64 test build of the app
+# on the seforim engine, published as a pre-release of this fork (tag
+# test-<short sha>). The engine library is built with cargo (the pinned prebuilt
+# release may not exist yet) and handed to the build hook as `source: file`.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/seforim_test_build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seforim-test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      UseMultiToolTask: 'true'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+      PYTHONUTF8: '1'
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@v4
+
+      - name: Checkout engine
+        uses: actions/checkout@v4
+        with:
+          repository: Otzaria/SeforimSearchEngine
+          ref: 85cf876597ee8627739d57081fc81f235d62e2e0
+          path: engine
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+
+      - name: Build the engine library (cargo, release)
+        shell: bash
+        working-directory: engine
+        run: |
+          set -o pipefail
+          nproc
+          start=$(date +%s)
+          cargo build --release --locked -p engine-ffi 2>&1 | tee ../engine-build.log
+          code=${PIPESTATUS[0]}
+          echo "ENGINE BUILD exit=$code in $(( ($(date +%s) - start) / 60 )) min"
+          ls -l target/release/seforim_search_native.dll
+          exit $code
+
+      - name: Point the app at the engine checkout and the cargo-built library
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import re, pathlib
+          root = pathlib.Path('pubspec.yaml')
+          text = root.read_text(encoding='utf-8')
+          dll = pathlib.Path('engine/target/release/seforim_search_native.dll').resolve().as_posix()
+          old = "    seforim_search:\n      source: prebuilt\n"
+          assert old in text, 'hook user-define not found'
+          root.write_text(text.replace(old, f"    seforim_search:\n      source: file\n      path: {dll}\n"), encoding='utf-8')
+          lines = text.splitlines()
+          start = lines.index('dependency_overrides:')
+          block = [lines[start]]
+          for line in lines[start + 1:]:
+              if line and not line[0].isspace() and not line.startswith('#'):
+                  break
+              block.append(line)
+          block += ['  seforim_search:', '    path: engine/dart/seforim_search']
+          pathlib.Path('pubspec_overrides.yaml').write_text('\n'.join(block) + '\n', encoding='utf-8')
+          print('pubspec_overrides.yaml:', len(block), 'lines')
+          PY
+          grep -n -A3 "^    seforim_search:" pubspec.yaml | sed 's/[^ -~]/?/g'
+
+      # microsoft/onnxruntime's GitHub release answers 404 (the repository is
+      # not reachable on GitHub any more), so the app's CMake bundling fails.
+      # Runner only: the same 1.28.0 DLL from Microsoft's NuGet package, packed
+      # in the release zip's layout into the build cache, pin rewritten to it.
+      - name: ONNX Runtime 1.28.0 from NuGet (GitHub release unreachable)
+        shell: bash
+        run: |
+          python -I - <<'PY'
+          import hashlib, io, os, pathlib, re, urllib.request, zipfile
+          url = 'https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/1.28.0'
+          nupkg = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url, timeout=300).read()))
+          names = nupkg.namelist()
+          stem = 'onnxruntime-win-x64-1.28.0'
+          def first(*cands):
+              for c in cands:
+                  for n in names:
+                      if n.lower() == c.lower():
+                          return nupkg.read(n)
+              return b'see https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.28.0\n'
+          cache = pathlib.Path(os.environ['LOCALAPPDATA']) / 'otzaria-build-cache' / 'onnxruntime'
+          cache.mkdir(parents=True, exist_ok=True)
+          out = cache / f'{stem}.zip'
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+              z.writestr(f'{stem}/lib/onnxruntime.dll', nupkg.read('runtimes/win-x64/native/onnxruntime.dll'))
+              z.writestr(f'{stem}/LICENSE', first('LICENSE', 'LICENSE.txt'))
+              z.writestr(f'{stem}/ThirdPartyNotices.txt', first('ThirdPartyNotices.txt'))
+          sha = hashlib.sha256(out.read_bytes()).hexdigest()
+          pin = pathlib.Path('tool/onnxruntime/onnxruntime_release.txt')
+          text = pin.read_text(encoding='utf-8')
+          text, n = re.subn(r'(?m)^windows-x64 (\S+) [0-9a-f]+$', rf'windows-x64 \1 {sha}', text)
+          assert n == 1
+          pin.write_text(text, encoding='utf-8')
+          print('ORT zip', out, out.stat().st_size, sha)
+          PY
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7
+          cache: true
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          flutter pub get
+
+      - name: Build the app (Windows x64, release mode)
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build windows --release "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" 2>&1 \
+            | sed 's/[^ -~]/?/g' | tee build.log
+          code=${PIPESTATUS[0]}
+          echo "APP BUILD exit=$code"
+          exit $code
+
+      - name: Zip and publish a pre-release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $sha = (git rev-parse --short=8 HEAD)
+          $dir = 'build\windows\x64\runner\Release'
+          if (-not (Get-ChildItem $dir -Recurse -Filter seforim_search_native.dll)) { throw 'engine DLL missing from the bundle' }
+          $zip = "otzaria-seforim-engine-test-$sha-windows-x64.zip"
+          Compress-Archive -Path "$dir\*" -DestinationPath $zip
+          gh release create "test-$sha" $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease `
+            --title "Seforim engine test build $sha" `
+            --notes "Test build of branch dev ($sha) on SeforimSearchEngine 85cf876. Windows x64: unzip and run otzaria.exe. Not for general use."

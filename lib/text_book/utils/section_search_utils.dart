@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:seforim_search/seforim_search.dart'
+    show HighlightMatcher;
 import 'dart:isolate';
 import 'dart:math' show min;
 
@@ -14,8 +16,6 @@ import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/text_book/models/search_results.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show UserRegexMatcher;
 
 const int _maxSearchResults = 1000;
 const int _searchChunkSize = 128;
@@ -1031,7 +1031,7 @@ Future<({List<TextSearchResult> results, bool truncated})?>
 searchUserRegexInContent({
   required List<String> content,
   required String query,
-  required UserRegexMatcher matcher,
+  required HighlightMatcher matcher,
   bool crossesLines = false,
   ({int start, int? end})? range,
   bool Function()? isCurrent,

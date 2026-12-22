@@ -2,6 +2,8 @@
 // העיקריים, בכל גודל חלון. משותף לבדיקת הגלישה (small_screens_overflow_test)
 // ולסצנות של התמונות.
 import 'dart:io';
+import 'package:otzaria/library/models/library_navigation_history.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,7 +71,6 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_pro
 import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
@@ -155,6 +156,9 @@ class _TabsBloc extends _Cubit<TabsState> implements TabsBloc {
 
 class _LibraryBloc extends _Cubit<LibraryState> implements LibraryBloc {
   _LibraryBloc(super.initialState);
+
+  @override
+  final navigationHistory = LibraryNavigationHistory();
   @override
   final navigationHistory = LibraryNavigationHistory();
   @override

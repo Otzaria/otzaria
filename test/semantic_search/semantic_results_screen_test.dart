@@ -55,7 +55,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
         SemanticResultSource,
         SemanticSearchResult,
@@ -63,6 +63,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
         TextStatus,
         ResultsOrder,
         SearchEngine;
+        TextStatus;
 
 import '../test_helpers/memory_cache_provider.dart';
 import 'semantic_test_support.dart' show FakeBackend, FakeSettingsStore;
@@ -119,18 +120,9 @@ class _RecordingIndexingBloc extends Bloc<IndexingEvent, IndexingState>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FingerprintEngine implements SearchEngine {
-  @override
-  Future<BigInt> getBookTextFingerprint({required String filePath}) async =>
-      BigInt.one;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _WarnerProvider implements TantivyDataProvider {
   @override
-  final Future<SearchEngine> engine = Future.value(_FingerprintEngine());
+  int indexedFilePathsGeneration = 0;
 
   @override
   final ValueNotifier<bool> isIndexing = ValueNotifier(false);
@@ -463,6 +455,7 @@ void main() {
     warner
       ..resetForTesting()
       ..providerResolver = (() => provider)
+      ..debugIndexHash = ((_) async => BigInt.one)
       ..debugBookVerifier = (book, _) async {
         checkedBooks.add(book.title);
         return false;
@@ -498,6 +491,7 @@ void main() {
     warner
       ..resetForTesting()
       ..providerResolver = (() => provider)
+      ..debugIndexHash = ((_) async => BigInt.one)
       ..debugNotifier = (_) {}
       ..debugBookVerifier = (book, _) {
         checks.add(book.title);
@@ -564,6 +558,7 @@ void main() {
     warner
       ..resetForTesting()
       ..providerResolver = (() => provider)
+      ..debugIndexHash = ((_) async => BigInt.one)
       ..debugBookVerifier = (book, _) {
         checkedBooks.add(book.title);
         return checkedBooks.length == 1

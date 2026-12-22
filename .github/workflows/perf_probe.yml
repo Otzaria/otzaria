@@ -204,7 +204,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-flutter
@@ -221,6 +221,10 @@ jobs:
           OTZARIA_ASSET_BASH="$(cygpath -w "$BASH")"
           export OTZARIA_ASSET_BASH
           python tool/ci/prepare_native_build_dependencies.py --platform windows --arch x64 --mode profile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Validate process coverage with the real Windows host sampler
         shell: pwsh
         run: |
@@ -300,7 +304,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-flutter
@@ -326,6 +330,10 @@ jobs:
         uses: ./.github/actions/patched-flutter-engine
         with:
           arch: x64
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Run isolated measurements
         shell: pwsh
         env:
