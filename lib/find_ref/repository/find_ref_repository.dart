@@ -1475,6 +1475,7 @@ class FindRefRepository {
     required bool includePersonalBooks,
     FindRefPreferences? preferences,
     NamedLawsCitation? namedLaws,
+    bool skipEra = false,
   }) async {
     final names = namedLaws == null ? null : _namedLawsNames(namedLaws);
     final query = _parseQuery(
@@ -1509,12 +1510,29 @@ class FindRefRepository {
 
     // מצב "דור + נושא": "ראשונים סנהדרין" / "סנהדרין ראשונים" → כל הראשונים על
     // סנהדרין. בלי תוצאות — נופלים למסלול הרגיל.
-    final eraQuery = namedLaws == null ? _detectEraQuery(queryTokens) : null;
+    final eraQuery = namedLaws == null && !skipEra
+        ? _detectEraQuery(queryTokens)
+        : null;
     if (eraQuery != null) {
       final eraResults = await _awaitCurrent(
         _findByEra(eraQuery.era, eraQuery.topicTokens, visibility, personal),
       );
-      if (eraResults.isNotEmpty) return eraResults;
+      if (eraResults.isNotEmpty) {
+        if (!includePersonalBooks) return eraResults;
+        // ספר אישי או מצורף אינו משויך לדור, ונמצא רק לפי שמו: "ראשונים
+        // בענין" הוא גם תחילת השם "ראשונים בענין עירוי..." (#7973).
+        final named = await _findRefsForQuery(
+          ref,
+          includePersonalBooks: true,
+          preferences: preferences,
+          skipEra: true,
+        );
+        return [
+          for (final result in named)
+            if (result.source != BookSource.official) result,
+          ...eraResults,
+        ].take(_maxResultCap).toList();
+      }
     }
 
     var books = _BookSearch(
