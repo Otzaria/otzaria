@@ -10,6 +10,7 @@
 4. [סרגל כותרת התוסף (Top Bar)](#4-סרגל-כותרת-התוסף-top-bar)
 5. [הצגת מפרשים לפסוק הנוכחי](#5-הצגת-מפרשים-לפסוק-הנוכחי)
 6. [שמות הקודש בטקסט שהתוסף מציג](#6-שמות-הקודש-בטקסט-שהתוסף-מציג)
+7. [רכיב שמוצג רק היכן שהוא שימושי](#7-רכיב-שמוצג-רק-היכן-שהוא-שימושי)
 
 ---
 
@@ -693,6 +694,82 @@ async function forDisplay(rawText, bookUid) {
 | ניווט לפי טקסט כותרת מתוכן העניינים | כותרת מסוננת עשויה שלא להתאים ל-`ref` | לנווט לפי `index` |
 | `app.getDivineNamesDisplay` בלי ספר לספר תנ"ך | מוחזרת ההגדרה הכללית, בלי שכבת התנ"ך | להעביר את זהות הספר |
 | הצגת טקסט שחולץ מקובץ של `library.openBookFile` (PDF, DOCX, EPUB) | הקובץ נמסר כפי שהוא, בלי הגדרת השמות | לסנן לפני הצגה, כמו `forDisplay` למעלה |
+
+---
+
+## 7. רכיב שמוצג רק היכן שהוא שימושי
+
+השיקולים היכן להציג רכיב נמצאים ב־[README § היקף התצוגה של רכיבים](README.md#היקף-התצוגה-של-רכיבים).
+כאן קטעים מוכנים לשימוש במסננים מגרסה `0.9.99`.
+
+### א. להעתיק נתיבי קטגוריות ומזהי ספרים מהספרייה
+
+כתיב שגוי מסתיר את הרכיב בלי הודעה, ולכן עדיף להעתיק את הערכים. בקונסולת מצב
+הפיתוח, עם ההרשאה `library.books.read`:
+
+```javascript
+const { data } = await Otzaria.call('library.getTree', { path: '/הלכה' });
+console.table(data.categories.map(({ title, path }) => ({ title, path })));
+console.table(data.books.map(({ title, bookUid }) => ({ title, bookUid })));
+```
+
+`path` מתאים ל־`bookCategories` כמו שהוא, ו־`bookUid` מתאים ל־`bookUids`.
+
+### ב. כפתור בספרים מסוימים בלבד
+
+```json
+{
+  "id": "daf-summary",
+  "title": "סיכום הדף",
+  "icon": "document_24_regular",
+  "bookUids": ["id:183", "id:184"],
+  "openPlugin": true
+}
+```
+
+### ג. חיפוש בתוך ספר, רק בספרי שו"ת
+
+```json
+{
+  "id": "expand-abbreviations",
+  "title": "פתח ראשי תיבות",
+  "icon": "text_expand_24_regular",
+  "fields": ["inBook"],
+  "visibleWhen": "nonEmptyText",
+  "bookCategories": ["/שו\"ת"]
+}
+```
+
+### ד. המשתמש בוחר באילו ספרים
+
+כשהתוסף מאפשר לבחור ספרים, גם אישיים, רושמים את הפקד בזמן ריצה ומעדכנים רק את
+המסנן. רשימה ריקה פירושה "בכל ספר", ולכן כשלא נבחר דבר מסירים את הפקד:
+
+```javascript
+async function applyChosenBooks(bookUids) {
+  if (bookUids.length === 0) {
+    await Otzaria.call('reader.removeToolbarItem', { id: 'my-notes' });
+    return;
+  }
+  await Otzaria.call('reader.addToolbarItem', {
+    id: 'my-notes',
+    title: 'הסיכומים שלי',
+    icon: 'notebook_24_regular',
+    bookUids,            // עד 200, גם 'uid:…' של ספרים אישיים
+    openPlugin: true
+  });
+}
+```
+
+### המלכודים
+
+| הטעות | מה קורה |
+|---|---|
+| `fields` חסר ב־`searchFieldActions` | הכפתור מופיע בכל ארבעת שדות החיפוש |
+| `bookCategories` יחד עם `fields: ["findRef"]` | נדחה: לשדה איתור מקור אין ספר או קטגוריה |
+| שם תיקייה בלי הנתיב המלא (`"/שולחן ערוך"` במקום `"/הלכה/שולחן ערוך"`) | הרכיב לא יוצג |
+| `uid:…` במניפסט | המזהה שייך לספר אישי במחשב אחד; האריזה מזהירה |
+| שורה ב־`searchDialogItems` עם `bookCategories` | אינה מוצגת כשמחפשים בכל הספרייה |
 
 ---
 
