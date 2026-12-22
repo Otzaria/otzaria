@@ -590,6 +590,7 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
   late final TextEditingController _contextController;
   late final TextEditingController _emailController;
   late final TextEditingController _targetController;
+  late LinkProblem _linkProblem;
   TextCorrectionDraft? _draft;
 
   @override
@@ -607,8 +608,10 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
     _emailController = TextEditingController(
       text: widget.initialValues.senderEmail,
     );
+    final target = widget.initialValues.proposedTarget;
+    _linkProblem = LinkProblem.ofTarget(target);
     _targetController = TextEditingController(
-      text: widget.initialValues.proposedTarget,
+      text: _linkProblem == LinkProblem.correctTarget ? target : '',
     );
   }
 
@@ -632,7 +635,7 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
         correctionDraft: _draft,
         proposedTarget: widget.linkTarget == null
             ? null
-            : _targetController.text,
+            : _linkProblem.targetFor(_targetController.text),
       ),
     );
   }
@@ -651,16 +654,26 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
             const SizedBox(height: AppTokens.spaceSM),
             Text(widget.initialValues.contextText),
             const SizedBox(height: AppTokens.spaceMD),
-            RtlTextField(
-              key: const ValueKey('book-report-edit-proposed-target'),
-              controller: _targetController,
-              minLines: 2,
-              maxLines: 4,
-              onChanged: (_) => _notifyChanged(),
-              decoration: InputDecoration(
-                labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
-              ),
+            LinkProblemChoice(
+              value: _linkProblem,
+              onChanged: (problem) {
+                setState(() => _linkProblem = problem);
+                _notifyChanged();
+              },
             ),
+            if (_linkProblem == LinkProblem.correctTarget) ...[
+              const SizedBox(height: AppTokens.spaceMD),
+              RtlTextField(
+                key: const ValueKey('book-report-edit-proposed-target'),
+                controller: _targetController,
+                minLines: 2,
+                maxLines: 4,
+                onChanged: (_) => _notifyChanged(),
+                decoration: InputDecoration(
+                  labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
+                ),
+              ),
+            ],
             const SizedBox(height: AppTokens.spaceMD),
             RtlTextField(
               key: const ValueKey('book-report-edit-details'),
