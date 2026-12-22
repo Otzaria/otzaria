@@ -247,6 +247,24 @@ void main() {
       expect(results.map((r) => r.title), contains(rishonTitle));
     });
 
+    test('מילת דור אחרת: הספר האישי קודם, וכל תוצאה מופיעה פעם אחת', () async {
+      const acharonTitle = 'אחרונים בענין שבת';
+      final repo = eraRepo(
+        books: [_book(1, acharonTitle), _book(2, 'קונטרס אחר')],
+      );
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'אחרונים בענין',
+        includePersonalBooks: true,
+      );
+      final titles = results.map((r) => r.title).toList();
+
+      expect(titles.first, acharonTitle);
+      expect(titles, contains(rishonTitle));
+      expect(titles.toSet(), hasLength(titles.length));
+    });
+
     test('בלי ספרים אישיים — רק תוצאות הדור, כמו קודם', () async {
       final repo = eraRepo(books: [_book(1, title)]);
       addTearDown(repo.disposeForTesting);
