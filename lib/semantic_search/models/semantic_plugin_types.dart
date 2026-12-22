@@ -24,6 +24,16 @@ class SemanticLineSpan {
     required this.fromSegment,
     required this.toSegment,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      other is SemanticLineSpan &&
+      other.filePath == filePath &&
+      other.fromSegment == fromSegment &&
+      other.toSegment == toSegment;
+
+  @override
+  int get hashCode => Object.hash(filePath, fromSegment, toSegment);
 }
 
 class SemanticNearestInput {
@@ -146,4 +156,14 @@ class SemanticVote {
     required this.id,
     required this.relevant,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      other is SemanticVote &&
+      other.filePath == filePath &&
+      other.id == id &&
+      other.relevant == relevant;
+
+  @override
+  int get hashCode => Object.hash(filePath, id, relevant);
 }

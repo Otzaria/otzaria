@@ -1781,16 +1781,14 @@ void main() {
       expect(changed, ['מצורף']);
     });
 
-    test('ספר אישי ו-PDF — רק metadata, בלי קריאת טקסט', () async {
+    // A PDF's stamp is its file's (Otzaria's StampChangeDetector), covered by
+    // Otzaria's own tests; a personal book is checked by metadata only.
+    test('ספר אישי — רק metadata, בלי קריאת טקסט', () async {
       final personal = TextBook(id: 9, title: 'אישי', source: BookSource.user);
-      final pdf = PdfBook(title: 'סרוק', path: r'C:\pdfs\a.pdf');
       final engine = _RecordingSearchEngine()
-        ..fingerprints = {
-          BookIdentity.indexedFilePath(personal): BigInt.one,
-          BookIdentity.indexedFilePath(pdf): BigInt.zero,
-        };
+        ..fingerprints = {BookIdentity.indexedFilePath(personal): BigInt.one};
 
-      expect(await detect(engine, [personal, pdf]), isEmpty);
+      expect(await detect(engine, [personal]), isEmpty);
     });
 
     test('ספר שאינו באינדקס אינו נבדק', () async {
@@ -4593,6 +4591,9 @@ final class _IndexFailureIoSpy extends io.IOOverrides {
 }
 
 class FakeTantivyDataProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   FakeTantivyDataProvider({
     required this.indexedFilePaths,
     required this._requiresManualReindexValue,

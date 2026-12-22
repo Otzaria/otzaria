@@ -142,6 +142,12 @@ void main() {
       await dismissDialogs();
       // the visible tab's card (other tabs keep theirs offstage); preview
       // mode opens on a double tap, so call the card's own double-tap handler
+      // the cards paint after the results arrive (slower under xvfb)
+      await waitFor(
+        () => visibleCards().evaluate().isNotEmpty,
+        'result cards',
+        timeout: const Duration(seconds: 30),
+      );
       final card = visibleCards().first;
       final ink = tester.widget<InkWell>(
         find.ancestor(of: card, matching: find.byType(InkWell)).first,
@@ -322,7 +328,13 @@ void main() {
         if (t.searchBloc.state.totalResults == 0) {
           throw StateError('no hits for word');
         }
-        if (visibleCards().evaluate().isEmpty) {
+        try {
+          await waitFor(
+            () => visibleCards().evaluate().isNotEmpty,
+            'result cards',
+            timeout: const Duration(seconds: 30),
+          );
+        } on TimeoutException {
           throw StateError('no result cards painted');
         }
         await shot('01_search_word');
