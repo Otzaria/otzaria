@@ -78,6 +78,14 @@ void main() {
         second,
       ]);
     });
+
+    test('חלונית של תוסף שהוסר בתוך טאב מפוצל — נכללת', () {
+      final removed = ToolTab(toolId: 'removed.plugin', title: 'שהוסר');
+      final kept = ToolTab(toolId: 'kept.plugin', title: 'שנשאר');
+      final combined = CombinedTab(rightTab: kept, leftTab: removed);
+
+      expect(orphanedPluginToolTabs([combined], ['kept.plugin']), [removed]);
+    });
   });
 
   group('orphanedPluginToolTabsForState', () {

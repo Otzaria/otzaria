@@ -213,13 +213,14 @@ void openToolTabById(
 ///
 /// מחיקת תוסף או השבתתו חייבות לסגור את הכרטיסיות שלו, גם מוצמדות — אחרת
 /// נשארת כרטיסיה עם "הכלי אינו זמין" או "התוסף מושבת" שהמשתמש צריך לסגור
-/// ידנית (#7883).
+/// ידנית (#7883). כולל חלוניות בתוך טאב מפוצל.
 List<ToolTab> orphanedPluginToolTabs(
   List<OpenedTab> tabs,
   Iterable<String> installedPluginIds,
 ) {
   final installed = installedPluginIds.toSet();
   return tabs
+      .expand(leafPanes)
       .whereType<ToolTab>()
       .where((tab) => tab.isPlugin && !installed.contains(tab.toolId))
       .toList();
@@ -256,7 +257,10 @@ void closeUninstalledPluginTabs(BuildContext context) {
     context.read<PluginSystemBloc>().state,
   );
   for (final tab in orphaned) {
-    tabsBloc.add(RemoveTab(tab));
+    // חלונית בטאב מפוצל נסגרת לבדה, ואחותה נשארת ככרטיסייה רגילה.
+    tabsBloc.add(
+      tabsBloc.state.tabs.contains(tab) ? RemoveTab(tab) : ClosePane(tab),
+    );
   }
 }
 
