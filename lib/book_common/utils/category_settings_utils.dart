@@ -12,7 +12,8 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
-/// קטגוריות כלליות מדי שלא כדאי לשמור עליהן הגדרות.
+/// קטגוריות כלליות מדי שלא כדאי לשמור עליהן הגדרות. ההשוואה מנורמלת:
+/// ב-seforim.db השמות בגרשיים עבריים ("תנ״ך", "שו״ת", issue #7834).
 const List<String> tooGeneralCategories = [
   'אוצריא',
   'הלכה',
@@ -48,7 +49,7 @@ List<String> parseBookCategories(String? heCategories) {
 
   final keys = [
     for (var i = 0; i < allCategories.length; i++)
-      if (!tooGeneralCategories.contains(allCategories[i]))
+      if (!_isTooGeneral(allCategories[i]))
         allCategories.take(i + 1).join(', '),
   ];
   if (keys.isNotEmpty) return keys;
@@ -60,6 +61,13 @@ List<String> parseBookCategories(String? heCategories) {
 
 /// שם התצוגה של מפתח קטגוריה: הקטגוריה עצמה, בלי הנתיב שמעליה.
 String categoryDisplayName(String category) => category.split(',').last.trim();
+
+final _tooGeneralCategoryTitles = tooGeneralCategories
+    .map(normalizeBookTitle)
+    .toSet();
+
+bool _isTooGeneral(String category) =>
+    _tooGeneralCategoryTitles.contains(normalizeBookTitle(category));
 
 List<String> _categoryParts(String path) =>
     path.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).toList();
@@ -133,12 +141,59 @@ Future<void> migrateNameOnlyCategorySettings(Library library) async {
     }
   }
   await Future.wait(writes);
+  await _splitTooGeneralCategorySettings(library);
+}
+
+/// גרסאות קודמות שמרו בחירה לכל "תנ״ך" או "שו״ת", כי הגרשיים העבריים לא זוהו
+/// כקטגוריה כללית מדי (issue #7834). הבחירה עוברת לכל ענף שאין לו בחירה משלו,
+/// ומשם כל ענף נשמר לחוד. המפתח הישן נמחק רק כשכל הענפים קיבלו אותה.
+Future<void> _splitTooGeneralCategorySettings(Library library) async {
+  for (final category in library.getAllCategories()) {
+    if (!_isTooGeneral(category.title)) continue;
+    final path = _categoryKey(category);
+    if (path.isEmpty || category.subCategories.isEmpty) continue;
+    for (final prefix in _categorySettingsPrefixes) {
+      final oldKey = categorySettingsStorageKey(prefix, path);
+      final value = Settings.getValue<String>(oldKey);
+      if (value == null) continue;
+      final withHiddenColumns = prefix == pageShapeCategorySettingsPrefix;
+      final keys = [
+        if (value != categoryCommentatorsResetMarker)
+          for (final child in category.subCategories)
+            categorySettingsStorageKey(prefix, _categoryKey(child)),
+      ];
+      for (final key in keys) {
+        await (_pendingCategoryMigrations[key] ??=
+            _migrateCategorySetting(
+              oldKey: oldKey,
+              key: key,
+              withHiddenColumns: withHiddenColumns,
+              keepOld: true,
+            ).whenComplete(() {
+              _pendingCategoryMigrations.remove(key);
+            }));
+      }
+      if (keys.any((key) => Settings.getValue<String>(key) == null)) continue;
+      try {
+        if (withHiddenColumns) {
+          await Settings.setValue<String?>(
+            '$oldKey$categoryHiddenColumnsSuffix',
+            null,
+          );
+        }
+        await Settings.setValue<String?>(oldKey, null);
+      } catch (error, stackTrace) {
+        debugPrint('Category settings migration failed: $error\n$stackTrace');
+      }
+    }
+  }
 }
 
 Future<void> _migrateCategorySetting({
   required String oldKey,
   required String key,
   required bool withHiddenColumns,
+  bool keepOld = false,
 }) async {
   try {
     final value = Settings.getValue<String>(oldKey);
@@ -157,10 +212,12 @@ Future<void> _migrateCategorySetting({
       }
       await Settings.setValue<String>(key, value);
     }
-    if (hidden != null) {
-      await Settings.setValue<String?>(oldVisibilityKey, null);
+    if (!keepOld) {
+      if (hidden != null) {
+        await Settings.setValue<String?>(oldVisibilityKey, null);
+      }
+      await Settings.setValue<String?>(oldKey, null);
     }
-    await Settings.setValue<String?>(oldKey, null);
     if (!withHiddenColumns &&
         Settings.getValue<String>(key) == categoryCommentatorsResetMarker) {
       await Settings.setValue<String?>(key, null);
