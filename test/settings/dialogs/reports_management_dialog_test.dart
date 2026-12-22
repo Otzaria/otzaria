@@ -23,6 +23,8 @@ import 'package:otzaria/settings/panels/report_panel_widgets.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../../reports/reporting_test_pump.dart'
@@ -554,5 +556,53 @@ void main() {
     expect(counts.app, 0);
     expect(counts.plugins, 1);
     expect(counts.sent, 2);
+  });
+
+  // issue #7873: כפתור הורדה אחד בכותרת החלון, בכל שלוש הלשוניות, במקום כפתור
+  // נפרד בכל לשונית.
+  _reportWidgets('one offline-send download button in the dialog header', (
+    tester,
+  ) async {
+    const label = 'הורד לשליחה במחשב מחובר';
+    Finder headerButton() => find.descendant(
+      of: find.byType(AppDialogHeader),
+      matching: find.text(label),
+    );
+    await pumpDialog(tester, ReportsTab.books);
+    expect(headerButton(), findsOneWidget);
+    expect(
+      tester.widget<ActionButton>(
+        find.ancestor(of: headerButton(), matching: find.byType(ActionButton)),
+      ).onPressed,
+      isNull,
+      reason: 'אין דיווחים שמורים',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (final tab in ReportsTab.values) {
+      await addReport(tester, tab);
+    }
+    await pumpDialog(tester, ReportsTab.books);
+    for (final (tab, title) in [
+      (ReportsTab.books, 'טעויות בספרים (1)'),
+      (ReportsTab.app, 'התוכנה (1)'),
+      (ReportsTab.plugins, 'תוספים (1)'),
+    ]) {
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, 'ניהול דיווחים שמורים');
+      expect(headerButton(), findsOneWidget, reason: tab.name);
+      expect(find.text(label), findsOneWidget, reason: tab.name);
+      expect(
+        tester.widget<ActionButton>(
+          find.ancestor(
+            of: headerButton(),
+            matching: find.byType(ActionButton),
+          ),
+        ).onPressed,
+        isNotNull,
+        reason: tab.name,
+      );
+    }
   });
 }
