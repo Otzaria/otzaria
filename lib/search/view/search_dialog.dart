@@ -1395,6 +1395,9 @@ class _SearchDialogState extends State<SearchDialog> {
       normalizedParameters: normalizedParameters,
       normalizedNegativeParameters: normalizedNegativeParameters,
     )) {
+      if (widget.editTab != null) {
+        SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
+      }
       Navigator.of(context).pop();
       return;
     }
@@ -1459,6 +1462,9 @@ class _SearchDialogState extends State<SearchDialog> {
         negativeSearchOptions: normalizedNegativeParameters.searchOptions,
       ),
     );
+
+    // גם עריכה שנפתחת כטאב חדש היא החיפוש האחרון (#7860).
+    SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
 
     // סגירת הדיאלוג
     Navigator.of(context).pop();
@@ -1608,6 +1614,8 @@ class _SearchDialogState extends State<SearchDialog> {
   }) {
     _semanticSubmitted = true;
     _existingTabHandedOff = !widget.returnResultOnSubmit;
+    // החיפוש החכם שהוגש — גם מעריכה — הוא ההקלדה האחרונה (#7860).
+    SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
     if (lockedBookFacet == null) {
       SearchDefaults.rememberSessionSemantic(true, scope: _defaultsScope);
     }
