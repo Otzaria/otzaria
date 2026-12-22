@@ -95,6 +95,10 @@ class PdfOpeningNavPaneSizeDelegateProvider
   PdfViewerSizeDelegate create() => _OpeningNavPaneSizeDelegate(this);
 }
 
+/// How far (document units) the view's top may be off the opening page's
+/// top for the push to keep anchoring it.
+const double _openingTopDrift = 24;
+
 class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
   _OpeningNavPaneSizeDelegate(this.provider)
     : super(
@@ -138,7 +142,11 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
         newWidth >= opening.finalWidth - tolerance &&
         pages != null &&
         opening.pageIndex < pages.length &&
-        (pages[opening.pageIndex].top - oldVisibleRect.top).abs() < tolerance;
+        // a step whose new matrix landed a little off the page top (live run
+        // 51172523432, Windows: 808 -> 801.8 at 894 px) is still the opening
+        // page, re-anchored below; a user's scroll moves it farther
+        (pages[opening.pageIndex].top - oldVisibleRect.top).abs() <
+            _openingTopDrift;
     if (oldWidth != newWidth) {
       // diagnostic (live test, PDF opening page): which condition held
       tracePdfOpening(
@@ -170,12 +178,16 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
       isLayoutChanged: isLayoutChanged,
       isViewSizeChanged: isViewSizeChanged,
     );
-    if (preserveTop &&
+    // the opening page's own top, also after a step that drifted off it
+    final anchorTop = preserveTop
+        ? (newState.layout?.pageLayouts ?? pages)[opening.pageIndex].top
+        : null;
+    if (anchorTop != null &&
         !isLayoutChanged &&
-        (_controller.visibleRect.top - oldVisibleRect.top).abs() > 0.001) {
+        (_controller.visibleRect.top - anchorTop).abs() > 0.001) {
       _controller.value = _controller.calcMatrixFor(
         pdfTopAnchoredCenter(
-          anchorDocTop: oldVisibleRect.top,
+          anchorDocTop: anchorTop,
           currentCenter: _controller.centerPosition,
           viewSize: newState.viewSize,
           zoom: _controller.currentZoom,
