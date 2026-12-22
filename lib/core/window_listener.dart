@@ -425,6 +425,7 @@ class AppWindowListener extends WindowListener {
         WindowTabsSession.current.suspend();
         await ViewWindowOpener.instance.beforeMainWindowHides(slot: slot);
         InProcessTabDrops.instance.setMainShown(false);
+        closing?.cancelReportCapture();
         // הנראות נשמרת לפי חלון: רק התוספים של הראשי מושהים.
         PluginRuntimeDispatcher.instance.setWindowShown(false);
         WindowsJumpListService.instance.setWindowShown(windowId, shown: false);

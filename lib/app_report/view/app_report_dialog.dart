@@ -5,8 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/app_report/bloc/app_report_bloc.dart';
 import 'package:otzaria/app_report/repository/app_report_collector.dart';
+import 'package:otzaria/app_report/services/app_report_capture_coordinator.dart';
+import 'package:otzaria/app_report/services/app_report_screen_recorder.dart';
 import 'package:otzaria/core/diagnostics/app_context_snapshot.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
+import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/reports/view_scope.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -33,6 +38,19 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
+// טופס עשוי להישאר מצויר עד סוף אנימציית היציאה.
+final _visibleReportDialogs = Expando<Set<Object>>();
+
+class _AppReportCaptureAction {
+  const _AppReportCaptureAction({
+    required this.mode,
+    required this.maxBudgetBytes,
+  });
+
+  final AppReportCaptureMode mode;
+  final int maxBudgetBytes;
+}
+
 /// פותח את טופס הדיווח על התוכנה. מחזיר את תוצאת השליחה, או null בביטול.
 ///
 /// השליחה שייכת לפעולה הזאת ולא לטופס (issue #7022): אפשר לסגור את הטופס
@@ -43,10 +61,21 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
   BuildContext context, {
   AppReportBloc Function()? createBloc,
   WidgetBuilder Function(BuildContext, WidgetBuilder)? dialogBuilder,
+  @visibleForTesting AppReportScreenRecorder? captureRecorder,
+  @visibleForTesting RgbaWindowCapturer? captureFrameOverride,
 }) async {
+  final window = AppWindowKeys.of(context);
+  // פתיחה בזמן לכידה מחזירה לטופס שמחזיק את הטיוטה.
+  if (window.cancelReportCapture()) return null;
+  final visibleDialogs = _visibleReportDialogs[window] ??= {};
+  bool canCapture() =>
+      !window.isDisposed &&
+      (window.id != AppWindowId.primary ||
+          InProcessTabDrops.instance.isMainShown);
+
   // שומרים את מצב החלון הפותח לפני שהמסלול נבנה והפוקוס עשוי לעבור.
   final readingSync = createBloc == null ? _captureReadingSync(context) : null;
-  final window = AppWindowKeys.of(context);
+  final hwnd = DialogOwner.hwnd(context: context);
   final bloc =
       (createBloc?.call() ??
             AppReportBloc(
@@ -61,11 +90,84 @@ Future<AppReportDeliveryResult?> showAppReportDialog(
     var host = context;
     while (true) {
       if (!host.mounted) return null;
-      await showDialogUntilTornDown<void>(
-        context: host,
-        barrierDismissible: false,
-        builder: builder,
-      );
+      // מסירה קודמת שנכשלה בניקוי המקומי יכולה לפתוח טופס בזמן לכידה.
+      window.cancelReportCapture();
+      final dialog = Object();
+      visibleDialogs.add(dialog);
+      ModalRoute<Object?>? dialogRoute;
+      final Object? outcome;
+      try {
+        outcome = await showDialogUntilTornDown<Object?>(
+          context: host,
+          barrierDismissible: false,
+          builder: (context) {
+            dialogRoute = ModalRoute.of<Object?>(context);
+            return builder(context);
+          },
+        );
+      } finally {
+        final teardown = dialogRoute?.completed;
+        if (teardown == null) {
+          visibleDialogs.remove(dialog);
+        } else {
+          unawaited(teardown.then((_) => visibleDialogs.remove(dialog)));
+        }
+      }
+      if (outcome is _AppReportCaptureAction) {
+        // pop משלים את התוצאה לפני אנימציית היציאה; הטופס עשוי להכיל מידע פרטי.
+        await dialogRoute!.completed;
+        if (!host.mounted || !canCapture()) return null;
+        final captured = visibleDialogs.isEmpty
+            ? await runAppReportScreenCapture(
+                windowKeys: window,
+                hwnd: hwnd,
+                mode: outcome.mode,
+                maxBudgetBytes: outcome.maxBudgetBytes,
+                recorder: captureRecorder,
+                captureFrameOverride: captureFrameOverride,
+              )
+            : null;
+        if (!canCapture()) return null;
+        final current = bloc.state;
+        final feedback = window.navigator.currentContext;
+        if (captured != null && current is AppReportEditing) {
+          final merged = mergeAppReportImages(
+            current.images,
+            [captured],
+            otherAttachmentBytes: bloc.otherAttachmentBytes(current),
+          );
+          if (merged.rejection != null &&
+              feedback != null &&
+              feedback.mounted) {
+            final message = switch (merged.rejection!) {
+              AppReportImageRejection.tooLarge => feedback.settingsText(
+                ReportMessages.appReportImageTooLargeTemplate,
+                args: {
+                  'limit': AppReportImage.maxBytes ~/ AppReportImage.megabyte,
+                },
+              ),
+              AppReportImageRejection.totalTooLarge => feedback.settingsText(
+                ReportMessages.appReportAttachmentsTooLargeTemplate,
+                args: {
+                  'limit':
+                      AppReportImage.maxTotalBytes ~/ AppReportImage.megabyte,
+                },
+              ),
+              AppReportImageRejection.tooMany => feedback.settingsText(
+                ReportMessages.appReportTooManyImagesTemplate,
+                args: {'count': AppReportImage.maxCount},
+              ),
+            };
+            UiSnack.showError(message, window: window);
+          }
+          if (merged.images.length != current.images.length) {
+            bloc.add(AppReportImagesChanged(merged.images));
+          }
+        }
+        if (feedback == null || !feedback.mounted) return null;
+        host = feedback;
+        continue;
+      }
       final delivery = bloc.delivery;
       await delivery;
       final state = bloc.state;
@@ -452,6 +554,10 @@ class _AppReportDialogState extends State<AppReportDialog> {
           images: state.images,
           enabled: enabled,
           onChanged: (images) => bloc.add(AppReportImagesChanged(images)),
+          onCaptureScreenshot: () =>
+              _startCapture(state, AppReportCaptureMode.screenshot),
+          onRecordGif: () =>
+              _startCapture(state, AppReportCaptureMode.recordGif),
         ),
         const SizedBox(height: AppTokens.spaceLG),
         _fieldLabel(
@@ -608,4 +714,43 @@ class _AppReportDialogState extends State<AppReportDialog> {
   }
 
   void _discardDraft() => _bloc.add(const AppReportDraftDiscarded());
+
+  void _startCapture(AppReportEditing state, AppReportCaptureMode mode) {
+    if (state.isSending ||
+        state.invalidField == 'draftFinalize' ||
+        state.invalidField == 'draftLoad') {
+      return;
+    }
+    if (state.images.length >= AppReportImage.maxCount) {
+      UiSnack.showError(
+        context.settingsText(
+          ReportMessages.appReportTooManyImagesTemplate,
+          args: {'count': AppReportImage.maxCount},
+        ),
+      );
+      return;
+    }
+    final usedImagesBytes = state.images.fold<int>(
+      0,
+      (sum, img) => sum + img.bytes.length,
+    );
+    final remaining =
+        AppReportImage.maxTotalBytes -
+        _bloc.otherAttachmentBytes(state) -
+        usedImagesBytes;
+    if (remaining <= 0) {
+      UiSnack.showError(
+        context.settingsText(
+          ReportMessages.appReportAttachmentsTooLargeTemplate,
+          args: {
+            'limit': AppReportImage.maxTotalBytes ~/ AppReportImage.megabyte,
+          },
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pop(
+      _AppReportCaptureAction(mode: mode, maxBudgetBytes: remaining),
+    );
+  }
 }

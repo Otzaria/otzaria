@@ -74,6 +74,7 @@ dependencies:
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).
   windows_file_picker: ^2.2.0
   provider: ^6.1.5+1
+  image: ^4.13.1
   printing: ^6.0.0
   pdf: ^3.13.1
   # OpenType shaping, so nikud and te'amim reach a PDF as vector text

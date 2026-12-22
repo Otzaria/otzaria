@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/webview2_smoke.yml"
       - "integration_test/webview_render_check_test.dart"
+      - "lib/app_report/**"
       - "lib/core/window_listener.dart"
       - '.github/otzaria-sdk.json'
       - '.github/actions/setup-flutter/**'
@@ -26,6 +27,7 @@ on:
       - "pubspec.yaml"
       - "pubspec.lock"
       - "windows/**"
+      - "test/windows/app_report_capture_pixels_test.cpp"
   workflow_dispatch:
 
 permissions:
@@ -41,6 +43,19 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+
+  capture_pixels:
+    name: Window capture pixel contracts
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Test window capture pixels
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I windows/runner \
+            test/windows/app_report_capture_pixels_test.cpp -o "$RUNNER_TEMP/app_report_capture_pixels_test"
+          "$RUNNER_TEMP/app_report_capture_pixels_test"
 
   smoke:
     name: Live WebView2 lifecycle
@@ -134,10 +149,10 @@ jobs:
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'webview2-smoke-diagnostics'
           New-Item -ItemType Directory -Force $output | Out-Null
+          $env:OTZARIA_WEBVIEW_CAPTURE_DIAGNOSTICS = $output
           flutter test integration_test/webview_render_check_test.dart -d windows --timeout 3m 2>&1 |
             Tee-Object -FilePath (Join-Path $output 'lifecycle-smoke.log')
-          $testExitCode = $LASTEXITCODE
-          exit $testExitCode
+          exit $LASTEXITCODE
 
       - name: Collect native log additions
         if: always()

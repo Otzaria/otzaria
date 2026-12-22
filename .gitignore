@@ -43,6 +43,8 @@ windows/crash_wer/*
 !windows/launcher/
 !windows/runner/
 windows/runner/*
+!windows/runner/app_report_window_capture.cpp
+!windows/runner/app_report_capture_pixels.h
 !windows/runner/Runner.rc
 !windows/runner/resources/
 !windows/runner/splash_window.cpp

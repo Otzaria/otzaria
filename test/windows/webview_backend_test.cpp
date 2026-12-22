@@ -31,5 +31,13 @@ int main() {
   // גרסה לא ידועה (RtlGetVersion נכשל): משאירים את ברירת המחדל.
   assert(!ShouldForceHwndWebView(false, 0));
 
+  // Report capture must never create a pool whose Close can crash the process.
+  for (const auto build : {0UL, 17763UL, 18362UL, 18363UL, 19040UL}) {
+    assert(!otzaria::IsGraphicsCaptureSafe(build));
+  }
+  for (const auto build : {19041UL, 19045UL, 26100UL}) {
+    assert(otzaria::IsGraphicsCaptureSafe(build));
+  }
+
   std::cout << "WebView backend choice cases passed\n";
 }
