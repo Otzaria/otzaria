@@ -1,0 +1,320 @@
+// issue #4453: לשונית "סימניות בספר זה" בחלונית הניווט — גם בספרי PDF, כמו
+// בספרי טקסט (#6316).
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:material_ui/material_ui.dart' as mui;
+import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/bookmarks/models/bookmark_group.dart';
+import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_event.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_event.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdfrx/pdfrx.dart';
+
+import '../helpers/memory_settings_cache.dart';
+
+const _bookmarksTooltip = 'סימניות בספר זה';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory directory;
+  final originalModulePath = Pdfrx.pdfiumModulePath;
+
+  setUp(() async {
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    directory = Directory.systemTemp.createTempSync('otzaria-pdf-bookmarks-');
+    final moduleName = Platform.isWindows
+        ? 'pdfium.dll'
+        : Platform.isMacOS
+        ? 'libpdfium_dart.dylib'
+        : 'libpdfium.so';
+    Pdfrx.pdfiumModulePath = File(
+      'build/native_assets/${Platform.operatingSystem}/$moduleName',
+    ).absolute.path;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async => directory.path);
+  });
+
+  tearDown(() {
+    Pdfrx.pdfiumModulePath = originalModulePath;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    if (directory.existsSync()) directory.deleteSync(recursive: true);
+  });
+
+  Future<void> settle(WidgetTester tester, [int rounds = 10]) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<({PdfBookTab tab, BookmarkBloc bookmarks, PdfBook book})> open(
+    WidgetTester tester, {
+    List<Bookmark> Function(PdfBook book)? bookmarks,
+    String searchText = '',
+  }) async {
+    tester.view.physicalSize = const Size(1600, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final file = File('${directory.path}/book.pdf');
+    final book = PdfBook(title: 'ספר בדיקה', path: file.path);
+    final other = PdfBook(
+      title: 'ספר אחר',
+      path: '${directory.path}/other.pdf',
+    );
+    await tester.runAsync(() async {
+      await pdfrxFlutterInitialize();
+      final pdf = pw.Document();
+      for (var page = 1; page <= 3; page++) {
+        pdf.addPage(pw.Page(build: (_) => pw.Text('page $page')));
+      }
+      await file.writeAsBytes(await pdf.save());
+    });
+    final tab = PdfBookTab(
+      book: book,
+      pageNumber: 1,
+      searchText: searchText,
+      openLeftPane: true,
+    );
+    DataRepository.instance.library = Future.value(
+      Library(categories: const []),
+    );
+    final tabsBloc = TabsBloc(repository: _TabsRepository());
+    tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settings = _SettingsBloc();
+    final tour = TourCubit();
+    final navigation = _NavigationBloc();
+    final bookmarkBloc = BookmarkBloc(
+      _BookmarkRepository([
+        ...?bookmarks?.call(book),
+        Bookmark(ref: 'ספר אחר עמוד 2', book: other, index: 2, label: 'זר'),
+      ]),
+    );
+    await tester.runAsync(
+      () => bookmarkBloc.stream.first.timeout(
+        const Duration(seconds: 1),
+        onTimeout: () => bookmarkBloc.state,
+      ),
+    );
+    addTearDown(tabsBloc.close);
+    addTearDown(settings.close);
+    addTearDown(tour.close);
+    addTearDown(navigation.close);
+    addTearDown(bookmarkBloc.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          mui.DefaultMaterialLocalizations.delegate,
+        ],
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TabsBloc>.value(value: tabsBloc),
+            BlocProvider<TourCubit>.value(value: tour),
+            BlocProvider<NavigationBloc>.value(value: navigation),
+            BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
+          ],
+          child: PdfBookScreen(tab: tab),
+        ),
+      ),
+    );
+    addTearDown(() async {
+      final document = tab.pdfViewerController.isReady
+          ? tab.pdfViewerController.document
+          : null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      if (document != null) await tester.runAsync(document.dispose);
+    });
+    await settle(tester, 30);
+    return (tab: tab, bookmarks: bookmarkBloc, book: book);
+  }
+
+  List<Bookmark> twoBookmarks(PdfBook book) => [
+    Bookmark(ref: 'ספר בדיקה עמוד 1', book: book, index: 1, label: 'פתיחה'),
+    Bookmark(ref: 'ספר בדיקה עמוד 3', book: book, index: 3, label: 'פרק חדש'),
+  ];
+
+  Finder bookmarksIcon() => find.descendant(
+    of: find.byType(NavPanelTabHeader),
+    matching: find.byTooltip(_bookmarksTooltip),
+  );
+
+  NavPanelTabHeader header(WidgetTester tester) =>
+      tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader));
+
+  String? selectedLabel(WidgetTester tester) {
+    final h = header(tester);
+    final index = h.controller.index;
+    if (h.leadingTab == null) return h.tabs[index].label;
+    return index == 0 ? h.leadingTab!.label : h.tabs[index - 1].label;
+  }
+
+  testWidgets('ספר PDF עם סימניות: לשונית הסימניות מציגה רק את סימניות הספר', (
+    tester,
+  ) async {
+    final fixture = await open(tester, bookmarks: twoBookmarks);
+    expect(bookmarksIcon(), findsOneWidget);
+    expect(header(tester).controller.length, header(tester).tabs.length + 1);
+    expect(selectedLabel(tester), 'ניווט');
+
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    expect(selectedLabel(tester), _bookmarksTooltip);
+    expect(find.byType(BookmarkView), findsOneWidget);
+    expect(find.text('פתיחה'), findsOneWidget);
+    expect(find.text('פרק חדש'), findsOneWidget);
+    expect(find.text('זר'), findsNothing);
+
+    await tester.tap(find.text('פרק חדש'));
+    await settle(tester, 20);
+    expect(fixture.tab.pageNumber, 3);
+    expect(
+      fixture.tab.showLeftPane.value,
+      isTrue,
+      reason: 'חלונית שדוחקת את הדף נשארת פתוחה',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ספר PDF בלי סימניות: אין לשונית סימניות', (tester) async {
+    await open(tester);
+    expect(bookmarksIcon(), findsNothing);
+    expect(header(tester).leadingTab, isNull);
+    expect(header(tester).controller.length, 3);
+    expect(selectedLabel(tester), 'ניווט');
+  });
+
+  testWidgets('סימנייה חדשה מציגה את הלשונית, ומחיקת האחרונה חוזרת לניווט', (
+    tester,
+  ) async {
+    final fixture = await open(tester);
+    fixture.bookmarks.addBookmark(
+      ref: 'ספר בדיקה עמוד 2',
+      book: fixture.book,
+      index: 2,
+      label: 'סימנייה חדשה',
+    );
+    await settle(tester);
+    expect(bookmarksIcon(), findsOneWidget);
+    expect(selectedLabel(tester), 'ניווט');
+
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    expect(find.text('סימנייה חדשה'), findsOneWidget);
+    fixture.bookmarks.removeBookmark(
+      fixture.bookmarks.state.bookmarks.indexWhere(
+        (b) => b.label == 'סימנייה חדשה',
+      ),
+    );
+    await settle(tester);
+    expect(bookmarksIcon(), findsNothing);
+    expect(find.byType(BookmarkView), findsNothing);
+    expect(selectedLabel(tester), 'ניווט');
+    expect(fixture.tab.showLeftPane.value, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('פתיחה מתוצאת חיפוש נשארת בלשונית החיפוש גם כשיש סימניות', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      bookmarks: twoBookmarks,
+      searchText: 'page',
+    );
+    expect(selectedLabel(tester), 'חיפוש');
+    expect(find.byType(PdfBookSearchView), findsOneWidget);
+
+    fixture.bookmarks.removeBookmark(0);
+    await settle(tester);
+    expect(bookmarksIcon(), findsOneWidget);
+    fixture.bookmarks.removeBookmark(0);
+    await settle(tester);
+    expect(bookmarksIcon(), findsNothing);
+    expect(selectedLabel(tester), 'חיפוש');
+    expect(find.byType(PdfBookSearchView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _TabsRepository implements TabsRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #loadTabs) return [];
+    if (invocation.memberName == #loadCurrentTabIndex) return 0;
+    return Future<void>.value();
+  }
+}
+
+class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
+    implements SettingsBloc {
+  _SettingsBloc() : super(SettingsState.initial()) {
+    on<SettingsEvent>((event, _) {});
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NavigationBloc extends Cubit<NavigationState> implements NavigationBloc {
+  _NavigationBloc()
+    : super(const NavigationState(currentScreen: Screen.reading));
+  @override
+  void add(NavigationEvent event) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _BookmarkRepository implements BookmarkRepository {
+  _BookmarkRepository(List<Bookmark> initial)
+    : _saved = initial.map((b) => b.toJson()).toList();
+  List<Map<String, dynamic>> _saved;
+  @override
+  Future<List<Bookmark>> loadBookmarks() async =>
+      _saved.map(Bookmark.fromJson).toList();
+  @override
+  Future<List<Bookmark>> mutateBookmarks(
+    List<Bookmark> Function(List<Bookmark>) apply,
+  ) async {
+    final result = apply(await loadBookmarks());
+    _saved = result.map((b) => b.toJson()).toList();
+    return loadBookmarks();
+  }
+
+  @override
+  Future<List<BookmarkGroup>> loadGroups() async => const [];
+  @override
+  Stream<void> get remoteChanges => const Stream.empty();
+  @override
+  Stream<void> get groupsRemoteChanges => const Stream.empty();
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
