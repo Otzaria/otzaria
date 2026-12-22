@@ -174,20 +174,19 @@ void main() {
     );
   }, variant: _desktop);
 
-  testWidgets('בדיאלוג בצפיפות קומפקטית: 13 הפעולות נגישות בשורה וב"עוד"', (
+  testWidgets('בדיאלוג בצפיפות קומפקטית: 13 הפעולות נגישות בשורה אחת', (
     tester,
   ) async {
     await _pumpDialog(tester, compact: true);
 
-    expect(_visibleTools(tester), [
-      for (final t in _all)
-        if (t != 'ציטוט' && t != 'כותרת') t,
-    ]);
-    _expectOneRow(tester);
-    await tester.tap(find.byTooltip(_more).hitTestable());
-    await tester.pumpAndSettle();
-    expect(find.text('כותרת'), findsOneWidget);
-    expect(find.text('ציטוט'), findsOneWidget);
+    // הריפוד הצר של הדיאלוג במצומצם (AppDensity.dialogPadding) מפנה מקום
+    // לכל הכלים בשורה, בלי "עוד".
+    expect(_visibleTools(tester), _all);
+    final rows = _toolbarButtons().evaluate().map(
+      (e) => tester.getRect(find.byWidget(e.widget)).center.dy,
+    );
+    expect(rows.toSet().length, 1, reason: 'כל הכלים באותה שורה');
+    expect(find.byTooltip(_more).hitTestable(), findsNothing);
   }, variant: _desktop);
 
   testWidgets('ברוחב צר עוד כלים עוברים ל"עוד", מהנדיר לנפוץ', (tester) async {
