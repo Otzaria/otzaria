@@ -187,7 +187,7 @@ class SourceSelection {
   final String _text;
   final String _copyText;
   final List<int>? _markerGapOffsets;
-  late final String _copyKeepingMarkers = _withoutMarkerGaps();
+  late final String _copyKeepingMarkers = _withMarkerGapsAsSpaces();
   final bool _copyRemovedNote;
   final List<SelectionLine> _blockLines;
   final int _startColumn;
@@ -315,20 +315,31 @@ class SourceSelection {
       ? selection._copyText
       : shownText;
 
-  String _withoutMarkerGaps() {
-    final gaps = _markerGapOffsets;
+  /// הרווח שהתצוגה מוסיפה סביב ציון מפריד בינו לבין המילה, ולכן מועתק כרווח
+  /// רגיל ("ח לכתחלה", #7960). נשמט רק בקצה הבחירה או ליד רווח אחר.
+  String _withMarkerGapsAsSpaces() {
+    final gaps = _markerGapOffsets?.toSet();
     if (gaps == null) return _shown;
     final text = StringBuffer();
-    var start = 0;
-    for (final gap in gaps) {
-      text.write(_shown.substring(start, gap));
-      start = gap + 1;
+    var afterSpace = true;
+    for (var i = 0; i < _shown.length; i++) {
+      final unit = _shown.codeUnitAt(i);
+      if (!gaps.contains(i)) {
+        text.writeCharCode(unit);
+        afterSpace = _isWhitespace(unit);
+        continue;
+      }
+      final beforeSpace =
+          i + 1 == _shown.length ||
+          (!gaps.contains(i + 1) && _isWhitespace(_shown.codeUnitAt(i + 1)));
+      if (afterSpace || beforeSpace) continue;
+      text.write(' ');
+      afterSpace = true;
     }
-    text.write(_shown.substring(start));
     return text.toString();
   }
 
-  /// הבחירה עם הציונים, בלי הרווח שהתצוגה מוסיפה סביבם.
+  /// הבחירה עם הציונים, ורווח רגיל אחד במקום הרווח שהתצוגה מוסיפה סביבם.
   static String forCopyKeepingMarkers(
     SourceSelection? selection,
     String shownText,

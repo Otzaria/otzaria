@@ -1,7 +1,59 @@
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:super_clipboard/super_clipboard.dart';
+
+final _anchorMarkerSpan = RegExp(
+  r'(<span class="link-anchor [^>]*>)([^<]*)(</span>)',
+);
+final _space = RegExp(r'\s');
+final _spaceAfterAnchor = RegExp(
+  r'(?:<[^>]+>)*(?:\s|<br(?:\s[^>]*)?/?>)',
+  caseSensitive: false,
+);
+
+/// Paragraph [index] ([text]) with the commentators' anchor markers, as the
+/// reader shows them, when both the body and [copyProfile] show them — so
+/// "copy the whole paragraph" copies what Ctrl+C copies (#7960). The space
+/// the display puts around a marker (thin or regular) is copied as a regular
+/// space, so the letter does not stick to the next word.
+String withLinkAnchorMarkersForCopy({
+  required String text,
+  required int index,
+  required TextBookLoaded state,
+  required TextDisplayProfile? copyProfile,
+  required Map<String, int> styleIndexByCommentator,
+}) {
+  if (copyProfile?.showAnchorMarkers != true ||
+      !state.bodyDisplayProfile.showAnchorMarkers ||
+      // An alternate edition: the anchors point into the main edition.
+      state.book.versionTitle != null) {
+    return text;
+  }
+  final anchorLinks = state.bodyAnchorLinksAt(index);
+  if (anchorLinks.isEmpty) return text;
+  return injectLinkAnchorMarkers(
+    rawLine: text,
+    sourceRawLine: text,
+    anchorLinks: anchorLinks,
+    styleIndexByCommentator: styleIndexByCommentator,
+    notes: state.bookNotes.notesAt(index),
+    baseTitle: state.book.title,
+  ).replaceAllMapped(
+    _anchorMarkerSpan,
+    (m) {
+      var marker = m[2]!.replaceAll(_space, ' ');
+      if (marker.endsWith(' ') &&
+          _spaceAfterAnchor.matchAsPrefix(m.input, m.end) != null) {
+        marker = marker.trimRight();
+      }
+      return '${m[1]}$marker${m[3]}';
+    },
+  );
+}
 
 /// The plain and HTML text that copying paragraph [index] puts on the
 /// clipboard: [processedText], the paragraph as the copy profile renders it,

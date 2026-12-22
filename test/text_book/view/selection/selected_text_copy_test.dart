@@ -7,6 +7,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/file/toc_parser.dart';
@@ -266,7 +267,7 @@ void main() {
         settings: const RenderSettings(),
       );
       // העוגן בסוף "רבי", לפני הרווח: הציון מקבל רווח רגיל לפניו (#4394).
-      // הרווח בתחום הציון, ולכן אינו מועתק לעולם.
+      // הרווח בתחום הציון: מועתק רק כשהציון עצמו מועתק (#7960).
       final (markerStart, markerEnd) = shown.markers.single;
       expect(shown.text.substring(markerStart, markerEnd), ' $marker');
       final selected = select(shown.text);
@@ -306,7 +307,7 @@ void main() {
           line: 'אמר רבי יוחנן הלכה',
           select: rabbiYochanan,
         ),
-        'רבי$marker יוחנן',
+        'רבי $marker יוחנן',
       );
     });
 
@@ -1110,6 +1111,126 @@ void main() {
       expect(copied!.plainText, plain);
       expect(copied.htmlText, plain);
     });
+  });
+
+  group('ציוני המפרשים בהעתקה — Ctrl+C ו"העתק את כל הפסקה" (#7960)', () {
+    // שו"ע או"ח רלה ג: הציון יושב לפני "לכתחלה", ואחרי רווח שבספר.
+    const line = '(ג) לכתחלה צריך לקרות ק"ש';
+    final link = Link(
+      heRef: 'מפרש בדיקה רלה, ח',
+      index1: 1,
+      path2: 'מפרש בדיקה',
+      index2: 1,
+      connectionType: 'commentary',
+      anchorStart: line.indexOf('לכתחלה'),
+      anchorLabel: 'ח',
+    );
+    final marker = anchorMarkerText(link)!;
+    final styles = anchorStyleIndexByCommentator([link]);
+
+    Future<String?> ctrlC(TextDisplayPatch copy) async {
+      final shown = renderSelectionLineWithMarkers(
+        rawText: injectLinkAnchorMarkers(
+          rawLine: line,
+          anchorLinks: [link],
+          styleIndexByCommentator: styles,
+          lineIndex: 0,
+        ),
+        settings: const RenderSettings(),
+      );
+      final copied = await buildSelectedTextCopy(
+        plainText: shown.text,
+        selectedIndex: 0,
+        sourceContent: const [line],
+        textBookState: _state(line, link, copy),
+        settingsState: SettingsState.initial(),
+        copyTarget: TextTarget.body,
+        source: SourceSelection.strip(
+          shownText: shown.text,
+          lines: [shown],
+          startColumn: 0,
+        ),
+      );
+      return copied?.plainText;
+    }
+
+    Future<({String plainText, String htmlText})> wholeParagraph(
+      TextDisplayPatch copy, {
+      String source = line,
+      List<Link>? anchorLinks,
+    }) async {
+      final links = anchorLinks ?? [link];
+      final state = _state(source, links.first, copy).copyWith(
+        links: links,
+        linksByLine: {1: links},
+      );
+      final profile = state.displayProfile(
+        target: TextTarget.body,
+        channel: TextChannel.copy,
+      );
+      return buildParagraphCopyText(
+        processedText: applyTextDisplayProfile(
+          withLinkAnchorMarkersForCopy(
+            text: source,
+            index: 0,
+            state: state,
+            copyProfile: profile,
+            styleIndexByCommentator: anchorStyleIndexByCommentator(links),
+          ),
+          profile,
+        ),
+        index: 0,
+        copyWithHeaders: 'none',
+        copyHeaderFormat: '',
+      );
+    }
+
+    test('Ctrl+C: אות הציון מופרדת ברווח מהמילה שאחריה', () async {
+      expect(
+        await ctrlC(const TextDisplayPatch()),
+        '(ג) $marker לכתחלה צריך לקרות ק"ש',
+      );
+    });
+
+    test('העתק את כל הפסקה: הציון מועתק כמו ב-Ctrl+C', () async {
+      expect(
+        (await wholeParagraph(const TextDisplayPatch())).plainText,
+        '(ג) $marker לכתחלה צריך לקרות ק"ש',
+      );
+    });
+
+    test('המתג "ציוני המפרשים" כבוי — שתי הדרכים משמיטות את הציון', () async {
+      const hide = TextDisplayPatch(anchorMarkers: MarkVisibility.hide);
+      expect(await ctrlC(hide), line);
+      expect((await wholeParagraph(hide)).plainText, line);
+    });
+
+    for (final (source, offset, labels, plain, html) in [
+      ('<b>אָב</b> xyz', 2, ['ח', 'ט'], 'אָ (ח) (ט) ב xyz', '<b>אָ'),
+      ('<b>אָב</b><br>xyz', 3, ['ח'], 'אָב (ח) xyz', '<br>xyz'),
+      ('<b>אָב</b>  xyz', 5, ['ח'], 'אָב  (ח) xyz', '<b>אָב</b>  '),
+    ]) {
+      test('העתק את כל הפסקה שומר על רווחי המקור והעיצוב: $source', () async {
+        final copied = await wholeParagraph(
+          const TextDisplayPatch(),
+          source: source,
+          anchorLinks: [
+            for (final label in labels)
+              Link(
+                heRef: 'מפרש בדיקה רלה, $label',
+                index1: 1,
+                path2: link.path2,
+                index2: 1,
+                connectionType: 'commentary',
+                anchorStart: offset,
+                anchorLabel: label,
+              ),
+          ],
+        );
+        expect(copied.plainText, plain);
+        expect(copied.htmlText, contains(html));
+      });
+    }
   });
 }
 
