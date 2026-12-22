@@ -1023,7 +1023,7 @@ Future<List<TextSearchResult>> searchInContent({
 }
 
 // לפי תוכן הספר: המטמון משתחרר יחד עם התוכן כשהטאב נסגר.
-final _userRegexCleanLines = Expando<List<String?>>();
+final _cleanLinesCache = Expando<List<String?>>();
 
 /// `/…/` בספר במתאם הנייטיבי של המנוע (ב-isolate הראשי, בהפסקות קצרות);
 /// null כש-[isCurrent] מדווח שהחיפוש הוחלף.
@@ -1035,8 +1035,29 @@ searchUserRegexInContent({
   bool crossesLines = false,
   ({int start, int? end})? range,
   bool Function()? isCurrent,
+}) => searchMatchesInContent(
+  content: content,
+  query: query,
+  findMatches: (line) => matcher
+      .findMatches(data: line)
+      .map((match) => (start: match.start, end: match.end)),
+  crossesLines: crossesLines,
+  range: range,
+  isCurrent: isCurrent,
+);
+
+/// סריקת שורות הספר הנקיות במתאם [findMatches] (ב-isolate הראשי, בהפסקות
+/// קצרות); null כש-[isCurrent] מדווח שהחיפוש הוחלף.
+Future<({List<TextSearchResult> results, bool truncated})?>
+searchMatchesInContent({
+  required List<String> content,
+  required String query,
+  required Iterable<({int start, int end})> Function(String line) findMatches,
+  bool crossesLines = false,
+  ({int start, int? end})? range,
+  bool Function()? isCurrent,
 }) async {
-  final cleanLines = _userRegexCleanLines[content] ??= List<String?>.filled(
+  final cleanLines = _cleanLinesCache[content] ??= List<String?>.filled(
     content.length,
     null,
   );
@@ -1066,7 +1087,7 @@ searchUserRegexInContent({
     final line = clean(i);
     final remainingCapacity = _maxSearchResults - results.length;
     lineMatches.clear();
-    for (final match in matcher.findMatches(data: line)) {
+    for (final match in findMatches(line)) {
       if (match.end <= match.start) continue;
       lineMatches.add((start: match.start, end: match.end));
       if (lineMatches.length > remainingCapacity) break;
@@ -1096,10 +1117,10 @@ searchUserRegexInContent({
     }
     if (truncated || !crossesLines || i + 1 >= rangeEnd) continue;
     final crossing = _crossLineMatchWith(
-      (joined) => matcher
-          .findMatches(data: joined)
-          .where((match) => match.end > match.start)
-          .map((match) => (match.start, match.end)),
+      (joined) =>
+          findMatches(joined)
+              .where((match) => match.end > match.start)
+              .map((match) => (match.start, match.end)),
       rawLine: rawLine,
       rawNextLine: content[i + 1],
       line: line,

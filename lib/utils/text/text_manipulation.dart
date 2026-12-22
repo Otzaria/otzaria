@@ -1957,17 +1957,41 @@ List<List<int>> computeHighlightSpans(
     partialWordMatch: partialWordMatch,
     anyOrder: matchPolicy.anyOrder,
   );
-  return [
-    for (final match in matches)
-      if (match.ranges.isEmpty)
-        [match.start, match.end]
-      else
-        [
-          match.start + match.ranges.map((r) => r.start).reduce(min),
-          match.start + match.ranges.map((r) => r.end).reduce(max),
-        ],
-  ];
+  return _highlightSpans(matches);
 }
+
+/// מקבע תבנית חיפוש רגילה עם אפשרויות מילה לכל סריקת הגיבוי בספר.
+List<List<int>> Function(String) prepareInBookHighlightSpanMatcher(
+  String searchQuery, {
+  required Map<String, Map<String, bool>> searchOptions,
+  required int searchDistance,
+}) {
+  final compiled = _resolveHighlightPattern(
+    searchQuery,
+    searchOptions,
+    const {},
+    const {},
+    searchDistance,
+    false,
+  );
+  if (compiled == null) return (_) => [];
+  return (line) => line.isEmpty
+      ? []
+      : _highlightSpans(
+          _matchesWithHighlightPattern(line, searchQuery, compiled),
+        );
+}
+
+List<List<int>> _highlightSpans(List<_HighlightMatch> matches) => [
+  for (final match in matches)
+    if (match.ranges.isEmpty)
+      [match.start, match.end]
+    else
+      [
+        match.start + match.ranges.map((r) => r.start).reduce(min),
+        match.start + match.ranges.map((r) => r.end).reduce(max),
+      ],
+];
 
 List<_HighlightMatch> _computeHighlightMatches(
   String data,
@@ -1994,6 +2018,26 @@ List<_HighlightMatch> _computeHighlightMatches(
     querySemantics: matchPolicy.querySemantics,
   );
   if (compiled == null) return const [];
+  return _matchesWithHighlightPattern(
+    data,
+    searchQuery,
+    compiled,
+    matchPolicy: matchPolicy,
+    isSearchResultLine: isSearchResultLine,
+    partialWordMatch: partialWordMatch,
+    isFuzzy: isFuzzy,
+  );
+}
+
+List<_HighlightMatch> _matchesWithHighlightPattern(
+  String data,
+  String searchQuery,
+  _CompiledHighlightPattern compiled, {
+  SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  bool isSearchResultLine = false,
+  bool partialWordMatch = false,
+  bool isFuzzy = false,
+}) {
   final requireTokenBoundaries = [
     for (final eligible in compiled.boundaryEligible)
       eligible && !partialWordMatch,

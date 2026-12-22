@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,7 @@ import 'package:otzaria/text_book/models/search_results.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
@@ -230,6 +232,155 @@ Future<void> main() async {
     },
     skip: !engineReady,
   );
+
+  testWidgets(
+    'המנוע לא מצא דבר ויש אפשרויות מילה: הגיבוי מוצא את ההתאמות המודגשות',
+    (tester) async {
+      // #7977: "עירוי" עם קידומות, סיומות וכתיב מלא/חסר. הספר מדגיש את
+      // "ועירוי" ו"בעירוי", אבל הגיבוי חיפש רק את המחרוזת "עירוי" כמילה
+      // שלמה, והחלונית הציגה "אין תוצאות".
+      const options = {
+        'עירוי_0': {
+          'כתיב מלא/חסר': true,
+          'קידומות דקדוקיות': true,
+          'סיומות דקדוקיות': true,
+        },
+      };
+      // הקורא מדגיש את שתי ההתאמות באותן אפשרויות.
+      expect(
+        utils.computeHighlightRanges(
+          'ומשום הכי בעירוי בלבד',
+          'עירוי',
+          searchOptions: options,
+        ),
+        isNotEmpty,
+      );
+      final repository = _RecordingSearchRepository(results: const []);
+      final content = _RecordingContent(const [
+        'פתיחה',
+        'הא דעירוי ככלי ראשון',
+        'שורה אחרת',
+        'ומשום הכי בעירוי בלבד',
+      ]);
+      final harness = await pumpSearchView(
+        tester,
+        searchRepository: repository,
+        initialQuery: 'עירוי',
+        initialSearchOptions: options,
+        bookTitle: 'תורת הבית הארוך',
+        contentLoader: () async => content,
+      );
+      await harness.settle();
+
+      expect(repository.requests, hasLength(1));
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(find.text('נמצאו 2 תוצאות'), findsOneWidget);
+      // כל שורה נקראת לסריקה ולניקוי, ללא קריאות נוספות לשורה הבאה.
+      expect(content.readCount, lessThanOrEqualTo(2 * content.length));
+    },
+    skip: !engineReady,
+  );
+
+  testWidgets('תבנית הדגשה שמגיעה באמצע הסריקה חלה רק על החיפוש הבא', (
+    tester,
+  ) async {
+    const query = 'משה';
+    const options = {
+      'משה_0': {'שגיאות כתיב': true},
+    };
+    final content = List.filled(130, 'שורה אחרת');
+    content[0] = 'ויקח מסה גדולה';
+    content[128] = content[0];
+    content[129] = 'ויקח משה';
+    final pattern = Completer<HighlightPattern>();
+    final primed = utils.primeHighlightPattern(
+      searchQuery: query,
+      searchOptions: options,
+      alternativeWords: const {},
+      spacingValues: const {},
+      searchDistance: 0,
+      isFuzzy: false,
+      fetch: () => pattern.future,
+    );
+    final repository = _RecordingSearchRepository(results: const []);
+    final harness = await pumpSearchView(
+      tester,
+      searchRepository: repository,
+      initialQuery: query,
+      initialSearchOptions: options,
+      content: content,
+      contentLoader: () async {
+        // ההכנה מסתיימת כשהסריקה מוותרת לראשונה על ה-isolate.
+        unawaited(
+          Future<void>.delayed(Duration.zero, () {
+            pattern.complete(
+              const HighlightPattern(
+                combinedPattern: '(?:משה|מסה)',
+                wordPatterns: ['(?:משה|מסה)'],
+                wordBoundaryEligible: [true],
+              ),
+            );
+          }),
+        );
+        return content;
+      },
+    );
+    await harness.settle();
+
+    expect(pattern.isCompleted, isTrue);
+    expect(await primed, isTrue);
+    expect(harness.bloc.reportedResultLines.last, {129});
+
+    await harness.type('');
+    await harness.settle();
+    await harness.type(query);
+    await harness.settle();
+    expect(harness.bloc.reportedResultLines.last, {0, 128, 129});
+  }, skip: !engineReady);
+
+  // הגיבוי באפשרויות מילה אינו מרחיב את מדיניות ההתאמה (טווח סעיף, רוב
+  // המילים) לשורה עם מילה אחת, ומוצא ביטוי שעובר משורה לשורה (issue #7977).
+  for (final policy in [
+    const SearchMatchPolicy(proximityScope: SearchScope.sameSection),
+    const SearchMatchPolicy(wordMatchMode: WordMatchMode.mostWords),
+  ]) {
+    testWidgets('המנוע ריק, אפשרויות מילה ומדיניות ${policy.toJson()}: '
+        'רק השורה עם הביטוי', (tester) async {
+      final repository = _RecordingSearchRepository(results: const []);
+      final harness = await pumpSearchView(
+        tester,
+        searchRepository: repository,
+        initialQuery: 'אבג דהו זחט',
+        initialSearchOptions: const {
+          'אבג_0': {'קידומות דקדוקיות': true},
+        },
+        matchPolicy: policy,
+        content: const ['אבג לבד', 'אבג דהו זחט כאן', 'דהו לבד'],
+      );
+      await harness.settle();
+
+      expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+    }, skip: !engineReady);
+  }
+
+  testWidgets('המנוע ריק ויש אפשרויות מילה: ביטוי שעובר לשורה הבאה נמצא', (
+    tester,
+  ) async {
+    final repository = _RecordingSearchRepository(results: const []);
+    final harness = await pumpSearchView(
+      tester,
+      searchRepository: repository,
+      initialQuery: 'דרך ביאה',
+      initialSearchOptions: const {
+        'דרך_0': {'קידומות דקדוקיות': true},
+      },
+      content: const ['וזהו בדרך', 'ביאה שאמרו'],
+    );
+    await harness.settle();
+
+    expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+    expect(harness.bloc.reportedResultLines.last, {0, 1});
+  }, skip: !engineReady);
 
   for (final scope in [SearchScope.sameParagraph, SearchScope.wordDistance]) {
     testWidgets('גיבוי למנוע ריק שומר על גבול הפסקה: $scope', (
@@ -1634,6 +1785,18 @@ class _RecordingSearchRepository extends SearchRepository {
   Future<List<SearchResult>> searchTexts(SearchEngineRequest request) async {
     requests.add(request);
     return results;
+  }
+}
+
+class _RecordingContent extends UnmodifiableListView<String> {
+  _RecordingContent(super.source);
+
+  var readCount = 0;
+
+  @override
+  String operator [](int index) {
+    readCount++;
+    return super[index];
   }
 }
 

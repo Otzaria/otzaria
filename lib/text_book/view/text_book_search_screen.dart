@@ -566,6 +566,33 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           onError: (Object e) => null,
         );
         if (!mounted || requestId != _activeSearchRequestId) return;
+        final searchOptions = _activeSearchParameters.searchOptions;
+        if (content != null &&
+            _matchPolicy.hasStandardWordMatching &&
+            InBookSearchRouting.hasEnabledOptions(searchOptions)) {
+          // אפשרויות מילה מדגישות גם צורות שאינן המחרוזת עצמה ("ועירוי");
+          // הגיבוי מחפש באותו מתאם שהקורא מדגיש בו (issue #7977).
+          final findSpans = utils.prepareInBookHighlightSpanMatcher(
+            query,
+            searchOptions: searchOptions,
+            searchDistance: _searchDistance,
+          );
+          final found = await searchMatchesInContent(
+            content: content,
+            query: query,
+            findMatches: (line) =>
+                findSpans(line).map((span) => (start: span[0], end: span[1])),
+            crossesLines: SearchQueryBuilder.hasMultipleWords(query),
+            range: section == null
+                ? null
+                : (start: section.start, end: section.end),
+            isCurrent: () => mounted && requestId == _activeSearchRequestId,
+          );
+          if (found != null && mounted && requestId == _activeSearchRequestId) {
+            _applySearchResults(found.results, truncated: found.truncated);
+          }
+          return;
+        }
         if (content != null) {
           await _scanContent(content, query, section, requestId);
           return;
