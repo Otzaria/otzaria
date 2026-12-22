@@ -18,6 +18,12 @@ abstract class ReportMessages {
       'ההצעה תישלח לצוות אוצריא לבדיקת יעד הקישור. השינוי ייבחן בידי עורך.';
   static const linkTargetRequired =
       'יש לציין יעד מדויק מוצע, עד 2000 תווים. אפשר לשמור טיוטה חלקית בכל עת.';
+
+  // נשלחים לעורך בשדה היעד המוצע כשהמדווח אינו יודע יעד נכון, כך שחוזה
+  // הדיווח והשרת אינם משתנים. בעברית תמיד: העורכים קוראים את הדיווח.
+  static const linkProblemNotALink = 'זה לא קישור — יש להסיר את הקישור.';
+  static const linkProblemWrongTarget =
+      'הקישור לא נכון — היעד הנכון אינו ידוע למדווח.';
   static const unreadableSavedReports =
       'חלק מהדיווחים נשמרו במבנה שגרסה זו אינה יכולה לקרוא. הם נשמרו ללא שינוי; ניתן לגבות אותם ולפתוח בגרסה תואמת.';
   static const reportQueueReadFailed =

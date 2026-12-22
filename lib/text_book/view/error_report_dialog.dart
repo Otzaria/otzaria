@@ -34,6 +34,7 @@ import 'package:otzaria/services/data_collection_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/book_details_service.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -1687,6 +1688,9 @@ class RegularReportTab extends StatefulWidget {
 
 const String _sendShortcut = 'ctrl+enter';
 
+/// מה המשתמש מדווח על קישור (#7976): רק בהגדרת היעד הנכון נדרש יעד.
+enum LinkProblem { notALink, wrongTarget, correctTarget }
+
 class _RegularReportTabState extends State<RegularReportTab> {
   bool _isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -1697,6 +1701,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
   final _emailKey = GlobalKey<ReportSenderEmailFieldState>();
   late String _editorText;
   late ProposalMode _proposalMode;
+  late LinkProblem _linkProblem;
   TextCorrectionDraft? _draft;
   bool _validating = false;
 
@@ -1712,6 +1717,13 @@ class _RegularReportTabState extends State<RegularReportTab> {
 
   bool get _hasDetails => _detailsController.text.trim().isNotEmpty;
 
+  /// בלי יעד ידוע נשלח לעורך תיאור קבוע בשדה היעד, ולכן החוזה לא משתנה.
+  String get _proposedTarget => switch (_linkProblem) {
+    LinkProblem.notALink => ReportMessages.linkProblemNotALink,
+    LinkProblem.wrongTarget => ReportMessages.linkProblemWrongTarget,
+    LinkProblem.correctTarget => _targetController.text,
+  };
+
   bool get _isDirty {
     final draft = _draft;
     final editedProposal =
@@ -1720,14 +1732,18 @@ class _RegularReportTabState extends State<RegularReportTab> {
         draft.correction.proposedText != widget.correctionTemplate?.target;
     return _hasDetails ||
         editedProposal ||
-        (_isLinkTarget && _targetController.text.isNotEmpty);
+        (_isLinkTarget &&
+            (_targetController.text.isNotEmpty ||
+                _linkProblem != LinkProblem.correctTarget));
   }
 
   void _reportDirty() => widget.onDirtyChanged?.call(_isDirty);
 
   bool get _canSubmit {
     if (_validating) return false;
-    if (_isLinkTarget) return _validTarget;
+    if (_isLinkTarget) {
+      return _linkProblem != LinkProblem.correctTarget || _validTarget;
+    }
     if (!_isCorrection || widget.sourceChanged) return false;
     final draft = _draft;
     return draft != null && draft.isValid && draft.hasProposal;
@@ -1739,6 +1755,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
     final form = widget.initialForm;
     _detailsController.text = form?['details'] as String? ?? '';
     _targetController.text = form?['proposedTarget'] as String? ?? '';
+    _linkProblem = LinkProblem.values.firstWhere(
+      (problem) => problem.name == form?['linkProblem'],
+      orElse: () => LinkProblem.correctTarget,
+    );
     // לא נשמרת בטיוטה: טיוטה ישנה לא תדרוס כתובת שהשתנתה מאז בהגדרות.
     _emailController.text = _savedSenderEmail;
     _editorText =
@@ -1799,7 +1819,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
     }
     return {
       'mode': _isLinkTarget ? 'linkTarget' : 'correction',
-      if (_isLinkTarget) 'proposedTarget': _targetController.text,
+      if (_isLinkTarget) ...{
+        'proposedTarget': _targetController.text,
+        'linkProblem': _linkProblem.name,
+      },
       'details': _detailsController.text,
       'proposedText': _editorText,
       'proposalMode': _proposalMode.name,
@@ -2058,23 +2081,53 @@ class _RegularReportTabState extends State<RegularReportTab> {
           ],
         ),
         const SizedBox(height: AppTokens.spaceMD),
-        RtlTextField(
-          key: const ValueKey('link-proposed-target-field'),
-          controller: _targetController,
-          onChanged: _handleDetailsChanged,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 4,
-          decoration: InputDecoration(
-            labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
-            hintText: context.settingsText(
-              'ציינו ספר, פרק או סימן ופסקה, או קישור לקטע המדויק',
+        AppSegmentedControl<LinkProblem>(
+          key: const ValueKey('link-problem-choice'),
+          options: [
+            SegmentOption(
+              value: LinkProblem.notALink,
+              label: context.settingsText('זה לא קישור'),
+              icon: FluentIcons.link_dismiss_24_regular,
             ),
-            errorText: _targetController.text.isNotEmpty && !_validTarget
-                ? context.settingsText(ReportMessages.linkTargetRequired)
-                : null,
-          ),
+            SegmentOption(
+              value: LinkProblem.wrongTarget,
+              label: context.settingsText('קישור לא נכון'),
+              icon: FluentIcons.warning_24_regular,
+            ),
+            SegmentOption(
+              value: LinkProblem.correctTarget,
+              label: context.settingsText('הגדרת היעד הנכון'),
+              icon: FluentIcons.link_edit_24_regular,
+            ),
+          ],
+          currentValue: _linkProblem,
+          expandToFillWidth: true,
+          twoRowsWhenClipped: true,
+          onChanged: (problem) {
+            setState(() => _linkProblem = problem);
+            _draftChanged();
+          },
         ),
+        if (_linkProblem == LinkProblem.correctTarget) ...[
+          const SizedBox(height: AppTokens.spaceMD),
+          RtlTextField(
+            key: const ValueKey('link-proposed-target-field'),
+            controller: _targetController,
+            onChanged: _handleDetailsChanged,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(
+              labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
+              hintText: context.settingsText(
+                'ציינו ספר, פרק או סימן ופסקה, או קישור לקטע המדויק',
+              ),
+              errorText: _targetController.text.isNotEmpty && !_validTarget
+                  ? context.settingsText(ReportMessages.linkTargetRequired)
+                  : null,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -2089,7 +2142,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
     linkTarget: _isLinkTarget
         ? LinkTargetReportData(
             context: widget.linkContext!,
-            proposedTarget: _targetController.text,
+            proposedTarget: _proposedTarget,
           )
         : null,
   );
