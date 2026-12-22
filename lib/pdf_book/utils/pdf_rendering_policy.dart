@@ -130,6 +130,16 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
         pages != null &&
         opening.pageIndex < pages.length &&
         (pages[opening.pageIndex].top - oldVisibleRect.top).abs() < tolerance;
+    if (oldWidth != newWidth) {
+      // diagnostic (live test, PDF opening page): which condition held
+      debugPrint(
+        '[pdf-open] width $oldWidth -> $newWidth opening=${opening != null}'
+        '${opening == null ? '' : ' isOpening=${opening.isOpening()} final=${opening.finalWidth}'
+                  ' pageTop=${pages != null && opening.pageIndex < pages.length ? pages[opening.pageIndex].top : null}'}'
+        ' oldTop=${oldVisibleRect.top} preserve=$preserveTop'
+        ' layoutChanged=$isLayoutChanged',
+      );
+    }
     if (opening != null &&
         oldWidth != newWidth &&
         (!preserveTop || newWidth <= opening.finalWidth + tolerance)) {
@@ -151,18 +161,12 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
       isLayoutChanged: isLayoutChanged,
       isViewSizeChanged: isViewSizeChanged,
     );
-    // The opening page's top stays at the view's top at every step of the
-    // pane's push, also when the narrower view changes the fit zoom (a
-    // Windows window: 919 -> 787 -> 638 -> 621 px wide, zoom 1.464 -> 1.424,
-    // left the opening page 2 below a view showing page 1).
-    final anchorTop = preserveTop
-        ? (newState.layout?.pageLayouts ?? pages)[opening.pageIndex].top
-        : null;
-    if (anchorTop != null &&
-        (_controller.visibleRect.top - anchorTop).abs() > 0.001) {
+    if (preserveTop &&
+        !isLayoutChanged &&
+        (_controller.visibleRect.top - oldVisibleRect.top).abs() > 0.001) {
       _controller.value = _controller.calcMatrixFor(
         pdfTopAnchoredCenter(
-          anchorDocTop: anchorTop,
+          anchorDocTop: oldVisibleRect.top,
           currentCenter: _controller.centerPosition,
           viewSize: newState.viewSize,
           zoom: _controller.currentZoom,

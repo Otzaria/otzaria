@@ -117,7 +117,8 @@ class AppKeyedSemanticHost implements KeyedSemanticHost {
   Future<Map<int, String>> texts(List<int> lineIds) async {
     if (lineIds.isEmpty) return const {};
     final (lib, _) = await _b.library();
-    return lib.source.lineTexts(lineIds);
+    // a line with its footnotes when the index holds them as its parts
+    return lib.withNotes(Map.of(await lib.source.lineTexts(lineIds)));
   }
 
   @override
@@ -570,7 +571,8 @@ class KeyedSemanticBackend implements SemanticEngineBackend {
   static String _plain(String html) => html
       .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), ' ')
       .replaceAll(_tag, '')
-      .replaceAll('\n', ' ');
+      .replaceAll('\n', ' ')
+      .replaceAll('\u001f', ' ');
 
   static String _escape(String s) => s
       .replaceAll('&', '&amp;')

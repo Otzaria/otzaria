@@ -269,7 +269,11 @@ class SeforimBackend {
 
   /// The index options: positions (word distance, relevance) and the marks
   /// kept (Otzaria's nikud / te'amim matching runs as vocalized walks).
-  static const indexOptions = IndexOptions(positions: true, keepMarks: true);
+  static const indexOptions = IndexOptions(
+    positions: true,
+    keepMarks: true,
+    textParts: true,
+  );
 
   /// Otzaria's search lexicons (the app's own assets), loaded with the
   /// engine: Aramaic translation, acronyms, the magic dictionary.
