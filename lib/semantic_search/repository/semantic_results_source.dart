@@ -1,9 +1,12 @@
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/semantic_search/engine/seforim_semantic_backend.dart' show SeforimLibraryPort;
+import 'package:otzaria/search/seforim/seforim_backend.dart'
+    show SeforimBackend;
 import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
     show identicalTextLexicalGrouping;
@@ -24,8 +27,7 @@ import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
         TextStatus,
         SemanticHighlightTarget,
         SemanticPassageHighlight,
-        SemanticRetrievalMode,
-        SemanticVote;
+        SemanticRetrievalMode;
 
 /// מקור עמודי התוצאות של מסך החיפוש הסמנטי.
 abstract interface class SemanticResultsSource {
@@ -282,6 +284,7 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
 
   @override
   Future<void> endSession() async {}
+
   /// A lexical hit as a preview item; the score is fake on purpose (by rank).
   static SemanticResultItem _debugItem(dynamic result, int rank) =>
       SemanticResultItem.debugFromLexical(
@@ -324,10 +327,9 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
 /// The result's full line, read by its line id from seforim.db (the seforim
 /// engine's index keeps no text); `null` when it is gone.
 Future<String?> resolveSemanticPassage(SemanticResultItem item) async {
-  final texts = await SeforimLibraryPort()
-      .texts([item.id.toInt()])
+  final text = await SeforimBackend.instance
+      .lineText(item.id.toInt())
       .timeout(const Duration(seconds: 5));
-  final text = texts[item.id.toInt()]?.text;
   if (text == null) return null;
   return utils.stripHtmlIfNeeded(text).trim();
 }

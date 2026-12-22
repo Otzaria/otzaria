@@ -1,7 +1,6 @@
-import 'dart:collection';
-import 'package:seforim_search/seforim_search.dart'
-    show UserRegexKind, UserRegexPlan, parseUserRegex, HighlightMatcher, prepareUserRegexMatcher;
+import 'package:otzaria/search/models/search_engine_types.dart';
 
+import 'dart:collection';
 
 /// שאילתה שהמשתמש עטף ב-`/…/` והמנוע מקבל כביטוי רגולרי. הסיווג כולו
 /// במנוע ([parseUserRegex]); שאילתה שהוא דוחה מחופשת כטקסט רגיל.

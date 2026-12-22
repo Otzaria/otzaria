@@ -10,8 +10,8 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/search/seforim/app_sql_connection.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:seforim_search/seforim_db.dart';
-import 'package:seforim_search/seforim_search.dart';
+import 'package:otzaria_search/seforim_db.dart';
+import 'package:otzaria_search/otzaria_search.dart';
 import 'package:path/path.dart' as p;
 
 class ReleaseIndexBuilderCliExitCode {
@@ -33,11 +33,10 @@ class ReleaseIndexBuilderConfig {
   });
 }
 
-typedef ReleaseIndexBuild =
-    Future<void> Function(
-      ReleaseIndexBuilderConfig config,
-      void Function(String message) log,
-    );
+typedef ReleaseIndexBuild = Future<void> Function(
+  ReleaseIndexBuilderConfig config,
+  void Function(String message) log,
+);
 
 /// פקודת headless שבונה אינדקס Tantivy מאותו DB ואותו מנוע של האפליקציה.
 class ReleaseIndexBuilderCli {

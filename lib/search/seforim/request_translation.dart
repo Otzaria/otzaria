@@ -1,5 +1,6 @@
-import 'package:seforim_search/seforim_db.dart' show LexicalDictionary;
-import 'package:seforim_search/seforim_search.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria_search/seforim_db.dart' show LexicalDictionary;
+import 'package:otzaria_search/otzaria_search.dart';
 
 import 'acronym_lexicon.dart';
 

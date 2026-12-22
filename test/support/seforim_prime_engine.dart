@@ -7,7 +7,7 @@ import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/seforim/request_translation.dart' as tr;
 import 'package:otzaria/search/seforim/seforim_highlight_prime.dart';
 import 'package:otzaria/search/seforim/seforim_search_engine_operations.dart';
-import 'package:seforim_search/seforim_search.dart' as se;
+import 'package:otzaria_search/otzaria_search.dart' as se;
 
 import 'recording_search_engine.dart';
 
@@ -25,7 +25,12 @@ class PrimeIndex {
     final writer = index.openWriter(heapBytes: 30000000, threads: 1);
     for (var i = 0; i < lines.length; i++) {
       writer.add(
-        se.LineDocument(lineId: 100 + i, position: i, bookId: 1, text: lines[i]),
+        se.LineDocument(
+          lineId: 100 + i,
+          position: i,
+          bookId: 1,
+          text: lines[i],
+        ),
       );
     }
     writer.commit();

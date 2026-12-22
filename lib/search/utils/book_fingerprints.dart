@@ -11,10 +11,12 @@ import 'package:otzaria/attached_libraries/repository/attached_library_registry.
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
-import 'package:otzaria/search/seforim/app_sql_connection.dart' show openAppSeforimConnection;
-import 'package:seforim_search/seforim_db.dart' show SeforimSqlDb;
+import 'package:otzaria/search/seforim/app_sql_connection.dart'
+    show openAppSeforimConnection;
+import 'package:otzaria_search/seforim_db.dart' show SeforimSqlDb;
 
-const int _fnvOffset = -0x340d631b7bdddcdb; // 0xcbf29ce484222325 as a signed 64-bit int
+const int _fnvOffset =
+    -0x340d631b7bdddcdb; // 0xcbf29ce484222325 as a signed 64-bit int
 const int _fnvPrime = 0x00000100000001b3;
 
 class _Fnv {
@@ -52,7 +54,9 @@ BigInt computeBookMetadataFingerprint({
   required String topics,
   List<String>? extraFacets,
 }) {
-  final facets = [for (final f in {...?extraFacets}) utf8.encode(f)]..sort(_compareBytes);
+  final facets = [
+    for (final f in {...?extraFacets}) utf8.encode(f),
+  ]..sort(_compareBytes);
   final fnv = _Fnv()
     ..feedField(utf8.encode(title))
     ..feedField(utf8.encode(topics));
@@ -64,7 +68,8 @@ BigInt computeBookMetadataFingerprint({
 
 /// The raw text's fingerprint (invalid UTF-8 replaced, as Rust's lossy decode).
 Future<BigInt> computeContentFingerprintBytes({required List<int> text}) async {
-  final fnv = _Fnv()..feed(utf8.encode(utf8.decode(text, allowMalformed: true)));
+  final fnv = _Fnv()
+    ..feed(utf8.encode(utf8.decode(text, allowMalformed: true)));
   return fnv.finish();
 }
 
@@ -82,7 +87,8 @@ Future<BigInt?> libraryBookContentFingerprint({
 }) async {
   final String? path = switch (source) {
     LibraryBookSource.library_ => DatabaseConstants.getDatabasePath(),
-    LibraryBookSource.userBooks => await UserBooksDatabaseHolder.resolveDbPath(),
+    LibraryBookSource.userBooks =>
+      await UserBooksDatabaseHolder.resolveDbPath(),
     LibraryBookSource.attached => [
       for (final l in AttachedLibraryRegistry.instance.libraries)
         if (l.slug == attachedSlug && l.isOk) l.path,

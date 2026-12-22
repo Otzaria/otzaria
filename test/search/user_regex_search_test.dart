@@ -4,8 +4,8 @@ import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
-import 'package:seforim_search/seforim_search.dart'
-    show SearchCancelledException, UserRegexKind;
+import 'package:otzaria_search/otzaria_search.dart'
+    show SearchCancelledException;
 
 import '../support/recording_search_engine.dart';
 import '../support/search_engine_test_init.dart';

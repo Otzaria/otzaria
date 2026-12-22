@@ -3,7 +3,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_repository.dart';
-import 'package:seforim_search/seforim_search.dart'
+import 'package:otzaria_search/otzaria_search.dart'
     show SearchCancelledException;
 
 import '../support/recording_search_engine.dart';

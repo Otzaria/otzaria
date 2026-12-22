@@ -233,12 +233,13 @@ class IndexFreshnessWarner {
               DataRepository.instance.libraryCacheIdentity,
               libraryGeneration,
             ) &&
-            provider.isCurrentEngine(engineGeneration);
+            provider.indexedFilePathsGeneration == engineGeneration;
 
         Future<bool> stillNeedsUpdate() async {
           try {
-            final hash = await engine.getBookTextFingerprint(filePath: key);
+            final hash = await (debugIndexHash ?? _indexTextHash)(key);
             if (!isCurrent()) return false;
+            if (hash == null) return false;
             final matches = await (debugBookVerifier ?? _bookMatches)(
               book,
               hash,

@@ -1,10 +1,11 @@
 import 'dart:async';
+
 import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
-import 'package:seforim_search/seforim_search.dart'
+import 'package:otzaria_search/otzaria_search.dart'
     show SearchCancelledException;
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
@@ -646,4 +647,5 @@ class SearchEngineGateway {
 
 /// The lexical grouping that merges identical lines (for callers that do not
 /// name the lexical engine's types).
-const ResultGrouping identicalTextLexicalGrouping = ResultGrouping.identicalText;
+const ResultGrouping identicalTextLexicalGrouping =
+    ResultGrouping.identicalText;

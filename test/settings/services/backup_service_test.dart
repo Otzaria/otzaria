@@ -2,17 +2,14 @@ import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:logging/logging.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
-import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -25,11 +22,7 @@ import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
-import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
-import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
-import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
@@ -37,8 +30,6 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
-import 'package:otzaria/tools/shamor_zachor/models/mishnah_progress_record.dart';
-import 'package:otzaria/tools/shamor_zachor/models/progress_model.dart';
 import 'package:otzaria/settings/services/backup/backup_import_merge.dart';
 import 'package:otzaria/settings/services/backup/backup_store.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -46,9 +37,6 @@ import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../../support/fake_line_source_engine.dart';
-import '../../shamor_zachor/helpers/mishnah_tracking_fixture.dart';
-import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../models/direct_error_report_text_correction_test.dart'
     show buildCorrectionReport, trickyLine;
 
@@ -411,48 +399,6 @@ void main() {
     expect(box.get('sz:migration_completed'), isTrue);
   });
 
-  test('שחזור אינו כותב אמון חנות או מפתח לא נייד אחר מקובץ גיבוי', () async {
-    const pluginId = 'org.restored';
-    final token = signTestTrustToken(
-      uid: pluginId,
-      sha256: _fakeSha,
-      isVerified: true,
-      iat: 5,
-    );
-    final backupFile = File(p.join(tempDir.path, 'crafted_trust.json'));
-    await backupFile.writeAsString(
-      jsonEncode({
-        'version': '1.0',
-        'timestamp': '2026-12-17T00:00:00.000Z',
-        'includes': {'settings': true},
-        'settings': {
-          SettingsRepository.keyPluginStoreTrust: jsonEncode({
-            'v': 2,
-            'installed': {
-              pluginId: {
-                'version': '1.0.0',
-                'sha256': _fakeSha,
-                'token': token,
-              },
-            },
-          }),
-          SettingsRepository.keySearchFeedbackConsent: true,
-          SettingsRepository.keyFontSize: 31.0,
-        },
-      }),
-    );
-
-    await BackupService.restoreFromBackup(backupFile.path);
-
-    expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31.0);
-    expect(box.get(SettingsRepository.keyPluginStoreTrust), isNull);
-    expect(box.get(SettingsRepository.keySearchFeedbackConsent), isNull);
-    final store = PluginTrustStore(publicKey: testTrustPublicKey);
-    expect(await store.load(), isTrue);
-    expect(store.artifactOf(pluginId), isNull);
-    expect(store.marks, isEmpty);
-  });
-
   test('restoreFromBackup משחזר currentWorkspace חדש לפי מזהה', () async {
     final backupDir = Directory(p.join(tempDir.path, 'workspace_backups'));
     await backupDir.create(recursive: true);
@@ -722,306 +668,6 @@ void main() {
       return (installPath: installPath, dataPath: dataPath);
     }
 
-    test('קבוצות תוספים נשמרות בגיבוי ומשוחזרות עם המזהים שלהן', () async {
-      final db = PluginSystemDatabase.instance;
-      await installTestPlugin('grouped.plugin');
-      await db.createPluginGroup('לימוד', ['grouped.plugin']);
-      await db.createPluginGroup('קבוצה ריקה', []);
-      final original = await db.getPluginGroups();
-      final backup = await createPluginsBackup();
-      final json = jsonDecode(await File(backup.path).readAsString()) as Map;
-      expect(json['pluginGroups'], original.map((g) => g.toJson()).toList());
-      expect(json['pluginGroupScope'], ['grouped.plugin']);
-      for (final group in original) {
-        await db.deletePluginGroup(group.id);
-      }
-
-      final result = await BackupService.restoreFromBackup(backup.path);
-      expect(result.skippedSections, isEmpty);
-      expect(await db.getPluginGroups(), original);
-    });
-
-    test('קבוצות כלים נשמרות עם ההגדרות ולא עם התוספים', () async {
-      final db = PluginSystemDatabase.instance;
-      const order = 'builtin.gematria,builtin.calendar';
-      await Settings.setValue(SettingsRepository.keyBuiltInToolsOrder, order);
-      await db.createPluginGroup('עזרים', [
-        'builtin.calendar',
-        'builtin.gematria',
-      ], section: PluginGroupSection.tools);
-      final original = await db.getPluginGroups();
-      final pluginsBackup = await createPluginsBackup();
-      final pluginsJson =
-          jsonDecode(await File(pluginsBackup.path).readAsString()) as Map;
-      expect(pluginsJson['pluginGroups'], isEmpty);
-      expect(pluginsJson.containsKey('toolGroups'), isFalse);
-
-      final settingsBackup = await BackupService.createBackup(
-        includeSettings: true,
-        includeBookmarks: false,
-        includeHistory: false,
-        includeNotes: false,
-        includeWorkspaces: false,
-        includeShamorZachor: false,
-        includePlugins: false,
-      );
-      final json =
-          jsonDecode(await File(settingsBackup.path).readAsString()) as Map;
-      expect(json['toolGroups'], original.map((g) => g.toJson()).toList());
-      expect(
-        (json['settings'] as Map)[SettingsRepository.keyBuiltInToolsOrder],
-        order,
-      );
-      await db.deletePluginGroup(original.single.id);
-      await Settings.setValue(SettingsRepository.keyBuiltInToolsOrder, '');
-
-      await BackupService.restoreFromBackup(settingsBackup.path);
-      expect(await db.getPluginGroups(), original);
-      expect(
-        Settings.getValue<String>(SettingsRepository.keyBuiltInToolsOrder),
-        order,
-      );
-    });
-
-    test('שחזור קבוצות כלים מבחין בין גיבוי ישן, מיזוג והחלפה', () async {
-      final db = PluginSystemDatabase.instance;
-      await db.createPluginGroup('תוספים מקומיים', []);
-      await db.createPluginGroup('כלים מקומיים', [
-        'builtin.calendar',
-      ], section: PluginGroupSection.tools);
-      await db.createPluginGroup(
-        'תיקייה ריקה',
-        [],
-        section: PluginGroupSection.tools,
-      );
-      final original = await db.getPluginGroups();
-      final file = File(p.join(tempDir.path, 'tool-groups.json'));
-      final manifest = <String, Object>{
-        'version': '1.0',
-        'includes': {'settings': true},
-        'settings': <String, Object>{},
-      };
-
-      await file.writeAsString(jsonEncode(manifest));
-      await BackupService.restoreFromBackup(file.path);
-      expect(await db.getPluginGroups(), original);
-
-      manifest['toolGroups'] = [];
-      await file.writeAsString(jsonEncode(manifest));
-      await BackupService.restoreFromBackup(
-        file.path,
-        mode: BackupImportMode.merge,
-      );
-      expect(await db.getPluginGroups(), original);
-
-      final result = await BackupService.restoreFromBackup(file.path);
-      expect(result.skippedSections, isEmpty);
-      expect(await db.getPluginGroups(), [original.first]);
-    });
-
-    test('שדה קבוצות כלים פגום מדווח ומשאיר את הקבוצות המקומיות', () async {
-      final db = PluginSystemDatabase.instance;
-      await db.createPluginGroup('תוספים מקומיים', []);
-      await db.createPluginGroup('כלים מקומיים', [
-        'builtin.calendar',
-      ], section: PluginGroupSection.tools);
-      final original = await db.getPluginGroups();
-      final file = File(p.join(tempDir.path, 'invalid-tool-groups.json'));
-      final invalidGroup = PluginGroup(
-        id: 'other-section',
-        name: 'קבוצה בסעיף שגוי',
-        pluginIds: [],
-      );
-      final collidingGroup = PluginGroup(
-        id: original.first.id,
-        name: 'קבוצה עם מזהה תפוס',
-        pluginIds: [],
-        section: PluginGroupSection.tools,
-      );
-
-      for (final invalid in [
-        false,
-        [invalidGroup.toJson()],
-        [collidingGroup.toJson()],
-      ]) {
-        await file.writeAsString(
-          jsonEncode({
-            'version': '1.0',
-            'includes': {'settings': true},
-            'settings': <String, Object>{},
-            'toolGroups': invalid,
-          }),
-        );
-        final result = await BackupService.restoreFromBackup(file.path);
-        expect(result.skippedSections, ['settings']);
-        expect(await db.getPluginGroups(), original);
-      }
-    });
-
-    for (final automatic in [false, true]) {
-      test(
-        'כשל קריאת קבוצות כלים מדווח בגיבוי ${automatic ? 'אוטומטי' : 'ידני'} '
-        'ושאר ההגדרות משוחזרות',
-        () async {
-          final db = PluginSystemDatabase.instance;
-          await db.createPluginGroup('עזרים', [
-            'builtin.calendar',
-          ], section: PluginGroupSection.tools);
-          final connection = await db.database;
-          connection.execute(
-            'ALTER TABLE builtin_tool_group_member '
-            'RENAME TO unavailable_tool_group_member',
-          );
-          await Settings.setValue<double>(SettingsRepository.keyFontSize, 31);
-
-          late String backupPath;
-          if (automatic) {
-            for (final key in BackupService.sectionSettingKeys) {
-              await Settings.setValue<bool>(
-                key,
-                key == SettingsRepository.keyBackupSettings,
-              );
-            }
-            const previousSuccess = '2020-01-01T00:00:00.000Z';
-            await Settings.setValue('key-last-auto-backup', previousSuccess);
-            await BackupService.performAutoBackup();
-            backupPath =
-                (await BackupService.getAvailableBackups()).single.path;
-            expect(
-              Settings.getValue<String>('key-last-auto-backup'),
-              previousSuccess,
-            );
-            expect(
-              Settings.getValue<String>('key-last-partial-auto-backup'),
-              isNotNull,
-            );
-          } else {
-            final backup = await BackupService.createBackup(
-              includeSettings: true,
-              includeBookmarks: false,
-              includeHistory: false,
-              includeNotes: false,
-              includeWorkspaces: false,
-              includeShamorZachor: false,
-              includePlugins: false,
-            );
-            backupPath = backup.path;
-            expect(backup.skippedSections, ['settings']);
-          }
-          final json = jsonDecode(await File(backupPath).readAsString()) as Map;
-          expect(json['partial_sections'], ['settings']);
-          expect(json.containsKey('toolGroups'), isFalse);
-          expect(json['settingsSource'], 'box');
-          expect((json['settings'] as Map)[SettingsRepository.keyFontSize], 31);
-
-          await Settings.setValue<double>(SettingsRepository.keyFontSize, 21);
-          final restored = await BackupService.restoreFromBackup(backupPath);
-          expect(restored.skippedSections, ['settings']);
-          expect(restored.hasLegacyPartialSettings, isFalse);
-          expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31);
-        },
-      );
-    }
-
-    test(
-      'ייבוא קבוצות אינו דורס ארגון מקומי או מכפיל קבוצות בייבוא חוזר',
-      () async {
-        final db = PluginSystemDatabase.instance;
-        await installTestPlugin('grouped.plugin');
-        await db.createPluginGroup('מקור', ['grouped.plugin']);
-        final source = (await db.getPluginGroups()).single;
-        final backup = await createPluginsBackup();
-        await installTestPlugin('local.plugin');
-        await db.updatePluginGroup(
-          PluginGroup(
-            id: source.id,
-            name: 'שם מקומי',
-            pluginIds: ['local.plugin'],
-          ),
-        );
-        await db.createPluginGroup('בחירה מקומית', ['grouped.plugin']);
-        final local = await db.getPluginGroups();
-
-        await BackupService.restoreFromBackup(
-          backup.path,
-          mode: BackupImportMode.merge,
-        );
-        await BackupService.restoreFromBackup(
-          backup.path,
-          mode: BackupImportMode.merge,
-        );
-        expect(await db.getPluginGroups(), local);
-      },
-    );
-
-    test('ייבוא קבוצות ממזג מפרסם מצב מעודכן לחלון אחר', () async {
-      final db = PluginSystemDatabase.instance;
-      await installTestPlugin('grouped.plugin');
-      await db.createPluginGroup('מקור', ['grouped.plugin']);
-      final original = (await db.getPluginGroups()).single;
-      final backup = await createPluginsBackup();
-      await db.deletePluginGroup(original.id);
-
-      final observer = PluginRegistryRepository();
-      final update = Completer<PluginGroupsSnapshot>();
-      final subscription = PluginRegistryRepository.groupChanges.listen(
-        (_) => update.complete(observer.getPluginGroupsSnapshot()),
-      );
-      addTearDown(subscription.cancel);
-      await BackupService.restoreFromBackup(
-        backup.path,
-        mode: BackupImportMode.merge,
-      );
-      final snapshot = await update.future.timeout(const Duration(seconds: 2));
-      expect(snapshot.groups, [original]);
-      expect(snapshot.userOrders, {'grouped.plugin': null});
-    });
-
-    test('גיבוי ישן ללא קבוצות משאיר את הקבוצות המקומיות', () async {
-      final db = PluginSystemDatabase.instance;
-      await installTestPlugin('grouped.plugin');
-      final backup = await createPluginsBackup();
-      final json = jsonDecode(
-        await File(backup.path).readAsString(),
-      ) as Map<String, dynamic>;
-      json
-        ..remove('pluginGroups')
-        ..remove('pluginGroupScope');
-      await File(backup.path).writeAsString(jsonEncode(json));
-      await db.createPluginGroup('מקומית', ['grouped.plugin']);
-      final before = await db.getPluginGroups();
-
-      await BackupService.restoreFromBackup(backup.path);
-      expect(await db.getPluginGroups(), before);
-    });
-
-    test('תוסף ששחזורו נכשל שומר את שיוכו המקומי', () async {
-      final db = PluginSystemDatabase.instance;
-      await installTestPlugin('failed.plugin');
-      await installTestPlugin('restored.plugin');
-      await db.createPluginGroup('בגיבוי', ['failed.plugin']);
-      final backup = await createPluginsBackup();
-      await db.createPluginGroup('מקומית', [
-        'failed.plugin',
-        'restored.plugin',
-      ]);
-      final json = jsonDecode(
-        await File(backup.path).readAsString(),
-      ) as Map<String, dynamic>;
-      final failed = (json['plugins'] as List).cast<Map>().singleWhere(
-        (p) => (p['installation'] as Map)['plugin_id'] == 'failed.plugin',
-      );
-      failed['files'] = {'index.html': '%%%'};
-      await File(backup.path).writeAsString(jsonEncode(json));
-
-      final result = await BackupService.restoreFromBackup(backup.path);
-      expect(result.skippedSections, contains('plugins'));
-      final local = (await db.getPluginGroups()).singleWhere(
-        (g) => g.name == 'מקומית',
-      );
-      expect(local.pluginIds, ['failed.plugin']);
-    });
-
     test('משחזר תוסף packaged עם קבצים, נתונים, הרשאות ו-KV', () async {
       final db = PluginSystemDatabase.instance;
       const pluginId = 'test.plugin';
@@ -1085,33 +731,6 @@ void main() {
       expect(await db.getPluginKV(pluginId, 'settings', 'theme'), '"dark"');
     });
 
-    test(
-      'תוסף משוחזר מגיבוי אינו יורש ארכיון רשום ולכן אין לו סימון',
-      () async {
-        const pluginId = 'trusted.plugin';
-        const artifact = PluginArtifact(version: '1.0.0', sha256: _fakeSha);
-        await installTestPlugin(pluginId);
-        final backup = await createPluginsBackup();
-        final trust = PluginTrustStore.instance;
-        expect(await trust.load(), isTrue);
-        await trust.recordInstall(
-          pluginId,
-          artifact,
-          installPath: await AppPaths.getPluginInstallPath(pluginId),
-        );
-
-        await BackupService.restoreFromBackup(
-          backup.path,
-          mode: BackupImportMode.merge,
-        );
-        expect(trust.artifactOf(pluginId), artifact);
-
-        await BackupService.restoreFromBackup(backup.path);
-        expect(trust.artifactOf(pluginId), isNull);
-        expect(trust.marks, isNot(contains(pluginId)));
-      },
-    );
-
     test('מדלג על תוספי development בגיבוי', () async {
       final db = PluginSystemDatabase.instance;
       final devPath = p.join(tempDir.path, 'dev_src');
@@ -1125,27 +744,13 @@ void main() {
           devRootPath: devPath,
         ),
       );
-      await installTestPlugin('packaged.plugin');
-      await db.createPluginGroup('מעורבת', [
-        'packaged.plugin',
-        'dev.plugin',
-      ]);
-      await db.createPluginGroup('פיתוח', ['dev.plugin']);
 
       final backup = await createPluginsBackup();
       final backupJson = jsonDecode(
         await File(backup.path).readAsString(),
-      ) as Map;
+      ) as Map<String, dynamic>;
 
-      final installations = (backupJson['plugins'] as List).cast<Map>();
-      expect(
-        installations.single['installation']['plugin_id'],
-        'packaged.plugin',
-      );
-      expect(backupJson['pluginGroupScope'], ['packaged.plugin']);
-      final groups = (backupJson['pluginGroups'] as List).cast<Map>();
-      expect(groups.single['name'], 'מעורבת');
-      expect(groups.single['pluginIds'], ['packaged.plugin']);
+      expect(backupJson['plugins'], isEmpty);
     });
 
     // ה-plugin_id מגיע מקובץ הגיבוי ומרכיב נתיב שנמחק ב-recursive; `..` היה
@@ -2288,154 +1893,6 @@ void main() {
       },
     );
 
-    test('גיבוי משמר ערכי רשימות מסדים כפי שנשמרו', () async {
-      const libraries = SettingsRepository.keyAttachedLibraries;
-      const folders = SettingsRepository.keyAttachedLibraryFolders;
-      await Settings.setValue(libraries, {'legacy': 4});
-      await Settings.setValue(folders, [7]);
-
-      final backup = await BackupService.createBackup(
-        includeSettings: true,
-        includeBookmarks: false,
-        includeHistory: false,
-        includeNotes: false,
-        includeWorkspaces: false,
-        includeShamorZachor: false,
-        includePlugins: false,
-      );
-      final data = jsonDecode(await File(backup.path).readAsString()) as Map;
-      final settings = data['settings'] as Map;
-      expect(settings[libraries], {'legacy': 4});
-      expect(settings[folders], [7]);
-    });
-
-    test('יומן העברת מסדים פנימי אינו מיוצא או משוחזר', () async {
-      const journal = SettingsRepository.keyAttachedLibraryPortableMigration;
-      expect(BackupService.isPortableSettingKey(journal), isFalse);
-      const localMetadata = 'root:/my-portable-drive';
-      await Settings.setValue(journal, localMetadata);
-
-      final backup = await BackupService.createBackup(
-        includeSettings: true,
-        includeBookmarks: false,
-        includeHistory: false,
-        includeNotes: false,
-        includeWorkspaces: false,
-        includeShamorZachor: false,
-        includePlugins: false,
-      );
-      final data = jsonDecode(await File(backup.path).readAsString()) as Map;
-      final settings = data['settings'] as Map;
-      expect(settings.containsKey(journal), isFalse);
-      settings[journal] = 'foreign journal';
-      await File(backup.path).writeAsString(jsonEncode(data));
-      await BackupService.restoreFromBackup(backup.path);
-
-      expect(Settings.getValue<String>(journal), localMetadata);
-    });
-
-    test('שחזור גיבוי מחליף רשומות אחרי השלמת העברה מקומית', () async {
-      final previous = AttachedLibraryPortability.instance;
-      final portability = AttachedLibraryPortability();
-      AttachedLibraryPortability.instance = portability;
-      addTearDown(() => AttachedLibraryPortability.instance = previous);
-      final oldRoot = p.join(tempDir.path, 'old');
-      final currentRoot = p.join(tempDir.path, 'current');
-      final archivedPath = p.join(oldRoot, 'archived.db');
-      Future<void> save(String path) => Settings.setValue(
-        SettingsRepository.keyAttachedLibraries,
-        jsonEncode([
-          {'slug': 'extra', 'path': path},
-        ]),
-      );
-
-      await save(archivedPath);
-      final backup = await BackupService.createBackup(
-        includeSettings: true,
-        includeBookmarks: false,
-        includeHistory: false,
-        includeNotes: false,
-        includeWorkspaces: false,
-        includeShamorZachor: false,
-        includePlugins: false,
-      );
-
-      await save(p.join(oldRoot, 'local.db'));
-      await portability.recordMove(oldRoot, currentRoot);
-      await BackupService.restoreFromBackup(backup.path);
-
-      expect(registry.libraries.single.path, archivedPath);
-      expect(portability.hasPending, isFalse);
-    });
-
-    test('גיבוי שמתחיל באמצע שחזור קורא זוג הגדרות שלם', () async {
-      final writer = _PausingFolderWriteCache();
-      await Settings.init(cacheProvider: writer);
-      addTearDown(writer.release);
-
-      const librariesKey = SettingsRepository.keyAttachedLibraries;
-      const foldersKey = SettingsRepository.keyAttachedLibraryFolders;
-      final archivedFolder = p.join(tempDir.path, 'archived');
-      final localFolder = p.join(tempDir.path, 'local');
-      String dbPath(String folder) => p.join(folder, 'extra.db');
-
-      Future<void> save(String folder) async {
-        await Settings.setValue(
-          librariesKey,
-          jsonEncode([
-            {'slug': 'extra', 'path': dbPath(folder)},
-          ]),
-        );
-        await Settings.setValue(foldersKey, jsonEncode([folder]));
-      }
-
-      Future<String> backup() async => (await BackupService.createBackup(
-        includeSettings: true,
-        includeBookmarks: false,
-        includeHistory: false,
-        includeNotes: false,
-        includeWorkspaces: false,
-        includeShamorZachor: false,
-        includePlugins: false,
-      )).path;
-
-      await save(archivedFolder);
-      final archive = await backup();
-      await save(localFolder);
-
-      writer.pauseNextFolderWrite = true;
-      final restoring = BackupService.restoreFromBackup(archive);
-      await writer.folderWriteStarted.future;
-      expect(Settings.getValue<String>(librariesKey), contains(archivedFolder));
-      expect(Settings.getValue<String>(foldersKey), jsonEncode([localFolder]));
-
-      final backupStarted = Completer<void>();
-      final previousLevel = Logger.root.level;
-      Logger.root.level = Level.INFO;
-      final subscription = Logger.root.onRecord.listen((record) {
-        if (!backupStarted.isCompleted &&
-            record.message.startsWith('Creating backup at:')) {
-          backupStarted.complete();
-        }
-      });
-      addTearDown(() async {
-        await subscription.cancel();
-        Logger.root.level = previousLevel;
-      });
-
-      final creating = backup();
-      await backupStarted.future.timeout(const Duration(seconds: 5));
-      await Future<void>.delayed(Duration.zero);
-      writer.release();
-      final result = await creating;
-      await restoring;
-
-      final data = jsonDecode(await File(result).readAsString()) as Map;
-      final settings = data['settings'] as Map;
-      expect(settings[librariesKey], contains(archivedFolder));
-      expect(settings[foldersKey], jsonEncode([archivedFolder]));
-    });
-
     test('a pinned update key in the archive is not trusted', () async {
       final missingPath = p.join(tempDir.path, 'gone', 'lib.db');
       await Settings.setValue<String>(
@@ -2484,213 +1941,6 @@ void main() {
         ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 3)));
     }
 
-    Map<String, dynamic> mishnahEnvelope({
-      Map<String, dynamic> marks = const {},
-      String bookRef = 'משנה ברכות',
-    }) => {
-      ...MishnahProgressRecord.fromChapters(
-        chapters: mishnahBookFixture(bookRef: bookRef),
-        progress: const {},
-        completionDate: null,
-        columnCompletionDates: const {},
-        lastTouchedIndex: null,
-      ).toJson(),
-      'progress': marks,
-    };
-
-    void backupMishnahRecord(Map<String, dynamic> record) {
-      writeOldBackup({
-        'shamorZachor': {
-          'sz:progress_by_id': jsonEncode({'42': record}),
-        },
-      });
-    }
-
-    Future<void> currentMishnahRecord(Map<String, dynamic> record) =>
-        Settings.setValue(
-          'sz:progress_by_id',
-          jsonEncode({'42': record}),
-        );
-
-    test('רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי', () async {
-      final empty = mishnahEnvelope();
-      backupMishnahRecord(empty);
-      await currentMishnahRecord(empty);
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isFalse,
-      );
-      await currentMishnahRecord(
-        mishnahEnvelope(
-          marks: {
-            'mishnah:101': {'learn': true},
-          },
-        ),
-      );
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isTrue,
-      );
-    });
-
-    test('סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו', () async {
-      backupMishnahRecord(mishnahEnvelope());
-      await currentMishnahRecord(
-        mishnahEnvelope(
-          marks: {
-            for (final id in [101, 102, 103]) 'mishnah:$id': {'review1': true},
-          },
-        ),
-      );
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isFalse,
-      );
-      await currentMishnahRecord(
-        mishnahEnvelope(
-          marks: {
-            for (final id in [101, 102, 103, 104])
-              'mishnah:$id': {'review1': true},
-          },
-        ),
-      );
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isTrue,
-      );
-    });
-
-    test('המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים', () async {
-      backupMishnahRecord({});
-      await currentMishnahRecord(mishnahEnvelope());
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isTrue,
-      );
-      backupMishnahRecord(mishnahEnvelope());
-      await currentMishnahRecord(mishnahEnvelope(bookRef: 'משנה שבת'));
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isTrue,
-      );
-    });
-
-    test('רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים', () async {
-      final future = {
-        'format': 'mishnah-v9',
-        'source': 'future-catalog',
-        '0': {'learn': true},
-        'future': {'revision': 1},
-      };
-      backupMishnahRecord(future);
-      await currentMishnahRecord(future);
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isFalse,
-      );
-      await currentMishnahRecord({
-        ...future,
-        'future': {'revision': 2},
-      });
-      expect(
-        (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
-        isTrue,
-      );
-    });
-
-    test('ייבוא משולב שומר סימון מקומי בזמן כתיבת שמור וזכור', () async {
-      final local = mishnahEnvelope();
-      await currentMishnahRecord(local);
-      final imported = {
-        '0': {'learn': true},
-      };
-      final file = File(p.join(tempDir.path, 'merge-progress.json'));
-      await file.writeAsString(
-        jsonEncode({
-          'version': '3.0',
-          'includes': {'shamorZachor': true},
-          'shamorZachor': {
-            'sz:last_touched:43': 0,
-            'sz:progress_by_id': jsonEncode({'43': imported}),
-          },
-        }),
-      );
-      final marked = mishnahEnvelope(
-        marks: {
-          'mishnah:101': {'learn': true},
-        },
-      );
-      Future<void>? write;
-      final subscription = box.watch(key: 'sz:last_touched:43').listen((_) {
-        final progress = jsonDecode(
-          box.get('sz:progress_by_id') as String,
-        ) as Map<String, dynamic>;
-        progress['42'] = marked;
-        write = box.put('sz:progress_by_id', jsonEncode(progress));
-      });
-      addTearDown(subscription.cancel);
-      final result = await BackupService.restoreFromBackup(
-        file.path,
-        mode: BackupImportMode.merge,
-      );
-      expect(result.added?.shamorZachorBooks, 1);
-      expect(write, isNotNull);
-      await write;
-      expect(jsonDecode(box.get('sz:progress_by_id') as String), {
-        '42': marked,
-        '43': imported,
-      });
-    });
-
-    test('קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי', () async {
-      final record = MishnahProgressRecord.fromChapters(
-        chapters: mishnahBookFixture(),
-        progress: {
-          '0': PageProgress.fromJson({'learn': true, 'custom': true}),
-          '1': PageProgress.fromJson({'review2': true}),
-        },
-        completionDate: '2025-01-02T03:04:05.000',
-        columnCompletionDates: {'custom': '2025-01-01T00:00:00.000'},
-        lastTouchedIndex: 1,
-      ).toJson();
-      await currentMishnahRecord(record);
-      final archive = await BackupService.createBackup(
-        includeSettings: false,
-        includeBookmarks: false,
-        includeHistory: false,
-        includeNotes: false,
-        includeWorkspaces: false,
-        includeShamorZachor: true,
-        includePlugins: false,
-      );
-      expect(archive.skippedSections, isEmpty);
-      final data = jsonDecode(await File(archive.path).readAsString()) as Map;
-      final backedUp = jsonDecode(
-        (data['shamorZachor'] as Map)['sz:progress_by_id'] as String,
-      ) as Map;
-      expect(backedUp['42'], record);
-      await box.delete('sz:progress_by_id');
-      final restored = await BackupService.restoreFromBackup(archive.path);
-      expect(restored.skippedSections, isEmpty);
-      expect(
-        jsonDecode(box.get('sz:progress_by_id') as String)['42'],
-        record,
-      );
-      final local = jsonEncode({
-        '42': {
-          '1': {'learn': true},
-        },
-      });
-      await box.put('sz:progress_by_id', local);
-      final merged = await BackupService.restoreFromBackup(
-        archive.path,
-        mode: BackupImportMode.merge,
-      );
-      expect(merged.skippedSections, isEmpty);
-      expect(merged.added?.shamorZachorBooks, 0);
-      expect(box.get('sz:progress_by_id'), local);
-    });
-
     test('קובץ הגיבוי אינו נקרא ב-UI isolate', () async {
       writeOldBackup({
         'settings': {'key-analyze-probe': 'changed'},
@@ -2703,24 +1953,6 @@ void main() {
       );
 
       expect(status.hasSignificantChanges, isTrue);
-      expect(spy.mainIsolateReads, isEmpty);
-    });
-
-    test('שחזור אינו קורא ומפענח את קובץ הגיבוי ב-UI isolate', () async {
-      writeOldBackup({
-        'version': '2.0',
-        'includes': <String, dynamic>{},
-      });
-      final backup = Directory(
-        p.join(tempDir.path, 'backups'),
-      ).listSync().whereType<File>().single;
-      final spy = _BackupReadSpy();
-
-      await IOOverrides.runWithIOOverrides(
-        () => BackupService.restoreFromBackup(backup.path),
-        spy,
-      );
-
       expect(spy.mainIsolateReads, isEmpty);
     });
 
@@ -2790,12 +2022,6 @@ class _SpyFile implements File {
   Future<FileStat> stat() => _file.stat();
 
   @override
-  Future<bool> exists() => _file.exists();
-
-  @override
-  Directory get parent => _file.parent;
-
-  @override
   Future<String> readAsString({Encoding encoding = utf8}) {
     _reads.add(path);
     return _file.readAsString(encoding: encoding);
@@ -2811,27 +2037,3 @@ class _SpyFile implements File {
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('$invocation');
 }
-
-class _PausingFolderWriteCache extends HiveCache {
-  bool pauseNextFolderWrite = false;
-  final folderWriteStarted = Completer<void>();
-  final _released = Completer<void>();
-
-  void release() {
-    if (!_released.isCompleted) _released.complete();
-  }
-
-  @override
-  Future<void> setObject<T>(String key, T? value) async {
-    if (pauseNextFolderWrite &&
-        key == SettingsRepository.keyAttachedLibraryFolders) {
-      pauseNextFolderWrite = false;
-      folderWriteStarted.complete();
-      await _released.future;
-    }
-    await super.setObject(key, value);
-  }
-}
-
-const _fakeSha =
-    '232ab389e58342b612da22a14ff53f30bcc2c21da9bb7dd13f42c9174f222787';

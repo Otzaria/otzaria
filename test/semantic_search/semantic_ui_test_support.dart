@@ -1,3 +1,6 @@
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
@@ -5,8 +8,6 @@ import 'package:otzaria/semantic_search/bloc/semantic_results_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/semantic_search/repository/semantic_results_source.dart';
-import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
-    show SemanticPassageHighlight, SemanticResultSource;
 
 import 'semantic_test_support.dart' show FakeConsentStore;
 

@@ -2712,9 +2712,6 @@ class IndexingRepository {
 
   static Map<String, int>? _bookOrderRanks;
 
-  Future<void> _bookOrderWrites = Future<void>.value();
-  ({SearchEngine engine, List<BookOrderEntry> entries})? _sentBookOrder;
-
   /// מיקום כל ספר במיפוי הסדר — כפי שהמנוע ממיין בסדר הקטלוג.
   static Future<Map<String, int>> bookOrderRanks() async {
     final cached = _bookOrderRanks;
@@ -2729,7 +2726,6 @@ class IndexingRepository {
 
   /// מעדכן במנוע את מיפוי הסדר; מיון התוצאות משתנה בלי אינדוקס מחדש.
   Future<void> syncBookOrder(Library library) async {
-    final generation = _orderGeneration;
     try {
       final entries = await buildBookOrder(library);
       final engine = await _writer();
@@ -3039,6 +3035,7 @@ class IndexingRepository {
     if (!await _deleteIndexedFilePaths(orphans)) return 0;
     // תחזוקה מפורשת בלבד: ניקוי היתומים בעלייה אינו מבקש איחוד כבד.
     if (compact && !indexPdfBooks()) {
+      final index = await _writer();
       await optimizeIndexBestEffort(index.optimize);
     }
     debugPrint('🧹 נוקו ${orphans.length} ספרים יתומים מהאינדקס');

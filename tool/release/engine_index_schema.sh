@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Print the search index format and schema that the search engine pinned by a
 # pubspec.lock writes, as "<INDEX_FORMAT> <INDEX_SCHEMA_VERSION>". The engine is
-# seforim_search (lib/src/index_format.dart) or, when the lock pins no
-# seforim_search, otzaria_search_engine (rust/src/api/search_engine.rs).
+# otzaria_search (lib/index_format.dart) or, when the lock pins no
+# otzaria_search, otzaria_search_engine (rust/src/api/search_engine.rs).
 #
 #   engine_index_schema.sh <pubspec.lock>
 #
@@ -15,9 +15,9 @@ pubspec_lock=${1:?usage: engine_index_schema.sh <pubspec.lock>}
 
 fail() { echo "::error::$*" >&2; exit 1; }
 
-if grep -q '^  seforim_search:$' "$pubspec_lock"; then
-  package=seforim_search
-  engine_file=lib/src/index_format.dart
+if grep -q '^  otzaria_search:$' "$pubspec_lock"; then
+  package=otzaria_search
+  engine_file=lib/index_format.dart
 else
   package=otzaria_search_engine
   engine_file=rust/src/api/search_engine.rs
@@ -73,7 +73,7 @@ case "$source_kind" in
   *) fail "unsupported $package source '$source_kind' in $pubspec_lock" ;;
 esac
 
-if [ "$package" = seforim_search ]; then
+if [ "$package" = otzaria_search ]; then
   engine_const() { # engine_const <name>: const String <name> = '<value>';
     sed -nE "s/^const String $1 = '([^']+)';.*/\1/p" "$source_path" | head -n1
   }

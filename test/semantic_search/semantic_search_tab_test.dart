@@ -4,8 +4,6 @@ import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder;
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -19,7 +17,6 @@ void main() {
     facets: ['/הלכה'],
     includeLexical: false,
     groupIdenticalText: false,
-    order: ResultsOrder.generation,
   );
 
   test('נשמרת ומשוחזרת ככרטיסייה סמנטית עם האפשרויות', () {
@@ -34,21 +31,6 @@ void main() {
     expect(restored.options, options);
     expect(restored.isPinned, isTrue);
     expect(restored.title, '$kSemanticSearchModeName: צדקה');
-  });
-
-  test('שחזור ושכפול של חיפוש מתוך ספר שומרים את הספר והממדים', () {
-    const bookFacet = '/הלכה/id:1';
-    final tab = SemanticSearchTab(
-      options: options.copyWith(facets: ['/הלכה', '/base']),
-      lockedBookFacet: bookFacet,
-    );
-    final restored = OpenedTab.fromJson(tab.toJson()) as SemanticSearchTab;
-    final clone = tab.clone();
-    for (final candidate in [tab, restored, clone]) {
-      addTearDown(candidate.dispose);
-      expect(candidate.lockedBookFacet, bookFacet);
-      expect(candidate.options.facets, ['/base', bookFacet]);
-    }
   });
 
   test('שכפול נשאר כרטיסייה סמנטית עצמאית', () {

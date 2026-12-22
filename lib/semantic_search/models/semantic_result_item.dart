@@ -1,11 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/search/models/search_engine_types.dart'
+    show ResultsOrder;
 import 'package:otzaria/search/utils/result_text_status.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
-    show
-        MergedSibling,
-        SemanticResultSource,
-        SemanticSearchResult,
-        TextStatus;
+    show MergedSibling, SemanticResultSource, SemanticSearchResult, TextStatus;
 
 /// תוצאה אחת במסך החיפוש הסמנטי — משותפת למנוע ולתצוגה המקדימה בפיתוח.
 class SemanticResultItem extends Equatable {

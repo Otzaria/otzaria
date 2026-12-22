@@ -1,15 +1,17 @@
 name: Semantic search live (release build)
 
-# seforim-engine branch: semantic search runs on the engine's own Otzaria
-# layer (package:seforim_search/otzaria_semantic.dart). This builds the app in
-# RELEASE mode and drives the built app (flutter drive --release,
-# integration_test/semantic_engine_live_test.dart) on every desktop platform
-# where Otzaria offers semantic search: Windows x64, Linux x64, macOS arm64.
+# The app on the engine's Dart package (package:otzaria_search). This builds
+# the app in RELEASE mode with a live test as its entry point and runs it on
+# Windows x64, Linux x64 and macOS arm64: `test: semantic`
+# (integration_test/semantic_engine_live_test.dart, semantic and combined
+# search) or `test: fulltext` (integration_test/seforim_live_test.dart: index
+# build, every search mode, in-book find, user books).
 # Real library (seforim.db), the app's own download of the real model and
 # vector set, real hybrid and semantic-only searches through the semantic
-# search tabs; results asserted. The engine library is built with cargo from
-# the engine commit pinned in pubspec.yaml (with its submodules) and handed to
-# the build hook as `source: file`. Results are printed into the log.
+# search tabs; results asserted. The engine library is built by the package's
+# build hook with cargo from pub's checkout of the engine commit pinned in
+# pubspec.lock (.github/actions/seforim-engine-from-source). Results are
+# printed into the log.
 
 on:
   workflow_dispatch:
@@ -20,6 +22,9 @@ on:
       platforms:
         description: Comma-separated, no spaces (windows,linux,macos)
         default: windows,linux,macos
+      test:
+        description: semantic or fulltext
+        default: semantic
   push:
     branches: [dev]
     paths:
@@ -102,42 +107,10 @@ jobs:
         if: steps.on.outputs.run == 'true'
         uses: actions/checkout@v4
 
-      - name: Engine commit pinned in pubspec.yaml
-        if: steps.on.outputs.run == 'true'
-        id: pin
-        run: |
-          ref=$(awk '/^  seforim_search:/{f=1} f && /ref:/{print $2; exit}' pubspec.yaml)
-          echo "engine ref $ref"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout engine
-        if: steps.on.outputs.run == 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: Otzaria/SeforimSearchEngine
-          ref: ${{ steps.pin.outputs.ref }}
-          path: engine
-          submodules: recursive
-
       - uses: actions/setup-python@v5
         if: steps.on.outputs.run == 'true' && runner.os != 'Linux'
         with:
           python-version: '3.14'
-
-      - name: Install Rust
-        if: steps.on.outputs.run == 'true'
-        uses: dtolnay/rust-toolchain@stable
-
-      # saved also when the leg fails after the engine build (see that
-      # step), so a red leg does not rebuild the engine from scratch;
-      # rust-cache follows CARGO_HOME, keys on rustc and prunes the tree
-      - uses: Swatinem/rust-cache@v2
-        if: steps.on.outputs.run == 'true'
-        with:
-          workspaces: engine
-          shared-key: semantic-live-${{ matrix.platform }}
-          # false until the engine build step completes and sets it true
-          cache-on-failure: false
 
       - name: Linux build dependencies
         if: steps.on.outputs.run == 'true' && runner.os == 'Linux'
@@ -165,66 +138,6 @@ jobs:
         if: steps.on.outputs.run == 'true' && runner.os == 'macOS'
         run: |
           brew list zstd >/dev/null 2>&1 || brew install zstd
-          rustup target add x86_64-apple-darwin aarch64-apple-darwin
-
-      - name: Build the engine library (cargo, release)
-        if: steps.on.outputs.run == 'true'
-        working-directory: engine
-        run: |
-          set +e -o pipefail
-          # rust-cache saves a failed leg's tree only once this build is
-          # complete (its post step reads CACHE_ON_FAILURE, set true at the
-          # end): a leg that fails before leaves no half tree under the key
-          start=$SECONDS
-          cargo build --release --locked -p engine-ffi > "$RUNNER_TEMP/cargo.log" 2>&1
-          code=$?
-          if [ $code != 0 ]; then grep -E -A8 '^(error|warning: build failed)' "$RUNNER_TEMP/cargo.log" | head -120; fi
-          tail -3 "$RUNNER_TEMP/cargo.log"
-          echo "ENGINE BUILD exit=$code in $((SECONDS-start)) s"
-          [ $code = 0 ] || exit $code
-          ls -l target/release/${{ matrix.lib }} || exit 1
-          if [ "${{ runner.os }}" = macOS ]; then
-            # the release app is universal: the build hook runs cargo once per
-            # architecture (hook/build.dart _cargoBuild, --target for the
-            # non-host triple); building the x86_64 slice here shows its errors
-            # in full and leaves the hook's run up to date
-            cargo build --release --locked -p engine-ffi --target x86_64-apple-darwin > "$RUNNER_TEMP/cargo-x64.log" 2>&1
-            code=$?
-            if [ $code != 0 ]; then grep -E -A8 '^(error|warning: build failed)' "$RUNNER_TEMP/cargo-x64.log" | head -120; fi
-            tail -3 "$RUNNER_TEMP/cargo-x64.log"
-            echo "ENGINE BUILD x86_64 exit=$code"
-            [ $code = 0 ] || exit $code
-            lipo -info target/release/${{ matrix.lib }} target/x86_64-apple-darwin/release/${{ matrix.lib }} || exit 1
-          fi
-          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
-
-
-      - name: Point the app at the engine checkout and the cargo-built library
-        if: steps.on.outputs.run == 'true'
-        run: |
-          python -I - "engine/target/release/${{ matrix.lib }}" <<'PY'
-          import pathlib, sys
-          root = pathlib.Path('pubspec.yaml')
-          text = root.read_text(encoding='utf-8')
-          lib = pathlib.Path(sys.argv[1]).resolve().as_posix()
-          old = "    seforim_search:\n      source: prebuilt\n"
-          assert old in text, 'hook user-define not found'
-          # macOS release builds are universal (arm64 + x86_64): one library file
-          # cannot serve both, so the hook builds each with cargo from the checkout
-          new = ("    seforim_search:\n      source: cargo\n" if sys.platform == 'darwin'
-                 else f"    seforim_search:\n      source: file\n      path: {lib}\n")
-          root.write_text(text.replace(old, new), encoding='utf-8')
-          lines = text.splitlines()
-          start = lines.index('dependency_overrides:')
-          block = [lines[start]]
-          for line in lines[start + 1:]:
-              if line and not line[0].isspace() and not line.startswith('#'):
-                  break
-              block.append(line)
-          block += ['  seforim_search:', '    path: engine/dart/seforim_search']
-          pathlib.Path('pubspec_overrides.yaml').write_text('\n'.join(block) + '\n', encoding='utf-8')
-          print('pubspec_overrides.yaml:', len(block), 'lines')
-          PY
 
       # Runner only: the pinned ONNX Runtime 1.28.0 DLL from Microsoft's NuGet
       # package in the release zip's layout (the GitHub release has answered 404
@@ -294,15 +207,11 @@ jobs:
           git config --global core.longpaths true
           flutter pub get
 
-      - name: Unit tests of the semantic backend
-        if: steps.on.outputs.run == 'true' && runner.os == 'Windows'
-        run: |
-          set +e
-          flutter test test/semantic_search/engine/seforim_semantic_backend_test.dart \
-            test/semantic_search/semantic_personal_scope_engine_test.dart --reporter expanded > "$RUNNER_TEMP/unit.log" 2>&1
-          code=$?
-          sed 's/[^ -~]/?/g' "$RUNNER_TEMP/unit.log" | grep -v '^\s*$' | tail -80
-          exit $code
+      - name: Search engine from source (pinned commit)
+        if: steps.on.outputs.run == 'true'
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       # Flutter Driver does not run release builds: the app is built in release
       # with the test as its entry point and the built executable is run; the
@@ -312,7 +221,11 @@ jobs:
         run: |
           set +e -o pipefail
           start=$SECONDS
-          flutter build ${{ matrix.platform }} --release --target=integration_test/semantic_engine_live_test.dart \
+          case "${{ inputs.test || 'semantic' }}" in
+            fulltext) target=integration_test/seforim_live_test.dart ;;
+            *) target=integration_test/semantic_engine_live_test.dart ;;
+          esac
+          flutter build ${{ matrix.platform }} --release --target=$target \
             --dart-define=LIVE_OUT="$RUNNER_TEMP/live" > "$RUNNER_TEMP/build.log" 2>&1
           code=$?
           if [ $code != 0 ]; then grep -E -B2 -A12 '(^error|error:|Error:|cargo build failed)' "$RUNNER_TEMP/build.log" | sed 's/[^ -~]/?/g' | head -200; fi
@@ -353,14 +266,17 @@ jobs:
           echo "running $exe"
           if [ "${{ runner.os }}" = macOS ]; then
             # one slice per architecture, each from the build hook's cargo run
-            find "$app/Contents/Frameworks" -path '*seforim_search*' -type f -perm -u+x -exec lipo -info {} \; || true
+            find "$app/Contents/Frameworks" -path '*seforim_search_native*' -type f -perm -u+x -exec lipo -info {} \; || true
           fi
           set +e
           start=$SECONDS
           if [ "${{ runner.os }}" = Linux ]; then xvfb-run -a "$exe" > "$RUNNER_TEMP/app.out" 2>&1; else "$exe" > "$RUNNER_TEMP/app.out" 2>&1; fi
           code=$?
           echo "APP exit=$code in $((SECONDS-start)) s"
-          log="$RUNNER_TEMP/live/semantic_live.log"
+          case "${{ inputs.test || 'semantic' }}" in
+            fulltext) log="$RUNNER_TEMP/live/live_test.log" ;;
+            *) log="$RUNNER_TEMP/live/semantic_live.log" ;;
+          esac
           if [ -f "$log" ]; then sed 's/[^ -~]/?/g' "$log"; else echo "no semantic_live.log"; fi
           echo "--- app output (tail)"; grep -v "SEMANTIC-LIVE" "$RUNNER_TEMP/app.out" | tail -40 | sed 's/[^ -~]/?/g'
           grep -q "failures: 0" "$log" 2>/dev/null && [ $code = 0 ]

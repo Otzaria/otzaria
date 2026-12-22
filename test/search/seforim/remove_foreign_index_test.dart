@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:path/path.dart' as p;
-import 'package:seforim_search/seforim_search.dart' show indexFormat;
+import 'package:otzaria_search/otzaria_search.dart' show indexFormat;
 
 void main() {
   late Directory root;

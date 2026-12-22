@@ -1,13 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/seforim/seforim_index_writer.dart';
-import 'package:seforim_search/seforim_search.dart' as se;
-import 'package:seforim_search/seforim_db.dart' as sdb;
+import 'package:otzaria_search/seforim_db.dart' as sdb;
 
 class _Store implements UserIndexStore {
   final economyCalls = <bool>[];
   @override
-  Future<List<se.UserDocumentInfo>> documents() async => const [];
+  Future<List<sdb.UserDocumentInfo>> documents() async => const [];
   @override
   Future<int> updateUserDocuments({
     List<sdb.UserDocument> put = const [],
@@ -29,21 +28,24 @@ void main() {
       libraryKeys: () => const [],
       onLibraryBookChanged: () {},
       economy: () => economy,
-      metadataFingerprint: ({required title, required topics, extraFacets}) => BigInt.one,
+      metadataFingerprint: ({required title, required topics, extraFacets}) =>
+          BigInt.one,
     );
     Future<void> commitOne(String key) async {
-      await writer.addDocumentsBatch(docs: [
-        DocumentInput(
-          filePath: key,
-          title: 't',
-          reference: '',
-          isPdf: false,
-          topics: '',
-          text: 'x',
-          ordinal: 0,
-          segment: BigInt.zero,
-        ),
-      ]);
+      await writer.addDocumentsBatch(
+        docs: [
+          DocumentInput(
+            filePath: key,
+            title: 't',
+            reference: '',
+            isPdf: false,
+            topics: '',
+            text: 'x',
+            ordinal: 0,
+            segment: BigInt.zero,
+          ),
+        ],
+      );
       await writer.commit();
     }
 

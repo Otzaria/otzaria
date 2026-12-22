@@ -2,7 +2,7 @@ name: Build library index
 run-name: library-index ${{ inputs.library_tag || 'latest' }}
 
 # Builds the prebuilt library search index with THIS repository's engine
-# (seforim_search) and publishes it on release library-index-<library tag>,
+# (otzaria_search) and publishes it on release library-index-<library tag>,
 # where build-and-announce.yml (tool/release/fetch_prebuilt_library_index.sh)
 # downloads it. Same contract as Otzaria/SeforimLibrary's build-library-index.yml:
 # otzaria-library-index.tar.zst (split above GitHub's asset limit) plus
@@ -166,14 +166,14 @@ jobs:
           tar -C "$work" -cf - index | zstd -19 -T0 -o "$work/$INDEX_ARCHIVE"
           archive_sha=$(sha256sum "$work/$INDEX_ARCHIVE" | awk '{print $1}')
           db_sha=$(sha256sum full_installer/library_db/seforim.db.zst | awk '{print $1}')
-          engine=$(awk '$1 == "seforim_search:" { f = 1; next } f && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
-          [ -n "$engine" ] || { echo "::error::pubspec.lock pins no seforim_search"; exit 1; }
+          engine=$(awk '$1 == "otzaria_search:" { f = 1; next } f && $1 == "resolved-ref:" { gsub(/"/, "", $2); print $2; exit }' pubspec.lock)
+          [ -n "$engine" ] || { echo "::error::pubspec.lock pins no otzaria_search"; exit 1; }
           jq -n \
             --arg libraryReleaseTag "$LIBRARY_TAG" \
             --arg seforimDbZstSha256 "$db_sha" \
             --arg indexArchive "$INDEX_ARCHIVE" \
             --arg indexArchiveSha256 "$archive_sha" \
-            --arg searchEngineVersion "seforim_search@$engine" \
+            --arg searchEngineVersion "otzaria_search@$engine" \
             --arg sha "$GITHUB_SHA" --arg ref "$GITHUB_REF_NAME" \
             --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" \
             --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -198,7 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           work=$WORK
-          notes="Prebuilt seforim_search library index for SeforimLibrary release ${RELEASE_TAG#library-index-}.
+          notes="Prebuilt otzaria_search library index for SeforimLibrary release ${RELEASE_TAG#library-index-}.
 
           Index schema: $(bash tool/release/engine_index_schema.sh pubspec.lock)"
           # A prerelease that is never "latest": the app's updater reads the latest release.

@@ -1,3 +1,8 @@
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show SearchSnapshotEngineOperations;
+import 'package:otzaria/search/search_repository.dart' show SearchRepository;
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -12,7 +17,6 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/library_update/mirror/mirror_companion_gate.dart'
     show logCompanionGateIssue;
@@ -51,12 +55,8 @@ import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
-        SemanticEmbeddingBatch,
         SemanticHighlightTarget,
-        SemanticNearestInput,
-        SemanticNearestResponse,
         SemanticPassageHighlight,
-        SemanticQueryTokens,
         SemanticRetrievalMode;
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
@@ -2513,7 +2513,9 @@ class SemanticSearchRepository {
 
   /// משתנה בכל שינוי בתוכן האינדקס הלקסיקלי, שגם בו תלוי הכיסוי.
   static Future<String> _defaultIndexStamp() async =>
-      (await TantivyDataProvider.instance.engine).searchSnapshot();
+      ((await SearchRepository.engineOperations())
+              as SearchSnapshotEngineOperations)
+          .searchSnapshot();
 
   static Future<int?> _defaultLibraryVersion() async =>
       int.tryParse(await DataCollectionService().readLibraryVersion());

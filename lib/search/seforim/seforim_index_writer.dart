@@ -10,13 +10,14 @@
 // (metadataHash / sourceHash / textHash), so getBookStamps gives the change
 // detector exactly what the old engine stored.
 import 'dart:convert';
+
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/utils/book_fingerprints.dart';
+
 import 'dart:typed_data';
 
 import 'package:otzaria/indexing/repository/index_write_engine.dart';
-import 'package:seforim_search/seforim_db.dart' as sdb;
-import 'package:seforim_search/seforim_search.dart' as se;
+import 'package:otzaria_search/seforim_db.dart' as sdb;
 
 /// The app's change markers in a user document's stamp.
 class SeforimStamp {
@@ -40,13 +41,17 @@ class SeforimStamp {
       if (n == null) return null;
       v[p.substring(0, eq)] = n;
     }
-    return SeforimStamp(v['m'] ?? BigInt.zero, v['s'] ?? BigInt.zero, v['t'] ?? BigInt.zero);
+    return SeforimStamp(
+      v['m'] ?? BigInt.zero,
+      v['s'] ?? BigInt.zero,
+      v['t'] ?? BigInt.zero,
+    );
   }
 }
 
 /// The few user-index calls the writer makes (SeforimLibrary has them).
 abstract interface class UserIndexStore {
-  Future<List<se.UserDocumentInfo>> documents();
+  Future<List<sdb.UserDocumentInfo>> documents();
   Future<int> updateUserDocuments({
     List<sdb.UserDocument> put,
     List<String> delete,
@@ -63,7 +68,7 @@ class LibraryUserIndexStore implements UserIndexStore {
   LibraryUserIndexStore(this.lib);
   final sdb.SeforimLibrary lib;
   @override
-  Future<List<se.UserDocumentInfo>> documents() => lib.documents();
+  Future<List<sdb.UserDocumentInfo>> documents() => lib.documents();
   @override
   Future<int> updateUserDocuments({
     List<sdb.UserDocument> put = const [],
@@ -86,7 +91,12 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
     required this._onLibraryBookChanged,
     this._onRollback,
     bool Function()? economy,
-    BigInt Function({required String title, required String topics, List<String>? extraFacets})? metadataFingerprint,
+    BigInt Function({
+      required String title,
+      required String topics,
+      List<String>? extraFacets,
+    })?
+    metadataFingerprint,
     Future<BigInt> Function({required List<int> text})? textFingerprint,
     Future<BigInt?> Function(LibraryBookInput book)? libraryTextFingerprint,
   }) : _economy = economy ?? _off,
@@ -100,7 +110,12 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
   final void Function()? _onRollback;
   final bool Function() _economy;
   static bool _off() => false;
-  final BigInt Function({required String title, required String topics, List<String>? extraFacets}) _metadata;
+  final BigInt Function({
+    required String title,
+    required String topics,
+    List<String>? extraFacets,
+  })
+  _metadata;
   final Future<BigInt> Function({required List<int> text}) _text;
   final Future<BigInt?> Function(LibraryBookInput book)? _libraryText;
 
@@ -138,9 +153,13 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
   ];
 
   @override
-  Future<void> deleteDocumentsByFilePaths({required List<String> filePaths}) async {
+  Future<void> deleteDocumentsByFilePaths({
+    required List<String> filePaths,
+  }) async {
     for (final key in filePaths) {
-      if (isLibraryKey(key)) continue; // the library index updates from seforim.db
+      if (isLibraryKey(key)) {
+        continue; // the library index updates from seforim.db
+      }
       _puts.remove(key);
       _deletes.add(key);
     }
@@ -168,7 +187,11 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
       sourceHash ?? BigInt.zero,
       textHash,
     );
-    final doc = sdb.UserDocuments.fromBytes(filePath, bytes, stamp: stamp.encode());
+    final doc = sdb.UserDocuments.fromBytes(
+      filePath,
+      bytes,
+      stamp: stamp.encode(),
+    );
     _puts[filePath] = doc;
     return doc.lines.length;
   }
@@ -197,12 +220,21 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
 
   /// IndexingRepository.packPdfPages reversed: per page its reference and
   /// text, UTF-8 back to back; [ends] the end of each.
-  static List<sdb.PdfPageText> unpackPdfPages(List<int> bytes, List<int> ends, List<int> pageIndexes) {
+  static List<sdb.PdfPageText> unpackPdfPages(
+    List<int> bytes,
+    List<int> ends,
+    List<int> pageIndexes,
+  ) {
     final out = <sdb.PdfPageText>[];
     var at = 0;
     for (var i = 0; i < pageIndexes.length; i++) {
       final refEnd = ends[2 * i], textEnd = ends[2 * i + 1];
-      out.add(sdb.PdfPageText(pageIndexes[i], utf8.decode(bytes.sublist(refEnd, textEnd), allowMalformed: true)));
+      out.add(
+        sdb.PdfPageText(
+          pageIndexes[i],
+          utf8.decode(bytes.sublist(refEnd, textEnd), allowMalformed: true),
+        ),
+      );
       at = textEnd;
     }
     assert(at <= bytes.length);
@@ -222,7 +254,8 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
   }) async {
     final out = <LibraryBookResult>[];
     for (final b in books) {
-      final official = b.source == LibraryBookSource.library_ && isLibraryKey(b.filePath);
+      final official =
+          b.source == LibraryBookSource.library_ && isLibraryKey(b.filePath);
       if (official) _onLibraryBookChanged();
       if (!official && _libraryText != null) {
         try {
@@ -233,7 +266,9 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
       out.add(
         LibraryBookResult(
           bookId: b.bookId,
-          status: official ? LibraryBookStatus.indexed : LibraryBookStatus.unavailable,
+          status: official
+              ? LibraryBookStatus.indexed
+              : LibraryBookStatus.unavailable,
           docs: official ? 1 : 0,
           textStorage: b.textStorage,
           bookNumber: 0,
@@ -260,13 +295,18 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
       value.sort((a, b) => a.ordinal.compareTo(b.ordinal));
       final first = value.first;
       final stamp = SeforimStamp(
-        _metadata(title: first.title, topics: first.topics, extraFacets: first.extraFacets),
+        _metadata(
+          title: first.title,
+          topics: first.topics,
+          extraFacets: first.extraFacets,
+        ),
         first.sourceHash ?? BigInt.zero,
         first.textHash ?? BigInt.zero,
       );
       _puts[key] = sdb.UserDocument(key, stamp.encode(), [
         for (final d in value)
-          if (d.text.isNotEmpty) se.UserDocumentLine(d.text, locator: d.segment.toInt()),
+          if (d.text.isNotEmpty)
+            sdb.UserDocumentLine(d.text, locator: d.segment.toInt()),
       ]);
     }
   }
@@ -276,7 +316,12 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
     if (_puts.isEmpty && _deletes.isEmpty) return;
     final put = _puts.values.toList();
     final delete = _deletes.toList();
-    await _store.updateUserDocuments(put: put, delete: delete, merge: true, economy: _economy());
+    await _store.updateUserDocuments(
+      put: put,
+      delete: delete,
+      merge: true,
+      economy: _economy(),
+    );
     _puts.clear();
     _deletes.clear();
   }
@@ -296,5 +341,6 @@ class SeforimIndexWriteEngine implements IndexWriteEngine {
   /// The app order reaches the library index by a re-sort at open
   /// (SeforimBackend); user documents sort after the library.
   @override
-  Future<BigInt> setBookOrder({required List<BookOrderEntry> entries}) async => BigInt.zero;
+  Future<BigInt> setBookOrder({required List<BookOrderEntry> entries}) async =>
+      BigInt.zero;
 }

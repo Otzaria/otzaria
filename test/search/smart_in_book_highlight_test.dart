@@ -5,7 +5,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:seforim_search/seforim_search.dart' as se;
+import 'package:otzaria_search/otzaria_text.dart' as se;
 
 import '../support/search_engine_test_init.dart';
 import '../support/seforim_prime_engine.dart';
@@ -329,7 +329,10 @@ Future<void> main() async {
             facets: [],
             searchMode: SearchMode.advanced,
             searchOptions: {
-              '${query}_0': {'\u05e7\u05d9\u05d3\u05d5\u05de\u05d5\u05ea': false, '\u05e1\u05d9\u05d5\u05de\u05d5\u05ea': true},
+              '${query}_0': {
+                '\u05e7\u05d9\u05d3\u05d5\u05de\u05d5\u05ea': false,
+                '\u05e1\u05d9\u05d5\u05de\u05d5\u05ea': true,
+              },
             },
           ),
         );
@@ -342,7 +345,10 @@ Future<void> main() async {
           '\u05d0\u05d1\u05d1',
           query,
           searchOptions: const {
-            '${query}_0': {'\u05e7\u05d9\u05d3\u05d5\u05de\u05d5\u05ea': false, '\u05e1\u05d9\u05d5\u05de\u05d5\u05ea': true},
+            '${query}_0': {
+              '\u05e7\u05d9\u05d3\u05d5\u05de\u05d5\u05ea': false,
+              '\u05e1\u05d9\u05d5\u05de\u05d5\u05ea': true,
+            },
           },
         ),
         contains('color: otzaria-search-hit'),

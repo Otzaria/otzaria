@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
@@ -15,7 +15,7 @@ VoidCallback? retainReaderHighlightPattern(
   SearchEngineRequest request,
   SearchQuerySemantics semantics,
 ) {
-  final indexed = RustSearchEngineOperations.indexHighlightRequest(request);
+  final indexed = IndexHighlightRequests.indexHighlightRequest(request);
   if (indexed == null) return null;
   final release = text_utils.retainHighlightPattern(
     searchQuery: indexed.query,
@@ -27,32 +27,28 @@ VoidCallback? retainReaderHighlightPattern(
     anyOrder: indexed.anyOrder,
     querySemantics: semantics,
   );
-  final id = LexicalSearchRequestIds.next();
-  final owned = indexed.copyWith(cancelRequestId: id);
   var visible = true;
-  RustSearchEngineOperations? active;
   Timer? retry;
 
+  // The engine paints the book with the index terms the search matched
+  // (SeforimHighlightPrime); a failed preparation is retried while visible.
   Future<void> attempt(int tried) async {
     try {
-      final engine = await TantivyDataProvider.instance.engineForSearch(owned);
+      final operations = await SearchRepository.engineOperations();
       if (!visible) return;
-      final operations = active = RustSearchEngineOperations(engine);
-      final settled = await operations.primeReaderHighlightPattern(
-        owned,
-        semantics,
-        isVisible: () => visible,
-      );
-      if (!settled && visible && tried < _retryDelays.length) {
+      if (semantics == SearchQuerySemantics.smart) {
+        operations.primeSmartHighlightPattern(indexed);
+      } else {
+        operations.primeHighlightPattern(indexed);
+      }
+    } catch (error) {
+      debugPrint('Reader highlight preparation failed: $error');
+      if (visible && tried < _retryDelays.length) {
         retry = Timer(_retryDelays[tried], () {
           retry = null;
           unawaited(attempt(tried + 1));
         });
       }
-    } catch (error) {
-      debugPrint('Reader highlight preparation failed: $error');
-    } finally {
-      active = null;
     }
   }
 
@@ -63,13 +59,5 @@ VoidCallback? retainReaderHighlightPattern(
     retry?.cancel();
     retry = null;
     release();
-    final operations = active;
-    if (operations != null) {
-      unawaited(
-        operations.cancelLexicalSearch(id).catchError((Object error) {
-          debugPrint('Reader highlight cancellation failed: $error');
-        }),
-      );
-    }
   };
 }

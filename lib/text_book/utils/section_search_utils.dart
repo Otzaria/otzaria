@@ -1,6 +1,6 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:async';
-import 'package:seforim_search/seforim_search.dart'
-    show HighlightMatcher;
 import 'dart:isolate';
 import 'dart:math' show min;
 
@@ -1039,7 +1039,7 @@ searchUserRegexInContent({
   content: content,
   query: query,
   findMatches: (line) => matcher
-      .findMatches(data: line)
+      .findMatches(line)
       .map((match) => (start: match.start, end: match.end)),
   crossesLines: crossesLines,
   range: range,

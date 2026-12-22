@@ -1,3 +1,4 @@
+import 'package:otzaria/search/seforim/seforim_backend.dart' show SeforimBackend;
 import 'package:otzaria/core/download_network_policy.dart';
 
 import 'dart:convert';
@@ -1366,7 +1367,14 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         p.join(cacheDir.path, 'update-pipeline'),
         () async {
           _throwIfCancelled(isCancelled);
-          return action(dbPath, cacheDir);
+          // the index's cross-program update lock (Kitvei HaKodesh shares
+          // the index): one updater at a time.
+          final lock = await SeforimBackend.takeUpdateLock();
+          try {
+            return await action(dbPath, cacheDir);
+          } finally {
+            lock?.release();
+          }
         },
       ),
     );

@@ -4,7 +4,6 @@ import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
-import 'package:otzaria/tabs/models/tab.dart';
 
 abstract class HistoryEvent {}
 

@@ -1,3 +1,7 @@
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -17,8 +21,6 @@ import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart'
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
-import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
-import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     show PatchDownloadCancelled;

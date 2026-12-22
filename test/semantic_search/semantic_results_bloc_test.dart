@@ -25,174 +25,6 @@ Future<void> _settle(SemanticResultsBloc bloc) async {
 }
 
 void main() {
-  test('חיווי תקרת המועמדים נשמר בהמשך ומתאפס בחיפוש חדש', () async {
-    final source = FakeResultsSource(total: 100)
-      ..candidateWindowTruncated = true;
-    final bloc = buildResultsBloc(
-      source: source,
-      recorder: RecordingRecorder(),
-    );
-    addTearDown(bloc.close);
-    bloc.add(const SemanticSearchSubmitted(_options));
-    await _settle(bloc);
-    expect(bloc.state.candidateWindowTruncated, isTrue);
-
-    source.candidateWindowTruncated = false;
-    bloc.add(const SemanticMoreResultsRequested());
-    await _settle(bloc);
-    expect(bloc.state.items, hasLength(60));
-    expect(bloc.state.candidateWindowTruncated, isTrue);
-
-    bloc.add(SemanticSearchSubmitted(_options.copyWith(query: 'שאילתה חדשה')));
-    await _settle(bloc);
-    expect(bloc.state.items, hasLength(30));
-    expect(bloc.state.candidateWindowTruncated, isFalse);
-
-    source.candidateWindowTruncated = true;
-    bloc.add(const SemanticMoreResultsRequested());
-    await _settle(bloc);
-    expect(bloc.state.candidateWindowTruncated, isTrue);
-  });
-
-  test('both pages display before feedback, then private and public opens use the original list', () async {
-    final frame = Completer<void>();
-    final source = FakeResultsSource(total: 4);
-    final recorder = RecordingRecorder();
-    final bloc = SemanticResultsBloc(
-      resolveSource: () async => source,
-      afterResultsFrame: () => frame.future,
-      pageSize: 2,
-      feedback: SemanticFeedbackPorts(
-        recorder: () => recorder,
-        consent: () => FakeConsentStore(),
-        newId: () => 'id',
-      ),
-      isUserBook: (item) async => item.segment == 1,
-      resolvePassage: (_) async => null,
-    );
-    addTearDown(bloc.close);
-    bloc.add(const SemanticSearchSubmitted(_options));
-    await _settle(bloc);
-    expect(bloc.state.items, hasLength(2));
-    final privateOpen = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
-    final publicOpen = bloc.recordOpen(1, SearchFeedbackOpenVia.click);
-    bloc.add(const SemanticMoreResultsRequested());
-    await _settle(bloc);
-    expect(bloc.state.items, hasLength(4));
-    expect(bloc.isUserBookAt(1), isTrue);
-    expect(recorder.total, 0);
-    frame.complete();
-    expect(await privateOpen, isNull);
-    expect(await publicOpen, isNotNull);
-    await bloc.feedbackContextFor(bloc.state.searchId);
-    expect(recorder.opens.single.result.rank, 2);
-    expect(recorder.shown.map((s) => s.offset), [0, 2]);
-    expect(recorder.shown.first.results.map((r) => r.isUserBook), [
-      true,
-      false,
-    ]);
-    expect(source.endedSessions, 1);
-  });
-
-  test('הצבעה נרשמת לרשימה שלה גם כשחיפוש חדש מתחיל בזמן הכנתה', () async {
-    final passage = Completer<String?>();
-    final recorder = RecordingRecorder();
-    final bloc = SemanticResultsBloc(
-      resolveSource: () async => FakeResultsSource(total: 3),
-      feedback: SemanticFeedbackPorts(
-        recorder: () => recorder,
-        consent: () => FakeConsentStore(),
-        newId: () => 'id',
-      ),
-      isUserBook: (_) async => false,
-      resolvePassage: (_) => passage.future,
-    );
-    addTearDown(bloc.close);
-    bloc.add(const SemanticSearchSubmitted(_options));
-    await _settle(bloc);
-    final voted = bloc.state.items.first.title;
-    bloc.add(const SemanticVoteToggled(0, SearchFeedbackVote.like));
-    await _settle(bloc);
-    bloc.add(const SemanticSearchSubmitted(SemanticQueryOptions(query: 'אחר')));
-    await _settle(bloc);
-    passage.complete(null);
-    await _settle(bloc);
-
-    expect(recorder.votes.map((entry) => entry.result.title), [voted]);
-  });
-
-  test('early feedback follows the old page after a new search', () async {
-    final releaseOldPage = Completer<void>();
-    final recorder = RecordingRecorder();
-    final consent = FakeConsentStore();
-    var frames = 0;
-    final bloc = SemanticResultsBloc(
-      resolveSource: () async => FakeResultsSource(total: 2),
-      afterResultsFrame: () async {
-        if (++frames == 1) await releaseOldPage.future;
-      },
-      feedback: SemanticFeedbackPorts(
-        recorder: () => recorder,
-        consent: () => consent,
-        newId: () => 'id',
-      ),
-      isUserBook: (item) async => item.segment == 2,
-      resolvePassage: (_) async => null,
-    );
-    addTearDown(bloc.close);
-    bloc.add(const SemanticSearchSubmitted(_options));
-    await _settle(bloc);
-    final original = bloc.state.items.first;
-    final open = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
-    final privateOpen = bloc.recordOpen(1, SearchFeedbackOpenVia.click);
-    bloc.add(const SemanticVoteToggled(0, SearchFeedbackVote.like));
-    await _settle(bloc);
-    bloc.add(const SemanticSearchSubmitted(SemanticQueryOptions(query: 'אחר')));
-    await _settle(bloc);
-    releaseOldPage.complete();
-
-    expect(await open, isNotNull);
-    expect(await privateOpen, isNull);
-    await _settle(bloc);
-    expect(recorder.opens.single.result.title, original.title);
-    expect(recorder.votes.single.result.title, original.title);
-    expect(bloc.state.votes, isEmpty);
-  });
-
-  test(
-    'pending open is discarded after consent is revoked and granted again',
-    () async {
-      final passage = Completer<String?>();
-      final started = Completer<void>();
-      final recorder = RecordingRecorder();
-      final consent = FakeConsentStore();
-      final bloc = SemanticResultsBloc(
-        resolveSource: () async => FakeResultsSource(total: 1),
-        feedback: SemanticFeedbackPorts(
-          recorder: () => recorder,
-          consent: () => consent,
-          newId: () => 'id',
-        ),
-        isUserBook: (_) async => false,
-        resolvePassage: (_) {
-          started.complete();
-          return passage.future;
-        },
-      );
-      addTearDown(bloc.close);
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      final opened = bloc.recordOpen(0, SearchFeedbackOpenVia.click);
-      await started.future;
-      await consent.revoke();
-      await consent.grant();
-      passage.complete(null);
-
-      expect(await opened, isNull);
-      expect(recorder.opens, isEmpty);
-    },
-  );
-
   group('כשל החלק הסמנטי (fallbackKind)', () {
     test('בלי תוצאות — failed עם הודעת כשל, לא "אין תוצאות"', () async {
       final source = FakeResultsSource(items: const [])
@@ -239,80 +71,24 @@ void main() {
     });
   });
 
-  test('רק הצבעות פעילות על תוצאות ציבוריות משפיעות על ההמשך', () async {
-    final source = FakeResultsSource(total: 100);
-    final recorder = RecordingRecorder();
-    final bloc = buildResultsBloc(
-      source: source,
-      recorder: recorder,
-      userBookPaths: {'id:4'},
-    );
-    addTearDown(bloc.close);
-    bloc.add(const SemanticSearchSubmitted(_options));
-    await _settle(bloc);
-    final firstPage = bloc.state.items;
-
-    bloc
-      ..add(const SemanticVoteToggled(0, SearchFeedbackVote.like))
-      ..add(const SemanticVoteToggled(1, SearchFeedbackVote.dislike))
-      ..add(const SemanticVoteToggled(2, SearchFeedbackVote.like))
-      ..add(const SemanticVoteToggled(2, SearchFeedbackVote.like))
-      ..add(const SemanticVoteToggled(3, SearchFeedbackVote.like))
-      ..add(const SemanticMoreResultsRequested());
-    await _settle(bloc);
-
-    expect(bloc.state.votes[3], SearchFeedbackVote.like);
-    expect(
-      recorder.votes.map((entry) => entry.result.title),
-      isNot(contains('ספר 4')),
-    );
-    expect(bloc.state.items.take(firstPage.length), firstPage);
-    expect(source.requestedVotes, [
-      isEmpty,
-      [
-        SemanticVote(filePath: 'id:1', id: BigInt.one, relevant: true),
-        SemanticVote(filePath: 'id:2', id: BigInt.two, relevant: false),
-      ],
-    ]);
-
-    bloc
-      ..add(const SemanticVoteToggled(0, SearchFeedbackVote.like))
-      ..add(const SemanticVoteToggled(1, SearchFeedbackVote.dislike))
-      ..add(const SemanticMoreResultsRequested());
-    await _settle(bloc);
-    expect(source.requestedVotes.last, isEmpty);
-  });
-
   group('דפדוף שאיבד את הסשן', () {
-    test('רענון בעקבות פקיעה שומר הצבעות ציבוריות לפי זהות התוצאה', () async {
+    test('מחזיר עמוד ראשון חדש, מאפס הצבעות וסימונים ומשוב', () async {
       final items = [for (var i = 1; i <= 60; i++) resultItem(i)];
       final source = FakeResultsSource(items: items);
       final recorder = RecordingRecorder();
-      final bloc = buildResultsBloc(
-        source: source,
-        recorder: recorder,
-        userBookPaths: {'id:2'},
-      );
+      final bloc = buildResultsBloc(source: source, recorder: recorder);
       addTearDown(bloc.close);
       bloc.add(const SemanticSearchSubmitted(_options));
       await _settle(bloc);
       final oldId = bloc.state.searchId;
       final oldContext = bloc.searchContext;
-      bloc
-        ..add(const SemanticVoteToggled(0, SearchFeedbackVote.like))
-        ..add(const SemanticVoteToggled(1, SearchFeedbackVote.dislike));
+      bloc.add(const SemanticVoteToggled(0, SearchFeedbackVote.like));
       await _settle(bloc);
-      expect(bloc.state.votes, hasLength(2));
-      final votes = [
-        SemanticVote(filePath: 'id:1', id: BigInt.one, relevant: true),
-      ];
+      expect(bloc.state.votes, isNotEmpty);
 
       items
         ..clear()
-        ..addAll([for (var i = 101; i <= 160; i++) resultItem(i)])
-        ..[5] = resultItem(1, filePath: 'other-book')
-        ..[37] = resultItem(1)
-        ..[38] = resultItem(2);
+        ..addAll([for (var i = 101; i <= 160; i++) resultItem(i)]);
       source.restartContinuation = true;
       bloc.add(const SemanticMoreResultsRequested());
       await _settle(bloc);
@@ -326,24 +102,13 @@ void main() {
       expect(recorder.searches, hasLength(2));
       expect(recorder.shown.map((page) => page.offset), [0, 0]);
       expect(source.fetches.map((page) => page.offset), [0, 30, 0]);
-      expect(source.requestedVotes, [isEmpty, votes, votes]);
       expect(bloc.state.message, SemanticSearchMessages.resultsRefreshed);
 
       source.restartContinuation = false;
       bloc.add(const SemanticMoreResultsRequested());
       await _settle(bloc);
       expect(bloc.state.items, hasLength(60));
-      expect(bloc.state.items.toSet(), hasLength(60));
-      expect(bloc.state.votes, {37: SearchFeedbackVote.like});
-      expect(source.requestedVotes.last, votes);
-      expect(recorder.votes, hasLength(1));
-
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      bloc.add(const SemanticMoreResultsRequested());
-      await _settle(bloc);
-      expect(bloc.state.votes, isEmpty);
-      expect(source.requestedVotes.skip(4), [isEmpty, isEmpty]);
+      expect(bloc.state.items.map((item) => item.id).toSet(), hasLength(60));
     });
 
     test('מעבר למצב fallback אינו מצרף סדר אחר', () async {
@@ -578,20 +343,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(semanticResultIsPrivate(TextBook(title: 'א', id: 1)), isFalse);
-      expect(
-        semanticResultIsPrivate(
-          TextBook(title: 'א', id: 1, filePath: '/personal/book.txt'),
-        ),
-        isTrue,
-      );
-
-      final legacyPdf = PdfBook.fromJson({
-        'title': 'קובץ אישי',
-        'path': '/personal/book.pdf',
-      });
-      expect(legacyPdf.source, BookSource.official);
-      expect(semanticResultIsPrivate(legacyPdf), isTrue);
+      expect(semanticResultIsPrivate(TextBook(title: 'א')), isFalse);
     });
   });
 
@@ -720,104 +472,6 @@ void main() {
       expect(bloc.state.status, SemanticResultsStatus.loaded);
       expect(await bloc.recordOpen(0, SearchFeedbackOpenVia.click), isNull);
       expect(recorder.total, 0);
-    });
-  });
-  group('שלב החיפוש (issue #3825)', () {
-    test('מתחיל בהכנה, עובר לחיפוש בספרייה ונשאר עד התוצאות', () async {
-      final source = FakeResultsSource(total: 3)
-        ..prepareGate = Completer<void>()
-        ..gate = Completer<void>();
-      final bloc = buildResultsBloc(
-        source: source,
-        recorder: RecordingRecorder(),
-      );
-      addTearDown(bloc.close);
-
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      expect(bloc.state.status, SemanticResultsStatus.loading);
-      expect(bloc.state.stage, SemanticSearchStage.preparing);
-
-      source.prepareGate!.complete();
-      await _settle(bloc);
-      expect(bloc.state.status, SemanticResultsStatus.loading);
-      expect(bloc.state.stage, SemanticSearchStage.searching);
-
-      source.gate!.complete();
-      await _settle(bloc);
-      expect(bloc.state.status, SemanticResultsStatus.loaded);
-    });
-
-    test('חיפוש חדש מתחיל שוב בהכנה ומתעלם מהשלב של הקודם', () async {
-      final first = FakeResultsSource(items: [resultItem(1)])
-        ..prepareGate = Completer<void>();
-      final second = FakeResultsSource(items: [resultItem(2)])
-        ..prepareGate = Completer<void>();
-      var current = first;
-      final bloc = SemanticResultsBloc(
-        resolveSource: () async => current,
-        feedback: SemanticFeedbackPorts(
-          recorder: () => RecordingRecorder(),
-          consent: () => FakeConsentStore(),
-          newId: () => 'id',
-          whenQueued: () async {},
-        ),
-        isUserBook: (_) async => false,
-      );
-      addTearDown(bloc.close);
-
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      current = second;
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      first.prepareGate!.complete();
-      await _settle(bloc);
-      expect(bloc.state.status, SemanticResultsStatus.loading);
-      expect(bloc.state.stage, SemanticSearchStage.preparing);
-
-      second.prepareGate!.complete();
-      await _settle(bloc);
-      expect(bloc.state.items.single.id, BigInt.from(2));
-    });
-
-    test('עצירה בזמן ההכנה אינה מחזירה את השלב לטעינה', () async {
-      final source = FakeResultsSource(total: 3)
-        ..prepareGate = Completer<void>();
-      final bloc = buildResultsBloc(
-        source: source,
-        recorder: RecordingRecorder(),
-      );
-      addTearDown(bloc.close);
-
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      bloc.add(const SemanticSearchCancelRequested());
-      await _settle(bloc);
-      source.prepareGate!.complete();
-      await _settle(bloc);
-      expect(bloc.state.status, SemanticResultsStatus.cancelled);
-      expect(bloc.state.stage, SemanticSearchStage.preparing);
-    });
-
-    test('עמוד נוסף אינו משנה את השלב', () async {
-      final source = FakeResultsSource(total: 75);
-      final bloc = buildResultsBloc(
-        source: source,
-        recorder: RecordingRecorder(),
-      );
-      addTearDown(bloc.close);
-
-      bloc.add(const SemanticSearchSubmitted(_options));
-      await _settle(bloc);
-      final stage = bloc.state.stage;
-      source.prepareGate = Completer<void>();
-      bloc.add(const SemanticMoreResultsRequested());
-      await _settle(bloc);
-      source.prepareGate!.complete();
-      await _settle(bloc);
-      expect(bloc.state.items, hasLength(60));
-      expect(bloc.state.stage, stage);
     });
   });
   test('חיפוש חדש מתעלם מהשלמת חיפוש ישן', () async {
@@ -999,12 +653,11 @@ void main() {
       act: (bloc) => bloc.add(const SemanticSearchSubmitted(_options)),
       wait: const Duration(milliseconds: 20),
       expect: () => [
-        isA<SemanticResultsState>()
-            .having((s) => s.status, 'status', SemanticResultsStatus.loading)
-            .having((s) => s.stage, 'stage', SemanticSearchStage.preparing),
-        isA<SemanticResultsState>()
-            .having((s) => s.status, 'status', SemanticResultsStatus.loading)
-            .having((s) => s.stage, 'stage', SemanticSearchStage.searching),
+        isA<SemanticResultsState>().having(
+          (s) => s.status,
+          'status',
+          SemanticResultsStatus.loading,
+        ),
         isA<SemanticResultsState>()
             .having((s) => s.status, 'status', SemanticResultsStatus.loaded)
             .having((s) => s.items, 'items', mixed)

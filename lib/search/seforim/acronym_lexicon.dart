@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:seforim_search/seforim_search.dart' show normalizeLexiconWord, sortedKeys;
+import 'package:otzaria_search/otzaria_search.dart'
+    show normalizeLexiconWord, sortedKeys;
 
 import 'request_translation.dart' show splitQueryWords;
 
@@ -21,14 +22,18 @@ class AcronymLexicon {
   final Map<String, List<List<String>>> _forward;
   final Map<String, List<String>> _reverse;
 
-  static AcronymLexicon load(String path) => parse(File(path).readAsStringSync());
+  static AcronymLexicon load(String path) =>
+      parse(File(path).readAsStringSync());
 
   static AcronymLexicon parse(String json) {
     final top = jsonDecode(json);
     if (top is! Map<String, dynamic>) {
-      throw const FormatException('acronyms dictionary: expected a top-level {acronym: [expansions]} object');
+      throw const FormatException(
+        'acronyms dictionary: expected a top-level {acronym: [expansions]} object',
+      );
     }
-    final forward = <String, List<List<String>>>{}, reverse = <String, List<String>>{};
+    final forward = <String, List<List<String>>>{},
+        reverse = <String, List<String>>{};
     // keys in Otzaria's (sorted) order, not the file's: the caps and the
     // reverse lists depend on it
     for (final acronym in sortedKeys(top)) {
@@ -40,7 +45,9 @@ class AcronymLexicon {
         final words = splitQueryWords(_normalize(e));
         if (words.length < 2) continue; // a one-word expansion adds nothing
         final list = forward.putIfAbsent(key, () => []);
-        if (list.length < maxExpansions && !list.any((w) => _same(w, words))) list.add(words);
+        if (list.length < maxExpansions && !list.any((w) => _same(w, words))) {
+          list.add(words);
+        }
         final joined = words.join(' ');
         if (joined != key) {
           final r = reverse.putIfAbsent(joined, () => []);
@@ -57,7 +64,9 @@ class AcronymLexicon {
 
   /// Expansion words → the (quote-free) acronyms they open, up to [cap].
   List<String> acronymsFor(List<String> words, [int cap = maxExpansions]) =>
-      words.length < 2 ? const [] : (_reverse[words.join(' ')] ?? const []).take(cap).toList();
+      words.length < 2
+      ? const []
+      : (_reverse[words.join(' ')] ?? const []).take(cap).toList();
 
   int get length => _forward.length;
 
@@ -73,7 +82,8 @@ class AcronymLexicon {
   }
 
   static bool _same(List<String> a, List<String> b) =>
-      a.length == b.length && Iterable.generate(a.length).every((i) => a[i] == b[i]);
+      a.length == b.length &&
+      Iterable.generate(a.length).every((i) => a[i] == b[i]);
 
   /// Otzaria `strip_quote_chars`: ASCII and Hebrew geresh / gershayim (the
   /// Hebrew ones are already folded to ASCII by [normalizeLexiconWord]).

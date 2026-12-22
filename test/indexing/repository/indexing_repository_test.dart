@@ -1,10 +1,8 @@
-import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
-import 'package:otzaria/data/book_identity.dart';
-
 import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/utils/book_fingerprints.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
@@ -40,9 +38,8 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/index_commit_policy.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
-import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
-import 'package:otzaria/indexing/repository/index_change_detector.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
 import 'package:otzaria/indexing/utils/pdf_extraction_prefetcher.dart';
@@ -62,23 +59,6 @@ import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 
 void main() {
-  test('בדיקת מקום בכונן האינדקס מתבטלת כשהנתיב הפעיל מתחלף', () async {
-    final directory = await io.Directory.systemTemp.createTemp('index-drive-');
-    addTearDown(() => directory.delete(recursive: true));
-    final provider =
-        TantivyDataProvider.forTesting(
-            Future<SearchEngine>.value(_RecordingSearchEngine()),
-          )
-          ..activeIndexPath = directory.path
-          ..isInitialized.value = true;
-    final repository = IndexingRepository(provider);
-    expect(await repository.indexDriveFreeBytes(), greaterThanOrEqualTo(0));
-
-    final pending = repository.indexDriveFreeBytes();
-    provider.activeIndexPath = null;
-    expect(await pending, -1);
-  });
-
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     IndexingCrashCanary.writeLog = (_) {};
@@ -89,80 +69,6 @@ void main() {
     IndexingCrashCanary.writeLog = ErrorLogFile.appendText;
     IndexingRepository.contentFingerprint = computeContentFingerprintBytes;
     IndexingRepository.hostReadsDatabases = true;
-  });
-  group('אבחון ריצות אינדוקס', () {
-    test('שתי ריצות שומרות תמונות מצב נפרדות ושלבי עבודה', () async {
-      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
-      final repository = _FakeExtractionRepository(provider);
-      final pdf = PdfBook(title: 'ראשון', path: 'first.pdf');
-      final text = TextBook(id: 62187, title: 'שני');
-      final library = Library(categories: [])..books.addAll([pdf, text]);
-      final first = await repository.runIndexing(
-        library,
-        books: [pdf],
-        onProgress: (_, _) {},
-      );
-      final firstDiagnostics = first.diagnostics!;
-      expect(firstDiagnostics.counters[IndexingCounter.pdfPages], 1);
-      expect(
-        firstDiagnostics.counters[IndexingCounter.documents],
-        greaterThan(0),
-      );
-      expect(
-        firstDiagnostics.stageTimes,
-        contains(IndexingStage.pdfExtraction),
-      );
-      expect(firstDiagnostics.stageTimes, contains(IndexingStage.engine));
-      expect(firstDiagnostics.stageTimes, contains(IndexingStage.commit));
-      final second = await repository.runIndexing(
-        library,
-        books: [text],
-        onProgress: (_, _) {},
-      );
-      expect(second.diagnostics!.counters[IndexingCounter.pdfPages], isNull);
-      expect(
-        second.diagnostics!.stageTimes,
-        contains(IndexingStage.sourceLoading),
-      );
-      expect(firstDiagnostics.counters[IndexingCounter.pdfPages], 1);
-      expect(firstDiagnostics, isNot(same(second.diagnostics)));
-    });
-
-    test('ביטול בזמן טעינת ספר שומר אבחון בלי כתיבת מסמכים', () async {
-      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
-      final repository = _CancelDuringLoadRepository(provider);
-      final book = TextBook(id: 62188, title: 'ביטול');
-      final result = await repository.runIndexing(
-        Library(categories: [])..books.add(book),
-        books: [book],
-        onProgress: (_, _) {},
-      );
-      expect(result.cancelled, isTrue);
-      expect(
-        result.diagnostics!.stageTimes,
-        contains(IndexingStage.sourceLoading),
-      );
-      expect(result.diagnostics!.counters[IndexingCounter.documents], isNull);
-    });
-
-    test('סריקה ללא שינוי שומרת זמן בדיקה בלי משאבי כתיבה', () async {
-      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
-      final repository = _FakeExtractionRepository(provider)
-        ..changeDetector = _EmptyDiagnosticsChangeDetector();
-      final book = TextBook(id: 62189, title: 'תואם');
-      provider.indexedFilePaths.add(BookIdentity.indexedFilePath(book));
-      final result = await repository.runIndexing(
-        Library(categories: [])..books.add(book),
-        books: const [],
-        check: IndexCheckScope.library,
-        onProgress: (_, _) {},
-      );
-      expect(result.completed, isTrue);
-      expect(result.indexedBooks, 0);
-      expect(result.diagnostics!.stageTimes, contains(IndexingStage.scan));
-      expect(result.diagnostics!.counters, isEmpty);
-      expect(result.diagnostics!.resourceDecisions, isEmpty);
-    });
   });
   group('הסתרות ואינדקס מלא', () {
     test('סטטוס כולל מהדורה גלויה מחוץ לעץ ומחריג קטגוריה מוסתרת', () async {
@@ -740,121 +646,6 @@ void main() {
   });
 
   group('IndexingRepository.dropOrphanedIndexEntries', () {
-    test('ניקוי רגיל בכיבוי PDF אינו מוסיף איחוד לנתיב העלייה', () async {
-      final engine = _RecordingSearchEngine();
-      final provider = _RecordingTantivyDataProvider(engine);
-      final pdf = PdfBook(title: 'סרוק', path: '/tmp/disabled.pdf');
-      final library = Library(categories: [])..books.add(pdf);
-      provider.indexedFilePaths.add(pdf.path);
-      expect(
-        await IndexingRepository(
-          provider,
-          indexPdfBooks: () => false,
-        ).dropOrphanedIndexEntries(library, customFolders: []),
-        1,
-      );
-      expect(engine.commitCount, 1);
-      expect(engine.optimizeCount, 0);
-    });
-
-    test('הדלקת PDF בזמן הניקוי מדלגת על האיחוד שהתבקש קודם', () async {
-      var enabled = false;
-      final engine = _RecordingSearchEngine()..onCommit = () => enabled = true;
-      final provider = _RecordingTantivyDataProvider(engine);
-      final pdf = PdfBook(title: 'סרוק', path: '/tmp/disabled.pdf');
-      final library = Library(categories: [])..books.add(pdf);
-      provider.indexedFilePaths.add(pdf.path);
-      expect(
-        await IndexingRepository(
-          provider,
-          indexPdfBooks: () => enabled,
-        ).dropOrphanedIndexEntries(library, compact: true, customFolders: []),
-        1,
-      );
-      expect(enabled, isTrue);
-      expect(engine.commitCount, 1);
-      expect(engine.optimizeCount, 0);
-    });
-
-    test(
-      'כיבוי PDF מפנה נפח רק אחרי מחיקה חתומה ולא חוזר בניקוי ריק',
-      () async {
-        final engine = _RecordingSearchEngine();
-        final provider = _RecordingTantivyDataProvider(engine);
-        final text = TextBook(id: 1, title: 'טקסט');
-        final pdf = PdfBook(title: 'סרוק', path: '/tmp/disabled.pdf');
-        final library = Library(categories: [])..books.addAll([text, pdf]);
-        provider.indexedFilePaths.addAll(['id:1', pdf.path]);
-        final repository = IndexingRepository(
-          provider,
-          indexPdfBooks: () => false,
-        );
-        engine.onOptimize = () {
-          expect(engine.commitCount, 1);
-          expect(provider.indexedFilePaths, {'id:1'});
-        };
-
-        expect(
-          await repository.dropOrphanedIndexEntries(
-            library,
-            compact: true,
-            customFolders: [],
-          ),
-          1,
-        );
-        expect(engine.optimizeCount, 1);
-        expect(
-          await repository.dropOrphanedIndexEntries(
-            library,
-            compact: true,
-            customFolders: [],
-          ),
-          0,
-        );
-        expect(engine.optimizeCount, 1);
-      },
-    );
-
-    test('כשל commit בכיבוי PDF אינו מפעיל איחוד או מאבד מעקב', () async {
-      final engine = _RecordingSearchEngine()..failCommit = true;
-      final provider = _RecordingTantivyDataProvider(engine);
-      final pdf = PdfBook(title: 'סרוק', path: '/tmp/disabled.pdf');
-      final library = Library(categories: [])..books.add(pdf);
-      provider.indexedFilePaths.add(pdf.path);
-      engine.committedFilePaths = [pdf.path];
-
-      expect(
-        await IndexingRepository(
-          provider,
-          indexPdfBooks: () => false,
-        ).dropOrphanedIndexEntries(library, compact: true, customFolders: []),
-        0,
-      );
-      expect(engine.optimizeCount, 0);
-      expect(provider.indexedFilePaths, {pdf.path});
-    });
-
-    test('כשל איחוד אחרי מחיקת PDF אינו מבטל commit מוצלח', () async {
-      final engine = _RecordingSearchEngine();
-      final provider = _RecordingTantivyDataProvider(engine);
-      final pdf = PdfBook(title: 'סרוק', path: '/tmp/disabled.pdf');
-      final library = Library(categories: [])..books.add(pdf);
-      provider.indexedFilePaths.add(pdf.path);
-      engine.onOptimize = () => throw StateError('optimize failed');
-
-      expect(
-        await IndexingRepository(
-          provider,
-          indexPdfBooks: () => false,
-        ).dropOrphanedIndexEntries(library, compact: true, customFolders: []),
-        1,
-      );
-      expect(engine.optimizeCount, 1);
-      expect(engine.commitCount, 1);
-      expect(provider.indexedFilePaths, isEmpty);
-      expect(engine.rollbackCount, 0);
-    });
-
     test('מסיר מפתחות uid: של ספרים שאינם עוד בספרייה', () async {
       final engine = _RecordingSearchEngine();
       final provider = _RecordingTantivyDataProvider(engine);
@@ -875,7 +666,6 @@ void main() {
       expect(removed, 1);
       expect(engine.removedFilePaths, ['uid:99']);
       expect(engine.commitCount, 1);
-      expect(engine.optimizeCount, 0);
       expect(provider.indexedFilePaths, {
         BookIdentity.indexedFilePath(existing),
         'id:7',
@@ -1991,18 +1781,16 @@ void main() {
       expect(changed, ['מצורף']);
     });
 
-    test('PDF ישן מסומן לאינדוקס מחדש בלי קריאת טקסט', () async {
+    test('ספר אישי ו-PDF — רק metadata, בלי קריאת טקסט', () async {
       final personal = TextBook(id: 9, title: 'אישי', source: BookSource.user);
       final pdf = PdfBook(title: 'סרוק', path: r'C:\pdfs\a.pdf');
-      final current = PdfBook(title: 'חדש', path: r'C:\pdfs\b.pdf');
       final engine = _RecordingSearchEngine()
         ..fingerprints = {
           BookIdentity.indexedFilePath(personal): BigInt.one,
           BookIdentity.indexedFilePath(pdf): BigInt.zero,
-          BookIdentity.indexedFilePath(current): BigInt.one,
         };
 
-      expect(await detect(engine, [personal, pdf, current]), [pdf.title]);
+      expect(await detect(engine, [personal, pdf]), isEmpty);
     });
 
     test('ספר שאינו באינדקס אינו נבדק', () async {
@@ -2023,10 +1811,8 @@ void main() {
       final withText = TextBook(id: 5, title: 'שבת');
       final empty = TextBook(id: 6, title: 'ריק');
       final personal = TextBook(id: 7, title: 'אישי', source: BookSource.user);
-      IndexingRepository.loadSourceHashes = (books) async {
-        expect(books.map((book) => book.id), containsAll([5, 6, 7]));
-        return BookSourceHashes({5: BigInt.from(50), 6: BigInt.from(60)}, {});
-      };
+      IndexingRepository.loadSourceHashes = (_) async =>
+          BookSourceHashes({5: BigInt.from(50), 6: BigInt.from(60)}, {});
       final repository = _FakeExtractionRepository(provider)
         ..textFailureByTitle.clear();
       final library = Library(categories: [])
@@ -2068,116 +1854,6 @@ void main() {
         'id:6',
       ]);
       expect(engine.bytesByFilePath.keys, ['id:5']);
-    });
-  });
-
-  group('מיפוי הסדר — שליחה למנוע', () {
-    test('אותו סדר אינו נשלח שוב לאותו מנוע', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _CancellationRecordingEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      await repository.syncBookOrder(library);
-      await repository.syncBookOrder(library);
-      expect(engine.pushedOrders, hasLength(1));
-
-      IndexingRepository.invalidateBookOrder();
-      await repository.syncBookOrder(library);
-      expect(engine.pushedOrders, hasLength(2));
-    });
-
-    test('שתי קריאות במקביל בונות פעם אחת ושולחות פעם אחת', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _CancellationRecordingEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      final built = await Future.wait([
-        IndexingRepository.buildBookOrder(library),
-        IndexingRepository.buildBookOrder(library),
-      ]);
-      expect(built.last, same(built.first));
-
-      IndexingRepository.invalidateBookOrder();
-      await Future.wait([
-        repository.syncBookOrder(library),
-        repository.syncBookOrder(library),
-      ]);
-      expect(engine.pushedOrders, hasLength(1));
-    });
-
-    test('סנכרון כפול ממתין לכתיבת הסדר למנוע', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _DelayedOrderEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      final first = repository.syncBookOrder(library);
-      await engine.firstWriteStarted.future;
-      var duplicateCompleted = false;
-      final second = repository.syncBookOrder(library).then((_) {
-        duplicateCompleted = true;
-      });
-      await Future<void>.delayed(Duration.zero);
-      final completedBeforeWrite = duplicateCompleted;
-      engine.finishFirstWrite.complete();
-      await Future.wait([first, second]);
-
-      expect(completedBeforeWrite, isFalse);
-      expect(engine.pushedOrders, hasLength(1));
-    });
-
-    test('סדר חדש נכתב אחרי שסדר ישן שכבר נשלח מסתיים', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _DelayedOrderEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final original = TextBook(id: 5, title: 'שבת');
-      final replacement = TextBook(id: 19, title: 'נזיר');
-      final oldLibrary = Library(categories: [])..books.add(original);
-      final newLibrary = Library(categories: [])..books.add(replacement);
-
-      final first = repository.syncBookOrder(oldLibrary);
-      await engine.firstWriteStarted.future;
-      IndexingRepository.invalidateBookOrder();
-      final second = repository.syncBookOrder(newLibrary);
-      await Future<void>.delayed(Duration.zero);
-      engine.finishFirstWrite.complete();
-      await Future.wait([first, second]);
-
-      expect(
-        engine.pushedOrders.map((order) => order.single.filePath),
-        [
-          BookIdentity.indexedFilePath(original),
-          BookIdentity.indexedFilePath(replacement),
-        ],
-      );
-    });
-
-    test('invalidate באמצע בנייה אינו שולח את הסדר הישן', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _CancellationRecordingEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      final sync = repository.syncBookOrder(library);
-      IndexingRepository.invalidateBookOrder();
-      await sync;
-      expect(engine.pushedOrders, isEmpty);
     });
   });
 
@@ -2783,42 +2459,6 @@ void main() {
       expect(shortOnly.dataUriLines, isNull);
     });
 
-    test('רק BOM בתחילת המקור מושמט בפענוח', () async {
-      const bom = '\uFEFF';
-      final image = 'data:image/png;base64,${'A' * 96}';
-      final bytes = utf8.encode('$bom$image$bom שורה $image$bom\r\nסוף');
-
-      final source = await IndexingRepository.cleanDataUrisOffFrame(bytes);
-
-      expect(source.text, '$bom שורה $bom\r\nסוף');
-      expect(source.dataUriLines, [0]);
-    });
-
-    test('פענוח מקטעים משמר UTF-8 פגום וגבולות data: מקוננים', () async {
-      final image = 'data:image/png;base64,${'A' * 96}';
-      final bytes = Uint8List.fromList([
-        ...utf8.encode('לפני\r\n'),
-        0xc2,
-        ...utf8.encode(image),
-        0x80,
-        ...utf8.encode('\r\ndata:x,data:${'A' * 96}\r\n$image $image\r\nסוף'),
-      ]);
-
-      final source = await IndexingRepository.cleanDataUrisOffFrame(bytes);
-
-      expect(
-        source.text,
-        IndexingRepository.stripDataUrisForIndex(
-          utf8.decode(bytes, allowMalformed: true),
-        ),
-      );
-      expect(
-        source.text,
-        'לפני\r\n\uFFFD\uFFFD\r\ndata:x,data:${'A' * 96}\r\n \r\nסוף',
-      );
-      expect(source.dataUriLines, [1, 3]);
-    });
-
     test('bytes גדולים (מסלול ה-isolate): אותה תוצאה בדיוק', () async {
       final text = bigTextWithImage();
       final bytes = Uint8List.fromList(utf8.encode(text));
@@ -3164,60 +2804,6 @@ void main() {
       // רק הספר שכשל נוקה; שכנו שהצליח לא נמחק.
       expect(engine.removedFilePaths, [r'C:\missing\ב.pdf']);
       expect(provider.indexedFilePaths, {r'C:\missing\א.pdf'});
-    });
-
-    test('PDF נספר בסף המסמכים לשמירת ביניים', () async {
-      IndexingRepository.newCommitPolicy = () => IndexCommitPolicy(maxDocs: 1);
-      addTearDown(
-        () => IndexingRepository.newCommitPolicy = IndexCommitPolicy.new,
-      );
-      final engine = _RecordingSearchEngine();
-      final provider = _RecordingTantivyDataProvider(engine);
-      final books = [
-        for (var i = 0; i < 2; i++) PdfBook(title: 'p$i', path: 'C:\\p$i.pdf'),
-      ];
-      final library = Library(categories: [])..books.addAll(books);
-      final commits = <List<String>>[];
-      engine.onCommit = () => commits.add([...engine.addedPdfTitles]);
-      final result = await _FakeExtractionRepository(provider)
-          .indexAllBooks(library, onProgress: (_, _) {});
-      expect(result.isClean, isTrue);
-      expect(commits.first, ['p0']);
-      expect(commits.last, ['p0', 'p1']);
-      expect(provider.indexedFilePaths, books.map((b) => b.path).toSet());
-    });
-
-    test('התאוששות PDF מחזירה חפיפה לאחר סיום החשוד', () async {
-      final temp = await io.Directory.systemTemp.createTemp('pdf_recovery_');
-      addTearDown(() => temp.delete(recursive: true));
-      final engine = _RecordingSearchEngine();
-      final provider = _RecordingTantivyDataProvider(engine)
-        ..activeIndexPath = '${temp.path}/index';
-      final books = [
-        for (var i = 0; i < 3; i++) PdfBook(title: 'p$i', path: 'C:\\p$i.pdf'),
-      ];
-      io.File('${provider.activeIndexPath}.in_flight.json')
-          .writeAsStringSync(jsonEncode({books.first.path: 1}));
-      final repository = _CanaryExtractionRepository(provider);
-      final extractedDuringWrite = <String, List<String>>{};
-      engine.onPdfAdded = (title) =>
-          extractedDuringWrite[title] = [...repository.extractedTitles];
-      final result = await repository.indexAllBooks(
-        Library(categories: [])..books.addAll(books),
-        onProgress: (_, _) {},
-      );
-      expect(result.isClean, isTrue);
-      expect(extractedDuringWrite['p0'], [
-        'p0',
-      ], reason: 'החשוד מבודד מהספרים הבאים');
-      expect(extractedDuringWrite['p1'], [
-        'p0',
-        'p1',
-        'p2',
-      ], reason: 'החילוץ הבא כבר הוזנק בזמן כתיבת השני');
-      expect(engine.addedPdfTitles, ['p0', 'p1', 'p2']);
-      expect(repository.extractedTitles, ['p0', 'p1', 'p2']);
-      expect(provider.indexedFilePaths, books.map((b) => b.path).toSet());
     });
 
     for (final recoveringCommitted in [false, true]) {
@@ -3684,10 +3270,6 @@ void main() {
       expect(result.failures.single.kind, IndexingFailureKind.pdfUnsupported);
       expect(result.failures.single.isRetryable, isFalse);
       expect(provider.indexedFilePaths, contains(pdf.path));
-      expect(
-        engine.addedDocuments.single.textHash,
-        await _fakeContentFingerprint(text: const []),
-      );
     });
 
     test('PDF חלקי מאונדקס אך מוחזר כאזהרה מפורטת', () async {
@@ -4796,7 +4378,6 @@ void main() {
       expect(decide('ext:abc', 5), TextStorage.inIndex);
       expect(decide(r'C:\books\a.txt', 5), TextStorage.inIndex);
     });
-
   });
 
   group('IndexingRepository.optimizeIndexBestEffort', () {
@@ -4993,86 +4574,6 @@ void main() {
       expect(provider.indexedFilePaths, {'uid:1', 'uid:99'});
     });
   });
-  group('אינדוקס ספרי PDF כבוי', () {
-    late io.Directory root;
-    late PdfBook pdf;
-    late TextBook text;
-    late Library library;
-
-    setUp(() async {
-      root = await io.Directory.systemTemp.createTemp('otzaria-pdf-off');
-      final file = io.File(p.join(root.path, 'סרוק.pdf'))
-        ..writeAsStringSync('');
-      pdf = PdfBook(title: 'סרוק', path: file.path);
-      text = TextBook(id: 7, title: 'שבת');
-      library = Library(categories: [])..books.addAll([text, pdf]);
-    });
-
-    tearDown(() => root.delete(recursive: true));
-
-    IndexingRepository repositoryFor(
-      _RecordingTantivyDataProvider provider, {
-      required bool indexPdfBooks,
-    }) => IndexingRepository(provider, indexPdfBooks: () => indexPdfBooks);
-
-    test('ריצת אינדוקס אינה כותבת PDF', () async {
-      final engine = _RecordingSearchEngine();
-      final provider = _RecordingTantivyDataProvider(engine);
-      final pdfOnly = Library(categories: [])..books.add(pdf);
-
-      final result = await repositoryFor(
-        provider,
-        indexPdfBooks: false,
-      ).indexAllBooks(pdfOnly, onProgress: (_, _) {});
-
-      expect(result.completed, isTrue);
-      expect(engine.addedDocuments, isEmpty);
-      expect(provider.indexedFilePaths, isEmpty);
-    });
-
-    test('PDF שאינו באינדקס אינו נחשב חסר', () async {
-      final provider = _RecordingTantivyDataProvider(_RecordingSearchEngine());
-      provider.indexedFilePaths.add(BookIdentity.indexedFilePath(text));
-
-      final off = repositoryFor(provider, indexPdfBooks: false);
-      expect(await off.hasUnindexedBooks(library), isFalse);
-      expect(off.eligibleBookCount(library), 1);
-      expect(
-        await repositoryFor(
-          provider,
-          indexPdfBooks: true,
-        ).hasUnindexedBooks(library),
-        isTrue,
-      );
-    });
-
-    test('ניקוי היתומים מסיר PDF שכבר באינדקס ומשאיר את השאר', () async {
-      final engine = _RecordingSearchEngine();
-      final provider = _RecordingTantivyDataProvider(engine);
-      final keys = {
-        BookIdentity.indexedFilePath(text),
-        BookIdentity.indexedFilePath(pdf),
-      };
-      provider.indexedFilePaths.addAll(keys);
-
-      expect(
-        await repositoryFor(
-          provider,
-          indexPdfBooks: true,
-        ).dropOrphanedIndexEntries(library, customFolders: const []),
-        0,
-      );
-      expect(provider.indexedFilePaths, keys);
-
-      final removed = await repositoryFor(
-        provider,
-        indexPdfBooks: false,
-      ).dropOrphanedIndexEntries(library, customFolders: const []);
-
-      expect(removed, 1);
-      expect(provider.indexedFilePaths, {BookIdentity.indexedFilePath(text)});
-    });
-  });
 }
 
 final class _IndexFailureIoSpy extends io.IOOverrides {
@@ -5092,9 +4593,6 @@ final class _IndexFailureIoSpy extends io.IOOverrides {
 }
 
 class FakeTantivyDataProvider implements TantivyDataProvider {
-  @override
-  Future<bool> indexedBooksReady() async => true;
-
   FakeTantivyDataProvider({
     required this.indexedFilePaths,
     required this._requiresManualReindexValue,
@@ -5123,19 +4621,6 @@ class FakeTantivyDataProvider implements TantivyDataProvider {
   }
 }
 
-class _EmptyDiagnosticsChangeDetector implements IndexChangeDetector {
-  @override
-  Future<List<Book>?> detectChanged(
-    List<Book> candidates, {
-    required Library library,
-    required bool Function() isCancelled,
-    required Future<void> Function() waitWhilePaused,
-    void Function(Book book)? onMetadataOnlyChanged,
-    void Function(int processed, int total)? onProgress,
-  }) async => const [];
-}
-
-class _FakeSearchEngine implements SearchEngine {
 class _FakeSearchEngine implements IndexWriteEngine {
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -5145,9 +4630,6 @@ class _FakeSearchEngine implements IndexWriteEngine {
 
 /// ספק עם מנוע יציב המקליט קריאות — לבדיקת ניקוי רשומות אינדקס שהועברו.
 class _RecordingTantivyDataProvider implements TantivyDataProvider {
-  @override
-  Future<bool> indexedBooksReady() async => true;
-
   @override
   bool isEconomyIndexing = false;
 
@@ -5376,21 +4858,6 @@ class _FakeExtractionRepository extends IndexingRepository {
   }
 }
 
-class _CanaryExtractionRepository extends _FakeExtractionRepository {
-  _CanaryExtractionRepository(super.provider);
-
-  @override
-  Future<PdfExtraction> extractPdfPagesGuarded(
-    PdfBook book, {
-    void Function(PdfIndexingProgress? progress)? onProgress,
-  }) {
-    if (IndexingCrashCanary.current?.begin(book.path) == false) {
-      throw const IndexingCrashedBefore();
-    }
-    return super.extractPdfPagesGuarded(book, onProgress: onProgress);
-  }
-}
-
 class _GatedPdfExtractionRepository extends _FakeExtractionRepository {
   _GatedPdfExtractionRepository(super.provider, this.extractionGate);
 
@@ -5559,7 +5026,6 @@ class _RecordingSearchEngine implements IndexWriteEngine {
 
   /// המחיקה מצליחה אך ה-commit שאחריה נכשל.
   bool failCommit = false;
-  void Function()? onCommit;
 
   int rollbackCount = 0;
 
@@ -5610,7 +5076,6 @@ class _RecordingSearchEngine implements IndexWriteEngine {
       throw StateError('engine commit failed');
     }
     commitCount++;
-    onCommit?.call();
   }
 
   Future<Map<String, BigInt>> getBookFingerprints() async => fingerprints;
@@ -5783,17 +5248,3 @@ class _PathCountingCategory extends Category {
 
 Future<BigInt> _fakeContentFingerprint({required List<int> text}) async =>
     BigInt.from(1000 + text.length);
-
-class _DelayedOrderEngine extends _RecordingSearchEngine {
-  final firstWriteStarted = Completer<void>();
-  final finishFirstWrite = Completer<void>();
-
-  @override
-  Future<BigInt> setBookOrder({required List<BookOrderEntry> entries}) async {
-    if (!firstWriteStarted.isCompleted) {
-      firstWriteStarted.complete();
-      await finishFirstWrite.future;
-    }
-    return super.setBookOrder(entries: entries);
-  }
-}

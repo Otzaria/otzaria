@@ -1,5 +1,6 @@
 import 'dart:typed_data';
-import 'package:seforim_search/seforim_search.dart' as engine;
+
+import 'package:otzaria_search/otzaria_text.dart' as engine;
 
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 

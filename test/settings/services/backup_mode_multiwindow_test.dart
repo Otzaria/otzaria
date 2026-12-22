@@ -33,27 +33,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 
-class _IdleSearchEngine implements SearchEngine {
-  @override
-  Future<SemanticStatus> semanticStatus() async => const SemanticStatus(
-    state: SemanticState.notConfigured,
-    enabled: false,
-    available: false,
-    modelLoaded: false,
-    indexedBookCount: 0,
-    vectorCount: 0,
-    modelId: '',
-    embeddingDim: 0,
-    vectorBackend: '',
-    vectorsPersisted: false,
-    vectorSegments: 0,
-    needsCompaction: false,
-  );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
@@ -213,14 +192,12 @@ void main() {
         await callback();
       });
       final files = await tester.runAsync(BackupService.getAvailableBackups);
-      final manifest =
-          jsonDecode(
-                await tester.runAsync(
-                      () => File(files!.single.path).readAsString(),
-                    ) ??
-                    '',
-              )
-              as Map;
+      final manifest = jsonDecode(
+        await tester.runAsync(
+              () => File(files!.single.path).readAsString(),
+            ) ??
+            '',
+      ) as Map;
       final shownMode = mode().currentValue.toString();
       expect(
         (manifest['includes'] as Map)['history'],

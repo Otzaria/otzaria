@@ -1,3 +1,5 @@
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6,8 +8,6 @@ import 'package:otzaria/plugins/bridge/plugin_semantic_api.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SemanticPool;
 
 /// איתור ספרים רשמיים לפי זהות ה-SDK ולפי הנתיב באינדקס.
 typedef PluginSemanticBookLookup = ({

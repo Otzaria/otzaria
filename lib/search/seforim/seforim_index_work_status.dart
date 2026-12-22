@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/external_link_work_status.dart'
     show formatLinkCount;
 import 'package:otzaria/work_status/work_status_item.dart';
-import 'package:seforim_search/seforim_db.dart';
+import 'package:otzaria_search/seforim_db.dart';
 
 /// מזהה פריט חיווי העבודה של בניית אינדקס הספרייה במנוע seforim.
 const kSeforimIndexWorkStatusId = 'seforim_index';

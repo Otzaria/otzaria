@@ -2,12 +2,12 @@
 // to come from Otzaria's former search engine). Same fields and meaning as
 // Otzaria's former search engine 7.2.0's SemanticSearchResponse / SemanticSearchResult
 // and friends, so the screens, blocs and telemetry read them unchanged.
+import 'package:otzaria/search/models/search_engine_types.dart' show TextStatus;
+export 'package:otzaria/search/models/search_engine_types.dart' show TextStatus;
+export 'package:otzaria_search/otzaria_text.dart' show SemanticLexicalMode;
 import 'package:flutter/foundation.dart';
 
 import 'semantic_failure.dart';
-
-/// How the lexical side reads the query.
-enum SemanticLexicalMode { exact, fuzzy }
 
 /// Which sides retrieve candidates.
 enum SemanticRetrievalMode { hybrid, semanticOnly, lexicalOnly }
@@ -22,7 +22,6 @@ enum SemanticGroupingMode { sameSection, identicalText }
 enum SemanticResultSource { lexical, semantic, both }
 
 /// Whether the result line's stored text is usable.
-enum TextStatus { ok, stale, unavailable }
 
 /// A location merged into a grouped result.
 @immutable
@@ -44,7 +43,8 @@ class MergedSibling {
   });
 
   @override
-  int get hashCode => Object.hash(title, reference, id, segment, isPdf, filePath);
+  int get hashCode =>
+      Object.hash(title, reference, id, segment, isPdf, filePath);
 
   @override
   bool operator ==(Object other) =>
@@ -123,6 +123,8 @@ class SemanticSearchResponse {
   final bool truncated;
   final bool hasMore;
   final bool sessionRestarted;
+  final SemanticTimings? timings;
+  final bool lexicalCountSkipped;
 
   const SemanticSearchResponse({
     required this.results,
@@ -140,6 +142,36 @@ class SemanticSearchResponse {
     required this.truncated,
     this.hasMore = false,
     this.sessionRestarted = false,
+    this.timings,
+    this.lexicalCountSkipped = false,
+  });
+}
+
+/// Per-stage times of one semantic search, in milliseconds.
+@immutable
+class SemanticTimings {
+  final int expansions;
+  final double lexicalMs;
+  final double semanticMs;
+  final double? embedMs;
+  final double? scanMs;
+  final double? resolveMs;
+  final double fuseMs;
+  final double hydrateMs;
+  final double pageMs;
+  final double totalMs;
+
+  const SemanticTimings({
+    required this.expansions,
+    required this.lexicalMs,
+    required this.semanticMs,
+    this.embedMs,
+    this.scanMs,
+    this.resolveMs,
+    required this.fuseMs,
+    required this.hydrateMs,
+    required this.pageMs,
+    required this.totalMs,
   });
 }
 

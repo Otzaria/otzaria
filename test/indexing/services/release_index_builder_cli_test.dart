@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/indexing/services/release_index_builder_cli.dart';
 import 'package:path/path.dart' as p;
-import 'package:seforim_search/seforim_search.dart';
+import 'package:otzaria_search/otzaria_search.dart';
 
 void main() {
   late StringBuffer out;

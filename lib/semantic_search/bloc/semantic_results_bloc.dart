@@ -1,3 +1,5 @@
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 

@@ -4,6 +4,7 @@
 // (streamed, no re-query for counts, no top-K), snippets and highlights from
 // the engine's located window.
 import 'dart:async';
+
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/models/search_match_policy.dart'
     show SearchQuerySemantics;
@@ -13,8 +14,9 @@ import 'package:otzaria/models/books.dart' show PdfBook;
 import 'package:otzaria/search/models/search_configuration.dart'
     show SearchMode;
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:seforim_search/seforim_db.dart' as sdb;
-import 'package:seforim_search/seforim_search.dart' as se;
+import 'package:otzaria_search/seforim_db.dart' as sdb;
+import 'package:otzaria_search/otzaria_search.dart' as se;
+import 'package:otzaria_search/otzaria_text.dart' as se;
 
 import 'request_translation.dart' as tr;
 import 'seforim_backend.dart';
@@ -239,7 +241,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     int lineId,
     int bookId,
     int lineIndex,
-    se.UserLineSource? user,
+    sdb.UserLineSource? user,
   ) async {
     final book = _catalog.of(bookId);
     if (user != null) {
@@ -334,19 +336,34 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
             : se.SnippetMatchMode.bestWindow,
         grouping: switch (r.grouping) {
           ResultGrouping.sameSection => sdb.Grouping.sameSection,
-          ResultGrouping.identicalText => sdb.Grouping.identicalText,
+          // identical-text grouping is not in the engine yet (roadmap G6): flat
+          ResultGrouping.identicalText => null,
           null => null,
         },
       )) {
         SeforimHighlight.addTerms(r.query, page.terms);
         final c = page.counts;
-        if (page.results.isNotEmpty) {
+        // an in-book search of a section: the book's hits inside its lines
+        final ranges = r.lineRanges;
+        final hits = ranges == null
+            ? page.results
+            : [
+                for (final h in page.results)
+                  if (ranges.any(
+                    (x) => x.contains(
+                      _catalog.of(h.bookId)?.key ?? '',
+                      h.lineIndex,
+                    ),
+                  ))
+                    h,
+              ];
+        if (hits.isNotEmpty) {
           yield (
             SearchStreamUpdate(
-              results: [for (final h in page.results) await _result(h)],
+              results: [for (final h in hits) await _result(h)],
               truncated: false,
             ),
-            page.results,
+            hits,
           );
         }
         if (c != null) {

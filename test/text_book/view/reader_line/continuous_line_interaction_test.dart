@@ -1,3 +1,4 @@
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -18,7 +19,6 @@ import 'package:otzaria/plugins/services/reader_section_sync_gate.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -27,7 +27,6 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
-import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
@@ -36,10 +35,7 @@ import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
-import 'package:otzaria/text_book/utils/reading_position.dart';
 
-import '../../../helpers/report_source_library.dart';
-import '../../../support/fake_line_source_engine.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
@@ -98,67 +94,6 @@ void main() {
       await tester.tap(find.text('ביטול'));
       await tester.pumpAndSettle();
       expect(find.byType(PersonalNoteEditorDialog), findsNothing);
-    });
-
-    testWidgets('$screen: דיווח לספריא ממקד את המופע המסומן במקור', (
-      tester,
-    ) async {
-      const raw =
-          'לפני מילה ראשונה אחת שתיים שלוש ארבע '
-          '<b title="מילה">מִילָּה</b> שנייה עוד מילים לסיום ואז סוף';
-      const data = ['שורה נפרדת', raw, 'שורת סיום'];
-      // מאפסים את תור מקור השורות לפני סגירת המסד ומחזירים את המנוע אחריה.
-      addTearDown(LibraryLineSource.debugReset);
-      final book = await useReportSourceLibrary(
-        tester,
-        data,
-        sourceName: 'SefariaToOtzaria',
-      );
-      addTearDown(
-        () => LibraryLineSource.debugReset(engine: FakeLineSourceEngine()),
-      );
-      await _pump(
-        tester,
-        simple: simple,
-        book: book,
-        data: data,
-        adjust: (state) => state.copyWith(removeNikud: true),
-      );
-      final word = _textRect(tester, 'מילה', occurrence: 1);
-      await _selectWord(tester, word);
-      final paragraph = tester.allRenderObjects
-          .whereType<RenderParagraph>()
-          .singleWhere((p) => p.text.toPlainText().contains('מילה שנייה'));
-      final start = paragraph.text.toPlainText().indexOf('מילה שנייה');
-      final active = paragraph.selections
-          .where((selection) => !selection.isCollapsed)
-          .single;
-      expect((active.start, active.end), (start, start + 'מילה'.length));
-      await _openMenuAt(tester, word);
-      await tester.tap(find.text('דווח על טעות בספר'));
-      await _pumpUntil(
-        tester,
-        () => find.byType(TextCorrectionEditor).evaluate().isNotEmpty,
-      );
-      final dialog = tester.widget<TabbedReportDialog>(
-        find.byType(TabbedReportDialog),
-      );
-      final editor = tester.widget<TextCorrectionEditor>(
-        find.byType(TextCorrectionEditor),
-      );
-      expect(dialog.currentLineNumber, 2);
-      expect(
-        dialog.draft!.target['contextText'],
-        'אחת שתיים שלוש ארבע מילה שנייה עוד מילים לסיום',
-      );
-      expect(editor.original.originalLine, raw);
-      expect(editor.original.target, 'מִילָּה');
-      final sourceStart = raw.indexOf('מִילָּה');
-      expect(editor.original.toApiPayload()['selection_offset'], {
-        'unit': 'utf16_code_units',
-        'start': sourceStart,
-        'end': sourceStart + 'מִילָּה'.length,
-      });
     });
 
     testWidgets('$screen: לחיצה בתוך פסקה בוחרת את השורה שנלחצה', (
@@ -364,55 +299,6 @@ void main() {
       expect(hit?.lineIndex, 2);
     });
 
-    for (final (book, before, html, hadran, after) in const [
-      (
-        'ביצה',
-        'לקצות — פטור',
-        '<br><br><big><strong>הֲדַרַן עֲלָךְ הַמֵּבִיא</strong></big><br>',
-        'הֲדַרַן',
-        'משילין פירות',
-      ),
-      (
-        'פסחים',
-        'קָא מַשְׁמַע לַן.',
-        '<br><br><big><strong>הַדְרָן עֲלָךְ אוֹר לְאַרְבָּעָה עָשָׂר'
-            '<br><br></strong></big>',
-        'הַדְרָן',
-        'כׇּל שָׁעָה',
-      ),
-    ]) {
-      testWidgets('$screen: ההדרן מסיים את הפרק ב$book (issue #5471)', (
-        tester,
-      ) async {
-        final h = await _pump(
-          tester,
-          simple: simple,
-          data: [before, html, after],
-        );
-        await tester.pumpAndSettle();
-        final previous = _textRect(tester, before);
-        final ending = _textRect(tester, hadran);
-        final next = _textRect(tester, after);
-        expect(
-          next.top - ending.bottom,
-          greaterThan(ending.top - previous.bottom + 18),
-        );
-        final block = find.byType(ReaderLineBlock);
-        expect(tester.widget<ReaderLineBlock>(block).lineIndex, 1);
-        expect(tester.getRect(block).bottom, lessThanOrEqualTo(next.top));
-        final root = tester.renderObject(find.byType(ReaderLineGutter));
-        expect(readerLineAt(root, ending.center)?.lineIndex, 1);
-        expect(readerLineAt(root, next.center)?.lineIndex, 2);
-        await tester.tapAt(next.center, kind: PointerDeviceKind.mouse);
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(
-          h.bloc.received.whereType<UpdateSelectedIndex>().last,
-          const UpdateSelectedIndex(2),
-        );
-        expect(tester.takeException(), isNull);
-      });
-    }
-
     testWidgets('$screen: סמן הבחירה נמתח רק לאורך השורה הנבחרת', (
       tester,
     ) async {
@@ -433,132 +319,6 @@ void main() {
       expect(bottom, greaterThanOrEqualTo(third.bottom - 0.5));
       expect(bottom - top, lessThan(gutter.size.height));
     });
-
-    group(
-      '$screen: רקע עדין לפסוק הנבחר בקריאה רציפה (issue #4665, #3492)',
-      () {
-        List<Color?> backgrounds(WidgetTester tester) => [
-          for (final line
-              in tester
-                  .widget<ContinuousReadingParagraph>(
-                    find.byType(ContinuousReadingParagraph),
-                  )
-                  .lines)
-            line.background,
-        ];
-
-        RenderReaderParagraphLines render(WidgetTester tester) =>
-            tester.renderObject(find.byType(ReaderParagraphLines));
-
-        testWidgets('שני פסוקים בשורה אחת: רק מלבני הנבחר נצבעים', (
-          tester,
-        ) async {
-          await _pump(
-            tester,
-            simple: simple,
-            adjust: (s) => s.copyWith(selectedIndex: 2, selectedIndices: {2}),
-          );
-          expect(
-            (_textRect(tester, 'שניה').top - _textRect(tester, 'שלישית').top)
-                .abs(),
-            lessThan(0.5),
-          );
-          final tint = backgrounds(tester)[2];
-          expect(tint, isNotNull);
-          expect(tint!.a, lessThan(0.2));
-          expect(backgrounds(tester), [null, null, tint, null, null]);
-          final lines = render(tester);
-          final rects = lines.lineRects(2);
-          expect(rects, isNotEmpty);
-          for (final word in ['שניה', 'רביעית']) {
-            final other = lines.globalToLocal(_textRect(tester, word).center);
-            expect(rects.any((rect) => rect.contains(other)), isFalse);
-          }
-          var expected = paints;
-          for (final rect in rects) {
-            expected = expected..rect(rect: rect, color: tint);
-          }
-          expect(lines, expected);
-        });
-
-        testWidgets('פסוק שנמשך על כמה שורות נצבע בכולן', (tester) async {
-          final long = List.filled(40, 'פסוק ארוך').join(' ');
-          await _pump(
-            tester,
-            simple: simple,
-            data: [..._lines.take(2), long, ..._lines.skip(3)],
-            adjust: (s) => s.copyWith(selectedIndex: 2, selectedIndices: {2}),
-          );
-          final tint = backgrounds(tester)[2]!;
-          final rects = render(tester).lineRects(2);
-          expect(rects.length, greaterThan(1));
-          var expected = paints;
-          for (final rect in rects) {
-            expected = expected..rect(rect: rect, color: tint);
-          }
-          expect(render(tester), expected);
-        });
-
-        testWidgets('בחירה מרובה: כל שורה נבחרת נצבעת', (tester) async {
-          await _pump(
-            tester,
-            simple: simple,
-            adjust: (s) =>
-                s.copyWith(selectedIndex: 3, selectedIndices: {1, 3}),
-          );
-          final tint = backgrounds(tester)[1];
-          expect(tint, isNotNull);
-          expect(backgrounds(tester), [null, tint, null, tint, null]);
-        });
-
-        testWidgets('סימון קבוע והדגשה זמנית קודמים לרקע הבחירה', (
-          tester,
-        ) async {
-          await _pump(
-            tester,
-            simple: simple,
-            adjust: (s) => s.copyWith(
-              selectedIndex: 2,
-              selectedIndices: {1, 2, 3},
-              permanentHighlightLine: 1,
-              highlightedLine: 3,
-            ),
-          );
-          final cs = Theme.of(
-            tester.element(find.byType(ContinuousReadingParagraph)),
-          ).colorScheme;
-          final tint = backgrounds(tester)[2];
-          expect(tint, isNotNull);
-          expect(backgrounds(tester), [
-            null,
-            AppSurfaces.permanentMark(cs),
-            tint,
-            AppSurfaces.highlightedLineBackground(cs),
-            null,
-          ]);
-        });
-
-        testWidgets('בערכה כהה הגוון נגזר מהערכה', (tester) async {
-          Future<Color?> tintIn(ThemeData theme) async {
-            await _pump(
-              tester,
-              simple: simple,
-              theme: theme,
-              adjust: (s) => s.copyWith(selectedIndex: 2, selectedIndices: {2}),
-            );
-            final tint = backgrounds(tester)[2];
-            await tester.pumpWidget(const SizedBox.shrink());
-            return tint;
-          }
-
-          final light = await tintIn(ThemeData.light());
-          final dark = await tintIn(ThemeData.dark());
-          expect(light, isNotNull);
-          expect(dark, isNotNull);
-          expect(dark, isNot(light));
-        });
-      },
-    );
   }
 
   testWidgets('שני המסכים מציירים אותו רקע לשורה המודגשת', (tester) async {
@@ -591,7 +351,7 @@ void main() {
     await _pump(
       tester,
       simple: true,
-      book: await useReportSourceLibrary(tester, _lines),
+      book: TextBook(title: 'ספר בדיקה', id: 7),
     );
     await _openMenuAt(tester, _textRect(tester, 'מילה', occurrence: 1));
     await tester.tap(find.text('דווח על טעות בספר'));
@@ -850,7 +610,6 @@ Future<_Harness> _pump(
   SettingsState? settings,
   bool commentaryCards = false,
   bool notesPanelOpen = false,
-  ThemeData? theme,
   TextBookLoaded Function(TextBookLoaded state)? adjust,
 }) async {
   book ??= TextBook(title: 'ספר בדיקה');
@@ -892,7 +651,6 @@ Future<_Harness> _pump(
 
   await tester.pumpWidget(
     MaterialApp(
-      theme: theme,
       locale: const Locale('he', 'IL'),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('he', 'IL')],

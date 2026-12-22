@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/models/search_configuration.dart'
+    show SearchMode;
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
@@ -38,10 +40,7 @@ class SearchRepository {
     this._engineProvider,
   });
 
-  Future<SearchEngineOperations> _engine({
-    SearchEngineRequest? request,
-    bool morphology = false,
-  }) async {
+  Future<SearchEngineOperations> _engine({SearchEngineRequest? request}) async {
     final provider = _engineProvider;
     if (provider != null) return provider();
 
@@ -89,23 +88,26 @@ class SearchRepository {
     return results;
   }
 
-  /// תבנית לקורא PDF, אם הספר נכתב כמסמכי עמוד.
+  /// תבנית לקורא PDF: צורת השאילתה (הדגשת מילים בעמוד).
   Future<HighlightPattern?> preparePdfWordHighlightPattern(
     SearchEngineRequest request, {
     required String indexedFilePath,
   }) async {
-    if (indexedFilePath.isEmpty ||
-        (_engineProvider == null &&
-            !TantivyDataProvider.instance.isEngineReady)) {
+    if (indexedFilePath.isEmpty) return null;
+    final indexed = IndexHighlightRequests.indexHighlightRequest(request);
+    if (indexed == null || indexed.searchMode != SearchMode.advanced) {
       return null;
     }
-    final engine = await _engine(request: request);
-    return engine is RustSearchEngineOperations
-        ? engine.preparePdfWordHighlightPattern(
-            request,
-            indexedFilePath: indexedFilePath,
-          )
-        : null;
+    return HighlightPattern.of(
+      generateHighlightPattern(
+        query: indexed.query,
+        distance: indexed.distance < 0 ? 0 : indexed.distance,
+        customSpacing: indexed.customSpacing,
+        alternativeWords: indexed.alternativeWords,
+        searchOptions: indexed.searchOptions,
+        anyOrder: indexed.anyOrder,
+      ),
+    );
   }
 
   /// מאמת שמקורות החיפוש והאינדקס עדיין תואמים לעמוד שכבר נשלף.
@@ -125,20 +127,7 @@ class SearchRepository {
     final current = await (engine as SearchSnapshotEngineOperations)
         .searchSnapshot();
     if (current == expected) return;
-    if (request != null && !TantivyDataProvider.usesDictionaries(request)) {
-      final unchanged = _withoutDictionaryEpoch(current);
-      if (unchanged != null && unchanged == _withoutDictionaryEpoch(expected)) {
-        return;
-      }
-    }
     throw const SearchSnapshotChanged();
-  }
-
-  // Dictionaries load on first use and bump the snapshot's third field, which
-  // cannot change a request that reads none. Another format compares whole.
-  static String? _withoutDictionaryEpoch(String snapshot) {
-    final fields = snapshot.split(':');
-    return fields.length == 4 ? (fields..removeAt(2)).join(':') : null;
   }
 
   /// חיפוש חכם בסדר הספר, בלי חיתוך לפי דירוג סמנטי.

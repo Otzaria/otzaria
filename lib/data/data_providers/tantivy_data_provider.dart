@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -48,6 +47,26 @@ class TantivyDataProvider {
   /// Set once [indexedFilePaths] was read from the index; until then an empty
   /// set says nothing about the index.
   final ValueNotifier<bool> isInitialized = ValueNotifier(false);
+
+  /// Whether clearing the index failed (the engine stays closed until a
+  /// successful rebuild); the seforim engine reports failures by throwing.
+  final ValueNotifier<bool> indexResetFailed = ValueNotifier(false);
+
+  /// Whether the indexed books were read from the index.
+  Future<bool> indexedBooksReady() async {
+    if (!isInitialized.value) await reopenIndex();
+    return isInitialized.value;
+  }
+
+  /// A memory-only snapshot for reports; opens nothing.
+  Map<String, Object?> collectDiagnostics({bool includeActiveElapsed = true}) =>
+      {
+        'initialized': isInitialized.value,
+        'indexing': isIndexing.value,
+        'indexedBooks': indexedFilePaths.length,
+        'activeIndexPath': activeIndexPath,
+        'resetFailed': indexResetFailed.value,
+      };
 
   /// The indexed books' keys (the file path the results carry).
   final Set<String> indexedFilePaths = {};
@@ -219,28 +238,7 @@ class TantivyDataProvider {
     );
     final results = await _searchGateway.countByBook(
       await SearchRepository.engineOperations(),
-      SearchEngineRequest(
-        query: query,
-        facets: facets,
-        searchMode: fuzzy ? SearchMode.fuzzy : searchMode,
-        distance: distance,
-        negativeQuery: negativeQuery,
-        negativeDistance: negativeDistance ?? distance,
-        scope: scope,
-        negativeScope: negativeScope ?? scope,
-        customSpacing: customSpacing ?? const {},
-        negativeCustomSpacing: negativeCustomSpacing ?? const {},
-        alternativeWords: alternativeWords ?? const {},
-        negativeAlternativeWords: negativeAlternativeWords ?? const {},
-        searchOptions: searchOptions ?? const {},
-        negativeSearchOptions: negativeSearchOptions ?? const {},
-        matchNikud: matchNikud,
-        matchTaamim: matchTaamim,
-        wordMatchMode: wordMatchMode,
-        wordMatchCount: wordMatchCount,
-        anyOrder: anyOrder,
-        cancelRequestId: cancelRequestId,
-      ),
+      request,
     );
     return Map<String, int>.from(results);
   }

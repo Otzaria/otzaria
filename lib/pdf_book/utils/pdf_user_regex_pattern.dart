@@ -1,7 +1,6 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/pdf_book/utils/proximity_highlight_pattern.dart';
-import 'package:seforim_search/seforim_search.dart'
-    show HighlightMatcher;
 import 'package:otzaria/search/utils/user_regex_query.dart';
 
 /// `/…/` as the [RegExp] pdfrx's text search requires (no other Pattern);

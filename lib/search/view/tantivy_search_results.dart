@@ -1,6 +1,7 @@
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
+
 import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
@@ -1706,7 +1707,6 @@ class MergedSiblingsSection<S> extends StatefulWidget {
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
     this.onPreviewSibling,
-    this.referenceForSibling,
   });
 
   /// גודל הקבוצה כולה (כולל הנציג המוצג בכרטיס).
@@ -1726,16 +1726,14 @@ class MergedSiblingsSection<S> extends StatefulWidget {
 
   /// כשהתצוגה המקדימה פעילה: לחיצה אחת על שורה עוברת לכאן (טוגל תצוגה)
   /// ולחיצה כפולה פותחת בעיון; null = לחיצה אחת פותחת בעיון כרגיל.
-  final ValueChanged<MergedSibling>? onPreviewSibling;
-  final String Function(MergedSibling)? referenceForSibling;
+  final ValueChanged<S>? onPreviewSibling;
 
   @override
   State<MergedSiblingsSection<S>> createState() =>
       _MergedSiblingsSectionState<S>();
 }
 
-class _MergedSiblingsSectionState<S>
-    extends State<MergedSiblingsSection<S>> {
+class _MergedSiblingsSectionState<S> extends State<MergedSiblingsSection<S>> {
   bool _expanded = false;
 
   String get _badgeText => switch (widget.groupingMode) {
@@ -1816,8 +1814,7 @@ class _MergedSiblingsSectionState<S>
                             vertical: 4.0,
                           ),
                           child: Text(
-                            '${sibling.title} — '
-                            '${widget.referenceForSibling?.call(sibling) ?? sibling.reference}',
+                            widget.label(sibling),
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.primary,
@@ -2024,7 +2021,8 @@ class EngineResultCard extends StatelessWidget {
               onOpenSibling: onOpenSibling,
               onOpenSiblingInBackground: onOpenSiblingInBackground,
               onPreviewSibling: onPreviewSibling,
-              referenceForSibling: referenceForSibling,
+              label: (s) =>
+                  '${s.title} — ${referenceForSibling?.call(s) ?? s.reference}',
             ),
         ],
       ),

@@ -3,7 +3,9 @@
 // identities and facets onto the engine's book ids.
 import 'dart:async';
 import 'dart:isolate';
+
 import 'package:otzaria/search/utils/book_fingerprints.dart';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -20,19 +22,22 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/book_facet.dart';
-import 'package:otzaria/semantic_search/engine/engine_semantic_host.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:path/path.dart' as p;
-import 'package:seforim_search/seforim_db.dart';
-import 'package:seforim_search/seforim_search.dart'
-    show IndexOptions, TranslationLexicon, UserDocumentInfo;
+import 'package:otzaria_search/seforim_db.dart';
+import 'package:otzaria_search/otzaria_search.dart'
+    show
+        IndexOptions,
+        SeforimIndex,
+        TranslationLexicon,
+        UpdateLock,
+        isEngineBusy;
 
 import 'acronym_lexicon.dart';
 import 'app_seforim_db.dart';
 import 'seforim_index_writer.dart';
 
 import 'seforim_search_engine_operations.dart';
-import 'semantic_rows_reader.dart';
 
 /// One indexed book as the app knows it.
 class CatalogBook {
@@ -249,6 +254,11 @@ class SeforimBackend {
   SeforimBackend._();
   static final instance = SeforimBackend._();
 
+  /// The native engine's version, once the library was opened (a report
+  /// never loads the engine).
+  static String? get nativeVersionIfLoaded =>
+      instance._opening == null ? null : SeforimIndex.nativeVersion;
+
   /// Index build / update progress for the UI (null when idle).
   final progress = ValueNotifier<IndexBuildProgress?>(null);
 
@@ -450,14 +460,11 @@ class SeforimBackend {
     unawaited(_reopenAfterDbChange());
   }
 
-  /// Reopens after the app wrote seforim.db (per-book update) and tells the
-  /// engine's semantic resolver the library changed, so it lets go of the
-  /// texts it read before the write.
+  /// Reopens after the app wrote seforim.db (per-book update).
   Future<void> _reopenAfterDbChange({bool closeFirst = false}) async {
     try {
       if (closeFirst) await close();
-      final (lib, _) = await (_opening ?? _start());
-      await lib.worker.semanticLibraryChanged();
+      await (_opening ?? _start());
     } catch (e) {
       debugPrint('seforim: reopen after a DB change failed: $e');
     }
@@ -467,12 +474,55 @@ class SeforimBackend {
   /// builds) the index.
   Future<SeforimSearchEngineOperations> operations() async {
     final (lib, catalog) = await (_opening ?? _start());
+    await _followOtherProcess(lib);
     return SeforimSearchEngineOperations(lib, catalog, 'seforim:$_generation');
+  }
+
+  DateTime _reloadCheckedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Follows another program's update of the shared index (Kitvei HaKodesh
+  /// uses the same index): the engine reloads only when the index changed.
+  /// Checked at most once a second.
+  Future<void> _followOtherProcess(SeforimLibrary lib) async {
+    final now = DateTime.now();
+    if (now.difference(_reloadCheckedAt) < const Duration(seconds: 1)) return;
+    _reloadCheckedAt = now;
+    try {
+      if (await lib.worker.reloadIfChanged()) _generation++;
+    } catch (e) {
+      debugPrint('seforim: reload after another program\'s update failed: $e');
+    }
+  }
+
+  /// Holds the index's cross-program update lock for a whole multi-step
+  /// update, so Kitvei HaKodesh does not update the same index meanwhile.
+  /// Throws a [SeforimEngineException] that [isEngineBusy] recognizes when
+  /// another program holds it.
+  /// Null when there is no library index yet (nothing to protect; its first
+  /// build takes the lock itself).
+  static Future<UpdateLock?> takeUpdateLock() async {
+    final dir = await indexDir();
+    if (!Directory(dir).existsSync()) return null;
+    try {
+      return UpdateLock.take(dir, owner: 'Otzaria');
+    } catch (e) {
+      if (!isEngineBusy(e)) rethrow;
+      throw StateError(
+        'תוכנה אחרת (כמו כתבי הקודש) מעדכנת כעת את אינדקס החיפוש. '
+        'נסו שוב בעוד כמה דקות.',
+      );
+    }
   }
 
   /// The open library and its catalogue (opens, and on first run builds, the
   /// index): the semantic backend's engine.
   Future<(SeforimLibrary, BookCatalog)> library() => _opening ?? _start();
+
+  /// One library line's text by its line id (null when it is gone).
+  Future<String?> lineText(int lineId) async {
+    final (lib, _) = await library();
+    return (await lib.source.lineTexts([lineId]))[lineId];
+  }
 
   /// Bumped whenever the library is reopened: sessions over an older one end.
   int get generation => _generation;
@@ -671,10 +721,6 @@ class SeforimBackend {
     final o = _opening;
     _opening = null;
     _openEpoch++;
-    // the semantic resolver's rows reader holds a seforim.db connection
-    await SemanticRowsReader.instance.close();
-    // so does the engine's semantic backend (and the library index open)
-    await EngineSemanticHost.closeAll();
     if (o == null) return;
     // an open still running closes its own result (never waited for here:
     // it may be building the index, or waiting for seforim.db to reopen)

@@ -1,6 +1,4 @@
-import 'package:flutter/services.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
-import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';

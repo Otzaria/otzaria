@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
-import 'package:seforim_search/seforim_db.dart';
+import 'package:otzaria_search/seforim_db.dart';
 
 /// An app sqlite connection as the engine package reads it. [owned]: [close]
 /// closes it; otherwise it is the app's own connection and stays open.
@@ -52,7 +52,8 @@ class AppSqlConnection implements SeforimSqlConnection {
   /// The app's codec (its libzstd, the DB's `zstd_dict`, reload on a new
   /// dictionary).
   @override
-  Uint8List decodeFrame(Uint8List frame) => LineContentCodec.of(db).bytes(frame);
+  Uint8List decodeFrame(Uint8List frame) =>
+      LineContentCodec.of(db).bytes(frame);
 
   void _dropStatements() {
     for (final s in _statements.values) {
@@ -84,7 +85,10 @@ SeforimDataSourceOpener appSeforimOpener(String path) =>
 /// library, read-only; null when missing or not a lexical.db.
 LexicalDictionary? openAppLexicalDictionary(String path) {
   try {
-    final c = AppSqlConnection(openReadOnlyTarget(trustedDbTarget(path)), owned: true);
+    final c = AppSqlConnection(
+      openReadOnlyTarget(trustedDbTarget(path)),
+      owned: true,
+    );
     return LexicalDictionary(c);
   } catch (_) {
     return null;

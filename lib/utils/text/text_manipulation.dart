@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:collection';
+
 import 'package:otzaria/search/models/search_engine_types.dart'
     show HighlightPattern;
-import 'package:seforim_search/seforim_search.dart'
+import 'package:otzaria_search/otzaria_text.dart'
     show
         UserRegexKind,
         HighlightMatcher,
@@ -10,6 +11,7 @@ import 'package:seforim_search/seforim_search.dart'
         generateHighlightPattern,
         generateSmartHighlightPattern,
         splitQueryWords;
+
 import 'dart:math';
 import 'dart:typed_data';
 

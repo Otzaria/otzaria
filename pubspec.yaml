@@ -124,7 +124,7 @@ dependencies:
     git:
       url: https://github.com/Otzaria/SeforimSearchEngine
       path: otzaria
-      ref: 0a6ab10c80a11e16b08d3e8995bfb2b40d1e34b3
+      ref: 9809d8f621bd93bc6ff307fc0aa6514209a3e1d2
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract

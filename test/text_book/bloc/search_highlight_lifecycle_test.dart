@@ -24,8 +24,6 @@ import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_repository.dart';
-import 'package:seforim_search/seforim_search.dart'
-    show generateHighlightPattern, generateIndexHighlightPattern;
 
 import '../../support/recording_search_engine.dart';
 import '../../support/search_engine_test_init.dart';
@@ -51,20 +49,6 @@ class _DelayedEngine extends RecordingSearchEngine {
   int patternRequests = 0;
 
   @override
-  Future<HighlightPattern?> generateIndexHighlightPattern({
-    required String query,
-    required int distance,
-    required Map<String, String> customSpacing,
-    required Map<int, List<String>> alternativeWords,
-    required Map<String, Map<String, bool>> searchOptions,
-    bool? anyOrder,
-    bool? boldOnly,
-    int? cancelRequestId,
-  }) {
-    patternRequests++;
-    expectSync(query, _query);
-    expectSync(searchOptions, _options);
-    return pattern.future;
   void primeHighlightPattern(SearchEngineRequest request) {
     expectSync(request.query.trim(), _query);
     expectSync(request.searchOptions, _options);

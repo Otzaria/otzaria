@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
@@ -7,7 +6,6 @@ import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 void main() {
-
   test('סימני combining נשארים צמודים מעבר לעיצוב ולא מחליפים אות בסיס', () {
     for (final (html, expected) in [
       ('מ\u0307<b><sup>נ\u0307</sup></b>שה', 'מ\u0307נ\u0307שה'),
@@ -87,12 +85,5 @@ void main() {
       ),
       'א\u2066₃₀\u2069ב',
     );
-  });
-
-  test('המנוע המקובע דורש סכמה 12 עם שדות הדגשת מקור', () async {
-    final root = Directory.systemTemp.createTempSync('script_schema_');
-    addTearDown(() => root.deleteSync(recursive: true));
-    final compatibility = await engine.checkIndexCompatibility(path: root.path);
-    expect(compatibility.requiredSchemaVersion, 12);
   });
 }

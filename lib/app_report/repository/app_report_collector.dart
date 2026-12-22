@@ -28,7 +28,8 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_book_content_gate.dart';
 import 'package:otzaria/plugins/services/webview2_creation_diagnostics.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
-import 'package:otzaria/search/search_engine_library.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart'
+    show SeforimBackend;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/tools/calendar/services/google_calendar_diagnostics.dart';
@@ -188,7 +189,7 @@ class AppReportCollector {
         ),
       if (reportingRunFlutterEngine.isNotEmpty)
         'reportingRunFlutterEngine': reportingRunFlutterEngine,
-      'searchEngineBuild': ?SearchEngineLibrary.loadedBuildInfo,
+      'searchEngineBuild': ?SeforimBackend.nativeVersionIfLoaded,
       'indexing': ?indexing,
       if (previousRun != null && previousRun.isNotEmpty)
         'previousRun': previousRun,

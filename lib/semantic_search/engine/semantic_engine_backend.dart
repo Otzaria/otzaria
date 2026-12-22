@@ -1,4 +1,3 @@
-import 'package:otzaria/semantic_search/engine/seforim_semantic_backend.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
@@ -6,6 +5,7 @@ import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show SemanticHighlightTarget, SemanticPassageHighlight;
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
 
 /// החוזה של שכבת החיפוש הסמנטי מול המנוע.
 ///
@@ -206,9 +206,11 @@ class UnavailableSemanticEngineBackend implements SemanticEngineBackend {
   }) => Future.error(_unavailable);
 }
 
-/// The semantic backend: the seforim engine where semantic search is
-/// supported, else the unavailable backend (no other engine, no fallback).
-SemanticEngineBackend createSemanticEngineBackend() =>
-    isSemanticSearchPlatformSupported()
-    ? SeforimSemanticBackend()
-    : const UnavailableSemanticEngineBackend();
+/// The semantic backend. The engine opens keyed vector sets only and
+/// Otzaria's releases publish OXV sets (ROADMAP-OTZARIA.md, "Semantic vectors:
+/// OXV to keyed"): until keyed sets are published, semantic search reports
+/// itself unavailable on every platform.
+SemanticEngineBackend createSemanticEngineBackend() {
+  isSemanticSearchPlatformSupported();
+  return const UnavailableSemanticEngineBackend();
+}

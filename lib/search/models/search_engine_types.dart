@@ -1,12 +1,16 @@
 // seforim-engine branch: the search result and request model types the app
 // kept from Otzaria's former search engine 7.2.0 (its generated API, copied as is so
 // saved JSON, enum names and equality stay the same), now owned by the app:
-// the seforim engine (package:seforim_search) fills them.
-import 'package:seforim_search/seforim_search.dart'
+// the engine (package:otzaria_search) fills them.
+import 'package:otzaria_search/otzaria_text.dart'
     as engine
     show HighlightPattern;
-import 'package:seforim_search/seforim_search.dart'
+import 'package:otzaria_search/otzaria_text.dart'
     show HighlightMatcher, HighlightRange, UserRegexKind;
+
+// The engine's Otzaria helpers (query split, highlight patterns and matchers,
+// user regex, book stamps) and its WordMatchMode (same names as the app's saved JSON).
+export 'package:otzaria_search/otzaria_text.dart' hide HighlightPattern;
 
 enum ResultsOrder { catalogue, relevance, generation }
 
@@ -165,26 +169,6 @@ enum SearchScope {
 /// הנציג של קבוצה הוא התוצאה הטובה ביותר לפי סדר המיון הנוכחי, והקבוצות
 /// ממוינות לפי הנציג; `limit`/`offset` נספרים בקבוצות (לא בתוצאות גולמיות).
 enum ResultGrouping { sameSection, identicalText }
-
-/// כמה ממילות שאילתה מרובת-מילים חייבות להופיע בתוצאה (המסלול המתקדם).
-///
-/// בכל מצב שאינו [`WordMatchMode::All`] דרישת הסדר והמרחק חסרת משמעות —
-/// מילים עשויות להיות חסרות — ולכן ההתאמה נעשית ברזולוציית ה-scope בלבד:
-/// `WordDistance` מתנהג כ-`SameParagraph`, ו-`SameSection` דורש שהסעיף
-/// יכיל לפחות את מספר המילים הנדרש.
-enum WordMatchMode {
-  /// ההתנהגות הקיימת: כל המילים חובה.
-  all,
-
-  /// די במילה אחת ממילות השאילתה.
-  anyWord,
-
-  /// רוב המילים: יותר ממחצית (`n/2 + 1`).
-  mostWords,
-
-  /// לפחות `word_match_count` מילים (הפרמטר הנלווה); נחתך ל-`[1, n]`.
-  atLeast,
-}
 
 /// One event of a combined stream search (`search_*_stream_with_counts`).
 ///
@@ -903,4 +887,27 @@ class HighlightPattern {
           wordBoundaryEligible: pattern.wordBoundaryEligible,
           matcher: pattern.matcher,
         );
+}
+
+/// A range of one book's lines (in-book search of a section): [start]
+/// inclusive, [end] exclusive (null = to the book's end).
+class BookLineRange {
+  final String filePath;
+  final int start;
+  final int? end;
+
+  const BookLineRange({required this.filePath, required this.start, this.end});
+
+  bool contains(String path, int line) =>
+      path == filePath && line >= start && (end == null || line < end!);
+
+  @override
+  int get hashCode => Object.hash(filePath, start, end);
+
+  @override
+  bool operator ==(Object other) =>
+      other is BookLineRange &&
+      filePath == other.filePath &&
+      start == other.start &&
+      end == other.end;
 }

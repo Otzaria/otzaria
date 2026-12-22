@@ -5,12 +5,14 @@
 // reopened book, so the book highlights the same words without a new search.
 import 'dart:async';
 
-import 'package:otzaria/search/models/search_configuration.dart' show SearchMode;
+import 'package:otzaria/search/models/search_configuration.dart'
+    show SearchMode;
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
-import 'package:seforim_search/seforim_search.dart' as se;
+import 'package:otzaria_search/otzaria_search.dart' as se;
+import 'package:otzaria_search/otzaria_text.dart' as se;
 
 /// The engine calls the prime needs: the request's search options (the same
 /// translation a real search uses) and a search session over them.
@@ -67,34 +69,49 @@ abstract final class SeforimHighlightPrime {
     // One fuzzy word's matched terms (its edit-distance terms and dictionary
     // forms): a search of that word alone, as Otzaria scans each word alone.
     Future<List<String>> wordTerms(String word) async => [
-      for (final g in await groupTerms(r.copyWith(query: word, searchOptions: const {}, alternativeWords: const {}, customSpacing: const {}))) ...g,
+      for (final g in await groupTerms(
+        r.copyWith(
+          query: word,
+          searchOptions: const {},
+          alternativeWords: const {},
+          customSpacing: const {},
+        ),
+      ))
+        ...g,
     ];
 
     if (semantics == SearchQuerySemantics.smart) {
       final words = se.smartIndexHighlightWords(r.query, exact: false);
-      return HighlightPattern.of(se.generateIndexSmartHighlightPattern(
-        query: r.query,
-        exact: false,
-        terms: {for (final w in words) w: await wordTerms(w)},
-      ));
+      return HighlightPattern.of(
+        se.generateIndexSmartHighlightPattern(
+          query: r.query,
+          exact: false,
+          terms: {for (final w in words) w: await wordTerms(w)},
+        ),
+      );
     }
     switch (r.searchMode) {
       case SearchMode.fuzzy:
-        final tokens = se.fuzzyIndexHighlightTokens(r.query) ?? const <String>[];
-        return HighlightPattern.of(se.generateIndexFuzzyHighlightPattern(
-          query: r.query,
-          perTokenTerms: [for (final t in tokens) await wordTerms(t)],
-        ));
+        final tokens =
+            se.fuzzyIndexHighlightTokens(r.query) ?? const <String>[];
+        return HighlightPattern.of(
+          se.generateIndexFuzzyHighlightPattern(
+            query: r.query,
+            perTokenTerms: [for (final t in tokens) await wordTerms(t)],
+          ),
+        );
       case SearchMode.advanced:
-        return HighlightPattern.of(se.generateIndexHighlightPattern(
-          query: r.query,
-          distance: r.distance < 0 ? 0 : r.distance,
-          perWordTerms: await groupTerms(r),
-          customSpacing: r.customSpacing,
-          alternativeWords: r.alternativeWords,
-          searchOptions: r.searchOptions,
-          anyOrder: r.anyOrder,
-        ));
+        return HighlightPattern.of(
+          se.generateIndexHighlightPattern(
+            query: r.query,
+            distance: r.distance < 0 ? 0 : r.distance,
+            perWordTerms: await groupTerms(r),
+            customSpacing: r.customSpacing,
+            alternativeWords: r.alternativeWords,
+            searchOptions: r.searchOptions,
+            anyOrder: r.anyOrder,
+          ),
+        );
       case SearchMode.exact:
         return null;
     }

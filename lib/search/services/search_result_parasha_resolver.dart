@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 typedef _BookKey = ({String path, String title});
 typedef _LocationKey = ({String path, String title, int segment});

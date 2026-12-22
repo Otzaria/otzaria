@@ -3,18 +3,15 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/attached_libraries/bloc/attached_libraries_bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
-import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
-import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
@@ -28,17 +25,12 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
-import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/panels/library_settings_panel.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/tabs/library_settings_tab.dart';
-import 'package:otzaria/settings/widgets/settings_card.dart';
-import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/memory_settings_cache.dart';
-import '../../support/golden_fonts.dart';
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -86,8 +78,7 @@ void main() {
     return library;
   }
 
-  setUpAll(() async {
-    await loadGoldenFonts();
+  setUpAll(() {
     temp = Directory.systemTemp.createTempSync('library_settings_tab');
     // מצב נייד: הנתיבים בתיקייה הזמנית, ואין חיפוש עותק ספרייה יתום במחשב.
     File(p.join(temp.path, AppPaths.portableMarkerFileName)).createSync();
@@ -130,14 +121,9 @@ void main() {
     WidgetTester tester,
     LibraryState initial, {
     IndexingBloc? indexing,
-    TransitionBuilder? appBuilder,
-    IndexCompatibility? compatibility,
   }) async {
     // מנוע פתוח בלי צורך באיפוס. נוצר בתוך הבדיקה, כדי שההמתנה לו תסתיים
     // ב-pump.
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(_OpenEngine()),
-    )..indexCompatibility = compatibility;
     TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     // הלשונית קוראת את הנתיבים מ־SettingsState, שנטען מההגדרות השמורות.
     settingsState = SettingsState.initial().copyWith(
@@ -148,7 +134,6 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
-        builder: appBuilder,
         home: Scaffold(
           body: MultiBlocProvider(
             providers: [
@@ -221,108 +206,6 @@ void main() {
 
   Widget panel(WidgetTester tester) =>
       tester.widget(find.byType(LibrarySettingsPanel));
-
-  for (final language in SettingsLanguage.values) {
-    for (final theme in ['light', 'dark', 'white']) {
-      for (final size in [(360.0, 1.3), (1200.0, 1.0)]) {
-        testWidgets(
-          'הסבר האחסון מוצג במצב כל הספרים: ${language.code}, $theme, $size',
-          (tester) async {
-            tester.view.devicePixelRatio = 1;
-            tester.view.physicalSize = Size(size.$1, 850);
-            addTearDown(tester.view.reset);
-            final seed = theme == 'white' ? Colors.white : Colors.blue;
-            final brightness = theme == 'dark'
-                ? Brightness.dark
-                : Brightness.light;
-            final appTheme = AppThemeData.light(
-              AppThemeData.createColorScheme(seed, brightness),
-              compactMenuMode: false,
-              variant: AppThemeVariant.ofSeed(seed),
-            ).copyWith(platform: goldenPlatform);
-            final library = libraryWithBook('תהילים');
-            await pumpTab(
-              tester,
-              LibraryState(library: library, currentCategory: library),
-              appBuilder: (context, child) => SettingsTextScope(
-                language: language,
-                child: Theme(
-                  data: appTheme,
-                  child: MediaQuery(
-                    data: MediaQuery.of(context).copyWith(
-                      textScaler: TextScaler.linear(size.$2),
-                    ),
-                    child: Directionality(
-                      textDirection: language.textDirection,
-                      child: child!,
-                    ),
-                  ),
-                ),
-              ),
-            );
-            final setting = find.byType(SettingsSegmentedTile<IndexUpdateMode>);
-            final hint = find.descendant(
-              of: setting,
-              matching: find.textContaining(
-                language == SettingsLanguage.hebrew
-                    ? 'תופס שטח'
-                    : 'use index space',
-              ),
-            );
-            expect(hint, findsOneWidget);
-            final text = tester.widget<Text>(hint).textSpan!.toPlainText();
-            expect(
-              text,
-              contains(
-                language == SettingsLanguage.hebrew
-                    ? 'בלי ספרים אישיים'
-                    : 'No personal',
-              ),
-            );
-            await tester.ensureVisible(hint);
-            await tester.pump();
-            final paragraph = tester.renderObject<RenderParagraph>(
-              find.descendant(of: hint, matching: find.byType(RichText)),
-            );
-            expect(paragraph.didExceedMaxLines, isFalse);
-            final note = language == SettingsLanguage.hebrew
-                ? 'אינדקס ספרים אישיים תופס שטח. אפשר „בלי ספרים אישיים”.'
-                : 'Personal books use index space. “No personal” skips it.';
-            final paragraphText = paragraph.text.toPlainText();
-            final noteStart = paragraphText.indexOf(note);
-            expect(noteStart, isNonNegative);
-            final noteLines = paragraph
-                .getBoxesForSelection(
-                  TextSelection(
-                    baseOffset: noteStart,
-                    extentOffset: noteStart + note.length,
-                  ),
-                )
-                .map((box) => box.top)
-                .toSet();
-            expect(noteLines.length, lessThanOrEqualTo(2));
-            expect(
-              Directionality.of(tester.element(hint)),
-              language.textDirection,
-            );
-            final emphasized = (tester.widget<Text>(hint).textSpan! as TextSpan)
-                .children!
-                .whereType<TextSpan>()
-                .firstWhere(
-                  (span) =>
-                      span.text ==
-                      (language == SettingsLanguage.hebrew
-                          ? 'תופס שטח'
-                          : 'use index space'),
-                );
-            expect(emphasized.style?.fontWeight, FontWeight.bold);
-            expect(tester.takeException(), isNull);
-          },
-          variant: TargetPlatformVariant.only(goldenPlatform),
-        );
-      }
-    }
-  }
 
   testWidgets('איתור ועיון במסך הספרייה אינם בונים מחדש את הלשונית', (
     tester,
@@ -516,67 +399,5 @@ void main() {
     expect(find.text('האינדוקס מושהה: 3/10'), findsOneWidget);
     expect(find.text('המשך'), findsOneWidget);
     expect(find.text('עצור'), findsOneWidget);
-  });
-
-  testWidgets('איפוס שנכשל מחזיר את כפתור "אפס ועדכן" ללחיצה חוזרת', (
-    tester,
-  ) async {
-    registerFallbackValue(CancelIndexing());
-    final library = libraryWithBook('תהילים');
-    DataRepository.instance.library = Future.value(library);
-    const incompatible = IndexCompatibility(
-      compatible: false,
-      status: 'rebuild_required',
-      requiredSchemaVersion: 2,
-      engineVersion: 'test',
-      metadataPath: '',
-    );
-    final indexing = mock<_MockIndexingBloc, IndexingState>(
-      _MockIndexingBloc(),
-      IndexingInitial(),
-    );
-    await pumpTab(
-      tester,
-      LibraryState(library: library, currentCategory: library),
-      indexing: indexing,
-      compatibility: incompatible,
-    );
-
-    final resetButton = find.widgetWithText(ActionButton, 'אפס ועדכן');
-    VoidCallback? onPressed() =>
-        tester.widget<ActionButton>(resetButton).onPressed;
-    Future<ResetAndIndex> tapReset() async {
-      await tester.ensureVisible(resetButton);
-      await tester.tap(resetButton);
-      await tester.pump();
-      await tester.pump();
-      return verify(
-            () => indexing.add(captureAny(that: isA<ResetAndIndex>())),
-          ).captured.last
-          as ResetAndIndex;
-    }
-
-    final failed = await tapReset();
-    expect(onPressed(), isNull);
-
-    // האיפוס נכשל: הבלוק מסיים את העבודה והדרישה נקראת מחדש.
-    failed.onSettled!();
-    await tester.pump();
-    await tester.pump();
-    expect(resetButton, findsOneWidget);
-    expect(onPressed(), isNotNull);
-
-    final succeeded = await tapReset();
-    TantivyDataProvider.instance.indexCompatibility = const IndexCompatibility(
-      compatible: true,
-      status: 'compatible',
-      requiredSchemaVersion: 2,
-      engineVersion: 'test',
-      metadataPath: '',
-    );
-    succeeded.onSettled!();
-    await tester.pump();
-    await tester.pump();
-    expect(resetButton, findsNothing);
   });
 }

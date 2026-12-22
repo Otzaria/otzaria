@@ -4,7 +4,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
-import 'package:seforim_search/seforim_db.dart' show noteIdBase;
+import 'package:otzaria_search/seforim_db.dart' show noteIdBase;
 
 /// Hidden books are left out of the library index search (Otzaria drops them
 /// from its index; the seforim library index stays whole, so the search's
@@ -53,16 +53,24 @@ void main() {
   });
 
   test('a hidden book and its notes leave the unfiltered search', () {
-    final hidden = HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(b)});
+    final hidden = HiddenLibrarySelection(
+      bookKeys: {PerBookSettings.bookKey(b)},
+    );
     expect(catalog.booksFor(const [], hidden: hidden)!.toSet(), {
-      1, noteIdBase + 1, 3, noteIdBase + 3,
+      1,
+      noteIdBase + 1,
+      3,
+      noteIdBase + 3,
     });
   });
 
   test('a hidden category hides its books, also under a facet filter', () {
     final hidden = HiddenLibrarySelection(categoryPaths: {secret.path});
     expect(catalog.booksFor(const [], hidden: hidden)!.toSet(), {
-      1, noteIdBase + 1, 2, noteIdBase + 2,
+      1,
+      noteIdBase + 1,
+      2,
+      noteIdBase + 2,
     });
     expect(catalog.booksFor(const ['/secret'], hidden: hidden), isEmpty);
   });
