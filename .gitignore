@@ -63,6 +63,8 @@ windows/runner/*
 !windows/runner/shift_key_normalizer.h
 !windows/runner/snap_layouts.cpp
 !windows/runner/snap_layouts.h
+!windows/runner/taskbar_concealer.cpp
+!windows/runner/taskbar_concealer.h
 !windows/runner/window_centering.h
 !windows/runner/activation_gate.h
 !windows/runner/crash_record.cpp

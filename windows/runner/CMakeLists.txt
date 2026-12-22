@@ -21,6 +21,7 @@ add_executable(${BINARY_NAME} WIN32
   "splash_window.cpp"
   "startup_watchdog.cpp"
   "tab_drag_ole.cpp"
+  "taskbar_concealer.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"

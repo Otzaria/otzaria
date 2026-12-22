@@ -22,6 +22,7 @@
 #include "snap_layouts.h"
 #include "splash_window.h"
 #include "tab_drag_ole.h"
+#include "taskbar_concealer.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
 #include "utils.h"
@@ -1064,16 +1065,16 @@ bool FlutterWindow::OnCreate() {
           // never the actual present — hence the native callback.
           // ForceRedraw guarantees a frame is produced even if the previous
           // one was already presented before the callback was registered.
+          const auto reveal = [hwnd = GetHandle(), headless = headless_]() {
+            SetWindowCloaked(hwnd, false);
+            splash::Close();
+            if (!headless && ::IsWindow(hwnd)) taskbar_concealer::Start();
+          };
           if (flutter_controller_ && flutter_controller_->engine()) {
-            HWND hwnd = GetHandle();
-            flutter_controller_->engine()->SetNextFrameCallback([hwnd]() {
-              SetWindowCloaked(hwnd, false);
-              splash::Close();
-            });
+            flutter_controller_->engine()->SetNextFrameCallback(reveal);
             flutter_controller_->ForceRedraw();
           } else {
-            SetWindowCloaked(GetHandle(), false);
-            splash::Close();
+            reveal();
           }
           result->Success();
           return;
@@ -1181,6 +1182,7 @@ void FlutterWindow::OnDestroy() {
     }
   }
 
+  taskbar_concealer::Stop();
   snap_layouts_channel_.reset();
   splash_channel_.reset();
   multiwindow_channel_.reset();
@@ -1235,6 +1237,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (IsAltEnterMenuCommand(message, wparam, lparam)) return 0;
+  if (taskbar_concealer::IsTaskbarCreatedMessage(message)) {
+    taskbar_concealer::Refresh();
+  }
   // נשלחת רק לחלון הראשי: ל-Dart שלו יש את ה-Navigator להצעת הדיווח.
   if (message == hang_monitor::kMsgAppHangRecovered) {
     if (process_control_channel_) {
