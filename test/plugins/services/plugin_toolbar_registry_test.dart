@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
@@ -537,10 +538,10 @@ void main() {
 
       test('חסר = כל ספר, ואינו נכתב ב-toJson', () {
         final item = registry.registerPayload('word', button(null));
-        expect(item.bookTypes, isEmpty);
+        expect(item.bookFilter.types, isEmpty);
         expect(item.toJson().containsKey('bookTypes'), isFalse);
-        expect(item.showsForBook(bookType: 'text'), isTrue);
-        expect(item.showsForBook(), isTrue);
+        expect(item.bookFilter.allows(PluginFilterBook(type: 'text')), isTrue);
+        expect(item.bookFilter.allows(null), isTrue);
       });
 
       test('מנורמל (רווחים ואותיות גדולות) ונשמר ב-toJson', () {
@@ -548,20 +549,23 @@ void main() {
           'word',
           button([' DOCX', 'docm']),
         );
-        expect(item.bookTypes, ['docx', 'docm']);
+        expect(item.bookFilter.types, ['docx', 'docm']);
         expect(item.toJson()['bookTypes'], ['docx', 'docm']);
-        expect(item.showsForBook(bookType: 'docx'), isTrue);
-        expect(item.showsForBook(bookType: 'text'), isFalse);
-        expect(item.showsForBook(), isFalse);
+        expect(item.bookFilter.allows(PluginFilterBook(type: 'docx')), isTrue);
+        expect(item.bookFilter.allows(PluginFilterBook(type: 'text')), isFalse);
+        expect(item.bookFilter.allows(null), isFalse);
       });
 
       test('עדכון שומר את המסנן, ו-[] מבטל אותו', () {
         registry.registerPayload('word', button(['docx']));
         final retitled = registry.update('word', 'edit', {'title': 'Other'});
-        expect(retitled.bookTypes, ['docx']);
+        expect(retitled.bookFilter.types, ['docx']);
         final cleared = registry.update('word', 'edit', {'bookTypes': []});
-        expect(cleared.bookTypes, isEmpty);
-        expect(cleared.showsForBook(bookType: 'pdf'), isTrue);
+        expect(cleared.bookFilter.types, isEmpty);
+        expect(
+          cleared.bookFilter.allows(PluginFilterBook(type: 'pdf')),
+          isTrue,
+        );
       });
 
       test('ערך לא מוכר, כפול או לא-מחרוזת נדחה', () {
@@ -570,7 +574,7 @@ void main() {
           ['docx', 'DOCX'],
           [1],
           'docx',
-          List.filled(PluginToolbarRegistry.maxBookFilterValues + 1, 'pdf'),
+          List.filled(PluginBookFilter.maxValues + 1, 'pdf'),
         ]) {
           expect(
             () => registry.registerPayload('word', button(invalid)),
@@ -608,8 +612,31 @@ void main() {
           'word',
           button(PluginBookIdentity.knownTypes.toList()),
         );
-        expect(item.bookTypes, hasLength(PluginBookIdentity.knownTypes.length));
+        expect(
+          item.bookFilter.types,
+          hasLength(PluginBookIdentity.knownTypes.length),
+        );
       });
+    });
+
+    test('bookUids ו-bookCategories נשמרים בעדכון ומתבטלים ברשימה ריקה', () {
+      registry.registerPayload('word', {
+        'id': 'edit',
+        'title': 'Edit',
+        'icon': 'document_edit_24_regular',
+        'bookUids': ['id:5'],
+        'bookCategories': ['תנ"ך, תורה'],
+      });
+      final retitled = registry.update('word', 'edit', {'title': 'New'});
+      expect(retitled.bookFilter.toJson(), {
+        'bookUids': ['id:5'],
+        'bookCategories': ['/תנ"ך/תורה'],
+      });
+      final cleared = registry.update('word', 'edit', {
+        'bookUids': <String>[],
+        'bookCategories': <String>[],
+      });
+      expect(cleared.bookFilter.isEmpty, isTrue);
     });
 
     group('bookSources', () {
@@ -626,11 +653,17 @@ void main() {
           'notes',
           button(sources: ['User']),
         );
-        expect(item.bookSources, ['user']);
+        expect(item.bookFilter.sources, ['user']);
         expect(item.toJson()['bookSources'], ['user']);
-        expect(item.showsForBook(bookSource: 'user'), isTrue);
-        expect(item.showsForBook(bookSource: 'library'), isFalse);
-        expect(item.showsForBook(), isFalse);
+        expect(
+          item.bookFilter.allows(PluginFilterBook(source: 'user')),
+          isTrue,
+        );
+        expect(
+          item.bookFilter.allows(PluginFilterBook(source: 'library')),
+          isFalse,
+        );
+        expect(item.bookFilter.allows(null), isFalse);
       });
 
       test('מצטבר עם bookTypes (AND)', () {
@@ -639,15 +672,21 @@ void main() {
           button(types: ['text'], sources: ['library']),
         );
         expect(
-          item.showsForBook(bookType: 'text', bookSource: 'library'),
+          item.bookFilter.allows(
+            PluginFilterBook(type: 'text', source: 'library'),
+          ),
           isTrue,
         );
         expect(
-          item.showsForBook(bookType: 'text', bookSource: 'user'),
+          item.bookFilter.allows(
+            PluginFilterBook(type: 'text', source: 'user'),
+          ),
           isFalse,
         );
         expect(
-          item.showsForBook(bookType: 'pdf', bookSource: 'library'),
+          item.bookFilter.allows(
+            PluginFilterBook(type: 'pdf', source: 'library'),
+          ),
           isFalse,
         );
       });

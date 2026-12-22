@@ -55,9 +55,11 @@ void main() {
     expect(items.first.placement, 'primary');
     expect(items.first.order, PluginToolbarItem.defaultOrder);
     // גם bookTypes: פקד קשור מסונן לפי הספר של כל סרגל, כמו פקד רגיל.
-    expect(items.last.bookTypes, ['text', 'pdf']);
-    expect(items.last.bookSources, ['library']);
-    expect(items.first.bookTypes, isEmpty);
+    expect(items.last.bookFilter.types, ['text', 'pdf']);
+    expect(items.last.bookFilter.sources, ['library']);
+    expect(items.last.bookFilter.uids, ['id:5']);
+    expect(items.last.bookFilter.categories, ['/הלכה']);
+    expect(items.first.bookFilter.types, isEmpty);
   });
 
   test(
@@ -354,6 +356,8 @@ List<Map<String, dynamic>> _templateJson() => [
     'order': 55,
     'bookTypes': ['text', 'pdf'],
     'bookSources': ['library'],
+    'bookUids': ['id:5'],
+    'bookCategories': ['/הלכה'],
     'binding': {
       'program': 'book-links',
       'visibleOutput': 'editions',

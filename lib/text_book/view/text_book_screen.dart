@@ -110,6 +110,7 @@ import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
@@ -3721,10 +3722,7 @@ Future<void> _dispatchContextMenuShortcut({
       : 'reader-selection';
   if (resolved == null ||
       !resolved.item.contexts.contains(contextName) ||
-      !resolved.root.showsForBook(
-        bookType: PluginBookIdentity.typeOf(state.book),
-        bookSource: PluginBookIdentity.sourceOf(state.book),
-      )) {
+      !resolved.root.bookFilter.allows(pluginFilterBookOf(state.book))) {
     UiSnack.showError(PluginMessages.contextMenuActionUnavailableHere);
     return;
   }

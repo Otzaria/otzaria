@@ -1,0 +1,123 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+
+import '../../test_helpers/memory_cache_provider.dart';
+
+Category _category(String title, Category parent) {
+  final category = Category(
+    title: title,
+    description: '',
+    shortDescription: '',
+    order: 1,
+    subCategories: [],
+    books: [],
+    parent: parent,
+  );
+  parent.subCategories.add(category);
+  return category;
+}
+
+void main() {
+  late DataRepository repository;
+
+  Future<void> load(void Function(Library library) fill) async {
+    final library = Library(categories: []);
+    fill(library);
+    repository.library = Future.value(library);
+    await repository.library;
+  }
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    repository = DataRepository.instance..invalidateLibraryCache();
+  });
+  tearDown(() => repository.invalidateLibraryCache());
+
+  test('ספר שנפתח מקישור, בלי קטגוריה, מקבל אותה מהקטלוג', () async {
+    await load((library) {
+      final torah = _category('תורה', _category('תנ"ך', library));
+      torah.books.add(TextBook(id: 5, title: 'בראשית', category: torah));
+      final personal = _category('ספרים אישיים', library);
+      personal.books.add(
+        TextBook(
+          id: 5,
+          title: 'חידושים',
+          category: personal,
+          source: BookSource.user,
+        ),
+      );
+    });
+    final linked = pluginFilterBookOf(TextBook(id: 5, title: 'בראשית'));
+    expect(linked.uid, 'id:5');
+    expect(linked.categoryPath, '/תנ"ך/תורה');
+
+    // ספר אישי עם אותו מספר הוא ספר אחר.
+    final personal = pluginFilterBookOf(
+      TextBook(id: 5, title: 'חידושים', source: BookSource.user),
+    );
+    expect(personal.uid, 'uid:5');
+    expect(personal.categoryPath, '/ספרים אישיים');
+  });
+
+  test('כרטיסייה בכותרת בלבד: רק התאמה יחידה בקטלוג', () async {
+    await load((library) {
+      final torah = _category('תורה', library);
+      final notes = _category('ליקוטים', library);
+      torah.books.addAll([
+        TextBook(id: 1, title: 'בראשית', category: torah),
+        TextBook(id: 2, title: 'פירוש', category: torah),
+        PdfBook(id: 1, title: 'שמות', path: 'a.pdf', category: torah),
+      ]);
+      notes.books.add(TextBook(id: 3, title: 'פירוש', category: notes));
+    });
+    final unique = pluginFilterBookOf(TextBook(title: 'בראשית'));
+    expect((unique.uid, unique.categoryPath), ('id:1', '/תורה'));
+
+    final ambiguous = pluginFilterBookOf(TextBook(title: 'פירוש'));
+    expect(ambiguous.uid, isNot(anyOf('id:2', 'id:3')));
+    expect(ambiguous.categoryPath, isNull);
+
+    // ספר טקסט אינו מקבל זהות של PDF באותו שם.
+    expect(pluginFilterBookOf(TextBook(title: 'שמות')).categoryPath, isNull);
+  });
+
+  test('ספר שעבר תיקייה בעדכון: הקטלוג קודם לנתיב שנשמר בכרטיסייה', () async {
+    final saved = TextBook(id: 9, title: 'טור', categoryPath: '/ישן');
+    // לפני שהספרייה נטענה משמש הנתיב השמור.
+    expect(pluginFilterBookOf(saved).categoryPath, '/ישן');
+    await load((library) {
+      final halacha = _category('הלכה', library);
+      halacha.books.add(TextBook(id: 9, title: 'טור', category: halacha));
+    });
+    expect(pluginFilterBookOf(saved).categoryPath, '/הלכה');
+  });
+
+  test(
+    'payload בלי ספר: מזהה מהלחיצה, וקטגוריה מה-payload או מהקטלוג',
+    () async {
+      await load((library) {
+        final halacha = _category('הלכה', library);
+        halacha.books.add(TextBook(id: 9, title: 'טור', category: halacha));
+      });
+      final fromCatalog = pluginFilterBookOfPayload({
+        'type': 'text',
+        'source': 'library',
+        'bookUid': 'id:9',
+      });
+      expect((fromCatalog.type, fromCatalog.source), ('text', 'library'));
+      expect(fromCatalog.categoryPath, '/הלכה');
+      expect(
+        pluginFilterBookOfPayload({'categoryPath': '/תנ"ך'}).categoryPath,
+        '/תנ"ך',
+      );
+      expect(pluginFilterBookOfPayload(const {}).categoryPath, isNull);
+    },
+  );
+}

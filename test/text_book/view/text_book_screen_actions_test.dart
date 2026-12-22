@@ -22,6 +22,7 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
+import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
@@ -588,7 +589,10 @@ void main() {
     Future<void> checkShortcut({String? expectedParam}) async {
       final entries = buildPluginContextMenuEntries(
         records: registry.getAll(),
-        selection: const {'type': 'text', 'source': 'user', 'text': 'שורה א'},
+        selection: {
+          ...PluginBookIdentity.toJsonWithUid(tab.book),
+          'text': 'שורה א',
+        },
       );
       expect(entries, hasLength(expectedParam == null ? 0 : 1));
       controller.events.clear();
@@ -615,6 +619,8 @@ void main() {
     for (final (field, restricted) in [
       ('bookTypes', ['docx']),
       ('bookSources', ['library']),
+      ('bookUids', ['id:404']),
+      ('bookCategories', ['/קטגוריה אחרת']),
     ]) {
       registry.removeAll(pluginId);
       for (final instanceId in ['plugin', 'live']) {

@@ -5,6 +5,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -226,6 +227,23 @@ void main() {
         await entries(tester, selectedText: 'ברא', records: [items.first]),
         isEmpty,
       );
+    });
+
+    testWidgets('מסנני הספר נבדקים מול המפרש, לא מול הספר הנקרא', (
+      tester,
+    ) async {
+      PluginContextMenuItem item(String uid) => PluginContextMenuItem(
+        id: uid,
+        label: uid,
+        contexts: const ['reader-commentary-selection'],
+        bookFilter: PluginBookFilter(uids: [uid]),
+      );
+      final menu = await entries(
+        tester,
+        selectedText: 'ברא',
+        records: [('plugin', item('id:7')), ('plugin', item('id:42'))],
+      );
+      expect(labels(menu), ['---', 'id:42']);
     });
 
     testWidgets('הלחיצה מוסרת את הטקסט ואת זהות המפרש', (tester) async {

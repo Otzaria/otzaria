@@ -2,6 +2,7 @@ import 'package:otzaria/plugins/declarative/compiler/declarative_action_compiler
 import 'package:otzaria/plugins/declarative/compiler/declarative_value_checks.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_toolbar_template.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 
 class DeclarativeToolbarTemplateCompiler {
@@ -55,8 +56,7 @@ class DeclarativeToolbarTemplateCompiler {
       'openPlugin',
       'childrenBinding',
       'when',
-      'bookTypes',
-      'bookSources',
+      ...PluginBookFilter.fields,
     }, 'toolbarItems[$index]');
     final type = json['type'] ?? 'button';
     if (type != 'button' && type != 'menu' && type != 'split') {
@@ -75,8 +75,7 @@ class DeclarativeToolbarTemplateCompiler {
         'placement',
         'order',
         'when',
-        'bookTypes',
-        'bookSources',
+        ...PluginBookFilter.fields,
       ])
         if (json.containsKey(field)) field: json[field],
       if (type != 'button')

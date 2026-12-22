@@ -234,6 +234,50 @@ void main() {
       );
     });
 
+    testWidgets('bookUids ו-bookCategories נבדקים מול הספר שנלחץ', (
+      tester,
+    ) async {
+      for (final (pluginId, title, filter) in [
+        (
+          'test.uid',
+          'לספר אחד',
+          {
+            'bookUids': ['id:11'],
+          },
+        ),
+        (
+          'test.category',
+          'לקטגוריה',
+          {
+            'bookCategories': ['/הלכה'],
+          },
+        ),
+        (
+          'test.other',
+          'לקטגוריה אחרת',
+          {
+            'bookCategories': ['/תנ"ך'],
+          },
+        ),
+      ]) {
+        ContextMenuRegistry.instance.registerPayload(pluginId, {
+          'id': 'item',
+          'title': title,
+          'contexts': ['library-book'],
+          'action': kRecordedAction,
+          ...filter,
+        });
+        addTearDown(() => ContextMenuRegistry.instance.removeAll(pluginId));
+      }
+      await _pump(tester, recorder);
+      List<String> pluginItems(String book) => [
+        for (final label in describeContextMenu(_menuOf(tester, book)))
+          if (label.trim().startsWith('ל')) label.trim(),
+      ];
+      expect(pluginItems('שולחן ערוך'), ['לספר אחד', 'לקטגוריה']);
+      expect(pluginItems('משנה ברורה'), ['לקטגוריה']);
+    });
+
     testWidgets('בלי פריטי library-book התפריט לא משתנה', (tester) async {
       ContextMenuRegistry.instance.removeAll('test.plan');
       await _pump(tester, recorder);

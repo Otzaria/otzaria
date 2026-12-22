@@ -132,8 +132,7 @@ class DeclarativeToolbarBindingService {
         openPlugin: template.openPlugin,
         placement: base.placement,
         order: base.order,
-        bookTypes: base.bookTypes,
-        bookSources: base.bookSources,
+        bookFilter: base.bookFilter,
       );
     }
 
@@ -189,8 +188,7 @@ class DeclarativeToolbarBindingService {
       hostAction: primaryAction,
       placement: base.placement,
       order: base.order,
-      bookTypes: base.bookTypes,
-      bookSources: base.bookSources,
+      bookFilter: base.bookFilter,
     );
     PluginToolbarRegistry.detached().registerPayload(
       registration.plugin.pluginId,

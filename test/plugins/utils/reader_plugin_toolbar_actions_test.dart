@@ -59,19 +59,26 @@ class _TextTab implements TextBookTab {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _BookTab extends _TextTab {
+  @override
+  // ignore: overridden_fields
+  final TextBook book;
+  _BookTab(this.book) : super('txt');
+}
+
 class _PdfTab implements PdfBookTab {
   @override
-  final PdfBook book = PdfBook(
-    title: 'pdf',
-    path: 'test.pdf',
-    source: BookSource.user,
-  );
+  final PdfBook book;
+  _PdfTab([PdfBook? book])
+    : book =
+          book ??
+          PdfBook(title: 'pdf', path: 'test.pdf', source: BookSource.user);
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// `bookTypes`/`bookSources` של פקד נבדקים מול מה ש-[readerBookTypeOf] ו-
-/// [readerBookSourceOf] מחזירים לסרגל של כל לשונית. הערכים חייבים להיות בדיוק
+/// מסנני הספר של פקד נבדקים מול מה ש-[readerFilterBookOf] מחזיר לסרגל של כל
+/// לשונית. הערכים חייבים להיות בדיוק
 /// `type`/`source` של זהות הספר, אחרת תוסף שמסנן לפי מה שהוא רואה באירוע
 /// הלחיצה (`currentType`, `currentSource`) היה מקבל סרגל אחר.
 void main() {
@@ -156,35 +163,38 @@ void main() {
   }
 
   test('ספר Word בקורא הטקסט מקבל את סיומת המסמך', () {
-    expect(readerBookTypeOf(_TextTab('docx')), 'docx');
-    expect(readerBookTypeOf(_TextTab('docm')), 'docm');
+    expect(readerFilterBookOf(_TextTab('docx'))!.type, 'docx');
+    expect(readerFilterBookOf(_TextTab('docm'))!.type, 'docm');
   });
 
   test('ספר טקסט רגיל מקבל text', () {
-    expect(readerBookTypeOf(_TextTab('txt')), 'text');
+    expect(readerFilterBookOf(_TextTab('txt'))!.type, 'text');
   });
 
   test('ספר PDF מקבל pdf', () {
-    expect(readerBookTypeOf(_PdfTab()), 'pdf');
+    expect(readerFilterBookOf(_PdfTab())!.type, 'pdf');
   });
 
   test('הסוג והמקור זהים לזהות הספר, ותמיד מוכרים למפענח', () {
     for (final tab in [_TextTab('docx'), _TextTab('txt')]) {
       final identity = PluginBookIdentity.toJson(tab.book);
-      expect(readerBookTypeOf(tab), identity['type']);
-      expect(readerBookSourceOf(tab), identity['source']);
-      expect(PluginBookIdentity.knownTypes, contains(readerBookTypeOf(tab)));
+      expect(readerFilterBookOf(tab)!.type, identity['type']);
+      expect(readerFilterBookOf(tab)!.source, identity['source']);
+      expect(
+        PluginBookIdentity.knownTypes,
+        contains(readerFilterBookOf(tab)!.type),
+      );
       expect(
         PluginBookIdentity.knownSources,
-        contains(readerBookSourceOf(tab)),
+        contains(readerFilterBookOf(tab)!.source),
       );
     }
   });
 
   test('ספר אישי מקבל user, ספר הספרייה מקבל library', () {
-    expect(readerBookSourceOf(_TextTab('txt')), 'user');
+    expect(readerFilterBookOf(_TextTab('txt'))!.source, 'user');
     expect(
-      readerBookSourceOf(_TextTab('txt', source: BookSource.official)),
+      readerFilterBookOf(_TextTab('txt', source: BookSource.official))!.source,
       'library',
     );
   });
@@ -254,6 +264,102 @@ void main() {
         expect(counts, [
           for (final pane in panes) shown.contains(pane) ? (1, 1) : (0, 0),
         ]);
+      }
+    },
+  );
+
+  testWidgets(
+    'בפיצול, bookUids ו-bookCategories נבדקים מול הספר של כל חלונית',
+    (tester) async {
+      final repository = DataRepository.instance;
+      repository.invalidateLibraryCache();
+      addTearDown(repository.invalidateLibraryCache);
+      final library = Library(categories: []);
+      final halacha = Category(
+        title: 'הלכה',
+        description: '',
+        shortDescription: '',
+        order: 1,
+        subCategories: [],
+        books: [],
+        parent: library,
+      );
+      final tur = Category(
+        title: 'טור',
+        description: '',
+        shortDescription: '',
+        order: 1,
+        subCategories: [],
+        books: [],
+        parent: halacha,
+      );
+      halacha.subCategories.add(tur);
+      library.subCategories.add(halacha);
+      tur.books.addAll([
+        TextBook(id: 5, title: 'טור', category: tur),
+        PdfBook(id: 6, title: 'טור סרוק', path: 'tur.pdf', category: tur),
+      ]);
+      repository.library = Future.value(library);
+      await repository.library;
+
+      final registry = PluginToolbarRegistry.instance;
+      addTearDown(() => registry.removeAll('test.halacha'));
+      registry.registerPayload('test.halacha', {
+        'id': 'one-book',
+        'title': 'ספר',
+        'icon': 'book_24_regular',
+        'bookUids': ['id:5'],
+      });
+      registry.registerPayload('test.halacha', {
+        'id': 'category',
+        'title': 'קטגוריה',
+        'icon': 'book_24_regular',
+        'placement': 'overflow',
+        'bookCategories': ['/הלכה'],
+      });
+
+      final text = _BookTab(TextBook(id: 5, title: 'טור'));
+      // ספר אישי עם אותו מספר, ובלי קטגוריה בקטלוג.
+      final personal = _BookTab(
+        TextBook(id: 5, title: 'חידושים', source: BookSource.user),
+      );
+      final pdf = _PdfTab(PdfBook(id: 6, title: 'טור סרוק', path: 'tur.pdf'));
+      final expected = {text: (1, 1), personal: (0, 0), pdf: (0, 1)};
+      for (final panes in <List<OpenedTab>>[
+        [text, personal],
+        [personal, text],
+        [text, pdf],
+        [pdf, personal],
+      ]) {
+        final counts = <(int, int)>[];
+        await tester.pumpWidget(
+          BlocProvider<SettingsBloc>.value(
+            value: _SettingsBloc(),
+            child: Builder(
+              builder: (context) {
+                for (final pane in panes) {
+                  final kind = pane is PdfBookTab
+                      ? 'reader-pdf'
+                      : 'reader-text';
+                  counts.add((
+                    buildReaderPluginActions(
+                      context,
+                      tab: pane,
+                      pluginContext: kind,
+                    ).length,
+                    buildReaderPluginOverflowActions(
+                      context,
+                      tab: pane,
+                      pluginContext: kind,
+                    ).length,
+                  ));
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        expect(counts, [for (final pane in panes) expected[pane]]);
       }
     },
   );
