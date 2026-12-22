@@ -179,6 +179,84 @@ void main() {
     },
   );
 
+  group('שם ספר אישי שמתחיל במילת דור (issue #7973)', () {
+    const title = 'ראשונים בענין עירוי ככלי ראשון';
+    const rishonTitle = 'עבד המלך על נביאים ראשונים בענין התפילה';
+
+    FindRefRepository eraRepo({
+      required List<_Book> books,
+      List<List<String>>? eraTopics,
+    }) => FindRefRepository(
+      dataRepository: MockDataRepository(),
+      isReferenceBooksCacheLoaded: () => true,
+      warmUpReferenceBooksCache: () async {},
+      searchReferenceBooks: (_, {limit = 50}) => const [],
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getCategoryPathSync: (_) => null,
+      getCategoryPath: (_) async => '',
+      getAllUserBooks: () async => books,
+      getUserBookTocEntries: (_, _, {queryTokens}) async => const [],
+      searchByEraAndTopic: (era, topic, {int limit = 200}) {
+        eraTopics?.add(topic);
+        return [
+          if (topic.every(
+            (t) => rishonTitle
+                .split(' ')
+                .any(
+                  (w) => w.startsWith(t),
+                ),
+          ))
+            ReferenceBookHit(
+              bookId: 7,
+              title: rishonTitle,
+              normalizedTitle: rishonTitle,
+              filePath: '',
+              fileType: 'txt',
+              matchRank: 0,
+              orderIndex: 1,
+            ),
+        ];
+      },
+    );
+
+    for (final query in ['ראשונים בענין', 'ראשונים בענין עי']) {
+      test('"$query" מוצא את הספר האישי לצד ספרי הראשונים', () async {
+        final topics = <List<String>>[];
+        final repo = eraRepo(books: [_book(1, title)], eraTopics: topics);
+        addTearDown(repo.disposeForTesting);
+
+        final results = await repo.findRefs(query, includePersonalBooks: true);
+
+        expect(
+          results.where((r) => r.source == BookSource.user).map((r) => r.title),
+          contains(title),
+        );
+        expect(topics, isNotEmpty, reason: 'מסלול הדור עדיין נבדק');
+      });
+    }
+
+    test('"ראשונים בענין" — תוצאות הדור נשארות', () async {
+      final repo = eraRepo(books: [_book(1, title)]);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים בענין',
+        includePersonalBooks: true,
+      );
+
+      expect(results.map((r) => r.title), contains(rishonTitle));
+    });
+
+    test('בלי ספרים אישיים — רק תוצאות הדור, כמו קודם', () async {
+      final repo = eraRepo(books: [_book(1, title)]);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs('ראשונים בענין');
+
+      expect(results.map((r) => r.title), [rishonTitle]);
+    });
+  });
+
   group('ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי', () {
     Future<List<DbReferenceResult>> personal(
       FindRefRepository repo,
