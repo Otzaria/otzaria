@@ -1231,7 +1231,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     if (forward == null) return null;
     return historyTooltip(
       context,
-      refFromTocList(forward.line, state.tableOfContents),
+      widget.tab.describeReadingAnchor(state, forward),
       'מעבר קדימה',
       'מעבר קדימה אל {place}',
     );
@@ -1257,7 +1257,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           widget: ReaderBackButton(
             lines: widget.tab.lines,
             describe: (anchor) =>
-                refFromTocList(anchor.line, state.tableOfContents),
+                widget.tab.describeReadingAnchor(state, anchor),
             compact: AppDensity.of(context).isCompact,
           ),
         ),

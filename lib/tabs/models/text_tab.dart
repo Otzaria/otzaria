@@ -23,6 +23,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.da
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/text_book/companion/tur_shulchan_aruch.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart'
@@ -317,11 +318,14 @@ class TextBookTab extends OpenedTab {
     title = _tabTitle(this.book);
     lines = LineScrollController(
       initialAnchor: initialReadingAnchor,
-      historyEntryOf: (line) => switch (blocState) {
-        TextBookLoaded(:final tableOfContents) => headingEntryFromTocList(
-          line,
-          tableOfContents,
-        ),
+      historyEntryOf: (anchor) => switch (blocState) {
+        final TextBookLoaded state => switch (headingEntryFromTocList(
+          anchor.line,
+          state.tableOfContents,
+        )) {
+          null => null,
+          final heading => (heading, _turSeifAt(state, anchor)),
+        },
         _ => null,
       },
     );
@@ -391,6 +395,23 @@ class TextBookTab extends OpenedTab {
     // ה‑blocOverride קיים רק לטסטים שצריכים להזריק bloc עם repository מזויף.
     if (blocOverride != null) _bloc = _attachBloc(blocOverride);
   }
+
+  /// כתובת המקום [anchor] בתפריט המיקומים הקודמים: הכותרת שלו, ובטור גם
+  /// הסעיף שבתוך הסימן (#7848).
+  String describeReadingAnchor(TextBookLoaded state, ReadingAnchor anchor) {
+    final ref = refFromTocList(anchor.line, state.tableOfContents);
+    final seif = ref.isEmpty ? null : _turSeifAt(state, anchor);
+    return seif == null ? ref : '$ref, סעיף $seif';
+  }
+
+  String? _turSeifAt(TextBookLoaded state, ReadingAnchor anchor) =>
+      turSeifAtAnchor(
+        book,
+        anchor,
+        (line) => line < state.content.length && state.isContentLineLoaded(line)
+            ? state.content[line]
+            : null,
+      );
 
   static String _tabTitle(TextBook book) => book.versionDisplayTitle == null
       ? book.title

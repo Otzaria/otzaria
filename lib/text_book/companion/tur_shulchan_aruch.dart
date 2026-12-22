@@ -71,6 +71,18 @@ String? turSeifAt(String rawLine, double fraction, {double tolerance = 0}) {
   return selected?[1] ?? selected?[3]?.split(',').first;
 }
 
+/// הסעיף שבו נמצא [anchor] בטור: בטור כל סימן הוא שורה אחת, והסעיפים
+/// מסומנים בתוכה (#7848). null בכל ספר אחר, או כשטקסט השורה לא נטען.
+String? turSeifAtAnchor(
+  TextBook book,
+  ReadingAnchor anchor,
+  String? Function(int line) lineContent,
+) {
+  if (book.title != _tur || !book.source.isOfficial) return null;
+  final content = lineContent(anchor.line);
+  return content == null ? null : turSeifAt(content, anchor.intraLineFraction);
+}
+
 /// The book and siman that line [heRef] of [title] points to in the other
 /// book: its title, the ref key of the siman's first seif there (`null`
 /// outside a siman, e.g. an introduction), and [seifRef] for the seif being
