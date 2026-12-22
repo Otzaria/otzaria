@@ -64,7 +64,8 @@ void main() {
         verticalMargin: 8,
       );
 
-      expect(layout.documentSize.width, 700 + kBookViewSpineGap + 700);
+      // העמוד השמאלי הרחב ביותר (300) + השדרה + הימני הרחב ביותר (700).
+      expect(layout.documentSize.width, 300 + kBookViewSpineGap + 700);
     });
   });
 
