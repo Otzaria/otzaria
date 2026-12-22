@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_focus_ring.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -90,6 +93,10 @@ class NavTreeTile extends StatelessWidget {
 
   final FontWeight fontWeight;
 
+  /// השורה מצטמצמת במצב "מצומצם" (צפיפות ממשק). כרגע רק שורות כותרת של
+  /// תוכן העניינים ([NavTreeTile.heading], #7855).
+  final bool followsDensity;
+
   const NavTreeTile({
     super.key,
     required this.title,
@@ -111,6 +118,7 @@ class NavTreeTile extends StatelessWidget {
     this.extraIndent = 0,
     this.indentPerLevel = 12,
     this.fontWeight = FontWeight.w600,
+    this.followsDensity = false,
   });
 
   /// שורת קטגוריה (תיקייה).
@@ -220,6 +228,7 @@ class NavTreeTile extends StatelessWidget {
       fontWeight: level == 0
           ? FontWeight.w700
           : (level == 1 ? FontWeight.w600 : FontWeight.w500),
+      followsDensity: true,
     );
   }
 
@@ -244,6 +253,10 @@ class NavTreeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final indent = level * indentPerLevel + extraIndent;
+    final density = followsDensity
+        ? AppDensity.of(context)
+        : AppDensity.regular;
+    final verticalPadding = density.spacing(AppTokens.spaceSM);
 
     final iconData = useFolderIcon
         ? (isExpanded
@@ -272,11 +285,21 @@ class NavTreeTile extends StatelessWidget {
         onTap: onTap,
         focusOnTap: focusOnTap,
         child: Container(
+          // במצומצם השורה יורדת עד יעד הלחיצה של הפלטפורמה, ולא גבוהה
+          // מהשורה הרגילה הנמוכה ביותר (42).
+          constraints: density.isCompact
+              ? BoxConstraints(
+                  minHeight: math.min(
+                    AppDensity.minTapTarget(context),
+                    2 * AppTokens.spaceSM + iconBoxSize,
+                  ),
+                )
+              : null,
           padding: EdgeInsetsDirectional.only(
             start: 12 + indent,
             end: 12,
-            top: 8,
-            bottom: 8,
+            top: verticalPadding,
+            bottom: verticalPadding,
           ),
           // גובה מזערי כגובה קופסת האייקון — שורה ללא קופסה (TOC) שומרת על
           // אותו קצב רשימה כמו שורה שיש בה קופסה.
