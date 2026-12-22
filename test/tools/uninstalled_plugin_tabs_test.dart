@@ -6,13 +6,20 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 
-InstalledPlugin _plugin(String id) => InstalledPlugin(
+InstalledPlugin _plugin(
+  String id, {
+  bool enabled = true,
+  bool? savedEnabled,
+  bool showInTools = true,
+}) => InstalledPlugin(
   pluginId: id,
   name: id,
   version: '1.0.0',
   installPath: '/plugins/$id',
   entrypointPath: 'index.html',
-  enabled: true,
+  enabled: enabled,
+  savedEnabled: savedEnabled,
+  showInTools: showInTools,
   pinned: false,
   manifest: PluginManifest.fromJson({
     'schemaVersion': 1,
@@ -100,6 +107,45 @@ void main() {
       );
 
       expect(orphaned, [removed]);
+    });
+
+    test('תוסף שהמשתמש השבית — גם הכרטיסיה המוצמדת שלו נסגרת (#7883)', () {
+      // "השבתתי את תוסף דף הבית ... כשהוא מוצמד הוא עדיין נראה בצד": הכרטיסיה
+      // המוצמדת נשארה בפאנל הכרטיסיות גם אחרי הפעלה מחדש.
+      final pinned = ToolTab(
+        toolId: 'book-home',
+        title: 'דף הבית',
+        isPinned: true,
+      );
+      final regular = ToolTab(toolId: 'book-home', title: 'דף הבית');
+      final kept = ToolTab(toolId: 'kept.plugin', title: 'שנשאר');
+
+      final orphaned = orphanedPluginToolTabsForState(
+        [pinned, kept, regular],
+        PluginSystemLoaded([
+          _plugin('book-home', enabled: false),
+          _plugin('kept.plugin'),
+        ]),
+      );
+
+      expect(orphaned, [pinned, regular]);
+    });
+
+    test('מושבת רק במצב בטוח, או מוסתר מהכלים — הכרטיסיה נשארת', () {
+      // במצב בטוח שום תוסף אינו רץ, אבל בחירת המשתמש (savedEnabled) נשמרת;
+      // סגירה הייתה מוחקת לו כרטיסיות שיחזרו לעבוד בהפעלה הרגילה הבאה.
+      final safeMode = ToolTab(toolId: 'safe.plugin', title: 'בטוח');
+      final hidden = ToolTab(toolId: 'hidden.plugin', title: 'מוסתר');
+
+      final orphaned = orphanedPluginToolTabsForState(
+        [safeMode, hidden],
+        PluginSystemLoaded([
+          _plugin('safe.plugin', enabled: false, savedEnabled: true),
+          _plugin('hidden.plugin', showInTools: false),
+        ]),
+      );
+
+      expect(orphaned, isEmpty);
     });
   });
   group('pluginTabsWithFallbackTitle', () {
