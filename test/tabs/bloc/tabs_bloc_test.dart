@@ -3706,6 +3706,75 @@ void main() {
     });
   });
 
+  group('Jump List focus queued during an earlier tab switch', () {
+    setUp(() => Settings.init(cacheProvider: _MemoryCacheProvider()));
+
+    test(
+      'keeps the identity through replacement but not closed-tab restore',
+      () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        addTearDown(() => _closeBlocAndAllowDeferredDispose(bloc));
+        final original = _createTextTab('א', categoryId: 1);
+        bloc.add(AddTab(original));
+        await bloc.stream.firstWhere((s) => s.tabs.isNotEmpty);
+
+        final oldId = original.runtimeId;
+        final replacement = original.clone();
+        bloc.add(ReplaceTab(oldTab: original, newTab: replacement));
+        await bloc.stream.firstWhere(
+          (s) => identical(s.tabs.single, replacement),
+        );
+        expect(replacement.runtimeId, oldId);
+
+        bloc.add(RemoveTab(replacement));
+        await bloc.stream.firstWhere((s) => s.tabs.isEmpty);
+        bloc.add(RestoreLastClosedTab());
+        await bloc.stream.firstWhere((s) => s.tabs.isNotEmpty);
+        expect(bloc.state.tabs.single.runtimeId, isNot(oldId));
+      },
+    );
+
+    for (final closeTarget in [false, true]) {
+      test(
+        closeTarget ? 'ignores a closed target' : 'finds a moved target',
+        () async {
+          final repository = _BlockedIndexSaveRepository();
+          final bloc = _newBloc(repository);
+          addTearDown(() async {
+            if (!repository.release.isCompleted) repository.release.complete();
+            await _closeBlocAndAllowDeferredDispose(bloc);
+          });
+          final first = _createTextTab('א', categoryId: 1);
+          final target = _createTextTab('ב', categoryId: 2);
+          final last = _createTextTab('ג', categoryId: 3);
+          bloc
+            ..add(AddTab(first))
+            ..add(AddTab(target))
+            ..add(AddTab(last));
+          await bloc.stream.firstWhere((s) => s.tabs.length == 3);
+          bloc.add(const SetCurrentTab(0));
+          await repository.started.future;
+
+          bloc.add(SetCurrentTab(1, targetTabId: target.runtimeId));
+          if (closeTarget) {
+            bloc.add(RemoveTab(target));
+            await bloc.stream.firstWhere((s) => s.tabs.length == 2);
+          } else {
+            bloc.add(MoveTab(first, 2));
+            await bloc.stream.firstWhere(
+              (s) => identical(s.tabs.first, target),
+            );
+          }
+          repository.release.complete();
+          await pumpEventQueue();
+
+          expect(bloc.state.currentTab, same(closeTarget ? first : target));
+          expect(repository.loadCurrentTabIndex(), bloc.state.currentTabIndex);
+        },
+      );
+    }
+  });
+
   group('MoveTab', () {
     setUp(() async {
       await Settings.init(cacheProvider: _MemoryCacheProvider());
@@ -4051,6 +4120,23 @@ class _BlockedFirstSaveRepository extends _FakeTabsRepository {
       await releaseFirstSave.future;
     }
     await super.saveTabs(tabs, currentTabIndex);
+  }
+}
+
+class _BlockedIndexSaveRepository extends _FakeTabsRepository {
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {
+    await super.saveCurrentTabIndex(tabs, currentTabIndex);
+    if (!started.isCompleted) {
+      started.complete();
+      await release.future;
+    }
   }
 }
 

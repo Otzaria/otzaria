@@ -1,6 +1,8 @@
 /* this is a representation of the tabs that could be open in the app.
 a tab is either a pdf book or a text book, or a full text search window*/
 
+import 'dart:math';
+
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -27,6 +29,20 @@ abstract class OpenedTab {
   bool openedFromLibrary = false;
 
   OpenedTab(this.title, {this.isPinned = false, this.dedupeKey});
+
+  static final _runtimeNonce = Random().nextInt(0x100000000).toRadixString(36);
+  static int _nextRuntimeId = 0;
+  String? _runtimeId;
+
+  /// מזהה כרטיסיה חיה, גם כשהכותרת או המיקום משתנים. אינו נשמר בסשן.
+  String get runtimeId => _runtimeId ??=
+      '$_runtimeNonce-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+      '-${_nextRuntimeId++}';
+
+  /// שומר את זהות הכרטיסיה כשהמודל מוחלף, למשל ברענון קטלוג.
+  void retainRuntimeIdOf(OpenedTab previous) {
+    _runtimeId = previous._runtimeId;
+  }
 
   static int _historySlotCounter = 0;
 

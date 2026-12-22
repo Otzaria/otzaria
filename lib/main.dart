@@ -45,6 +45,7 @@ import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/indexing/services/release_index_builder_cli.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/update/differential/swap_recovery.dart';
+import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -83,6 +84,7 @@ import 'package:otzaria/core/diagnostics/developer_diagnostics.dart';
 import 'package:otzaria/core/diagnostics/memory_trend.dart';
 import 'package:otzaria/core/window_listener.dart';
 import 'package:otzaria/core/window_persistence.dart';
+import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
@@ -158,6 +160,12 @@ void _markMainWindowRevealed({required bool bootstrapFailed}) {
   if (!bootstrapFailed && !_mainWindowRevealedCompleter.isCompleted) {
     _mainWindowRevealedCompleter.complete();
     _appWindowListener?.mainWindowRevealed();
+    if (!kIsWeb && Platform.isWindows) {
+      scheduleMicrotask(
+        () =>
+            WindowsJumpListService.instance.windowRevealed(AppWindowId.primary),
+      );
+    }
   }
   StartupTimeline.instance.finishAtReveal();
   NativeIncidentContext.enable();
