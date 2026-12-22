@@ -1865,7 +1865,29 @@ void main() {
 
           // הטעינה הסתיימה ואין אף מפרש: הפריט אינו מוצג.
           bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsNothing);
+          await closeMenus();
+
+          // כשל טעינה אינו מוכיח שאין מפרשים; השארת הפעולה מאפשרת ניסיון חוזר.
+          bloc.emitStateForTest(
             _loadedState(book).copyWith(commentatorsLoaded: true),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsOneWidget);
+          await closeMenus();
+
+          // ניסיון חוזר שהצליח ואישר רשימה ריקה מסתיר את הפעולה.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+            ),
           );
           await tester.pumpAndSettle();
           expect(await openViewModeMenu(), findsNothing);
@@ -1875,7 +1897,20 @@ void main() {
           bloc.emitStateForTest(
             _loadedState(book).copyWith(
               commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
               availableCommentators: const ['רש"י'],
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(await openViewModeMenu(), findsOneWidget);
+          await closeMenus();
+
+          // מפרש ההערות הווירטואלי שומר על אפשרות פתיחת הטאב.
+          bloc.emitStateForTest(
+            _loadedState(book).copyWith(
+              commentatorsLoaded: true,
+              commentatorsLoadSucceeded: true,
+              availableCommentators: const ['הערות'],
             ),
           );
           await tester.pumpAndSettle();

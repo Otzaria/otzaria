@@ -334,8 +334,12 @@ class TextBookLoaded extends TextBookState {
           (title) => !unresolvedCommentators.contains(title),
         );
 
-  /// טעינת רשימת המפרשים הסתיימה; מבחין בין ספר בלי מפרשים לרשימה שעוד נטענת.
+  /// טעינת רשימת המפרשים הסתיימה, גם אם נכשלה.
+  /// היעדר מפרשים מוכח רק כשהטעינה הצליחה.
   final bool commentatorsLoaded;
+
+  /// האם טעינה שהסתיימה הצליחה להביא את רשימת המפרשים.
+  final bool commentatorsLoadSucceeded;
 
   /// מפרשים "נדירים" שמוסתרים מרשימת הבחירה הכללית (ספרים גדולים בלבד).
   /// מוצגים ברשימה רק כשהשורה הנוכחית כוללת קישור מהם.
@@ -492,6 +496,7 @@ class TextBookLoaded extends TextBookState {
     required this.availableCommentators,
     this.unresolvedCommentators = const {},
     this.commentatorsLoaded = false,
+    this.commentatorsLoadSucceeded = false,
     this.rareCommentators = const {},
     required this.links,
     this.visibleLinks = const [],
@@ -765,6 +770,7 @@ class TextBookLoaded extends TextBookState {
     List<String>? availableCommentators,
     Set<String>? unresolvedCommentators,
     bool? commentatorsLoaded,
+    bool? commentatorsLoadSucceeded,
     Set<String>? rareCommentators,
     List<Link>? links,
     List<Link>? visibleLinks,
@@ -932,6 +938,8 @@ class TextBookLoaded extends TextBookState {
       unresolvedCommentators:
           unresolvedCommentators ?? this.unresolvedCommentators,
       commentatorsLoaded: commentatorsLoaded ?? this.commentatorsLoaded,
+      commentatorsLoadSucceeded:
+          commentatorsLoadSucceeded ?? this.commentatorsLoadSucceeded,
       rareCommentators: rareCommentators ?? this.rareCommentators,
       links: links ?? this.links,
       visibleLinks: visibleLinks ?? this.visibleLinks,
@@ -1063,6 +1071,7 @@ class TextBookLoaded extends TextBookState {
     availableCommentators.length,
     _SetProp(unresolvedCommentators),
     commentatorsLoaded,
+    commentatorsLoadSucceeded,
     _SetProp(rareCommentators),
     links.length,
     visibleLinks.length,

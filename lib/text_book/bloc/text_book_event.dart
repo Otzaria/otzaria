@@ -549,6 +549,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
   final Set<String> rareCommentators;
   final List<String>? restoredSelection;
   final Set<String> unresolvedCommentators;
+  final bool loadSucceeded;
 
   const UpdateAvailableCommentators(
     this.availableCommentators,
@@ -556,6 +557,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
     this.rareCommentators = const {},
     this.restoredSelection,
     this.unresolvedCommentators = const {},
+    this.loadSucceeded = true,
   });
 
   @override
@@ -565,6 +567,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
     rareCommentators,
     restoredSelection,
     unresolvedCommentators,
+    loadSucceeded,
   ];
 }
 

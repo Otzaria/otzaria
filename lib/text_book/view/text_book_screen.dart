@@ -152,7 +152,9 @@ const String _actionOpenCommentatorsTab = 'open_commentators_tab';
 /// כרטיסיית מפרשים מוצעת אלא אם הטעינה הסתיימה ולספר אין אף מפרש (#7847).
 /// בזמן הטעינה הפריט נשאר, כדי שלא יהבהב בספר שיש בו מפרשים.
 bool _offersCommentatorsTab(TextBookLoaded state) =>
-    !state.commentatorsLoaded || state.availableCommentators.isNotEmpty;
+    !state.commentatorsLoaded ||
+    !state.commentatorsLoadSucceeded ||
+    state.availableCommentators.isNotEmpty;
 
 /// האם רענון הספרייה [libState] שינה את תוכן ספר אישי [book] או את כותרותיו.
 bool _userBookChangedByLibraryReload(TextBook book, LibraryState libState) {
