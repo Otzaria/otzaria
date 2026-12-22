@@ -70,6 +70,28 @@ void main() {
     },
   );
 
+  test('הוספת תיקייה מדווחת על כותרות לספר חסר גם כשהספרים נקלטו', () async {
+    final repo = await UserBooksDatabaseHolder.instance.repository;
+    final dir = Directory(p.join(temp.path, 'books'))..createSync();
+    File(p.join(dir.path, 'קיים.txt')).writeAsStringSync('שורה אחת');
+    File(p.join(dir.path, 'כותרות.csv')).writeAsStringSync(
+      'ספר,כותרת,שורה\nחסר,כותרת א,1\nחסר,כותרת ב,2\n',
+    );
+    final bloc = CustomFoldersBloc(addLibraryEvent: (_) {});
+    addTearDown(bloc.close);
+    final finished = bloc.stream.firstWhere(
+      (state) =>
+          !state.isSyncing && (state.message != null || state.error != null),
+    );
+
+    bloc.add(AddCustomFolder(dir.path));
+    final state = await finished;
+
+    expect((await repo.getAllBooksLean()).single.title, 'קיים');
+    expect(state.error, contains('הספר "חסר" לא נמצא בספרייה האישית'));
+    expect(state.error, contains('2 כותרות לא נקלטו'));
+  });
+
   test('הוספת PDF שומרת את ה-outline במסד לצורך חיפוש מקורות', () async {
     Pdfrx.cacheDirectoryPath = temp.path;
     final module = Platform.isWindows

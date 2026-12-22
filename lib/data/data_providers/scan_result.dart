@@ -3,6 +3,7 @@
 /// [addedBooks]  - מספר הספרים שנוספו ל-DB בהצלחה.
 /// [updatedBooks] - מספר הספרים שעודכנו (שינוי metadata).
 /// [failedBooks]  - מספר הספרים שנכשלו בעיבוד (שגיאה חלקית).
+/// [failedDetails] - פרטי שגיאות בספרים ובקבצים נלווים.
 /// [fatalError]   - שגיאה קטלנית שמנעה את הסריקה כולה (Isolate נפל וכד׳).
 ///                  כאשר שגיאה זו קיימת, ספירות הספרים הן 0.
 class ScanResult {
@@ -26,6 +27,7 @@ class ScanResult {
   });
 
   bool get isSuccess => fatalError == null;
-  bool get hasPartialFailure => fatalError == null && failedBooks > 0;
+  bool get hasPartialFailure =>
+      isSuccess && (failedBooks > 0 || failedDetails.isNotEmpty);
   bool get hasChanges => addedBooks > 0 || updatedBooks > 0;
 }

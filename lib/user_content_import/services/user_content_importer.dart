@@ -431,7 +431,14 @@ class UserContentImporter {
       final book = await repo.bookFileByTitle(title, categoryId: categoryId);
       final filePath = book?.filePath;
       if (book == null || filePath == null) {
-        errors.add('$fileName: הספר "$title" לא נמצא בספרייה האישית');
+        errors.add(
+          SettingsMessages.headingsBookNotFound(
+            fileName,
+            title,
+            rows.length,
+            categoryId: categoryId,
+          ),
+        );
         continue;
       }
       final lines = await UserSidecarSync.readBookLines(

@@ -99,6 +99,18 @@ abstract class SettingsMessages {
   static String customFolderScanErrors(List<String> errors) =>
       'שגיאות בסריקת התיקיות האישיות:\n${errorLines(errors)}';
 
+  /// שורה אחת לכל ספר שחסר בקובץ כותרות, ולא שורה לכל כותרת שלו (#7923).
+  static String headingsBookNotFound(
+    String fileName,
+    String title,
+    int headings, {
+    int? categoryId,
+  }) =>
+      '$fileName: הספר "$title"'
+      '${categoryId == null ? '' : ' בקטגוריה $categoryId'} '
+      'לא נמצא בספרייה האישית — '
+      '${headings == 1 ? 'כותרת אחת לא נקלטה' : '$headings כותרות לא נקלטו'}';
+
   static String customFolderFileScanFailed(String fileName) =>
       '$fileName: לא ניתן לסרוק את הקובץ';
 

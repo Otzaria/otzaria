@@ -173,7 +173,9 @@ void main() {
       ['משותף', 20],
       ['חסר'],
     ]);
-    expect(errors, [contains('שורה 6'), contains('שורה 7')]);
+    expect(errors, [
+      'כותרות.csv: הספר "חסר" לא נמצא בספרייה האישית — 2 כותרות לא נקלטו',
+    ]);
     expect((await headingRows(first)).map((r) => r['text']), ['ראשון', 'שני']);
     expect((await headingRows(second)).map((r) => r['text']), [
       'מקביל',
@@ -185,6 +187,94 @@ void main() {
       folderPath: folder.path,
     );
     expect(lookupDb.connection.lookups, hasLength(6));
+  });
+
+  // issue #7923: קובץ כותרות ליד הספרים, עם 90 כותרות לספר שאינו בספרייה
+  // האישית, נתן 90 שורות שגיאה זהות ("ועוד 87…"). שורה אחת לכל ספר חסר.
+  String headingsFor90Missing() => [
+    'ספר,כותרת,שורה',
+    'א,ראשון,1',
+    for (var i = 1; i <= 90; i++) 'נתיבות שלום,כותרת $i,$i',
+    'ב,שני,2',
+    'נתיבות שלום חלק ב,כותרת,1',
+  ].join('\n');
+
+  test('ספר חסר בקובץ כותרות מדווח בשורה אחת עם מספר הכותרות', () async {
+    final first = await addBook('א.txt', 'שורה\nשורה');
+    final second = await addBook('ב.txt', 'שורה\nשורה');
+    writeSidecar('כותרות.csv', headingsFor90Missing());
+
+    final errors = await UserSidecarSync.applyForFolder(
+      userDb: db,
+      folderPath: folder.path,
+    );
+
+    expect(errors, [
+      'כותרות.csv: הספר "נתיבות שלום" לא נמצא בספרייה האישית — '
+          '90 כותרות לא נקלטו',
+      'כותרות.csv: הספר "נתיבות שלום חלק ב" לא נמצא בספרייה האישית — '
+          'כותרת אחת לא נקלטה',
+    ]);
+    expect((await headingRows(first)).single['text'], 'ראשון');
+    expect((await headingRows(second)).single['text'], 'שני');
+  });
+
+  test('ייבוא מההגדרות מדווח על ספר חסר באותו נוסח', () async {
+    await addBook('א.txt', 'שורה\nשורה');
+    await addBook('ב.txt', 'שורה\nשורה');
+    final path = p.join(tempDir.path, 'כותרות.csv');
+    File(path).writeAsStringSync(headingsFor90Missing());
+
+    final result = await UserContentImporter.importFiles([path], db);
+
+    expect(result.errors, [
+      'כותרות.csv: הספר "נתיבות שלום" לא נמצא בספרייה האישית — '
+          '90 כותרות לא נקלטו',
+      'כותרות.csv: הספר "נתיבות שלום חלק ב" לא נמצא בספרייה האישית — '
+          'כותרת אחת לא נקלטה',
+    ]);
+    // ייבוא מההגדרות הוא הכול או כלום, כמו קודם.
+    expect(result.headingsApplied, 0);
+  });
+
+  test('שם ספר חסר נספר בנפרד לכל קטגוריה', () async {
+    final sidecar = writeSidecar(
+      'כותרות.csv',
+      'ספר,קטגוריה,כותרת,שורה\n'
+          'משותף,1,א,1\nמשותף,2,ב,1\nמשותף,1,ג,2\n',
+    );
+    const expected = [
+      'כותרות.csv: הספר "משותף" בקטגוריה 1 לא נמצא בספרייה האישית — '
+          '2 כותרות לא נקלטו',
+      'כותרות.csv: הספר "משותף" בקטגוריה 2 לא נמצא בספרייה האישית — '
+          'כותרת אחת לא נקלטה',
+    ];
+
+    final errors = await UserSidecarSync.applyForFolder(
+      userDb: db,
+      folderPath: folder.path,
+    );
+    final imported = await UserContentImporter.importFiles([sidecar.path], db);
+
+    expect(errors, expected);
+    expect(imported.errors, expected);
+  });
+
+  test('קובץ כותרות של ספר חסר מדווח את יעד החיפוש לפי שם הקובץ', () async {
+    await addBook('קיים.txt', 'שורה\nשורה');
+    writeSidecar(
+      'חסר.כותרות.csv',
+      'ספר,קטגוריה,כותרת,שורה\nקיים,1,א,1\nאחר,2,ב,2\n',
+    );
+
+    final errors = await UserSidecarSync.applyForFolder(
+      userDb: db,
+      folderPath: folder.path,
+    );
+
+    expect(errors, [
+      'חסר.כותרות.csv: הספר "חסר" לא נמצא בספרייה האישית — 2 כותרות לא נקלטו',
+    ]);
   });
 
   test('עריכת הקובץ מחליפה את הכותרות, ומחיקתו מסירה אותן', () async {

@@ -69,20 +69,26 @@ class UiSnack {
     onTap: onTap,
   );
 
+  /// שגיאה של כמה שורות בלי משך מפורש מוצגת עם כפתור סגירה
+  /// ואינה נסגרת אוטומטית.
   static void showError(
     String message, {
     AppWindowKeys? window,
     Duration? duration,
     VoidCallback? onTap,
-  }) => _showOverlay(
-    window: window,
-    message: message,
-    variant: _SnackVariant.error,
-    icon: FluentIcons.error_circle_24_regular,
-    duration: duration ?? const Duration(seconds: 3),
-    enableHaptic: true,
-    onTap: onTap,
-  );
+  }) {
+    final isList = duration == null && message.contains('\n');
+    _showOverlay(
+      window: window,
+      message: message,
+      variant: _SnackVariant.error,
+      icon: FluentIcons.error_circle_24_regular,
+      duration: isList ? null : duration ?? const Duration(seconds: 3),
+      enableHaptic: true,
+      onTap: onTap,
+      showCloseButton: isList,
+    );
+  }
 
   static void showSuccess(
     String message, {
@@ -173,7 +179,7 @@ class UiSnack {
     Object? owner,
     required String message,
     required _SnackVariant variant,
-    required Duration duration,
+    required Duration? duration,
     IconData? icon,
     String? actionLabel,
     VoidCallback? onAction,
@@ -259,7 +265,7 @@ class UiSnack {
     OverlayState overlay, {
     required String message,
     required _SnackVariant variant,
-    required Duration duration,
+    required Duration? duration,
     required UiSnackActionPlacement actionPlacement,
     IconData? icon,
     String? actionLabel,
@@ -288,10 +294,12 @@ class UiSnack {
 
     overlay.insert(entry);
 
-    slot.dismissTimer = Timer(
-      duration + const Duration(milliseconds: 400),
-      () => hide(owner: owner),
-    );
+    if (duration != null) {
+      slot.dismissTimer = Timer(
+        duration + const Duration(milliseconds: 400),
+        () => hide(owner: owner),
+      );
+    }
   }
 
   static void _removeOverlay(_SnackSlot slot) {
@@ -411,7 +419,7 @@ extension on AppWindowKeys {
 class _SnackToast extends StatefulWidget {
   final String message;
   final _SnackVariant variant;
-  final Duration duration;
+  final Duration? duration;
   final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -466,7 +474,8 @@ class _SnackToastState extends State<_SnackToast>
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
     );
 
-    _closeTimer = Timer(widget.duration, _close);
+    final duration = widget.duration;
+    if (duration != null) _closeTimer = Timer(duration, _close);
   }
 
   @override
