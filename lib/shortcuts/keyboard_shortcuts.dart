@@ -85,8 +85,8 @@ class KeyboardShortcuts extends StatefulWidget {
 class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   late final FocusScopeNode _shortcutFocusScopeNode;
 
-  /// המקש שהפעיל קיצור דינמי; החזרות שלו (מקש מוחזק) לא יגיעו לטיפול המובנה.
-  PhysicalKeyboardKey? _dynamicKey;
+  /// המקש שהפעיל קיצור מוקדם; החזרות שלו לא יגיעו לעץ הפוקוס.
+  PhysicalKeyboardKey? _earlyShortcutKey;
 
   /// החץ שהפעיל קיצור מתוך עץ הפוקוס; החזרות שלו לא יעבירו פוקוס.
   PhysicalKeyboardKey? _arrowShortcutKey;
@@ -101,7 +101,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // late handler רץ אחרי עץ הפוקוס כולו ורק אם האירוע לא טופל, ולכן הקיצורים
     // פועלים גם כשדיאלוג (route נפרד ב-Overlay) מחזיק את הפוקוס.
     FocusManager.instance.addLateKeyEventHandler(_handleLateKeyEvent);
-    // קיצור דינמי קודם לעץ: אחרת טיפול מובנה (Ctrl+C על בחירה) בולע אותו.
+    // קיצורים דינמיים וקיצורי היסטוריה נבדקים לפני עץ הפוקוס.
     FocusManager.instance.addEarlyKeyEventHandler(_handleEarlyKeyEvent);
   }
 
@@ -187,15 +187,43 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   /// בעריכת טקסט השדה קודם, והקיצור הדינמי נבדק רק ב-late handler.
   KeyEventResult _handleEarlyKeyEvent(KeyEvent event) {
     if (!_isActiveWindow) return KeyEventResult.ignored;
-    if (event is KeyRepeatEvent && event.physicalKey == _dynamicKey) {
+    if (event is KeyRepeatEvent && event.physicalKey == _earlyShortcutKey) {
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final result = ShortcutHelper.isEditingText
-        ? null
-        : _handleDynamicShortcut(event);
-    _dynamicKey = result == KeyEventResult.handled ? event.physicalKey : null;
-    return result ?? KeyEventResult.ignored;
+    _earlyShortcutKey = null;
+    if (ShortcutHelper.isEditingText) return KeyEventResult.ignored;
+    if (_handleDynamicShortcut(event) == KeyEventResult.handled ||
+        _handleTextLocationHistoryShortcut(event) == KeyEventResult.handled) {
+      _earlyShortcutKey = event.physicalKey;
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  // אזור הבחירה יכול לטפל במקש לפני ה-late handler, גם בקיצור מותאם.
+  KeyEventResult _handleTextLocationHistoryShortcut(KeyEvent event) {
+    if (!_isReadingScreen) return KeyEventResult.ignored;
+    final pane = context.read<TabsBloc>().state.activePane;
+    if (pane is! TextBookTab) return KeyEventResult.ignored;
+    final shortcutSettings = context.read<SettingsBloc>().state.shortcuts;
+    String shortcutOf(String key) =>
+        shortcutSettings[key] ?? ShortcutValidator.defaultShortcuts[key] ?? '';
+    if (ShortcutHelper.matchesShortcut(
+      event,
+      shortcutOf(ShortcutValidator.previousPdfLocationKey),
+    )) {
+      unawaited(pane.lines.goBack());
+      return KeyEventResult.handled;
+    }
+    if (ShortcutHelper.matchesShortcut(
+      event,
+      shortcutOf(ShortcutValidator.nextPdfLocationKey),
+    )) {
+      unawaited(pane.lines.goForward());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   /// קיצור דינמי של המשתמש על כרטיסיית טקסט במסך העיון; null — לא חל כאן.

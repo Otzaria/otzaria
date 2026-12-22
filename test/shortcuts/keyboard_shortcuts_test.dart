@@ -59,6 +59,7 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -1917,6 +1918,9 @@ void main() {
             'key-shortcut-next-segment': 'alt+arrowdown',
             'key-shortcut-prev-toc': 'alt+pageup',
             'key-shortcut-next-toc': 'alt+pagedown',
+            // "חזרה" נשאר בברירת המחדל (alt+arrowleft); ל"קדימה" אין ברירת
+            // מחדל, ולכן הוא מוגדר כאן כמו שמשתמש מגדיר בהגדרות הקיצורים.
+            ShortcutValidator.nextPdfLocationKey: 'alt+arrowright',
           },
         ),
       );
@@ -1930,10 +1934,11 @@ void main() {
     Future<void> pumpWithTab(
       WidgetTester tester,
       OpenedTab tab, {
+      OpenedTab? activePane,
       Widget child = const SizedBox(width: 100, height: 100),
     }) async {
       final tabsBloc = _StubTabsBloc(
-        TabsState(tabs: [tab], currentTabIndex: 0),
+        TabsState(tabs: [tab], currentTabIndex: 0, rawActivePane: activePane),
       );
       final historyBloc = _StubHistoryBloc();
       final navigationBloc = _StubNavigationBloc();
@@ -2082,6 +2087,227 @@ void main() {
       await sendCtrlAlt(tester, LogicalKeyboardKey.arrowUp);
 
       expect(tab.navPreviousSegmentNotifier.value, 0);
+    });
+
+    testWidgets(
+      'Alt+חץ שמאלה / ימינה חוזר ומתקדם בהיסטוריית המיקומים של ספר טקסט '
+      '(issue #7987)',
+      (tester) async {
+        final tab = TextBookTab(
+          book: TextBook(title: 'ספר בדיקה'),
+          index: 0,
+          blocOverride: _StubTextBookBloc(),
+        );
+        addTearDown(tab.dispose);
+        tab.lines.restoreHistory({
+          'back': [const ReadingAnchor(line: 2).toJson()],
+          'forward': [const ReadingAnchor(line: 7).toJson()],
+        });
+
+        await pumpWithTab(tester, tab);
+        expect(tab.lines.history.value.back, const ReadingAnchor(line: 2));
+        expect(tab.lines.history.value.forward, const ReadingAnchor(line: 7));
+
+        // ברירת המחדל של "חזרה למיקום הקודם" — alt+arrowleft.
+        await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+        expect(tab.lines.history.value.back, isNull);
+
+        await sendAlt(tester, LogicalKeyboardKey.arrowRight);
+        expect(tab.lines.history.value.forward, isNull);
+        expect(tester.takeException(), isNull);
+        // קיצורי הניווט בקטעים לא הופעלו בדרך.
+        expect(tab.navPreviousSegmentNotifier.value, 0);
+        expect(tab.navNextSegmentNotifier.value, 0);
+      },
+    );
+
+    testWidgets('היסטוריית מיקומים בטאב מפוצל פועלת רק בחלונית הפעילה', (
+      tester,
+    ) async {
+      final right = TextBookTab(
+        book: TextBook(title: 'ימין'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final left = TextBookTab(
+        book: TextBook(title: 'שמאל'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      addTearDown(right.dispose);
+      addTearDown(left.dispose);
+      right.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 3).toJson()],
+      });
+      left.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 8).toJson()],
+      });
+      final combined = CombinedTab(rightTab: right, leftTab: left);
+      await pumpWithTab(tester, combined, activePane: left);
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+
+      expect(left.lines.history.value.back, isNull);
+      expect(right.lines.history.value.back, const ReadingAnchor(line: 3));
+    });
+
+    testWidgets('אזור בחירה מכבד מיפוי מחדש וביטול של קיצור היסטוריה', (
+      tester,
+    ) async {
+      ShortcutHelper.isMacForTesting = false;
+      final tab = TextBookTab(
+        book: TextBook(title: 'ספר בדיקה'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final focus = FocusNode();
+      addTearDown(tab.dispose);
+      addTearDown(focus.dispose);
+      const anchor = ReadingAnchor(line: 4);
+      final initial = settingsBlocLocal.state;
+
+      void configure(String shortcut) {
+        whenListen(
+          settingsBlocLocal,
+          const Stream<SettingsState>.empty(),
+          initialState: initial.copyWith(
+            shortcuts: {
+              ...initial.shortcuts,
+              ShortcutValidator.previousPdfLocationKey: shortcut,
+            },
+          ),
+        );
+        tab.lines.restoreHistory({
+          'back': [anchor.toJson()],
+        });
+      }
+
+      Future<void> pressCtrlArrowLeft() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await pumpWithTab(
+        tester,
+        tab,
+        child: SelectionArea(focusNode: focus, child: const Text('טקסט הספר')),
+      );
+      focus.requestFocus();
+      configure('ctrl+arrowleft');
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, same(focus));
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+      expect(tab.lines.history.value.back, anchor);
+      await pressCtrlArrowLeft();
+      expect(tab.lines.history.value.back, isNull);
+
+      configure('');
+      await tester.pump();
+      await pressCtrlArrowLeft();
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+      expect(tab.lines.history.value.back, anchor);
+    }, variant: TargetPlatformVariant({TargetPlatform.linux}));
+
+    testWidgets('החזקת חץ שהוקצה להיסטוריה משאירה את הפוקוס במקומו', (
+      tester,
+    ) async {
+      final tab = TextBookTab(
+        book: TextBook(title: 'ספר בדיקה'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final focus = FocusNode();
+      addTearDown(tab.dispose);
+      addTearDown(focus.dispose);
+      const earlier = ReadingAnchor(line: 2);
+      tab.lines.restoreHistory({
+        'back': [earlier.toJson(), const ReadingAnchor(line: 4).toJson()],
+      });
+      whenListen(
+        settingsBlocLocal,
+        const Stream<SettingsState>.empty(),
+        initialState: settingsBlocLocal.state.copyWith(
+          shortcuts: const {
+            ShortcutValidator.previousPdfLocationKey: 'arrowdown',
+          },
+        ),
+      );
+      await pumpWithTab(
+        tester,
+        tab,
+        child: Column(
+          children: [
+            Focus(
+              focusNode: focus,
+              child: const SizedBox(width: 40, height: 40),
+            ),
+            const Focus(child: SizedBox(width: 40, height: 40)),
+          ],
+        ),
+      );
+      focus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      expect(tab.lines.history.value.back, earlier);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+    });
+
+    testWidgets('קיצור היסטוריה לא גונב חץ משדה טקסט', (tester) async {
+      final tab = TextBookTab(
+        book: TextBook(title: 'ספר בדיקה'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      addTearDown(tab.dispose);
+      tab.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 4).toJson()],
+      });
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await pumpWithTab(
+        tester,
+        tab,
+        child: RtlTextField(focusNode: focus, autofocus: true),
+      );
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+
+      expect(tab.lines.history.value.back, const ReadingAnchor(line: 4));
+    });
+
+    testWidgets('חלונית PDF פעילה במפוצל לא מפעילה היסטוריית טקסט ברקע', (
+      tester,
+    ) async {
+      final text = TextBookTab(
+        book: TextBook(title: 'טקסט'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final pdf = PdfBookTab(
+        book: PdfBook(title: 'PDF', path: '/x.pdf'),
+        pageNumber: 1,
+      );
+      addTearDown(text.dispose);
+      addTearDown(pdf.dispose);
+      text.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 5).toJson()],
+      });
+      await pumpWithTab(
+        tester,
+        CombinedTab(rightTab: text, leftTab: pdf),
+        activePane: pdf,
+      );
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+
+      expect(text.lines.history.value.back, const ReadingAnchor(line: 5));
     });
 
     testWidgets(
