@@ -1040,6 +1040,9 @@ class _CombinedViewState extends State<CombinedView> {
 
   bool _didRequestInitialFocus = false;
 
+  /// הקורא הוסתר בהמתנה לציוני המפרשים ([InitialLinksCover]), שחוסמת בו פוקוס.
+  bool _wasAwaitingInitialLinks = false;
+
   bool _isSelectionPointerDown = false;
   bool _pointerDownInCommentaryCard = false;
   bool _needsSelectionAreaRefreshOnPointerUp = false;
@@ -4238,6 +4241,14 @@ class _CombinedViewState extends State<CombinedView> {
         _ => false,
       },
     );
+    if (awaitingInitialLinks) {
+      _wasAwaitingInitialLinks = true;
+    } else if (_wasAwaitingInitialLinks) {
+      _wasAwaitingInitialLinks = false;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _focusReaderAfterInitialLinks(),
+      );
+    }
     return InitialLinksCover(
       awaiting: awaitingInitialLinks,
       child: LineScrollScope(
@@ -4245,6 +4256,26 @@ class _CombinedViewState extends State<CombinedView> {
         child: buildKeyboardListener(bloc),
       ),
     );
+  }
+
+  /// בזמן ההמתנה לציונים בקשות הפוקוס של הפתיחה נדחות, והפוקוס חונה על
+  /// מסך הספר שעוטף את הקורא; משם החיצים אינם מגיעים לניווט בין הקטעים
+  /// (issue #8036). בסיום ההמתנה הוא עובר לקורא — רק אם עדיין חונה שם, ולא
+  /// כשהמשתמש כבר עבר לשדה, לחלונית או לטאב אחר.
+  void _focusReaderAfterInitialLinks() {
+    if (!mounted ||
+        widget.isPreviewMode ||
+        _focusNode.hasFocus ||
+        !_focusNode.canRequestFocus) {
+      return;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null ||
+        primary is FocusScopeNode ||
+        !_focusNode.ancestors.contains(primary)) {
+      return;
+    }
+    _focusNode.requestFocus();
   }
 
   String get _correctionTabId =>
