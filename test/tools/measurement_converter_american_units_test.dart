@@ -82,5 +82,77 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text("12 אינץ'"), findsOneWidget);
     });
+
+    testWidgets('תוצאות קטנות נשארות לא-אפסיות וניתנות לפענוח', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final settingsBloc = SettingsBloc(repository: SettingsRepository())
+        ..add(LoadSettings());
+      addTearDown(settingsBloc.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: settingsBloc,
+            child: const Scaffold(body: MeasurementConverterScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Finder chip(String unit, int card) =>
+          find.widgetWithText(ChoiceChip, unit).at(card);
+      Finder resultFor(String unit) => find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.data != unit &&
+            widget.data?.endsWith(' $unit') == true,
+      );
+
+      await tester.tap(find.text('שטח'));
+      await tester.pumpAndSettle();
+      await tester.tap(chip('רגל רבועה', 0));
+      await tester.pumpAndSettle();
+      await tester.tap(chip('מייל רבוע', 1));
+      await tester.pumpAndSettle();
+      final areaText = tester.widget<Text>(resultFor('מייל רבוע')).data!;
+      final squareMiles = double.parse(areaText.split(' ').first);
+      expect(squareMiles, closeTo(0.09290304 / 2589988.110336, 1e-13));
+
+      await tester.tap(find.text('אורך'));
+      await tester.pumpAndSettle();
+      await tester.tap(chip("אינץ'", 0));
+      await tester.pumpAndSettle();
+      await tester.tap(chip('מייל', 1));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), '4');
+      await tester.pumpAndSettle();
+      final mileText = tester.widget<Text>(resultFor('מייל')).data!;
+      expect(
+        double.parse(mileText.split(' ').first),
+        closeTo(4 / 63360, 1e-10),
+      );
+
+      await tester.tap(chip('מ"מ', 0));
+      await tester.pumpAndSettle();
+      await tester.tap(chip('ק"מ', 1));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(EditableText),
+        '0.0001',
+      );
+      await tester.pumpAndSettle();
+      final kilometerText = tester.widget<Text>(resultFor('ק"מ')).data!;
+      expect(
+        double.parse(kilometerText.split(' ').first),
+        closeTo(1e-10, 1e-15),
+      );
+    });
   });
 }

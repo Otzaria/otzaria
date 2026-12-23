@@ -504,9 +504,10 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       if (result.isNaN || result.isInfinite) {
         _resultController.clear();
       } else {
-        _resultController.text = result
-            .toStringAsFixed(4)
-            .replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '');
+        final rounded = result.toStringAsFixed(4);
+        _resultController.text = result != 0 && result.abs() < 0.0001
+            ? result.toStringAsPrecision(6)
+            : rounded.replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '');
       }
     });
   }
