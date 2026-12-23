@@ -6,40 +6,49 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_snippet_density.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
+import 'package:otzaria/search/view/search_result_source_tag.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show SearchResult, TextStatus;
 
 const _plain = TextStyle(color: Colors.black);
-const _hit = TextStyle(color: Colors.red, fontWeight: FontWeight.bold);
+// Same colour the card uses to recognise a match.
+final _hit = TextStyle(
+  color: ThemeData().colorScheme.error,
+  fontWeight: FontWeight.bold,
+);
 
 bool _isHit(TextStyle? style) => style?.color == _hit.color;
 
 String _text(List<InlineSpan> spans) =>
     spans.whereType<TextSpan>().map((span) => span.text ?? '').join();
 
-SearchResult _result({String title = 'בראשית', int mergedCount = 1}) =>
-    SearchResult(
-      id: BigInt.one,
-      title: title,
-      reference: 'בראשית, א',
-      text: 'טקסט',
-      segment: BigInt.one,
-      isPdf: false,
-      filePath: 'book.txt',
-      mergedCount: mergedCount,
-      merged: const [],
-      textStatus: TextStatus.ok,
-      continuesToNextLine: false,
-    );
+SearchResult _result({
+  String title = 'בראשית',
+  int mergedCount = 1,
+  bool isPdf = false,
+}) => SearchResult(
+  id: BigInt.one,
+  title: title,
+  reference: 'בראשית, א',
+  text: 'טקסט',
+  segment: BigInt.one,
+  isPdf: isPdf,
+  filePath: 'book.txt',
+  mergedCount: mergedCount,
+  merged: const [],
+  textStatus: TextStatus.ok,
+  continuesToNextLine: false,
+);
 
-const _full = [
-  TextSpan(text: 'פתיחה ארוכה מאוד לפני ההתאמה ', style: _plain),
-  TextSpan(text: 'משה', style: _hit),
-  TextSpan(text: ' וסוף הקטע', style: _plain),
-];
-const _focused = [
-  TextSpan(text: '... ', style: _plain),
+final _full = [
+  TextSpan(
+    text:
+        'פתיחה ארוכה מאוד ועוד הרבה מילים שאינן קשורות כלל לחיפוש '
+        'ועוד כמה מילים לפני ההתאמה ',
+    style: _plain,
+  ),
   TextSpan(text: 'משה', style: _hit),
   TextSpan(text: ' וסוף הקטע', style: _plain),
 ];
@@ -54,6 +63,8 @@ Widget _host({
   String location = 'תורה / בראשית',
   double width = 600,
   List<InlineSpan>? spans,
+  bool isPdf = false,
+  ExternalSearchStatus? external,
 }) => MaterialApp(
   home: Directionality(
     textDirection: TextDirection.rtl,
@@ -63,17 +74,22 @@ Widget _host({
         child: SizedBox(
           width: width,
           child: EngineResultCard(
-            result: _result(title: title, mergedCount: mergedCount),
+            result: _result(
+              title: title,
+              mergedCount: mergedCount,
+              isPdf: isPdf,
+            ),
             rank: 1,
             titleText: title,
             wrappedTitleText: location,
             snippetSpans: spans ?? _full,
-            focusedSnippetSpans: spans == null ? _focused : null,
             density: density,
             snippetLines: lines,
             expanded: expanded,
             onToggleExpanded: onToggleExpanded ?? () {},
-            externalSearchStatus: ValueNotifier<ExternalSearchStatus?>(null),
+            externalSearchStatus: ValueNotifier<ExternalSearchStatus?>(
+              external,
+            ),
             groupingMode: ResultGroupingMode.none,
             onCopy: () async => true,
             onOpenSibling: (_) {},
@@ -129,7 +145,7 @@ void main() {
 
     test('התקציב נספר על פני כמה קטעים לפני ההתאמה', () {
       final spans = SnippetBuilder.focusOnFirstHighlight(
-        const [
+        [
           TextSpan(text: 'אאא בבב ', style: _plain),
           TextSpan(text: 'גגג ', style: _plain),
           TextSpan(text: 'דבר', style: _hit),
@@ -245,7 +261,7 @@ void main() {
         final expand = tester.getRect(find.byType(IconButton).first);
         // בכיוון RTL: כותרת, רווח קטן, גזיר עד הכפתורים.
         expect(titleBox.left - snippet.right, moreOrLessEquals(8, epsilon: 1));
-        expect(snippet.left - expand.right, lessThan(1));
+        expect(snippet.left - expand.right, lessThanOrEqualTo(4));
         // הכפתור האחרון צמוד לקצה הכרטיס: לא נשאר רווח ריק משמאל.
         final card = tester.getRect(find.byType(EngineResultCard));
         final copy = tester.getRect(find.byType(IconButton).last);
@@ -317,5 +333,81 @@ void main() {
         expect(boxes.first.left, greaterThanOrEqualTo(0));
       });
     }
+
+    testWidgets('שתי שורות בכרטיס צר: ההתאמה לא נחתכת', (tester) async {
+      final error = ThemeData().colorScheme.error;
+      await tester.pumpWidget(
+        _host(
+          density: SearchSnippetDensity.snippets,
+          width: 300,
+          spans: [
+            TextSpan(text: 'מילה ' * 30, style: _plain),
+            TextSpan(
+              text: 'משה',
+              style: TextStyle(color: error),
+            ),
+            const TextSpan(text: ' וסוף הקטע', style: _plain),
+          ],
+        ),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains('משה'),
+        ),
+      );
+      final start = paragraph.text.toPlainText().indexOf('משה');
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + 3),
+      );
+      expect(boxes, isNotEmpty);
+      expect(boxes.first.bottom, lessThanOrEqualTo(paragraph.size.height));
+    });
+
+    testWidgets('גופן גדול בכרטיס צר: ההתאמה לא נחתכת', (tester) async {
+      const big = TextStyle(fontSize: 30);
+      final error = ThemeData().colorScheme.error;
+      await tester.pumpWidget(
+        _host(
+          density: SearchSnippetDensity.snippets,
+          width: 760,
+          spans: [
+            TextSpan(text: 'מילה ' * 30, style: big),
+            TextSpan(
+              text: 'משה',
+              style: big.copyWith(color: error),
+            ),
+            const TextSpan(text: ' וסוף הקטע', style: big),
+          ],
+        ),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains('משה'),
+        ),
+      );
+      final start = paragraph.text.toPlainText().indexOf('משה');
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + 3),
+      );
+      expect(boxes, isNotEmpty);
+      expect(boxes.first.bottom, lessThanOrEqualTo(paragraph.size.height));
+    });
+
+    testWidgets('שורה אחת: תוצאת PDF ומקור חיצוני מסומנים', (tester) async {
+      await tester.pumpWidget(
+        _host(
+          density: SearchSnippetDensity.singleLine,
+          isPdf: true,
+          external: const ExternalSearchStatus(
+            sourceTitle: 'x',
+            loading: false,
+            books: 1,
+            hits: 1,
+          ),
+        ),
+      );
+      expect(find.byIcon(OtzariaIcons.book_pdf_24_regular), findsOneWidget);
+      expect(find.byType(SearchResultSourceTag), findsOneWidget);
+    });
   });
 }

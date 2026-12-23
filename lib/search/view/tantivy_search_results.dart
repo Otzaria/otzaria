@@ -117,13 +117,8 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
           utils.HolyNameStyle? holyNameStyle,
           TextStyle defaultStyle,
           TextStyle highlightStyle,
-          int? focusChars,
         }),
-        ({
-          String displayHtml,
-          List<InlineSpan> spans,
-          List<InlineSpan>? focusedSpans,
-        })
+        ({String displayHtml, List<InlineSpan> spans})
       >{};
 
   /// כרטיסים שהורחבו בתצוגת הגזירים (לפי נתיב ומזהה); מתאפס בחיפוש חדש.
@@ -1505,10 +1500,6 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                   fontFamily: fontFamily,
                   color: colorScheme.error,
                 ),
-                // כמה תווים יישארו לפני ההתאמה הראשונה בגזיר המקוצר.
-                focusChars: density.isCompact
-                    ? (snippetLines == 1 ? 30 : 60)
-                    : null,
               );
               final snippet = _snippetCache.putIfAbsent(snippetKey, () {
                 var displayHtml = utils.removeMarks(
@@ -1528,19 +1519,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                   defaultStyle: snippetKey.defaultStyle,
                   highlightStyle: snippetKey.highlightStyle,
                 );
-                final focusChars = snippetKey.focusChars;
-                return (
-                  displayHtml: displayHtml,
-                  spans: spans,
-                  focusedSpans: focusChars == null
-                      ? null
-                      : SnippetBuilder.focusOnFirstHighlight(
-                          spans,
-                          isHighlight: (style) =>
-                              style?.color == snippetKey.highlightStyle.color,
-                          leadingChars: focusChars,
-                        ),
-                );
+                return (displayHtml: displayHtml, spans: spans);
               });
               final expandKey = (result.filePath, result.id);
               if (_snippetCache.length > _snippetCacheCapacity) {
@@ -1612,7 +1591,6 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                         titleText: titleText,
                         wrappedTitleText: wrappedTitleText,
                         snippetSpans: snippet.spans,
-                        focusedSnippetSpans: snippet.focusedSpans,
                         density: density,
                         snippetLines: snippetLines,
                         expanded: _expandedResults.contains(expandKey),
@@ -1906,7 +1884,6 @@ class EngineResultCard extends StatelessWidget {
     required this.onOpenSiblingInBackground,
     required this.onPreviewSibling,
     this.referenceForSibling,
-    this.focusedSnippetSpans,
     this.density = SearchSnippetDensity.regular,
     this.snippetLines = defaultSearchSnippetLines,
     this.expanded = false,
@@ -1920,10 +1897,6 @@ class EngineResultCard extends StatelessWidget {
   final String titleText;
   final String wrappedTitleText;
   final List<InlineSpan> snippetSpans;
-
-  /// הגזיר המקוצר סביב ההתאמה הראשונה, לתצוגת הגזירים;
-  /// null — [snippetSpans] כמו שהם.
-  final List<InlineSpan>? focusedSnippetSpans;
 
   /// צפיפות הכרטיס; בתצוגה רגילה הכרטיס מוצג במלואו.
   final SearchSnippetDensity density;
@@ -1999,8 +1972,8 @@ class EngineResultCard extends StatelessWidget {
             overflow: collapsed ? TextOverflow.ellipsis : null,
           )
         : _SnippetRichText(
-            // בשורה אחת צרה ההקשר שלפני ההתאמה מתקצר, כדי שלא תיחתך.
-            refocus: collapsed && maxSnippetLines == 1
+            // בגזיר מקוצר ההקשר שלפני ההתאמה נגזר מהרוחב, כדי שלא תיחתך.
+            refocus: collapsed
                 ? (leadingChars) => SnippetBuilder.focusOnFirstHighlight(
                     snippetSpans,
                     isHighlight: (style) => style?.color == colorScheme.error,
@@ -2016,11 +1989,35 @@ class EngineResultCard extends StatelessWidget {
                 color: colorScheme.onSurface,
                 height: 1.5,
               ),
-              children: collapsed
-                  ? (focusedSnippetSpans ?? snippetSpans)
-                  : snippetSpans,
+              children: snippetSpans,
             ),
           );
+
+    final pdfIcon = result.isPdf
+        ? Padding(
+            // תוכן התוצאות תמיד RTL: end הוא הצד שבין האייקון לכותרת.
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Icon(
+              OtzariaIcons.book_pdf_24_regular,
+              size: AppTokens.iconSM,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          )
+        : null;
+    // תגית מקור מול ספק חיצוני; בלי מדור חיצוני היא רק גוזלת רוחב.
+    final sourceTag = ValueListenableBuilder<ExternalSearchStatus?>(
+      valueListenable: externalSearchStatus,
+      builder: (context, status, _) => status == null
+          ? const SizedBox(width: 4)
+          : const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: 8),
+                SearchResultSourceTag(label: 'אוצריא'),
+                SizedBox(width: 4),
+              ],
+            ),
+    );
 
     // שורה אחת צפופה: שם הספר והמיקום, ואחריהם הגזיר עד סוף השורה.
     if (collapsed && density == SearchSnippetDensity.singleLine) {
@@ -2031,6 +2028,7 @@ class EngineResultCard extends StatelessWidget {
             children: [
               SearchResultRankBadge(rank: rank),
               const SizedBox(width: AppTokens.spaceSM),
+              ?pdfIcon,
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: constraints.maxWidth * 0.3,
@@ -2062,6 +2060,7 @@ class EngineResultCard extends StatelessWidget {
               ),
               const SizedBox(width: AppTokens.spaceSM),
               Expanded(child: snippetText),
+              sourceTag,
               ?mergedButton,
               ?expandButton,
               copyButton,
@@ -2082,18 +2081,7 @@ class EngineResultCard extends StatelessWidget {
               // המשנית והקטע מתחתיו נפרשים לכל רוחב הכרטיס.
               SearchResultRankBadge(rank: rank),
               const SizedBox(width: AppTokens.spaceSM),
-              if (result.isPdf)
-                Padding(
-                  // תוכן התוצאות תמיד RTL: end הוא הצד שבין האייקון לכותרת.
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: Icon(
-                    OtzariaIcons.book_pdf_24_regular,
-                    size: AppTokens.iconSM,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primary,
-                  ),
-                ),
+              ?pdfIcon,
               Expanded(
                 child: Text(
                   result.title,
@@ -2109,23 +2097,7 @@ class EngineResultCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              // תגית מקור מול ספק חיצוני; בלי מדור
-              // חיצוני היא רק גוזלת רוחב משם הספר.
-              ValueListenableBuilder<ExternalSearchStatus?>(
-                valueListenable: externalSearchStatus,
-                builder: (context, status, _) => status == null
-                    ? const SizedBox(width: 4)
-                    : const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(width: 8),
-                          SearchResultSourceTag(
-                            label: 'אוצריא',
-                          ),
-                          SizedBox(width: 4),
-                        ],
-                      ),
-              ),
+              sourceTag,
               ?mergedButton,
               ?expandButton,
               copyButton,
@@ -2201,9 +2173,23 @@ class _SnippetRichText extends StatelessWidget {
     if (refocus == null) return _build(context, text);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // כשליש מהשורה לפני ההתאמה, ולכל היותר 30 תווים.
-        final charWidth = MediaQuery.textScalerOf(context).scale(24);
-        final leading = (constraints.maxWidth / charWidth).floor().clamp(0, 30);
+        // כשליש מהגזיר לפני ההתאמה; עד 30 תווים בשורה אחת, ו-60 ביותר.
+        final lines = maxLines ?? 1;
+        // הגודל האמיתי נמצא על קטעי הטקסט, לא על העוטף.
+        final fontSize =
+            text.children
+                ?.map((span) => span.style?.fontSize)
+                .nonNulls
+                .firstOrNull ??
+            16;
+        final charWidth = MediaQuery.textScalerOf(context)
+            .scale(fontSize * 1.5);
+        final leading = (constraints.maxWidth * lines / charWidth)
+            .floor()
+            .clamp(
+              0,
+              lines == 1 ? 30 : 60,
+            );
         return _build(
           context,
           TextSpan(style: text.style, children: refocus(leading)),
