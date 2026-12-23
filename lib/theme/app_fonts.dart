@@ -106,7 +106,7 @@ class AppFonts {
   static const Map<String, int> _headingWeight = {
     'h1': 700,
     'h2': 700,
-    'h3': 600,
+    'h3': 700,
     'h4': 500,
     'h5': 400,
     'h6': 400,
