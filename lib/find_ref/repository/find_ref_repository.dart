@@ -1878,15 +1878,6 @@ class FindRefRepository {
         joinablePrefixHits.removeWhere((h) => h.acronymLastWordTruncated);
       }
 
-      // "דברים טו": מספר שהוא רק תחילת מילה בשם ("טובים") הוא מיקום בספר
-      // שנקרא בשאר המילים. הספרים הארוכים נשארים, כמשניים.
-      if (_numeralTailLocatesShorterName(books, phraseTokens, primaryHits)) {
-        for (final hit in primaryHits) {
-          secondaryHits.add(hit);
-          secondaryPhraseTokenCount[hit] = n;
-        }
-        primaryHits.clear();
-      }
       if (primaryHits.isNotEmpty &&
           !_shorterPhraseNamesSameBooks(books, phraseTokens, primaryHits)) {
         bookHits = [...primaryHits, ...joinablePrefixHits];
@@ -1946,34 +1937,6 @@ class FindRefRepository {
             hit.namesBookExactly &&
             !detection.secondaryPhraseTokenCount.containsKey(hit),
       );
-
-  /// מספר בסוף הצירוף שאינו מילה שלמה באף שם שנמצא, כשבלעדיו הצירוף הוא שמו
-  /// המדויק של ספר (#7955).
-  static bool _numeralTailLocatesShorterName(
-    _BookSearch books,
-    List<String> phraseTokens,
-    List<ReferenceBookHit> primaryHits,
-  ) {
-    if (primaryHits.isEmpty ||
-        phraseTokens.length < 2 ||
-        !isHebrewNumeral(phraseTokens.last)) {
-      return false;
-    }
-    final tail = bookNameMatchToken(phraseTokens.last);
-    if (primaryHits.any(
-      (hit) =>
-          hit.matchRank == 3 ||
-          hit.titleTokens.any((t) => bookNameMatchToken(t) == tail),
-    )) {
-      return false;
-    }
-    return books
-        .search(
-          phraseTokens.take(phraseTokens.length - 1).join(' '),
-          limit: books.bookSearchLimit,
-        )
-        .any((hit) => hit.matchRank == 0);
-  }
 
   /// מספר בסוף כינוי מילולי נשאר מיקום אם הכינוי הקצר מזהה את אותם ספרים.
   /// בכותרת מדויקת או בכינוי נגזר מלא המספר שייך לשם הספר.
@@ -4457,28 +4420,7 @@ class FindRefRepository {
     final quotedWords = quotedWordsOf(rawQuery, _normalizeForMatch);
     final punctuationAgrees = <String, bool>{};
 
-    final numerals = {
-      for (final token in queryTokens.skip(1))
-        if (isHebrewNumeral(token)) token,
-    };
-    final query = FindRefRankQuery(
-      queryTokens,
-      numeralsLocateNamedBook:
-          numerals.isNotEmpty &&
-          results.any(
-            (r) =>
-                (bookMatchRanks[_bookKey(r.source, r.bookId, r.filePath)]
-                        ?.namesBook ??
-                    false) &&
-                _tokenize(
-                      _normalizeForMatch(r.reference),
-                    )
-                    .skip(_tokenize(_normalizeForMatch(r.title)).length)
-                    .any(
-                      numerals.contains,
-                    ),
-          ),
-    );
+    final query = FindRefRankQuery(queryTokens);
     final rawRef = rawQuery.trimRight();
     // נרמול הופך נקודה ונקודתיים לסימון א/ב; במקור הן מציינות דף במפורש.
     final canPromoteMishnahLine =

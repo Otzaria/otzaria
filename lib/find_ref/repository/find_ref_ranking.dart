@@ -108,7 +108,6 @@ class FindRefRankQuery {
     this.tokens, {
     this.aliasFoundationalTiers = const {},
     this.preferBavli = false,
-    this.numeralsLocateNamedBook = false,
   }) : text = tokens.join(' '),
        matchTokens = tokens.map(bookNameMatchToken).toList(growable: false),
        isDafCitation = queryLooksDafCitation(tokens);
@@ -121,11 +120,6 @@ class FindRefRankQuery {
   final List<String> matchTokens;
   final bool isDafCitation;
   final bool preferBavli;
-
-  /// השאילתה מצאה מיקום בספר ששמו המדויק הוא מילותיה שלפני המספר: מספר
-  /// בשאילתה מתאים לכותרת רק כמילה שלמה, ולא כתחילת מילה ("טו" ב"טובים",
-  /// #7955).
-  final bool numeralsLocateNamedBook;
 
   bool get needsTokenWiseRanking => tokens.length >= 2;
 
@@ -142,29 +136,14 @@ class FindRefRankQuery {
   titleMatch(String normTitle) {
     final title = bookNameMatchForm(normTitle);
     final query = matchTokens.join(' ');
-    if (!needsTokenWiseRanking) {
-      return (
-        exactMatch: title == query,
-        startsWithMatch: title.startsWith(query),
-        titleWordMatches: const <bool>[],
-      );
-    }
-    final titleTokens = title.split(' ').where((t) => t.isNotEmpty).toList();
-    final words = _titleWordMatches(titleTokens);
-    var startsWith = title.startsWith(query);
-    if (numeralsLocateNamedBook) {
-      final whole = _titleWordMatches(titleTokens, whole: true);
-      for (var i = 1; i < matchTokens.length; i++) {
-        if (isHebrewNumeral(matchTokens[i]) && !whole[i]) {
-          words[i] = false;
-          startsWith = false;
-        }
-      }
-    }
     return (
       exactMatch: title == query,
-      startsWithMatch: startsWith,
-      titleWordMatches: words,
+      startsWithMatch: title.startsWith(query),
+      titleWordMatches: needsTokenWiseRanking
+          ? _titleWordMatches(
+              title.split(' ').where((t) => t.isNotEmpty).toList(),
+            )
+          : const <bool>[],
     );
   }
 
