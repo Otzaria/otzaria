@@ -1998,8 +1998,15 @@ class EngineResultCard extends StatelessWidget {
             maxLines: collapsed ? maxSnippetLines : null,
             overflow: collapsed ? TextOverflow.ellipsis : null,
           )
-        : RichText(
-            textScaler: MediaQuery.textScalerOf(context),
+        : _SnippetRichText(
+            // בשורה אחת צרה ההקשר שלפני ההתאמה מתקצר, כדי שלא תיחתך.
+            refocus: collapsed && maxSnippetLines == 1
+                ? (leadingChars) => SnippetBuilder.focusOnFirstHighlight(
+                    snippetSpans,
+                    isHighlight: (style) => style?.color == colorScheme.error,
+                    leadingChars: leadingChars,
+                  )
+                : null,
             textAlign: collapsed ? TextAlign.start : TextAlign.justify,
             maxLines: collapsed ? maxSnippetLines : null,
             overflow: collapsed ? TextOverflow.ellipsis : TextOverflow.clip,
@@ -2160,6 +2167,48 @@ class EngineResultCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// טקסט הגזיר. עם [refocus] מספר התווים שלפני ההתאמה נגזר מהרוחב הפנוי.
+class _SnippetRichText extends StatelessWidget {
+  const _SnippetRichText({
+    required this.text,
+    required this.textAlign,
+    required this.maxLines,
+    required this.overflow,
+    this.refocus,
+  });
+
+  final TextSpan text;
+  final TextAlign textAlign;
+  final int? maxLines;
+  final TextOverflow overflow;
+  final List<InlineSpan> Function(int leadingChars)? refocus;
+
+  Widget _build(BuildContext context, TextSpan span) => RichText(
+    textScaler: MediaQuery.textScalerOf(context),
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: overflow,
+    text: span,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final refocus = this.refocus;
+    if (refocus == null) return _build(context, text);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // כשליש מהשורה לפני ההתאמה, ולכל היותר 30 תווים.
+        final charWidth = MediaQuery.textScalerOf(context).scale(24);
+        final leading = (constraints.maxWidth / charWidth).floor().clamp(0, 30);
+        return _build(
+          context,
+          TextSpan(style: text.style, children: refocus(leading)),
+        );
+      },
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -51,6 +52,8 @@ Widget _host({
   String title = 'בראשית',
   int mergedCount = 1,
   String location = 'תורה / בראשית',
+  double width = 600,
+  List<InlineSpan>? spans,
 }) => MaterialApp(
   home: Directionality(
     textDirection: TextDirection.rtl,
@@ -58,14 +61,14 @@ Widget _host({
       body: Align(
         alignment: Alignment.topCenter,
         child: SizedBox(
-          width: 600,
+          width: width,
           child: EngineResultCard(
             result: _result(title: title, mergedCount: mergedCount),
             rank: 1,
             titleText: title,
             wrappedTitleText: location,
-            snippetSpans: _full,
-            focusedSnippetSpans: _focused,
+            snippetSpans: spans ?? _full,
+            focusedSnippetSpans: spans == null ? _focused : null,
             density: density,
             snippetLines: lines,
             expanded: expanded,
@@ -275,6 +278,43 @@ void main() {
         );
         expect(find.text('4'), findsNothing);
         expect(find.byType(MergedSiblingsSection), findsOneWidget);
+      });
+    }
+
+    for (final density in [
+      SearchSnippetDensity.snippets,
+      SearchSnippetDensity.singleLine,
+    ]) {
+      testWidgets('שורה צרה: ההתאמה נשארת בתוך הגזיר (${density.name})', (
+        tester,
+      ) async {
+        final error = ThemeData().colorScheme.error;
+        final spans = [
+          const TextSpan(
+            text: 'פתיחה ארוכה מאוד מאוד לפני ההתאמה ',
+            style: _plain,
+          ),
+          TextSpan(
+            text: 'משה',
+            style: TextStyle(color: error),
+          ),
+          const TextSpan(text: ' וסוף הקטע', style: _plain),
+        ];
+        await tester.pumpWidget(
+          _host(density: density, lines: 1, width: 420, spans: spans),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().contains('משה'),
+          ),
+        );
+        final start = paragraph.text.toPlainText().indexOf('משה');
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: start, extentOffset: start + 3),
+        );
+        expect(paragraph.didExceedMaxLines, isTrue);
+        expect(boxes, isNotEmpty);
+        expect(boxes.first.left, greaterThanOrEqualTo(0));
       });
     }
   });
