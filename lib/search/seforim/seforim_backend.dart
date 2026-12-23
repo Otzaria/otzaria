@@ -28,7 +28,6 @@ import 'package:otzaria_search/seforim_db.dart';
 import 'package:otzaria_search/otzaria_search.dart'
     show
         IndexOptions,
-        NoteLayout,
         SeforimIndex,
         TranslationLexicon,
         UpdateLock,
@@ -271,12 +270,12 @@ class SeforimBackend {
   /// The index options: positions (word distance, relevance) and the marks
   /// kept (Otzaria's nikud / te'amim matching runs as vocalized walks).
   /// Each line's footnotes are parts of the line, laid out at their place in
-  /// it as Otzaria 7.6.2 does (rehydrate_inline_notes).
+  /// it as Otzaria 7.6.2 does (rehydrate_inline_notes; the package's only
+  /// layout for lines of parts).
   static const indexOptions = IndexOptions(
     positions: true,
     keepMarks: true,
     textParts: true,
-    noteLayout: NoteLayout.otzaria,
   );
 
   /// Otzaria's search lexicons (the app's own assets), loaded with the
