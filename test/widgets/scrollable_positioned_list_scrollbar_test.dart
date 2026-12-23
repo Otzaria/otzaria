@@ -1063,6 +1063,31 @@ void main() {
     expect(tester.getRect(_thumb), before);
     _expectPhysicalThumb(tester, fixture);
   });
+
+  for (final estimate in [null, 40.0]) {
+    testWidgets(
+      'האגודל נשאר במקומו כשרק הגבהים מתעדכנים והעוגן קבוע (#8037) '
+      'estimate=$estimate',
+      (tester) async {
+        final fixture = await _pumpSettlingBook(tester, estimate: estimate);
+        final anchor = fixture.item.listController!.anchor!;
+        expect(anchor.index, 2000);
+        final first = tester.getRect(_thumb);
+        for (var frame = 0; frame < 120; frame++) {
+          if (frame % 20 == 10) fixture.stage.value++;
+          await tester.pump(const Duration(milliseconds: 16));
+          final now = fixture.item.listController!.anchor!;
+          expect(now.index, anchor.index);
+          expect(now.offsetInItem, closeTo(anchor.offsetInItem, 0.01));
+          expect(
+            tester.getRect(_thumb).top,
+            closeTo(first.top, 0.01),
+            reason: 'frame $frame',
+          );
+        }
+      },
+    );
+  }
 }
 
 /// כמה פיקסלי תוכן מזיז פיקסל של גרירה: היחס המלא, עד רבע מסך (#5594).
@@ -1071,3 +1096,54 @@ double _dragRatio(WidgetTester tester, ScrollPosition position) => math.min(
       (tester.getRect(_track).height - tester.getRect(_thumb).height),
   position.viewportDimension / 4,
 );
+
+/// ספר של 4112 שורות (כמו יבמות) שנפתח בשורה 2000. בכל שלב גובהן של עוד
+/// שורות סביב העוגן משתנה, כמו כשקישורים או תוכן מגיעים אחרי הפתיחה.
+class _SettlingBook {
+  final item = ItemScrollController();
+  final pixels = ScrollController(keepScrollOffset: false);
+  final stage = ValueNotifier(0);
+  static const int length = 4112;
+  static const int start = 2000;
+
+  double heightOf(int index) =>
+      stage.value > 0 && (index - start).abs() < 30 * stage.value
+      ? 20.0 + ((index * 7919) % 23) * 17.0
+      : 24;
+}
+
+Future<_SettlingBook> _pumpSettlingBook(
+  WidgetTester tester, {
+  double? estimate,
+}) async {
+  tester.view.physicalSize = const Size(800, 600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final book = _SettlingBook();
+  addTearDown(book.pixels.dispose);
+  addTearDown(book.stage.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: ScrollablePositionedListScrollbar(
+          scrollController: book.item,
+          itemCount: _SettlingBook.length,
+          child: ScrollablePositionedList.builder(
+            itemScrollController: book.item,
+            scrollController: book.pixels,
+            itemCount: _SettlingBook.length,
+            initialScrollIndex: _SettlingBook.start,
+            estimateExtent: estimate == null ? null : (_, _) => estimate,
+            itemBuilder: (_, index) => ValueListenableBuilder<int>(
+              valueListenable: book.stage,
+              builder: (_, _, _) =>
+                  SizedBox(height: book.heightOf(index), child: Text('$index')),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  return book;
+}
