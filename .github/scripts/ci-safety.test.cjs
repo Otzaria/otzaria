@@ -162,6 +162,13 @@ test('a cancelled run of CI required itself does not hold the merge; its status 
   assert.equal(s.merged(), true);
 });
 
+test('the request that every label sends to CI required does not hold the merge', t => {
+  const s = fixture(t, { workflowRuns: [workflow(1, 10), { ...workflow(2, 20, null), event: 'pull_request_target',
+    name: 'CI required request', path: '.github/workflows/ci_required_request.yml' }], checks: [check('CI result', 10), check('Request CI required status', 20, null)] });
+  s.execute();
+  assert.equal(s.merged(), true);
+});
+
 test('a finished CI required run makes automerge check every labeled PR', t => {
   const s = fixture(t, { openPrs: [{ number: 17, isDraft: false }, { number: 18, isDraft: true }] });
   const output = path.join(s.dir, 'output');

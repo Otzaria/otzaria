@@ -406,10 +406,9 @@ test('the status of a fork PR is posted on its head, and never on a commit it ha
 
 test('the reporting workflow runs no code of the PR and holds only the permissions it uses', () => {
   const text = workflowText('ci_required.yml');
-  // pull_request_target gives a write token: the workflow may check out only the base.
+  // workflow_run gives a write token: the workflow may check out only the base.
   // The head SHA is a commit id, and the only thing of the PR that the workflow uses.
-  const withoutSha = text.replaceAll('github.event.pull_request.head.sha', '');
-  assert.doesNotMatch(withoutSha, /github\.event\.pull_request\.(head|title|body)|github\.head_ref|github\.event\.workflow_run\.(head_branch|display_title|head_commit)/);
+  assert.doesNotMatch(text, /github\.event\.pull_request\.|github\.head_ref|github\.event\.workflow_run\.(head_branch|display_title|head_commit)/);
   assert.match(text, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.match(text, /persist-credentials: false/);
   assert.match(text, /sparse-checkout: \|\n\s+\.github\/scripts\n\s+\.github\/workflows\n/);
@@ -420,6 +419,10 @@ test('the reporting workflow runs no code of the PR and holds only the permissio
   }
   assert.ok(!/secrets\./.test(text), 'no secret is read');
   assert.ok(!/^\s+run:/m.test(text), 'no shell step that could interpolate PR text');
+  // The workflow that does run on pull_request_target gets no permission, no code and no text of the PR.
+  const request = workflowText('ci_required_request.yml');
+  assert.match(request, /^permissions: \{\}$/m);
+  assert.doesNotMatch(request, /^ {4}permissions:|uses:|secrets\.|github\.event\.pull_request/m);
 });
 
 test('the status script reads only the GitHub API and the trusted workflows directory', () => {
@@ -470,9 +473,9 @@ test('a version bump pushed to the PR branch is a new head and is evaluated from
 
 test('the listeners that follow every workflow skip the release workflow, and the status job runs only for PR events', () => {
   const text = workflowText('ci_required.yml');
-  // The job runs for PR events, for the sweep and the manual run, and for a workflow_run only when that run was a PR's.
+  // The job runs at the end of ci_required_request.yml (PR events), for the sweep and the manual run, and for any other workflow_run only when that run was a PR's.
   const condition = text.match(/^    if: >-\n((?: {6}.*\n)+)/m)[1].replace(/\s+/g, ' ').trim();
-  assert.equal(condition, "!cancelled() && (github.event_name == 'pull_request_target' || (github.event.workflow_run.event == 'pull_request' && " +
+  assert.equal(condition, "!cancelled() && ((github.event.workflow.name == 'CI required request' && github.event.action == 'completed') || (github.event.workflow_run.event == 'pull_request' && " +
     "(github.event.action == 'completed' || github.event.workflow_run.run_attempt > 1)) || " +
     "(needs.find.result == 'success' && needs.find.outputs.shas != '[]'))");
   assert.match(text, /^    if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'$/m);
