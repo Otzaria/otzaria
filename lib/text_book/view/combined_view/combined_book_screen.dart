@@ -3732,11 +3732,7 @@ class _CombinedViewState extends State<CombinedView> {
     final request = widget.commentatorJumpRequests?.value;
     final state = _textBookBloc.state;
     if (!mounted || request == null || state is! TextBookLoaded) return;
-    final paragraphIndex =
-        state.selectedIndex ??
-        (state.selectedIndices.isEmpty
-            ? null
-            : state.selectedIndices.reduce(math.min));
+    final paragraphIndex = commentatorJumpParagraph(state);
     if (paragraphIndex == null) return;
     _revealCommentatorBelow(state, paragraphIndex, request.title);
   }

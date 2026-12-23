@@ -2575,6 +2575,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               currentIndexes: currentIndexes,
               linksByLine: state.linksByLine,
               types: effectiveTypes,
+              hasNotes: _searchNotes.isNotEmpty,
             );
             return CommentatorsFilterScreen(
               onBack: _closeCommentatorsFilter,
