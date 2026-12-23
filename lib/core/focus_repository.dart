@@ -280,7 +280,11 @@ class FocusRepository {
   void requestBookContentFocus({bool requestFocus = true}) {
     final node = _currentBookContentFocusNode;
     if (node == null) return;
-    if (requestFocus) node.requestFocus();
+    // ספר שעוד נטען: Flutter שומר בקשה על צומת בלי הורה ומבצע אותה כשהספר
+    // נבנה, גם מתחת לחלון פתוח (#8051). אחרי הטעינה מסך הספר ממקד את עצמו.
+    if (requestFocus && node.parent != null && !_dialogOwnsFocus) {
+      node.requestFocus();
+    }
     setScreenRestorer(
       restore: () {
         final n = _currentBookContentFocusNode;
