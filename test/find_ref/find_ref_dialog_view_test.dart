@@ -422,6 +422,79 @@ void main() {
     }
   });
 
+  group('צפיפות בזמן שימוש', () {
+    ThemeData appTheme({required bool compact}) => AppThemeData.light(
+      AppThemeData.createColorScheme(
+        AppSeedColors.defaultLight,
+        Brightness.light,
+      ),
+      compactMenuMode: compact,
+    );
+
+    // §2.5.6: יעד לחיצה של שורה, 48 במגע ו-40 בדסקטופ. שורה בלי תת-כותרת היא
+    // הנמוכה ביותר.
+    for (final (platform, target) in [
+      (TargetPlatform.android, 48.0),
+      (TargetPlatform.windows, 40.0),
+    ]) {
+      testWidgets(
+        '[נכשל במגע, A2-4] מצומצם: שורה בלי תת-כותרת נשארת יעד לחיצה מלא '
+        '(${platform.name})',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = platform;
+          final heights = <bool, double>{};
+          for (final compact in [false, true]) {
+            await _pumpDialog(
+              tester,
+              results: [_ref('בראשית א', path: '')],
+              screenSize: const Size(390, 844),
+              theme: appTheme(compact: compact),
+            );
+            await tester.enterText(find.byType(TextField), 'בראשית');
+            await tester.pump(_pastDebounce);
+            await tester.pumpAndSettle();
+            heights[compact] = tester
+                .getSize(
+                  find.ancestor(
+                    of: find.text('בראשית א'),
+                    matching: find.byType(ListTile),
+                  ),
+                )
+                .height;
+          }
+          debugDefaultTargetPlatformOverride = null;
+          expect(heights[true], greaterThanOrEqualTo(target));
+        },
+      );
+    }
+
+    for (final textScale in [1.3, 2.0]) {
+      for (final size in [
+        const Size(320, 640),
+        const Size(600, 480),
+        const Size(1024, 600),
+      ]) {
+        testWidgets('מצומצם: טקסט $textScale בחלון ${size.width.toInt()}×'
+            '${size.height.toInt()} בלי גלישה', (tester) async {
+          await _pumpDialog(
+            tester,
+            results: [
+              for (var i = 0; i < 6; i++)
+                _ref('שולחן ערוך אורח חיים סימן $i סעיף קטן $i עם נושאי כלים'),
+            ],
+            screenSize: size,
+            textScale: textScale,
+            theme: appTheme(compact: true),
+          );
+          await tester.enterText(find.byType(TextField), 'שולחן');
+          await tester.pump(_pastDebounce);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {

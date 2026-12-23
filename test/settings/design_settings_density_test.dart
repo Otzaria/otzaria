@@ -4,6 +4,7 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -16,6 +17,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/settings/tabs/design_settings_tab.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -196,6 +198,78 @@ void main() {
     );
     expect(find.text('Currently Compact, by window size'), findsOneWidget);
   });
+
+  testWidgets(
+    '[נכשל, A2-1] בחירה במקלדת: הפוקוס נשאר בבורר אחרי שהצפיפות מתחלפת',
+    (
+      tester,
+    ) async {
+      setWindow(tester, const Size(900, 900), mobile: false);
+      final bloc = _MockSettingsBloc();
+      whenListen(
+        bloc,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial(),
+      );
+      Future<void> pump({required bool compact}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            themeAnimationDuration: Duration.zero,
+            theme: AppThemeData.light(
+              AppThemeData.createColorScheme(
+                AppSeedColors.defaultLight,
+                Brightness.light,
+              ),
+              compactMenuMode: compact,
+            ),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: SettingsTextScope(
+                language: SettingsLanguage.hebrew,
+                child: Scaffold(
+                  body: BlocProvider<SettingsBloc>.value(
+                    value: bloc,
+                    child: const DesignSettingsTab(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pump(compact: false);
+      final compactSegment = await segment(tester, 'מצומצם');
+      // Tab עד המקטע "מצומצם", כמו משתמש מקלדת.
+      bool onSegment() {
+        final focus = FocusManager.instance.primaryFocus?.context;
+        if (focus == null) return false;
+        final focused = find.byElementPredicate((e) => e == focus);
+        return find
+                .descendant(of: densityControl(), matching: focused)
+                .evaluate()
+                .isNotEmpty &&
+            find
+                .descendant(of: focused, matching: compactSegment)
+                .evaluate()
+                .isNotEmpty;
+      }
+
+      for (var i = 0; i < 80 && !onSegment(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(onSegment(), isTrue, reason: 'Tab לא הגיע לבורר הצפיפות');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      verify(() => bloc.add(const UpdateCompactMenuMode(true))).called(1);
+
+      await pump(compact: true);
+      expect(onSegment(), isTrue, reason: 'הפוקוס נפל מהבורר');
+    },
+  );
 
   group('עם SettingsBloc ומאגר אמיתיים', () {
     Future<SettingsBloc> realBloc(WidgetTester tester) async {
