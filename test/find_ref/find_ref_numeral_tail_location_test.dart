@@ -80,38 +80,54 @@ void main() {
 
   FindRefRepository buildRepo(
     SeforimRepository seforim,
-    Map<int, String> titles,
-  ) {
-    const heRefs = <int, Map<int, String>>{};
+    Map<int, String> titles, {
+    Map<int, String> aliases = const {},
+    Map<int, Map<int, String>> heRefs = const {},
+    List<Map<String, dynamic>> altToc = const [],
+  }) {
     final repo = FindRefRepository(
       dataRepository: _MockDataRepository(),
       isReferenceBooksCacheLoaded: () => true,
       warmUpReferenceBooksCache: () async {},
       searchReferenceBooks: (query, {int limit = 50}) => [
         for (final MapEntry(key: id, value: title) in titles.entries)
-          if (normalizeForFindRefMatch(title) case final normalized
-              when normalized.contains(query))
-            ReferenceBookHit(
-              bookId: id,
-              title: title,
-              normalizedTitle: normalized,
-              filePath: '',
-              fileType: 'txt',
-              matchRank: normalized == query
-                  ? 0
-                  : normalized.startsWith(query)
-                  ? 1
-                  : 2,
-              matchedTerm: query,
-              orderIndex: id.toDouble(),
-            ),
+          if (normalizeForFindRefMatch(title) case final normalized)
+            if (aliases[id] case final alias?
+                when normalizeForFindRefMatch(alias) == query)
+              // כינוי מדויק שהוא גם תחילת הכותרת: דרגה 1 עם isExactAlias.
+              ReferenceBookHit(
+                bookId: id,
+                title: title,
+                normalizedTitle: normalized,
+                filePath: '',
+                fileType: 'txt',
+                matchRank: normalized.startsWith(query) ? 1 : 3,
+                matchedTerm: alias,
+                isExactAlias: true,
+                orderIndex: id.toDouble(),
+              )
+            else if (normalized.contains(query))
+              ReferenceBookHit(
+                bookId: id,
+                title: title,
+                normalizedTitle: normalized,
+                filePath: '',
+                fileType: 'txt',
+                matchRank: normalized == query
+                    ? 0
+                    : normalized.startsWith(query)
+                    ? 1
+                    : 2,
+                matchedTerm: query,
+                orderIndex: id.toDouble(),
+              ),
       ],
       getCategoryPathSync: (id) => _categoryPaths[id],
       getTocEntriesForReference: (id, title, {queryTokens}) => seforim
           .getTocEntriesForReference(id, title, queryTokens: queryTokens),
       getAltTocEntriesForReference: (id, title, {queryTokens}) async => [],
       getAltStructureBookIds: () async => [],
-      getAllAltTocFlatEntries: () async => [],
+      getAllAltTocFlatEntries: () async => altToc,
       resolveLineRefs: (bookIds, refKey) async => {
         for (final id in bookIds)
           for (final line in (heRefs[id] ?? const {}).entries)
@@ -136,10 +152,15 @@ void main() {
   }
 
   // מספר הספר הוא גם מקומו במדף: הספר שרק מתחיל באותן אותיות קודם לו במדף.
+  // "דברים" מגיע רק עד פרק טו, ו"דברים טובים על קהלת" מכיל גם פרק ז (כמו
+  // בקטלוג הבדיקה של הסקירה ל-#8014).
   final books = <int, (String, _Toc)>{
     1: (
       'דברים טובים על קהלת',
-      [(id: 1, parent: null, level: 1, text: 'פרק ב')],
+      [
+        (id: 1, parent: null, level: 1, text: 'פרק ב'),
+        (id: 2, parent: null, level: 1, text: 'פרק ז'),
+      ],
     ),
     2: (
       'דברים',
@@ -148,50 +169,104 @@ void main() {
         (id: 2, parent: null, level: 1, text: 'פרק טו'),
       ],
     ),
-    3: ('משלי יעקב', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
+    3: (
+      'משלי יעקב',
+      [
+        (id: 1, parent: null, level: 1, text: 'פרק א'),
+        (id: 2, parent: null, level: 1, text: 'פרק י'),
+      ],
+    ),
     4: ('משלי', [(id: 1, parent: null, level: 1, text: 'פרק י')]),
     5: ('שמות רבה', [(id: 1, parent: null, level: 1, text: 'פרשה א')]),
     6: ('שמות', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
+    7: ('דברים רבה', [(id: 1, parent: null, level: 1, text: 'פרשה א')]),
+    8: ('לקט נחמד', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
+    9: ('לקט', [(id: 1, parent: null, level: 1, text: 'פרק נח')]),
+    10: ('ספר הזהר', [(id: 1, parent: null, level: 1, text: 'הקדמה')]),
   };
   final titles = {
     for (final MapEntry(key: id, value: (title, _)) in books.entries) id: title,
   };
+  const aliases = {8: 'לקט נ"ח'};
+  // פסוק ב בפרק טו של דברים, כמו בספרייה: שורה עם heRef ולא ערך בתוכן.
+  const heRefs = {
+    2: {5: 'דברים טו, ב'},
+  };
+  // "פסקה ר"ב" בזהר, כמו התוצאה של "שמות רב" שנעלמה ב-#8014.
+  final altToc = [
+    {
+      'bookId': 10,
+      'bookTitle': 'ספר הזהר',
+      'bookOrderIndex': 10.0,
+      'reference': 'פרשת שמות ותרד בת פרעה פסקה רב',
+      'segment': 1,
+      'level': 2,
+    },
+  ];
+
+  Future<FindRefRepository> repo() async => buildRepo(
+    await seedDb(books),
+    titles,
+    aliases: aliases,
+    heRefs: heRefs,
+    altToc: altToc,
+  );
 
   test('מספר שהוא תחילת מילה בשם ספר אחר הוא מיקום בספר שנקרא בשמו', () async {
-    final repo = buildRepo(await seedDb(books), titles);
+    final r = await repo();
     for (final (query, expected) in [
       ('דברים טו', 'דברים פרק טו'),
       ('דברים טו:', 'דברים פרק טו'),
-      ('דברים טו ב', 'דברים פרק טו'),
+      ('דברים טו ב', 'דברים טו, ב'),
       ('משלי י', 'משלי פרק י'),
     ]) {
-      final rows = await repo.findRefs(query);
+      final rows = await r.findRefs(query);
       expect(rows.first.reference, expected, reason: query);
     }
   });
 
   test('הספר שרק מתחיל באותן אותיות נשאר ברשימה, אחרי המיקום', () async {
-    final repo = buildRepo(await seedDb(books), titles);
-    final rows = await repo.findRefs('דברים טו');
-    final references = rows.map((r) => r.reference).toList();
-    expect(
-      references,
-      containsAll(['דברים פרק טו', 'דברים טובים על קהלת']),
-    );
+    final r = await repo();
+    final references = [
+      for (final row in await r.findRefs('דברים טו')) row.reference,
+    ];
+    expect(references, containsAll(['דברים פרק טו', 'דברים טובים על קהלת']));
     expect(
       references.indexOf('דברים פרק טו'),
       lessThan(references.indexOf('דברים טובים על קהלת')),
     );
   });
 
-  test('בלי מיקום כזה בספר, המילה נשארת השלמה של שם ספר', () async {
-    final repo = buildRepo(await seedDb(books), titles);
+  test('בלי מיקום מאומת בספר, התוצאות זהות לתוצאות שלפני התיקון', () async {
+    final r = await repo();
+    // הרשימות כפי שהן ב-dev (4badfe05e).
     for (final (query, expected) in [
-      ('שמות רב', 'שמות רבה'),
-      ('דברים טובים', 'דברים טובים על קהלת'),
+      ('שמות רב', ['שמות רבה', 'ספר הזהר פרשת שמות ותרד בת פרעה פסקה רב']),
+      ('דברים רב', ['דברים רבה']),
+      ('דברים טובים', ['דברים טובים על קהלת']),
     ]) {
-      final rows = await repo.findRefs(query);
-      expect(rows.first.reference, expected, reason: query);
+      final rows = await r.findRefs(query);
+      expect([for (final row in rows) row.reference], expected, reason: query);
     }
+  });
+
+  test('תוצאות קיימות אינן נעלמות כשנוסף מיקום מאומת', () async {
+    final r = await repo();
+    final references = [
+      for (final row in await r.findRefs('משלי י')) row.reference,
+    ];
+    expect(references, containsAll(['משלי פרק י', 'משלי יעקב פרק י']));
+  });
+
+  test('מיקום חלקי אינו דוחק התאמה מלאה', () async {
+    final r = await repo();
+    final rows = await r.findRefs('דברים טו ז');
+    expect(rows.first.reference, 'דברים טובים על קהלת פרק ז');
+  });
+
+  test('כינוי מדויק נשאר ראשון גם כשיש מיקום בשם קצר יותר', () async {
+    final r = await repo();
+    final rows = await r.findRefs('לקט נ"ח');
+    expect(rows.first.title, 'לקט נחמד');
   });
 }
