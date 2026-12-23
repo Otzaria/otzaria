@@ -8,6 +8,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -188,6 +189,7 @@ void main() {
       List<List<String>>? eraTopics,
       List<String>? regularSearches,
       String eraTitle = rishonTitle,
+      int eraCount = 1,
     }) => FindRefRepository(
       dataRepository: MockDataRepository(),
       isReferenceBooksCacheLoaded: () => true,
@@ -211,15 +213,16 @@ void main() {
                   (w) => w.startsWith(t),
                 ),
           ))
-            ReferenceBookHit(
-              bookId: 7,
-              title: eraTitle,
-              normalizedTitle: eraTitle,
-              filePath: '',
-              fileType: 'txt',
-              matchRank: 0,
-              orderIndex: 1,
-            ),
+            for (var i = 0; i < eraCount; i++)
+              ReferenceBookHit(
+                bookId: i + 7,
+                title: eraTitle,
+                normalizedTitle: eraTitle,
+                filePath: '',
+                fileType: 'txt',
+                matchRank: 0,
+                orderIndex: 1,
+              ),
         ];
       },
     );
@@ -330,6 +333,43 @@ void main() {
       // השאר עדיין מוצגים, אחרי תוצאות הדור.
       expect(titles.skip(2), isNotEmpty);
       expect(titles.skip(2), everyElement(startsWith('ליקוטי ראשונים ')));
+    });
+
+    test('ספר אישי בשאילתת דור אינו מריץ חיפוש רשמי נוסף', () async {
+      final regular = <String>[];
+      final repo = eraRepo(books: [_book(1, title)], regularSearches: regular);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים בענין',
+        includePersonalBooks: true,
+      );
+
+      expect(results.map((r) => r.title), [title, rishonTitle]);
+      expect(regular, isEmpty);
+    });
+
+    test('ספרים אישיים משתמשים רק במקומות הפנויים אחרי תוצאות הדור', () async {
+      for (final eraCount in [findRefMaxResultCap - 1, findRefMaxResultCap]) {
+        final repo = eraRepo(
+          books: [_book(1, title), _book(2, 'ראשונים בענין תוספת')],
+          eraCount: eraCount,
+        );
+        addTearDown(repo.disposeForTesting);
+
+        final baseline = await repo.findRefs('ראשונים בענין');
+        final results = await repo.findRefs(
+          'ראשונים בענין',
+          includePersonalBooks: true,
+        );
+
+        expect(baseline.length, eraCount);
+        expect(results.length, findRefMaxResultCap);
+        expect(
+          results.where((r) => r.source.isOfficial).map((r) => r.bookId),
+          baseline.map((r) => r.bookId),
+        );
+      }
     });
 
     test('בלי ספרים אישיים שאילתת דור אינה רצה שוב במסלול הרגיל', () async {

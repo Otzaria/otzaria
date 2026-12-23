@@ -1475,7 +1475,6 @@ class FindRefRepository {
     required bool includePersonalBooks,
     FindRefPreferences? preferences,
     NamedLawsCitation? namedLaws,
-    bool skipEra = false,
   }) async {
     final names = namedLaws == null ? null : _namedLawsNames(namedLaws);
     final query = _parseQuery(
@@ -1508,34 +1507,61 @@ class FindRefRepository {
         ? (_loadUserBooks()..ignore())
         : null;
 
+    var books = _BookSearch(
+      injected: searchReferenceBooks,
+      queryTokens: queryTokens,
+      visibility: visibility,
+    );
+    _FindRefSearch searchFor(
+      List<String> tokens,
+      _BookSearch books,
+      _BookDetection detection,
+    ) => _FindRefSearch(
+      rawQuery: query.ref,
+      queryTokens: tokens,
+      dibburPrefix: query.dibbur?.prefix,
+      visibility: visibility,
+      books: books,
+      detection: detection,
+      bookMatchRanks: _bookMatchRanks(detection, tokens),
+      includePersonalBooks: includePersonalBooks,
+      userBooks: userBooks,
+      personal: personal,
+    );
+
     // מצב "דור + נושא": "ראשונים סנהדרין" / "סנהדרין ראשונים" → כל הראשונים על
     // סנהדרין. בלי תוצאות — נופלים למסלול הרגיל.
-    final eraQuery = namedLaws == null && !skipEra
-        ? _detectEraQuery(queryTokens)
-        : null;
+    final eraQuery = namedLaws == null ? _detectEraQuery(queryTokens) : null;
     if (eraQuery != null) {
       final eraResults = await _awaitCurrent(
         _findByEra(eraQuery.era, eraQuery.topicTokens, visibility, personal),
       );
       if (eraResults.isNotEmpty) {
-        if (!includePersonalBooks || !await _hasSecondaryBooks(userBooks)) {
-          return eraResults;
-        }
-        // ספר אישי או מצורף אינו משויך לדור, ונמצא רק לפי שמו: "ראשונים
-        // בענין" הוא גם תחילת השם "ראשונים בענין עירוי..." (#7973).
-        final named = await _findRefsForQuery(
-          ref,
-          includePersonalBooks: true,
-          preferences: preferences,
-          skipEra: true,
+        final available = _maxResultCap - eraResults.length;
+        if (!includePersonalBooks || available <= 0) return eraResults;
+        final search = searchFor(queryTokens, books, (
+          hits: const [],
+          phraseTokenCount: 0,
+          secondaryPhraseTokenCount: const {},
+        ));
+        final secondary = <DbReferenceResult>[];
+        await _addSecondaryBookResults(secondary, search);
+        if (secondary.isEmpty) return eraResults;
+        final ranked = _rankResults(
+          suppressDeeperVariants(
+            _dedupeRefs(secondary, queryTokens: queryTokens),
+          ),
+          queryTokens,
+          bookMatchRanks: search.bookMatchRanks,
+          rawQuery: query.ref,
+          personal: personal,
         );
         // רק ספר שכל מילות השאילתה בשמו (או בתיקייה ובכותרת) קודם לספרי
         // הדור. "ראש" הוא גם תחילת "ראשונים", ובלי זה "ראשונים ראש השנה"
         // הקדים כל ספר אישי ששמו "ליקוטי ראשונים ...".
         final words = _nameWords(ref);
         final first = <DbReferenceResult>[], last = <DbReferenceResult>[];
-        for (final result in named) {
-          if (result.source == BookSource.official) continue;
+        for (final result in ranked) {
           final names = _nameWords(
             '${result.bookPath} ${result.title} ${result.reference}',
           );
@@ -1545,35 +1571,19 @@ class FindRefRepository {
           (namesQuery ? first : last).add(result);
         }
         return [
-          ...first,
+          ...first.take(available),
           ...eraResults,
-          ...last,
-        ].take(_maxResultCap).toList();
+          if (first.length < available) ...last.take(available - first.length),
+        ];
       }
     }
 
-    var books = _BookSearch(
-      injected: searchReferenceBooks,
-      queryTokens: queryTokens,
-      visibility: visibility,
-    );
     Future<List<DbReferenceResult>> resultsFor(
       List<String> tokens,
       _BookSearch books,
       _BookDetection detection,
     ) {
-      final search = _FindRefSearch(
-        rawQuery: query.ref,
-        queryTokens: tokens,
-        dibburPrefix: query.dibbur?.prefix,
-        visibility: visibility,
-        books: books,
-        detection: detection,
-        bookMatchRanks: _bookMatchRanks(detection, tokens),
-        includePersonalBooks: includePersonalBooks,
-        userBooks: userBooks,
-        personal: personal,
-      );
+      final search = searchFor(tokens, books, detection);
       return tokens.length == 1
           ? _singleWordResults(search)
           : _multiWordResults(search, repository);
@@ -3039,24 +3049,6 @@ class FindRefRepository {
       (name.length > word.length &&
           name.codeUnitAt(0) == 0x05D5 &&
           name.startsWith(word, 1));
-
-  /// האם יש ספר אישי או מסד מצורף שהמסלול הרגיל יכול למצוא בשמו. בלעדיהם
-  /// ריצה שנייה של שאילתת דור רק מאטה אותה (#7973).
-  Future<bool> _hasSecondaryBooks(Future<_SecondaryIndex>? userBooks) async {
-    try {
-      final index = await _awaitCurrent(userBooks ?? _loadUserBooks());
-      if (index.books.isNotEmpty) return true;
-    } on FindRefQueryCancelled {
-      rethrow;
-    } catch (_) {}
-    try {
-      return AttachedLibraryRegistry.instance.visibleLibraries.any(
-        (library) => library.isOk,
-      );
-    } catch (_) {
-      return false;
-    }
-  }
 
   /// ספרי המסדים המצורפים הגלויים, מסד אחרי מסד לפי סדר העדיפות. כל מסד
   /// נחקר דרך המאגר המוקשח שלו: כותרת, כינויים, תוכן עניינים ו-`line_ref`.
