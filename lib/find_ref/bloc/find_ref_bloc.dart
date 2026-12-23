@@ -8,7 +8,6 @@ import 'package:otzaria/find_ref/find_ref_personal_books_setting.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
-import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_state.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
@@ -54,26 +53,6 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
   bool get shownOrderIsStale =>
       _shownPreferenceVersion != null &&
       _shownPreferenceVersion != _preferenceVersion;
-
-  /// ספקי האיתור החיצוניים שמאחורי התוצאות המוצגות.
-  List<PluginLibraryBookProvider>? _shownProviders;
-
-  bool get _shownProvidersAreCurrent {
-    final shown = _shownProviders;
-    final current = externalService.referenceProviders;
-    if (shown == null || shown.length != current.length) return false;
-    for (var i = 0; i < shown.length; i++) {
-      if (!shown[i].sameAs(current[i])) return false;
-    }
-    return true;
-  }
-
-  /// התוצאות המוצגות אינן עדכניות: הסדר המותאם או ספקי האיתור השתנו מאז.
-  bool get shownResultsAreStale =>
-      shownOrderIsStale ||
-      (state is FindRefSuccess &&
-          _shownNormalizedQuery != null &&
-          !_shownProvidersAreCurrent);
   int _requestGeneration = 0;
   int _externalGeneration = 0;
   _FindRefDelay? _externalDelay;
@@ -96,6 +75,7 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
     // שעדיין בהמתנה וגם כאלה שכבר התחילו fetch.
     on<SearchRefRequested>(_onSearchRefRequested, transformer: restartable());
     on<ClearSearchRequested>(_onClearSearchRequested);
+    on<CancelSearchRequested>((event, emit) => _cancelPending());
     on<_ExternalRefsUpdated>((event, emit) {
       final current = state;
       if (event.generation != _externalGeneration ||
@@ -184,25 +164,11 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
         normalized == _shownNormalizedQuery &&
         includePersonalBooks == _shownIncludePersonalBooks &&
         visibility == _shownVisibility &&
-        _shownProvidersAreCurrent &&
         // סדר לא-מותאם תקף לכל בקשה; סדר מותאם רק לבקשה מותאמת מאותה גרסה.
         (_shownPreferenceVersion == null ||
             _shownPreferenceVersion == preferenceVersion)) {
-      _retryEmptyExternal(event.refText, emit);
       return;
     }
-    // רענון של אותה שאילתה רק בגלל הסדר המותאם: תוצאות הספקים, שאינן
-    // מושפעות ממנו, נשארות ואינן מתבקשות שוב (#8038).
-    final shown = state;
-    final keptExternal =
-        shown is FindRefSuccess &&
-            !shown.externalPending &&
-            normalized == _shownNormalizedQuery &&
-            includePersonalBooks == _shownIncludePersonalBooks &&
-            visibility == _shownVisibility &&
-            _shownProvidersAreCurrent
-        ? shown.externalRefs
-        : null;
 
     final externalGeneration = ++_externalGeneration;
     _externalDelay?.cancel();
@@ -213,7 +179,6 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
       _shownIncludePersonalBooks = null;
       _shownVisibility = null;
       _shownPreferenceVersion = null;
-      _shownProviders = null;
       _retriedQuery = null;
       emit(const FindRefSuccess([]));
       return;
@@ -221,14 +186,22 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
 
     if (!personalized) _pendingPlainRequest = requestKey;
 
+    // רענון של התוצאות המוצגות (פתיחה חוזרת): הן נשארות על המסך אך אינן
+    // נפתחות עד שמגיעות החדשות (#8038).
+    final shown = state;
+    if (shown is FindRefSuccess &&
+        normalizeQuery(shown.query) == normalized &&
+        shown.includePersonalBooks == includePersonalBooks) {
+      emit(FindRefLoading());
+    }
+
     // debounce: ממתינים לפני שמתחילים ב-fetch. אם המשתמש מקליד שוב לפני
     // שהדיליי מסתיים — restartable יבטל את ה-handler הזה כאן בלי שיתחיל
     // לטעון נתונים.
     await Future.delayed(_searchDebounce);
     if (emit.isDone || requestGeneration != _requestGeneration) return;
 
-    // ברענון התוצאות הקיימות נשארות מוצגות עד שהחדשות מגיעות.
-    if (keptExternal == null) emit(FindRefLoading());
+    emit(FindRefLoading());
     try {
       final searchedPreferenceVersion = personalized
           ? _preferenceVersion
@@ -249,23 +222,18 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
       _shownIncludePersonalBooks = includePersonalBooks;
       _shownVisibility = visibility;
       _shownPreferenceVersion = searchedPreferenceVersion;
-      _shownProviders = externalService.referenceProviders;
       _retriedQuery = null;
-      final searchExternal =
-          (keptExternal == null || keptExternal.isEmpty) &&
-          event.refText.trim().length >= 3 &&
-          externalService.hasProviders;
       emit(
         FindRefSuccess(
           refs,
           query: event.refText,
           includePersonalBooks: includePersonalBooks,
-          externalRefs: keptExternal ?? const [],
-          externalPending: searchExternal,
+          externalPending:
+              event.refText.trim().length >= 3 && externalService.hasProviders,
         ),
       );
       // A provider is optional. Its failure must never block native results.
-      if (searchExternal) {
+      if (event.refText.trim().length >= 3 && externalService.hasProviders) {
         // ממתינים להפסקת ההקלדה לפני שמשגרים שאילתה לספק החיצוני.
         unawaited(_searchExternal(event.refText, externalGeneration));
       }
@@ -309,6 +277,16 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
     ClearSearchRequested event,
     Emitter<FindRefState> emit,
   ) {
+    _cancelPending();
+    _shownIncludePersonalBooks = null;
+    _shownVisibility = null;
+    _shownPreferenceVersion = null;
+    emit(FindRefInitial());
+  }
+
+  /// מבטל איתור שבדרך, גם לפני השיגור לספק. התוצאות המוצגות נשארות, אך
+  /// אינן נחשבות עוד תשובה עדכנית: הבקשה הבאה לאותה שאילתה מאתרת שוב.
+  void _cancelPending() {
     _lastRequest = null;
     _requestGeneration++;
     _externalGeneration++;
@@ -316,35 +294,8 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
     externalService.cancel(this);
     findRefRepository.cancelPendingSearch();
     _shownNormalizedQuery = null;
-    _shownIncludePersonalBooks = null;
-    _shownVisibility = null;
-    _shownPreferenceVersion = null;
-    _shownProviders = null;
     _pendingPlainRequest = null;
     _retriedQuery = null;
-    emit(FindRefInitial());
-  }
-
-  /// ספק שלא החזיר דבר אולי לא ענה (תוסף שעוד לא עלה, זמן שעבר), ולכן נשאל
-  /// שוב. התוצאות המוצגות נשארות.
-  void _retryEmptyExternal(String query, Emitter<FindRefState> emit) {
-    final shown = state;
-    if (shown is! FindRefSuccess ||
-        shown.externalPending ||
-        shown.externalRefs.isNotEmpty ||
-        query.trim().length < 3 ||
-        !externalService.hasProviders) {
-      return;
-    }
-    emit(
-      FindRefSuccess(
-        shown.refs,
-        query: shown.query,
-        includePersonalBooks: shown.includePersonalBooks,
-        externalPending: true,
-      ),
-    );
-    unawaited(_searchExternal(query, ++_externalGeneration));
   }
 
   Future<void> _searchExternal(String query, int generation) async {

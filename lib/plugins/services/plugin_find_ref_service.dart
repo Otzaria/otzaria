@@ -5,11 +5,12 @@ import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 
-typedef FindRefDispatch = Future<void> Function(
-  String pluginId,
-  String topic,
-  Map<String, dynamic> payload,
-);
+typedef FindRefDispatch =
+    Future<void> Function(
+      String pluginId,
+      String topic,
+      Map<String, dynamic> payload,
+    );
 
 @immutable
 class PluginFindRefHit {
@@ -74,10 +75,6 @@ class PluginFindRefService {
   int _counter = 0;
 
   bool get hasProviders => _providers().any((p) => p.referenceSearch);
-
-  /// הספקים שמשתתפים באיתור; משמש לזיהוי תוצאות שספקיהן השתנו מאז.
-  List<PluginLibraryBookProvider> get referenceProviders =>
-      _providers().where((p) => p.referenceSearch).toList();
 
   bool _available(PluginLibraryBookProvider provider) =>
       _providers().any((p) => p.referenceSearch && p.sameAs(provider));

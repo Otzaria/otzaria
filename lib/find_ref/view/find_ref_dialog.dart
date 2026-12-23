@@ -267,16 +267,18 @@ class _FindRefDialogState extends State<FindRefDialog> {
         baseOffset: 0,
         extentOffset: controller.text.length,
       );
-      // התוצאות של הפתיחה הקודמת נשארות מוצגות גם בזמן רענון (#8038).
+      // תוצאות של ספקים, סדר מותאם שהשתנה ואיתור שבוטל בסגירה מתבקשים מחדש.
+      // עד שהאיתור מסתיים מוצגת הרשימה הקודמת בלי אפשרות לפתוח ממנה (#8038).
       final shown = _findRefBloc.state;
       if (shown is FindRefSuccess) {
         _shownRefs = shown.refs;
         _shownExternalRefs = shown.externalRefs;
       }
-      // גם סדר מותאם או ספקי איתור שהשתנו מאז מתבקשים מחדש. כשדבר לא השתנה
-      // הבלוק מחזיר את התוצאות הקיימות בלי איתור.
-      if (_findRefBloc.externalService.hasProviders ||
-          _findRefBloc.shownResultsAreStale) {
+      if (shown is FindRefLoading ||
+          shown is FindRefSuccess &&
+              (shown.externalPending || shown.externalRefs.isNotEmpty) ||
+          _findRefBloc.externalService.hasProviders ||
+          _findRefBloc.shownOrderIsStale) {
         _dispatchSearch(controller.text);
       }
     }
@@ -300,13 +302,13 @@ class _FindRefDialogState extends State<FindRefDialog> {
 
   @override
   void dispose() {
-    // רק בקשה שעוד ממתינה לספק חיצוני מבוטלת; תוצאות שהושלמו נשמרות לפתיחה
-    // הבאה (#8038).
     final state = _findRefBloc.state;
     if (!_findRefBloc.isClosed &&
-        state is FindRefSuccess &&
-        state.externalPending) {
-      _findRefBloc.add(ClearSearchRequested());
+        (_findRefBloc.externalService.hasProviders ||
+            state is FindRefSuccess &&
+                (state.externalPending || state.externalRefs.isNotEmpty))) {
+      // התוצאות נשארות לתצוגה בפתיחה הבאה, שמאתרת אותן מחדש (#8038).
+      _findRefBloc.add(const CancelSearchRequested());
     }
     _personalBooksChanges?.cancel();
     _localVisibilityChanges?.cancel();

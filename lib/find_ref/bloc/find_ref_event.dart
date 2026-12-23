@@ -28,3 +28,8 @@ class SearchRefRequested extends FindRefEvent {
 }
 
 class ClearSearchRequested extends FindRefEvent {}
+
+/// סגירת הדיאלוג: מבטל איתור שבדרך בלי לנקות את התוצאות המוצגות.
+class CancelSearchRequested extends FindRefEvent {
+  const CancelSearchRequested();
+}
