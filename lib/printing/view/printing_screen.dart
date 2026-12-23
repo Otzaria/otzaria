@@ -15,6 +15,7 @@ import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
+import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
@@ -1846,14 +1847,16 @@ class _PrintingScreenState extends State<PrintingScreen> {
             : stripHtmlIfNeeded(stripBookNotesForExport(line, notes)),
       });
 
-      // כמו בקורא: שורה מאותו פריט מצטרפת לפסקה, חתוכה ואחרי רווח.
+      // כמו בקורא: שורה מאותו פריט מצטרפת לפסקה, חתוכה ואחרי רווח; שורת
+      // בלוק (כותרת, הדרן, שורה ממורכזת) עומדת לבדה וחוצה את הפסקה.
       final item = layout?.itemForLine(i);
-      if (item != null && item == paragraphItem && paragraph != null) {
+      final joins = item != null && !isReaderBlockLine(rawLine);
+      if (joins && item == paragraphItem && paragraph != null) {
         final text = blocks.removeLast()['text']!.trim();
         paragraph['text'] = '${paragraph['text']} $text';
       } else if (item != null) {
         paragraph = blocks.last..update('text', (text) => text.trim());
-        paragraphItem = item;
+        paragraphItem = joins ? item : null;
       }
       final blocksBeforeExtras = blocks.length;
       if (notes.isNotEmpty) {

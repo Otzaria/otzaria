@@ -222,4 +222,26 @@ void main() {
       'text:(ג) וְהָיָה כְּעֵץ',
     ]);
   });
+
+  testWidgets('שורת הדרן עומדת לבדה, כמו בלוק בתוך הפסקה בקורא', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      lines: [
+        ..._psalms.take(4),
+        '<br><br><big><strong>הדרן עלך מאימתי</strong></big>',
+        ..._psalms.skip(4),
+      ],
+      endLine: 6,
+    );
+
+    expect(printed.sublist(2), [
+      'text:(א) אַשְׁרֵי הָאִישׁ (ב) כִּי אִם בְּתוֹרַת הַשֵּׁם חֶפְצוֹ',
+      startsWith('text:'),
+      'text:(ג) וְהָיָה כְּעֵץ',
+    ]);
+    expect(printed[3], contains('הדרן עלך מאימתי'));
+    expect(printed[3], isNot(contains('חֶפְצוֹ')));
+  });
 }
