@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -121,9 +122,30 @@ void main() {
   test('הסבר הוספת הרכיבים מביא דוגמה מפורשת (issue #3160)', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 
-    expect(info.label, 'הוספת רכיבים לתוכנה');
+    expect(info.label, 'רכיבים מיד בפתיחת התוכנה');
     expect(info.description, contains('לחיצה ימנית על טקסט בספר'));
     expect(info.description, contains('סרגל הכלים של הספר'));
+  });
+
+  test('ההסבר אומר שרכיבים בזמן ריצה תלויים בהרשאות אחרות (issue #8074)', () {
+    final description = getPermissionInfo(
+      pluginStartupContributionsPermission,
+    ).description;
+
+    // אחרי שהתוסף נפתח הוא מוסיף כפתורים ופריטי תפריט דרך ה-API, ושם נבדקות
+    // רק ההרשאות האלה — לא app.startup_contributions.
+    for (final method in [
+      'reader.addToolbarItem',
+      'reader.addContextMenuItem',
+    ]) {
+      final permission = pluginApiMethodPermissions[method]!;
+      expect(permission, isNot(pluginStartupContributionsPermission));
+      expect(
+        description,
+        contains('"${getPermissionInfo(permission).label}"'),
+        reason: method,
+      );
+    }
   });
 
   test('sensitive startup permissions are off by default', () {
@@ -179,7 +201,7 @@ void main() {
   test('host contributions wording also covers actions without WebView', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 
-    expect(info.label, 'הוספת רכיבים לתוכנה');
+    expect(info.label, 'רכיבים מיד בפתיחת התוכנה');
     expect(info.description, contains('בלי לפתוח את דף התוסף'));
     expect(info.description, isNot(contains('לחיצה על פקד תפתח')));
   });
