@@ -170,8 +170,11 @@ class _BookmarkViewState extends State<BookmarkView> {
   }) {
     if (bookmark.followsLastPosition) {
       // בלי מיקום, ולפני הניווט במארח: ספר פתוח נשאר במקומו ולא קופץ
-      // לתחילתו, ואחר נפתח במקום הקריאה האחרון.
-      bookOpenCoordinatorOf(context).openBook(bookmark.book, null, '');
+      // לתחילתו, ואחר נפתח במקום הקריאה האחרון. בלשונית הסימניות של הספר
+      // הפתוח נשארים בכרטיסייה הפעילה, גם כשהספר פתוח בכרטיסייה נוספת.
+      if (widget.onOpenPosition == null) {
+        bookOpenCoordinatorOf(context).openBook(bookmark.book, null, '');
+      }
       _finishOpening(context);
       return;
     }
