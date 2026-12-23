@@ -460,7 +460,7 @@ class _OutlineViewState extends State<OutlineView>
               controller: _tocScrollController,
               listController: _listController,
               extentEstimation: (_, _) => _estimatedRowExtent,
-              padding: kNavTreeListPadding,
+              padding: navTreeListPadding(context),
               itemCount: rows.length + 1,
               findChildIndexCallback: (key) {
                 if (key == _headerKey) return 0;

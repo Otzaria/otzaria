@@ -1080,7 +1080,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           child: ScrollablePositionedList.builder(
             itemScrollController: _resultsScrollController,
             itemPositionsListener: _resultsPositionsListener,
-            padding: kNavTreeListPadding,
+            padding: navTreeListPadding(context),
             itemCount: items.length,
             itemBuilder: (context, index) {
               final item = items[index];
