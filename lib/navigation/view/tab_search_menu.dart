@@ -187,7 +187,8 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
 
-  /// הרשומה שסומנה בחיצים (הפתוחות ואחריהן הנסגרות); ‎-1 — אין סימון.
+  /// הרשומה המסומנת (הפתוחות ואחריהן הנסגרות): הראשונה אחרי הקלדה, או זו
+  /// שנבחרה בחיצים; ‎-1 — אין סימון.
   int _highlighted = -1;
   List<VoidCallback> _entryActions = const [];
   final _itemScrollController = ItemScrollController();
@@ -202,7 +203,8 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
       if (_query == _controller.text) return;
       setState(() {
         _query = _controller.text;
-        _highlighted = -1;
+        // כמו באיתור: אחרי הקלדה התוצאה הראשונה מסומנת, ו-Enter פותח אותה.
+        _highlighted = _query.trim().isEmpty ? -1 : 0;
       });
     });
   }

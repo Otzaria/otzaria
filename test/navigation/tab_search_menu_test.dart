@@ -637,10 +637,10 @@ void main() {
       );
     }
 
-    testWidgets('Alt+Shift+Down בוחר טקסט בעברית ואינו מסמן רשומה', (
+    testWidgets('Alt+Shift+Down בוחר טקסט בעברית ואינו מזיז את הסימון', (
       tester,
     ) async {
-      await openMenu(tester, openTitles: const ['כרטיסיה']);
+      await openMenu(tester, openTitles: const ['כרטיסיה', 'כרטיסיה ב']);
       await tester.enterText(find.byType(TextField), 'כרטיסיה');
       final controller = tester
           .widget<TextField>(find.byType(TextField))
@@ -659,9 +659,9 @@ void main() {
         controller.selection,
         const TextSelection(baseOffset: 0, extentOffset: 7),
       );
+      // ההקלדה סימנה את הראשונה (issue #8040), והחץ עם המקשים לא הזיז אותה.
       await press(tester, enter);
-      expect(selectedIndexes(), isEmpty);
-      expect(find.byType(TabSearchPanel), findsOneWidget);
+      expect(selectedIndexes(), [0]);
     }, variant: windows);
 
     testWidgets('Enter עם מקש שינוי אינו מפעיל את הרשומה המסומנת', (
@@ -794,9 +794,7 @@ void main() {
             .hitTestable(),
         findsOneWidget,
       );
-      await press(tester, enter);
-      expect(selectedIndexes(), isEmpty);
-      await press(tester, arrowDown);
+      // התוצאה היחידה מסומנת אחרי ההקלדה (issue #8040).
       await press(tester, enter);
       expect(selectedIndexes(), [0]);
     }, variant: windows);
