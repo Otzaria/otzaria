@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/services/commentary_service.dart';
@@ -183,4 +185,49 @@ void main() {
       ]);
     },
   );
+
+  test('סדר מלא ועקבי: כל סידור של אותה רשימה ממוין לאותה תוצאה', () {
+    final notesOnRashi = _link(9001, 'הערות על רש"י על ברכות');
+    final notesOnTosafot = _link(9002, 'הערות על תוספות על ברכות');
+    CommentaryService.seedEraCache({
+      notesOnRashi.heRef: CommentaryEra.acharonim,
+      notesOnTosafot.heRef: CommentaryEra.acharonim,
+    });
+    final links = [
+      _rif,
+      _link(2460, 'רי"ף ברכות', index2: 5),
+      _rashi,
+      _link(2182, 'רש"י על ברכות', index2: 9),
+      _rabbeinuYona,
+      _rashba,
+      _piskeiHarosh,
+      _tosafot,
+      _link(1927, 'תוספות על ברכות', index2: 4),
+      _piskeiTosafot,
+      _pneiYehoshua,
+      _gilyon,
+      notesOnRashi,
+      notesOnTosafot,
+    ];
+    String key(List<Link> sorted) => [
+      for (final l in sorted) '${l.heRef}#${l.index2}',
+    ].join('|');
+
+    final expected = key(CommentaryService.sortLinksByEraSync(links));
+    final random = Random(8012);
+    for (var i = 0; i < 300; i++) {
+      final shuffled = [...links]..shuffle(random);
+      expect(key(CommentaryService.sortLinksByEraSync(shuffled)), expected);
+    }
+    // הערות על ספר מיד אחרי הספר, גם כשלספר אין שנה.
+    final titles = _titles(CommentaryService.sortLinksByEraSync(links));
+    expect(
+      titles.indexOf(notesOnRashi.heRef),
+      titles.lastIndexOf('רש"י על ברכות') + 1,
+    );
+    expect(
+      titles.indexOf(notesOnTosafot.heRef),
+      titles.lastIndexOf('תוספות על ברכות') + 1,
+    );
+  });
 }
