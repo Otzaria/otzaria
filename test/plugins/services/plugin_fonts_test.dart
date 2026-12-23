@@ -353,7 +353,7 @@ void main() {
       );
       expect(controller.arguments, {
         'css': 'X',
-        'targets': ['16px "A"', '16px "${AppFonts.defaultFont}"'],
+        'targets': ['16px "A"', '16px "FrankRuhlCLM"'],
         'timeoutMs': 1500,
       });
     });
@@ -392,11 +392,9 @@ void main() {
       await installPluginFonts(
         controller,
         css: 'X',
-        targets: ['16px "${AppFonts.defaultFont}"'],
+        targets: ['16px "FrankRuhlCLM"'],
       );
-      expect(controller.arguments!['targets'], [
-        '16px "${AppFonts.defaultFont}"',
-      ]);
+      expect(controller.arguments!['targets'], ['16px "FrankRuhlCLM"']);
     });
 
     test('משפחות ללא כלל אינן עוקפות בדיקת transport של גופן מובנה', () async {
@@ -624,7 +622,7 @@ const document = {
   head: {appendChild() {}},
   fonts: {load(target) {
     if (${jsonEncode(outcome)} === 'unmatched') {
-      return target === '16px "${AppFonts.defaultFont}"'
+      return target === '16px "FrankRuhlCLM"'
         ? Promise.reject(new Error('CSP')) : Promise.resolve([]);
     }
     if (${jsonEncode(outcome)} === 'blocked') return Promise.reject(new Error('CSP'));

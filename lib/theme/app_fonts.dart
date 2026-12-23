@@ -24,9 +24,8 @@ enum FontCategory { serif, sansSerif, unknown }
 class AppFonts {
   AppFonts._();
 
-  /// גופן ברירת מחדל לטקסט ראשי: טעמי פרנק — פרנק-רוהל עם מיקום מלא של
-  /// הניקוד והטעמים (גירסת Taamim Fix, ובה גם בולד).
-  static const String defaultFont = 'TaameyFrankCLM';
+  /// גופן ברירת מחדל לטקסט ראשי
+  static const String defaultFont = 'FrankRuhlCLM';
 
   /// גודל ברירת המחדל של טקסט הקריאה (`key-font-size`), וגם של "איפוס זום".
   static const double defaultReadingSize = 25;
