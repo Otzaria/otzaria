@@ -90,44 +90,60 @@ class AppFonts {
 
   static const Set<String> headingTags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'};
 
-  /// משקל הכותרת ל-`customStylesBuilder` של fwfh, או null כשאין מה לשנות.
-  /// fwfh מדגיש כל `<h1>`-`<h6>` אוטומטית; במשפחה עם face בולד נפרד הכותרת
-  /// נשלפת מקובץ אחר מהגוף — שני ציורי אות באותו מסך.
+  /// גודל כותרת לפי רמתה, ביחס לגופן הגוף: ככל שהרמה עמוקה יותר — קטנה יותר.
+  /// `h4` אינה גדולה מהגוף.
+  static const Map<String, double> headingScale = {
+    'h1': 1.9,
+    'h2': 1.75,
+    'h3': 1.25,
+    'h4': 1.0,
+    'h5': 0.9,
+    'h6': 0.85,
+  };
+
+  /// משקל כותרת לפי רמתה, בגופן שאין לו face בולד נפרד: ככל שהרמה עמוקה יותר —
+  /// פחות מודגשת. fwfh מדגיש כל כותרת אוטומטית.
+  static const Map<String, int> _headingWeight = {
+    'h1': 700,
+    'h2': 700,
+    'h3': 600,
+    'h4': 500,
+    'h5': 400,
+    'h6': 400,
+  };
+
+  /// משקל הכותרת ל-`customStylesBuilder` של fwfh, או null לתג שאינו כותרת.
+  /// במשפחה עם face בולד נפרד הכותרת נשלפת מקובץ אחר מהגוף — שני ציורי אות באותו
+  /// מסך — ולכן נשארת במשקל רגיל, ומובחנת בגודל ובגוון.
   /// '400' ולא 'normal' — fontWeightTryParse של fwfh מזהה רק מספר או 'bold'.
   static String? headingFontWeightOverride(
     String? elementTag,
     String? fontFamily,
   ) {
     if (elementTag == null || !headingTags.contains(elementTag)) return null;
-    return hasSeparateBoldFace(fontFamily) ? '400' : null;
+    if (hasSeparateBoldFace(fontFamily)) return '400';
+    return '${_headingWeight[elementTag]}';
   }
 
-  /// ברירת המחדל של fwfh (כמו בדפדפן) נותנת ל-`<h5>`/`<h6>` 0.83em/0.67em —
-  /// קטנות מהגוף. כותרת מודגשת נבדלת בהדגשה, ולכן די בגודל הגוף.
-  static const Map<String, String> _boldHeadingFontSize = {
-    'h5': '1em',
-    'h6': '1em',
-  };
-
-  /// בלי ההדגשה `<h3>`-`<h6>` מתמזגות בטקסט, ולכן מדורגות מעליו.
-  static const Map<String, String> _boldlessHeadingFontSize = {
-    'h3': '1.25em',
-    'h4': '1.1em',
-    'h5': '1.05em',
-    'h6': '1.02em',
-  };
-
-  /// גודל הכותרת ל-`customStylesBuilder` של fwfh, או null כשאין מה לשנות.
-  /// מבטיח שאף רמת כותרת לא תיראה קטנה מהטקסט או זהה לו.
+  /// גודל הכותרת ל-`customStylesBuilder` של fwfh, או null לתג שאינו כותרת.
   static String? headingFontSizeOverride(
     String? elementTag,
     String? fontFamily,
   ) {
-    if (elementTag == null) return null;
-    return hasSeparateBoldFace(fontFamily)
-        ? _boldlessHeadingFontSize[elementTag]
-        : _boldHeadingFontSize[elementTag];
+    final scale = headingScale[elementTag];
+    return scale == null ? null : '${scale}em';
   }
+
+  /// רווח לפני הכותרת ואחריה (פיקסלים לוגיים). נוסף סביב שורת הכותרת, כי שוליים
+  /// של fwfh נחתכים בקצות הגוף. ככל שהרמה עמוקה יותר — פחות רווח.
+  static (double top, double bottom) headingSpacing(String tag) =>
+      switch (tag) {
+        'h1' => (16, 8),
+        'h2' => (18, 8),
+        'h3' => (12, 4),
+        'h4' => (8, 3),
+        _ => (6, 2),
+      };
 
   static bool get _supportsSystemFonts {
     if (kIsWeb) return false;

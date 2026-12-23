@@ -28,15 +28,16 @@ class SimpleInlineHtml {
 
   static final RegExp _headingTagRegex = RegExp(r'</?h[1-6]\b');
 
-  /// גודל ברירת המחדל של fwfh לכל רמת כותרת, ביחס לגופן הסובב.
-  static const Map<String, double> _defaultHeadingScale = {
-    'h1': 2,
-    'h2': 1.5,
-    'h3': 1.17,
-    'h4': 1,
-    'h5': 0.83,
-    'h6': 0.67,
-  };
+  static final RegExp _headingLineWithAttrs = RegExp(
+    r'^[\t\n\f\r ]*<(h[1-6])(?:\s[^>]*)?>.*</\1>[\t\n\f\r ]*$',
+    dotAll: true,
+  );
+
+  /// `'h3'` כששורה שלמה היא כותרת אחת (עם attributes או בלעדיהם), אחרת null.
+  static String? wholeLineHeadingTag(String html) {
+    if (!html.contains('<h')) return null;
+    return _headingLineWithAttrs.firstMatch(html)?[1];
+  }
 
   /// הסגנון שבו fwfh מציג שורה שכולה כותרת, או null כשהשורה אינה כותרת.
   static TextStyle? headingStyle(String html, TextStyle baseStyle) {
@@ -58,13 +59,8 @@ class SimpleInlineHtml {
 
   /// הסגנון של כותרת [tag] (`h1`-`h6`) שכל השורה בתוכה.
   static TextStyle? headingStyleForTag(String tag, TextStyle baseStyle) {
-    final defaultScale = _defaultHeadingScale[tag];
-    if (defaultScale == null) return null;
     final fontFamily = baseStyle.fontFamily;
-    final sizeOverride = AppFonts.headingFontSizeOverride(tag, fontFamily);
-    final scale = sizeOverride == null
-        ? defaultScale
-        : double.tryParse(sizeOverride.replaceFirst('em', ''));
+    final scale = AppFonts.headingScale[tag];
     if (scale == null) return null;
     final weightOverride = AppFonts.headingFontWeightOverride(tag, fontFamily);
     final weight = weightOverride == null
