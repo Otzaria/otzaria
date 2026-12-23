@@ -79,7 +79,7 @@ void main() {
   for (final force in [false, true]) {
     final path = force ? 'HtmlWidget' : 'המסלול המהיר';
 
-    testWidgets('$path: הגודל יורד עם הרמה, וה-h4 אינה גדולה מהגוף', (
+    testWidgets('$path: הגודל יורד עם הרמה, ו-h4 גדולה מהגוף', (
       tester,
     ) async {
       final sizes = <double>[];
@@ -95,7 +95,7 @@ void main() {
       for (var i = 1; i < sizes.length; i++) {
         expect(sizes[i], lessThan(sizes[i - 1]), reason: _tags[i]);
       }
-      expect(sizes[3], lessThanOrEqualTo(20.0001));
+      expect(sizes[3], greaterThan(20));
     });
 
     testWidgets('$path: המשקל יורד עם הרמה (גופן בלי face בולד נפרד)', (
@@ -140,6 +140,17 @@ void main() {
     );
     expect(r.style.fontWeight, FontWeight.w400);
     expect(r.style.fontSize, closeTo(20 * AppFonts.headingScale['h1']!, 0.6));
+  });
+
+  testWidgets('כותרת מוזרקת וציון עלייה אינם מקבלים רווח', (tester) async {
+    for (final classes in const [
+      'section-heading',
+      'section-heading aliyah-heading',
+    ]) {
+      final r = await _render(tester, '<h3 class="$classes">כותרת</h3>');
+      expect(_top(r), lessThan(5), reason: classes);
+      expect(_after(r), lessThan(3), reason: classes);
+    }
   });
 
   testWidgets('טקסט רגיל אינו מקבל רווח', (tester) async {

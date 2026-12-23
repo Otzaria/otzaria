@@ -104,7 +104,7 @@ void main() {
       'h1': '1.9em',
       'h2': '1.75em',
       'h3': '1.25em',
-      'h4': '1.0em',
+      'h4': '1.1em',
       'h5': '0.9em',
       'h6': '0.85em',
     };
@@ -136,7 +136,7 @@ void main() {
     test('גופן מערכת שנטען לו bold אחי מקבל אותו גודל', () {
       addTearDown(AppFonts.debugResetSystemFontsCache);
       AppFonts.debugMarkSeparateBoldSystemFont('Guttman Rashi');
-      expect(AppFonts.headingFontSizeOverride('h4', 'Guttman Rashi'), '1.0em');
+      expect(AppFonts.headingFontSizeOverride('h4', 'Guttman Rashi'), '1.1em');
     });
   });
 
@@ -201,9 +201,9 @@ void main() {
       expect(style?.fontSize, greaterThan(20));
     });
 
-    // issue #900: h3 גדולה מהגוף; h4 בגודל הגוף, וההבדל ממנו בגוון.
-    testWidgets('h3 בפרנק-רוהל גדולה מהטקסט ו-h4 בגודלו', (tester) async {
-      for (final entry in const {'h3': 1.25, 'h4': 1.0}.entries) {
+    // issue #900: בלי ההדגשה h4 בגודל הגוף נראית כמו טקסט רגיל.
+    testWidgets('h3 ו-h4 בפרנק-רוהל גדולות מהטקסט', (tester) async {
+      for (final entry in const {'h3': 1.25, 'h4': 1.1}.entries) {
         await tester.pumpWidget(
           _wrap(
             SmartTextWidget(

@@ -171,7 +171,9 @@ class AppSurfaces {
       link.withValues(alpha: link.a * opacity);
 
   /// גוון כותרת בגוף הספר לפי רמתה (`h1`–`h6`): h1 ו-h2 בצבע הטקסט, ומ-h3
-  /// ומטה בצבע ערכת הנושא (`primary` מעורבב בצבע הטקסט), בהיר יותר בכל רמה.
+  /// ומטה בגוון ערכת הנושא (`primary` מעורבב בצבע הטקסט), בהיר יותר בכל רמה.
+  /// חלק ה-`primary` קטן מחצי, כדי שכותרת לא תיראה כמו קישור ([readerLink]):
+  /// הוא מוצג ב-`primary` מלא, ולפעמים תופס שורה שלמה.
   /// `null`: צבע הטקסט. הבהיר ביותר נשאר בניגודיות 4.5:1 לפחות מול רקע הקריאה
   /// בכל הזרעים, בבהיר ובכהה.
   static Color? headingTone(ColorScheme cs, String? tag) {
@@ -182,7 +184,7 @@ class AppSurfaces {
       _ => null,
     };
     if (fade == null) return null;
-    final tint = Color.lerp(cs.onSurface, cs.primary, 0.7)!;
+    final tint = Color.lerp(cs.onSurface, cs.primary, 0.4)!;
     return Color.lerp(tint, cs.surface, fade);
   }
 
