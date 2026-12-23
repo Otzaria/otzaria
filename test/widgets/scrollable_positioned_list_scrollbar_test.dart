@@ -97,6 +97,11 @@ void _expectPhysicalThumb(WidgetTester tester, _ListFixture fixture) {
     expect(_thumb, findsNothing);
     return;
   }
+  _expectPhysicalPosition(tester, position);
+}
+
+void _expectPhysicalPosition(WidgetTester tester, ScrollPosition position) {
+  final range = position.maxScrollExtent - position.minScrollExtent;
   final track = tester.getRect(_track);
   final thumb = tester.getRect(_thumb);
   final height =
@@ -114,6 +119,21 @@ void _expectPhysicalThumb(WidgetTester tester, _ListFixture fixture) {
     thumb.top - track.top,
     closeTo(track.height * (1 - height) * fraction, 0.01),
   );
+}
+
+double _targetAtTrack(
+  WidgetTester tester,
+  ScrollPosition position,
+  double trackFraction,
+) {
+  final track = tester.getRect(_track);
+  final height = tester.getRect(_thumb).height / track.height;
+  final fraction = ((trackFraction - height / 2) / (1 - height)).clamp(
+    0.0,
+    1.0,
+  );
+  return position.minScrollExtent +
+      fraction * (position.maxScrollExtent - position.minScrollExtent);
 }
 
 double _targetAt(WidgetTester tester, _ListFixture fixture, double dy) {
@@ -1088,6 +1108,146 @@ void main() {
       },
     );
   }
+
+  /// פותח את הספר ומחכה שכל הגבהים יתעדכנו, כך שהאגודל כבר אינו פיזי.
+  Future<_SettlingBook> settledBook(WidgetTester tester) async {
+    final book = await _pumpSettlingBook(tester);
+    for (var frame = 0; frame < 120; frame++) {
+      if (frame % 20 == 10) book.stage.value++;
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final position = book.pixels.position;
+    final track = tester.getRect(_track);
+    final thumb = tester.getRect(_thumb);
+    final range = position.maxScrollExtent - position.minScrollExtent;
+    final physical =
+        (track.height - thumb.height) *
+        (position.pixels - position.minScrollExtent) /
+        range;
+    expect((thumb.top - track.top - physical).abs(), greaterThan(1));
+    return book;
+  }
+
+  for (final down in [true, false]) {
+    testWidgets('גלגלת אחרי הפתיחה מזיזה את האגודל בלי קפיצה: down=$down', (
+      tester,
+    ) async {
+      final book = await settledBook(tester);
+      final pixels = book.pixels.offset;
+      var top = tester.getRect(_thumb).top;
+      for (var tick = 0; tick < 5; tick++) {
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: const Offset(400, 300),
+            scrollDelta: Offset(0, down ? 120 : -120),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        final now = tester.getRect(_thumb).top;
+        // תת-פיקסל לאחור מותר: מדידת השורות החדשות שנכנסו לתצוגה.
+        if (down) {
+          expect(now, inInclusiveRange(top - 0.5, top + 1));
+        } else {
+          expect(now, inInclusiveRange(top - 1, top + 0.5));
+        }
+        top = now;
+      }
+      expect(book.pixels.offset, down ? greaterThan(pixels) : lessThan(pixels));
+    });
+  }
+
+  for (final end in [true, false]) {
+    testWidgets('Home/End אחרי הפתיחה מגיעים לקצה המדויק: end=$end', (
+      tester,
+    ) async {
+      final book = await settledBook(tester);
+      final position = book.pixels.position;
+      book.pixels.jumpTo(
+        end ? position.maxScrollExtent : position.minScrollExtent,
+      );
+      await tester.pumpAndSettle();
+      final track = tester.getRect(_track);
+      final thumb = tester.getRect(_thumb);
+      if (end) {
+        expect(thumb.bottom, closeTo(track.bottom, 0.01));
+      } else {
+        expect(thumb.top, closeTo(track.top, 0.01));
+      }
+      _expectPhysicalPosition(tester, position);
+    });
+  }
+
+  testWidgets('לחיצה על המסילה אחרי הפתיחה מציבה את האגודל בנקודת הלחיצה', (
+    tester,
+  ) async {
+    final book = await settledBook(tester);
+    final track = tester.getRect(_track);
+    final target = _targetAtTrack(tester, book.pixels.position, 0.8);
+    await tester.tapAt(Offset(track.center.dx, track.top + track.height * 0.8));
+    await tester.pump();
+    await tester.pump();
+    final top = tester.getRect(_thumb).top;
+    expect(
+      tester.getRect(_thumb).center.dy,
+      closeTo(track.top + track.height * 0.8, 3),
+    );
+    // השורות ביעד ממשיכות להימדד, והאגודל נשאר במקום שבו לחצו.
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_thumb).top, closeTo(top, 0.01));
+    expect(book.pixels.position.pixels, isNot(closeTo(target, 0.01)));
+  });
+
+  testWidgets('גרירה אחרי הפתיחה זזה עם הסמן בלי קפיצה ומגיעה לסוף', (
+    tester,
+  ) async {
+    final book = await settledBook(tester);
+    final position = book.pixels.position;
+    final gesture = await tester.startGesture(
+      tester.getRect(_thumb).center,
+      kind: PointerDeviceKind.mouse,
+    );
+    var top = tester.getRect(_thumb).top;
+    var pixels = position.pixels;
+    for (var i = 0; i < 5; i++) {
+      await gesture.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 16));
+      final now = tester.getRect(_thumb).top;
+      expect(position.pixels, greaterThan(pixels));
+      final track = tester.getRect(_track);
+      final physicalStep =
+          (position.pixels - pixels) /
+          (position.maxScrollExtent - position.minScrollExtent) *
+          (track.height - tester.getRect(_thumb).height);
+      expect(now, inInclusiveRange(top, top + physicalStep * 1.1 + 0.5));
+      top = now;
+      pixels = position.pixels;
+    }
+    // הגרירה נשארת יחסית (#5594), ולכן עד הסוף יש הרבה תנועות.
+    final track = tester.getRect(_track);
+    for (
+      var i = 0;
+      i < 2000 && position.pixels < position.maxScrollExtent;
+      i++
+    ) {
+      await gesture.moveBy(const Offset(0, 4));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(position.pixels, closeTo(position.maxScrollExtent, 0.01));
+    expect(tester.getRect(_thumb).bottom, closeTo(track.bottom, 0.01));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    _expectPhysicalPosition(tester, position);
+  });
+
+  testWidgets('שינוי גודל החלון אחרי הפתיחה מחזיר את האגודל לפיקסלים', (
+    tester,
+  ) async {
+    final book = await settledBook(tester);
+    tester.view.physicalSize = const Size(800, 500);
+    await tester.pumpAndSettle();
+    _expectPhysicalPosition(tester, book.pixels.position);
+  });
 }
 
 /// כמה פיקסלי תוכן מזיז פיקסל של גרירה: היחס המלא, עד רבע מסך (#5594).

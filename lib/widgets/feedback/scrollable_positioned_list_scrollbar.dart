@@ -58,6 +58,18 @@ class _ScrollablePositionedListScrollbarState
   static const double _trackWidth = AppTokens.scrollbarGutter;
 
   ScrollMetrics? _metrics;
+
+  /// היחס שהאגודל מציג, והיחס הפיזי שהיה אז.
+  double _progressShown = 0;
+  double _physicalShown = 0;
+
+  /// מספר הגלילה האחרונה כל עוד הפריים שלה לא הסתיים, אחרת null.
+  int? _scrollFrame;
+  int _scrolls = 0;
+
+  /// הפריט שבראש התצוגה במדידה האחרונה. קפיצה לאינדקס מזיזה אותו בלי הודעת
+  /// גלילה.
+  ListAnchor? _anchor;
   double _thumbPosition = 0;
   double _thumbHeight = 1;
   bool _isDragging = false;
@@ -149,15 +161,42 @@ class _ScrollablePositionedListScrollbarState
   }
 
   bool _onScrollMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth == 0) _updateMetrics(notification.metrics);
+    if (notification.depth == 0) {
+      final anchor = _anchor;
+      _anchor = widget.scrollController.listController?.anchor;
+      _updateMetrics(
+        notification.metrics,
+        moved:
+            _scrollFrame != null ||
+            anchor?.index != _anchor?.index ||
+            (anchor != null &&
+                (anchor.offsetInItem - _anchor!.offsetInItem).abs() >
+                    precisionErrorTolerance),
+      );
+    }
     return false;
   }
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth == 0 && notification is ScrollUpdateNotification) {
+      _markScrolled();
       _updateMetrics(notification.metrics);
     }
     return false;
+  }
+
+  /// מדידות שהגלילה גרמה להן מגיעות אחרי הפריסה שלה, בסוף אותו פריים, ושייכות
+  /// לתנועה. רק מדידה מאוחרת יותר, בלי גלילה, משאירה את האגודל במקומו.
+  void _markScrolled() {
+    final id = _scrollFrame = ++_scrolls;
+    final scheduler = SchedulerBinding.instance;
+    scheduler.addPostFrameCallback((_) {
+      scheduler.addPostFrameCallback((_) {
+        if (_scrollFrame != id || !mounted) return;
+        _scrollFrame = null;
+        _anchor = widget.scrollController.listController?.anchor;
+      });
+    });
   }
 
   void _updateScrollPosition() {
@@ -165,7 +204,7 @@ class _ScrollablePositionedListScrollbarState
     if (position != null) _updateMetrics(position);
   }
 
-  void _updateMetrics(ScrollMetrics metrics) {
+  void _updateMetrics(ScrollMetrics metrics, {bool moved = true}) {
     if (!mounted || metrics.axis != Axis.vertical) return;
     final range = metrics.maxScrollExtent - metrics.minScrollExtent;
     final viewport = metrics.viewportDimension;
@@ -174,7 +213,7 @@ class _ScrollablePositionedListScrollbarState
     final previous = _metrics;
     _metrics = metrics.copyWith();
     final height = (viewport / (range + viewport)).clamp(0.05, 1.0);
-    final top = _progress(metrics.pixels, metrics) * (1 - height);
+    final top = _shownProgress(metrics, previous, moved) * (1 - height);
     if (!_canScroll) {
       _hideLabel();
       _cancelPendingDrag();
@@ -195,6 +234,35 @@ class _ScrollablePositionedListScrollbarState
       _thumbHeight = height;
       _thumbPosition = top;
     });
+  }
+
+  /// היחס הפיזי משתנה גם כשהתוכן לא זז, כי האורך מעל המיקום ומתחתיו הוא
+  /// הערכה שמתעדכנת עם כל מדידה של שורה (#8037). הודעת מטריקות בלי גלילה
+  /// אינה מזיזה את האגודל. בגלילה הוא זז לאותו כיוון ומצמצם את ההפרש באופן
+  /// יחסי, כך שבתחילת הרשימה ובסופה הוא שוב פיזי בדיוק.
+  double _shownProgress(
+    ScrollMetrics metrics,
+    ScrollMetrics? previous,
+    bool moved,
+  ) {
+    final physical = _progress(metrics.pixels, metrics);
+    final before = _physicalShown;
+    var shown = _progressShown;
+    // בגרירה כל שינוי שייך לתנועה. כשאין הפרש, התנועה היחסית היא בדיוק
+    // היחס הפיזי.
+    moved |= _isDragging;
+    if (previous == null ||
+        previous.viewportDimension != metrics.viewportDimension) {
+      shown = physical;
+    } else if (moved && physical > before) {
+      shown += (1 - shown) * (physical - before) / (1 - before);
+    } else if (moved && physical < before) {
+      shown *= physical / before;
+    }
+    if (physical <= 0 || physical >= 1) shown = physical;
+    _progressShown = shown.clamp(0.0, 1.0);
+    _physicalShown = physical;
+    return _progressShown;
   }
 
   double _progress(double pixels, ScrollMetrics metrics) {
@@ -233,6 +301,8 @@ class _ScrollablePositionedListScrollbarState
     _beginNavigation();
     setState(() => _thumbPosition = _thumbPositionFromTrack(dy, height));
     final target = _targetFromThumbPosition(_thumbPosition);
+    // האגודל עובר לנקודת הלחיצה, שהיא היעד הפיזי, בלי ההפרש מהמדידות.
+    _progressShown = _physicalShown = _progress(target, _metrics!);
     _jumpToPixels(target);
     if (pointer != null) _showLabel(target, pointer);
   }
