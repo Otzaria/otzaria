@@ -72,6 +72,9 @@ class TabbedCommentaryPanel extends StatefulWidget {
   /// בקשות גלילה לקטע מפרש מלחיצה על עוגן-אות בטקסט הראשי. מועבר כמות שהוא
   /// לרשימת המפרשים; רלוונטי רק במצב המפוצל, שבו היא בכלל מוצגת כאן.
   final ValueListenable<CommentaryScrollRequest?>? commentaryScrollTarget;
+
+  /// "עבור למפרש" מרשימת הסינון במצב "מפרשים מתחת" (#8126). null = בלי כפתור.
+  final ValueChanged<String>? onJumpToCommentator;
   final bool isPaneOpen;
   final Widget? commentaryContent;
 
@@ -97,6 +100,7 @@ class TabbedCommentaryPanel extends StatefulWidget {
     this.notesFocusLineNumber,
     this.notesFooter,
     this.commentaryScrollTarget,
+    this.onJumpToCommentator,
     this.isPaneOpen = true,
     this.commentaryContent,
   });
@@ -271,8 +275,9 @@ class _TabbedCommentaryPanelState extends State<TabbedCommentaryPanel>
                       ),
                     )
                   else
-                    const CommentatorsListView(
-                      key: ValueKey('commentators_settings_tabbed'),
+                    CommentatorsListView(
+                      key: const ValueKey('commentators_settings_tabbed'),
+                      onJumpToCommentator: widget.onJumpToCommentator,
                     ),
                   // כרטיסיית הקישורים
                   SelectedLineLinksView(

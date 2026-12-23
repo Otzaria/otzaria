@@ -66,6 +66,13 @@ class CommentatorsSelectionPanel extends StatefulWidget {
   /// נקרא אחרי קביעת מפרשים לקטגוריה — לניקוי הבחירה הפר-ספרית הנוכחית.
   final VoidCallback? onCategoryDefaultsSaved;
 
+  /// "עבור למפרש": גלילת חלונית המפרשים אל מפרש מסומן (#8126, #1172).
+  /// null = במסלול הזה אין רשימה לגלול אליה, והכפתור אינו מוצג.
+  final ValueChanged<String>? onJumpToCommentator;
+
+  /// מפרשים שיש להם קטע בפסקה הנוכחית; לשאר הכפתור מושבת עם הסבר.
+  final Set<String> jumpTargets;
+
   const CommentatorsSelectionPanel({
     super.key,
     required this.groups,
@@ -83,6 +90,8 @@ class CommentatorsSelectionPanel extends StatefulWidget {
     this.commentatorsByType = const {},
     this.heCategories,
     this.onCategoryDefaultsSaved,
+    this.onJumpToCommentator,
+    this.jumpTargets = const {},
   });
 
   @override
@@ -595,6 +604,22 @@ class _CommentatorsSelectionPanelState
     );
   }
 
+  /// כפתור "עבור למפרש" ליד מפרש מסומן; הסימון עצמו נשאר בתיבה.
+  Widget _jumpButton(String title, ValueChanged<String> onJump) {
+    final enabled = widget.jumpTargets.contains(title);
+    return IconButton(
+      tooltip: enabled ? 'עבור ל$title' : 'אין ל$title קטע בפסקה זו',
+      icon: const Icon(
+        FluentIcons.arrow_enter_left_24_regular,
+        size: AppTokens.iconSM,
+      ),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      onPressed: enabled ? () => onJump(title) : null,
+    );
+  }
+
   /// כפתור "קבע כמפרשים קבועים לקטגוריה" — מוצג רק כשלספר יש קטגוריות.
   Widget? _buildCategoryDefaultsButton(BuildContext context) {
     if (parseBookCategories(widget.heCategories).isEmpty) return null;
@@ -780,6 +805,12 @@ class _CommentatorsSelectionPanelState
                   final selected = widget.selectedCommentators.contains(
                     item,
                   );
+                  final checkbox = _selectionCheckbox(
+                    value: selected,
+                    onChanged: (checked) =>
+                        _toggleSingleCommentator(item, checked),
+                  );
+                  final onJump = widget.onJumpToCommentator;
                   return NavTreeGroupCard(
                     isGroupStart: isGroupStart,
                     isGroupEnd: isGroupEnd,
@@ -787,11 +818,12 @@ class _CommentatorsSelectionPanelState
                       title: item,
                       level: 0,
                       isSelected: selected,
-                      trailing: _selectionCheckbox(
-                        value: selected,
-                        onChanged: (checked) =>
-                            _toggleSingleCommentator(item, checked),
-                      ),
+                      trailing: selected && onJump != null
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [_jumpButton(item, onJump), checkbox],
+                            )
+                          : checkbox,
                       onTap: () => _toggleSingleCommentator(item, !selected),
                     ),
                   );

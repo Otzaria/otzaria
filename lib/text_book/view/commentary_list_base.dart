@@ -1474,6 +1474,12 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     });
   }
 
+  /// "עבור למפרש" מרשימת הבחירה: סוגר אותה וגולל אל המפרש (#8126).
+  void _jumpFromFilter(String title) {
+    _closeCommentatorsFilter();
+    scrollToCommentator(title);
+  }
+
   void _onOpenFilterRequest() {
     // אם ההורה ביקש להפנות בקשות פתיחה אליו (למשל לפתיחת לשונית בסרגל הצד),
     // קוראים לקולבק במקום לפתוח פופ-אפ פנימי.
@@ -2600,6 +2606,11 @@ class CommentaryListBaseState extends State<CommentaryListBase>
             final groups = _commentatorGroups(state);
             final customSelection =
                 widget.onSelectedCommentatorsOverrideChanged;
+            final jumpTargets = commentatorsWithTextOnLines(
+              currentIndexes: currentIndexes,
+              linksByLine: state.linksByLine,
+              types: effectiveTypes,
+            );
             return CommentatorsFilterScreen(
               onBack: _closeCommentatorsFilter,
               child: customSelection != null
@@ -2631,11 +2642,15 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                           TextBookPerBookSettings.clearActiveCommentators(
                             state.book,
                           ),
+                      onJumpToCommentator: _jumpFromFilter,
+                      jumpTargets: jumpTargets,
                     )
                   : CommentatorsListView(
                       typeChipKeys: visibleTypeChipKeys,
                       selectedTypeChips: effectiveTypes,
                       onTypeChipsChanged: _setSelectedCommentaryTypes,
+                      onJumpToCommentator: _jumpFromFilter,
+                      jumpTargets: jumpTargets,
                     ),
             );
           }
