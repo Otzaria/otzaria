@@ -1240,6 +1240,53 @@ void main() {
     _expectPhysicalPosition(tester, position);
   });
 
+  for (final (from, to) in [(400, 130), (130, 400)]) {
+    testWidgets(
+      'רשימה שמספר הפריטים בה השתנה בלי גלילה מציגה את היחס הפיזי: '
+      '$from→$to',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final item = ItemScrollController();
+        final pixels = ScrollController(keepScrollOffset: false);
+        addTearDown(pixels.dispose);
+        final count = ValueNotifier(from);
+        addTearDown(count.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder<int>(
+                valueListenable: count,
+                builder: (_, length, _) => ScrollablePositionedListScrollbar(
+                  scrollController: item,
+                  itemCount: length,
+                  child: ScrollablePositionedList.builder(
+                    itemScrollController: item,
+                    scrollController: pixels,
+                    itemCount: length,
+                    estimateExtent: (_, _) => 50,
+                    itemBuilder: (_, index) =>
+                        SizedBox(height: 50, child: Text('$index')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        item.jumpTo(index: 100);
+        await tester.pumpAndSettle();
+        final before = tester.getRect(_thumb).top;
+        // סינון או טעינת פריטים, והתצוגה נשארת על אותו פריט.
+        count.value = to;
+        await tester.pumpAndSettle();
+        expect(tester.getRect(_thumb).top, isNot(closeTo(before, 1)));
+        _expectPhysicalPosition(tester, pixels.position);
+      },
+    );
+  }
+
   testWidgets('שינוי גודל החלון אחרי הפתיחה מחזיר את האגודל לפיקסלים', (
     tester,
   ) async {
