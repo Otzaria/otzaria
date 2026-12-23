@@ -187,6 +187,7 @@ void main() {
       required List<_Book> books,
       List<List<String>>? eraTopics,
       List<String>? regularSearches,
+      String eraTitle = rishonTitle,
     }) => FindRefRepository(
       dataRepository: MockDataRepository(),
       isReferenceBooksCacheLoaded: () => true,
@@ -204,7 +205,7 @@ void main() {
         eraTopics?.add(topic);
         return [
           if (topic.every(
-            (t) => rishonTitle
+            (t) => eraTitle
                 .split(' ')
                 .any(
                   (w) => w.startsWith(t),
@@ -212,8 +213,8 @@ void main() {
           ))
             ReferenceBookHit(
               bookId: 7,
-              title: rishonTitle,
-              normalizedTitle: rishonTitle,
+              title: eraTitle,
+              normalizedTitle: eraTitle,
               filePath: '',
               fileType: 'txt',
               matchRank: 0,
@@ -267,6 +268,68 @@ void main() {
       expect(titles.first, acharonTitle);
       expect(titles, contains(rishonTitle));
       expect(titles.toSet(), hasLength(titles.length));
+    });
+
+    test('ספר אישי שאין בו כל מילות השאילתה בא אחרי תוצאות הדור', () async {
+      const eraTitle = 'רש"י על ראש השנה';
+      final repo = eraRepo(
+        eraTitle: eraTitle,
+        books: [
+          for (final (i, m) in [
+            'ברכות',
+            'שבת',
+            'עירובין',
+            'פסחים',
+            'שקלים',
+            'יומא',
+            'סוכה',
+            'ביצה',
+            'ראש השנה',
+            'תענית',
+            'מגילה',
+            'מועד קטן',
+            'חגיגה',
+            'יבמות',
+            'כתובות',
+            'נדרים',
+            'נזיר',
+            'סוטה',
+            'גיטין',
+            'קידושין',
+            'בבא קמא',
+            'בבא מציעא',
+            'בבא בתרא',
+            'סנהדרין',
+            'מכות',
+            'שבועות',
+            'עבודה זרה',
+            'הוריות',
+            'זבחים',
+            'מנחות',
+            'חולין',
+            'בכורות',
+            'ערכין',
+            'תמורה',
+            'כריתות',
+            'מעילה',
+            'נדה',
+          ].indexed)
+            _book(i + 1, 'ליקוטי ראשונים $m'),
+        ],
+      );
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים ראש השנה',
+        includePersonalBooks: true,
+      );
+      final titles = results.map((r) => r.title).toList();
+
+      // "ראש" הוא גם תחילת "ראשונים", ולכן גם ספרים בלי "השנה" נמצאים.
+      expect(titles.take(2), ['ליקוטי ראשונים ראש השנה', eraTitle]);
+      // השאר עדיין מוצגים, אחרי תוצאות הדור.
+      expect(titles.skip(2), isNotEmpty);
+      expect(titles.skip(2), everyElement(startsWith('ליקוטי ראשונים ')));
     });
 
     test('בלי ספרים אישיים שאילתת דור אינה רצה שוב במסלול הרגיל', () async {
