@@ -22,6 +22,10 @@ import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/settings/widgets/plugin_reorder_draggable.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
 import '../../plugins/services/plugin_trust_token_test_support.dart';
@@ -135,6 +139,7 @@ Widget _wrap({
   required SettingsBloc settingsBloc,
   required PluginSystemBloc pluginBloc,
   PluginUpdatesCubit? pluginUpdates,
+  TabsBloc? tabsBloc,
 }) {
   final selection = PluginSelection();
   return MaterialApp(
@@ -145,6 +150,7 @@ Widget _wrap({
           providers: [
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
+            if (tabsBloc != null) BlocProvider<TabsBloc>.value(value: tabsBloc),
             if (pluginUpdates != null)
               BlocProvider<PluginUpdatesCubit>.value(value: pluginUpdates)
             else
@@ -739,6 +745,107 @@ void main() {
       expect(disableEvents.single.pluginId, 'p1');
     },
   );
+
+  // #7883 / PR #8073: השבתה של כמה תוספים שיש להם כרטיסיות פתוחות — דיאלוג
+  // אחד לכולם, וביטול אינו משבית אף אחד.
+  for (final confirmed in [true, false]) {
+    testWidgets(
+      'batch disable of plugins with open tabs asks once '
+      '(${confirmed ? 'confirm' : 'cancel'})',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1000, 1400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final pluginBloc = _FakePluginSystemBloc([
+          _plugin(id: 'p1', name: 'תוסף-A'),
+          _plugin(id: 'p2', name: 'תוסף-B'),
+        ]);
+        final tabsBloc = _TabsBloc([
+          ToolTab(toolId: 'p1', title: 'תוסף-A', isPinned: true),
+          ToolTab(toolId: 'p2', title: 'תוסף-B'),
+        ]);
+        addTearDown(tabsBloc.close);
+
+        await tester.pumpWidget(
+          _wrap(
+            settingsBloc: _FakeSettingsBloc(),
+            pluginBloc: pluginBloc,
+            tabsBloc: tabsBloc,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _enterSelectionMode(tester);
+        await _selectPlugin(tester, 'תוסף-A');
+        await _selectPlugin(tester, 'תוסף-B');
+
+        await tester.tap(find.text('השבת'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('להשבית את התוספים?'), findsOneWidget);
+        expect(
+          find.text(
+            'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          pluginBloc.dispatched.whereType<DisablePluginRequested>(),
+          isEmpty,
+        );
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.text(confirmed ? 'השבת' : 'ביטול'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('להשבית את התוספים?'), findsNothing);
+        expect(
+          pluginBloc.dispatched.whereType<DisablePluginRequested>().map(
+            (e) => e.pluginId,
+          ),
+          confirmed ? ['p1', 'p2'] : isEmpty,
+        );
+      },
+    );
+  }
+
+  testWidgets('batch delete of a plugin with an open tab adds the warning', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final pluginBloc = _FakePluginSystemBloc([
+      _plugin(id: 'p1', name: 'תוסף-A'),
+    ]);
+    final tabsBloc = _TabsBloc([ToolTab(toolId: 'p1', title: 'תוסף-A')]);
+    addTearDown(tabsBloc.close);
+
+    await tester.pumpWidget(
+      _wrap(
+        settingsBloc: _FakeSettingsBloc(),
+        pluginBloc: pluginBloc,
+        tabsBloc: tabsBloc,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _enterSelectionMode(tester);
+    await _selectPlugin(tester, 'תוסף-A');
+
+    await tester.tap(find.text('מחק'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('למחוק את התוספים?'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets(
     'tapping "הסתר מכלים" on a plugin dispatches SetPluginShowInToolsRequested(false)',
@@ -1832,4 +1939,15 @@ void main() {
       expect(find.text(builtIn.label), findsOneWidget);
     });
   });
+}
+
+class _TabsBloc extends Cubit<TabsState> implements TabsBloc {
+  _TabsBloc(List<ToolTab> tabs)
+    : super(TabsState(tabs: tabs, currentTabIndex: 0, updateCounter: 0));
+
+  @override
+  void add(TabsEvent event) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
