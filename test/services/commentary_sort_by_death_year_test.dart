@@ -58,9 +58,11 @@ void main() {
     });
     CommentaryService.deathYearOfBookId = (id) => _years[id];
   });
+  final originalWarmUp = CommentaryService.warmUpDeathYears;
   tearDown(() {
     CommentaryService.deathYearOfBookId =
         CommentaryService.defaultDeathYearOfBookId;
+    CommentaryService.warmUpDeathYears = originalWarmUp;
     CommentaryService.clearEraCache();
   });
 
@@ -132,4 +134,53 @@ void main() {
 
     expect([for (final l in sorted) l.index2], [1, 3, 7]);
   });
+
+  test(
+    '"מפרשים נוספים" (המיון האסינכרוני) ממתין לטעינת השנים לפני המיון',
+    () async {
+      var loaded = false;
+      CommentaryService.warmUpDeathYears = () async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        loaded = true;
+      };
+      CommentaryService.deathYearOfBookId = (id) => loaded ? _years[id] : null;
+
+      final sorted = await CommentaryService.sortLinksByEra([
+        _rashba,
+        _rashi,
+        _rabbeinuYona,
+        _rif,
+      ]);
+
+      expect(_titles(sorted), [
+        'רי"ף ברכות',
+        'רש"י על ברכות',
+        'רבנו יונה על ברכות',
+        'רשב״א על ברכות',
+      ]);
+    },
+  );
+
+  test(
+    'כשל בטעינת השנים (אין קטלוג): המיון האסינכרוני נשאר אלפביתי ואינו נכשל',
+    () async {
+      CommentaryService.warmUpDeathYears = () async =>
+          throw StateError('no catalog');
+      CommentaryService.deathYearOfBookId = (_) => null;
+
+      final sorted = await CommentaryService.sortLinksByEra([
+        _rashi,
+        _rif,
+        _rashba,
+        _rabbeinuYona,
+      ]);
+
+      expect(_titles(sorted), [
+        'רבנו יונה על ברכות',
+        'רי"ף ברכות',
+        'רש"י על ברכות',
+        'רשב״א על ברכות',
+      ]);
+    },
+  );
 }
