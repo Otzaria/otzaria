@@ -224,7 +224,7 @@ void main() {
       LinkPreviewOverlay.showBesideMenuItem(
         context,
         contentBuilder: (_) =>
-            CommentatorLinksPreview(links: commentatorLinks, onOpen: () {}),
+            CommentatorLinksPreview(links: commentatorLinks, onOpen: (_) {}),
         itemGlobalRect: const Rect.fromLTWH(600, 100, 200, 32),
         minWidth: 200,
       );

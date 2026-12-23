@@ -1711,6 +1711,7 @@ class _CombinedViewState extends State<CombinedView> {
                   endIndex: section?.end,
                 ),
               ),
+        onOpenLink: (link) => openLinkTarget(link, _openTab),
         previewNotes: paragraph.notes,
         notesProtection: state.protection,
         displayProfile: state.commentaryDisplayProfile,

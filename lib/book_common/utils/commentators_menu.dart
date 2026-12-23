@@ -69,7 +69,9 @@ class CommentatorsMenuSelection {
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
 /// [onCommentatorPicked] מקבל את המפרש הבודד שנבחר, כדי לגלול אליו בחלונית.
 /// [previewLinksByCommentator] — קטעי כל מפרש; ריחוף על שמו מציג אותם בלי
-/// לשנות את הבחירה, ולחיצה ממשיכה להוסיף אותו. [displayProfile] ו-
+/// לשנות את הבחירה, ולחיצה ממשיכה להוסיף אותו. לחיצה על כותרת קטע בהצצה
+/// פותחת את ספר המפרש בקטע דרך [onOpenLink], כמו בתפריט הקישורים (#8054).
+/// [displayProfile] ו-
 /// [maxFontSize] מעצבים את ההצצה כמו חלונית המפרשים ולא גדולה מהטקסט.
 /// [previewNotes] — הערות הפסקה, להצצה בריחוף על "הערות" (#7926), בהגנת
 /// [notesProtection] של הספר.
@@ -83,6 +85,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   ValueChanged<String>? onCommentatorPicked,
   BookSortOrder sortOrder = BookSortOrder.catalog,
   Map<String, List<Link>> previewLinksByCommentator = const {},
+  ValueChanged<Link>? onOpenLink,
   List<BookNoteWithSource> previewNotes = const [],
   BookProtection notesProtection = BookProtection.none,
   TextDisplayProfile? displayProfile,
@@ -127,7 +130,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
               links: previewLinks,
               displayProfile: displayProfile,
               maxFontSize: maxFontSize,
-              onOpen: pick,
+              onOpen: onOpenLink,
             ),
     );
   }

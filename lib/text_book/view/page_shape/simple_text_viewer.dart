@@ -2891,6 +2891,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                 endIndex: section?.end,
               ),
             ),
+      onOpenLink: (link) =>
+          openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
       previewNotes: paragraph.notes,
       notesProtection: state.protection,
       displayProfile: state.commentaryDisplayProfile,
