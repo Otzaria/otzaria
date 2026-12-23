@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
@@ -97,6 +101,29 @@ void main() {
       }
     });
   }
+
+  test('כותרת נבדלת בצבעה מקישור, בכל ערכות הנושא', () {
+    double distance(Color a, Color b) {
+      double sq(double x, double y) => math.pow((x - y) * 255, 2).toDouble();
+      return math.sqrt(sq(a.r, b.r) + sq(a.g, b.g) + sq(a.b, b.b));
+    }
+
+    for (final seed in AppSeedColors.options) {
+      for (final brightness in Brightness.values) {
+        final cs = AppThemeData.createColorScheme(seed.color, brightness);
+        for (final tag in _tags.skip(2)) {
+          expect(
+            distance(
+              AppSurfaces.headingTone(cs, tag)!,
+              AppSurfaces.readerLink(cs),
+            ),
+            greaterThan(24),
+            reason: '${seed.name}, ${brightness.name}, $tag',
+          );
+        }
+      }
+    }
+  });
 
   test('ההדרגה: כל רמה בהירה מן הרמה שמעליה', () {
     final cs = _scheme(Brightness.light);

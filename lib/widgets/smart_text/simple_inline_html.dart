@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 
@@ -34,8 +35,12 @@ class SimpleInlineHtml {
   );
 
   /// `'h3'` כששורה שלמה היא כותרת אחת (עם attributes או בלעדיהם), אחרת null.
+  /// null גם לכותרת מוזרקת ([kSectionHeadingClass], ובכללה ציון עלייה): היא
+  /// צמודה לשורה שהיא פותחת, ואינה מקבלת רווח של כותרת בספר.
   static String? wholeLineHeadingTag(String html) {
-    if (!html.contains('<h')) return null;
+    if (!html.contains('<h') || html.contains(kSectionHeadingClass)) {
+      return null;
+    }
     return _headingLineWithAttrs.firstMatch(html)?[1];
   }
 
