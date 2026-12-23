@@ -13,6 +13,7 @@ import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
@@ -377,7 +378,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       child: AppDialogFrame(
         size: AppDialogSize.medium,
         padding: short
-            ? AppTokens.dialogPadding.copyWith(
+            ? AppDensity.of(context).dialogPadding.copyWith(
                 top: AppTokens.spaceSM,
                 bottom: AppTokens.spaceSM,
               )
