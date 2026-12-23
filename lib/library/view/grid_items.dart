@@ -1639,9 +1639,10 @@ class MyGridView extends StatelessWidget {
                 mainAxisSpacing: spacing,
               );
         double rowOffsetOf(int index) =>
-            gridDelegate is LibraryBandedGridDelegate
-            ? gridDelegate.scrollOffsetOf(index)
-            : (index ~/ crossAxisCount) * (childHeight + spacing);
+            topPadding +
+            (gridDelegate is LibraryBandedGridDelegate
+                ? gridDelegate.scrollOffsetOf(index)
+                : (index ~/ crossAxisCount) * (childHeight + spacing));
 
         return LibraryGridKeyNavigator(
           crossAxisCount: crossAxisCount,
@@ -1656,10 +1657,9 @@ class MyGridView extends StatelessWidget {
                       ? null
                       : Scrollable.maybeOf(focusContext);
                   if (index == null || scrollableState == null) return false;
-                  final rowOffset = topPadding + rowOffsetOf(index);
                   // כרטיס ממוקד שנשמר מחוץ ל-sliver חסר bounds עד לפריסת השורה.
                   scrollableState.position.jumpTo(
-                    rowOffset.clamp(
+                    rowOffsetOf(index).clamp(
                       0.0,
                       scrollableState.position.maxScrollExtent,
                     ),
@@ -1669,31 +1669,119 @@ class MyGridView extends StatelessWidget {
               : null,
           child: FocusTraversalGroup(
             policy: ReadingOrderTraversalPolicy(),
-            child: GridView.builder(
-              controller: controller,
-              padding: EdgeInsets.fromLTRB(
-                sidePadding,
-                topPadding,
-                sidePadding,
-                sidePadding,
-              ),
-              gridDelegate: gridDelegate,
+            child: _GridPlaceKeeper(
+              controller: scrollable ? controller : null,
+              isCompact: isCompact,
+              crossAxisCount: crossAxisCount,
               itemCount: itemCount,
-              itemBuilder: (context, index) {
-                final item =
-                    _itemBuilder?.call(context, index) ?? _items[index];
-                return scrollable
-                    ? _FocusedGridItemKeepAlive(child: item)
-                    : item;
-              },
-              shrinkWrap: !scrollable,
-              physics: scrollable ? null : const NeverScrollableScrollPhysics(),
+              rowOffsetOf: rowOffsetOf,
+              child: GridView.builder(
+                controller: controller,
+                padding: EdgeInsets.fromLTRB(
+                  sidePadding,
+                  topPadding,
+                  sidePadding,
+                  sidePadding,
+                ),
+                gridDelegate: gridDelegate,
+                itemCount: itemCount,
+                itemBuilder: (context, index) {
+                  final item =
+                      _itemBuilder?.call(context, index) ?? _items[index];
+                  return scrollable
+                      ? _FocusedGridItemKeepAlive(child: item)
+                      : item;
+                },
+                shrinkWrap: !scrollable,
+                physics: scrollable
+                    ? null
+                    : const NeverScrollableScrollPhysics(),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// שומר את המקום ברשת כשהצפיפות או מספר העמודות משתנים: גובה השורות ומספר
+/// הפריטים בשורה מתחלפים, ואותו היסט בפיקסלים היה מראה כרטיסים אחרים. השורה
+/// העליונה שנראתה נשארת למעלה. בלי [controller] (רשת בתוך גלילה חיצונית) לא
+/// עושה דבר.
+class _GridPlaceKeeper extends StatefulWidget {
+  final ScrollController? controller;
+  final bool isCompact;
+  final int crossAxisCount;
+  final int itemCount;
+
+  /// היסט הגלילה שבו השורה של הפריט נמצאת בראש התצוגה.
+  final double Function(int index) rowOffsetOf;
+  final Widget child;
+
+  const _GridPlaceKeeper({
+    required this.controller,
+    required this.isCompact,
+    required this.crossAxisCount,
+    required this.itemCount,
+    required this.rowOffsetOf,
+    required this.child,
+  });
+
+  @override
+  State<_GridPlaceKeeper> createState() => _GridPlaceKeeperState();
+}
+
+class _GridPlaceKeeperState extends State<_GridPlaceKeeper> {
+  /// הפריט שנשמר וההיסט שאליו קפצנו. כל עוד המשתמש לא גלל משם הפריט נשאר
+  /// העוגן, כדי שהגדלה והקטנה חוזרות של החלון לא יזיזו את הרשימה בהדרגה.
+  int? _anchor;
+  double? _anchorOffset;
+
+  @override
+  void didUpdateWidget(_GridPlaceKeeper old) {
+    super.didUpdateWidget(old);
+    if (old.isCompact == widget.isCompact &&
+        old.crossAxisCount == widget.crossAxisCount) {
+      return;
+    }
+    final controller = widget.controller;
+    if (controller == null ||
+        old.itemCount != widget.itemCount ||
+        controller.positions.length != 1) {
+      return;
+    }
+    final offset = controller.offset;
+    if (offset <= 0) return;
+    if (offset != _anchorOffset) _anchor = _topRowStart(old, offset);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || controller.positions.length != 1) return;
+      final position = controller.position;
+      final target = widget
+          .rowOffsetOf(_anchor!)
+          .clamp(0.0, position.maxScrollExtent);
+      _anchorOffset = target;
+      position.jumpTo(target);
+    });
+  }
+
+  /// הפריט הראשון בשורה העליונה שנראית ב-[offset], לפי הפריסה של [layout].
+  static int _topRowStart(_GridPlaceKeeper layout, double offset) {
+    var start = 0;
+    var startOffset = layout.rowOffsetOf(0);
+    for (var i = 1; i < layout.itemCount; i++) {
+      final rowOffset = layout.rowOffsetOf(i);
+      if (rowOffset > offset) break;
+      if (rowOffset > startOffset) {
+        start = i;
+        startOffset = rowOffset;
+      }
+    }
+    return start;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// רשת בשני פסים: [bandCount] הפריטים הראשונים (כרטיסי התיקייה) בשורות בגובה
