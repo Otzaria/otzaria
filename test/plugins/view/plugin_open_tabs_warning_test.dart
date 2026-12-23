@@ -53,7 +53,7 @@ class _WorkspaceBloc extends Cubit<WorkspaceState> implements WorkspaceBloc {
 const _pluginId = 'test.plugin';
 const _disableWarning =
     'שים לב: נמצאו כרטיסיות פתוחות של התוסף "תוסף בדיקה". הן ייסגרו.';
-const _deleteWarning = 'שים לב: נמצאו כרטיסיות פתוחות של התוסף. הן ייסגרו.';
+const _deleteWarning = _disableWarning;
 
 InstalledPlugin _plugin({bool enabled = true}) => InstalledPlugin(
   pluginId: _pluginId,
@@ -284,4 +284,65 @@ void main() {
       },
     );
   }
+
+  // #7883 סבב 2 (פער 4): הסרת תוסף פיתוח יחיד הייתה משגרת את הניתוק מיד, בלי
+  // הזדמנות לבטל, גם כשיש לו כרטיסיות פתוחות שייסגרו.
+  for (final confirmed in [true, false]) {
+    testWidgets(
+      'הסרת תוסף פיתוח עם כרטיסיה פתוחה — '
+      '${confirmed ? 'אישור מנתק' : 'ביטול לא משנה כלום'}',
+      (tester) async {
+        final bloc = _RecordingPluginSystemBloc();
+        addTearDown(bloc.close);
+        await _pumpAction(
+          tester,
+          bloc,
+          (context) => showDeletePluginDialog(context, _devPlugin()),
+          tabs: [_pluginTab(pinned: true)],
+        );
+
+        await tester.tap(find.text('הפעל פעולה'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('להסיר את התוסף?'), findsOneWidget);
+        expect(find.text(_disableWarning), findsOneWidget);
+        expect(bloc.recorded, isEmpty);
+
+        await tester.tap(find.text(confirmed ? 'הסר' : 'ביטול'));
+        await tester.pumpAndSettle();
+
+        if (confirmed) {
+          expect(
+            (bloc.recorded.single as DetachDevelopmentPluginRequested).pluginId,
+            _pluginId,
+          );
+        } else {
+          expect(bloc.recorded, isEmpty);
+        }
+      },
+    );
+  }
+
+  testWidgets('הסרת תוסף פיתוח בלי כרטיסיות — בלי דיאלוג, כמו קודם', (
+    tester,
+  ) async {
+    final bloc = _RecordingPluginSystemBloc();
+    addTearDown(bloc.close);
+    await _pumpAction(
+      tester,
+      bloc,
+      (context) => showDeletePluginDialog(context, _devPlugin()),
+    );
+
+    await tester.tap(find.text('הפעל פעולה'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('להסיר את התוסף?'), findsNothing);
+    expect(bloc.recorded.single, isA<DetachDevelopmentPluginRequested>());
+  });
 }
+
+InstalledPlugin _devPlugin() => _plugin().copyWith(
+  sourceType: 'development',
+  devRootPath: '/dev/test.plugin',
+);
