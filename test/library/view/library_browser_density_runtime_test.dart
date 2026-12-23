@@ -86,11 +86,15 @@ Library _library() {
 
 /// המסך עם bloc-ים קבועים; [pump] חוזר מחליף ערכה, רוחב והגדלה במקום.
 class _Host {
-  _Host(this.tester, {String viewMode = 'list'}) {
+  _Host(this.tester, {String viewMode = 'list', Library? library})
+    : library = library ?? _library() {
     whenListen(
       libraryBloc,
       const Stream<LibraryState>.empty(),
-      initialState: LibraryState(library: library, currentCategory: library),
+      initialState: LibraryState(
+        library: this.library,
+        currentCategory: this.library,
+      ),
     );
     whenListen(
       settingsBloc,
@@ -121,7 +125,7 @@ class _Host {
   }
 
   final WidgetTester tester;
-  final library = _library();
+  final Library library;
   final libraryBloc = _MockLibraryBloc();
   final settingsBloc = _MockSettingsBloc();
   final navigationBloc = _MockNavigationBloc();
@@ -223,7 +227,7 @@ void main() {
   // במצומצם אין סיבה לרדת מתחת ל-40 (כמו NavTreeTile).
   for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
     testWidgets(
-      '[נכשל, A2-2] מצומצם: שורות הרשימה לא יורדות מתחת ל-40 (${platform.name})',
+      'מצומצם: שורות הרשימה לא יורדות מתחת ל-40 (${platform.name})',
       (tester) async {
         final host = _Host(tester);
         await host.pump(compact: false);
@@ -233,6 +237,57 @@ void main() {
         final book = _row(tester, 'ספר רמה 2').height;
         expect(folder, greaterThanOrEqualTo(40));
         expect(book, greaterThanOrEqualTo(40));
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
+
+  for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
+    testWidgets(
+      'שורת "הצג עוד" לא יורדת מתחת ל-40 במצומצם, וברגיל לא משתנה '
+      '(${platform.name})',
+      (tester) async {
+        final library = Library(categories: []);
+        library.subCategories.add(
+          Category(
+            title: 'קטגוריה גדולה',
+            description: '',
+            shortDescription: '',
+            order: 0,
+            subCategories: [],
+            books: [for (var i = 0; i < 510; i++) TextBook(title: 'ספר $i')],
+            parent: library,
+          ),
+        );
+        final host = _Host(tester, library: library);
+        await host.pump(compact: false);
+        await tester.tap(find.text('קטגוריה גדולה'));
+        await tester.pumpAndSettle();
+        final label = find.text('הצג עוד 10 פריטים');
+        Future<void> scrollToEnd() async {
+          final position = tester
+              .stateList<ScrollableState>(find.byType(Scrollable))
+              .map((state) => state.position)
+              .reduce((a, b) => a.maxScrollExtent > b.maxScrollExtent ? a : b);
+          // האורך משוער עד שהשורות נבנות, ולכן קופצים עד שהשורה נבנתה.
+          for (var i = 0; i < 20 && label.evaluate().isEmpty; i++) {
+            position.jumpTo(position.maxScrollExtent);
+            await tester.pumpAndSettle();
+          }
+        }
+
+        await scrollToEnd();
+        final text = tester.getSize(label);
+        final row = _row(tester, 'הצג עוד 10 פריטים');
+        // ריפוד 10 מעל ומתחת, 16 ועוד הזחה של רמה אחת בצדדים.
+        expect(row.height, text.height + 20);
+        expect(row.width, text.width + 32 + 18);
+
+        await host.pump(compact: true);
+        await scrollToEnd();
+        final compact = _row(tester, 'הצג עוד 10 פריטים');
+        expect(compact.height, greaterThanOrEqualTo(40));
+        expect(tester.getRect(label).center.dy, compact.center.dy);
       },
       variant: TargetPlatformVariant.only(platform),
     );

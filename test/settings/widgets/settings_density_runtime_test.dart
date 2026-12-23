@@ -92,7 +92,7 @@ void main() {
           '${from ? 'מצומצם' : 'רגיל'} ← ${to ? 'מצומצם' : 'רגיל'}'
           '${title == null ? ', כרטיס בלי כותרת' : ''}';
 
-      testWidgets('[נכשל, A2-1] $name: ה-State, הטקסט והפוקוס נשמרים', (
+      testWidgets('$name: ה-State, הטקסט והפוקוס נשמרים', (
         tester,
       ) async {
         await pump(tester, compact: from, title: title);

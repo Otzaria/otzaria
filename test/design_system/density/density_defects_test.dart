@@ -14,8 +14,8 @@ import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 
 import 'density_harness.dart';
 
-/// ליקויים בצפיפות המצומצמת של #8046 (ביקורת A1). כל בדיקה כאן נכשלת לפני
-/// התיקון, ועוברת אחריו.
+/// בדיקות רגרסיה לליקויים בצפיפות המצומצמת של #8046 (ביקורת A1): מקום
+/// בתמונות העמודים, לשוניות בהגדלת טקסט, שטחי לחיצה במגע ויישור דיאלוג.
 void main() {
   void onPlatform(
     String name,
@@ -56,6 +56,20 @@ void main() {
         },
       );
     }
+
+    testWidgets('בראש הרשימה נשארים בראש, גם אחרי הלוך ושוב', (tester) async {
+      final host = DensityHost(tester, size: const Size(250, 700));
+      final ref = await loadFakePdf(tester, 200);
+      await host.pump(
+        ThumbnailsView(documentRef: ref, controller: FakePdfPageController(1)),
+      );
+      final position = verticalPosition(tester, ThumbnailsView);
+      expect(position.pixels, 0);
+      for (final compact in [true, false]) {
+        await host.switchTo(compact: compact);
+        expect(position.pixels, 0);
+      }
+    });
 
     testWidgets('מספר העמוד לא גולש בהגדלת טקסט 1.3 במצומצם', (tester) async {
       final ref = await loadFakePdf(tester, 20);
@@ -165,6 +179,28 @@ void main() {
       expect(tester.getSize(row).height, 48);
     });
 
+    onPlatform('שורה עם שם מחבר נשארת 48 ולא גדלה', TargetPlatform.android, (
+      tester,
+    ) async {
+      final host = DensityHost(tester);
+      await host.pump(
+        Align(
+          alignment: Alignment.topCenter,
+          child: NavTreeTile.book(
+            title: 'תניא',
+            subtitle: 'רבי שניאור זלמן מליאדי',
+            level: 1,
+            onTap: () {},
+          ),
+        ),
+      );
+      final regular = tester.getSize(find.byType(NavTreeTile)).height;
+      expect(regular, greaterThanOrEqualTo(48));
+      await host.switchTo(compact: true);
+      final compact = tester.getSize(find.byType(NavTreeTile)).height;
+      expect(compact, inInclusiveRange(48, regular));
+    });
+
     onPlatform('כותרת עם "נקה סינון" לא נמוכה מברגיל', TargetPlatform.android, (
       tester,
     ) async {
@@ -189,6 +225,26 @@ void main() {
       await host.switchTo(compact: true);
       expect(tester.getSize(target).height, greaterThanOrEqualTo(regular));
     });
+  });
+
+  testWidgets('שולי הרשימה: 6 ברגיל ו-4 במצומצם', (tester) async {
+    final host = DensityHost(tester, size: const Size(340, 700));
+    await host.pump(
+      CommentatorsSelectionPanel(
+        groups: const [
+          CommentatorGroup(title: 'ראשונים', commentators: ['רש"י']),
+        ],
+        selectedCommentators: const [],
+        onSelectionChanged: (_) {},
+        bookTitle: 'בראשית',
+      ),
+    );
+    double topInset() =>
+        tester.getRect(find.byType(NavTreeHeader).first).top -
+        tester.getRect(find.byType(ListView)).top;
+    expect(topInset(), 6);
+    await host.switchTo(compact: true);
+    expect(topInset(), 4);
   });
 
   for (final compact in [false, true]) {

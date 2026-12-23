@@ -438,7 +438,7 @@ void main() {
       (TargetPlatform.windows, 40.0),
     ]) {
       testWidgets(
-        '[נכשל במגע, A2-4] מצומצם: שורה בלי תת-כותרת נשארת יעד לחיצה מלא '
+        'מצומצם: שורה בלי תת-כותרת נשארת יעד לחיצה מלא '
         '(${platform.name})',
         (tester) async {
           debugDefaultTargetPlatformOverride = platform;

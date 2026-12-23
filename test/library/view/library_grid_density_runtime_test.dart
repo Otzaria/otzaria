@@ -239,8 +239,71 @@ void main() {
             many.indexOf((e.widget as BookGridItem).book as TextBook),
       ];
       expect(visible, contains(before));
-      // נכשל היום (A2-3): היסט הגלילה נשמר, והכרטיסים הנמוכים זזים מתחתיו.
-    }, skip: true);
+    });
+
+    /// הספר הראשון בשורה העליונה שנראית, גם חלקית.
+    int topRow(WidgetTester tester) => [
+      for (final e in find.byType(BookGridItem).evaluate())
+        if (tester.getRect(find.byWidget(e.widget)).bottom > 0)
+          many.indexOf((e.widget as BookGridItem).book as TextBook),
+    ].reduce((a, b) => a < b ? a : b);
+
+    testWidgets('שינוי מספר העמודות ברגיל: השורה העליונה נשארת, גם הלוך ושוב', (
+      tester,
+    ) async {
+      await pump(tester, compact: false, width: 1000, books: many);
+      scroll.jumpTo(900);
+      await tester.pumpAndSettle();
+      final before = topRow(tester);
+      expect(before, greaterThan(0));
+      for (var i = 0; i < 4; i++) {
+        // שלוש עמודות, ובחזרה לארבע.
+        await pump(tester, compact: false, width: 760, books: many);
+        expect(topRow(tester), inInclusiveRange(before - 2, before));
+        await pump(tester, compact: false, width: 1000, books: many);
+        expect(topRow(tester), before);
+      }
+    });
+
+    testWidgets('שינוי רוחב בלי שינוי בעמודות לא מזיז את הגלילה', (
+      tester,
+    ) async {
+      await pump(tester, compact: false, width: 1000, books: many);
+      scroll.jumpTo(900);
+      await tester.pumpAndSettle();
+      await pump(tester, compact: false, width: 1040, books: many);
+      expect(scroll.offset, 900);
+    });
+
+    testWidgets('תיקיות וספרים: המקום נשמר גם כשפס התיקיות מתכווץ', (
+      tester,
+    ) async {
+      final folders = [for (var i = 0; i < 10; i++) _category('תיקייה $i')];
+      await pump(
+        tester,
+        compact: false,
+        width: 1000,
+        categories: folders,
+        books: many,
+      );
+      scroll.jumpTo(1200);
+      await tester.pumpAndSettle();
+      final before = topRow(tester);
+      await pump(
+        tester,
+        compact: true,
+        width: 1000,
+        categories: folders,
+        books: many,
+      );
+      expect(topRow(tester), inInclusiveRange(before - 4, before));
+    });
+
+    testWidgets('בראש הרשת נשארים בראש', (tester) async {
+      await pump(tester, compact: false, width: 1000, books: many);
+      await pump(tester, compact: true, width: 1000, books: many);
+      expect(scroll.offset, 0);
+    });
   });
 
   group('גובה כרטיס', () {
