@@ -3725,6 +3725,146 @@ void main() {
       expect(navigations, isEmpty);
     });
   });
+
+  // #8051: במעבר למסך העיון FocusRepository.requestBookContentFocus מבקש
+  // פוקוס לספר שעוד נטען. Flutter שומר בקשה על צומת שלא מחובר ומבצע אותה
+  // כשה-Focus של הספר נבנה, גם מתחת לחלון חיפוש / איתור פתוח.
+  group('בקשת פוקוס לספר שעוד נטען (#8051)', () {
+    late TextBook book;
+    late _TestTextBookBloc bloc;
+
+    Future<void> pumpLoadingBook(WidgetTester tester) async {
+      book = TextBook(title: 'ספר בדיקה');
+      bloc = _TestTextBookBloc(TextBookLoading(book, 0, false, const []));
+      final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: [tab], currentTabIndex: 0),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await bloc.close();
+        await tabsBloc.close();
+        await settingsBloc.close();
+        tab.dispose();
+      });
+      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _pumpTextBookScreen(
+        tester,
+        tab: tab,
+        textBookBloc: bloc,
+        tabsBloc: tabsBloc,
+        settingsBloc: settingsBloc,
+        focusRepository: focusRepository,
+        shamorZachorDataProvider: shamorZachorDataProvider,
+        shamorZachorProgressProvider: shamorZachorProgressProvider,
+        bookmarkBloc: bookmarkBloc,
+        personalNotesBloc: personalNotesBloc,
+        tourCubit: tourCubit,
+        isInCombinedView: false,
+      );
+    }
+
+    Future<void> finishLoading(WidgetTester tester) async {
+      bloc.emitStateForTest(_loadedState(book));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<FocusNode> openSearchDialog(WidgetTester tester) async {
+      final field = FocusNode(debugLabel: 'dialog field');
+      addTearDown(field.dispose);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(TextBookViewerBloc)),
+          builder: (_) => _FocusDialog(fieldFocusNode: field),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(field.hasPrimaryFocus, isTrue);
+      return field;
+    }
+
+    bool readingAreaHasFocus(WidgetTester tester) =>
+        tester.widget<Focus>(_bookKeyFocus).focusNode!.hasFocus;
+
+    testWidgets('חלון שנפתח בזמן הטעינה שומר את הסמן כשהספר נטען', (
+      tester,
+    ) async {
+      await pumpLoadingBook(tester);
+      // כמו MainWindowScreenState._handleNavigationChange.restoreFocus.
+      focusRepository.requestBookContentFocus();
+      final field = await openSearchDialog(tester);
+      tester.testTextInput.enterText('123');
+
+      await finishLoading(tester);
+
+      expect(
+        field.hasPrimaryFocus,
+        isTrue,
+        reason: 'The book must not take the keyboard from the open dialog',
+      );
+      tester.testTextInput.enterText('123456');
+      await tester.pump();
+      expect(find.text('123456'), findsOneWidget);
+    });
+
+    testWidgets('בלי חלון אזור הקריאה מקבל פוקוס כשהספר נטען', (tester) async {
+      await pumpLoadingBook(tester);
+      focusRepository.requestBookContentFocus();
+
+      await finishLoading(tester);
+
+      expect(readingAreaHasFocus(tester), isTrue);
+    });
+
+    testWidgets('ספר שכבר מוצג מקבל פוקוס מיד, וחלון פתוח שומר עליו', (
+      tester,
+    ) async {
+      await pumpLoadingBook(tester);
+      await finishLoading(tester);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      expect(readingAreaHasFocus(tester), isFalse);
+
+      focusRepository.requestBookContentFocus();
+      await tester.pump();
+      expect(readingAreaHasFocus(tester), isTrue);
+
+      final field = await openSearchDialog(tester);
+      focusRepository.requestBookContentFocus();
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+    });
+  });
+}
+
+/// חלון עם שדה, כמו חלון החיפוש / האיתור: נרשם כבעל הפוקוס בשכבת החלונות.
+class _FocusDialog extends StatefulWidget {
+  const _FocusDialog({required this.fieldFocusNode});
+
+  final FocusNode fieldFocusNode;
+
+  @override
+  State<_FocusDialog> createState() => _FocusDialogState();
+}
+
+class _FocusDialogState extends State<_FocusDialog>
+    with DialogFocusRestorerMixin {
+  @override
+  void initState() {
+    super.initState();
+    registerDialogFocusRestorer(widget.fieldFocusNode);
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    child: Material(
+      child: TextField(focusNode: widget.fieldFocusNode, autofocus: true),
+    ),
+  );
 }
 
 /// ה-Focus של מסך הספר שמטפל בקיצורי הספר.
