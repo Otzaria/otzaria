@@ -125,6 +125,18 @@ void main() {
         {'רש"י'},
       );
     });
+
+    test('הערות בשורות הן יעד גם כשסוג מסונן', () {
+      expect(
+        commentatorsWithTextOnLines(
+          currentIndexes: const [2],
+          linksByLine: linksByLine,
+          types: const {'TARGUM'},
+          hasNotes: true,
+        ),
+        {kNotesCommentatorTitle},
+      );
+    });
   });
 
   group('buildCommentatorGroups - הקדמת מפרשים בסיסיים', () {
