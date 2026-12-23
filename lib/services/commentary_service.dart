@@ -6,6 +6,7 @@ import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 
+import 'dart:async';
 import 'dart:isolate';
 
 /// מייצג קבוצת קטעי פירוש רצופים מאותו ספר
@@ -282,9 +283,9 @@ class CommentaryService {
     for (final entry in titlesBySource.entries) {
       await preloadEras(entry.value, source: entry.key);
     }
-    // שנות הפטירה למיון בתוך דור ([sortLinksByEraSync]).
-    if (links.any((link) => link.targetSource.isOfficial)) {
-      await warmUpDeathYears();
+    // שנות הפטירה למיון בתוך דור ([sortLinksByEraSync]) נטענות ברקע.
+    if (titlesBySource.keys.any((source) => source.isOfficial)) {
+      unawaited(warmUpDeathYears());
     }
   }
 
@@ -376,6 +377,9 @@ class CommentaryService {
 
     // טעינת הדורות של כל ספרי היעד מראש, ואז מיון סינכרוני מהמטמון
     await preloadErasForLinks(links);
+    if (links.any((link) => link.targetSource.isOfficial)) {
+      await warmUpDeathYears();
+    }
     return sortLinksByEraSync(links);
   }
 
