@@ -136,6 +136,22 @@ class RemoveTab extends TabsEvent {
   List<Object?> get props => [tab];
 }
 
+/// סגירה אוטומטית של כרטיסיות תוספים שהוסרו או שהמשתמש השבית (#7883): כל
+/// כרטיסיית תוסף שאינו ב-[keptPluginIds] יוצאת — גם מוצמדת, וגם חלונית בטאב
+/// מפוצל (האחות נשארת).
+///
+/// שונה מ-[RemoveTab]: הסגירה לא נרשמת בהיסטוריית הסגירות (Ctrl+Shift+T), כי
+/// היא לא פעולה של המשתמש, וגם רשומות ישנות של אותם תוספים יוצאות מההיסטוריה —
+/// אחרת השחזור היה מחזיר כרטיסייה שנסגרת מיד שוב, וחוסם את מה שמאחוריה.
+class PrunePluginTabs extends TabsEvent {
+  final Set<String> keptPluginIds;
+
+  const PrunePluginTabs(this.keptPluginIds);
+
+  @override
+  List<Object?> get props => [keptPluginIds];
+}
+
 /// סגירת קבוצת כרטיסיות בפעולה אחת (בחירה מרובה בשורת הכרטיסיות).
 class RemoveTabs extends TabsEvent {
   final List<OpenedTab> tabs;

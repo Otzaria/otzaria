@@ -15,6 +15,7 @@ import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
 
 /// מנהל שולחנות עבודה; ה-UI מוסר את הכרטיסיות החיות ומחליף אותן בעת מעבר.
 class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
@@ -113,6 +114,8 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
         await _onMoveTabsToWorkspace(event, emit);
       } else if (event is SetWorkspacePinned) {
         await _onSetWorkspacePinned(event, emit);
+      } else if (event is PrunePluginTabsFromWorkspaces) {
+        await _onPrunePluginTabs(event, emit);
       }
     }, transformer: sequential());
   }
@@ -478,6 +481,30 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
       emit(state.copyWith(error: 'Failed to update workspace tabs: $e'));
     } finally {
       event.onCompleted?.call(completed);
+    }
+  }
+
+  Future<void> _onPrunePluginTabs(
+    PrunePluginTabsFromWorkspaces event,
+    Emitter<WorkspaceState> emit,
+  ) async {
+    bool keep(OpenedTab pane) =>
+        pane is! ToolTab ||
+        !pane.isPlugin ||
+        event.keptPluginIds.contains(pane.toolId);
+    try {
+      var changed = false;
+      final saved = await _repository.mutateWorkspaces((current) {
+        final pruned = [for (final w in current) w.withoutPanes(keep)];
+        changed = !const ListEquality<Workspace>(
+          IdentityEquality(),
+        ).equals(pruned, current);
+        return changed ? pruned : current;
+      });
+      if (changed) emit(state.copyWith(workspaces: saved, clearError: true));
+    } catch (e) {
+      UiSnack.showError(NotesMessages.workspaceSaveFailed, window: _windowKeys);
+      emit(state.copyWith(error: 'Failed to remove plugin tabs: $e'));
     }
   }
 

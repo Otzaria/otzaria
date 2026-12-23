@@ -1266,6 +1266,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'לבקשת המו"ל, ניתן להדפיס מספר זה עד {max} שורות בכל פעם': 'At the publisher\'s request, up to {max} lines from this book can be printed at a time.',
     'לדוגמה: בראשית פרק א': 'e.g. בראשית פרק א',
     'להסיר את המסד?': 'Remove the database?',
+    'להסיר את התוסף?': 'Remove the plugin?',
     'להסיר את התיקייה?': 'Remove the folder?',
     'להסיר את תיקיית המסדים?': 'Remove the database folder?',
     'להציג תחת "ספרים אישיים"': 'Show Under "Personal Seforim"',

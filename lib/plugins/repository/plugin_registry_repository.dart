@@ -13,7 +13,9 @@ class PluginRegistryRepository {
   static final _groupChanges =
       StreamController<PluginRegistryRepository>.broadcast();
 
-  /// חלונות באותו isolate מתרעננים אחרי שינוי בקבוצות או בסדר התוספים.
+  /// חלונות באותו isolate מתרעננים אחרי שינוי בקבוצות או בסדר התוספים, ואחרי
+  /// השבתה, הפעלה או הסרה של תוסף — כדי שגם חלון אחר יסגור את הכרטיסיות של
+  /// תוסף שהושבת או הוסר (#7883).
   static Stream<PluginRegistryRepository> get groupChanges =>
       _groupChanges.stream;
 
@@ -136,6 +138,7 @@ class PluginRegistryRepository {
     final saved = await _db.getInstalledPlugin(pluginId);
     if (saved == null) return;
     await _db.insertOrUpdatePlugin(saved.copyWith(enabled: enabled));
+    _groupChanges.add(this);
   }
 
   Future<InstalledPlugin?> getPlugin(String pluginId) async {
@@ -146,6 +149,7 @@ class PluginRegistryRepository {
 
   Future<void> savePlugin(InstalledPlugin plugin) async {
     await _db.insertOrUpdatePlugin(await _keepSavedEnabled(plugin));
+    _groupChanges.add(this);
   }
 
   Future<void> savePluginWithPermissions(

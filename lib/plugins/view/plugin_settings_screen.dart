@@ -34,6 +34,11 @@ Future<bool> showDeletePluginDialog(
 ) async {
   final bloc = context.read<PluginSystemBloc>();
   if (plugin.isDevelopment) {
+    // הסרת תוסף פיתוח אינה מוחקת קבצים ואין בה דיאלוג — אלא אם היא תסגור
+    // כרטיסיות פתוחות שלו (#7883).
+    if (!await confirmDetachingPluginWithOpenTabs(context, plugin)) {
+      return false;
+    }
     bloc.add(DetachDevelopmentPluginRequested(plugin.pluginId));
     return true;
   }
@@ -44,8 +49,7 @@ Future<bool> showDeletePluginDialog(
     subtitle: [
       'המחיקה תכלול את כל נתוני התוסף, המטמון והפעולות שלו, '
           'וגם טיוטות תיקון שלא נשלחו. הליך זה סופי.',
-      if (hasOpenPluginTabs(context, [plugin]))
-        'שים לב: נמצאו כרטיסיות פתוחות של התוסף. הן ייסגרו.',
+      ?openPluginTabsNote(context, [plugin]),
     ].join('\n\n'),
     cancelText: 'ביטול',
     confirmText: 'מחק',
@@ -55,6 +59,39 @@ Future<bool> showDeletePluginDialog(
     UninstallPluginRequested(plugin.pluginId, deleteCorrectionDrafts: true),
   );
   return true;
+}
+
+/// אחרי התקנת תוסף שיש לו תוספים ישנים באותו שם: שואל אם להסיר את הישנים,
+/// ומזהיר כשהם יסגרו כרטיסיות פתוחות (#7883). "השאר" לא מסיר דבר.
+Future<void> showRemoveDuplicatePluginsDialog(
+  BuildContext context,
+  PluginSystemDuplicateNameDetected state,
+) async {
+  final bloc = context.read<PluginSystemBloc>();
+  final versions = state.duplicates.map((p) => p.version).join(', ');
+  final value = await showWarningDialog(
+    context: context,
+    title: 'נמצא תוסף ישן באותו שם',
+    content: state.duplicates.length == 1
+        ? 'מותקן אצלך תוסף נוסף בשם "${state.pluginName}" (גרסה $versions) '
+              'שאינו קשור לגרסה ${state.installedVersion} שהותקנה כעת.'
+        : 'מותקנים אצלך ${state.duplicates.length} תוספים נוספים בשם '
+              '"${state.pluginName}" (גרסאות $versions) שאינם קשורים '
+              'לגרסה ${state.installedVersion} שהותקנה כעת.',
+    subtitle: [
+      'האם להסיר את הישן? כך יישאר תוסף אחד בלבד בשם זה.',
+      ?openPluginTabsNote(context, state.duplicates),
+    ].join('\n\n'),
+    cancelText: 'השאר',
+    confirmText: 'הסר את הישן',
+  );
+  if (value == true) {
+    for (final p in state.duplicates) {
+      bloc.add(UninstallPluginRequested(p.pluginId));
+    }
+  } else {
+    bloc.add(LoadPlugins());
+  }
 }
 
 /// דיאלוג אישור לאיפוס כל הנתונים שהתוסף אגר (KV, אירועי לוח, התראות, קבצים).

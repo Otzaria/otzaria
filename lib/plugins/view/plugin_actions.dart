@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -9,6 +11,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -110,31 +113,55 @@ void togglePluginPinnedToNavRail(BuildContext context, InstalledPlugin plugin) {
   );
 }
 
-/// האם פתוחות כרטיסיות של [plugins] — בחלון הזה, גם מוצמדות ובתוך טאב מפוצל,
-/// או בסביבת עבודה אחרת שלו. השבתת התוסף או הסרתו סוגרות אותן (#7883).
+/// האם פתוחות כרטיסיות של [plugins] — בחלון הזה (גם מוצמדות ובתוך טאב
+/// מפוצל), בחלון אחר של התוכנה, או בשולחן עבודה שמור. השבתת התוסף או הסרתו
+/// סוגרות את כולן ([closeUninstalledPluginTabs]), ולכן כל מסלולי ההשבתה
+/// וההסרה שואלים כאן לפני שהם ממשיכים (#7883).
 bool hasOpenPluginTabs(
   BuildContext context,
   Iterable<InstalledPlugin> plugins,
 ) {
   final ids = plugins.map((p) => p.pluginId).toSet();
   if (ids.isEmpty) return false;
+  final tabs = <OpenedTab>[
+    ...InProcessTabDrops.current.openTabsOfOtherWindows(
+      AppWindowKeys.of(context).id,
+    ),
+  ];
+  try {
+    tabs.addAll(context.read<TabsBloc>().state.tabs);
+  } on ProviderNotFoundException {
+    // מסך מחוץ לחלון ראשי: נבדקים רק החלונות והשולחנות.
+  }
   try {
     final workspaces = context.read<WorkspaceBloc>().state;
-    final otherWorkspaces = workspaces.workspaces
-        .where((w) => w.id != workspaces.activeWorkspaceId)
-        .expand((w) => w.tabs);
-    if (pluginToolTabsOf(otherWorkspaces, ids).isNotEmpty) return true;
+    // השולחן הפעיל של החלון הזה כבר נבדק בכרטיסיות החיות שלו.
+    tabs.addAll(
+      workspaces.workspaces
+          .where((w) => w.id != workspaces.activeWorkspaceId)
+          .expand((w) => w.tabs),
+    );
   } on ProviderNotFoundException {
-    // בלי סביבות עבודה (מסך מחוץ לחלון ראשי) נבדקות רק הכרטיסיות שבחלון.
+    // בלי סביבות עבודה נבדקות רק הכרטיסיות הפתוחות.
   }
-  try {
-    return pluginToolTabsOf(
-      context.read<TabsBloc>().state.tabs,
-      ids,
-    ).isNotEmpty;
-  } on ProviderNotFoundException {
-    return false;
-  }
+  return pluginToolTabsOf(tabs, ids).isNotEmpty;
+}
+
+/// השורה שמזהירה בדיאלוג השבתה או הסרה ש-[plugins] יסגרו כרטיסיות פתוחות, או
+/// null כשאין להם כרטיסיות פתוחות ([hasOpenPluginTabs]).
+String? openPluginTabsNote(
+  BuildContext context,
+  List<InstalledPlugin> plugins,
+) {
+  if (!hasOpenPluginTabs(context, plugins)) return null;
+  return plugins.length == 1
+      ? context.settingsText(
+          'שים לב: נמצאו כרטיסיות פתוחות של התוסף "{name}". הן ייסגרו.',
+          args: {'name': plugins.single.name},
+        )
+      : context.settingsText(
+          'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
+        );
 }
 
 /// שואל לפני השבתת [plugins] שיש להן כרטיסיות פתוחות, שייסגרו. בלי כרטיסיות
@@ -142,24 +169,41 @@ bool hasOpenPluginTabs(
 Future<bool> confirmDisablingPluginsWithOpenTabs(
   BuildContext context,
   List<InstalledPlugin> plugins,
-) async {
-  if (!hasOpenPluginTabs(context, plugins)) return true;
-  final single = plugins.length == 1;
+) => _confirmClosingPluginTabs(
+  context,
+  plugins,
+  title: context.settingsText(
+    plugins.length == 1 ? 'להשבית את התוסף?' : 'להשבית את התוספים?',
+  ),
+  confirmText: context.settingsText('השבת'),
+);
+
+/// כמו [confirmDisablingPluginsWithOpenTabs], לפני הסרת תוסף פיתוח (ניתוק
+/// התיקייה, בלי מחיקת קבצים).
+Future<bool> confirmDetachingPluginWithOpenTabs(
+  BuildContext context,
+  InstalledPlugin plugin,
+) => _confirmClosingPluginTabs(
+  context,
+  [plugin],
+  title: context.settingsText('להסיר את התוסף?'),
+  confirmText: context.settingsText('הסר'),
+);
+
+Future<bool> _confirmClosingPluginTabs(
+  BuildContext context,
+  List<InstalledPlugin> plugins, {
+  required String title,
+  required String confirmText,
+}) async {
+  final note = openPluginTabsNote(context, plugins);
+  if (note == null) return true;
   final confirmed = await showWarningDialog(
     context: context,
-    title: context.settingsText(
-      single ? 'להשבית את התוסף?' : 'להשבית את התוספים?',
-    ),
-    content: single
-        ? context.settingsText(
-            'שים לב: נמצאו כרטיסיות פתוחות של התוסף "{name}". הן ייסגרו.',
-            args: {'name': plugins.single.name},
-          )
-        : context.settingsText(
-            'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
-          ),
+    title: title,
+    content: note,
     cancelText: context.settingsText('ביטול'),
-    confirmText: context.settingsText('השבת'),
+    confirmText: confirmText,
   );
   return confirmed == true;
 }

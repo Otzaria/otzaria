@@ -202,3 +202,15 @@ class SetWorkspacePinned extends WorkspaceEvent {
     onCompleted,
   ];
 }
+
+/// מוציא משולחנות העבודה השמורים את הכרטיסיות של תוספים שהוסרו או שהמשתמש
+/// השבית — כל תוסף שאינו ב-[keptPluginIds] (#7883). בלי זה, הפעלה מחדש של
+/// התוסף ומעבר לשולחן אחר היו מחזירים כרטיסייה שהמשתמש אישר שתיסגר.
+class PrunePluginTabsFromWorkspaces extends WorkspaceEvent {
+  final Set<String> keptPluginIds;
+
+  const PrunePluginTabsFromWorkspaces(this.keptPluginIds);
+
+  @override
+  List<Object?> get props => [keptPluginIds];
+}

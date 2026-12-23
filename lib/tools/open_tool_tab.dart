@@ -16,6 +16,8 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_query.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 
 export 'package:otzaria/tabs/models/tool_tab.dart'
     show
@@ -240,41 +242,59 @@ List<ToolTab> pluginToolTabsOf(
       .toList();
 }
 
-/// כמו [orphanedPluginToolTabs], לפי מצב מערכת התוספים: נשארות רק כרטיסיות
-/// של תוספים מותקנים שהמשתמש לא השבית. תוסף שמושבת רק בגלל מצב בטוח
-/// (`savedEnabled` אמת) או מוסתר מהכלים שומר על הכרטיסיות שלו.
+/// התוספים שהכרטיסיות שלהם נשארות פתוחות: מותקנים ושהמשתמש לא השבית. תוסף
+/// שמושבת רק בגלל מצב בטוח (`savedEnabled` אמת) או מוסתר מהכלים שומר על
+/// הכרטיסיות שלו.
 ///
-/// כל עוד הרשימה עדיין נטענת מוחזרת רשימה ריקה: באותו רגע אין דרך לדעת מה
-/// מותקן, וסגירה הייתה מוחקת כרטיסיות תקינות — למשל בעלייה, כשהכרטיסיות
-/// משוחזרות לפני שרישום התוספים נקרא.
+/// כל עוד הרשימה עדיין נטענת מוחזר null: באותו רגע אין דרך לדעת מה מותקן,
+/// וסגירה הייתה מוחקת כרטיסיות תקינות — למשל בעלייה, כשהכרטיסיות משוחזרות
+/// לפני שרישום התוספים נקרא.
+Set<String>? keptPluginIdsForState(PluginSystemState pluginState) =>
+    pluginState is PluginSystemLoaded
+    ? {
+        for (final plugin in pluginState.plugins)
+          if (plugin.savedEnabled) plugin.pluginId,
+      }
+    : null;
+
+/// כמו [orphanedPluginToolTabs], לפי מצב מערכת התוספים ([keptPluginIdsForState]).
 List<ToolTab> orphanedPluginToolTabsForState(
   List<OpenedTab> tabs,
   PluginSystemState pluginState,
 ) {
-  if (pluginState is! PluginSystemLoaded) return const [];
-  return orphanedPluginToolTabs(
-    tabs,
-    pluginState.plugins.where((p) => p.savedEnabled).map((p) => p.pluginId),
-  );
+  final kept = keptPluginIdsForState(pluginState);
+  if (kept == null) return const [];
+  return orphanedPluginToolTabs(tabs, kept);
 }
 
-/// סוגר כרטיסיות של תוספים שהוסרו או הושבתו.
+/// סוגר כרטיסיות של תוספים שהוסרו או הושבתו — המקום היחיד שסוגר אותן (#7883).
 ///
-/// נקרא משני כיוונים: כשרשימת התוספים משתנה (הסרה — שיכולה להגיע מחלונית
-/// התוספים, ממסך ההגדרות או מניהול הכלים), וכשרשימת הכרטיסיות מתחלפת (מעבר
-/// בין סביבות עבודה ושחזור בעלייה) — כי כרטיסיה של תוסף שהוסר יכולה לצוץ
-/// מסביבת עבודה שלא הייתה פעילה בזמן המחיקה.
-void closeUninstalledPluginTabs(BuildContext context) {
+/// נקרא בכל חלון משני כיוונים: כשרשימת התוספים משתנה (השבתה או הסרה, גם
+/// מחלון אחר — ראו `PluginRegistryRepository.groupChanges`), וכשרשימת
+/// הכרטיסיות מתחלפת (מעבר בין סביבות עבודה ושחזור בעלייה). סוגר את הכרטיסיות
+/// החיות (גם מוצמדות וחלוניות בטאב מפוצל) בלי לרשום אותן בהיסטוריית הסגירות,
+/// מוציא מההיסטוריה רשומות ישנות של אותם תוספים, ומוציא אותן גם משולחנות
+/// העבודה השמורים — כדי שהפעלה מחדש של התוסף לא תחזיר אותן.
+///
+/// [pluginsRemoved]: תוסף יצא עכשיו מהרשימה (הושבת או הוסר), ולכן גם בלי
+/// כרטיסייה חיה שלו ייתכן שנשארה לו רשומה בהיסטוריית הסגירות.
+void closeUninstalledPluginTabs(
+  BuildContext context, {
+  bool pluginsRemoved = false,
+}) {
+  final kept = keptPluginIdsForState(context.read<PluginSystemBloc>().state);
+  if (kept == null) return;
   final tabsBloc = context.read<TabsBloc>();
-  final orphaned = orphanedPluginToolTabsForState(
-    tabsBloc.state.tabs,
-    context.read<PluginSystemBloc>().state,
-  );
-  for (final tab in orphaned) {
-    // חלונית בטאב מפוצל נסגרת לבדה, ואחותה נשארת ככרטיסייה רגילה.
-    tabsBloc.add(
-      tabsBloc.state.tabs.contains(tab) ? RemoveTab(tab) : ClosePane(tab),
-    );
+  if (pluginsRemoved ||
+      orphanedPluginToolTabs(tabsBloc.state.tabs, kept).isNotEmpty) {
+    tabsBloc.add(PrunePluginTabs(kept));
+  }
+  final workspaces = context.read<WorkspaceBloc?>();
+  if (workspaces != null &&
+      workspaces.state.workspaces.any(
+        (w) => orphanedPluginToolTabs(w.tabs, kept).isNotEmpty,
+      )) {
+    workspaces.add(PrunePluginTabsFromWorkspaces(kept));
   }
 }
 

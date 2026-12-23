@@ -100,6 +100,34 @@ class Workspace extends Equatable {
     );
   }
 
+  /// השולחן בלי החלוניות ש-[keep] דוחה: כרטיסייה רגילה יוצאת, ומטאב מפוצל
+  /// יוצאת רק החלונית ואחותה תופסת את מקומו ויורשת את ההצמדה. הכרטיסייה
+  /// הפעילה נשמרת כשנשארה; אחרת הפעילה היא הקרובה שלפניה. מחזיר את השולחן
+  /// עצמו כשלא השתנה דבר. שאר התוכן (שם, קיבוע, כרטיסיות אחרות) לא משתנה.
+  Workspace withoutPanes(bool Function(OpenedTab pane) keep) {
+    final kept = <OpenedTab>[];
+    var changed = false;
+    var newActive = 0;
+    var activeKept = false;
+    for (var i = 0; i < tabs.length; i++) {
+      final tab = tabs[i];
+      final pruned = prunePanes(tab, keep);
+      if (!identical(pruned, tab)) changed = true;
+      if (pruned == null) continue;
+      if (!identical(pruned, tab) && tab.isPinned) pruned.isPinned = true;
+      if (i <= activeTabIndex) newActive = kept.length;
+      if (i == activeTabIndex) activeKept = identical(pruned, tab);
+      kept.add(pruned);
+    }
+    if (!changed) return this;
+    return withTabs(
+      tabs: kept,
+      activeTabIndex: newActive,
+      // צד החלונית הפעילה שייך לטאב הפעיל, ונשאר רק כשהטאב עצמו לא השתנה.
+      activePane: activeKept ? activePane : null,
+    );
+  }
+
   /// טאבי מפרשי PDF אינם נשמרים בשולחן עבודה: שחזורם בונה `sourceTab` חדש
   /// במקום להתחבר לספר החי. חלונית כזו בטאב מפוצל מוסרת, ואחותה תופסת את
   /// מקום הטאב.

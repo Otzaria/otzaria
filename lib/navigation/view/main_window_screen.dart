@@ -135,6 +135,7 @@ import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_install_decision.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
@@ -350,6 +351,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     with TickerProviderStateMixin {
   /// הסתרת הסרגלים בגלילה בטלפון (סרגל הקורא והסרגל התחתון).
   final _chromeAutoHide = ChromeAutoHideController();
+
+  /// התוספים שהכרטיסיות שלהם נשארו פתוחות בטעינה האחרונה של רשימת התוספים.
+  /// תוסף שיוצא מהם (הושבת או הוסר) מוציא גם את הרשומות שלו מהיסטוריית
+  /// הסגירות (#7883).
+  Set<String>? _keptPluginIds;
 
   /// המסך, הכרטיסיה והחלונית שבהם הסרגלים הוסתרו.
   Object? _chromeAutoHideKey;
@@ -734,6 +740,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _duties = ProcessDuties.of(context);
     _prevSettingsState = context.read<SettingsBloc>().state;
     _indexUpdateMode = _prevSettingsState.indexUpdateMode;
+    _keptPluginIds = keptPluginIdsForState(
+      context.read<PluginSystemBloc>().state,
+    );
     // מאזין לזרם סטטי בלבד: המאגר הסמנטי לא נוצר עד שמשתמשים בו.
     _semanticWorkStatusSub = SemanticSearchRepository.sharedAvailabilityChanges
         .listen((availability) {
@@ -1752,27 +1761,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         bloc.add(PluginOverwriteDeclined(state.archivePath));
       }
     } else if (state is PluginSystemDuplicateNameDetected) {
-      final versions = state.duplicates.map((p) => p.version).join(', ');
-      final value = await showWarningDialog(
-        context: context,
-        title: 'נמצא תוסף ישן באותו שם',
-        content: state.duplicates.length == 1
-            ? 'מותקן אצלך תוסף נוסף בשם "${state.pluginName}" (גרסה $versions) '
-                  'שאינו קשור לגרסה ${state.installedVersion} שהותקנה כעת.'
-            : 'מותקנים אצלך ${state.duplicates.length} תוספים נוספים בשם '
-                  '"${state.pluginName}" (גרסאות $versions) שאינם קשורים '
-                  'לגרסה ${state.installedVersion} שהותקנה כעת.',
-        subtitle: 'האם להסיר את הישן? כך יישאר תוסף אחד בלבד בשם זה.',
-        cancelText: 'השאר',
-        confirmText: 'הסר את הישן',
-      );
-      if (value == true) {
-        for (final p in state.duplicates) {
-          bloc.add(UninstallPluginRequested(p.pluginId));
-        }
-      } else {
-        bloc.add(LoadPlugins());
-      }
+      await showRemoveDuplicatePluginsDialog(context, state);
     }
   }
 
@@ -4001,8 +3990,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
           // מכמה מסכים, ולכן מגיבים לרשימה המעודכנת ולא לאירוע עצמו.
           BlocListener<PluginSystemBloc, PluginSystemState>(
             listenWhen: (_, current) => current is PluginSystemLoaded,
-            listener: (context, _) {
-              closeUninstalledPluginTabs(context);
+            listener: (context, state) {
+              final kept = keptPluginIdsForState(state);
+              final previous = _keptPluginIds;
+              _keptPluginIds = kept;
+              closeUninstalledPluginTabs(
+                context,
+                pluginsRemoved:
+                    previous != null &&
+                    kept != null &&
+                    !kept.containsAll(previous),
+              );
               retitleFallbackPluginTabs(context);
             },
           ),

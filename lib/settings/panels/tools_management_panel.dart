@@ -981,10 +981,7 @@ class _ActionBar extends StatelessWidget {
         context.settingsText(
           'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
         ),
-        if (hasOpenPluginTabs(context, plugins))
-          context.settingsText(
-            'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
-          ),
+        ?openPluginTabsNote(context, plugins),
       ].join('\n\n'),
       confirmText: context.settingsText('מחק'),
     );

@@ -158,6 +158,18 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
 
     PluginShortcutRegistry.instance.addListener(_onPluginShortcutsChanged);
 
+    // שינוי בחלון אחר (לכל חלון מאגר משלו): השבתה, הפעלה או הסרה של תוסף
+    // מחייבות לטעון מחדש את הרשימה, כדי שגם החלון הזה יסגור את הכרטיסיות של
+    // התוסף (#7883). שינוי מהחלון הזה כבר טוען אותה בעצמו.
+    _groupChangesSub = PluginRegistryRepository.groupChanges.listen((source) {
+      if (isClosed) return;
+      if (!identical(source, repository)) {
+        add(LoadPlugins());
+      } else if (_groupsRequested) {
+        add(const LoadPluginGroups());
+      }
+    });
+
     _devWatchSub = this.devWatchService.events.listen((change) {
       unawaited(_handleDevChange(change));
     });
@@ -475,9 +487,6 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     Emitter<PluginSystemState> emit,
   ) async {
     _groupsRequested = true;
-    _groupChangesSub ??= PluginRegistryRepository.groupChanges.listen((_) {
-      if (!isClosed) add(const LoadPluginGroups());
-    });
     try {
       // קריאה שכבר רצה אינה רשאית להחזיר snapshot ישן אחרי שמירה חדשה.
       if (event is! LoadPluginGroups) _groupReadGeneration++;

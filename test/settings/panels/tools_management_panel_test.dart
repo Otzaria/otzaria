@@ -839,9 +839,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('למחוק את התוספים?'), findsOneWidget);
+    // תוסף אחד שנבחר — האזהרה נוקבת בשמו, כמו בהשבתה.
     expect(
       find.textContaining(
-        'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
+        'שים לב: נמצאו כרטיסיות פתוחות של התוסף "תוסף-A". הן ייסגרו.',
       ),
       findsOneWidget,
     );
