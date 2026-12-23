@@ -102,11 +102,26 @@ const formatAnchors = <({int page, String ref})>[
 class CountingFormatLibrary extends Library {
   CountingFormatLibrary({required super.categories});
   int companionLookups = 0;
+  int titleIndexBuilds = 0;
 
   @override
-  Book? getUnambiguousCompanionBook(Book book, Type companionType) {
+  Book? getUnambiguousCompanionBook(
+    Book book,
+    Type companionType, {
+    Map<String, List<Book>>? byTitle,
+  }) {
     companionLookups++;
-    return super.getUnambiguousCompanionBook(book, companionType);
+    return super.getUnambiguousCompanionBook(
+      book,
+      companionType,
+      byTitle: byTitle,
+    );
+  }
+
+  @override
+  Map<String, List<Book>> booksByNormalizedTitle() {
+    titleIndexBuilds++;
+    return super.booksByNormalizedTitle();
   }
 }
 

@@ -101,6 +101,22 @@ void main() {
     expect(library.companionLookups, 1);
   });
 
+  formatTestWidgets('ספרים שונים חולקים סריקת ספרייה אחת', (tester) async {
+    final genesis = formatPair();
+    final exodus = formatPair(title: 'שמות', id: 201);
+    final library = CountingFormatLibrary(
+      categories: [genesis.category, exodus.category],
+    );
+    await showFormatResults(
+      tester,
+      results: [formatRef(genesis), formatRef(exodus)],
+      library: library,
+    );
+    expect(find.byTooltip('פתח בתצוגת PDF'), findsNWidgets(2));
+    expect(library.companionLookups, 2);
+    expect(library.titleIndexBuilds, 1);
+  });
+
   formatTestWidgets('מלווה שנוסף בדור קטלוג חדש אינו נשאר חסר במטמון', (
     tester,
   ) async {

@@ -565,6 +565,57 @@ void main() {
       expect(library.getUnambiguousCompanionBook(source, PdfBook), isNull);
     });
 
+    test('עם byTitle — אותן תשובות כמו בסריקת העץ', () {
+      final shelf = _category('תנ"ך');
+      final scans = _category('סריקות');
+      final bavli = _category('תלמוד בבלי');
+      final yerushalmi = _category('תלמוד ירושלמי');
+      final genesis = TextBook(title: 'בראשית', category: shelf);
+      final exodus = TextBook(title: 'שמות', category: shelf);
+      final berakhot = TextBook(
+        title: 'ברכות',
+        category: yerushalmi,
+        categoryPath: 'תלמוד ירושלמי',
+      );
+      shelf.books.addAll([genesis, exodus]);
+      yerushalmi.books.add(berakhot);
+      scans.books.addAll([
+        PdfBook(title: 'בראשית', path: 'a.pdf', category: scans),
+        PdfBook(title: 'בראשית', path: 'b.pdf', category: scans),
+        PdfBook(title: 'שמות', path: 'c.pdf', category: scans),
+      ]);
+      bavli.books.add(
+        PdfBook(
+          title: 'ברכות',
+          path: 'd.pdf',
+          category: bavli,
+          categoryPath: 'תלמוד בבלי',
+        ),
+      );
+      final library = Library(categories: [shelf, scans, bavli, yerushalmi]);
+      final byTitle = library.booksByNormalizedTitle();
+
+      for (final source in [genesis, exodus, berakhot]) {
+        expect(
+          library.getCompanionBooks(source, PdfBook, byTitle: byTitle),
+          library.getCompanionBooks(source, PdfBook),
+        );
+        expect(
+          library.getUnambiguousCompanionBook(
+            source,
+            PdfBook,
+            byTitle: byTitle,
+          ),
+          library.getUnambiguousCompanionBook(source, PdfBook),
+        );
+      }
+      expect(
+        library.getUnambiguousCompanionBook(exodus, PdfBook, byTitle: byTitle),
+        isNotNull,
+      );
+      expect(library.getCompanionBooks(berakhot, PdfBook), isEmpty);
+    });
+
     test('מ-PDF לטקסט: שני ספרי טקסט במדפים אחרים — null', () {
       final shelf = _category('סריקות');
       final first = _category('מדף א');

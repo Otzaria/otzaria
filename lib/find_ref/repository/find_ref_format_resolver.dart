@@ -39,6 +39,8 @@ class FindRefFormatResolver {
   Object? _catalogIdentity;
   Expando<({Book? book})> _companions = Expando();
   Expando<({Book? book})> _textCompanions = Expando();
+  // סריקת עץ אחת לכל דור קטלוג, במקום אחת לכל ספר שאין לו מלווה במדפו.
+  Map<String, List<Book>>? _byTitle;
 
   Future<({LibraryBookIndex index, Object identity})?> _snapshot() async {
     final repository = DataRepository.instance;
@@ -52,6 +54,7 @@ class FindRefFormatResolver {
         _catalogIdentity = catalog;
         _companions = Expando();
         _textCompanions = Expando();
+        _byTitle = null;
       }
       return (index: index, identity: catalog);
     } catch (_) {
@@ -84,7 +87,11 @@ class FindRefFormatResolver {
     final library = index.library;
     if (library is! Library) return null;
     final book = (_companions[source] ??= (
-      book: library.getUnambiguousCompanionBook(source, PdfBook),
+      book: library.getUnambiguousCompanionBook(
+        source,
+        PdfBook,
+        byTitle: _byTitle ??= library.booksByNormalizedTitle(),
+      ),
     )).book;
     return book is PdfBook && index.visibility.allowsBook(book) ? book : null;
   }
@@ -100,7 +107,11 @@ class FindRefFormatResolver {
     final library = index.library;
     if (library is! Library) return null;
     final book = (_textCompanions[source] ??= (
-      book: library.getUnambiguousCompanionBook(source, TextBook),
+      book: library.getUnambiguousCompanionBook(
+        source,
+        TextBook,
+        byTitle: _byTitle ??= library.booksByNormalizedTitle(),
+      ),
     )).book;
     return book is TextBook && index.visibility.allowsBook(book) ? book : null;
   }
