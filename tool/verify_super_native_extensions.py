@@ -20,6 +20,8 @@ PATCHED = {
     "rust/src/win32/reader.rs",
     # Recheck the primary button immediately before DoDragDrop; see UPSTREAM.md.
     "rust/src/win32/drag.rs",
+    # No S_OK with a null CFSTR_FILECONTENTS stream; see UPSTREAM.md.
+    "rust/src/win32/data_object.rs",
     # Honor cancelled preparation before sending the native start request.
     "lib/src/native/drag.dart",
     "rust/src/win32/image_conversion.rs",
