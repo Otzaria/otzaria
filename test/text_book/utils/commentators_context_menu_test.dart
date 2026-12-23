@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
+import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -113,6 +115,36 @@ void main() {
       entryNamed(entries, 'רש"י').onTap!();
 
       expect(active, unorderedEquals(['מלבי"ם', 'רש"י']));
+    });
+
+    // issue #8054: כמו בהצצת קישור, הכותרת פותחת את ספר המפרש בקטע שבהצצה.
+    // לחיצה על שם המפרש עצמו ממשיכה לפתוח את החלונית (הבדיקה הקודמת).
+    testWidgets('כותרת ההצצה פותחת את ספר המפרש, ולא את החלונית (#8054)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final link = previewLink(1);
+      final opened = <Link>[];
+      var paneChanges = 0;
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => const [],
+        availableCommentators: available,
+        commentatorGroups: groups,
+        onCommentatorsChanged: (_, {required isAdding}) => paneChanges++,
+        previewLinksByCommentator: {
+          'רש"י': [link],
+        },
+        onOpenLink: opened.add,
+      );
+
+      final preview = entryNamed(entries, 'רש"י').hoverPreviewBuilder!(
+        context,
+      ) as CommentatorLinksPreview;
+      preview.onOpen!(link);
+
+      expect(opened, [link]);
+      expect(paneChanges, 0);
     });
   });
 
