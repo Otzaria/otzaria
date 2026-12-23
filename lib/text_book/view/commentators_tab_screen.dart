@@ -91,13 +91,14 @@ bool isDuplicateChapterChild(
 }
 
 /// הטקסט המלא של הקטע (שורות [start] עד [end]) לריחוף בעץ הקטעים (#7094).
-/// בלי תגיות, שורה לכל שורת מקור, ונחתך רק אחרי [maxChars] תווים.
+/// בלי תגיות, שורה לכל שורת מקור, ונחתך אחרי [maxChars] תווים. התיבה עצמה
+/// מציגה עד 16 שורות; יותר מזה לא נכנס בכל מקרה.
 @visibleForTesting
 String sectionFullText(
   List<String> content,
   int start,
   int end, {
-  int maxChars = 2000,
+  int maxChars = 1000,
 }) {
   final lines = <String>[];
   var length = 0;

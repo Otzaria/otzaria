@@ -10,6 +10,101 @@ import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
+/// ריחוף עם טקסט ארוך (#7094), בעיצוב ה-Tooltip של ה-theme: עד [maxLines]
+/// שורות מוצגות ואז "…", ולא יותר ממה שנכנס כולו מעל השורה או מתחתיה, כך
+/// שהתיבה לא יוצאת מהחלון בשום גודל חלון וגופן.
+class _LongTextTooltip extends StatelessWidget {
+  const _LongTextTooltip({
+    required this.message,
+    required this.triggerMode,
+    required this.child,
+  });
+
+  final String message;
+  final TooltipTriggerMode? triggerMode;
+  final Widget child;
+
+  static const int maxLines = 16;
+  static const double _maxWidth = 480;
+
+  // כמו Tooltip: התיבה במרחק 24 ממרכז השורה, ו-positionDependentBox שומר 10
+  // משולי החלון.
+  static const double _verticalOffset = 24;
+  static const double _screenMargin = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = TooltipTheme.of(context);
+    return RawTooltip(
+      semanticsTooltip: message,
+      hoverDelay: const Duration(milliseconds: 300),
+      triggerMode:
+          triggerMode ?? theme.triggerMode ?? TooltipTriggerMode.longPress,
+      ignorePointer: true,
+      positionDelegate: (position) => positionDependentBox(
+        size: position.overlaySize,
+        childSize: position.tooltipSize,
+        target: position.target,
+        verticalOffset: _verticalOffset,
+        preferBelow: true,
+      ),
+      tooltipBuilder: (context, animation) =>
+          FadeTransition(opacity: animation, child: _box(context, theme)),
+      child: child,
+    );
+  }
+
+  Widget _box(BuildContext context, TooltipThemeData theme) {
+    final direction = Directionality.of(context);
+    final style = theme.textStyle ?? Theme.of(context).textTheme.bodyMedium!;
+    final padding =
+        (theme.padding ??
+                const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceSM,
+                  vertical: AppTokens.spaceXS,
+                ))
+            .resolve(direction);
+    final margin = (theme.margin ?? EdgeInsets.zero).resolve(direction);
+    final border = theme.decoration?.padding.resolve(direction).vertical ?? 0;
+    // התיבה נכנסת תמיד מעל השורה או מתחתיה כשגובהה עד מחצית מה שנשאר.
+    final room =
+        (MediaQuery.sizeOf(context).height -
+                2 * (_verticalOffset + _screenMargin)) /
+            2 -
+        padding.vertical -
+        margin.vertical -
+        border;
+    final painter = TextPainter(
+      text: TextSpan(text: message, style: style),
+      textDirection: direction,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final lines = (room / painter.preferredLineHeight).floor().clamp(
+      1,
+      maxLines,
+    );
+    painter.dispose();
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _maxWidth),
+      child: DefaultTextStyle(
+        style: style,
+        textAlign: theme.textAlign ?? TextAlign.start,
+        child: Container(
+          decoration: theme.decoration,
+          padding: padding,
+          margin: margin,
+          child: Text(
+            message,
+            maxLines: lines,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// עוטף רשימת עץ ניווט כך שכניסת הפוקוס אליה (Tab) נופלת על השורה המסומנת
 /// ולא על השורה הראשונה: [NavTreeTile] מסומנת מקבלת עדיפות מעבר (order -1),
 /// ושאר השורות נשמרות בסדר הקריאה הרגיל.
@@ -254,11 +349,9 @@ class NavTreeTile extends StatelessWidget {
         style: style,
       );
     }
-    return Tooltip(
+    return _LongTextTooltip(
       message: tooltip,
       triggerMode: titleTooltipTriggerMode,
-      waitDuration: const Duration(milliseconds: 300),
-      constraints: const BoxConstraints(maxWidth: 480),
       child: Text(
         title,
         maxLines: 1,
