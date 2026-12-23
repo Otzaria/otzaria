@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:otzaria/tools/measurement_converter/measurement_link.dart';
 import 'package:otzaria/core/external_uri_router.dart';
 import 'package:otzaria/core/info/info_topic.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
@@ -1797,6 +1798,43 @@ void main() {
       test('q= בקידוד Windows-1255 מפוענח', () {
         final action = parse('otzaria://open/biographies?q=%F9%EC%E5%ED');
         expect(action.query!.text, 'שלום');
+      });
+
+      test('measurements משחזר חישוב מקישור שהכלי בנה', () {
+        const link = MeasurementLink(
+          category: 'אורך',
+          value: '5',
+          fromUnit: 'אצבעות',
+          toUnit: 'ס"מ',
+          opinion: 'רמב"ם',
+        );
+        final action = parse(link.toUri());
+        expect(action.toolId, 'builtin.measurements');
+        final parsed = action.query!.measurement!;
+        expect(parsed.category, 'אורך');
+        expect(parsed.value, '5');
+        expect(parsed.fromUnit, 'אצבעות');
+        expect(parsed.toUnit, 'ס"מ');
+        expect(parsed.opinion, 'רמב"ם');
+      });
+
+      test('measurements בלי שיטה — opinion ריק', () {
+        const link = MeasurementLink(
+          category: 'אורך',
+          value: '5',
+          fromUnit: 'אצבעות',
+          toUnit: 'טפחים',
+        );
+        expect(link.toUri(), isNot(contains('opinion')));
+        expect(parse(link.toUri()).query!.measurement!.opinion, isNull);
+      });
+
+      test('measurements עם פרמטר חובה חסר — הכלי נפתח בלי חישוב', () {
+        expect(
+          parse('otzaria://open/measurements?category=x&value=5&from=a').query,
+          isNull,
+        );
+        expect(parse('otzaria://open/measurements?q=5').query, isNull);
       });
     });
 

@@ -17,6 +17,7 @@ import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/search/models/search_configuration.dart'
     show SearchMode;
 import 'package:otzaria/settings/view/settings_screen.dart' show SettingsTab;
+import 'package:otzaria/tools/measurement_converter/measurement_link.dart';
 import 'package:otzaria/tools/tool_query.dart' show ToolQuery;
 import 'package:otzaria/utils/book_link_builder.dart';
 
@@ -248,6 +249,8 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/notes`                 – הערות אישיות
 /// * `otzaria://open/shamor_zachor`         – שמור וזכור
 /// * `otzaria://open/measurements`          – מדות ושיעורים
+///   - `?category=<קטגוריה>&value=<n>&from=<יחידה>&to=<יחידה>&opinion=<שיטה>`
+///     שחזור חישוב (opinion אופציונלי)
 /// * `otzaria://open/aramaic_dictionary`    – מילון ארמי-עברי
 /// * `otzaria://open/acronyms_dictionary`   – ראשי תיבות
 /// * `otzaria://open/tikkun_korim`          – תיקון קוראים
@@ -542,6 +545,10 @@ class ExternalUriRouter {
     Map<String, String> parameters,
   ) {
     if (!ToolQuery.supportedToolIds.contains(toolId)) return null;
+    if (toolId == 'builtin.measurements') {
+      final link = MeasurementLink.fromParameters(parameters);
+      return link == null ? null : ToolQuery.measurement(link);
+    }
     final id = parameters['id']?.trim();
     if (toolId == 'builtin.biographies' && id != null && id.isNotEmpty) {
       return ToolQuery.biography(id);

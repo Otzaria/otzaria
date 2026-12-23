@@ -7,6 +7,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/services.dart';
 
 import 'measurement_data.dart';
+import 'measurement_link.dart';
 
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -19,6 +20,8 @@ import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
+import 'package:otzaria/utils/link_helpers.dart';
+import 'package:otzaria/tools/tool_query.dart';
 
 const List<String> modernLengthUnits = ['מ"מ', 'ס"מ', 'מטר', 'ק"מ'];
 const List<String> modernAreaUnits = ['ס"מ רבוע', 'מ"ר', 'ק"מ רבוע', 'דונם'];
@@ -51,15 +54,17 @@ const List<String> complexAncientTimeUnits = [
 ];
 
 class MeasurementConverterScreen extends StatefulWidget {
-  const MeasurementConverterScreen({super.key});
+  const MeasurementConverterScreen({super.key, this.queryInbox});
+
+  final ToolQueryInbox? queryInbox;
 
   @override
   State<MeasurementConverterScreen> createState() =>
       _MeasurementConverterScreenState();
 }
 
-class _MeasurementConverterScreenState
-    extends State<MeasurementConverterScreen> {
+class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
+    with ToolQueryConsumer {
   static const _categories = ['אורך', 'שטח', 'נפח', 'משקל', 'זמן'];
   static const double _wideMinWidth = 700;
 
@@ -172,6 +177,38 @@ class _MeasurementConverterScreenState
       _convert();
     }
   }
+
+  @override
+  ToolQueryInbox? get toolQueryInbox => widget.queryInbox;
+
+  @override
+  void applyToolQuery(ToolQuery query) {
+    final link = query.measurement;
+    if (link == null) return;
+    final units = _units[link.category];
+    if (units == null || double.tryParse(link.value) == null) return;
+
+    _saveCurrentSelections();
+    setState(() {
+      _selectedCategory = link.category;
+      _restoreSelectionsForCurrentCategory();
+      if (units.contains(link.fromUnit)) _selectedFromUnit = link.fromUnit;
+      if (units.contains(link.toUnit)) _selectedToUnit = link.toUnit;
+      if (_opinions[link.category]?.contains(link.opinion) ?? false) {
+        _selectedOpinion = link.opinion;
+      }
+      _inputController.text = link.value;
+    });
+    _convert();
+  }
+
+  MeasurementLink _currentLink() => MeasurementLink(
+    category: _selectedCategory,
+    value: _inputController.text,
+    fromUnit: _selectedFromUnit!,
+    toUnit: _selectedToUnit!,
+    opinion: _shouldShowOpinionSelector() ? _selectedOpinion : null,
+  );
 
   void _saveCurrentSelections() {
     if (_selectedFromUnit != null) {
@@ -919,6 +956,19 @@ class _MeasurementConverterScreenState
                     tooltip: 'העתק',
                     onPressed: onPressed!,
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppTokens.spaceXS),
+            AnimatedOpacity(
+              opacity: hasResult && isNumber ? 1.0 : 0.3,
+              duration: AppMotion.duration(context, AppTokens.animFast),
+              child: IgnorePointer(
+                ignoring: !(hasResult && isNumber),
+                child: SecondaryIconButton(
+                  icon: OtzariaIcons.link_24_regular,
+                  tooltip: 'העתק קישור לחישוב',
+                  onPressed: () => copyLinkToClipboard(_currentLink().toUri()),
                 ),
               ),
             ),
