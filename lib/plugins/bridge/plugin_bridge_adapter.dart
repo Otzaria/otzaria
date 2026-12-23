@@ -10079,6 +10079,11 @@ class PluginBridgeAdapter {
     if (_pendingNetworkFetchCancellations.remove(streamId)) {
       return {'completed': false, 'cancelled': true};
     }
+    final publicArgs = Map<String, dynamic>.of(args)..remove(_streamIdKey);
+    final request = await _prepareNetworkRequest(publicArgs);
+    if (_pendingNetworkFetchCancellations.remove(streamId)) {
+      return {'completed': false, 'cancelled': true};
+    }
     if (_activeNetworkFetchStreams.containsKey(streamId)) {
       throw Exception('error.invalid_params: duplicate network stream id');
     }
@@ -10087,12 +10092,6 @@ class PluginBridgeAdapter {
       throw Exception(
         'error.rate_limited: too many active network fetch streams',
       );
-    }
-
-    final publicArgs = Map<String, dynamic>.of(args)..remove(_streamIdKey);
-    final request = await _prepareNetworkRequest(publicArgs);
-    if (_pendingNetworkFetchCancellations.remove(streamId)) {
-      return {'completed': false, 'cancelled': true};
     }
 
     final abort = Completer<void>();
@@ -10135,23 +10134,32 @@ class PluginBridgeAdapter {
         return {'completed': false, 'cancelled': true};
       }
 
-      // קוראים לחוצץ במקביל למסירה: דף מושהה אינו נספר ל-timeout (#7886),
-      // והחיבור נסגר בסוף הגוף או ב-timeout גם כשהמסירה תקועה.
+      // קריאת הגוף מתקדמת עד שהחוצץ מתמלא, גם כשהדף ממתין לחזרה מהשעיה.
       final buffer = StreamController<String>();
       var buffered = 0;
+      void finishReading() {
+        deadline.cancel();
+        unawaited(buffer.close());
+      }
+
       final source = reader = response.body.listen(
         (body) {
+          if (body.isEmpty) return;
           buffered += body.length;
           buffer.add(body);
           if (buffered >= _maxBufferedNetworkFetchCodeUnits) reader?.pause();
         },
-        onError: buffer.addError,
-        onDone: () {
-          deadline.cancel();
-          unawaited(buffer.close());
+        onError: (Object error, StackTrace stackTrace) {
+          buffer.addError(error, stackTrace);
+          finishReading();
         },
+        onDone: finishReading,
+        cancelOnError: true,
       );
       iterator = StreamIterator<String>(buffer.stream);
+      // מנוי פעיל מאפשר לביטול לנקות את החוצץ גם לפני מסירת הכותרות.
+      var next = iterator.moveNext();
+      next.ignore(); // השגיאה תימסר אחרי הכותרות.
 
       await eventSink(_networkFetchStreamEvent, {
         'streamId': streamId,
@@ -10164,13 +10172,8 @@ class PluginBridgeAdapter {
         },
       });
 
-      while (!cancelled && await iterator.moveNext()) {
+      while (!cancelled && await next) {
         final body = iterator.current;
-        buffered -= body.length;
-        if (source.isPaused && buffered < _maxBufferedNetworkFetchCodeUnits) {
-          source.resume();
-        }
-        if (body.isEmpty) continue;
         for (final fragment in _splitNetworkFetchChunk(body)) {
           if (cancelled) break;
           await eventSink(_networkFetchStreamEvent, {
@@ -10178,6 +10181,11 @@ class PluginBridgeAdapter {
             'chunk': {'sequence': sequence++, 'type': 'data', 'body': fragment},
           });
         }
+        buffered -= body.length;
+        if (source.isPaused && buffered < _maxBufferedNetworkFetchCodeUnits) {
+          source.resume();
+        }
+        next = iterator.moveNext();
       }
       if (expired) throw TimeoutException('Network stream timed out');
       return {

@@ -4219,6 +4219,85 @@ Future<void> main() async {
       adapter.dispose();
     });
 
+    test('fetchStream מפסיק לקרוא ב-UTF-8 פגום גם בזמן מסירה', () async {
+      final stoppedReading = Completer<void>();
+      final responseBody = StreamController<List<int>>(
+        onCancel: stoppedReading.complete,
+      );
+      final deliveryStarted = Completer<void>();
+      final delivery = Completer<void>();
+      final adapter = buildAdapter(
+        PluginNetworkFetchService(
+          client: MockClient.streaming(
+            (_, _) async => http.StreamedResponse(responseBody.stream, 200),
+          ),
+        ),
+      );
+      addTearDown(() {
+        adapter.dispose();
+        unawaited(responseBody.close());
+      });
+
+      final execution = adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          'url': 'https://nakdan.dicta.org.il/api',
+          '__streamId': 'network_bad_utf8',
+        },
+        eventSink: (_, _) {
+          if (!deliveryStarted.isCompleted) deliveryStarted.complete();
+          return delivery.future;
+        },
+      );
+      final failure = expectLater(execution, throwsFormatException);
+      await deliveryStarted.future;
+      responseBody.add(utf8.encode('valid'));
+      responseBody.add([0xFF]);
+
+      try {
+        await stoppedReading.future.timeout(const Duration(seconds: 1));
+      } finally {
+        delivery.complete();
+        await failure;
+      }
+    });
+
+    test('fetchStream מגביל לארבעה זרמים אחרי בדיקות הרשאה מקבילות', () async {
+      final permission = Completer<void>();
+      pluginRegistryRepository.permissionGate = permission;
+      final response = Completer<http.Response>();
+      var requests = 0;
+      final adapter = buildAdapter(
+        PluginNetworkFetchService(
+          client: MockClient((_) {
+            requests++;
+            return response.future;
+          }),
+        ),
+      );
+      addTearDown(adapter.dispose);
+
+      final executions = [
+        for (var i = 0; i < 5; i++)
+          adapter.execute('network', 'fetchStream', {
+            'url': 'https://nakdan.dicta.org.il/api',
+            '__streamId': 'network_concurrent_$i',
+          }, eventSink: (_, _) async {}),
+      ];
+      final rejection = expectLater(
+        executions.last,
+        throwsA(predicate((error) => '$error'.contains('error.rate_limited'))),
+      );
+      permission.complete();
+      await Future<void>.delayed(Duration.zero);
+      response.complete(http.Response('catalog', 200));
+
+      await Future.wait(executions.take(4));
+      await rejection;
+      expect(requests, 4);
+    });
+
     test('fetchStream דורש תעבורת stream פנימית', () async {
       final fetchService = PluginNetworkFetchService(
         client: MockClient((request) async => http.Response('ok', 200)),
