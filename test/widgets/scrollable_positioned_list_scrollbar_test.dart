@@ -1040,6 +1040,70 @@ void main() {
     _expectPhysicalThumb(tester, fixture);
   });
 
+  testWidgets('קפיצה שקטה בפריים שאחרי גלילה מעדכנת את האגודל', (
+    tester,
+  ) async {
+    final fixture = await _pumpList(tester);
+    fixture.pixels.jumpTo(1000);
+    await tester.pump();
+
+    fixture.item.jumpTo(index: 80);
+    await tester.pumpAndSettle();
+
+    expect(fixture.pixels.offset, closeTo(8000, 0.01));
+    _expectPhysicalThumb(tester, fixture);
+  });
+
+  testWidgets('קפיצה שקטה בתוך הריפוד המוביל מעדכנת את האגודל', (
+    tester,
+  ) async {
+    final fixture = await _pumpList(
+      tester,
+      padding: const EdgeInsets.only(top: 100),
+    );
+    fixture.item.jumpTo(
+      index: 0,
+      offset: 50,
+      targetRectResolver: (_, _) => null,
+    );
+    await tester.pumpAndSettle();
+
+    expect(fixture.pixels.offset, closeTo(50, 0.01));
+    _expectPhysicalThumb(tester, fixture);
+  });
+
+  testWidgets('התארכות השורה האחרונה משחררת את האגודל מהקצה הקודם', (
+    tester,
+  ) async {
+    final lastHeight = ValueNotifier(100.0);
+    addTearDown(lastHeight.dispose);
+    final fixture = await _pumpList(
+      tester,
+      itemBuilder: (_, index) => index == 99
+          ? ValueListenableBuilder<double>(
+              valueListenable: lastHeight,
+              builder: (_, height, _) => SizedBox(height: height),
+            )
+          : const SizedBox(height: 100),
+    );
+    final oldEnd = fixture.pixels.position.maxScrollExtent;
+    fixture.pixels.jumpTo(oldEnd);
+    await tester.pumpAndSettle();
+    final anchor = fixture.item.anchor;
+
+    lastHeight.value = 600;
+    await tester.pumpAndSettle();
+    final before = tester.getRect(_thumb).top;
+    expect(fixture.item.anchor, anchor);
+    expect(fixture.pixels.offset, oldEnd);
+    expect(fixture.pixels.position.maxScrollExtent, oldEnd + 500);
+
+    fixture.pixels.jumpTo(oldEnd + 100);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_thumb).top, greaterThan(before + 0.01));
+    _expectPhysicalThumb(tester, fixture);
+  });
+
   testWidgets('החלפת בקר וסילוק הרכיב באמצע גרירה אינם משאירים callbacks', (
     tester,
   ) async {

@@ -64,10 +64,6 @@ class _ScrollablePositionedListScrollbarState
   double _physicalShown = 0;
   int _itemCountShown = 0;
 
-  /// מספר הגלילה האחרונה כל עוד הפריים שלה לא הסתיים, אחרת null.
-  int? _scrollFrame;
-  int _scrolls = 0;
-
   /// הפריט שבראש התצוגה במדידה האחרונה. קפיצה לאינדקס מזיזה אותו בלי הודעת
   /// גלילה.
   ListAnchor? _anchor;
@@ -104,6 +100,7 @@ class _ScrollablePositionedListScrollbarState
     if (oldWidget.scrollController != widget.scrollController) {
       _cancelPendingDrag();
       _metrics = null;
+      _anchor = null;
       _thumbPosition = 0;
       _thumbHeight = 1;
       _isDragging = false;
@@ -162,16 +159,16 @@ class _ScrollablePositionedListScrollbarState
   }
 
   bool _onScrollMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth == 0) {
-      final anchor = _anchor;
-      _anchor = widget.scrollController.listController?.anchor;
+    if (notification.depth == 0 && notification.metrics.axis == Axis.vertical) {
+      final previousAnchor = _anchor;
+      final anchor = _anchor = widget.scrollController.anchor;
       _updateMetrics(
         notification.metrics,
         moved:
-            _scrollFrame != null ||
-            anchor?.index != _anchor?.index ||
-            (anchor != null &&
-                (anchor.offsetInItem - _anchor!.offsetInItem).abs() >
+            previousAnchor?.index != anchor?.index ||
+            (previousAnchor != null &&
+                anchor != null &&
+                (previousAnchor.offsetInItem - anchor.offsetInItem).abs() >
                     precisionErrorTolerance),
       );
     }
@@ -180,24 +177,9 @@ class _ScrollablePositionedListScrollbarState
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth == 0 && notification is ScrollUpdateNotification) {
-      _markScrolled();
       _updateMetrics(notification.metrics);
     }
     return false;
-  }
-
-  /// מדידות שהגלילה גרמה להן מגיעות אחרי הפריסה שלה, בסוף אותו פריים, ושייכות
-  /// לתנועה. רק מדידה מאוחרת יותר, בלי גלילה, משאירה את האגודל במקומו.
-  void _markScrolled() {
-    final id = _scrollFrame = ++_scrolls;
-    final scheduler = SchedulerBinding.instance;
-    scheduler.addPostFrameCallback((_) {
-      scheduler.addPostFrameCallback((_) {
-        if (_scrollFrame != id || !mounted) return;
-        _scrollFrame = null;
-        _anchor = widget.scrollController.listController?.anchor;
-      });
-    });
   }
 
   void _updateScrollPosition() {
@@ -237,10 +219,8 @@ class _ScrollablePositionedListScrollbarState
     });
   }
 
-  /// היחס הפיזי משתנה גם כשהתוכן לא זז, כי האורך מעל המיקום ומתחתיו הוא
-  /// הערכה שמתעדכנת עם כל מדידה של שורה (#8037). הודעת מטריקות בלי גלילה
-  /// אינה מזיזה את האגודל. בגלילה הוא זז לאותו כיוון ומצמצם את ההפרש באופן
-  /// יחסי, כך שבתחילת הרשימה ובסופה הוא שוב פיזי בדיוק.
+  /// שינוי הערכות ללא גלילה שומר את היחס המוצג. בגלילה ההפרש מהיחס הפיזי
+  /// מצטמצם באופן יחסי למרחק אל הקצה בכיוון הגלילה.
   double _shownProgress(
     ScrollMetrics metrics,
     ScrollMetrics? previous,
@@ -253,9 +233,12 @@ class _ScrollablePositionedListScrollbarState
     // היחס הפיזי.
     moved |= _isDragging;
     // רשימה אחרת (סינון, טעינת פריטים) אינה הערכה שהשתנתה.
+    // כשהטווח גדל מעבר לקצה קודם, האגודל צריך להציג שניתן לגלול הלאה.
     if (previous == null ||
         previous.viewportDimension != metrics.viewportDimension ||
-        _itemCountShown != widget.itemCount) {
+        _itemCountShown != widget.itemCount ||
+        before == 0 ||
+        before == 1) {
       shown = physical;
     } else if (moved && physical > before) {
       shown += (1 - shown) * (physical - before) / (1 - before);
