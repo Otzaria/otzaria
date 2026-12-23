@@ -1598,12 +1598,14 @@ class FindRefRepository {
     }
 
     final results = await resultsFor(queryTokens, books, detection);
-    final soleResult = results.singleOrNull;
+    final noResults =
+        results.isEmpty || (_onlyVerifiedLocations[results] ?? false);
+    final soleResult = noResults ? null : results.singleOrNull;
     // שו"ת/תשובות עוברים קודם בהחלפת הסוגה, שמוצאת את השם המלא.
     if (queryTokens.length > 1 &&
         query.dibbur == null &&
         !_genrePrefixes.contains(query.tokens.first) &&
-        (results.isEmpty ||
+        (noResults ||
             (soleResult != null &&
                 detection.phraseTokenCount == queryTokens.length &&
                 _isExactAliasBookResult(soleResult, detection)))) {
@@ -2271,6 +2273,11 @@ class FindRefRepository {
     if (volumeRequirements.isNotEmpty) results.removeWhere(wrongVolume);
     await _addSecondaryBookResults(results, search);
 
+    // מחוץ לתכנון, למכסה ולהחלטה על החיפוש הגלובלי: רק תוספת.
+    final verified = await _verifiedNamedLocations(search, repository);
+    final onlyVerified = results.isEmpty && verified.isNotEmpty;
+    results.addAll(verified);
+
     final unique = _dedupeRefs(results, queryTokens: queryTokens);
     final pruned = suppressDeeperVariants(unique);
     final ranked = _rankResults(
@@ -2280,10 +2287,169 @@ class FindRefRepository {
       preferBavli: preferBavli,
       directMatches: directMatches,
       dibburMatches: dibburMatches,
+      verifiedLocations: {for (final r in verified) _locationKey(r)},
       rawQuery: search.rawQuery,
       personal: search.personal,
     );
-    return await _awaitCurrent(_enrichWithPaths(ranked));
+    final enriched = await _awaitCurrent(_enrichWithPaths(ranked));
+    if (onlyVerified) _onlyVerifiedLocations[enriched] = true;
+    return enriched;
+  }
+
+  /// "דברים טו": הצירוף הארוך ("דברים טובים על קהלת") בלע מספר שהוא גם
+  /// מיקום בספר ששמו המדויק הוא המילים שלפניו. המיקום נבדק בתוכן העניינים של
+  /// הספר הזה בבקשה נפרדת, ורק מיקום שנמצא במלואו מוחזר (#7955).
+  Future<List<DbReferenceResult>> _verifiedNamedLocations(
+    _FindRefSearch search,
+    SeforimRepository? repository,
+  ) async {
+    final detection = search.detection;
+    final queryTokens = search.queryTokens;
+    if (search.isDibburQuery || detection.phraseTokenCount < 2) {
+      return const [];
+    }
+    // שם או כינוי מדויק לצירוף הארוך ("לקט נ"ח"): המספר שייך לשם.
+    if (detection.hits.any(
+      (hit) =>
+          hit.namesBookExactly &&
+          !detection.secondaryPhraseTokenCount.containsKey(hit),
+    )) {
+      return const [];
+    }
+    for (var k = detection.phraseTokenCount - 1; k >= 1; k--) {
+      // המספר רק מציע מועמד; תוכן העניינים מכריע.
+      if (!isHebrewNumeral(queryTokens[k])) continue;
+      final hits = [
+        for (final hit in search.books.search(
+          queryTokens.take(k).join(' '),
+          limit: search.books.bookSearchLimit,
+        ))
+          // כותרת מלאה או כינוי שלם. כינוי שהוא רק תחילת הכותרת ("כף החיים"
+          // לכרך אחד מתוך כמה) אינו שם נפרד.
+          if (hit.bookId > 0 &&
+              hit.fileType != 'pdf' &&
+              (hit.matchRank == 0 || hit.matchRank == 3))
+            hit,
+      ].take(_maxVerifiedNameBooks).toList();
+      if (hits.isEmpty) continue;
+      final remainingByHit = {
+        for (final hit in hits)
+          hit: _getRemainingTokens(
+            queryTokens,
+            hit.titleTokens,
+            stripLeadingTokensCount: hit.matchRank >= 3 ? k : 0,
+            prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : k,
+          ),
+      };
+      // נקודה או נקודתיים בסוף ("דברים טו:") הן סימן עמוד, שבספר בלי דפים
+      // אינו חלק מהמיקום: אם המיקום המלא לא נמצא, בודקים אותו בלי הסימן.
+      final amudMarks = _amudMarkTokens(search.rawQuery);
+      final withoutMark = {
+        for (final hit in hits)
+          if (amudMarks > 0 && remainingByHit[hit]!.length > amudMarks)
+            hit: remainingByHit[hit]!.sublist(
+              0,
+              remainingByHit[hit]!.length - amudMarks,
+            ),
+      };
+      final lookups = [
+        for (final hit in hits) (hit, remainingByHit[hit]!),
+        for (final hit in hits)
+          if (withoutMark[hit] case final tokens?) (hit, tokens),
+      ];
+      final requests = <TocBatchRequest>[
+        for (final (hit, tokens) in lookups)
+          (
+            bookId: hit.bookId,
+            bookTitle: hit.title,
+            queryTokens: tokens,
+            fallbackTokens: null,
+            altTocTokens: null,
+          ),
+      ];
+      final tocResponses = await _awaitCurrent(
+        _fetchTocBatch(repository, requests),
+      );
+      final exactLines = await _awaitCurrent(
+        _resolveExactLines(
+          hits,
+          remainingByHit,
+          tokensAfterRange:
+              _tokensAfterRange(search.rawQuery, queryTokens) + amudMarks,
+        ),
+      );
+      List<DbReferenceResult> fullLocations(
+        ReferenceBookHit hit,
+        List<String> remaining,
+        TocBatchResult toc,
+        List<_ExactLine> lines,
+      ) => [
+        for (final result in _dbHitResults(
+          hit,
+          remaining,
+          exactLines: lines,
+          toc: toc,
+        ))
+          if (result.isSourceLine ||
+              (result.tocLevel > 0 &&
+                  !result.isPartialTocMatch &&
+                  !result.isCategoryMatch &&
+                  _referenceHasAllTokens(result, remaining)))
+            result,
+      ];
+      final verified = <DbReferenceResult>[];
+      var markIndex = hits.length;
+      for (var i = 0; i < hits.length; i++) {
+        final hit = hits[i];
+        final remaining = remainingByHit[hit]!;
+        var found = remaining.isEmpty
+            ? const <DbReferenceResult>[]
+            : fullLocations(
+                hit,
+                remaining,
+                tocResponses[i],
+                exactLines[hit.bookId] ?? const <_ExactLine>[],
+              );
+        if (withoutMark[hit] case final stripped?) {
+          final toc = tocResponses[markIndex++];
+          if (found.isEmpty) {
+            found = fullLocations(hit, stripped, toc, const <_ExactLine>[]);
+          }
+        }
+        verified.addAll(found);
+      }
+      if (verified.isNotEmpty) return verified;
+    }
+    return const [];
+  }
+
+  static const int _maxVerifiedNameBooks = 3;
+
+  /// רשימה שכולה מיקומים מאומתים: בלעדיהם לא הייתה תוצאה, ולכן השלמות המילה
+  /// הקטועה עדיין מוצעות אחריהם.
+  static final Expando<bool> _onlyVerifiedLocations = Expando();
+
+  /// אותו מיקום גם כשהמסלול הקיים כבר מצא אותו וה-dedupe שמר את העותק שלו.
+  static _LocationKey _locationKey(DbReferenceResult r) =>
+      (r.source, r.bookId, r.reference, r.segment, r.isSourceLine);
+
+  /// כל מילות המיקום בכותרות הערך, כל אחת פעם אחת: "דברים טו ז" אינו נמצא
+  /// בפרק טו לבדו.
+  static bool _referenceHasAllTokens(
+    DbReferenceResult result,
+    List<String> remaining,
+  ) {
+    final title = result.title;
+    final reference = result.reference;
+    final location = reference == title || reference.startsWith('$title ')
+        ? reference.substring(title.length).trimLeft()
+        : reference;
+    final refTokens = _collapseSmallSeif(
+      findRefHeadingTokens(location, wholePath: true),
+    ).toList();
+    return remaining.every(
+      (token) => hebrewTokenAlternatives(token).any(refTokens.remove),
+    );
   }
 
   /// כינוי שמכיל את המילה שזוהתה ("חידושי רבי עקיבא איגר על השס" ל"עקיבא"):
@@ -4412,6 +4578,7 @@ class FindRefRepository {
     bool preferBavli = false,
     Set<DbReferenceResult> directMatches = const {},
     Set<DbReferenceResult> dibburMatches = const {},
+    Set<_LocationKey> verifiedLocations = const {},
     bool preserveSubstringTail = false,
     String rawQuery = '',
     _PersonalRanking? personal,
@@ -4528,6 +4695,9 @@ class FindRefRepository {
           item: r,
           normTitle: title.normTitle,
           answersDibbur: dibburMatches.contains(r),
+          verifiedLocation:
+              verifiedLocations.isNotEmpty &&
+              verifiedLocations.contains(_locationKey(r)),
           fuzzyBookMatch: fuzzyBookMatch,
           exactMatch: match.exactMatch,
           directNameMatch:
@@ -4628,18 +4798,26 @@ class FindRefRepository {
         personal,
       );
     }
-    final boundary = decorated[_baseResultCap - 1];
-    var end = _baseResultCap;
-    while (end < decorated.length &&
-        compareFindRefRelevance(decorated[end], boundary, rankQuery) == 0) {
-      end++;
+    // מיקום מאומת (#7955) הוא תוספת: החיתוך של שאר התוצאות נקבע בלעדיו,
+    // ולכן אינו דוחק אף אחת מהן אל מעבר לתקרה. למיקומים עצמם חיתוך משלהם.
+    if (decorated.any((d) => d.verifiedLocation)) {
+      final verified = [
+        for (var i = 0; i < decorated.length; i++)
+          if (decorated[i].verifiedLocation) i,
+      ];
+      final others = [
+        for (var i = 0; i < decorated.length; i++)
+          if (!decorated[i].verifiedLocation) i,
+      ];
+      final kept = [
+        ...verified.take(_relevanceCut(decorated, verified, rankQuery)),
+        ...others.take(_relevanceCut(decorated, others, rankQuery)),
+      ]..sort();
+      return _rankedItems(decorated, kept, kept.last + 1, rankQuery, personal);
     }
-    if (end > _maxResultCap) {
-      debugPrint(
-        '[FindRef] relevance-tie cap truncated ${decorated.length} → $_maxResultCap',
-      );
-      end = _maxResultCap;
-    }
+    final end = _relevanceCut(decorated, [
+      for (var i = 0; i < decorated.length; i++) i,
+    ], rankQuery);
 
     final kept = [for (var i = 0; i < end; i++) i];
 
@@ -4669,6 +4847,30 @@ class FindRefRepository {
     }
 
     return _rankedItems(decorated, kept, end, rankQuery, personal);
+  }
+
+  /// כמה מ-[indices] (בסדר הדירוג) נשארים: [_baseResultCap], ועוד כל מי
+  /// ששקול ברלוונטיות לאחרון שבהם, עד [_maxResultCap].
+  static int _relevanceCut(
+    List<FindRefRankKey<DbReferenceResult>> decorated,
+    List<int> indices,
+    FindRefRankQuery rankQuery,
+  ) {
+    if (indices.length <= _baseResultCap) return indices.length;
+    final boundary = decorated[indices[_baseResultCap - 1]];
+    var end = _baseResultCap;
+    while (end < indices.length &&
+        compareFindRefRelevance(decorated[indices[end]], boundary, rankQuery) ==
+            0) {
+      end++;
+    }
+    if (end > _maxResultCap) {
+      debugPrint(
+        '[FindRef] relevance-tie cap truncated ${indices.length} → $_maxResultCap',
+      );
+      end = _maxResultCap;
+    }
+    return end;
   }
 
   /// [kept] — מה שנשאר מ-[decorated] אחרי החיתוך ב-[cutoff]. בלי העדפות זה
@@ -4786,6 +4988,9 @@ typedef _UserBooksVersion = ({
   int dataVersion,
   int signature,
 });
+
+/// מיקום בספר: מקור, מזהה, ההפניה, השורה, והאם היא שורת מקור.
+typedef _LocationKey = (BookSource, int, String, num, bool);
 
 /// ספר בכל מסד: מקור, מזהה, ונתיב הקובץ רק ל-PDF שמחוץ למסד (מזהה שלילי).
 typedef _BookKey = (String source, int bookId, String filePath);

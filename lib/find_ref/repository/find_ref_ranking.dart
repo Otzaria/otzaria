@@ -208,6 +208,7 @@ class FindRefRankKey<T> {
     required this.segment,
     required this.bookId,
     this.answersDibbur = false,
+    this.verifiedLocation = false,
     this.categoryTokens = const {},
     this.punctuationAgrees = true,
     this.directNameMatch = false,
@@ -254,6 +255,10 @@ class FindRefRankKey<T> {
 
   /// דיבור-מתחיל שנמצא לשאילתת ד"ה.
   final bool answersDibbur;
+
+  /// מיקום שנמצא במלואו בספר ששמו המדויק הוא תחילת השאילתה, כשצירוף ארוך
+  /// יותר בלע את המספר שלו ("דברים טו" מול "דברים טובים", #7955).
+  final bool verifiedLocation;
 
   /// מילות שם התיקייה, לתוצאה שנמצאה לפיו (ריק לכל השאר).
   final Set<String> categoryTokens;
@@ -314,6 +319,11 @@ int compareFindRefMatchClass(
 
   if (a.directNameMatch != b.directNameMatch) {
     return a.directNameMatch ? -1 : 1;
+  }
+
+  // אחרי שם מלא וכינוי מדויק, ולפני התחלת שם של ספר אחר.
+  if (a.verifiedLocation != b.verifiedLocation) {
+    return a.verifiedLocation ? -1 : 1;
   }
 
   // כינוי מדויק מקדם את כל קבוצת היסוד, כדי שכינויים חלקיים לא יפצלו אותה.
