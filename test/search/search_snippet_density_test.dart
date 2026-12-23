@@ -17,19 +17,20 @@ bool _isHit(TextStyle? style) => style?.color == _hit.color;
 String _text(List<InlineSpan> spans) =>
     spans.whereType<TextSpan>().map((span) => span.text ?? '').join();
 
-SearchResult _result() => SearchResult(
-  id: BigInt.one,
-  title: 'בראשית',
-  reference: 'בראשית, א',
-  text: 'טקסט',
-  segment: BigInt.one,
-  isPdf: false,
-  filePath: 'book.txt',
-  mergedCount: 1,
-  merged: const [],
-  textStatus: TextStatus.ok,
-  continuesToNextLine: false,
-);
+SearchResult _result({String title = 'בראשית', int mergedCount = 1}) =>
+    SearchResult(
+      id: BigInt.one,
+      title: title,
+      reference: 'בראשית, א',
+      text: 'טקסט',
+      segment: BigInt.one,
+      isPdf: false,
+      filePath: 'book.txt',
+      mergedCount: mergedCount,
+      merged: const [],
+      textStatus: TextStatus.ok,
+      continuesToNextLine: false,
+    );
 
 const _full = [
   TextSpan(text: 'פתיחה ארוכה מאוד לפני ההתאמה ', style: _plain),
@@ -47,6 +48,8 @@ Widget _host({
   int lines = 2,
   bool expanded = false,
   VoidCallback? onToggleExpanded,
+  String title = 'בראשית',
+  int mergedCount = 1,
 }) => MaterialApp(
   home: Directionality(
     textDirection: TextDirection.rtl,
@@ -56,9 +59,9 @@ Widget _host({
         child: SizedBox(
           width: 600,
           child: EngineResultCard(
-            result: _result(),
+            result: _result(title: title, mergedCount: mergedCount),
             rank: 1,
-            titleText: 'בראשית',
+            titleText: title,
             wrappedTitleText: 'תורה / בראשית',
             snippetSpans: _full,
             focusedSnippetSpans: _focused,
@@ -213,5 +216,57 @@ void main() {
       // RTL: הגזיר משמאל לשם הספר.
       expect(text.right, lessThanOrEqualTo(title.left));
     });
+
+    for (final title in ['אב', 'ספר בעל שם ארוך במיוחד ' * 8]) {
+      testWidgets('שורה אחת: הגזיר מתחיל מיד אחרי הכותרת (${title.length})', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _host(density: SearchSnippetDensity.singleLine, title: title),
+        );
+        final titleBox = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().startsWith(title),
+          ),
+        );
+        final snippet = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().contains('וסוף הקטע'),
+          ),
+        );
+        final expand = tester.getRect(find.byType(IconButton).first);
+        // בכיוון RTL: כותרת, רווח קטן, גזיר עד הכפתורים.
+        expect(titleBox.left - snippet.right, moreOrLessEquals(8, epsilon: 1));
+        expect(snippet.left - expand.right, lessThan(1));
+        expect(titleBox.width, lessThanOrEqualTo(600 * 0.3));
+      });
+    }
+
+    for (final density in [
+      SearchSnippetDensity.snippets,
+      SearchSnippetDensity.singleLine,
+    ]) {
+      testWidgets('כרטיס מאוחד מכווץ מציג מספר שפותח אותו (${density.name})', (
+        tester,
+      ) async {
+        var toggled = 0;
+        await tester.pumpWidget(
+          _host(
+            density: density,
+            mergedCount: 4,
+            onToggleExpanded: () => toggled++,
+          ),
+        );
+        await tester.tap(find.text('4'));
+        expect(toggled, 1);
+        expect(find.byType(MergedSiblingsSection), findsNothing);
+
+        await tester.pumpWidget(
+          _host(density: density, mergedCount: 4, expanded: true),
+        );
+        expect(find.text('4'), findsNothing);
+        expect(find.byType(MergedSiblingsSection), findsOneWidget);
+      });
+    }
   });
 }

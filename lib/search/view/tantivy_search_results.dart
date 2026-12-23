@@ -1734,6 +1734,12 @@ class SearchResultOpenInNewTabRegion extends StatelessWidget {
   }
 }
 
+String _mergedCountText(ResultGroupingMode mode, int count) => switch (mode) {
+  ResultGroupingMode.sameSection => 'נמצאו $count תוצאות בטווח זה',
+  ResultGroupingMode.identicalText => 'מופיע ב-$count מקומות',
+  ResultGroupingMode.none => 'נמצאו $count תוצאות',
+};
+
 /// חיווי "תוצאות מאוחדות" בתחתית כרטיס: מונה שנפתח לשאר חברות הקבוצה,
 /// ולחיצה על שורה פותחת את המיקום כמו תוצאה ראשית.
 class MergedSiblingsSection extends StatefulWidget {
@@ -1772,12 +1778,8 @@ class MergedSiblingsSection extends StatefulWidget {
 class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
   bool _expanded = false;
 
-  String get _badgeText => switch (widget.groupingMode) {
-    ResultGroupingMode.sameSection =>
-      'נמצאו ${widget.mergedCount} תוצאות בטווח זה',
-    ResultGroupingMode.identicalText => 'מופיע ב-${widget.mergedCount} מקומות',
-    ResultGroupingMode.none => 'נמצאו ${widget.mergedCount} תוצאות',
-  };
+  String get _badgeText =>
+      _mergedCountText(widget.groupingMode, widget.mergedCount);
 
   @override
   Widget build(BuildContext context) {
@@ -1977,6 +1979,29 @@ class EngineResultCard extends StatelessWidget {
         onPressed: onPressed,
       ),
     );
+    // כרטיס מכווץ מסתיר את רשימת המאוחדים, ולכן מציג את מספרם.
+    final mergedButton = collapsed && result.mergedCount > 1
+        ? Tooltip(
+            message: _mergedCountText(groupingMode, result.mergedCount),
+            child: TextButton.icon(
+              onPressed: onToggleExpanded,
+              style: TextButton.styleFrom(
+                foregroundColor: colorScheme.secondary,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceXS,
+                ),
+                minimumSize: const Size(28, 28),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(FluentIcons.layer_24_regular, size: 16),
+              label: Text(
+                '${result.mergedCount}',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          )
+        : null;
     final maxSnippetLines = density == SearchSnippetDensity.singleLine
         ? 1
         : snippetLines;
@@ -2008,42 +2033,47 @@ class EngineResultCard extends StatelessWidget {
     if (collapsed && density == SearchSnippetDensity.singleLine) {
       return Padding(
         padding: _compactPadding,
-        child: Row(
-          children: [
-            SearchResultRankBadge(rank: rank),
-            const SizedBox(width: AppTokens.spaceSM),
-            Flexible(
-              flex: 2,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: result.title,
-                      style: TextStyle(
-                        fontSize: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.fontSize,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    if (wrappedTitleText.isNotEmpty)
-                      TextSpan(
-                        text: ' · $wrappedTitleText',
-                        style: secondaryLineStyle,
-                      ),
-                  ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => Row(
+            children: [
+              SearchResultRankBadge(rank: rank),
+              const SizedBox(width: AppTokens.spaceSM),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.3,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: result.title,
+                        style: TextStyle(
+                          fontSize: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.fontSize,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      if (wrappedTitleText.isNotEmpty)
+                        TextSpan(
+                          text: ' · $wrappedTitleText',
+                          style: secondaryLineStyle,
+                        ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            const SizedBox(width: AppTokens.spaceSM),
-            Expanded(flex: 5, child: snippetText),
-            ?expandButton,
-            copyButton,
-          ],
+              const SizedBox(width: AppTokens.spaceSM),
+              Expanded(child: snippetText),
+              ?mergedButton,
+              ?expandButton,
+              copyButton,
+            ],
+          ),
         ),
       );
     }
@@ -2103,6 +2133,7 @@ class EngineResultCard extends StatelessWidget {
                         ],
                       ),
               ),
+              ?mergedButton,
               ?expandButton,
               copyButton,
             ],
