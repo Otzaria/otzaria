@@ -31,7 +31,7 @@ jobs:
        ((github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success') ||
         (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'dev' &&
          github.event.workflow_run.name == 'Flutter Tests') ||
-        (github.event.workflow_run.name == 'CI required' && github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow.name == 'CI required' && github.event.workflow_run.conclusion == 'success' &&
          github.event.workflow_run.display_title != 'CI required (in_progress)')))
     runs-on: ubuntu-latest
     # כל workflow שמסתיים על אותו head מפעיל חיפוש; רק האחרון רלוונטי, ושאר החיפושים תופסים runner לשווא.
@@ -50,7 +50,8 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
-          RUN_NAME: ${{ github.event.workflow_run.name }}
+          # workflow_run.name הוא ה-run-name כשהוא מוגדר, ול-CI required יש.
+          RUN_NAME: ${{ github.event.workflow.name }}
         run: |
           set -euo pipefail
           R=$GITHUB_REPOSITORY

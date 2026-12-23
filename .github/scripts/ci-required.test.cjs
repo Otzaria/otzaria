@@ -111,6 +111,18 @@ test('the status is re-evaluated on PR changes, at the start of a retry and afte
   assert.match(text, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
 });
 
+test('a listener recognizes a workflow with a run-name by the name of the workflow', () => {
+  // workflow_run.name is the run-name when there is one: "CI required (completed)".
+  const workflows = fs.readdirSync(WORKFLOWS_DIR).filter(file => /\.ya?ml$/.test(file)).map(workflowText);
+  const titled = workflows.filter(text => /^run-name:/m.test(text)).map(text => text.match(/^name: (.*)$/m)[1]);
+  assert.ok(titled.includes('CI required'));
+  for (const text of workflows) {
+    for (const [, name] of text.matchAll(/workflow_run\.name == '([^']+)'/g)) assert.ok(!titled.includes(name), name);
+  }
+  assert.match(workflowText('automerge.yml'), /github\.event\.workflow\.name == 'CI required'/);
+  assert.match(workflowText('automerge.yml'), /RUN_NAME: \$\{\{ github\.event\.workflow\.name \}\}/);
+});
+
 test('no cancelled job of the status is left on a PR', () => {
   // A newer run cancels the job that writes the status. On a pull_request_target event that job is a check
   // of the PR's head, and a cancelled check keeps the PR red after every required check passed.
