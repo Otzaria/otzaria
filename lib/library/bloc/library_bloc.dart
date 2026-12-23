@@ -17,6 +17,7 @@ import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/book_search_worker.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/library/services/hebrew_books_tree_merge.dart';
 import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
@@ -476,9 +477,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       // ייבוא, מחיקה וסנכרון תיקיות כותבים ל-user_books.db לפני הרענון.
       FindRefRepository.revalidateUserBooks();
       try {
-        // ריצת אינדוקס כותבת למנוע הפתוח: פתיחה מחדש באמצעה סוגרת את
-        // ה-writer, ומה שנכתב ולא נחתם אובד. הריצה הבאה כותבת אותו שוב (#8045).
-        if (!TantivyDataProvider.instance.isIndexing.value) {
+        // פתיחה מחדש סוגרת את ה-writer. גם אחרי ביטול הריצה עוד יכולה
+        // לחתום את הכתיבות שכבר הושלמו.
+        if (!IndexingRepository.hasActiveRuns) {
           await TantivyDataProvider.instance.reopenIndex();
         }
       } catch (e) {

@@ -508,8 +508,6 @@ class TantivyDataProvider {
   Future<void> replaceMagicDictionaryDetached(
     Future<void> Function() replace,
   ) async {
-    // מילון פתוח ב-Windows מוחלף בפתיחת המנוע הבאה כשהאינדוקס פעיל.
-    if (isIndexing.value) return replace();
     await _runLifecycle(() async {
       final searchEngine = await _availableEngine();
       final gate = _dictionaries[searchEngine]?.morphology;

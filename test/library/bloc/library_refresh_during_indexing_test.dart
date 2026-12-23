@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -17,8 +19,12 @@ import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/search/library_line_source.dart';
+import 'package:otzaria/search/magic_dictionary_downloader.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/search_engine_test_init.dart';
@@ -83,9 +89,10 @@ class _ReopeningIndex extends Fake implements TantivyDataProvider {
 }
 
 class _SlowRepository extends IndexingRepository {
-  _SlowRepository(super.provider)
+  _SlowRepository(super.provider, {this.beforeLoad})
     : super(hiddenStore: const _EmptyHiddenStore());
 
+  final Future<void> Function(int loaded)? beforeLoad;
   int loads = 0;
   final results = <IndexingRunResult>[];
 
@@ -102,6 +109,7 @@ class _SlowRepository extends IndexingRepository {
   >
   loadTextBookSource(TextBook book) async {
     loads++;
+    await beforeLoad?.call(loads);
     await Future<void>.delayed(const Duration(milliseconds: 10));
     return (
       bytes: null,
@@ -261,4 +269,85 @@ Future<void> main() async {
     await refresh(2);
     expect(provider.reopens, 1);
   }, skip: nativeAvailable ? false : searchEngineSkipReason);
+
+  test('רענון בזמן ניקוז ביטול מאפשר לשמור את הספר שנכתב', () async {
+    final loadingSecond = Completer<void>();
+    final releaseLoad = Completer<void>();
+    final repository = _SlowRepository(
+      provider,
+      beforeLoad: (loaded) async {
+        if (loaded != 2) return;
+        loadingSecond.complete();
+        await releaseLoad.future;
+      },
+    );
+    final run = repository.runIndexing(
+      library,
+      books: library.getIndexableBooks(),
+      onProgress: (_, _) {},
+    );
+    await Future.any([loadingSecond.future, run]);
+    try {
+      expect(loadingSecond.isCompleted, isTrue);
+      repository.cancelIndexing();
+      await refresh(3);
+    } finally {
+      releaseLoad.complete();
+    }
+    expect((await run).cancelled, isTrue);
+    expect(await provider.value.getIndexedFilePaths(), hasLength(1));
+    expect(provider.reopens, 0);
+  }, skip: nativeAvailable ? false : searchEngineSkipReason);
+
+  test(
+    'החלפת מילון מורפולוגי משחררת את הקובץ ומשמרת כתיבה שטרם נחתמה',
+    () async {
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        directory.path,
+      );
+      expect(await LibraryLineSource.ensureHostSqlite(), isTrue);
+      final dictionaryPath = await AppPaths.getMagicDictionaryPath();
+      final staged = File('$dictionaryPath.next');
+      final dictionary = sqlite3.open(dictionaryPath);
+      dictionary.execute('''
+      CREATE TABLE base (id INTEGER PRIMARY KEY, value TEXT NOT NULL UNIQUE);
+      CREATE TABLE surface (id INTEGER PRIMARY KEY, value TEXT NOT NULL UNIQUE, base_id INTEGER NOT NULL, notes TEXT);
+      CREATE TABLE variant (id INTEGER PRIMARY KEY, value TEXT NOT NULL UNIQUE);
+      CREATE TABLE surface_variant (surface_id INTEGER NOT NULL, variant_id INTEGER NOT NULL, PRIMARY KEY (surface_id, variant_id));
+    ''');
+      dictionary.close();
+      await File(dictionaryPath).copy(staged.path);
+      sqlite3.open(staged.path)
+        ..execute("INSERT INTO base VALUES (1, 'שלום')")
+        ..close();
+
+      final engine = provider.value;
+      addTearDown(engine.closeIndexWriter);
+      final realProvider = TantivyDataProvider.forTesting(Future.value(engine))
+        ..isIndexing.value = true;
+      expect(await engine.setMagicDictionaryPath(path: dictionaryPath), isTrue);
+      await engine.addDocument(
+        ordinal: 0,
+        title: 'ספר',
+        reference: '',
+        topics: '/בדיקה',
+        text: 'שלום עולם',
+        segment: BigInt.zero,
+        isPdf: false,
+        filePath: 'id:1',
+      );
+      await realProvider.replaceMagicDictionaryDetached(() async {
+        expect(await engine.hasMagicDictionary(), isFalse);
+        await MagicDictionaryDownloader.replaceDownloadedFile(
+          staged,
+          dictionaryPath,
+        );
+      });
+      expect(await engine.hasMagicDictionary(), isTrue);
+      await engine.commit();
+      expect(await engine.getIndexedFilePaths(), ['id:1']);
+    },
+    skip: nativeAvailable ? false : searchEngineSkipReason,
+  );
 }
