@@ -60,6 +60,7 @@ Future<String> _exportWord(
   List<String> book = _book,
   List<TocEntry>? tableOfContents,
   bool continuousText = false,
+  void Function(String)? onFootnotes,
 }) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
@@ -119,6 +120,9 @@ Future<String> _exportWord(
   }
   expect(picker.bytes, isNotNull, reason: 'לא נוצר קובץ Word');
   final archive = ZipDecoder().decodeBytes(picker.bytes!);
+  onFootnotes?.call(
+    utf8.decode(archive.findFile('word/footnotes.xml')!.content as List<int>),
+  );
   final xml = utf8.decode(
     archive.findFile('word/document.xml')!.content as List<int>,
   );
@@ -178,5 +182,48 @@ void main() {
     expect(first, contains('כי אם בתורת'));
     expect(first, isNot(contains('למה רגשו')));
     expect(paragraphs.where((p) => p.contains('למה רגשו')), hasLength(1));
+  });
+
+  testWidgets('ייצוא Word ברצף שומר על גבולות HTML והערות בין פסוקים', (
+    tester,
+  ) async {
+    late String footnotes;
+    final xml = await _exportWord(
+      tester,
+      book: const [
+        '<h1>תהלים</h1>',
+        '<h2>פרק א</h2>',
+        '(א) <b>אשרי האיש<sup>מ</sup>',
+        '<i class="footnote">הערה על פסוק ב</i>(ב) כי אם בתורת',
+        '(ג) והיה כעץ<!--',
+        '(ד) כמץ אשר תדפנו רוח',
+      ],
+      continuousText: true,
+      onFootnotes: (xml) => footnotes = xml,
+    );
+
+    final paragraph = RegExp(
+      r'<w:p>(?:(?!</w:p>).)*אשרי האיש(?:(?!</w:p>).)*</w:p>',
+      dotAll: true,
+    ).firstMatch(xml)!.group(0)!;
+    expect(paragraph, contains('כמץ אשר תדפנו רוח'));
+    expect(paragraph, isNot(contains('הערה על פסוק ב')));
+    expect(footnotes, contains('הערה על פסוק ב'));
+    expect(
+      paragraph,
+      contains(
+        '<w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve">'
+        '(ב) כי אם בתורת',
+      ),
+    );
+    expect(
+      paragraph,
+      contains(
+        '<w:t xml:space="preserve">מ</w:t></w:r>'
+        '<w:r><w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>'
+        '<w:r><w:rPr><w:rtl/><w:vertAlign w:val="superscript"/></w:rPr>'
+        '<w:footnoteReference',
+      ),
+    );
   });
 }

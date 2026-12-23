@@ -40,6 +40,9 @@ class PrintBlock {
   final List<PrintBookNote> bookNotes;
   final String? sourceLink;
 
+  /// HTML של שורות המקור בפסקה רציפה. כל שורה מפוענחת בנפרד בייצוא ל-Word.
+  final List<String> paragraphLines;
+
   const PrintBlock({
     required this.kind,
     required this.text,
@@ -47,6 +50,7 @@ class PrintBlock {
     this.footnotes = const [],
     this.bookNotes = const [],
     this.sourceLink,
+    this.paragraphLines = const [],
   });
 
   Map<String, Object?> toJson() {
@@ -66,6 +70,7 @@ class PrintBlock {
             },
         ],
       if (sourceLink != null) 'sourceLink': sourceLink,
+      if (paragraphLines.isNotEmpty) 'paragraphLines': paragraphLines,
     };
   }
 
@@ -77,6 +82,11 @@ class PrintBlock {
       text: json['text'] as String? ?? '',
       headingLevel: json['headingLevel'] as int?,
       sourceLink: json['sourceLink'] as String?,
+      paragraphLines:
+          (json['paragraphLines'] as List<dynamic>?)
+              ?.whereType<String>()
+              .toList(growable: false) ??
+          const [],
       bookNotes: [
         for (final note in bookNotesJson.whereType<Map<String, Object?>>())
           (
