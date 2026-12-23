@@ -522,6 +522,46 @@ void main() {
       variant: windows,
     );
 
+    testWidgets(
+      'אחרי הקלדה Enter פותח את התוצאה הראשונה, ו-↓ עובר לשנייה (issue #8040)',
+      (tester) async {
+        await openMenu(tester);
+
+        // "ת": "בראשית" ו"שמות" הפתוחות.
+        await tester.enterText(find.byType(TextField), 'ת');
+        await tester.pumpAndSettle();
+        await press(tester, enter);
+        expect(selectedIndexes(), [0]);
+        expect(find.byType(TabSearchPanel), findsNothing);
+
+        await openMenu(tester);
+        await tester.enterText(find.byType(TextField), 'ת');
+        await tester.pumpAndSettle();
+        await press(tester, arrowDown);
+        await press(tester, enter);
+        expect(selectedIndexes(), [1]);
+      },
+      variant: windows,
+    );
+
+    testWidgets(
+      'בשדה ריק Enter אינו עושה דבר, גם אחרי שהשאילתה נמחקה (issue #8040)',
+      (tester) async {
+        await openMenu(tester);
+        await press(tester, enter);
+        expect(tabsBloc.addedEvents, isEmpty);
+
+        await tester.enterText(find.byType(TextField), 'ת');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pumpAndSettle();
+        await press(tester, enter);
+        expect(tabsBloc.addedEvents, isEmpty);
+        expect(find.byType(TabSearchPanel), findsOneWidget);
+      },
+      variant: windows,
+    );
+
     testWidgets('סגירת הכרטיסיה המסומנת ב-X מעבירה את הסימון לזו שבאה במקומה', (
       tester,
     ) async {
