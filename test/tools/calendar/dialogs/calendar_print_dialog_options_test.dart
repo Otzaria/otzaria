@@ -171,6 +171,19 @@ void main() {
     expect(result?.zmanim, {'sunrise', 'sunset'});
   });
 
+  testWidgets('ניקוי ידני של הזמנים נשמר במעבר בין תצוגות', (tester) async {
+    CalendarPrintRequest? result;
+    await open(tester, CalendarView.week, (r) => result = r);
+    await tester.tap(find.text('לא מדפיס זמני היום'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('נקה בחירה'));
+    await tester.pumpAndSettle();
+    await tapSegment(tester, 'חודש');
+    await tapSegment(tester, 'שבוע');
+    await print(tester);
+    expect(result?.zmanim, isEmpty);
+  });
+
   testWidgets('בשנה אין בחירת זמני יום, ומוצגת הסבר', (tester) async {
     CalendarPrintRequest? result;
     await open(tester, CalendarView.month, (r) => result = r);

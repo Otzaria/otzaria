@@ -1,5 +1,4 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -61,9 +60,9 @@ class _CalendarPrintDialogState extends State<CalendarPrintDialog> {
       _savedZmanim ?? view.defaultZmanim(widget.enabledZmanim);
 
   void _selectView(CalendarPrintView view) => setState(() {
-    // בחירה שלא נגעו בה מתחלפת לברירת המחדל של התצוגה החדשה.
-    if (setEquals(_zmanim, _defaultZmanim(_view))) {
-      _zmanim = {..._defaultZmanim(view)};
+    // עריכה ידנית יוצרת סט חדש, גם כאשר התוכן זהה לברירת המחדל.
+    if (identical(_zmanim, _defaultZmanim(_view))) {
+      _zmanim = _defaultZmanim(view);
     }
     _view = view;
     _count = _count.clamp(1, view.maxCount);

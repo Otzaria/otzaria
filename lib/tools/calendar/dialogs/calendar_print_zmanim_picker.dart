@@ -125,7 +125,7 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
           title: _custom ? 'מדפיס זמני היום שנבחרו' : 'לא מדפיס זמני היום',
           value: _custom,
           onChanged: (on) =>
-              widget.onChanged(on ? {...widget.defaultSelection} : null),
+              widget.onChanged(on ? widget.defaultSelection : null),
         ),
         if (_custom) ...[
           Row(
