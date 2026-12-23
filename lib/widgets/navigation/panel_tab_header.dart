@@ -42,6 +42,10 @@ class PanelTab extends StatelessWidget {
       ? AppTokens.panelTabHeight
       : AppDensity.of(context).panelTabHeight;
 
+  /// הריפוד ש-[TabBar] מוסיף מתחת לכל לשונית (ברירת המחדל של indicatorWeight),
+  /// על חשבון הגובה שנשאר לתוכן שלה.
+  static const double _tabBarIndicatorWeight = 2;
+
   /// האם אייקון ותווית נכנסים יחד בגובה הלשונית ([tabHeight]). בהגדלת הטקסט של
   /// המערכת (2.0) התווית גבוהה מהמקום, ואז הלשונית מציגה רק אייקון, והתווית
   /// ב-tooltip, כמו במצב compact.
@@ -57,7 +61,8 @@ class PanelTab extends StatelessWidget {
     final fits =
         AppTokens.panelTabIconSize +
             AppTokens.panelTabIconMargin.vertical +
-            painter.height <=
+            painter.height +
+            _tabBarIndicatorWeight <=
         tabHeight(context);
     painter.dispose();
     return fits;
