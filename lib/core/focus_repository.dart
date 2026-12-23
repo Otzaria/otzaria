@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
 
 /// מייצג owner של הפוקוס שמסוגל לשחזר אותו לאחר אירועי חלון.
 ///
@@ -108,11 +109,15 @@ class FocusRepository {
   ///
   /// מחזיר token — שמור ותעביר ל-[unregisterActiveRestorer] כשה-dialog נסגר.
   /// מבטל debounce ממתין (כדי שלא יחזיר פוקוס לבעלים הישן).
+  ///
+  /// כל חלון שמקבל פוקוס עובר כאן, ולכן כאן המקלדת של המערכת חוזרת ל-Flutter
+  /// כש-WebView של תוסף מחזיק אותה (#8051).
   FocusRestorer registerActiveRestorer({
     required VoidCallback restore,
     required bool Function() canRestore,
   }) {
     _resizeDebounceTimer?.cancel();
+    returnKeyboardToFlutter();
     final restorer = FocusRestorer(restore: restore, canRestore: canRestore);
     _dialogRestorers.add(restorer);
     return restorer;
@@ -124,6 +129,11 @@ class FocusRepository {
   /// (או ל-dialog הבא בstack, אם היו כמה).
   void unregisterActiveRestorer(FocusRestorer restorer) {
     _dialogRestorers.removeWhere((r) => identical(r, restorer));
+    final pending = _pendingTabContentFocus;
+    final requester = _tabContentFocusRequesters[pending];
+    if (pending != null && requester != null) {
+      registerTabContentFocusRequester(pending, requester);
+    }
   }
 
   // ── Screen focus requests ──────────────────────────────────────────────────
@@ -216,13 +226,18 @@ class FocusRepository {
     if (_pendingTabContentFocus != tabKey) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // בין התזמון להרצה הטאב עלול להיות מוחלף/מוסר או טאב אחר ביקש פוקוס.
-      if (_pendingTabContentFocus != tabKey) return;
+      // טאב שסיים להיטען מתחת לחלון פתוח לא לוקח ממנו את הסמן (#8051);
+      // הבקשה נשארת עד שהחלון נסגר.
+      if (_pendingTabContentFocus != tabKey || _dialogOwnsFocus) return;
       final current = _tabContentFocusRequesters[tabKey];
       if (current == null) return;
       _pendingTabContentFocus = null;
       current();
     });
   }
+
+  /// חלון (חיפוש, איתור...) פתוח ומחזיק את הפוקוס.
+  bool get _dialogOwnsFocus => _dialogRestorers.any((r) => r.canRestore());
 
   void unregisterTabContentFocusRequester(Object tabKey) {
     _tabContentFocusRequesters.remove(tabKey);
@@ -238,9 +253,10 @@ class FocusRepository {
 
   /// ממקד את אזור הקריאה של הטאב הפעיל (אם נרשם). מחזיר true אם נמצא ומופעל.
   /// אם התוכן עדיין לא נרשם, הבקשה נזכרת ותבוצע ברגע הרישום.
+  /// מתחת לחלון פתוח הבקשה נזכרת ומבוצעת כשהחלון נסגר: הסמן נשאר בחלון (#8051).
   bool requestTabContentFocus(Object tabKey) {
     final requester = _tabContentFocusRequesters[tabKey];
-    if (requester == null) {
+    if (requester == null || _dialogOwnsFocus) {
       _pendingTabContentFocus = tabKey;
       return false;
     }
