@@ -4,9 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_format_resolver.dart';
+import 'package:otzaria/find_ref/repository/library_book_index.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 
 import 'helpers/find_ref_format_harness.dart';
@@ -115,6 +121,56 @@ void main() {
     expect(find.byTooltip('פתח בתצוגת PDF'), findsNWidgets(2));
     expect(library.companionLookups, 2);
     expect(library.titleIndexBuilds, 1);
+  });
+
+  test('שני חלונות חולקים אינדקס כותרות אחד לאותו קטלוג', () async {
+    final pair = formatPair();
+    final library = CountingFormatLibrary(categories: [pair.category]);
+    DataRepository.instance.library = Future.value(library);
+
+    final first = FindRefFormatResolver(FindRefBookIndexCache());
+    final second = FindRefFormatResolver(FindRefBookIndexCache());
+    final ref = formatRef(pair);
+    expect(await first.hasOtherEdition(ref), isTrue);
+    expect(await second.hasOtherEdition(ref), isTrue);
+    await const HiddenLibraryStore().save(
+      HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(pair.pdf)}),
+    );
+    expect(await first.hasOtherEdition(ref), isFalse);
+    expect(await second.hasOtherEdition(ref), isFalse);
+    expect(library.titleIndexBuilds, 1);
+  });
+
+  formatTestWidgets('פתיחת טקסט ממדף אחר משתמשת במהדורה שכבר נמצאה', (
+    tester,
+  ) async {
+    final pair = formatPair();
+    pair.category.books.remove(pair.pdf);
+    final pdfShelf = formatPair(title: 'סריקות').category..books.clear();
+    final pdf = PdfBook(
+      id: pair.pdf.id,
+      title: pair.text.title,
+      path: pair.pdf.path,
+      category: pdfShelf,
+    );
+    pdfShelf.books.add(pdf);
+    final library = CountingFormatLibrary(
+      categories: [pair.category, pdfShelf],
+    );
+
+    final tabs = await showFormatResults(
+      tester,
+      results: [
+        formatRef((text: pair.text, pdf: pdf, category: pdfShelf), pdf: true),
+      ],
+      library: library,
+    );
+    await tester.tap(find.byTooltip('פתח בתצוגת טקסט'));
+    await pumpFormatUntil(tester, () => tabs.opens.isNotEmpty);
+    final tab = tabs.opens.single.tab as TextBookTab;
+    expect(tab.book, same(pair.text));
+    expect(tab.index, 20);
+    expect(library.companionTreeScans, 0);
   });
 
   formatTestWidgets('מלווה שנוסף בדור קטלוג חדש אינו נשאר חסר במטמון', (

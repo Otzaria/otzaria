@@ -267,17 +267,21 @@ class Library extends Category {
     Map<String, List<Book>>? byTitle,
   }) {
     final normalizedTitle = _normalizeTitle(book.title);
-    bool matches(Book candidate) =>
-        candidate.runtimeType == companionType &&
-        !_isCrossTraditionConflict(book, candidate);
     if (byTitle != null) {
-      return [...?byTitle[normalizedTitle]?.where(matches)];
+      return [
+        ...?byTitle[normalizedTitle]?.where(
+          (candidate) =>
+              candidate.runtimeType == companionType &&
+              !_isCrossTraditionConflict(book, candidate),
+        ),
+      ];
     }
     final candidates = <Book>[];
     void collect(Category category) {
       for (final candidate in category.books) {
-        if (_normalizedTitleOf(candidate) == normalizedTitle &&
-            matches(candidate)) {
+        if (candidate.runtimeType == companionType &&
+            _normalizedTitleOf(candidate) == normalizedTitle &&
+            !_isCrossTraditionConflict(book, candidate)) {
           candidates.add(candidate);
         }
       }

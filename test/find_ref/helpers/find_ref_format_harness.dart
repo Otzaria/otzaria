@@ -103,6 +103,17 @@ class CountingFormatLibrary extends Library {
   CountingFormatLibrary({required super.categories});
   int companionLookups = 0;
   int titleIndexBuilds = 0;
+  int companionTreeScans = 0;
+
+  @override
+  List<Book> getCompanionBooks(
+    Book book,
+    Type companionType, {
+    Map<String, List<Book>>? byTitle,
+  }) {
+    if (byTitle == null) companionTreeScans++;
+    return super.getCompanionBooks(book, companionType, byTitle: byTitle);
+  }
 
   @override
   Book? getUnambiguousCompanionBook(
