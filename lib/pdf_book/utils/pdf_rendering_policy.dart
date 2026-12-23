@@ -61,15 +61,6 @@ const _regularPdfSizeDelegate = PdfViewerSizeDelegateProviderSmart(
   maxPagesVisible: 1,
 );
 
-/// Diagnostic trace of a PDF's opening (the live test logs it): the state
-/// at ready and each width change while the opening page is anchored.
-final List<String> pdfOpeningTrace = [];
-
-void tracePdfOpening(String line) {
-  if (pdfOpeningTrace.length >= 100) pdfOpeningTrace.removeAt(0);
-  pdfOpeningTrace.add(line);
-}
-
 /// שומר על ראש עמוד הפתיחה בזמן שהחלונית המוצמדת דוחקת את הקורא.
 class PdfOpeningNavPaneSizeDelegateProvider
     extends PdfViewerSizeDelegateProvider {
@@ -137,11 +128,14 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
         newWidth < oldWidth &&
         newWidth >= opening.finalWidth - tolerance &&
         pages != null &&
+        opening.pageIndex < pages.length &&
         // each step's matrix lands a little further off the page top (live
         // runs 51172523432 / 51185430840, Windows: 808 -> 806.5 -> 801.8 ->
-        // 793.8 -> 782.6 ... during the push), so the top is not checked
-        // here: the last step puts the opening page back at the top
-        opening.pageIndex < pages.length;
+        // 793.8 -> 782.6 ... 682 during the push): within half a page it is
+        // still the opening page (the last step puts it back at the top); a
+        // navigation to another page moves it farther and wins
+        (pages[opening.pageIndex].top - oldVisibleRect.top).abs() <
+            pages[opening.pageIndex].height / 2;
     // the push's last step: once the frame has the final view size, the
     // opening page's top goes back to the view's top
     if (preserveTop && newWidth <= opening.finalWidth + tolerance) {
@@ -151,7 +145,9 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
         final layouts = _controller.layout.pageLayouts;
         if (pageIndex >= layouts.length) return;
         final top = layouts[pageIndex].top;
-        if ((_controller.visibleRect.top - top).abs() <= 0.001) return;
+        final off = (_controller.visibleRect.top - top).abs();
+        // at the top already, or a navigation moved the view meanwhile
+        if (off <= 0.001 || off >= layouts[pageIndex].height / 2) return;
         _controller.value = _controller.calcMatrixFor(
           pdfTopAnchoredCenter(
             anchorDocTop: top,
@@ -160,18 +156,7 @@ class _OpeningNavPaneSizeDelegate extends PdfViewerSizeDelegateSmart {
             zoom: _controller.currentZoom,
           ),
         );
-        tracePdfOpening('final anchor top $top');
       });
-    }
-    if (oldWidth != newWidth) {
-      // diagnostic (live test, PDF opening page): which condition held
-      tracePdfOpening(
-        'width $oldWidth -> $newWidth opening=${opening != null}'
-        '${opening == null ? '' : ' isOpening=${opening.isOpening()} final=${opening.finalWidth}'
-                  ' pageTop=${pages != null && opening.pageIndex < pages.length ? pages[opening.pageIndex].top : null}'}'
-        ' oldTop=${oldVisibleRect.top} preserve=$preserveTop'
-        ' layoutChanged=$isLayoutChanged',
-      );
     }
     if (opening != null &&
         oldWidth != newWidth &&
