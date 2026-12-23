@@ -80,14 +80,18 @@ class InlineHtmlLine {
   InlineHtmlLine(
     this.style,
     this.document, {
-    required this.isHeading,
+    this.headingTag,
     this.isLtr = false,
   });
 
   final TextStyle style;
   final InlineHtmlDocument document;
-  final bool isHeading;
+
+  /// `h1`–`h6` כשכל השורה היא כותרת אחת.
+  final String? headingTag;
   final bool isLtr;
+
+  bool get isHeading => headingTag != null;
 
   /// קיבוע גובה השורה; נקבע לפי גדלי הגופן בלבד, ולא לפי צבעים וקישורים.
   late final StrutStyle? strutStyle = exactLineHeightStrut(
@@ -195,14 +199,13 @@ class InlineHtmlDocument {
         rootFontSize: baseStyle.fontSize,
       ).build(heading.nodes);
       if (document == null || document.plainText.isEmpty) return null;
-      return InlineHtmlLine(style, document, isHeading: true);
+      return InlineHtmlLine(style, document, headingTag: heading.localName);
     }
     final document = _InlineBuilder(baseStyle).build(nodes);
     if (document == null) return null;
     return InlineHtmlLine(
       baseStyle,
       document,
-      isHeading: false,
       isLtr: isLtrDominantLine(html, nodes: nodes),
     );
   }
