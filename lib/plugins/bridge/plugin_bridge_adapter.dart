@@ -1012,6 +1012,7 @@ class PluginBridgeAdapter {
   static const _maxConcurrentSearchStreams = 4;
   static const _maxConcurrentNetworkFetchStreams = 4;
   static const _maxNetworkFetchChunkCodeUnits = 32 * 1024;
+  static const _maxBufferedNetworkFetchCodeUnits = 4 * 1024 * 1024;
   static const _maxSearchDuration = Duration(minutes: 2);
   static const _searchIdleTimeout = Duration(seconds: 30);
   static final _streamIdPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
@@ -10078,6 +10079,11 @@ class PluginBridgeAdapter {
     if (_pendingNetworkFetchCancellations.remove(streamId)) {
       return {'completed': false, 'cancelled': true};
     }
+    final publicArgs = Map<String, dynamic>.of(args)..remove(_streamIdKey);
+    final request = await _prepareNetworkRequest(publicArgs);
+    if (_pendingNetworkFetchCancellations.remove(streamId)) {
+      return {'completed': false, 'cancelled': true};
+    }
     if (_activeNetworkFetchStreams.containsKey(streamId)) {
       throw Exception('error.invalid_params: duplicate network stream id');
     }
@@ -10088,14 +10094,9 @@ class PluginBridgeAdapter {
       );
     }
 
-    final publicArgs = Map<String, dynamic>.of(args)..remove(_streamIdKey);
-    final request = await _prepareNetworkRequest(publicArgs);
-    if (_pendingNetworkFetchCancellations.remove(streamId)) {
-      return {'completed': false, 'cancelled': true};
-    }
-
     final abort = Completer<void>();
     final cancellation = Completer<void>();
+    StreamSubscription<String>? reader;
     StreamIterator<String>? iterator;
     var cancelled = false;
     var expired = false;
@@ -10104,6 +10105,7 @@ class PluginBridgeAdapter {
       if (!abort.isCompleted) abort.complete();
       if (!cancellation.isCompleted) cancellation.complete();
       await iterator?.cancel();
+      await reader?.cancel();
     }
 
     _activeNetworkFetchStreams[streamId] = cancel;
@@ -10132,6 +10134,33 @@ class PluginBridgeAdapter {
         return {'completed': false, 'cancelled': true};
       }
 
+      // קריאת הגוף מתקדמת עד שהחוצץ מתמלא, גם כשהדף ממתין לחזרה מהשעיה.
+      final buffer = StreamController<String>();
+      var buffered = 0;
+      void finishReading() {
+        deadline.cancel();
+        unawaited(buffer.close());
+      }
+
+      final source = reader = response.body.listen(
+        (body) {
+          if (body.isEmpty) return;
+          buffered += body.length;
+          buffer.add(body);
+          if (buffered >= _maxBufferedNetworkFetchCodeUnits) reader?.pause();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          buffer.addError(error, stackTrace);
+          finishReading();
+        },
+        onDone: finishReading,
+        cancelOnError: true,
+      );
+      iterator = StreamIterator<String>(buffer.stream);
+      // מנוי פעיל מאפשר לביטול לנקות את החוצץ גם לפני מסירת הכותרות.
+      var next = iterator.moveNext();
+      next.ignore(); // השגיאה תימסר אחרי הכותרות.
+
       await eventSink(_networkFetchStreamEvent, {
         'streamId': streamId,
         'chunk': {
@@ -10143,10 +10172,8 @@ class PluginBridgeAdapter {
         },
       });
 
-      iterator = StreamIterator<String>(response.body);
-      while (!cancelled && await iterator.moveNext()) {
+      while (!cancelled && await next) {
         final body = iterator.current;
-        if (body.isEmpty) continue;
         for (final fragment in _splitNetworkFetchChunk(body)) {
           if (cancelled) break;
           await eventSink(_networkFetchStreamEvent, {
@@ -10154,6 +10181,11 @@ class PluginBridgeAdapter {
             'chunk': {'sequence': sequence++, 'type': 'data', 'body': fragment},
           });
         }
+        buffered -= body.length;
+        if (source.isPaused && buffered < _maxBufferedNetworkFetchCodeUnits) {
+          source.resume();
+        }
+        next = iterator.moveNext();
       }
       if (expired) throw TimeoutException('Network stream timed out');
       return {
@@ -10169,6 +10201,7 @@ class PluginBridgeAdapter {
       deadline.cancel();
       _activeNetworkFetchStreams.remove(streamId);
       await iterator?.cancel();
+      await reader?.cancel();
     }
   }
 
