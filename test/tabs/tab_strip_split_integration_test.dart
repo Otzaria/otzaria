@@ -36,8 +36,10 @@ void main() {
 
   /// כרטיסיות ששוחררו כדי להיפתח בחלון חדש (#7119).
   final newWindowDrops = <OpenedTab>[];
+  final outsideDrops = <OpenedTab>[];
   tearDown(() {
     newWindowDrops.clear();
+    outsideDrops.clear();
     RunnerWindowChannel.debugSupportedOverride = null;
   });
 
@@ -73,6 +75,7 @@ void main() {
                         widths: [for (final _ in state.tabs) tabWidth],
                         onReorder: (tab, index) =>
                             bloc.add(MoveTab(tab, index)),
+                        onDroppedOutside: (tab, _) => outsideDrops.add(tab),
                         acceptsExternal: (tab) => bloc.state.tabs.any(
                           (t) => t is CombinedTab && t.sibling(tab) != null,
                         ),
@@ -192,7 +195,34 @@ void main() {
       await dragTab(tester, 'ב', area.center);
 
       expect(newWindowDrops, [same(dragged)]);
+      expect(outsideDrops, isEmpty);
       expect(bloc.state.tabs, hasLength(2));
+      expect(bloc.state.tabs.whereType<CombinedTab>(), isEmpty);
+    });
+
+    testWidgets('מגע נוסף בזמן גרירת עכבר אינו משנה את יעד השחרור', (
+      tester,
+    ) async {
+      final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
+      final dragged = bloc.state.tabs[1];
+      final area = readingArea(tester);
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.text('טאב ב')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveTo(area.center);
+      await tester.pump(kTabTearOutDelay);
+
+      final touch = await tester.startGesture(
+        tester.getCenter(find.text('טאב א')),
+      );
+      await mouse.moveBy(const Offset(1, 0));
+      await mouse.up();
+      await touch.cancel();
+      await tester.pumpAndSettle();
+
+      expect(newWindowDrops, [same(dragged)]);
+      expect(outsideDrops, isEmpty);
       expect(bloc.state.tabs.whereType<CombinedTab>(), isEmpty);
     });
 
@@ -226,7 +256,11 @@ void main() {
       expect(titles(bloc.state.currentTab!), ['ב', 'א']);
     });
 
-    for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
+    for (final kind in [
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.invertedStylus,
+    ]) {
       testWidgets('גרירה ב־$kind נשארת פיצול לפי חצאים', (tester) async {
         final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
         final area = readingArea(tester);

@@ -580,6 +580,28 @@ void main() {
       expect(opened, isEmpty);
     });
 
+    testWidgets('דיאלוג שנפתח מתחת לסמן לפני השחרור מבטל את ההפלה', (
+      tester,
+    ) async {
+      final log = _DropLog();
+      final opened = <OpenedTab>[];
+      await tester.pumpWidget(
+        newWindowHost(log: log, opened: opened, dragged: _LeafTab('נגרר')),
+      );
+      final gesture = await hoverOver(tester, paneRect(tester).center);
+      showDialog<void>(
+        context: tester.element(find.byKey(paneKey)),
+        barrierDismissible: false,
+        builder: (_) => const SizedBox(width: 10, height: 10),
+      );
+      await tester.pumpAndSettle();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(log.count, 0);
+      expect(opened, isEmpty);
+    });
+
     testWidgets('שחרור מעל דיאלוג אינו פותח חלון ואינו מפצל', (tester) async {
       final log = _DropLog();
       final opened = <OpenedTab>[];
@@ -609,45 +631,49 @@ void main() {
   });
 
   group('tabDropOpensNewWindow (issue #7119)', () {
-    tearDown(() {
-      RunnerWindowChannel.debugSupportedOverride = null;
-      TabDragPointer.kind = null;
-    });
-
     final a = _LeafTab('א');
     final b = _LeafTab('ב');
+    tearDown(() {
+      RunnerWindowChannel.debugSupportedOverride = null;
+      TabDragPointer.kinds[a] = null;
+    });
 
     test('כרטיסייה מהרצועה בגרירת עכבר, כשיש עוד כרטיסיות', () {
       RunnerWindowChannel.debugSupportedOverride = true;
-      TabDragPointer.kind = PointerDeviceKind.mouse;
+      TabDragPointer.kinds[a] = PointerDeviceKind.mouse;
       expect(tabDropOpensNewWindow([a, b], a), isTrue);
     });
 
     test('הכרטיסייה היחידה של החלון — לא (#7715)', () {
       RunnerWindowChannel.debugSupportedOverride = true;
-      TabDragPointer.kind = PointerDeviceKind.mouse;
+      TabDragPointer.kinds[a] = PointerDeviceKind.mouse;
       expect(tabDropOpensNewWindow([a], a), isFalse);
     });
 
     test('חלונית של טאב מפוצל, שאינה כרטיסייה ברצועה — לא', () {
       RunnerWindowChannel.debugSupportedOverride = true;
-      TabDragPointer.kind = PointerDeviceKind.mouse;
+      TabDragPointer.kinds[a] = PointerDeviceKind.mouse;
       final pane = _LeafTab('חלונית');
       final combined = CombinedTab(rightTab: pane, leftTab: _LeafTab('ג'));
       expect(tabDropOpensNewWindow([combined, a], pane), isFalse);
+      TabDragPointer.kinds[combined] = PointerDeviceKind.mouse;
       expect(tabDropOpensNewWindow([combined, a], combined), isTrue);
     });
 
     test('בלי ריבוי חלונות (טלפון, טאבלט, חלון יחיד) — לא', () {
       RunnerWindowChannel.debugSupportedOverride = false;
-      TabDragPointer.kind = PointerDeviceKind.mouse;
+      TabDragPointer.kinds[a] = PointerDeviceKind.mouse;
       expect(tabDropOpensNewWindow([a, b], a), isFalse);
     });
 
     test('גרירה במגע או בעט — לא', () {
       RunnerWindowChannel.debugSupportedOverride = true;
-      for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {
-        TabDragPointer.kind = kind;
+      for (final kind in [
+        PointerDeviceKind.touch,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+      ]) {
+        TabDragPointer.kinds[a] = kind;
         expect(tabDropOpensNewWindow([a, b], a), isFalse, reason: '$kind');
       }
     });

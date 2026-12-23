@@ -6,16 +6,10 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/view/pane_drop_geometry.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 
-/// סוג המצביע שלחץ אחרון על כרטיסייה ברצועה, כלומר של הגרירה הנוכחית.
-///
-/// `DragTarget` אינו יודע איזה מצביע גורר. גרירה במגע נשארת פיצול לפי
-/// חצאים ואינה פותחת חלון חדש (#7119).
+/// סוג המצביע שהתחיל לגרור כל כרטיסייה ברצועה.
+/// גרירה אחת יכולה להתקיים בכל חלון, ולחיצות אחרות אינן משנות אותה.
 abstract final class TabDragPointer {
-  static PointerDeviceKind? kind;
-
-  /// האם הגרירה הנוכחית היא במגע.
-  static bool get isTouch =>
-      kind == PointerDeviceKind.touch || kind == PointerDeviceKind.stylus;
+  static final kinds = Expando<PointerDeviceKind>();
 }
 
 /// האם שחרור [dragged] באמצע אזור הקריאה של חלון שכרטיסיותיו [tabs] פותח
@@ -25,7 +19,8 @@ abstract final class TabDragPointer {
 /// עוד כרטיסיות: חלון חדש לכרטיסייה היחידה היה רק מחליף את החלון שהיא בו
 /// (#7715), וחלונית של טאב מפוצל אינה כרטיסייה ברצועה.
 bool tabDropOpensNewWindow(List<OpenedTab> tabs, OpenedTab dragged) {
-  if (!RunnerWindowChannel.canOpenWindows || TabDragPointer.isTouch) {
+  if (!RunnerWindowChannel.canOpenWindows ||
+      TabDragPointer.kinds[dragged] != PointerDeviceKind.mouse) {
     return false;
   }
   return tabs.length > 1 && tabs.any((t) => identical(t, dragged));
