@@ -75,6 +75,10 @@ class PluginFindRefService {
 
   bool get hasProviders => _providers().any((p) => p.referenceSearch);
 
+  /// הספקים שמשתתפים באיתור; משמש לזיהוי תוצאות שספקיהן השתנו מאז.
+  List<PluginLibraryBookProvider> get referenceProviders =>
+      _providers().where((p) => p.referenceSearch).toList();
+
   bool _available(PluginLibraryBookProvider provider) =>
       _providers().any((p) => p.referenceSearch && p.sameAs(provider));
 
