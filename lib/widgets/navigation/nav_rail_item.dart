@@ -20,6 +20,7 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
+import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria/theme/app_motion.dart';
 
 class NavRailItem extends StatelessWidget {
@@ -59,7 +60,8 @@ class NavRailItem extends StatelessWidget {
   final VoidCallback onTap;
 
   /// טקסט Tooltip (לרוב קיצור מקלדת) — אופציונלי. טקסט שחוזר על [label]
-  /// לא מוצג.
+  /// לא מוצג. [label] שנחתך ברוחב הסרגל מוצג במלואו בריחוף עליו, ובלי
+  /// קיצור גם בריחוף על הכפתור.
   final String? tooltip;
 
   /// האם להדגיש את הפריט בגלל סיור מודרך
@@ -121,10 +123,28 @@ class NavRailItem extends StatelessWidget {
 
     final railWidth = compact ? compactWidth : width;
 
-    // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר.
-    if (!tooltipRepeatsLabel(tooltip, label)) {
+    final labelStyle = Theme.of(context).textTheme.labelSmall!.copyWith(
+      color: isSelected
+          ? cs.onSecondaryContainer
+          : isTourHighlighted
+          ? cs.primary
+          : cs.onSurfaceVariant,
+      fontWeight: isTourHighlighted ? FontWeight.bold : FontWeight.normal,
+    );
+    final labelTruncated = textOverflows(
+      context: context,
+      text: label,
+      style: labelStyle,
+      maxLines: 1,
+      maxWidth: railWidth,
+    );
+    // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר, אלא אם היא נחתכה.
+    final repeatsLabel = tooltipRepeatsLabel(tooltip, label);
+    if (!repeatsLabel || labelTruncated) {
       iconWidget = Tooltip(
-        message: tooltip!,
+        message: repeatsLabel ? label : tooltip!,
+        // קורא המסך כבר מקבל את השם המלא מהתווית.
+        excludeFromSemantics: repeatsLabel,
         // מעל הכפתור, כמקובל (ובראש החלון — מתחתיו): לא עליו, שם הסמן מסתיר
         // את הקיצור (#7727). בשורה אחת, צמוד לכפתור (חצי האייקון + 8), הוא
         // מכסה רק את התווית של הפריט שמעל ולא את האייקון שלו (#7333). מעל
@@ -133,6 +153,18 @@ class NavRailItem extends StatelessWidget {
         preferBelow: false,
         verticalOffset: AppTokens.spaceSMD + AppTokens.spaceSM,
         child: iconWidget,
+      );
+    }
+    Widget labelText = Text(
+      label,
+      textAlign: TextAlign.center,
+      overflow: TextOverflow.ellipsis,
+    );
+    if (labelTruncated) {
+      labelText = Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: labelText,
       );
     }
 
@@ -189,21 +221,8 @@ class NavRailItem extends StatelessWidget {
                 AnimatedDefaultTextStyle(
                   duration: AppMotion.duration(context, AppTokens.animNormal),
                   curve: Curves.easeInOutCubicEmphasized,
-                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
-                    color: isSelected
-                        ? cs.onSecondaryContainer
-                        : isTourHighlighted
-                        ? cs.primary
-                        : cs.onSurfaceVariant,
-                    fontWeight: isTourHighlighted
-                        ? FontWeight.bold
-                        : FontWeight.normal,
-                  ),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  style: labelStyle,
+                  child: labelText,
                 ),
               ],
             ),
