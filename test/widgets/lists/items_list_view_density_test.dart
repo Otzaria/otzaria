@@ -29,8 +29,12 @@ final _items = [
 ];
 
 /// הרשימה בתוך דיאלוג ההיסטוריה (גדול, ריפוד panelPadding) בחלון 1024×600.
-Future<void> _pump(WidgetTester tester, {required bool compact}) async {
-  await tester.binding.setSurfaceSize(const Size(1024, 600));
+Future<void> _pump(
+  WidgetTester tester, {
+  required bool compact,
+  Size size = const Size(1024, 600),
+}) async {
+  await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MaterialApp(
@@ -144,5 +148,53 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
     });
+  }
+
+  testWidgets('החלפה בזמן שימוש: החיפוש, הפוקוס ומקום הגלילה נשמרים', (
+    tester,
+  ) async {
+    int firstVisible() {
+      final list = tester.getRect(find.byType(ScrollablePositionedList));
+      final titles = [
+        for (final e in find.textContaining(RegExp(r'^ספר \d+$')).evaluate())
+          if (tester.getRect(find.byWidget(e.widget)).top >= list.top)
+            int.parse((e.widget as Text).data!.split(' ').last),
+      ]..sort();
+      return titles.first;
+    }
+
+    await _pump(tester, compact: false);
+    final state = tester.state(find.byType(ItemsListView));
+    await tester.drag(
+      find.byType(ScrollablePositionedList),
+      const Offset(0, -900),
+    );
+    await tester.pumpAndSettle();
+    final before = firstVisible();
+    expect(before, greaterThan(5));
+    await _pump(tester, compact: true);
+    await tester.pumpAndSettle();
+    expect(identical(tester.state(find.byType(ItemsListView)), state), isTrue);
+    expect((firstVisible() - before).abs(), lessThanOrEqualTo(2));
+
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'ספר 3');
+    await tester.pumpAndSettle();
+    await _pump(tester, compact: false);
+    expect(tester.widget<EditableText>(field).controller.text, 'ספר 3');
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+  });
+
+  for (final width in [320.0, 600.0]) {
+    for (final textScale in [1.0, 1.3, 2.0]) {
+      testWidgets('מצומצם: רוחב $width, טקסט $textScale בלי גלישה', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pump(tester, compact: true, size: Size(width, 640));
+        expect(tester.takeException(), isNull);
+      });
+    }
   }
 }

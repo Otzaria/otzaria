@@ -26,6 +26,7 @@ import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/golden_fonts.dart';
 
 Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   WidgetTester tester,
@@ -175,6 +176,40 @@ void main() {
         '$regularVisible -> ${visibleTiles(tester)}',
       );
     });
+  });
+
+  group('צפיפות מצומצמת: הגדלת טקסט וחלון צר', () {
+    setUpAll(() async {
+      // גופן אמיתי: הגלישה תלויה בגובה השורה.
+      await loadGoldenFonts();
+      final roboto = FontLoader('Roboto')
+        ..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'));
+      await roboto.load();
+    });
+
+    for (final size in [
+      const Size(320, 640),
+      const Size(600, 480),
+      const Size(800, 600),
+      const Size(1024, 600),
+    ]) {
+      for (final textScale in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('${size.width.toInt()}×${size.height.toInt()}, טקסט '
+            '$textScale: האריחים בלי גלישה', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(
+            tester.platformDispatcher.clearTextScaleFactorTestValue,
+          );
+          await _pumpSwitcherAt(
+            tester,
+            size,
+            ['שולחן לימוד', 'שם ארוך מאוד של שולחן עבודה שלא נכנס בשורה', 'ג'],
+            theme: _densityTheme(compact: true),
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 
   group('שמירת פוקוס מקלדת בשינוי שם שולחן עבודה', () {
