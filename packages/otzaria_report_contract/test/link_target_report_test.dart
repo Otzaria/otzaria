@@ -141,7 +141,7 @@ void main() {
       LinkTargetReportData(
         context: _context(),
         proposedTarget: '😀' * 1000,
-      ).proposedTarget.length,
+      ).proposedTarget!.length,
       2000,
     );
     for (final proposal in ['', '  \n', '😀' * 1001, '\uD800']) {

@@ -779,10 +779,11 @@ void main() {
     },
   );
 
-  // #7976 סעיף 3: אפשר לדווח שקישור שגוי בלי לדעת את היעד הנכון.
-  for (final (choice, expectedTarget) in [
-    ('זה לא קישור', 'זה לא קישור — יש להסיר את הקישור.'),
-    ('קישור לא נכון', 'הקישור לא נכון — היעד הנכון אינו ידוע למדווח.'),
+  // #7976 סעיף 3: אפשר לדווח שקישור שגוי בלי לדעת את היעד הנכון. סוג
+  // הבעיה נשלח כשדה link_problem (חוזה §2.6.1), בלי יעד.
+  for (final (choice, expectedProblem) in [
+    ('זה לא קישור', LinkTargetReportData.notALink),
+    ('קישור לא נכון', LinkTargetReportData.wrongTarget),
   ]) {
     reportTest('"$choice" is queued without a proposed target', (
       tester,
@@ -816,7 +817,10 @@ void main() {
         () => DirectErrorReportService().getPendingReports(),
       )).single;
       expect(queued.reportKind, DirectErrorReportKind.linkTarget);
-      expect(queued.linkTarget!.proposedTarget, expectedTarget);
+      expect(queued.linkTarget!.linkProblem, expectedProblem);
+      expect(queued.linkTarget!.proposedTarget, isNull);
+      expect(queued.toApiPayload()['link_problem'], expectedProblem);
+      expect(queued.toApiPayload().containsKey('proposed_target'), isFalse);
       expect(queued.linkTarget!.context['targetLines']['last'], 13);
     });
   }
@@ -966,8 +970,7 @@ void main() {
     },
   );
 
-  // #7976: דיווח "זה לא קישור" בתור נערך עם אותה בחירה, והטקסט הקבוע אינו
-  // מוצג כיעד שהמשתמש כתב.
+  // #7976: דיווח "זה לא קישור" בתור נערך עם אותה בחירה, בלי שדה יעד.
   reportTest('a queued "not a link" report is edited with its choice', (
     tester,
     harness,
@@ -979,7 +982,8 @@ void main() {
     final original = fixture.copyWith(
       linkTarget: LinkTargetReportData(
         context: fixture.linkTarget!.context,
-        proposedTarget: ReportMessages.linkProblemNotALink,
+        proposedTarget: null,
+        linkProblem: LinkTargetReportData.notALink,
       ),
     );
     final service = DirectErrorReportService();
@@ -1000,7 +1004,7 @@ void main() {
     expect(
       find.byKey(const ValueKey('book-report-edit-proposed-target')),
       findsNothing,
-      reason: 'The fixed text is not a target the user typed',
+      reason: 'A target is asked only for "set the right target"',
     );
     await _chooseLinkProblem(tester, 'קישור לא נכון');
     await tester.tap(find.text('שמור'));
@@ -1019,10 +1023,8 @@ void main() {
       tester,
       service.getPendingReportsSnapshot,
     )).reports.single;
-    expect(
-      updated.linkTarget!.proposedTarget,
-      ReportMessages.linkProblemWrongTarget,
-    );
+    expect(updated.linkTarget!.linkProblem, LinkTargetReportData.wrongTarget);
+    expect(updated.linkTarget!.proposedTarget, isNull);
     expect(tester.takeException(), isNull);
   });
 
