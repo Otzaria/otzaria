@@ -600,6 +600,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
               ? LibraryMessages.updateSavedRefreshFailed
               : canResume
               ? LibraryMessages.downloadPausedResumable
+              : applyError is LibraryUpdateFat32SpaceException
+              ? LibraryMessages.deltaApplyFailed
               : diskFull
               ? LibraryMessages.updateDiskSpaceError
               : dbBusy
@@ -1149,10 +1151,8 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     if (PatchDownloader.isTransientNetworkError(error)) {
       return LibraryMessages.updateNetworkInterrupted;
     }
-    // לחריגה הגולמית אין פרט עברי; חריגת הבדיקה המקדימה נושאת את הנפחים.
-    if (error is! LibraryUpdateDiskSpaceException && _isDiskFull(error)) {
-      return LibraryMessages.updateDiskSpaceError;
-    }
+    if (error is LibraryUpdateDiskSpaceException) return error.message;
+    if (_isDiskFull(error)) return LibraryMessages.updateDiskSpaceError;
     if (_isDatabaseBusy(error)) return LibraryMessages.updateDatabaseBusyDetail;
     return error.toString();
   }

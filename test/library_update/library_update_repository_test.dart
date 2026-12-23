@@ -2610,6 +2610,62 @@ void main() {
           expect(_readSourceName(dbPath), 'newer');
         });
       }
+
+      test(
+        'חריגה מתקרת FAT32 מחזירה את המסד לקדמותו: ${pipeline.name}',
+        () async {
+          final beforeSize = File(dbPath).lengthSync();
+          final beforeHash = _logicalHash(dbPath);
+          final largeName = 'x' * (2 * beforeSize);
+          final expected = p.join(tmp.path, 'grown.db');
+          _writeSchema4SourceDb(expected, version: 2, sourceName: largeName);
+          File(patch12).deleteSync();
+          _writeSourcePatch(
+            patch12,
+            fromVersion: 1,
+            toVersion: 2,
+            sourceName: largeName,
+          );
+          final plan = _schema4DeltaPlan([
+            _schema4Edge(
+              fromVersion: 1,
+              toVersion: 2,
+              patchName: 'patch-1-2.db',
+              toHash: _logicalHash(expected),
+            ),
+          ]);
+
+          await expectLater(
+            build(
+              downloader(),
+              pipeline: pipeline,
+              applier: _RecordingApplier(
+                p.join(tmp.path, 'fat32-apply-log.txt'),
+                testDatabaseSizeLimit: beforeSize,
+              ),
+              diskSpace: (_) async => const DiskSpaceInfo(
+                volumeId: 'V:',
+                freeBytes: 1 << 40,
+                supportsLargeFiles: false,
+              ),
+            ).applyDeltaPlan(plan),
+            throwsA(
+              isA<LibraryUpdateFat32SpaceException>()
+                  .having(
+                    (error) => error.message,
+                    'message',
+                    contains('FAT32'),
+                  )
+                  .having((error) => error.cause.resultCode, 'resultCode', 13),
+            ),
+          );
+          expect(_logicalHash(dbPath), beforeHash);
+          expect(File(dbPath).lengthSync(), beforeSize);
+          expect(_journalMode(dbPath), 'delete');
+          expect(File('$dbPath-wal').existsSync(), isFalse);
+          expect(File('$dbPath-journal').existsSync(), isFalse);
+        },
+      );
     }
 
     test(
@@ -5334,9 +5390,10 @@ class _BusyApplier extends PatchApplier {
 
 /// מתעד כל קריאת apply בקובץ: ה-apply רץ ב-isolate, וזיכרון אינו חוזר ממנו.
 class _RecordingApplier extends PatchApplier {
-  const _RecordingApplier(this.logPath);
+  const _RecordingApplier(this.logPath, {this.testDatabaseSizeLimit});
 
   final String logPath;
+  final int? testDatabaseSizeLimit;
 
   @override
   PatchApplyResult applyChain({
@@ -5373,7 +5430,9 @@ class _RecordingApplier extends PatchApplier {
       verifyTotalBytesHint: verifyTotalBytesHint,
       verifyTableBytesHint: verifyTableBytesHint,
       enablePartialTableVerification: enablePartialTableVerification,
-      maxDatabaseBytes: maxDatabaseBytes,
+      maxDatabaseBytes: maxDatabaseBytes == null
+          ? null
+          : testDatabaseSizeLimit ?? maxDatabaseBytes,
     );
   }
 }

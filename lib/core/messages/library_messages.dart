@@ -288,6 +288,10 @@ abstract class LibraryMessages {
   static const String updateDiskSpaceError =
       'אין מספיק מקום פנוי בדיסק לעדכון הספרייה';
 
+  static const String updateFat32SpaceError =
+      'ייתכן שהעדכון חרג ממגבלת 4GiB לקובץ בכונן FAT32 או שנגמר המקום הפנוי. '
+      'אם גודל הקובץ חורג מהמגבלה, העבירו את הספרייה לכונן NTFS או exFAT.';
+
   static const String libraryDownloadDiskFull =
       'אין מספיק מקום פנוי בכונן להשלמת התקנת הספרייה. '
       'יש לפנות מקום ולנסות שוב.';

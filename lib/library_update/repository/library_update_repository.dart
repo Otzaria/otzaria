@@ -126,14 +126,24 @@ class LibraryUpdateFileSizeLimitException implements Exception {
   String toString() => message;
 }
 
-/// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
-/// תחילת ההורדה.
+/// אין מספיק מקום לעדכון הספרייה (הורדה מלאה או צעד דלתא).
 class LibraryUpdateDiskSpaceException implements Exception {
   final String message;
   const LibraryUpdateDiskSpaceException(this.message);
 
   @override
   String toString() => message;
+}
+
+/// SQLite דיווח SQLITE_FULL בהחלה על כרך מוגבל בגודל קובץ.
+class LibraryUpdateFat32SpaceException extends LibraryUpdateDiskSpaceException {
+  final sqlite3.SqliteException cause;
+
+  const LibraryUpdateFat32SpaceException(this.cause)
+    : super(LibraryMessages.updateFat32SpaceError);
+
+  @override
+  String toString() => '$message (${describeSqliteError(cause)})';
 }
 
 class _FullDbValidationFailure extends StateError {
@@ -2170,6 +2180,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         sendPort: port.sendPort,
+      );
+    } on sqlite3.SqliteException catch (error, stackTrace) {
+      if (maxDatabaseBytes == null || error.resultCode != 13) rethrow;
+      Error.throwWithStackTrace(
+        LibraryUpdateFat32SpaceException(error),
+        stackTrace,
       );
     } finally {
       await sub.cancel();
