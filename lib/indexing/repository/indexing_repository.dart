@@ -3003,12 +3003,20 @@ class IndexingRepository {
         ? null
         : await _nonPersonalRoots(libraryRoot, attached);
 
+    // ספר רשמי שנמחק בעדכון ספרייה נשאר באינדקס ולא נפתח (#8052). קטלוג בלי
+    // אף ספר מהמסד (המסד לא נטען) אינו מעיד שספריו נמחקו.
+    final officialCatalogueLoaded = libraryKeys
+        .followedBy(excludedKeys)
+        .any((key) => key.startsWith('id:'));
+
     final orphans = <String>{};
     // snapshot — הלולאה מכילה await ואסור שהסט החי ישתנה תחתיה.
     for (final key in _tantivyDataProvider.indexedFilePaths.toList()) {
       if (libraryKeys.contains(key)) continue;
       if (excludedKeys.contains(key)) {
         orphans.add(key);
+      } else if (key.startsWith('id:') || key.startsWith('ext:')) {
+        if (officialCatalogueLoaded) orphans.add(key);
       } else if (key.startsWith('uid:')) {
         // null = כשל בקריאת user_books.db: נשארים שמרניים ולא מוחקים ספרי
         // תיקייה מוסתרת שעלולים לחזור לעץ בלי אינדוקס מחדש.
