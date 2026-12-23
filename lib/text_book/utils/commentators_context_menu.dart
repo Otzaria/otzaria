@@ -12,6 +12,7 @@ import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
+import 'package:otzaria/text_book/utils/toc_section_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show getTitleFromPath;
 
@@ -155,6 +156,31 @@ class ParagraphCommentatorsCache {
     _changes.close();
   }
 }
+
+/// הפסקה שמתחתיה "עבור למפרש" פותח את כרטיס המפרשים (#8126).
+int? commentatorJumpParagraph(TextBookLoaded state) =>
+    state.selectedIndex ??
+    (state.selectedIndices.isEmpty
+        ? null
+        : state.selectedIndices.reduce(math.min));
+
+/// היעדים של "עבור למפרש" בכרטיס שמתחת ל-[paragraphIndex]: אותם מפרשים
+/// (והערות) שהתפריט "מפרשים על פסקה זו" מציע — הפסקה, או כל הקטע אם היא כותרת.
+Set<String> commentatorJumpTargetsBelow(
+  TextBookLoaded state,
+  int paragraphIndex,
+) => paragraphCommentators(
+  availableCommentators: state.availableCommentators,
+  content: state.content,
+  paragraphIndex: paragraphIndex,
+  linksByLine: state.linksByLine,
+  endIndex: headingSectionRange(
+    tableOfContents: state.tableOfContents,
+    content: state.content,
+    index: paragraphIndex,
+  )?.end,
+  bookNotes: state.bookNotes,
+).commentators.toSet();
 
 /// מחזיר את המפרשים בטווח ואת ההערות שמשמשות להצצה.
 ({List<String> commentators, List<BookNoteWithSource> notes})

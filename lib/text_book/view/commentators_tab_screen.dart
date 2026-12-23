@@ -25,6 +25,8 @@ import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
+    as inline_notes;
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
@@ -1279,6 +1281,13 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
             currentIndexes: indexes,
             linksByLine: state.linksByLine,
             types: effectiveTypes,
+            hasNotes: inline_notes
+                .notesForLines(
+                  state.content,
+                  indexes,
+                  dbNotes: state.bookNotes,
+                )
+                .isNotEmpty,
           ),
         );
       },

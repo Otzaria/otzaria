@@ -73,6 +73,9 @@ class CommentatorsSelectionPanel extends StatefulWidget {
   /// מפרשים שיש להם קטע בפסקה הנוכחית; לשאר הכפתור מושבת עם הסבר.
   final Set<String> jumpTargets;
 
+  /// כשאינו null, כל כפתורי המעבר מושבתים וזה ההסבר (למשל: לא נבחרה פסקה).
+  final String? jumpUnavailableReason;
+
   const CommentatorsSelectionPanel({
     super.key,
     required this.groups,
@@ -92,6 +95,7 @@ class CommentatorsSelectionPanel extends StatefulWidget {
     this.onCategoryDefaultsSaved,
     this.onJumpToCommentator,
     this.jumpTargets = const {},
+    this.jumpUnavailableReason,
   });
 
   @override
@@ -606,9 +610,10 @@ class _CommentatorsSelectionPanelState
 
   /// כפתור "עבור למפרש" ליד מפרש מסומן; הסימון עצמו נשאר בתיבה.
   Widget _jumpButton(String title, ValueChanged<String> onJump) {
-    final enabled = widget.jumpTargets.contains(title);
+    final reason = widget.jumpUnavailableReason;
+    final enabled = reason == null && widget.jumpTargets.contains(title);
     return IconButton(
-      tooltip: enabled ? 'עבור ל$title' : 'אין ל$title קטע בפסקה זו',
+      tooltip: enabled ? 'עבור ל$title' : reason ?? 'אין ל$title קטע בפסקה זו',
       icon: const Icon(
         FluentIcons.arrow_enter_left_24_regular,
         size: AppTokens.iconSM,

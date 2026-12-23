@@ -11,6 +11,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/book_common/utils/commentary_type_filter.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/widgets/text_book_state_builder.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 
@@ -80,7 +81,13 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
           onJumpToCommentator: widget.onJumpToCommentator,
           jumpTargets: widget.onJumpToCommentator == null
               ? const {}
-              : widget.jumpTargets ?? _selectedLineCommentators(state),
+              : widget.jumpTargets ?? _belowJumpTargets(state),
+          jumpUnavailableReason:
+              widget.onJumpToCommentator != null &&
+                  widget.jumpTargets == null &&
+                  commentatorJumpParagraph(state) == null
+              ? 'יש לבחור פסקה כדי לעבור למפרש'
+              : null,
         );
       },
     );
@@ -98,10 +105,13 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
         !setEquals(previous.rareCommentators, current.rareCommentators) ||
         (widget.onJumpToCommentator != null &&
             widget.jumpTargets == null &&
-            (previous.selectedIndex != current.selectedIndex ||
-                !setEquals(
-                  previous.selectedIndices,
-                  current.selectedIndices,
+            (commentatorJumpParagraph(previous) !=
+                    commentatorJumpParagraph(current) ||
+                !identical(previous.linksByLine, current.linksByLine) ||
+                !identical(previous.bookNotes, current.bookNotes) ||
+                !identical(
+                  previous.availableCommentators,
+                  current.availableCommentators,
                 ))) ||
         !setEquals(
           _lineRelevantCommentators(previous),
@@ -109,14 +119,13 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
         );
   }
 
-  /// מפרשים שיש להם קטע בשורות הנבחרות — אלה שבכרטיס שמתחת לפסקה.
-  Set<String> _selectedLineCommentators(TextBookLoaded state) =>
-      commentatorsWithTextOnLines(
-        currentIndexes: state.selectedIndices.isNotEmpty
-            ? state.selectedIndices
-            : [?state.selectedIndex],
-        linksByLine: state.linksByLine,
-      );
+  /// המפרשים שבכרטיס שמתחת לפסקה הנבחרת, כמו בתפריט "מפרשים על פסקה זו".
+  Set<String> _belowJumpTargets(TextBookLoaded state) {
+    final paragraph = commentatorJumpParagraph(state);
+    return paragraph == null
+        ? const {}
+        : commentatorJumpTargetsBelow(state, paragraph);
+  }
 
   /// אינדקסי השורות הנוכחיים (בחירה מרובה אם יש, אחרת הנראות) שלפיהם מחליטים
   /// אילו מפרשים נדירים כן להציג ברשימה.
