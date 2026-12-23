@@ -2251,6 +2251,7 @@ class FindRefRepository {
     // התוצאות, בסדר הספרים.
     final results = <DbReferenceResult>[];
     final dibburMatches = <DbReferenceResult>{};
+    final sameSectionMatches = <DbReferenceResult>{};
     for (var i = 0; i < bookHits.length; i++) {
       final hit = bookHits[i];
       final plan = plans.plans[i];
@@ -2270,6 +2271,12 @@ class FindRefRepository {
         toc: requestIndex == null ? null : tocResponses[requestIndex],
         isOverCap: plan.isOverCap,
       );
+      if (plan.isSameSection) {
+        final full = hitResults.where((ref) => !ref.isPartialTocMatch);
+        sameSectionMatches.addAll(full);
+        results.addAll(full);
+        continue;
+      }
       results.addAll(
         plan.isPromoted
             ? hitResults.where((ref) => !ref.isPartialTocMatch)
@@ -2298,7 +2305,10 @@ class FindRefRepository {
     // TOC ברמה 2+), למשל "נח עליה ב" בלי שם ספר. אחרת התאמות ה-`every(contains)`
     // מספרים מוקדמים דוחקות תוצאות ספציפיות ("ברכות ב" מאבד את ה-PDF של ברכות).
     final perBookHasSpecificMatch = results.any(
-      (r) => (r.isAltToc || r.tocLevel >= 2) && !wrongVolume(r),
+      (r) =>
+          (r.isAltToc || r.tocLevel >= 2) &&
+          !sameSectionMatches.contains(r) &&
+          !wrongVolume(r),
     );
     if (!perBookHasSpecificMatch) {
       final start = results.length;
@@ -2378,12 +2388,21 @@ class FindRefRepository {
         : '';
     final hasExactNextTokenMatch =
         nextToken.isNotEmpty && search.books.hasExactTitle(nextToken);
+    // ספר מאותו מדור בספרייה כמו הספר שהטוקן נוקב בשמו מחזיק אותו ככותרת
+    // פנימית ("חידושי רע"א על תלמוד בבלי" ← "חולין"), ואין כאן חציית ספר.
+    final nextTokenRoots = hasExactNextTokenMatch
+        ? {
+            for (final hit in search.books.search(nextToken))
+              if (hit.matchRank == 0) ?_rootCategory(hit.bookId),
+          }
+        : const <String>{};
 
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
 
     final plans = List.filled(bookHits.length, _TocPlan.none);
     final eligible = <int>[];
+    final sameSection = <int>{};
     for (var i = 0; i < bookHits.length; i++) {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
@@ -2394,8 +2413,13 @@ class FindRefRepository {
           !hit.namesBookExactly &&
           !hit.titleTokens.contains(nextToken) &&
           !_isSectionThenDafCitation(remainingTokens);
-      if (remainingTokens.isNotEmpty && !suppressTocForCrossBook) {
+      final isSameSection =
+          suppressTocForCrossBook &&
+          nextTokenRoots.contains(_rootCategory(hit.bookId));
+      if (remainingTokens.isNotEmpty &&
+          (!suppressTocForCrossBook || isSameSection)) {
         eligible.add(i);
+        if (isSameSection) sameSection.add(i);
         plans[i] = _TocPlan.overCap;
       }
     }
@@ -2455,6 +2479,7 @@ class FindRefRepository {
       plans[i] = _TocPlan.request(
         existing < 0 ? requests.length : existing,
         isPromoted: promoted.contains(i),
+        isSameSection: sameSection.contains(i),
       );
       if (existing < 0) requests.add(request);
     }
@@ -4227,6 +4252,15 @@ class FindRefRepository {
     return path.split(', ').last;
   }
 
+  String? _rootCategory(int bookId) {
+    final resolver =
+        getCategoryPathSync ??
+        ReferenceBooksCache.instance.getCategoryPathForBookSync;
+    final path = resolver(bookId);
+    if (path == null || path.isEmpty) return null;
+    return path.split(', ').first;
+  }
+
   Set<String> _leafCategoryTokens(int bookId) {
     final leaf = _leafCategory(bookId);
     if (leaf == null) return const {};
@@ -4872,10 +4906,14 @@ class _TocPlan {
     this.isOverCap = false,
     this.isPdfOutline = false,
     this.isPromoted = false,
+    this.isSameSection = false,
   });
 
-  const _TocPlan.request(int index, {bool isPromoted = false})
-    : this._(index, isPromoted: isPromoted);
+  const _TocPlan.request(
+    int index, {
+    bool isPromoted = false,
+    bool isSameSection = false,
+  }) : this._(index, isPromoted: isPromoted, isSameSection: isSameSection);
 
   static const none = _TocPlan._(null);
   static const overCap = _TocPlan._(null, isOverCap: true);
@@ -4888,6 +4926,11 @@ class _TocPlan {
 
   /// משבצת שהתפנתה לחיבור נוסף; מוצגות ממנה התאמות תוכן עניינים מלאות.
   final bool isPromoted;
+
+  /// הטוקן שאחרי שם הספר הוא ספר אחר מאותו מדור בספרייה ("חולין" ב"חידושי
+  /// רע"א על תלמוד בבלי"): מוצגות ממנו רק התאמות מלאות, והן אינן מבטלות את
+  /// החיפוש הגלובלי שהיה רץ בלעדיהן.
+  final bool isSameSection;
 }
 
 /// הספרים שהשאילתה מזכירה ([FindRefRepository._detectBooks]).
