@@ -2024,48 +2024,56 @@ class EngineResultCard extends StatelessWidget {
       return Padding(
         padding: _compactPadding,
         child: LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              SearchResultRankBadge(rank: rank),
-              const SizedBox(width: AppTokens.spaceSM),
-              ?pdfIcon,
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: constraints.maxWidth * 0.3,
-                ),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: result.title,
-                        style: TextStyle(
-                          fontSize: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.fontSize,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary,
-                        ),
-                      ),
-                      if (wrappedTitleText.isNotEmpty)
-                        TextSpan(
-                          text: ' · $wrappedTitleText',
-                          style: secondaryLineStyle,
-                        ),
-                    ],
+          builder: (context, constraints) {
+            // בכרטיס צר הסימונים מוסתרים, כדי שלא ידחקו את הגזיר עם ההתאמה.
+            // הם מוצגים בכרטיס המורחב.
+            final room =
+                constraints.maxWidth /
+                MediaQuery.textScalerOf(context).scale(1);
+            return Row(
+              children: [
+                SearchResultRankBadge(rank: rank),
+                const SizedBox(width: AppTokens.spaceSM),
+                if (room >= 440) ?pdfIcon,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // בכרטיס צר מאוד הגזיר חשוב מהמיקום.
+                    maxWidth: constraints.maxWidth * (room < 360 ? 0.2 : 0.3),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: result.title,
+                          style: TextStyle(
+                            fontSize: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.fontSize,
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        if (wrappedTitleText.isNotEmpty)
+                          TextSpan(
+                            text: ' · $wrappedTitleText',
+                            style: secondaryLineStyle,
+                          ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppTokens.spaceSM),
-              Expanded(child: snippetText),
-              sourceTag,
-              ?mergedButton,
-              ?expandButton,
-              copyButton,
-            ],
-          ),
+                const SizedBox(width: AppTokens.spaceSM),
+                Expanded(child: snippetText),
+                if (room >= 520) sourceTag,
+                ?mergedButton,
+                ?expandButton,
+                copyButton,
+              ],
+            );
+          },
         ),
       );
     }

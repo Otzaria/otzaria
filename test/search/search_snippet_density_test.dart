@@ -393,6 +393,50 @@ void main() {
       expect(boxes.first.bottom, lessThanOrEqualTo(paragraph.size.height));
     });
 
+    for (final width in [300.0, 360.0, 440.0, 520.0, 600.0]) {
+      testWidgets(
+        'שורה אחת צרה ($width): סימונים ומאוחדים לא דוחקים את ההתאמה',
+        (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            _host(
+              density: SearchSnippetDensity.singleLine,
+              width: width,
+              isPdf: true,
+              mergedCount: 2,
+              external: const ExternalSearchStatus(
+                sourceTitle: 'x',
+                loading: false,
+                books: 1,
+                hits: 1,
+              ),
+              // Test-font glyphs are about twice as wide as real Hebrew ones.
+              spans: [
+                TextSpan(text: 'משה', style: _hit.copyWith(fontSize: 8)),
+                TextSpan(
+                  text: ' וסוף הקטע',
+                  style: _plain.copyWith(fontSize: 8),
+                ),
+              ],
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.byWidgetPredicate(
+              (w) => w is RichText && w.text.toPlainText().contains('משה'),
+            ),
+          );
+          expect(
+            paragraph.getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 3),
+            ),
+            isNotEmpty,
+          );
+        },
+      );
+    }
+
     testWidgets('שורה אחת: תוצאת PDF ומקור חיצוני מסומנים', (tester) async {
       await tester.pumpWidget(
         _host(
