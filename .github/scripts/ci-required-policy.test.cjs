@@ -98,7 +98,7 @@ test('reads the triggers and the gate of the real workflows', () => {
   assert.equal(byFile('webview2_smoke.yml').gated, true);
   assert.deepEqual(byFile('android_app_updates.yml').pullRequest.branches, ['main', 'dev']);
   // pull_request_target and workflow_run are not PR checks.
-  for (const file of ['pr_labels.yml', 'automerge.yml', 'auto-draft-failed-ci.yml', 'ci_required.yml', 'dev_health.yml']) {
+  for (const file of ['pr_labels.yml', 'automerge.yml', 'auto-draft-failed-ci.yml', 'ci_required.yml', 'ci_required_request.yml', 'dev_health.yml']) {
     assert.equal(byFile(file).pullRequest, null, file);
   }
 });

@@ -205,7 +205,7 @@ test('the sweep workflow only reads, and hands the commits to the job that write
   assert.match(reportJob, /needs: find\n/);
   assert.equal(source.match(/statuses: write/g).length, 1, 'one job writes the status');
   assert.match(reportJob, /concurrency:\n\s+group: ci-required-\$\{\{ matrix\.sha \}\}\n\s+cancel-in-progress: true/);
-  assert.match(reportJob, /sha: \$\{\{ fromJSON\(needs\.find\.outputs\.shas \|\| format\('\["\{0\}"\]', github\.event\.pull_request\.head\.sha \|\| github\.event\.workflow_run\.head_sha\)\) \}\}/);
+  assert.match(reportJob, /sha: \$\{\{ fromJSON\(needs\.find\.outputs\.shas \|\| format\('\["\{0\}"\]', github\.event\.workflow_run\.head_sha\)\) \}\}/);
 });
 
 // --- direct pushes: a required status rejects a push of an unchecked commit --------------
@@ -238,5 +238,5 @@ test('every pull_request_target workflow is in the reviewed allowlist of the sig
   const allowlist = [...lint.match(/PR_TARGET_ALLOWLIST = \{([^}]*)\}/)[1].matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
   const found = fs.readdirSync(WORKFLOWS_DIR).filter(file => /^  pull_request_target:/m.test(text(file))).sort();
   assert.deepEqual(found, allowlist);
-  assert.ok(found.includes('ci_required.yml'));
+  assert.ok(found.includes('ci_required_request.yml'));
 });

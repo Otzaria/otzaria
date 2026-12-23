@@ -1,0 +1,20 @@
+name: CI required request
+
+# תווית, בסיס, פתיחה או דחיפה משנות את מה שנדרש מ-PR. ה-workflow הזה רק מסתיים, וסיומו מפעיל את ci_required.yml.
+# ci_required.yml אינו מאזין ל-PR בעצמו: ריצה שלו מבוטלת כשמגיעה חדשה לאותו קומיט, ו-job שבוטל באירוע של PR
+# נשאר על הקומיט ומסמן את ה-PR באדום, גם כשהסטטוס CI required עבר. ריצה של workflow_run אינה נרשמת על ה-PR.
+# לכן אין כאן concurrency: ריצה של ה-workflow הזה לעולם אינה מבוטלת לטובת אחרת.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  request:
+    name: Request CI required status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hand over to CI required
+        run: echo "The end of this run starts CI required, which reports the status."
