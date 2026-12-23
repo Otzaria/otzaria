@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_target_report.dart';
@@ -171,5 +172,80 @@ void main() {
     await tester.tap(find.text('על יעד הקישור'));
     await tester.pumpAndSettle();
     expect(linkTargetCalls, 1);
+  });
+
+  // #7372: בתפריט של טקסט מסומן בספר, "דווח על שגיאה" כולל "קישור חסר כאן"
+  // במקום "על יעד הקישור" (אין שם קישור).
+  group('missing link', () {
+    List<AppContextMenuEntry> readerMenu({
+      VoidCallback? onReportError,
+      VoidCallback? onReportMissingLink,
+    }) => buildReaderContextMenu(
+      actionsRow: const AppContextMenuEntry(label: 'actions'),
+      searchLabel: 'חיפוש',
+      searchIcon: Icons.search,
+      onSearchInBook: () {},
+      commentatorsLabel: 'מפרשים',
+      commentatorsEnabled: false,
+      linksEntry: const AppContextMenuEntry(label: 'קישורים'),
+      bookmarkLabel: 'סימניה',
+      onAddBookmark: () {},
+      onReportError: onReportError,
+      onReportMissingLink: onReportMissingLink,
+    );
+
+    test('selected text offers book error and missing link under one row', () {
+      var missing = 0;
+      final entries = readerMenu(
+        onReportError: () {},
+        onReportMissingLink: () => missing++,
+      );
+      final report = entries.singleWhere((e) => e.label == 'דווח על שגיאה');
+      expect(report.children!.map((e) => e.label), [
+        'על טעות בספר',
+        'קישור חסר כאן',
+      ]);
+      expect(entries.where((e) => e.label == 'דווח על טעות בספר'), isEmpty);
+      report.children!.last.onTap!();
+      expect(missing, 1);
+    });
+
+    test('without a selection the reader keeps its single book-error row', () {
+      final entries = readerMenu(onReportError: () {});
+      expect(entries.where((e) => e.label == 'דווח על שגיאה'), isEmpty);
+      expect(
+        entries.where((e) => e.label == 'דווח על טעות בספר'),
+        hasLength(1),
+      );
+    });
+
+    test('commentary menus are unchanged', () {
+      final entry = buildReportMenuEntry(
+        onReportBookError: () {},
+        onReportLinkTarget: () {},
+      )!;
+      expect(entry.children!.map((e) => e.label), [
+        'על טעות בספר',
+        'על יעד הקישור',
+      ]);
+    });
+
+    test('the captured context is a valid missing-link report context', () {
+      final capture = LinkTargetReportContext.missingLink(
+        sourceBook: TextBook(id: 3, title: 'ספר', categoryId: 1),
+        lineIndex: 4,
+        selectedText: 'ראה שם',
+        sourceReference: 'פרק ב',
+        sourceLine: 'שורה ובה ראה שם',
+      );
+      final data = capture.data;
+      expect(capture.isMissingLink, isTrue);
+      expect(data['sourceLines'], {'first': 5, 'last': 5});
+      expect(data.containsKey('targetBook'), isFalse);
+      expect(
+        LinkTargetReportContext.restoreDraftContext({'linkContext': data}),
+        data,
+      );
+    });
   });
 }

@@ -362,7 +362,10 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
-      await tester.tap(find.text('דווח על טעות בספר'));
+      // עם טקסט מסומן הדיווח נמצא תחת "דווח על שגיאה" (#7372).
+      await tester.tap(find.text('דווח על שגיאה'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('על טעות בספר'));
       await waitForReportDialog(
         tester,
         dialog: find.byType(TabbedReportDialog),
