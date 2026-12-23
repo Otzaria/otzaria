@@ -55,7 +55,12 @@ class _CapturingFilePicker extends FilePickerPlatform
 const _book = ['<h1>בראשית</h1>', '<h2>פרק א</h2>', 'בראשית ברא אלהים'];
 
 /// מייצא את הספר ל-Word ממסך ההדפסה ומחזיר את word/document.xml.
-Future<String> _exportWord(WidgetTester tester) async {
+Future<String> _exportWord(
+  WidgetTester tester, {
+  List<String> book = _book,
+  List<TocEntry>? tableOfContents,
+  bool continuousText = false,
+}) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -81,13 +86,18 @@ Future<String> _exportWord(WidgetTester tester) async {
             child: child!,
           ),
           home: PrintingScreen(
-            data: Future.value(_book.join('\n')),
+            data: Future.value(book.join('\n')),
             bookId: 'בראשית',
             startLine: 1,
-            tableOfContents: [
-              TocEntry(text: 'בראשית', index: 0, level: 1),
-              TocEntry(text: 'פרק א', index: 1, level: 2),
-            ],
+            endLine: continuousText ? book.length : null,
+            tableOfContents:
+                tableOfContents ??
+                [
+                  TocEntry(text: 'בראשית', index: 0, level: 1),
+                  TocEntry(text: 'פרק א', index: 1, level: 2),
+                ],
+            supportsContinuousText: continuousText,
+            initialContinuousText: continuousText,
             displayProfile: const TextDisplayProfile(),
           ),
         ),
@@ -138,5 +148,35 @@ void main() {
       dotAll: true,
     ).firstMatch(xml)!.group(0)!;
     expect(paragraph, contains('w:val="Heading2"'));
+  });
+
+  testWidgets('ייצוא Word בטקסט רציף: פסוקי הפרק בפסקה אחת (#8108)', (
+    tester,
+  ) async {
+    final xml = await _exportWord(
+      tester,
+      book: const [
+        '<h1>תהלים</h1>',
+        '<h2>פרק א</h2>',
+        '(א) אשרי האיש',
+        '(ב) כי אם בתורת',
+        '<h2>פרק ב</h2>',
+        '(א) למה רגשו',
+      ],
+      tableOfContents: [
+        TocEntry(text: 'תהלים', index: 0, level: 1),
+        TocEntry(text: 'פרק א', index: 1, level: 2),
+        TocEntry(text: 'פרק ב', index: 4, level: 2),
+      ],
+      continuousText: true,
+    );
+    final paragraphs = RegExp(
+      r'<w:p>(?:(?!</w:p>).)*</w:p>',
+      dotAll: true,
+    ).allMatches(xml).map((m) => m.group(0)!).toList();
+    final first = paragraphs.where((p) => p.contains('אשרי האיש')).single;
+    expect(first, contains('כי אם בתורת'));
+    expect(first, isNot(contains('למה רגשו')));
+    expect(paragraphs.where((p) => p.contains('למה רגשו')), hasLength(1));
   });
 }
