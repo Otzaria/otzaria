@@ -102,14 +102,26 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final density = AppDensity.of(context);
-    final changed = _density != null && _density != density;
+    final previous = _density;
     _density = density;
-    if (!changed) return;
-    // גובה הפריט השתנה: העמוד הנוכחי חוזר למרכז לפי המידה החדשה.
-    _lastScrolledPage = null;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _scrollToActiveItem(animate: false),
-    );
+    if (previous == null || previous == density) return;
+    // בראש הרשימה נשארים בראש.
+    if (!_scrollController.hasClients || _scrollController.offset <= 0) return;
+    // גובה הפריט השתנה: מה שהיה במרכז החלונית נשאר במרכז, גם כשהמשתמש גלל
+    // הרחק מהעמוד הנוכחי.
+    final half = _scrollController.position.viewportDimension / 2;
+    final center =
+        (_scrollController.position.pixels + half) /
+        ThumbnailsView.itemExtentFor(previous);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      position.jumpTo(
+        (center * ThumbnailsView.itemExtentFor(density) -
+                position.viewportDimension / 2)
+            .clamp(0.0, position.maxScrollExtent),
+      );
+    });
   }
 
   @override
@@ -263,21 +275,24 @@ class _ThumbnailsViewState extends State<ThumbnailsView>
                 : null,
             child: Column(
               children: [
-                SizedBox(
-                  height: thumbHeight,
-                  child: InkWell(
-                    onTap: () =>
-                        widget.onNavigateToPage?.call(index + 1) ??
-                        widget.controller?.goToPage(
-                          pageNumber: index + 1,
-                          anchor: PdfPageAnchor.top,
-                        ),
-                    child: document == null || !widget.isPaneOpen
-                        ? const SizedBox()
-                        : _PageThumbnail(
-                            page: document.pages[index],
-                            cache: _thumbnailCache,
+                // Flexible: בהגדלת טקסט מספר העמוד גבוה יותר, והתמונה מתכווצת.
+                Flexible(
+                  child: SizedBox(
+                    height: thumbHeight,
+                    child: InkWell(
+                      onTap: () =>
+                          widget.onNavigateToPage?.call(index + 1) ??
+                          widget.controller?.goToPage(
+                            pageNumber: index + 1,
+                            anchor: PdfPageAnchor.top,
                           ),
+                      child: document == null || !widget.isPaneOpen
+                          ? const SizedBox()
+                          : _PageThumbnail(
+                              page: document.pages[index],
+                              cache: _thumbnailCache,
+                            ),
+                    ),
                   ),
                 ),
                 Text('${index + 1}'),
