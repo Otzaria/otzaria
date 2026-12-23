@@ -1224,8 +1224,10 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       );
     }
     final chapters = _getChapters(state.tableOfContents);
-    final indexes =
-        _effectiveIndexes(chapters, state.content.length) ?? const <int>[];
+    final listIndexes = _effectiveIndexes(chapters, state.content.length);
+    final indexes = listIndexes ?? const <int>[];
+    // אותן שורות שהרשימה מציגה, גם כשאין פרק נבחר (ספר בלי תוכן עניינים).
+    final shownIndexes = commentaryLinesFor(state, listIndexes);
     final chipKeys = CommentaryTypeFilter.chipKeysForCommentators(
       links: state.links,
       selectedCommentators: selected,
@@ -1274,13 +1276,13 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
           onJumpToCommentator: (title) =>
               _commentaryKey.currentState?.scrollToCommentator(title),
           jumpTargets: commentatorsWithTextOnLines(
-            currentIndexes: indexes,
+            currentIndexes: shownIndexes,
             linksByLine: state.linksByLine,
             types: effectiveTypes,
             hasNotes: inline_notes
                 .notesForLines(
                   state.content,
-                  indexes,
+                  shownIndexes,
                   dbNotes: state.bookNotes,
                 )
                 .isNotEmpty,
