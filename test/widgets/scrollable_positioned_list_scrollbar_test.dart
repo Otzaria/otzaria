@@ -1287,6 +1287,81 @@ void main() {
     );
   }
 
+  for (final below in [true, false]) {
+    testWidgets(
+      'לחיצה ליד אגודל רחוק מהיחס הפיזי מתקדמת לכיוון הלחיצה: below=$below',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final item = ItemScrollController();
+        final pixels = ScrollController(keepScrollOffset: false);
+        addTearDown(pixels.dispose);
+        final measured = ValueNotifier(false);
+        addTearDown(measured.dispose);
+        const start = 2000;
+        // השורות שמעל העוגן (או מתחתיו) גבוהות פי 10 מההערכה, כמו בטור,
+        // שבו האגודל נשאר 114 פיקסלים מעל היחס הפיזי.
+        bool tall(int index) => below
+            ? index < start && index > start - 300
+            : index > start + 30 && index < start + 300;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: measured,
+                builder: (_, isMeasured, _) =>
+                    ScrollablePositionedListScrollbar(
+                      scrollController: item,
+                      itemCount: 4000,
+                      child: ScrollablePositionedList.builder(
+                        itemScrollController: item,
+                        scrollController: pixels,
+                        itemCount: 4000,
+                        initialScrollIndex: start,
+                        cacheExtentScreens: 20,
+                        estimateExtent: (_, _) => 24,
+                        itemBuilder: (_, index) => SizedBox(
+                          height: isMeasured && tall(index) ? 240 : 24,
+                          child: Text('$index'),
+                        ),
+                      ),
+                    ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        measured.value = true;
+        await tester.pumpAndSettle();
+        final position = pixels.position;
+        final track = tester.getRect(_track);
+        final thumb = tester.getRect(_thumb);
+        final physical =
+            (track.height - thumb.height) *
+            (position.pixels - position.minScrollExtent) /
+            (position.maxScrollExtent - position.minScrollExtent);
+        // ההפרש גדול מחצי האגודל ועוד המרחק של הלחיצה ממנו.
+        expect(
+          (thumb.top - track.top - physical).abs(),
+          greaterThan(thumb.height / 2 + 4),
+        );
+        final before = position.pixels;
+        final dy = below ? thumb.bottom + 4 : thumb.top - 4;
+        await tester.tapAt(Offset(track.center.dx, dy));
+        await tester.pumpAndSettle();
+        expect(
+          position.pixels,
+          below ? greaterThan(before) : lessThan(before),
+        );
+        expect(
+          tester.getRect(_thumb).center.dy,
+          closeTo(dy, 1),
+        );
+      },
+    );
+  }
+
   testWidgets('שינוי גודל החלון אחרי הפתיחה מחזיר את האגודל לפיקסלים', (
     tester,
   ) async {
