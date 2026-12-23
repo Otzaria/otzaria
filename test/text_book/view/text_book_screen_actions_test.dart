@@ -2516,7 +2516,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(selections(), [11]);
 
-        // קטע נבחר שאינו על המסך: ממשיכים ממיקום הקריאה, כמו קודם.
+        // קטע נבחר שאינו על המסך: בוחרים את הקטע שבמיקום הקריאה עצמו
+        // (issue #8036; לפני כן דילגו עליו לקטע שאחריו).
         bloc.emitStateForTest(loaded.copyWith(selectedIndex: 140));
         await tester.pumpAndSettle();
         final top = tab.index;
@@ -2524,7 +2525,7 @@ void main() {
         bloc.receivedEvents.clear();
         await tester.tap(find.byTooltip('הקטע הבא'));
         await tester.pumpAndSettle();
-        expect(selections(), [top + 1]);
+        expect(selections(), [top]);
       },
     );
 
@@ -3282,7 +3283,9 @@ void main() {
             supportsContinuousReadingMode: true,
             continuousReadingMode: continuous,
           );
-      final bloc = _TestTextBookBloc(state);
+      // הקטע הנבחר מתעדכן כמו ב-TextBookBloc האמיתי: הלחיצה הראשונה בוחרת
+      // את הקטע שבמיקום הקריאה, והבאות ממשיכות ממנו (issue #8036).
+      final bloc = _SelectingTextBookBloc(state);
       final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
       final tabsBloc = _TestTabsBloc(
         TabsState(tabs: [tab], currentTabIndex: 0),
@@ -3366,6 +3369,7 @@ void main() {
       }
       await tester.pumpAndSettle();
 
+      // קטע 0 נבחר ועל המסך: כל לחיצה מתקדמת ממנו קטע אחד.
       expect(tab.index, 10);
       expect(state.content, hasLength(200));
     });
@@ -3377,11 +3381,16 @@ void main() {
       await navigation;
       expect(tab.index, 40);
 
+      // הראשונה בוחרת את 40 עצמו (issue #8036), השנייה זזה שורה אחת.
+      tab.navNextSegmentNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(tab.index, 40);
       tab.navNextSegmentNotifier.value++;
       await tester.pumpAndSettle();
       expect(tab.index, 41);
 
       tab.navPreviousSegmentNotifier.value++;
+      await tester.pump();
       tab.navPreviousSegmentNotifier.value++;
       await tester.pumpAndSettle();
       expect(tab.index, 39);
@@ -3421,6 +3430,9 @@ void main() {
           }
           await tester.tap(find.byType(ScrollablePositionedList).first);
           await tester.pump(kDoubleTapTimeout);
+          // ההקשה בוחרת את הקטע שתחתיה, כמו ב-bloc האמיתי; ממנו ממשיכים.
+          final tapped = (tab.bloc.state as TextBookLoaded).selectedIndex!;
+          expect(tapped, greaterThanOrEqualTo(100));
 
           // חזרת מקלדת של Windows: כ-30 בשנייה, שני פריימים בין חזרה לחזרה.
           if (!startsOutsideReader) {
@@ -3433,7 +3445,7 @@ void main() {
           }
           await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
           await tester.pumpAndSettle();
-          expect(tab.index, startsOutsideReader ? 120 : 121);
+          expect(tab.index, tapped + (startsOutsideReader ? 20 : 21));
 
           Future<int> back() async {
             final navigation = tab.lines.goBack();
@@ -3498,7 +3510,8 @@ void main() {
       tab.navNextSegmentNotifier.value++;
       await tester.pumpAndSettle();
 
-      expect(tab.index, topAfterManualScroll + 1);
+      // הקטע הנבחר (1) כבר מעל המסך: בוחרים את הקטע שבמיקום הקריאה.
+      expect(tab.index, topAfterManualScroll);
     });
   });
   group('קיצורי מקלדת יוצאים מהשורה שהכותרת מציגה (issue #2231)', () {
@@ -4218,6 +4231,18 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// כמו [_TestTextBookBloc], ובנוסף מעדכן את הקטע הנבחר כמו ה-bloc האמיתי.
+class _SelectingTextBookBloc extends _TestTextBookBloc {
+  _SelectingTextBookBloc(super.initialState) {
+    on<UpdateSelectedIndex>((event, emit) {
+      final current = state;
+      if (current is TextBookLoaded) {
+        emit(current.copyWith(selectedIndex: event.index));
+      }
+    });
+  }
 }
 
 class _ExportTextBookBloc extends _TestTextBookBloc {

@@ -2394,8 +2394,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void _scrollToNextLine(TextBookLoaded state) => _scrollByLines(state, 1);
 
   /// שורת מקור אחת בכל לחיצה, והיעד נבחר (המפרשים נפתחים עליו). ממשיכים
-  /// מהקטע הנבחר כשהוא על המסך, ואחרת ממיקום הקריאה. המיקום מתעדכן ליעד מיד,
-  /// ולכן לחיצות רצופות ממשיכות ממנו גם לפני שהגלילה נחתה.
+  /// מהקטע הנבחר כשהוא על המסך. בלעדיו הלחיצה הראשונה, לשני הכיוונים, בוחרת
+  /// את הקטע שבמיקום הקריאה עצמו ולא מדלגת עליו (issue #8036). המיקום
+  /// מתעדכן ליעד מיד, ולכן לחיצות רצופות ממשיכות ממנו גם לפני שהגלילה נחתה.
   void _scrollByLines(TextBookLoaded state, int delta) {
     if (PluginTextReaderRegistry.instance.usesPlugin(widget.tab)) {
       PluginTextReaderRegistry.instance.command(
@@ -2408,11 +2409,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     if (state.content.isEmpty) return;
     final selected = state.selectedIndex;
     final visible = widget.tab.lines.position.value?.visibleLines;
-    final current = selected != null && (visible?.contains(selected) ?? false)
-        ? selected
-        : widget.tab.index;
-    final target = (current + delta).clamp(0, state.content.length - 1);
-    if (target == current) return;
+    final last = state.content.length - 1;
+    final int target;
+    if (selected != null && (visible?.contains(selected) ?? false)) {
+      target = (selected + delta).clamp(0, last);
+      if (target == selected) return;
+    } else {
+      target = widget.tab.index.clamp(0, last);
+    }
     context.read<TextBookBloc>().add(UpdateSelectedIndex(target));
     unawaited(
       widget.tab.lines.scrollToLine(
