@@ -79,7 +79,7 @@ SIGNING_SCRIPTS = ("tool/signing/", "tool/release/refresh_release_metadata.py",
                    "tool/release/publish_deferred_library_index.py")
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 # ci_required_request.yml has no permissions: its end starts ci_required.yml, which posts the "CI required" commit status.
-PR_TARGET_ALLOWLIST = {"automerge.yml", "ci_required_request.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
+PR_TARGET_ALLOWLIST = {"ci_required_request.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
 # Workflows that exist to exercise signing with throw-away TEST keys generated inside the run (never secrets).
 TEST_KEY_WORKFLOW_WORDS = ("smoke", "e2e", "install", "validation", "verify")

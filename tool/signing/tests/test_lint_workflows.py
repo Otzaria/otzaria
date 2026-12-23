@@ -339,8 +339,8 @@ class LintRulesTest(unittest.TestCase):
         text = "on:\n  pull_request_target:\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - name: a\n        run: echo hi\n"
         self.assertIn("pr-target", rules(wf("new.yml", text)))
         unsafe = text + "      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
-        self.assertIn("pr-target", rules(wf("automerge.yml", unsafe)))
-        self.assertEqual(wf("automerge.yml", text), [])
+        self.assertIn("pr-target", rules(wf("pr_labels.yml", unsafe)))
+        self.assertEqual(wf("pr_labels.yml", text), [])
 
     def test_key_material_in_an_artifact_path(self):
         text = RELEASE_STEP_OK + """      - uses: actions/upload-artifact@v7
