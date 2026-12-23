@@ -24,6 +24,37 @@ import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
+/// מוודא ש-[work] אינה חוסמת את ה-isolate הראשי: ההפסקה הארוכה ביותר בין
+/// פעימות הטיימר קצרה ממחצית זמן הריצה.
+///
+/// עומס רגעי במכונת ה-CI עוצר גם isolate פנוי לכמה עשרות אלפיות שנייה, ולכן
+/// ריצה אחת לא מספיקה כדי להכשיל. קוד חוסם נכשל בכל [attempts] הריצות.
+Future<void> expectMainIsolateFree(
+  Future<void> Function() work, {
+  int attempts = 5,
+}) async {
+  final measured = <String>[];
+  for (var i = 0; i < attempts; i++) {
+    var maxGap = Duration.zero;
+    final gapWatch = Stopwatch()..start();
+    final ticker = Timer.periodic(const Duration(milliseconds: 2), (_) {
+      if (gapWatch.elapsed > maxGap) maxGap = gapWatch.elapsed;
+      gapWatch.reset();
+    });
+    final total = Stopwatch()..start();
+    try {
+      await work();
+    } finally {
+      total.stop();
+      ticker.cancel();
+    }
+    if (gapWatch.elapsed > maxGap) maxGap = gapWatch.elapsed;
+    if (maxGap * 2 < total.elapsed) return;
+    measured.add('max gap $maxGap of total ${total.elapsed}');
+  }
+  fail('ה-isolate הראשי נחסם בכל $attempts הריצות:\n${measured.join('\n')}');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1416,24 +1447,9 @@ void main() {
       db.execute('COMMIT');
       db.close();
 
-      var maxGap = Duration.zero;
-      final gapWatch = Stopwatch()..start();
-      final ticker = Timer.periodic(const Duration(milliseconds: 2), (_) {
-        if (gapWatch.elapsed > maxGap) maxGap = gapWatch.elapsed;
-        gapWatch.reset();
+      await expectMainIsolateFree(() async {
+        expect(await repository.getHebrewBookIdsForOtzariaId(1), hasLength(20));
       });
-      final total = Stopwatch()..start();
-      final ids = await repository.getHebrewBookIdsForOtzariaId(1);
-      total.stop();
-      ticker.cancel();
-      if (gapWatch.elapsed > maxGap) maxGap = gapWatch.elapsed;
-
-      expect(ids, hasLength(20));
-      expect(
-        maxGap.inMicroseconds,
-        lessThan(total.elapsedMicroseconds ~/ 2),
-        reason: 'max gap $maxGap of total ${total.elapsed}',
-      );
     });
 
     for (final (failQuery, failSwap) in [
@@ -1608,24 +1624,9 @@ void main() {
       db.execute('COMMIT');
       db.close();
 
-      var maxGap = Duration.zero;
-      final gapWatch = Stopwatch()..start();
-      final ticker = Timer.periodic(const Duration(milliseconds: 2), (_) {
-        if (gapWatch.elapsed > maxGap) maxGap = gapWatch.elapsed;
-        gapWatch.reset();
+      await expectMainIsolateFree(() async {
+        expect(await repository.getOtzarBooks(), hasLength(rowCount));
       });
-      final total = Stopwatch()..start();
-      final books = await repository.getOtzarBooks();
-      total.stop();
-      ticker.cancel();
-      if (gapWatch.elapsed > maxGap) maxGap = gapWatch.elapsed;
-
-      expect(books, hasLength(rowCount));
-      expect(
-        maxGap.inMicroseconds,
-        lessThan(total.elapsedMicroseconds ~/ 2),
-        reason: 'max gap $maxGap of total ${total.elapsed}',
-      );
     });
 
     test('טעינת הקטלוג שומרת על מיפוי, סדר ומקור זהים', () async {
