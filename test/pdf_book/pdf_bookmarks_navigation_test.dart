@@ -484,6 +484,47 @@ void main() {
     expect(fixture.tab.pageNumber, 3);
     expect(tester.takeException(), isNull);
   });
+
+  // אותו PDF פתוח בשתי כרטיסיות: סימניית הספר בלשונית הסימניות של הכרטיסייה
+  // הפעילה לא מעבירה לכרטיסייה האחרת של הספר.
+  testWidgets('סימניית ספר ב-PDF שפתוח בשתי כרטיסיות נשארת בכרטיסייה הפעילה', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      bookmarks: (book) => [
+        Bookmark(
+          ref: book.title,
+          book: book,
+          index: 1,
+          label: 'כל הספר',
+          followsLastPosition: true,
+        ),
+        Bookmark(ref: 'ספר בדיקה עמוד 3', book: book, index: 3, label: 'סוף'),
+      ],
+    );
+    final first = PdfBookTab(book: fixture.book, pageNumber: 2);
+    fixture.tabs.emit(
+      TabsState(tabs: [first, fixture.tab], currentTabIndex: 1),
+    );
+    await settle(tester);
+    final viewer = fixture.tab.pdfViewerController;
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    await tester.tap(find.text('סוף'));
+    await settle(tester, 20);
+    expect(fixture.tabs.state.currentTabIndex, 1);
+    expect(viewer.pageNumber, 3);
+
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    await tester.tap(find.text('כל הספר'));
+    await settle(tester, 20);
+    expect(fixture.tabs.state.tabs, [same(first), same(fixture.tab)]);
+    expect(fixture.tabs.state.currentTabIndex, 1);
+    expect(viewer.pageNumber, 3);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _HistoryBloc extends Cubit<HistoryState> implements HistoryBloc {
