@@ -188,6 +188,7 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
         // סדר לא-מותאם תקף לכל בקשה; סדר מותאם רק לבקשה מותאמת מאותה גרסה.
         (_shownPreferenceVersion == null ||
             _shownPreferenceVersion == preferenceVersion)) {
+      _retryEmptyExternal(event.refText, emit);
       return;
     }
     // רענון של אותה שאילתה רק בגלל הסדר המותאם: תוצאות הספקים, שאינן
@@ -251,7 +252,7 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
       _shownProviders = externalService.referenceProviders;
       _retriedQuery = null;
       final searchExternal =
-          keptExternal == null &&
+          (keptExternal == null || keptExternal.isEmpty) &&
           event.refText.trim().length >= 3 &&
           externalService.hasProviders;
       emit(
@@ -322,6 +323,28 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
     _pendingPlainRequest = null;
     _retriedQuery = null;
     emit(FindRefInitial());
+  }
+
+  /// ספק שלא החזיר דבר אולי לא ענה (תוסף שעוד לא עלה, זמן שעבר), ולכן נשאל
+  /// שוב. התוצאות המוצגות נשארות.
+  void _retryEmptyExternal(String query, Emitter<FindRefState> emit) {
+    final shown = state;
+    if (shown is! FindRefSuccess ||
+        shown.externalPending ||
+        shown.externalRefs.isNotEmpty ||
+        query.trim().length < 3 ||
+        !externalService.hasProviders) {
+      return;
+    }
+    emit(
+      FindRefSuccess(
+        shown.refs,
+        query: shown.query,
+        includePersonalBooks: shown.includePersonalBooks,
+        externalPending: true,
+      ),
+    );
+    unawaited(_searchExternal(query, ++_externalGeneration));
   }
 
   Future<void> _searchExternal(String query, int generation) async {

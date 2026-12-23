@@ -1076,17 +1076,20 @@ void main() {
     );
     late List<PluginLibraryBookProvider> providers;
     late int providerRequests;
+    late bool providerAnswers;
     late PluginFindRefService service;
 
     setUp(() {
       providers = [provider];
       providerRequests = 0;
+      providerAnswers = true;
       service = PluginFindRefService.forTesting(
         providers: () => providers,
         // הספק עונה מיד, כמו תוסף מהיר.
         dispatch: (pluginId, topic, data) async {
           if (topic != PluginFindRefService.requestTopic) return;
           providerRequests++;
+          if (!providerAnswers) throw StateError('no runtime');
           Timer.run(
             () => service.respond(
               pluginId,
@@ -1159,6 +1162,46 @@ void main() {
       expect(repository.preferencesCalls, hasLength(1));
       expect(providerRequests, 1);
     });
+
+    for (final reordered in [false, true]) {
+      testWidgets('ספק שלא ענה נשאל שוב בפתיחה הבאה, והרשימה נשארת '
+          '(הסדר ${reordered ? 'השתנה' : 'לא השתנה'})', (tester) async {
+        await FindRefPreferenceStore.setEnabled(true);
+        FindRefPreferenceStore.clear();
+        providerAnswers = false;
+        final repository = _FakeRepository(
+          [result],
+          searchTime: const Duration(milliseconds: 300),
+        );
+        await _showDialogWithResults(
+          tester,
+          result: result,
+          library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
+          repository: repository,
+          externalService: service,
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(find.text(external), findsNothing);
+        expect(providerRequests, 1);
+
+        final frames = await reopenFrames(
+          tester,
+          [result.reference],
+          between: () {
+            providerAnswers = true;
+            if (reordered) {
+              FindRefPreferenceStore.recordOpen((key: 'o|1', title: 'בראשית'));
+            }
+          },
+        );
+
+        expect(frames.toSet(), {result.reference});
+        expect(repository.preferencesCalls, hasLength(reordered ? 2 : 1));
+        expect(providerRequests, 2);
+        expect(find.text(external), findsOneWidget);
+      });
+    }
 
     testWidgets('ספק שהשתנה: איתור חוזר, והרשימה נשארת עד שהוא מסתיים', (
       tester,
