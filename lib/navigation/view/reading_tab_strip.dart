@@ -1161,7 +1161,10 @@ class _DraggableTabState extends State<_DraggableTab> {
     }
 
     return Listener(
-      onPointerDown: (event) => widget.onPointerDown?.call(widget.tab, event),
+      onPointerDown: (event) {
+        TabDragPointer.kind = event.kind;
+        widget.onPointerDown?.call(widget.tab, event);
+      },
       // ה-Listener מקבל את הביטול לפני זירת המחוות, ולכן לפני סיום הגרירה.
       onPointerCancel: (event) {
         if (event.pointer == widget.touchDrag.pointer) {

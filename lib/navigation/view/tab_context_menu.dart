@@ -332,7 +332,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
     if (RunnerWindowChannel.canOpenWindows)
       AppContextMenuEntry(
         label: context.settingsText('העבר לחלון חדש'),
-        onTap: () => _moveTabsToNewWindow(context, tab, actionTabs),
+        onTap: () => moveTabsToNewWindow(context, tab, actionTabs),
       ),
     // תת-תפריט של החלונות הפתוחים האחרים, בדיוק כמו "הצג לצד". מופיע רק
     // כשיש לאן להעביר — פריט מושבת לא היה מוסיף מידע.
@@ -501,11 +501,15 @@ Future<List<OpenedTab>> _confirmTabsTransfer(
 }
 
 /// [tabs] עוברות יחד לחלון חדש אחד, ו-[clicked] פעילה בו.
-Future<void> _moveTabsToNewWindow(
+///
+/// גם שחרור כרטיסיה באמצע אזור הקריאה עובר כאן (#7119), כדי שהכללים יהיו
+/// זהים לתפריט. [origin]: נקודת מסך שבה ייפתח החלון; בלעדיה — המיקום הרגיל.
+Future<void> moveTabsToNewWindow(
   BuildContext context,
   OpenedTab clicked,
-  List<OpenedTab> tabs,
-) async {
+  List<OpenedTab> tabs, {
+  ({int x, int y})? origin,
+}) async {
   final tabsBloc = context.read<TabsBloc>();
   final self = AppWindowKeys.of(context).id;
   // ⚠️ נבדק **לפני** הפעולה ולא בדיעבד: `openWindow` ממתין עד 20 שניות,
@@ -521,6 +525,7 @@ Future<void> _moveTabsToNewWindow(
   final opened = await WindowOpener.current.openWindow(
     tab: moving.contains(clicked) ? clicked : moving.first,
     tabs: moving.length > 1 ? moving : const [],
+    origin: origin,
   );
   if (opened) {
     InProcessTabDrops.current.removeMovedTabs(self, tabsBloc, moving);

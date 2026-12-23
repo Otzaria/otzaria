@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
@@ -10,6 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -41,6 +43,7 @@ import 'package:otzaria/tools/view/tool_tab_screen.dart';
 import 'package:otzaria/tabs/view/active_pane_marker.dart';
 import 'package:otzaria/tabs/view/pane_drag_handle.dart';
 import 'package:otzaria/tabs/view/pane_drop_geometry.dart';
+import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/tabs/view/pane_drop_target.dart';
 import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/tabs/view/tab_swipe_detector.dart';
@@ -703,6 +706,14 @@ class ReadingScreenState extends State<ReadingScreen>
           ),
         );
       },
+      // שחרור באמצע אזור הקריאה פותח את הכרטיסייה בחלון חדש, באותו מסלול
+      // של "העבר לחלון חדש" שבתפריט (#7119). רק הקצוות מפצלים.
+      canDropToNewWindow: (dragged) => tabDropOpensNewWindow(
+        context.read<TabsBloc>().state.tabs,
+        dragged,
+      ),
+      onDropToNewWindow: (dragged) =>
+          unawaited(_moveDroppedTabToNewWindow(context, dragged)),
       child: SplitPaneView(
         root: tab,
         onRatioChanged: (ratio) {
@@ -742,6 +753,22 @@ class ReadingScreenState extends State<ReadingScreen>
           );
         },
       ),
+    );
+  }
+
+  Future<void> _moveDroppedTabToNewWindow(
+    BuildContext context,
+    OpenedTab dragged,
+  ) async {
+    // נקודת השחרור על המסך, כמו בשחרור מחוץ לחלון; בלעדיה (לינוקס, macOS)
+    // החלון נפתח במיקום הרגיל של "העבר לחלון חדש".
+    final cursor = await const RunnerWindowChannel().windowAtCursor();
+    if (!context.mounted) return;
+    await moveTabsToNewWindow(
+      context,
+      dragged,
+      [dragged],
+      origin: cursor == null ? null : (x: cursor.x, y: cursor.y),
     );
   }
 
