@@ -1937,8 +1937,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
                   releaseOnFailure: false,
                 ),
               );
-            } on DbReadWorkerNotReleased catch (error) {
-              // העדכון כבר נשמר; worker תקוע רק מונע את החזרה ל-DELETE.
+            } on LibraryDbNotReleased catch (error) {
+              // העדכון כבר נשמר; קורא תקוע (worker הקריאה או איתור המקורות)
+              // רק מונע את החזרה ל-DELETE.
               _logJournalModeFailure('DELETE', error.message);
             }
             final revert = await timings.measure(
