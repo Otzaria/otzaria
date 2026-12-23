@@ -14,6 +14,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
@@ -203,6 +204,12 @@ class PrintingScreen extends StatefulWidget {
 
   /// כולל את המפרשים מיד כשמסלול צילום מוגבל עובר להדפסת שורות מקור.
   final bool initialIncludeCommentaries;
+
+  /// הספר נקרא גם כטקסט רציף בקורא; מציג במסך את מתג "טקסט רציף".
+  final bool supportsContinuousText;
+
+  /// מצב המתג בפתיחה — כמו התצוגה בקורא באותו רגע.
+  final bool initialContinuousText;
   final bool removeNikud;
   final bool removeTaamim;
 
@@ -249,6 +256,8 @@ class PrintingScreen extends StatefulWidget {
     this.activeCommentators = const [],
     this.availableCommentators,
     this.initialIncludeCommentaries = false,
+    this.supportsContinuousText = false,
+    this.initialContinuousText = false,
     this.startLine = 0,
     this.endLine,
     this.removeNikud = false,
@@ -361,6 +370,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   bool _includeCommentaryMarkers = false;
   late List<String> _selectedCommentators;
   bool _includePersonalNotes = false;
+  late bool _continuousText;
 
   final Map<String, String> _commentaryContentCache = {};
   List<PersonalNote>? _personalNotesCache;
@@ -489,6 +499,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     super.initState();
     _selectedCommentators = List.of(widget.activeCommentators);
     _includeCommentaries = widget.initialIncludeCommentaries;
+    _continuousText =
+        widget.supportsContinuousText && widget.initialContinuousText;
     _dataFuture = widget.data;
     startLine = widget.startLine;
     endLine = startLine;
@@ -1138,6 +1150,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       _includeCommentaryMarkers,
       (List.of(_selectedCommentators)..sort()).join("\u0000"),
       _includePersonalNotes,
+      _continuousText,
       _mainProtection.effectiveLevel,
       identityHashCode(_commentatorProtection),
     ].join('|');
@@ -1752,6 +1765,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
     );
     final limit = CommentaryPrintLimit();
 
+    // אותה פריסה כמו בקורא: שורות ה-TOC עומדות לבדן, ושאר השורות שבין שתיים
+    // מהן מתחברות לפסקה אחת. השורות שאחרי הטווח אינן משנות את הפריסה בתוכו.
+    final layout = _continuousText
+        ? continuousReadingLayout(
+            lineCount: selectedEnd,
+            tableOfContents: widget.tableOfContents,
+          )
+        : null;
+    Map<String, String>? paragraph;
+    int? paragraphItem;
+
     for (var i = selectedStart; i < selectedEnd; i++) {
       final lineNumber1Based = i + 1;
       final commentaryBlocks = <Map<String, String>>[];
@@ -1821,6 +1845,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
             ? line
             : stripHtmlIfNeeded(stripBookNotesForExport(line, notes)),
       });
+
+      // כמו בקורא: שורה מאותו פריט מצטרפת לפסקה, חתוכה ואחרי רווח.
+      final item = layout?.itemForLine(i);
+      if (item != null && item == paragraphItem && paragraph != null) {
+        final text = blocks.removeLast()['text']!.trim();
+        paragraph['text'] = '${paragraph['text']} $text';
+      } else if (item != null) {
+        paragraph = blocks.last..update('text', (text) => text.trim());
+        paragraphItem = item;
+      }
+      final blocksBeforeExtras = blocks.length;
       if (notes.isNotEmpty) {
         blocks.add({'kind': 'noteTitle', 'title': 'הערות'});
         for (final note in notes) {
@@ -1844,6 +1879,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
           }
         }
       }
+      // כמו כרטיס המפרשים בקורא: מה שמודפס אחרי שורה שובר את הפסקה שלה.
+      if (blocks.length != blocksBeforeExtras) paragraph = null;
     }
 
     PrintingScreen.debugOnPrintBlocks?.call(blocks);
@@ -2870,6 +2907,15 @@ class _PrintingScreenState extends State<PrintingScreen> {
               onSelectionChanged: (selected) => setState(() {
                 _selectedCommentators = List.of(selected);
                 _syncDestinationWithProtection();
+                _refreshPreview();
+              }),
+            ),
+          if (widget.supportsContinuousText)
+            PrintingSwitchRow(
+              label: 'טקסט רציף',
+              value: _continuousText,
+              onChanged: (value) => setState(() {
+                _continuousText = value;
                 _refreshPreview();
               }),
             ),
