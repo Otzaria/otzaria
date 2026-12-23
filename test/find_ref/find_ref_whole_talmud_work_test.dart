@@ -16,7 +16,7 @@ const _talmudWorkId = 7808;
 const _talmudWorkTitle = 'חידושי רע״א על תלמוד בבלי';
 const _chullinVolumeId = 2684;
 const _chullinId = 132;
-const _shabbatId = 103;
+const _shabbatId = 104;
 const _yorehDeahGlossId = 3850;
 const _orachChaimId = 382;
 
@@ -193,6 +193,46 @@ void main() {
       );
     },
   );
+
+  test('התאמות מאותו מדור אינן דוחקות חיפושי תוכן עניינים קיימים', () async {
+    const existingId = 990003;
+    const existingTitle = 'חיבור הלכתי';
+    final repo = FindRefRepository(
+      isReferenceBooksCacheLoaded: () => true,
+      warmUpReferenceBooksCache: () async {},
+      getCategoryPathSync: (bookId) =>
+          bookId == existingId ? 'הלכה' : 'תלמוד בבלי',
+      getCategoryPath: (_) async => '',
+      searchReferenceBooks: (query, {int limit = 50}) => switch (query) {
+        'רעא' => [
+          for (var i = 1; i <= 50; i++) _hit(i, 'רעא עיונים $i', matchRank: 1),
+          _hit(existingId, existingTitle, matchRank: 3),
+        ],
+        'חולין' => [_hit(_chullinId, 'חולין', matchRank: 0)],
+        _ => const <ReferenceBookHit>[],
+      },
+      getTocForBooks: (requests) async => [
+        for (final request in requests)
+          (
+            toc: [
+              {
+                'reference': '${request.bookTitle} חולין',
+                'segment': 1,
+                'level': 2,
+              },
+            ],
+            altToc: [],
+          ),
+      ],
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getAllAltTocFlatEntries: () async => const [],
+    );
+    addTearDown(repo.dispose);
+
+    final results = await repo.findRefs('רעא חולין');
+
+    expect(results.map((r) => r.reference), contains('$existingTitle חולין'));
+  });
 
   test('ספר בלי קטגוריה (ספר אישי) עדיין לא נבדק לפי שם המסכת', () async {
     // גם "חולין" אישי בלי קטגוריה לא הופך את שניהם ל"אותו מדור".

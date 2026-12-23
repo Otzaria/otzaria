@@ -2386,16 +2386,14 @@ class FindRefRepository {
     final nextToken = queryTokens.length > nextTokenIndex
         ? queryTokens[nextTokenIndex]
         : '';
-    final hasExactNextTokenMatch =
-        nextToken.isNotEmpty && search.books.hasExactTitle(nextToken);
-    // ספר מאותו מדור בספרייה כמו הספר שהטוקן נוקב בשמו מחזיק אותו ככותרת
-    // פנימית ("חידושי רע"א על תלמוד בבלי" ← "חולין"), ואין כאן חציית ספר.
-    final nextTokenRoots = hasExactNextTokenMatch
-        ? {
-            for (final hit in search.books.search(nextToken))
-              if (hit.matchRank == 0) ?_rootCategory(hit.bookId),
-          }
-        : const <String>{};
+    final nextTokenBookIds = nextToken.isEmpty
+        ? const <int>[]
+        : search.books.exactTitleBookIds(nextToken);
+    // ספר מאותו מדור בספרייה כמו הספר שהטוקן נוקב בשמו עשוי להחזיק אותו
+    // ככותרת פנימית ("חידושי רע"א על תלמוד בבלי" ← "חולין").
+    final nextTokenRoots = {
+      for (final bookId in nextTokenBookIds) ?_rootCategory(bookId),
+    };
 
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
@@ -2406,22 +2404,22 @@ class FindRefRepository {
     for (var i = 0; i < bookHits.length; i++) {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
+      if (remainingTokens.isEmpty) continue;
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא
       // בשמו המדויק ("זוהר בראשית"), הטוקן בכותרתו, או שבזנב ציטוט דף.
       final suppressTocForCrossBook =
-          hasExactNextTokenMatch &&
+          nextTokenBookIds.isNotEmpty &&
           !hit.namesBookExactly &&
           !hit.titleTokens.contains(nextToken) &&
           !_isSectionThenDafCitation(remainingTokens);
-      final isSameSection =
-          suppressTocForCrossBook &&
-          nextTokenRoots.contains(_rootCategory(hit.bookId));
-      if (remainingTokens.isNotEmpty &&
-          (!suppressTocForCrossBook || isSameSection)) {
-        eligible.add(i);
-        if (isSameSection) sameSection.add(i);
-        plans[i] = _TocPlan.overCap;
+      if (suppressTocForCrossBook) {
+        if (nextTokenRoots.contains(_rootCategory(hit.bookId))) {
+          sameSection.add(i);
+        }
+        continue;
       }
+      eligible.add(i);
+      plans[i] = _TocPlan.overCap;
     }
 
     final selected = eligible.take(_maxTocLookups).toList();
@@ -2445,6 +2443,9 @@ class FindRefRepository {
         );
       }
     }
+
+    // חיפושים מאותו מדור ממלאים רק משבצות פנויות אחרי החלוקה הקיימת.
+    selected.addAll(sameSection.take(_maxTocLookups - selected.length));
 
     final requests = <TocBatchRequest>[];
     for (final i in selected) {
@@ -5051,10 +5052,13 @@ class _BookSearch {
     return extraHits == null ? hits : [...hits, ...extraHits(query, hits)];
   }
 
-  /// האם [token] הוא בעצמו כותרת מדויקת של ספר.
-  bool hasExactTitle(String token) =>
-      (injected == null ? _searchBatch().hasExactTitle(token) : null) ??
-      search(token, limit: 50).any((hit) => hit.matchRank == 0);
+  /// מזהי הספרים ש-[token] הוא כותרתם המדויקת.
+  Iterable<int> exactTitleBookIds(String token) =>
+      (injected == null ? _searchBatch().exactTitleBookIds(token) : null) ??
+      [
+        for (final hit in search(token))
+          if (hit.matchRank == 0) hit.bookId,
+      ];
 }
 
 /// מה שנקבע לשאילתה אחת לפני איסוף התוצאות, משותף לשלבי [FindRefRepository].

@@ -20,6 +20,7 @@ void main() {
 
   for (final query in [
     'ברכות ב עמוד',
+    'פסקי ברכות',
     'שוע אוח א',
     'מב א ב ג',
     'ברכות',
@@ -78,6 +79,33 @@ void main() {
       );
     }
     expect(batch.hasExactTitle('שולחן'), isNull);
+  });
+
+  test('מזהי כותרות מדויקות כוללים PDF גלוי ושומרים על הסתרה', () {
+    final cache = ReferenceBooksCache.instance
+      ..setFsPdfBooksForTesting([
+        (
+          'אור',
+          ReferenceBookHit(
+            bookId: -1,
+            title: 'אור',
+            normalizedTitle: 'אור',
+            filePath: '/or.pdf',
+            fileType: 'pdf',
+            matchRank: 0,
+            orderIndex: 0,
+          ),
+        ),
+      ]);
+    final batch = cache.searchBatch(
+      const ['ב'],
+      limit: 50,
+      exactTitles: const {'אור', 'ברכות'},
+      allowsBook: (id, _, _) => id != 1,
+    );
+    expect(batch.exactTitleBookIds('ברכות'), isEmpty);
+    expect(batch.exactTitleBookIds('אור'), [-1]);
+    expect(batch.exactTitleBookIds('אחר'), isNull);
   });
 
   test('בחירת k הטובים שווה למיון מלא וחיתוך', () {
