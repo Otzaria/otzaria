@@ -5,9 +5,14 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
+import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:path/path.dart' as p;
 
 bool _pickingPluginArchive = false;
@@ -105,14 +110,73 @@ void togglePluginPinnedToNavRail(BuildContext context, InstalledPlugin plugin) {
   );
 }
 
-/// מחליף את מצב הפעילות של [plugin] (השבתה/הפעלה).
-void togglePluginEnabled(BuildContext context, InstalledPlugin plugin) {
-  final bloc = context.read<PluginSystemBloc>();
-  bloc.add(
-    plugin.savedEnabled
-        ? DisablePluginRequested(plugin.pluginId)
-        : EnablePluginRequested(plugin.pluginId),
+/// האם פתוחות כרטיסיות של [plugins] — בחלון הזה, גם מוצמדות ובתוך טאב מפוצל,
+/// או בסביבת עבודה אחרת שלו. השבתת התוסף או הסרתו סוגרות אותן (#7883).
+bool hasOpenPluginTabs(
+  BuildContext context,
+  Iterable<InstalledPlugin> plugins,
+) {
+  final ids = plugins.map((p) => p.pluginId).toSet();
+  if (ids.isEmpty) return false;
+  try {
+    final workspaces = context.read<WorkspaceBloc>().state;
+    final otherWorkspaces = workspaces.workspaces
+        .where((w) => w.id != workspaces.activeWorkspaceId)
+        .expand((w) => w.tabs);
+    if (pluginToolTabsOf(otherWorkspaces, ids).isNotEmpty) return true;
+  } on ProviderNotFoundException {
+    // בלי סביבות עבודה (מסך מחוץ לחלון ראשי) נבדקות רק הכרטיסיות שבחלון.
+  }
+  try {
+    return pluginToolTabsOf(
+      context.read<TabsBloc>().state.tabs,
+      ids,
+    ).isNotEmpty;
+  } on ProviderNotFoundException {
+    return false;
+  }
+}
+
+/// שואל לפני השבתת [plugins] שיש להן כרטיסיות פתוחות, שייסגרו. בלי כרטיסיות
+/// פתוחות אין שאלה. מחזיר אם להמשיך בהשבתה.
+Future<bool> confirmDisablingPluginsWithOpenTabs(
+  BuildContext context,
+  List<InstalledPlugin> plugins,
+) async {
+  if (!hasOpenPluginTabs(context, plugins)) return true;
+  final single = plugins.length == 1;
+  final confirmed = await showWarningDialog(
+    context: context,
+    title: context.settingsText(
+      single ? 'להשבית את התוסף?' : 'להשבית את התוספים?',
+    ),
+    content: single
+        ? context.settingsText(
+            'שים לב: נמצאו כרטיסיות פתוחות של התוסף "{name}". הן ייסגרו.',
+            args: {'name': plugins.single.name},
+          )
+        : context.settingsText(
+            'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
+          ),
+    cancelText: context.settingsText('ביטול'),
+    confirmText: context.settingsText('השבת'),
   );
+  return confirmed == true;
+}
+
+/// מחליף את מצב הפעילות של [plugin] (השבתה/הפעלה). השבתה של תוסף עם כרטיסיות
+/// פתוחות מחכה לאישור המשתמש, כי היא סוגרת אותן.
+Future<void> togglePluginEnabled(
+  BuildContext context,
+  InstalledPlugin plugin,
+) async {
+  final bloc = context.read<PluginSystemBloc>();
+  if (!plugin.savedEnabled) {
+    bloc.add(EnablePluginRequested(plugin.pluginId));
+    return;
+  }
+  if (!await confirmDisablingPluginsWithOpenTabs(context, [plugin])) return;
+  bloc.add(DisablePluginRequested(plugin.pluginId));
 }
 
 /// מחליף גישה לרשת עבור [plugin] (רק בהרשאות הרשת שהתוסף מצהיר עליהן).

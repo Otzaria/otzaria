@@ -226,6 +226,20 @@ List<ToolTab> orphanedPluginToolTabs(
       .toList();
 }
 
+/// הכרטיסיות הפתוחות של התוספים [pluginIds], גם מוצמדות וגם חלוניות בתוך טאב
+/// מפוצל — אלה שהשבתת התוספים או הסרתם תסגור.
+List<ToolTab> pluginToolTabsOf(
+  Iterable<OpenedTab> tabs,
+  Iterable<String> pluginIds,
+) {
+  final ids = pluginIds.toSet();
+  return tabs
+      .expand(leafPanes)
+      .whereType<ToolTab>()
+      .where((tab) => tab.isPlugin && ids.contains(tab.toolId))
+      .toList();
+}
+
 /// כמו [orphanedPluginToolTabs], לפי מצב מערכת התוספים: נשארות רק כרטיסיות
 /// של תוספים מותקנים שהמשתמש לא השבית. תוסף שמושבת רק בגלל מצב בטוח
 /// (`savedEnabled` אמת) או מוסתר מהכלים שומר על הכרטיסיות שלו.

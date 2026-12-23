@@ -889,10 +889,19 @@ class _ActionBar extends StatelessWidget {
     }
   }
 
-  void _onToggleEnabled(BuildContext context) {
+  Future<void> _onToggleEnabled(BuildContext context) async {
     final shouldEnable = !_allSelectedPluginsEnabled;
     final bloc = context.read<PluginSystemBloc>();
-    for (final p in _selectedPlugins) {
+    final plugins = _selectedPlugins.toList();
+    // דיאלוג אחד לכל התוספים שנבחרו, ורק כשהשבתתם תסגור כרטיסיות.
+    if (!shouldEnable &&
+        !await confirmDisablingPluginsWithOpenTabs(
+          context,
+          plugins.where((p) => p.savedEnabled).toList(),
+        )) {
+      return;
+    }
+    for (final p in plugins) {
       if (shouldEnable) {
         bloc.add(EnablePluginRequested(p.pluginId));
       } else {
@@ -968,9 +977,15 @@ class _ActionBar extends StatelessWidget {
         'האם למחוק {count} תוסף(ים)?\n\n• {names}',
         args: {'count': plugins.length, 'names': names},
       ),
-      subtitle: context.settingsText(
-        'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
-      ),
+      subtitle: [
+        context.settingsText(
+          'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
+        ),
+        if (hasOpenPluginTabs(context, plugins))
+          context.settingsText(
+            'שים לב: נמצאו כרטיסיות פתוחות של התוספים שנבחרו. הן ייסגרו.',
+          ),
+      ].join('\n\n'),
       confirmText: context.settingsText('מחק'),
     );
     if (confirmed != true) return;

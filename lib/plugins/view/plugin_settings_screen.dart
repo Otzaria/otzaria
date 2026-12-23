@@ -11,6 +11,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
+import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/core/messages/plugin_messages.dart';
@@ -40,9 +41,12 @@ Future<bool> showDeletePluginDialog(
     context: context,
     title: 'למחוק את התוסף סופית?',
     content: 'האם אתה בטוח שברצונך למחוק את התוסף "${plugin.name}"?',
-    subtitle:
-        'המחיקה תכלול את כל נתוני התוסף, המטמון והפעולות שלו, '
-        'וגם טיוטות תיקון שלא נשלחו. הליך זה סופי.',
+    subtitle: [
+      'המחיקה תכלול את כל נתוני התוסף, המטמון והפעולות שלו, '
+          'וגם טיוטות תיקון שלא נשלחו. הליך זה סופי.',
+      if (hasOpenPluginTabs(context, [plugin]))
+        'שים לב: נמצאו כרטיסיות פתוחות של התוסף. הן ייסגרו.',
+    ].join('\n\n'),
     cancelText: 'ביטול',
     confirmText: 'מחק',
   );
