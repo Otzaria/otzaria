@@ -2516,8 +2516,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(selections(), [11]);
 
-        // קטע נבחר שאינו על המסך: בוחרים את הקטע שבמיקום הקריאה עצמו
-        // (issue #8036; לפני כן דילגו עליו לקטע שאחריו).
+        // קטע נבחר שאינו על המסך: ממשיכים ממיקום הקריאה, כמו קודם.
         bloc.emitStateForTest(loaded.copyWith(selectedIndex: 140));
         await tester.pumpAndSettle();
         final top = tab.index;
@@ -2525,7 +2524,7 @@ void main() {
         bloc.receivedEvents.clear();
         await tester.tap(find.byTooltip('הקטע הבא'));
         await tester.pumpAndSettle();
-        expect(selections(), [top]);
+        expect(selections(), [top + 1]);
       },
     );
 

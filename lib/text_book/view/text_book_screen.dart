@@ -339,8 +339,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     });
 
     // האזנה לקיצורי הניווט הגלובליים (קטע/דף-פרק קודם והבא).
-    widget.tab.navPreviousSegmentNotifier.addListener(_onNavPreviousSegment);
-    widget.tab.navNextSegmentNotifier.addListener(_onNavNextSegment);
+    widget.tab.navPreviousSegmentNotifier.addListener(_onPreviousSegmentKey);
+    widget.tab.navNextSegmentNotifier.addListener(_onNextSegmentKey);
     widget.tab.navPreviousTocNotifier.addListener(_onNavPreviousToc);
     widget.tab.navNextTocNotifier.addListener(_onNavNextToc);
     widget.tab.navPreviousTopTocNotifier.addListener(_onNavPreviousTopToc);
@@ -789,8 +789,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // ביטול רישום ה-FocusNode מ-FocusRepository (שימוש בהפניה שנשמרה)
     _focusRepository?.unregisterBookContentFocusNode(_bookContentFocusNode);
 
-    widget.tab.navPreviousSegmentNotifier.removeListener(_onNavPreviousSegment);
-    widget.tab.navNextSegmentNotifier.removeListener(_onNavNextSegment);
+    widget.tab.navPreviousSegmentNotifier.removeListener(_onPreviousSegmentKey);
+    widget.tab.navNextSegmentNotifier.removeListener(_onNextSegmentKey);
     widget.tab.navPreviousTocNotifier.removeListener(_onNavPreviousToc);
     widget.tab.navNextTocNotifier.removeListener(_onNavNextToc);
     widget.tab.navPreviousTopTocNotifier.removeListener(_onNavPreviousTopToc);
@@ -2321,15 +2321,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     if (state is TextBookLoaded) action(state);
   }
 
-  void _onNavPreviousSegment() => _runNavigation(
+  void _onPreviousSegmentKey() => _onNavPreviousSegment(selectFirst: true);
+  void _onNextSegmentKey() => _onNavNextSegment(selectFirst: true);
+
+  void _onNavPreviousSegment({bool selectFirst = false}) => _runNavigation(
     (state) => state.showFixedPageView
         ? DafReaderCommands.forTab(widget.tab)?.previousPage()
-        : _scrollToPreviousLine(state),
+        : _scrollByLines(state, -1, selectFirst: selectFirst),
   );
-  void _onNavNextSegment() => _runNavigation(
+  void _onNavNextSegment({bool selectFirst = false}) => _runNavigation(
     (state) => state.showFixedPageView
         ? DafReaderCommands.forTab(widget.tab)?.nextPage()
-        : _scrollToNextLine(state),
+        : _scrollByLines(state, 1, selectFirst: selectFirst),
   );
   Future<void> _onNavChapter({required bool forward}) async {
     final chapters = _chapters;
@@ -2389,15 +2392,16 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     ),
   );
 
-  void _scrollToPreviousLine(TextBookLoaded state) => _scrollByLines(state, -1);
-
-  void _scrollToNextLine(TextBookLoaded state) => _scrollByLines(state, 1);
-
   /// שורת מקור אחת בכל לחיצה, והיעד נבחר (המפרשים נפתחים עליו). ממשיכים
-  /// מהקטע הנבחר כשהוא על המסך. בלעדיו הלחיצה הראשונה, לשני הכיוונים, בוחרת
-  /// את הקטע שבמיקום הקריאה עצמו ולא מדלגת עליו (issue #8036). המיקום
-  /// מתעדכן ליעד מיד, ולכן לחיצות רצופות ממשיכות ממנו גם לפני שהגלילה נחתה.
-  void _scrollByLines(TextBookLoaded state, int delta) {
+  /// מהקטע הנבחר כשהוא על המסך, ואחרת ממיקום הקריאה. המיקום מתעדכן ליעד מיד,
+  /// ולכן לחיצות רצופות ממשיכות ממנו גם לפני שהגלילה נחתה.
+  /// [selectFirst] (חיצי המקלדת): כשאין קטע נבחר על המסך הלחיצה הראשונה
+  /// בוחרת את הקטע שבמיקום הקריאה עצמו ולא מדלגת עליו (issue #8036).
+  void _scrollByLines(
+    TextBookLoaded state,
+    int delta, {
+    bool selectFirst = false,
+  }) {
     if (PluginTextReaderRegistry.instance.usesPlugin(widget.tab)) {
       PluginTextReaderRegistry.instance.command(
         widget.tab,
@@ -2409,14 +2413,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     if (state.content.isEmpty) return;
     final selected = state.selectedIndex;
     final visible = widget.tab.lines.position.value?.visibleLines;
-    final last = state.content.length - 1;
-    final int target;
-    if (selected != null && (visible?.contains(selected) ?? false)) {
-      target = (selected + delta).clamp(0, last);
-      if (target == selected) return;
-    } else {
-      target = widget.tab.index.clamp(0, last);
-    }
+    final onSelected =
+        selected != null && (visible?.contains(selected) ?? false);
+    final current = onSelected ? selected : widget.tab.index;
+    final step = selectFirst && !onSelected ? 0 : delta;
+    final target = (current + step).clamp(0, state.content.length - 1);
+    if (step != 0 && target == current) return;
     context.read<TextBookBloc>().add(UpdateSelectedIndex(target));
     unawaited(
       widget.tab.lines.scrollToLine(
