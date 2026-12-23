@@ -392,7 +392,6 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   SourceSelection? source,
   BookNotes? sourceBookNotes,
 }) async {
-  plainText = withTurSeifSpaces(plainText);
   var profile = copyProfile;
   if (profile == null && copyTarget != null && textBookState != null) {
     profile = textBookState.displayProfile(
@@ -407,14 +406,21 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     }
   }
   final hideNoteMarkers = profile?.showAnchorMarkers == false;
+  // רווחי תג הסעיף של הטור חוזרים לרווח רגיל רק אחרי שחזור הבחירה מהמקור:
+  // SourceSelection מזהה את הבחירה לפי הטקסט המוצג, שבו הם U+00A0.
   var textWithNoteMarkers = hideNoteMarkers
       ? SourceSelection.withNotesForCopy(source, plainText)
       : null;
+  if (textWithNoteMarkers != null) {
+    textWithNoteMarkers = withTurSeifSpaces(textWithNoteMarkers);
+  }
   if (hideNoteMarkers) {
-    plainText = SourceSelection.forCopy(source, plainText);
+    plainText = withTurSeifSpaces(SourceSelection.forCopy(source, plainText));
     if (plainText.trim().isEmpty) return null;
   } else {
-    plainText = SourceSelection.forCopyKeepingMarkers(source, plainText);
+    plainText = withTurSeifSpaces(
+      SourceSelection.forCopyKeepingMarkers(source, plainText),
+    );
   }
 
   final showsSubstitutedNames =
