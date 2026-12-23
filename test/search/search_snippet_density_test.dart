@@ -50,6 +50,7 @@ Widget _host({
   VoidCallback? onToggleExpanded,
   String title = 'בראשית',
   int mergedCount = 1,
+  String location = 'תורה / בראשית',
 }) => MaterialApp(
   home: Directionality(
     textDirection: TextDirection.rtl,
@@ -62,7 +63,7 @@ Widget _host({
             result: _result(title: title, mergedCount: mergedCount),
             rank: 1,
             titleText: title,
-            wrappedTitleText: 'תורה / בראשית',
+            wrappedTitleText: location,
             snippetSpans: _full,
             focusedSnippetSpans: _focused,
             density: density,
@@ -222,7 +223,11 @@ void main() {
         tester,
       ) async {
         await tester.pumpWidget(
-          _host(density: SearchSnippetDensity.singleLine, title: title),
+          _host(
+            density: SearchSnippetDensity.singleLine,
+            title: title,
+            location: title.length > 2 ? 'תורה / בראשית' : '',
+          ),
         );
         final titleBox = tester.getRect(
           find.byWidgetPredicate(

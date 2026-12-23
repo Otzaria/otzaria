@@ -1981,25 +1981,11 @@ class EngineResultCard extends StatelessWidget {
     );
     // כרטיס מכווץ מסתיר את רשימת המאוחדים, ולכן מציג את מספרם.
     final mergedButton = collapsed && result.mergedCount > 1
-        ? Tooltip(
-            message: _mergedCountText(groupingMode, result.mergedCount),
-            child: TextButton.icon(
-              onPressed: onToggleExpanded,
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.secondary,
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.spaceXS,
-                ),
-                minimumSize: const Size(28, 28),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: const Icon(FluentIcons.layer_24_regular, size: 16),
-              label: Text(
-                '${result.mergedCount}',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
+        ? ActionButton.ghost(
+            text: '${result.mergedCount}',
+            icon: FluentIcons.layer_24_regular,
+            tooltip: _mergedCountText(groupingMode, result.mergedCount),
+            onPressed: onToggleExpanded,
           )
         : null;
     final maxSnippetLines = density == SearchSnippetDensity.singleLine
