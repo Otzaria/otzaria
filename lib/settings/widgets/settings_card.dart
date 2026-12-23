@@ -52,19 +52,25 @@ class SettingsCard extends StatelessWidget {
   /// במצומצם השורות שבכרטיס נמוכות יותר: ריפוד 12 בצדדים, ושורה של 40
   /// בדסקטופ (ריפוד 4 מעל ומתחת) ו-48 במגע (§2.5.6). ברגיל — בלי שינוי.
   static Widget compactRows(BuildContext context, Widget child) {
-    if (!AppDensity.of(context).isCompact) return child;
+    // העטיפה קיימת גם ברגיל (בלי ערכים, ולכן בלי שינוי): עץ שמשתנה עם הצפיפות
+    // היה בונה מחדש את שורות הכרטיס ומאבד פוקוס, טקסט שהוקלד ו-State.
+    final compact = AppDensity.of(context).isCompact;
     final touch = AppDensity.minTapTarget(context) > 40;
     return ListTileTheme.merge(
-      contentPadding: const EdgeInsetsDirectional.symmetric(
-        horizontal: AppTokens.spaceSMD,
-      ),
-      horizontalTitleGap: AppTokens.spaceSMD,
+      contentPadding: compact
+          ? const EdgeInsetsDirectional.symmetric(
+              horizontal: AppTokens.spaceSMD,
+            )
+          : null,
+      horizontalTitleGap: compact ? AppTokens.spaceSMD : null,
       // במגע הריפוד נשאר, כדי ששורה עם תת-כותרת לא תרד מתחת ל-48.
-      minVerticalPadding: touch ? null : AppTokens.spaceXS,
-      visualDensity: VisualDensity(
-        horizontal: Theme.of(context).visualDensity.horizontal,
-        vertical: touch ? -2 : -4,
-      ),
+      minVerticalPadding: compact && !touch ? AppTokens.spaceXS : null,
+      visualDensity: compact
+          ? VisualDensity(
+              horizontal: Theme.of(context).visualDensity.horizontal,
+              vertical: touch ? -2 : -4,
+            )
+          : null,
       child: child,
     );
   }
