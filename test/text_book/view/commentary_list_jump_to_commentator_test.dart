@@ -1,6 +1,5 @@
 // "עבור למפרש" מרשימת הבחירה שבחלונית המפרשים (#8126): הכפתור סוגר את מסך
 // הסינון וגולל את החלונית אל המפרש, דרך scrollToCommentator הקיים.
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
