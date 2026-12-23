@@ -281,9 +281,22 @@ class _ScrollablePositionedListScrollbarState
     final metrics = _metrics!;
     final space = 1 - _thumbHeight;
     var fraction = space > 0 ? (position / space).clamp(0.0, 1.0) : 0.0;
+    fraction = _physicalFromShown(fraction);
     if (metrics.axisDirection == AxisDirection.up) fraction = 1 - fraction;
     return metrics.minScrollExtent +
         fraction * (metrics.maxScrollExtent - metrics.minScrollExtent);
+  }
+
+  /// היחס הפיזי שהגלילה אליו מביאה את האגודל ל-[shown], לפי [_shownProgress].
+  /// כך לחיצה מתחת לאגודל מתקדמת בטקסט גם כשההפרש גדול מחצי אגודל.
+  double _physicalFromShown(double shown) {
+    final before = _physicalShown;
+    if (shown > _progressShown) {
+      return before +
+          (1 - before) * (shown - _progressShown) / (1 - _progressShown);
+    }
+    if (shown < _progressShown) return before * shown / _progressShown;
+    return before;
   }
 
   double _thumbPositionFromTrack(double dy, double height) =>
@@ -305,8 +318,6 @@ class _ScrollablePositionedListScrollbarState
     _beginNavigation();
     setState(() => _thumbPosition = _thumbPositionFromTrack(dy, height));
     final target = _targetFromThumbPosition(_thumbPosition);
-    // האגודל עובר לנקודת הלחיצה, שהיא היעד הפיזי, בלי ההפרש מהמדידות.
-    _progressShown = _physicalShown = _progress(target, _metrics!);
     _jumpToPixels(target);
     if (pointer != null) _showLabel(target, pointer);
   }
