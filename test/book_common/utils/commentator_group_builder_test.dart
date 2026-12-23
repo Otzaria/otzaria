@@ -80,6 +80,53 @@ void main() {
     });
   });
 
+  group('commentatorsWithTextOnLines - יעדי "עבור למפרש" (#8126)', () {
+    Link link(int index1, String title, String type, {int index2 = 1}) => Link(
+      heRef: title,
+      index1: index1,
+      path2: title,
+      index2: index2,
+      connectionType: type,
+    );
+    final linksByLine = {
+      1: [
+        link(1, 'רש"י', 'COMMENTARY'),
+        link(1, 'תרגום', 'TARGUM'),
+        link(1, 'מקבילה', 'REFERENCE'),
+        link(1, 'שבור', 'COMMENTARY', index2: 0),
+      ],
+      3: [link(3, 'פני יהושע', 'COMMENTARY')],
+    };
+
+    test('רק מפרשים עם קטע מוצג בשורות הנוכחיות', () {
+      expect(
+        commentatorsWithTextOnLines(
+          currentIndexes: const [0],
+          linksByLine: linksByLine,
+        ),
+        {'רש"י', 'תרגום'},
+      );
+      expect(
+        commentatorsWithTextOnLines(
+          currentIndexes: const [0, 2],
+          linksByLine: linksByLine,
+        ),
+        {'רש"י', 'תרגום', 'פני יהושע'},
+      );
+    });
+
+    test('סינון סוגים מוציא מפרש שהקטע שלו מסונן', () {
+      expect(
+        commentatorsWithTextOnLines(
+          currentIndexes: const [0],
+          linksByLine: linksByLine,
+          types: const {'COMMENTARY'},
+        ),
+        {'רש"י'},
+      );
+    });
+  });
+
   group('buildCommentatorGroups - הקדמת מפרשים בסיסיים', () {
     test('מקדים מפרש בסיסי לראש קבוצת הדור שלו, שאר המפרשים בסדר המקורי', () {
       final eras = {
