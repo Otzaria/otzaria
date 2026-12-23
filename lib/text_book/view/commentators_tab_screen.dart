@@ -1268,6 +1268,14 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                 state.book,
                 selected,
               ),
+          // רשימת הבחירה יושבת לצד המפרשים, ולכן היא נשארת פתוחה (#8126).
+          onJumpToCommentator: (title) =>
+              _commentaryKey.currentState?.scrollToCommentator(title),
+          jumpTargets: commentatorsWithTextOnLines(
+            currentIndexes: indexes,
+            linksByLine: state.linksByLine,
+            types: effectiveTypes,
+          ),
         );
       },
     );

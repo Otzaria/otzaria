@@ -20,11 +20,20 @@ class CommentatorsListView extends StatefulWidget {
   final Set<String> selectedTypeChips;
   final ValueChanged<Set<String>>? onTypeChipsChanged;
 
+  /// "עבור למפרש" (#8126); null = אין כאן רשימת מפרשים לגלול אליה.
+  final ValueChanged<String>? onJumpToCommentator;
+
+  /// המפרשים שאפשר לעבור אליהם. null = אלה שיש להם קטע בפסקה הנבחרת, שתחתיה
+  /// מוצג כרטיס המפרשים ("מפרשים מתחת").
+  final Set<String>? jumpTargets;
+
   const CommentatorsListView({
     super.key,
     this.typeChipKeys = const [],
     this.selectedTypeChips = const {},
     this.onTypeChipsChanged,
+    this.onJumpToCommentator,
+    this.jumpTargets,
   });
 
   @override
@@ -68,6 +77,10 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
                 state.book,
                 expected: state.activeCommentators,
               ),
+          onJumpToCommentator: widget.onJumpToCommentator,
+          jumpTargets: widget.onJumpToCommentator == null
+              ? const {}
+              : widget.jumpTargets ?? _selectedLineCommentators(state),
         );
       },
     );
@@ -83,11 +96,27 @@ class CommentatorsListViewState extends State<CommentatorsListView> {
         previous.commentatorGroups != current.commentatorGroups ||
         !listEquals(previous.activeCommentators, current.activeCommentators) ||
         !setEquals(previous.rareCommentators, current.rareCommentators) ||
+        (widget.onJumpToCommentator != null &&
+            widget.jumpTargets == null &&
+            (previous.selectedIndex != current.selectedIndex ||
+                !setEquals(
+                  previous.selectedIndices,
+                  current.selectedIndices,
+                ))) ||
         !setEquals(
           _lineRelevantCommentators(previous),
           _lineRelevantCommentators(current),
         );
   }
+
+  /// מפרשים שיש להם קטע בשורות הנבחרות — אלה שבכרטיס שמתחת לפסקה.
+  Set<String> _selectedLineCommentators(TextBookLoaded state) =>
+      commentatorsWithTextOnLines(
+        currentIndexes: state.selectedIndices.isNotEmpty
+            ? state.selectedIndices
+            : [?state.selectedIndex],
+        linksByLine: state.linksByLine,
+      );
 
   /// אינדקסי השורות הנוכחיים (בחירה מרובה אם יש, אחרת הנראות) שלפיהם מחליטים
   /// אילו מפרשים נדירים כן להציג ברשימה.

@@ -101,6 +101,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
       ValueNotifier<CommentaryScrollRequest?>(null);
   int _commentaryScrollRequestId = 0;
 
+  /// "עבור למפרש" מרשימת הסינון במצב "מפרשים מתחת": הכרטיס יושב בקורא.
+  final ValueNotifier<CommentaryScrollRequest?> _commentatorJumpBelow =
+      ValueNotifier<CommentaryScrollRequest?>(null);
+
   // הקורא אינו תלוי במצב החלונית: פתיחה, סגירה ומעבר לשונית לא בונים מחדש
   // את כל השורות הנראות.
   Widget? _reader;
@@ -500,6 +504,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     _openCommentatorsFilterNotifier.dispose();
     _closeCommentatorsFilterNotifier.dispose();
     _commentaryScrollTarget.dispose();
+    _commentatorJumpBelow.dispose();
     super.dispose();
   }
 
@@ -581,6 +586,13 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                     notesCategoryIdOverride: _notesCategoryIdOverride,
                     notesFocusLineNumber: _notesFocusLineNumber,
                     commentaryScrollTarget: _commentaryScrollTarget,
+                    onJumpToCommentator: widget.showSplitView
+                        ? null
+                        : (title) => _commentatorJumpBelow.value =
+                              CommentaryScrollRequest(
+                                title: title,
+                                requestId: ++_commentaryScrollRequestId,
+                              ),
                     isPaneOpen: _paneOpen,
                     onTabChanged: (index) {
                       debugPrint(
@@ -664,6 +676,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
                             },
                             onCommentaryPaneScrollRequested:
                                 _requestCommentaryScroll,
+                            commentatorJumpRequests: _commentatorJumpBelow,
                             onOpenCommentatorsPaneWithFilter: () {
                               setState(() {
                                 _setPaneOpen(true);
