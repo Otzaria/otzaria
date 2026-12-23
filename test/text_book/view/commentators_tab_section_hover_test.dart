@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,7 @@ void main() {
   testWidgets(
     'ריחוף על קטע בעץ הקטעים מציג את כל הטקסט שלו (issue #7094)',
     (tester) async {
+      final semantics = tester.ensureSemantics();
       await pumpTab(tester);
       final full = '$_longLine\nהמשך הקטע בשורה השנייה';
       // השורה בעץ מציגה רק את תחילת הקטע.
@@ -139,11 +141,17 @@ void main() {
       expect(tester.widget<Text>(row).data, isNot(contains('סוף השורה')));
 
       // הריחוף על השורה מציג את כל הקטע: שתי השורות, בלי תגיות.
-      final tooltip = tester.widget<Tooltip>(
-        find.ancestor(of: row, matching: find.byType(Tooltip)).first,
-      );
-      expect(tooltip.message, full);
-      expect(find.byTooltip(full), findsOneWidget);
+      expect(tester.getSemantics(row).tooltip, full);
+      await tester.ensureVisible(row);
+      await tester.pump();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(row));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(full), findsOneWidget);
+      semantics.dispose();
     },
   );
 }
