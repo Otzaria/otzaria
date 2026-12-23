@@ -1012,6 +1012,7 @@ class PluginBridgeAdapter {
   static const _maxConcurrentSearchStreams = 4;
   static const _maxConcurrentNetworkFetchStreams = 4;
   static const _maxNetworkFetchChunkCodeUnits = 32 * 1024;
+  static const _maxBufferedNetworkFetchCodeUnits = 4 * 1024 * 1024;
   static const _maxSearchDuration = Duration(minutes: 2);
   static const _searchIdleTimeout = Duration(seconds: 30);
   static final _streamIdPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
@@ -10096,6 +10097,7 @@ class PluginBridgeAdapter {
 
     final abort = Completer<void>();
     final cancellation = Completer<void>();
+    StreamSubscription<String>? reader;
     StreamIterator<String>? iterator;
     var cancelled = false;
     var expired = false;
@@ -10104,6 +10106,7 @@ class PluginBridgeAdapter {
       if (!abort.isCompleted) abort.complete();
       if (!cancellation.isCompleted) cancellation.complete();
       await iterator?.cancel();
+      await reader?.cancel();
     }
 
     _activeNetworkFetchStreams[streamId] = cancel;
@@ -10132,6 +10135,24 @@ class PluginBridgeAdapter {
         return {'completed': false, 'cancelled': true};
       }
 
+      // קוראים לחוצץ במקביל למסירה: דף מושהה אינו נספר ל-timeout (#7886),
+      // והחיבור נסגר בסוף הגוף או ב-timeout גם כשהמסירה תקועה.
+      final buffer = StreamController<String>();
+      var buffered = 0;
+      final source = reader = response.body.listen(
+        (body) {
+          buffered += body.length;
+          buffer.add(body);
+          if (buffered >= _maxBufferedNetworkFetchCodeUnits) reader?.pause();
+        },
+        onError: buffer.addError,
+        onDone: () {
+          deadline.cancel();
+          unawaited(buffer.close());
+        },
+      );
+      iterator = StreamIterator<String>(buffer.stream);
+
       await eventSink(_networkFetchStreamEvent, {
         'streamId': streamId,
         'chunk': {
@@ -10143,9 +10164,12 @@ class PluginBridgeAdapter {
         },
       });
 
-      iterator = StreamIterator<String>(response.body);
       while (!cancelled && await iterator.moveNext()) {
         final body = iterator.current;
+        buffered -= body.length;
+        if (source.isPaused && buffered < _maxBufferedNetworkFetchCodeUnits) {
+          source.resume();
+        }
         if (body.isEmpty) continue;
         for (final fragment in _splitNetworkFetchChunk(body)) {
           if (cancelled) break;
@@ -10169,6 +10193,7 @@ class PluginBridgeAdapter {
       deadline.cancel();
       _activeNetworkFetchStreams.remove(streamId);
       await iterator?.cancel();
+      await reader?.cancel();
     }
   }
 

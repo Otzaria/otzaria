@@ -4093,6 +4093,132 @@ Future<void> main() async {
       adapter.dispose();
     });
 
+    test('fetchStream אינו סופר ל-timeout מסירה איטית לדף מושהה', () async {
+      final fetchService = PluginNetworkFetchService(
+        client: MockClient((request) async => http.Response('catalog', 200)),
+      );
+      final adapter = buildAdapter(fetchService);
+      final bodies = <String>[];
+
+      final result = await adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          'url': 'https://nakdan.dicta.org.il/api',
+          'timeoutMs': 50,
+          '__streamId': 'network_slow_page_1',
+        },
+        eventSink: (topic, event) async {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          final chunk = event['chunk'] as Map<String, dynamic>;
+          if (chunk['type'] == 'data') bodies.add(chunk['body'] as String);
+        },
+      ) as Map<String, dynamic>;
+
+      expect(result['completed'], isTrue);
+      expect(bodies.join(), 'catalog');
+      adapter.dispose();
+    });
+
+    // מסירה שאינה מסתיימת, מול שרת TCP אמיתי: החיבור חייב להשתחרר.
+    for (final (name, contentLength, body) in [
+      ('גוף שלא הסתיים נותק ב-timeout', 1000, 'partial'),
+      ('גוף גדול מהחוצץ נותק ב-timeout', 64 << 20, 'x' * (64 << 20)),
+    ]) {
+      test('fetchStream עם מסירה תקועה: $name', () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final disconnected = Completer<void>();
+        void closed([Object? _, StackTrace? _]) {
+          if (!disconnected.isCompleted) disconnected.complete();
+        }
+
+        server.listen((socket) {
+          unawaited(socket.done.then<void>((_) {}, onError: closed));
+          var answered = false;
+          socket.listen(
+            (_) {
+              if (answered) return;
+              answered = true;
+              socket.write(
+                'HTTP/1.1 200 OK\r\ncontent-length: $contentLength\r\n\r\n',
+              );
+              socket.write(body);
+            },
+            onError: closed,
+            onDone: closed,
+          );
+        });
+        final client = _LoopbackClient(server.port);
+        final adapter = buildAdapter(PluginNetworkFetchService(client: client));
+        final delivery = Completer<void>();
+        addTearDown(() async {
+          if (!delivery.isCompleted) delivery.complete();
+          adapter.dispose();
+          client.close();
+          await server.close();
+        });
+
+        final execution = adapter.execute(
+          'network',
+          'fetchStream',
+          const {
+            'url': 'https://nakdan.dicta.org.il/api',
+            'timeoutMs': 300,
+            '__streamId': 'network_stuck_1',
+          },
+          eventSink: (_, _) => delivery.future,
+        );
+        final failure = expectLater(
+          execution,
+          throwsA(isA<TimeoutException>()),
+        );
+
+        await disconnected.future.timeout(const Duration(seconds: 5));
+        delivery.complete();
+        await failure;
+      });
+    }
+
+    test('fetchStream ממשיך לקרוא אחרי שהחוצץ התמלא והדף חזר', () async {
+      final part = 'x' * (1 << 20);
+      final adapter = buildAdapter(
+        PluginNetworkFetchService(
+          client: MockClient.streaming(
+            (request, _) async => http.StreamedResponse(
+              Stream.fromIterable([
+                for (var i = 0; i < 10; i++) utf8.encode(part),
+              ]),
+              200,
+            ),
+          ),
+        ),
+      );
+      var received = 0;
+      var first = true;
+      final result = await adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          'url': 'https://nakdan.dicta.org.il/api',
+          '__streamId': 'network_large_1',
+        },
+        eventSink: (_, event) async {
+          if (first) {
+            first = false;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          final chunk = event['chunk'] as Map<String, dynamic>;
+          if (chunk['type'] == 'data') {
+            received += (chunk['body'] as String).length;
+          }
+        },
+      ) as Map<String, dynamic>;
+
+      expect(result['completed'], isTrue);
+      expect(received, 10 << 20);
+      adapter.dispose();
+    });
+
     test('fetchStream דורש תעבורת stream פנימית', () async {
       final fetchService = PluginNetworkFetchService(
         client: MockClient((request) async => http.Response('ok', 200)),
@@ -9554,4 +9680,29 @@ class _EditionTextBookRepository extends Fake implements TextBookRepository {
 
   @override
   Future<String> getBookContent(TextBook book) async => contents[book]!;
+}
+
+class _RealHttpOverrides extends HttpOverrides {}
+
+/// מפנה כל בקשה לשרת מקומי, דרך HttpClient אמיתי ועם אותו abortTrigger.
+class _LoopbackClient extends http.BaseClient {
+  _LoopbackClient(this.port);
+
+  final int port;
+  final _inner = HttpOverrides.runWithHttpOverrides(
+    http.Client.new,
+    _RealHttpOverrides(),
+  );
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _inner.send(
+    http.AbortableRequest(
+      request.method,
+      Uri.parse('http://127.0.0.1:$port/'),
+      abortTrigger: (request as http.AbortableRequest).abortTrigger,
+    ),
+  );
+
+  @override
+  void close() => _inner.close();
 }
