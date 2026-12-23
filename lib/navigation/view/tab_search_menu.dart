@@ -257,7 +257,7 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
         target = _highlighted - 1;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
           when _highlighted >= 0:
-        _entryActions[_highlighted]();
+        _activateHighlighted();
         return KeyEventResult.handled;
       default:
         return KeyEventResult.ignored;
@@ -265,6 +265,20 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
     setState(() => _highlighted = target);
     _ensureHighlightedVisible();
     return KeyEventResult.handled;
+  }
+
+  void _activateHighlighted() {
+    final bloc = context.read<TabsBloc>();
+    final openTabs = bloc.state.tabs.where(_matches).toList();
+    if (_highlighted < openTabs.length) {
+      _selectTab(openTabs[_highlighted]);
+      return;
+    }
+    final closedIndex = _highlighted - openTabs.length;
+    final closedTabs = bloc.recentlyClosedTabs.where(_matches).toList();
+    if (closedIndex >= 0 && closedIndex < closedTabs.length) {
+      _restoreTab(closedTabs[closedIndex]);
+    }
   }
 
   void _ensureHighlightedVisible() {

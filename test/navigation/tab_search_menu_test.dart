@@ -562,6 +562,26 @@ void main() {
       variant: windows,
     );
 
+    testWidgets('Enter מיד אחרי עדכון השאילתה משתמש בתוצאות העדכניות', (
+      tester,
+    ) async {
+      await openMenu(tester);
+      final controller = tester
+          .widget<TextField>(find.byType(TextField))
+          .controller!;
+      controller.text = 'איןכזה';
+      await tester.pumpAndSettle();
+
+      // אין build בין העדכון החדש להפעלת Enter.
+      controller.text = 'ת';
+      await tester.sendKeyEvent(enter);
+      expect(
+        tabsBloc.addedEvents.whereType<SetCurrentTab>().map((e) => e.index),
+        [0],
+      );
+      await tester.pumpAndSettle();
+    }, variant: windows);
+
     testWidgets('סגירת הכרטיסיה המסומנת ב-X מעבירה את הסימון לזו שבאה במקומה', (
       tester,
     ) async {
