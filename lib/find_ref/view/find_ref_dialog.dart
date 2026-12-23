@@ -143,11 +143,13 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// מתחת לגובה דיאלוג זה התחתית נסגרת לטובת שדה ההקלדה.
   static const double _tinyBelowHeight = 300;
 
-  /// צפיפות שורת תוצאה במצומצם: נמוכה ב-8 מ-[VisualDensity.compact] שברגיל.
-  static const _compactResultTileDensity = VisualDensity(
-    horizontal: -2,
-    vertical: -4,
-  );
+  /// צפיפות שורת תוצאה במצומצם, נמוכה מ-[VisualDensity.compact] שברגיל: ב-8
+  /// בדסקטופ, ובמגע ב-4, כדי ששורה בלי תת-כותרת לא תרד מתחת ל-48 (§2.5.6).
+  static VisualDensity _compactResultTileDensity(BuildContext context) =>
+      VisualDensity(
+        horizontal: -2,
+        vertical: AppDensity.minTapTarget(context) > 40 ? -3 : -4,
+      );
 
   /// מאגר הפוקוס של החלון; נשמר כאן כי ב-dispose אסור לחפש ב-context.
   late final FocusRepository _focus;
@@ -1785,7 +1787,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
               ? Colors.transparent
               : null,
           visualDensity: compact
-              ? _compactResultTileDensity
+              ? _compactResultTileDensity(context)
               : VisualDensity.compact,
           contentPadding: EdgeInsetsDirectional.fromSTEB(
             12,

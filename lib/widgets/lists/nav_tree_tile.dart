@@ -50,11 +50,14 @@ EdgeInsets navTreeListPadding(BuildContext context) =>
     : kNavTreeListPadding;
 
 /// הגובה המזערי של שורת עץ במצומצם: יעד הלחיצה של הפלטפורמה (40 בדסקטופ, 48
-/// במגע), ולא גבוה מהשורה הרגילה הנמוכה ביותר (42), כדי ששורה לא תגדל (#7855).
-double _compactRowMinHeight(BuildContext context) => math.min(
-  AppDensity.minTapTarget(context),
-  2 * AppTokens.spaceSM + NavTreeTile.iconBoxSize,
-);
+/// במגע). שורת [NavTreeTile] שיש בה רק כותרת נמוכה מ-48 כבר ברגיל (42), וגם
+/// במגע נשארת 42, כדי שלא תגדל (#7855). שורה גבוהה יותר ([tall]) נעצרת ב-48.
+double _compactRowMinHeight(BuildContext context, {required bool tall}) {
+  final target = AppDensity.minTapTarget(context);
+  return tall
+      ? target
+      : math.min(target, 2 * AppTokens.spaceSM + NavTreeTile.iconBoxSize);
+}
 
 /// הריפוד האנכי של שורת עץ ([AppDensity.treeRowVerticalPadding]) והגובה
 /// המזערי של תוכנה. במצומצם השורה כולה לא יורדת מתחת ל-[_compactRowMinHeight]
@@ -63,6 +66,7 @@ double _compactRowMinHeight(BuildContext context) => math.min(
   BuildContext context, {
   required double minContentHeight,
   bool keepsTapTarget = false,
+  bool tall = false,
 }) {
   final density = AppDensity.of(context);
   final padding = density.treeRowVerticalPadding;
@@ -75,7 +79,7 @@ double _compactRowMinHeight(BuildContext context) => math.min(
     padding: padding,
     minContentHeight: math.max(
       minContentHeight,
-      _compactRowMinHeight(context) - 2 * padding,
+      _compactRowMinHeight(context, tall: tall) - 2 * padding,
     ),
   );
 }
@@ -322,6 +326,8 @@ class NavTreeTile extends StatelessWidget {
       context,
       minContentHeight: iconBoxSizeOf(context),
       keepsTapTarget: keepsTapTarget,
+      // עם פקד בקצה או כותרת משנה השורה הרגילה במגע היא לפחות 48.
+      tall: trailing != null || (subtitle?.isNotEmpty ?? false),
     );
 
     return Semantics(
@@ -512,7 +518,11 @@ class NavTreeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final hasFilter = onClearFilter != null;
-    final compact = AppDensity.of(context).isCompact;
+    // עם סינון פעיל הכותרת כולה אזור לחיצה, ובמגע היא לא קטנה מברגיל (§2.5.6).
+    final keepsHeight =
+        hasFilter &&
+        AppDensity.minTapTarget(context) >= kMinInteractiveDimension;
+    final compact = AppDensity.of(context).isCompact && !keepsHeight;
 
     // הכותרת מיושרת לטקסט שבתוך הכרטיסים: שוליי הכרטיס + הזחת השורה.
     // במצומצם 4 מעל ומתחת במקום 10/8.

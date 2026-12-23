@@ -69,6 +69,7 @@ import 'package:otzaria/library/view/library_empty_state_widget.dart';
 import 'package:otzaria/search/utils/search_catalogue_order_helper.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
@@ -2738,7 +2739,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     final density = AppDensity.of(context);
     return InkWell(
       onTap: () => _showAllBooksDialog(books),
-      child: Padding(
+      child: Container(
+        constraints: _listRowConstraints(context),
         // ברגיל 16 בצדדים ו-10 מעל ומתחת; במצומצם 8 ו-4.
         padding: EdgeInsetsDirectional.only(
           start:
@@ -2748,17 +2750,34 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           top: density.isCompact ? density.treeRowVerticalPadding : 10,
           bottom: density.isCompact ? density.treeRowVerticalPadding : 10,
         ),
-        child: Text(
-          context.settingsText(
-            'הצג עוד {count} פריטים',
-            args: {'count': books.length - _kCategoryBooksCap},
+        // Align ולא alignment: של Container, כדי שהרוחב יישאר כרוחב הטקסט.
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            context.settingsText(
+              'הצג עוד {count} פריטים',
+              args: {'count': books.length - _kCategoryBooksCap},
+            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.secondary),
           ),
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.secondary),
         ),
       ),
     );
   }
+
+  /// במצומצם שורת רשימה לא יורדת מתחת ליעד הלחיצה (§2.5.6), ולא גבוהה מהשורה
+  /// הרגילה הנמוכה ביותר (42), כמו [NavTreeTile]. ברגיל בלי הגבלה.
+  BoxConstraints _listRowConstraints(BuildContext context) => BoxConstraints(
+    minHeight: AppDensity.of(context).isCompact
+        ? min(
+            AppDensity.minTapTarget(context),
+            2 * AppTokens.spaceSM + NavTreeTile.iconBoxSize,
+          )
+        : 0,
+  );
 
   /// שורת כותרת לתיקייה — ללא עטיפת כרטיס (נוסף ע"י [ExpandableCard]).
   Widget _buildCategoryHeaderRow(
@@ -2799,7 +2818,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           }
         });
       },
-      child: Padding(
+      child: Container(
+        constraints: _listRowConstraints(context),
         padding: EdgeInsets.only(
           right: horizontalPadding + indent,
           left: horizontalPadding,
@@ -2958,7 +2978,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
         hoverDuration: Durations.medium1,
         onTap: onTap,
         onDoubleTap: onDoubleTap,
-        child: Padding(
+        child: Container(
+          constraints: _listRowConstraints(context),
           padding: EdgeInsets.only(
             right: horizontalPadding + indent,
             left: horizontalPadding,
