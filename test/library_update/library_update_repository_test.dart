@@ -2541,6 +2541,77 @@ void main() {
       return file.existsSync() ? file.readAsStringSync() : '';
     }
 
+    for (final pipeline in LibraryUpdatePipeline.values) {
+      for (final scenario in [
+        (
+          name: 'מסד ב-FAT32 ומטמון בכונן אחר',
+          db: const DiskSpaceInfo(
+            volumeId: 'DB',
+            freeBytes: 1 << 40,
+            supportsLargeFiles: false,
+          ),
+          cache: const DiskSpaceInfo(volumeId: 'CACHE', freeBytes: 1 << 40),
+          limit: 0xFFFFFFFF,
+        ),
+        (
+          name: 'רק המטמון ב-FAT32',
+          db: const DiskSpaceInfo(volumeId: 'DB', freeBytes: 1 << 40),
+          cache: const DiskSpaceInfo(
+            volumeId: 'CACHE',
+            freeBytes: 1 << 40,
+            supportsLargeFiles: false,
+          ),
+          limit: null,
+        ),
+        (
+          name: 'סוג כונן המסד אינו ידוע',
+          db: DiskSpaceInfo.unknown,
+          cache: const DiskSpaceInfo(
+            volumeId: 'CACHE',
+            freeBytes: 1 << 40,
+            supportsLargeFiles: false,
+          ),
+          limit: null,
+        ),
+        (
+          name: 'FAT32 מזוהה גם כשהמקום הפנוי אינו ידוע',
+          db: const DiskSpaceInfo(
+            volumeId: 'DB',
+            freeBytes: -1,
+            supportsLargeFiles: false,
+          ),
+          cache: const DiskSpaceInfo(volumeId: 'CACHE', freeBytes: 1 << 40),
+          limit: 0xFFFFFFFF,
+        ),
+      ]) {
+        test('תקרת FAT32: ${pipeline.name}, ${scenario.name}', () async {
+          final applyLog = p.join(tmp.path, 'fat32-apply-log.txt');
+          final result = await build(
+            downloader(),
+            pipeline: pipeline,
+            applier: _RecordingApplier(applyLog),
+            diskSpace: (dir) async =>
+                p.equals(dir, p.dirname(dbPath)) ? scenario.db : scenario.cache,
+          ).applyDeltaPlan(twoSteps);
+
+          final suffix = scenario.limit == null
+              ? ''
+              : ' maxDatabaseBytes=${scenario.limit}';
+          expect(File(applyLog).readAsLinesSync(), switch (pipeline) {
+            LibraryUpdatePipeline.sequential => [
+              '3 from=false to=true partial=true$suffix',
+            ],
+            LibraryUpdatePipeline.overlapped => [
+              '2 from=false to=false partial=false$suffix',
+              '3 from=false to=true partial=false$suffix',
+            ],
+          });
+          expect(result.appliedSteps, 2);
+          expect(_readSourceName(dbPath), 'newer');
+        });
+      }
+    }
+
     test(
       'ה-patch הבא מובא בזמן שהנוכחי מוחל, בלי לדרוס את ההתקדמות שלו',
       () async {
@@ -2734,19 +2805,17 @@ void main() {
     test(
       'מקום שלא הוכח לשני ה-patches: אין הבאה מוקדמת והצעד מובא אחר כך',
       () async {
-        var calls = 0;
         final gate = _StepGateRecovery(2);
+        final fetcher = downloader();
         final update = build(
-          downloader(),
+          fetcher,
           recovery: gate,
-          // שתי הקריאות הראשונות לצעד הראשון, השלישית והרביעית להבאה המוקדמת.
-          diskSpace: (_) async {
-            final call = ++calls;
-            return DiskSpaceInfo(
-              volumeId: 'V:',
-              freeBytes: call == 3 || call == 4 ? 1 : 1 << 40,
-            );
-          },
+          diskSpace: (_) async => DiskSpaceInfo(
+            volumeId: 'V:',
+            freeBytes: fetcher.started.isNotEmpty && !gate.release.isCompleted
+                ? 1
+                : 1 << 40,
+          ),
         ).applyDeltaPlan(twoSteps);
 
         await gate.reached.future.timeout(const Duration(seconds: 10));
@@ -5224,6 +5293,7 @@ class _BusyApplier extends PatchApplier {
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     bool enablePartialTableVerification = false,
+    int? maxDatabaseBytes,
   }) {
     if (busyToVersion != null &&
         steps.last.manifest.toVersion != busyToVersion) {
@@ -5240,6 +5310,7 @@ class _BusyApplier extends PatchApplier {
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         enablePartialTableVerification: enablePartialTableVerification,
+        maxDatabaseBytes: maxDatabaseBytes,
       );
     }
     onStage?.call('upserts');
@@ -5281,10 +5352,12 @@ class _RecordingApplier extends PatchApplier {
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     bool enablePartialTableVerification = false,
+    int? maxDatabaseBytes,
   }) {
     File(logPath).writeAsStringSync(
       '${steps.last.manifest.toVersion} from=$verifyFromHash '
-      'to=$verifyToHash partial=$enablePartialTableVerification\n',
+      'to=$verifyToHash partial=$enablePartialTableVerification'
+      '${maxDatabaseBytes == null ? '' : ' maxDatabaseBytes=$maxDatabaseBytes'}\n',
       mode: FileMode.append,
     );
     return super.applyChain(
@@ -5300,6 +5373,7 @@ class _RecordingApplier extends PatchApplier {
       verifyTotalBytesHint: verifyTotalBytesHint,
       verifyTableBytesHint: verifyTableBytesHint,
       enablePartialTableVerification: enablePartialTableVerification,
+      maxDatabaseBytes: maxDatabaseBytes,
     );
   }
 }
@@ -5332,6 +5406,7 @@ class _ProbeApplier extends _RecordingApplier {
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     bool enablePartialTableVerification = false,
+    int? maxDatabaseBytes,
   }) => super.applyChain(
     dbPath: dbPath,
     steps: steps,
@@ -5370,6 +5445,7 @@ class _ProbeApplier extends _RecordingApplier {
     verifyTotalBytesHint: verifyTotalBytesHint,
     verifyTableBytesHint: verifyTableBytesHint,
     enablePartialTableVerification: enablePartialTableVerification,
+    maxDatabaseBytes: maxDatabaseBytes,
   );
 
   void _copyCrashImage(String dbPath) {
