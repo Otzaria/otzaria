@@ -20,6 +20,10 @@ const _shabbatId = 103;
 const _yorehDeahGlossId = 3850;
 const _orachChaimId = 382;
 
+/// ספר אישי: אין לו נתיב קטגוריה (כמו ספר מתיקייה אישית).
+const _personalId = 990001;
+const _personalChullinId = 990002;
+
 const _categoryPaths = <int, String>{
   _talmudWorkId: 'תלמוד בבלי, אחרונים, חידושי רבי עקיבא איגר',
   _chullinVolumeId: 'תלמוד בבלי, אחרונים, חידושי רבי עקיבא איגר, סדר קדשים',
@@ -70,8 +74,16 @@ FindRefRepository _repo({
     getCategoryPath: (bookId) async => _categoryPaths[bookId] ?? '',
     getCategoryPathSync: (bookId) => _categoryPaths[bookId],
     searchReferenceBooks: (query, {int limit = 50}) => switch (query) {
-      'רעא' => [_chullinVolume, _talmudWork, _yorehDeahGloss],
-      'חולין' => [_hit(_chullinId, 'חולין', matchRank: 0)],
+      'רעא' => [
+        _chullinVolume,
+        _talmudWork,
+        _yorehDeahGloss,
+        _hit(_personalId, 'רעא הערות אישיות'),
+      ],
+      'חולין' => [
+        _hit(_chullinId, 'חולין', matchRank: 0),
+        _hit(_personalChullinId, 'חולין', matchRank: 0),
+      ],
       'שבת' => [_hit(_shabbatId, 'שבת', matchRank: 0)],
       _ => const <ReferenceBookHit>[],
     },
@@ -181,4 +193,22 @@ void main() {
       );
     },
   );
+
+  test('ספר בלי קטגוריה (ספר אישי) עדיין לא נבדק לפי שם המסכת', () async {
+    // גם "חולין" אישי בלי קטגוריה לא הופך את שניהם ל"אותו מדור".
+    final tocBooksSeen = <int>[];
+    final repo = _repo(
+      toc: {
+        _personalId: [
+          {'reference': 'רעא הערות אישיות חולין', 'segment': 3, 'level': 2},
+        ],
+      },
+      tocBooksSeen: tocBooksSeen,
+    );
+
+    final results = await repo.findRefs('רעא חולין');
+
+    expect(tocBooksSeen, isNot(contains(_personalId)));
+    expect(results.map((r) => r.bookId), isNot(contains(_personalId)));
+  });
 }
