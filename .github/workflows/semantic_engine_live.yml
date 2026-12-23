@@ -48,7 +48,9 @@ jobs:
           - { platform: windows, os: windows-latest, lib: seforim_search_native.dll }
           # the WPE SDK is built for Debian Bookworm: build there, as flutter_tests.yml build_linux
           - { platform: linux, os: ubuntu-latest, lib: libseforim_search_native.so, image: 'debian:bookworm-slim' }
-          - { platform: macos, os: macos-latest, lib: libseforim_search_native.dylib }
+          # macos-15 (arm64), not macos-latest (macos-26 arm64): the macos-26 pool's
+          # capacity left the job "not acquired by Runner of type hosted" and cancelled
+          - { platform: macos, os: macos-15, lib: libseforim_search_native.dylib }
     runs-on: ${{ matrix.os }}
     # one group per leg: a newer run of a leg cancels the older run of that
     # leg only; a leg not selected (platforms input) gets a group of its own

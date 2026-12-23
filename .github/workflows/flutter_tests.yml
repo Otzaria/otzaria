@@ -82,7 +82,9 @@ jobs:
     name: Native updater and download assistant (macOS)
     needs: [gate, changes]
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && (needs.changes.result != 'success' || needs.changes.outputs.native_macos == 'true') }}
-    runs-on: macos-latest
+    # macos-15, as semantic_engine_live.yml: macos-latest (macos-26 arm64) jobs
+    # went unacquired for lack of runner capacity and were cancelled
+    runs-on: macos-15
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
