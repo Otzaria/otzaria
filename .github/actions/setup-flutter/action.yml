@@ -35,6 +35,16 @@ runs:
         "${sudo_command[@]}" bash "$APT_INSTALL_HELPER" \
           libgtk-3-dev pkg-config python3 git curl unzip xz-utils
 
+    # Release builds never set this up: they keep reading Maven Central itself.
+    - name: Read Maven Central through its mirror in pull request builds
+      if: runner.os == 'Linux' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        MAVEN_MIRROR: ${{ github.action_path }}/../../../tool/ci/maven_central_mirror.init.gradle
+      run: |
+        mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+        cp "$MAVEN_MIRROR" "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/"
+
     - name: Resolve the pinned SDK and cache paths
       id: sdk
       shell: bash
