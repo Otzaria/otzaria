@@ -285,13 +285,32 @@ class CommentaryService {
     }
     // שנות הפטירה למיון בתוך דור ([sortLinksByEraSync]) נטענות ברקע.
     if (titlesBySource.keys.any((source) => source.isOfficial)) {
-      unawaited(warmUpDeathYears());
+      unawaited(_warmUpDeathYearsSafely());
     }
   }
 
-  /// שנת הפטירה של מחבר ספר רשמי, מהמטמון בלבד (null כשאינה ידועה).
-  static int? defaultDeathYearOfBookId(int bookId) =>
-      BookChronologyRepository.instance.cachedDeathYearById(bookId);
+  static bool _deathYearsLoaded = false;
+
+  /// טעינת שנות הפטירה; כשל (למשל בלי קטלוג) משאיר את המיון האלפביתי.
+  static Future<void> _warmUpDeathYearsSafely() async {
+    try {
+      await warmUpDeathYears();
+      _deathYearsLoaded = true;
+    } catch (error) {
+      debugPrint('[CommentaryService] death years unavailable: $error');
+    }
+  }
+
+  /// שנת הפטירה של מחבר ספר רשמי, מהמטמון בלבד (null כשאינה ידועה או
+  /// כשעוד לא נטענה). אינה מתחילה טעינה.
+  static int? defaultDeathYearOfBookId(int bookId) {
+    if (!_deathYearsLoaded) return null;
+    try {
+      return BookChronologyRepository.instance.cachedDeathYearById(bookId);
+    } catch (_) {
+      return null;
+    }
+  }
 
   @visibleForTesting
   static int? Function(int bookId) deathYearOfBookId = defaultDeathYearOfBookId;
@@ -378,7 +397,7 @@ class CommentaryService {
     // טעינת הדורות של כל ספרי היעד מראש, ואז מיון סינכרוני מהמטמון
     await preloadErasForLinks(links);
     if (links.any((link) => link.targetSource.isOfficial)) {
-      await warmUpDeathYears();
+      await _warmUpDeathYearsSafely();
     }
     return sortLinksByEraSync(links);
   }
