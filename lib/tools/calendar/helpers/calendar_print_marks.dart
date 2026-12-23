@@ -56,11 +56,13 @@ List<PrintMark> printMarksForDate(DateTime date, {required bool inIsrael}) {
 
   final yomTov = _formatter.formatYomTov(jc);
   if (yomTov.isNotEmpty) {
-    // חול המועד נבדק ראשון: ספריית התאריכים מחשיבה אותו גם כיום טוב.
-    final kind = jc.isCholHamoed()
-        ? PrintMarkKind.cholHamoed
-        : jc.isYomTov()
+    // רק יום טוב שאסור במלאכה הוא "חג": isYomTov של ספריית התאריכים כולל גם
+    // חול המועד, הושענא רבה, חנוכה, פורים ול"ג בעומר.
+    final kind = jc.isYomTovAssurBemelacha()
         ? PrintMarkKind.yomTov
+        : jc.isCholHamoed() ||
+              jc.getYomTovIndex() == JewishCalendar.HOSHANA_RABBA
+        ? PrintMarkKind.cholHamoed
         : jc.isTaanis()
         ? PrintMarkKind.fast
         : PrintMarkKind.minor;

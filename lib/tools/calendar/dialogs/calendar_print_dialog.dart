@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -40,7 +41,11 @@ class _CalendarPrintDialogState extends State<CalendarPrintDialog> {
   bool _includeEvents = true;
 
   /// הבחירה השמורה מההדפסה הקודמת; מסומנת כשמדליקים את מתג זמני היום.
-  final Set<String>? _savedZmanim = CalendarPrintZmanimStore.load();
+  /// בחירה ריקה אינה נחשבת: היא באה מחודש, שבו אין זמנים כברירת מחדל.
+  final Set<String>? _savedZmanim = switch (CalendarPrintZmanimStore.load()) {
+    final ids? when ids.isNotEmpty => ids,
+    _ => null,
+  };
 
   /// זמני היום שנבחרו להדפסה; `null` = המתג כבוי ולא מודפסים זמנים.
   Set<String>? _zmanim;
@@ -52,7 +57,14 @@ class _CalendarPrintDialogState extends State<CalendarPrintDialog> {
     return !_supportsZmanim || max == null || (_zmanim?.length ?? 0) <= max;
   }
 
+  Set<String> _defaultZmanim(CalendarPrintView view) =>
+      _savedZmanim ?? view.defaultZmanim(widget.enabledZmanim);
+
   void _selectView(CalendarPrintView view) => setState(() {
+    // בחירה שלא נגעו בה מתחלפת לברירת המחדל של התצוגה החדשה.
+    if (setEquals(_zmanim, _defaultZmanim(_view))) {
+      _zmanim = {..._defaultZmanim(view)};
+    }
     _view = view;
     _count = _count.clamp(1, view.maxCount);
   });
@@ -200,8 +212,7 @@ class _CalendarPrintDialogState extends State<CalendarPrintDialog> {
             if (_supportsZmanim)
               CalendarPrintZmanimPicker(
                 view: _view,
-                defaultSelection:
-                    _savedZmanim ?? _view.defaultZmanim(widget.enabledZmanim),
+                defaultSelection: _defaultZmanim(_view),
                 selection: _zmanim,
                 onChanged: (value) => setState(() => _zmanim = value),
               )

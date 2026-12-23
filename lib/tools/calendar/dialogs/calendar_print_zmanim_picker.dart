@@ -119,7 +119,7 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // מתג: כבוי = ברירת המחדל של התצוגה (בלי רשימה); דלוק = בחירה אישית.
+        // כבוי = בלי זמני יום ובלי רשימה; דלוק = הזמנים שמסומנים ברשימה.
         SettingsSwitchTile(
           icon: FluentIcons.clock_24_regular,
           title: _custom ? 'מדפיס זמני היום שנבחרו' : 'לא מדפיס זמני היום',
@@ -140,13 +140,10 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
                   ),
                 ),
               ),
-              if (_custom)
-                ActionButton.ghost(
-                  text: 'נקה בחירה',
-                  onPressed: selected.isEmpty
-                      ? null
-                      : () => widget.onChanged({}),
-                ),
+              ActionButton.ghost(
+                text: 'נקה בחירה',
+                onPressed: selected.isEmpty ? null : () => widget.onChanged({}),
+              ),
             ],
           ),
           if (max != null && selected.length > max)
@@ -198,16 +195,6 @@ class _CalendarPrintZmanimPickerState extends State<CalendarPrintZmanimPicker> {
               ),
             ),
           ),
-          if (widget.view == CalendarPrintView.month)
-            Padding(
-              padding: const EdgeInsets.only(top: AppTokens.spaceSM),
-              child: Text(
-                'בעמוד לרוחב נכנסים פחות זמנים בתא. לזמנים רבים בחרו בתצוגת שבוע או יום.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ),
         ],
       ],
     );
