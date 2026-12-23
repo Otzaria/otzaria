@@ -34,7 +34,7 @@ import 'package:otzaria_search/otzaria_search.dart'
         UpdateLock,
         isEngineBusy;
 
-import 'acronym_lexicon.dart';
+import 'package:otzaria_search/acronym_lexicon.dart';
 import 'app_seforim_db.dart';
 import 'seforim_index_writer.dart';
 

@@ -93,6 +93,8 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       wordMatchCount: r.wordMatchCount ?? 1,
       customSpacing: _spacing(r.customSpacing),
       negativeQuery: r.negativeQuery,
+      // Otzaria's negativeDistance (the bloc passes the positive distance)
+      negativeDistance: r.negativeDistance,
       negativeScope: switch (r.negativeScope) {
         SearchScope.wordDistance => tr.NegativeScope.wordDistance,
         SearchScope.sameParagraph => tr.NegativeScope.sameParagraph,
@@ -102,6 +104,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       negativeAlternativeWords: r.negativeAlternativeWords,
       // nikud / te'amim as typed: vocalized walks on the keep-marks index
       marksIndex: SeforimBackend.indexOptions.keepMarks,
+      positionsIndex: SeforimBackend.indexOptions.positions,
       globalOptions: {
         if (r.matchNikud) tr.OtzariaOption.nikud: true,
         if (r.matchTaamim) tr.OtzariaOption.teamim: true,
@@ -114,6 +117,8 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
           : null,
     );
     final o = t.toOptions();
+    // a line regex runs only inside one book's text: library search stops it
+    if (o.lineRegex != null) throw tr.LineRegexInLibrarySearch(r.query);
     // the positive scope: the whole line, or the whole section
     if (mode == tr.SearchMode.advanced && r.scope != SearchScope.wordDistance) {
       o.proximity = null;

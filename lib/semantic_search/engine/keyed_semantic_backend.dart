@@ -172,7 +172,7 @@ class _Session {
 }
 
 /// [SemanticEngineBackend] on the engine's [AsyncSemanticEngine] and
-/// [AsyncHybridSession] (Otzaria 7.6.2's ranking: `otzariaRanking`).
+/// [AsyncHybridSession] (Otzaria 7.6.2's ranking: `plainFusion`).
 class KeyedSemanticBackend implements SemanticEngineBackend {
   KeyedSemanticBackend([this.host = const AppKeyedSemanticHost()]);
 
@@ -461,7 +461,7 @@ class KeyedSemanticBackend implements SemanticEngineBackend {
         order: r.order == ResultsOrder.relevance
             ? HybridOrder.relevance
             : HybridOrder.books,
-        otzariaRanking: true,
+        plainFusion: true,
       ).withHostTexts();
 
   Future<List<String?>> _hostTexts(List<int> ids) async {
