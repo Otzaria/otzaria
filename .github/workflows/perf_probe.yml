@@ -43,6 +43,8 @@ on:
       - 'integration_test/support/perf_pdf_book_reader.dart'
       - 'integration_test/support/perf_probe_wait.dart'
       - 'lib/pdf_book/models/pdf_book_render_observation.dart'
+      - 'lib/pdf_book/utils/pdf_book_layout.dart'
+      - 'lib/pdf_book/utils/pdf_spread_layout.dart'
       - 'lib/pdf_book/view/pdf_book_screen.dart'
       - 'integration_test/support/perf_pdf_image_budget.dart'
       - 'integration_test/perf_resource_probe_test.dart'
