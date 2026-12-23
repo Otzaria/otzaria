@@ -1529,10 +1529,25 @@ class FindRefRepository {
           preferences: preferences,
           skipEra: true,
         );
+        // רק ספר שכל מילות השאילתה בשמו (או בתיקייה ובכותרת) קודם לספרי
+        // הדור. "ראש" הוא גם תחילת "ראשונים", ובלי זה "ראשונים ראש השנה"
+        // הקדים כל ספר אישי ששמו "ליקוטי ראשונים ...".
+        final words = _nameWords(ref);
+        final first = <DbReferenceResult>[], last = <DbReferenceResult>[];
+        for (final result in named) {
+          if (result.source == BookSource.official) continue;
+          final names = _nameWords(
+            '${result.bookPath} ${result.title} ${result.reference}',
+          );
+          final namesQuery = words.every(
+            (w) => names.any((n) => _startsWithWord(n, w)),
+          );
+          (namesQuery ? first : last).add(result);
+        }
         return [
-          for (final result in named)
-            if (result.source != BookSource.official) result,
+          ...first,
           ...eraResults,
+          ...last,
         ].take(_maxResultCap).toList();
       }
     }
@@ -3013,6 +3028,17 @@ class FindRefRepository {
       return const [];
     }
   }
+
+  static List<String> _nameWords(String text) => _SecondaryBook._tokens(
+    bookNameMatchForm(normalizeForFindRefMatch(text)),
+  );
+
+  /// [name] מתחיל ב-[word], גם אחרי ו' החיבור ("ואחרונים").
+  static bool _startsWithWord(String name, String word) =>
+      name.startsWith(word) ||
+      (name.length > word.length &&
+          name.codeUnitAt(0) == 0x05D5 &&
+          name.startsWith(word, 1));
 
   /// האם יש ספר אישי או מסד מצורף שהמסלול הרגיל יכול למצוא בשמו. בלעדיהם
   /// ריצה שנייה של שאילתת דור רק מאטה אותה (#7973).
