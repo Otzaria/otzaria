@@ -1,22 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
-import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
 
 /// #8051: חלון החיפוש / האיתור נפתח והסמן לא בשדה.
-/// כל פתיחה של חלון כזה עוברת ב-[FocusRepository.registerActiveRestorer].
-/// משם המקלדת של המערכת חוזרת ל-Flutter, ובקשת מיקוד של אזור קריאה מתחת
-/// לחלון מחכה עד שהחלון נסגר ולא לוקחת ממנו את הפוקוס.
+/// בקשת מיקוד של אזור קריאה מתחת לחלון מחכה עד שהחלון נסגר.
 void main() {
   late FocusRepository repo;
-  var returned = 0;
 
   setUp(() {
     repo = FocusRepository();
     repo.resetForTesting();
-    returned = 0;
-    debugReturnKeyboardToFlutter = () => returned++;
   });
-  tearDown(() => debugReturnKeyboardToFlutter = null);
 
   FocusRestorer openDialog({bool Function()? canRestore}) =>
       repo.registerActiveRestorer(
@@ -28,11 +21,6 @@ void main() {
     tester.binding.scheduleFrame();
     await tester.pump();
   }
-
-  test('opening a dialog returns the keyboard from a WebView to Flutter', () {
-    openDialog();
-    expect(returned, 1);
-  });
 
   testWidgets(
     'a reading area below an open dialog gets the focus only after it closes',

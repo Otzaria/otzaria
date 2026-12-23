@@ -3762,6 +3762,7 @@ void main() {
         personalNotesBloc: personalNotesBloc,
         tourCubit: tourCubit,
         isInCombinedView: false,
+        textDirection: TextDirection.rtl,
       );
     }
 
@@ -3790,26 +3791,37 @@ void main() {
     bool readingAreaHasFocus(WidgetTester tester) =>
         tester.widget<Focus>(_bookKeyFocus).focusNode!.hasFocus;
 
-    testWidgets('חלון שנפתח בזמן הטעינה שומר את הסמן כשהספר נטען', (
-      tester,
-    ) async {
-      await pumpLoadingBook(tester);
-      // כמו MainWindowScreenState._handleNavigationChange.restoreFocus.
-      focusRepository.requestBookContentFocus();
-      final field = await openSearchDialog(tester);
-      tester.testTextInput.enterText('123');
+    for (final restoreWindowFocus in [false, true]) {
+      testWidgets(
+        'חלון שנפתח בזמן הטעינה שומר את הסמן כשהספר נטען '
+        '(שחזור פוקוס חלון: $restoreWindowFocus)',
+        (tester) async {
+          await pumpLoadingBook(tester);
+          focusRepository.requestBookContentFocus();
+          if (restoreWindowFocus) focusRepository.restoreNowForTesting();
+          final field = await openSearchDialog(tester);
+          const editing = TextEditingValue(
+            text: 'שלום עולם',
+            selection: TextSelection.collapsed(offset: 3),
+            composing: TextRange(start: 0, end: 4),
+          );
+          tester.testTextInput.updateEditingValue(editing);
+          await tester.pump();
+          final controller = tester
+              .widget<EditableText>(find.byType(EditableText))
+              .controller;
+          expect(controller.value, editing);
 
-      await finishLoading(tester);
+          await finishLoading(tester);
 
-      expect(
-        field.hasPrimaryFocus,
-        isTrue,
-        reason: 'The book must not take the keyboard from the open dialog',
+          expect(field.hasPrimaryFocus, isTrue);
+          expect(controller.value, editing);
+          tester.testTextInput.enterText('שלום עולם וברכה');
+          await tester.pump();
+          expect(find.text('שלום עולם וברכה'), findsOneWidget);
+        },
       );
-      tester.testTextInput.enterText('123456');
-      await tester.pump();
-      expect(find.text('123456'), findsOneWidget);
-    });
+    }
 
     testWidgets('בלי חלון אזור הקריאה מקבל פוקוס כשהספר נטען', (tester) async {
       await pumpLoadingBook(tester);

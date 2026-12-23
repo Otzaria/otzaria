@@ -111,19 +111,6 @@ void returnKeyboardToFlutterWhenItOwnsIt({
   check();
 }
 
-/// להחלפה בבדיקות של [returnKeyboardToFlutter].
-@visibleForTesting
-VoidCallback? debugReturnKeyboardToFlutter;
-
-/// מחזיר עכשיו את המקלדת של המערכת ל-Flutter, אם WebView מחזיק אותה (Windows).
-/// חלון של Flutter שנפתח לוקח את המקלדת (#8051); בלי זה ההקשות הולכות לתוסף.
-void returnKeyboardToFlutter() {
-  final reclaim =
-      debugReturnKeyboardToFlutter ??
-      (!kIsWeb && Platform.isWindows ? _focusFlutterViewWin32 : null);
-  reclaim?.call();
-}
-
 /// הפוקוס של ה-WebView יושב בחלון-בן של החלון העליון; מעבירים אותו ל-view.
 void _focusFlutterViewWin32() {
   final focused = GetFocus();

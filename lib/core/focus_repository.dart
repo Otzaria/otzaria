@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
 
 /// מייצג owner של הפוקוס שמסוגל לשחזר אותו לאחר אירועי חלון.
 ///
@@ -39,11 +38,11 @@ class FocusRepository {
   static final Expando<FocusRepository> _perWindow = Expando('FocusRepository');
 
   factory FocusRepository() => current;
-  FocusRepository._internal();
+  FocusRepository._internal(this._windowKeys);
 
   /// המופע של החלון [keys]; נוצר בשימוש הראשון וחי כמו המפתחות.
   static FocusRepository forWindow(AppWindowKeys keys) =>
-      _perWindow[keys] ??= FocusRepository._internal();
+      _perWindow[keys] ??= FocusRepository._internal(keys);
 
   /// המופע של החלון הנוכחי, למי שאין לו `BuildContext`.
   static FocusRepository get current => forWindow(AppWindowKeys.current);
@@ -51,6 +50,8 @@ class FocusRepository {
   /// המופע של החלון ש-[context] יושב בו. בלי רישום תלות, כמו [AppWindowKeys.of].
   static FocusRepository of(BuildContext context) =>
       forWindow(AppWindowKeys.of(context));
+
+  final AppWindowKeys _windowKeys;
 
   final FocusNode librarySearchFocusNode = FocusNode();
   final FocusNode findRefSearchFocusNode = FocusNode();
@@ -109,15 +110,11 @@ class FocusRepository {
   ///
   /// מחזיר token — שמור ותעביר ל-[unregisterActiveRestorer] כשה-dialog נסגר.
   /// מבטל debounce ממתין (כדי שלא יחזיר פוקוס לבעלים הישן).
-  ///
-  /// כל חלון שמקבל פוקוס עובר כאן, ולכן כאן המקלדת של המערכת חוזרת ל-Flutter
-  /// כש-WebView של תוסף מחזיק אותה (#8051).
   FocusRestorer registerActiveRestorer({
     required VoidCallback restore,
     required bool Function() canRestore,
   }) {
     _resizeDebounceTimer?.cancel();
-    returnKeyboardToFlutter();
     final restorer = FocusRestorer(restore: restore, canRestore: canRestore);
     _dialogRestorers.add(restorer);
     return restorer;
@@ -232,7 +229,7 @@ class FocusRepository {
       final current = _tabContentFocusRequesters[tabKey];
       if (current == null) return;
       _pendingTabContentFocus = null;
-      current();
+      if (identical(_windowKeys, AppWindowKeys.current)) current();
     });
   }
 
@@ -288,9 +285,12 @@ class FocusRepository {
     setScreenRestorer(
       restore: () {
         final n = _currentBookContentFocusNode;
-        if (n != null && !n.hasFocus && n.canRequestFocus) n.requestFocus();
+        if (n != null && !n.hasFocus) n.requestFocus();
       },
-      canRestore: () => _currentBookContentFocusNode?.canRequestFocus ?? false,
+      canRestore: () {
+        final n = _currentBookContentFocusNode;
+        return n != null && n.parent != null && n.canRequestFocus;
+      },
     );
   }
 
