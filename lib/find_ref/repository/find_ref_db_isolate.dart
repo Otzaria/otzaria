@@ -546,7 +546,8 @@ class FindRefDbIsolate {
 
   /// תקרת המתנה לפקודות ההשהיה/השחרור. worker תקוע אינו זורק, ולכן בלי
   /// תקרה `closeForExternalWrite` (מחוץ ל-try של העדכון) היה חוסם לנצח.
-  static const Duration _lifecycleCommandTimeout = Duration(seconds: 10);
+  @visibleForTesting
+  static Duration lifecycleCommandTimeout = const Duration(seconds: 10);
 
   /// משחרר את חיבור ה-RO של ה-worker לפני שכתיבה חיצונית מחליפה את קובץ
   /// ה-DB, ומונע פתיחה מחדש עד [resumeAfterExternalWrite].
@@ -561,7 +562,7 @@ class FindRefDbIsolate {
     service._collectiveWorks = null;
     final request = service._request('suspend', const {});
     try {
-      final released = await request.timeout(_lifecycleCommandTimeout);
+      final released = await request.timeout(lifecycleCommandTimeout);
       if (released == true) return true;
       debugPrint(
         '[FindRef isolate] suspend: close failed in worker — '
@@ -593,7 +594,7 @@ class FindRefDbIsolate {
       'dbPath': DatabaseConstants.getDatabasePath(),
     });
     try {
-      await request.timeout(_lifecycleCommandTimeout);
+      await request.timeout(lifecycleCommandTimeout);
     } on TimeoutException {
       request.ignore();
       debugPrint('[FindRef isolate] resume timed out');

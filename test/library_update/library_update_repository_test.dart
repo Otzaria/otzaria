@@ -21,6 +21,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_http_client.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_patch_downloader.dart';
@@ -4129,6 +4130,58 @@ void main() {
         DbReadWorker.lifecycleCommandTimeout = const Duration(seconds: 4);
         await DbReadWorker.resumeAfterExternalWrite();
         DbReadWorker.disposeForTesting();
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  test(
+    'איתור מקורות שלא משחרר את המסד אחרי patch שנשמר ב-WAL אינו מכשיל את העדכון (#7876)',
+    () async {
+      final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'old');
+      final expectedPath = p.join(tmp.path, 'expected.db');
+      _writeSchema4SourceDb(expectedPath, version: 2, sourceName: 'new');
+      final patchPath = p.join(tmp.path, 'patch-1-2.db');
+      _writeSourcePatch(
+        patchPath,
+        fromVersion: 1,
+        toVersion: 2,
+        sourceName: 'new',
+      );
+      final refresh = _NoopRefreshService();
+      final repository = LibraryUpdateRepository(
+        fullDbSizeProbe: (_) async => null,
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
+        downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
+        refreshService: refresh,
+        dbPathProvider: () => dbPath,
+        dataRootProvider: () async => tmp.path,
+        nowTimestamp: () => '2026-12-23T00:00:00Z',
+      );
+      // worker איתור חי שלא מאשר את השחרור בזמן (כמו בדיווח: שאילתה ארוכה).
+      final findRef = await FindRefDbIsolate.instance();
+      FindRefDbIsolate.lifecycleCommandTimeout = Duration.zero;
+      try {
+        final result = await repository.applyDeltaPlan(
+          _schema4DeltaPlan([
+            _schema4Edge(
+              fromVersion: 1,
+              toVersion: 2,
+              patchName: 'patch-1-2.db',
+              toHash: _logicalHash(expectedPath),
+            ),
+          ]),
+        );
+
+        expect(result.appliedSteps, 1);
+        expect(refresh.called, isTrue);
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
+        expect(_journalMode(dbPath), 'delete');
+      } finally {
+        FindRefDbIsolate.lifecycleCommandTimeout = const Duration(seconds: 10);
+        await FindRefDbIsolate.resumeAfterExternalWrite();
+        findRef.disposeForTesting();
       }
     },
     timeout: const Timeout(Duration(seconds: 30)),
