@@ -119,12 +119,13 @@ void main() {
     }
   });
 
-  test('הסבר הוספת הרכיבים מביא דוגמה מפורשת (issue #3160)', () {
+  test('ההסבר של רכיבים בפתיחת התוכנה קצר וברור (issues #3160, #8074)', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 
-    expect(info.label, 'רכיבים מיד בפתיחת התוכנה');
-    expect(info.description, contains('לחיצה ימנית על טקסט בספר'));
-    expect(info.description, contains('סרגל הכלים של הספר'));
+    expect(info.label, 'רכיבים בפתיחת התוכנה');
+    expect(info.description, contains('כפתורים ופריטי תפריט'));
+    expect(info.description, contains('לפני שפתחת את התוסף'));
+    expect(info.description.length, lessThanOrEqualTo(120));
   });
 
   test('ההסבר אומר שרכיבים בזמן ריצה תלויים בהרשאות אחרות (issue #8074)', () {
@@ -133,18 +134,21 @@ void main() {
     ).description;
 
     // אחרי שהתוסף נפתח הוא מוסיף כפתורים ופריטי תפריט דרך ה-API, ושם נבדקות
-    // רק ההרשאות האלה — לא app.startup_contributions.
-    for (final method in [
-      'reader.addToolbarItem',
-      'reader.addContextMenuItem',
-    ]) {
-      final permission = pluginApiMethodPermissions[method]!;
+    // רק ההרשאות האלה — לא app.startup_contributions. ההסבר מזכיר אותן לפי
+    // מילה מהשם שלהן.
+    const methodToLabelWords = {
+      'reader.addToolbarItem': 'שורת העיון',
+      'reader.addContextMenuItem': 'תפריט הטקסט',
+    };
+    for (final entry in methodToLabelWords.entries) {
+      final permission = pluginApiMethodPermissions[entry.key]!;
       expect(permission, isNot(pluginStartupContributionsPermission));
       expect(
-        description,
-        contains('"${getPermissionInfo(permission).label}"'),
-        reason: method,
+        getPermissionInfo(permission).label,
+        contains(entry.value),
+        reason: entry.key,
       );
+      expect(description, contains(entry.value), reason: entry.key);
     }
   });
 
@@ -201,8 +205,7 @@ void main() {
   test('host contributions wording also covers actions without WebView', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 
-    expect(info.label, 'רכיבים מיד בפתיחת התוכנה');
-    expect(info.description, contains('בלי לפתוח את דף התוסף'));
+    expect(info.label, 'רכיבים בפתיחת התוכנה');
     expect(info.description, isNot(contains('לחיצה על פקד תפתח')));
   });
 

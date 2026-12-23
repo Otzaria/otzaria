@@ -162,10 +162,6 @@ List<String> orderedPluginPermissions(
   return indexed.map((entry) => entry.$2).toList(growable: false);
 }
 
-// שמות שמוזכרים גם בהסבר של app.startup_contributions (issue #8074)
-const _readerContextMenuLabel = 'פריטים בתפריט הטקסט';
-const _readerToolbarLabel = 'פקדים בשורת העיון';
-
 /// מיפוי מלא של כל ההרשאות התקפות לשם ותיאור בעברית. התיאורים כתובים למשתמש
 /// רגיל: מה התוסף יכול לעשות, בלי מונחים טכניים.
 const Map<String, PluginPermissionInfo> _permissionLabels = {
@@ -205,16 +201,11 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'שאתה סומך עליו ושחייב להאזין כל הזמן',
   ),
   'app.startup_contributions': PluginPermissionInfo(
-    label: 'רכיבים מיד בפתיחת התוכנה',
+    label: 'רכיבים בפתיחת התוכנה',
     icon: FluentIcons.puzzle_piece_24_regular,
     description:
-        'התוסף יכול להוסיף לאוצריא כפתורים, פריטי תפריט ומידע, שמוצגים כבר '
-        'כשהתוכנה נפתחת. אוצריא היא שמפעילה אותם, ולכן חלק מהפעולות יתבצעו '
-        'בלי לפתוח את דף התוסף. למשל: פריט בתפריט שנפתח בלחיצה ימנית על '
-        'טקסט בספר, או כפתור בסרגל הכלים של הספר. גם בלי ההרשאה הזו, אחרי '
-        'שפתחת את התוסף הוא יכול להוסיף כפתורים ופריטי תפריט, אם ההרשאות '
-        '"$_readerContextMenuLabel" או "$_readerToolbarLabel" מופעלות. כדי '
-        'שלא יוסיף אותם, כבה גם את שתיהן',
+        'כפתורים ופריטי תפריט שמופיעים עוד לפני שפתחת את התוסף. אחרי שפתחת '
+        'אותו, זה תלוי בהרשאות לשורת העיון ולתפריט הטקסט',
   ),
   'app.shortcuts': PluginPermissionInfo(
     label: 'קיצורי מקלדת',
@@ -305,14 +296,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הטקסט של הספרים',
   ),
   'reader.context_menu': PluginPermissionInfo(
-    label: _readerContextMenuLabel,
+    label: 'פריטים בתפריט הטקסט',
     icon: FluentIcons.text_bullet_list_square_24_regular,
     description:
         'התוסף יכול להוסיף פריטים לתפריט שנפתח בלחיצה ימנית על טקסט. כשתלחץ '
         'על פריט כזה התוסף יקבל את הטקסט שסימנת',
   ),
   'reader.toolbar': PluginPermissionInfo(
-    label: _readerToolbarLabel,
+    label: 'פקדים בשורת העיון',
     icon: FluentIcons.app_title_24_regular,
     description:
         'התוסף יכול להוסיף כפתורים ותפריטים לשורת הכלים שבמסך העיון בספר',
