@@ -729,7 +729,14 @@ void main() {
         settingsBloc: settingsBloc,
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('כרטיסייה חדשה'), findsNothing);
+      expect(find.byTooltip('כרטיסייה חדשה'), findsOneWidget);
+      await tester.tap(find.byTooltip('כרטיסייה חדשה'));
+      await tester.pump();
+      expect(
+        navigationBloc.addedEvents,
+        contains(const NavigateToScreen(Screen.library)),
+      );
+      expect(opened, isEmpty);
       expect(registry.register('review.first'), isTrue);
       expect(registry.register('review.second'), isFalse);
       await tester.pumpAndSettle();
@@ -741,7 +748,7 @@ void main() {
       expect(registry.activePluginId, 'review.first');
       registry.remove('review.first');
       await tester.pumpAndSettle();
-      expect(find.byTooltip('כרטיסייה חדשה'), findsNothing);
+      expect(find.byTooltip('כרטיסייה חדשה'), findsOneWidget);
       // A rejected registration cannot silently take over after release.
       expect(registry.activePluginId, isNull);
       expect(registry.register('review.second'), isTrue);
@@ -752,7 +759,7 @@ void main() {
       expect(opened, ['review.first', 'review.second']);
       registry.remove('review.second');
       await tester.pumpAndSettle();
-      expect(find.byTooltip('כרטיסייה חדשה'), findsNothing);
+      expect(find.byTooltip('כרטיסייה חדשה'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -5679,12 +5686,14 @@ class _TestNavigationBloc extends Cubit<NavigationState>
     implements NavigationBloc {
   _TestNavigationBloc(super.initialState);
 
+  final List<NavigationEvent> addedEvents = [];
+
   /// מאפשר לטסט לדמות מעבר מסך (למשל library → reading).
   void emitScreen(Screen screen) =>
       emit(NavigationState(currentScreen: screen));
 
   @override
-  void add(NavigationEvent event) {}
+  void add(NavigationEvent event) => addedEvents.add(event);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

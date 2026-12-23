@@ -12,6 +12,9 @@ import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_event.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/reading_tabs_side_panel.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
@@ -53,6 +56,7 @@ void main() {
   late _TestSettingsBloc settingsBloc;
   late _TestHistoryBloc historyBloc;
   late _TestWorkspaceBloc workspaceBloc;
+  late _TestNavigationBloc navigationBloc;
   late List<OpenedTab> tabs;
 
   Future<void> pumpPanel(
@@ -79,12 +83,14 @@ void main() {
     );
     historyBloc = _TestHistoryBloc();
     workspaceBloc = _TestWorkspaceBloc();
+    navigationBloc = _TestNavigationBloc();
 
     addTearDown(() async {
       await tabsBloc.close();
       await settingsBloc.close();
       await historyBloc.close();
       await workspaceBloc.close();
+      await navigationBloc.close();
     });
 
     await tester.pumpWidget(
@@ -94,6 +100,7 @@ void main() {
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
           BlocProvider<HistoryBloc>.value(value: historyBloc),
           BlocProvider<WorkspaceBloc>.value(value: workspaceBloc),
+          BlocProvider<NavigationBloc>.value(value: navigationBloc),
         ],
         child: MaterialApp(
           theme: theme,
@@ -119,19 +126,28 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('header buttons still occupy both edges without plugins', (
-    tester,
-  ) async {
+  for (final collapsed in [false, true]) {
+    testWidgets('new tab opens library in side panel, collapsed=$collapsed', (
+      tester,
+    ) async {
+      await pumpPanel(tester, width: 220, collapsed: collapsed);
+      await tester.tap(find.byTooltip('כרטיסייה חדשה'));
+      await tester.pump();
+      expect(
+        navigationBloc.addedEvents,
+        contains(const NavigateToScreen(Screen.library)),
+      );
+      expect(tabsBloc.addedEvents, isEmpty);
+    });
+  }
+
+  testWidgets('כפתור כרטיסייה חדשה נמצא בקצה כותרת החלונית', (tester) async {
     await pumpPanel(tester, width: 220);
-    final button = find.byType(TabSearchButton);
+    final button = find.byTooltip('כרטיסייה חדשה');
     final row = tester.element(button).findAncestorWidgetOfExactType<Row>()!;
     final delta =
         tester.getRect(button).left - tester.getRect(find.byWidget(row)).left;
-    expect(
-      delta,
-      moreOrLessEquals(0, epsilon: 0.5),
-      reason: 'A hidden new-tab button must not reserve a spaceBetween slot',
-    );
+    expect(delta, moreOrLessEquals(0, epsilon: 0.5));
   });
 
   testWidgets('העמודה מציגה את כל הכרטיסיות בזו אחר זו', (tester) async {
@@ -1395,6 +1411,20 @@ class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
 
   @override
   void add(TabsEvent event) => addedEvents.add(event);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _TestNavigationBloc extends Cubit<NavigationState>
+    implements NavigationBloc {
+  _TestNavigationBloc()
+    : super(const NavigationState(currentScreen: Screen.reading));
+
+  final List<NavigationEvent> addedEvents = [];
+
+  @override
+  void add(NavigationEvent event) => addedEvents.add(event);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

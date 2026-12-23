@@ -22,7 +22,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -31,6 +30,7 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/tab_context_menu.dart';
+import 'package:otzaria/navigation/view/new_tab_button.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
@@ -56,7 +56,6 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
-import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/update/my_update_widget.dart';
@@ -673,52 +672,44 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   }
 
   Widget _buildScrollableTabsArea(TabsState state) {
-    final registry = PluginNewTabPageRegistry.instance;
-    return ListenableBuilder(
-      listenable: registry,
-      builder: (context, _) {
-        final showNewTabButton = registry.hasActiveRegistration;
-        final tabsContent = _buildTabsContent(state);
-        final tabWidths = _pinnedTabWidths ?? _lastComputedTabWidths!;
-        final visibleTabsWidth = state.tabs.isEmpty
-            ? 0.0
-            : tabWidths.selected +
-                  tabWidths.unselected * (state.tabs.length - 1);
+    final tabsContent = _buildTabsContent(state);
+    final tabWidths = _pinnedTabWidths ?? _lastComputedTabWidths!;
+    final visibleTabsWidth = state.tabs.isEmpty
+        ? 0.0
+        : tabWidths.selected + tabWidths.unselected * (state.tabs.length - 1);
 
-        return Stack(
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final reservedForPlus = showNewTabButton ? 32.0 : 0.0;
-                final availableForTabs = math.max(
-                  0.0,
-                  constraints.maxWidth - reservedForPlus,
-                );
-                if (_tabsAreaWidth == null ||
-                    (_tabsAreaWidth! - availableForTabs).abs() > 0.5) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      setState(() => _tabsAreaWidth = availableForTabs);
-                    }
-                  });
+    return Stack(
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final availableForTabs = math.max(
+              0.0,
+              constraints.maxWidth - 32.0,
+            );
+            if (_tabsAreaWidth == null ||
+                (_tabsAreaWidth! - availableForTabs).abs() > 0.5) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  setState(() => _tabsAreaWidth = availableForTabs);
                 }
-                return const SizedBox.shrink();
-              },
+              });
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+        tabsContent,
+        PositionedDirectional(
+          start: visibleTabsWidth,
+          top: 4,
+          child: MetaData(
+            metaData: _kTabHitMarker,
+            behavior: HitTestBehavior.opaque,
+            child: const NewTabButton(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            tabsContent,
-            if (showNewTabButton)
-              PositionedDirectional(
-                start: visibleTabsWidth,
-                top: 4,
-                child: MetaData(
-                  metaData: _kTabHitMarker,
-                  behavior: HitTestBehavior.opaque,
-                  child: _buildOpenLibraryButton(context),
-                ),
-              ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 
@@ -873,19 +864,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         .map((entry) => entry.target)
         .whereType<RenderMetaData>()
         .any((target) => target.metaData == _kTabHitMarker);
-  }
-
-  Widget _buildOpenLibraryButton(BuildContext context) {
-    return AppIconButton(
-      size: AppIconButtonSize.small,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      icon: const Icon(FluentIcons.add_24_regular),
-      tooltip: context.settingsText('כרטיסייה חדשה'),
-      onPressed: () => PluginNewTabPageRegistry.instance.open(
-        windowKeys: AppWindowKeys.of(context),
-        viewId: View.of(context).viewId,
-      ),
-    );
   }
 
   Widget _buildReadingSettingsButton(BuildContext context) {

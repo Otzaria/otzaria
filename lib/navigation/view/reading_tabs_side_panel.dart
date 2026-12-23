@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
+import 'package:otzaria/navigation/view/new_tab_button.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/navigation/view/vertical_reading_tab_strip.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -312,45 +311,31 @@ class _ReadingTabsSidePanelState extends State<ReadingTabsSidePanel> {
     BuildContext context, {
     required bool collapsed,
   }) {
-    return ListenableBuilder(
-      listenable: PluginNewTabPageRegistry.instance,
-      builder: (context, _) {
-        final buttons = [
-          _buildCollapseButton(context, collapsed: collapsed),
-          const TabSearchButton(),
-          if (PluginNewTabPageRegistry.instance.hasActiveRegistration)
-            AppIconButton(
-              size: AppIconButtonSize.small,
-              tooltip: context.settingsText('כרטיסייה חדשה'),
-              icon: const Icon(FluentIcons.add_24_regular),
-              onPressed: () => PluginNewTabPageRegistry.instance.open(
-                windowKeys: AppWindowKeys.of(context),
-                viewId: View.of(context).viewId,
-              ),
+    final buttons = [
+      _buildCollapseButton(context, collapsed: collapsed),
+      const TabSearchButton(),
+      const NewTabButton(),
+    ];
+    if (collapsed) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        // הכפתורים נשארים במקומם בריחוף, וכך גם הכרטיסיה שמתחת לסמן.
+        children: [
+          for (final button in buttons)
+            SizedBox(
+              width: kCollapsedTabsColumnWidth,
+              child: Center(child: button),
             ),
-        ];
-        if (collapsed) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            // הכפתורים נשארים במקומם בריחוף, וכך גם הכרטיסיה שמתחת לסמן.
-            children: [
-              for (final button in buttons)
-                SizedBox(
-                  width: kCollapsedTabsColumnWidth,
-                  child: Center(child: button),
-                ),
-            ],
-          );
-        }
-        return SizedBox(
-          height: 36,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: buttons,
-          ),
-        );
-      },
+        ],
+      );
+    }
+    return SizedBox(
+      height: 36,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: buttons,
+      ),
     );
   }
 

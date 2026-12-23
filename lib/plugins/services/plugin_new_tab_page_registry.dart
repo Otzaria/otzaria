@@ -43,7 +43,7 @@ class PluginNewTabPageRegistry extends ChangeNotifier {
 
   String? get activePluginId => _activePluginId;
 
-  /// Opens the registered plugin page. With no registration the button is hidden.
+  /// Opens the registered plugin page, if any.
   Future<void> open({AppWindowKeys? windowKeys, int? viewId}) async {
     final owner = windowKeys ?? AppWindowKeys.current;
     if (activePluginId == null) return;
