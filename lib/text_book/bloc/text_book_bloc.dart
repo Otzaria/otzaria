@@ -1227,6 +1227,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           contentLines,
           loadedLineFlags,
           tableOfContents,
+          editionHiddenLines,
           visibleIndices.first,
         );
       }
@@ -3012,12 +3013,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     List<String> content,
     List<bool> loadedLineFlags,
     List<TocEntry> tableOfContents,
+    Set<int> hiddenLines,
     int line,
   ) async {
     if (content.isEmpty || loadedLineFlags.length < content.length) return;
     final layout = continuousReadingLayout(
       lineCount: content.length,
       tableOfContents: tableOfContents,
+      hiddenLines: hiddenLines,
     );
     final item = layout.itemForLine(line);
     final first = layout.firstLineOf(item);
