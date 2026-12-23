@@ -87,8 +87,9 @@ void main() {
 
     testWidgets('כל הקשר מקבל את רוחב התצוגה שלו', (tester) async {
       await pumpTwoViews(tester);
-      expect(readingLayoutWidthOf(wide), 1400);
-      expect(readingLayoutWidthOf(narrow), closeTo(411, 0.001));
+      // בלי עמודת הניווט (74) והקו שלה; בחלון צר אין מקום לחלונית ליד הספר.
+      expect(readingLayoutWidthOf(wide), 1325);
+      expect(readingLayoutWidthOf(narrow), 0);
 
       await Settings.setValue('key-default-sidebar-open', true);
       expect(
@@ -106,9 +107,9 @@ void main() {
     testWidgets('ה-resolver נמדד מחדש אחרי שינוי גודל', (tester) async {
       await pumpTwoViews(tester);
       final resolve = readingLayoutWidthResolverOf(narrow);
-      expect(resolve(), closeTo(411, 0.001));
+      expect(resolve(), 0);
       second.physicalSize = const Size(4200, 2400);
-      expect(resolve(), 1400);
+      expect(resolve(), 1325);
     });
   });
 }
