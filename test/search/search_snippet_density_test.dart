@@ -238,6 +238,10 @@ void main() {
         // בכיוון RTL: כותרת, רווח קטן, גזיר עד הכפתורים.
         expect(titleBox.left - snippet.right, moreOrLessEquals(8, epsilon: 1));
         expect(snippet.left - expand.right, lessThan(1));
+        // הכפתור האחרון צמוד לקצה הכרטיס: לא נשאר רווח ריק משמאל.
+        final card = tester.getRect(find.byType(EngineResultCard));
+        final copy = tester.getRect(find.byType(IconButton).last);
+        expect(copy.left - card.left, lessThanOrEqualTo(8));
         expect(titleBox.width, lessThanOrEqualTo(600 * 0.3));
       });
     }
