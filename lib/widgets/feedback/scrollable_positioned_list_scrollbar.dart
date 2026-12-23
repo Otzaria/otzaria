@@ -59,9 +59,10 @@ class _ScrollablePositionedListScrollbarState
 
   ScrollMetrics? _metrics;
 
-  /// היחס שהאגודל מציג, והיחס הפיזי שהיה אז.
+  /// היחס שהאגודל מציג, והיחס הפיזי ומספר הפריטים שהיו אז.
   double _progressShown = 0;
   double _physicalShown = 0;
+  int _itemCountShown = 0;
 
   /// מספר הגלילה האחרונה כל עוד הפריים שלה לא הסתיים, אחרת null.
   int? _scrollFrame;
@@ -251,8 +252,10 @@ class _ScrollablePositionedListScrollbarState
     // בגרירה כל שינוי שייך לתנועה. כשאין הפרש, התנועה היחסית היא בדיוק
     // היחס הפיזי.
     moved |= _isDragging;
+    // רשימה אחרת (סינון, טעינת פריטים) אינה הערכה שהשתנתה.
     if (previous == null ||
-        previous.viewportDimension != metrics.viewportDimension) {
+        previous.viewportDimension != metrics.viewportDimension ||
+        _itemCountShown != widget.itemCount) {
       shown = physical;
     } else if (moved && physical > before) {
       shown += (1 - shown) * (physical - before) / (1 - before);
@@ -262,6 +265,7 @@ class _ScrollablePositionedListScrollbarState
     if (physical <= 0 || physical >= 1) shown = physical;
     _progressShown = shown.clamp(0.0, 1.0);
     _physicalShown = physical;
+    _itemCountShown = widget.itemCount;
     return _progressShown;
   }
 
