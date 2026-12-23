@@ -23,7 +23,7 @@ abstract final class ViewModePreferences {
     if (book is! TextBook) return null;
     final group = TalmudDafAvailability.groupIdOf(book);
     if (group != null) return 'group:$group';
-    final folder = parseBookCategories(bookCategoriesSource(book)).lastOrNull;
+    final folder = viewModeCategoryPath(bookCategoriesSource(book));
     return folder == null ? null : 'folder:$folder';
   }
 

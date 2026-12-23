@@ -19,6 +19,7 @@ import '../../utils/file/file_hidden_utils.dart';
 import '../../utils/file/document_conversion_exceptions.dart';
 import '../../utils/file/document_converter.dart';
 import '../../utils/file/document_format.dart';
+import '../../user_content_import/repository/user_content_repository.dart';
 import '../../user_content_import/services/user_link_ref_resolver.dart';
 import '../../user_content_import/services/user_sidecar_sync.dart';
 
@@ -760,10 +761,11 @@ class FileSyncService {
             await _customFoldersRepo.getAllBooksLean(),
           );
 
+          final categoryPrefix = ['ספרים אישיים', folder.name];
           final folderValidKeys = <String>{};
           final result = await _scanAndImportPath(
             rootPath: folder.path,
-            categoryPrefix: ['ספרים אישיים', folder.name],
+            categoryPrefix: categoryPrefix,
             insertContent: folder.addToDatabase,
             scanFailures: scanFailures,
             customSourceName: _buildCustomFolderSourceName(folder.path),
@@ -787,6 +789,17 @@ class FileSyncService {
                 folderPath: folder.path,
                 officialRepository: _repository,
                 attachedLibraries: attachedLibraries,
+                storedBookCategoryPath: (filePath) => [
+                  ...categoryPrefix,
+                  ..._parsePathToCategories(filePath, folder.path),
+                ],
+                storedBookLocationOverlaps: (filePath, title) =>
+                    _storedBookLocationOverlaps(
+                      filePath,
+                      title,
+                      folder.path,
+                      customFolders,
+                    ),
               ),
             );
           }
@@ -853,6 +866,36 @@ class FileSyncService {
 
     _log.info('Sync completed: $result');
     return result;
+  }
+
+  Future<bool> _storedBookLocationOverlaps(
+    String filePath,
+    String title,
+    String currentFolderPath,
+    List<CustomFolder> folders,
+  ) async {
+    final currentRoot = _normalizeFolderPath(currentFolderPath);
+    final repo = UserContentRepository(_customFoldersRepo.database);
+    for (final other in folders) {
+      if (_normalizeFolderPath(other.path) == currentRoot ||
+          !_isPathInsideFolder(filePath, other.path)) {
+        continue;
+      }
+      if (other.addToDatabase) return true;
+
+      // כיבוי שמירה במסד לא ממיר עותק עצמאי שקובץ המקור שלו כבר נמחק.
+      final stored = await repo.storedBooksInFolder(
+        title,
+        categoryPath: [
+          'ספרים אישיים',
+          other.name,
+          ..._parsePathToCategories(filePath, other.path),
+        ],
+        sourceName: _buildCustomFolderSourceName(other.path),
+      );
+      if (stored.isNotEmpty) return true;
+    }
+    return false;
   }
 
   /// Find new or updated files to sync to the database

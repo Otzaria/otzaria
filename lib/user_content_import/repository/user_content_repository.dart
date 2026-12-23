@@ -399,17 +399,25 @@ class UserContentRepository {
   }
 
   /// ספר אישי לפי כותרת (ואם צוינה — קטגוריה), עם נתיב הקובץ שלו.
-  Future<({int id, String? filePath, String? fileType, int lastModified})?>
+  Future<
+    ({
+      int id,
+      String? filePath,
+      String? fileType,
+      int lastModified,
+      int? fileSize,
+    })?
+  >
   bookFileByTitle(String title, {int? categoryId}) async {
     final db = await _db.database;
     final rows = categoryId != null
         ? db.select(
-            'SELECT id, filePath, fileType, lastModified FROM book '
+            'SELECT id, filePath, fileType, lastModified, fileSize FROM book '
             'WHERE title = ? AND categoryId = ? LIMIT 1',
             [title, categoryId],
           )
         : db.select(
-            'SELECT id, filePath, fileType, lastModified FROM book '
+            'SELECT id, filePath, fileType, lastModified, fileSize FROM book '
             'WHERE title = ? LIMIT 1',
             [title],
           );
@@ -420,7 +428,51 @@ class UserContentRepository {
       filePath: row['filePath'] as String?,
       fileType: row['fileType'] as String?,
       lastModified: row['lastModified'] as int? ?? 0,
+      fileSize: row['fileSize'] as int?,
     );
+  }
+
+  /// מועמדים לכותרות של עותק עצמאי באותה תיקייה. שתי תוצאות הן עמימות.
+  Future<List<({int id, String fileType, int lastModified, int? fileSize})>>
+  storedBooksInFolder(
+    String title, {
+    required List<String> categoryPath,
+    required String sourceName,
+  }) async {
+    int? categoryId;
+    for (final name in categoryPath) {
+      final category = await _db.categoryDao.getCategoryByTitleAndParent(
+        name,
+        categoryId,
+      );
+      if (category == null) return const [];
+      categoryId = category.id;
+    }
+    final db = await _db.database;
+    return [
+      for (final row in db.select(
+        'SELECT id, fileType, lastModified, fileSize FROM book '
+        'WHERE title = ? AND categoryId = ? '
+        'AND sourceId = (SELECT id FROM source WHERE name = ?) '
+        "AND (filePath IS NULL OR trim(filePath) = '') "
+        "AND fileType IN ('txt', 'text') LIMIT 2",
+        [title, categoryId, sourceName],
+      ))
+        (
+          id: row['id'] as int,
+          fileType: row['fileType'] as String,
+          lastModified: row['lastModified'] as int? ?? 0,
+          fileSize: row['fileSize'] as int?,
+        ),
+    ];
+  }
+
+  /// שורות ספר ששמור כעותק עצמאי, כפי שהקורא מציג אותן (השורות מאוחות
+  /// ב-`\n` ומפוצלות שוב). null = אין לספר שורות במסד.
+  Future<List<String>?> storedBookLines(int bookId) async {
+    final rows = await _db.lineDao.selectContentByBookId(bookId);
+    if (rows.isEmpty) return null;
+    return rows.join('\n').split('\n');
   }
 
   /// ספר אישי לפי נתיב הקובץ שלו.

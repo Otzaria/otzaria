@@ -1,3 +1,4 @@
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_registry_item.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 
@@ -72,14 +73,10 @@ class PluginContextMenuItem implements PluginRegistryItem {
   /// שעדכון של ההורה יחושב מחדש בילדים שלא קבעו ערך משלהם.
   final bool? declaredRawDivineNames;
 
-  /// סוגי הספרים שהפריט מוצג עליהם (`text`, `pdf`, `docx`…), לפי `type`
-  /// שבזהות הספר של ה-payload. ריק = כל ספר. על פריט עליון בלבד. במפרש זה
-  /// ספר המפרש שנלחץ, לא הספר הראשי (`mainBook`).
-  final List<String> bookTypes;
-
-  /// מקורות הספרים שהפריט מוצג עליהם (`library`, `user`, `attached`,
-  /// `external`). ריק = כל מקור. מצטבר עם [bookTypes] (AND).
-  final List<String> bookSources;
+  /// נבדק מול הספר שעליו לחצו. במפרש זה ספר המפרש, לא הספר הראשי
+  /// (`mainBook`).
+  @override
+  final PluginBookFilter bookFilter;
 
   const PluginContextMenuItem({
     required this.id,
@@ -101,8 +98,7 @@ class PluginContextMenuItem implements PluginRegistryItem {
     this.separatorBefore = true,
     this.declaredRawDivineNames,
     bool? rawDivineNames,
-    this.bookTypes = const [],
-    this.bookSources = const [],
+    this.bookFilter = PluginBookFilter.none,
   }) : title = title ?? label,
        rawDivineNames = rawDivineNames ?? declaredRawDivineNames ?? false;
 
@@ -113,12 +109,6 @@ class PluginContextMenuItem implements PluginRegistryItem {
   }
 
   String get label => title ?? '';
-
-  /// האם להציג את הפריט על ספר מסוג [bookType] וממקור [bookSource], לפי
-  /// [bookTypes] ו-[bookSources].
-  bool showsForBook({String? bookType, String? bookSource}) =>
-      bookFilterAllows(bookTypes, bookType) &&
-      bookFilterAllows(bookSources, bookSource);
 
   @override
   Map<String, dynamic> toJson() => {
@@ -143,8 +133,7 @@ class PluginContextMenuItem implements PluginRegistryItem {
     if (!separatorBefore) 'separatorBefore': false,
     if (declaredRawDivineNames != null)
       'rawDivineNames': declaredRawDivineNames,
-    if (bookTypes.isNotEmpty) 'bookTypes': bookTypes,
-    if (bookSources.isNotEmpty) 'bookSources': bookSources,
+    ...bookFilter.toJson(),
   };
 }
 

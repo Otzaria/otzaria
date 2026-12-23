@@ -127,4 +127,62 @@ void main() {
       expect(findMatchingCommentator('ספורנו', const ['רש"י']), isNull);
     });
   });
+
+  group('גרשיים (״) ומירכאות (") בשם המפרש נחשבים זהים (#7962)', () {
+    const bavaKamma = [
+      'רש"י על בבא קמא',
+      'רשב"א על בבא קמא',
+      'רמב"ן על בבא קמא',
+      'שיטה מקובצת על בבא קמא',
+      'קרן אורה על בבא קמא',
+    ];
+
+    test('שם בסיס שנשמר בגרשיים מוצא את המפרש שכתוב במירכאות', () {
+      expect(
+        findMatchingCommentator(
+          'רשב״א',
+          bavaKamma,
+          commentedBookTitle: 'בבא קמא',
+        ),
+        'רשב"א על בבא קמא',
+      );
+      expect(
+        findMatchingCommentator(
+          'רמב״ן',
+          bavaKamma,
+          commentedBookTitle: 'בבא קמא',
+        ),
+        'רמב"ן על בבא קמא',
+      );
+    });
+
+    test('גם בכיוון ההפוך: מירכאות בשם השמור, גרשיים בספר', () {
+      expect(
+        findMatchingCommentator(
+          'רשב"א',
+          const ['רשב״א על בבא מציעא', 'רש״י על בבא מציעא'],
+          commentedBookTitle: 'בבא מציעא',
+        ),
+        'רשב״א על בבא מציעא',
+      );
+    });
+
+    test("גרש (׳) וגרש פשוט (') זהים", () {
+      expect(
+        findMatchingCommentator('ר׳ חננאל', const ["ר' חננאל על פסחים"]),
+        "ר' חננאל על פסחים",
+      );
+    });
+
+    test('בלי גרשיים כלל אין התאמה: ר"ן אינו "קרן אורה"', () {
+      expect(
+        findMatchingCommentator(
+          'ר״ן',
+          bavaKamma,
+          commentedBookTitle: 'בבא קמא',
+        ),
+        isNull,
+      );
+    });
+  });
 }

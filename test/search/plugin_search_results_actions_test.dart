@@ -1,9 +1,17 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/bloc/library_event.dart';
+import 'package:otzaria/library/bloc/library_state.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
@@ -26,6 +34,9 @@ import '../support/search_engine_test_init.dart';
 class _FakeWindowController extends Fake implements AppWindowController {}
 
 class _FakeWindowGeometry extends Fake implements AppWindowGeometry {}
+
+class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
+    implements LibraryBloc {}
 
 class _StaticSearchBloc extends SearchBloc {
   _StaticSearchBloc(SearchState initialState) {
@@ -101,22 +112,86 @@ Future<void> main() async {
     PluginSearchResultsActionsLayout layout =
         PluginSearchResultsActionsLayout.bar,
     List<Widget> leading = const [],
+    LibraryBloc? libraryBloc,
   }) async {
+    final screen = Scaffold(
+      body: PluginSearchResultsActions(
+        tab: tab,
+        layout: layout,
+        iconOnly: iconOnly,
+        leading: leading,
+        registry: registry,
+        launcher: (pluginId, payload) => launches.add((pluginId, payload)),
+      ),
+    );
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: PluginSearchResultsActions(
-            tab: tab,
-            layout: layout,
-            iconOnly: iconOnly,
-            leading: leading,
-            registry: registry,
-            launcher: (pluginId, payload) => launches.add((pluginId, payload)),
-          ),
-        ),
+        home: libraryBloc == null
+            ? screen
+            : BlocProvider<LibraryBloc>.value(
+                value: libraryBloc,
+                child: screen,
+              ),
       ),
     );
   }
+
+  testWidgets('bookCategories: הכפתור מוצג לפי היקף החיפוש של הטאב הזה', (
+    tester,
+  ) async {
+    registry.registerPayload('test.plugin', {
+      'id': 'halacha',
+      'type': 'checkbox',
+      'title': 'הלכה',
+      'openPluginOnSubmit': true,
+      'resultsAction': 'המשך בהלכה',
+      'bookCategories': ['/הלכה'],
+    });
+    final libraryStates = StreamController<LibraryState>();
+    addTearDown(libraryStates.close);
+    final libraryBloc = _MockLibraryBloc();
+    whenListen(
+      libraryBloc,
+      libraryStates.stream,
+      initialState: LibraryState.initial(),
+    );
+    await pump(tester, libraryBloc: libraryBloc);
+    expect(find.text('המשך בהלכה'), findsNothing);
+    expect(find.text('המשך במקור החיצוני'), findsOneWidget);
+    final halacha = Category(
+      title: 'הלכה',
+      description: '',
+      shortDescription: '',
+      order: 0,
+      subCategories: [],
+      books: [],
+      parent: null,
+    );
+    libraryStates.add(LibraryState(library: Library(categories: [halacha])));
+    await tester.pump();
+    expect(find.text('המשך בהלכה'), findsOneWidget);
+
+    libraryStates.add(LibraryState(library: Library(categories: [])));
+    await tester.pump();
+    expect(find.text('המשך בהלכה'), findsNothing);
+    expect(find.text('המשך במקור החיצוני'), findsOneWidget);
+
+    libraryStates.add(LibraryState(library: Library(categories: [halacha])));
+    await tester.pump();
+    expect(find.text('המשך בהלכה'), findsOneWidget);
+
+    searchBloc.set(
+      finished.copyWith(
+        configuration: finished.configuration.copyWith(
+          currentFacets: ['/'],
+          searchScopeFacets: ['/'],
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('המשך בהלכה'), findsNothing);
+    expect(find.text('המשך במקור החיצוני'), findsOneWidget);
+  });
 
   testWidgets('תפריט פתוח מפעיל את הפעולה שנבחרה אחרי שינוי ברשימת התוספים', (
     tester,

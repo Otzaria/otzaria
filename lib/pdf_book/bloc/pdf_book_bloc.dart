@@ -553,7 +553,10 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     if (current is! PdfBookLoaded) return;
 
     final animator = zoomAnimator;
-    final requestedZoom = zoomFrom(animator?.zoomTarget ?? current.zoom);
+    // הזום שעל המסך: ה-state אינו מכיר את ההתאמה לרוחב שבפתיחה (#4278).
+    final requestedZoom = zoomFrom(
+      animator?.zoomTarget ?? pdfController.currentZoom,
+    );
     final zoom = animate && animator != null && center == null
         ? requestedZoom.clamp(pdfController.minScale, pdfController.maxScale)
         : requestedZoom;

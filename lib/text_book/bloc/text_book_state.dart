@@ -305,6 +305,14 @@ class TextBookError extends TextBookState {
   List<Object?> get props => [message, book.title];
 }
 
+/// קישור עוגן שסמנו מוזרק לגוף הספר, כש-[shown] הם המפרשים שהקורא מציג
+/// (null = לא ידוע): אותיות של מפרש שאינו מוצג אינן שייכות לגוף (#6994).
+bool isBodyAnchorLink(Link link, Set<String>? shown) =>
+    link.anchorStart != null &&
+    (shown == null ||
+        !LinkTypes.isDependentTextLink(link.connectionType) ||
+        shown.contains(getTitleFromPath(link.path2)));
+
 class TextBookLoaded extends TextBookState {
   final List<String> content;
   final int contentVersion;
@@ -449,17 +457,10 @@ class TextBookLoaded extends TextBookState {
   final Set<String>? shownCommentators;
 
   /// קישורי העוגן שסמניהם מוזרקים לגוף השורה [lineIndex] (0-based).
-  List<Link> bodyAnchorLinksAt(int lineIndex) {
-    final shown = shownCommentators;
-    return [
-      for (final link in linksByLine[lineIndex + 1] ?? const <Link>[])
-        if (link.anchorStart != null &&
-            (shown == null ||
-                !LinkTypes.isDependentTextLink(link.connectionType) ||
-                shown.contains(getTitleFromPath(link.path2))))
-          link,
-    ];
-  }
+  List<Link> bodyAnchorLinksAt(int lineIndex) => [
+    for (final link in linksByLine[lineIndex + 1] ?? const <Link>[])
+      if (isBodyAnchorLink(link, shownCommentators)) link,
+  ];
 
   /// זהות הקורא, קבועה לאורך כל ה-states שלו — מפתח לזיכרון הפריסה.
   final Object readerIdentity;

@@ -125,6 +125,9 @@ abstract class SettingsMessages {
   static String customFolderBookReadFailed(String source, String title) =>
       '$source: קריאת הספר "$title" נכשלה';
 
+  static String headingsBookAmbiguous(String fileName, String title) =>
+      '$fileName: יותר מעותק עצמאי אחד בשם "$title" בתיקייה';
+
   static String folderAdded(String folderName) =>
       'התיקייה "$folderName" נוספה בהצלחה';
 

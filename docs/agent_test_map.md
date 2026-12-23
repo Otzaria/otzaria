@@ -250,6 +250,7 @@
 | דגל שינויים שלא נשמרו בתוסף (`ui.setUnsavedChanges`, רגיסטרי, שומר סגירת כרטיסיה) | `test/plugins/bridge/plugin_bridge_set_unsaved_changes_test.dart`, `test/plugins/services/plugin_unsaved_changes_registry_test.dart`, `test/tabs/utils/confirm_close_tabs_test.dart` |
 | תוסף ללא ממשק (`headless`: מניפסט, אימות חוסם, המעטפת הווירטואלית) | `test/plugins/services/plugin_headless_test.dart`, `test/tools/tool_catalog_test.dart` |
 | Plugin permission enforcement / rate limiting | `test/plugins/bridge/plugin_bridge_handler_test.dart` |
+| שערי הרשת של WebView התוסף (ניווט ובקשות לאתר חסום, 204 למסמך של המסגרת הראשית מול 403 לכל בקשה אחרת, ההודעה בחלון של הלשונית, חסימה שקטה בשער הניווט ב־WPE עקב סיווג מסגרות לא ודאי) | `test/plugins/view/plugin_blocked_website_test.dart`, `test/plugins/view/plugin_tab_page_entrypoint_test.dart` |
 | קיצורי ניווט של התוכנה בתוך WebView של תוסף (רשימה מוזרקת, תפיסה ב-JS, הזרקה לצינור המקלדת) | `test/plugins/services/plugin_host_shortcuts_test.dart`, `test/plugins/view/plugin_host_shortcut_script_test.dart` |
 | Plugin highlights / reader section tracking | `test/plugins/services/plugin_highlight_registry_test.dart`, `…reader_section_content_tracker_test.dart`, `…reader_section_sync_gate_test.dart` |
 | Plugin foreground suspend/resume | `test/plugins/services/plugin_runtime_dispatcher_test.dart` |

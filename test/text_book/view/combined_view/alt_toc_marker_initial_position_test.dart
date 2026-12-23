@@ -25,6 +25,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/companion/tur_shulchan_aruch.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
+import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -51,6 +52,43 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => Settings.init(cacheProvider: MemoryCacheProvider()));
+
+  testWidgets('תווית החזרה לסימן מציגה את הסעיף שעל קו העוגן', (
+    tester,
+  ) async {
+    final (tab, bookBloc) = await _pump(tester);
+    final navigation = tab.lines.scrollToLine(
+      _target,
+      alignment: kSearchResultAnchorAlignment,
+      intraLineFraction: matchFractionInLine(_content[_target], 'יעדמדויק'),
+    );
+    await tester.pumpAndSettle();
+    await navigation;
+    final viewport = tester.getRect(find.byType(ScrollablePositionedList));
+    final anchorY = viewport.top + viewport.height * kReadingAnchorAlignment;
+    expect(_rowTopOf(tester, 'יעדמדויק'), greaterThan(anchorY));
+
+    final saved = tab.readingAnchor;
+    final away = tab.lines.jumpToLine(60);
+    await tester.pumpAndSettle();
+    await away;
+    final target = tab.lines.history.value.back!;
+    expect(target, saved);
+    expect(
+      tab.describeReadingAnchor(bookBloc.state as TextBookLoaded, target),
+      'סימן שח, סעיף א',
+    );
+
+    final back = tab.lines.goBack();
+    await tester.pumpAndSettle();
+    await back;
+    expect(tab.readingAnchor.line, target.line);
+    expect(
+      tab.readingAnchor.intraLineFraction,
+      closeTo(target.intraLineFraction, 0.001),
+    );
+    expect(_rowTopOf(tester, 'יעדמדויק'), greaterThan(anchorY));
+  });
 
   for (final pageShape in [false, true]) {
     testWidgets('טאב חדש נפתח בסמן (צורת הדף: $pageShape)', (tester) async {
@@ -209,7 +247,7 @@ Future<(TextBookTab, _TestTextBookBloc)> _pump(
       links: const [],
       visibleLinks: const [],
       linksByLine: const {},
-      tableOfContents: const [],
+      tableOfContents: [TocEntry(text: 'סימן שח', index: _target, level: 2)],
       removeNikud: false,
       visibleIndices: [targetLoaded ? _target : 0],
       searchText: '',

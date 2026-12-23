@@ -32,7 +32,6 @@ class PluginReportsPanel extends StatefulWidget {
 class _PluginReportsPanelState extends State<PluginReportsPanel> {
   bool _isFlushingPluginReports = false;
   bool _isClearingPluginPendingReports = false;
-  bool _isExportingPluginReports = false;
   bool _isClearingPluginSentReports = false;
   bool _isPluginPendingReportsExpanded = false;
   bool _isPluginSentReportsExpanded = false;
@@ -76,8 +75,6 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
                     isSending: _isFlushingPluginReports,
                     onClear: _clearPluginPendingReports,
                     isClearing: _isClearingPluginPendingReports,
-                    onExport: _exportPluginReportsScript,
-                    isExporting: _isExportingPluginReports,
                   ),
                 if (widget.isOfflineMode && hasReports)
                   buildOfflineQueueNote(context),
@@ -277,18 +274,6 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
     clear: () => PluginReportService().clearSentReports(),
     setBusy: (busy) => setState(() => _isClearingPluginSentReports = busy),
   );
-
-  Future<void> _exportPluginReportsScript() {
-    final reportService = PluginReportService();
-    return exportOfflineSendScript(
-      context,
-      directoryPurpose: 'plugin-reports.export-script',
-      loadPending: reportService.getPendingReports,
-      buildScript: (records, target) =>
-          reportService.buildOfflineSendScript(records, target: target),
-      setBusy: (busy) => setState(() => _isExportingPluginReports = busy),
-    );
-  }
 
   Future<void> _showPluginReportDetails(
     PluginReportRecord record, {

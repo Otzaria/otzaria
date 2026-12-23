@@ -58,6 +58,8 @@ class PluginInstallScreen extends StatefulWidget {
 }
 
 class _PluginInstallScreenState extends State<PluginInstallScreen> {
+  static const double _dialogHeight = 560;
+
   /// כל חישובי ההרשאות של המסך — משותפים עם המארח, שנשען עליהם כדי להחליט
   /// אם בכלל לפתוח את המסך.
   late PluginInstallDecision _decision;
@@ -182,6 +184,9 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
 
     return AppDialogFrame(
       size: AppDialogSize.medium,
+      // גובה קבוע (עד גובה החלון) ולא לפי מספר ההרשאות: בעדכון כמה תוספים
+      // ברצף כפתור "עדכן" נשאר באותו מקום בכל הדיאלוגים (issue #7943).
+      height: _dialogHeight,
       scrollable: true,
       titleMaxLines: 2,
       icon: isUpdate

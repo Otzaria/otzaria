@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
@@ -349,14 +350,14 @@ void main() {
     const wordOnly = PluginToolbarItem(
       id: 'edit',
       title: 'Edit in Word',
-      bookTypes: ['docx', 'docm'],
+      bookFilter: PluginBookFilter(types: ['docx', 'docm']),
     );
     const everywhere = PluginToolbarItem(id: 'mark', title: 'Mark');
     const wordOverflow = PluginToolbarItem(
       id: 'export',
       title: 'Export',
       placement: 'overflow',
-      bookTypes: ['docx'],
+      bookFilter: PluginBookFilter(types: ['docx']),
     );
     const records = [
       ('word', wordOnly),
@@ -369,7 +370,7 @@ void main() {
       context: 'reader-text',
       compact: false,
       locationPayload: emptyLocation,
-      bookType: bookType,
+      book: PluginFilterBook(type: bookType),
     ).map((action) => action.tooltip).toList();
 
     List<String?> overflowFor(String? bookType) =>
@@ -378,7 +379,7 @@ void main() {
           context: 'reader-text',
           compact: false,
           locationPayload: emptyLocation,
-          bookType: bookType,
+          book: PluginFilterBook(type: bookType),
         ).map((entry) => entry.$2.tooltip).toList();
 
     // שתי חלוניות של אותו טאב מפוצל: כל אחת מחליטה לפי הספר שלה.
@@ -396,8 +397,7 @@ void main() {
     const officialText = PluginToolbarItem(
       id: 'official',
       title: 'Official text',
-      bookTypes: ['text'],
-      bookSources: ['library'],
+      bookFilter: PluginBookFilter(types: ['text'], sources: ['library']),
     );
     const anywhere = PluginToolbarItem(id: 'mark', title: 'Mark');
 
@@ -407,8 +407,7 @@ void main() {
           context: 'reader-text',
           compact: false,
           locationPayload: emptyLocation,
-          bookType: type,
-          bookSource: source,
+          book: PluginFilterBook(type: type, source: source),
         ).map((action) => action.tooltip).toList();
 
     expect(toolbarFor('text', 'library'), ['Official text', 'Mark']);

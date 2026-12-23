@@ -1,0 +1,116 @@
+name: CI required
+run-name: CI required (${{ github.event.action || github.event_name }})
+
+# הסטטוס "CI required" על ה-head של ה-PR הוא הבדיקה שמיזוג ל-dev דורש (ידני או automerge).
+# "CI result" מדולג בלי run-ci, ו-GitHub סופר check שדולג כעובר; לכן הוא לא יכול להיות חובה בעצמו.
+# אילו בדיקות נדרשות נקבע לפי מה שה-PR משנה (.github/scripts/ci-required-policy.cjs):
+# Analyze, השומרים וסריקת המפתחות הפרטיים של Signing Guard תמיד (בלי Analyze לתיעוד בלבד);
+# workflows לא-מגודרים לפי ה-paths שלהם; בדיקות היחידה (Test shards) לכל שינוי שיכול להשפיע עליהן
+# (לא לתיעוד, מחרוזות l10n, אייקונים והגדרות CI); workflow מגודר שה-paths שלו מכילים קובץ ששונה
+# מחוץ ל-lib/ ול-test/; הסוללה המורחבת (CI result) לשינוי שרק היא בודקת
+# (תלויות, קוד נייטיבי, goldens, בדיקות אינטגרציה, הגדרת ה-CI) או כשיש run-ci.
+# success כשכל הנדרש עבר על הקומיט הזה; pending כשבדיקה נדרשת לא רצה, דולגה, בוטלה או עדיין רצה, או כשהמצב לא נקרא;
+# failure כש-job נכשל על הקומיט ולא עבר מאז. תווית לא מורידה דרישה שנובעת מהשינוי,
+# וכשל לא נעלם בהסרת run-ci או בהרצה חוזרת בלעדיה.
+# נספרות רק ריצות של ה-PR הזה מאז שהבסיס שלו נקבע (.github/scripts/ci-required-runs.cjs).
+# אין כאן checkout של קוד ה-PR: הקוד והגדרות ה-workflows נקראים מענף ברירת המחדל.
+# הסטטוס שייך ל-SHA, ולכן לכל SHA כותב אחד בכל רגע: ה-job בשם report, בקבוצת concurrency לפי ה-SHA.
+# הסריקה לפי שעה (וההרצה הידנית) רק מוצאת סטטוסים שאינם תואמים את המצב, למשל כשאירוע workflow_run אבד,
+# ומעבירה את ה-SHA שלהם לאותו job.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled, edited, ready_for_review]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'מספר PR לחישוב מחדש. ריק: כל PR פתוח שהסטטוס שלו אינו תואם את מצב הבדיקות'
+        required: false
+        type: string
+  workflow_run:
+    # המאזינים מוחרגים זה מזה: אחרת כל סיום של אחד מפעיל את האחרים.
+    workflows: ['**', '!CI required', '!Automerge', '!Auto-Draft Failed CI', '!CI retry on dev and flaky log', '!Dev health']
+    types: [in_progress, completed]
+
+permissions: {}
+
+jobs:
+  find:
+    name: Find outdated statuses
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      shas: ${{ steps.find.outputs.result }}
+    steps:
+      - name: Checkout trusted automation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            .github/workflows
+      - name: Compare the statuses with the checks
+        id: find
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          retries: 3
+          script: |
+            const { find } = require('./.github/scripts/ci-required.cjs');
+            return await find({ github, context, core });
+
+  report:
+    name: Report CI required status
+    needs: find
+    # find מדולג באירוע של PR.
+    if: >-
+      !cancelled() &&
+      (github.event_name == 'pull_request_target' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        (github.event.action == 'completed' || github.event.workflow_run.run_attempt > 1)) ||
+       (needs.find.result == 'success' && needs.find.outputs.shas != '[]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(needs.find.outputs.shas || format('["{0}"]', github.event.pull_request.head.sha || github.event.workflow_run.head_sha)) }}
+    # כל ריצה קוראת את המצב הנוכחי, ולכן ריצה ישנה שבוטלה לטובת חדשה לא מאבדת דבר,
+    # וריצה חדשה מתחילה רק אחרי שהישנה הסתיימה. סיומי workflows רבים בבת אחת מתכנסים לריצה אחת.
+    concurrency:
+      group: ci-required-${{ matrix.sha }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout trusted automation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            .github/workflows
+      - name: Report the status on the commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SHA: ${{ matrix.sha }}
+        with:
+          retries: 3
+          script: |
+            const report = require('./.github/scripts/ci-required.cjs');
+            await report({ github, context, core, sha: process.env.SHA });

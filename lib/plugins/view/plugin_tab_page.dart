@@ -20,6 +20,7 @@ import 'dart:collection';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/services/plugin_fonts.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_process_recovery.dart';
@@ -610,6 +611,26 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
     );
   }
 
+  static const _blockedWebsiteNoticeInterval = Duration(seconds: 6);
+  DateTime? _lastBlockedWebsiteNoticeAt;
+
+  /// בחלון של הלשונית, לא בחלון שבפוקוס. דף שמנווט בלולאה לאתר חסום לא יציף
+  /// בהודעות, ושני השערים (ניווט ובקשה) לא יציגו אותה פעמיים.
+  void _showBlockedWebsiteNotice(Uri uri) {
+    if (!mounted) return;
+    final now = DateTime.now();
+    final last = _lastBlockedWebsiteNoticeAt;
+    if (last != null && now.difference(last) < _blockedWebsiteNoticeInterval) {
+      return;
+    }
+    _lastBlockedWebsiteNoticeAt = now;
+    UiSnack.show(
+      PluginMessages.websiteBlocked(uri.host),
+      duration: _blockedWebsiteNoticeInterval,
+      window: AppWindowKeys.of(context),
+    );
+  }
+
   WebUri get _entrypointUri =>
       pluginEntrypointUriFor(widget.plugin, localHtmlPath);
 
@@ -919,9 +940,19 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
             onDeepLink: (uri, action) async {
               if (currentAttempt()) await _dispatchPluginDeepLink(uri, action);
             },
+            // ב-WPE גם iframe ללא שם מסווג כמסגרת ראשית בשער הזה.
+            onBlockedWebsite: defaultTargetPlatform == TargetPlatform.linux
+                ? null
+                : (uri) {
+                    if (currentAttempt()) _showBlockedWebsiteNotice(uri);
+                  },
           ),
-      shouldInterceptRequest: (controller, request) =>
-          interceptPluginRequest(request),
+      shouldInterceptRequest: (controller, request) => interceptPluginRequest(
+        request,
+        onBlockedWebsite: (uri) {
+          if (currentAttempt()) _showBlockedWebsiteNotice(uri);
+        },
+      ),
       onLoadStart: (controller, url) {
         if (!currentAttempt()) return;
         _loadGeneration.invalidate();

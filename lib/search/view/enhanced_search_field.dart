@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,6 +28,9 @@ class EnhancedSearchField extends StatefulWidget {
   /// ההקשר שנשלח לתוסף בלחיצה על כפתורו; ראו [PluginSearchFieldActions].
   final Map<String, dynamic> Function()? pluginInvocationContext;
 
+  /// ראו [PluginSearchFieldActions.place].
+  final PluginFilterPlace? pluginPlace;
+
   const EnhancedSearchField({
     super.key,
     required this.tab,
@@ -34,6 +38,7 @@ class EnhancedSearchField extends StatefulWidget {
     this.showInlineSearchButton = true,
     this.trailingAction,
     this.pluginInvocationContext,
+    this.pluginPlace,
   });
 
   @override
@@ -152,6 +157,7 @@ class _EnhancedSearchFieldState extends State<EnhancedSearchField> {
                                   onSubmitted: (_) => widget.onSubmit(),
                                   invocationContext:
                                       widget.pluginInvocationContext,
+                                  place: widget.pluginPlace,
                                 ),
                                 ?widget.trailingAction,
                                 OtzariaSearchClearButton(

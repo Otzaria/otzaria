@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/migration/generator/generator.dart';
+import 'package:otzaria/migration/models/category.dart';
+import 'package:otzaria/migration/sync/file_sync_service.dart';
+import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_content_importer.dart';
@@ -109,6 +113,327 @@ void main() {
       [bookId],
     ).toList();
   }
+
+  /// ספר אישי ששמור כעותק עצמאי ("שמירת עותק עצמאי"): השורות במסד, בלי
+  /// נתיב קובץ — דרך מסלול הייבוא האמיתי של תיקייה מותאמת (insertContent).
+  Future<int> addStoredBook(String fileName, String content) async {
+    final path = p.join(folder.path, fileName);
+    File(path).writeAsStringSync(content);
+    final repository = SeforimRepository(db);
+    await repository.ensureInitialized();
+    final categoryId = await repository.insertCategory(
+      const Category(title: 'ספרים אישיים', parentId: null, level: 0),
+    );
+    await DatabaseGenerator(
+      repository,
+    ).createAndProcessBook(path, categoryId, insertContent: true);
+    final raw = await db.database;
+    final row = raw.select('SELECT id, filePath FROM book WHERE title = ?', [
+      p.basenameWithoutExtension(fileName),
+    ]).single;
+    expect(row['filePath'], isNull, reason: 'הספר אמור להיות שמור במסד');
+    return row['id'] as int;
+  }
+
+  group('issue #7924: ספר אישי ששמור במסד (בלי קובץ)', () {
+    const book = 'הקדמה\nפרק ראשון\nפרק שני';
+
+    test('קובץ כותרות רוחבי בתיקייה נקלט לספר', () async {
+      final bookId = await addStoredBook('משנה.txt', book);
+      writeSidecar(
+        'כותרות.csv',
+        'ספר,מבנה,כותרת,שורה,טקסט\n'
+            'משנה,סימנים,סימן א,2,\n'
+            'משנה,סימנים,סימן ב,,פרק שני\n',
+      );
+
+      final errors = await UserSidecarSync.applyForFolder(
+        userDb: db,
+        folderPath: folder.path,
+      );
+
+      expect(errors, isEmpty);
+      final rows = await headingRows(bookId);
+      expect(rows.map((r) => r['text']), ['סימן א', 'סימן ב']);
+      expect(rows.map((r) => r['lineIndex']), [1, 2]);
+    });
+
+    Future<FileSyncResult> syncStoredFolders(
+      List<String> paths, {
+      String? onlyFolderPath,
+      Set<String> externalPaths = const {},
+    }) async {
+      final officialDb = MyDatabase.withPath(
+        p.join(tempDir.path, 'official.db'),
+      );
+      try {
+        final official = SeforimRepository(officialDb);
+        final user = SeforimRepository(db);
+        await official.ensureInitialized();
+        await user.ensureInitialized();
+        return await FileSyncService.createForWorker(
+          official,
+          userBooksRepository: user,
+        ).syncCustomFoldersWithInputs(
+          customFolders: [
+            for (final path in paths)
+              CustomFolder(
+                path: path,
+                addToDatabase: !externalPaths.contains(path),
+                addedAt: DateTime(2025),
+              ),
+          ],
+          onlyFolderPath: onlyFolderPath,
+          attachedLibraries: [],
+        );
+      } finally {
+        officialDb.close();
+      }
+    }
+
+    test('קובץ כותרות של ספר בודד נקלט גם לאחר מחיקת קובץ הספר', () async {
+      final original = writeSidecar('משנה.txt', book);
+      final stamp = DateTime(2025);
+      await original.setLastModified(stamp);
+      final headings = writeSidecar(
+        'משנה.כותרות.csv',
+        'מבנה,כותרת,שורה,טקסט\nסימנים,סימן א,2,\nסימנים,סימן ב,,פרק שני\n',
+      );
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      final raw = await db.database;
+      final row = raw
+          .select("SELECT id, filePath FROM book WHERE title = 'משנה'")
+          .single;
+      final bookId = row['id'] as int;
+      expect(row['filePath'], isNull);
+      expect((await headingRows(bookId)).map((r) => r['lineIndex']), [1, 2]);
+
+      await original.writeAsString('פתיח חדש\n$book');
+      await original.setLastModified(stamp);
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      expect((await headingRows(bookId)).map((r) => r['lineIndex']), [1, 3]);
+
+      await original.delete();
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      expect((await headingRows(bookId)).map((r) => r['text']), [
+        'סימן א',
+        'סימן ב',
+      ]);
+
+      await headings.writeAsString('כותרת,טקסט\nכותרת חדשה,פרק שני\n');
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      final updated = (await headingRows(bookId)).single;
+      expect(updated['text'], 'כותרת חדשה');
+      expect(updated['lineIndex'], 3);
+      await headings.delete();
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      expect(await headingRows(bookId), isEmpty);
+    });
+
+    for (final sameRoot in [false, true]) {
+      test(
+        sameRoot
+            ? 'כותרות של עותק עצמאי שייכות לתת-התיקייה שבה נמצא הקובץ'
+            : 'כותרות של עותק עצמאי שייכות לשורש שבו נמצא הקובץ',
+        () async {
+          final a = Directory(p.join(folder.path, 'א'))..createSync();
+          final b = Directory(p.join(folder.path, 'ב'))..createSync();
+          final stamp = DateTime(2025);
+          for (final dir in [a, b]) {
+            final file = File(p.join(dir.path, 'משנה.txt'));
+            await file.writeAsString(book);
+            await file.setLastModified(stamp);
+          }
+          final paths = sameRoot ? [folder.path] : [a.path, b.path];
+          final firstScan = await syncStoredFolders(paths);
+          expect(firstScan.errors, isEmpty);
+          expect(firstScan.addedBooks, 2);
+
+          final raw = await db.database;
+          final books = raw.select(
+            'SELECT b.id, c.title AS category, b.filePath, b.fileSize, b.lastModified '
+            'FROM book b JOIN category c ON c.id = b.categoryId ORDER BY b.id',
+          );
+          expect(books.map((row) => row['filePath']), [null, null]);
+          expect(books.map((row) => row['fileSize']).toSet(), hasLength(1));
+          expect(books.map((row) => row['lastModified']).toSet(), hasLength(1));
+
+          final target = books.last;
+          final dir = target['category'] == 'א' ? a : b;
+          await File(p.join(dir.path, 'משנה.כותרות.csv'))
+              .writeAsString('כותרת,שורה\nכותרת משויכת,2\n');
+          expect((await syncStoredFolders(paths)).errors, isEmpty);
+          expect(await headingRows(books.first['id'] as int), isEmpty);
+          expect(
+            (await headingRows(target['id'] as int)).single['text'],
+            'כותרת משויכת',
+          );
+        },
+      );
+    }
+
+    test('תיקיות מקוננות משמרות כותרות קיימות במקרה של עמימות', () async {
+      final child = Directory(p.join(folder.path, 'ילד'))..createSync();
+      final original = File(p.join(child.path, 'משנה.txt'))
+        ..writeAsStringSync(book);
+      final headings = File(p.join(child.path, 'משנה.כותרות.csv'))
+        ..writeAsStringSync('כותרת,שורה\nכותרת מקורית,2\n');
+
+      final first = await syncStoredFolders([child.path]);
+      expect(first.errors, isEmpty);
+      expect(first.addedBooks, 1);
+      final raw = await db.database;
+      final childId = raw.select('SELECT id FROM book').single['id'] as int;
+      final repo = UserContentRepository(db);
+      final originalSignature = await repo.sidecarSignature(headings.path);
+      expect(originalSignature, isNotNull);
+
+      final paths = [folder.path, child.path];
+      await headings.writeAsString('כותרת,שורה\nכותרת מעודכנת,3\n');
+      final focused = await syncStoredFolders(
+        paths,
+        onlyFolderPath: folder.path,
+      );
+      expect(focused.errors.single, contains('יותר מעותק עצמאי אחד'));
+      expect(focused.addedBooks, 1);
+      final parentId =
+          raw.select('SELECT id FROM book WHERE id != ?', [
+                childId,
+              ]).single['id']
+              as int;
+      expect((await headingRows(childId)).single['text'], 'כותרת מקורית');
+      expect(await headingRows(parentId), isEmpty);
+      expect(await repo.sidecarSignature(headings.path), originalSignature);
+
+      for (final order in [paths, paths.reversed.toList()]) {
+        final result = await syncStoredFolders(order);
+        expect(result.errors, isNotEmpty);
+        expect(result.errors, everyElement(contains('יותר מעותק עצמאי אחד')));
+        expect((await headingRows(childId)).single['text'], 'כותרת מקורית');
+        expect(await headingRows(parentId), isEmpty);
+        expect(await repo.sidecarSignature(headings.path), originalSignature);
+      }
+
+      await original.delete();
+      final afterDisabling = await syncStoredFolders(
+        paths,
+        onlyFolderPath: folder.path,
+        externalPaths: {child.path},
+      );
+      expect(afterDisabling.errors.single, contains('יותר מעותק עצמאי אחד'));
+      expect((await headingRows(childId)).single['text'], 'כותרת מקורית');
+      expect(await headingRows(parentId), isEmpty);
+      expect(await repo.sidecarSignature(headings.path), originalSignature);
+
+      await headings.delete();
+      expect((await syncStoredFolders(paths)).errors, isEmpty);
+      expect(await headingRows(childId), isEmpty);
+      expect(await repo.sidecarSignature(headings.path), isNull);
+    });
+
+    test('תיקייה מקוננת חיצונית בלי עותק עצמאי אינה יוצרת עמימות', () async {
+      final child = Directory(p.join(folder.path, 'ילד'))..createSync();
+      final original = File(p.join(child.path, 'משנה.txt'))
+        ..writeAsStringSync(book);
+      final headings = File(p.join(child.path, 'משנה.כותרות.csv'))
+        ..writeAsStringSync('כותרת,שורה\nכותרת מקורית,2\n');
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      final raw = await db.database;
+      final parentId = raw.select('SELECT id FROM book').single['id'] as int;
+
+      await original.delete();
+      await headings.writeAsString('כותרת,שורה\nכותרת מעודכנת,3\n');
+      final result = await syncStoredFolders(
+        [folder.path, child.path],
+        onlyFolderPath: folder.path,
+        externalPaths: {child.path},
+      );
+      expect(result.errors, isEmpty);
+      expect((await headingRows(parentId)).single['text'], 'כותרת מעודכנת');
+    });
+
+    test(
+      'שני עותקים עצמאיים בשם זהה מדווחים עמימות ומשמרים כותרת קיימת',
+      () async {
+        writeSidecar('משנה.txt', book);
+        final headings = writeSidecar(
+          'משנה.כותרות.csv',
+          'כותרת,שורה\nכותרת ישנה,1\n',
+        );
+        expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+        final raw = await db.database;
+        final first =
+            raw
+                    .select("SELECT id FROM book WHERE fileType = 'txt'")
+                    .single['id']
+                as int;
+        final repo = UserContentRepository(db);
+        final signature = await repo.sidecarSignature(headings.path);
+
+        writeSidecar('משנה.text', book);
+        await headings.writeAsString('כותרת,שורה\nכותרת חדשה,2\n');
+        final result = await syncStoredFolders([folder.path]);
+        expect(result.errors.single, contains('יותר מעותק עצמאי אחד'));
+        final second =
+            raw
+                    .select("SELECT id FROM book WHERE fileType = 'text'")
+                    .single['id']
+                as int;
+        expect((await headingRows(first)).single['text'], 'כותרת ישנה');
+        expect(await headingRows(second), isEmpty);
+        expect(await repo.sidecarSignature(headings.path), signature);
+      },
+    );
+
+    test('נתיב מדויק גובר על עותק עצמאי בעל שם בסיס זהה', () async {
+      writeSidecar('משנה.text', book);
+      expect((await syncStoredFolders([folder.path])).errors, isEmpty);
+      final raw = await db.database;
+      final row = raw
+          .select("SELECT id, categoryId FROM book WHERE fileType = 'text'")
+          .single;
+      final external = await addBook(
+        'משנה.txt',
+        book,
+        categoryId: row['categoryId'] as int,
+      );
+      writeSidecar('משנה.כותרות.csv', 'כותרת,שורה\nכותרת חיצונית,2\n');
+      final errors = await UserSidecarSync.applyForFolder(
+        userDb: db,
+        folderPath: folder.path,
+        storedBookCategoryPath: (_) => [
+          'ספרים אישיים',
+          p.basename(folder.path),
+        ],
+      );
+      expect(errors, isEmpty);
+      expect((await headingRows(external)).single['text'], 'כותרת חיצונית');
+      expect(await headingRows(row['id'] as int), isEmpty);
+    });
+
+    test('הוספת כותרות מהתפריט נקלטת לספר', () async {
+      final bookId = await addStoredBook('משנה.txt', book);
+
+      final result = await UserContentImporter.importContents(
+        const [
+          ImportedFile(
+            name: 'כותרות.csv',
+            content:
+                'ספר,מבנה,כותרת,שורה,טקסט\n'
+                'משנה,סימנים,סימן א,2,\n'
+                'משנה,סימנים,סימן ב,,פרק שני\n',
+            selected: true,
+          ),
+        ],
+        db,
+      );
+
+      expect(result.errors, isEmpty);
+      final rows = await headingRows(bookId);
+      expect(rows.map((r) => r['text']), ['סימן א', 'סימן ב']);
+      expect(rows.map((r) => r['lineIndex']), [1, 2]);
+    });
+  });
 
   test('קובץ כותרות של ספר נקלט לפי שם הקובץ', () async {
     final bookId = await addBook('משנה.txt', 'הקדמה\nפרק ראשון\nפרק שני');

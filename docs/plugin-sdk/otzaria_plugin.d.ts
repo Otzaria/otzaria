@@ -273,6 +273,34 @@ export type BookType =
   | 'htm'
   | 'xhtml';
 
+/** ערך `source` של זהות ספר. */
+export type BookSource = 'library' | 'user' | 'attached' | 'external';
+
+/**
+ * Show an item only where it is useful. The host evaluates these filters by
+ * itself, without waking the plugin, against the place where the item is
+ * drawn: the book of that toolbar/pane, or the clicked book (in a commentary
+ * this is the commentary book, not `mainBook`).
+ *
+ * Filters combine with AND; inside one list any value matches. Empty or
+ * omitted = no restriction, so an update with `[]` clears one filter.
+ * Top-level items only. Older hosts ignore them. Available from 0.9.99.
+ * See "מסנני ספר" in API_REFERENCE.md.
+ */
+export interface BookFilters {
+  /** Book identity `type`: `'text'`, `'pdf'`, `'external'`, or a document
+   * extension such as `'docx'`. */
+  bookTypes?: BookType[];
+  /** Book identity `source`. */
+  bookSources?: BookSource[];
+  /** Specific books by their stable `bookUid`, up to 200. A personal book
+   * (`uid:<n>`) is only valid on the machine it came from. */
+  bookUids?: string[];
+  /** Category paths in the form of `path` in `library.getTree`
+   * (`'/הלכה/משנה תורה'`), up to 32. Each one includes its subcategories. */
+  bookCategories?: string[];
+}
+
 export interface BookMeta {
   id?: number | null;
   bookId: string;
@@ -2134,7 +2162,7 @@ export interface ContextMenuColor {
  * A plugin may register at most two top-level items; replacing the same `id`
  * does not consume another slot.
  */
-export interface ContextMenuItem {
+export interface ContextMenuItem extends BookFilters {
   id: string;
   type?: 'item' | 'submenu' | 'color-row' | 'separator';
   /** `label` is accepted as a legacy alias. */
@@ -2172,16 +2200,6 @@ export interface ContextMenuItem {
    * click path of the item; inherited by children. Available from 0.9.98.
    * ⚠️ See the warning on `RawDivineNamesOption`. */
   rawDivineNames?: boolean;
-  /** Top-level items only: show the item only when the clicked book's
-   * identity `type` (the `type` in the click payload) is listed — `'text'`,
-   * `'pdf'`, `'external'`, or a document extension such as `'docx'`. In a
-   * commentary this is the commentary book, not `mainBook`. Empty or omitted
-   * = every book. Older hosts ignore it. Available from 0.9.99. */
-  bookTypes?: BookType[];
-  /** Top-level items only, combined with `bookTypes` (AND): show the item
-   * only when the clicked book's identity `source` is listed. Empty or
-   * omitted = every source. Older hosts ignore it. Available from 0.9.99. */
-  bookSources?: Array<'library' | 'user' | 'attached' | 'external'>;
 }
 
 /**
@@ -2255,7 +2273,7 @@ export type ToolbarContext = 'reader-text' | 'reader-pdf';
  * opens the children). A plugin may register at most two top-level items;
  * replacing the same `id` does not consume another slot. Available from 0.9.97.
  */
-export interface ToolbarItem {
+export interface ToolbarItem extends BookFilters {
   id: string;
   type?: 'button' | 'menu' | 'split';
   /** Tooltip on the visible button and label in the overflow menu. */
@@ -2278,17 +2296,6 @@ export interface ToolbarItem {
   newTab?: boolean;
   /** Free-form value echoed back as `param` in the click event payload. */
   param?: unknown;
-  /** Top-level items only: show the item only in the toolbar of a book whose
-   * identity `type` is listed (`'text'`, `'pdf'`, `'external'`, or a document
-   * extension such as `'docx'`). Checked against each toolbar's own book, so
-   * every pane of a split view decides on its own. Empty or omitted = every
-   * book. Older hosts ignore it. Available from 0.9.99. */
-  bookTypes?: BookType[];
-  /** Top-level items only, combined with `bookTypes` (AND): show the item only
-   * for a book whose identity `source` is listed (`'library'`, `'user'`,
-   * `'attached'`, `'external'`). Empty or omitted = every source. Older hosts
-   * ignore it. Available from 0.9.99. */
-  bookSources?: Array<'library' | 'user' | 'attached' | 'external'>;
 }
 
 export interface UpdateToolbarItemArgs {

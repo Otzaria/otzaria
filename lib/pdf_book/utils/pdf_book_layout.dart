@@ -8,6 +8,11 @@ const double kBookViewSpineGap = 6.0;
 
 /// פריסת הכפולות בתצוגת ספר, ביחידות נקודות העמוד.
 ///
+/// כמו בספר פתוח, כל העמודים נצמדים לשדרה אחת משותפת: עמוד ימני מתחיל בה,
+/// ועמוד שמאלי (וגם השער) מסתיים בה — כך עמודים בגדלים שונים אינם חופפים
+/// ואינם משאירים חלל (issue #7986). עמודי שורה מיושרים לראשה: איתור העמוד
+/// הנוכחי מזהה שורה לפי `top` משותף (pdfTopmostVisiblePage).
+///
 /// קנה המידה הוא 1 במכוון: מלבן עמוד קטן מגודלו בנקודות גורם ל-pdfrx לרנדר
 /// את הגזיר החד בקנה המידה בריבוע, והתוצאה מטושטשת (issue #1011).
 @visibleForTesting
@@ -17,41 +22,35 @@ PdfPageLayout buildBookViewPageLayout({
   required double verticalMargin,
   double margin = 0.0,
 }) {
-  final pageLayouts = <Rect>[];
-  const gap = kBookViewSpineGap;
-  double totalHeight = 0;
-
+  bool isRightPage(int i) =>
+      !(hasCover && i == 0) && (hasCover ? i - 1 : i).isEven;
+  // ללא שער, עמוד יחיד משאיר חצי שמאלי ריק כדי לשמר את זום הפתיחה.
+  double leftWidth = pageSizes.length == 1 ? pageSizes.single.width : 0;
   for (int i = 0; i < pageSizes.length; i++) {
-    final current = pageSizes[i];
+    if (!isRightPage(i)) leftWidth = max(leftWidth, pageSizes[i].width);
+  }
+  final spine = leftWidth + kBookViewSpineGap;
 
-    if (hasCover && i == 0) {
+  final pageLayouts = <Rect>[];
+  double totalHeight = 0;
+  for (int i = 0; i < pageSizes.length; i++) {
+    // ימני ואחריו השמאלי שלו; שער או עמוד אחרון בודד — שורה של עמוד אחד.
+    final pair = isRightPage(i) && i + 1 < pageSizes.length;
+    final row = pair ? [i, i + 1] : [i];
+    if (pair) i++;
+    final rowHeight = row.map((p) => pageSizes[p].height).reduce(max);
+    for (final p in row) {
+      final size = pageSizes[p];
       pageLayouts.add(
-        Rect.fromLTWH(0, totalHeight, current.width, current.height),
+        Rect.fromLTWH(
+          isRightPage(p) ? spine : leftWidth - size.width,
+          totalHeight,
+          size.width,
+          size.height,
+        ),
       );
-      totalHeight += current.height + verticalMargin;
-      continue;
     }
-
-    final pageIndex = hasCover ? i - 1 : i;
-    if (pageIndex % 2 != 0) continue;
-
-    final next = i + 1 < pageSizes.length ? pageSizes[i + 1] : null;
-    pageLayouts.add(
-      Rect.fromLTWH(
-        current.width + gap,
-        totalHeight,
-        current.width,
-        current.height,
-      ),
-    );
-
-    if (next != null) {
-      pageLayouts.add(Rect.fromLTWH(0, totalHeight, next.width, next.height));
-      totalHeight += max(current.height, next.height) + verticalMargin;
-      i++;
-    } else {
-      totalHeight += current.height + verticalMargin;
-    }
+    totalHeight += rowHeight + verticalMargin;
   }
 
   return PdfPageLayout(

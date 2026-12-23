@@ -429,8 +429,7 @@ class UserContentImporter {
     for (final MapEntry(key: (title, categoryId), value: rows)
         in rowsByBook.entries) {
       final book = await repo.bookFileByTitle(title, categoryId: categoryId);
-      final filePath = book?.filePath;
-      if (book == null || filePath == null) {
+      if (book == null) {
         errors.add(
           SettingsMessages.headingsBookNotFound(
             fileName,
@@ -441,8 +440,11 @@ class UserContentImporter {
         );
         continue;
       }
-      final lines = await UserSidecarSync.readBookLines(
-        filePath: filePath,
+      // ספר ששמור כעותק עצמאי אין לו קובץ, והשורות שלו נקראות מהמסד.
+      final lines = await UserSidecarSync.readUserBookLines(
+        repo,
+        bookId: book.id,
+        filePath: book.filePath,
         fileType: book.fileType,
         title: title,
         errors: errors,

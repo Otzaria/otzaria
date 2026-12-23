@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_content_importer.dart';
@@ -37,9 +38,13 @@ class UserSidecarSync {
     SeforimRepository? officialRepository,
     Exception? officialError,
     List<AttachedLinkLibrary>? attachedLibraries,
+    List<String> Function(String path)? storedBookCategoryPath,
+    Future<bool> Function(String path, String title)?
+    storedBookLocationOverlaps,
   }) async {
     final repo = UserContentRepository(userDb);
     final errors = <String>[];
+    final sourceName = CustomFolderSource.nameForFolder(folderPath);
     final seen = <String>{};
     final libraries =
         attachedLibraries ?? await UserContentImporter.attachedLinkLibraries();
@@ -71,6 +76,9 @@ class UserSidecarSync {
               officialError: officialError,
               officialStamp: officialStamp,
               attachedBooks: attachedBooks,
+              sourceName: sourceName,
+              storedBookCategoryPath: storedBookCategoryPath,
+              storedBookLocationOverlaps: storedBookLocationOverlaps,
             );
           } catch (e, stackTrace) {
             debugPrint('⚠️ [UserSidecarSync] $name: $e\n$stackTrace');
@@ -122,6 +130,10 @@ class UserSidecarSync {
     Exception? officialError,
     String? officialStamp,
     AttachedLinkBooks? attachedBooks,
+    required String sourceName,
+    required List<String> Function(String path)? storedBookCategoryPath,
+    required Future<bool> Function(String path, String title)?
+    storedBookLocationOverlaps,
   }) async {
     final name = p.basename(file.path);
     if (kind == _SidecarKind.links) {
@@ -218,7 +230,27 @@ class UserSidecarSync {
     final rowsByBook = <String, List<ParsedHeading>>{};
     final booksByKey = <String, _UserBookFile>{};
     final booksByTitle = <(String, int?), Future<_UserBookFile?>>{};
-    final fileBook = perBook ? await _bookOfPerBookFile(repo, file) : null;
+    final fileBooks = perBook
+        ? await _booksOfPerBookFile(
+            repo,
+            file,
+            sourceName: sourceName,
+            categoryPath: storedBookCategoryPath?.call(file.path),
+          )
+        : const <_UserBookFile>[];
+    final fileBook = fileBooks.firstOrNull;
+    // אותו נתיב מייצג קובץ כותרות אחד גם אם שני שורשים מקוננים
+    // שומרים לו עותקים עצמאיים. מזהים זאת גם לפני ייבוא השורש השני.
+    if (fileBooks.length > 1 ||
+        (fileBook != null &&
+            fileBook.filePath == null &&
+            await storedBookLocationOverlaps?.call(file.path, fileBook.title) ==
+                true)) {
+      errors.add(
+        SettingsMessages.headingsBookAmbiguous(name, _bookFileBaseName(file)),
+      );
+      return;
+    }
     final fileBookTitle = perBook ? _bookFileBaseName(file) : null;
     final missing = <(String, int?), int>{};
     for (final row in parsed.rows) {
@@ -251,27 +283,42 @@ class UserSidecarSync {
       );
     }
 
+    if (perBook &&
+        (fileBook == null ||
+            (parsed.rows.isEmpty && parsed.errors.isNotEmpty))) {
+      return;
+    }
     final signature = StringBuffer(await _fileStamp(file));
     for (final key in rowsByBook.keys.toList()..sort()) {
       final book = booksByKey[key]!;
       signature.write('|${book.id}:${book.lastModified}');
+      if (book.storedFileSize case final size?) signature.write(':$size');
     }
     if (await _isUnchanged(repo, file.path, signature.toString())) return;
 
-    await repo.forgetSidecar(file.path);
+    if (!perBook || rowsByBook.isEmpty) await repo.forgetSidecar(file.path);
     for (final entry in rowsByBook.entries) {
       final book = booksByKey[entry.key]!;
-      final lines = await readBookLines(
+      final lines = await readUserBookLines(
+        repo,
+        bookId: book.id,
         filePath: book.filePath,
         fileType: book.fileType,
         title: book.title,
         errors: errors,
         errorPrefix: name,
       );
-      if (lines == null) continue;
+      if (lines == null) {
+        if (perBook) return;
+        continue;
+      }
       final built = UserHeadingsBuilder.build(entry.value, lines);
       for (final error in built.errors) {
         errors.add('$name $error');
+      }
+      if (perBook) {
+        if (built.structures.isEmpty && built.errors.isNotEmpty) return;
+        await repo.forgetSidecar(file.path);
       }
       await repo.replaceBookHeadings(
         book.id,
@@ -340,6 +387,35 @@ class UserSidecarSync {
     }
   }
 
+  /// שורות ספר אישי לבניית הכותרות: מהקובץ, או מהמסד כשהספר שמור כעותק
+  /// עצמאי ואין לו קובץ ([filePath] null, issue #7924).
+  static Future<List<String>?> readUserBookLines(
+    UserContentRepository repo, {
+    required int bookId,
+    required String? filePath,
+    required String? fileType,
+    required String title,
+    required List<String> errors,
+    required String errorPrefix,
+  }) async {
+    if (filePath != null && filePath.trim().isNotEmpty) {
+      return readBookLines(
+        filePath: filePath,
+        fileType: fileType,
+        title: title,
+        errors: errors,
+        errorPrefix: errorPrefix,
+      );
+    }
+    final lines = await repo.storedBookLines(bookId);
+    if (lines == null) {
+      errors.add(
+        SettingsMessages.customFolderBookReadFailed(errorPrefix, title),
+      );
+    }
+    return lines;
+  }
+
   /// שורות הספר באותה המרה שבה הסורק מפרסר את תוכן העניינים — כך מספרי
   /// השורות תואמים לניווט. סינכרוני ובלי מטמון, כי רץ גם ב-isolate הסנכרון.
   static Future<List<String>?> readBookLines({
@@ -375,21 +451,38 @@ class UserSidecarSync {
     }
   }
 
-  /// הספר שקובץ הכותרות שלו הוא `<שם הספר>.כותרות.csv` — אותו שם בסיס
-  /// באותה תיקייה.
-  static Future<_UserBookFile?> _bookOfPerBookFile(
+  /// מחפש קודם נתיב קובץ מדויק, ואז עותק עצמאי בתיקייה של קובץ הכותרות.
+  static Future<List<_UserBookFile>> _booksOfPerBookFile(
     UserContentRepository repo,
-    File file,
-  ) async {
+    File file, {
+    required String sourceName,
+    required List<String>? categoryPath,
+  }) async {
     final base = _bookFileBaseName(file);
     final dir = Directory(p.dirname(file.path));
     await for (final entity in dir.list()) {
       if (entity is! File) continue;
       if (p.basenameWithoutExtension(entity.path) != base) continue;
       final book = await _bookAt(repo, entity.path);
-      if (book != null) return book;
+      if (book != null) return [book];
     }
-    return null;
+    if (categoryPath == null) return const [];
+    final rows = await repo.storedBooksInFolder(
+      base,
+      categoryPath: categoryPath,
+      sourceName: sourceName,
+    );
+    return [
+      for (final row in rows)
+        _UserBookFile(
+          id: row.id,
+          title: base,
+          filePath: null,
+          fileType: row.fileType,
+          lastModified: row.lastModified,
+          storedFileSize: row.fileSize,
+        ),
+    ];
   }
 
   static Future<_UserBookFile?> _bookAt(
@@ -413,13 +506,16 @@ class UserSidecarSync {
     int? categoryId,
   ) async {
     final row = await repo.bookFileByTitle(title, categoryId: categoryId);
-    if (row == null || row.filePath == null) return null;
+    if (row == null) return null;
     return _UserBookFile(
       id: row.id,
       title: title,
-      filePath: row.filePath!,
+      filePath: row.filePath,
       fileType: row.fileType,
       lastModified: row.lastModified,
+      storedFileSize: row.filePath?.trim().isNotEmpty == true
+          ? null
+          : row.fileSize,
     );
   }
 
@@ -493,9 +589,12 @@ enum _SidecarKind { bookHeadings, folderHeadings, versions, links }
 class _UserBookFile {
   final int id;
   final String title;
-  final String filePath;
+
+  /// null = ספר ששמור כעותק עצמאי במסד, בלי קובץ.
+  final String? filePath;
   final String? fileType;
   final int lastModified;
+  final int? storedFileSize;
 
   const _UserBookFile({
     required this.id,
@@ -503,5 +602,6 @@ class _UserBookFile {
     required this.filePath,
     required this.fileType,
     required this.lastModified,
+    this.storedFileSize,
   });
 }

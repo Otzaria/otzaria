@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
 
 import 'package:flutter/foundation.dart';
@@ -376,14 +377,51 @@ class PluginExtendedValidator {
   static const String _semanticMinVersion = '0.9.99';
   static const String _boundToolbarOpenPluginMinVersion = '0.9.98.1';
 
-  /// `bookTypes`/`bookSources` בפקדי הסרגל ובפריטי תפריט ההקשר.
-  static const String _toolbarBookFiltersMinVersion = '0.9.99';
+  /// מסנני הספר ([PluginBookFilter]) בפקדים, בפריטי תפריט ההקשר ובחיפוש.
+  static const String _bookFiltersMinVersion = '0.9.99';
 
-  /// פריט שמסנן בפועל: `null` או `[]` אינם משנים דבר גם במארח ישן.
-  static bool _declaresBookFilter(Map<String, dynamic> item) => [
-    item['bookTypes'],
-    item['bookSources'],
-  ].any((value) => value != null && !(value is List && value.isEmpty));
+  /// פריט שמסנן בפועל, באזורים שבהם מארח ישן מתעלם ממפתח לא מוכר.
+  static bool _declaresBookFilter(Map<String, dynamic> item) => PluginBookFilter
+      .fields
+      .map((field) => item[field])
+      .any((value) => value != null && !(value is List && value.isEmpty));
+
+  /// אוצריא ישנה מתעלמת ממסנני הספר או דוחה את הפריט, ולכן הצהרה עליהם
+  /// מחייבת גרסה שמכירה אותם. `bookUids` של ספר אישי שייך למחשב אחד בלבד.
+  static void _validateBookFilters(
+    PluginManifest manifest,
+    String category,
+    List<Map<String, dynamic>> items,
+    List<String> errors,
+    List<String> warnings, {
+    bool keysRequireVersion = false,
+  }) {
+    if (!items.any(
+      (item) => keysRequireVersion
+          ? PluginBookFilter.fields.any(item.containsKey)
+          : _declaresBookFilter(item),
+    )) {
+      return;
+    }
+    _requireMinVersion(
+      manifest,
+      _bookFiltersMinVersion,
+      '$category: המסנן bookTypes/bookSources/bookUids/bookCategories',
+      errors,
+    );
+    for (final item in items) {
+      final uids = item[PluginBookFilter.uidsField];
+      if (uids is! List) continue;
+      for (final uid in uids.whereType<String>()) {
+        if (RegExp(r'^(id|ext|db):').hasMatch(uid.trim())) continue;
+        warnings.add(
+          'contributes.startup.$category: המזהה "$uid" ב-bookUids אינו מזהה '
+          'של ספר בספרייה, ולא יתאים לאותו ספר אצל משתמשים אחרים',
+        );
+      }
+    }
+  }
+
   static const String _externalEditionsMinVersion = '0.9.97';
   static const String _libraryBooksMinVersion = '0.9.98';
   static const String _storageReferenceMinVersion = '0.9.98';
@@ -667,6 +705,12 @@ class PluginExtendedValidator {
         for (final name in PluginSearchFieldAction.unknownFieldNames(item)) {
           warnings.add('$field: שדה החיפוש "$name" אינו מוכר ולא יוצג');
         }
+        for (final blocked in parsed.fieldsBlockedByBookFilter) {
+          warnings.add(
+            '$field: הכפתור "${parsed.id}" לא יוצג בשדה "${blocked.name}", '
+            'שאין בו מה לבדוק מול מסנני הספר. הסר את השדה מ-fields',
+          );
+        }
         for (final icon in [
           parsed.icon,
           parsed.activeIcon,
@@ -704,6 +748,14 @@ class PluginExtendedValidator {
         errors,
       );
     }
+    _validateBookFilters(
+      manifest,
+      'searchFieldActions',
+      startup.searchFieldActions,
+      errors,
+      warnings,
+      keysRequireVersion: true,
+    );
     // כפתור סינון אינו שולח אירוע ואינו פותח דף, ולכן ההרשאה לא משנה לו.
     final hasSessionAction = startup.searchFieldActions.any(
       (item) =>
@@ -1034,18 +1086,13 @@ class PluginExtendedValidator {
         startup.toolbarItems,
         errors,
       );
-      // אוצריא ישנה מתעלמת מ-bookTypes/bookSources ומציגה את הפקד על כל ספר —
-      // בדיוק מה שהשדות נועדו למנוע — ולכן ההצהרה מחייבת גרסה שמכבדת אותם.
-      if (startup.toolbarItems.any(
-        (item) => _declaresBookFilter(item),
-      )) {
-        _requireMinVersion(
-          manifest,
-          _toolbarBookFiltersMinVersion,
-          'toolbarItems: המסנן bookTypes/bookSources',
-          errors,
-        );
-      }
+      _validateBookFilters(
+        manifest,
+        'toolbarItems',
+        startup.toolbarItems,
+        errors,
+        warnings,
+      );
       final registry = PluginToolbarRegistry.detached();
       for (final item in startup.toolbarItems.where(
         (item) => !DeclarativeToolbarTemplateCompiler.isDeclarative(item),
@@ -1071,16 +1118,13 @@ class PluginExtendedValidator {
         startup.contextMenuItems,
         errors,
       );
-      if (startup.contextMenuItems.any(
-        (item) => _declaresBookFilter(item),
-      )) {
-        _requireMinVersion(
-          manifest,
-          _toolbarBookFiltersMinVersion,
-          'contextMenuItems: המסנן bookTypes/bookSources',
-          errors,
-        );
-      }
+      _validateBookFilters(
+        manifest,
+        'contextMenuItems',
+        startup.contextMenuItems,
+        errors,
+        warnings,
+      );
       final registry = ContextMenuRegistry.detached();
       for (final item in startup.contextMenuItems) {
         try {
@@ -1194,6 +1238,14 @@ class PluginExtendedValidator {
           errors,
         );
       }
+      _validateBookFilters(
+        manifest,
+        'searchDialogItems',
+        startup.searchDialogItems,
+        errors,
+        warnings,
+        keysRequireVersion: true,
+      );
       final itemIds = <String>{};
       for (final item in startup.searchDialogItems) {
         try {
