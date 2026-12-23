@@ -291,12 +291,12 @@ not the patch, so `flutter --version` cannot tell them apart. Debug and Profile 
 design (`nativeModeScope`).
 
 - **Use the pinned SDK.** Download `flutter-otzaria-3.50.1-windows-<arch>-native-test-candidate.zip` from the
-  `palmoni5/flutter` release `otzaria-3.50.1-sdk.1`, check its SHA-256 against `architectures.<arch>.sdkArchive`
+  `palmoni5/flutter` release `otzaria-3.50.1-sdk.2`, check its SHA-256 against `architectures.<arch>.sdkArchive`
   in `releases.json`, extract it outside the repo and put its `bin` first on `PATH` for Otzaria builds. CI installs
   the same SDK with `tool/ci/setup_flutter_sdk.py` and verifies it with `.github/actions/patched-flutter-engine`.
 - **Engine only.** On an existing stock 3.50.1 SDK, replace the four `flutter_windows.dll*` files in
   `<flutter>/bin/cache/artifacts/engine/windows-<arch>-release/` with those in
-  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.1` (archive SHA-256 under
+  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.2` (archive SHA-256 under
   `architectures.<arch>.engineArchive`). Keep the originals to switch back.
 - **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
   and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It

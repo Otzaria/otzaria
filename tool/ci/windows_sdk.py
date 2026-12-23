@@ -20,7 +20,7 @@ MANIFEST = ROOT / ".github/otzaria-engine/releases.json"
 SPEC = importlib.util.spec_from_file_location("otzaria_windows_engine_overlay", Path(__file__).with_name("windows_engine_overlay.py"))
 overlay = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(overlay)
-CONTENT = "ecb4256ac52e7073bbf8d0ee0819c9973c73d72c"
+CONTENT = "494f14a1179a5f47df171505853830661a09226b"
 MODES = {"windowsRelease": "custom", "windowsDebug": "official", "windowsProfile": "official", "flutterTester": "official"}
 
 
@@ -56,8 +56,8 @@ def load_contract(sdk_pin=None):
             and contract.get("historicalReleaseApproval") is False,
             "The permanent Windows artifacts differ from the reviewed SDK/native composition.")
     base = "https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-"
-    require(contract.get("releaseUrl") == base + "native.1"
-            and contract.get("sdkReleaseUrl") == base + "sdk.1"
+    require(contract.get("releaseUrl") == base + "native.2"
+            and contract.get("sdkReleaseUrl") == base + "sdk.2"
             and set(contract.get("architectures", {})) == {"x64", "arm64"}, "Unexpected permanent release URLs or targets.")
     for arch, item in contract["architectures"].items():
         for key, name in (("sdkArchive", f"flutter-otzaria-3.50.1-windows-{arch}-native-test-candidate.zip"),
