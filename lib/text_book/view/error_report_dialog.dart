@@ -152,7 +152,9 @@ class _DirectReportDetails extends StatelessWidget {
               if (report.linkTarget case final linkTarget?)
                 _ReportDetailRow(
                   label: 'היעד המדויק המוצע',
-                  value: linkTarget.proposedTarget,
+                  value:
+                      linkTarget.proposedTarget ??
+                      LinkProblem.of(linkTarget).label,
                 ),
               if (report.correction case final correction?)
                 _ReportDetailRow(
@@ -1688,22 +1690,28 @@ class RegularReportTab extends StatefulWidget {
 
 const String _sendShortcut = 'ctrl+enter';
 
-/// מה המשתמש מדווח על קישור (#7976): רק בהגדרת היעד הנכון נדרש יעד.
+/// מה המשתמש מדווח על קישור (#7976), כשדה `link_problem` בדיווח (חוזה §2.6.1).
+/// רק בהגדרת היעד הנכון נדרש יעד.
 enum LinkProblem {
-  notALink,
-  wrongTarget,
-  correctTarget;
+  notALink(LinkTargetReportData.notALink, 'זה לא קישור'),
+  wrongTarget(LinkTargetReportData.wrongTarget, 'קישור לא נכון'),
+  correctTarget(LinkTargetReportData.target, 'הגדרת היעד הנכון');
 
-  /// בלי יעד ידוע נשלח לעורך תיאור קבוע בשדה היעד, ולכן החוזה לא משתנה.
-  String targetFor(String typed) => switch (this) {
-    notALink => ReportMessages.linkProblemNotALink,
-    wrongTarget => ReportMessages.linkProblemWrongTarget,
-    correctTarget => typed,
-  };
+  const LinkProblem(this.apiName, this.label);
 
-  /// הבחירה שממנה נוצר יעד שמור (עריכת דיווח בתור).
-  static LinkProblem ofTarget(String? target) => values.firstWhere(
-    (problem) => problem != correctTarget && problem.targetFor('') == target,
+  final String apiName;
+  final String label;
+
+  /// הדיווח המובנה: יעד נשלח רק בהגדרת היעד הנכון.
+  LinkTargetReportData data(Map<String, dynamic> context, String typed) =>
+      LinkTargetReportData(
+        context: context,
+        linkProblem: apiName,
+        proposedTarget: this == correctTarget ? typed : null,
+      );
+
+  static LinkProblem of(LinkTargetReportData data) => values.firstWhere(
+    (problem) => problem.apiName == data.linkProblem,
     orElse: () => correctTarget,
   );
 }
@@ -1724,17 +1732,17 @@ class LinkProblemChoice extends StatelessWidget {
     options: [
       SegmentOption(
         value: LinkProblem.notALink,
-        label: context.settingsText('זה לא קישור'),
+        label: context.settingsText(LinkProblem.notALink.label),
         icon: FluentIcons.link_dismiss_24_regular,
       ),
       SegmentOption(
         value: LinkProblem.wrongTarget,
-        label: context.settingsText('קישור לא נכון'),
+        label: context.settingsText(LinkProblem.wrongTarget.label),
         icon: FluentIcons.warning_24_regular,
       ),
       SegmentOption(
         value: LinkProblem.correctTarget,
-        label: context.settingsText('הגדרת היעד הנכון'),
+        label: context.settingsText(LinkProblem.correctTarget.label),
         icon: FluentIcons.link_edit_24_regular,
       ),
     ],
@@ -2167,10 +2175,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
     senderEmail: _emailController.text.trim(),
     correction: _isCorrection ? _draft?.correction : null,
     linkTarget: _isLinkTarget
-        ? LinkTargetReportData(
-            context: widget.linkContext!,
-            proposedTarget: _linkProblem.targetFor(_targetController.text),
-          )
+        ? _linkProblem.data(widget.linkContext!, _targetController.text)
         : null,
   );
 

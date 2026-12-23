@@ -11,23 +11,54 @@ class LinkTargetReportData extends Equatable {
   static const int maxAnchorSpans = 256;
   static const int _maxSafeInteger = 9007199254740991;
 
+  /// סוג הבעיה (חוזה §2.6.1). [target] = הדיווח המקורי: קישור קיים + יעד מדויק.
+  static const String target = 'target';
+  static const String notALink = 'not_a_link';
+  static const String wrongTarget = 'wrong_target';
+  static const String missingLink = 'missing_link';
+  static const Set<String> linkProblems = {
+    target,
+    notALink,
+    wrongTarget,
+    missingLink,
+  };
+
   final Map<String, dynamic> context;
-  final String proposedTarget;
+
+  /// חובה ב-[target]; רשות (null) בשאר הסוגים.
+  final String? proposedTarget;
+  final String linkProblem;
 
   LinkTargetReportData({
     required Map<String, dynamic> context,
     required this.proposedTarget,
-  }) : context = freezeContext(context) {
-    if (proposedTarget.trim().isEmpty ||
-        proposedTarget.length > maxProposedTargetLength ||
-        hasLoneSurrogate(proposedTarget)) {
+    this.linkProblem = target,
+  }) : context = freezeContext(context, linkProblem: linkProblem) {
+    final proposal = proposedTarget;
+    if ((proposal == null && linkProblem == target) ||
+        (proposal != null &&
+            ((linkProblem == target && proposal.trim().isEmpty) ||
+                proposal.length > maxProposedTargetLength ||
+                hasLoneSurrogate(proposal)))) {
       throw ArgumentError.value(proposedTarget, 'proposed_target');
     }
   }
 
+  bool get isMissingLink => linkProblem == missingLink;
+
   /// עותק עמוק וקפוא של זהות הקישור. אינו משנה/מקצר טקסט מדויק.
-  static Map<String, dynamic> freezeContext(Map<String, dynamic> context) {
-    _validateContext(context);
+  static Map<String, dynamic> freezeContext(
+    Map<String, dynamic> context, {
+    String linkProblem = target,
+  }) {
+    if (!linkProblems.contains(linkProblem)) {
+      throw ArgumentError.value(linkProblem, 'link_problem');
+    }
+    if (linkProblem == missingLink) {
+      _validateMissingLinkContext(context);
+    } else {
+      _validateContext(context);
+    }
     // בנוסף למגבלות המבניות: אין מספרים לא בטוחים או surrogate בודד.
     canonicalJsonEncode(context);
     return _freeze(context) as Map<String, dynamic>;
@@ -42,25 +73,42 @@ class LinkTargetReportData extends Equatable {
     _ => value,
   };
 
+  /// השדות בגוף הבקשה ובשמירה. דיווח [target] נשאר בדיוק כמו לפני
+  /// `link_problem`; בשאר הסוגים יעד חסר אינו נשלח.
   Map<String, dynamic> toJson() => {
     'link_context': context,
+    if (linkProblem != target) 'link_problem': linkProblem,
+    if (proposedTarget != null) 'proposed_target': proposedTarget,
+  };
+
+  /// השדות באובייקט החתימה (חוזה §4.2): יעד חסר = null.
+  Map<String, dynamic> toDigestMap() => {
+    'link_context': context,
+    if (linkProblem != target) 'link_problem': linkProblem,
     'proposed_target': proposedTarget,
   };
 
   factory LinkTargetReportData.fromJson(Object? raw) {
     if (raw is! Map ||
         raw['link_context'] is! Map ||
-        raw['proposed_target'] is! String) {
+        (raw['proposed_target'] != null && raw['proposed_target'] is! String) ||
+        (raw['link_problem'] != null && raw['link_problem'] is! String)) {
       throw ArgumentError('Invalid link target report');
     }
-    _keys(raw, {'link_context', 'proposed_target'}, 'linkTarget');
+    _keys(raw, {
+      'link_context',
+      'link_problem',
+      'proposed_target',
+    }, 'linkTarget');
     return LinkTargetReportData(
       context: Map<String, dynamic>.from(raw['link_context'] as Map),
-      proposedTarget: raw['proposed_target'] as String,
+      proposedTarget: raw['proposed_target'] as String?,
+      linkProblem: (raw['link_problem'] as String?) ?? target,
     );
   }
 
-  static void _validateContext(Map<String, dynamic> context) {
+  /// קישור חסר: אין קישור קיים, ולכן אין אף שדה של יעד או של קישור.
+  static void _validateMissingLinkContext(Map<String, dynamic> context) {
     _keys(context, {
       'version',
       'line_index_base',
@@ -69,20 +117,39 @@ class LinkTargetReportData extends Equatable {
       'sourceReference',
       'sourceText',
       'readerReference',
-      'linkedText',
-      'targetBook',
-      'targetLines',
-      'connectionType',
-      'anchor',
-      'targetAnchor',
-      'legacySpan',
-      'selectedAnchorIndex',
+      'selectedText',
+      'selection',
     }, 'link_context');
     if (context['version'] != contextVersion ||
         context['line_index_base'] != 1) {
       throw ArgumentError('Unsupported link context version or line base');
     }
-    final source = _map(context['sourceBook'], 'sourceBook');
+    _sourceBook(context['sourceBook']);
+    _lines(context['sourceLines'], 'sourceLines');
+    for (final field in ['sourceReference', 'readerReference']) {
+      _string(context[field], field, maxLength: 2000);
+    }
+    _string(
+      context['sourceText'],
+      'sourceText',
+      maxLength: maxSourceTextLength,
+    );
+    _string(
+      context['selectedText'],
+      'selectedText',
+      required: true,
+      maxLength: 20000,
+    );
+    final selection = context['selection'];
+    if (selection != null) {
+      final map = _map(selection, 'selection');
+      _keys(map, {'start', 'end', 'unit', 'coordinate_space'}, 'selection');
+      _offsets(map, 'selection', coordinateSpace: 'visible_text_with_notes');
+    }
+  }
+
+  static void _sourceBook(Object? raw) {
+    final source = _map(raw, 'sourceBook');
     _keys(source, {
       'id',
       'title',
@@ -121,6 +188,31 @@ class LinkTargetReportData extends Equatable {
         },
       );
     }
+  }
+
+  static void _validateContext(Map<String, dynamic> context) {
+    _keys(context, {
+      'version',
+      'line_index_base',
+      'sourceBook',
+      'sourceLines',
+      'sourceReference',
+      'sourceText',
+      'readerReference',
+      'linkedText',
+      'targetBook',
+      'targetLines',
+      'connectionType',
+      'anchor',
+      'targetAnchor',
+      'legacySpan',
+      'selectedAnchorIndex',
+    }, 'link_context');
+    if (context['version'] != contextVersion ||
+        context['line_index_base'] != 1) {
+      throw ArgumentError('Unsupported link context version or line base');
+    }
+    _sourceBook(context['sourceBook']);
     final target = _map(context['targetBook'], 'targetBook');
     _keys(target, {
       'id',
@@ -298,5 +390,5 @@ class LinkTargetReportData extends Equatable {
   }
 
   @override
-  List<Object?> get props => [context, proposedTarget];
+  List<Object?> get props => [context, proposedTarget, linkProblem];
 }

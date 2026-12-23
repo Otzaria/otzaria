@@ -663,6 +663,37 @@ class DirectErrorReportService {
     );
   }
 
+  /// "זה לא קישור" / "קישור לא נכון" כדיווח יעד רגיל, לשרת שלא מכיר את השדה.
+  static DirectErrorReport? _legacyLinkProblemReport(
+    DirectErrorReport report,
+    ReportServerResponse reply,
+  ) {
+    final link = report.linkTarget;
+    if (link == null ||
+        !const {
+          'proposed_target_required',
+          'digest_mismatch',
+        }.contains(reply.body?['error'])) {
+      return null;
+    }
+    final typed = link.proposedTarget?.trim().isNotEmpty == true
+        ? link.proposedTarget
+        : null;
+    final target = switch (link.linkProblem) {
+      LinkTargetReportData.notALink => ReportMessages.linkProblemNotALink,
+      LinkTargetReportData.wrongTarget =>
+        typed ?? ReportMessages.linkProblemWrongTarget,
+      _ => null,
+    };
+    if (target == null) return null;
+    return report.copyWith(
+      linkTarget: LinkTargetReportData(
+        context: link.context,
+        proposedTarget: target,
+      ),
+    );
+  }
+
   Future<_SendAttemptResult> _trySend(DirectErrorReport report) async {
     final String body;
     try {
@@ -699,7 +730,11 @@ class DirectErrorReportService {
         // חוזה §2.4: רק 200 הוא קליטה.
         case ReportResponseKind.accepted
             when response.statusCode == HttpStatus.ok:
-          if (report.isLinkTarget && !reply.linkTargetSupported) {
+          if (report.isLinkTarget &&
+              (!reply.linkTargetSupported ||
+                  (report.linkTarget!.linkProblem !=
+                          LinkTargetReportData.target &&
+                      !reply.linkProblemSupported))) {
             return _SendAttemptResult.permanentFailure(
               ReportMessages.linkTargetNotSupported,
             );
@@ -715,6 +750,11 @@ class DirectErrorReportService {
             isIdConflict: true,
           );
         case ReportResponseKind.rejected:
+          // שרת שאינו מכיר link_problem (חוזה §2.6.1) דוחה אותו; אז נשלח
+          // הדיווח הישן עם תיאור קבוע בשדה היעד.
+          if (_legacyLinkProblemReport(report, reply) case final legacy?) {
+            return await _trySend(legacy);
+          }
           if (report.isLinkTarget &&
               (reply.rejectedField == 'report_kind' ||
                   reply.body?['error'] == 'invalid_report_kind' ||
