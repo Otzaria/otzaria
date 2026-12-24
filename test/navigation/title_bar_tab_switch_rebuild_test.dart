@@ -1,7 +1,9 @@
 // החלפת כרטיסיה בונה מחדש רק את הכרטיסיות שהשתנו בה ברצועה (הישנה, החדשה
 // והשכנה שהמפריד שלה תלוי בהן), וכל קלט של כרטיסיה עדיין מגיע אליה.
+import 'package:bloc_test/bloc_test.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
@@ -17,6 +19,14 @@ import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/settings/l10n/settings_text_scope.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -42,6 +52,8 @@ void main() {
     int current = 0,
     double width = 1400,
     ValueNotifier<ThemeData>? theme,
+    ValueNotifier<SettingsLanguage>? language,
+    ValueNotifier<double>? textScale,
   }) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -53,6 +65,12 @@ void main() {
       const NavigationState(currentScreen: Screen.reading),
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final pluginBloc = _MockPluginSystemBloc();
+    whenListen(
+      pluginBloc,
+      const Stream<PluginSystemState>.empty(),
+      initialState: PluginSystemInitial(),
+    );
     addTearDown(() async {
       debugOnRebuildDirtyWidget = null;
       for (final tab in tabs) {
@@ -63,6 +81,8 @@ void main() {
       await settingsBloc.close();
     });
     final themes = theme ?? ValueNotifier(ThemeData());
+    final languages = language ?? ValueNotifier(SettingsLanguage.hebrew);
+    final scales = textScale ?? ValueNotifier(1.0);
     Widget app() => AppWindowScope(
       controller: const WindowManagerAppWindowController(),
       geometry: const WindowManagerAppWindowController(),
@@ -72,15 +92,25 @@ void main() {
           BlocProvider<TabsBloc>.value(value: tabsBloc),
           BlocProvider<NavigationBloc>.value(value: navigationBloc),
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
           BlocProvider<WindowFullscreenCubit>(
             create: (_) =>
                 WindowFullscreenCubit(initial: false, persist: (_) async {}),
           ),
         ],
-        child: ValueListenableBuilder<ThemeData>(
-          valueListenable: themes,
-          builder: (_, theme, _) => MaterialApp(
-            theme: theme,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([themes, languages, scales]),
+          builder: (_, _) => MaterialApp(
+            theme: themes.value,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scales.value)),
+              child: SettingsTextScope(
+                language: languages.value,
+                child: child!,
+              ),
+            ),
             home: Scaffold(
               body: CustomTitleBar(onReadingSettingsPressed: () {}),
             ),
@@ -250,6 +280,112 @@ void main() {
       expect(bloc.events.whereType<ClearTabSelection>(), hasLength(1));
     },
   );
+
+  testWidgets('שפת הממשק מגיעה לכרטיסיות שלא השתנו', (tester) async {
+    final tabs = <OpenedTab>[
+      for (var i = 0; i < 4; i++) _makeTextTab('ספר $i'),
+    ];
+    final language = ValueNotifier(SettingsLanguage.hebrew);
+    addTearDown(language.dispose);
+    await pumpBar(tester, tabs, language: language);
+    expect(find.byTooltip(RegExp('^Close tab')), findsNothing);
+    language.value = SettingsLanguage.english;
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(RegExp('^Close tab')), findsWidgets);
+  });
+
+  testWidgets('צפיפות וגודל הטקסט מגיעים לכרטיסיות שלא השתנו', (
+    tester,
+  ) async {
+    final tabs = <OpenedTab>[
+      for (var i = 0; i < 4; i++) _makeTextTab('ספר $i'),
+    ];
+    final theme = ValueNotifier(
+      ThemeData(extensions: const [AppDensity.regular]),
+    );
+    final scale = ValueNotifier(1.0);
+    addTearDown(theme.dispose);
+    addTearDown(scale.dispose);
+    await pumpBar(tester, tabs, theme: theme, textScale: scale);
+    double heightOf(String title) => tester
+        .getSize(
+          find
+              .ancestor(of: find.text(title), matching: find.byType(SizedBox))
+              .first,
+        )
+        .height;
+    final regular = heightOf('ספר 3');
+    theme.value = ThemeData(extensions: const [AppDensity.compact]);
+    await tester.pumpAndSettle();
+    expect(heightOf('ספר 3'), isNot(regular));
+
+    TextScaler scalerOf(String title) =>
+        tester.renderObject<RenderParagraph>(find.text(title)).textScaler;
+    expect(scalerOf('ספר 3'), TextScaler.noScaling);
+    scale.value = 1.5;
+    await tester.pumpAndSettle();
+    expect(scalerOf('ספר 3'), const TextScaler.linear(1.5));
+  });
+
+  testWidgets('מיקום חי ותאום חדש מגיעים לכרטיסיה שאינה פעילה', (
+    tester,
+  ) async {
+    final tabs = <OpenedTab>[
+      for (var i = 0; i < 4; i++) _makeTextTab('ספר $i'),
+    ];
+    final bloc = await pumpBar(tester, tabs);
+    String messageOf(int index) => tester
+        .widgetList<TabTitleTooltip>(find.byType(TabTitleTooltip))
+        .elementAt(index)
+        .message;
+
+    // המיקום מתעדכן במקום (ValueNotifier) בלי שה-bloc של הכרטיסיות פולט.
+    (tabs[2] as TextBookTab).currentTitle.value = 'ספר 2, פרק ב';
+    await tester.pumpAndSettle();
+    expect(messageOf(2), 'ספר 2, פרק ב');
+
+    // כרטיסיה חדשה באותו שם הופכת את ספר 1 לתאום: הכרטיסיה שלו נבנית מחדש.
+    var rebuiltTwin = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      final widget = element.widget;
+      if (widget is TabTitleTooltip &&
+          identical(widget.message, tabs[1].title)) {
+        rebuiltTwin++;
+      }
+    };
+    final twin = _makeTextTab('ספר 1');
+    addTearDown(twin.dispose);
+    bloc.emit(bloc.state.copyWith(tabs: [...tabs, twin]));
+    await tester.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+    expect(rebuiltTwin, greaterThan(0));
+  });
+
+  testWidgets('כותרת חלונית וטולטיפ של תוסף שהשתנו במקום מגיעים לכרטיסיה', (
+    tester,
+  ) async {
+    final right = _makeTextTab('ימין');
+    final left = _makeTextTab('שמאל');
+    final combined = CombinedTab(rightTab: right, leftTab: left);
+    final tool = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+    final tabs = <OpenedTab>[_makeTextTab('ספר 0'), combined, tool];
+    final bloc = await pumpBar(tester, tabs);
+
+    right.title = 'ימין חדש';
+    bloc.emit(bloc.state.copyWith(forceUpdate: true));
+    await tester.pumpAndSettle();
+    expect(find.text('ימין חדש'), findsOneWidget);
+
+    tool.tooltipOverride = 'טולטיפ של תוסף';
+    bloc.emit(bloc.state.copyWith(forceUpdate: true));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widgetList<TabTitleTooltip>(find.byType(TabTitleTooltip))
+          .map((t) => t.message),
+      contains('טולטיפ של תוסף'),
+    );
+  });
 }
 
 TextBookTab _makeTextTab(String title, {String currentTitle = ''}) {
@@ -313,3 +449,7 @@ class _TestNavigationBloc extends Cubit<NavigationState>
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+class _MockPluginSystemBloc
+    extends MockBloc<PluginSystemEvent, PluginSystemState>
+    implements PluginSystemBloc {}
