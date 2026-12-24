@@ -212,6 +212,37 @@ void main() {
       expect(selection!.notes.map((note) => note.id), ['b1', 'b2']);
     });
 
+    testWidgets('"נקה הכל" מנקה גם ספרים שהחיפוש מסתיר', (tester) async {
+      await _open(
+        tester,
+        [_note('1', 'ברכות'), _note('2', 'שבת')],
+        mode: 'לפי ספר',
+      );
+      await _tapRow(tester, 'ברכות');
+      await tester.enterText(find.byType(TextField), 'שבת');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('נקה הכל'));
+      await tester.pumpAndSettle();
+      expect(find.text('0 נבחרו'), findsOneWidget);
+      expect(_exportButton(tester).onPressed, isNull);
+    });
+
+    testWidgets('הרבה ספרים — התיאור מונה אותם ולא מפרט', (tester) async {
+      NotesExportSelection? result;
+      await _open(
+        tester,
+        [for (var i = 1; i <= 6; i++) _note('$i', 'ספר $i')],
+        mode: 'לפי ספר',
+        onExport: (selection) => result = selection,
+      );
+      await tester.tap(find.text('בחר הכל'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ייצא'));
+      await tester.pumpAndSettle();
+      expect(result!.notes, hasLength(6));
+      expect(result!.description, 'הערות ל-6 ספרים');
+    });
+
     testWidgets('בלי ספר מסומן אין ייצוא של כל ההערות', (tester) async {
       await _open(tester, notes, mode: 'לפי ספר');
       expect(_exportButton(tester).onPressed, isNull);

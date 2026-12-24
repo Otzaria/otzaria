@@ -48,15 +48,23 @@ class PersonalNotesExportDialog extends StatefulWidget {
 
 /// שורה ברשימת הבחירה: ספר (לפי ספר) או הערה (בחירה ידנית).
 class _Row {
-  _Row(this.id, this.title, this.subtitle, {String content = ''})
-    : key = ListSearchKey(title, bookTitle: title),
-      contentLower = content.toLowerCase();
+  _Row(
+    this.id,
+    this.title,
+    this.subtitle, {
+    required this.bookTitle,
+    this.content = '',
+  });
 
   final String id;
   final String title;
   final String subtitle;
-  final ListSearchKey key;
-  final String contentLower;
+  final String bookTitle;
+  final String content;
+
+  // נבנים רק כשמחפשים.
+  late final key = ListSearchKey(title, bookTitle: bookTitle);
+  late final contentLower = content.toLowerCase();
 }
 
 class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
@@ -78,6 +86,7 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
           bookId,
           personalNotesBookDisplayTitle(bookId),
           count == 1 ? 'הערה אחת' : '$count הערות',
+          bookTitle: personalNotesBookDisplayTitle(bookId),
         ),
     ]..sort((a, b) => a.title.compareTo(b.title));
   }();
@@ -101,7 +110,13 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
     final title = location == null || location.isEmpty || location == bookTitle
         ? bookTitle
         : '$bookTitle — $location';
-    return _Row(note.id, title, note.contentPlain, content: note.contentPlain);
+    return _Row(
+      note.id,
+      title,
+      note.contentPlain,
+      bookTitle: bookTitle,
+      content: note.contentPlain,
+    );
   }
 
   List<_Row> get _rows =>
@@ -152,9 +167,11 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
           notes: notes
               .where((note) => _selectedBooks.contains(note.bookId))
               .toList(),
-          description: titles.length == 1
-              ? 'הערות לספר ${titles.single}'
-              : 'הערות לספרים: ${titles.join(', ')}',
+          description: switch (titles.length) {
+            1 => 'הערות לספר ${titles.single}',
+            <= 5 => 'הערות לספרים: ${titles.join(', ')}',
+            final count => 'הערות ל-$count ספרים',
+          },
         );
       case NotesExportMode.byDateRange:
         final start = DateUtils.dateOnly(_dateRange!.start);
@@ -276,11 +293,7 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
           ActionButton.ghost(
             icon: FluentIcons.arrow_reset_24_regular,
             text: 'נקה הכל',
-            onPressed: shown.any((row) => selected.contains(row.id))
-                ? () => setState(
-                    () => selected.removeAll(shown.map((row) => row.id)),
-                  )
-                : null,
+            onPressed: selected.isEmpty ? null : () => setState(selected.clear),
           ),
         ],
       ),
