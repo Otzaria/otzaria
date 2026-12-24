@@ -510,10 +510,20 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     }
   }
 
-  /// השולחנות השמורים, כולל הפעיל; כשהם עוד לא נטענו — מהמאגר.
-  Future<List<Workspace>> savedWorkspaces() async => state.isLoading
-      ? (await _repository.loadWorkspaces()).$1
-      : state.workspaces;
+  /// השולחנות השמורים שהעותק השמור שלהם הוא מה שיחזור; כשהם עוד לא נטענו —
+  /// מהמאגר. בלי השולחן הפעיל כאן או בחלון מוצג אחר כשאינו מקובע: שם הכרטיסיות
+  /// החיות קובעות, והעותק השמור מתיישן עד היציאה ממנו (`tabsOf`).
+  Future<List<Workspace>> savedWorkspaces() async {
+    final (all, activeId) = state.isLoading
+        ? await _repository.loadWorkspaces()
+        : (state.workspaces, state.activeWorkspaceId);
+    return [
+      for (final w in all)
+        if (w.isPinned ||
+            (w.id != activeId && !(isOpenInOtherWindow?.call(w.id) ?? false)))
+          w,
+    ];
+  }
 
   Future<void> _onSetWorkspacePinned(
     SetWorkspacePinned event,

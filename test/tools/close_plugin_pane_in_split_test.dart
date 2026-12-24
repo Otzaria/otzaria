@@ -75,6 +75,8 @@ void main() {
 
     late TabsBloc tabsBloc;
     final pluginBloc = _MockPluginSystemBloc();
+    final repository = PluginRegistryRepository();
+    when(() => pluginBloc.repository).thenReturn(repository);
     when(() => pluginBloc.stream).thenAnswer((_) => const Stream.empty());
     when(() => pluginBloc.state).thenReturn(
       PluginSystemLoaded([
@@ -91,7 +93,7 @@ void main() {
 
     await tester.runAsync(() async {
       closeTabsOfPluginClosedByUser(
-        (pluginId: 'disabled.plugin', source: PluginRegistryRepository()),
+        (pluginId: 'disabled.plugin', source: repository),
         tabs: tabsBloc,
         plugins: pluginBloc,
       );

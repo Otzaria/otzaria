@@ -7,6 +7,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -212,19 +213,18 @@ void openToolTabById(
   }
 }
 
-/// הכרטיסיות הפתוחות של תוספים שכבר אינם מותקנים, גם חלוניות בתוך טאב מפוצל.
+/// הכרטיסיות הפתוחות של תוספים שכבר אינם מותקנים.
 ///
 /// מחיקת תוסף חייבת לסגור את הכרטיסיה שלו — אחרת נשארת כרטיסיה עם "הכלי אינו
 /// זמין" שהמשתמש צריך לסגור ידנית. תוסף מושבת או מוסתר מהכלים אינו נכלל כאן:
-/// הוא עדיין מותקן, ואת הכרטיסיות שלו סוגר רק אירוע ההשבתה עצמו
-/// ([closeTabsOfPluginClosedByUser]).
+/// הוא עדיין מותקן והמשתמש יכול להחזירו מההגדרות, ולכן ההודעה בכרטיסיה היא
+/// המשוב הנכון.
 List<ToolTab> orphanedPluginToolTabs(
   List<OpenedTab> tabs,
   Iterable<String> installedPluginIds,
 ) {
   final installed = installedPluginIds.toSet();
   return tabs
-      .expand(leafPanes)
       .whereType<ToolTab>()
       .where((tab) => tab.isPlugin && !installed.contains(tab.toolId))
       .toList();
@@ -260,26 +260,27 @@ List<ToolTab> orphanedPluginToolTabsForState(
   );
 }
 
-/// סוגר כרטיסיות חיות של תוספים שהוסרו.
+/// סוגר כרטיסיות של תוספים שהוסרו.
 ///
-/// נקרא משני כיוונים: כשרשימת התוספים משתנה, וכשרשימת הכרטיסיות מתחלפת (מעבר
+/// נקרא משני כיוונים: כשרשימת התוספים משתנה (הסרה — שיכולה להגיע מחלונית
+/// התוספים, ממסך ההגדרות או מניהול הכלים), וכשרשימת הכרטיסיות מתחלפת (מעבר
 /// בין סביבות עבודה ושחזור בעלייה) — כי כרטיסיה של תוסף שהוסר יכולה לצוץ
-/// מסביבת עבודה שלא הייתה פעילה בזמן המחיקה. שולחנות שמורים אינם משתנים כאן:
-/// רשימה חלקית (רענון שנכשל, שחזור מגיבוי) אינה החלטה של המשתמש.
+/// מסביבת עבודה שלא הייתה פעילה בזמן המחיקה.
 void closeUninstalledPluginTabs(BuildContext context) {
   final tabsBloc = context.read<TabsBloc>();
   final orphaned = orphanedPluginToolTabsForState(
     tabsBloc.state.tabs,
     context.read<PluginSystemBloc>().state,
   );
-  if (orphaned.isEmpty) return;
-  tabsBloc.add(PrunePluginTabs({for (final tab in orphaned) tab.toolId}));
+  for (final tab in orphaned) {
+    tabsBloc.add(RemoveTab(tab));
+  }
 }
 
 /// המשתמש השבית או הסיר את [closed] (`PluginRegistryRepository.closedByUser`):
 /// סוגר את הכרטיסיות שלו בחלון של [tabs] — בלי היסטוריית הסגירות — ורק בחלון
 /// שבו נעשתה הפעולה ([plugins] שלו הוא המקור) מוציא אותן גם מכל שולחנות
-/// העבודה השמורים, פעם אחת (#7883).
+/// העבודה השמורים, פעם אחת (#7883). חלון אחר טוען את רשימת התוספים מחדש.
 void closeTabsOfPluginClosedByUser(
   PluginClosedByUser closed, {
   required TabsBloc tabs,
@@ -288,7 +289,10 @@ void closeTabsOfPluginClosedByUser(
 }) {
   final ids = {closed.pluginId};
   tabs.add(PrunePluginTabs(ids));
-  if (workspaces != null && identical(closed.source, plugins.repository)) {
+  if (!identical(closed.source, plugins.repository)) {
+    // בלי זה החלון הזה ממשיך להציג את התוסף כפעיל ולהציע לפתוח אותו.
+    plugins.add(LoadPlugins());
+  } else if (workspaces != null) {
     workspaces.add(PrunePluginTabsFromWorkspaces(ids));
   }
 }
