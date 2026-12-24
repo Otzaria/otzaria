@@ -125,13 +125,7 @@ jobs:
       # staged here only so the tree has the same shape as a release tree.
       - name: Stage VC++ runtime DLLs
         shell: pwsh
-        run: |
-          $destDir = "installer\vcredist\$env:APP_ARCH"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          foreach ($d in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_threads.dll', 'concrt140.dll') {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $destDir -Force }
-          }
+        run: ./tool/windows/stage_vc_runtime.ps1 -Arch $env:APP_ARCH -Destination "installer\vcredist\$env:APP_ARCH"
 
       - name: Build Flutter Windows app (release)
         shell: pwsh

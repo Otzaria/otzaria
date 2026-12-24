@@ -11,6 +11,7 @@ on:
       - '.github/actions/patched-flutter-engine/**'
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
+      - 'tool/windows/stage_vc_runtime.ps1'
       - 'tool/release/download_release_asset.sh'
       - 'tool/release/dispatch_library_index.py'
       - 'tool/release/test_dispatch_library_index.py'
@@ -42,6 +43,7 @@ on:
       - '.github/actions/patched-flutter-engine/**'
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
+      - 'tool/windows/stage_vc_runtime.ps1'
       - 'tool/release/download_release_asset.sh'
       - 'tool/release/dispatch_library_index.py'
       - 'tool/release/test_dispatch_library_index.py'
@@ -91,6 +93,8 @@ jobs:
           python3 -m unittest tool.ci.test_setup_flutter_sdk tool.ci.test_flutter_sdk_identity
           tool.ci.test_windows_sdk tool.ci.test_checkout_flutter_sdk
           tool.ci.test_measure_db_read_admission tool.ci.test_check_flutter_engine -v
+      - name: Test the Windows runtime staging and the import check of the release
+        run: python3 -m unittest tool.ci.test_stage_vc_runtime tool.ci.test_windows_pe_imports -v
       - name: Require real signature and archive verification tools
         run: |
           set -euo pipefail

@@ -1,9 +1,11 @@
 """Build or verify Otzaria with the production Windows SDK/engine actions.
 
-The runtime staging and PE/import validators below are copied unchanged from
+The architecture and ARM64 linker checks below are copied unchanged from
 palmoni5/flutter@0bc686b2acb51d9355d7ab409c15de47039aa8e4:
 .github/otzaria-app-native/build.py (SHA-256
 1f038b2cf05554198eca9abf48a50d5d643c65438e4c21d6166929e963ceef00).
+The runtime DLLs are staged by tool/windows/stage_vc_runtime.ps1, and
+windows_pe_imports.py checks that every import of the tree is shipped or part of Windows.
 SDK acquisition belongs to .github/actions/setup-flutter, not this validator.
 """
 
@@ -19,6 +21,9 @@ import struct
 import subprocess
 import sys
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import windows_pe_imports  # noqa: E402
 
 RUST_HOST = {"x64": "x86_64-pc-windows-msvc", "arm64": "aarch64-pc-windows-msvc"}
 PE_NAMES = {0x8664: "AMD64", 0xAA64: "ARM64", 0xA641: "ARM64EC", 0xA64E: "ARM64X"}
@@ -160,8 +165,6 @@ def prepare_and_build(app, sdk, arch, evidence):
                           f"--dart-define=OTZARIA_BUILD_COMMIT={git(app, 'rev-parse', 'HEAD')}"], timeout=3000)
 
 
-# Previously validated, unchanged runtime/PE/import implementation follows.
-
 VC_RUNTIME_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 $arch = $env:FLUTTER_HOST_ARCH
@@ -178,27 +181,9 @@ if ($arch -eq 'x64') {
     $version = (Get-Item (Join-Path $env:SystemRoot 'System32\msvcp140.dll')).VersionInfo.FileVersionRaw
     if ($version -lt [version]'14.51.36247.0') { throw "VC++ runtime is older than the app CI minimum: $version" }
 }
-$destination = Join-Path $env:OTZARIA_APP_ROOT "installer\vcredist\$arch"
-New-Item -ItemType Directory -Force -Path $destination | Out-Null
-$files = @('msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'msvcp140_atomic_wait.dll',
-    'msvcp140_codecvt_ids.dll', 'vcruntime140.dll',
-    'vcruntime140_threads.dll', 'concrt140.dll', 'vccorlib140.dll')
-# The FH4 runtime is for x64; System32 on an ARM64 runner also contains its x64 copy.
-if ($arch -eq 'x64') { $files += 'vcruntime140_1.dll' }
-$records = @()
-foreach ($name in $files) {
-    $source = Join-Path $env:SystemRoot "System32\$name"
-    if (Test-Path -LiteralPath $source) {
-        $target = Join-Path $destination $name
-        Copy-Item -LiteralPath $source -Destination $target
-        $records += @{ file = $name; version = (Get-Item $target).VersionInfo.FileVersion;
-            sha256 = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() }
-    }
-}
-foreach ($required in 'msvcp140.dll', 'vcruntime140.dll') {
-    if (-not (Test-Path -LiteralPath (Join-Path $destination $required))) { throw "Missing runtime $required" }
-}
-$records | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $env:OTZARIA_EVIDENCE 'vcredist.json')
+& (Join-Path $env:OTZARIA_APP_ROOT 'tool/windows/stage_vc_runtime.ps1') -Arch $arch `
+    -Destination (Join-Path $env:OTZARIA_APP_ROOT "installer\vcredist\$arch") `
+    -Evidence (Join-Path $env:OTZARIA_EVIDENCE 'vcredist.json')
 """
 
 
@@ -350,6 +335,25 @@ def verify_arm64_runtime_imports(app, release, inventory, evidence, run):
             "evidenceFile": report.name, "evidenceSha256": digest(report)}
 
 
+def verify_imports_are_shipped(release, inventory, evidence, system_directory):
+    modules = {}
+    for relative, item in inventory.items():
+        if "pe" not in item:
+            continue
+        data = (release / relative).read_bytes()
+        require(hashlib.sha256(data).hexdigest() == item["sha256"], f"PE changed before import inspection: {relative}")
+        try:
+            modules[relative] = windows_pe_imports.imported_modules(data)
+        except (ValueError, KeyError, struct.error) as error:
+            raise ValueError(f"The import table of {relative} cannot be read: {error}") from None
+    missing = windows_pe_imports.unsatisfied_imports(modules, inventory, lambda name: (system_directory / name).is_file())
+    report = evidence / "release-imports.json"
+    write_json(report, {"schemaVersion": 1, "passed": not missing, "missing": missing, "files": modules})
+    require(not missing, "The Release tree lacks DLLs that a user's machine may not have: " + "; ".join(
+        f"{path} needs {', '.join(names)}" for path, names in missing.items()))
+    return {"passed": True, "checkedFiles": len(modules), "evidenceFile": report.name, "evidenceSha256": digest(report)}
+
+
 def validate_bundle(app, sdk, arch, evidence, sdk_report):
     release = (app / f"build/windows/{arch}/runner/Release").resolve()
     require(release.is_dir(), f"The {arch} Release directory is missing.")
@@ -383,12 +387,14 @@ def validate_bundle(app, sdk, arch, evidence, sdk_report):
         require(inventory.get(name, {}).get("sha256") == expected,
                 f"A staged VC runtime was not bundled intact: {name}")
     write_json(evidence / "staged-vc-runtime.json", staged)
+    shipped_imports = verify_imports_are_shipped(release, inventory, evidence, Path(os.environ["SystemRoot"]) / "System32")
     run = lambda name, command, timeout=1200: run_logged(command, app, evidence / name, timeout=timeout)
     imports = (verify_arm64_runtime_imports(app, release, inventory, evidence, run)
                if arch == "arm64" else {"applicable": False, "reason": "x64 includes vcruntime140_1.dll"})
     result = {"engineDllSha256": hashes, "files": len(inventory), "nativeAssets": len(native_assets),
               "aot": {"sha256": digest(aot), "elfMachine": expected_machine},
-              "icuSha256": digest(icu), "stagedRuntimeCount": len(staged), "arm64RuntimeImports": imports}
+              "icuSha256": digest(icu), "stagedRuntimeCount": len(staged), "imports": shipped_imports,
+              "arm64RuntimeImports": imports}
     return release, inventory, result
 
 

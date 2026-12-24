@@ -770,25 +770,7 @@ jobs:
             throw $msg
           }
           Write-Host "System32 msvcp140.dll ($actualMsvcpVersion) meets minimum $env:VC_REDIST_MIN_VERSION"
-          $destDir = "installer\vcredist\x64"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          $dlls = @(
-            'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll',
-            'concrt140.dll', 'vccorlib140.dll'
-          )
-          foreach ($d in $dlls) {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path $src) {
-              Copy-Item -Path $src -Destination (Join-Path $destDir $d) -Force
-              $ver = (Get-Item $src).VersionInfo.FileVersion
-              Write-Host "  copied $d (v$ver)"
-            } else {
-              Write-Host "::warning::$d not found in System32 — skipping"
-            }
-          }
-          Write-Host "VC++ runtime DLLs staged in $destDir"
+          ./tool/windows/stage_vc_runtime.ps1 -Arch x64 -Destination 'installer\vcredist\x64'
 
       - name: Build Flutter Windows app
         shell: pwsh
@@ -1315,31 +1297,7 @@ jobs:
 
       - name: Bundle VC++ Redistributable runtime DLLs (app-local, ARM64)
         shell: pwsh
-        run: |
-          # System32 includes the x64-only FH4 runtime; do not bundle it with ARM64.
-          $ErrorActionPreference = 'Stop'
-          $destDir = "installer\vcredist\arm64"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          $dlls = @(
-            'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_threads.dll',
-            'concrt140.dll', 'vccorlib140.dll'
-          )
-          $copied = 0
-          foreach ($d in $dlls) {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path $src) {
-              Copy-Item -Path $src -Destination (Join-Path $destDir $d) -Force
-              $ver = (Get-Item $src).VersionInfo.FileVersion
-              Write-Host "  copied $d (v$ver)"
-              $copied++
-            } else {
-              Write-Host "::warning::$d not found in System32 — skipping"
-            }
-          }
-          if ($copied -eq 0) { throw "No VC++ runtime DLLs found in System32" }
-          Write-Host "VC++ runtime DLLs staged in $destDir"
+        run: ./tool/windows/stage_vc_runtime.ps1 -Arch arm64 -Destination 'installer\vcredist\arm64'
 
       - name: Build Flutter Windows app (ARM64)
         shell: pwsh
