@@ -41,6 +41,7 @@ import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart' show isBuiltInToolId;
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_plugin_host_service.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -1000,6 +1001,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final plugin = await repository.getPlugin(event.pluginId);
       if (plugin != null) {
         await repository.savePlugin(plugin.copyWith(enabled: true));
+        PluginUsageTracker.instance.restart(event.pluginId);
         PluginRuntimeDispatcher.instance.invalidatePlugin(event.pluginId);
         add(LoadPlugins());
       }

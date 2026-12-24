@@ -269,6 +269,14 @@ class SettingsRepository {
   /// האסימון החתום שמעיד עליו וה-iat האחרון לכל תוסף (PluginTrustStore).
   static const String keyPluginStoreTrust = 'key-plugin-store-trust';
 
+  /// JSON של ימי השימוש באוצריא ושל השימוש האחרון בכל הרחבה
+  /// (PluginUsageTracker). נשמר במכשיר בלבד.
+  static const String keyPluginUsage = 'key-plugin-usage';
+
+  /// האם להציג הודעה על הרחבות שלא היו בשימוש לאורך זמן.
+  static const String keyUnusedExtensionsNotice =
+      'key-unused-extensions-notice';
+
   /// CSV של מזהי כלים מובנים שהמשתמש הצמיד לסרגל הניווט הראשי.
   static const String keyBuiltInToolsPinnedToNavRail =
       'key-builtin-tools-pinned-to-nav-rail';
@@ -447,6 +455,8 @@ class SettingsRepository {
     keySeededBundledPlugins,
     keyBundledPluginsUpgradeCheckedVersion,
     keyPluginStoreTrust,
+    keyPluginUsage,
+    keyUnusedExtensionsNotice,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
     keyToolsSortMode,
@@ -730,6 +740,10 @@ class SettingsRepository {
       'openBooksInNewTab': _settings.getValue<bool>(
         keyOpenBooksInNewTab,
         defaultValue: false,
+      ),
+      'unusedExtensionsNotice': _settings.getValue<bool>(
+        keyUnusedExtensionsNotice,
+        defaultValue: true,
       ),
       'readingTabsPlacement': _settings.getValue<String>(
         keyReadingTabsPlacement,
@@ -1122,6 +1136,10 @@ class SettingsRepository {
 
   Future<void> updateOpenBooksInNewTab(bool value) async {
     await _settings.setValue(keyOpenBooksInNewTab, value);
+  }
+
+  Future<void> updateUnusedExtensionsNotice(bool value) async {
+    await _settings.setValue(keyUnusedExtensionsNotice, value);
   }
 
   Future<void> updateReadingTabsPlacement(String value) async {
@@ -1527,6 +1545,7 @@ class SettingsRepository {
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
     await _settings.setValue(keyOpenBooksInNewTab, false);
+    await _settings.setValue(keyUnusedExtensionsNotice, true);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);

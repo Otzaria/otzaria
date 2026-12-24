@@ -471,6 +471,7 @@ void main() {
               },
             },
           }),
+          SettingsRepository.keyPluginUsage: '{"v":1,"days":99}',
           SettingsRepository.keySearchFeedbackConsent: true,
           SettingsRepository.keyFontSize: 31.0,
         },
@@ -481,6 +482,7 @@ void main() {
 
     expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31.0);
     expect(box.get(SettingsRepository.keyPluginStoreTrust), isNull);
+    expect(box.get(SettingsRepository.keyPluginUsage), isNull);
     expect(box.get(SettingsRepository.keySearchFeedbackConsent), isNull);
     final store = PluginTrustStore(publicKey: testTrustPublicKey);
     expect(await store.load(), isTrue);

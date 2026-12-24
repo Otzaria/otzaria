@@ -535,6 +535,15 @@ class UpdateOpenBooksInNewTab extends SettingsEvent {
   List<Object?> get props => [enabled];
 }
 
+class UpdateUnusedExtensionsNotice extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateUnusedExtensionsNotice(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 class UpdateReadingTabsPlacement extends SettingsEvent {
   final String placement;
 

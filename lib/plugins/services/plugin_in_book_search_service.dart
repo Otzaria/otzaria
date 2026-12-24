@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 
-typedef InBookSearchEventDispatcher =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      bool preferBackground,
-    });
+typedef InBookSearchEventDispatcher = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  bool preferBackground,
+});
 
 /// ספקי חיפוש-בתוך-ספר של תוספים.
 ///
@@ -84,6 +84,7 @@ class PluginInBookSearchService {
     if (pluginId == null) {
       throw StateError('No in-book search provider for "$provider"');
     }
+    PluginUsageTracker.instance.recordUse(pluginId);
     final requestId = 'ibs-${++_requestCounter}';
     final pending = _PendingInBookSearch(pluginId);
     final completer = pending.completer;

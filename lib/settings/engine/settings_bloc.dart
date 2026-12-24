@@ -113,6 +113,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSplitedView>(_onUpdateSplitedView);
     on<ExternalSettingChanged>(_onExternalSettingChanged);
     on<UpdateOpenBooksInNewTab>(_onUpdateOpenBooksInNewTab);
+    on<UpdateUnusedExtensionsNotice>(_onUpdateUnusedExtensionsNotice);
     on<UpdateReadingTabsPlacement>(_onUpdateReadingTabsPlacement);
     on<UpdateReadingTabsColumnWidth>(_onUpdateReadingTabsColumnWidth);
     on<UpdateReadingTabsColumnCollapsed>(_onUpdateReadingTabsColumnCollapsed);
@@ -260,6 +261,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       libraryPath: settings['libraryPath'] ?? '',
       hebrewBooksPath: settings['hebrewBooksPath'] ?? '',
       openBooksInNewTab: settings['openBooksInNewTab'] ?? false,
+      unusedExtensionsNotice: settings['unusedExtensionsNotice'] ?? true,
       readingTabsPlacement:
           settings['readingTabsPlacement'] ??
           SettingsRepository.readingTabsPlacementTop,
@@ -455,6 +457,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateOpenBooksInNewTab(event.enabled);
     emit(state.copyWith(openBooksInNewTab: event.enabled));
+  }
+
+  Future<void> _onUpdateUnusedExtensionsNotice(
+    UpdateUnusedExtensionsNotice event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateUnusedExtensionsNotice(event.enabled);
+    emit(state.copyWith(unusedExtensionsNotice: event.enabled));
   }
 
   Future<void> _onUpdateReadingTabsPlacement(
