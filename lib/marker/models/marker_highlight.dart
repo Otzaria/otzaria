@@ -27,8 +27,14 @@ enum MarkerAnchorStatus {
 
   bool get needsRepair => this != active;
 
-  static MarkerAnchorStatus fromWire(Object? value) => MarkerAnchorStatus.values
-      .firstWhere((status) => status.wireName == value, orElse: () => active);
+  /// ערך חסר הוא תקין, כמו בקבצים ישנים; ערך לא מוכר, מקובץ של גרסה חדשה
+  /// יותר, אינו ודאי ולכן דורש תיקון.
+  static MarkerAnchorStatus fromWire(Object? value) => value == null
+      ? active
+      : MarkerAnchorStatus.values.firstWhere(
+          (status) => status.wireName == value,
+          orElse: () => stale,
+        );
 
   /// המצב החמור מבין השניים: סימון שאחד ממקטעיו אבד דורש תיקון.
   MarkerAnchorStatus worst(MarkerAnchorStatus other) =>

@@ -7,6 +7,8 @@ import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_actions.dart';
 import 'package:otzaria/marker/services/marker_book_cache.dart';
+import 'package:otzaria/core/messages/marker_messages.dart';
+import 'package:otzaria/marker/services/marker_move_request.dart';
 import 'package:otzaria/marker/services/marker_selection.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/marker/view/marker_navigation.dart';
@@ -183,6 +185,10 @@ List<AppContextMenuEntry> _markerEntries({
     Future<MarkerDraft?> draftForMark() async => loadProtection != null
         ? draftWith(await loadProtection())
         : draft ?? draftWith(protection ?? BookProtection.none);
+    // סימון שנפתח מהרשימה ולא נמצא בספר: אפשר להעביר אותו לטקסט שנבחר.
+    final pendingMove = commentary
+        ? null
+        : MarkerMoveRequest.forBook(book.title, uid);
     final touched = draft == null
         ? const <String>{}
         : _visibleMarksUnder(
@@ -217,6 +223,16 @@ List<AppContextMenuEntry> _markerEntries({
           openNotes: openNotes,
         ),
       ]),
+      if (pendingMove != null)
+        AppContextMenuEntry(
+          label: MarkerMessages.moveHere,
+          icon: FluentIcons.pin_24_regular,
+          onTap: () async {
+            if (await marker.relocate(pendingMove, await draftForMark())) {
+              MarkerMoveRequest.clear();
+            }
+          },
+        ),
     ];
   }
 

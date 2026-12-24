@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/highlights/reader_highlights.dart';
+import 'package:otzaria/core/messages/marker_messages.dart';
+import 'package:otzaria/marker/models/marker_book_uid.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_note_requests.dart';
 import 'package:otzaria/marker/services/marker_book_cache.dart';
+import 'package:otzaria/marker/services/marker_move_request.dart';
 import 'package:otzaria/marker/services/marker_reader_layer.dart';
 import 'package:otzaria/marker/services/marker_selection.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
@@ -106,6 +109,35 @@ void main() {
       'red',
       'orange',
     ]);
+  });
+
+  testWidgets('a mark that was not found offers "move here" for a selection '
+      'in its book', (tester) async {
+    addTearDown(MarkerMoveRequest.clear);
+    MarkerMoveRequest.start(
+      highlightFor(
+        'lost',
+        [segmentFor(0, 'טקסט שכבר איננו', 'שכבר')],
+        book: book.title,
+        uid: markerBookUidOf(book),
+      ),
+    );
+    final menu = await entries(tester, 'אלהים', 11);
+    expect(menu.last.label, MarkerMessages.moveHere);
+  });
+
+  testWidgets('a mark of another book waiting to move adds nothing', (
+    tester,
+  ) async {
+    addTearDown(MarkerMoveRequest.clear);
+    MarkerMoveRequest.start(
+      highlightFor('lost', [segmentFor(0, 'טקסט שכבר איננו', 'שכבר')]),
+    );
+    final menu = await entries(tester, 'אלהים', 11);
+    expect(
+      menu.map((entry) => entry.label),
+      isNot(contains(MarkerMessages.moveHere)),
+    );
   });
 
   testWidgets('the eraser appears only when the selection touches a mark', (

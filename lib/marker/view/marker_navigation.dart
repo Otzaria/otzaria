@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/messages/marker_messages.dart';
+import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
+import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
+import 'package:otzaria/marker/services/marker_move_request.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/marker/models/marker_book_uid.dart';
@@ -44,8 +50,13 @@ bool revealTargetsOtherBook(PluginHighlight highlight, Book book) =>
       )
     : markerOtherBook(highlight.bookUid, PluginBookIdentity.uidOf(book));
 
-/// פותח את הספר בפסקה של הסימון ומבליט את הסימון לרגע.
-void openMarkInBook(BuildContext context, MarkerHighlight mark) {
+/// פותח את הספר בפסקה של הסימון ומבליט את הסימון לרגע. כשהטקסט שסומן
+/// כבר אינו בספר, מוצגת הודעה ואפשר להעביר את הסימון לטקסט שייבחר.
+void openMarkInBook(
+  BuildContext context,
+  MarkerHighlight mark, {
+  @visibleForTesting Future<String> Function(TextBook book)? readText,
+}) {
   final library = context.read<LibraryBloc>().state.library;
   if (library == null) {
     UiSnack.show(MarkerMessages.libraryNotReady);
@@ -75,7 +86,8 @@ void openMarkInBook(BuildContext context, MarkerHighlight mark) {
   );
   // ב-PDF המעבר הוא לעמוד; ההבלטה הרגעית קיימת רק בקורא הטקסט. שינוי שם
   // שעוד לא אומת בטקסט נפתח בפסקה בלי הבלטה.
-  if (mark.pdf || book.title != mark.bookTitle) return;
+  if (mark.pdf || book.title != mark.bookTitle || book is! TextBook) return;
+  unawaited(_explainIfMissing(mark, book, readText ?? _readBookText));
   final segment = mark.segments.first;
   PluginHighlightRevealService.instance.reveal(
     PluginHighlight(
@@ -90,4 +102,31 @@ void openMarkInBook(BuildContext context, MarkerHighlight mark) {
       updatedAt: mark.updatedAt,
     ),
   );
+}
+
+Future<String> _readBookText(TextBook book) =>
+    TextBookRepository(fileSystem: FileSystemData.instance)
+        .getBookContent(book);
+
+/// בודק מול הטקסט של הספר אם הסימון עדיין נמצא בו, ואם לא — מסביר למה אינו
+/// מוצג ומכין את ההעברה מתפריט הבחירה.
+Future<void> _explainIfMissing(
+  MarkerHighlight mark,
+  TextBook book,
+  Future<String> Function(TextBook book) readText,
+) async {
+  final String content;
+  try {
+    content = await readText(book);
+  } catch (error) {
+    debugPrint('openMarkInBook: reading "${book.title}" failed: $error');
+    return;
+  }
+  if (content.isEmpty) return;
+  final lines = [
+    for (final line in content.split('\n')) TextRendererService.stripHtml(line),
+  ];
+  if (!markerTextMissing(mark, lines)) return;
+  MarkerMoveRequest.start(mark);
+  UiSnack.showWarning(MarkerMessages.textChanged);
 }
