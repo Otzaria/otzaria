@@ -2,6 +2,7 @@
 // ההשוואה הייתה לרוחב החלון ולא לרוחב הקורא, ולכן בחלון של 820 עד 895 (ועם
 // עמודת כרטיסיות עד 1115) היא נפתחה כשכבה עם הצללה על הספר.
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,14 +105,21 @@ void main() {
     expect(await _opensPane(tester, const Size(1400, 900)), isTrue);
   });
 
-  testWidgets('עמודת ניווט מצומצמת (52): 873, גם בחלון נמוך באוטומטי', (
-    tester,
-  ) async {
-    expect(await _opensPane(tester, const Size(872, 412)), isFalse);
-    expect(await _opensPane(tester, const Size(873, 412)), isTrue);
+  // מצומצם בחלון צר מ-840: 225 לחלונית ולא 300 ([AppDensity.widthScaleOf]).
+  testWidgets('מצומצם: החלונית צרה יותר ונכנסת כבר מתחת ל-800', (tester) async {
+    // אוטומטי בחלון נמוך: עמודת ניווט של 52.
+    expect(await _opensPane(tester, const Size(797, 412)), isFalse);
+    expect(await _opensPane(tester, const Size(798, 412)), isTrue);
     await Settings.setValue(SettingsRepository.keyCompactMenuMode, true);
-    expect(await _opensPane(tester, const Size(872, 800)), isFalse);
-    expect(await _opensPane(tester, const Size(873, 800)), isTrue);
+    // נבחר: עמודת אייקונים, 40 במחשב ו-48 במגע.
+    expect(await _opensPane(tester, const Size(793, 800)), isFalse);
+    expect(await _opensPane(tester, const Size(794, 800)), isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(await _opensPane(tester, const Size(785, 800)), isFalse);
+    expect(await _opensPane(tester, const Size(786, 800)), isTrue);
+    // מעבר הסף של 840 לא סוגר אותה: 270 וטקסט של 520 עדיין נכנסים.
+    expect(await _opensPane(tester, const Size(840, 800)), isTrue);
+    debugDefaultTargetPlatformOverride = null;
     await Settings.setValue(SettingsRepository.keyCompactMenuMode, false);
     expect(await _opensPane(tester, const Size(873, 412)), isFalse);
   });

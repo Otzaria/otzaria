@@ -131,16 +131,26 @@ class AppDensity extends ThemeExtension<AppDensity> {
   /// היחס בין רוחב כלי במצומצם לרוחבו ברגיל, לפי רוחב החלון: 1 ברגיל ובחלון
   /// רחב. בהגדלת טקסט הרוחב חוזר וגדל יחד עם הטקסט, עד הרוחב הרגיל, כדי
   /// שהצמצום לא יחתוך כיתוב.
-  static double widthScaleOf(BuildContext context) {
-    if (!of(context).isCompact) return 1;
-    final factor = switch (WindowClass.of(context)) {
+  static double widthScaleOf(BuildContext context) => widthScaleFor(
+    isCompact: of(context).isCompact,
+    window: WindowClass.of(context),
+    textScale:
+        MediaQuery.textScalerOf(context).scale(AppTokens.fontMD) /
+        AppTokens.fontMD,
+  );
+
+  /// כמו [widthScaleOf], להחלטה שמתקבלת לפני שיש context של החלון.
+  static double widthScaleFor({
+    required bool isCompact,
+    required WindowClass window,
+    double textScale = 1,
+  }) {
+    if (!isCompact) return 1;
+    final factor = switch (window) {
       WindowClass.compact || WindowClass.medium => narrowWindowWidthFactor,
       WindowClass.expanded => mediumWindowWidthFactor,
       WindowClass.large => 1.0,
     };
-    final textScale =
-        MediaQuery.textScalerOf(context).scale(AppTokens.fontMD) /
-        AppTokens.fontMD;
     return (factor * textScale).clamp(factor, 1.0);
   }
 

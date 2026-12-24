@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/models/books.dart';
@@ -16,6 +17,9 @@ import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 /// הרוחב שנשאר לקורא (הספר והחלונית שלידו) בחלון בגודל [window]: בלי עמודת
 /// הניווט ועמודת הכרטיסיות שבצד. 0 בחלון צר, שבו החלונית היא תמיד שכבה.
 ///
+/// במצומצם החלונית מוצגת צרה מהרוחב השמור שלה ([AppDensity.widthScaleOf]);
+/// מה שנחסך כך נוסף לתוצאה, ולכן משווים אותה תמיד לרוחב השמור המלא.
+///
 /// מחושב מההגדרות ולא נמדד: ההחלטה מתקבלת לפני שהקורא מוצג, ולפעמים לפני
 /// שעמודת הכרטיסיות מופיעה. [sideInsets] — שולי המערכת בצדי החלון (מגרעת
 /// בטלפון לרוחב).
@@ -26,22 +30,47 @@ double _readerWidth(
 }) {
   if (window.width < LayoutBreakpoints.compact) return 0;
   final width = window.width - sideInsets;
-  if (isFullscreen) return width;
-  final compact =
-      Settings.getValue<bool>(SettingsRepository.keyCompactMenuMode) ??
-      AppDensity.isSmallWindow(window);
-  final railWidth = compact
-      ? LayoutConstraints.navRailWidthCompact
-      : LayoutConstraints.navRailWidth;
-  final besideRail = width - railWidth - _railDividerWidth;
-  return besideRail - _tabsColumnWidth(besideRail);
+  final scale = _widthScale(window);
+  final savedByNarrowPane = _savedPaneWidth() * (1 - scale);
+  if (isFullscreen) return width + savedByNarrowPane;
+  final besideRail = width - _railWidth(window);
+  return besideRail - _tabsColumnWidth(besideRail, scale) + savedByNarrowPane;
 }
 
-/// הקו שבין עמודת הניווט לתוכן.
-const double _railDividerWidth = 1;
+/// הרוחב השמור של חלונית הניווט, תמיד ברוחב הרגיל.
+double _savedPaneWidth() =>
+    Settings.getValue<double>('key-sidebar-width', defaultValue: 300) ?? 300;
+
+bool _isCompact(Size window) =>
+    Settings.getValue<bool>(SettingsRepository.keyCompactMenuMode) ??
+    AppDensity.isSmallWindow(window);
+
+/// היחס שבו כלים ברוחב קבוע מוצגים בחלון ([AppDensity.widthScaleOf]).
+double _widthScale(Size window) => AppDensity.widthScaleFor(
+  isCompact: _isCompact(window),
+  window: WindowClass.fromWidth(window.width),
+  textScale: ui.PlatformDispatcher.instance.textScaleFactor,
+);
+
+/// עמודת הניווט והקו שבינה לתוכן. אייקונים בלבד רק ב"מצומצם" שהמשתמש בחר.
+double _railWidth(Size window) {
+  const divider = 1;
+  if (!_isCompact(window)) return LayoutConstraints.navRailWidth + divider;
+  if (Settings.getValue<bool>(SettingsRepository.keyCompactMenuMode) == null) {
+    return LayoutConstraints.navRailWidthCompact + divider;
+  }
+  // כמו ברירת המחדל של ThemeData.materialTapTargetSize, שקובעת את רוחב הפריט.
+  return switch (defaultTargetPlatform) {
+        TargetPlatform.android ||
+        TargetPlatform.iOS ||
+        TargetPlatform.fuchsia => kMinInteractiveDimension,
+        _ => LayoutConstraints.navRailWidthIconOnly,
+      } +
+      divider;
+}
 
 /// הרוחב ש-`ReadingTabsSidePanel` שומר לעמודת הכרטיסיות מתוך [available].
-double _tabsColumnWidth(double available) {
+double _tabsColumnWidth(double available, double widthScale) {
   if (Settings.getValue<String>(SettingsRepository.keyReadingTabsPlacement) !=
       SettingsRepository.readingTabsPlacementSide) {
     return 0;
@@ -56,11 +85,11 @@ double _tabsColumnWidth(double available) {
   final saved =
       Settings.getValue<double>(SettingsRepository.keyReadingTabsColumnWidth) ??
       SettingsRepository.defaultReadingTabsColumnWidth;
-  return saved.clamp(
+  return (saved * widthScale).clamp(
     minWidth,
     (available - LayoutConstraints.minContentBesideTabsColumn).clamp(
       minWidth,
-      SettingsRepository.maxReadingTabsColumnWidth,
+      SettingsRepository.maxReadingTabsColumnWidth * widthScale,
     ),
   );
 }
@@ -107,11 +136,9 @@ bool readingLeftPaneFitsSideBySide({
   double? screenWidth,
   double? minMainContentWidth,
 }) {
-  final paneWidth =
-      Settings.getValue<double>('key-sidebar-width', defaultValue: 300) ?? 300;
   return AdaptiveSidePane.fitsSideBySide(
     availableWidth: screenWidth ?? _currentReaderWidth(),
-    occupiedByPane: paneWidth,
+    occupiedByPane: _savedPaneWidth(),
     minMainContentWidth:
         minMainContentWidth ?? SidePaneSpecs.textReaderNav.minMainContentWidth,
   );

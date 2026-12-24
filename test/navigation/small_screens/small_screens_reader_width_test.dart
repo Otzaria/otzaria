@@ -75,9 +75,12 @@ void main() {
               await tester.pump(const Duration(milliseconds: 100));
             }
             final reader = find.byType(NavSidePanel).first;
+            final context = tester.element(reader);
+            // הרוחב שהחלונית (300) חוסכת במצומצם נוסף לרוחב הקורא.
+            final saved = 300 * (1 - AppDensity.widthScaleOf(context));
             expect(
-              readingLayoutWidthOf(tester.element(reader)),
-              tester.getSize(reader).width,
+              readingLayoutWidthOf(context),
+              closeTo(tester.getSize(reader).width + saved, 0.01),
             );
           },
         );
