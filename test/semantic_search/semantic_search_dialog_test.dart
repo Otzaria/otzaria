@@ -764,6 +764,71 @@ void main() {
     expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
   });
 
+  testWidgets('רשומת היסטוריה במקורב נשארת במקורב כשהחכם שמיש (#7686)', (
+    tester,
+  ) async {
+    final saved = Bookmark(
+      ref: 'צדקה',
+      book: TextBook(title: 'צדקה'),
+      index: 0,
+      isSearch: true,
+      searchMode: SearchMode.fuzzy,
+    );
+    final harness = await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      historyEntries: [saved],
+    );
+    expect(find.text('מקורב'), findsNothing);
+    await chooseHistory(tester, saved.ref);
+    expect(find.text('מקורב'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    final tab =
+        harness.addedEvents.whereType<AddTab>().single.tab as SearchingTab;
+    addTearDown(tab.dispose);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
+  });
+
+  testWidgets('חיפוש חדש במצב מקורב: חכם שמיש מעביר למדויק (#7686)', (
+    tester,
+  ) async {
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      initialMode: SearchMode.fuzzy,
+    );
+    expect(find.text('מקורב'), findsNothing);
+  });
+
+  testWidgets('טאב קיים במצב מקורב: חכם שמיש מעביר אותו למדויק (#7686)', (
+    tester,
+  ) async {
+    final tab = SearchingTab.newSearch('חיפוש', 'צדקה', mode: SearchMode.fuzzy);
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      initialMode: null,
+      existingTab: tab,
+    );
+    expect(find.text('מקורב'), findsNothing);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.exact);
+  });
+
+  testWidgets('בלי נתוני חכם חיפוש חדש נשאר במקורב (#7686)', (tester) async {
+    final tab = SearchingTab.newSearch('חיפוש', 'צדקה', mode: SearchMode.fuzzy);
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.needsDownload),
+      initialMode: null,
+      existingTab: tab,
+    );
+    expect(find.text('מקורב'), findsOneWidget);
+    expect(tab.searchBloc.state.configuration.searchMode, SearchMode.fuzzy);
+  });
+
   testWidgets('בורר המצב בארבעה מקטעים אינו גולש במסך צר', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));

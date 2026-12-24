@@ -23,6 +23,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
@@ -150,6 +151,8 @@ void main() {
     Completer<void>? answerGate,
     Book? openBook,
     List<Bookmark> historyEntries = const [],
+    InBookSearchSettings settings = const InBookSearchSettings(),
+    String query = '',
   }) async {
     final history = _MockHistoryBloc();
     final indexing = _MockIndexingBloc();
@@ -189,9 +192,8 @@ void main() {
       await tabs.close();
     });
 
-    const settings = InBookSearchSettings();
     final tab = createInBookSearchDialogTab(
-      query: '',
+      query: query,
       searchMode: settings.searchMode,
       distance: settings.distance,
       matchPolicy: settings.requestedMatchPolicy,
@@ -337,6 +339,52 @@ void main() {
     expect(_semanticSegment, findsNothing);
     expect(find.text('מקורב'), findsOneWidget);
     expect(_queryField, findsNothing);
+  });
+
+  for (final policy in [SearchMatchPolicy.smart, SearchMatchPolicy.standard]) {
+    testWidgets(
+      'חכם שמיש: "מקורב" מוסתר והמצב עובר למדויק '
+      '(${policy.querySemantics.name}, #7686)',
+      (tester) async {
+        final harness = await pumpInBookDialog(
+          tester,
+          coveredBook,
+          query: 'בריאת',
+          settings: InBookSearchSettings(
+            searchMode: SearchMode.fuzzy,
+            distance: 2,
+            matchPolicy: policy,
+          ),
+        );
+        expect(_semanticSegment, findsOneWidget);
+        expect(find.text('מקורב'), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+        await tester.pumpAndSettle();
+        expect(harness.results.single?.searchMode, SearchMode.exact);
+      },
+    );
+  }
+
+  testWidgets('ספר בלי וקטורים: מצב מקורב נשאר כמו שהוא (#7686)', (
+    tester,
+  ) async {
+    final harness = await pumpInBookDialog(
+      tester,
+      {'id:2'},
+      query: 'בריאת',
+      settings: const InBookSearchSettings(
+        searchMode: SearchMode.fuzzy,
+        distance: 2,
+        matchPolicy: SearchMatchPolicy.smart,
+      ),
+    );
+    expect(_semanticSegment, findsNothing);
+    expect(find.text('מקורב'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    expect(harness.results.single?.searchMode, SearchMode.fuzzy);
   });
 
   testWidgets('כיסוי לא ידוע: אין מצב חכם', (tester) async {
