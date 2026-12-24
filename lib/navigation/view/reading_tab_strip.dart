@@ -301,6 +301,11 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _insertIndex.value = next;
   }
 
+  /// הכרטיסיה נתפסת ולא האינדקס: כרטיסיה שלא השתנתה שומרת את הפונקציה גם
+  /// אחרי שכרטיסיות אחרות זזו ([TabThumbnailScope.updateShouldNotify]).
+  VoidCallback _previewActivator(OpenedTab tab) =>
+      () => widget.onPreviewActivate?.call(tab);
+
   static OpenedTab? _selectedTab(ReadingTabStrip strip) {
     final index = strip.selectedIndex;
     return index != null && index < strip.tabs.length
@@ -714,7 +719,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                         selected: i == widget.selectedIndex,
                         onActivate: widget.onPreviewActivate == null
                             ? null
-                            : () => widget.onPreviewActivate!(widget.tabs[i]),
+                            : _previewActivator(widget.tabs[i]),
                         child: widget.tabBuilder(
                           widget.tabs[i],
                           i,

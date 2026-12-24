@@ -237,6 +237,15 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   // מתחת לסמן העומד שם מציגה את ה-X שלה מיד, לסגירה רצופה.
   Offset? _closePressPosition;
 
+  /// עולה בכל שינוי של ערך שהסרגל קורא מ-context; חלק מ-[_tabItemInputs].
+  int _dependencyGeneration = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _dependencyGeneration++;
+  }
+
   // רצועת הכרטיסיות, לבדיקה ישירה אם נקודה מעל כרטיסיה כשדיאלוג פתוח.
   final _tabStripKey = GlobalKey();
 
@@ -755,6 +764,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           identical(h, tab),
           index > 0 && identical(h, state.tabs[index - 1]),
         ),
+        _tabItemInputs(state, tab, index, tabWidth, tabsWithTwin),
         (contentKey) => MetaData(
           metaData: _kTabHitMarker,
           behavior: HitTestBehavior.opaque,
@@ -826,6 +836,31 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       ),
     );
   }
+
+  /// קלטי הכרטיסיה, כולל שדות שמשתנים במקום; הריחוף נבדק ב-[_HoverSelector].
+  /// ערכי ההקשר מתעדכנים דרך [_dependencyGeneration].
+  Object _tabItemInputs(
+    TabsState state,
+    OpenedTab tab,
+    int index,
+    double tabWidth,
+    Set<OpenedTab> tabsWithTwin,
+  ) => (
+    tab,
+    index,
+    tabWidth,
+    index == state.currentTabIndex,
+    index > 0 ? state.tabs[index - 1] : null,
+    index > 0 && index - 1 == state.currentTabIndex,
+    state.selectedTabs.contains(tab),
+    tabsWithTwin.contains(tab),
+    tab.title,
+    tabTooltipOf(tab),
+    tab.isPinned,
+    tab is ToolTab ? context.read<PluginSystemBloc>().state : null,
+    Settings.getValue<String>('key-shortcut-close-tab'),
+    _dependencyGeneration,
+  );
 
   /// גרירת החלון והגדלה בלחיצה כפולה מהאזור הריק שברצועה גם כשדיאלוג פתוח
   /// (DD-16). מאחורי הרצועה, ופעיל רק מעל דיאלוג: בלי דיאלוג הרצועה מטפלת
@@ -1228,13 +1263,15 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       state,
       tabWidth: tabWidth,
       child: AppContextMenuRegion(
-        menuBuilder: (menuCtx, _) =>
-            _buildTabContextMenuEntries(menuCtx, tab, state),
+        menuBuilder: (menuCtx, _) => _buildTabContextMenuEntries(
+          menuCtx,
+          tab,
+          context.read<TabsBloc>().state,
+        ),
         child: _tabHoverRegion(
           context,
           tab,
           index,
-          state,
           tabWidth,
           // אין כאן כותרת כלל, ולכן ה-tooltip הוא הדרך היחידה לזהות את
           // הכרטיסיה — ומוצג בכל שטחה.
@@ -1318,6 +1355,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         : closeTabLabel;
 
     final isTabHovered = identical(_hoveredTab.value, tab);
+    final showLeadingDivider = _showLeadingDivider(state, index);
+    // הציור נשמר בלי ללכוד מצב שמפנה גם לכרטיסיות שכבר נסגרו.
+    final backgroundPainter = _tabBackgroundPainter(
+      context,
+      tab,
+      state,
+      isSelected: isSelected,
+    );
 
     Widget fadedTitle(String title) => buildFadedTabTitle(context, title);
 
@@ -1371,7 +1416,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       String tooltipMessage, [
       String? titleLocation,
     ]) {
-      final showLeadingDivider = _showLeadingDivider(state, index);
       final colorScheme = Theme.of(context).colorScheme;
 
       final pads = _tabPads(tabWidth);
@@ -1485,12 +1529,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                 child: CustomPaint(
                   // טאב בבחירה מרובה נצבע ב-secondaryContainer כדי לסמן שהוא
                   // חלק מהקבוצה שתיסגר יחד.
-                  painter: _tabBackgroundPainter(
-                    context,
-                    tab,
-                    state,
-                    isSelected: isSelected,
-                  ),
+                  painter: backgroundPainter,
                   foregroundPainter: _tabHoverPainter(
                     context,
                     isHovered: isTabHovered,
@@ -1615,13 +1654,15 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       state,
       tabWidth: tabWidth,
       child: AppContextMenuRegion(
-        menuBuilder: (menuCtx, _) =>
-            _buildTabContextMenuEntries(menuCtx, tab, state),
+        menuBuilder: (menuCtx, _) => _buildTabContextMenuEntries(
+          menuCtx,
+          tab,
+          context.read<TabsBloc>().state,
+        ),
         child: _tabHoverRegion(
           context,
           tab,
           index,
-          state,
           tabWidth,
           child: buildLiveTabAppearance(),
         ),
@@ -1634,7 +1675,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     BuildContext context,
     OpenedTab tab,
     int index,
-    TabsState state,
     double tabWidth, {
     required Widget child,
   }) {
@@ -1645,13 +1685,13 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         // נכנסת מתחת לסמן העומד, וה-X שלה מוצג מיד (סגירה רצופה).
         _hoverCloseHeld.value =
             !_atClosePress(event.position) &&
-            _onHoverClose(context, tab, index, state, tabWidth, event);
+            _onHoverClose(context, tab, index, tabWidth, event);
         _setHoveredTab(tab);
       },
       onHover: (event) {
         _closePressPosition = null;
         if (_hoverCloseHeld.value &&
-            !_onHoverClose(context, tab, index, state, tabWidth, event)) {
+            !_onHoverClose(context, tab, index, tabWidth, event)) {
           _hoverCloseHeld.value = false;
         }
       },
@@ -1751,7 +1791,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     BuildContext context,
     OpenedTab tab,
     int index,
-    TabsState state,
     double tabWidth,
     PointerEvent event,
   ) {
@@ -1763,7 +1802,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       tab,
       index,
       tabWidth,
-      selected: index == state.currentTabIndex,
+      selected: index == context.read<TabsBloc>().state.currentTabIndex,
     ).any((s) => fromEnd >= s.end && fromEnd <= s.end + s.width);
   }
 
@@ -1898,8 +1937,11 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           _closePressPosition = event.position;
           return;
         }
-        if (applyTabSelectionClick(context, tab, state)) return;
-        if (index != state.currentTabIndex) {
+        // מה-bloc ולא מה-state של ה-build: כרטיסיה שלא השתנתה אינה נבנית
+        // מחדש (_HoverSelector), וה-state שנתפס בה ישן.
+        final current = context.read<TabsBloc>().state;
+        if (applyTabSelectionClick(context, tab, current)) return;
+        if (index != current.currentTabIndex) {
           _pendingTabSelection = tab;
         }
       },
@@ -1965,10 +2007,13 @@ class _EmptyAreaDoubleTapRecognizer extends DoubleTapGestureRecognizer {
 }
 
 class _HoverSelector extends StatefulWidget {
-  const _HoverSelector(this.hovered, this.select, this.builder);
+  const _HoverSelector(this.hovered, this.select, this.inputs, this.builder);
 
   final ValueListenable<OpenedTab?> hovered;
   final Object? Function(OpenedTab? hovered) select;
+
+  /// כל השאר שהכרטיסיה תלויה בו: כל עוד הוא שווה, התוכן שנבנה נשמר.
+  final Object inputs;
   final Widget Function(Key contentKey) builder;
 
   @override
@@ -1979,6 +2024,7 @@ class _HoverSelectorState extends State<_HoverSelector> {
   // המסכה מחליפה הורה לתוכן; המפתח משמר את הפוקוס במעבר.
   final _contentKey = GlobalKey();
   Object? _selected;
+  Widget? _built;
 
   @override
   void initState() {
@@ -1992,14 +2038,24 @@ class _HoverSelectorState extends State<_HoverSelector> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(_HoverSelector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.inputs != oldWidget.inputs) _built = null;
+  }
+
   void _onHoverChanged() {
     if (widget.select(widget.hovered.value) != _selected) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    _selected = widget.select(widget.hovered.value);
-    return widget.builder(_contentKey);
+    final selected = widget.select(widget.hovered.value);
+    if (selected != _selected) {
+      _selected = selected;
+      _built = null;
+    }
+    return _built ??= widget.builder(_contentKey);
   }
 }
 

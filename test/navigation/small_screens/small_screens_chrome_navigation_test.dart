@@ -143,6 +143,53 @@ void main() {
     });
   }
 
+  // מעבר כרטיסיה או חלונית פעילה מציג את הסרגלים דרך listener, ואינו בונה
+  // מחדש את כל גוף המסך הראשי (כל העמודים, הסרגל הצדדי וה-PageView).
+  testWidgets('switching tab or active pane does not rebuild the main body', (
+    tester,
+  ) async {
+    final tabs = await _pumpWindow(tester, size: const Size(1024, 600));
+    final original = tabs.state.currentTab! as TextBookTab;
+    final others = [
+      for (var i = 0; i < 2; i++)
+        TextBookTab(
+          book: original.book,
+          index: 0,
+          blocOverride: _ReaderBloc(original.bloc.state),
+        ),
+    ];
+    final combined = CombinedTab(rightTab: others[0], leftTab: others[1]);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      combined.dispose();
+    });
+    _publish(
+      tabs,
+      tabs.state.copyWith(tabs: [original, combined], currentTabIndex: 0),
+    );
+    await tester.pumpAndSettle();
+    final shell = tester.widget<ChromeAutoHideScope>(
+      find.byType(ChromeAutoHideScope),
+    );
+    _publish(tabs, tabs.state.copyWith(currentTabIndex: 1));
+    await tester.pumpAndSettle();
+    _publish(
+      tabs,
+      tabs.state.copyWith(activePane: ActivePaneUpdate.set(others[1])),
+    );
+    await tester.pumpAndSettle();
+    _publish(tabs, tabs.state.copyWith(currentTabIndex: 0));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<ChromeAutoHideScope>(find.byType(ChromeAutoHideScope)),
+      same(shell),
+      reason: 'ה-Builder של גוף המסך הראשי לא רץ שוב',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unrelated tab changes keep chrome hidden', (tester) async {
     final tabs = await _pumpWindow(tester);
     final chrome = _controller(tester)..hide();
