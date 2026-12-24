@@ -681,6 +681,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     required int startLine,
     required int endLine,
     required int reloadThresholdLines,
+    int? totalLines,
   }) {
     if (loadedRanges.isEmpty) {
       return false;
@@ -688,12 +689,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
     final normalizedStart = startLine < 0 ? 0 : startLine;
     for (final range in loadedRanges) {
+      // אין מה לטעון לפני תחילת הספר או אחרי סופו.
       final hasStartMargin =
-          (normalizedStart == 0 && range.startLine == 0) ||
+          range.startLine == 0 ||
           normalizedStart >= range.startLine + reloadThresholdLines;
-      if (hasStartMargin && endLine <= range.endLine - reloadThresholdLines) {
-        return true;
-      }
+      final hasEndMargin =
+          (totalLines != null && range.endLine >= totalLines - 1) ||
+          endLine <= range.endLine - reloadThresholdLines;
+      if (hasStartMargin && hasEndMargin) return true;
     }
 
     return false;
@@ -3127,6 +3130,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       startLine: startLine,
       endLine: endLine,
       reloadThresholdLines: _contentReloadThresholdLines,
+      totalLines: _loadedContentTotalLines,
     );
   }
 
