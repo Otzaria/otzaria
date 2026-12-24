@@ -1,9 +1,9 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/messages/marker_messages.dart';
-import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/marker/services/marker_move_request.dart';
@@ -123,10 +123,22 @@ Future<void> _explainIfMissing(
     return;
   }
   if (content.isEmpty) return;
-  final lines = [
-    for (final line in content.split('\n')) TextRendererService.stripHtml(line),
-  ];
-  if (!markerTextMissing(mark, lines)) return;
+  // הפיצול, הסרת התגים והאיתור ב-isolate: הקורא נבנה באותו זמן.
+  final segments = [for (final segment in mark.segments) segment.toJson()];
+  final bool missing;
+  try {
+    missing = await _missingInIsolate(segments, content);
+  } catch (error) {
+    debugPrint('openMarkInBook: checking "${book.title}" failed: $error');
+    return;
+  }
+  if (!missing) return;
   MarkerMoveRequest.start(mark);
   UiSnack.showWarning(MarkerMessages.textChanged);
 }
+
+/// רק הנתונים עוברים ל-isolate, בלי ההקשר של הקורא.
+Future<bool> _missingInIsolate(
+  List<Map<String, dynamic>> segments,
+  String content,
+) => Isolate.run(() => markerTextMissingIn(segments, content));

@@ -247,6 +247,12 @@ MarkerDraft? markerDraftFor({
     text: text.replaceAll(RegExp(r'\s+'), ' '),
     ref: ref,
     book: book,
+    sources: {
+      for (final segment in segments)
+        segment.sectionIndex: TextRendererService.stripHtml(
+          lineAt(segment.sectionIndex),
+        ),
+    },
   );
 }
 

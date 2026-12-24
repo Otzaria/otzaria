@@ -141,6 +141,33 @@ void main() {
       expect(next.status, MarkerAnchorStatus.stale);
     });
 
+    test('words added before the mark in its paragraph: the stored place '
+        'follows the text, next to the original', () {
+      final mark = segmentFor(2, _l2, 'כי טוב');
+      final lines = [..._book]..[2] = 'פתיחה חדשה $_l2';
+      final next = _relocate([mark], lines)!.single;
+      expect(next.sectionIndex, 2);
+      expect(_shown(next, lines), 'כי טוב');
+      expect(next.start, 'פתיחה חדשה '.length + _l2.indexOf('כי טוב'));
+      expect(next.originalRange.start.grapheme, mark.start);
+      expect(next.status, MarkerAnchorStatus.active);
+      // בבדיקה הבאה, באותו טקסט, אין מה לשנות.
+      expect(_relocate([next], lines), isNull);
+    });
+
+    test('a shared long opening in place does not hold a mark whose own '
+        'paragraph moved next to it', () {
+      const own = 'אמר רבי יוחנן משום רבי שמעון בן יוחי הלכה כמותו בכל מקום';
+      const other =
+          'אמר רבי יוחנן משום רבי שמעון בן יוחי אין עושין מלאכה בערב פסח';
+      final lines = [..._filler(5), own, ..._filler(6, 'סוף')];
+      final mark = segmentFor(5, own, 'אמר רבי יוחנן');
+      final now = [..._filler(5), other, own, ..._filler(6, 'סוף')];
+      final next = _relocate([mark], now)!.single;
+      expect(next.sectionIndex, 6);
+      expect(lines[5], own);
+    });
+
     test('found in place: nothing changes', () {
       expect(_relocate([segmentFor(2, _l2, 'כי טוב')], _book), isNull);
     });

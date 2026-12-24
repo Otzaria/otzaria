@@ -29,6 +29,10 @@ class MarkerDraft {
   /// הספר שבו נבחר הטקסט: ממנו המקור, ובספר שנפתח בלי id — ה-id מהקטלוג.
   final Book? book;
 
+  /// טקסט המקור של כל פסקה שנבחרה, כפי שהוצגה: סימון קיים מאותר בו כדי
+  /// לזהות שאותו טקסט כבר מסומן, גם כשהמקום השמור נמדד בטקסט קודם.
+  final Map<int, String> sources;
+
   const MarkerDraft({
     required this.bookTitle,
     this.bookUid,
@@ -37,6 +41,7 @@ class MarkerDraft {
     this.ref,
     this.pdf = false,
     this.book,
+    this.sources = const {},
   });
 }
 
@@ -346,6 +351,7 @@ class MarkerRepository {
       ref: draft.ref,
       pdf: draft.pdf,
       book: book,
+      sources: draft.sources,
     );
   }
 
@@ -382,7 +388,10 @@ class MarkerRepository {
           MarkerBookMatch.same) {
         continue;
       }
-      if (!candidate.sameRangeAs(segments)) continue;
+      if (!candidate.sameRangeAs(segments) &&
+          !_sameWhereShown(candidate, segments, draft.sources)) {
+        continue;
+      }
       // טקסט אחר באותם מספרי תווים הוא סימון חדש: הישן נשאר עם ההערה שלו.
       if (!_sameLetters(candidate.segments, segments)) continue;
       // מזהה מנתיב משתנה בהעברת הספרייה: אותו ספר, והסימון מתעדכן ולא נוצר
@@ -397,6 +406,29 @@ class MarkerRepository {
       return candidate;
     }
     return null;
+  }
+
+  /// הסימון, כשהוא מאותר בטקסט שבו נבחרה הטיוטה, נמצא בדיוק במקום שלה.
+  static bool _sameWhereShown(
+    MarkerHighlight candidate,
+    List<MarkerSegment> fresh,
+    Map<int, String> sources,
+  ) {
+    final stored = candidate.segments;
+    if (stored.length != fresh.length || sources.isEmpty) return false;
+    for (var i = 0; i < stored.length; i++) {
+      final source = sources[fresh[i].sectionIndex];
+      if (source == null || stored[i].sectionIndex != fresh[i].sectionIndex) {
+        return false;
+      }
+      final range = locateMarkerSegment(stored[i], source).range;
+      if (range == null ||
+          range.start.grapheme != fresh[i].start ||
+          range.end.grapheme != fresh[i].end) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// אותן אותיות בכל המקטעים, בלי ניקוד, פיסוק ורווחים.

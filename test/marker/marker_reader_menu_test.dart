@@ -120,10 +120,11 @@ void main() {
         [segmentFor(0, 'טקסט שכבר איננו', 'שכבר')],
         book: book.title,
         uid: markerBookUidOf(book),
+        text: 'שכבר',
       ),
     );
     final menu = await entries(tester, 'אלהים', 11);
-    expect(menu.last.label, MarkerMessages.moveHere);
+    expect(menu.last.label, MarkerMessages.moveHere('שכבר'));
   });
 
   testWidgets('a mark of another book waiting to move adds nothing', (
@@ -136,7 +137,7 @@ void main() {
     final menu = await entries(tester, 'אלהים', 11);
     expect(
       menu.map((entry) => entry.label),
-      isNot(contains(MarkerMessages.moveHere)),
+      isNot(contains(MarkerMessages.moveHere('שכבר'))),
     );
   });
 
@@ -167,6 +168,34 @@ void main() {
     final apart = await entries(tester, 'בראשית', 0);
     expect(
       apart.single.colorRowActions!.map((a) => a.id),
+      isNot(contains('marker-erase')),
+    );
+  });
+
+  testWidgets('after text was added before a mark, the eraser follows the '
+      'words that are painted', (tester) async {
+    final uid = PluginBookIdentity.uidOf(book);
+    // הסימון נשמר כשהשורה עוד לא נפתחה ב"בראשית".
+    const was = 'ברא אלהים את השמים ואת הארץ';
+    await repository.importHighlights([
+      highlightFor(
+        'm',
+        [segmentFor(0, was, 'אלהים')],
+        book: book.title,
+        uid: uid,
+      ),
+    ]);
+    await MarkerBookCache.instance.ensureLoaded(book.title, uid);
+
+    final painted = await entries(tester, 'אלהים', 11);
+    expect(
+      painted.single.colorRowActions!.map((a) => a.id),
+      contains('marker-erase'),
+    );
+    // המילים שבמקום השמור הישן אינן הסימון.
+    final stored = await entries(tester, 'בראשית', 0);
+    expect(
+      stored.single.colorRowActions!.map((a) => a.id),
       isNot(contains('marker-erase')),
     );
   });

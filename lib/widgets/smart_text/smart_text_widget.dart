@@ -189,8 +189,9 @@ class SmartTextWidget extends StatelessWidget {
                   sectionIndex,
                   Theme.of(context).brightness,
                   plugins: !highlightLayersOnly,
-                  sourceText: () =>
-                      TextRendererService.stripHtml(highlightSourceText ?? text),
+                  sourceText: () => TextRendererService.stripHtml(
+                    highlightSourceText ?? text,
+                  ),
                 )
               : const [],
           shownHtml,
@@ -621,22 +622,36 @@ List<PluginHighlight> _linesHighlightsFor(
   String joinedRaw,
   Brightness brightness,
 ) {
+  final spans = readerLineSpans(lines, joinedRaw);
+  if (spans == null) return const [];
+  return ReaderHighlights.forLines(
+    target,
+    spans.joined,
+    spans.lines,
+    brightness,
+  );
+}
+
+/// טקסט המקור של [joinedRaw] (שורות מחוברות ב-br) ומקום כל שורה בו (UTF-16),
+/// או null כשהוא אינו בדיוק השורות של [lines].
+({String joined, List<({int section, int start, int end})> lines})?
+readerLineSpans(List<({int section, String raw})> lines, String joinedRaw) {
   final joined = TextRendererService.stripHtml(joinedRaw);
   final separator = TextRendererService.stripHtml('<br>');
   final spans = <({int section, int start, int end})>[];
   var at = 0;
   for (final line in lines) {
     if (spans.isNotEmpty) {
-      if (!joined.startsWith(separator, at)) return const [];
+      if (!joined.startsWith(separator, at)) return null;
       at += separator.length;
     }
     final source = TextRendererService.stripHtml(line.raw);
-    if (!joined.startsWith(source, at)) return const [];
+    if (!joined.startsWith(source, at)) return null;
     spans.add((section: line.section, start: at, end: at + source.length));
     at += source.length;
   }
-  if (at != joined.length) return const [];
-  return ReaderHighlights.forLines(target, joined, spans, brightness);
+  if (at != joined.length) return null;
+  return (joined: joined, lines: spans);
 }
 
 /// סוג הזהות שבו שורות מפרש נרשמות בשער הסנכרון, בנפרד מהטקסט הראשי.

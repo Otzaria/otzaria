@@ -54,8 +54,8 @@ abstract class MarkerMessages {
   static const String bookNotFound = 'הספר של הסימון לא נמצא בספרייה';
   static const String textChanged =
       'הטקסט שסומן השתנה בספר, ולכן הסימון אינו מוצג. כדי להעביר אותו, בחר את '
-      'הטקסט הנכון ובחר בתפריט "העברת הסימון לכאן"';
-  static const String moveHere = 'העברת הסימון לכאן';
+      'הטקסט הנכון ובחר בתפריט את העברת הסימון';
+  static String moveHere(String quote) => 'העברת הסימון "$quote" לכאן';
   static const String libraryNotReady = 'הספרייה עדיין נטענת';
 
   // ===== ייבוא, ייצוא וגיבוי =====

@@ -175,6 +175,22 @@ abstract final class ReaderHighlights {
     return result ?? const [];
   }
 
+  /// [highlights] של קטע שתופס ב-[joined] את התחום מ-[start] (UTF-16), כשהם
+  /// מוזזים למקומם בטקסט המחובר.
+  static List<PluginHighlight> shiftedInto(
+    List<PluginHighlight> highlights,
+    String joined,
+    int start,
+  ) {
+    final before = joined.substring(0, start);
+    final base = PluginTextOffset(
+      grapheme: before.characters.length,
+      codePoint: before.runes.length,
+      utf16: start,
+    );
+    return [for (final highlight in highlights) _shifted(highlight, base)];
+  }
+
   static PluginHighlight _shifted(PluginHighlight h, PluginTextOffset base) {
     if (base.grapheme == 0 && base.utf16 == 0) return h;
     PluginTextOffset plus(PluginTextOffset o) => PluginTextOffset(

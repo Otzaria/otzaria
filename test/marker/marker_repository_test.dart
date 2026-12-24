@@ -258,6 +258,27 @@ void main() {
       expect((await repository.get('old'))!.note, note);
     });
 
+    test('the same words marked again after text was added before them is '
+        'the same mark', () async {
+      const was = 'ויאמר משה אל העם';
+      const now = 'ויהי ויאמר משה אל העם';
+      final first = await repository.create(
+        draftFor([segmentFor(0, was, 'משה')]),
+        colorOf('yellow'),
+      );
+      final draft = MarkerDraft(
+        bookTitle: 'בראשית',
+        bookUid: 'id:1',
+        segments: [segmentFor(0, now, 'משה')],
+        text: 'משה',
+        sources: const {0: now},
+      );
+      final again = await repository.create(draft, colorOf('green'));
+      expect(again.outcome, MarkerCreateOutcome.recolored);
+      expect(again.highlight.id, first.highlight.id);
+      expect(await repository.all(), hasLength(1));
+    });
+
     test('the same letters with nikud added repair the mark', () async {
       final first = await repository.create(
         draftFor([segmentFor(0, 'ויאמר משה אל העם', 'משה')]),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
 import 'package:otzaria/marker/services/marker_text_format.dart';
+import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
@@ -167,26 +168,76 @@ List<MarkerSegment>? relocateMarkerSegments(
   final count = paragraphs.length;
   final inPlace = [
     for (final segment in segments)
-      segment.sectionIndex < count &&
-          locateMarkerSegment(
-            segment,
-            paragraphs.source(segment.sectionIndex),
-          ).found,
+      segment.sectionIndex < count
+          ? locateMarkerSegment(
+              segment,
+              paragraphs.source(segment.sectionIndex),
+            )
+          : MarkerLocation.notFound,
+  ];
+  List<MarkerSegment> placed() => [
+    for (var i = 0; i < segments.length; i++)
+      _foundAt(segments[i], segments[i].sectionIndex, inPlace[i].range!),
   ];
   final List<MarkerSegment> next;
-  if (inPlace.every((found) => found)) {
-    next = [for (final segment in segments) _active(segment)];
+  if (inPlace.every((location) => location.found)) {
+    // נמצא במקום בלי ההקשר המלא: פסקה סמוכה עם ההקשר המלא היא כנראה הסימון.
+    final full = [
+      for (var i = 0; i < segments.length; i++)
+        // אותו עוגן בדיוק: הטקסט סביבו לא השתנה.
+        identical(inPlace[i].range, segments[i].range) ||
+            locateMarkerSegment(
+              segments[i],
+              paragraphs.source(segments[i].sectionIndex),
+              fullContext: true,
+            ).found,
+    ];
+    next = full.every((ok) => ok)
+        ? placed()
+        : _moved(segments, paragraphs, nearOnly: true) ?? placed();
   } else {
     next =
         _moved(segments, paragraphs) ??
         [
           for (var i = 0; i < segments.length; i++)
-            inPlace[i]
-                ? _active(segments[i])
+            inPlace[i].found
+                ? _foundAt(
+                    segments[i],
+                    segments[i].sectionIndex,
+                    inPlace[i].range!,
+                  )
                 : segments[i].copyWith(status: MarkerAnchorStatus.stale),
         ];
   }
   return _sameJson(segments, next) ? null : next;
+}
+
+/// המיקום שנמצא זהה למיקום השמור.
+bool _unchanged(MarkerSegment segment, PluginTextRangeAnchor range) =>
+    segment.range.start.grapheme == range.start.grapheme &&
+    segment.range.end.grapheme == range.end.grapheme;
+
+/// המקטע כשנמצא ב-[range] של פסקה [section]: מיקום שזז, גם בתוך אותה פסקה,
+/// נשמר לצד העוגן המקורי, כדי שהמקום השמור יתאים למקום שנצבע.
+MarkerSegment _foundAt(
+  MarkerSegment segment,
+  int section,
+  PluginTextRangeAnchor range,
+) {
+  if (section == segment.sectionIndex && _unchanged(segment, range)) {
+    return _active(segment);
+  }
+  final home =
+      section == segment.originalSection &&
+      segment.originalRange.start.grapheme == range.start.grapheme &&
+      segment.originalRange.end.grapheme == range.end.grapheme;
+  return MarkerSegment(
+    sectionIndex: segment.originalSection,
+    range: segment.originalRange,
+    moved: home ? null : (sectionIndex: section, range: range),
+    legacyId: segment.legacyId,
+    html: segment.html,
+  );
 }
 
 MarkerSegment _active(MarkerSegment segment) =>
@@ -197,8 +248,9 @@ MarkerSegment _active(MarkerSegment segment) =>
 /// המקום שהסימון כולו עבר אליו, בפריסה שלו; null כשאין מקום יחיד.
 List<MarkerSegment>? _moved(
   List<MarkerSegment> segments,
-  MarkerParagraphs paragraphs,
-) {
+  MarkerParagraphs paragraphs, {
+  bool nearOnly = false,
+}) {
   final count = paragraphs.length;
   final firstOriginal = segments.first.originalSection;
   final now = segments.first.sectionIndex;
@@ -254,6 +306,7 @@ List<MarkerSegment>? _moved(
   ];
   final near = unique(window);
   if (near != null) return near.isEmpty ? null : near;
+  if (nearOnly) return null;
   // כל הספר: רק שורות שיש בהן את אותיות המקטע הראשון.
   final far = unique([
     for (final first in paragraphs.linesContaining(needles.first))

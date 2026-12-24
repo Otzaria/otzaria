@@ -54,4 +54,17 @@ void main() {
       expect(MarkerMoveRequest.forBook('בראשית', 'id:1'), isNull);
     });
   });
+
+  group('the check that runs in an isolate', () {
+    test('reads only the lines of the mark, with their tags removed', () {
+      final mark = highlightFor('a', [segmentFor(1, line, 'השמים')]);
+      final segments = [for (final s in mark.segments) s.toJson()];
+      expect(
+        markerTextMissingIn(segments, '<h1>כותרת</h1>\n<b>פתיחה</b> $line'),
+        isFalse,
+      );
+      expect(markerTextMissingIn(segments, 'כותרת\nטקסט אחר'), isTrue);
+      expect(markerTextMissingIn(segments, 'כותרת בלבד'), isTrue);
+    });
+  });
 }

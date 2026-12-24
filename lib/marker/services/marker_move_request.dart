@@ -1,5 +1,6 @@
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
+import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 /// סימון שהטקסט שלו לא נמצא כשנפתח מהרשימה, ומחכה שהמשתמש יבחר בספר את
 /// הטקסט הנכון ויעביר אותו אליו מתפריט הבחירה. אחד בכל פעם, בזיכרון בלבד.
@@ -24,6 +25,20 @@ bool markerTextMissing(MarkerHighlight mark, List<String> lines) {
     final section = segment.sectionIndex;
     if (section < 0 || section >= lines.length) return true;
     if (!locateMarkerSegment(segment, lines[section]).found) return true;
+  }
+  return false;
+}
+
+/// כמו [markerTextMissing], מול תוכן הספר כולו, לריצה ב-isolate: רק השורות
+/// של הסימון מופרדות מהתגים.
+bool markerTextMissingIn(List<Map<String, dynamic>> segments, String content) {
+  final lines = content.split('\n');
+  for (final json in segments) {
+    final segment = MarkerSegment.fromJson(json);
+    final section = segment.sectionIndex;
+    if (section < 0 || section >= lines.length) return true;
+    final source = TextRendererService.stripHtml(lines[section]);
+    if (!locateMarkerSegment(segment, source).found) return true;
   }
   return false;
 }

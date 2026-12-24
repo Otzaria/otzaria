@@ -4,6 +4,7 @@ import 'package:characters/characters.dart';
 import 'package:crypto/crypto.dart';
 import 'package:otzaria/book_common/range_edit/text_range_edit.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
+import 'package:otzaria/marker/services/marker_locator.dart';
 import 'package:otzaria/plugins/services/reader_selection_service.dart';
 
 /// מתאם בין סימון לבין [TextRangeEdit]: המקטע הראשון והאחרון הם פסקאות 0
@@ -13,11 +14,21 @@ class MarkerRangeEdit {
 
   /// null כשהסימון אינו תואם עוד את טקסט המקור.
   static MarkerRangeEdit? of(
-    MarkerHighlight mark, {
+    MarkerHighlight original, {
     required String firstSource,
     required String lastSource,
   }) {
-    if (mark.segments.isEmpty) return null;
+    if (original.segments.isEmpty) return null;
+    // הגבולות לעריכה הם המקום של הסימון בטקסט הזה; סימון שלא נמצא בו אינו
+    // נערך, כדי שהעורך לא ייפתח על מילים אחרות.
+    final located = [...original.segments];
+    final edges = {0: firstSource, located.length - 1: lastSource};
+    for (final MapEntry(key: i, value: source) in edges.entries) {
+      final location = locateMarkerSegment(located[i], source);
+      if (!location.found) return null;
+      located[i] = located[i].copyWith(range: location.range);
+    }
+    final mark = original.copyWith(segments: located);
     final head = mark.segments.first;
     final tail = mark.segments.last;
     final single = mark.segments.length == 1;

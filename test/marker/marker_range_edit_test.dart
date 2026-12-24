@@ -100,4 +100,25 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'after text was added before the mark, the editor opens on its words',
+    () {
+      const now = 'פתיחה ארוכה $source';
+      final edit = MarkerRangeEdit.of(
+        highlightFor('a', [segmentFor(0, source, 'אלהים את')]),
+        firstSource: now,
+        lastSource: now,
+      )!;
+      expect(marked(edit), 'אלהים את');
+      edit.range.growStart();
+      expect(marked(edit), 'ברא אלהים את');
+    },
+  );
+
+  test('a mark whose words are gone is not opened on other words', () {
+    final mark = highlightFor('a', [segmentFor(0, source, 'אלהים')]);
+    const now = 'בראשית ברא משה את השמים ואת הארץ';
+    expect(MarkerRangeEdit.of(mark, firstSource: now, lastSource: now), isNull);
+  });
 }

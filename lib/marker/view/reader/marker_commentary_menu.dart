@@ -1,4 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
+import 'package:otzaria/plugins/utils/highlight_click_resolver.dart';
+import 'package:otzaria/plugins/models/plugin_highlight.dart';
+import 'package:otzaria/book_common/highlights/reader_highlights.dart';
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/selection/commentary_selection.dart';
 import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
@@ -91,6 +95,18 @@ List<AppContextMenuEntry> buildCommentaryLinkMarkerEntries({
         ),
         settings: () => settings,
         tapPosition: tapPosition,
+        clickedMarks: selected == null && known.length > 1
+            ? (pieces) => _clickedInPassage(
+                context,
+                book: book,
+                section: section,
+                known: known,
+                joinedRaw: content,
+                pieces: pieces,
+                settings: settings,
+                tapPosition: tapPosition,
+              )
+            : null,
       );
   if (selected != null) return entriesAt(first);
   // לחיצה בלי בחירה: הסימון שנלחץ, בשורה הראשונה שיש בה כזה.
@@ -100,6 +116,44 @@ List<AppContextMenuEntry> buildCommentaryLinkMarkerEntries({
     if (entries.isNotEmpty) return entries;
   }
   return const [];
+}
+
+/// הסימונים שנלחצו בקטע של כמה שורות: הם נבדקים בטקסט המחובר שמוצג, כדי
+/// שאותן מילים בשורה אחרת של הקטע לא ייחשבו ללחיצה על הסימון.
+Set<String> _clickedInPassage(
+  BuildContext context, {
+  required TextBook book,
+  required int section,
+  required Map<int, String> known,
+  required String joinedRaw,
+  required List<PluginHighlight> pieces,
+  required RenderSettings settings,
+  required Offset tapPosition,
+}) {
+  final root = context.findRenderObject();
+  final lines = [
+    for (final line in known.keys.toList()..sort())
+      (section: line, raw: known[line]!),
+  ];
+  final spans = root == null ? null : readerLineSpans(lines, joinedRaw);
+  final span = spans?.lines.where((s) => s.section == section).firstOrNull;
+  if (spans == null || span == null) return const {};
+  return {
+    for (final piece in resolveClickedHighlights(
+      root: root!,
+      globalPosition: tapPosition,
+      bookId: book.title,
+      sectionIndex: section,
+      rawText: joinedRaw,
+      settings: settings,
+      highlights: ReaderHighlights.shiftedInto(
+        pieces,
+        spans.joined,
+        span.start,
+      ),
+    ))
+      piece.highlightId,
+  };
 }
 
 /// מוסיף את פריטי המרקר לתפריט של מפרש לפני המפריד הראשון — ליד פעולות

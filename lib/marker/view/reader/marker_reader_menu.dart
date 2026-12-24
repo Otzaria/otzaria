@@ -196,6 +196,7 @@ List<AppContextMenuEntry> _markerEntries({
             uid,
             draft.segments,
             Theme.of(context).brightness,
+            source: (section) => draft.sources[section] ?? '',
           );
     return [
       AppContextMenuEntry.colorRow([
@@ -225,10 +226,16 @@ List<AppContextMenuEntry> _markerEntries({
       ]),
       if (pendingMove != null)
         AppContextMenuEntry(
-          label: MarkerMessages.moveHere,
+          label: MarkerMessages.moveHere(markerQuote(pendingMove.text, 30)),
           icon: FluentIcons.pin_24_regular,
           onTap: () async {
-            if (await marker.relocate(pendingMove, await draftForMark())) {
+            // הגרסה העדכנית, כדי שהערה שנוספה בינתיים לא תכשיל את ההעברה.
+            final current =
+                (MarkerBookCache.instance.marksOf(book.title, uid) ?? const [])
+                    .where((mark) => mark.id == pendingMove.id)
+                    .firstOrNull ??
+                pendingMove;
+            if (await marker.relocate(current, await draftForMark())) {
               MarkerMoveRequest.clear();
             }
           },
@@ -324,14 +331,17 @@ Set<String> _visibleMarksUnder(
   String bookTitle,
   String? bookUid,
   List<MarkerSegment> segments,
-  Brightness brightness,
-) => {
+  Brightness brightness, {
+  required String Function(int section) source,
+}) => {
   for (final segment in segments)
+    // המקום שנצבע בטקסט הזה, ולא המקום השמור, שאולי נמדד בטקסט קודם.
     for (final piece in MarkerBookCache.instance.paint(
       bookTitle: bookTitle,
       bookUid: bookUid,
       sectionIndex: segment.sectionIndex,
       brightness: brightness,
+      sourceText: () => source(segment.sectionIndex),
     ))
       if (piece.range.start.grapheme < segment.end &&
           segment.start < piece.range.end.grapheme)

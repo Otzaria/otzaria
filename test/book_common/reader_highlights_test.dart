@@ -518,6 +518,32 @@ void main() {
       expect(paintedText(tester), 'סוף');
     });
 
+    test('each line is found in its place in the joined text', () {
+      final spans = readerLineSpans(const [
+        (section: 3, raw: '<b>אלף</b> בית'),
+        (section: 4, raw: 'גימל &amp; דלת'),
+      ], '<b>אלף</b> בית<br>גימל &amp; דלת')!;
+      expect(spans.lines.map((s) => spans.joined.substring(s.start, s.end)), [
+        'אלף בית',
+        'גימל & דלת',
+      ]);
+      expect(readerLineSpans(const [(section: 0, raw: 'א')], 'ב'), isNull);
+    });
+
+    test('a highlight of a line is moved to its place in the joined text', () {
+      const joined = 'אלף בית $_line';
+      final moved = ReaderHighlights.shiftedInto(
+        [_layerHighlight('mark', 4, 'טקסט')],
+        joined,
+        'אלף בית '.length,
+      ).single;
+      expect(
+        joined.substring(moved.range.start.utf16, moved.range.end.utf16),
+        'טקסט',
+      );
+      expect(moved.range.start.grapheme, joined.indexOf('טקסט'));
+    });
+
     testWidgets('text that is not the lines joined is not painted', (
       tester,
     ) async {
