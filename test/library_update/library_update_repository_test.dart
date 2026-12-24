@@ -2616,6 +2616,29 @@ void main() {
         expect(File('$dbPath.new').existsSync(), isFalse);
       });
 
+      test('כתיבה באותו גודל ובאותה חותמת זמן אינה נדרסת', () async {
+        var wrote = false;
+        await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() {
+            if (!File('$dbPath.new').existsSync()) return;
+            final before = File(dbPath).statSync();
+            final db = sqlite3.sqlite3.open(dbPath);
+            db.execute("UPDATE source SET name = 'other program'");
+            db.close();
+            // מדמה מערכת קבצים שבה שתי כתיבות מקבלות אותה חותמת זמן.
+            File(dbPath).setLastModifiedSync(before.modified);
+            expect(File(dbPath).lengthSync(), before.size);
+            wrote = true;
+          }),
+        ).applyDeltaPlan(plan);
+
+        expect(wrote, isTrue);
+        expect(_readSourceName(dbPath), 'other program');
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
       test('קובץ תפוס נשאר כמו שהוא, והעדכון מצליח', () async {
         final result = await build(
           downloader(),

@@ -1023,12 +1023,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     return run.result;
   }
 
-  /// מחליף ספרייה שה-patches ניפחו בעותק צפוף שלה.
-  ///
-  /// כל שורה שנכנסת לאמצע אינדקס מלא מפצלת דף לשני דפים חצי ריקים, והקובץ
-  /// נשאר גדול מאותה גרסה בהורדה מלאה. הקוראים נסגרים רק לרגע ההחלפה; קטיעה
-  /// לפניה משאירה `.new`, שנמחק בעלייה הבאה. העדכון כבר נשמר, ולכן כשל נרשם
-  /// בלבד.
+  /// מחליף ספרייה מנופחת בעותק צפוף; הקוראים נסגרים רק להחלפה.
+  /// כשל אינו מכשיל עדכון שכבר נשמר, ועותק שנקטע נמחק בעלייה הבאה.
   Future<void> _compactIfSwollen(_DeltaRun run) async {
     final fresh = run.freshDbBytes;
     if (fresh == null) return;
@@ -1057,6 +1053,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             dbPath: dbPath,
             body: (_) async {},
           );
+          final changeCounter = await _databaseChangeCounter(dbPath);
           await _deleteQuietlyAsync(copyPath);
           await writeCompactLibraryCopy(dbPath, copyPath);
           await accessGate.runExclusive<void>(
@@ -1066,6 +1063,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
               final now = await File(dbPath).stat();
               if (now.modified != before.modified ||
                   now.size != before.size ||
+                  await _databaseChangeCounter(dbPath) != changeCounter ||
                   await File('$dbPath-wal').exists() ||
                   await File('$dbPath-journal').exists()) {
                 return;
@@ -1087,6 +1085,20 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         }
       }),
     );
+  }
+
+  // SQLite מגדיל את המונה גם כשכתיבה אינה משנה גודל או חותמת זמן בדיסק.
+  static Future<int> _databaseChangeCounter(String path) async {
+    final file = await File(path).open();
+    try {
+      await file.setPosition(24);
+      final bytes = await file.read(4);
+      return bytes.buffer
+          .asByteData(bytes.offsetInBytes, bytes.length)
+          .getUint32(0);
+    } finally {
+      await file.close();
+    }
   }
 
   Future<List<String>> _verifyRunDeferredTables(_DeltaRun run) =>
