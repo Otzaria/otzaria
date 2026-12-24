@@ -98,15 +98,18 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   }
 
-  test('חיפוש בספר שהקורא מחזיק את כל שורותיו אינו קורא אותו שוב מהמסד', () async {
-    await applyLines(0, _totalLines - 1);
+  test(
+    'חיפוש בספר שהקורא מחזיק את כל שורותיו אינו קורא אותו שוב מהמסד',
+    () async {
+      await applyLines(0, _totalLines - 1);
 
-    final lines = await bloc.loadSearchContent(book);
+      final lines = await bloc.loadSearchContent(book);
 
-    expect(repository.wholeBookReads, 0);
-    expect(identical(lines, (bloc.state as TextBookLoaded).content), isTrue);
-    expect(lines, [for (var i = 0; i < _totalLines; i++) _line(i)]);
-  });
+      expect(repository.wholeBookReads, 0);
+      expect(identical(lines, (bloc.state as TextBookLoaded).content), isTrue);
+      expect(lines, [for (var i = 0; i < _totalLines; i++) _line(i)]);
+    },
+  );
 
   test('כשרק חלק מהשורות נטען, החיפוש קורא את הספר כולו כמקודם', () async {
     await applyLines(0, 99);
