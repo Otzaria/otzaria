@@ -187,6 +187,47 @@ void main() {
     });
   });
 
+  group('lines in page coordinates', () {
+    // בקואורדינטות העמוד: y גדל כלפי מעלה, ושורה אופקית גם בעמוד מסובב.
+    PdfRect word(double left, double right, {double top = 700}) =>
+        PdfRect(left, top, right, top - 10);
+
+    test('words of one line become one line, before the page is rotated', () {
+      final lines = markerPageLines([
+        word(100, 130),
+        word(135, 160),
+        word(166, 200),
+      ]);
+      expect(lines, hasLength(1));
+      expect(
+        [lines.single.left, lines.single.top, lines.single.right],
+        [100, 700, 200],
+      );
+      expect(lines.single.bottom, 690);
+    });
+
+    test('two lines stay apart', () {
+      expect(
+        markerPageLines([word(100, 200), word(100, 180, top: 685)]),
+        hasLength(2),
+      );
+    });
+  });
+
+  group('the radius of a painted line', () {
+    test('a very low line paints without failing', () {
+      for (final height in [0.0, 0.5, 2.0, 2.9, 3.0]) {
+        final radius = markerLineRadius(8, height);
+        expect(radius, inInclusiveRange(0, height / 3), reason: '$height');
+      }
+    });
+
+    test('a normal line keeps its rounded corners', () {
+      expect(markerLineRadius(9, 18), 6);
+      expect(markerLineRadius(4, 18), 4);
+    });
+  });
+
   testWidgets('the note entry of a PDF mark opens the shared note editor', (
     tester,
   ) async {

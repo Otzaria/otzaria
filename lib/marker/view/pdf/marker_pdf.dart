@@ -152,11 +152,10 @@ class MarkerPdfController {
     for (var i = 0; i < pieces.length; i++) {
       final style = pieces[i].style;
       final color = Color(MarkerColor.argbOf(style.backgroundColor));
-      // השורות מאוחדות אחרי הסיבוב של העמוד, ככיוון שהן מוצגות.
-      final lines = markerLineRects([
-        for (final bounds in fragments[i])
-          bounds.toRectInDocument(page: page, pageRect: pageRect),
-      ]);
+      final lines = [
+        for (final line in markerPageLines(fragments[i]))
+          line.toRectInDocument(page: page, pageRect: pageRect),
+      ];
       for (final rect in lines) {
         final height = rect.height;
         if (style.underline) {
@@ -179,7 +178,7 @@ class MarkerPdfController {
           rect.bottom + height * 0.08,
         );
         final radius = Radius.circular(
-          (style.borderRadius * height / 18).clamp(1.0, height / 3),
+          markerLineRadius(style.borderRadius, height),
         );
         final shape = RRect.fromRectAndRadius(padded, radius);
         if (style.markerMode == MarkerStyleMode.box.wireName) {
@@ -442,9 +441,9 @@ class MarkerPdfController {
     // כמו בציור: השורות המאוחדות, בכיוון שבו העמוד מוצג.
     final point = hit.offset.toOffset(page: page);
     for (var i = 0; i < pieces.length; i++) {
-      final lines = markerLineRects([
-        for (final rect in rects[i]) rect.toRect(page: page),
-      ]);
+      final lines = [
+        for (final line in markerPageLines(rects[i])) line.toRect(page: page),
+      ];
       if (lines.any((line) => line.inflate(1).contains(point))) {
         ids.add(pieces[i].highlightId);
       }
@@ -658,6 +657,26 @@ class MarkerPdfController {
   if (start == null || end == null || end <= start) return null;
   return (start: start, end: end);
 }
+
+/// רדיוס הפינות של שורה צבועה בגובה [height]. בשורה נמוכה מ-3 פיקסלים (זום
+/// רחוק, ניקוד בשכבת הטקסט) הגבול העליון קטן מ-1, והגבלה רגילה הייתה נכשלת.
+@visibleForTesting
+double markerLineRadius(double borderRadius, double height) {
+  final maxRadius = height / 3;
+  if (maxRadius <= 1) return math.max(0, maxRadius);
+  return (borderRadius * height / 18).clamp(1.0, maxRadius);
+}
+
+/// השורות של שברי טקסט בקואורדינטות העמוד, שבהן שורה אופקית, לפני הסיבוב
+/// של התצוגה: בעמוד מסובב שורה מוצגת לאורך, ואיחוד אחרי הסיבוב היה שגוי.
+@visibleForTesting
+List<PdfRect> markerPageLines(Iterable<PdfRect> fragments) => [
+  for (final line in markerLineRects([
+    for (final f in fragments)
+      Rect.fromLTRB(f.left, -f.top, f.right, -f.bottom),
+  ]))
+    PdfRect(line.left, -line.top, line.right, -line.bottom),
+];
 
 /// מאחד שברים זה לצד זה בגובה אחד לשורה, כולל הרווח שבין המילים; טור אחר
 /// באותו גובה ומילה גבוהה בין שתי שורות נשארים נפרדים.
