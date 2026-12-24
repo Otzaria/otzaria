@@ -1421,10 +1421,10 @@ void main() {
           extractCompressedParts:
               (
                 archivePaths,
-                outputPath,
-                onProgress, {
+                outputPath, {
                 required expectedSize,
                 required expectedSha256,
+                onProgress,
                 required maxOutputBytes,
                 isCancelled,
               }) async {
@@ -1583,10 +1583,10 @@ void main() {
           extractCompressedParts:
               (
                 archivePaths,
-                outputPath,
-                onProgress, {
+                outputPath, {
                 required expectedSize,
                 required expectedSha256,
+                onProgress,
                 required maxOutputBytes,
                 isCancelled,
               }) async {
