@@ -108,6 +108,32 @@ void main() {
       expect(book.tocReads, 0);
     });
 
+    test(
+      'a reader whose TOC read failed (empty) still reads the book\'s TOC',
+      () async {
+        const full = [
+          '<h1>ספר</h1>',
+          '<h2>פרק א</h2>',
+          'טקסט',
+          '<h3>הלכה א</h3>',
+          'בראשית ברא',
+        ];
+        final text = await buildParagraphCopyText(
+          processedText: 'בראשית ברא',
+          index: 4,
+          copyWithHeaders: 'book_and_path',
+          copyHeaderFormat: 'separate_line_before',
+          headerBook: _TocBook(
+            TocParser.parseEntriesFromContent(full.join('\n')),
+          ),
+          bookContent: const ['', '', '', '<h3>הלכה א</h3>', 'בראשית ברא'],
+          isLineLoaded: (i) => i >= 3,
+          tableOfContents: const [],
+        );
+        expect(text.plainText, 'ספר, פרק א, הלכה א\nבראשית ברא');
+      },
+    );
+
     test('without a book there are no headers', () async {
       final text = await buildParagraphCopyText(
         processedText: 'בראשית ברא',
