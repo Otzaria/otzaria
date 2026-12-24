@@ -324,6 +324,22 @@ void main() {
       );
     });
 
+    test('האפליקציה הזאת: המנוע אינו פותח OXV, ולכן אין רכיבים', () {
+      final temp = Directory.systemTemp.createTempSync('semantic_components_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      final out = File('${temp.path}/components.json');
+      final result = Process.runSync('bash', [
+        'tool/release/resolve_semantic_components.sh',
+        'pubspec.lock',
+        out.path,
+        '--library-tag',
+        _tag,
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, contains('otzaria_search'));
+      expect(jsonDecode(out.readAsStringSync()), isEmpty);
+    }, skip: Platform.isWindows ? 'The release job runs on Linux' : false);
+
     test('ה-workflow מעביר את הרכיבים ואינו נכשל בלעדיהם', () {
       final workflow = File(
         '.github/workflows/build-and-announce.yml',
@@ -337,7 +353,10 @@ void main() {
       final body = workflow.substring(step, generate);
       expect(body, contains('continue-on-error: true'));
       expect(body, contains('needs.bump_version.outputs.library_tag'));
-      expect(body, contains('tool/release/semantic_release_components.dart'));
+      expect(
+        body,
+        contains('tool/release/resolve_semantic_components.sh pubspec.lock'),
+      );
       expect(
         workflow.substring(generate, generate + 1200),
         contains('--external'),

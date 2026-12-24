@@ -526,6 +526,10 @@ class PrepareAssistantRefreshScript(unittest.TestCase):
         self.stub('python3', f'exec "{Path(sys.executable).as_posix()}" "$@"\n')
         (self.root / 'released-app/assets/semantic').mkdir(parents=True)
         (self.root / 'released-app/assets/semantic/catalog.json').write_text('{}')
+        self.lock('otzaria_search_engine')
+
+    def lock(self, engine):
+        (self.root / 'released-app/pubspec.lock').write_text(f'packages:\n  {engine}:\n    version: "1.0.0"\n')
 
     def stub(self, name, body):
         path = self.bin / name
@@ -574,8 +578,17 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.calls('gh release download')), 3)
         self.assertEqual(self.calls('flutter pub get'), [])
-        self.assertEqual(len(self.calls('dart ')), 2)
+        self.assertEqual(len(self.calls('dart tool/release/')), 2)
+        self.assertEqual(self.calls('dart run'), [])
         self.assertTrue((self.runner / 'assistant-refresh/otzaria-release-manifest.json.original').is_file())
+
+    def test_a_released_app_with_the_new_engine_gets_no_oxv_vectors(self):
+        self.lock('otzaria_search')
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls('dart tool/release/semantic_release_components.dart'), [])
+        self.assertEqual(len(self.calls('dart tool/release/refresh_semantic_manifest.dart')), 1)
+        self.assertEqual((self.runner / 'assistant-refresh/components.json').read_text().strip(), '[]')
 
     def test_a_repair_keeps_the_published_manifest_and_does_not_run_the_dart_tools(self):
         result = self.run_script(REFRESH_WANTED='false', LIBRARY_TAG='')

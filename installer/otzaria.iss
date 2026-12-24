@@ -258,7 +258,8 @@ Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}*"; DestDir: "{app}
 Source: "bundled_plugins\{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
 ; נתוני החיפוש החכם שמסייע ההורדה מכין לצד המתקין, אל ליד תיקיית הספרייה.
 Source: "{src}\semantic-import\*"; DestDir: "{code:GetSemanticImportDir}"; \
-  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall
+  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall; \
+  Check: HasEngineVectorsMirror
 ; חבילת מחברי זמננו שמסייע ההורדה מניח לצד המתקין, אל מיקום האיסוף של האפליקציה.
 Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; \
   Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall
@@ -974,6 +975,12 @@ begin
     mbError);
 end;
 
+// סט OXV שמסייע ותיק הכין אינו נפתח במנוע הנוכחי, ולכן מועתקת רק מראה שהמנוע מייבא.
+function HasEngineVectorsMirror(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{src}\semantic-import\otzaria-mirror-api.json'));
+end;
+
 // "הבא" ב"איך להתקין" (wpSelectDir, אחרי הבדיקות של Inno לתיקייה): במעבר בין
 // משתמש-נוכחי לכל-המשתמשים — שיגור-מחדש במצב ההתקנה המתאים (מצב ההתקנה של Inno
 // נקבע בעליית התהליך ולא ניתן להחלפה תוך כדי ריצה).
@@ -994,7 +1001,7 @@ begin
   end;
   if CurPageID = wpReady then
   begin
-    HasLibraryPayload := DirExists(ExpandConstant('{src}\semantic-import'));
+    HasLibraryPayload := HasEngineVectorsMirror();
 #ifdef LibraryParts
     HasLibraryPayload := HasLibraryPayload or HasSplitArchiveParts(
       ExtractFileDir(ExpandConstant('{srcexe}')), '{#LibraryArchiveName}');

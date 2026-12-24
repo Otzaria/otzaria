@@ -2,7 +2,7 @@
 # Download the published release metadata and compute the desired assistant manifest next to it.
 # Shared by the planning job (no secrets) and the signing job, so both decide on the same bytes.
 # Needs APP_TAG, GH_TOKEN, GITHUB_REPOSITORY and RUNNER_TEMP, and LIBRARY_TAG unless REFRESH_WANTED=false;
-# run from the dev checkout with the released application's assets/semantic in ./released-app.
+# run from the dev checkout with the released application's assets/semantic and pubspec.lock in ./released-app.
 # REFRESH_WANTED=false is a repair-only run (an interrupted refresh left the signed documents inconsistent):
 # the published manifest is kept as it is and only its signatures and checksums are rebuilt.
 # Every GitHub call runs under a timeout and is retried a bounded number of times (GH_TIMEOUT seconds,
@@ -62,7 +62,8 @@ model=(--catalog released-app/assets/semantic/catalog.json)
 if [ ! -f released-app/assets/semantic/catalog.json ]; then
   model=(--model-identity released-app/assets/semantic/meivin-qa491-onnx/model.json)
 fi
-dart run tool/release/semantic_release_components.dart --library-tag "$LIBRARY_TAG" \
-  "${model[@]}" --out "$work/components.json"
-dart run tool/release/refresh_semantic_manifest.dart \
+bash "$(dirname "${BASH_SOURCE[0]}")/resolve_semantic_components.sh" released-app/pubspec.lock "$work/components.json" \
+  --library-tag "$LIBRARY_TAG" "${model[@]}"
+# "dart run" would also run the build hooks of the app, which compile the search engine.
+dart tool/release/refresh_semantic_manifest.dart \
   "$work/otzaria-release-manifest.json" "$work/components.json" "$LIBRARY_TAG"

@@ -199,6 +199,13 @@ ComponentSpec(
 
 ## נתוני החיפוש החכם (`semantic-model`, `semantic-vectors`)
 
+**כל עוד `pubspec.lock` נועל את `otzaria_search`, שני הרכיבים מושמטים מהמניפסט**
+(`tool/release/resolve_semantic_components.sh`):
+המנוע הזה אינו פותח וקטורים בפורמט OXV, והאפליקציה אינה קוראת את `semantic-import/`.
+המסייעים ממשיכים לעבוד בלעדיהם. מתקיני Windows מעתיקים את `semantic-import` רק כשיש
+בה `otzaria-mirror-api.json` — מראה שהמנוע מייבא. שאר הסעיף מתאר את סט ה-OXV, שאפליקציות
+קודמות עדיין מורידות.
+
 מצב "חיפוש חכם" (`kSemanticSearchModeName`, `lib/semantic_search/`) צריך שני
 רכיבים, ושניהם אינם נבנים ב-release הזה — הם נכסים של מאגרים אחרים בארגון,
 ולכן `origin: 'imported'` וכתובת חיצונית מלאה (`repository` + `releaseTag` +
@@ -254,7 +261,7 @@ ComponentSpec(
 
   ב-Windows המתקינים מעתיקים אותה בעצמם: ב-`otzaria_full.iss` וב-`otzaria.iss`
   (הרגיל, x64 ו-ARM64) שורת `[Files]`
-  `external recursesubdirs createallsubdirs skipifsourcedoesntexist` מ-
+  `external recursesubdirs createallsubdirs skipifsourcedoesntexist` (ו-`Check: HasEngineVectorsMirror`) מ-
   `{src}\semantic-import\*` אל `GetSemanticImportDir` — ההורה של תיקיית הספרייה
   (`GetSelectedBooksPath('')` ב-FULL, `GetLibraryBooksPath` ברגיל), שהוא
   `SemanticPaths.root` באפליקציה (גם במצב נייד). בלי התיקייה לצד המתקין השורה

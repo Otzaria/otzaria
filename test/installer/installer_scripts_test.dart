@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_protocol_registration_service.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
@@ -773,6 +774,42 @@ void main() {
         contains(
           "ExtractFileDir(GetLibraryBooksPath()) + "
           "'\\$kSemanticImportFolderName'",
+        ),
+      );
+    });
+  });
+
+  group('סט OXV ישן לצד המתקין', () {
+    for (final name in _scripts) {
+      test('$name: semantic-import מועתק רק כשהוא מראה שהמנוע מייבא', () {
+        final script = _script(name);
+        final line =
+            _squeeze(
+                  _sections(script, 'Files').join().replaceAll('\\\n', ' '),
+                )
+                .split('\n')
+                .singleWhere(
+                  (l) =>
+                      l.startsWith('Source:') &&
+                      l.contains(kSemanticImportFolderName),
+                );
+        expect(line, endsWith('Check: HasEngineVectorsMirror'));
+        expect(
+          _routine(script, 'function HasEngineVectorsMirror('),
+          contains(
+            "'{src}\\$kSemanticImportFolderName\\"
+            "${LibraryMirror.indexFileName}'",
+          ),
+        );
+      });
+    }
+
+    test('$_regular: תיקייה שלא תועתק אינה דורשת מיקום ספרייה', () {
+      expect(
+        _routine(_script(_regular), 'function NextButtonClick('),
+        allOf(
+          contains('HasLibraryPayload := HasEngineVectorsMirror()'),
+          isNot(contains(kSemanticImportFolderName)),
         ),
       );
     });

@@ -398,6 +398,12 @@ begin
   Result := ExtractFileDir(GetSelectedBooksPath('')) + '\.otzaria-bundled-archives';
 end;
 
+// סט OXV שמסייע ותיק הכין אינו נפתח במנוע הנוכחי, ולכן מועתקת רק מראה שהמנוע מייבא.
+function HasEngineVectorsMirror(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{src}\semantic-import\otzaria-mirror-api.json'));
+end;
+
 // SemanticPaths.root באפליקציה הוא ההורה של תיקיית הספרים.
 function GetSemanticImportDir(Param: String): String;
 begin
@@ -1884,7 +1890,8 @@ Source: "7za.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldIns
 ; התיקייה שמסייע ההורדה מכין לצד המתקין (semantic-import), ליד תיקיית הספרייה.
 ; האפליקציה מעבירה ממנה את הקבצים כשהחיפוש החכם מופעל, אחרי ההסכמה.
 Source: "{src}\semantic-import\*"; DestDir: "{code:GetSemanticImportDir}"; \
-  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall
+  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall; \
+  Check: HasEngineVectorsMirror
 ; חבילת מחברי זמננו שמסייע ההורדה מניח לצד המתקין, אל מיקום האיסוף של האפליקציה.
 Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; \
   Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall

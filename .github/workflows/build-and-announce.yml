@@ -4343,9 +4343,8 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
-          dart run tool/release/semantic_release_components.dart \
-            --library-tag "$LIBRARY_TAG" \
-            --out "$RUNNER_TEMP/semantic-components.json"
+          bash tool/release/resolve_semantic_components.sh pubspec.lock \
+            "$RUNNER_TEMP/semantic-components.json" --library-tag "$LIBRARY_TAG"
 
       # המסייע ובניית האינדקס שלאחר הפרסום צורכים את המניפסט הקנוני.
       - name: Generate release manifest
