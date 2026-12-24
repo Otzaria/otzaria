@@ -32,8 +32,11 @@ class PluginRegistryRepository {
   /// ולכן אינם סוגרים כרטיסיות.
   static Stream<PluginClosedByUser> get closedByUser => _closedByUser.stream;
 
-  void reportClosedByUser(String pluginId) =>
-      _closedByUser.add((pluginId: pluginId, source: this));
+  /// סטטי, כדי שמאגר מדומה בבדיקות לא יחסום את האירוע.
+  static void reportClosedByUser(
+    PluginRegistryRepository source,
+    String pluginId,
+  ) => _closedByUser.add((pluginId: pluginId, source: source));
 
   PluginRegistryRepository({PluginSystemDatabase? database})
     : _db = database ?? PluginSystemDatabase.instance;

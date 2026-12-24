@@ -916,7 +916,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       await _cancelPluginNotifications(event.pluginId);
       await _installerService.uninstallPlugin(event.pluginId);
-      repository.reportClosedByUser(event.pluginId);
+      PluginRegistryRepository.reportClosedByUser(repository, event.pluginId);
       _pluginCalendarEventsRemoved();
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       add(LoadPlugins());
@@ -1022,7 +1022,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final plugin = await repository.getPlugin(event.pluginId);
       if (plugin != null) {
         await repository.savePlugin(plugin.copyWith(enabled: false));
-        repository.reportClosedByUser(event.pluginId);
+        PluginRegistryRepository.reportClosedByUser(repository, event.pluginId);
         PluginNewTabPageRegistry.instance.remove(event.pluginId);
         PluginRuntimeDispatcher.instance.invalidatePlugin(event.pluginId);
         add(LoadPlugins());
@@ -1040,7 +1040,9 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
   }) async {
     try {
       await repository.saveEnabledChoice(pluginId, enabled);
-      if (!enabled) repository.reportClosedByUser(pluginId);
+      if (!enabled) {
+        PluginRegistryRepository.reportClosedByUser(repository, pluginId);
+      }
       UiSnack.show(PluginMessages.safeModeChoiceSaved(enabled: enabled));
       add(LoadPlugins());
     } catch (e) {
@@ -1207,7 +1209,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       PluginFileServer.instance.revokeAllForPlugin(event.pluginId);
       await repository.detachDevelopmentPlugin(event.pluginId);
-      repository.reportClosedByUser(event.pluginId);
+      PluginRegistryRepository.reportClosedByUser(repository, event.pluginId);
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       devWatchService.stopWatcher(event.pluginId);
       add(LoadPlugins());
