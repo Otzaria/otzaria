@@ -840,9 +840,9 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   /// כל מה שכרטיסיה ברצועה מציגה, מלבד הריחוף (ש-[_HoverSelector] עוקב
   /// אחריו בעצמו). כרטיסיה שאלה לא השתנו בה אינה נבנית מחדש — החלפת
   /// כרטיסיה בנתה מחדש את כל הכרטיסיות שברצועה. שדות OpenedTab שמשתנים
-  /// במקום (title, isPinned) נקראים כאן, ולכן שינוי שלהם מגיע. ערכים
-  /// שנקראים מ-context (ערכת נושא, שפה, צפיפות) מתעדכנים דרך
-  /// [_dependencyGeneration].
+  /// במקום (title, isPinned) נקראים כאן, ולכן שינוי שלהם מגיע; הכותרת של
+  /// לשונית מפוצלת כוללת את כותרות החלוניות שבה. ערכים שנקראים מ-context
+  /// (ערכת נושא, שפה, צפיפות, גודל טקסט) מתעדכנים דרך [_dependencyGeneration].
   Object _tabItemInputs(
     TabsState state,
     OpenedTab tab,
@@ -861,9 +861,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     tab.title,
     tabTooltipOf(tab),
     tab.isPinned,
-    tab is CombinedTab
-        ? [for (final p in leafPanes(tab)) p.title].join('\n')
-        : null,
     tab is ToolTab ? context.read<PluginSystemBloc>().state : null,
     Settings.getValue<String>('key-shortcut-close-tab'),
     _dependencyGeneration,
