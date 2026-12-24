@@ -21,7 +21,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart'
-    show ValueListenable, ValueNotifier, listEquals;
+    show ValueListenable, ValueNotifier, listEquals, setEquals;
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kPrimaryMouseButton;
 import 'package:flutter/material.dart';
@@ -1593,7 +1593,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   // בניית תפריט קונטקסט לאינדקס ספציפי של פסקה
   List<AppContextMenuEntry> _buildContextMenuForIndex(
-    TextBookLoaded state,
+    TextBookLoaded itemState,
     int paragraphIndex,
     BuildContext menuContext,
     String? selectedText,
@@ -1601,6 +1601,11 @@ class _CombinedViewState extends State<CombinedView> {
     TextRange? lineRange,
     RenderObject? reportRoot,
   }) {
+    // הפריט נשמר גם כששדות שרק התפריט קורא השתנו: קוראים את המצב העדכני.
+    final state = switch (_textBookBloc.state) {
+      final TextBookLoaded current => current,
+      _ => itemState,
+    };
     // מצב תצוגה מקדימה — תפריט מינימלי
     if (widget.isPreviewMode || _hasLocalCorrections) {
       return [
@@ -3019,6 +3024,25 @@ class _CombinedViewState extends State<CombinedView> {
     );
   }
 
+  /// [previous] עם שדות [current] שהפריטים אינם קוראים בבנייתם: שדות של
+  /// תפריט ההקשר, שקורא את המצב העדכני בפתיחתו, ושדות שמשנים שורות בודדות
+  /// ([buildOuterList] בונה מחדש רק את הפריטים שלהן).
+  static TextBookLoaded _withLineScopedFields(
+    TextBookLoaded previous,
+    TextBookLoaded current,
+  ) => previous.copyWith(
+    linksLoading: current.linksLoading,
+    commentatorGroups: current.commentatorGroups,
+    availableCommentators: current.availableCommentators,
+    unresolvedCommentators: current.unresolvedCommentators,
+    commentatorsLoaded: current.commentatorsLoaded,
+    commentatorsLoadSucceeded: current.commentatorsLoadSucceeded,
+    rareCommentators: current.rareCommentators,
+    activeCommentators: current.activeCommentators,
+    divineNames: current.divineNames,
+    shownCommentators: current.shownCommentators,
+  );
+
   Widget buildOuterList(
     TextBookLoaded state,
     Map<int, List<PersonalNote>> noteMap,
@@ -3032,14 +3056,41 @@ class _CombinedViewState extends State<CombinedView> {
         previous.viewport != _viewportHeight ||
         !identical(previous.state.links, state.links) ||
         !identical(previous.state.linksByLine, state.linksByLine) ||
-        !identical(
-          previous.state.availableCommentators,
-          state.availableCommentators,
-        ) ||
         !identical(previous.state.tableOfContents, state.tableOfContents) ||
         !identical(previous.state.loadedLineFlags, state.loadedLineFlags) ||
-        shouldRebuildIgnoringSelection(previous.state, state)) {
+        shouldRebuildIgnoringSelection(
+          _withLineScopedFields(previous.state, state),
+          state,
+        )) {
       _readerItems.clear();
+    } else {
+      final before = previous.state;
+      final marksChanged =
+          !identical(before.divineNames, state.divineNames) ||
+          !setEquals(before.shownCommentators, state.shownCommentators);
+      final cardChanged = !listEquals(
+        before.activeCommentators,
+        state.activeCommentators,
+      );
+      bool lineChanged(int line) =>
+          !listEquals(
+            before.divineNames.spansAt(line),
+            state.divineNames.spansAt(line),
+          ) ||
+          !listEquals(
+            before.bodyAnchorLinksAt(line),
+            state.bodyAnchorLinksAt(line),
+          );
+      // כרטיס המפרשים מוצג רק בפריט נבחר; שמות קודש ועוגנים — בשורה שלהם.
+      _readerItems.removeWhere(
+        (item, cached) =>
+            cardChanged && cached.selected.isNotEmpty ||
+            marksChanged &&
+                Iterable.generate(
+                  layout.lineCountOf(item),
+                  (i) => layout.firstLineOf(item) + i,
+                ).any(lineChanged),
+      );
     }
     _readerItemsInputs = (
       state: state,
@@ -3401,7 +3452,8 @@ class _CombinedViewState extends State<CombinedView> {
                   }
                   _selectParagraphForContextMenu(line);
                   if (widget.showCommentaryAsExpansionTiles &&
-                      _hasCommentaries(state, line)) {
+                      selection is TextBookLoaded &&
+                      _hasCommentaries(selection, line)) {
                     _revealCommentaryCardBelow(line);
                   }
                 },
