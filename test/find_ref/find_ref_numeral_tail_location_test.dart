@@ -308,4 +308,37 @@ void main() {
     expect(rows.first.reference, 'באר שבע סימן ע');
     expect(rows.length, 101);
   });
+
+  test('מספר שמתאים לערך רדוד ולערך עמוק במקום אחר אינו מוסיף דבר', () async {
+    // "סימן י" בחלק רביעי (רמה 1) וגם בתוך חלק ראשון (רמה 2), כמו ב"אמרי
+    // בינה" שבספרייה: המספר אינו מציין מקום אחד בספר.
+    final ambiguous = <int, (String, _Toc)>{
+      1: (
+        'אמרי בינה',
+        [
+          (id: 1, parent: null, level: 1, text: 'חלק שני'),
+          (id: 2, parent: 1, level: 2, text: 'שאלות'),
+          (id: 3, parent: 2, level: 3, text: 'סימן י'),
+          (id: 4, parent: null, level: 1, text: 'חלק רביעי'),
+          (id: 5, parent: 4, level: 2, text: 'סימן י'),
+        ],
+      ),
+      2: (
+        'אמרי בינה יורה דעה',
+        [(id: 1, parent: null, level: 1, text: 'סימן י')],
+      ),
+    };
+    final r = buildRepo(await seedDb(ambiguous), {
+      for (final MapEntry(key: id, value: (title, _)) in ambiguous.entries)
+        id: title,
+    });
+    final rows = await r.findRefs('אמרי בינה י');
+    // הרשימה כפי שהיא ב-dev.
+    expect(
+      [for (final row in rows) row.reference],
+      [
+        'אמרי בינה יורה דעה סימן י',
+      ],
+    );
+  });
 }
