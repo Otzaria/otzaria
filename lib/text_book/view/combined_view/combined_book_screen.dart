@@ -109,6 +109,7 @@ import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/misc/pixel_snapped_scroll_offset.dart';
 import 'package:otzaria/text_book/utils/note_inline_render.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
@@ -2962,8 +2963,10 @@ class _CombinedViewState extends State<CombinedView> {
         styleKey: setting,
         textWidth: columnWidthOrNull,
         crossAxisPadding: crossAxisPadding,
-        builder: (estimator, estimationKey) =>
-            builder(estimator, estimationKey, columnWidthOrNull),
+        // כל השורות זזות יחד בגלילה איטית (issue #4278).
+        builder: (estimator, estimationKey) => PixelSnappedScrollOffset(
+          child: builder(estimator, estimationKey, columnWidthOrNull),
+        ),
       );
     },
   );
