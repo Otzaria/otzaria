@@ -66,4 +66,59 @@ void main() {
     await tester.pumpAndSettle();
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('בגלילה איטית התוכן מצויר תמיד על פיקסל שלם (issue #4278)', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.25;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final painter = _PaintedTopRecorder();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PrimaryScrollController(
+            controller: controller,
+            child: SettingsTabScrollView(
+              child: CustomPaint(
+                painter: painter,
+                child: const SizedBox(height: 3000, width: 100),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // משטח מגע וגלגלת חלקה עוברים דרך היסטים שבריים. שם הטקסט מתעגל לפיקסל
+    // והמסגרות לא, וכל שורה קופצת ברגע אחר.
+    for (var i = 0; i <= 20; i++) {
+      final offset = 100 + i * 0.1;
+      controller.jumpTo(offset);
+      await tester.pump();
+      final physical = painter.top * 1.25;
+      expect(
+        physical,
+        moreOrLessEquals(physical.roundToDouble(), epsilon: 1e-3),
+        reason: 'היסט $offset',
+      );
+      expect(
+        painter.top,
+        moreOrLessEquals(16 - offset, epsilon: 0.5 / 1.25 + 1e-3),
+        reason: 'התוכן זז מהמקום שלו ביותר מחצי פיקסל (היסט $offset)',
+      );
+    }
+  });
+}
+
+class _PaintedTopRecorder extends CustomPainter {
+  double top = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) => top = canvas.getTransform()[13];
+
+  @override
+  bool shouldRepaint(_PaintedTopRecorder oldDelegate) => false;
 }
