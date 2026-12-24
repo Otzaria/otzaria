@@ -368,8 +368,10 @@ void main() {
           'טקסט',
         ];
         const partial = ['', '', '', '<h3>הלכה א</h3><h4>סעיף א</h4>', 'טקסט'];
+        final toc = TocParser.parseEntriesFromContent(full.join('\n'));
         final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
-          book: _TocBook(TocParser.parseEntriesFromContent(full.join('\n'))),
+          book: _TocBook(toc),
+          tableOfContents: toc,
           content: partial,
           continuousReadingMode: continuous,
           loadedLineFlags: const [false, false, false, true, true],
@@ -390,6 +392,40 @@ void main() {
         expect(state.isContentLineLoaded(3), isTrue);
       });
     }
+
+    test(
+      'Ctrl+C: הכותרת מעץ הכותרות שבקורא, בלי לקרוא אותו שוב מהספרייה',
+      () async {
+        const full = [
+          '<h1>ספר</h1>',
+          '<h2>פרק א</h2>',
+          '',
+          '<h3>הלכה א</h3>',
+          'טקסט',
+        ];
+        const partial = ['', '', '', '<h3>הלכה א</h3>', 'טקסט'];
+        // הספרייה סגורה (עדכון ספרייה): קריאת עץ הכותרות נכשלת.
+        final book = _ClosedLibraryBook();
+        final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
+          book: book,
+          tableOfContents: TocParser.parseEntriesFromContent(full.join('\n')),
+          content: partial,
+          loadedLineFlags: const [false, false, false, true, true],
+        );
+        final copied = await buildSelectedTextCopy(
+          plainText: 'טקסט',
+          selectedIndex: 4,
+          sourceContent: state.content,
+          textBookState: state,
+          settingsState: SettingsState.initial().copyWith(
+            copyWithHeaders: 'book_and_path',
+            copyHeaderFormat: 'separate_line_before',
+          ),
+        );
+        expect(copied!.plainText, 'ספר, פרק א, הלכה א\nטקסט');
+        expect(book.tocReads, 0);
+      },
+    );
 
     test('metadata אינו נלקח מתוכן או מספר אחר בכותרת override', () async {
       final content = ['<h2>פרק א</h2>', '', '<h3>הלכה א</h3>', 'טקסט'];
@@ -425,8 +461,10 @@ void main() {
         'טקסט',
       ];
       const partial = ['', '', '', '<h3>הלכה א</h3>', 'טקסט'];
+      final toc = TocParser.parseEntriesFromContent(full.join('\n'));
       final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
-        book: _TocBook(TocParser.parseEntriesFromContent(full.join('\n'))),
+        book: _TocBook(toc),
+        tableOfContents: toc,
         content: partial,
         loadedLineFlags: const [false, false, false, true, true],
       );
@@ -1441,4 +1479,15 @@ class _TocBook extends TextBook {
   final List<TocEntry> toc;
   @override
   Future<List<TocEntry>> get tableOfContents async => toc;
+}
+
+/// ספר שקריאת עץ הכותרות שלו מהספרייה נכשלת, וסופר את הניסיונות.
+class _ClosedLibraryBook extends TextBook {
+  _ClosedLibraryBook() : super(title: 'ספר');
+  int tocReads = 0;
+  @override
+  Future<List<TocEntry>> get tableOfContents async {
+    tocReads++;
+    throw StateError('seforim.db סגור');
+  }
 }
