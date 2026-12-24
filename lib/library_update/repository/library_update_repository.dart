@@ -118,6 +118,17 @@ typedef FullDbExtractor = Future<void> Function(
   void Function(double progress)? onProgress,
 });
 
+/// מחלץ DB מלא מפוצל ישירות מחלקיו, ובודק את גודל הארכיון ואת ה-sha256 שלו.
+typedef FullDbPartsExtractor = Future<void> Function(
+  List<String> archivePaths,
+  String outputPath, {
+  required int expectedSize,
+  required String expectedSha256,
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+  void Function(double progress)? onProgress,
+});
+
 /// כונן הספרייה אינו יכול להחזיק את המסד המחולץ בהורדה מלאה.
 class LibraryUpdateFileSizeLimitException implements Exception {
   final String message;
@@ -288,6 +299,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   final OfflineLibraryDbRecoveryService unverifiedMarker;
   final LibraryRuntimeRefreshService refreshService;
   final FullDbExtractor fullDbExtractor;
+  final FullDbPartsExtractor fullDbPartsExtractor;
   final int maxFullDbBytes;
 
   /// סוגר את הספרייה בתהליך לפני החלפת קובץ המסד.
@@ -315,6 +327,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     this.unverifiedMarker = const OfflineLibraryDbRecoveryService(),
     this.refreshService = const LibraryRuntimeRefreshService(),
     FullDbExtractor? fullDbExtractor,
+    FullDbPartsExtractor? fullDbPartsExtractor,
     this.maxFullDbBytes = kDefaultMaxExtractedBytes,
     LibraryAccessGate? accessGate,
     String Function()? dbPathProvider,
@@ -333,6 +346,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
        dataRootProvider = dataRootProvider ?? AppPaths.getDataRootPath,
        nowTimestamp = nowTimestamp ?? (() => DateTime.now().toIso8601String()),
        fullDbExtractor = fullDbExtractor ?? _defaultFullDbExtractor,
+       fullDbPartsExtractor =
+           fullDbPartsExtractor ?? ZstdStreamExtractor.extractPartsToFile,
        accessGate = accessGate ?? LibraryAccessGate.instance,
        diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
        applierProvider =
@@ -1495,6 +1510,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // מחולץ ליד ה-DB (אותו filesystem) כדי שה-rename יהיה אטומי.
     final newDbPath = '$dbPath.new';
     final resumeToken = _fullDbResumeToken(asset);
+    final split = asset.split;
+    // ארכיון מפוצל: החלקים המאומתים נקראים ישירות בחילוץ, בלי עותק מחובר.
+    List<String>? parts;
+    Future<void> discardDownload() => split != null
+        ? PatchDownloader.invalidateSplitParts(archivePath)
+        : _deleteDownloadStateQuietly(archivePath, sidecarPath);
     final frameSize = await fullDbSizeProbe(asset);
     _throwIfCancelled(isCancelled);
     final extractedDbSize = withSafetyMargin(
@@ -1520,20 +1541,33 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       await timings.measure(
         'archive download',
         () => _runDownload<void>(
-          () => downloader.downloadReleaseAssetToFile(
-            asset: asset,
-            destPath: archivePath,
-            // קושר את הקובץ החלקי ל-release — מונע resume על ארכיון מגרסה אחרת.
-            resumeToken: resumeToken,
-            isCancelled: isCancelled,
-            onProgress: (downloaded, total) => progress(
+          () async {
+            void onProgress(int downloaded, int? total) => progress(
               LibraryUpdateProgress(
                 phase: LibraryUpdatePhase.downloading,
                 bytesDownloaded: downloaded,
                 bytesTotal: total,
               ),
-            ),
-          ),
+            );
+            if (split != null) {
+              parts = await downloader.downloadSplitParts(
+                split: split,
+                destPath: archivePath,
+                resumeToken: resumeToken,
+                isCancelled: isCancelled,
+                onProgress: onProgress,
+              );
+              return;
+            }
+            await downloader.downloadReleaseAssetToFile(
+              asset: asset,
+              destPath: archivePath,
+              // קושר את הקובץ החלקי ל-release — מונע resume על ארכיון מגרסה אחרת.
+              resumeToken: resumeToken,
+              isCancelled: isCancelled,
+              onProgress: onProgress,
+            );
+          },
           isCancelled: isCancelled,
           onWaiting: () => progress(
             const LibraryUpdateProgress(
@@ -1553,24 +1587,41 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.applying));
       await _deleteDbWithSidecarsQuietlyAsync(newDbPath);
       try {
-        await timings.measure(
-          'extract',
-          () => fullDbExtractor(
-            archivePath,
-            newDbPath,
-            maxOutputBytes: maxFullDbBytes,
-            isCancelled: isCancelled,
-            onProgress: (fraction) => progress(
-              LibraryUpdateProgress(
-                phase: LibraryUpdatePhase.applying,
-                applyProgress: fraction,
-              ),
-            ),
+        void onApply(double fraction) => progress(
+          LibraryUpdateProgress(
+            phase: LibraryUpdatePhase.applying,
+            applyProgress: fraction,
           ),
         );
-      } on FormatException {
+        final sources = parts;
+        await timings.measure(
+          'extract',
+          () => split != null && sources != null
+              ? fullDbPartsExtractor(
+                  sources,
+                  newDbPath,
+                  expectedSize: split.size,
+                  expectedSha256: split.sha256,
+                  maxOutputBytes: maxFullDbBytes,
+                  isCancelled: isCancelled,
+                  onProgress: onApply,
+                )
+              : fullDbExtractor(
+                  archivePath,
+                  newDbPath,
+                  maxOutputBytes: maxFullDbBytes,
+                  isCancelled: isCancelled,
+                  onProgress: onApply,
+                ),
+        );
+      } on Exception catch (e) {
         // רק קלט פגום מחייב הורדה מחדש; ביטול וכשל דיסק משמרים את הארכיון.
-        await _deleteDownloadStateQuietly(archivePath, sidecarPath);
+        // בארכיון מפוצל גם גודל/sha256 של השלם נבדקים כאן: בתי החלקים
+        // נשמרים, וכל חלק מאומת מחדש בניסיון הבא.
+        if (e is FormatException ||
+            (split != null && e is PatchDownloadException)) {
+          await discardDownload();
+        }
         rethrow;
       }
       _throwIfCancelled(isCancelled);
@@ -1592,7 +1643,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         if (error is _FullDbValidationFailure ||
             (error is sqlite3.SqliteException &&
                 const {11, 26}.contains(error.resultCode))) {
-          await _deleteDownloadStateQuietly(archivePath, sidecarPath);
+          await discardDownload();
         }
         rethrow;
       }
@@ -1609,6 +1660,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         ),
       );
       await _deleteDownloadStateQuietly(archivePath, sidecarPath);
+      if (split != null) await PatchDownloader.deleteSplitDownload(archivePath);
 
       progress(
         const LibraryUpdateProgress(phase: LibraryUpdatePhase.refreshing),
