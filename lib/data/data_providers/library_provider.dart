@@ -14,9 +14,6 @@ abstract class LibraryProvider {
   /// Display name for this provider (for UI)
   String get displayName;
 
-  /// Data source indicator (e.g., 'ק' for files, 'DB' for database, 'א' for personal)
-  String get sourceIndicator;
-
   /// Priority for loading (lower = higher priority)
   int get priority;
 

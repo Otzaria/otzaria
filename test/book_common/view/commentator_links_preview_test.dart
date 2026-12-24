@@ -384,8 +384,6 @@ class _FakeProvider implements LibraryProvider {
   int get priority => 0;
   @override
   String get providerId => 'fake';
-  @override
-  String get sourceIndicator => 'T';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

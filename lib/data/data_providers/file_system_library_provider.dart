@@ -69,9 +69,6 @@ class FileSystemLibraryProvider implements LibraryProvider, LinkLinesProvider {
   String get displayName => 'קבצים';
 
   @override
-  String get sourceIndicator => 'ק';
-
-  @override
   int get priority => 10;
 
   @override

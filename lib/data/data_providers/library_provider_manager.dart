@@ -347,34 +347,6 @@ class LibraryProviderManager {
     return located.provider;
   }
 
-  /// Gets the data source indicator for a book
-  Future<String> getBookDataSource(
-    String title, {
-    int? categoryId,
-    String? fileType,
-  }) async {
-    if (!_isInitialized) await initialize();
-
-    final provider = getProviderForBook(
-      title,
-      categoryId: categoryId,
-      fileType: fileType,
-    );
-    if (provider != null) {
-      return provider.sourceIndicator;
-    }
-
-    final located = await _locateBookInProviders(
-      title,
-      categoryId: categoryId,
-      fileType: fileType,
-    );
-    if (located == null) return 'ק';
-
-    _mapBook(located.key, located.provider);
-    return located.provider.sourceIndicator;
-  }
-
   /// מחזיר האם ספר משתמש הוא "עותק עצמאי" (תוכנו שמור בתוכנה).
   /// ראה [DatabaseLibraryProvider.isUserBookContentInDb].
   Future<bool> isUserBookContentInDb(

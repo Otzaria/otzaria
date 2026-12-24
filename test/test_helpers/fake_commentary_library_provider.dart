@@ -20,9 +20,6 @@ class FakeCommentaryLibraryProvider implements LibraryProvider {
   String get providerId => 'fake';
 
   @override
-  String get sourceIndicator => 'T';
-
-  @override
   Future<Library> buildLibraryCatalog(
     Map<String, Map<String, dynamic>> metadata,
     String rootPath,
