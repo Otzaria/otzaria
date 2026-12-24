@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/misc/pixel_snapped.dart';
 
 /// אזור הגלילה של לשונית הגדרות.
 ///
@@ -11,6 +12,7 @@ class SettingsTabScrollView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final child = PixelSnapped(child: this.child);
     return CustomScrollView(
       primary: true,
       slivers: [
