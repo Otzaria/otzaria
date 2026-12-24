@@ -8,6 +8,7 @@ import 'package:otzaria/history/utils/history_cap.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/settings/services/backup/backup_report_format.dart';
 import 'package:otzaria/settings/services/backup/shamor_zachor_backup_merge.dart';
+import 'package:path/path.dart' as p;
 
 /// מיזוג מניפסטים של גיבוי לארכיון מתגלגל — איחוד לפי זהות פריט.
 ///
@@ -265,7 +266,18 @@ class BackupMerge {
     final id = type == 'ExternalLibraryBook'
         ? (book['id'] ?? book['otzarId'])
         : book['id'];
-    final source = BookSource.fromJson(book).identitySuffix;
+    final bookSource = BookSource.fromJson(book);
+    final source = bookSource.identitySuffix;
+    if (type == 'PdfBook' && (bookSource.isOfficial || id == null)) {
+      final externalId = book['externalLibraryId'];
+      if (externalId is String && externalId.isNotEmpty) {
+        return 'external:$externalId|pdf$source';
+      }
+      final path = book['path'];
+      if (path is String && path.isNotEmpty) {
+        return 'file:${p.normalize(path)}|pdf$source';
+      }
+    }
     late final String base;
     if (id != null) {
       final pdf = type == 'PdfBook' ? '|pdf' : '';
@@ -303,7 +315,8 @@ class BackupMerge {
       return _semanticSearchKey(m) ?? 'search:${m['ref']}';
     }
     final workspaceId = m['workspaceId'];
-    final base = '${_bookIdentityOf(m)}|${m['index']}|${_targetKindOf(m)}';
+    final position = m['followsLastPosition'] == true ? 'last' : m['index'];
+    final base = '${_bookIdentityOf(m)}|$position|${_targetKindOf(m)}';
     return workspaceId is String && workspaceId.isNotEmpty
         ? '$base@ws:$workspaceId'
         : base;
@@ -332,9 +345,8 @@ class BackupMerge {
   static String? _semanticSearchKey(Map<String, dynamic> item) {
     final search = item['semanticSearch'];
     return search is Map
-        ? SemanticSearchHistory.fromJson(
-            Map<String, dynamic>.from(search),
-          ).historyKey
+        ? SemanticSearchHistory.fromJson(Map<String, dynamic>.from(search))
+              .historyKey
         : null;
   }
 

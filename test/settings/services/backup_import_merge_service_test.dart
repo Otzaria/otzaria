@@ -144,10 +144,10 @@ void main() {
 
     expect(added?.bookmarks, 1);
     expect(added?.skipped, 5);
-    expect(
-      (await repo.loadBookmarks()).map((b) => b.book.title),
-      ['מקומי', 'מהגיבוי'],
-    );
+    expect((await repo.loadBookmarks()).map((b) => b.book.title), [
+      'מקומי',
+      'מהגיבוי',
+    ]);
   });
 
   test(
@@ -197,19 +197,13 @@ void main() {
     final repo = BookmarkRepository();
     final history = HistoryRepository();
     await repo.mutateBookmarks(
-      (_) => [
-        buildBookmark('משותף'),
-        buildBookmark('מהגיבוי'),
-      ],
+      (_) => [buildBookmark('משותף'), buildBookmark('מהגיבוי')],
     );
     await history.mutateHistory((_) => [buildBookmark('היסטוריה מהגיבוי')]);
     final path = await createFullBackup();
 
     await repo.mutateBookmarks(
-      (_) => [
-        buildBookmark('משותף'),
-        buildBookmark('מקומי'),
-      ],
+      (_) => [buildBookmark('משותף'), buildBookmark('מקומי')],
     );
     await history.mutateHistory((_) => [buildBookmark('היסטוריה מקומית')]);
 
@@ -221,6 +215,29 @@ void main() {
     expect((await history.loadHistory()).length, 2);
     expect(added?.history, 1);
   });
+
+  test(
+    'ייבוא סימניית ספר משמר סימניה קבועה באותו אינדקס וללא כפילות',
+    () async {
+      final repo = BookmarkRepository();
+      final fixed = buildBookmark('ספר');
+      final last = Bookmark(
+        ref: fixed.ref,
+        book: fixed.book,
+        index: fixed.index,
+        followsLastPosition: true,
+      );
+      await repo.mutateBookmarks((_) => [last]);
+      final path = await createFullBackup();
+      await repo.mutateBookmarks((_) => [fixed]);
+      expect((await importMerge(path))?.bookmarks, 1);
+      expect((await repo.loadBookmarks()).map((b) => b.followsLastPosition), [
+        false,
+        true,
+      ]);
+      expect((await importMerge(path))?.bookmarks, 0);
+    },
+  );
 
   group('bookmark groups', () {
     BookmarkGroup group(String id, String name) =>

@@ -172,7 +172,8 @@ class _BookmarkViewState extends State<BookmarkView> {
       // בלי מיקום, ולפני הניווט במארח: ספר פתוח נשאר במקומו ולא קופץ
       // לתחילתו, ואחר נפתח במקום הקריאה האחרון. בלשונית הסימניות של הספר
       // הפתוח נשארים בכרטיסייה הפעילה, גם כשהספר פתוח בכרטיסייה נוספת.
-      if (widget.onOpenPosition == null) {
+      if (widget.onOpenPosition == null &&
+          (widget.bookFilter == null || widget.onOpened == null)) {
         bookOpenCoordinatorOf(context).openBook(bookmark.book, null, '');
       }
       _finishOpening(context);
@@ -322,9 +323,7 @@ class _BookmarkViewState extends State<BookmarkView> {
                     child: Row(
                       children: [
                         const ListIconBadge(
-                          icon: Icon(
-                            FluentIcons.bookmark_multiple_24_regular,
-                          ),
+                          icon: Icon(FluentIcons.bookmark_multiple_24_regular),
                         ),
                         const SizedBox(width: AppTokens.spaceMD),
                         Expanded(
@@ -567,11 +566,8 @@ class _BookmarkViewState extends State<BookmarkView> {
               : (item) => bookFilter != null
                     ? null
                     : bookmarkGroupTitle(item as Bookmark),
-          onItemTap: (ctx, item, originalIndex) => _openBook(
-            ctx,
-            item,
-            targetTitle: item.ref,
-          ),
+          onItemTap: (ctx, item, originalIndex) =>
+              _openBook(ctx, item, targetTitle: item.ref),
           onEdit: (ctx, item, _) => _editBookmarkLabel(ctx, item as Bookmark),
           onDelete: (ctx, originalIndex) {
             final bloc = ctx.read<BookmarkBloc>();
@@ -630,12 +626,7 @@ class _BookmarkViewState extends State<BookmarkView> {
         }
 
         // בלי סימניות אין שורת חיפוש, ולכן כפתור סימניית הספר מוצג במרכז.
-        if (bookFilter != null &&
-            !state.bookmarks.any(
-              (b) =>
-                  scope.isVisible(b.workspaceId) &&
-                  bookIdentity(b.book) == filterIdentity,
-            )) {
+        if (bookFilter != null && (countPerBook[filterIdentity] ?? 0) == 0) {
           return OtzariaEmptyState(
             icon: OtzariaIcons.search_in_bookmarks_24_regular,
             title: 'אין סימניות בספר זה',

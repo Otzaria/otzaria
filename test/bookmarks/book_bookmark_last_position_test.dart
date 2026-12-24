@@ -13,11 +13,13 @@ import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/services/backup/backup_merge.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -48,6 +50,7 @@ class _StubBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
 
 class _MemoryBookmarkRepository implements BookmarkRepository {
   List<Bookmark> saved = [];
+  bool failSaving = false;
 
   @override
   Future<List<Bookmark>> loadBookmarks() async => List.of(saved);
@@ -55,7 +58,10 @@ class _MemoryBookmarkRepository implements BookmarkRepository {
   @override
   Future<List<Bookmark>> mutateBookmarks(
     List<Bookmark> Function(List<Bookmark> current) apply,
-  ) async => saved = List.of(apply(List.of(saved)));
+  ) async {
+    if (failSaving) throw StateError('disk failure');
+    return saved = List.of(apply(List.of(saved)));
+  }
 
   @override
   Future<List<BookmarkGroup>> loadGroups() async => const [];
@@ -139,6 +145,89 @@ void main() {
       );
     });
 
+    test('ארכיון מתגלגל שומר סימניית ספר לצד סימניה בתחילת הספר', () {
+      final fixed = Bookmark(ref: textBook.title, book: textBook, index: 0);
+      final last = bookBookmark(textBook);
+      final now = DateTime(2026, 12, 23);
+      final merged = BackupMerge.merge(
+        {
+          'bookmarks': [fixed.toJson()],
+        },
+        {
+          'bookmarks': [last.toJson(), fixed.toJson()],
+        },
+        olderTimestamp: now.subtract(const Duration(days: 1)),
+        newerTimestamp: now,
+        now: now,
+      );
+      final restored = (merged['bookmarks'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(Bookmark.fromJson);
+      expect(restored.map((b) => b.followsLastPosition), [true, false]);
+    });
+
+    test('ארכיון מזהה סימניות ספר PDF לפי זהות המסמך והמקור', () {
+      final books = [
+        PdfBook(id: 7, title: 'ספר', path: '/books/first.pdf'),
+        PdfBook(id: 7, title: 'ספר', path: '/books/second.pdf'),
+        PdfBook(
+          id: 7,
+          title: 'ספר',
+          path: '/old/user.pdf',
+          source: BookSource.user,
+        ),
+        PdfBook(
+          id: 7,
+          title: 'ספר',
+          path: '/new/user.pdf',
+          source: BookSource.user,
+        ),
+        PdfBook(
+          id: 7,
+          title: 'ספר',
+          path: '/books/attached.pdf',
+          source: BookSource.attached('a'),
+        ),
+        PdfBook(
+          id: 7,
+          title: 'ספר',
+          path: '/old/external.pdf',
+          externalLibraryId: 'ext',
+        ),
+        PdfBook(
+          id: 7,
+          title: 'ספר',
+          path: '/new/external.pdf',
+          externalLibraryId: 'ext',
+        ),
+      ];
+      final now = DateTime(2026, 12, 23);
+      final merged = BackupMerge.merge(
+        {
+          'bookmarks': books
+              .take(3)
+              .map((b) => bookBookmark(b).toJson())
+              .toList(),
+        },
+        {
+          'bookmarks': books
+              .skip(3)
+              .map((b) => bookBookmark(b).toJson())
+              .toList(),
+        },
+        olderTimestamp: now.subtract(const Duration(days: 1)),
+        newerTimestamp: now,
+        now: now,
+      );
+      final restored = (merged['bookmarks'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(Bookmark.fromJson);
+      expect(
+        restored.map((b) => bookIdentity(b.book)).toSet(),
+        books.map(bookIdentity).toSet(),
+      );
+    });
+
     test('ברשימה מוצג "במיקום האחרון" במקום המיקום', () {
       expect(bookmarkLocationSubtitle(bookBookmark(textBook)), 'במיקום האחרון');
       expect(bookmarkLocationSubtitle(bookBookmark(pdfBook)), 'במיקום האחרון');
@@ -163,18 +252,34 @@ void main() {
     expect(saved.ref, textBook.title);
   });
 
+  test('כשל שמירה מחזיר את הסימניות שהיו בדיסק', () async {
+    final repository = _MemoryBookmarkRepository()
+      ..saved = [Bookmark(ref: textBook.title, book: textBook, index: 0)];
+    final bloc = BookmarkBloc(repository);
+    addTearDown(bloc.close);
+    await Future<void>.delayed(Duration.zero);
+    repository.failSaving = true;
+    expect(bloc.addBookBookmark(book: textBook), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(bloc.state.bookmarks.single.followsLastPosition, isFalse);
+    expect(repository.saved.single.followsLastPosition, isFalse);
+  });
+
   Future<_CapturingTabsBloc> pumpView(
     WidgetTester tester, {
     required List<Bookmark> bookmarks,
     required HistoryState history,
     Book? bookFilter,
     _StubBookmarkBloc? bookmarkBloc,
+    VoidCallback? onOpened,
+    String? currentWorkspaceId,
   }) async {
     final bloc = bookmarkBloc ?? _StubBookmarkBloc(bookmarks);
     final tabs = _CapturingTabsBloc();
     final navigation = _StubNavigationBloc();
     final historyBloc = _History();
     when(() => historyBloc.state).thenReturn(history);
+    when(() => historyBloc.currentWorkspaceId).thenReturn(currentWorkspaceId);
     addTearDown(() async {
       await bloc.close();
       await tabs.close();
@@ -190,7 +295,9 @@ void main() {
             BlocProvider<NavigationBloc>.value(value: navigation),
             BlocProvider<HistoryBloc>.value(value: historyBloc),
           ],
-          child: Scaffold(body: BookmarkView(bookFilter: bookFilter)),
+          child: Scaffold(
+            body: BookmarkView(bookFilter: bookFilter, onOpened: onOpened),
+          ),
         ),
       ),
     );
@@ -224,6 +331,28 @@ void main() {
     expect(request.matchBookOnly, isTrue);
   });
 
+  testWidgets('סימניית ספר בחלונית הטקסט אינה מבקשת לפתוח כרטיסייה אחרת', (
+    tester,
+  ) async {
+    var closed = false;
+    final tabs = await pumpView(
+      tester,
+      bookmarks: [bookBookmark(textBook)],
+      history: HistoryLoaded(const []),
+      bookFilter: textBook,
+      onOpened: () => closed = true,
+    );
+    await tester.tap(
+      find.ancestor(
+        of: find.text(textBook.title),
+        matching: find.byType(InkWell),
+      ),
+    );
+    await tester.pump();
+    expect(closed, isTrue);
+    expect(tabs.captured, isEmpty);
+  });
+
   testWidgets('סימניית ספר PDF נפתחת בעמוד האחרון', (tester) async {
     final tabs = await pumpView(
       tester,
@@ -244,6 +373,52 @@ void main() {
     );
     final request = await tapBookmark(tester, tabs, textBook);
     expect((request.tab as TextBookTab).index, 0);
+  });
+
+  testWidgets('בלי היסטוריה של השולחן הנוכחי PDF נפתח בעמוד הראשון', (
+    tester,
+  ) async {
+    final tabs = await pumpView(
+      tester,
+      bookmarks: [bookBookmark(pdfBook)],
+      history: HistoryLoaded([
+        Bookmark(
+          ref: pdfBook.title,
+          book: pdfBook,
+          index: 39,
+          workspaceId: 'other',
+        ),
+      ]),
+      currentWorkspaceId: 'current',
+    );
+    final request = await tapBookmark(tester, tabs, pdfBook);
+    expect((request.tab as PdfBookTab).pageNumber, 1);
+  });
+
+  testWidgets('מקום הקריאה של השולחן הנוכחי גובר על מקום עדכני משולחן אחר', (
+    tester,
+  ) async {
+    final tabs = await pumpView(
+      tester,
+      bookmarks: [bookBookmark(textBook)],
+      history: HistoryLoaded([
+        Bookmark(
+          ref: textBook.title,
+          book: textBook,
+          index: 77,
+          workspaceId: 'other',
+        ),
+        Bookmark(
+          ref: textBook.title,
+          book: textBook,
+          index: 23,
+          workspaceId: 'current',
+        ),
+      ]),
+      currentWorkspaceId: 'current',
+    );
+    final request = await tapBookmark(tester, tabs, textBook);
+    expect((request.tab as TextBookTab).index, 23);
   });
 
   testWidgets('"סימניות בספר זה" מוסיף סימניית ספר גם כשאין סימניות', (
