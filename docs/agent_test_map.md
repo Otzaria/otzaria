@@ -256,6 +256,7 @@
 | Plugin foreground suspend/resume | `test/plugins/services/plugin_runtime_dispatcher_test.dart` |
 | פוקוס מקלדת ל-WebView של תוסף (הקלדה מיד בפתיחה) | `test/plugins/services/plugin_webview_focus_test.dart`, `…plugin_keyboard_focus_test.dart` |
 | שחזור פוקוס ה-WebView של תוסף בחזרה לחלון (Alt-Tab) | `test/plugins/view/widgets/plugin_webview_focus_restorer_test.dart` |
+| הרחבות שאינן בשימוש (ספירת ימי שימוש, נקודות הכניסה שנחשבות שימוש, ההודעה והסימון בניהול) | `test/plugins/services/plugin_usage_tracker_test.dart`, `…plugin_usage_entry_points_test.dart`, `…unused_extensions_notifier_test.dart`, `test/plugins/view/unused_extensions_dialog_test.dart`, `test/settings/panels/tools_management_panel_test.dart` |
 | בדיקת עדכוני תוספים מהחנות (שירות batch, קוביט, צ'יפ "עדכון זמין") | `test/plugins/services/plugin_update_check_service_test.dart`, `test/plugins/bloc/plugin_updates_cubit_test.dart`, `test/plugins/view/plugin_update_chip_test.dart` |
 
 **Tools & plugins as reading tabs**

@@ -10,7 +10,9 @@ import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
+import 'package:otzaria/plugins/utils/plugin_last_used_text.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_permission_rows.dart';
@@ -476,6 +478,7 @@ class _PluginIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final author = plugin.manifest.author.trim();
+    final lastUsed = PluginUsageTracker.instance.lastUsedOf(plugin.pluginId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -511,6 +514,11 @@ class _PluginIdentity extends StatelessWidget {
               MetaChip(
                 icon: FluentIcons.shield_checkmark_24_regular,
                 label: '$grantedCount מתוך $totalCount הרשאות מופעלות',
+              ),
+            if (lastUsed != null)
+              MetaChip(
+                icon: FluentIcons.clock_24_regular,
+                label: pluginLastUsedText(context, lastUsed),
               ),
           ],
         ),

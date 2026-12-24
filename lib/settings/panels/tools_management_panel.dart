@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +17,10 @@ import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
+import 'package:otzaria/plugins/utils/plugin_last_used_text.dart';
 import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_trust_dot.dart';
@@ -32,6 +37,7 @@ import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
+import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/misc/animated_pin_button.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -106,7 +112,26 @@ class ToolsManagementPanel extends StatefulWidget {
         'בעלייה',
       ],
     ),
+    SettingsSearchEntry(
+      id: 'tools.management.unused_notice',
+      title: 'הודעה על הרחבות שאינן בשימוש',
+      subtitle: 'המלצה להסיר הרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+      tab: SettingsTab.tools,
+      cardId: 'tools.plugins',
+      isShown: _pluginsCardShown,
+      keywords: ['הרחבה', 'לא בשימוש', 'הסרה', 'התראה', 'תזכורת', 'המלצה'],
+    ),
   ];
+
+  /// היעד של הודעת ההרחבות שאינן בשימוש: כרטיס התוספים, מסונן אליהן בלבד.
+  static const SettingsSearchEntry unusedExtensionsTarget = SettingsSearchEntry(
+    id: 'tools.plugins.unused',
+    title: 'הרחבות שאינן בשימוש',
+    subtitle: '',
+    tab: SettingsTab.tools,
+    cardId: _pluginsCardId,
+    expandSection: _unusedSection,
+  );
 
   /// פריט חיפוש לכל כלי מובנה ולכל תוסף מותקן, כדי שחיפוש בהגדרות ימצא אותם בשמם.
   static List<SettingsSearchEntry> toolSearchEntries(
@@ -162,6 +187,7 @@ const String _builtInEntrySubtitle = 'כלי מובנה';
 const String _pluginEntrySubtitle = 'תוסף מותקן';
 const String _builtInSectionPrefix = 'builtin:';
 const String _pluginSectionPrefix = 'plugin:';
+const String _unusedSection = 'unused';
 
 /// מזהי העוגנים של שני האזורים — משמשים גם לחיפוש (SettingsAnchor + searchEntries)
 /// וגם להרחבה אוטומטית בניווט מחיפוש.
@@ -181,6 +207,10 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
   final TextEditingController _search = TextEditingController();
   String _query = '';
 
+  /// מציג רק הרחבות שלא היו בשימוש לאורך זמן.
+  bool _unusedOnly = false;
+  late final StreamSubscription<void> _usageChanges;
+
   /// מצב פתיחה/סגירה של אזור הכלים המובנים — סגור כברירת מחדל.
   bool _builtInExpanded = false;
 
@@ -196,6 +226,9 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     registry.registerSectionOpener(_builtInCardId, _openSearchResult);
     registry.registerSectionOpener(_pluginsCardId, _openSearchResult);
     widget.selection.addListener(_onSelectionChanged);
+    _usageChanges = PluginUsageTracker.instance.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   /// תוצאת חיפוש של כלי מובנה פותחת את רשימת הכלים; של תוסף מסננת אליו.
@@ -203,6 +236,14 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     if (!mounted) return;
     if (section.startsWith(_builtInSectionPrefix)) {
       setState(() => _builtInExpanded = true);
+      return;
+    }
+    if (section == _unusedSection) {
+      _search.clear();
+      setState(() {
+        _query = '';
+        _unusedOnly = true;
+      });
       return;
     }
     if (!section.startsWith(_pluginSectionPrefix)) return;
@@ -213,14 +254,37 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
         : null;
     final query = plugin?.name ?? pluginId;
     _search.text = query;
-    setState(() => _query = query);
+    setState(() {
+      _query = query;
+      _unusedOnly = false;
+    });
   }
 
   void _onSelectionChanged() => setState(() {});
 
-  /// לתוסף ללא ממשק אין כרטיסייה שבה בודקים עדכונים, ולכן בודקים כאן.
-  void _requestHeadlessUpdateCheck(List<InstalledPlugin> plugins) {
-    if (_updateCheckRequested || plugins.every((p) => p.hasToolPage)) return;
+  /// ההרחבות שלא היו בשימוש לאורך זמן. סיווג שהחנות לא הכריעה אינו מסומן.
+  Set<String> _unusedIds(
+    List<InstalledPlugin> plugins,
+    PluginUpdatesState trust,
+  ) {
+    return {
+      for (final plugin in plugins)
+        if (PluginUsageTracker.instance.isUnused(
+              plugin,
+              trust.trustMarkFor(plugin),
+            ) &&
+            !PluginTrustStore.instance.isUnresolved(plugin.pluginId))
+          plugin.pluginId,
+    };
+  }
+
+  /// לתוסף ללא ממשק אין כרטיסייה שבה בודקים עדכונים, ולכן בודקים כאן; וכך גם
+  /// הרחבה שאינה בשימוש, כדי שתוסף שאומת בינתיים לא יסומן.
+  void _requestUpdateCheck(List<InstalledPlugin> plugins, Set<String> unused) {
+    if (_updateCheckRequested ||
+        (unused.isEmpty && plugins.every((p) => p.hasToolPage))) {
+      return;
+    }
     _updateCheckRequested = true;
     final cubit = context.read<PluginUpdatesCubit>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -235,6 +299,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
     registry.unregisterSectionOpener(_builtInCardId, _openSearchResult);
     registry.unregisterSectionOpener(_pluginsCardId, _openSearchResult);
     widget.selection.removeListener(_onSelectionChanged);
+    unawaited(_usageChanges.cancel());
     _search.dispose();
     super.dispose();
   }
@@ -244,7 +309,13 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
       removeVolwels(text).toLowerCase().trim();
 
   /// התוספים שמתאימים לחיפוש: לפי שם, תיאור או מזהה. משנה רק את התצוגה.
-  List<InstalledPlugin> _visiblePlugins(List<InstalledPlugin> plugins) {
+  List<InstalledPlugin> _visiblePlugins(
+    List<InstalledPlugin> all,
+    Set<String> unused,
+  ) {
+    final plugins = _unusedOnly
+        ? all.where((p) => unused.contains(p.pluginId)).toList()
+        : all;
     final query = _normalize(_query);
     if (query.isEmpty) return plugins;
     return plugins
@@ -283,14 +354,16 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final trust = context.watch<PluginUpdatesCubit>().state;
     return BlocBuilder<PluginSystemBloc, PluginSystemState>(
       builder: (context, pluginState) {
         return BlocBuilder<SettingsBloc, SettingsState>(
           builder: (context, settingsState) {
             final plugins = _installedPlugins(pluginState);
             _pruneStaleSelection(plugins);
-            _requestHeadlessUpdateCheck(plugins);
-            final visiblePlugins = _visiblePlugins(plugins);
+            final unused = _unusedIds(plugins, trust);
+            _requestUpdateCheck(plugins, unused);
+            final visiblePlugins = _visiblePlugins(plugins, unused);
             _syncShownPlugins(plugins, visiblePlugins);
             return LayoutBuilder(
               builder: (context, constraints) {
@@ -384,15 +457,62 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                                   onClear: () => setState(() => _query = ''),
                                 ),
                               ),
+                              if (unused.isNotEmpty || _unusedOnly)
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: AppTokens.spaceMD,
+                                      end: AppTokens.spaceMD,
+                                      bottom: AppTokens.spaceSM,
+                                    ),
+                                    child: FilterChip(
+                                      label: Text(
+                                        context.settingsText(
+                                          'לא בשימוש ({count})',
+                                          args: {'count': unused.length},
+                                        ),
+                                      ),
+                                      tooltip: context.settingsText(
+                                        'הצג רק הרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+                                      ),
+                                      selected: _unusedOnly,
+                                      onSelected: (value) =>
+                                          setState(() => _unusedOnly = value),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                           if (visiblePlugins.isEmpty)
                             OtzariaEmptyState(
                               isCompact: true,
                               icon: OtzariaIcons.search_24_regular,
-                              title: context.settingsText('לא נמצאו תוספים'),
+                              title: context.settingsText(
+                                unused.isEmpty && _unusedOnly
+                                    ? 'אין הרחבות שאינן בשימוש'
+                                    : 'לא נמצאו תוספים',
+                              ),
                             ),
-                          ..._pluginRows(visiblePlugins, plugins, rowMaxWidth),
+                          ..._pluginRows(
+                            visiblePlugins,
+                            plugins,
+                            unused,
+                            rowMaxWidth,
+                          ),
+                          SettingsSwitchTile(
+                            icon: FluentIcons.alert_24_regular,
+                            title: context.settingsText(
+                              'הודעה על הרחבות שאינן בשימוש',
+                            ),
+                            subtitle: context.settingsText(
+                              'המלצה להסיר הרחבות שלא היו בשימוש במשך 30 ימי שימוש באוצריא',
+                            ),
+                            value: settingsState.unusedExtensionsNotice,
+                            onChanged: (value) => context
+                                .read<SettingsBloc>()
+                                .add(UpdateUnusedExtensionsNotice(value)),
+                          ),
                         ],
                       ),
                     ],
@@ -427,6 +547,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
   List<Widget> _pluginRows(
     List<InstalledPlugin> plugins,
     List<InstalledPlugin> all,
+    Set<String> unused,
     double rowMaxWidth,
   ) {
     return [
@@ -445,6 +566,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
             ),
             row: _PluginRow(
               plugin: plugins[i],
+              unused: unused.contains(plugins[i].pluginId),
               rowMaxWidth: rowMaxWidth,
               isSelectionMode: _isSelectionMode,
               selected: _selectedIds.contains(plugins[i].pluginId),
@@ -1123,6 +1245,9 @@ class _DraggableSettingsPluginRow extends StatelessWidget {
 
 class _PluginRow extends StatefulWidget {
   final InstalledPlugin plugin;
+
+  /// הרחבה שלא הייתה בשימוש לאורך זמן.
+  final bool unused;
   final double rowMaxWidth;
   final bool isSelectionMode;
   final bool selected;
@@ -1141,6 +1266,7 @@ class _PluginRow extends StatefulWidget {
 
   const _PluginRow({
     required this.plugin,
+    required this.unused,
     required this.rowMaxWidth,
     required this.isSelectionMode,
     required this.selected,
@@ -1167,6 +1293,8 @@ class _PluginRowState extends State<_PluginRow> {
   static const double _iconSlot = 44;
   // רוחב שמור לפריט (סמל, כותרת מינימלית, ריפודים) לפני אזור הפעולות.
   static const double _reservedWidth = 190;
+  // מרוחב זה יש מקום גם לטקסט השימוש האחרון, לצד כל התגיות בשורה אחת.
+  static const double _usageTextWidth = 560;
 
   bool _isHovering = false;
   final GlobalKey<AppContextMenuRegionState> _menuKey = GlobalKey();
@@ -1180,8 +1308,14 @@ class _PluginRowState extends State<_PluginRow> {
     required bool disabled,
     bool compact = false,
   }) {
+    final lastUsed = PluginUsageTracker.instance.lastUsedOf(plugin.pluginId);
     return _StatusBadges(
       version: plugin.version,
+      unused: widget.unused,
+      lastUsed: lastUsed == null ? null : pluginLastUsedText(context, lastUsed),
+      showUsageText:
+          widget.rowMaxWidth >=
+          MediaQuery.textScalerOf(context).scale(_usageTextWidth),
       development: plugin.isDevelopment,
       compact: compact,
       disabled: disabled,
@@ -1570,6 +1704,13 @@ class _RowAction {
 class _StatusBadges extends StatelessWidget {
   final String? version;
   final bool development;
+
+  /// הרחבה שלא הייתה בשימוש לאורך זמן, ותיאור השימוש האחרון אם נרשם.
+  final bool unused;
+  final String? lastUsed;
+
+  /// האם יש מקום לטקסט; בשורה צרה הפירוט רק ברמז של התגית.
+  final bool showUsageText;
   final bool compact;
   final bool disabled;
   final bool hidden;
@@ -1581,6 +1722,9 @@ class _StatusBadges extends StatelessWidget {
   const _StatusBadges({
     this.version,
     this.development = false,
+    this.unused = false,
+    this.lastUsed,
+    this.showUsageText = false,
     this.compact = false,
     this.disabled = false,
     this.hidden = false,
@@ -1598,6 +1742,34 @@ class _StatusBadges extends StatelessWidget {
       chips.add(Text('v$version', style: AppTextStyles.settingSubtitle));
     }
     if (development) chips.add(const PluginDevBadge());
+    if (!compact && unused) {
+      final details = [
+        context.settingsText(
+          'לא הייתה בשימוש במשך 30 ימי שימוש באוצריא',
+        ),
+        ?lastUsed,
+      ].join('\n');
+      chips.add(
+        showUsageText
+            ? MetaChip(
+                label: context.settingsText('לא בשימוש'),
+                icon: FluentIcons.clock_24_regular,
+                tone: MetaChipTone.warning,
+                size: MetaChipSize.small,
+                tooltip: details,
+              )
+            : _badge(
+                context,
+                details,
+                AppSurfaces.warningContainer(context),
+                AppSurfaces.onWarningContainer(context),
+                FluentIcons.clock_24_regular,
+              ),
+      );
+    }
+    if (!compact && showUsageText && lastUsed != null) {
+      chips.add(Text(lastUsed!, style: AppTextStyles.settingSubtitle));
+    }
     if (!compact && disabled) {
       chips.add(
         _badge(

@@ -160,6 +160,30 @@ void main() {
     await h.cubit.close();
   });
 
+  test('הסיווג מאושר רק אחרי בדיקה מוצלחת של ההתקנה הנוכחית', () async {
+    var fail = true;
+    final h = build(
+      handler: (_) async => fail
+          ? http.Response('busy', 503)
+          : http.Response(jsonEncode({'updates': <Object>[]}), 200),
+    );
+    addTearDown(h.cubit.close);
+    expect(h.cubit.isTrustConfirmed(plugins.single), isFalse);
+    await h.cubit.ensureChecked(plugins);
+    expect(h.cubit.isTrustConfirmed(plugins.single), isFalse);
+    fail = false;
+    h.advance(PluginUpdatesCubit.retryTtl);
+    await h.cubit.ensureChecked(plugins);
+    expect(h.cubit.isTrustConfirmed(plugins.single), isTrue);
+    expect(
+      h.cubit.isTrustConfirmed(
+        buildPlugin(pluginId: 'org.a', version: '2.0.0'),
+      ),
+      isFalse,
+    );
+    expect(h.cubit.isTrustConfirmed(buildPlugin(pluginId: 'org.b')), isFalse);
+  });
+
   group('אמון החנות', () {
     final sha = testSha('org.a 1.0.0');
     final artifact = PluginArtifact(version: '1.0.0', sha256: sha);

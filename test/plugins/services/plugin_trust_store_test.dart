@@ -389,6 +389,47 @@ void main() {
       expect(s.artifactOf(_id), isNull);
       expect(s.latestIatOf(_id), 5);
     });
+
+    test('הכרעת הסיווג: ודאי כשהחנות אינה מאמתת או כשהארכיון רשום', () async {
+      final recorded = store();
+      await recorded.recordInstall(
+        _id,
+        _artifactA,
+        installPath: _installPath,
+      );
+      await check(recorded, {
+        _id: PluginStoreTokens(trustToken: _token(iat: 5)),
+      });
+      expect(recorded.marks, {_id: markA});
+      expect(recorded.isUnresolved(_id), isFalse);
+
+      final absent = store();
+      await check(absent, const {});
+      expect(absent.isUnresolved(_id), isFalse);
+
+      final otherArchive = store();
+      await otherArchive.recordInstall(
+        _id,
+        PluginArtifact(version: '1.0.0', sha256: _shaB),
+        installPath: _installPath,
+      );
+      await check(otherArchive, {
+        _id: PluginStoreTokens(trustToken: _token(iat: 5)),
+      });
+      expect(otherArchive.marks, isEmpty);
+      expect(otherArchive.isUnresolved(_id), isFalse);
+    });
+
+    test('גרסה מאומתת בחנות בלי ארכיון רשום אינה מוכרעת', () async {
+      final s = store();
+      await check(s, {_id: PluginStoreTokens(trustToken: _token(iat: 5))});
+      expect(s.marks, isEmpty);
+      expect(s.isUnresolved(_id), isTrue);
+      await check(s, {
+        _id: PluginStoreTokens(trustToken: _token(verified: false, iat: 6)),
+      });
+      expect(s.isUnresolved(_id), isFalse);
+    });
   });
 
   group('שמירה וטעינה', () {

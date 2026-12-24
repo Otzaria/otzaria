@@ -34,10 +34,12 @@ import 'package:otzaria/external_catalog/view/external_catalog_settings_helper.d
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/view/plugin_confirmation_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
+import 'package:otzaria/plugins/view/unused_extensions_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
 import 'package:otzaria/settings/dialogs/books_list_dialog.dart';
 import 'package:otzaria/settings/dialogs/color_picker_dialog.dart';
@@ -63,6 +65,7 @@ import 'package:path/path.dart' as p;
 
 import '../../test_helpers/memory_cache_provider.dart';
 import 'responsive_harness.dart';
+import '../../test_helpers/plugin_usage_harness.dart';
 
 // ── תלויות מדומות ────────────────────────────────────────────────────────────
 
@@ -574,6 +577,72 @@ void main() {
       expectInsideViewport(tester, run, find.byType(Dialog), name: 'הדיאלוג');
     },
   );
+
+  // ── הרחבות שאינן בשימוש: הסימון בניהול וההודעה ───────────────────────────
+
+  group('הרחבות שאינן בשימוש', () {
+    final idle = [
+      usagePlugin('org.long', name: _longName),
+      usagePlugin('org.short', name: 'קצר'),
+    ];
+    late PluginUsageTracker original;
+    setUp(() {
+      original = PluginUsageTracker.instance;
+      final usage = PluginUsageHarness(plugins: idle)..sync();
+      usage.tracker.recordUse('org.long');
+      usage.useAppFor(31);
+      PluginUsageTracker.instance = usage.tracker;
+    });
+    tearDown(() => PluginUsageTracker.instance = original);
+
+    testResponsive(
+      'ניהול תוספים: הרחבות מסומנות ומסוננות',
+      scaffold: false,
+      viewports: _matrix(),
+      wrapApp: _settingsWrap(plugins: idle),
+      build: (_) => MySettingsScreen(
+        controller: SettingsScreenController()..openTab(SettingsTab.tools),
+      ),
+      act: (tester, run) async {
+        final filter = find.text('לא בשימוש (2)');
+        await tester.ensureVisible(filter);
+        await tester.pump();
+        await tester.tap(filter);
+        await tester.pumpAndSettle();
+        expectVisible(tester, run, filter, name: 'סינון');
+      },
+    );
+
+    for (final count in [1, 12]) {
+      testResponsive(
+        'הודעה על $count הרחבות: כל הפעולות נגישות',
+        viewports: _matrix(),
+        build: (_) => opener(
+          (context) => showUnusedExtensionsDialog(context, [
+            for (var i = 0; i < count; i++) idle[i % 2],
+          ]),
+        ),
+        act: (tester, run) => openDialog(tester),
+        verify: (tester, run) async {
+          expectInsideViewport(
+            tester,
+            run,
+            find.byType(Dialog),
+            name: 'דיאלוג',
+          );
+          for (final action in [
+            'ניהול הרחבות',
+            'הזכר לי מאוחר יותר',
+            count == 1
+                ? 'אל תציג שוב עבור הרחבה זו'
+                : 'אל תציג שוב עבור הרחבות אלו',
+          ]) {
+            expectVisible(tester, run, find.text(action), name: action);
+          }
+        },
+      );
+    }
+  });
 
   // ── דיאלוגי הגדרות ───────────────────────────────────────────────────────────
 

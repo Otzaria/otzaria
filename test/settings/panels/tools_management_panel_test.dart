@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
@@ -26,6 +27,7 @@ import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
 import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../test_helpers/memory_cache_provider.dart';
+import '../../test_helpers/plugin_usage_harness.dart';
 
 // ─── Test doubles ─────────────────────────────────────────────────────────────
 
@@ -73,6 +75,15 @@ class _FakePluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState>
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FixedTrustCubit extends PluginUpdatesCubit {
+  _FixedTrustCubit(Map<String, PluginInstalledMark> trust) {
+    emit(PluginUpdatesState(const {}, trust: trust));
+  }
+
+  @override
+  Future<void> ensureChecked(List<InstalledPlugin> plugins) async {}
 }
 
 PluginManifest _manifest({
@@ -1830,6 +1841,132 @@ void main() {
       await done;
 
       expect(find.text(builtIn.label), findsOneWidget);
+    });
+  });
+
+  group('הרחבות שאינן בשימוש', () {
+    late PluginUsageHarness usage;
+    late PluginUsageTracker original;
+
+    setUp(() {
+      original = PluginUsageTracker.instance;
+      usage = PluginUsageHarness(
+        plugins: [
+          _plugin(id: 'org.used', name: 'בשימוש'),
+          _plugin(id: 'org.idle', name: 'זנוחה'),
+          _plugin(id: 'org.verified', name: 'מאומת'),
+        ],
+      );
+      usage.marks['org.verified'] = PluginTrustMark.verified;
+      PluginUsageTracker.instance = usage.tracker;
+      usage.sync();
+      usage.tracker.recordUse('org.idle');
+      usage.useAppFor(31);
+      usage.tracker.recordUse('org.used');
+    });
+    tearDown(() => PluginUsageTracker.instance = original);
+
+    Future<_FakeSettingsBloc> pump(
+      WidgetTester tester, {
+      Size size = const Size(1200, 1400),
+    }) async {
+      await tester.binding.setSurfaceSize(size);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final settings = _FakeSettingsBloc();
+      await tester.pumpWidget(
+        _wrap(
+          settingsBloc: settings,
+          pluginBloc: _FakePluginSystemBloc(usage.plugins),
+          pluginUpdates: _FixedTrustCubit({
+            'org.verified': const PluginInstalledMark(
+              '1.0.0',
+              PluginStoreTrust(isVerified: true),
+              '/x/org.verified',
+            ),
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return settings;
+    }
+
+    testWidgets('הסימון והתאריך רק בשורה המתאימה', (tester) async {
+      await pump(tester);
+      expect(find.text('לא בשימוש'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('זנוחה'),
+            matching: find.byType(ListTile),
+          ),
+          matching: find.text('לא בשימוש'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('שימוש אחרון:'), findsNWidgets(2));
+    });
+
+    testWidgets('בחלון צר הסימון הוא אייקון עם הפירוט ברמז', (tester) async {
+      await pump(tester, size: const Size(420, 1800));
+      expect(find.text('לא בשימוש'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip &&
+              (w.message ?? '').contains('שימוש אחרון:') &&
+              (w.message ?? '').startsWith('לא הייתה בשימוש'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('הניווט מההודעה מציג רק את ההרחבות הרלוונטיות', (
+      tester,
+    ) async {
+      await pump(tester);
+      final target = ToolsManagementPanel.unusedExtensionsTarget;
+      final done = SettingsSearchRegistry.instance.scrollAndHighlight(
+        target.cardId!,
+        section: target.expandSection,
+      );
+      await tester.pumpAndSettle();
+      await done;
+      expect(find.text('זנוחה'), findsOneWidget);
+      expect(find.text('בשימוש'), findsNothing);
+      expect(find.text('מאומת'), findsNothing);
+
+      // הביטול של הסינון מחזיר את כל הרשימה.
+      await tester.tap(find.text('לא בשימוש (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('מאומת'), findsOneWidget);
+    });
+
+    testWidgets('שימוש מחודש מסיר את הסימון בלי לפתוח מחדש', (tester) async {
+      await pump(tester);
+      usage.tracker.recordUse('org.idle');
+      await tester.pumpAndSettle();
+      expect(find.text('לא בשימוש'), findsNothing);
+      expect(find.text('לא בשימוש (1)'), findsNothing);
+    });
+
+    testWidgets('ההשבתה וההסרה דרך המנגנון הקיים', (tester) async {
+      final done = pump(tester);
+      await done;
+      await _hoverRow(tester, 'זנוחה');
+      expect(_rowButton('זנוחה', 'השבת'), findsOneWidget);
+      expect(_rowButton('זנוחה', 'מחק תוסף'), findsOneWidget);
+    });
+
+    testWidgets('המתג מכבה את ההודעה', (tester) async {
+      final settings = await pump(tester);
+      final toggle = find.text('הודעה על הרחבות שאינן בשימוש');
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        settings.dispatched,
+        contains(const UpdateUnusedExtensionsNotice(false)),
+      );
     });
   });
 }
