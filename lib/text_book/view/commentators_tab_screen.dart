@@ -1095,9 +1095,13 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
         ? effectiveIndexes!.first
         : fallbackIndex;
     final ref = addBookTitleToRef(
-      refFromTocList(index, state.tableOfContents),
+      await refFromIndex(
+        index,
+        readerTocOrReload(state.tableOfContents, state.book),
+      ),
       state.book.title,
     );
+    if (!mounted || !context.mounted) return;
 
     final commentatorsToShow =
         _selectedCommentatorsOverride ?? state.activeCommentators;

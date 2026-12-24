@@ -21,11 +21,14 @@ Future<void> addTextSectionBookmark(
   ReadingAnchor? readingAnchor,
 }) async {
   final workspaceId = activeWorkspaceIdOf(context);
-  // מתוכן העניינים שבזיכרון: טעינתו מחדש מהמסד מעכבת את השמירה, ונכשלת בזמן עדכון ספרייה.
   final ref = addBookTitleToRef(
-    refFromTocList(index, state.tableOfContents),
+    await refFromIndex(
+      index,
+      readerTocOrReload(state.tableOfContents, state.book),
+    ),
     state.book.title,
   );
+  if (!context.mounted) return;
 
   String? label;
   if (index >= 0 && index < state.content.length) {
