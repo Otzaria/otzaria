@@ -1642,6 +1642,155 @@ void main() {
     );
 
     test(
+      'חלק שנמחק בין ההורדה לחילוץ → שגיאה בלי DB; הניסיון הבא מוריד רק '
+      'אותו ומחלץ',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria-empty-library-split-missing-',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) await tempDir.delete(recursive: true);
+        });
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        await Settings.setValue<String>(SettingsRepository.keyLibraryPath, '');
+        await Settings.setValue<String>(
+          SettingsRepository.keyLibraryFolderName,
+          '',
+        );
+
+        const name = 'seforim-schema6.db.zst';
+        final whole = utf8.encode('compressed-library-part-vanished');
+        final parts = [whole.sublist(0, 12), whole.sublist(12)];
+        String partName(int i) => '$name.part-00$i';
+        final manifest = jsonEncode({
+          'schemaVersion': 1,
+          'archive': name,
+          'size': whole.length,
+          'sha256': sha256.convert(whole).toString(),
+          'parts': [
+            for (var i = 0; i < parts.length; i++)
+              {
+                'name': partName(i),
+                'size': parts[i].length,
+                'sha256': sha256.convert(parts[i]).toString(),
+              },
+          ],
+        });
+        final partRequests = <String>[];
+        final client = MockClient((request) async {
+          final url = request.url.toString();
+          if (request.url.path.endsWith('/SeforimLibrary/releases/latest')) {
+            return http.Response(
+              jsonEncode({
+                'tag_name': 'v31',
+                'assets': [
+                  {
+                    'name': '$name.manifest.json',
+                    'browser_download_url': 'https://example.com/v31/manifest',
+                    'size': manifest.length,
+                  },
+                  for (var i = 0; i < parts.length; i++)
+                    {
+                      'name': partName(i),
+                      'browser_download_url': 'https://example.com/v31/part$i',
+                      'size': parts[i].length,
+                    },
+                ],
+              }),
+              200,
+            );
+          }
+          if (url == 'https://example.com/v31/manifest') {
+            return http.Response(manifest, 200);
+          }
+          for (var i = 0; i < parts.length; i++) {
+            if (url == 'https://example.com/v31/part$i') {
+              partRequests.add(url);
+              return http.Response.bytes(parts[i], 200);
+            }
+          }
+          if (request.url.host == 'github.com') {
+            return http.Response.bytes(utf8.encode('other'), 200);
+          }
+          return http.Response('not found', 404);
+        });
+
+        var attempt = 0;
+        List<String>? sources;
+        final bloc = EmptyLibraryBloc(
+          verifyDatabase: verifyFixtureDatabase,
+          httpClient: client,
+          downloadSpaceChecker: (_) async => null,
+          defaultLibraryPathOverride: tempDir.path,
+          extractCompressedDatabase:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+              },
+          extractCompressedParts:
+              (
+                archivePaths,
+                outputPath, {
+                required expectedSize,
+                required expectedSha256,
+                onProgress,
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                sources = archivePaths;
+                // אנטי-וירוס או ניקוי של המשתמש מוחקים את החלק השני אחרי
+                // שאומת; המחלץ האמיתי קורא קודם את אורך כל החלקים.
+                if (++attempt == 1) await File(archivePaths[1]).delete();
+                for (final part in archivePaths) {
+                  await File(part).length();
+                }
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+              },
+          extractTarArchive: ignoreTarArchive,
+        );
+        addTearDown(bloc.close);
+        final dbPath = path.join(
+          tempDir.path,
+          DatabaseConstants.databaseFileName,
+        );
+
+        final failed = bloc.stream
+            .where((state) => state is EmptyLibraryError)
+            .first;
+        bloc.add(DownloadLibraryRequested());
+        await failed.timeout(const Duration(seconds: 5));
+
+        expect(attempt, 1);
+        expect(File(dbPath).existsSync(), isFalse);
+        expect(partRequests, hasLength(parts.length));
+        expect(File(sources![0]).readAsBytesSync(), parts[0]);
+
+        final selected = bloc.stream
+            .where((state) => state is EmptyLibraryDirectorySelected)
+            .first;
+        bloc.add(DownloadLibraryRequested());
+        await selected.timeout(const Duration(seconds: 5));
+
+        expect(attempt, 2);
+        // רק החלק החסר ירד שוב.
+        expect(partRequests, [
+          'https://example.com/v31/part0',
+          'https://example.com/v31/part1',
+          'https://example.com/v31/part1',
+        ]);
+        expect(File(dbPath).existsSync(), isTrue);
+        for (final source in sources!) {
+          expect(File(source).existsSync(), isFalse);
+        }
+      },
+    );
+
+    test(
       'נכס התלמוד לא קיים באף release → מדלגים בלי לפנות לכתובת ה-latest',
       () async {
         final tempDir = await Directory.systemTemp.createTemp(
