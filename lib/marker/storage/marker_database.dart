@@ -484,6 +484,22 @@ class MarkerDatabase {
     ),
   );
 
+  /// הספרים שיש בהם סימוני טקסט, כפי שנשמרו בסימונים.
+  List<({String title, String? uid, String? source})> markedTextBooks(
+    Database db,
+  ) => [
+    for (final row in db.select(
+      'SELECT DISTINCT book_title, book_uid, book_source '
+      'FROM marker_highlights WHERE anchor_type = ?',
+      [textRangeAnchorType],
+    ))
+      (
+        title: row['book_title'] as String,
+        uid: row['book_uid'] as String?,
+        source: row['book_source'] as String?,
+      ),
+  ];
+
   /// כמה סימונים יש לספר — זול, מהאינדקס.
   int countBook(
     Database db, {
@@ -799,6 +815,29 @@ class MarkerDatabase {
         ?version,
       ],
     );
+  }
+
+  /// מקטעים שנבדקו מול טקסט חדש של הספר, עם הפסקאות שהמסד ממיין לפיהן. רק
+  /// אם [version] לא השתנה; false — הסימון נערך בינתיים ולא נכתב.
+  bool updateRelocated(
+    Database db,
+    String id,
+    List<MarkerSegment> segments, {
+    required int version,
+  }) {
+    db.execute(
+      'UPDATE marker_highlights SET segments_json = ?, status = ?, '
+      'section_start = ?, section_end = ? WHERE id = ? AND version = ?',
+      [
+        jsonEncode([for (final s in segments) s.toJson()]),
+        MarkerHighlight.statusOf(segments).wireName,
+        segments.first.sectionIndex,
+        segments.last.sectionIndex,
+        id,
+        version,
+      ],
+    );
+    return db.updatedRows > 0;
   }
 
   int delete(Database db, Iterable<String> ids) {

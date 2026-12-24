@@ -35,14 +35,21 @@ enum MarkerAnchorStatus {
       index >= other.index ? this : other;
 }
 
+/// מיקום שנמצא לסימון בבדיקה מול טקסט חדש של הספר, לצד העוגן המקורי.
+typedef MarkerMovedLocation = ({int sectionIndex, PluginTextRangeAnchor range});
+
 /// חלק של סימון בתוך פסקה אחת. בחירה שחוצה פסקאות נשמרת כסימון אחד עם
 /// מקטע לכל פסקה.
 class MarkerSegment extends Equatable {
-  /// אינדקס השורה בתוכן הספר, מ-0 (כמו `TextBookTab.index`).
-  final int sectionIndex;
+  /// הפסקה של העוגן המקורי, כפי שסומן: אינדקס השורה בתוכן הספר, מ-0.
+  final int originalSection;
 
-  /// עוגן בשכבת המקור, ביחידות grapheme של `stripHtml(rawLine)`.
-  final PluginTextRangeAnchor range;
+  /// העוגן המקורי בשכבת המקור, ביחידות grapheme של `stripHtml(rawLine)`.
+  /// ראיה קבועה: רק סימון חדש או עריכה של המשתמש מחליפים אותו.
+  final PluginTextRangeAnchor originalRange;
+
+  /// המיקום שנמצא אחרי שהפסקה זזה (עדכון ספרייה), או null כשלא זזה.
+  final MarkerMovedLocation? moved;
   final MarkerAnchorStatus status;
 
   /// מזהה ההדגשה בתוסף המרקר הישן, לסימון שיובא ממנו. מונע ציור כפול
@@ -53,13 +60,32 @@ class MarkerSegment extends Equatable {
   /// עד שהפסקה מוצגת בספר. מתאפס כשהעוגן זז.
   final String? html;
 
+  /// [sectionIndex] ו-[range] הם העוגן המקורי.
   const MarkerSegment({
-    required this.sectionIndex,
-    required this.range,
+    required int sectionIndex,
+    required PluginTextRangeAnchor range,
+    this.moved,
     this.status = MarkerAnchorStatus.active,
     this.legacyId,
     this.html,
-  });
+  }) : originalSection = sectionIndex,
+       originalRange = range;
+
+  /// הפסקה שבה הסימון נמצא עכשיו: המיקום שזז אליו, ואחרת המקורית.
+  int get sectionIndex => moved?.sectionIndex ?? originalSection;
+
+  /// העוגן לציור, לניווט ולרשימות: של המיקום שזז אליו, ואחרת המקורי.
+  PluginTextRangeAnchor get range => moved?.range ?? originalRange;
+
+  /// המקטע בעוגן המקורי בלבד, בלי המיקום שזז אליו.
+  MarkerSegment get original => moved == null
+      ? this
+      : MarkerSegment(
+          sectionIndex: originalSection,
+          range: originalRange,
+          status: status,
+          legacyId: legacyId,
+        );
 
   int get start => range.start.grapheme;
   int get end => range.end.grapheme;
@@ -74,22 +100,29 @@ class MarkerSegment extends Equatable {
       start == other.start &&
       end == other.end;
 
-  /// עוגן חדש מאפס את [html], אלא אם הוא ניתן.
+  /// [range] הוא עוגן חדש במקום הנוכחי, והוא נעשה למקורי; [html] מתאפס,
+  /// אלא אם ניתן.
   MarkerSegment copyWith({
     PluginTextRangeAnchor? range,
     MarkerAnchorStatus? status,
     String? html,
   }) => MarkerSegment(
-    sectionIndex: sectionIndex,
-    range: range ?? this.range,
+    sectionIndex: range == null ? originalSection : sectionIndex,
+    range: range ?? originalRange,
+    moved: range == null ? moved : null,
     status: status ?? this.status,
     legacyId: legacyId,
     html: html ?? (range == null ? this.html : null),
   );
 
+  /// המיקום הנוכחי נעשה לעוגן המקורי — כשהמשתמש קובע את גבולות הסימון.
+  MarkerSegment rebased() => moved == null ? this : copyWith(range: range);
+
   Map<String, dynamic> toJson() => {
-    'section': sectionIndex,
-    'range': range.toJson(),
+    'section': originalSection,
+    'range': originalRange.toJson(),
+    if (moved case final moved?)
+      'moved': {'section': moved.sectionIndex, 'range': moved.range.toJson()},
     if (status != MarkerAnchorStatus.active) 'status': status.wireName,
     'legacyId': ?legacyId,
     'html': ?html,
@@ -106,16 +139,37 @@ class MarkerSegment extends Equatable {
     return MarkerSegment(
       sectionIndex: section,
       range: PluginTextRangeAnchor.fromJson(Map<String, dynamic>.from(range)),
+      moved: _movedFromJson(json['moved']),
       status: MarkerAnchorStatus.fromWire(json['status']),
       legacyId: legacyId is String ? legacyId : null,
       html: html is String ? html : null,
     );
   }
 
+  /// מיקום פגום אינו מבטל את הסימון: נשאר העוגן המקורי.
+  static MarkerMovedLocation? _movedFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final section = raw['section'];
+    final range = raw['range'];
+    if (section is! int || section < 0 || range is! Map) return null;
+    try {
+      return (
+        sectionIndex: section,
+        range: PluginTextRangeAnchor.fromJson(Map<String, dynamic>.from(range)),
+      );
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+  }
+
   @override
   List<Object?> get props => [
-    sectionIndex,
-    range.toJson(),
+    originalSection,
+    originalRange.toJson(),
+    moved?.sectionIndex,
+    moved?.range.toJson(),
     status,
     legacyId,
     html,

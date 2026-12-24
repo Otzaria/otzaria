@@ -83,7 +83,13 @@ class MarkerRangeEdit {
       endG,
     );
     if (head == null || tail == null) return null;
-    return [head, ...segments.sublist(1, segments.length - 1), tail];
+    // הגבולות נקבעו במקום הנוכחי, והוא נעשה למקור של כל המקטעים.
+    return [
+      head,
+      for (final middle in segments.sublist(1, segments.length - 1))
+        middle.rebased(),
+      tail,
+    ];
   }
 
   /// הטקסט המוצג ברשימה, כמו בסימון חדש.

@@ -109,6 +109,7 @@ import 'package:otzaria/library_update/library_update_work_status.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_coordinator.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_update_results_log.dart';
+import 'package:otzaria/marker/services/marker_library_check.dart';
 import 'package:otzaria/plugins/services/plugin_fixed_page_events.dart';
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
@@ -3412,12 +3413,20 @@ class MainWindowScreenState extends State<MainWindowScreen>
                       state.requiresFullIndexRefresh,
                   respectAutoUpdateSetting: true,
                 );
+                final changedBookKeys = {
+                  for (final id in state.changedBookIds)
+                    BookIdentity.officialBookKey(id),
+                };
+                // נבדקים מול הטקסט החדש אחרי שהספרייה נטענת מחדש.
+                MarkerLibraryCheck.recordLibraryUpdate(
+                  changedBookKeys,
+                  all:
+                      state.isFullDownloadPlan ||
+                      state.requiresFullIndexRefresh,
+                );
                 context.read<LibraryBloc>().add(
                   RefreshLibrary(
-                    changedBookKeys: {
-                      for (final id in state.changedBookIds)
-                        BookIdentity.officialBookKey(id),
-                    },
+                    changedBookKeys: changedBookKeys,
                     requestIds: {requestId},
                   ),
                 );
@@ -3444,6 +3453,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
               // צורכת את הקטלוג שנטען, בלי getLibrary שמתחרה בספר הפעיל בעלייה.
               // בכשל, קריאה ל-library בונה את הקטלוג שוב ונכשלת בלי מאזין.
               if (state.error == null) {
+                // רק כשעדכון ספרייה רשם ספרים לבדיקה; אחרת לא נוגע במרקר.
+                if (MarkerLibraryCheck.hasPending) {
+                  unawaited(MarkerLibraryCheck.runPending());
+                }
                 unawaited(
                   DataRepository.instance.library.then((library) {
                     if (!mounted || !context.mounted) return;

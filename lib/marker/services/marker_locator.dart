@@ -56,13 +56,25 @@ const int markerContextMargin = 6;
 /// השוואה לפי אותיות וספרות בלבד, בלי ניקוד, טעמים, פיסוק ורווחים. אותו
 /// מיקום עם הקשר זהה הוא אותו טקסט; אחרת כל מועמד נבחן לפי ההקשר שנשמר, ורק
 /// מועמד יחיד שעומד בסף, כשכל האחרים רחוקים ממנו, נחשב נמצא.
+///
+/// [fullContext] — לפסקה אחרת מזו שסומנה: כל אות הקשר שנשמרה חייבת להתאים,
+/// חוץ ממה שנקטע בקצה הפסקה (פיצול ואיחוד), ולפחות [markerContextNeeded].
 MarkerLocation locateMarkerSegment(
   MarkerSegment segment,
-  String sourceText,
-) {
+  String sourceText, {
+  bool fullContext = false,
+}) {
   final anchor = segment.range;
   if (sourceText.isEmpty) return MarkerLocation.notFound;
   final text = _MarkerText.of(sourceText);
+  // בלי הקשר שנשמר אין ראיה שזו אותה פסקה, אלא אם כולה זהה.
+  if (fullContext &&
+      markerLetters(_contextText(anchor.beforeText)).isEmpty &&
+      markerLetters(_contextText(anchor.afterText)).isEmpty) {
+    return anchor.sourceTextHash == text.hash
+        ? MarkerLocation(MarkerLocationStatus.found, anchor)
+        : MarkerLocation.uncertain;
+  }
   if (_unchangedAt(anchor, text)) {
     return MarkerLocation(MarkerLocationStatus.found, anchor);
   }
@@ -99,7 +111,22 @@ MarkerLocation locateMarkerSegment(
 
   ({int at, int score, int before, int after})? chosen;
   final available = before.length + after.length;
-  if (available == 0) {
+  if (fullContext) {
+    // הקשר שנקטע רק כי הפסקה החדשה נגמרת שם.
+    bool passes(({int at, int score, int before, int after}) c) =>
+        (c.before == before.length || c.at - c.before == 0) &&
+        (c.after == after.length ||
+            c.at + needle.length + c.after == letters.length) &&
+        c.score >= min(markerContextNeeded, available);
+    final passing = candidates.where(passes).toList();
+    if (available > 0 && passing.length == 1) {
+      final best = passing.single;
+      final close = candidates.any(
+        (c) => c.at != best.at && c.score > best.score - markerContextMargin,
+      );
+      if (!close) chosen = best;
+    }
+  } else if (available == 0) {
     // עוגן בלי הקשר (סימון ישן שיובא) נמצא רק במופע יחיד, באותו מקום.
     if (candidates.length == 1 &&
         letters[candidates.single.at].at == anchor.start.grapheme) {

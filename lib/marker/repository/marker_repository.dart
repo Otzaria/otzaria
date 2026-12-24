@@ -9,6 +9,7 @@ import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/models/marker_query.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
+import 'package:otzaria/marker/services/marker_relocate.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/models/books.dart';
@@ -173,6 +174,10 @@ class MarkerRepository {
     ],
     const [],
   );
+
+  /// הספרים שיש בהם סימוני טקסט; בלי מסד — אין, והקובץ אינו נוצר.
+  Future<List<({String title, String? uid, String? source})>>
+  markedTextBooks() => _read(_db.markedTextBooks, const []);
 
   Future<MarkerHighlight?> get(String id) =>
       _read((db) => _db.get(db, id), null);
@@ -568,6 +573,31 @@ class MarkerRepository {
         );
       }
     });
+  }
+
+  /// שומר בטרנזקציה אחת את מה שבדיקה מול טקסט חדש מצאה, ומודיע פעם אחת. סימון
+  /// שנערך בינתיים (גרסה אחרת) מדולג; הגרסה אינה עולה — זו אינה עריכה.
+  Future<List<MarkerHighlight>> saveRelocated(
+    List<MarkerRelocated> relocated,
+  ) async {
+    if (relocated.isEmpty) return const [];
+    final saved = await _db.transaction((db) {
+      final written = [
+        for (final mark in relocated)
+          if (_db.updateRelocated(
+            db,
+            mark.id,
+            mark.segments,
+            version: mark.version,
+          ))
+            mark.id,
+      ];
+      return written.isEmpty
+          ? const <MarkerHighlight>[]
+          : _db.getMany(db, written);
+    });
+    if (saved.isNotEmpty) _changes.notify(MarkerChange.saved(saved));
+    return saved;
   }
 
   /// שומר את העיצוב לרשימות של מקטעים, בלי הודעה ובלי לגעת בעוגן. [versions]

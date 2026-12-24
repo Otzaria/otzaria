@@ -379,13 +379,7 @@ class MarkerBookCache {
         );
         if (html == null) continue;
         segments ??= [...stored.segments];
-        segments[i] = MarkerSegment(
-          sectionIndex: stored.segments[i].sectionIndex,
-          range: stored.segments[i].range,
-          status: stored.segments[i].status,
-          legacyId: stored.segments[i].legacyId,
-          html: html,
-        );
+        segments[i] = stored.segments[i].copyWith(html: html);
       }
       if (segments == null) continue;
       changed[mark.id] = segments;

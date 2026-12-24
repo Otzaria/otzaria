@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -9,6 +10,7 @@ import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_book_index.dart';
+import 'package:otzaria/marker/services/marker_library_check.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:path/path.dart' as p;
 
@@ -61,7 +63,7 @@ class MarkerImportPreview {
 /// גיבוי, שחזור וייבוא. הייבוא מוסיף בלבד ובטרנזקציה אחת: סימון קיים אינו
 /// משתנה, וכשל באמצע אינו משאיר ייבוא חלקי.
 class MarkerTransfer {
-  MarkerTransfer({MarkerRepository? repository})
+  MarkerTransfer({MarkerRepository? repository, this._check})
     : _repository = repository ?? MarkerRepository();
 
   static const String format = 'otzaria-marker';
@@ -70,6 +72,7 @@ class MarkerTransfer {
   static const int maxRecords = 100000;
 
   final MarkerRepository _repository;
+  final MarkerLibraryCheck? _check;
 
   Map<String, Object?> _envelope(MarkerPalette palette) => {
     'format': format,
@@ -170,11 +173,20 @@ class MarkerTransfer {
     );
   }
 
-  Future<MarkerImportSummary> apply(MarkerImportPreview preview) =>
-      _repository.importHighlights(
-        preview.highlights,
-        importedLegacy: preview.importedLegacy,
+  /// סימונים מהתוסף הישן נבדקים אחר כך מול הטקסט של ספריהם, ברקע.
+  Future<MarkerImportSummary> apply(MarkerImportPreview preview) async {
+    final summary = await _repository.importHighlights(
+      preview.highlights,
+      importedLegacy: preview.importedLegacy,
+    );
+    if (summary.added > 0) {
+      unawaited(
+        (_check ?? MarkerLibraryCheck(repository: _repository))
+            .afterLegacyImport(preview.highlights),
       );
+    }
+    return summary;
+  }
 
   /// שומר את כל הסימונים הנוכחיים לצד הגיבויים של התוכנה, ומחזיר את הנתיב.
   /// null כשאין מה לגבות.
