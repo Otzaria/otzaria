@@ -30,6 +30,8 @@ class _RuntimeHarness {
     int? contentId,
     List<String>? content,
     String query = 'אור',
+    bool wholeWord = true,
+    String? narrowKey,
     ({int start, int? end})? range,
   }) {
     deliver({
@@ -38,7 +40,8 @@ class _RuntimeHarness {
       'contentId': contentId,
       'content': ?content,
       'query': query,
-      'patternSource': literalPatternSource(query),
+      'patternSource': literalPatternSource(query, wholeWord: wholeWord),
+      'narrowKey': narrowKey,
       'rangeStart': range?.start,
       'rangeEnd': range?.end,
     });
@@ -46,6 +49,8 @@ class _RuntimeHarness {
   }
 
   void deliver(Map<String, dynamic> message) => _runtime.onMessage(message);
+
+  int get lastScannedLines => _runtime.lastScannedLines;
 
   void dispose() => _port.close();
 
@@ -639,5 +644,117 @@ void main() {
       final first = await harness.waitForMessage(requestId: 1);
       expect(first['type'], 'canceled');
     });
+
+    group('שאילתה שמתארכת', () {
+      const content = [
+        '<h2>פרק א</h2>',
+        'שולחן ערוך',
+        'שולחנות רבים',
+        'שולי הגליון',
+        '<h2>פרק ב</h2>',
+        'שול',
+        'בלי התאמה',
+        'השולחן הטהור והשולחן',
+      ];
+
+      Future<Map<String, dynamic>> typed(
+        _RuntimeHarness harness,
+        int requestId,
+        String query, {
+        bool narrow = true,
+        int contentId = 1,
+        ({int start, int? end})? range,
+      }) => harness.search(
+        requestId: requestId,
+        contentId: contentId,
+        content: requestId == 1 ? content : null,
+        query: query,
+        wholeWord: false,
+        narrowKey: narrow ? query : null,
+        range: range,
+      );
+
+      test('סורקת רק את שורות התוצאות הקודמות, והתוצאות זהות', () async {
+        final harness = _RuntimeHarness();
+        final fresh = _RuntimeHarness();
+        addTearDown(harness.dispose);
+        addTearDown(fresh.dispose);
+        await typed(harness, 1, 'שול');
+        expect(harness.lastScannedLines, content.length);
+
+        await typed(harness, 2, 'שולח');
+        expect(harness.lastScannedLines, 5);
+        final narrowed = await typed(harness, 3, 'שולחן');
+        expect(harness.lastScannedLines, 3);
+        final full = await typed(fresh, 1, 'שולחן', narrow: false);
+        expect(narrowed['results'], full['results']);
+        expect(narrowed['results'] as List, hasLength(3));
+      });
+
+      test('בלי מפתח, בתוכן או בטווח אחר, או אחרי מחיקה — סריקה מלאה', () async {
+        final harness = _RuntimeHarness();
+        addTearDown(harness.dispose);
+        await typed(harness, 1, 'שול');
+        await typed(harness, 2, 'שולח', narrow: false);
+        expect(harness.lastScannedLines, content.length);
+        await typed(harness, 3, 'שולחן');
+        expect(harness.lastScannedLines, content.length);
+        await typed(harness, 4, 'שולחנ', range: (start: 1, end: null));
+        expect(harness.lastScannedLines, content.length - 1);
+        await typed(harness, 5, 'שו');
+        expect(harness.lastScannedLines, content.length);
+        await harness.search(
+          requestId: 6,
+          contentId: 2,
+          content: content,
+          query: 'שול',
+          wholeWord: false,
+          narrowKey: 'שול',
+        );
+        expect(harness.lastScannedLines, content.length);
+      });
+
+      test('אחרי תוצאות קטועות בתקרה — סריקה מלאה', () async {
+        final harness = _RuntimeHarness();
+        addTearDown(harness.dispose);
+        final many = [for (var i = 0; i < 1001; i++) 'שולחן'];
+        await harness.search(
+          requestId: 1,
+          contentId: 1,
+          content: many,
+          query: 'שול',
+          wholeWord: false,
+          narrowKey: 'שול',
+        );
+        await harness.search(
+          requestId: 2,
+          contentId: 1,
+          query: 'שולח',
+          wholeWord: false,
+          narrowKey: 'שולח',
+        );
+        expect(harness.lastScannedLines, many.length);
+      });
+    });
+  });
+
+  test('מפתח הצמצום: רק אותיות, בתוך מילה ובלי כינוי שם', () {
+    expect(inBookNarrowKey('שולח', wholeWord: false), 'שולח');
+    expect(inBookNarrowKey('שֻׁלְחָן', wholeWord: false), 'שלחן');
+    for (final query in [
+      'ש',
+      'שולחן ערוך',
+      ' שולח',
+      'שולח ',
+      'רש"י',
+      'ה\'',
+      'יקוק',
+      'ויקוקים',
+      'צבקות',
+      'abc',
+    ]) {
+      expect(inBookNarrowKey(query, wholeWord: false), isNull, reason: query);
+    }
+    expect(inBookNarrowKey('שולח', wholeWord: true), isNull);
   });
 }
