@@ -92,7 +92,7 @@ List<String> pluginBackgroundActivationReasons(PluginManifest manifest) {
 
   final reasons = <String>{};
   if (startup.toolbarItems.any(_toolbarItemActivatesBackground)) {
-    reasons.add('לחיצה על פקד בשורת העיון');
+    reasons.add('לחיצה על כפתור בשורת העיון');
   }
   if (startup.contextMenuItems.any(_contextMenuItemActivatesBackground)) {
     reasons.add('לחיצה על פריט בתפריט ההקשר');
@@ -291,7 +291,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'על פריט כזה התוסף יקבל את הטקסט שסימנת',
   ),
   'reader.toolbar': PluginPermissionInfo(
-    label: 'פקדים בשורת העיון',
+    label: 'כפתורים בשורת העיון',
     icon: FluentIcons.app_title_24_regular,
     description:
         'התוסף יכול להוסיף כפתורים ותפריטים לשורת הכלים שבמסך העיון בספר',
