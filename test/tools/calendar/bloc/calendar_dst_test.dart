@@ -185,7 +185,6 @@ void main() {
             body: BlocProvider<CalendarCubit>.value(
               value: cubit,
               child: CalendarMainPanel(
-                state: cubit.state,
                 onCreateEvent: ({existingEvent, specificDate}) {},
               ),
             ),
