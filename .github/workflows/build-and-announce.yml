@@ -29,19 +29,19 @@ on:
       build_windows_arm64:
         description: בניית גרסת Windows ARM64
         type: boolean
-        default: false
+        default: true
       build_linux:
         description: בניית גרסת Linux
         type: boolean
-        default: false
+        default: true
       build_android:
         description: בניית גרסת Android
         type: boolean
-        default: false
+        default: true
       build_macos:
         description: בניית גרסת macOS
         type: boolean
-        default: false
+        default: true
       create_release:
         description: יצירת release ב-GitHub
         type: boolean
@@ -53,7 +53,7 @@ on:
       announce_release:
         description: פרסום הודעה בפורום והתראה בימות המשיח
         type: boolean
-        default: false
+        default: true
       new_version:
         description: "העלאת גרסה (X.Y.Z) לפני הבנייה: מריץ את סקריפט הגרסה, מקמט לענף הזה ובונה מהקומיט החדש. ריק = בלי שינוי גרסה"
         type: string
@@ -62,10 +62,6 @@ on:
         description: "מספר תיקון חירום לגרסה שהוזנה (0–99)"
         type: string
         default: "0"
-      match_upstream_version:
-        description: "Fork without new_version: take Otzaria's latest release version (pushes a version commit when it differs). Off = build this commit as is, push nothing"
-        type: boolean
-        default: true
       library_tag:
         description: "signing_validation בלבד: תג של SeforimLibrary לשימוש במקום ה-Latest (למשל כשהמהדורה האחרונה עוד בלי רשומת האינדקס). בכל ריצה אחרת חייב להיות ריק"
         type: string
@@ -195,34 +191,6 @@ jobs:
           done
           echo "SeforimLibrary release for this run: $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      # A fork's build without a typed version takes Otzaria's latest release
-      # version, so its builds always match the official one.
-      - name: Match Otzaria's release version
-        id: upstream_version
-        if: github.event_name == 'workflow_dispatch' && github.repository != 'Otzaria/otzaria' && inputs.new_version == '' && inputs.match_upstream_version
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REF_SHA: ${{ github.sha }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          tag=$(gh api repos/Otzaria/otzaria/releases/latest --jq .tag_name)
-          base=${tag%%+*}
-          if ! printf '%s' "$base" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
-            echo "::error::cannot read a version from Otzaria's release tag '$tag'"
-            exit 1
-          fi
-          version=$(printf '%s' "$base" | cut -d. -f1-3)
-          hotfix=$(printf '%s' "$base" | cut -s -d. -f4)
-          hotfix=${hotfix:-0}
-          current=$(gh api "repos/$REPO/contents/tool/version/version.json?ref=$REF_SHA" --jq .content | base64 -d | jq -r '"\(.version) \(.hotfix // 0)"')
-          echo "Otzaria's latest release: $tag -> $version hotfix $hotfix; this branch: $current"
-          if [ "$current" = "$version $hotfix" ]; then
-            exit 0
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "hotfix=$hotfix" >> "$GITHUB_OUTPUT"
 
       - name: Validate requested version
         if: github.event_name == 'workflow_dispatch' && (inputs.new_version != '' || inputs.hotfix != '0' || inputs.signing_validation == true)
@@ -1933,18 +1901,6 @@ jobs:
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
 
-      # The container's glibc decides compatibility, so native code is compiled
-      # here instead of downloaded: the search engine by its build hook (above),
-      # cargokit_options.yaml the cargokit plugins (super_native_extensions).
-      - name: Build the search engine inside the compatibility container
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s\n' \
-            'use_precompiled_binaries: false' \
-            'verbose_logging: true' \
-            > cargokit_options.yaml
-
       # התוסף קורא ל-webkit_web_view_get_theme_color (קיים רק מ-WebKit 2.50) בלי guard גרסה;
       # ה-SDK הוא 2.48 — עוטפים ב-WEBKIT_CHECK_VERSION עד שיתוקן בחבילה.
       - name: Patch inappwebview_linux theme_color for WPE 2.48
@@ -2330,7 +2286,7 @@ jobs:
           path: linux-build/*
 
       # build-library-index.yml שבמאגר SeforimLibrary בונה את אינדקס הספרייה
-      # מחבילת ה-raw הזו, וחותם באיזו גרסת seforim_search נבנה. הנעילה
+      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search נבנה. הנעילה
       # נוסעת לשם כארטיפקט לצד החבילה — הבנייה כאן מסרבת לאינדקס שנבנה בגרסה אחרת.
       - name: Upload index build inputs
         if: matrix.target == 'raw' && matrix.arch == 'x86_64'
@@ -3983,17 +3939,6 @@ jobs:
           flutter-version: 3.50.1
           cache: true
 
-      - name: Flutter dependencies (for the search engine step)
-        continue-on-error: true
-        shell: bash
-        run: |
-          git config --global core.longpaths true
-          flutter pub get --enforce-lockfile
-
-      - name: Search engine from source (pinned commit)
-        continue-on-error: true
-        uses: ./.github/actions/seforim-engine-from-source
-
       - name: Publish differential update packages
         id: publish_updates
         continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
@@ -4074,17 +4019,6 @@ jobs:
           flutter-version: 3.50.1
           cache: true
 
-      - name: Flutter dependencies (for the search engine step)
-        continue-on-error: true
-        shell: bash
-        run: |
-          git config --global core.longpaths true
-          flutter pub get --enforce-lockfile
-
-      - name: Search engine from source (pinned commit)
-        continue-on-error: true
-        uses: ./.github/actions/seforim-engine-from-source
-
       - name: Publish differential update packages (Linux)
         id: publish_updates
         continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
@@ -4162,17 +4096,6 @@ jobs:
         with:
           flutter-version: 3.50.1
           cache: true
-
-      - name: Flutter dependencies (for the search engine step)
-        continue-on-error: true
-        shell: bash
-        run: |
-          git config --global core.longpaths true
-          flutter pub get --enforce-lockfile
-
-      - name: Search engine from source (pinned commit)
-        continue-on-error: true
-        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Publish differential update packages (macOS)
         id: publish_updates
@@ -4296,15 +4219,6 @@ jobs:
 
       # כל job שבנה נכסי שחרור חייב רשומה. חסר או גודל שגוי מפילים כאן, לפני
       # הפרסום; "Re-run failed jobs" מעלה מחדש עם clobber.
-      - name: Flutter dependencies (for the search engine step)
-        shell: bash
-        run: |
-          git config --global core.longpaths true
-          flutter pub get --enforce-lockfile
-
-      - name: Search engine from source (pinned commit)
-        uses: ./.github/actions/seforim-engine-from-source
-
       - name: Verify the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -4329,7 +4243,8 @@ jobs:
           done
           [ "$ARM64_RESULT" = skipped ] || required+=(windows-arm64)
           flutter pub get --enforce-lockfile
-          dart run tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
+          # לא "dart run": הוא מריץ גם את ה-build hooks, שמקמפלים את מנוע החיפוש.
+          dart tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
             "$RUNNER_TEMP/release-assets.json" "${required[@]/#/otzaria-release-record-}"
 
       # נתוני החיפוש החכם לתג הספרייה שהשחרור אורז, ממאגרים אחרים בארגון.
@@ -4361,7 +4276,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/semantic-components.json" ]; then
             external=(--external "$RUNNER_TEMP/semantic-components.json")
           fi
-          dart run tool/release/generate_release_manifest.dart \
+          dart tool/release/generate_release_manifest.dart \
             --tag "$RELEASE_TAG" \
             --version "$RELEASE_VERSION" \
             --dir release-files \

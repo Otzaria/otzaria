@@ -702,7 +702,7 @@ packages:
 
       expect(
         workflow,
-        contains('dart run tool/release/generate_release_manifest.dart'),
+        contains('dart tool/release/generate_release_manifest.dart'),
       );
       expect(workflow, contains('--dir release-files'));
       // גודל ו-sha256 מהרשומות: הנכסים עצמם אינם יורדים ל-job.

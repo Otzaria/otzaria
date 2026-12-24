@@ -82,9 +82,7 @@ jobs:
     name: Native updater and download assistant (macOS)
     needs: [gate, changes]
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' && (needs.changes.result != 'success' || needs.changes.outputs.native_macos == 'true') }}
-    # macos-15, as semantic_engine_live.yml: macos-latest (macos-26 arm64) jobs
-    # went unacquired for lack of runner capacity and were cancelled
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -768,10 +766,10 @@ jobs:
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
 
-      # The GitHub reporter can exit 1 without naming a failure; the JSON events show which suite ended early.
       - name: Search engine from source (pinned commit)
         uses: ./.github/actions/seforim-engine-from-source
 
+      # The GitHub reporter can exit 1 without naming a failure; the JSON events show which suite ended early.
       - name: Run golden tests
         run: flutter test --file-reporter json:golden-results.json test/goldens/
 
@@ -1030,9 +1028,6 @@ jobs:
       - name: Search engine from source (pinned commit)
         uses: ./.github/actions/seforim-engine-from-source
 
-      - name: Search engine from source (pinned commit)
-        uses: ./.github/actions/seforim-engine-from-source
-
       - name: Test fractional scaling policy
         run: linux/runner/test/run_fractional_scaling_test.sh
 
@@ -1047,9 +1042,6 @@ jobs:
       - name: Build Linux (debug)
         run: flutter build linux --debug --verbose
 
-
-  # סיכום אחד לכל ה-jobs, שהמיזוג האוטומטי דורש. job שדולג נראה כהצלחה, ולכן
-  # הסיכום רץ רק כשהשער פתוח: בלי run-ci הוא מדולג ולא מאפשר מיזוג.
   keyed_semantic:
     name: Keyed semantic search (engine test set)
     needs: gate
@@ -1104,6 +1096,8 @@ jobs:
       - name: Keyed semantic backend against the test set
         run: flutter test test/semantic_search/engine/keyed_semantic_backend_test.dart -r expanded
 
+  # סיכום אחד לכל ה-jobs, שהמיזוג האוטומטי דורש. job שדולג נראה כהצלחה, ולכן
+  # הסיכום רץ רק כשהשער פתוח: בלי run-ci הוא מדולג ולא מאפשר מיזוג.
   ci_result:
     name: CI result
     needs: [gate, changes, native_linux, native_macos, analyze, test, keyed_semantic, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
