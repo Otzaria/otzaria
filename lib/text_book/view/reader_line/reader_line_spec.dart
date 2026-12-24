@@ -2,6 +2,7 @@
 /// בחירה, הדגשה וחיפוש לשורה בודדת ולשורה שבתוך פסקה ממוזגת.
 library;
 
+import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/text_book/utils/source_text_highlight.dart';
 
 import 'package:flutter/material.dart';
@@ -347,6 +348,7 @@ ContinuousReadingParagraphLine readerParagraphLine(
         processedHtml: processed,
         highlights: highlights,
         revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
+        holyNames: TextSourceMapService.holyNamesFor(spec.html, spec.settings),
       );
       html = rendering.html;
       ranges = rendering.ranges;

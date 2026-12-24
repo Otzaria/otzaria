@@ -1352,6 +1352,34 @@ Future<void> main() async {
       }
     });
 
+    test('replaceHolyNamesMapped: אותה תוצאה, וטווח כל החלפה בקלט ובפלט', () {
+      const text = 'יְהוָ֣ה ׀ יְהוָ֗ה אֵ֥ל, <b>ליהוה</b> ויגביהוהו';
+      for (final style in HolyNameStyle.values) {
+        final mapped = replaceHolyNamesMapped(text, style: style);
+        expect(mapped.text, replaceHolyNames(text, style: style));
+        expect(mapped.replacements, hasLength(3), reason: '$style');
+        var inputCursor = 0, outputCursor = 0;
+        for (final r in mapped.replacements) {
+          // מה שבין ההחלפות לא השתנה.
+          expect(
+            mapped.text.substring(outputCursor, r.outputStart),
+            text.substring(inputCursor, r.start),
+          );
+          expect(
+            mapped.text.substring(r.outputStart, r.outputEnd),
+            replaceHolyNames(text.substring(r.start, r.end), style: style),
+          );
+          inputCursor = r.end;
+          outputCursor = r.outputEnd;
+        }
+        expect(
+          mapped.text.substring(outputCursor),
+          text.substring(inputCursor),
+        );
+      }
+      expect(replaceHolyNamesMapped('אין שם').replacements, isEmpty);
+    });
+
     group('HolyNameStyle.fromStorage', () {
       test('ממפה מפתחות שמורים ומחזיר יקוק כברירת מחדל', () {
         expect(HolyNameStyle.fromStorage('dalet'), HolyNameStyle.daletDalet);

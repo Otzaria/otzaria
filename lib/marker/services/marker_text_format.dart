@@ -5,6 +5,7 @@ import 'package:otzaria/marker/services/marker_paint.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
+import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/utils/text/html_escape.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 
@@ -16,6 +17,7 @@ String? markerSegmentHtml({
   required String rawText,
   required String processedHtml,
   required PluginTextRangeAnchor range,
+  HolyNameProjection? holyNames,
   int maxChars = 400,
 }) {
   final epoch = DateTime.utc(2000);
@@ -24,6 +26,7 @@ String? markerSegmentHtml({
     sectionIndex: sectionIndex,
     rawText: rawText,
     processedHtml: processedHtml,
+    holyNames: holyNames,
     highlights: [
       PluginHighlight(
         highlightId: 'marker-format',

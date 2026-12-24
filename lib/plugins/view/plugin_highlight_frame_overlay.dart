@@ -84,6 +84,7 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
     final sourceSolid = _solidGraphemes(source.characters);
     final displayedSolid = <int>[];
     for (final p in paragraphs) {
+      if (p.skipped) continue;
       displayedSolid.addAll(
         _solidGraphemes(p.text.characters, p.start),
       );
@@ -119,11 +120,12 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
     return result;
   }
 
+  /// סמן אובייקט (U+FFFC, תמונה בתוך השורה) אינו תו של הטקסט, ולכן אינו נספר.
   static List<int> _solidGraphemes(Characters text, [int base = 0]) {
     final result = <int>[];
     var i = base;
     for (final grapheme in text) {
-      if (grapheme.trim().isNotEmpty) result.add(i);
+      if (grapheme != '\uFFFC' && grapheme.trim().isNotEmpty) result.add(i);
       i++;
     }
     return result;
@@ -132,7 +134,16 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
   List<_ParagraphGraphemes> _collectParagraphs() {
     final result = <_ParagraphGraphemes>[];
     var graphemeCursor = 0;
+    var skipped = false;
     void visit(RenderObject object) {
+      if (object is RenderPluginHighlightSkipped) {
+        // נספר במיקום הגרפמות כמו כל פסקה, אך אינו ממופה ואינו נצבע.
+        final outer = skipped;
+        skipped = true;
+        object.visitChildren(visit);
+        skipped = outer;
+        return;
+      }
       if (object is RenderParagraph) {
         debugPluginHighlightParagraphScans++;
         final text = object.text.toPlainText();
@@ -149,6 +160,7 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
             graphemeCursor,
             utf16Offsets,
             object.localToGlobal(Offset.zero, ancestor: this),
+            skipped,
           ),
         );
         graphemeCursor += graphemeCount;
@@ -169,6 +181,7 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
     required bool paintFrames,
   }) {
     for (final p in paragraphs) {
+      if (p.skipped) continue;
       final graphemeCount = p.utf16Offsets.length - 1;
       final paragraphStart = p.start;
       final paragraphEnd = paragraphStart + graphemeCount;
@@ -217,6 +230,18 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
   }
 }
 
+/// תוכן שהתצוגה מוסיפה ואינו בטקסט (מספור של רשימה): שכבת ההדגשות אינה
+/// ממפה אליו טווחים ואינה צובעת אותו.
+class PluginHighlightSkipped extends SingleChildRenderObjectWidget {
+  const PluginHighlightSkipped({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderPluginHighlightSkipped();
+}
+
+class RenderPluginHighlightSkipped extends RenderProxyBox {}
+
 class _ParagraphGraphemes {
   const _ParagraphGraphemes(
     this.paragraph,
@@ -224,6 +249,7 @@ class _ParagraphGraphemes {
     this.start,
     this.utf16Offsets,
     this.offset,
+    this.skipped,
   );
 
   final RenderParagraph paragraph;
@@ -231,6 +257,7 @@ class _ParagraphGraphemes {
   final int start;
   final List<int> utf16Offsets;
   final Offset offset;
+  final bool skipped;
 }
 
 Color _parseColor(String hex, {double opacity = 1}) {

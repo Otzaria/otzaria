@@ -9,6 +9,7 @@ import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_text_format.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/services/reader_selection_service.dart';
+import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
@@ -122,6 +123,7 @@ MarkerDraft? markerDraftFor({
         rawText: raw,
         processedHtml: TextRendererService.processText(raw, settings),
         range: range,
+        holyNames: TextSourceMapService.holyNamesFor(raw, settings),
       ),
     );
   }
