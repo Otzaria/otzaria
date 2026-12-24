@@ -51,8 +51,8 @@ class _Click {
   final bool opened;
   final bool waits;
 
-  /// כמה זמן הלחיצה העסיקה את ה-thread (עד סוף הפריים שגרמה). ב-Windows
-  /// האירוע הבא מקבל את חותמת הזמן כשהוא מטופל, כלומר אחרי העבודה הזו.
+  /// כמה זמן הלחיצה העסיקה את ה-thread (היא והפריים שגרמה). ב-Windows האירוע
+  /// הבא מקבל את חותמת הזמן כשהוא מטופל, כלומר אחרי העבודה הזו.
   Duration busy = Duration.zero;
 }
 
@@ -141,12 +141,17 @@ class _FirstTapNowState extends State<FirstTapNow> {
       return;
     }
     if (isSecond && previous.opened) return;
-    final busy = Stopwatch()..start();
+    // העבודה של הלחיצה עצמה ושל הפריים שהיא גורמת, בלי זמן מת לפני הפריים.
+    final watch = Stopwatch()..start();
     isSecond ? widget.onDoubleTap!() : widget.onTap();
-    click.busy = busy.elapsed;
-    SchedulerBinding.instance.addPostFrameCallback(
-      (_) => click.busy = busy.elapsed,
-    );
+    final work = click.busy = watch.elapsed;
+    final scheduler = SchedulerBinding.instance;
+    scheduler.scheduleFrameCallback((_) {
+      final frameStart = watch.elapsed;
+      scheduler.addPostFrameCallback(
+        (_) => click.busy = work + watch.elapsed - frameStart,
+      );
+    });
   }
 
   @override

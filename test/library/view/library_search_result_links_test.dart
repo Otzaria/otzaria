@@ -922,7 +922,9 @@ void main() {
       final title = tester.getCenter(find.text('בית יוסף'));
 
       await tester.tapAt(title);
-      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+      // החלון הוא 300 מ"ש ועוד העבודה של הלחיצה הראשונה (במחשב איטי מאוחר
+      // יותר); שנייה שלמה היא לחיצה איטית בכל מחשב.
+      await tester.pump(const Duration(seconds: 1));
       await tester.tapAt(title);
       await settle(tester);
 
