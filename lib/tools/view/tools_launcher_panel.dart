@@ -178,9 +178,10 @@ int toolGridColumns(double width, {bool compact = false}) => compact
     ? (width / kToolTileTargetWidthCompact).floor().clamp(2, 6)
     : (width / kToolTileTargetWidth).floor().clamp(2, 5);
 
-/// רוחב היעד לקובייה בצפיפות מצומצמת.
+/// רוחב היעד לקובייה בצפיפות מצומצמת. בפחות מ-76 מילה כמו "Biographies"
+/// נשברת באמצע.
 @visibleForTesting
-const double kToolTileTargetWidthCompact = 72;
+const double kToolTileTargetWidthCompact = 76;
 
 /// האינדקס המסומן הבא בניווט מקלדת. `-1` = אין סימון, והחץ הראשון מסמן את
 /// הקובייה הראשונה.
@@ -1330,6 +1331,10 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       icon: OtzariaIcons.search_24_regular,
       hintText: widget.section == ToolsLauncherSection.extensions
           ? context.settingsText('חיפוש הרחבה')
+          // בחלונית שהצטמצמה הרמז המלא נחתך, והכותרת אומרת במה מחפשים.
+          : AppDensity.widthScaleOf(context) <
+                AppDensity.mediumWindowWidthFactor
+          ? context.settingsText('חיפוש...')
           : context.settingsText('חיפוש כלי או תוסף'),
       onChanged: _onQueryChanged,
       onClear: () => _onQueryChanged(''),

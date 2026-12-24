@@ -760,8 +760,8 @@ void main() {
 
         await pump(compact: true, width: 320);
         await down();
-        // 320 − 16 − 14 = 290: ארבע עמודות.
-        expect(highlighted(), 6);
+        // 320 − 16 − 14 = 290: שלוש עמודות של 76 לפחות.
+        expect(highlighted(), 5);
 
         // שדה החיפוש: הטקסט והפוקוס.
         final field = find.byType(EditableText).first;
@@ -813,7 +813,7 @@ void main() {
       }
     }
 
-    test('עמודות במצומצם: קוביות של 72, עד שש', () {
+    test('עמודות במצומצם: קוביות של 76, עד שש', () {
       expect(toolGridColumns(394), 4);
       expect(toolGridColumns(410, compact: true), 5);
       expect(

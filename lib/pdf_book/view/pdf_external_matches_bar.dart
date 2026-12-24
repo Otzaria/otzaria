@@ -7,6 +7,7 @@ import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 /// מיקום העמוד [page] ביחס ל-[pages] הממוינים: [exact] כשהוא עצמו התאמה,
@@ -150,7 +151,7 @@ class _PdfExternalMatchesBarState extends State<PdfExternalMatchesBar> {
                 const SizedBox(width: 8),
                 if (widget.onProviderSearch != null)
                   SizedBox(
-                    width: 220,
+                    width: AppDensity.widthOf(context, 220),
                     child: RtlTextField(
                       controller: _queryController,
                       textInputAction: TextInputAction.search,

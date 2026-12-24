@@ -275,6 +275,10 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
         child: widget.leadingTab == null
             ? TabBar(
                 controller: widget.controller,
+                // במצומצם החלונית צרה: הריפוד הרגיל (16) היה לוקח מהתווית.
+                labelPadding: AppDensity.of(context).isCompact
+                    ? const EdgeInsets.symmetric(horizontal: AppTokens.spaceXS)
+                    : null,
                 splashBorderRadius: AppTokens.borderRadiusAll,
                 tabs: [
                   for (var i = 0; i < widget.tabs.length; i++)
