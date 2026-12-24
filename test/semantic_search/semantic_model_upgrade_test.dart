@@ -36,7 +36,7 @@ void main() {
             present: true,
             modelFamilyId: SemanticModelIdentity.parse(
               File(
-                'assets/semantic/meivin-round2-onnx/model.json',
+                'test/semantic_search/fixtures/meivin-round2-onnx/model.json',
               ).readAsStringSync(),
             ).familyId,
             identityDigest: oldDigest,

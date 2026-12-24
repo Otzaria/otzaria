@@ -401,8 +401,6 @@ flutter:
     - assets/support_organizations.json
     # זהות המודל הסמנטי (model.json מ-otzaria-semantic-search)
     - assets/semantic/catalog.json
-    - assets/semantic/meivin-round2-onnx/
-    - assets/semantic/meivin-round2-windows-onnx/
     - assets/semantic/meivin-qa491-onnx/
     - assets/semantic/meivin-qa491-windows-onnx/
     - assets/semantic/pardesqa491-windows-onnx/
