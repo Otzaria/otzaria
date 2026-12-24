@@ -27,6 +27,7 @@ import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/utils/commentary_search_results.dart';
 import 'package:otzaria/book_common/utils/commentary_flat_items.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
+import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/gestures.dart';
@@ -1053,6 +1054,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   @override
   void initState() {
     super.initState();
+    // כינויי הספר הנלמד, לשמות הקבוצות, עשויים להיטען אחרי שהחלונית נבנתה.
+    AcronymsCache.instance.revisionChanges.addListener(_onBookAliasesChanged);
     _searchSubscription = _searchBloc.stream.listen(_applySearchState);
     _updateInlineStorage();
     if (widget.shrinkWrap && _inlineStorageIdentifier != null) {
@@ -1505,6 +1508,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   @override
   void dispose() {
+    AcronymsCache.instance.revisionChanges.removeListener(
+      _onBookAliasesChanged,
+    );
     _selectionAreaFocusNode.dispose();
     unawaited(_searchSubscription?.cancel());
     unawaited(_searchBloc.close());
@@ -1778,6 +1784,10 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       _allExpanded = false;
     }
     // אם יש מצב מעורב, לא משנים את _allExpanded
+  }
+
+  void _onBookAliasesChanged() {
+    if (mounted) setState(() {});
   }
 
   /// שמות הקבוצות לתצוגה, לפי הקבוצות שנבנו עכשיו.
@@ -2418,6 +2428,12 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                           _groupDisplayTitles = commentaryGroupDisplayTitles(
                             groups.map((group) => group.bookTitle),
                             commentedBookTitle: _bookTitle(state),
+                            commentedBookAliases: AcronymsCache.instance
+                                .aliasesFor(
+                                  state.book.source,
+                                  state.book.id,
+                                  _bookTitle(state),
+                                ),
                           );
                           final flatItems = _buildFlatItems(groups);
                           // מפת היעדים מתעדכנת רק אחרי שהקבוצות מוכנות.
