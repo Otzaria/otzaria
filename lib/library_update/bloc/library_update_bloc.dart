@@ -1127,6 +1127,7 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     'verifyToHash' => 'מאמת את הספרייה המעודכנת',
     'verifyDeferred' => 'בודק את שאר הספרייה (ניתן להמשיך לקרוא)',
     'commit' => 'שומר שינויים',
+    'compact' => 'מקטין את הספרייה בדיסק (ניתן להמשיך לקרוא)',
     _ => 'מחיל עדכון',
   };
 
