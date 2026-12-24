@@ -743,10 +743,6 @@ class SectionSearchWorkerRuntime {
   /// השורות שבהן נמצא המפתח בסריקה האחרונה, כשלא נקטעה, ותחום הסריקה.
   ({(int?, int, int) scope, String key, Set<int> lines})? _narrowFrom;
 
-  /// מספר השורות שהתבנית רצה עליהן בבקשה האחרונה.
-  @visibleForTesting
-  int lastScannedLines = 0;
-
   void onMessage(dynamic message) {
     if (message is! Map) {
       return;
@@ -852,13 +848,7 @@ class SectionSearchWorkerRuntime {
                   narrowKey.startsWith(from.key)
               ? from.lines
               : null;
-          bool mayMatch(int i) {
-            if (candidates != null && !candidates.contains(i)) return false;
-            lastScannedLines++;
-            return true;
-          }
-
-          lastScannedLines = 0;
+          bool mayMatch(int i) => candidates?.contains(i) ?? true;
 
           // הכותרות שלפני הטווח עדיין בונות את כתובת התוצאות שבתוכו.
           while (nextHeading < headingLines.length &&

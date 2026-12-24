@@ -32,6 +32,7 @@ class _RuntimeHarness {
     String query = 'אור',
     bool wholeWord = true,
     String? narrowKey,
+    String? patternSource,
     ({int start, int? end})? range,
   }) {
     deliver({
@@ -40,7 +41,8 @@ class _RuntimeHarness {
       'contentId': contentId,
       'content': ?content,
       'query': query,
-      'patternSource': literalPatternSource(query, wholeWord: wholeWord),
+      'patternSource':
+          patternSource ?? literalPatternSource(query, wholeWord: wholeWord),
       'narrowKey': narrowKey,
       'rangeStart': range?.start,
       'rangeEnd': range?.end,
@@ -49,8 +51,6 @@ class _RuntimeHarness {
   }
 
   void deliver(Map<String, dynamic> message) => _runtime.onMessage(message);
-
-  int get lastScannedLines => _runtime.lastScannedLines;
 
   void dispose() => _port.close();
 
@@ -663,16 +663,45 @@ void main() {
         String query, {
         bool narrow = true,
         int contentId = 1,
+        List<String>? lines,
         ({int start, int? end})? range,
       }) => harness.search(
         requestId: requestId,
         contentId: contentId,
-        content: requestId == 1 ? content : null,
+        content: lines ?? (requestId == 1 ? content : null),
         query: query,
         wholeWord: false,
         narrowKey: narrow ? query : null,
         range: range,
       );
+
+      // עד: מפתח שמאריך את הקודם עם תבנית שמתאימה לכל שורה — התוצאות הן
+      // בדיוק השורות שהתבנית רצה עליהן.
+      Future<List<int>> scanned(
+        _RuntimeHarness harness,
+        int requestId,
+        String key, {
+        int contentId = 1,
+        List<String>? lines,
+        ({int start, int? end})? range,
+      }) async {
+        final message = await harness.search(
+          requestId: requestId,
+          contentId: contentId,
+          content: lines,
+          query: key,
+          wholeWord: false,
+          narrowKey: key,
+          patternSource: '.+',
+          range: range,
+        );
+        return [
+          for (final r in message['results'] as List)
+            (r as Map)['index'] as int,
+        ];
+      }
+
+      const all = [0, 1, 2, 3, 4, 5, 6, 7];
 
       test('סורקת רק את שורות התוצאות הקודמות, והתוצאות זהות', () async {
         final harness = _RuntimeHarness();
@@ -680,44 +709,52 @@ void main() {
         addTearDown(harness.dispose);
         addTearDown(fresh.dispose);
         await typed(harness, 1, 'שול');
-        expect(harness.lastScannedLines, content.length);
+        expect(await scanned(harness, 2, 'שולח'), [1, 2, 3, 5, 7]);
 
-        await typed(harness, 2, 'שולח');
-        expect(harness.lastScannedLines, 5);
-        final narrowed = await typed(harness, 3, 'שולחן');
-        expect(harness.lastScannedLines, 3);
-        final full = await typed(fresh, 1, 'שולחן', narrow: false);
-        expect(narrowed['results'], full['results']);
-        expect(narrowed['results'] as List, hasLength(3));
+        await typed(harness, 3, 'שול');
+        final narrowed4 = await typed(harness, 4, 'שולח');
+        expect(await scanned(harness, 5, 'שולחן'), [1, 2, 7]);
+        await typed(harness, 6, 'שולח');
+        final narrowed5 = await typed(harness, 7, 'שולחן');
+
+        final full4 = await typed(fresh, 1, 'שולח', narrow: false);
+        final full5 = await typed(fresh, 2, 'שולחן', narrow: false);
+        expect(narrowed4['results'], full4['results']);
+        expect(narrowed5['results'], full5['results']);
+        expect(narrowed5['results'] as List, hasLength(3));
       });
 
-      test('בלי מפתח, בתוכן או בטווח אחר, או אחרי מחיקה — סריקה מלאה', () async {
-        final harness = _RuntimeHarness();
-        addTearDown(harness.dispose);
-        await typed(harness, 1, 'שול');
-        await typed(harness, 2, 'שולח', narrow: false);
-        expect(harness.lastScannedLines, content.length);
-        await typed(harness, 3, 'שולחן');
-        expect(harness.lastScannedLines, content.length);
-        await typed(harness, 4, 'שולחנ', range: (start: 1, end: null));
-        expect(harness.lastScannedLines, content.length - 1);
-        await typed(harness, 5, 'שו');
-        expect(harness.lastScannedLines, content.length);
-        await harness.search(
-          requestId: 6,
-          contentId: 2,
-          content: content,
-          query: 'שול',
-          wholeWord: false,
-          narrowKey: 'שול',
-        );
-        expect(harness.lastScannedLines, content.length);
-      });
+      test(
+        'בלי מפתח, בתוכן או בטווח אחר, או אחרי מחיקה — סריקה מלאה',
+        () async {
+          final harness = _RuntimeHarness();
+          addTearDown(harness.dispose);
+          await typed(harness, 1, 'שול');
+          await typed(harness, 2, 'שולח', narrow: false);
+          expect(await scanned(harness, 3, 'שולחן'), all);
+
+          await typed(harness, 4, 'שול');
+          expect(
+            await scanned(harness, 5, 'שולח', range: (start: 1, end: null)),
+            all.skip(1),
+          );
+
+          await typed(harness, 6, 'שול');
+          await typed(harness, 7, 'שולח');
+          expect(await scanned(harness, 8, 'שול'), all);
+
+          await typed(harness, 9, 'שול');
+          expect(
+            await scanned(harness, 10, 'שולח', contentId: 2, lines: content),
+            all,
+          );
+        },
+      );
 
       test('אחרי תוצאות קטועות בתקרה — סריקה מלאה', () async {
         final harness = _RuntimeHarness();
         addTearDown(harness.dispose);
-        final many = [for (var i = 0; i < 1001; i++) 'שולחן'];
+        final many = [for (var i = 0; i < 1001; i++) 'שולחן', 'בלי התאמה'];
         await harness.search(
           requestId: 1,
           contentId: 1,
@@ -726,14 +763,20 @@ void main() {
           wholeWord: false,
           narrowKey: 'שול',
         );
-        await harness.search(
+        final next = await harness.search(
           requestId: 2,
           contentId: 1,
           query: 'שולח',
           wholeWord: false,
           narrowKey: 'שולח',
+          patternSource: literalPatternSource('בלי', wholeWord: false),
         );
-        expect(harness.lastScannedLines, many.length);
+        expect(
+          [
+            for (final r in next['results'] as List) (r as Map)['index'],
+          ],
+          [1001],
+        );
       });
     });
   });
