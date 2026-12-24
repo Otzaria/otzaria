@@ -18,10 +18,11 @@ Future<String> _lineRef(
   Future<List<TocEntry>> Function() tableOfContents,
 ) async {
   final heRef = await heRefFromDbLine(book, index);
+  // מספר שורה במקום כתובת, לפעמים בכתיב אחר של שם הספר ("רבינו"/"רבנו").
   final isLineNumber =
       heRef != null &&
       book.source.isOfficial &&
-      heRef == '${book.title} ${index + 1}';
+      heRef.endsWith(' ${index + 1}');
   final ref =
       (isLineNumber ? null : heRef) ??
       await refFromDbLine(book, index) ??
