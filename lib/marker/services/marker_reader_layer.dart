@@ -65,14 +65,16 @@ final class MarkerReaderLayer extends ReaderHighlightLayer {
   List<PluginHighlight> forSection(
     ReaderHighlightTarget target,
     int sectionIndex,
-    Brightness brightness,
-  ) {
+    Brightness brightness, {
+    String Function()? sourceText,
+  }) {
     final key = _keyOf(target, sectionIndex);
     return _cache.paint(
       bookTitle: key.title,
       bookUid: key.uid,
       sectionIndex: sectionIndex,
       brightness: brightness,
+      sourceText: sourceText,
     );
   }
 

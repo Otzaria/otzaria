@@ -148,8 +148,9 @@ class _Layer extends ReaderHighlightLayer {
   List<PluginHighlight> forSection(
     ReaderHighlightTarget target,
     int sectionIndex,
-    Brightness brightness,
-  ) {
+    Brightness brightness, {
+    String Function()? sourceText,
+  }) {
     requests.add((target, sectionIndex, brightness));
     return target.bookTitle == _book && sectionIndex == 1 ? shown : const [];
   }

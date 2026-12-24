@@ -510,6 +510,27 @@ class MarkerRepository {
     });
   }
 
+  /// שומר את העיצוב לרשימות של מקטעים, בלי הודעה ובלי לגעת בעוגן. [versions]
+  /// — הגרסה שחושבה; סימון שנערך בינתיים אינו נדרס, והעיצוב יחושב שוב.
+  Future<void> saveSegmentHtml(
+    Map<String, List<MarkerSegment>> segmentsById, {
+    Map<String, int> versions = const {},
+  }) async {
+    if (segmentsById.isEmpty) return;
+    // כתיבה ארוכה ברקע: מוותרים; העיצוב אינו נחוץ לציור.
+    await _db.tryTransaction((db) {
+      for (final entry in segmentsById.entries) {
+        _db.updateSegments(
+          db,
+          entry.key,
+          entry.value,
+          MarkerHighlight.statusOf(entry.value),
+          version: versions[entry.key],
+        );
+      }
+    });
+  }
+
   /// מחליף את [from] ב-[to] בכל הסימונים. [to] ריק מוחק את התגית.
   Future<int> replaceTag(String from, String? to) async {
     final key = MarkerHighlight.tagKey(from);

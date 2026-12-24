@@ -337,6 +337,7 @@ ContinuousReadingParagraphLine readerParagraphLine(
       target,
       spec.lineIndex,
       theme.brightness,
+      sourceText: () => TextRendererService.stripHtml(spec.sourceText),
     );
     if (highlights.isNotEmpty) {
       final rendering = const PluginHighlightRenderer().renderWithRanges(

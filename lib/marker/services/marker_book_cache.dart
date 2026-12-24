@@ -1,22 +1,18 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert';
 import 'dart:math';
 
-import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_common/highlights/section_channels.dart';
 import 'package:otzaria/marker/models/marker_book_uid.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_paint.dart';
-import 'package:otzaria/marker/services/marker_realign.dart';
+import 'package:otzaria/marker/services/marker_locator.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/marker/services/marker_text_format.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
-import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
-import 'package:otzaria/plugins/services/plugin_highlight_anchor_service.dart';
 
 /// סימוני הספרים הפתוחים, לציור. ספר נטען בבקשה הראשונה ומתעדכן מ-[MarkerChanges];
 /// כל פסקה מודיעה רק כשהציור שלה משתנה, כמו בהדגשות התוספים.
@@ -25,7 +21,6 @@ class MarkerBookCache {
     MarkerRepository? repository,
     MarkerChanges? changes,
     MarkerSettings? settings,
-    this._anchorService = const PluginHighlightAnchorService(),
   }) : _repository = repository ?? MarkerRepository(),
        _changesSource = changes ?? MarkerChanges.instance,
        _settingsSource = settings;
@@ -46,7 +41,6 @@ class MarkerBookCache {
   final MarkerRepository _repository;
   final MarkerChanges _changesSource;
   final MarkerSettings? _settingsSource;
-  final PluginHighlightAnchorService _anchorService;
 
   final LinkedHashMap<_BookKey, _BookEntry> _entries = LinkedHashMap();
   final Map<String, _BookNotifier> _notifiers = {};
@@ -237,22 +231,31 @@ class MarkerBookCache {
       _settings.showHighlights &&
       !_settings.isBookHidden(bookTitle, pdf: pdf, bookUid: bookUid);
 
-  /// מה לצייר בפסקה [sectionIndex] של הספר.
+  /// מה לצייר בפסקה [sectionIndex] של הספר. [sourceText] — טקסט הפסקה כפי
+  /// שהתצוגה הקוראת מציגה אותו: כל סימון מאותר בו בנפרד, בלי לשנות את העוגן
+  /// השמור ובלי להודיע לאיש, ולכן שתי תצוגות עם טקסט שונה אינן מעירות זו את זו.
+  /// בלי טקסט מצויר המיקום השמור.
   List<PluginHighlight> paint({
     required String bookTitle,
     String? bookUid,
     required int sectionIndex,
     required Brightness brightness,
     bool pdf = false,
+    String Function()? sourceText,
   }) {
     if (!_visible(bookTitle, bookUid, pdf)) return const [];
     final entry = _touch((title: bookTitle, uid: bookUid, pdf: pdf));
     final marks = entry?.inSection(sectionIndex) ?? const [];
     if (marks.isEmpty) return const [];
+    // טקסט ריק הוא טעינה שלא הושלמה, ואיתור מולו היה מסתיר הכול.
+    final text = sourceText?.call();
+    final usable = text == null || text.isEmpty ? null : text;
     return entry!.paint.putIfAbsent(
-      (section: sectionIndex, brightness: brightness),
+      (section: sectionIndex, brightness: brightness, text: usable),
       () => markerSectionPaint(
-        highlights: marks,
+        highlights: usable == null
+            ? marks
+            : entry.located(sectionIndex, usable, marks),
         sectionIndex: sectionIndex,
         palette: _settings.palette,
         brightness: brightness,
@@ -284,8 +287,9 @@ class MarkerBookCache {
     return const {};
   }
 
-  /// מעגן מחדש את סימוני הפסקה מול [sourceText] ושומר עוגן שהשתנה; סימון שלא
-  /// נמצא בוודאות נשאר במקומו כ"דורש תיקון". [display] — לעיצוב שברשימות.
+  /// מחשב לרשימות את העיצוב של מקטעים שעוד אין להם, לפי המיקום שלהם ב-
+  /// [sourceText]. אינו משנה עוגן ואינו מצייר מחדש; כל מקטע מחושב פעם אחת.
+  /// [display] — הטקסט הגולמי והמעובד של הפסקה.
   void reanchorSection({
     required String bookTitle,
     String? bookUid,
@@ -294,163 +298,62 @@ class MarkerBookCache {
     bool pdf = false,
     ({String raw, String processed}) Function()? display,
   }) {
-    // טקסט ריק הוא טעינה שלא הושלמה, לא פסקה שהטקסט שלה נמחק.
-    if (sourceText.isEmpty) return;
+    if (sourceText.isEmpty || display == null || pdf) return;
     final key = (title: bookTitle, uid: bookUid, pdf: pdf);
     final entry = _entries[key];
     if (entry == null || !entry.loaded) return;
+    // סימון שנמצא רק לפי הכותרת אולי שייך לספר אחר באותו שם: לא נשמר.
+    if (bookUid == null) return;
     final changed = <String, List<MarkerSegment>>{};
-    final previous = <String, MarkerHighlight>{};
-    final next = <MarkerHighlight>[];
+    final versions = <String, int>{};
     ({String raw, String processed})? shown;
-    for (final mark in entry.inSection(sectionIndex)) {
-      var segments = mark.segments;
-      for (var i = 0; i < segments.length; i++) {
-        final segment = segments[i];
-        if (segment.sectionIndex != sectionIndex) continue;
-        var resolved = _resolve(segment, sourceText);
-        final current = resolved ?? segment;
-        // רק עוגן שנמצא במקומו: טקסט שנמחק או זז בספר אינו מחפש מקום חדש.
-        if (display != null &&
-            !pdf &&
-            segments.length == 1 &&
-            current.status == MarkerAnchorStatus.active &&
-            current.start == segment.start &&
-            current.end == segment.end &&
-            entry.textChecked.add('${mark.id}:${mark.version}')) {
-          shown ??= display();
-          resolved =
-              realignMarkerSegment(
-                segment: current,
-                markText: mark.text,
-                rawLine: shown.raw,
-              ) ??
-              resolved;
-        }
-        final placed = resolved ?? segment;
-        // עיצוב שאי אפשר לחשב (טקסט שהתצוגה מסתירה) אינו מנוסה בכל פריים.
-        if (display != null &&
-            placed.html == null &&
-            placed.status == MarkerAnchorStatus.active &&
-            entry.htmlTried.add('${mark.id}:${mark.version}:${placed.start}')) {
-          shown ??= display();
-          final html = markerSegmentHtml(
-            bookId: bookTitle,
-            sectionIndex: sectionIndex,
-            rawText: shown.raw,
-            processedHtml: shown.processed,
-            range: placed.range,
-          );
-          if (html != null) resolved = placed.copyWith(html: html);
-        }
-        if (resolved == null) continue;
-        if (identical(segments, mark.segments)) segments = [...segments];
-        segments[i] = resolved;
-      }
-      if (identical(segments, mark.segments)) continue;
-      changed[mark.id] = segments;
-      previous[mark.id] = mark;
-      next.add(mark.copyWith(segments: List.unmodifiable(segments)));
-    }
-    if (changed.isEmpty) return;
-    final sections = <int>{};
-    for (final mark in next) {
-      final old = previous[mark.id]!;
-      entry.put(mark);
-      if (!_samePaint(old, mark)) sections.addAll(_sectionsOf([mark, old]));
-    }
-    _repainted(key, entry, sections);
-    // סימון שנמצא רק לפי הכותרת אולי שייך לספר אחר באותו שם: מצויר, לא נשמר.
-    changed.removeWhere(
-      (id, _) => previous[id]!.bookUid != bookUid || bookUid == null,
+    final located = entry.located(
+      sectionIndex,
+      sourceText,
+      entry.inSection(sectionIndex),
     );
+    for (final mark in located) {
+      final stored = entry.byId(mark.id);
+      if (stored == null || stored.bookUid != bookUid) continue;
+      List<MarkerSegment>? segments;
+      for (var i = 0; i < mark.segments.length; i++) {
+        final segment = mark.segments[i];
+        if (segment.sectionIndex != sectionIndex ||
+            stored.segments[i].html != null ||
+            segment.status != MarkerAnchorStatus.active ||
+            !entry.htmlTried.add('${mark.id}:${mark.version}:$i')) {
+          continue;
+        }
+        shown ??= display();
+        final html = markerSegmentHtml(
+          bookId: bookTitle,
+          sectionIndex: sectionIndex,
+          rawText: shown.raw,
+          processedHtml: shown.processed,
+          range: segment.range,
+        );
+        if (html == null) continue;
+        segments ??= [...stored.segments];
+        segments[i] = MarkerSegment(
+          sectionIndex: stored.segments[i].sectionIndex,
+          range: stored.segments[i].range,
+          status: stored.segments[i].status,
+          legacyId: stored.segments[i].legacyId,
+          html: html,
+        );
+      }
+      if (segments == null) continue;
+      changed[mark.id] = segments;
+      versions[mark.id] = stored.version;
+    }
     if (changed.isEmpty) return;
     unawaited(
-      _repository
-          .saveAnchors(
-            changed,
-            versions: {
-              for (final id in changed.keys) id: previous[id]!.version,
-            },
-          )
-          .catchError((Object error) {
-            debugPrint('MarkerBookCache: saving anchors failed: $error');
-          }),
+      _repository.saveSegmentHtml(changed, versions: versions).catchError((
+        Object error,
+      ) {
+        debugPrint('MarkerBookCache: saving list formatting failed: $error');
+      }),
     );
-  }
-
-  MarkerSegment? _resolve(MarkerSegment segment, String sourceText) {
-    PluginHighlightAnchorResult result;
-    try {
-      result = _anchorService.resolve(
-        anchor: segment.range,
-        sourceText: sourceText,
-      );
-    } on FormatException {
-      result = const PluginHighlightAnchorResult(
-        status: 'failed_to_anchor',
-        range: null,
-        strategy: 'invalid-normalization-profile',
-        confidence: 0,
-      );
-    }
-    var status = MarkerAnchorStatus.fromWire(result.status);
-    var range = result.range ?? segment.range;
-    // סימון שזז אינו מועבר למקום שאף אחד מצדדיו אינו תואם את מה שסומן: גם
-    // מילה שמופיעה פעם אחת בפסקה יכולה להיות מילה אחרת, אחרי שהמקור נמחק.
-    if (result.range != null &&
-        !_offsetStrategies.contains(result.strategy) &&
-        !_contextAgrees(segment.range, range)) {
-      status = MarkerAnchorStatus.stale;
-      range = segment.range;
-    }
-    if (status == segment.status &&
-        jsonEncode(range.toJson()) == jsonEncode(segment.range.toJson())) {
-      return null;
-    }
-    return segment.copyWith(range: range, status: status);
-  }
-
-  static const int _minContextMatch = 3;
-
-  /// הטקסט נמצא במקומו; אין מה לבדוק בהקשר.
-  static const Set<String> _offsetStrategies = {
-    'exact-offset',
-    'source-hash-offset',
-  };
-
-  static bool _contextAgrees(
-    PluginTextRangeAnchor before,
-    PluginTextRangeAnchor after,
-  ) {
-    int common(List<String> a, List<String> b) {
-      var n = 0;
-      while (n < a.length && n < b.length && a[n] == b[n]) {
-        n++;
-      }
-      return n;
-    }
-
-    // צד שהיה בקצה הפסקה תואם רק אם הוא עדיין בקצה.
-    bool side(List<String> old, List<String> fresh) {
-      final need = min(_minContextMatch, old.length);
-      return need == 0 ? fresh.isEmpty : common(old, fresh) >= need;
-    }
-
-    // הנרמול מתעלם מניקוד וטעמים, כמו האיתור עצמו.
-    List<String> text(PluginAnchorContext context) =>
-        (context.normalized.isNotEmpty ? context.normalized : context.raw)
-            .characters
-            .toList();
-    final oldBefore = text(before.beforeText);
-    final oldAfter = text(before.afterText);
-    // עוגן בלי הקשר בכלל (סימון ישן שיובא מהתוסף) אינו נותן ראיה נגד.
-    if (oldBefore.isEmpty && oldAfter.isEmpty) return true;
-    return side(
-          oldBefore.reversed.toList(),
-          text(after.beforeText).reversed.toList(),
-        ) ||
-        side(oldAfter, text(after.afterText));
   }
 
   void _attach() {
@@ -522,7 +425,7 @@ class MarkerBookCache {
       _notifiers[key.title]?.content.changed();
       return;
     }
-    entry.paint.removeWhere((paint, _) => sections.contains(paint.section));
+    entry.forgetSections(sections);
     _notifySections(key, sections);
   }
 
@@ -705,13 +608,74 @@ class _BookEntry {
   bool failed = false;
   int failures = 0;
   Timer? retry;
-  final Map<({int section, Brightness brightness}), List<PluginHighlight>>
+  final Map<
+    ({int section, Brightness brightness, String? text}),
+    List<PluginHighlight>
+  >
   paint = {};
 
-  /// סימונים שהטקסט שלהם כבר הושווה לעוגן ([realignMarkerSegment]), ומקטעים
-  /// שהעיצוב שלהם כבר חושב — לפי מזהה וגרסה. נשכחים עם הספר.
-  final Set<String> textChecked = {};
+  /// המיקום של סימוני פסקה בטקסט מסוים, לפי הפסקה והטקסט. מתחשב מחדש רק
+  /// כשסימוני הפסקה משתנים, ונשמר בזיכרון בלבד.
+  final LinkedHashMap<({int section, String text}), List<MarkerHighlight>>
+  _located = LinkedHashMap();
+  static const int _maxLocated = 256;
+
+  /// מקטעים שהעיצוב שלהם לרשימות כבר חושב, לפי מזהה, גרסה ומקטע.
   final Set<String> htmlTried = {};
+
+  /// הסימונים של [marks] כפי שהם נמצאים ב-[text]: מקטע שנמצא בוודאות מקבל את
+  /// המיקום שחושב לו, ואחר אינו מצויר. הרשומות עצמן אינן משתנות.
+  List<MarkerHighlight> located(
+    int section,
+    String text,
+    List<MarkerHighlight> marks,
+  ) {
+    final key = (section: section, text: text);
+    final cached = _located.remove(key);
+    if (cached != null) {
+      _located[key] = cached;
+      return cached;
+    }
+    final result = [
+      for (final mark in marks) _locate(mark, section, text),
+    ];
+    _located[key] = result;
+    if (_located.length > _maxLocated) _located.remove(_located.keys.first);
+    return result;
+  }
+
+  static MarkerHighlight _locate(
+    MarkerHighlight mark,
+    int section,
+    String text,
+  ) {
+    var changed = false;
+    final segments = [
+      for (final segment in mark.segments)
+        if (segment.sectionIndex != section)
+          segment
+        else
+          () {
+            final location = locateMarkerSegment(segment, text);
+            changed = true;
+            return location.found
+                ? segment.copyWith(
+                    range: location.range,
+                    status: MarkerAnchorStatus.active,
+                  )
+                : segment.copyWith(status: location.status.anchorStatus);
+          }(),
+    ];
+    return changed
+        ? mark.copyWith(segments: List.unmodifiable(segments))
+        : mark;
+  }
+
+  /// שוכח את הציור והמיקומים של [sections], אחרי שהסימונים שלהן השתנו.
+  void forgetSections(Set<int> sections) {
+    paint.removeWhere((key, _) => sections.contains(key.section));
+    _located.removeWhere((key, _) => sections.contains(key.section));
+  }
 
   Map<String, MarkerHighlight>? _byId;
   final Map<int, List<MarkerHighlight>> _bySection = {};
@@ -735,6 +699,7 @@ class _BookEntry {
   MarkerHighlight? byId(String id) => _byId?[id];
 
   void reset(List<MarkerHighlight> marks) {
+    _located.clear();
     _byId = {for (final mark in marks) mark.id: mark};
     final grouped = <int, List<MarkerHighlight>>{};
     for (final mark in marks) {

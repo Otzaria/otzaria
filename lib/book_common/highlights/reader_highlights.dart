@@ -16,11 +16,14 @@ abstract class ReaderHighlightLayer {
   /// לא יירשם מחדש בכל בנייה.
   Listenable sectionListenable(ReaderHighlightTarget target, int sectionIndex);
 
+  /// [sourceText] — טקסט המקור של הקטע כפי שהתצוגה הקוראת מציגה אותו, כדי
+  /// שהשכבה תמקם את הדגשותיה לפיו ולא לפי מה שתצוגה אחרת ראתה.
   List<PluginHighlight> forSection(
     ReaderHighlightTarget target,
     int sectionIndex,
-    Brightness brightness,
-  );
+    Brightness brightness, {
+    String Function()? sourceText,
+  });
 
   /// עולה בכל שינוי שמחייב עיגון מחדש.
   int get revision;
@@ -115,10 +118,16 @@ abstract final class ReaderHighlights {
     int sectionIndex,
     Brightness brightness, {
     bool plugins = true,
+    String Function()? sourceText,
   }) {
     List<PluginHighlight>? result;
     for (final layer in _layers) {
-      final highlights = layer.forSection(target, sectionIndex, brightness);
+      final highlights = layer.forSection(
+        target,
+        sectionIndex,
+        brightness,
+        sourceText: sourceText,
+      );
       if (highlights.isEmpty) continue;
       result = result == null ? highlights : [...result, ...highlights];
     }

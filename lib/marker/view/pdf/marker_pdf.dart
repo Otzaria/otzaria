@@ -71,8 +71,8 @@ class MarkerPdfController {
   /// עמודים שטעינת הטקסט שלהם כבר בדרך מהציור.
   final Set<int> _loading = {};
 
-  /// טקסט עמוד שהעוגנים שבו כבר נבדקו מולו. המטמון של pdfrx עשוי לפנות
-  /// טקסט ולטעון אותו מחדש, ואז הבדיקה חוזרת.
+  /// טקסט עמוד שכבר ביקש ציור. המטמון של pdfrx עשוי לפנות טקסט ולטעון אותו
+  /// מחדש, ואז הבקשה חוזרת.
   final Expando<bool> _anchored = Expando();
 
   /// מלבני הסימונים בכל עמוד, ביחידות העמוד. מחושבים מחדש רק כשהציור של
@@ -117,14 +117,18 @@ class MarkerPdfController {
     return text != null && _anchored[text] == true ? text : null;
   }
 
-  List<PluginHighlight> _pieces(int pageNumber) =>
-      MarkerBookCache.instance.paint(
-        bookTitle: book.title,
-        bookUid: uid,
-        sectionIndex: pageNumber,
-        brightness: brightness(),
-        pdf: true,
-      );
+  /// הסימונים בעמוד, ממוקמים בטקסט העמוד כפי שחולץ עכשיו.
+  List<PluginHighlight> _pieces(int pageNumber) {
+    final text = viewer.isReady ? _textCache.get(pageNumber) : null;
+    return MarkerBookCache.instance.paint(
+      bookTitle: book.title,
+      bookUid: uid,
+      sectionIndex: pageNumber,
+      brightness: brightness(),
+      pdf: true,
+      sourceText: text == null ? null : () => text.fullText,
+    );
+  }
 
   /// `pagePaintCallbacks` של הצופה: שורה רציפה ומעוגלת כמו בספר טקסט, במיזוג
   /// שמשאיר את האותיות בצבען, כאילו הצבע מתחת לטקסט.
@@ -132,8 +136,7 @@ class MarkerPdfController {
     final number = page.pageNumber;
     final text = textOf(number);
     if (text == null) {
-      // גם סימון שדורש תיקון טוען את הטקסט, כדי שיעוגן מחדש וייצבע. העיגון
-      // נעשה אחרי הציור, כי הוא משנה את המטמון ומבקש ציור חדש.
+      // הסימונים ממוקמים בטקסט העמוד, ולכן טוענים אותו ומציירים כשהוא מוכן.
       if (_hasMarks(number) && _loading.add(number)) {
         unawaited(_loadText(page).whenComplete(() => _loading.remove(number)));
       }
@@ -254,7 +257,7 @@ class MarkerPdfController {
       )
       .isNotEmpty;
 
-  /// טקסט העמוד מהמטמון המשותף, אחרי שהעוגנים בעמוד נבדקו מולו.
+  /// טקסט העמוד מהמטמון המשותף, וציור מחדש כשהוא נטען לראשונה.
   Future<PdfPageText?> _loadText(PdfPage page) async {
     final number = page.pageNumber;
     // עמוד שעוד לא נטען מחזיר טקסט ריק, ועיגון מולו היה מסמן הכול כאבוד.
@@ -269,19 +272,12 @@ class MarkerPdfController {
         return null;
       }
       if (_anchored[text] != true) {
-        // בלי סימונים טעונים העיגון אינו עושה דבר, ויחזור בציור הבא.
+        // בלי סימונים טעונים אין מה לצייר, והטעינה תחזור בציור הבא.
         if (MarkerBookCache.instance.marksOf(book.title, uid, pdf: true) ==
             null) {
           return null;
         }
-        // העוגנים נבדקים מול הטקסט כפי שחולץ עכשיו, לפני שהם מצוירים.
-        MarkerBookCache.instance.reanchorSection(
-          bookTitle: book.title,
-          bookUid: uid,
-          sectionIndex: number,
-          sourceText: text.fullText,
-          pdf: true,
-        );
+        // הסימונים ממוקמים בטקסט הזה בציור; כאן רק מבקשים אותו.
         _anchored[text] = true;
         _repaint();
       }

@@ -50,12 +50,17 @@ void main() {
     await hiveDir.delete(recursive: true);
   });
 
-  List<String> paintedIds({String? uid = 'id:1', int section = 0}) => [
+  List<String> paintedIds({
+    String? uid = 'id:1',
+    int section = 0,
+    String? text,
+  }) => [
     for (final piece in cache.paint(
       bookTitle: 'בראשית',
       bookUid: uid,
       sectionIndex: section,
       brightness: Brightness.light,
+      sourceText: text == null ? null : () => text,
     ))
       piece.highlightId,
   ];
@@ -272,126 +277,71 @@ void main() {
     expect(paintedIds(uid: 'id:9'), isEmpty);
   });
 
-  test('changed text re-anchors the mark and saves the new anchor', () async {
+  test('list formatting is saved once, without moving the anchor', () async {
     await repository.importHighlights([
-      highlightFor('a', [segmentFor(0, _line, 'השמים')]),
+      highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
     ]);
     await cache.ensureLoaded('בראשית', 'id:1');
-    const edited = 'פתיחה חדשה. $_line';
-    cache.reanchorSection(
+    var shown = 0;
+    final listener = cache.sectionListenable(
       bookTitle: 'בראשית',
       bookUid: 'id:1',
       sectionIndex: 0,
-      sourceText: edited,
     );
-    await pumpEventQueue();
-    final saved = (await repository.get('a'))!.segments.single;
-    expect(saved.status, MarkerAnchorStatus.active);
-    expect(saved.start, edited.indexOf('השמים'));
-  });
-
-  test('a mark anchored beside the words it shows moves to them', () async {
-    // כך נשמר סימון שנעשה כשהניקוד הוסתר, לפני תיקון המיפוי.
-    await repository.importHighlights([
-      highlightFor('a', [segmentFor(0, _line, 'את השמים')], text: 'אֱלֹהִים'),
-    ]);
-    await cache.ensureLoaded('בראשית', 'id:1');
-    cache.reanchorSection(
+    var notified = 0;
+    void count() => notified++;
+    listener.addListener(count);
+    addTearDown(() => listener.removeListener(count));
+    void format() => cache.reanchorSection(
       bookTitle: 'בראשית',
       bookUid: 'id:1',
       sectionIndex: 0,
       sourceText: _line,
-      display: () => (raw: _line, processed: _line),
+      display: () {
+        shown++;
+        return (raw: _line, processed: _line);
+      },
     );
+    format();
+    format();
     await pumpEventQueue();
+    expect(shown, 1);
+    expect(notified, 0);
     final saved = (await repository.get('a'))!.segments.single;
-    expect(saved.range.exactText, 'אלהים');
-    expect(saved.start, _line.indexOf('אלהים'));
-    // העיצוב לרשימות נשמר יחד עם העוגן.
     expect(saved.html, 'אלהים');
+    expect(saved.start, _line.indexOf('אלהים'));
   });
 
   test(
-    'text that disappeared marks the record for repair without moving it',
+    'a mark whose text is gone is not painted, and is not changed',
     () async {
       await repository.importHighlights([
         highlightFor('a', [segmentFor(0, _line, 'השמים')]),
       ]);
       await cache.ensureLoaded('בראשית', 'id:1');
-      cache.reanchorSection(
-        bookTitle: 'בראשית',
-        bookUid: 'id:1',
-        sectionIndex: 0,
-        sourceText: 'טקסט אחר לגמרי',
-      );
+      expect(paintedIds(text: 'טקסט אחר לגמרי'), isEmpty);
+      expect(paintedIds(text: _line), ['a']);
       await pumpEventQueue();
       final saved = (await repository.get('a'))!;
-      expect(saved.status, MarkerAnchorStatus.failed);
+      expect(saved.status, MarkerAnchorStatus.active);
       expect(saved.segments.single.start, _line.indexOf('השמים'));
-      expect(paintedIds(), isEmpty);
     },
   );
 
-  test(
-    'clearing the cache forgets which marks were checked against the text',
-    () async {
-      // בלי מזהה ספר התוצאה אינה נשמרת, ולכן רק הזיכרון של המטמון מונע בדיקה חוזרת.
-      await repository.importHighlights([
-        highlightFor('a', [segmentFor(0, _line, 'אלהים')], uid: null),
-      ]);
-      await cache.ensureLoaded('בראשית', null);
-      var shown = 0;
-      void reanchor() => cache.reanchorSection(
-        bookTitle: 'בראשית',
-        bookUid: null,
-        sectionIndex: 0,
-        sourceText: _line,
-        display: () {
-          shown++;
-          return (raw: _line, processed: _line);
-        },
-      );
-      reanchor();
-      reanchor();
-      expect(shown, 1);
-      cache.clear();
-      await cache.ensureLoaded('בראשית', null);
-      reanchor();
-      expect(shown, 2);
-    },
-  );
-
-  test('text that has not loaded yet does not break the anchor', () async {
+  test('text that has not loaded yet paints the stored place', () async {
     await repository.importHighlights([
       highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
     ]);
     await cache.ensureLoaded('בראשית', 'id:1');
-    cache.reanchorSection(
-      bookTitle: 'בראשית',
-      bookUid: 'id:1',
-      sectionIndex: 0,
-      sourceText: '',
-    );
-    await pumpEventQueue();
-    expect((await repository.get('a'))!.status, MarkerAnchorStatus.active);
-    expect(paintedIds(), ['a']);
+    expect(paintedIds(text: ''), ['a']);
   });
 
-  test('a word that stayed once elsewhere is not a move', () async {
+  test('a word that stayed once elsewhere is not painted there', () async {
     await repository.importHighlights([
       highlightFor('a', [segmentFor(0, 'אלף בית גימל', 'בית')]),
     ]);
     await cache.ensureLoaded('בראשית', 'id:1');
-    cache.reanchorSection(
-      bookTitle: 'בראשית',
-      bookUid: 'id:1',
-      sectionIndex: 0,
-      sourceText: 'דלת הא ושם בית חדש ו',
-    );
-    await pumpEventQueue();
-    final saved = (await repository.get('a'))!.segments.single;
-    expect(saved.status, MarkerAnchorStatus.stale);
-    expect(saved.start, 4);
+    expect(paintedIds(text: 'דלת הא ושם בית חדש ו'), isEmpty);
   });
 
   test('ambiguous text is not guessed', () async {
@@ -399,14 +349,37 @@ void main() {
       highlightFor('a', [segmentFor(0, 'אלף בית אלף', 'אלף')]),
     ]);
     await cache.ensureLoaded('בראשית', 'id:1');
-    cache.reanchorSection(
-      bookTitle: 'בראשית',
-      bookUid: 'id:1',
-      sectionIndex: 0,
-      sourceText: 'גימל אלף דלת אלף הא',
+    expect(paintedIds(text: 'גימל אלף דלת אלף הא'), isEmpty);
+  });
+
+  test('painting never writes to the database', () async {
+    await repository.importHighlights([
+      highlightFor('a', [segmentFor(0, _line, 'השמים')]),
+    ]);
+    var writes = 0;
+    final watched = MarkerBookCache(
+      repository: _CountingWrites(repository, () => writes++),
+      changes: store.changes,
     );
+    addTearDown(watched.dispose);
+    await watched.ensureLoaded('בראשית', 'id:1');
+    for (final text in [_line, 'פתיחה $_line', 'טקסט אחר', _line]) {
+      watched.paint(
+        bookTitle: 'בראשית',
+        bookUid: 'id:1',
+        sectionIndex: 0,
+        brightness: Brightness.light,
+        sourceText: () => text,
+      );
+      watched.reanchorSection(
+        bookTitle: 'בראשית',
+        bookUid: 'id:1',
+        sectionIndex: 0,
+        sourceText: text,
+      );
+    }
     await pumpEventQueue();
-    expect((await repository.get('a'))!.status, MarkerAnchorStatus.stale);
+    expect(writes, 0);
   });
 
   test(
@@ -511,7 +484,7 @@ void main() {
       expect(paintedIds(section: 4), isEmpty);
     });
 
-    test('re-anchoring notifies only the re-anchored section', () async {
+    test('painting against other text notifies no section', () async {
       await repository.importHighlights([
         highlightFor('a', [segmentFor(1, _line, 'השמים')]),
         highlightFor('b', [segmentFor(2, _line, 'הארץ')]),
@@ -519,13 +492,21 @@ void main() {
       await cache.ensureLoaded(target.title, target.uid);
       final rows = listenTo([1, 2]);
       addTearDown(rows.dispose);
+      cache.paint(
+        bookTitle: target.title,
+        bookUid: target.uid,
+        sectionIndex: 1,
+        brightness: Brightness.light,
+        sourceText: () => 'פתיחה חדשה. $_line',
+      );
       cache.reanchorSection(
         bookTitle: target.title,
         bookUid: target.uid,
         sectionIndex: 1,
         sourceText: 'פתיחה חדשה. $_line',
       );
-      expect(rows.counts, [1, 0]);
+      await pumpEventQueue();
+      expect(rows.counts, [0, 0]);
     });
 
     test(
@@ -585,9 +566,8 @@ void main() {
     });
 
     test(
-      'the section index follows adds, edits, deletes and re-anchoring',
+      'the section index follows adds, edits and deletes',
       () async {
-        const edited = 'פתיחה חדשה. $_line';
         await repository.importHighlights([
           highlightFor('a', [segmentFor(1, _line, 'השמים')]),
           highlightFor('b', [
@@ -658,25 +638,6 @@ void main() {
               .note
               ?.plain,
           'הערה',
-        );
-        cache.reanchorSection(
-          bookTitle: target.title,
-          bookUid: target.uid,
-          sectionIndex: 1,
-          sourceText: edited,
-        );
-        expect(
-          cache
-              .marksInSection(
-                bookTitle: target.title,
-                bookUid: target.uid,
-                sectionIndex: 1,
-              )
-              .firstWhere((mark) => mark.id == 'a')
-              .segments
-              .single
-              .start,
-          edited.indexOf('השמים'),
         );
         await expectSameAsDatabase();
         await repository.delete([made.highlight.id, 'b']);
@@ -898,4 +859,33 @@ class _ScriptedRepository extends MarkerRepository {
     legacyCalls.add(call);
     return call.future;
   }
+}
+
+/// סופר כל כתיבה של עוגן או עיצוב, כדי לוודא שהציור אינו כותב.
+class _CountingWrites extends Fake implements MarkerRepository {
+  _CountingWrites(this.inner, this.onWrite);
+  final MarkerRepository inner;
+  final void Function() onWrite;
+
+  @override
+  Future<List<MarkerHighlight>> loadBook({
+    required String bookTitle,
+    String? bookUid,
+    bool pdf = false,
+  }) => inner.loadBook(bookTitle: bookTitle, bookUid: bookUid, pdf: pdf);
+
+  @override
+  Future<Set<String>> allImportedLegacyIds() => inner.allImportedLegacyIds();
+
+  @override
+  Future<void> saveAnchors(
+    Map<String, List<MarkerSegment>> segmentsById, {
+    Map<String, int> versions = const {},
+  }) async => onWrite();
+
+  @override
+  Future<void> saveSegmentHtml(
+    Map<String, List<MarkerSegment>> segmentsById, {
+    Map<String, int> versions = const {},
+  }) async => onWrite();
 }

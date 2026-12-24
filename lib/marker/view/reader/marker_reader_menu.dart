@@ -235,6 +235,7 @@ List<AppContextMenuEntry> _markerEntries({
     bookUid: uid,
     sectionIndex: paragraphIndex,
     brightness: Theme.of(context).brightness,
+    sourceText: () => source(paragraphIndex) ?? '',
   );
   if (pieces.isEmpty) return const [];
   final clickedIds =

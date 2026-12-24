@@ -6,59 +6,27 @@ import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
-import 'package:otzaria/plugins/models/text_source_map.dart';
+import 'package:otzaria/plugins/services/reader_selection_service.dart';
 
-/// עוגן מקור לביטוי [phrase] בתוך [source] (המופע ה-[occurrence]).
+/// עוגן מקור לביטוי [phrase] בתוך [source] (המופע ה-[occurrence]), כפי
+/// שהקורא יוצר אותו.
 PluginTextRangeAnchor anchorFor(
   String source,
   String phrase, {
   int occurrence = 0,
 }) {
-  final graphemes = source.characters.toList();
-  final needle = phrase.characters.toList();
-  final starts = <int>[];
-  for (var i = 0; i + needle.length <= graphemes.length; i++) {
-    var match = true;
-    for (var j = 0; j < needle.length; j++) {
-      if (graphemes[i + j] != needle[j]) {
-        match = false;
-        break;
-      }
-    }
-    if (match) starts.add(i);
+  var at = -1;
+  for (var i = 0; i <= occurrence; i++) {
+    at = source.indexOf(phrase, at + 1);
+    if (at < 0) throw ArgumentError('"$phrase" #$occurrence not in source');
   }
-  final start = starts[occurrence];
-  final end = start + needle.length;
-  PluginTextOffset offset(int boundary) {
-    final prefix = graphemes.take(boundary).join();
-    return PluginTextOffset(
-      grapheme: boundary,
-      codePoint: prefix.runes.length,
-      utf16: prefix.length,
-    );
-  }
-
-  PluginAnchorContext context(int from, int to) {
-    final raw = graphemes.sublist(from, to).join();
-    return PluginAnchorContext(
-      raw: raw,
-      normalized: raw,
-      maxGraphemes: 30,
-      actualGraphemes: to - from,
-      truncatedAtBoundary: from == 0 || to == graphemes.length,
-    );
-  }
-
-  return PluginTextRangeAnchor(
+  final start = source.substring(0, at).characters.length;
+  return const ReaderSelectionService().buildRangeAnchor(
+    text: source,
+    startGrapheme: start,
+    endGrapheme: start + phrase.characters.length,
     layer: 'source',
-    start: offset(start),
-    end: offset(end),
-    exactText: phrase,
-    beforeText: context((start - 30).clamp(0, start), start),
-    afterText: context(end, (end + 30).clamp(end, graphemes.length)),
-    occurrenceIndexInSection: occurrence,
-    occurrenceCountInSection: starts.length,
-  );
+  )!;
 }
 
 MarkerSegment segmentFor(

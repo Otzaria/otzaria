@@ -89,8 +89,9 @@ class _FakeLayer extends ReaderHighlightLayer {
   List<PluginHighlight> forSection(
     ReaderHighlightTarget target,
     int section,
-    Brightness brightness,
-  ) {
+    Brightness brightness, {
+    String Function()? sourceText,
+  }) {
     asked.add(target);
     return sections[section] ?? const [];
   }

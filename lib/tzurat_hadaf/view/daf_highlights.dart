@@ -1366,8 +1366,15 @@ class DafHighlightBinding {
       palette: palette,
       pageLines: _lines,
       notesByLine: _notesIndex.forSnapshot(noteList),
-      pluginHighlightsAt: (line) =>
-          ReaderHighlights.forSection(target, line, palette.brightness),
+      pluginHighlightsAt: (line) => ReaderHighlights.forSection(
+        target,
+        line,
+        palette.brightness,
+        sourceText: () =>
+            line < state.content.length && state.isContentLineLoaded(line)
+            ? TextRendererService.stripHtml(state.content[line])
+            : '',
+      ),
       searchHitsAt: (line) => searchHitsAt(state, line),
       revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
       focus: _focus,
@@ -1378,6 +1385,10 @@ class DafHighlightBinding {
         entry.line,
         palette.brightness,
         plugins: false,
+        sourceText: () => switch (_sourceText(entry)) {
+          final raw? => TextRendererService.stripHtml(raw),
+          null => '',
+        },
       ),
       sourceText: _sourceText,
     );
