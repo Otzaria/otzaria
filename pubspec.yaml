@@ -136,7 +136,7 @@ dependencies:
   window_manager:
     git:
       url: https://github.com/Otzaria/window_manager
-      ref: 181407ed09f1ec98dc6cd47086a4a34b8a38da5a
+      ref: 529b0a9641f99b60c2fe699dd3ae6fd14483324a
       path: packages/window_manager
   screen_retriever: ^0.2.2
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114, #116.
