@@ -2037,6 +2037,8 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    // ה-DLL של מנוע חיפוש ישן נשאר משדרוג; נמחק רק אחרי שההתקנה הצליחה.
+    DeleteFile(ExpandConstant('{app}\search_engine.dll'));
     // קובץ ה-marker מפעיל את המצב הנייד באפליקציה: כל הנתונים נשמרים
     // ב-otzaria_data ליד ה-EXE (ראה lib/core/app_paths.dart → isPortable).
     if PortableMode then

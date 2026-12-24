@@ -1765,6 +1765,9 @@ begin
   if CurStep <> ssPostInstall then
     exit;
 
+  // ה-DLL של מנוע חיפוש ישן נשאר משדרוג; נמחק רק אחרי שההתקנה הצליחה.
+  DeleteFile(ExpandConstant('{app}\search_engine.dll'));
+
   // במצב נייד GetSelectedBooksPath מחזיר את הנתיב שבתוך התיקייה הניידת —
   // מיישרים את המשתנה כדי שכל החילוץ בהמשך ילך לשם.
   SelectedBooksPath := GetSelectedBooksPath('');

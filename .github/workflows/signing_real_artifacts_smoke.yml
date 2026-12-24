@@ -164,6 +164,8 @@ jobs:
           if (-not (Test-Path .real\tree\otzaria.exe)) { throw 'otzaria.exe not found after install' }
           # an installer also writes its own uninstaller: remove it so only the app tree is signed
           Get-ChildItem .real\tree -Filter 'unins*' | Remove-Item -Force
+          # in releases up to 0.9.98.3; builds no longer contain it, so components.json does not list it
+          Remove-Item .real\tree\search_engine.dll -Force -ErrorAction SilentlyContinue
       - name: Sign the real tree, then verify it
         shell: pwsh
         run: |

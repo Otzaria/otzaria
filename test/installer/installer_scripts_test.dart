@@ -1625,6 +1625,27 @@ void main() {
     }
   });
 
+  group('ה-DLL של מנוע החיפוש הישן', () {
+    const postInstall = {
+      _regular: 'if CurStep = ssPostInstall then',
+      _full: 'if CurStep <> ssPostInstall then',
+    };
+    for (final name in _scripts) {
+      test('$name: נמחק בשדרוג, רק אחרי שהקבצים החדשים הותקנו', () {
+        final body = _routine(_script(name), 'procedure CurStepChanged(');
+        final delete = body.indexOf(
+          r"DeleteFile(ExpandConstant('{app}\search_engine.dll'));",
+        );
+        expect(delete, greaterThan(body.indexOf(postInstall[name]!)));
+        expect(
+          _section(_script(name), 'InstallDelete'),
+          isNot(contains('search_engine.dll')),
+          reason: 'מחיקה לפני ההתקנה משאירה התקנה שבוטלה בלי חיפוש',
+        );
+      });
+    }
+  });
+
   group('איפוס הגדרות לא מוחק ספרים (issue #873)', () {
     // שם פרוצדורת המחיקה-עם-החרגות בכל סקריפט: הרגיל משמר גם books,
     // ה-FULL רק backups כי הספרייה מותקנת בו מחדש.
