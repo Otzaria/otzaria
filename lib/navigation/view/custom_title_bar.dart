@@ -837,12 +837,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     );
   }
 
-  /// כל מה שכרטיסיה ברצועה מציגה, מלבד הריחוף (ש-[_HoverSelector] עוקב
-  /// אחריו בעצמו). כרטיסיה שאלה לא השתנו בה אינה נבנית מחדש — החלפת
-  /// כרטיסיה בנתה מחדש את כל הכרטיסיות שברצועה. שדות OpenedTab שמשתנים
-  /// במקום (title, isPinned) נקראים כאן, ולכן שינוי שלהם מגיע; הכותרת של
-  /// לשונית מפוצלת כוללת את כותרות החלוניות שבה. ערכים שנקראים מ-context
-  /// (ערכת נושא, שפה, צפיפות, גודל טקסט) מתעדכנים דרך [_dependencyGeneration].
+  /// קלטי הכרטיסיה, כולל שדות שמשתנים במקום; הריחוף נבדק ב-[_HoverSelector].
+  /// ערכי ההקשר מתעדכנים דרך [_dependencyGeneration].
   Object _tabItemInputs(
     TabsState state,
     OpenedTab tab,
@@ -1359,6 +1355,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         : closeTabLabel;
 
     final isTabHovered = identical(_hoveredTab.value, tab);
+    final showLeadingDivider = _showLeadingDivider(state, index);
+    // הציור נשמר בלי ללכוד מצב שמפנה גם לכרטיסיות שכבר נסגרו.
+    final backgroundPainter = _tabBackgroundPainter(
+      context,
+      tab,
+      state,
+      isSelected: isSelected,
+    );
 
     Widget fadedTitle(String title) => buildFadedTabTitle(context, title);
 
@@ -1412,7 +1416,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       String tooltipMessage, [
       String? titleLocation,
     ]) {
-      final showLeadingDivider = _showLeadingDivider(state, index);
       final colorScheme = Theme.of(context).colorScheme;
 
       final pads = _tabPads(tabWidth);
@@ -1526,12 +1529,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                 child: CustomPaint(
                   // טאב בבחירה מרובה נצבע ב-secondaryContainer כדי לסמן שהוא
                   // חלק מהקבוצה שתיסגר יחד.
-                  painter: _tabBackgroundPainter(
-                    context,
-                    tab,
-                    state,
-                    isSelected: isSelected,
-                  ),
+                  painter: backgroundPainter,
                   foregroundPainter: _tabHoverPainter(
                     context,
                     isHovered: isTabHovered,

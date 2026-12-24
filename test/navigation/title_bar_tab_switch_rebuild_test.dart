@@ -61,12 +61,13 @@ void main() {
     ValueNotifier<ThemeData>? theme,
     ValueNotifier<SettingsLanguage>? language,
     ValueNotifier<double>? textScale,
+    TabsState? initialState,
   }) async {
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final tabsBloc = _TestTabsBloc(
-      TabsState(tabs: tabs, currentTabIndex: current),
+      initialState ?? TabsState(tabs: tabs, currentTabIndex: current),
     );
     final navigationBloc = _TestNavigationBloc(
       const NavigationState(currentScreen: Screen.reading),
@@ -178,6 +179,32 @@ void main() {
     expect(
       tester.widget<TabActivationRegion>(itemOf('ספר 6')).selected,
       isTrue,
+    );
+  });
+
+  testWidgets('עדכון כותרת חיה אינו קורא מצב כרטיסיות שנשמר קודם', (
+    tester,
+  ) async {
+    final tabs = <OpenedTab>[
+      for (var i = 0; i < 5; i++) _makeTextTab('ספר $i'),
+    ];
+    var oldReads = 0;
+    final old = _TrackedTabsState(tabs, () => oldReads++);
+    final bloc = await pumpBar(tester, tabs, initialState: old);
+    bloc.emit(bloc.state.copyWith(currentTabIndex: 1));
+    await tester.pumpAndSettle();
+    oldReads = 0;
+
+    (tabs[4] as TextBookTab).currentTitle.value = 'ספר 4, פרק ב';
+    await tester.pumpAndSettle();
+
+    expect(oldReads, 0);
+    expect(
+      tester
+          .widgetList<TabTitleTooltip>(find.byType(TabTitleTooltip))
+          .last
+          .message,
+      'ספר 4, פרק ב',
     );
   });
 
@@ -498,6 +525,19 @@ TextBookTab _makeTextTab(String title, {String currentTitle = ''}) {
   final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
   tab.currentTitle.value = currentTitle;
   return tab;
+}
+
+class _TrackedTabsState extends TabsState {
+  const _TrackedTabsState(List<OpenedTab> tabs, this.onRead)
+    : super(tabs: tabs, currentTabIndex: 0);
+
+  final VoidCallback onRead;
+
+  @override
+  List<OpenedTab> get tabs {
+    onRead();
+    return super.tabs;
+  }
 }
 
 class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
