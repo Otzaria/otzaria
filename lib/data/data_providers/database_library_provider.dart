@@ -3280,9 +3280,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   String get displayName => 'מסד נתונים';
 
   @override
-  String get sourceIndicator => 'DB';
-
-  @override
   int get priority => 1; // Higher priority than file system
 
   @override

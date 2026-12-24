@@ -17,6 +17,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -137,9 +138,6 @@ class _FakeLibraryProvider implements LibraryProvider {
 
   @override
   String get providerId => 'fake';
-
-  @override
-  String get sourceIndicator => 'T';
 
   @override
   Future<Library> buildLibraryCatalog(

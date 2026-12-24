@@ -133,21 +133,6 @@ Link _inverseLink(UserLinkRecord r) => Link(
 
 int? _oneBased(int? index) => index == null ? null : index + 1;
 
-/// כותרות מפרשי-המשתמש של ספר — להזנת רשימת המפרשים לבחירה (שאחרת נבנית
-/// רק מ-seforim.db ואינה מכירה קישורי-משתמש). ריק אם user_books.db לא פתוח.
-Future<List<String>> loadUserCommentatorTitles({
-  required String bookTitle,
-  required int? bookCategoryId,
-  required BookSource source,
-}) async {
-  final availability = await loadUserCommentatorDetails(
-    bookTitle: bookTitle,
-    bookCategoryId: bookCategoryId,
-    source: source,
-  );
-  return availability.keys.toList();
-}
-
 /// האם לכל כותרת של מפרש משתמש יש קישור שניתן להציג.
 Future<Map<String, ({bool resolved, Set<BookSource?> sources})>>
 loadUserCommentatorDetails({

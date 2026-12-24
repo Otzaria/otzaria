@@ -83,29 +83,6 @@ List<SelectionLine> renderedCommentarySelectionLines({
   );
 }
 
-/// Restores the line breaks of a multi-line selection that Flutter returns
-/// flat, from the rendered title and text of each shown commentary item.
-String? restoreCommentaryLineBreaks(
-  String? flat, {
-  required Iterable<String> orderedKeys,
-  required Map<String, String> titlesByKey,
-  required Map<String, String> textsByKey,
-}) {
-  if (flat == null || flat.isEmpty || flat.contains('\n')) return flat;
-  final lines = <String>[];
-  for (final key in orderedKeys) {
-    final title = titlesByKey[key];
-    if (title != null && title.isNotEmpty) lines.add(title);
-    final content = textsByKey[key];
-    if (content != null && content.isNotEmpty) lines.add(content);
-  }
-  if (lines.isEmpty) return flat;
-  return restoreSelectedTextLineBreaks(
-    selectedText: flat,
-    visibleLines: lines,
-  );
-}
-
 /// The global endpoints of the selection that holds [itemKeys], or null.
 (Offset, Offset)? commentarySelectionEndpoints(
   Map<String, GlobalKey> itemKeys,

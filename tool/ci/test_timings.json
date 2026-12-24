@@ -311,7 +311,6 @@
   "test/library_update/streaming_patch_downloader_test.dart": 5.2,
   "test/library_update/update_sqlite_setup_test.dart": 2.6,
   "test/macos/command_q_close_path_test.dart": 2.1,
-  "test/main_deferred_load_library_test.dart": 5.2,
   "test/main_local_plugin_path_test.dart": 2.5,
   "test/main_notification_restore_gate_test.dart": 5.2,
   "test/migration/book_generation_test.dart": 3.2,

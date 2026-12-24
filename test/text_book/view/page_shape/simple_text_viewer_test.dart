@@ -4020,8 +4020,6 @@ class _GatedContentProvider implements LibraryProvider {
   @override
   String get providerId => 'fake';
   @override
-  String get sourceIndicator => 'T';
-  @override
   Future<void> initialize() async {}
   @override
   Future<Set<String>> getAvailableBookTitles() async => const {};

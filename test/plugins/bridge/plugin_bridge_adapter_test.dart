@@ -9597,9 +9597,6 @@ class _FakeBookProvider implements LibraryProvider {
   String get displayName => 'Fake';
 
   @override
-  String get sourceIndicator => 'F';
-
-  @override
   int get priority => 1;
 
   @override

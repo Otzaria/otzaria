@@ -10,7 +10,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show FrameCallback;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart';
@@ -1490,22 +1489,6 @@ Future<void> _ensureBootstrapInitialized() {
         _markCrashScanDone();
         Error.throwWithStackTrace(error, stackTrace);
       });
-}
-
-@visibleForTesting
-void scheduleAfterTwoFrames(
-  VoidCallback action, {
-  WidgetsBinding? binding,
-  void Function(FrameCallback callback)? scheduleFrameCallback,
-}) {
-  final schedule =
-      scheduleFrameCallback ??
-      (binding ?? WidgetsBinding.instance).addPostFrameCallback;
-  schedule((_) {
-    schedule((_) {
-      action();
-    });
-  });
 }
 
 /// ה-ack המוקדם שנשלח מ-[_sendEarlyInstallAcks] — נשמר כדי שמופע משני יוכל

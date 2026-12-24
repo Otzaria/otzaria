@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart'
     show debugPrint, kDebugMode, visibleForTesting;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -67,9 +68,6 @@ class FileSystemLibraryProvider implements LibraryProvider, LinkLinesProvider {
 
   @override
   String get displayName => 'קבצים';
-
-  @override
-  String get sourceIndicator => 'ק';
 
   @override
   int get priority => 10;
