@@ -40,7 +40,7 @@ ROLES = {
     "signing_real_artifacts_smoke.yml": (SIGNING, "signing checks on the real published artifacts"),
     "signing_e2e_validation.yml": (SIGNING, "end-to-end proof on a draft release with real attestations"),
     "signing_dart_tests.yml": (SIGNING, "update verification tests in Dart"),
-    "automerge.yml": (EXTERNAL, "merges pull requests (pull_request_target, reviewed allowlist)"),
+    "automerge.yml": (EXTERNAL, "merges pull requests (bot app token; never runs PR code)"),
     "pr_labels.yml": (EXTERNAL, "labels pull requests (pull_request_target, reviewed allowlist)"),
     "cleanup_pr_caches.yml": (EXTERNAL, "deletes PR caches (pull_request_target, reviewed allowlist)"),
     "forum-labels.yml": (EXTERNAL, "labels issues from the forum bot"),

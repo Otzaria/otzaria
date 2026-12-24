@@ -22,8 +22,7 @@ function scripts(file) {
     return [body.join('\n')];
   });
 }
-const findScript = scripts('automerge.yml')[0];
-const mergeScript = scripts('automerge.yml')[1];
+const mergeScript = scripts('automerge.yml')[0];
 const revertScript = scripts('dev_health.yml')[0];
 const gateScript = scripts('ci_gate.yml')[0];
 const flutterRetryScript = scripts('flutter_tests.yml')
@@ -80,7 +79,13 @@ if (args[0] === 'api') {
   } else if (route.includes('/attempts/') && route.endsWith('/jobs')) {
     value = { jobs: data.attemptJobs[route.split('/').at(-2)] };
   } else if (route.includes('/actions/runs?')) value = { workflow_runs: data.workflowRuns };
-  else if (route.includes('/check-runs?')) value = { check_runs: data.checks };
+  else if (route.includes('/check-runs?')) {
+    value = { check_runs: data.checks };
+    if (data.statusAfterChecks) {
+      data.status = data.statusAfterChecks;
+      fs.writeFileSync(file, JSON.stringify(data));
+    }
+  }
   else if (route.endsWith('/status')) value = data.status;
   else if (route.endsWith('/comments')) value = data.comments ?? [];
   else if (route.includes('/compare/')) value = route.endsWith('...' + data.devHead)
@@ -88,7 +93,7 @@ if (args[0] === 'api') {
   else throw new Error('Unexpected API route: ' + route);
 } else if (args[0] === 'pr' && args[1] === 'merge') value = 'merged';
 else if (args[0] === 'pr' && args[1] === 'comment') value = 'commented';
-else if (args[0] === 'pr' && args[1] === 'list') value = data.openPrs ?? data.queue ?? [];
+else if (args[0] === 'pr' && args[1] === 'list') value = data.queue ?? [{ number: 17, isDraft: false }];
 else throw new Error('Unexpected gh command: ' + args.join(' '));
 const queryIndex = args.indexOf('--jq');
 if (queryIndex >= 0) {
@@ -100,8 +105,7 @@ console.log(JSON.stringify(value));
   const callsFile = path.join(dir, 'calls.jsonl');
   const env = { ...process.env, PATH: bin + path.delimiter + process.env.PATH,
     CI_SAFETY_FIXTURE: fixturePath, CI_SAFETY_CALLS: callsFile,
-    GITHUB_REPOSITORY: 'Otzaria/otzaria', RUNNER_TEMP: dir, GH_TOKEN: 'test-only',
-    PR: '17', ACTION: 'labeled', ADDED_LABEL: 'automerge', SENDER: 'maintainer' };
+    GITHUB_REPOSITORY: 'Otzaria/otzaria', RUNNER_TEMP: dir, GH_TOKEN: 'test-only' };
   return { dir, data, env,
     execute(script = mergeScript, extraEnv = {}) {
       const result = spawnSync('bash', ['-c', script], { env: { ...env, ...extraEnv }, encoding: 'utf8' });
@@ -155,6 +159,23 @@ for (const [name, status] of [
   });
 }
 
+for (const [name, state, requiredState, description] of [
+  ['pending', 'pending', 'pending', 'retry started [#17 dev]'],
+  ['failed', 'failure', 'failure', 'failed [#17 dev]'],
+  ['other-base', 'success', 'success', 'passed [#17 main]'],
+  ['other-PR', 'success', 'success', 'passed [#18 dev]'],
+  ['another failed status', 'failure', 'success', 'passed [#17 dev]'],
+]) {
+  test(`CI required is checked again after PR checks: ${name} blocks the merge`, t => {
+    const statuses = [{ context: 'CI required', state: requiredState, description }];
+    if (state !== requiredState) statuses.push({ context: 'another check', state });
+    const statusAfterChecks = { total_count: statuses.length, state, statuses };
+    const s = fixture(t, { statusAfterChecks });
+    s.execute();
+    assert.equal(s.merged(), false);
+  });
+}
+
 test('a cancelled run of CI required itself does not hold the merge; its status decides', t => {
   const s = fixture(t, { workflowRuns: [workflow(1, 10), { ...workflow(2, 20, 'cancelled'), event: 'pull_request_target',
     name: 'CI required', path: '.github/workflows/ci_required.yml' }], checks: [check('CI result', 10), check('Report CI required status', 20, 'cancelled')] });
@@ -169,14 +190,30 @@ test('the request that every label sends to CI required does not hold the merge'
   assert.equal(s.merged(), true);
 });
 
-test('a finished CI required run makes automerge check every labeled PR', t => {
-  const s = fixture(t, { openPrs: [{ number: 17, isDraft: false }, { number: 18, isDraft: true }] });
-  const output = path.join(s.dir, 'output');
-  s.execute(findScript, { PR: '', SHA: 'dev-head', RUN_EVENT: 'workflow_run', RUN_NAME: 'CI required',
-    GITHUB_EVENT_NAME: 'workflow_run', GITHUB_OUTPUT: output });
-  const prs = readFileSync(output, 'utf8').replace(/^prs=/, '');
-  assert.deepEqual(JSON.parse(prs), [17]);
+test('a PR that still waits for CI required costs two requests', t => {
+  const s = fixture(t, { status: { total_count: 1, state: 'pending', statuses: [{ context: 'CI required', state: 'pending' }] } });
+  s.execute();
+  assert.deepEqual(s.calls().filter(args => args[0] === 'api').map(args => args[1]),
+    ['repos/Otzaria/otzaria/pulls/17', 'repos/Otzaria/otzaria/commits/pr-head/status']);
 });
+
+for (const [name, overrides] of [
+  ['CI required waits', { status: { total_count: 0, state: 'pending', statuses: [] } }],
+  ['CI result was skipped', { checks: [check('CI result', 10, 'skipped')] }],
+]) {
+  test(`a PR without run-ci is asked for it once per head when ${name}`, t => {
+    const pr = { state: 'open', draft: false, labels: [{ name: 'automerge' }], head: { sha: 'pr-head' }, base: { ref: 'dev' } };
+    const comments = extra => {
+      const s = fixture(t, { pr, ...overrides, ...extra });
+      s.execute();
+      assert.equal(s.merged(), false);
+      return s.calls().filter(args => args[0] === 'pr' && args[1] === 'comment').length;
+    };
+    assert.equal(comments({}), 1);
+    assert.equal(comments({ comments: [{ body: 'x <!-- automerge-run-ci:pr-head --> y' }] }), 0);
+    assert.equal(comments({ comments: [{ body: 'x <!-- automerge-run-ci:old-head --> y' }] }), 1);
+  });
+}
 
 for (const conflict of [true, false]) {
   test(`a rebase failure ${conflict ? 'with' : 'without'} conflicts is reported accurately`, t => {
@@ -266,7 +303,7 @@ gh() {
   fi
   echo unrelated
 }
-${gateScript}`, { ACTION: 'opened', GITHUB_OUTPUT: output });
+${gateScript}`, { PR: '17', ACTION: 'opened', GITHUB_OUTPUT: output });
   assert.equal(readFileSync(output, 'utf8'), 'run=false\n');
 });
 
@@ -502,29 +539,29 @@ test('a dev update during the PR checks prevents a stale-base merge', t => {
 
 const queued = (...numbers) => numbers.map(number => ({ number, isDraft: false }));
 
-test('after a merge the same run merges the other ready labelled PRs', t => {
-  const s = fixture(t, { queue: queued(18, 17, 19) });
+test('every run merges all the ready labelled PRs, without the drafts', t => {
+  const s = fixture(t, { queue: [...queued(18, 17, 19), { number: 16, isDraft: true }] });
   s.execute();
   assert.deepEqual(s.mergedPrs(), ['17', '18', '19']);
 });
 
-test('the queued PRs are checked as their own PRs, not as the triggering label event', t => {
+test('each PR is checked with its own label and labeler', t => {
   const unlabelled = { state: 'open', draft: false, labels: [{ name: 'run-ci' }], head: { sha: 'pr-head' }, base: { ref: 'dev' } };
-  const s = fixture(t, { queue: queued(18, 19), prs: { 18: unlabelled } });
+  const s = fixture(t, { queue: queued(17, 18, 19), prs: { 18: unlabelled } });
   s.execute();
   assert.deepEqual(s.mergedPrs(), ['17', '19']);
   assert.ok(s.calls().some(args => args[0] === 'api' && args.includes('repos/Otzaria/otzaria/issues/19/events')));
 });
 
-test('no other PR is attempted when the triggering PR is not merged', t => {
-  const s = fixture(t, { queue: queued(18), checks: [check('CI result', 10, null)] });
+test('a PR that is not ready does not hold the PRs after it', t => {
+  const s = fixture(t, { queue: queued(17, 18),
+    status: { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success', description: 'passed [#18 dev]' }] } });
   s.execute();
-  assert.deepEqual(s.mergedPrs(), []);
-  assert.equal(s.calls().some(args => args[0] === 'pr' && args[1] === 'list'), false);
+  assert.deepEqual(s.mergedPrs(), ['18']);
 });
 
 test('a failing queued PR fails the run without stopping the PRs after it', t => {
-  const s = fixture(t, { queue: queued(18, 19) });
+  const s = fixture(t, { queue: queued(17, 18, 19) });
   const result = spawnSync('bash', ['-c', `gh() {
   if [ "$1" = api ] && [ "$2" = repos/Otzaria/otzaria/pulls/18 ]; then return 7; fi
   command gh "$@"
@@ -542,13 +579,18 @@ function jobConcurrency(file, job) {
   return body.match(/^    concurrency:\n((?:^      .*\n)+)/m)?.[1];
 }
 
-test('different PRs share the merge lock and retain queued requests', () => {
+// A group with queue: max holds 100 jobs, and with a job per PR per event it filled up: every new job failed at once.
+test('one job merges at a time, and one more waits: a newer run replaces it, because each checks every PR', () => {
   const concurrency = jobConcurrency('automerge.yml', 'merge');
   assert.ok(concurrency);
-  assert.doesNotMatch(concurrency, /matrix\./);
   assert.match(concurrency, /group: automerge-\$\{\{ github\.repository \}\}/);
-  assert.match(concurrency, /queue: max/);
+  assert.doesNotMatch(concurrency, /queue:/);
   assert.match(concurrency, /cancel-in-progress: false/);
+  const yaml = readFileSync(path.join(workflows, 'automerge.yml'), 'utf8');
+  assert.doesNotMatch(yaml, /^    strategy:/m);
+  // Nothing in the script depends on the event that started it.
+  assert.doesNotMatch(mergeScript, /GITHUB_EVENT/);
+  assert.doesNotMatch(yaml.slice(yaml.indexOf('    steps:')), /github\.event/);
 });
 
 test('label-sensitive guards keep runs queued for the same PR', () => {
@@ -560,13 +602,6 @@ test('label-sensitive guards keep runs queued for the same PR', () => {
     assert.match(concurrency, /cancel-in-progress: false/);
     assert.match(concurrency, /queue: max/);
   }
-});
-
-test('PR searches coalesce per head and never share the merge lock', () => {
-  const concurrency = jobConcurrency('automerge.yml', 'find');
-  assert.match(concurrency, /group: automerge-find-\$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.run_id \}\}/);
-  assert.match(concurrency, /cancel-in-progress: true/);
-  assert.doesNotMatch(concurrency, /queue:/);
 });
 
 test('flaky records are separate comments and are not serialized behind busy runners', () => {

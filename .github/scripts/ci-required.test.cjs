@@ -120,7 +120,6 @@ test('a listener recognizes a workflow with a run-name by the name of the workfl
     for (const [, name] of text.matchAll(/workflow_run\.name == '([^']+)'/g)) assert.ok(!titled.includes(name), name);
   }
   assert.match(workflowText('automerge.yml'), /github\.event\.workflow\.name == 'CI required'/);
-  assert.match(workflowText('automerge.yml'), /RUN_NAME: \$\{\{ github\.event\.workflow\.name \}\}/);
 });
 
 test('no cancelled job of the status is left on a PR', () => {
@@ -130,13 +129,15 @@ test('no cancelled job of the status is left on a PR', () => {
   assert.match(text, /cancel-in-progress: true/);
   assert.doesNotMatch(text, /^  pull_request(_target)?:/m);
   assert.doesNotMatch(workflowText('ci_required_request.yml'), /^\s*concurrency:/m);
+  // The same for automerge: a waiting run is replaced, and CI required runs after every label too.
+  assert.doesNotMatch(workflowText('automerge.yml'), /^  pull_request(_target)?:/m);
 });
 
 test('the other workflow_run listeners ignore CI required, and automerge waits for it', () => {
   for (const file of ['auto-draft-failed-ci.yml', 'ci_failure.yml']) {
     assert.match(workflowText(file), /workflows: \['\*\*', '!CI required', /, file);
   }
-  assert.doesNotMatch(workflowText('automerge.yml'), /'!CI required'/);
+  assert.match(workflowText('automerge.yml'), /workflows: \['CI required', 'Flutter Tests'\]/);
   assert.match(workflowText('ci_required.yml'), /run-name: CI required \(\$\{\{ github\.event\.action \|\| github\.event_name \}\}\)/);
   assert.match(workflowText('automerge.yml'), /github\.event\.workflow_run\.display_title != 'CI required \(in_progress\)'/);
   assert.match(workflowText('automerge.yml'), /\.context == "CI required" and \.state == "success"/);
