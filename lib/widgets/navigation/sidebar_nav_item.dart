@@ -45,6 +45,7 @@ class SidebarNavItem extends StatelessWidget {
        );
 
   static const double _horizontalPadding = 14;
+  static const double _verticalPadding = 10;
   static const double _iconSize = 20;
   static const double _iconGap = 10;
   static const double _fontSize = 14;
@@ -109,7 +110,7 @@ class SidebarNavItem extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: _horizontalPadding,
-                vertical: 10,
+                vertical: _verticalPadding,
               ),
               child: Row(
                 children: [

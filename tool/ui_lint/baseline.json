@@ -528,9 +528,6 @@
       "lib/widgets/navigation/search_result_navigator.dart": [
         {"scope":"SearchResultNavigator.build","fp":"2d3a28a0","n":1}
       ],
-      "lib/widgets/navigation/sidebar_nav_item.dart": [
-        {"scope":"SidebarNavItem.build","fp":"a9c1e30c","n":1}
-      ],
       "lib/widgets/text/rtl_text_field.dart": [
         {"scope":"_RtlTextFieldState._buildMenuItem","fp":"a9c1e30c","n":1}
       ]
@@ -766,10 +763,6 @@
       ],
       "lib/widgets/navigation/search_result_navigator.dart": [
         {"scope":"SearchResultNavigator.build","fp":"a215a261","n":1}
-      ],
-      "lib/widgets/navigation/sidebar_nav_item.dart": [
-        {"scope":"SidebarNavItem.build","fp":"ab929327","n":1},
-        {"scope":"SidebarNavItem.build","fp":"b04fb4b2","n":1}
       ],
       "lib/work_status/work_status_overlay.dart": [
         {"scope":"WorkStatusOverlay.build","fp":"3b211d88","n":1},
@@ -1063,9 +1056,6 @@
       ],
       "lib/widgets/navigation/nav_side_panel.dart": [
         {"scope":"NavPanelToggleButton.build","fp":"f5e8a1bc","n":1}
-      ],
-      "lib/widgets/navigation/sidebar_nav_item.dart": [
-        {"scope":"SidebarNavItem.build","fp":"f1e89b70","n":2}
       ],
       "lib/work_status/work_status_overlay.dart": [
         {"scope":"WorkStatusOverlay.build","fp":"89f0467d","n":1},
