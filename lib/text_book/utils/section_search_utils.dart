@@ -545,6 +545,7 @@ class _SearchWorkerHost {
     required List<String> content,
     required String query,
     required String patternSource,
+    String? narrowKey,
     ({int start, int? end})? range,
     bool Function()? isCurrent,
   }) async {
@@ -570,6 +571,7 @@ class _SearchWorkerHost {
       'contentId': _lastContentId,
       'query': query,
       'patternSource': patternSource,
+      'narrowKey': narrowKey,
       'rangeStart': range?.start,
       'rangeEnd': range?.end,
     };
@@ -738,6 +740,9 @@ class SectionSearchWorkerRuntime {
   /// אינדקסי השורות שמעדכנות את כתובת התוצאה (כותרות מתחת ל-h1), בסדר עולה.
   List<int>? _cachedHeadingLines;
 
+  /// השורות שבהן נמצא המפתח בסריקה האחרונה, כשלא נקטעה, ותחום הסריקה.
+  ({(int?, int, int) scope, String key, Set<int> lines})? _narrowFrom;
+
   void onMessage(dynamic message) {
     if (message is! Map) {
       return;
@@ -832,6 +837,19 @@ class SectionSearchWorkerRuntime {
               ? cleanLines.length
               : requestedEnd;
 
+          // מפתח ארוך יותר נמצא רק בשורות שבהן נמצא הקודם ([inBookNarrowKey]).
+          final narrowKey = request['narrowKey'] as String?;
+          final from = _narrowFrom;
+          final candidates =
+              narrowKey != null &&
+                  from != null &&
+                  from.scope == (contentId, rangeStart, rangeEnd) &&
+                  narrowKey.length > from.key.length &&
+                  narrowKey.startsWith(from.key)
+              ? from.lines
+              : null;
+          bool mayMatch(int i) => candidates?.contains(i) ?? true;
+
           // הכותרות שלפני הטווח עדיין בונות את כתובת התוצאות שבתוכו.
           while (nextHeading < headingLines.length &&
               headingLines[nextHeading] < rangeStart) {
@@ -841,9 +859,10 @@ class SectionSearchWorkerRuntime {
           for (int i = rangeStart; i < rangeEnd; i++) {
             final line = cleanLineAt(i);
             if (results.length >= _maxSearchResults) {
-              if (pattern
-                  .allMatches(line)
-                  .any((match) => match.end > match.start)) {
+              if (mayMatch(i) &&
+                  pattern
+                      .allMatches(line)
+                      .any((match) => match.end > match.start)) {
                 truncated = true;
                 break;
               }
@@ -869,7 +888,10 @@ class SectionSearchWorkerRuntime {
             // לקיבולת משמשת רק כגבול ל-snippet.
             final remainingCapacity = _maxSearchResults - results.length;
             lineMatches.clear();
-            for (final match in pattern.allMatches(line)) {
+            for (final match
+                in mayMatch(i)
+                    ? pattern.allMatches(line)
+                    : const <RegExpMatch>[]) {
               if (match.end <= match.start) continue;
               lineMatches.add((start: match.start, end: match.end));
               if (lineMatches.length > remainingCapacity) break;
@@ -940,6 +962,13 @@ class SectionSearchWorkerRuntime {
             continue;
           }
 
+          _narrowFrom = narrowKey == null || truncated
+              ? null
+              : (
+                  scope: (contentId, rangeStart, rangeEnd),
+                  key: narrowKey,
+                  lines: {for (final result in results) result['index'] as int},
+                );
           _mainSendPort.send({
             'type': 'result',
             'requestId': requestId,
@@ -991,6 +1020,21 @@ class SectionSearchWorkerRuntime {
   }
 }
 
+final RegExp _hebrewLetters = RegExp(r'^[א-ת]+$');
+
+/// השאילתה המנורמלת כשכל התאמה שלה מתחילה בהתאמה של כל רישא שלה, וכך שאילתה
+/// שמאריכה אותה נמצאת רק בשורות שבהן נמצאה: התאמה בתוך מילה (בלי גבולות),
+/// אותיות בלבד (לכל אות אותה תבנית בכל מקום, ואין מעבר שורה), ובלי כינוי שם
+/// שמתרחב לכתיב אחר. null — הסריקה עוברת על כל השורות.
+@visibleForTesting
+String? inBookNarrowKey(String query, {required bool wholeWord}) {
+  if (!literalPartialWordMatch(query, wholeWord: wholeWord)) return null;
+  final edges = literalQueryWordEdges(query);
+  final key = normalizeLiteralQuery(query);
+  if (edges.start || edges.end || !_hebrewLetters.hasMatch(key)) return null;
+  return utils.holyNamePlaceholders.any(key.contains) ? null : key;
+}
+
 /// [patternSource] מוזרק בבדיקות בלבד (הן אינן יכולות לקרוא למנוע);
 /// בייצור התבנית נבנית מהמנוע ב-isolate הראשי ונשלחת ל-worker.
 ///
@@ -1015,6 +1059,9 @@ Future<List<TextSearchResult>> searchInContent({
     content: content,
     query: query,
     patternSource: source,
+    narrowKey: patternSource == null && !source.contains('(?<')
+        ? inBookNarrowKey(query, wholeWord: wholeWord)
+        : null,
     range: range,
     isCurrent: isCurrent,
   );

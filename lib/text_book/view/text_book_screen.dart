@@ -3067,7 +3067,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   }
 
   Widget _buildSearchView(TextBookLoaded state) {
-    final repository = context.read<TextBookBloc>().repository;
+    final bloc = context.read<TextBookBloc>();
+    final repository = bloc.repository;
     final book = state.book;
     final inputs = (
       book,
@@ -3090,8 +3091,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return _searchView = TextBookSearchView(
       key: _searchViewKey,
       focusNode: textSearchFocusNode,
-      contentLoader: () async =>
-          splitContentLines(await repository.getBookContent(book)),
+      contentLoader: () => bloc.loadSearchContent(book),
       lines: widget.tab.lines,
       // הוא מעביר את טקסט החיפוש מה-state הנוכחי אל תוך רכיב החיפוש
       initialQuery: state.searchText,

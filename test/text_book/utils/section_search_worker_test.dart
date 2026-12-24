@@ -30,6 +30,9 @@ class _RuntimeHarness {
     int? contentId,
     List<String>? content,
     String query = 'אור',
+    bool wholeWord = true,
+    String? narrowKey,
+    String? patternSource,
     ({int start, int? end})? range,
   }) {
     deliver({
@@ -38,7 +41,9 @@ class _RuntimeHarness {
       'contentId': contentId,
       'content': ?content,
       'query': query,
-      'patternSource': literalPatternSource(query),
+      'patternSource':
+          patternSource ?? literalPatternSource(query, wholeWord: wholeWord),
+      'narrowKey': narrowKey,
       'rangeStart': range?.start,
       'rangeEnd': range?.end,
     });
@@ -639,5 +644,160 @@ void main() {
       final first = await harness.waitForMessage(requestId: 1);
       expect(first['type'], 'canceled');
     });
+
+    group('שאילתה שמתארכת', () {
+      const content = [
+        '<h2>פרק א</h2>',
+        'שולחן ערוך',
+        'שולחנות רבים',
+        'שולי הגליון',
+        '<h2>פרק ב</h2>',
+        'שול',
+        'בלי התאמה',
+        'השולחן הטהור והשולחן',
+      ];
+
+      Future<Map<String, dynamic>> typed(
+        _RuntimeHarness harness,
+        int requestId,
+        String query, {
+        bool narrow = true,
+        int contentId = 1,
+        List<String>? lines,
+        ({int start, int? end})? range,
+      }) => harness.search(
+        requestId: requestId,
+        contentId: contentId,
+        content: lines ?? (requestId == 1 ? content : null),
+        query: query,
+        wholeWord: false,
+        narrowKey: narrow ? query : null,
+        range: range,
+      );
+
+      // עד: מפתח שמאריך את הקודם עם תבנית שמתאימה לכל שורה — התוצאות הן
+      // בדיוק השורות שהתבנית רצה עליהן.
+      Future<List<int>> scanned(
+        _RuntimeHarness harness,
+        int requestId,
+        String key, {
+        int contentId = 1,
+        List<String>? lines,
+        ({int start, int? end})? range,
+      }) async {
+        final message = await harness.search(
+          requestId: requestId,
+          contentId: contentId,
+          content: lines,
+          query: key,
+          wholeWord: false,
+          narrowKey: key,
+          patternSource: '.+',
+          range: range,
+        );
+        return [
+          for (final r in message['results'] as List)
+            (r as Map)['index'] as int,
+        ];
+      }
+
+      const all = [0, 1, 2, 3, 4, 5, 6, 7];
+
+      test('סורקת רק את שורות התוצאות הקודמות, והתוצאות זהות', () async {
+        final harness = _RuntimeHarness();
+        final fresh = _RuntimeHarness();
+        addTearDown(harness.dispose);
+        addTearDown(fresh.dispose);
+        await typed(harness, 1, 'שול');
+        expect(await scanned(harness, 2, 'שולח'), [1, 2, 3, 5, 7]);
+
+        await typed(harness, 3, 'שול');
+        final narrowed4 = await typed(harness, 4, 'שולח');
+        expect(await scanned(harness, 5, 'שולחן'), [1, 2, 7]);
+        await typed(harness, 6, 'שולח');
+        final narrowed5 = await typed(harness, 7, 'שולחן');
+
+        final full4 = await typed(fresh, 1, 'שולח', narrow: false);
+        final full5 = await typed(fresh, 2, 'שולחן', narrow: false);
+        expect(narrowed4['results'], full4['results']);
+        expect(narrowed5['results'], full5['results']);
+        expect(narrowed5['results'] as List, hasLength(3));
+      });
+
+      test(
+        'בלי מפתח, בתוכן או בטווח אחר, או אחרי מחיקה — סריקה מלאה',
+        () async {
+          final harness = _RuntimeHarness();
+          addTearDown(harness.dispose);
+          await typed(harness, 1, 'שול');
+          await typed(harness, 2, 'שולח', narrow: false);
+          expect(await scanned(harness, 3, 'שולחן'), all);
+
+          await typed(harness, 4, 'שול');
+          expect(
+            await scanned(harness, 5, 'שולח', range: (start: 1, end: null)),
+            all.skip(1),
+          );
+
+          await typed(harness, 6, 'שול');
+          await typed(harness, 7, 'שולח');
+          expect(await scanned(harness, 8, 'שול'), all);
+
+          await typed(harness, 9, 'שול');
+          expect(
+            await scanned(harness, 10, 'שולח', contentId: 2, lines: content),
+            all,
+          );
+        },
+      );
+
+      test('אחרי תוצאות קטועות בתקרה — סריקה מלאה', () async {
+        final harness = _RuntimeHarness();
+        addTearDown(harness.dispose);
+        final many = [for (var i = 0; i < 1001; i++) 'שולחן', 'בלי התאמה'];
+        await harness.search(
+          requestId: 1,
+          contentId: 1,
+          content: many,
+          query: 'שול',
+          wholeWord: false,
+          narrowKey: 'שול',
+        );
+        final next = await harness.search(
+          requestId: 2,
+          contentId: 1,
+          query: 'שולח',
+          wholeWord: false,
+          narrowKey: 'שולח',
+          patternSource: literalPatternSource('בלי', wholeWord: false),
+        );
+        expect(
+          [
+            for (final r in next['results'] as List) (r as Map)['index'],
+          ],
+          [1001],
+        );
+      });
+    });
+  });
+
+  test('מפתח הצמצום: רק אותיות, בתוך מילה ובלי כינוי שם', () {
+    expect(inBookNarrowKey('שולח', wholeWord: false), 'שולח');
+    expect(inBookNarrowKey('שֻׁלְחָן', wholeWord: false), 'שלחן');
+    for (final query in [
+      'ש',
+      'שולחן ערוך',
+      ' שולח',
+      'שולח ',
+      'רש"י',
+      'ה\'',
+      'יקוק',
+      'ויקוקים',
+      'צבקות',
+      'abc',
+    ]) {
+      expect(inBookNarrowKey(query, wholeWord: false), isNull, reason: query);
+    }
+    expect(inBookNarrowKey('שולח', wholeWord: true), isNull);
   });
 }
