@@ -31,8 +31,10 @@ class TextSelectionManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// יציאה ממצב בחירה
+  /// יציאה ממצב בחירה. כל לחיצה בקורא מגיעה לכאן גם כשאין בחירה; הודעה בלי
+  /// שינוי בונה מחדש את כל השורות הגלויות.
   void exitSelectionMode() {
+    if (!_isInSelectionMode && _anchorIndex == null) return;
     _anchorIndex = null;
     _isInSelectionMode = false;
     notifyListeners();
