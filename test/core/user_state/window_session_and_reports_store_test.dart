@@ -104,7 +104,7 @@ void main() {
         additionalKind: 'v2',
       );
       expect(
-        rows.map((r) => (r.row.payload, r.count)).toString(),
+        rows.map((r) => (r.row.payload, r.count)).toList().toString(),
         [
           ({'reportId': 'a'}, 0),
           ({'reportId': 'b'}, 2),

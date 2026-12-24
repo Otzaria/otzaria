@@ -909,6 +909,67 @@ void main() {
       expect((await service.getSentReports()).single.reportId, ids.last);
     });
 
+    test('flush שרץ בזמן חידוש המזהה אינו מעלה את הדיווח פעם נוספת', () async {
+      final ids = <String>[];
+      final renewedRequested = Completer<void>();
+      final renewedResponse = Completer<http.Response>();
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          if (ids.last == 'i-race') {
+            return http.Response(
+              '{"success":true,"duplicate":true,"images":0}',
+              200,
+            );
+          }
+          if (!renewedRequested.isCompleted) renewedRequested.complete();
+          return renewedResponse.future;
+        }),
+      );
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-race').toJson(),
+      );
+      final manual = service.submitPendingReport('i-race');
+      await renewedRequested.future;
+      final flush = service.flushPendingReports();
+      // ה-flush קורא מהמסד ב-isolate; נותנים לו להגיע לנעילה.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      renewedResponse.complete(
+        http.Response('{"success":true,"images":1}', 200),
+      );
+
+      expect(await manual, PluginReportDeliveryStatus.sent);
+      await flush;
+      expect(ids, hasLength(2));
+      expect(await service.getPendingReportsCount(), 0);
+      expect(await service.getSentReports(), hasLength(1));
+    });
+
+    test('העלאת תמונות שלא הסתיימה בזמן אינה חוסמת דיווחים אחרים', () async {
+      final ids = <String>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          if (ids.last == 'i-slow') throw TimeoutException('slow');
+          return http.Response('{}', 200);
+        }),
+      );
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-slow').toJson(),
+      );
+      await store.add(
+        PluginReportService.pendingKind,
+        _buildRecord('t-1').toJson(),
+      );
+
+      expect(await service.flushPendingReports(automatic: true), 1);
+      expect(await service.flushPendingReports(automatic: true), 0);
+      expect(ids, ['i-slow', 't-1']);
+      expect((await service.findPendingReport('i-slow'))!.images, hasLength(1));
+    });
+
     test('שרת שמשמיט תמונות תמיד אינו מקבל מזהה חדש בכל ניסיון', () async {
       final ids = <String>{};
       final service = buildService(

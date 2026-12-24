@@ -62,8 +62,8 @@ class PluginReportService {
   static const Duration _timeoutWithImages = Duration(minutes: 2);
   static const int _maxQueuedFlushPerRun = 20;
 
-  /// דיווח עם תמונות שהשרת דחה או לא אישר נשאר בתור; השליחה האוטומטית ממתינה
-  /// לפני העלאה חוזרת שלו, במקום להעלות מגה-בתים כל חמש דקות.
+  /// דיווח עם תמונות שנדחה, לא אושר או לא הועלה בזמן נשאר בתור; השליחה
+  /// האוטומטית ממתינה לפני העלאה חוזרת שלו, במקום להעלות מגה-בתים כל חמש דקות.
   static const Duration _imagesRetryDelay = Duration(hours: 1);
   static final Map<String, DateTime> _heldUntil = {};
 
@@ -186,6 +186,7 @@ class PluginReportService {
         throw Exception(attempt.message);
       case _AttemptKind.unconfirmed:
       case _AttemptKind.transient:
+      case _AttemptKind.slowUpload:
         await _enqueueIfNeeded(record);
         return PluginReportDeliveryStatus.queued;
     }
@@ -234,6 +235,7 @@ class PluginReportService {
         _flushInBackground();
         return PluginReportDeliveryStatus.sent;
       case _AttemptKind.transient:
+      case _AttemptKind.slowUpload:
         return PluginReportDeliveryStatus.queued;
       case _AttemptKind.unconfirmed:
         return PluginReportDeliveryStatus.queuedImagesUnconfirmed;
@@ -429,7 +431,7 @@ class PluginReportService {
       additionalKind: pendingKindV2,
     );
     if (row == null) return null;
-    var record = _decode(row);
+    final record = _decode(row);
     if (record.reportId != reportId) return null;
     // נקלט, והתוכנה נסגרה לפני שהשורה הוסרה.
     if (await _sentHistory.contains(reportId)) {
@@ -437,17 +439,33 @@ class PluginReportService {
       return const _SendAttempt(_AttemptKind.success);
     }
 
-    var attempt = await _trySend(record);
-    if (attempt.storedWithoutAllImages && !_renewedIds.contains(reportId)) {
-      // המזהה תפוס בשרת ברשומה בלי כל התמונות, וכל ניסיון נוסף בו ייענה כך.
-      final renewed = record.copyWith(reportId: generateReportId());
-      if (!await _replaceQueued(rowId, reportId, renewed)) return attempt;
-      record = renewed;
-      _renewedIds.add(record.reportId);
-      attempt = await _trySend(record);
+    final attempt = await _trySend(record);
+    if (!attempt.storedWithoutAllImages || _renewedIds.contains(reportId)) {
+      return _settle(rowId, record, attempt, keepRejected: keepRejected);
     }
+    // המזהה תפוס בשרת ברשומה בלי כל התמונות, וכל ניסיון נוסף בו ייענה כך.
+    // המזהה החדש ננעל לפני שהוא נכתב, כדי ש-flush מקביל לא יעלה אותו שוב.
+    final renewed = record.copyWith(reportId: generateReportId());
+    return _withReportLock(renewed.reportId, () async {
+      if (!await _replaceQueued(rowId, reportId, renewed)) return attempt;
+      _renewedIds.add(renewed.reportId);
+      return _settle(
+        rowId,
+        renewed,
+        await _trySend(renewed),
+        keepRejected: keepRejected,
+      );
+    });
+  }
 
-    _heldUntil.remove(reportId);
+  /// מעדכן את השורה של [record] לפי תשובת השרת.
+  Future<_SendAttempt> _settle(
+    int rowId,
+    PluginReportRecord record,
+    _SendAttempt attempt, {
+    required bool keepRejected,
+  }) async {
+    _heldUntil.remove(record.reportId);
     switch (attempt.kind) {
       case _AttemptKind.success:
         await _saveSentReport(record);
@@ -460,6 +478,7 @@ class PluginReportService {
         await _removeQueued(rowId, record.reportId);
       case _AttemptKind.rejected:
       case _AttemptKind.unconfirmed:
+      case _AttemptKind.slowUpload:
         _heldUntil[record.reportId] = DateTime.now().add(_imagesRetryDelay);
       case _AttemptKind.transient:
         break;
@@ -570,7 +589,9 @@ class PluginReportService {
       debugPrint('Plugin report client error: $e');
       return const _SendAttempt(_AttemptKind.transient);
     } on TimeoutException {
-      return const _SendAttempt(_AttemptKind.transient);
+      return _SendAttempt(
+        hasImages ? _AttemptKind.slowUpload : _AttemptKind.transient,
+      );
     } catch (e) {
       debugPrint('Plugin report unexpected error: $e');
       return const _SendAttempt(_AttemptKind.transient);
@@ -578,8 +599,9 @@ class PluginReportService {
   }
 }
 
-/// [unconfirmed]: תשובת 2xx שאינה מאשרת שכל התמונות נשמרו.
-enum _AttemptKind { success, unconfirmed, transient, rejected }
+/// [unconfirmed]: תשובת 2xx שאינה מאשרת שכל התמונות נשמרו. [slowUpload]:
+/// העלאת תמונות שלא הסתיימה בזמן; דיווחים קטנים עוד יכולים להישלח.
+enum _AttemptKind { success, unconfirmed, transient, slowUpload, rejected }
 
 class _SendAttempt {
   const _SendAttempt(

@@ -365,6 +365,15 @@ void main() {
             expect(find.text('מערכת ההפעלה של המחשב המחובר'), findsNothing);
             expect(file.existsSync(), isFalse);
           }
+          // ניקוי התיקייה הזמנית הוא I/O אמיתי, ש-pumpAndSettle אינו מקדם.
+          await pumpUntilReport(
+            tester,
+            () => find
+                .byWidgetPredicate((w) => w is ActionButton && w.isLoading)
+                .evaluate()
+                .isEmpty,
+            reason: 'The export button must stop loading after cleanup.',
+          );
           expect(
             await reportIo(tester, AppReportService().getPendingReportsCount),
             1,
