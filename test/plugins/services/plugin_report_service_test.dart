@@ -970,6 +970,58 @@ void main() {
       expect((await service.findPendingReport('i-slow'))!.images, hasLength(1));
     });
 
+    test('אחרי העלאה איטית אחת הסבב מדלג על שאר דיווחי התמונות', () async {
+      final ids = <String>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          if (ids.last.startsWith('i-')) throw TimeoutException('slow');
+          return http.Response('{}', 200);
+        }),
+      );
+      for (final id in ['i-dead-1', 'i-dead-2']) {
+        await store.add(
+          PluginReportService.pendingKindV2,
+          withImages(id).toJson(),
+        );
+      }
+      await store.add(
+        PluginReportService.pendingKind,
+        _buildRecord('t-1').toJson(),
+      );
+
+      expect(await service.flushPendingReports(), 1);
+      expect(ids, ['i-dead-1', 't-1']);
+      expect(await _pendingIds(service), ['i-dead-1', 'i-dead-2']);
+    });
+
+    test('זמן ההעלאה גדל עם הדיווח, ובסופו הבקשה מבוטלת', () async {
+      expect(
+        PluginReportService.uploadTimeout(1024),
+        const Duration(minutes: 2),
+      );
+      expect(
+        PluginReportService.uploadTimeout(28 * 1024 * 1024),
+        const Duration(seconds: 448),
+      );
+
+      final client = _HangingClient();
+      final service = PluginReportService(
+        client: client,
+        reportStore: store,
+        uploadTimeout: (_) => const Duration(milliseconds: 20),
+      );
+      expect(
+        await service.submitReport(withImages('i-abort')),
+        PluginReportDeliveryStatus.queued,
+      );
+      await client.aborted.future.timeout(const Duration(seconds: 5));
+      expect(
+        (await service.findPendingReport('i-abort'))!.images,
+        hasLength(1),
+      );
+    });
+
     test('שרת שמשמיט תמונות תמיד אינו מקבל מזהה חדש בכל ניסיון', () async {
       final ids = <String>{};
       final service = buildService(
@@ -1141,6 +1193,17 @@ void main() {
       expect(script.content, contains(base64Encode([1, 2, 3])));
     });
   });
+}
+
+/// לעולם אינו עונה; [aborted] מושלם כשהבקשה מבוטלת.
+class _HangingClient extends http.BaseClient {
+  final aborted = Completer<void>();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    (request as http.Abortable).abortTrigger!.then(aborted.complete);
+    return Completer<http.StreamedResponse>().future;
+  }
 }
 
 Future<List<String>> _pendingIds(PluginReportService service) async => [

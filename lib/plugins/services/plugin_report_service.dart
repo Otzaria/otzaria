@@ -36,7 +36,9 @@ class PluginReportService {
     http.Client? client,
     PendingReportStore? reportStore,
     SentReportsCounter? sentCounter,
+    @visibleForTesting Duration Function(int bodyBytes)? uploadTimeout,
   }) : _client = client ?? _shared,
+       _uploadTimeout = uploadTimeout ?? PluginReportService.uploadTimeout,
        _reports = reportStore ?? PendingReportStore.instance,
        _sentHistory = SentReportHistory(
          store: reportStore,
@@ -58,8 +60,13 @@ class PluginReportService {
   static const int maxSentReportsToKeep = 100;
   static const Duration _timeout = Duration(seconds: 10);
 
-  /// תמונות הן מגה-בתים רבים; בחיבור איטי 10 שניות לא מספיקות.
-  static const Duration _timeoutWithImages = Duration(minutes: 2);
+  /// זמן ההעלאה לדיווח עם תמונות, לפי גודלו: מספיק גם בקצב של 64KB לשנייה.
+  @visibleForTesting
+  static Duration uploadTimeout(int bodyBytes) {
+    final seconds = bodyBytes ~/ (64 * 1024);
+    return Duration(seconds: seconds > 120 ? seconds : 120);
+  }
+
   static const int _maxQueuedFlushPerRun = 20;
 
   /// דיווח עם תמונות שנדחה, לא אושר או לא הועלה בזמן נשאר בתור; השליחה
@@ -96,6 +103,7 @@ class PluginReportService {
       record.images.isEmpty ? pendingKind : pendingKindV2;
 
   final http.Client _client;
+  final Duration Function(int bodyBytes) _uploadTimeout;
   final PendingReportStore _reports;
   final SentReportHistory<PluginReportRecord> _sentHistory;
 
@@ -192,7 +200,7 @@ class PluginReportService {
     }
   }
 
-  /// דיווח עם תמונות נשמר בתור לפני ההעלאה, שנמשכת עד שתי דקות: סגירת התוכנה
+  /// דיווח עם תמונות נשמר בתור לפני ההעלאה, שעלולה להימשך דקות: סגירת התוכנה
   /// באמצע לא תאבד אותו.
   Future<PluginReportDeliveryStatus> _submitThroughQueue(
     PluginReportRecord record,
@@ -380,10 +388,11 @@ class PluginReportService {
       var sentCount = 0;
       var attempts = 0;
       var cursor = 0;
+      String? imagesKind = pendingKindV2;
       while (attempts < _maxQueuedFlushPerRun) {
         final rowIds = await _reports.listRowIds(
           pendingKind,
-          additionalKind: pendingKindV2,
+          additionalKind: imagesKind,
           afterId: cursor,
           limit: _maxQueuedFlushPerRun - attempts,
         );
@@ -405,6 +414,11 @@ class PluginReportService {
           );
           if (attempt?.kind == _AttemptKind.success) sentCount++;
           if (attempt?.kind == _AttemptKind.transient) return sentCount;
+          if (attempt?.kind == _AttemptKind.slowUpload) {
+            // גם שאר התמונות היו ממתינות עד תום הזמן; ממשיכים בלעדיהן.
+            imagesKind = null;
+            break;
+          }
         }
       }
       return sentCount;
@@ -548,14 +562,18 @@ class PluginReportService {
         message: 'report images exceed limits',
       );
     }
+    final abort = Completer<void>();
     try {
-      final request = http.Request('POST', endpoint)
-        ..headers['Content-Type'] = 'application/json; charset=utf-8'
-        ..bodyBytes = await _encodeBody(record);
+      final request =
+          http.AbortableRequest('POST', endpoint, abortTrigger: abort.future)
+            ..headers['Content-Type'] = 'application/json; charset=utf-8'
+            ..bodyBytes = await _encodeBody(record);
       final response = await _client
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(hasImages ? _timeoutWithImages : _timeout);
+          .timeout(
+            hasImages ? _uploadTimeout(request.bodyBytes.length) : _timeout,
+          );
 
       final reply = ReportServerResponse(
         response.statusCode,
@@ -589,6 +607,8 @@ class PluginReportService {
       debugPrint('Plugin report client error: $e');
       return const _SendAttempt(_AttemptKind.transient);
     } on TimeoutException {
+      // בלי ביטול ההעלאה נמשכת ברקע, והשרת עלול לקלוט דיווח שנחשב כאן ככשל.
+      abort.complete();
       return _SendAttempt(
         hasImages ? _AttemptKind.slowUpload : _AttemptKind.transient,
       );
