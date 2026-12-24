@@ -164,6 +164,18 @@ void main() {
     await bloc.close();
   });
 
+  test('פרק קודם, שסופו בתוך החלון שנטען, נקרא', () async {
+    final bloc = await openTab();
+    bloc.add(LoadAllLinksForIndices(List<int>.generate(30, (i) => 300 + i)));
+    await _waitIdle(bloc);
+    // החלון 120..499 מסתיים בתוך 150..529, אבל מתחיל לפניו.
+    bloc.add(LoadAllLinksForIndices(List<int>.generate(30, (i) => 270 + i)));
+    await _waitIdle(bloc);
+    expect(repository.calls, hasLength(3));
+    expect(repository.calls.last.start, 120);
+    await bloc.close();
+  });
+
   test('רענון קישורי החלון מחייב קריאה חדשה בלחיצה הבאה', () async {
     final bloc = await openTab();
     bloc.add(const RefreshLinksForCurrentWindow(reason: 'test'));
