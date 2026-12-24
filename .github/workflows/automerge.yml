@@ -73,6 +73,11 @@ jobs:
             exit 0
           }
 
+          ci_required_passed() {
+            jq -e --arg tag "[#$PR $base]" 'any(.statuses[]?; .context == "CI required" and .state == "success"
+                and ((.description // "") | contains($tag)))' <<< "$statuses" > /dev/null
+          }
+
           merge_pr() {
             pr=$(gh api "repos/$R/pulls/$PR")
             [ "$(jq -r .state <<< "$pr")" = open ] || { echo "PR is $(jq -r .state <<< "$pr")"; exit 0; }
@@ -86,8 +91,7 @@ jobs:
             statuses=$(gh api "repos/$R/commits/$head/status")
             # GitHub דורש את הסטטוס הזה למיזוג ל-dev; בלעדיו המיזוג היה נדחה וה-automerge מבוטל.
             # הסטטוס שייך ל-SHA; התג בתיאור אומר לאיזה PR ולאיזה בסיס הוא נקבע, ולכן סטטוס מלפני שינוי בסיס לא נספר.
-            if ! jq -e --arg tag "[#$PR $base]" 'any(.statuses[]?; .context == "CI required" and .state == "success"
-                and ((.description // "") | contains($tag)))' <<< "$statuses" > /dev/null; then
+            if ! ci_required_passed; then
               echo "Waiting for a successful CI required status on $head for #$PR into $base"
               ask_for_run_ci
               exit 0
@@ -159,6 +163,12 @@ jobs:
             if ! jq -e 'any(.[]; .name == "CI result" and .conclusion == "success")' <<< "$runs" > /dev/null; then
               echo "No successful CI result on $head"
               ask_for_run_ci
+              exit 0
+            fi
+            # הסטטוס עשוי להתבטל בזמן קריאת הבדיקות, למשל כשמתחילה הרצה חוזרת.
+            statuses=$(gh api "repos/$R/commits/$head/status")
+            if ! ci_required_passed; then
+              echo "CI required status changed during the checks for #$PR into $base"
               exit 0
             fi
             if [ "$(jq .total_count <<< "$statuses")" -gt 0 ] && [ "$(jq -r .state <<< "$statuses")" != success ]; then

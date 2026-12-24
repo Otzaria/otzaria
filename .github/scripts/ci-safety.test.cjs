@@ -79,7 +79,13 @@ if (args[0] === 'api') {
   } else if (route.includes('/attempts/') && route.endsWith('/jobs')) {
     value = { jobs: data.attemptJobs[route.split('/').at(-2)] };
   } else if (route.includes('/actions/runs?')) value = { workflow_runs: data.workflowRuns };
-  else if (route.includes('/check-runs?')) value = { check_runs: data.checks };
+  else if (route.includes('/check-runs?')) {
+    value = { check_runs: data.checks };
+    if (data.statusAfterChecks) {
+      data.status = data.statusAfterChecks;
+      fs.writeFileSync(file, JSON.stringify(data));
+    }
+  }
   else if (route.endsWith('/status')) value = data.status;
   else if (route.endsWith('/comments')) value = data.comments ?? [];
   else if (route.includes('/compare/')) value = route.endsWith('...' + data.devHead)
@@ -149,6 +155,23 @@ for (const [name, status] of [
   test(`a ${name} CI required status blocks the merge even when CI result passed`, t => {
     const s = fixture(t, { status });
     assert.match(s.execute(), /Waiting for a successful CI required status on pr-head/);
+    assert.equal(s.merged(), false);
+  });
+}
+
+for (const [name, state, requiredState, description] of [
+  ['pending', 'pending', 'pending', 'retry started [#17 dev]'],
+  ['failed', 'failure', 'failure', 'failed [#17 dev]'],
+  ['other-base', 'success', 'success', 'passed [#17 main]'],
+  ['other-PR', 'success', 'success', 'passed [#18 dev]'],
+  ['another failed status', 'failure', 'success', 'passed [#17 dev]'],
+]) {
+  test(`CI required is checked again after PR checks: ${name} blocks the merge`, t => {
+    const statuses = [{ context: 'CI required', state: requiredState, description }];
+    if (state !== requiredState) statuses.push({ context: 'another check', state });
+    const statusAfterChecks = { total_count: statuses.length, state, statuses };
+    const s = fixture(t, { statusAfterChecks });
+    s.execute();
     assert.equal(s.merged(), false);
   });
 }
