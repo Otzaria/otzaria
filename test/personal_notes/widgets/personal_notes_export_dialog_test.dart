@@ -334,4 +334,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(selection!.notes.map((note) => note.id), ['c']);
   });
+
+  testWidgets('מעבר בין "לפי ספר" ל"בחירה ידנית" שומר בחירה נפרדת לכל מצב', (
+    tester,
+  ) async {
+    NotesExportSelection? selection;
+    await _open(
+      tester,
+      [
+        _note('1', 'ברכות', displayTitle: 'ברכות דף ב'),
+        _note('2', 'שבת', displayTitle: 'שבת דף ה'),
+      ],
+      mode: 'לפי ספר',
+      onExport: (result) => selection = result,
+    );
+    await _tapRow(tester, 'ברכות');
+    await tester.enterText(find.byType(TextField), 'שב');
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('בחירה ידנית'));
+    await tester.tap(find.text('בחירה ידנית'));
+    await tester.pumpAndSettle();
+    // החיפוש מתאפס במעבר, והבחירה של "לפי ספר" אינה נספרת כאן.
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
+    expect(find.text('0 נבחרו'), findsOneWidget);
+    expect(_exportButton(tester).onPressed, isNull);
+    // חיפוש לפי המיקום בלבד (displayTitle) עדיין מוצא את ההערה.
+    await tester.enterText(find.byType(TextField), 'דף ה');
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(
+      find.widgetWithText(CheckboxListTile, 'שבת — שבת דף ה'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.text('לפי ספר'));
+    await tester.tap(find.text('לפי ספר'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 נבחרו'), findsOneWidget);
+    expect(_row(tester, 'ברכות').value, isTrue);
+    await tester.tap(find.text('ייצא'));
+    await tester.pumpAndSettle();
+    expect(selection!.notes.map((note) => note.id), ['1']);
+    expect(selection!.description, 'הערות לספר ברכות');
+  });
 }
