@@ -16,6 +16,8 @@ import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/history_repository.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -43,9 +45,10 @@ class _FakeRepository implements FindRefRepository {
     this.results, {
     this.commentators = const [],
     this.searchTime = Duration.zero,
+    this.respectHiddenLibrary = false,
   });
 
-  final List<DbReferenceResult> results;
+  List<DbReferenceResult> results;
   final List<DbCommentatorEntry> commentators;
 
   /// משך האיתור, כמו ב-worker של האפליקציה.
@@ -80,7 +83,7 @@ class _FakeRepository implements FindRefRepository {
   }
 
   @override
-  bool get respectHiddenLibrary => false;
+  final bool respectHiddenLibrary;
 
   @override
   Stream<void> get userBooksChanges => const Stream.empty();
@@ -1249,6 +1252,67 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(requests, isEmpty);
+    });
+
+    testWidgets('איתור שבוטל מרוענן גם אם הוסר ספק שלא ענה', (tester) async {
+      unavailable = {'barilan'};
+      final repository = await showResults(tester);
+      expect(repository.preferencesCalls, hasLength(1));
+      expect(find.text(hitOf('barilan')), findsNothing);
+      await close(tester);
+      providers = [];
+
+      await tester.tap(find.text('open'));
+      await tester.pump(const Duration(milliseconds: 100));
+      final row = find.ancestor(
+        of: find.text(result.reference),
+        matching: find.byType(ListTile),
+      );
+      final refreshingRows = tester.widgetList<ListTile>(row).toList();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(refreshingRows, hasLength(1));
+      expect(refreshingRows.single.onTap, isNull);
+      expect(repository.preferencesCalls, hasLength(2));
+      expect(tester.widget<ListTile>(row).onTap, isNotNull);
+    });
+
+    testWidgets('שינוי הסתרה אחרי ביטול אינו מציג את הרשימה הישנה', (
+      tester,
+    ) async {
+      const store = HiddenLibraryStore();
+      await store.save(const HiddenLibrarySelection());
+      addTearDown(() => store.save(const HiddenLibrarySelection()));
+      final repository = _FakeRepository(
+        [result],
+        searchTime: const Duration(milliseconds: 300),
+        respectHiddenLibrary: true,
+      );
+      await _showDialogWithResults(
+        tester,
+        result: result,
+        library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
+        repository: repository,
+        externalService: service,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(result.reference), findsOneWidget);
+      await close(tester);
+      await store.save(
+        const HiddenLibrarySelection(bookKeys: {'o__x__בראשית'}),
+      );
+      repository.results = const [];
+
+      await tester.tap(find.text('open'));
+      await tester.pump(const Duration(milliseconds: 100));
+      final rowsDuringRefresh = find.text(result.reference).evaluate().length;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(rowsDuringRefresh, 0);
+      expect(repository.preferencesCalls, hasLength(2));
+      expect(find.text(result.reference), findsNothing);
     });
 
     testWidgets('ספק שלא ענה נשאל שוב גם כשספק אחר כבר ענה', (tester) async {

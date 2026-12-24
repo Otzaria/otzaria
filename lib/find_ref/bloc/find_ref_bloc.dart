@@ -53,6 +53,15 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
   bool get shownOrderIsStale =>
       _shownPreferenceVersion != null &&
       _shownPreferenceVersion != _preferenceVersion;
+
+  /// הרשימה נשמרה לתצוגה אחרי ביטול, אך דורשת איתור מחדש.
+  bool get shownResultsNeedRefresh =>
+      state is FindRefSuccess && _shownNormalizedQuery == null;
+
+  /// אפשר להציג תוצאות ישנות רק אם ההסתרה לא השתנתה מאז האיתור.
+  bool shownVisibilityMatches(HiddenLibrarySelection visibility) =>
+      !findRefRepository.respectHiddenLibrary || _shownVisibility == visibility;
+
   int _requestGeneration = 0;
   int _externalGeneration = 0;
   _FindRefDelay? _externalDelay;

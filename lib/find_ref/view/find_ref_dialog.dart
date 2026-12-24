@@ -271,13 +271,19 @@ class _FindRefDialogState extends State<FindRefDialog> {
       // עד שהאיתור מסתיים מוצגת הרשימה הקודמת בלי אפשרות לפתוח ממנה (#8038).
       final shown = _findRefBloc.state;
       if (shown is FindRefSuccess) {
-        _shownRefs = shown.refs;
-        _shownExternalRefs = shown.externalRefs;
+        if (_findRefBloc.shownResultsNeedRefresh &&
+            !_findRefBloc.shownVisibilityMatches(_lastVisibilitySelection)) {
+          _supersededVisibilityState = shown;
+        } else {
+          _shownRefs = shown.refs;
+          _shownExternalRefs = shown.externalRefs;
+        }
       }
       if (shown is FindRefLoading ||
           shown is FindRefSuccess &&
               (shown.externalPending || shown.externalRefs.isNotEmpty) ||
           _findRefBloc.externalService.hasProviders ||
+          _findRefBloc.shownResultsNeedRefresh ||
           _findRefBloc.shownOrderIsStale) {
         _dispatchSearch(controller.text);
       }
@@ -383,6 +389,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// התוצאות שייכות לשאילתה ולמתג שבמסך כרגע, ולכן מותר לפתוח אותן.
   bool _isCurrentSuccess(FindRefState state) =>
       state is FindRefSuccess &&
+      !_findRefBloc.shownResultsNeedRefresh &&
       !identical(state, _supersededVisibilityState) &&
       state.includePersonalBooks == _includePersonalBooks &&
       FindRefBloc.normalizeQuery(state.query) == _typedQuery.value;
