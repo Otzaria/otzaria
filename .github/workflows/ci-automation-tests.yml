@@ -12,6 +12,7 @@ on:
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
       - 'tool/windows/stage_vc_runtime.ps1'
+      - 'linux/packaging/deb/make_config.yaml'
       - 'tool/release/download_release_asset.sh'
       - 'tool/release/dispatch_library_index.py'
       - 'tool/release/test_dispatch_library_index.py'
@@ -44,6 +45,7 @@ on:
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
       - 'tool/windows/stage_vc_runtime.ps1'
+      - 'linux/packaging/deb/make_config.yaml'
       - 'tool/release/download_release_asset.sh'
       - 'tool/release/dispatch_library_index.py'
       - 'tool/release/test_dispatch_library_index.py'
@@ -95,6 +97,8 @@ jobs:
           tool.ci.test_measure_db_read_admission tool.ci.test_check_flutter_engine -v
       - name: Test the Windows runtime staging and the import check of the release
         run: python3 -m unittest tool.ci.test_stage_vc_runtime tool.ci.test_windows_pe_imports -v
+      - name: Test the check that the Linux search engine loads on Bookworm
+        run: python3 -m unittest tool.ci.test_check_linux_search_library -v
       - name: Require real signature and archive verification tools
         run: |
           set -euo pipefail
