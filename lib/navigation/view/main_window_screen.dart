@@ -351,8 +351,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// הסתרת הסרגלים בגלילה בטלפון (סרגל הקורא והסרגל התחתון).
   final _chromeAutoHide = ChromeAutoHideController();
 
-  /// המסך, הכרטיסיה והחלונית שבהם הסרגלים הוסתרו.
-  Object? _chromeAutoHideKey;
+  /// המסך האחרון שבו הוצגו הסרגלים.
+  Screen? _chromeAutoHideScreen;
 
   /// מפתחות החלון — נשלפים פעם אחת, כדי שיהיו זמינים גם מ-callback-ים מאוחרים.
   late final AppWindowKeys _windowKeys = AppWindowKeys.of(context);
@@ -2179,14 +2179,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   DateTime? _lastBackPressAt;
 
-  /// מעבר למסך או לכרטיסיה אחרים מציג את הסרגלים שהוסתרו בגלילה.
-  void _showChromeOnNewPage(
-    Screen screen,
-    (OpenedTab?, OpenedTab?) tabAndPane,
-  ) {
-    final key = (screen, tabAndPane);
-    if (key == _chromeAutoHideKey) return;
-    _chromeAutoHideKey = key;
+  /// מעבר למסך אחר מציג את הסרגלים שהוסתרו בגלילה.
+  void _showChromeOnNewPage(Screen screen) {
+    if (screen == _chromeAutoHideScreen) return;
+    _chromeAutoHideScreen = screen;
+    _showHiddenChrome();
+  }
+
+  /// מעבר לכרטיסיה או לחלונית אחרת מגיע מ-listener ולא מ-build: בחירה
+  /// ב-build בנתה מחדש את כל גוף המסך (כל העמודים) בכל החלפת כרטיסיה.
+  void _showHiddenChrome() {
     if (_chromeAutoHide.visible) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _chromeAutoHide.show();
@@ -3906,6 +3908,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
               }
             },
           ),
+          // מעבר כרטיסיה או חלונית מציג את הסרגלים שהוסתרו בגלילה.
+          BlocListener<TabsBloc, TabsState>(
+            listenWhen: (previous, current) =>
+                previous.currentTab != current.currentTab ||
+                previous.activePane != current.activePane,
+            listener: (_, _) => _showHiddenChrome(),
+          ),
           // הכרטיסיות של החלון ב-Jump List של שורת המשימות (Windows; #7933).
           BlocListener<TabsBloc, TabsState>(
             listenWhen: (previous, current) =>
@@ -4217,15 +4226,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     // מידה 0 ולא הוצאה מהעץ — החלפת Row/Column
                                     // הורסת את ה-PageView וכל מסך (כולל WebView
                                     // של תוסף פתוח) נבנה מאפס בכל שינוי כיוון.
-                                    _showChromeOnNewPage(
-                                      state.currentScreen,
-                                      context.select(
-                                        (TabsBloc bloc) => (
-                                          bloc.state.currentTab,
-                                          bloc.state.activePane,
-                                        ),
-                                      ),
-                                    );
+                                    _showChromeOnNewPage(state.currentScreen);
                                     return ChromeAutoHideScope(
                                       controller: _chromeAutoHide,
                                       // טלפון בלבד: יש סרגל תחתון. לא עם קורא
