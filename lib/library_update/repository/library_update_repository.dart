@@ -26,6 +26,7 @@ import 'package:otzaria/empty_library/services/library_space_estimate.dart'
     show
         estimatedDatabaseExtractedSize,
         exceedsFat32FileLimit,
+        fat32MaxFileBytes,
         isSameVolume,
         withSafetyMargin;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
@@ -125,14 +126,24 @@ class LibraryUpdateFileSizeLimitException implements Exception {
   String toString() => message;
 }
 
-/// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
-/// תחילת ההורדה.
+/// אין מספיק מקום לעדכון הספרייה (הורדה מלאה או צעד דלתא).
 class LibraryUpdateDiskSpaceException implements Exception {
   final String message;
   const LibraryUpdateDiskSpaceException(this.message);
 
   @override
   String toString() => message;
+}
+
+/// SQLite דיווח SQLITE_FULL בהחלה על כרך מוגבל בגודל קובץ.
+class LibraryUpdateFat32SpaceException extends LibraryUpdateDiskSpaceException {
+  final sqlite3.SqliteException cause;
+
+  const LibraryUpdateFat32SpaceException(this.cause)
+    : super(LibraryMessages.updateFat32SpaceError);
+
+  @override
+  String toString() => '$message (${describeSqliteError(cause)})';
 }
 
 class _FullDbValidationFailure extends StateError {
@@ -532,12 +543,14 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // לפני בדיקת המקום: patch של תוכנית אחרת שנשאר בקאש תופס גיגה-בייטים
     // שבלעדיהם הבדיקה תיכשל, והניקוי שבסוף לא היה מגיע לעולם.
     await _deleteStalePatchFiles(cacheDir, steps);
+    final dbInfo = await diskSpaceProvider(p.dirname(dbPath));
     // מכינים את הנתיב כעת; מתקינים אותו רק אחרי השהיית חיבורי SQLite.
     final run = _DeltaRun(
       steps: steps,
       dbPath: dbPath,
       cacheDir: cacheDir,
       applier: await applierProvider(),
+      maxDatabaseBytes: dbInfo.supportsLargeFiles ? null : fat32MaxFileBytes,
       timings: timings,
       progress: progress,
       isCancelled: isCancelled,
@@ -689,6 +702,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     try {
       chunkResult = await _applyStepInQueue(
         applier: run.applier,
+        maxDatabaseBytes: run.maxDatabaseBytes,
         initializeSqliteTempDirectory: () async {
           if (run.sqliteTempDirectoryInitialized) return;
           await sqliteTempDirectoryInitializer();
@@ -858,6 +872,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     try {
       stepResult = await _applyStepInQueue(
         applier: run.applier,
+        maxDatabaseBytes: run.maxDatabaseBytes,
         initializeSqliteTempDirectory: () async {
           if (run.sqliteTempDirectoryInitialized) return;
           await sqliteTempDirectoryInitializer();
@@ -1745,6 +1760,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
 
   Future<PatchApplyResult> _applyStepInQueue({
     required PatchApplier applier,
+    required int? maxDatabaseBytes,
     required Future<void> Function() initializeSqliteTempDirectory,
     required String dbPath,
     required List<({String patchPath, DeltaManifest manifest})> patches,
@@ -1866,6 +1882,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           '$label PatchApplier isolate',
           () => _applyPatchInIsolate(
             applier: applier,
+            maxDatabaseBytes: maxDatabaseBytes,
             dbPath: dbPath,
             patches: patches,
             verification: verification,
@@ -2126,6 +2143,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   // ה-onStage עצמו אסור שייכנס ל-scope של ה-Isolate.run (ראה [_runApplyIsolate]).
   static Future<PatchApplyResult> _applyPatchInIsolate({
     required PatchApplier applier,
+    required int? maxDatabaseBytes,
     required String dbPath,
     required List<({String patchPath, DeltaManifest manifest})> patches,
     required StepVerification verification,
@@ -2153,6 +2171,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     try {
       return await _runApplyIsolate(
         applier: applier,
+        maxDatabaseBytes: maxDatabaseBytes,
         dbPath: dbPath,
         patches: patches,
         verifyFromHash: verification.fromHash,
@@ -2161,6 +2180,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         sendPort: port.sendPort,
+      );
+    } on sqlite3.SqliteException catch (error, stackTrace) {
+      if (maxDatabaseBytes == null || error.resultCode != 13) rethrow;
+      Error.throwWithStackTrace(
+        LibraryUpdateFat32SpaceException(error),
+        stackTrace,
       );
     } finally {
       await sub.cancel();
@@ -2173,6 +2198,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   // נשארים ב-caller — אחרת הם גוררים את ה-bloc הלא-sendable ל-spawn.
   static Future<PatchApplyResult> _runApplyIsolate({
     required PatchApplier applier,
+    required int? maxDatabaseBytes,
     required String dbPath,
     required List<({String patchPath, DeltaManifest manifest})> patches,
     required bool verifyFromHash,
@@ -2186,6 +2212,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       () => applier.applyChain(
         dbPath: dbPath,
         steps: patches,
+        maxDatabaseBytes: maxDatabaseBytes,
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         // האימות החלקי הוא opt-in ב-updater: במסלול perTransaction הריפוזיטורי
@@ -2332,6 +2359,7 @@ class _DeltaRun {
     required this.dbPath,
     required this.cacheDir,
     required this.applier,
+    required this.maxDatabaseBytes,
     required this.timings,
     required this.progress,
     required this.isCancelled,
@@ -2347,6 +2375,7 @@ class _DeltaRun {
   final String dbPath;
   final Directory cacheDir;
   final PatchApplier applier;
+  final int? maxDatabaseBytes;
   final LibraryUpdateTimings timings;
   final LibraryUpdateRunProgress progress;
   final bool Function()? isCancelled;

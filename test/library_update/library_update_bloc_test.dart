@@ -2052,6 +2052,41 @@ void main() {
       ],
     );
 
+    blocTest<LibraryUpdateBloc, LibraryUpdateState>(
+      'SQLITE_FULL בכונן FAT32 מסביר את מגבלת הקובץ ושומר צעד שכבר הוחל',
+      build: () => _bloc(
+        _FakeService(
+          deltaWithFallbackPlan,
+          applyError: PartiallyAppliedLibraryDeltaException(
+            cause: LibraryUpdateFat32SpaceException(
+              SqliteException(
+                extendedResultCode: 13,
+                message: 'database or disk is full',
+              ),
+            ),
+            appliedResult: const LibraryDeltaApplyResult(appliedSteps: 1),
+          ),
+        ),
+      ),
+      act: (b) => b.add(const StartLibraryUpdate()),
+      skip: 1,
+      expect: () => [
+        isA<LibraryUpdateState>()
+            .having((s) => s.status, 'status', LibraryUpdateStatus.error)
+            .having((s) => s.hasUpdate, 'hasUpdate', isTrue)
+            .having(
+              (s) => s.message,
+              'message',
+              LibraryMessages.deltaApplyFailed,
+            )
+            .having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              LibraryMessages.updateFat32SpaceError,
+            ),
+      ],
+    );
+
     // הבדיקה המקדימה עברה, והדיסק התמלא רק בזמן הכתיבה עצמה.
     for (final (label, error) in <(String, Object)>[
       (
