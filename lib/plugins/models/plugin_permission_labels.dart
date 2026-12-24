@@ -161,7 +161,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הפעלה היא רצה ואיזו ערכת נושא (צבעים) בחרת',
   ),
   'app.user_email.read': PluginPermissionInfo(
-    label: 'כתובת מייל',
+    label: 'צפייה בכתובת המייל שלך',
     icon: FluentIcons.mail_24_regular,
     description:
         'התוסף יכול לראות את כתובת המייל שהזנת באוצריא. היא מיועדת למילוי '
@@ -204,14 +204,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== ספרייה =====
   'library.books.read': PluginPermissionInfo(
-    label: 'רשימת ספרים',
+    label: 'צפייה ברשימת הספרים',
     icon: FluentIcons.library_24_regular,
     description:
         'התוסף יכול לחפש בספרייה ולראות את רשימת הספרים: שמות, מחברים '
         'וקטגוריות. הוא אינו קורא את הטקסט של הספרים',
   ),
   'library.content.read': PluginPermissionInfo(
-    label: 'תוכן ספרים',
+    label: 'קריאת הטקסט של הספרים',
     icon: OtzariaIcons.book_24_regular,
     description: 'התוסף יכול לקרוא את הטקסט של הספרים בספרייה',
   ),
@@ -362,12 +362,12 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== הערות אישיות =====
   'notes.read': PluginPermissionInfo(
-    label: 'צפייה בהערות',
+    label: 'הערות אישיות — צפייה',
     icon: FluentIcons.note_24_regular,
     description: 'התוסף יכול לקרוא את ההערות האישיות שכתבת',
   ),
   'notes.write': PluginPermissionInfo(
-    label: 'עריכת הערות',
+    label: 'הערות אישיות — עריכה',
     icon: FluentIcons.note_edit_24_regular,
     description:
         'התוסף יכול ליצור הערות אישיות חדשות, לערוך הערות קיימות ולמחוק אותן',
@@ -384,7 +384,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== הגדרות =====
   'settings.read': PluginPermissionInfo(
-    label: 'הגדרות האפליקציה',
+    label: 'צפייה בהגדרות אוצריא',
     icon: FluentIcons.settings_24_regular,
     description:
         'התוסף יכול לראות חלק מההגדרות של אוצריא, רק את אלה שאוצריא מתירה '
@@ -427,14 +427,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== קבצים אישיים =====
   'fs.user_files.read': PluginPermissionInfo(
-    label: 'קבצים אישיים',
+    label: 'קריאת קבצים שתבחר',
     icon: FluentIcons.document_24_regular,
     description:
         'התוסף יכול לפתוח ולקרוא קבצים שתבחר בחלון בחירת קובץ. הוא אינו '
         'יכול לגשת לקבצים אחרים במחשב',
   ),
   'fs.user_files.write': PluginPermissionInfo(
-    label: 'שמירה לקבצים אישיים',
+    label: 'שמירת קבצים במקום שתבחר',
     icon: FluentIcons.document_save_24_regular,
     description:
         'התוסף יכול לשמור לקובץ שתבחר, או ליצור קובץ חדש דרך "שמירה בשם". '
@@ -480,7 +480,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'ולקבל מהם מידע',
   ),
   'network.localhost': PluginPermissionInfo(
-    label: 'גישה לשירותים מקומיים',
+    label: 'גישה לתוכנות אחרות במחשב',
     icon: FluentIcons.plug_connected_24_regular,
     description:
         'התוסף יכול לדבר עם תוכנות שרצות במחשב שלך עצמו, למשל מודל בינה '

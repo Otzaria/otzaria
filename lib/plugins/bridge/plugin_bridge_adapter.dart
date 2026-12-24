@@ -9870,7 +9870,7 @@ class PluginBridgeAdapter {
         final isLocal =
             requiredNetworkPermissionFor(uri) == 'network.localhost';
         final what = isLocal
-            ? 'גישה לשירותים מקומיים (network.localhost)'
+            ? 'גישה לתוכנות אחרות במחשב (network.localhost)'
             : 'גישה לאינטרנט (network.access)';
         final separation = !isLocal
             ? 'network.localhost אינה מכסה אינטרנט.'

@@ -520,7 +520,7 @@ void main() {
     final contributionsY = tester
         .getTopLeft(find.text('רכיבים בפתיחת התוכנה'))
         .dy;
-    final notesY = tester.getTopLeft(find.text('צפייה בהערות')).dy;
+    final notesY = tester.getTopLeft(find.text('הערות אישיות — צפייה')).dy;
     final calendarY = tester.getTopLeft(find.text('לוח שנה עברי')).dy;
     expect(sensitiveY, lessThan(notesY));
     expect(contributionsY, lessThan(notesY));
@@ -649,7 +649,7 @@ void main() {
     );
 
     final rowFinder = find.ancestor(
-      of: find.text('צפייה בהערות'),
+      of: find.text('הערות אישיות — צפייה'),
       matching: find.byType(ListTile),
     );
     expect(rowFinder, findsOneWidget);
@@ -786,7 +786,7 @@ void main() {
     expect(find.text('העדכון אינו מבקש הרשאות חדשות'), findsOneWidget);
     expect(find.text('הרשאות חדשות'), findsNothing);
     expect(find.text('מידע אפליקציה'), findsNothing);
-    expect(find.text('צפייה בהערות'), findsNothing);
+    expect(find.text('הערות אישיות — צפייה'), findsNothing);
   });
 
   testWidgets('עדכון — מוצגת רק ההרשאה החדשה, לא זו שכבר הוענקה', (
@@ -801,7 +801,7 @@ void main() {
     );
 
     expect(find.text('הרשאות חדשות'), findsOneWidget);
-    expect(find.text('צפייה בהערות'), findsOneWidget);
+    expect(find.text('הערות אישיות — צפייה'), findsOneWidget);
     expect(find.text('מידע אפליקציה'), findsNothing);
   });
 
@@ -823,7 +823,7 @@ void main() {
     expect(find.text('הרשאות כבויות'), findsOneWidget);
     expect(find.text('הרשאות חדשות'), findsNothing);
     final rowFinder = find.ancestor(
-      of: find.text('צפייה בהערות'),
+      of: find.text('הערות אישיות — צפייה'),
       matching: find.byType(ListTile),
     );
     final sw = tester.widget<Switch>(
