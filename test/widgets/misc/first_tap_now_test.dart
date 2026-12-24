@@ -107,4 +107,114 @@ void main() {
       expect(taps, ['B']);
     });
   });
+
+  // הלחיצה השנייה נקבעת לפי חותמות הזמן של האירועים, כמו במזהה של Flutter,
+  // ולא לפי טיימרים שיורים באיחור כשה-thread עסוק. ב-Windows חותמת הזמן היא
+  // רגע הטיפול באירוע, ולכן נוסף זמן העבודה של הלחיצה הראשונה.
+  group('FirstTapNow: לחיצה שנייה לפי זמני האירועים', () {
+    late List<String> taps;
+    var busyFor = Duration.zero;
+
+    Future<void> pump(WidgetTester tester) async {
+      taps = [];
+      busyFor = Duration.zero;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Center(
+            child: FirstTapNow(
+              onTap: () {
+                taps.add('A');
+                final spin = Stopwatch()..start();
+                while (spin.elapsed < busyFor) {}
+              },
+              onDoubleTap: () => taps.add('A x2'),
+              builder: (onTap) => GestureDetector(
+                onTap: onTap,
+                child: const SizedBox(
+                  width: 100,
+                  height: 100,
+                  child: Text('A'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// לחיצת עכבר שהירידה שלה ב-[down] והשחרור ב-[up] (מ"ש), אחרי שהשעון
+    /// התקדם עד [down] — כך גם טיימרים מבוססי זמן מתנהגים כמו באפליקציה.
+    var clockAt = 0;
+    Future<void> click(WidgetTester tester, int down, int up) async {
+      final at = tester.getCenter(find.text('A'));
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await tester.pump(Duration(milliseconds: down - clockAt));
+      await gesture.down(at, timeStamp: Duration(milliseconds: down));
+      await tester.pump(Duration(milliseconds: up - down));
+      await gesture.up(timeStamp: Duration(milliseconds: up));
+      clockAt = up;
+    }
+
+    setUp(() => clockAt = 0);
+
+    testWidgets(
+      'לחיצה ראשונה שהעסיקה 400 מ"ש: שנייה אחרי 100 מ"ש עדיין כפולה',
+      (
+        tester,
+      ) async {
+        await pump(tester);
+        busyFor = const Duration(milliseconds: 400);
+        await click(tester, 0, 50);
+        await tester.pump();
+        busyFor = Duration.zero;
+        // ב-Windows האירוע השני מוחתם כשמטופל: 400 מ"ש עבודה + 100 מ"ש פער.
+        await click(tester, 550, 600);
+        await tester.pump(kDoubleTapTimeout);
+
+        expect(taps, ['A', 'A x2']);
+      },
+    );
+
+    testWidgets('לחיצה שנייה עם לחיצה ארוכה (ירידה ב-250, שחרור ב-380) כפולה', (
+      tester,
+    ) async {
+      await pump(tester);
+      await click(tester, 0, 50);
+      await click(tester, 250, 380);
+      await tester.pump(kDoubleTapTimeout);
+
+      expect(taps, ['A', 'A x2']);
+    });
+
+    testWidgets('פער של 350 מ"ש בלי עבודה: שתי לחיצות בודדות', (tester) async {
+      await pump(tester);
+      await click(tester, 0, 50);
+      await click(tester, 400, 450);
+      await tester.pump(kDoubleTapTimeout);
+
+      expect(taps, ['A', 'A']);
+    });
+
+    testWidgets('כפתור קופץ (20 מ"ש בין הירידות) הוא לחיצה אחת', (
+      tester,
+    ) async {
+      await pump(tester);
+      await click(tester, 0, 10);
+      await click(tester, 20, 30);
+      await tester.pump(kDoubleTapTimeout);
+
+      expect(taps, ['A']);
+    });
+
+    testWidgets('לחיצה משולשת פותחת פעם אחת', (tester) async {
+      await pump(tester);
+      await click(tester, 0, 30);
+      await click(tester, 100, 130);
+      await click(tester, 200, 230);
+      await tester.pump(kDoubleTapTimeout);
+
+      expect(taps, ['A', 'A x2']);
+    });
+  });
 }
