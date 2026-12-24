@@ -8479,12 +8479,11 @@ class PluginBridgeAdapter {
         final status = await _reportService.submitReport(record);
         return switch (status) {
           PluginReportDeliveryStatus.sent => 'sent',
-          // השרת קלט את הדיווח אך לא את התמונות; המשתמש מקבל על כך הודעה.
-          PluginReportDeliveryStatus.sentWithoutImages => () {
-            UiSnack.showWarning(ReportMessages.pluginReportImagesNotStored);
-            return 'sent';
-          }(),
           PluginReportDeliveryStatus.queued => 'queued',
+          PluginReportDeliveryStatus.queuedImagesUnconfirmed => () {
+            UiSnack.showWarning(ReportMessages.pluginReportImagesUnconfirmed);
+            return 'queued';
+          }(),
         };
 
       // ביט אחד בלבד: קיום כתובת שמורה, בלי לחשוף את הכתובת עצמה לתוסף.

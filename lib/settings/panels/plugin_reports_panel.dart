@@ -38,18 +38,45 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
   bool _isPluginSentReportsExpanded = false;
   String? _sendingPluginReportId;
 
+  final _reportService = PluginReportService();
+  late Future<int> _pendingCount;
+  late Future<(List<PluginReportRecord>, int)> _sent;
+
+  /// נטען רק כשהרשימה פתוחה, ובלי התמונות.
+  Future<List<PluginReportSummary>>? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _pendingCount = _reportService.getPendingReportsCount();
+    _pending = _isPluginPendingReportsExpanded
+        ? _reportService.getPendingReportSummaries()
+        : null;
+    _sent = (
+      _reportService.getSentReports(),
+      _reportService.getSentReportsTotal(),
+    ).wait;
+  }
+
+  void _reload() => setState(_load);
+
+  void _togglePending() => setState(() {
+    _isPluginPendingReportsExpanded = !_isPluginPendingReportsExpanded;
+    _load();
+  });
+
   @override
   Widget build(BuildContext context) {
-    final reportService = PluginReportService();
-
     return AppCard.section(
       children: [
-        FutureBuilder<List<PluginReportRecord>>(
-          future: reportService.getPendingReports(),
+        FutureBuilder<int>(
+          future: _pendingCount,
           builder: (context, snapshot) {
-            final pendingRecords =
-                snapshot.data ?? const <PluginReportRecord>[];
-            final pendingCount = pendingRecords.length;
+            final pendingCount = snapshot.data ?? 0;
             final hasReports = pendingCount > 0;
 
             return ExpandableCard(
@@ -60,12 +87,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
                 title: context.settingsText('ניהול דיווחים שמורים'),
                 subtitle: pendingReportsSubtitle(context, count: pendingCount),
                 isExpanded: _isPluginPendingReportsExpanded,
-                onTap: hasReports
-                    ? () => setState(
-                        () => _isPluginPendingReportsExpanded =
-                            !_isPluginPendingReportsExpanded,
-                      )
-                    : null,
+                onTap: hasReports ? _togglePending : null,
               ),
               children: [
                 if (hasReports)
@@ -79,11 +101,18 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
                   ),
                 if (widget.isOfflineMode && hasReports)
                   buildOfflineQueueNote(context),
-                ...pendingRecords.map(
-                  (record) => _buildPluginPendingReportTile(
-                    context,
-                    record,
-                    canSend: !widget.isOfflineMode,
+                FutureBuilder<List<PluginReportSummary>>(
+                  future: _pending,
+                  builder: (context, snapshot) => Column(
+                    children: [
+                      for (final report
+                          in snapshot.data ?? const <PluginReportSummary>[])
+                        _buildPluginPendingReportTile(
+                          context,
+                          report,
+                          canSend: !widget.isOfflineMode,
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -91,10 +120,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
           },
         ),
         FutureBuilder<(List<PluginReportRecord>, int)>(
-          future: (
-            reportService.getSentReports(),
-            reportService.getSentReportsTotal(),
-          ).wait,
+          future: _sent,
           builder: (context, snapshot) {
             final sentRecords =
                 snapshot.data?.$1 ?? const <PluginReportRecord>[];
@@ -155,12 +181,14 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
   }
 
   Future<void> _flushPluginReports() {
-    final reportService = PluginReportService();
     return flushReportQueue(
       context,
-      pendingCount: reportService.getPendingReportsCount,
-      flush: reportService.flushPendingReports,
-      setBusy: (busy) => setState(() => _isFlushingPluginReports = busy),
+      pendingCount: _reportService.getPendingReportsCount,
+      flush: _reportService.flushPendingReports,
+      setBusy: (busy) => setState(() {
+        _isFlushingPluginReports = busy;
+        if (!busy) _load();
+      }),
       onPendingReportsChanged: widget.onPendingReportsChanged,
     );
   }
@@ -172,7 +200,7 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
 
     PluginReportDeliveryStatus? status;
     try {
-      status = await PluginReportService().submitPendingReport(record);
+      status = await _reportService.submitPendingReport(record.reportId);
     } catch (e) {
       debugPrint('Failed to send pending plugin report: $e');
       if (mounted) {
@@ -183,24 +211,31 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
       if (mounted) {
         setState(() {
           _sendingPluginReportId = null;
+          _load();
         });
         widget.onPendingReportsChanged?.call();
       }
     }
 
     if (!mounted) return;
-    if (status == PluginReportDeliveryStatus.sent) {
-      setState(() {});
-      UiSnack.showSuccess(ReportMessages.sentToOtzaria);
-    } else if (status == PluginReportDeliveryStatus.sentWithoutImages) {
-      setState(() {});
-      UiSnack.showWarning(ReportMessages.pluginReportImagesNotStored);
-    } else {
-      UiSnack.showWarning(ReportMessages.queuedAfterFailure('אוצריא'));
+    switch (status) {
+      case PluginReportDeliveryStatus.sent:
+        UiSnack.showSuccess(ReportMessages.sentToOtzaria);
+      case PluginReportDeliveryStatus.queuedImagesUnconfirmed:
+        UiSnack.showWarning(ReportMessages.pluginReportImagesUnconfirmed);
+      case PluginReportDeliveryStatus.queued:
+        UiSnack.showWarning(ReportMessages.queuedAfterFailure('אוצריא'));
     }
   }
 
-  Future<void> _editPendingPluginReport(PluginReportRecord record) async {
+  Future<void> _editPendingPluginReport(String reportId) async {
+    final record = await _reportService.findPendingReport(reportId);
+    if (!mounted) return;
+    if (record == null) {
+      _reload();
+      UiSnack.showWarning(ReportMessages.pluginReportNoLongerQueued);
+      return;
+    }
     var reportType = record.reportType;
     var details = record.details;
     var images = record.images;
@@ -246,36 +281,43 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
       return;
     }
 
-    await PluginReportService().updatePendingReport(
+    final updated = await _reportService.updatePendingReport(
       record.reportId,
       reportType: reportType,
       details: details,
       images: images,
     );
     if (!mounted) return;
-    setState(() {});
-    UiSnack.showSuccess(ReportMessages.reportUpdated);
+    _reload();
+    if (updated) {
+      UiSnack.showSuccess(ReportMessages.reportUpdated);
+    } else {
+      UiSnack.showWarning(ReportMessages.pluginReportNoLongerQueued);
+    }
   }
 
   Future<void> _deletePendingPluginReport(PluginReportRecord record) async {
-    await PluginReportService().deletePendingReport(record.reportId);
+    await _reportService.deletePendingReport(record.reportId);
     if (!mounted) return;
-    setState(() {});
+    _reload();
     widget.onPendingReportsChanged?.call();
     UiSnack.show(ReportMessages.removedFromQueue);
   }
 
   Future<void> _deleteSentPluginReport(PluginReportRecord record) async {
-    await PluginReportService().deleteSentReport(record.reportId);
+    await _reportService.deleteSentReport(record.reportId);
     if (!mounted) return;
-    setState(() {});
+    _reload();
     UiSnack.show(ReportMessages.deletedFromHistory);
   }
 
   Future<void> _clearPluginPendingReports() => clearPendingReports(
     context,
-    clear: () => PluginReportService().clearPendingReports(),
-    setBusy: (busy) => setState(() => _isClearingPluginPendingReports = busy),
+    clear: _reportService.clearPendingReports,
+    setBusy: (busy) => setState(() {
+      _isClearingPluginPendingReports = busy;
+      if (!busy) _load();
+    }),
     onPendingReportsChanged: widget.onPendingReportsChanged,
   );
 
@@ -284,13 +326,17 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
     subtitle: context.settingsText(
       'הפעולה לא מוחקת דיווחים שכבר נשלחו למפתחים.',
     ),
-    clear: () => PluginReportService().clearSentReports(),
-    setBusy: (busy) => setState(() => _isClearingPluginSentReports = busy),
+    clear: _reportService.clearSentReports,
+    setBusy: (busy) => setState(() {
+      _isClearingPluginSentReports = busy;
+      if (!busy) _load();
+    }),
   );
 
   Future<void> _showPluginReportDetails(
     PluginReportRecord record, {
     required bool sent,
+    int imageCount = 0,
   }) async {
     final typeLabel = _pluginReportTypeLabel(context, record.reportType);
     final date = _formatPluginReportDate(record.createdAt);
@@ -306,10 +352,10 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
       subtitle: '$typeLabel · $date',
       entries: [
         ReportDetailEntry(context.settingsText('פירוט'), record.details),
-        if (record.images.isNotEmpty)
+        if (imageCount > 0)
           ReportDetailEntry(
             context.settingsText('תמונות מצורפות'),
-            '${record.images.length}',
+            '$imageCount',
           ),
       ],
     );
@@ -323,20 +369,27 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
 
   Widget _buildPluginPendingReportTile(
     BuildContext context,
-    PluginReportRecord record, {
+    PluginReportSummary report, {
     required bool canSend,
-  }) => buildPendingReportTile(
-    context,
-    icon: OtzariaIcons.plugin_error_24_regular,
-    title: record.pluginName,
-    subtitle: _pluginReportSummary(context, record),
-    canSend: canSend,
-    isSending: _sendingPluginReportId == record.reportId,
-    onView: () => _showPluginReportDetails(record, sent: false),
-    onEdit: () => _editPendingPluginReport(record),
-    onDelete: () => _deletePendingPluginReport(record),
-    onSend: () => _sendPendingPluginReport(record),
-  );
+  }) {
+    final record = report.record;
+    return buildPendingReportTile(
+      context,
+      icon: OtzariaIcons.plugin_error_24_regular,
+      title: record.pluginName,
+      subtitle: _pluginReportSummary(context, record),
+      canSend: canSend,
+      isSending: _sendingPluginReportId == record.reportId,
+      onView: () => _showPluginReportDetails(
+        record,
+        sent: false,
+        imageCount: report.imageCount,
+      ),
+      onEdit: () => _editPendingPluginReport(record.reportId),
+      onDelete: () => _deletePendingPluginReport(record),
+      onSend: () => _sendPendingPluginReport(record),
+    );
+  }
 
   Widget _buildPluginSentReportTile(
     BuildContext context,

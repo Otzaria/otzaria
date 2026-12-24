@@ -8,6 +8,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/core/user_state/pending_report_store.dart';
+import 'package:otzaria/reports/report_operation_lock.dart';
 import 'package:otzaria/reports/report_queue_flush.dart';
 import 'package:otzaria/reports/repository/sent_report_history.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
@@ -18,8 +19,12 @@ import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// תוצאת מסירה של דיווח תוסף: נשלח עכשיו או נשמר בתור לשליחה מאוחרת.
-/// [sentWithoutImages]: הדיווח נקלט, אך השרת לא אישר את התמונות (שרת ישן).
-enum PluginReportDeliveryStatus { sent, sentWithoutImages, queued }
+/// [queuedImagesUnconfirmed]: השרת ענה, אך לא אישר שכל התמונות נשמרו, ולכן
+/// הדיווח נשאר בתור עם התמונות.
+enum PluginReportDeliveryStatus { sent, queued, queuedImagesUnconfirmed }
+
+/// דיווח בתור כפי שהוא מוצג ברשימה: בלי התמונות, עם מספרן.
+typedef PluginReportSummary = ({PluginReportRecord record, int imageCount});
 
 /// שליחת דיווח משתמש על תוסף לאתר אוצריא, שמאתר את מפתח התוסף ומעביר לו.
 ///
@@ -57,6 +62,15 @@ class PluginReportService {
   static const Duration _timeoutWithImages = Duration(minutes: 2);
   static const int _maxQueuedFlushPerRun = 20;
 
+  /// דיווח עם תמונות שהשרת דחה או לא אישר נשאר בתור; השליחה האוטומטית ממתינה
+  /// לפני העלאה חוזרת שלו, במקום להעלות מגה-בתים כל חמש דקות.
+  static const Duration _imagesRetryDelay = Duration(hours: 1);
+  static final Map<String, DateTime> _heldUntil = {};
+
+  /// מזהים שחודשו בהרצה זו. הם אינם מתחדשים שוב, כדי ששרת שמשמיט תמונות תמיד
+  /// לא יקבל עותק נוסף בכל ניסיון.
+  static final Set<String> _renewedIds = {};
+
   /// סוגי הדיווח המוכרים לשרת; ערך לא מוכר מתורגם ל-'other'.
   static const Set<String> reportTypes = {'bug', 'crash', 'content', 'other'};
 
@@ -64,6 +78,7 @@ class PluginReportService {
   static const int maxDetailsLength = 5000;
 
   static final _flush = ReportQueueFlush();
+  static final _withReportLock = ReportOperationLock().run;
 
   /// עוצר את השליחה האוטומטית וממתין לשליחה שבאמצע, כדי שכתיבה חיצונית לתור
   /// (שחזור מגיבוי) לא תדרוס אותה. `startAutomaticFlush` מפעיל מחדש בעלייה.
@@ -159,44 +174,96 @@ class PluginReportService {
       return PluginReportDeliveryStatus.queued;
     }
 
-    final attemptResult = await _trySend(record);
-    if (attemptResult.isSuccess) {
-      await _saveSentReport(record);
-      _flush.runInBackground(flushPendingReports);
-      return attemptResult.imagesDropped
-          ? PluginReportDeliveryStatus.sentWithoutImages
-          : PluginReportDeliveryStatus.sent;
-    }
+    if (record.images.isNotEmpty) return _submitThroughQueue(record);
 
-    if (attemptResult.isPermanentFailure) {
-      throw Exception(attemptResult.message);
+    final attempt = await _trySend(record);
+    switch (attempt.kind) {
+      case _AttemptKind.success:
+        await _saveSentReport(record);
+        _flushInBackground();
+        return PluginReportDeliveryStatus.sent;
+      case _AttemptKind.rejected:
+        throw Exception(attempt.message);
+      case _AttemptKind.unconfirmed:
+      case _AttemptKind.transient:
+        await _enqueueIfNeeded(record);
+        return PluginReportDeliveryStatus.queued;
     }
-
-    await _enqueueIfNeeded(record);
-    return PluginReportDeliveryStatus.queued;
   }
 
-  /// שולח דיווח שמור מהתור. הרשומה מוסרת מהתור לפני השליחה — אחרת
-  /// ה-flush שההצלחה מפעילה עלול לטעון את התור לפניה ולשלוח אותה שוב.
-  Future<PluginReportDeliveryStatus> submitPendingReport(
+  /// דיווח עם תמונות נשמר בתור לפני ההעלאה, שנמשכת עד שתי דקות: סגירת התוכנה
+  /// באמצע לא תאבד אותו.
+  Future<PluginReportDeliveryStatus> _submitThroughQueue(
     PluginReportRecord record,
+  ) => _withReportLock(record.reportId, () async {
+    await _enqueueIfNeeded(record);
+    final rowId = (await _rowIdsOf(record.reportId)).firstOrNull;
+    final attempt = rowId == null
+        ? null
+        : await _deliverQueued(rowId, record.reportId, keepRejected: false);
+    return _statusOf(attempt, record.reportId);
+  });
+
+  /// שולח דיווח שמור מהתור. הוא נשאר שם עד שהשרת מאשר את קליטתו; הנעילה
+  /// מונעת שליחה כפולה במקביל ל-flush.
+  Future<PluginReportDeliveryStatus> submitPendingReport(
+    String reportId,
   ) async {
-    if (_isOfflineMode && !_queueWhenOfflineEnabled) {
-      throw Exception('offline and report queue is disabled');
+    if (_isOfflineMode) {
+      if (!_queueWhenOfflineEnabled) {
+        throw Exception('offline and report queue is disabled');
+      }
+      return PluginReportDeliveryStatus.queued;
     }
-    await deletePendingReport(record.reportId);
-    // כשל זמני מחזיר את הרשומה לתור בתוך submitReport.
-    return submitReport(record);
+    return _withReportLock(reportId, () async {
+      final rowId = (await _rowIdsOf(reportId)).firstOrNull;
+      return _statusOf(
+        rowId == null ? null : await _deliverQueued(rowId, reportId),
+        reportId,
+      );
+    });
+  }
+
+  /// [attempt] ריק כשהדיווח כבר לא היה בתור.
+  Future<PluginReportDeliveryStatus> _statusOf(
+    _SendAttempt? attempt,
+    String reportId,
+  ) async {
+    switch (attempt?.kind) {
+      case _AttemptKind.success:
+        _flushInBackground();
+        return PluginReportDeliveryStatus.sent;
+      case _AttemptKind.transient:
+        return PluginReportDeliveryStatus.queued;
+      case _AttemptKind.unconfirmed:
+        return PluginReportDeliveryStatus.queuedImagesUnconfirmed;
+      case _AttemptKind.rejected:
+        throw Exception(attempt!.message);
+      case null:
+        if (await _sentHistory.contains(reportId)) {
+          return PluginReportDeliveryStatus.sent;
+        }
+        throw Exception('report is no longer queued');
+    }
   }
 
   Future<int> getPendingReportsCount() =>
       _reports.countByKind(pendingKind, additionalKind: pendingKindV2);
 
-  Future<List<PluginReportRecord>> getPendingReports() async {
-    return (await _reports.listByKind(
+  /// הדיווחים שבתור, בלי לטעון את התמונות שלהם.
+  Future<List<PluginReportSummary>> getPendingReportSummaries() async => [
+    for (final (:row, :count) in await _reports.listWithoutArray(
       pendingKind,
+      'images',
       additionalKind: pendingKindV2,
-    )).map(_decode).toList();
+    ))
+      (record: _decode(row), imageCount: count),
+  ];
+
+  /// דיווח אחד מהתור, עם התמונות; null כשכבר נשלח או הוסר.
+  Future<PluginReportRecord?> findPendingReport(String reportId) async {
+    final row = await _rowOf(reportId);
+    return row == null ? null : _decode(row);
   }
 
   /// היסטוריית הנשלחים מוצגת מהחדש לישן, ולכן הפוכה לסדר ההוספה.
@@ -211,19 +278,15 @@ class PluginReportService {
 
   /// מעדכן סוג ופירוט של דיווח בתור. שינוי בתוכן מקבל `reportId` חדש: השרת
   /// מסנן מזהה שכבר נקלט, והגרסה המתוקנת הייתה נבלעת כשליחה כפולה.
-  Future<void> updatePendingReport(
+  /// מחזיר false כשהדיווח כבר לא בתור, ולכן השינוי לא נשמר.
+  Future<bool> updatePendingReport(
     String reportId, {
     required String reportType,
     required String details,
     List<AppReportImage>? images,
   }) async {
-    final row = await _reports.findByPayloadId(
-      pendingKind,
-      reportId,
-      idField: 'reportId',
-      additionalKind: pendingKindV2,
-    );
-    if (row == null) return;
+    final row = await _rowOf(reportId);
+    if (row == null) return false;
 
     final current = _decode(row);
     final type = normalizeReportType(reportType);
@@ -238,7 +301,7 @@ class PluginReportService {
     if (type == current.reportType &&
         text == current.details &&
         _sameImages(newImages, current.images)) {
-      return;
+      return true;
     }
 
     final updated = current.copyWith(
@@ -247,11 +310,7 @@ class PluginReportService {
       details: text,
       images: newImages,
     );
-    await _reports.updatePayload(
-      row.id,
-      updated.toJson(),
-      kind: _kindFor(updated),
-    );
+    return _replaceQueued(row.id, reportId, updated);
   }
 
   Future<void> clearPendingReports() async {
@@ -273,6 +332,34 @@ class PluginReportService {
     additionalKind: pendingKindV2,
   );
 
+  Future<PendingReport?> _rowOf(String reportId) => _reports.findByPayloadId(
+    pendingKind,
+    reportId,
+    idField: 'reportId',
+    additionalKind: pendingKindV2,
+  );
+
+  /// פעולה על שורה מותנית במזהה שנקרא ממנה: עריכה בזמן העלאה מחליפה את המזהה,
+  /// ותשובה לגרסה הקודמת אסור שתיגע בגרסה הערוכה.
+  Future<bool> _replaceQueued(
+    int rowId,
+    String expectedReportId,
+    PluginReportRecord updated,
+  ) => _reports.updatePayload(
+    rowId,
+    updated.toJson(),
+    kind: _kindFor(updated),
+    expectedPayloadId: expectedReportId,
+    idField: 'reportId',
+  );
+
+  Future<void> _removeQueued(int rowId, String expectedReportId) =>
+      _reports.deleteIds(
+        [rowId],
+        expectedPayloadId: expectedReportId,
+        idField: 'reportId',
+      );
+
   // הבתים נבדקים לפי זהות, כמו ב-AppReportImage.
   static bool _sameImages(
     List<AppReportImage> a,
@@ -282,67 +369,133 @@ class PluginReportService {
       Iterable.generate(a.length).every((i) => a[i] == b[i]);
 
   /// מנסה לשלוח את הדיווחים השמורים; עוצר בכשל זמני ראשון, ומסיר מהתור
-  /// דיווחים שנדחו סופית. מחזיר את מספר הדיווחים שנשלחו.
-  Future<int> flushPendingReports() async {
+  /// דיווחים בלי תמונות שנדחו סופית. מחזיר את מספר הדיווחים שנשלחו.
+  /// [automatic]: מדלג על דיווחים שממתינים לפי [_imagesRetryDelay].
+  Future<int> flushPendingReports({bool automatic = false}) async {
     if (_isOfflineMode) return 0;
 
     return _flush.run(() async {
-      // שורה אחת בכל פעם: תמונות הן מגה-בתים, ועשרים כאלה בזיכרון הן יותר מדי.
-      final rowIds = await _reports.listRowIds(
-        pendingKind,
-        additionalKind: pendingKindV2,
-        afterId: 0,
-        limit: _maxQueuedFlushPerRun,
-      );
       var sentCount = 0;
-
-      for (final rowId in rowIds) {
-        final row = await _reports.findByRowId(
+      var attempts = 0;
+      var cursor = 0;
+      while (attempts < _maxQueuedFlushPerRun) {
+        final rowIds = await _reports.listRowIds(
           pendingKind,
-          rowId,
           additionalKind: pendingKindV2,
+          afterId: cursor,
+          limit: _maxQueuedFlushPerRun - attempts,
         );
-        if (row == null) continue;
-        final record = _decode(row);
-        final attemptResult = await _trySend(record);
-
-        if (attemptResult.isSuccess) {
-          await _reports.deleteIds([row.id]);
-          await _saveSentReport(record);
-          sentCount++;
-          continue;
-        }
-
-        if (attemptResult.isPermanentFailure) {
-          debugPrint(
-            'Plugin report permanently failed and was removed from queue: '
-            '${record.reportId}',
+        if (rowIds.isEmpty) break;
+        // שורה אחת בכל פעם: תמונות הן מגה-בתים, ועשרים כאלה בזיכרון הן יותר מדי.
+        for (final rowId in rowIds) {
+          cursor = rowId;
+          final reportId = await _reports.stringFieldForRow(
+            pendingKind,
+            rowId,
+            'reportId',
+            additionalKind: pendingKindV2,
           );
-          await _reports.deleteIds([row.id]);
-          continue;
+          if (reportId == null || (automatic && _isHeld(reportId))) continue;
+          attempts++;
+          final attempt = await _withReportLock(
+            reportId,
+            () => _deliverQueued(rowId, reportId),
+          );
+          if (attempt?.kind == _AttemptKind.success) sentCount++;
+          if (attempt?.kind == _AttemptKind.transient) return sentCount;
         }
-
-        break;
       }
-
       return sentCount;
     });
   }
 
+  void _flushInBackground() =>
+      _flush.runInBackground(() => flushPendingReports(automatic: true));
+
+  static bool _isHeld(String reportId) =>
+      _heldUntil[reportId]?.isAfter(DateTime.now()) ?? false;
+
+  /// שולח שורה מהתור ומעדכן אותה לפי התשובה; רץ תחת הנעילה של [reportId].
+  /// null כשהשורה כבר אינה מחזיקה את הדיווח הזה. [keepRejected]: דיווח עם
+  /// תמונות שנדחה נשאר בתור, כדי שהמשתמש יוכל לערוך אותו.
+  Future<_SendAttempt?> _deliverQueued(
+    int rowId,
+    String reportId, {
+    bool keepRejected = true,
+  }) async {
+    final row = await _reports.findByRowId(
+      pendingKind,
+      rowId,
+      additionalKind: pendingKindV2,
+    );
+    if (row == null) return null;
+    var record = _decode(row);
+    if (record.reportId != reportId) return null;
+    // נקלט, והתוכנה נסגרה לפני שהשורה הוסרה.
+    if (await _sentHistory.contains(reportId)) {
+      await _removeQueued(rowId, reportId);
+      return const _SendAttempt(_AttemptKind.success);
+    }
+
+    var attempt = await _trySend(record);
+    if (attempt.storedWithoutAllImages && !_renewedIds.contains(reportId)) {
+      // המזהה תפוס בשרת ברשומה בלי כל התמונות, וכל ניסיון נוסף בו ייענה כך.
+      final renewed = record.copyWith(reportId: generateReportId());
+      if (!await _replaceQueued(rowId, reportId, renewed)) return attempt;
+      record = renewed;
+      _renewedIds.add(record.reportId);
+      attempt = await _trySend(record);
+    }
+
+    _heldUntil.remove(reportId);
+    switch (attempt.kind) {
+      case _AttemptKind.success:
+        await _saveSentReport(record);
+        await _removeQueued(rowId, record.reportId);
+      case _AttemptKind.rejected when record.images.isEmpty || !keepRejected:
+        debugPrint(
+          'Plugin report permanently failed and was removed from queue: '
+          '${record.reportId}',
+        );
+        await _removeQueued(rowId, record.reportId);
+      case _AttemptKind.rejected:
+      case _AttemptKind.unconfirmed:
+        _heldUntil[record.reportId] = DateTime.now().add(_imagesRetryDelay);
+      case _AttemptKind.transient:
+        break;
+    }
+    return attempt;
+  }
+
   Future<void> startAutomaticFlush() async {
-    _flush.start(flushPendingReports);
+    _flush.start(() => flushPendingReports(automatic: true));
   }
 
   /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
-  OfflineReportBatch offlineSendBatch(List<PluginReportRecord> records) {
+  OfflineReportBatch offlineSendBatch(List<PluginReportRecord> records) =>
+      _offlineBatch(records);
+
+  static OfflineReportBatch _offlineBatch(List<PluginReportRecord> records) {
     return OfflineReportBatch(
       endpoint: endpoint.toString(),
-      // התמונות נכללות בגוף, ולכן הקובץ גדול לפי [imagesBytes].
       payloads: records.map((record) => record.toApiPayload()).toList(),
       ids: records.map((record) => record.reportId).toList(),
       idField: 'reportId',
+      confirmsImages: true,
     );
   }
+
+  /// כמו [offlineSendBatch], ישירות מהתור ודיווח אחד בכל פעם.
+  OfflineReportQueue get offlineSendQueue => OfflineReportQueue(
+    store: _reports,
+    kind: pendingKind,
+    additionalKind: pendingKindV2,
+    header: _offlineBatch(const []),
+    batchOf: _offlineBatchOf,
+  );
+
+  static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
+      _offlineBatch([_decode(row)]);
 
   Future<void> _enqueueIfNeeded(PluginReportRecord record) async {
     if ((await _rowIdsOf(record.reportId)).isNotEmpty) {
@@ -354,17 +507,6 @@ class PluginReportService {
 
   Future<void> _saveSentReport(PluginReportRecord record) =>
       _sentHistory.save(record.reportId, record.withoutImages().toJson());
-
-  /// סך בתי התמונות בדיווחים, להערכת גודל סקריפט שליחה (לפני base64).
-  static int imagesBytes(Iterable<PluginReportRecord> records) => records.fold(
-    0,
-    (sum, record) =>
-        sum +
-        record.images.fold<int>(
-          0,
-          (inner, image) => inner + image.bytes.length,
-        ),
-  );
 
   /// התמונות עומדות במכסות החוזה (מספר, גודל לתמונה וסך הכול).
   static bool _imagesWithinLimits(List<AppReportImage> images) =>
@@ -379,11 +521,12 @@ class PluginReportService {
     return record.images.isEmpty ? Future.value(encode()) : Isolate.run(encode);
   }
 
-  Future<_SendAttemptResult> _trySend(PluginReportRecord record) async {
+  Future<_SendAttempt> _trySend(PluginReportRecord record) async {
     final hasImages = record.images.isNotEmpty;
     if (hasImages && !_imagesWithinLimits(record.images)) {
-      return const _SendAttemptResult.permanentFailure(
-        'report images exceed limits',
+      return const _SendAttempt(
+        _AttemptKind.rejected,
+        message: 'report images exceed limits',
       );
     }
     try {
@@ -395,72 +538,59 @@ class PluginReportService {
           .then(http.Response.fromStream)
           .timeout(hasImages ? _timeoutWithImages : _timeout);
 
-      switch (ReportServerResponse(response.statusCode, null).kind) {
+      final reply = ReportServerResponse(
+        response.statusCode,
+        hasImages ? ReportServerResponse.decodeBody(response.bodyBytes) : null,
+      );
+      switch (reply.kind) {
+        case ReportResponseKind.accepted
+            when !hasImages || reply.confirmsImages(record.images.length):
+          return const _SendAttempt(_AttemptKind.success);
         case ReportResponseKind.accepted:
-          // שרת ישן מתעלם משדה לא מוכר ומוחק את התמונות בלי לספר.
-          final body = ReportServerResponse.decodeBody(response.bodyBytes);
-          final stored = body?['images'];
-          return _SendAttemptResult.success(
-            imagesDropped:
-                hasImages && !(stored is int && stored >= record.images.length),
+          return _SendAttempt(
+            _AttemptKind.unconfirmed,
+            storedWithoutAllImages:
+                reply.success && reply.duplicate && reply.storedImages != null,
           );
         // בלי תמונות תור התוספים מנסה שוב גם על 413; עם תמונות הגודל קבוע.
         case ReportResponseKind.rejected
             when hasImages ||
                 response.statusCode != HttpStatus.requestEntityTooLarge:
-          return _SendAttemptResult.permanentFailure(
-            'report rejected: HTTP ${response.statusCode}',
+          return _SendAttempt(
+            _AttemptKind.rejected,
+            message: 'report rejected: HTTP ${response.statusCode}',
           );
         default:
-          break;
+          return const _SendAttempt(_AttemptKind.transient);
       }
-
-      return _SendAttemptResult.transientFailure(
-        'server error: HTTP ${response.statusCode}',
-      );
     } on SocketException catch (e) {
       debugPrint('Plugin report network error: $e');
-      return const _SendAttemptResult.transientFailure('no internet');
+      return const _SendAttempt(_AttemptKind.transient);
     } on http.ClientException catch (e) {
       debugPrint('Plugin report client error: $e');
-      return const _SendAttemptResult.transientFailure('send failed');
+      return const _SendAttempt(_AttemptKind.transient);
     } on TimeoutException {
-      return const _SendAttemptResult.transientFailure('server timeout');
+      return const _SendAttempt(_AttemptKind.transient);
     } catch (e) {
       debugPrint('Plugin report unexpected error: $e');
-      return const _SendAttemptResult.transientFailure(
-        'unexpected send error',
-      );
+      return const _SendAttempt(_AttemptKind.transient);
     }
   }
 }
 
-class _SendAttemptResult {
-  final bool isSuccess;
-  final String message;
-  final bool isPermanentFailure;
+/// [unconfirmed]: תשובת 2xx שאינה מאשרת שכל התמונות נשמרו.
+enum _AttemptKind { success, unconfirmed, transient, rejected }
 
-  /// נשלחו תמונות והשרת לא אישר אותן.
-  final bool imagesDropped;
-
-  const _SendAttemptResult._({
-    required this.isSuccess,
-    required this.message,
-    required this.isPermanentFailure,
-    this.imagesDropped = false,
+class _SendAttempt {
+  const _SendAttempt(
+    this.kind, {
+    this.message = '',
+    this.storedWithoutAllImages = false,
   });
 
-  const _SendAttemptResult.success({bool imagesDropped = false})
-    : this._(
-        isSuccess: true,
-        message: '',
-        isPermanentFailure: false,
-        imagesDropped: imagesDropped,
-      );
+  final _AttemptKind kind;
+  final String message;
 
-  const _SendAttemptResult.transientFailure(String message)
-    : this._(isSuccess: false, message: message, isPermanentFailure: false);
-
-  const _SendAttemptResult.permanentFailure(String message)
-    : this._(isSuccess: false, message: message, isPermanentFailure: true);
+  /// השרת דיווח על כפילות של רשומה קיימת שחסרות בה תמונות.
+  final bool storedWithoutAllImages;
 }

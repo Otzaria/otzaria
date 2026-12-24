@@ -199,6 +199,46 @@ class PendingReportStore {
     return value is String ? value : null;
   }
 
+  /// מפעיל את [map] על השורה ב-isolate הקריאה, כך שרק התוצאה חוזרת.
+  /// [map] חייב להיות סטטי; null כשהשורה כבר אינה בתור.
+  Future<R?> mapRow<R>(
+    String kind,
+    int rowId,
+    R Function(PendingReport row) map, {
+    String? additionalKind,
+  }) => _select(
+    'SELECT id,kind,payload_json,created_at FROM pending_reports '
+    'WHERE ${_kindPredicate(additionalKind)} AND id=?',
+    [kind, ?additionalKind, rowId],
+    _rowMapper(map),
+  );
+
+  static R? Function(ResultSet) _rowMapper<R>(
+    R Function(PendingReport row) map,
+  ) =>
+      (rows) => rows.isEmpty ? null : map(_decodeRow(rows.first));
+
+  /// כמו [listByKind], בלי הרשימה [field] שבתוכן: במקומה חוזר אורכה.
+  /// SQLite משמיט אותה, ולכן מצורפים אינם נטענים לזיכרון של Dart.
+  Future<List<({PendingReport row, int count})>> listWithoutArray(
+    String kind,
+    String field, {
+    String? additionalKind,
+  }) => _select(
+    'SELECT id, kind, created_at, json_remove(payload_json, ?) AS payload_json, '
+    'COALESCE(json_array_length(payload_json, ?), 0) AS array_length '
+    'FROM pending_reports WHERE ${_kindPredicate(additionalKind)} ORDER BY id',
+    ['\$.$field', '\$.$field', kind, ?additionalKind],
+    _decodeRowsWithCount,
+  );
+
+  static List<({PendingReport row, int count})> _decodeRowsWithCount(
+    ResultSet rows,
+  ) => [
+    for (final row in rows)
+      (row: _decodeRow(row), count: row['array_length'] as int),
+  ];
+
   Future<PendingReport?> findByRowId(
     String kind,
     int rowId, {
@@ -315,28 +355,40 @@ class PendingReportStore {
     );
   }
 
-  /// מעדכן את התוכן של שורה קיימת, בלי לשנות את מקומה בתור.
-  Future<void> updatePayload(
+  /// מעדכן את התוכן של שורה קיימת, בלי לשנות את מקומה בתור. מחזיר false
+  /// כשהשורה הוסרה, או שהמזהה בשדה [idField] כבר אינו [expectedPayloadId].
+  Future<bool> updatePayload(
     int id,
     Map<String, dynamic> payload, {
     String? kind,
     String? expectedPayloadId,
-  }) async => _execute(
-    'UPDATE pending_reports SET payload_json = ?'
-    '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
-    '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
-    [jsonEncode(payload), ?kind, id, ?expectedPayloadId],
-  );
+    String idField = 'id',
+  }) async =>
+      await _execute(
+        'UPDATE pending_reports SET payload_json = ?'
+        '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
+        '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
+        [
+          jsonEncode(payload),
+          ?kind,
+          id,
+          if (expectedPayloadId != null) ...['\$.$idField', expectedPayloadId],
+        ],
+      ) >
+      0;
 
   /// כתיבה בתור הכתיבות ב-isolate, כמו [add]: על החיבור הראשי היא תקעה את
   /// ה-UI כשהדיסק איטי (#7517).
-  Future<void> _execute(String sql, List<Object?> args) =>
+  Future<int> _execute(String sql, List<Object?> args) =>
       _database.runInWriteQueue(
         (_) => _database.runOnWriteConnection(_executor(sql, args)),
       );
 
-  static void Function(Database) _executor(String sql, List<Object?> args) =>
-      (db) => db.execute(sql, args);
+  static int Function(Database) _executor(String sql, List<Object?> args) =>
+      (db) {
+        db.execute(sql, args);
+        return db.updatedRows;
+      };
 
   Future<int> countByKind(String kind, {String? additionalKind}) => _select(
     'SELECT COUNT(*) FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
@@ -390,12 +442,12 @@ class PendingReportStore {
     );
   }
 
-  static const _payloadIdPredicate =
-      " AND json_extract(payload_json, '\$.id') = ?";
+  static const _payloadIdPredicate = ' AND json_extract(payload_json, ?) = ?';
 
   Future<void> deleteIds(
     Iterable<int> ids, {
     String? expectedPayloadId,
+    String idField = 'id',
   }) async {
     final list = ids.toList();
     if (list.isEmpty) return;
@@ -403,7 +455,10 @@ class PendingReportStore {
     await _execute(
       'DELETE FROM pending_reports WHERE id IN ($placeholders)'
       '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
-      [...list, ?expectedPayloadId],
+      [
+        ...list,
+        if (expectedPayloadId != null) ...['\$.$idField', expectedPayloadId],
+      ],
     );
   }
 
