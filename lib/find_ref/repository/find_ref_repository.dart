@@ -1648,7 +1648,7 @@ class FindRefRepository {
         return [
           ...located,
           ...results,
-          ...completions.take(_maxResultCap - located.length - results.length),
+          ...completions.take(_maxResultCap - results.length),
         ];
       }
     }
