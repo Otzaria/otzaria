@@ -3051,6 +3051,8 @@ class _CombinedViewState extends State<CombinedView> {
     activeCommentators: current.activeCommentators,
     divineNames: current.divineNames,
     shownCommentators: current.shownCommentators,
+    // משנה רק את הרוחב; השורות מתאימות את עצמן בפריסה.
+    showLeftPane: current.showLeftPane,
   );
 
   Widget buildOuterList(
