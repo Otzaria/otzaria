@@ -4217,7 +4217,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     final isCompactRail = AppDensity.of(
                                       context,
                                     ).isCompact;
-                                    final railWidth = isCompactRail
+                                    // רק ב"מצומצם" שהמשתמש בחר: ב"אוטומטי"
+                                    // חלון שהתקטן לא מעלים את השמות.
+                                    final isIconOnlyRail =
+                                        isCompactRail &&
+                                        context.select<SettingsBloc, bool>(
+                                          (b) => b.state.compactMenuModeIsSet,
+                                        );
+                                    final railWidth = isIconOnlyRail
+                                        ? NavRailItem.iconOnlyWidth(context)
+                                        : isCompactRail
                                         ? NavRailItem.compactWidth
                                         : NavRailItem.width;
                                     final showRail =
@@ -4257,6 +4266,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                                                   state,
                                                                   compact:
                                                                       isCompactRail,
+                                                                  iconOnly:
+                                                                      isIconOnlyRail,
                                                                 ),
                                                               ),
                                                             ],
@@ -4638,6 +4649,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     BuildContext context,
     NavigationState state, {
     required bool compact,
+    required bool iconOnly,
   }) {
     final isCompactRail = compact;
     // הניווט הוא כרום, כמו הסרגל: עמודה וסרגל תחתון באותו צבע (q10 Q18 A).
@@ -4683,6 +4695,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     i,
                     state.currentScreen,
                     compact: isCompactRail,
+                    iconOnly: iconOnly,
                   ),
                 if (!hideTools)
                   _buildNavRailItem(
@@ -4691,6 +4704,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     state.currentScreen,
                     selectedOverride: isToolsSelected,
                     compact: isCompactRail,
+                    iconOnly: iconOnly,
                   ),
                 _buildNavRailItem(
                   context,
@@ -4698,6 +4712,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   state.currentScreen,
                   selectedOverride: isExtensionsSelected,
                   compact: isCompactRail,
+                  iconOnly: iconOnly,
                 ),
                 for (int i = 0; i < pinnedItems.length; i++)
                   _buildPinnedItemNavRailItem(
@@ -4705,15 +4720,18 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     pinnedItems[i],
                     isSelected: activePinnedIndex == i,
                     compact: isCompactRail,
+                    iconOnly: iconOnly,
                   ),
               ];
               return NavRailColumn(
+                iconOnly: iconOnly,
                 items: topItems,
                 bottomItem: _buildNavRailItem(
                   context,
                   _settingsNavIndex,
                   state.currentScreen,
                   compact: isCompactRail,
+                  iconOnly: iconOnly,
                 ),
               );
             },
@@ -4801,6 +4819,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     Screen currentScreen, {
     bool? selectedOverride,
     bool compact = false,
+    bool iconOnly = false,
   }) {
     final item = _navData[index];
     final isSelected =
@@ -4831,6 +4850,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       tourItemKey: _windowKeys.tour.mainNavigationItems[index],
       isTourHighlighted: isTourHighlighted,
       compact: compact,
+      iconOnly: iconOnly,
     );
   }
 
@@ -4839,6 +4859,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _PinnedToolNavItem item, {
     bool isSelected = false,
     bool compact = false,
+    bool iconOnly = false,
   }) {
     return NavRailItem(
       icon: item.icon,
@@ -4853,6 +4874,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         openToolTabById(context, item.toolId);
       },
       compact: compact,
+      iconOnly: iconOnly,
     );
   }
 
