@@ -3994,27 +3994,28 @@ class _CombinedViewState extends State<CombinedView> {
     TextBookLoaded state,
     List<InlineSectionHeading> headings,
   ) {
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          BlocBuilder<SettingsBloc, SettingsState>(
-            builder: (context, settingsState) {
-              final textMaxWidth = widget.isPreviewMode
-                  ? 0.0
-                  : resolveTextColumnMaxWidth(
-                      setting: settingsState.textMaxWidth,
-                      availableWidth: constraints.maxWidth,
-                    );
-              final text = _sectionHeadingsText(state, settingsState, headings);
-              return textMaxWidth > 0
-                  ? Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: textMaxWidth),
-                        child: text,
-                      ),
-                    )
-                  : text;
-            },
-          ),
+    return BlocBuilder<SettingsBloc, SettingsState>(
+      builder: (context, settingsState) {
+        final text = _sectionHeadingsText(state, settingsState, headings);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final textMaxWidth = widget.isPreviewMode
+                ? 0.0
+                : resolveTextColumnMaxWidth(
+                    setting: settingsState.textMaxWidth,
+                    availableWidth: constraints.maxWidth,
+                  );
+            return textMaxWidth > 0
+                ? Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: textMaxWidth),
+                      child: text,
+                    ),
+                  )
+                : text;
+          },
+        );
+      },
     );
   }
 
