@@ -78,7 +78,10 @@ if (args[0] === 'api') {
     value = { workflow_runs: runs };
   } else if (route.includes('/attempts/') && route.endsWith('/jobs')) {
     value = { jobs: data.attemptJobs[route.split('/').at(-2)] };
-  } else if (route.includes('/actions/runs?')) value = { workflow_runs: data.workflowRuns };
+  } else if (route.includes('/actions/runs?')) {
+    const sha = new URLSearchParams(route.split('?')[1]).get('head_sha');
+    value = { workflow_runs: data.workflowRunsByHead?.[sha] ?? data.workflowRuns };
+  }
   else if (route.includes('/check-runs?')) {
     value = { check_runs: data.checks };
     if (data.statusAfterChecks) {
@@ -86,10 +89,10 @@ if (args[0] === 'api') {
       fs.writeFileSync(file, JSON.stringify(data));
     }
   }
-  else if (route.endsWith('/status')) value = data.status;
+  else if (route.endsWith('/status')) value = data.statusByHead?.[route.split('/').at(-2)] ?? data.status;
   else if (route.endsWith('/comments')) value = data.comments ?? [];
   else if (route.includes('/compare/')) value = route.endsWith('...' + data.devHead)
-    ? { status: data.devAncestry } : { behind_by: data.behind };
+    ? { status: data.devAncestry } : { behind_by: data.behindByHead?.[route.split('...')[1]] ?? data.behind };
   else throw new Error('Unexpected API route: ' + route);
 } else if (args[0] === 'pr' && args[1] === 'merge') value = 'merged';
 else if (args[0] === 'pr' && args[1] === 'comment') value = 'commented';
@@ -244,6 +247,88 @@ ${mergeScript}`, { BOT_SLUG: 'otzaria-bot', GITHUB_RUN_ID: '123456' });
     assert.equal(s.merged(), false);
   });
 }
+
+// Merging one PR leaves all the others behind again, so CI on more than one rebased head at a time is wasted.
+const testing = { total_count: 1, state: 'pending', statuses: [{ context: 'CI required', state: 'pending' }] };
+const started = hours => new Date(Date.now() - hours * 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
+function rebaseQueue(t, prs, overrides = {}) {
+  const pr = ({ base = 'dev', labels = ['automerge', 'run-ci'] }, number) => ({ state: 'open', draft: false,
+    labels: labels.map(name => ({ name })), base: { ref: base },
+    head: { sha: `head-${number}`, ref: `feature-${number}`, repo: { full_name: 'Otzaria/otzaria' } } });
+  const s = fixture(t, {
+    queue: Object.keys(prs).map(number => ({ number: Number(number), isDraft: false })),
+    prs: Object.fromEntries(Object.entries(prs).map(([number, value]) => [number, pr(value, number)])),
+    behindByHead: Object.fromEntries(Object.entries(prs).map(([number, { behind = 2 }]) => [`head-${number}`, behind])),
+    statusByHead: Object.fromEntries(Object.entries(prs).filter(([, { runs }]) => runs).map(([number]) => [`head-${number}`, testing])),
+    workflowRunsByHead: Object.fromEntries(Object.entries(prs).filter(([, { runs }]) => runs).map(([number, { runs }]) => [`head-${number}`, runs])),
+    status: { total_count: 1, state: 'success', statuses: [{ context: 'CI required', state: 'success',
+      description: 'passed ' + Object.entries(prs).map(([number, { base = 'dev' }]) => `[#${number} ${base}]`).join('') }] },
+    ...overrides });
+  s.rebased = conflicts => {
+    s.output = s.execute(`git() {
+  case "$1" in
+    clone) mkdir -p "\${@: -1}" ;;
+    rebase) case " ${conflicts ?? ''} " in *" $PR "*) return 1 ;; esac ;;
+    ls-files) echo unmerged.txt ;;
+    rev-parse) echo "head-$PR" ;;
+    push) echo "$PR" >> "$RUNNER_TEMP/pushed" ;;
+  esac
+}
+gh() {
+  if [ "$1" = api ] && [ "$2" = -X ] && [ "$3" = DELETE ]; then return 0; fi
+  command gh "$@"
+}
+${mergeScript}`, { BOT_SLUG: 'otzaria-bot', GITHUB_RUN_ID: '123456' });
+    const pushed = path.join(s.dir, 'pushed');
+    return existsSync(pushed) ? readFileSync(pushed, 'utf8').trim().split('\n').map(Number) : [];
+  };
+  return s;
+}
+const running = { ...workflow(1, 10, null), run_started_at: started(1) };
+const passed = { ...workflow(2, 20), run_started_at: started(1) };
+
+test('of several PRs that are ready and behind, only the first is rebased', t => {
+  const s = rebaseQueue(t, { 17: {}, 18: {}, 19: {} });
+  assert.deepEqual(s.rebased(), [17]);
+  assert.equal(s.calls().some(args => args[0] === 'pr' && args[1] === 'comment'), false);
+});
+
+test('nothing is rebased while CI runs on a PR that contains the current base', t => {
+  const s = rebaseQueue(t, { 17: {}, 18: {}, 19: { behind: 0, runs: [running, passed] } });
+  assert.deepEqual(s.rebased(), []);
+  assert.match(s.output, /#19 contains the current dev and is being tested/);
+});
+
+test('a PR whose runs passed and only waits for the CI required status still counts as being tested', t => {
+  assert.deepEqual(rebaseQueue(t, { 17: {}, 18: { behind: 0, runs: [passed] } }).rebased(), []);
+});
+
+for (const [name, other] of [
+  ['is itself behind', { behind: 1, runs: [running] }],
+  ['failed', { behind: 0, runs: [running, workflow(2, 20, 'failure')] }],
+  ['has no runs', { behind: 0, runs: [] }],
+  ['has been stuck for hours', { behind: 0, runs: [{ ...running, run_started_at: started(7) }] }],
+  ['has no run-ci', { behind: 0, runs: [passed], labels: ['automerge'] }],
+  ['targets another base', { behind: 0, runs: [running], base: 'main' }],
+]) {
+  test(`a tested PR that ${name} does not hold the others`, t => {
+    assert.deepEqual(rebaseQueue(t, { 17: {}, 18: other }).rebased(), [17]);
+  });
+}
+
+test('when the first PR conflicts with the base, the next one is rebased', t => {
+  assert.deepEqual(rebaseQueue(t, { 17: {}, 18: {}, 19: {} }).rebased('17'), [18]);
+});
+
+test('each base has its own turn', t => {
+  assert.deepEqual(rebaseQueue(t, { 17: {}, 18: { base: 'main' }, 19: {} }).rebased(), [17, 18]);
+});
+
+test('after a merge the next PR is rebased in the same run', t => {
+  const s = rebaseQueue(t, { 17: {}, 18: { behind: 0 }, 19: {} });
+  assert.deepEqual(s.rebased(), [17]);
+  assert.deepEqual(s.mergedPrs(), ['18']);
+});
 
 test('a rejected rebase push logs scoped diagnostics and never merges', t => {
   const s = fixture(t, { behind: 791, pr: { state: 'open', draft: false, labels: [{ name: 'automerge' }, { name: 'run-ci' }],
