@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 
 /// גודל האייקון של [AppIconButton], מסולם `AppTokens.icon*`.
 enum AppIconButtonSize {
@@ -46,6 +47,7 @@ class AppIconButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.tooltip,
+    this.shortcut = '',
     required this.onPressed,
     this.size = AppIconButtonSize.large,
     this.isSelected,
@@ -60,8 +62,12 @@ class AppIconButton extends StatelessWidget {
 
   final Widget icon;
 
-  /// גם השם הנגיש. קיצור מקשים נכתב בסוגריים: "הדפסה (Ctrl+P)".
+  /// גם השם הנגיש.
   final String tooltip;
+
+  /// קיצור המקשים לתצוגה (`ShortcutHelper.formatShortcutForDisplay`), בשורה
+  /// שמתחת ל-[tooltip] ([ShortcutTooltip]). ריק = אין.
+  final String shortcut;
 
   /// null = מושבת.
   final VoidCallback? onPressed;
@@ -111,10 +117,10 @@ class AppIconButton extends StatelessWidget {
           AppIconButtonFill.neutral => cs.onSurface,
           null => null,
         };
-    return IconButton(
+    final button = IconButton(
       icon: icon,
       selectedIcon: selectedIcon,
-      tooltip: tooltip,
+      tooltip: ShortcutTooltip.buttonTooltip(tooltip, shortcut),
       onPressed: onPressed,
       isSelected: isSelected,
       focusNode: focusNode,
@@ -128,6 +134,11 @@ class AppIconButton extends StatelessWidget {
         tapTargetSize: tapTargetSize,
         visualDensity: VisualDensity.standard,
       ),
+    );
+    return ShortcutTooltip.wrapButton(
+      label: tooltip,
+      shortcut: shortcut,
+      button: button,
     );
   }
 }

@@ -781,7 +781,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
                   ),
                   ActionButton.inline(
                     text: context.settingsText('ביטול בחירה'),
-                    tooltip: context.settingsText('ביטול הבחירה (Esc)'),
+                    tooltip: 'Esc',
                     onPressed: _cancelChecked,
                   ),
                   const SizedBox(width: AppTokens.spaceSM),

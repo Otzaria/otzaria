@@ -3,13 +3,25 @@
 
 import 'package:flutter/material.dart';
 
+/// השם והקיצור בשורה אחת, "הדפסה (CTRL + P)": לקורא מסך ולפריט בתפריט.
+String labelWithShortcut(String label, String shortcut) =>
+    shortcut.isEmpty ? label : '$label ($shortcut)';
+
 /// בלון בשתי שורות: [label] מודגש מעט, ומתחתיו [shortcut] קטן ובהיר יותר.
 /// בלי קיצור מוצג השם לבדו, באותו סגנון.
 ///
-/// הבלון אינו נכנס לסמנטיקה: הפקד מוסר לקורא המסך את השם ואת הקיצור בעצמו.
+/// לכפתור אייקון מעבירים `shortcut` ל-`AppIconButton` או ל-`BarButton.icon`,
+/// והם עוטפים בבלון הזה.
 class ShortcutTooltip extends StatelessWidget {
   final String label;
   final String shortcut;
+
+  /// מה שקורא המסך מקבל כ-tooltip, על צומת אחד עם [child]. null — הפקד מוסר
+  /// את השם ואת הקיצור בעצמו, והבלון אינו נכנס לסמנטיקה.
+  final String? semanticsTooltip;
+
+  /// ראה [Tooltip.preferBelow].
+  final bool? preferBelow;
 
   /// ראה [Tooltip.verticalOffset].
   final double? verticalOffset;
@@ -22,15 +34,36 @@ class ShortcutTooltip extends StatelessWidget {
     super.key,
     required this.label,
     this.shortcut = '',
+    this.semanticsTooltip,
+    this.preferBelow,
     this.verticalOffset,
     this.positionDelegate,
     required this.child,
   });
 
+  /// [button] עם הבלון, או כמות שהוא כשאין לו [shortcut] ([button] מקבל אז
+  /// `tooltip` רגיל: ראה [buttonTooltip]).
+  static Widget wrapButton({
+    required String label,
+    required String shortcut,
+    required Widget button,
+  }) => shortcut.isEmpty
+      ? button
+      : ShortcutTooltip(
+          label: label,
+          shortcut: shortcut,
+          semanticsTooltip: labelWithShortcut(label, shortcut),
+          child: button,
+        );
+
+  /// הערך של `IconButton.tooltip` בתוך [wrapButton].
+  static String? buttonTooltip(String? label, String shortcut) =>
+      shortcut.isEmpty ? label : null;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Tooltip(
+    final tooltip = Tooltip(
       richMessage: TextSpan(
         children: [
           TextSpan(
@@ -48,10 +81,16 @@ class ShortcutTooltip extends StatelessWidget {
         ],
       ),
       excludeFromSemantics: true,
-      preferBelow: false,
+      preferBelow: preferBelow,
       verticalOffset: verticalOffset,
       positionDelegate: positionDelegate,
       child: child,
+    );
+    if (semanticsTooltip == null) return tooltip;
+    // צומת אחד לכפתור ולעוגן הבלון: עוגן שמתמזג לצומת שמעליו עלול להישמט,
+    // ואז Windows קורס (issue #1399).
+    return MergeSemantics(
+      child: Semantics(tooltip: semanticsTooltip, child: tooltip),
     );
   }
 }

@@ -522,7 +522,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 - **disabled:** `onPressed: null`.
 - **loading:** `ActionButton(isLoading:)`. יעד: לשמור על רוחב הכפתור ולהוסיף `Semantics(liveRegion)` "טוען".
 
-**מדיניות Tooltip [מחייב]:** לכל כפתור שמכיל אייקון בלבד יש `tooltip` (UIL-003). הטקסט שלו הוא גם השם הנגיש. אם יש קיצור מקשים, הוא מופיע ב־tooltip בצורה `"הדפסה (Ctrl+P)"`, בעזרת `ShortcutHelper.formatShortcutForDisplay`. יעד ניווט ששמו לא גלוי (עמודת האייקונים, סרגל תחתון בלי תוויות) מציג אותם בשתי שורות, השם מודגש מעט והקיצור קטן מתחתיו (`ShortcutTooltip`). כפתור עם תווית טקסט לא צריך tooltip.
+**מדיניות Tooltip [מחייב]:** לכל כפתור שמכיל אייקון בלבד יש `tooltip` (UIL-003). הטקסט שלו הוא גם השם הנגיש. אם יש קיצור מקשים, הבלון בשתי שורות: השם מודגש מעט, ומתחתיו הקיצור קטן (`ShortcutTooltip`). מעבירים `shortcut` ל־`AppIconButton`, ל־`BarButton.icon` או ל־`ActionButtonData.simple`, בעזרת `ShortcutValidator.displayShortcut` או `ShortcutHelper.formatShortcutForDisplay`, ולא כותבים אותו בתוך ה־tooltip. קורא המסך והתפריט "עוד" מקבלים שורה אחת, `"הדפסה (Ctrl+P)"`. כפתור עם תווית טקסט לא צריך tooltip; אם יש לו קיצור, הבלון הוא הקיצור לבדו.
 
 **[אסור]**
 - `TextButton(`, `FilledButton(`, `OutlinedButton(`, `ElevatedButton(` מחוץ ל־`lib/widgets/controls/`. תשעת הכפתורים הגולמיים האחרונים הוסבו (q10 Q7), ואין יותר כאלה בפיצ'רים. נאכף ב־UIL-002 (נעול).

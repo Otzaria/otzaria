@@ -1,10 +1,14 @@
 // הבלון של פקד בלי שם גלוי: השם מודגש, ומתחתיו הקיצור קטן יותר.
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
+import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 
 import '../../support/golden_fonts.dart';
 
@@ -97,5 +101,85 @@ void main() {
   testWidgets('בלי קיצור: השם לבדו, בלי שורה ריקה', (tester) async {
     final text = await _hover(tester, shortcut: '');
     expect(text.text.toPlainText(), 'חיפוש');
+  });
+
+  for (final (name, build) in <(String, Widget Function(String))>[
+    (
+      'AppIconButton',
+      (shortcut) => AppIconButton(
+        icon: const Icon(FluentIcons.print_24_regular),
+        tooltip: 'הדפסה',
+        shortcut: shortcut,
+        onPressed: () {},
+      ),
+    ),
+    (
+      'BarButton.icon',
+      (shortcut) => BarButton.icon(
+        icon: FluentIcons.print_24_regular,
+        tooltip: 'הדפסה',
+        shortcut: shortcut,
+        onPressed: () {},
+      ),
+    ),
+    (
+      'ActionButtonData.simple (IconButton)',
+      (shortcut) => ActionButtonData.simple(
+        icon: FluentIcons.print_24_regular,
+        tooltip: 'הדפסה',
+        shortcut: shortcut,
+        onPressed: () {},
+        compact: false,
+        visual: ActionButtonVisual.iconButton,
+      ).widget,
+    ),
+  ]) {
+    testWidgets('$name: שתי שורות בבלון, ושם אחד עם הקיצור לקורא המסך', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      Future<void> pump(String shortcut) => tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(body: Center(child: build(shortcut))),
+          ),
+        ),
+      );
+
+      await pump('CTRL + P');
+      expect(find.byTooltip('הדפסה\nCTRL + P'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byTooltip('הדפסה\nCTRL + P')),
+        isSemantics(
+          isButton: true,
+          hasTapAction: true,
+          tooltip: 'הדפסה (CTRL + P)',
+        ),
+      );
+      final size = tester.getSize(find.byType(IconButton));
+
+      // בלי קיצור: בלון רגיל, ואותו גודל.
+      await pump('');
+      expect(tester.widget<Tooltip>(find.byType(Tooltip)).message, 'הדפסה');
+      expect(
+        tester.getSemantics(find.byType(IconButton)),
+        isSemantics(isButton: true, tooltip: 'הדפסה'),
+      );
+      expect(tester.getSize(find.byType(IconButton)), size);
+      handle.dispose();
+    });
+  }
+
+  test('בתפריט "עוד" השם והקיצור נשארים בשורה אחת', () {
+    ActionButtonData action(String shortcut) => ActionButtonData.simple(
+      icon: FluentIcons.print_24_regular,
+      tooltip: 'הדפסה',
+      shortcut: shortcut,
+      onPressed: null,
+      compact: false,
+    );
+    expect(action('CTRL + P').menuLabel, 'הדפסה (CTRL + P)');
+    expect(action('').menuLabel, 'הדפסה');
   });
 }

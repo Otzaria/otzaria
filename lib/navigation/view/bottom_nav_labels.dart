@@ -86,6 +86,7 @@ abstract final class BottomNavLabels {
     return ShortcutTooltip(
       label: label,
       shortcut: shortcut,
+      preferBelow: false,
       verticalOffset: _tooltipOffset,
       child: NavigationDestination(
         tooltip: '',

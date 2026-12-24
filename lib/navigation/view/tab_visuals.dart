@@ -23,6 +23,7 @@ import 'package:otzaria/utils/text/ref_helper.dart' show addBookTitleToRef;
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 
 /// אייקון הראש של כרטיסיות שתוכנן מזוהה בו — תוצאות חיפוש ומסמכי Word,
 /// HTML ו-Markdown — או `null` לכל כרטיסיה אחרת. מקור יחיד לשורה העליונה,
@@ -524,6 +525,9 @@ bool hitTestTabAction(PointerDownEvent event) {
 /// קופא — עד קריסה של התוכנה במעבר הפוקוס הבא (issue #1399).
 class TabCloseButton extends StatelessWidget {
   final String tooltip;
+
+  /// קיצור המקשים לתצוגה, בשורה שמתחת ל-[tooltip]. ריק = אין.
+  final String shortcut;
   final Size size;
   final double iconSize;
 
@@ -535,6 +539,7 @@ class TabCloseButton extends StatelessWidget {
   const TabCloseButton({
     super.key,
     required this.tooltip,
+    this.shortcut = '',
     required this.size,
     required this.iconSize,
     required this.onPressed,
@@ -551,16 +556,20 @@ class TabCloseButton extends StatelessWidget {
       ),
       child: MetaData(
         metaData: _tabActionHitMarker,
-        child: IconButton(
-          tooltip: tooltip,
-          // shrinkWrap + padding אפס מונעים גלישה מכרטיסיה צרה.
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.zero,
+        child: ShortcutTooltip.wrapButton(
+          label: tooltip,
+          shortcut: shortcut,
+          button: IconButton(
+            tooltip: ShortcutTooltip.buttonTooltip(tooltip, shortcut),
+            // shrinkWrap + padding אפס מונעים גלישה מכרטיסיה צרה.
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: EdgeInsets.zero,
+            ),
+            constraints: BoxConstraints.tight(size),
+            onPressed: onPressed,
+            icon: Icon(FluentIcons.dismiss_24_regular, size: iconSize),
           ),
-          constraints: BoxConstraints.tight(size),
-          onPressed: onPressed,
-          icon: Icon(FluentIcons.dismiss_24_regular, size: iconSize),
         ),
       ),
     );

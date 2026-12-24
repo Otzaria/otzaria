@@ -297,14 +297,14 @@ void main() {
         addTearDown(workspaceBloc.close);
         await pump(tester, workspaceBloc: workspaceBloc);
         expect(
-          find.byTooltip(RegExp('^החלף שולחן עבודה \\(.*\\)\$')),
+          find.byTooltip(RegExp(r'^החלף שולחן עבודה\n[^\n]+$')),
           findsOneWidget,
         );
 
         await pump(tester);
         expect(tester.takeException(), isNull);
         expect(
-          find.byTooltip(RegExp('^החלף שולחן עבודה \\(.*\\)\$')),
+          find.byTooltip(RegExp(r'^החלף שולחן עבודה\n[^\n]+$')),
           findsOneWidget,
         );
       },
@@ -407,15 +407,9 @@ void main() {
         ),
       );
       expect(paragraph.didExceedMaxLines, isTrue);
-      final tooltip = find.byWidgetPredicate(
-        (widget) =>
-            widget is Tooltip && (widget.message?.contains(longName) ?? false),
-      );
+      final tooltip = find.byTooltip(RegExp('^$longName\nהחלף שולחן עבודה\n'));
       expect(tooltip, findsOneWidget);
-      expect(
-        TooltipTheme.of(tester.element(tooltip)).excludeFromSemantics,
-        isTrue,
-      );
+      expect(tester.widget<Tooltip>(tooltip).excludeFromSemantics, isTrue);
       expect(find.bySemanticsLabel(longName), findsOneWidget);
       expect(
         find.ancestor(
@@ -510,7 +504,7 @@ void main() {
         findsOneWidget,
       );
       expect(tester.widget<TextButton>(button).onPressed, isNotNull);
-      expect(find.byTooltip(RegExp(r'^החלף שולחן עבודה \(')), findsOneWidget);
+      expect(find.byTooltip(RegExp(r'^החלף שולחן עבודה\n')), findsOneWidget);
       // באותו גובה של כפתורי האייקון שלידו.
       final history = find.ancestor(
         of: find.byIcon(FluentIcons.history_24_regular),
@@ -1776,8 +1770,8 @@ void main() {
     );
 
     // ⌘H שמור להסתרת היישום ב-Mac, ולכן ההיסטוריה נופלת ל-⌘Y (issue #1269).
-    expect(find.byTooltip('הצג היסטוריה (⌘ + Y)'), findsOneWidget);
-    expect(find.byTooltip('הצג סימניות (⌘ + ⇧ + B)'), findsOneWidget);
+    expect(find.byTooltip('הצג היסטוריה\n⌘ + Y'), findsOneWidget);
+    expect(find.byTooltip('הצג סימניות\n⌘ + ⇧ + B'), findsOneWidget);
   });
 
   testWidgets('אייקון pin מוסתר כשהכרטיסיה אינה מוצמדת', (tester) async {
@@ -1902,7 +1896,7 @@ void main() {
           shortcuts: const {'key-shortcut-open-history': 'ctrl+j'},
         ),
       );
-      expect(find.byTooltip('הצג היסטוריה (CTRL + J)'), findsOneWidget);
+      expect(find.byTooltip('הצג היסטוריה\nCTRL + J'), findsOneWidget);
     });
   });
 
@@ -3789,8 +3783,8 @@ void main() {
         settingsBloc: settingsBloc,
       );
 
-      String closeTooltipOf(String title) => tester
-          .widget<IconButton>(
+      TabCloseButton closeButtonOf(String title) =>
+          tester.widget<TabCloseButton>(
             find.ancestor(
               of: find.descendant(
                 of: find.ancestor(
@@ -3799,16 +3793,16 @@ void main() {
                 ),
                 matching: find.byIcon(FluentIcons.dismiss_24_regular),
               ),
-              matching: find.byType(IconButton),
+              matching: find.byType(TabCloseButton),
             ),
-          )
-          .tooltip!;
+          );
 
       final shortcut = ShortcutHelper.formatShortcutForDisplay('ctrl+w');
-      expect(closeTooltipOf('ספר א'), 'סגור כרטיסייה ($shortcut)');
+      expect(find.byTooltip('סגור כרטיסייה\n$shortcut'), findsOneWidget);
+      expect(closeButtonOf('ספר א').shortcut, shortcut);
       expect(
-        closeTooltipOf('ספר ב'),
-        'סגור כרטיסייה',
+        closeButtonOf('ספר ב').shortcut,
+        isEmpty,
         reason: 'הקיצור סוגר רק את הטאב הפעיל',
       );
     });

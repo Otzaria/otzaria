@@ -6206,8 +6206,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     return buildBookViewNavigationActions(
       firstAction: buildBookViewFirstNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip:
-            'תחילת הספר (${ShortcutHelper.formatShortcutForDisplay('ctrl+home')})',
+        tooltip: 'תחילת הספר',
+        shortcut: ShortcutHelper.formatShortcutForDisplay('ctrl+home'),
         onPressed: () => _jumpToPage(1),
       ),
       previousAction: buildBookViewPreviousNavigationAction(
@@ -6222,8 +6222,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       ),
       lastAction: buildBookViewLastNavigationAction(
         widget: const SizedBox.shrink(),
-        tooltip:
-            'סוף הספר (${ShortcutHelper.formatShortcutForDisplay('ctrl+end')})',
+        tooltip: 'סוף הספר',
+        shortcut: ShortcutHelper.formatShortcutForDisplay('ctrl+end'),
         onPressed: () => _jumpToPage(widget.tab.pdfViewerController.pageCount),
       ),
     );
@@ -6260,12 +6260,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     return ReaderNavCenter(
       placement: _navPlacement,
       title: title,
-      prevMajorTooltip:
-          'תחילת הספר (${ShortcutHelper.formatShortcutForDisplay('ctrl+home')})',
+      prevMajorTooltip: 'תחילת הספר',
+      prevMajorShortcut: ShortcutHelper.formatShortcutForDisplay('ctrl+home'),
       prevMinorTooltip: 'הקודם',
       nextMinorTooltip: 'הבא',
-      nextMajorTooltip:
-          'סוף הספר (${ShortcutHelper.formatShortcutForDisplay('ctrl+end')})',
+      nextMajorTooltip: 'סוף הספר',
+      nextMajorShortcut: ShortcutHelper.formatShortcutForDisplay('ctrl+end'),
       prevMajorIcon: FluentIcons.arrow_previous_24_filled,
       nextMajorIcon: FluentIcons.arrow_next_24_filled,
       onPrevMajor: () => _jumpToPage(1),

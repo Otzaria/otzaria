@@ -510,6 +510,14 @@ class ShortcutValidator {
   /// `null` כשהמשתמש ביטל את הקיצור במפורש.
   /// עבור קיצורי תוספים ברירת המחדל היא הקיצור שהתוסף הצהיר עליו — אלא אם
   /// הוא מתנגש עם קיצור קיים (ואז התוסף מפנה את מקומו ונהיה לא-מוגדר).
+  /// הקיצור של [settingKey] כפי שהוא מוצג למשתמש, או ריק כשאין או כשבוטל.
+  static String displayShortcut(String settingKey) {
+    final shortcut = getShortcutValue(settingKey);
+    return shortcut == null || shortcut.isEmpty
+        ? ''
+        : ShortcutHelper.formatShortcutForDisplay(shortcut);
+  }
+
   static String? getShortcutValue(String settingKey) {
     final normalizedKey = canonicalSettingKey(settingKey);
     // קיצור דינמי שומר את המקש בתוך הרשומה שלו, לא במפתח הגדרות נפרד.

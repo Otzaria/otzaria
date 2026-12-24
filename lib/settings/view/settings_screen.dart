@@ -560,7 +560,8 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                         leadingItems: [
                           AppTopBarItem(
                             widget: BarButton.icon(
-                              tooltip: context.settingsText('חזור (Esc)'),
+                              tooltip: context.settingsText('חזור'),
+                              shortcut: 'Esc',
                               icon: FluentIcons.arrow_left_24_regular,
                               onPressed: onBack,
                             ),

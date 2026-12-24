@@ -294,7 +294,7 @@ void main() {
         await tester.pump();
 
         // בתפריט הראשי (ללא חיפוש) אין כפתור חזור
-        expect(find.byTooltip('חזור (Esc)'), findsNothing);
+        expect(find.byTooltip('חזור\nEsc'), findsNothing);
 
         // הקלדה → מצב חיפוש
         final field = tester.widget<SettingsSearchField>(
@@ -305,11 +305,11 @@ void main() {
         await tester.pump();
 
         // כעת מוצג "חזור" וגם הכותרת "תוצאות חיפוש"
-        expect(find.byTooltip('חזור (Esc)'), findsOneWidget);
+        expect(find.byTooltip('חזור\nEsc'), findsOneWidget);
         expect(find.text('תוצאות חיפוש'), findsOneWidget);
 
         // לחיצה על חזור — החיפוש נסגר וחוזרים לתפריט
-        await tester.tap(find.byTooltip('חזור (Esc)'));
+        await tester.tap(find.byTooltip('חזור\nEsc'));
         await tester.pump();
 
         final after = tester.widget<SettingsSearchField>(
@@ -318,7 +318,7 @@ void main() {
         expect(after.controller.text, isEmpty);
         expect(find.text('תוצאות חיפוש'), findsNothing);
         expect(
-          find.byTooltip('חזור (Esc)'),
+          find.byTooltip('חזור\nEsc'),
           findsNothing,
           reason: 'חזרנו לתפריט הראשי ולכן אין כפתור חזור',
         );
@@ -350,7 +350,7 @@ void main() {
         expect(find.text('תוצאות חיפוש'), findsOneWidget);
 
         // חזור — סוגר את החיפוש ונשאר בטאב (לא חוזר לתפריט)
-        await tester.tap(find.byTooltip('חזור (Esc)'));
+        await tester.tap(find.byTooltip('חזור\nEsc'));
         await tester.pump();
         await tester.pump();
 
@@ -360,7 +360,7 @@ void main() {
         expect(after.controller.text, isEmpty);
         expect(find.text('תוצאות חיפוש'), findsNothing);
         expect(
-          find.byTooltip('חזור (Esc)'),
+          find.byTooltip('חזור\nEsc'),
           findsOneWidget,
           reason: 'נשארנו בתוך הטאב ולכן כפתור החזור עדיין מוצג',
         );
@@ -422,7 +422,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppTopBar),
-          matching: find.byTooltip('חזור (Esc)'),
+          matching: find.byTooltip('חזור\nEsc'),
         ),
         findsOneWidget,
       );

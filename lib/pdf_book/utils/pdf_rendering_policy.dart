@@ -40,7 +40,7 @@ double pdfPreviewRenderingScaleFor(
 }
 
 /// הסמל והכיתוב לפעולת ההתאמה הבאה, כולל הקיצור אם הוגדר.
-({IconData icon, String tooltip}) pdfFitButtonVisual({
+({IconData icon, String tooltip, String shortcut}) pdfFitButtonVisual({
   required bool nextIsPage,
 }) {
   return bookViewFitButtonVisual(nextIsPage: nextIsPage);

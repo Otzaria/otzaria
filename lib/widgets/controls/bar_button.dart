@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 
 enum _Variant { icon, text }
@@ -91,6 +92,10 @@ class BarButton extends StatelessWidget {
 
   // ── icon ──
   final String tooltip;
+
+  /// קיצור המקשים לתצוגה, בשורה שמתחת ל-[tooltip] ([ShortcutTooltip]).
+  /// ריק = אין.
+  final String shortcut;
   final IconData? icon;
   final Widget? iconWidget;
   final bool selected;
@@ -113,6 +118,7 @@ class BarButton extends StatelessWidget {
   const BarButton.icon({
     super.key,
     required this.tooltip,
+    this.shortcut = '',
     required IconData this.icon,
     this.iconWidget,
     this.iconSize,
@@ -135,6 +141,7 @@ class BarButton extends StatelessWidget {
     this.tooltip = '',
     this.maxLines,
   }) : _variant = _Variant.text,
+       shortcut = '',
        iconWidget = null,
        iconSize = null,
        selected = false,
@@ -229,14 +236,14 @@ class BarButton extends StatelessWidget {
       );
       // ל-FilledButton.icon אין פרמטר tooltip. טולטיפ שחוזר על התווית
       // הגלויה מיותר, ומוצג רק כשהוא מוסיף עליה (הסבר, קיצור מקשים).
-      if (!tooltipRepeatsLabel(tooltip, label)) {
+      if (shortcut.isEmpty && !tooltipRepeatsLabel(tooltip, label)) {
         button = ContainedTooltip(message: tooltip, child: button);
       }
     } else {
       button = IconButton(
         onPressed: onPressed,
         icon: iconEl,
-        tooltip: tooltip,
+        tooltip: ShortcutTooltip.buttonTooltip(tooltip, shortcut),
         padding: const EdgeInsets.all(8.0),
         constraints: BoxConstraints(minWidth: minSize, minHeight: minSize),
         // הרקע של מצב נבחר על הכפתור עצמו: במגע הוא נשאר 40 בתוך שטח המגע 48.
@@ -249,6 +256,11 @@ class BarButton extends StatelessWidget {
         ),
       );
     }
+    button = ShortcutTooltip.wrapButton(
+      label: tooltip,
+      shortcut: shortcut,
+      button: button,
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(

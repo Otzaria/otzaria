@@ -42,10 +42,12 @@ void main() {
       final shortcut = ShortcutHelper.formatShortcutForDisplay('ctrl+shift+0');
       final toPage = pdfFitButtonVisual(nextIsPage: true);
       expect(toPage.icon, FluentIcons.arrow_autofit_height_24_regular);
-      expect(toPage.tooltip, 'התאם לעמוד שלם ($shortcut)');
+      expect(toPage.tooltip, 'התאם לעמוד שלם');
+      expect(toPage.shortcut, shortcut);
       final toWidth = pdfFitButtonVisual(nextIsPage: false);
       expect(toWidth.icon, FluentIcons.arrow_autofit_width_24_regular);
-      expect(toWidth.tooltip, 'התאם לרוחב ($shortcut)');
+      expect(toWidth.tooltip, 'התאם לרוחב');
+      expect(toWidth.shortcut, shortcut);
     });
 
     test('בלי קיצור — הכיתוב לבד', () async {
@@ -56,7 +58,9 @@ void main() {
           'ctrl+shift+0',
         ),
       );
-      expect(pdfFitButtonVisual(nextIsPage: true).tooltip, 'התאם לעמוד שלם');
+      final visual = pdfFitButtonVisual(nextIsPage: true);
+      expect(visual.tooltip, 'התאם לעמוד שלם');
+      expect(visual.shortcut, isEmpty);
     });
   });
 }
