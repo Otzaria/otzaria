@@ -2227,7 +2227,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     bool keep(OpenedTab pane) =>
         pane is! ToolTab ||
         !pane.isPlugin ||
-        event.keptPluginIds.contains(pane.toolId);
+        !event.pluginIds.contains(pane.toolId);
 
     var historyChanged = false;
     for (var i = _recentlyClosedTabs.length - 1; i >= 0; i--) {

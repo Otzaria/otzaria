@@ -352,11 +352,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// הסתרת הסרגלים בגלילה בטלפון (סרגל הקורא והסרגל התחתון).
   final _chromeAutoHide = ChromeAutoHideController();
 
-  /// התוספים שהכרטיסיות שלהם נשארו פתוחות בטעינה האחרונה של רשימת התוספים.
-  /// תוסף שיוצא מהם (הושבת או הוסר) מוציא גם את הרשומות שלו מהיסטוריית
-  /// הסגירות (#7883).
-  Set<String>? _keptPluginIds;
-
   /// המסך, הכרטיסיה והחלונית שבהם הסרגלים הוסתרו.
   Object? _chromeAutoHideKey;
 
@@ -717,6 +712,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   late final ProcessDuties _duties;
 
   StreamSubscription<Object?>? _semanticWorkStatusSub;
+  StreamSubscription<PluginClosedByUser>? _pluginClosedByUserSub;
   SemanticWorkStatusReporter? _semanticWorkStatus;
   ExternalLinkWorkStatusReporter? _externalLinkWorkStatus;
 
@@ -740,9 +736,18 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _duties = ProcessDuties.of(context);
     _prevSettingsState = context.read<SettingsBloc>().state;
     _indexUpdateMode = _prevSettingsState.indexUpdateMode;
-    _keptPluginIds = keptPluginIdsForState(
-      context.read<PluginSystemBloc>().state,
-    );
+    // השבתה או הסרה של תוסף בכל חלון סוגרת את הכרטיסיות שלו גם כאן (#7883).
+    _pluginClosedByUserSub = PluginRegistryRepository.closedByUser.listen((
+      closed,
+    ) {
+      if (!mounted) return;
+      closeTabsOfPluginClosedByUser(
+        closed,
+        tabs: context.read<TabsBloc>(),
+        plugins: context.read<PluginSystemBloc>(),
+        workspaces: context.read<WorkspaceBloc>(),
+      );
+    });
     // מאזין לזרם סטטי בלבד: המאגר הסמנטי לא נוצר עד שמשתמשים בו.
     _semanticWorkStatusSub = SemanticSearchRepository.sharedAvailabilityChanges
         .listen((availability) {
@@ -2116,6 +2121,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _tourCubit.close();
     _readerLocationTracker?.dispose();
     _semanticWorkStatusSub?.cancel();
+    _pluginClosedByUserSub?.cancel();
     _externalLinkWorkStatus?.dispose();
     pageController.dispose();
     super.dispose();
@@ -3986,26 +3992,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
               );
             },
           ),
-          // הסרת תוסף או השבתתו סוגרת את הכרטיסיות שלו. הפעולה יכולה להגיע
-          // מכמה מסכים, ולכן מגיבים לרשימה המעודכנת ולא לאירוע עצמו.
+          // הסרת תוסף סוגרת את הכרטיסיה הפתוחה שלו. ההסרה יכולה להגיע מכמה
+          // מסכים, ולכן מגיבים לרשימה המעודכנת ולא לאירוע ההסרה עצמו.
           BlocListener<PluginSystemBloc, PluginSystemState>(
             listenWhen: (_, current) => current is PluginSystemLoaded,
-            listener: (context, state) {
-              final kept = keptPluginIdsForState(state);
-              final previous = _keptPluginIds;
-              _keptPluginIds = kept;
-              closeUninstalledPluginTabs(
-                context,
-                pluginsRemoved:
-                    previous != null &&
-                    kept != null &&
-                    !kept.containsAll(previous),
-              );
+            listener: (context, _) {
+              closeUninstalledPluginTabs(context);
               retitleFallbackPluginTabs(context);
             },
           ),
-          // אותו ניקוי בכיוון ההפוך: כרטיסיה של תוסף שהוסר או הושבת יכולה
-          // להגיע מסביבת עבודה שלא הייתה פעילה בזמן המחיקה, או משחזור הכרטיסיות
+          // אותו ניקוי בכיוון ההפוך: כרטיסיה של תוסף שהוסר יכולה להגיע
+          // מסביבת עבודה שלא הייתה פעילה בזמן המחיקה, או משחזור הכרטיסיות
           // בעלייה — שם היא נטענת אחרי שרשימת התוספים כבר עודכנה.
           BlocListener<TabsBloc, TabsState>(
             listenWhen: (previous, current) =>

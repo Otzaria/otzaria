@@ -8,16 +8,32 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
 
+/// ראו [PluginRegistryRepository.closedByUser].
+typedef PluginClosedByUser = ({
+  String pluginId,
+  PluginRegistryRepository source,
+});
+
 class PluginRegistryRepository {
   final PluginSystemDatabase _db;
   static final _groupChanges =
       StreamController<PluginRegistryRepository>.broadcast();
 
-  /// חלונות באותו isolate מתרעננים אחרי שינוי בקבוצות או בסדר התוספים, ואחרי
-  /// השבתה, הפעלה או הסרה של תוסף — כדי שגם חלון אחר יסגור את הכרטיסיות של
-  /// תוסף שהושבת או הוסר (#7883).
+  /// חלונות באותו isolate מתרעננים אחרי שינוי בקבוצות או בסדר התוספים.
   static Stream<PluginRegistryRepository> get groupChanges =>
       _groupChanges.stream;
+
+  static final _closedByUser = StreamController<PluginClosedByUser>.broadcast();
+
+  /// תוסף שהמשתמש השבית או הסיר, אחרי שהבחירה נשמרה במסד — בכל החלונות
+  /// באותו isolate. כל חלון סוגר בו את הכרטיסיות של התוסף, והחלון שבו נעשתה
+  /// הפעולה ([PluginClosedByUser.source]) מוציא אותן גם משולחנות העבודה
+  /// השמורים (#7883). רענון, שחזור מגיבוי או מצב בטוח אינם משדרים כאן דבר,
+  /// ולכן אינם סוגרים כרטיסיות.
+  static Stream<PluginClosedByUser> get closedByUser => _closedByUser.stream;
+
+  void reportClosedByUser(String pluginId) =>
+      _closedByUser.add((pluginId: pluginId, source: this));
 
   PluginRegistryRepository({PluginSystemDatabase? database})
     : _db = database ?? PluginSystemDatabase.instance;
@@ -138,7 +154,6 @@ class PluginRegistryRepository {
     final saved = await _db.getInstalledPlugin(pluginId);
     if (saved == null) return;
     await _db.insertOrUpdatePlugin(saved.copyWith(enabled: enabled));
-    _groupChanges.add(this);
   }
 
   Future<InstalledPlugin?> getPlugin(String pluginId) async {
@@ -149,7 +164,6 @@ class PluginRegistryRepository {
 
   Future<void> savePlugin(InstalledPlugin plugin) async {
     await _db.insertOrUpdatePlugin(await _keepSavedEnabled(plugin));
-    _groupChanges.add(this);
   }
 
   Future<void> savePluginWithPermissions(

@@ -114,46 +114,37 @@ void togglePluginPinnedToNavRail(BuildContext context, InstalledPlugin plugin) {
 }
 
 /// האם פתוחות כרטיסיות של [plugins] — בחלון הזה (גם מוצמדות ובתוך טאב
-/// מפוצל), בחלון אחר של התוכנה, או בשולחן עבודה שמור. השבתת התוסף או הסרתו
-/// סוגרות את כולן ([closeUninstalledPluginTabs]), ולכן כל מסלולי ההשבתה
-/// וההסרה שואלים כאן לפני שהם ממשיכים (#7883).
-bool hasOpenPluginTabs(
+/// מפוצל), בחלון אחר של התוכנה, או בשולחן עבודה שמור (כולל הפעיל והמקובע).
+/// השבתת התוסף או הסרתו סוגרות את כולן ([closeTabsOfPluginClosedByUser]),
+/// ולכן כל מסלולי ההשבתה וההסרה שואלים כאן לפני שהם ממשיכים (#7883).
+Future<bool> hasOpenPluginTabs(
   BuildContext context,
   Iterable<InstalledPlugin> plugins,
-) {
+) async {
   final ids = plugins.map((p) => p.pluginId).toSet();
   if (ids.isEmpty) return false;
   final tabs = <OpenedTab>[
     ...InProcessTabDrops.current.openTabsOfOtherWindows(
       AppWindowKeys.of(context).id,
     ),
+    ...?context.read<TabsBloc?>()?.state.tabs,
   ];
-  try {
-    tabs.addAll(context.read<TabsBloc>().state.tabs);
-  } on ProviderNotFoundException {
-    // מסך מחוץ לחלון ראשי: נבדקים רק החלונות והשולחנות.
-  }
-  try {
-    final workspaces = context.read<WorkspaceBloc>().state;
-    // השולחן הפעיל של החלון הזה כבר נבדק בכרטיסיות החיות שלו.
-    tabs.addAll(
-      workspaces.workspaces
-          .where((w) => w.id != workspaces.activeWorkspaceId)
-          .expand((w) => w.tabs),
-    );
-  } on ProviderNotFoundException {
-    // בלי סביבות עבודה נבדקות רק הכרטיסיות הפתוחות.
-  }
-  return pluginToolTabsOf(tabs, ids).isNotEmpty;
+  if (pluginToolTabsOf(tabs, ids).isNotEmpty) return true;
+  final workspaces = context.read<WorkspaceBloc?>();
+  if (workspaces == null) return false;
+  final saved = await workspaces.savedWorkspaces();
+  return pluginToolTabsOf(saved.expand((w) => w.tabs), ids).isNotEmpty;
 }
 
 /// השורה שמזהירה בדיאלוג השבתה או הסרה ש-[plugins] יסגרו כרטיסיות פתוחות, או
 /// null כשאין להם כרטיסיות פתוחות ([hasOpenPluginTabs]).
-String? openPluginTabsNote(
+Future<String?> openPluginTabsNote(
   BuildContext context,
   List<InstalledPlugin> plugins,
-) {
-  if (!hasOpenPluginTabs(context, plugins)) return null;
+) async {
+  if (!await hasOpenPluginTabs(context, plugins) || !context.mounted) {
+    return null;
+  }
   return plugins.length == 1
       ? context.settingsText(
           'שים לב: נמצאו כרטיסיות פתוחות של התוסף "{name}". הן ייסגרו.',
@@ -196,8 +187,9 @@ Future<bool> _confirmClosingPluginTabs(
   required String title,
   required String confirmText,
 }) async {
-  final note = openPluginTabsNote(context, plugins);
+  final note = await openPluginTabsNote(context, plugins);
   if (note == null) return true;
+  if (!context.mounted) return false;
   final confirmed = await showWarningDialog(
     context: context,
     title: title,

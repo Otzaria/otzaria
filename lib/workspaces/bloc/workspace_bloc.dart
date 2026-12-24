@@ -14,6 +14,7 @@ import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
+import 'package:otzaria/tabs/models/combined_tab.dart' show leafPanes;
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 
@@ -491,22 +492,28 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     bool keep(OpenedTab pane) =>
         pane is! ToolTab ||
         !pane.isPlugin ||
-        event.keptPluginIds.contains(pane.toolId);
+        !event.pluginIds.contains(pane.toolId);
     try {
-      var changed = false;
-      final saved = await _repository.mutateWorkspaces((current) {
-        final pruned = [for (final w in current) w.withoutPanes(keep)];
-        changed = !const ListEquality<Workspace>(
-          IdentityEquality(),
-        ).equals(pruned, current);
-        return changed ? pruned : current;
-      });
-      if (changed) emit(state.copyWith(workspaces: saved, clearError: true));
+      // נקרא מהמאגר ולא מה-state, שאולי עוד לא נטען. בלי כרטיסייה של התוסף
+      // באף שולחן אין כתיבה, וגם לא הודעה לחלונות האחרים.
+      final (current, _) = await _repository.loadWorkspaces();
+      if (!current.any((w) => w.tabs.expand(leafPanes).any((p) => !keep(p)))) {
+        return;
+      }
+      final saved = await _repository.mutateWorkspaces(
+        (current) => [for (final w in current) w.withoutPanes(keep)],
+      );
+      emit(state.copyWith(workspaces: saved, clearError: true));
     } catch (e) {
       UiSnack.showError(NotesMessages.workspaceSaveFailed, window: _windowKeys);
       emit(state.copyWith(error: 'Failed to remove plugin tabs: $e'));
     }
   }
+
+  /// השולחנות השמורים, כולל הפעיל; כשהם עוד לא נטענו — מהמאגר.
+  Future<List<Workspace>> savedWorkspaces() async => state.isLoading
+      ? (await _repository.loadWorkspaces()).$1
+      : state.workspaces;
 
   Future<void> _onSetWorkspacePinned(
     SetWorkspacePinned event,

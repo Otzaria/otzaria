@@ -42,6 +42,8 @@ Future<bool> showDeletePluginDialog(
     bloc.add(DetachDevelopmentPluginRequested(plugin.pluginId));
     return true;
   }
+  final tabsNote = await openPluginTabsNote(context, [plugin]);
+  if (!context.mounted) return false;
   final confirmed = await showWarningDialog(
     context: context,
     title: 'למחוק את התוסף סופית?',
@@ -49,7 +51,7 @@ Future<bool> showDeletePluginDialog(
     subtitle: [
       'המחיקה תכלול את כל נתוני התוסף, המטמון והפעולות שלו, '
           'וגם טיוטות תיקון שלא נשלחו. הליך זה סופי.',
-      ?openPluginTabsNote(context, [plugin]),
+      ?tabsNote,
     ].join('\n\n'),
     cancelText: 'ביטול',
     confirmText: 'מחק',
@@ -69,6 +71,8 @@ Future<void> showRemoveDuplicatePluginsDialog(
 ) async {
   final bloc = context.read<PluginSystemBloc>();
   final versions = state.duplicates.map((p) => p.version).join(', ');
+  final tabsNote = await openPluginTabsNote(context, state.duplicates);
+  if (!context.mounted) return;
   final value = await showWarningDialog(
     context: context,
     title: 'נמצא תוסף ישן באותו שם',
@@ -80,7 +84,7 @@ Future<void> showRemoveDuplicatePluginsDialog(
               'לגרסה ${state.installedVersion} שהותקנה כעת.',
     subtitle: [
       'האם להסיר את הישן? כך יישאר תוסף אחד בלבד בשם זה.',
-      ?openPluginTabsNote(context, state.duplicates),
+      ?tabsNote,
     ].join('\n\n'),
     cancelText: 'השאר',
     confirmText: 'הסר את הישן',

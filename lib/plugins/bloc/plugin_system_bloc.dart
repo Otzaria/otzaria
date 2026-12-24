@@ -158,18 +158,6 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
 
     PluginShortcutRegistry.instance.addListener(_onPluginShortcutsChanged);
 
-    // שינוי בחלון אחר (לכל חלון מאגר משלו): השבתה, הפעלה או הסרה של תוסף
-    // מחייבות לטעון מחדש את הרשימה, כדי שגם החלון הזה יסגור את הכרטיסיות של
-    // התוסף (#7883). שינוי מהחלון הזה כבר טוען אותה בעצמו.
-    _groupChangesSub = PluginRegistryRepository.groupChanges.listen((source) {
-      if (isClosed) return;
-      if (!identical(source, repository)) {
-        add(LoadPlugins());
-      } else if (_groupsRequested) {
-        add(const LoadPluginGroups());
-      }
-    });
-
     _devWatchSub = this.devWatchService.events.listen((change) {
       unawaited(_handleDevChange(change));
     });
@@ -487,6 +475,9 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     Emitter<PluginSystemState> emit,
   ) async {
     _groupsRequested = true;
+    _groupChangesSub ??= PluginRegistryRepository.groupChanges.listen((_) {
+      if (!isClosed) add(const LoadPluginGroups());
+    });
     try {
       // קריאה שכבר רצה אינה רשאית להחזיר snapshot ישן אחרי שמירה חדשה.
       if (event is! LoadPluginGroups) _groupReadGeneration++;
@@ -925,6 +916,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       await _cancelPluginNotifications(event.pluginId);
       await _installerService.uninstallPlugin(event.pluginId);
+      repository.reportClosedByUser(event.pluginId);
       _pluginCalendarEventsRemoved();
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       add(LoadPlugins());
@@ -1030,6 +1022,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final plugin = await repository.getPlugin(event.pluginId);
       if (plugin != null) {
         await repository.savePlugin(plugin.copyWith(enabled: false));
+        repository.reportClosedByUser(event.pluginId);
         PluginNewTabPageRegistry.instance.remove(event.pluginId);
         PluginRuntimeDispatcher.instance.invalidatePlugin(event.pluginId);
         add(LoadPlugins());
@@ -1047,6 +1040,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
   }) async {
     try {
       await repository.saveEnabledChoice(pluginId, enabled);
+      if (!enabled) repository.reportClosedByUser(pluginId);
       UiSnack.show(PluginMessages.safeModeChoiceSaved(enabled: enabled));
       add(LoadPlugins());
     } catch (e) {
@@ -1213,6 +1207,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       PluginFileServer.instance.revokeAllForPlugin(event.pluginId);
       await repository.detachDevelopmentPlugin(event.pluginId);
+      repository.reportClosedByUser(event.pluginId);
       PluginNewTabPageRegistry.instance.remove(event.pluginId);
       devWatchService.stopWatcher(event.pluginId);
       add(LoadPlugins());

@@ -970,6 +970,8 @@ class _ActionBar extends StatelessWidget {
     final names = plugins.map((p) => p.name).join('\n• ');
     // קוראים ל-bloc *לפני* ה-await כדי לא להחזיק BuildContext חוצה גבולות async
     final bloc = context.read<PluginSystemBloc>();
+    final tabsNote = await openPluginTabsNote(context, plugins);
+    if (!context.mounted) return;
     final confirmed = await showWarningDialog(
       context: context,
       title: context.settingsText('למחוק את התוספים?'),
@@ -981,7 +983,7 @@ class _ActionBar extends StatelessWidget {
         context.settingsText(
           'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
         ),
-        ?openPluginTabsNote(context, plugins),
+        ?tabsNote,
       ].join('\n\n'),
       confirmText: context.settingsText('מחק'),
     );
