@@ -34,9 +34,9 @@ class PermanentWindowsSdkTests(unittest.TestCase):
 
     def test_reviewed_contract_selects_the_exact_archive_and_native_modes(self):
         self.assertEqual(self.contract["architectures"]["x64"]["sdkArchive"]["sha256"],
-                         "b5b502406ff598b09f82738f6bf6170e393412f6799cedf8d05c868132b674fb")
+                         "a9fe77e65780ee497f3bff8d7ee490d1c3186cd7ec3f15232c592e027c752e5c")
         self.assertEqual(self.contract["architectures"]["arm64"]["sdkArchive"]["sha256"],
-                         "67c4bd04fbd7cbd8212c5369154218d515f0946297bc00120842671f53ed0c91")
+                         "e198537180b85e651c6865c58ca965674b3d6242b6816a8a4b53cd47a4292df4")
         self.assertEqual(self.contract["nativeModeScope"], sdk.MODES)
         self.assertFalse(self.contract["historicalReleaseApproval"])
 

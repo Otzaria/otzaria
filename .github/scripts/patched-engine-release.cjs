@@ -16,7 +16,7 @@ function selectRelease(root, arch, engineRevision) {
     if (manifest.repository !== 'palmoni5/flutter' || manifest.engineRevision !== engineRevision ||
         sdk.engineRevision !== engineRevision || sdk.revision !== manifest.frameworkRevision ||
         !/^[0-9a-f]{40}$/.test(manifest.sourceCommit ?? '') ||
-        manifest.releaseUrl !== 'https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.1' ||
+        manifest.releaseUrl !== 'https://github.com/palmoni5/flutter/releases/download/otzaria-3.50.1-native.2' ||
         artifact?.engineArchive?.name !== `flutter_windows-windows-${arch}-release.zip` ||
         !/^[0-9a-f]{64}$/.test(artifact?.engineArchive?.sha256 ?? '') ||
         !/^[0-9a-f]{64}$/.test(artifact?.engineBinarySha256?.['flutter_windows.dll'] ?? '')) {

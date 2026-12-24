@@ -19,10 +19,10 @@ import zipfile
 
 FRAMEWORK = "2289e3eb80a5dfcbaa0ee47b55e5d7cb22053626"
 ENGINE = "4d35714800b9266b6693a58e1225ecd7e9e45ed7"
-CUSTOM_SOURCE = "eebeb072a742554c4ebce4ae09158455578afa7b"
+CUSTOM_SOURCE = "6d5933cd65030228e234b9cae389bf6c4eaf071e"
 ARCHIVE_SHA256 = {
-    "x64": "185450e137292db5e65ebdd934b07213e2bc413f218b2475d0c6157974b6050f",
-    "arm64": "557289ae18b0d791d33b3a7cf51888a7df10604e44683732602a34c88240a601",
+    "x64": "8b7ec29fc36677039ce0e1155c6f1f03b43e21f9476be0bbe85fc2a584fc6a7f",
+    "arm64": "2d058751b5162b05fd77eb065048b1a07da2c0d581bf2fbf1f41762b9425e006",
 }
 MACHINES = {"x64": 0x8664, "arm64": 0xAA64}
 FILES = ("flutter_windows.dll", "flutter_windows.dll.lib", "flutter_windows.dll.exp", "flutter_windows.dll.pdb")
