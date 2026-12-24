@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/book_link_builder.dart';
+import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
@@ -198,6 +199,38 @@ void main() {
     );
     expect(_markedText(rendered), 'אַב');
   });
+
+  for (final marker in [
+    '<span class="link-anchor link-anchor-1">{לא}</span>',
+    '<span class="raised-sup">ב</span>',
+    '<span style="color: #123456"><span class="raised-sup">ג</span></span>',
+  ]) {
+    test('הדגשה אינה צובעת את הגליף השקוף של ציון מורם (#8131): $marker', () {
+      final content = 'לפני $marker אחרי';
+      final rendered = TextRendererService.processText(
+        content,
+        RenderSettings(
+          sourceHighlight: SourceTextHighlight(
+            source: content,
+            start: 0,
+            end: TextRendererService.stripHtml(content).characters.length,
+          ),
+        ),
+      );
+      final fragment = html.parseFragment(rendered);
+      final anchor = fragment.querySelector('.link-anchor, .raised-sup')!;
+      expect(anchor.querySelectorAll('.otzaria-text-mark'), isEmpty);
+      expect(_markedText(rendered), TextRendererService.stripHtml(content));
+      final unmarked = TextRendererService.processText(
+        content,
+        const RenderSettings(),
+      );
+      expect(
+        RaisedMarkers.extract(rendered).map((m) => m.toString()),
+        RaisedMarkers.extract(unmarked).map((m) => m.toString()),
+      );
+    });
+  }
 
   test('הגבלת העתקה מקצרת גם את הטווח וגם את הציטוט', () {
     final content = [for (var i = 0; i < 42; i++) 'פסקה $i סיום'];
