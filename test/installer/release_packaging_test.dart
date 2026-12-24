@@ -15,6 +15,39 @@ String _signedInnoCommand(String arguments) =>
     '$_innoSigningArgs $arguments';
 
 void main() {
+  test('סכמת האינדקס נקראת ממקור המנוע הנעול ב-pubspec.lock', () async {
+    final temp = Directory.systemTemp.createTempSync('otzaria_engine_schema_');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    File(p.join(temp.path, 'engine', 'lib', 'index_format.dart'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        "const String indexFormat = 'otzaria_search';\n"
+        "const String indexSchemaVersion = 'tantivy23';\n",
+      );
+    final lock = File(p.join(temp.path, 'app', 'pubspec.lock'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync('''
+packages:
+  otzaria_search:
+    dependency: "direct main"
+    description:
+      path: "../engine"
+      relative: true
+    source: path
+    version: "0.3.1"
+  path:
+    dependency: transitive
+    source: hosted
+    version: "1.9.1"
+''');
+
+    final result = await Process.run('bash', [
+      'tool/release/engine_index_schema.sh',
+      lock.path,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    expect((result.stdout as String).trim(), 'otzaria_search tantivy23');
+  });
 
   test('ארכיון מפוצל נבנה מחדש ומאומת לפי ה-manifest', () async {
     final temp = Directory.systemTemp.createTempSync('otzaria_release_parts_');
@@ -169,10 +202,12 @@ void main() {
     // ספרייה שמדמה אינדקס בנוי, ארוזה ומפוצלת בדיוק כמו בצד SeforimLibrary.
     final sourceIndex = Directory(p.join(temp.path, 'src', 'index'))
       ..createSync(recursive: true);
-    File(p.join(sourceIndex.path, 'meta.json')).writeAsStringSync('{"o":1}');
+    File(p.join(sourceIndex.path, 'library', 'meta.json'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"o":1}');
     File(p.join(sourceIndex.path, 'otzaria_index_meta.json')).writeAsStringSync(
-      '{"format":"otzaria-search-index","schema_version":4,'
-      '"engine_version":"0.8.4"}',
+      '{"format":"otzaria_search","schema_version":"tantivy23",'
+      '"engine_version":"0.3.1"}',
     );
     final dist = Directory(p.join(temp.path, 'dist'))..createSync();
     final archive = p.join(temp.path, 'otzaria-library-index.tar.zst');
@@ -220,14 +255,14 @@ void main() {
     final lock = File(p.join(temp.path, 'pubspec.lock'))
       ..writeAsStringSync('''
 packages:
-  otzaria_search_engine:
+  otzaria_search:
     dependency: "direct main"
-    source: hosted
-    version: "0.8.4"
+    source: git
+    version: "0.3.1"
 ''');
     // ההשוואה היא מול קבועי המקור של החבילה שנפתרה, דרך package_config.
     final engineSource = File(
-      p.join(temp.path, 'engine', 'rust', 'src', 'api', 'search_engine.rs'),
+      p.join(temp.path, 'engine', 'lib', 'index_format.dart'),
     )..createSync(recursive: true);
     Directory(p.join(temp.path, '.dart_tool')).createSync();
     File(p.join(temp.path, '.dart_tool', 'package_config.json'))
@@ -235,7 +270,7 @@ packages:
           jsonEncode({
             'packages': [
               {
-                'name': 'otzaria_search_engine',
+                'name': 'otzaria_search',
                 'rootUri': 'file://${p.join(temp.path, 'engine')}',
               },
             ],
@@ -248,11 +283,11 @@ packages:
       required String engineVersion,
       required String indexDirectory,
       String? volumesDigest,
-      int requiredSchema = 4,
+      String requiredSchema = 'tantivy23',
     }) async {
       engineSource.writeAsStringSync(
-        'const INDEX_FORMAT: &str = "otzaria-search-index";\n'
-        'pub(crate) const INDEX_SCHEMA_VERSION: u32 = $requiredSchema;\n',
+        "const String indexFormat = 'otzaria_search';\n"
+        "const String indexSchemaVersion = '$requiredSchema';\n",
       );
       File(p.join(dist.path, 'otzaria-library-index.provenance.json'))
           .writeAsStringSync(
@@ -290,16 +325,19 @@ packages:
     final installed = p.join(temp.path, 'installed', 'index');
     final ok = await fetch(
       databaseSha256: await sha256Of(database.path),
-      engineVersion: '0.8.4',
+      engineVersion: '0.3.1',
       indexDirectory: installed,
     );
     expect(ok.exitCode, 0, reason: '${ok.stdout}\n${ok.stderr}');
-    expect(File(p.join(installed, 'meta.json')).existsSync(), isTrue);
+    expect(
+      File(p.join(installed, 'library', 'meta.json')).existsSync(),
+      isTrue,
+    );
 
     // אינדקס של DB אחר: החבילה הייתה נשלחת עם אינדקס שאינו תואם לספרים שבה.
     final wrongDatabase = await fetch(
       databaseSha256: 'f' * 64,
-      engineVersion: '0.8.4',
+      engineVersion: '0.3.1',
       indexDirectory: p.join(temp.path, 'wrong-db', 'index'),
     );
     expect(wrongDatabase.exitCode, isNot(0));
@@ -308,7 +346,7 @@ packages:
     // גרסת מנוע אחרת באותה סכמה: האפליקציה מקבלת את האינדקס, ולכן גם הבנייה.
     final otherEngineSameSchema = await fetch(
       databaseSha256: await sha256Of(database.path),
-      engineVersion: '0.8.3',
+      engineVersion: '0.3.0',
       indexDirectory: p.join(temp.path, 'same-schema', 'index'),
     );
     expect(
@@ -321,13 +359,13 @@ packages:
     // סכמה אחרת: האפליקציה הייתה דוחה את האינדקס ובונה אותו מחדש אצל המשתמש.
     final wrongEngine = await fetch(
       databaseSha256: await sha256Of(database.path),
-      engineVersion: '0.8.4',
+      engineVersion: '0.3.1',
       indexDirectory: p.join(temp.path, 'wrong-engine', 'index'),
-      requiredSchema: 5,
+      requiredSchema: 'tantivy24',
     );
     // יציאה 3 + תג ה-release: ה-workflow מפעיל מהם את בניית האינדקס מחדש.
     expect(wrongEngine.exitCode, 3);
-    expect(wrongEngine.stderr, contains('otzaria_search_engine requires'));
+    expect(wrongEngine.stderr, contains('otzaria_search requires'));
     expect(rebuildTagFile.readAsStringSync().trim(), 'v28-20260910220310');
     expect(
       Directory(p.join(temp.path, 'wrong-engine', 'index')).existsSync(),
@@ -338,7 +376,7 @@ packages:
     // סט כרכי תלמוד אחר אינו פוסל את האינדקס.
     final otherTalmud = await fetch(
       databaseSha256: await sha256Of(database.path),
-      engineVersion: '0.8.4',
+      engineVersion: '0.3.1',
       indexDirectory: p.join(temp.path, 'other-talmud', 'index'),
       volumesDigest: 'e' * 64,
     );
@@ -353,12 +391,14 @@ packages:
     File(archive).copySync(p.join(dist.path, 'otzaria-library-index.tar.zst'));
     final wholeArchive = await fetch(
       databaseSha256: await sha256Of(database.path),
-      engineVersion: '0.8.4',
+      engineVersion: '0.3.1',
       indexDirectory: p.join(temp.path, 'whole', 'index'),
     );
     expect(wholeArchive.exitCode, 0, reason: '${wholeArchive.stderr}');
     expect(
-      File(p.join(temp.path, 'whole', 'index', 'meta.json')).existsSync(),
+      File(
+        p.join(temp.path, 'whole', 'index', 'library', 'meta.json'),
+      ).existsSync(),
       isTrue,
     );
   });
@@ -393,11 +433,10 @@ packages:
       final source = Directory(p.join(temp.path, 'src-$prefix', 'index'))
         ..createSync(recursive: true);
       File(p.join(source.path, 'otzaria_index_meta.json')).writeAsStringSync(
-        '{"format":"otzaria-search-index","schema_version":$schema}',
+        '{"format":"otzaria_search","schema_version":"$schema"}',
       );
       File(p.join(source.path, 'slot')).writeAsStringSync(prefix);
-      final staging = Directory(p.join(temp.path, 'staging-$prefix'))
-        ..createSync();
+      final staging = temp.createTempSync('staging-');
       final archive = p.join(staging.path, '$prefix.tar.zst');
       final packed = await sh(
         'tar -C "${source.parent.path}" -cf - index | zstd -q -19 -o "$archive"',
@@ -445,7 +484,7 @@ packages:
     final lock = File(p.join(temp.path, 'pubspec.lock'))
       ..writeAsStringSync('packages: {}\n');
     final engineSource = File(
-      p.join(temp.path, 'engine', 'rust', 'src', 'api', 'search_engine.rs'),
+      p.join(temp.path, 'engine', 'lib', 'index_format.dart'),
     )..createSync(recursive: true);
     Directory(p.join(temp.path, '.dart_tool')).createSync();
     File(p.join(temp.path, '.dart_tool', 'package_config.json'))
@@ -453,7 +492,7 @@ packages:
           jsonEncode({
             'packages': [
               {
-                'name': 'otzaria_search_engine',
+                'name': 'otzaria_search',
                 'rootUri': 'file://${p.join(temp.path, 'engine')}',
               },
             ],
@@ -466,8 +505,8 @@ packages:
       String? baseUrl,
     }) async {
       engineSource.writeAsStringSync(
-        'const INDEX_FORMAT: &str = "otzaria-search-index";\n'
-        'pub(crate) const INDEX_SCHEMA_VERSION: u32 = $requiredSchema;\n',
+        "const String indexFormat = 'otzaria_search';\n"
+        "const String indexSchemaVersion = '$requiredSchema';\n",
       );
       if (rebuildTagFile.existsSync()) rebuildTagFile.deleteSync();
       final installed = p.join(temp.path, 'installed-${runs++}', 'index');
@@ -513,15 +552,15 @@ packages:
     await publish(
       'otzaria-library-index',
       10,
-      extra: {'channel': 'released', 'indexSchemaVersion': 10},
+      extra: {'channel': 'released', 'indexSchemaVersion': '10'},
     );
     await publish(
       'otzaria-library-index-s12',
       12,
       extra: {
         'channel': 'candidate',
-        'indexFormat': 'otzaria-search-index',
-        'indexSchemaVersion': 12,
+        'indexFormat': 'otzaria_search',
+        'indexSchemaVersion': '12',
       },
     );
 
@@ -538,6 +577,16 @@ packages:
     );
     expect(released.$2, 'otzaria-library-index');
 
+    // אינדקס של המנוע הקודם על אותו release: פורמט אחר, ולכן נבנה מחדש.
+    await publish(
+      'otzaria-library-index',
+      10,
+      extra: {'indexFormat': 'otzaria-search-index', 'indexSchemaVersion': 10},
+    );
+    final oldEngine = await fetch(10);
+    expect(oldEngine.$1.exitCode, 3, reason: '${oldEngine.$1.stderr}');
+    expect(oldEngine.$1.stderr, contains('declares otzaria-search-index'));
+
     // סכמה שאין לה משבצת: השער נשאר — יציאה 3 ותג ה-release לשיגור.
     final missing = await fetch(11);
     expect(missing.$1.exitCode, 3, reason: '${missing.$1.stderr}');
@@ -547,11 +596,11 @@ packages:
     await publish(
       'otzaria-library-index-s13',
       12,
-      extra: {'indexFormat': 'otzaria-search-index', 'indexSchemaVersion': 12},
+      extra: {'indexFormat': 'otzaria_search', 'indexSchemaVersion': '12'},
     );
     final declared = await fetch(13);
     expect(declared.$1.exitCode, 3, reason: '${declared.$1.stderr}');
-    expect(declared.$1.stderr, contains('declares otzaria-search-index'));
+    expect(declared.$1.stderr, contains('declares otzaria_search'));
 
     // candidate של DB אחר נכשל, בלי ליפול בשקט למשבצת ה-released.
     await publish('otzaria-library-index-s10', 10, database: 'f' * 64);

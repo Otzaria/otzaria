@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Fetch the prebuilt library search index that this repository's
-# build-library-index.yml publishes for every database release (release
-# library-index-<library tag>), and verify it belongs to THIS build.
+# Fetch the prebuilt library search index that Otzaria/SeforimLibrary publishes
+# next to every database release, and verify it belongs to THIS build.
 #
 #   fetch_prebuilt_library_index.sh <index-dir> <seforim.db.zst> <pubspec.lock>
 #
@@ -73,21 +72,21 @@ hash_stdin() { sha256sum | awk '{print $1}'; }
 
 # סכמת האינדקס של המנוע שנפתר כאן. נקראת ראשונה, כי היא בוחרת את המשבצת
 # (-s<schema>), ונבדקת מול האינדקס בהמשך (2). זו אותה השוואה שהאפליקציה עושה אצל
-# המשתמש — גרסת חבילה שונה בלי שינוי סכמה אינה פוסלת.
+# המשתמש — גרסת חבילה שונה בלי שינוי סכמה אינה פוסלת. הסכמה היא מחרוזת.
 package_config="$(dirname "$pubspec_lock")/.dart_tool/package_config.json"
 [ -f "$package_config" ] || fail "package_config.json not found next to $pubspec_lock — run flutter pub get first"
-engine_root=$(jq -er '.packages[] | select(.name == "otzaria_search_engine") | .rootUri' "$package_config") \
-  || fail "package_config.json resolves no otzaria_search_engine"
+engine_root=$(jq -er '.packages[] | select(.name == "otzaria_search") | .rootUri' "$package_config") \
+  || fail "package_config.json resolves no otzaria_search"
 engine_root=${engine_root#file://}
-engine_source="$engine_root/rust/src/api/search_engine.rs"
+engine_source="$engine_root/lib/index_format.dart"
 [ -f "$engine_source" ] || fail "search engine source not found: $engine_source"
-engine_const() { # engine_const <NAME>
-  sed -nE "s/^(pub(\([a-z]+\))? )?const $1: [^=]+= \"?([^\";]+)\"?;.*/\3/p" "$engine_source" | head -n1
+engine_const() { # engine_const <name>: const String <name> = '<value>';
+  sed -nE "s/^const String $1 = '([^']+)';.*/\1/p" "$engine_source" | head -n1
 }
-required_format=$(engine_const INDEX_FORMAT)
-required_schema=$(engine_const INDEX_SCHEMA_VERSION)
+required_format=$(engine_const indexFormat)
+required_schema=$(engine_const indexSchemaVersion)
 [ -n "$required_format" ] && [ -n "$required_schema" ] \
-  || fail "cannot read INDEX_FORMAT / INDEX_SCHEMA_VERSION from $engine_source"
+  || fail "cannot read indexFormat / indexSchemaVersion from $engine_source"
 
 candidate_prefix="$legacy_prefix-s$required_schema"
 if probe "$candidate_prefix.provenance.json"; then
@@ -129,7 +128,7 @@ declared_format=$(jq -r '.indexFormat // empty' "$work/$provenance_name")
 declared_schema=$(jq -r '.indexSchemaVersion // empty' "$work/$provenance_name")
 if { [ -n "$declared_format" ] && [ "$declared_format" != "$required_format" ]; } \
     || { [ -n "$declared_schema" ] && [ "$declared_schema" != "$required_schema" ]; }; then
-  rebuild "$library_tag" "$provenance_name declares ${declared_format:-an unnamed format} schema ${declared_schema:-unknown} (engine $expected_engine) but this build's otzaria_search_engine requires $required_format schema $required_schema"
+  rebuild "$library_tag" "$provenance_name declares ${declared_format:-an unnamed format} schema ${declared_schema:-unknown} (engine $expected_engine) but this build's otzaria_search requires $required_format schema $required_schema"
 fi
 
 echo "Prebuilt index: release $library_tag, engine $expected_engine, $(jq -r '.catalogueBooks // "an unreported number of"' "$work/$provenance_name") books in the catalogue"
@@ -177,7 +176,7 @@ index_meta="$work/extract/index/otzaria_index_meta.json"
 found_format=$(jq -er '.format' "$index_meta") || fail "otzaria_index_meta.json has no format"
 found_schema=$(jq -er '.schema_version' "$index_meta") || fail "otzaria_index_meta.json has no schema_version"
 if [ "$found_format" != "$required_format" ] || [ "$found_schema" != "$required_schema" ]; then
-  rebuild "$library_tag" "the stored index is $found_format schema $found_schema (engine $expected_engine) but this build's otzaria_search_engine requires $required_format schema $required_schema"
+  rebuild "$library_tag" "the stored index is $found_format schema $found_schema (engine $expected_engine) but this build's otzaria_search requires $required_format schema $required_schema"
 fi
 mv "$work/extract/index" "$index_dir"
 [ -n "$(find "$index_dir" -mindepth 1 -maxdepth 1 -print -quit)" ] \
