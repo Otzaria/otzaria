@@ -206,6 +206,24 @@ void main() {
       expect(lines.single.bottom, 690);
     });
 
+    test('on a page turned a quarter: one upright block across the line, '
+        'which a click inside hits', () {
+      final page = _TurnedPage();
+      final words = [word(100, 130), word(135, 160), word(166, 200)];
+      final lines = [
+        for (final line in markerPageLines(words)) line.toRect(page: page),
+      ];
+      expect(lines, hasLength(1));
+      // בעמוד שסובב רבע סיבוב השורה נעשית עמודה: צרה ורחבה לגובה.
+      final single = lines.single;
+      expect(single.width, closeTo(10, 0.001));
+      expect(single.height, closeTo(100, 0.001));
+      for (final word in words) {
+        final center = word.toRect(page: page).center;
+        expect(single.inflate(1).contains(center), isTrue);
+      }
+    });
+
     test('two lines stay apart', () {
       expect(
         markerPageLines([word(100, 200), word(100, 180, top: 685)]),
@@ -568,4 +586,16 @@ _pumpPdf(
     settle: settle,
     close: close,
   );
+}
+
+/// עמוד שסובב רבע סיבוב, בגודל A4 בנקודות.
+class _TurnedPage extends Fake implements PdfPage {
+  @override
+  PdfPageRotation get rotation => PdfPageRotation.clockwise90;
+
+  @override
+  double get width => 842;
+
+  @override
+  double get height => 595;
 }

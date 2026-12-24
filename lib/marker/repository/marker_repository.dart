@@ -3,11 +3,13 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/marker/models/marker_book_uid.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/models/marker_query.dart';
+import 'package:otzaria/marker/services/marker_book_index.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
 import 'package:otzaria/marker/services/marker_relocate.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
@@ -103,15 +105,26 @@ class MarkerRepository {
     MarkerChanges? changes,
     DateTime Function()? clock,
     Future<String?> Function(TextBook book)? resolveBookUid,
+    MarkerBookIndex? Function()? catalog,
   }) : _db = database ?? MarkerDatabase.instance,
        _changes = changes ?? MarkerChanges.instance,
        _clock = clock ?? DateTime.now,
-       _resolveBookUid = resolveBookUid ?? markerResolvedBookUidOf;
+       _resolveBookUid = resolveBookUid ?? markerResolvedBookUidOf,
+       _catalog = catalog ?? _libraryCatalog;
 
   final MarkerDatabase _db;
   final MarkerChanges _changes;
   final DateTime Function() _clock;
   final Future<String?> Function(TextBook book) _resolveBookUid;
+
+  /// הקטלוג שמאשר סימון שמזהה ספרו התחלף, כמו בציור; null — עוד לא נטען.
+  final MarkerBookIndex? Function() _catalog;
+
+  static MarkerBookIndex? _libraryCatalog() {
+    final library = DataRepository.loadedLibrary;
+    return library == null ? null : MarkerBookIndex.of(library);
+  }
+
   static final Random _random = Random.secure();
 
   static String newId(DateTime now) {
@@ -376,18 +389,28 @@ class MarkerRepository {
       ),
       pdf: draft.pdf,
     )) {
-      // רק אותו ספר בדיוק: מזהה שהתחלף או שינוי שם עוד לא אומתו בטקסט.
-      if (markerBookMatch(
-            candidate.bookUid,
-            draft.bookUid,
-            markSource: candidate.bookSource,
-            bookSource: _sourceOf(draft),
-            markTitle: candidate.bookTitle,
-            bookTitle: draft.bookTitle,
-          ) !=
-          MarkerBookMatch.same) {
-        continue;
-      }
+      // אותו ספר, או מזהה שהתחלף כשהקטלוג מאשר — כמו מה שהקורא מציג.
+      final match = markerBookMatch(
+        candidate.bookUid,
+        draft.bookUid,
+        markSource: candidate.bookSource,
+        bookSource: _sourceOf(draft),
+        markTitle: candidate.bookTitle,
+        bookTitle: draft.bookTitle,
+      );
+      final shown = switch (match) {
+        MarkerBookMatch.same => true,
+        MarkerBookMatch.movedId =>
+          draft.bookUid != null &&
+              (_catalog()?.confirms(
+                    candidate,
+                    bookTitle: draft.bookTitle,
+                    bookUid: draft.bookUid!,
+                  ) ??
+                  false),
+        MarkerBookMatch.renamed || MarkerBookMatch.other => false,
+      };
+      if (!shown) continue;
       if (!candidate.sameRangeAs(segments) &&
           !_sameWhereShown(candidate, segments, draft.sources)) {
         continue;
@@ -578,26 +601,31 @@ class MarkerRepository {
   Future<List<MarkerHighlight>> saveRelocated(
     List<MarkerRelocated> relocated, {
     Map<String, ({String title, String uid})> relink = const {},
+    void Function(String id)? onSkipped,
   }) async {
     if (relocated.isEmpty) return const [];
+    final skipped = <String>[];
     final saved = await _db.transaction((db) {
-      final written = [
-        for (final mark in relocated)
-          if (switch (relink[mark.id]) {
-            final book? => _relink(db, mark, book),
-            null => _db.updateRelocated(
-              db,
-              mark.id,
-              mark.segments,
-              version: mark.version,
-            ),
-          })
+      skipped.clear();
+      final written = <String>[];
+      for (final mark in relocated) {
+        final ok = switch (relink[mark.id]) {
+          final book? => _relink(db, mark, book),
+          null => _db.updateRelocated(
+            db,
             mark.id,
-      ];
+            mark.segments,
+            version: mark.version,
+          ),
+        };
+        (ok ? written : skipped).add(mark.id);
+      }
       return written.isEmpty
           ? const <MarkerHighlight>[]
           : _db.getMany(db, written);
     });
+    // סימון שנערך בזמן הבדיקה לא נכתב; הבודק בודק אותו שוב.
+    skipped.forEach(onSkipped ?? (_) {});
     if (saved.isNotEmpty) _changes.notify(MarkerChange.saved(saved));
     return saved;
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/messages/marker_messages.dart';
@@ -5,6 +7,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
+import 'package:otzaria/marker/services/marker_library_check.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/marker/models/marker_query.dart';
@@ -13,14 +16,23 @@ import 'package:otzaria/marker/services/marker_transfer.dart';
 /// פעולות המשתמש על סימונים, משותפות לקורא ולמסך המרקר. כל פעולה מדווחת
 /// בעצמה על הצלחה או כשל, ולכן הקוראים לה אינם צריכים לטפל בשגיאות.
 class MarkerActions {
-  MarkerActions({MarkerRepository? repository, MarkerSettings? settings})
-    : _repository = repository ?? MarkerRepository(),
-      _settingsSource = settings;
+  MarkerActions({
+    MarkerRepository? repository,
+    MarkerSettings? settings,
+    this._afterRangeSaved,
+  }) : _repository = repository ?? MarkerRepository(),
+       _settingsSource = settings;
 
   static final MarkerActions instance = MarkerActions();
 
   final MarkerRepository _repository;
   final MarkerSettings? _settingsSource;
+  final void Function(MarkerHighlight saved)? _afterRangeSaved;
+
+  /// גבולות חדשים מאבדים את העיצוב לרשימה; הבדיקה מחשבת אותו ברקע.
+  void _formatInBackground(MarkerHighlight saved) => unawaited(
+    MarkerLibraryCheck(repository: _repository).afterImport([saved]),
+  );
 
   MarkerSettings get _settings => _settingsSource ?? MarkerSettings.instance;
 
@@ -192,6 +204,7 @@ class MarkerActions {
         UiSnack.show(MarkerMessages.deletedElsewhere);
         return false;
       }
+      (_afterRangeSaved ?? _formatInBackground)(saved);
       UiSnack.showQuick(MarkerMessages.rangeSaved);
       return true;
     } on MarkerConflictException {

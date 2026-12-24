@@ -36,6 +36,18 @@ void main() {
     expect(found.range!.start.grapheme, now.indexOf('השמים'));
   });
 
+  test('punctuation at the edges of the mark stays in the found place', () {
+    const was = 'ואמר רבא, הלכה כמותו "בכל מקום" ולא כמותם';
+    const now = 'ועוד ואמר רבא, הלכה כמותו "בכל מקום" ולא כמותם';
+    final comma = _locate(_mark(was, 'רבא,'), now);
+    expect(_shown(comma, now), 'רבא,');
+    final quoted = _locate(_mark(was, '"בכל מקום"'), now);
+    expect(_shown(quoted, now), '"בכל מקום"');
+    // הפיסוק הוסר בעדכון: נמצאות האותיות.
+    final gone = _locate(_mark(was, 'רבא,'), now.replaceAll(',', ''));
+    expect(_shown(gone, now.replaceAll(',', '')), 'רבא');
+  });
+
   test('a line inserted with the same opening words is not the mark', () {
     final location = _locate(
       _mark('אמר רבי יוחנן שלשה דברים נאמרו בצדיקים', 'אמר רבי'),

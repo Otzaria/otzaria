@@ -173,7 +173,7 @@ class MarkerTransfer {
     );
   }
 
-  /// סימונים מהתוסף הישן נבדקים אחר כך מול הטקסט של ספריהם, ברקע.
+  /// סימונים מהתוסף הישן, או בלי עיצוב לרשימה, נבדקים אחר כך מול ספריהם.
   Future<MarkerImportSummary> apply(MarkerImportPreview preview) async {
     final summary = await _repository.importHighlights(
       preview.highlights,
@@ -181,8 +181,9 @@ class MarkerTransfer {
     );
     if (summary.added > 0) {
       unawaited(
-        (_check ?? MarkerLibraryCheck(repository: _repository))
-            .afterLegacyImport(preview.highlights),
+        (_check ?? MarkerLibraryCheck(repository: _repository)).afterImport(
+          preview.highlights,
+        ),
       );
     }
     return summary;

@@ -181,7 +181,8 @@ List<MarkerSegment>? relocateMarkerSegments(
   ];
   final List<MarkerSegment> next;
   if (inPlace.every((location) => location.found)) {
-    // נמצא במקום בלי ההקשר המלא: פסקה סמוכה עם ההקשר המלא היא כנראה הסימון.
+    // נמצא במקום בלי ההקשר המלא, ופסקה סמוכה מחזיקה אותו עם ההקשר המלא:
+    // שני מקומות אפשריים, וספק אינו ניחוש — דורש תיקון, והעוגן נשמר.
     final full = [
       for (var i = 0; i < segments.length; i++)
         // אותו עוגן בדיוק: הטקסט סביבו לא השתנה.
@@ -192,9 +193,14 @@ List<MarkerSegment>? relocateMarkerSegments(
               fullContext: true,
             ).found,
     ];
-    next = full.every((ok) => ok)
+    next =
+        full.every((ok) => ok) ||
+            _moved(segments, paragraphs, nearOnly: true) == null
         ? placed()
-        : _moved(segments, paragraphs, nearOnly: true) ?? placed();
+        : [
+            for (final segment in segments)
+              segment.copyWith(status: MarkerAnchorStatus.stale),
+          ];
   } else {
     next =
         _moved(segments, paragraphs) ??

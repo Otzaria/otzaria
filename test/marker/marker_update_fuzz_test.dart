@@ -79,7 +79,12 @@ void main() {
     var moved = 0;
     var stayed = 0;
     var needsRepair = 0;
+    var secondRight = 0;
+    var cameHome = 0;
+    var backHome = 0;
     final silent = <String>[];
+    final tried = <_Edit, int>{};
+    final found = <_Edit, int>{};
     for (var round = 0; round < 2000; round++) {
       // ספר שבו כל פסקה שונה, כמו בספרייה, ובו צירופים שחוזרים בין פסקאות.
       final book = [
@@ -98,16 +103,20 @@ void main() {
       final phrase = words.sublist(first, first + count).join(' ');
       final before = words.sublist(0, first).join(' ');
       final at = before.isEmpty ? 0 : before.length + 1;
-      final occurrence = RegExp(
-        RegExp.escape(phrase),
-      ).allMatches(book[line].substring(0, at)).length;
-      final segment = segmentFor(
-        line,
-        book[line],
-        phrase,
-        occurrence: occurrence,
-      );
+      // המופע של הצירוף שמתחיל במקום שנבחר, כפי שהעוגן סופר אותו.
+      final start = book[line].substring(0, at).characters.length;
+      var occurrence = 0;
+      var segment = segmentFor(line, book[line], phrase);
+      while (segment.start < start) {
+        segment = segmentFor(
+          line,
+          book[line],
+          phrase,
+          occurrence: ++occurrence,
+        );
+      }
       expect(_shown(segment, book), phrase);
+      expect(segment.start, start);
 
       // אחרי העדכון: איפה הטקסט המסומן נמצא באמת, או null כשנמחק.
       final edit = _Edit.values[random.nextInt(_Edit.values.length)];
@@ -165,6 +174,7 @@ void main() {
           truthStart = 0;
       }
       marks++;
+      tried[edit] = (tried[edit] ?? 0) + 1;
 
       final next = relocateMarkerSegments([segment], MarkerParagraphs(now));
       final result = (next ?? [segment]).single;
@@ -192,20 +202,60 @@ void main() {
           '$edit "$phrase" line $line→${result.sectionIndex} '
           '(truth $truthLine:$truthStart) shown "$shownNow"',
         );
-      } else if (result.sectionIndex != line || result.start != segment.start) {
-        moved++;
       } else {
-        stayed++;
+        found[edit] = (found[edit] ?? 0) + 1;
+        if (result.sectionIndex != line || result.start != segment.start) {
+          moved++;
+        } else {
+          stayed++;
+        }
+        // עדכון שני: מהמקום שנשמר כ"הוזז", ובשורה שנוספה וירדה — חזרה הביתה.
+        final again = edit == _Edit.lineAbove
+            ? ([...now]..removeAt(line))
+            : ['שורה בראש הספר', ...now];
+        final expected = edit == _Edit.lineAbove
+            ? (line: line, start: truthStart)
+            : (line: place.line + 1, start: place.start);
+        final second =
+            (relocateMarkerSegments([result], MarkerParagraphs(again)) ??
+                    [result])
+                .single;
+        final secondPlace = (line: second.sectionIndex, start: second.start);
+        if (second.status == MarkerAnchorStatus.active &&
+            secondPlace != expected) {
+          silent.add('second update after $edit "$phrase": $secondPlace');
+        } else if (secondPlace == expected) {
+          secondRight++;
+          if (edit == _Edit.lineAbove) {
+            backHome++;
+            if (second.moved == null) cameHome++;
+          }
+        }
+        // המקור לא השתנה בשום עדכון.
+        expect(second.originalRange.toJson(), segment.range.toJson());
       }
     }
     // הסיכום מודפס לתיעוד ההרצה.
     printOnFailure(
       'marks $marks moved $moved stayed $stayed '
-      'needsRepair $needsRepair silent ${silent.length}',
+      'needsRepair $needsRepair silent ${silent.length} '
+      'second $secondRight home $cameHome found $found of $tried',
     );
     expect(silent, isEmpty, reason: silent.take(10).join('\n'));
     // הבדיקה בודקת משהו: רוב הסימונים נמצאים, וחלק מהם זזים.
     expect(moved, greaterThan(marks ~/ 4));
     expect(stayed + moved, greaterThan(marks ~/ 2));
+    // שינויים שאינם נוגעים בטקסט המסומן או בהקשרו הקרוב: כמעט תמיד נמצאים.
+    for (final edit in [_Edit.wordAfter, _Edit.nikud, _Edit.lineAbove]) {
+      expect(
+        found[edit]!,
+        greaterThan(tried[edit]! * 9 ~/ 10),
+        reason: '$edit: ${found[edit]} of ${tried[edit]}',
+      );
+    }
+    // עדכון שני מהמקום שזז: נמצא כמעט תמיד, וחזרה למקור מוחקת את ההזזה.
+    expect(secondRight, greaterThan((stayed + moved) * 9 ~/ 10));
+    expect(backHome, greaterThan(found[_Edit.lineAbove]! * 9 ~/ 10));
+    expect(cameHome, backHome);
   });
 }

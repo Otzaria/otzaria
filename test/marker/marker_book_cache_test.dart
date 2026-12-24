@@ -934,6 +934,7 @@ class _CountingWrites extends Fake implements MarkerRepository {
   Future<List<MarkerHighlight>> saveRelocated(
     List<MarkerRelocated> relocated, {
     Map<String, ({String title, String uid})> relink = const {},
+    void Function(String id)? onSkipped,
   }) async {
     onWrite();
     return const [];

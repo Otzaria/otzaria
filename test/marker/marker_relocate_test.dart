@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -155,8 +156,8 @@ void main() {
       expect(_relocate([next], lines), isNull);
     });
 
-    test('a shared long opening in place does not hold a mark whose own '
-        'paragraph moved next to it', () {
+    test('a shared long opening in place, with the own paragraph next to it: '
+        'not guessed', () {
       const own = 'אמר רבי יוחנן משום רבי שמעון בן יוחי הלכה כמותו בכל מקום';
       const other =
           'אמר רבי יוחנן משום רבי שמעון בן יוחי אין עושין מלאכה בערב פסח';
@@ -164,8 +165,22 @@ void main() {
       final mark = segmentFor(5, own, 'אמר רבי יוחנן');
       final now = [..._filler(5), other, own, ..._filler(6, 'סוף')];
       final next = _relocate([mark], now)!.single;
-      expect(next.sectionIndex, 6);
+      expect(next.status, MarkerAnchorStatus.stale);
+      expect(next.moved, isNull);
+      expect(next.originalRange.toJson(), mark.range.toJson());
       expect(lines[5], own);
+    });
+
+    test('a small fix next to the mark, with a copy of its paragraph next '
+        'to it: not guessed', () {
+      const own = 'אמר רבי יוחנן משום רבי שמעון בן יוחי הלכה כמותו בכל מקום';
+      const fixed = 'אמר רבי יוחנן משום רבי שמעון בן יוחי הלכתא כמותו בכל מקום';
+      final mark = segmentFor(5, own, 'משום רבי');
+      // הפסקה המקורית חוזרת בשורה הבאה, ובמקום תוקנה מילה בסוף ההקשר.
+      final now = [..._filler(5), fixed, own, ..._filler(6, 'סוף')];
+      final next = _relocate([mark], now)!.single;
+      expect(next.status, MarkerAnchorStatus.stale);
+      expect(next.moved, isNull);
     });
 
     test('found in place: nothing changes', () {
@@ -370,17 +385,17 @@ void main() {
     late String pendingPath;
     late MarkerPendingChecks pending;
 
+    Future<MarkerBookIndex?> catalogOf() async => MarkerBookIndex([
+      TextBook(title: 'בראשית', id: 1),
+      TextBook(title: 'שמות', id: 2),
+    ]);
+
     MarkerLibraryCheck check({
       RenderSettings? render = const RenderSettings(formatParentheses: false),
       bool catalog = true,
     }) => MarkerLibraryCheck(
       repository: store.repository,
-      catalog: () async => catalog
-          ? MarkerBookIndex([
-              TextBook(title: 'בראשית', id: 1),
-              TextBook(title: 'שמות', id: 2),
-            ])
-          : null,
+      catalog: catalog ? catalogOf : () async => null,
       readText: (book) async => texts[book.title] ?? '',
       renderSettings: (_) async => render,
     );
@@ -608,6 +623,7 @@ void main() {
       'a pending check survives a restart, and is cleared when done',
       () async {
         MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+        await MarkerLibraryCheck.persisted;
         expect((await pending.read()).keys, {'id:1'});
         // הפעלה חדשה: הזיכרון ריק, והקובץ נשאר.
         final restarted = MarkerPendingChecks(path: () async => pendingPath);
@@ -616,6 +632,7 @@ void main() {
         await MarkerLibraryCheck.runPending(check: check());
         expect((await stored('a')).segments.single.sectionIndex, 3);
         expect((await stored('b')).segments.single.sectionIndex, 2);
+        await MarkerLibraryCheck.persisted;
         expect((await restarted.read()).keys, isEmpty);
         expect(File(pendingPath).existsSync(), isFalse);
       },
@@ -626,6 +643,7 @@ void main() {
       await MarkerLibraryCheck.runPending(check: check(catalog: false));
       expect(MarkerLibraryCheck.hasPending, isTrue);
       expect((await stored('a')).segments.single.sectionIndex, 2);
+      await MarkerLibraryCheck.persisted;
       expect((await pending.read()).keys, {'id:1'});
       await MarkerLibraryCheck.runPending(check: check());
       expect(MarkerLibraryCheck.hasPending, isFalse);
@@ -640,9 +658,91 @@ void main() {
           return pendingPath;
         },
       );
-      MarkerLibraryCheck.afterLibraryReload();
+      addTearDown(MarkerDatabase.instance.clearWhenOpened);
+      MarkerLibraryCheck.afterLibraryReload(firstLoad: true);
       await pumpEventQueue();
       expect(reads, 0);
+    });
+
+    test('a check saved by an earlier run is not overwritten', () async {
+      await pending.write((keys: {'id:2'}, all: false));
+      final restarted = MarkerPendingChecks(path: () async => pendingPath);
+      MarkerLibraryCheck.pendingStore = restarted;
+      MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+      await MarkerLibraryCheck.persisted;
+      expect((await restarted.read()).keys, {'id:1', 'id:2'});
+      await MarkerLibraryCheck.runPending(check: check());
+      expect((await stored('a')).segments.single.sectionIndex, 3);
+      expect((await stored('b')).segments.single.sectionIndex, 3);
+    });
+
+    test('books being checked stay in the file until the check ends', () async {
+      final reading = Completer<void>();
+      final release = Completer<void>();
+      MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+      final run = MarkerLibraryCheck.runPending(
+        check: MarkerLibraryCheck(
+          repository: store.repository,
+          catalog: catalogOf,
+          readText: (book) async {
+            if (!reading.isCompleted) reading.complete();
+            await release.future;
+            return texts[book.title] ?? '';
+          },
+          renderSettings: (_) async => null,
+        ),
+      );
+      await reading.future;
+      MarkerLibraryCheck.recordLibraryUpdate({'id:2'}, all: false);
+      await MarkerLibraryCheck.persisted;
+      expect((await pending.read()).keys, {'id:1', 'id:2'});
+      release.complete();
+      await run;
+    });
+
+    test('a mark edited during the check is checked again', () async {
+      var reads = 0;
+      MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+      await MarkerLibraryCheck.runPending(
+        check: MarkerLibraryCheck(
+          repository: store.repository,
+          catalog: catalogOf,
+          readText: (book) async {
+            // עריכה בזמן שהבדיקה קוראת את הספר.
+            if (reads++ == 0) await store.repository.setFavorite(['a'], true);
+            return texts[book.title] ?? '';
+          },
+          renderSettings: (_) async => null,
+        ),
+      );
+      expect(reads, 2);
+      final mark = await stored('a');
+      expect(mark.favorite, isTrue);
+      expect(mark.segments.single.sectionIndex, 3);
+      expect(MarkerLibraryCheck.hasPending, isFalse);
+    });
+
+    test('a mark without list formatting gets it in the background', () async {
+      // כמו אחרי שינוי גבולות: הסימון בטקסט הנוכחי, בלי html.
+      texts['בראשית'] = _book.join('\n');
+      final mark = await stored('a');
+      expect(mark.segments.single.html, isNull);
+      await check().afterImport([mark]);
+      expect((await stored('a')).segments.single.html, 'כי טוב');
+      expect((await stored('a')).segments.single.sectionIndex, 2);
+    });
+
+    test('a book that could not be read is checked next time', () async {
+      texts['בראשית'] = '';
+      MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+      await MarkerLibraryCheck.runPending(check: check());
+      expect(MarkerLibraryCheck.hasPending, isTrue);
+      await MarkerLibraryCheck.persisted;
+      expect((await pending.read()).keys, {'id:1'});
+      texts['בראשית'] = ['שורה חדשה', ..._book].join('\n');
+      await MarkerLibraryCheck.runPending(check: check());
+      expect((await stored('a')).segments.single.sectionIndex, 3);
+      expect(MarkerLibraryCheck.hasPending, isFalse);
     });
 
     test(

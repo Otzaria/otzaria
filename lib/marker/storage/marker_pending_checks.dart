@@ -19,7 +19,9 @@ class MarkerPendingChecks {
   /// כתיבות בזו אחר זו, כדי שהישנה לא תדרוס את החדשה.
   Future<void> _writes = Future.value();
 
-  static Future<String> _defaultPath() =>
+  /// נקבע פעם אחת: בדיקת התיקייה כותבת קובץ ניסיון.
+  static Future<String>? _resolvedPath;
+  static Future<String> _defaultPath() => _resolvedPath ??=
       AppPaths.resolveNotesDbPath('marker_pending_checks.json');
 
   /// מה שנשמר; קובץ חסר או פגום — אין דבר.

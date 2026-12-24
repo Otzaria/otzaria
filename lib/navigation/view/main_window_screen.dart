@@ -405,6 +405,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
   bool _hasBuiltRealLibraryPage = false;
 
   final StartupWorkGate _startupWorkGate = StartupWorkGate();
+
+  /// הטעינה הראשונה של הספרייה בחלון הזה (עליית התוכנה או פתיחת החלון).
+  bool _sawLibraryLoad = false;
   final IndexingRepository _indexingRepository = IndexingRepository(
     TantivyDataProvider.instance,
   );
@@ -3463,7 +3466,19 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   ])
                     BookIdentity.keyOf(book),
                 }, all: false);
-                MarkerLibraryCheck.afterLibraryReload();
+                // בעלייה — רק אחרי עבודת העלייה, ובלי לקרוא את קובץ הבדיקות.
+                if (_sawLibraryLoad) {
+                  MarkerLibraryCheck.afterLibraryReload(firstLoad: false);
+                } else {
+                  _sawLibraryLoad = true;
+                  unawaited(
+                    startupRecoveryVerified.then(
+                      (_) => MarkerLibraryCheck.afterLibraryReload(
+                        firstLoad: true,
+                      ),
+                    ),
+                  );
+                }
                 unawaited(
                   DataRepository.instance.library.then((library) {
                     // סימון שמזהה ספרו התחלף מוצג רק כשהקטלוג מאשר.

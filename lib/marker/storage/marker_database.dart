@@ -85,6 +85,9 @@ class MarkerDatabase {
     if (_database != null) _runWhenOpened();
   }
 
+  @visibleForTesting
+  void clearWhenOpened() => _whenOpened.clear();
+
   void _runWhenOpened() {
     if (_whenOpened.isEmpty) return;
     final actions = List.of(_whenOpened);

@@ -8,9 +8,11 @@ import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_query.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
+import 'package:otzaria/marker/services/marker_book_index.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/marker/storage/marker_search_text.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 
 import 'marker_test_helpers.dart';
@@ -191,6 +193,48 @@ void main() {
       );
       expect(second.outcome, MarkerCreateOutcome.created);
       expect((await repository.get(first.highlight.id))!.colorId, 'yellow');
+    });
+
+    test('a mark whose book id moved, shown by the catalog, is recoloured '
+        'and not doubled', () async {
+      final shown = MarkerRepository(
+        database: db,
+        changes: MarkerChanges(),
+        catalog: () => MarkerBookIndex([TextBook(title: 'בראשית', id: 2)]),
+      );
+      final first = await shown.create(
+        draftFor([segmentFor(0, _line, 'אלהים')], uid: 'id:1'),
+        colorOf('yellow'),
+      );
+      final second = await shown.create(
+        draftFor([segmentFor(0, _line, 'אלהים')], uid: 'id:2'),
+        colorOf('green'),
+      );
+      expect(second.outcome, MarkerCreateOutcome.recolored);
+      expect(second.highlight.id, first.highlight.id);
+      expect(await shown.all(), hasLength(1));
+    });
+
+    test('punctuation in the mark: marked again after a shift is the same '
+        'mark', () async {
+      const was = 'ואמר רבא, הלכה כמותו';
+      const now = 'ועוד ואמר רבא, הלכה כמותו';
+      final first = await repository.create(
+        draftFor([segmentFor(0, was, 'רבא,')]),
+        colorOf('yellow'),
+      );
+      final again = await repository.create(
+        MarkerDraft(
+          bookTitle: 'בראשית',
+          bookUid: 'id:1',
+          segments: [segmentFor(0, now, 'רבא,')],
+          text: 'רבא,',
+          sources: const {0: now},
+        ),
+        colorOf('green'),
+      );
+      expect(again.outcome, MarkerCreateOutcome.recolored);
+      expect(again.highlight.id, first.highlight.id);
     });
 
     test(

@@ -75,9 +75,14 @@ class MarkerLibraryCheck {
   static Set<String> _pendingKeys = {};
   static bool _pendingAll = false;
 
+  /// מה שבבדיקה עכשיו: נשאר בקובץ עד שהבדיקה מסתיימת, כדי שסגירה באמצע
+  /// לא תאבד אותו.
+  static Set<String> _runningKeys = {};
+  static bool _runningAll = false;
+
   static MarkerPendingChecks _store = MarkerPendingChecks();
   static Future<void>? _restored;
-  static bool _sawLibraryLoad = false;
+  static bool _watchingOpen = false;
 
   @visibleForTesting
   static set pendingStore(MarkerPendingChecks store) {
@@ -85,7 +90,9 @@ class MarkerLibraryCheck {
     _restored = null;
     _pendingKeys = {};
     _pendingAll = false;
-    _sawLibraryLoad = false;
+    _runningKeys = {};
+    _runningAll = false;
+    _watchingOpen = false;
   }
 
   /// הבדיקות שרצות, בזו אחר זו, כדי ששתיים לא יכתבו על אותו סימון.
@@ -98,66 +105,91 @@ class MarkerLibraryCheck {
     required bool all,
   }) {
     final before = (_pendingKeys.length, _pendingAll);
+    _add(changedBookKeys, all: all);
+    if ((_pendingKeys.length, _pendingAll) != before) _persist();
+  }
+
+  static void _add(Iterable<String> keys, {required bool all}) {
     _pendingAll = _pendingAll || all;
-    if (!_pendingAll) _pendingKeys.addAll(changedBookKeys);
+    if (!_pendingAll) _pendingKeys.addAll(keys);
     // ספרייה חדשה כולה: כל הספרים המסומנים, בלי לשמור אלפי מפתחות.
     if (_pendingKeys.length > _maxPendingKeys) _pendingAll = true;
     if (_pendingAll) _pendingKeys = {};
-    if ((_pendingKeys.length, _pendingAll) != before) _persist();
   }
 
   static const int _maxPendingKeys = 1000;
 
   static bool get hasPending => _pendingAll || _pendingKeys.isNotEmpty;
 
-  static void _persist() =>
-      unawaited(_store.write((keys: Set.of(_pendingKeys), all: _pendingAll)));
+  /// הקובץ מצורף קודם, כדי שמה שנשמר בהפעלה קודמת לא יידרס לפני שנקרא.
+  static void _persist() {
+    final store = _store;
+    _persisted = _persisted.then((_) => _restore()).then((_) {
+      final all = _pendingAll || _runningAll;
+      return store.write((
+        keys: all ? <String>{} : {..._pendingKeys, ..._runningKeys},
+        all: all,
+      ));
+    });
+  }
+
+  static Future<void> _persisted = Future.value();
+
+  /// השמירות לקובץ הסתיימו.
+  @visibleForTesting
+  static Future<void> get persisted => _persisted;
 
   /// מצרף את מה שנשמר בהפעלה קודמת, פעם אחת.
-  static Future<void> _restore() => _restored ??= _store.read().then((saved) {
-    _pendingAll = _pendingAll || saved.all;
-    if (_pendingAll) {
-      _pendingKeys = {};
-    } else {
-      _pendingKeys.addAll(saved.keys);
-    }
-  });
+  static Future<void> _restore() => _restored ??= _store.read().then(
+    (saved) => _add(saved.keys, all: saved.all),
+  );
 
-  /// אחרי שהספרייה נטענה. הטעינה הראשונה (עליית התוכנה) אינה קוראת את הקובץ:
-  /// בדיקה שנקטעה רצה בטעינה הבאה, או כשמסד המרקר נפתח לצורך אחר.
-  static void afterLibraryReload() {
-    if (!_sawLibraryLoad) {
-      _sawLibraryLoad = true;
+  /// אחרי שהספרייה נטענה. [firstLoad] — טעינת החלון בעליית התוכנה: אינה קוראת
+  /// את הקובץ. בדיקה שנקטעה רצה בטעינה הבאה, או כשמסד המרקר נפתח לצורך אחר.
+  static void afterLibraryReload({required bool firstLoad}) {
+    if (!_watchingOpen) {
+      _watchingOpen = true;
       MarkerDatabase.instance.whenOpened(() => unawaited(runPending()));
-      if (!hasPending) return;
     }
+    if (firstLoad && !hasPending) return;
     unawaited(runPending());
   }
 
   /// מריץ את מה שנרשם ב-[recordLibraryUpdate]. בלי עבודה — אינו נוגע בדבר.
-  /// מה שלא נבדק (אין קטלוג, כשל) נשאר לפעם הבאה.
+  /// מה שלא נבדק (אין קטלוג, כשל, סימון שנערך בזמן הבדיקה) נשאר לפעם הבאה.
   static Future<void> runPending({MarkerLibraryCheck? check}) async {
     await _restore();
-    if (!hasPending) return;
-    final all = _pendingAll;
-    final keys = _pendingKeys;
-    _pendingAll = false;
-    _pendingKeys = {};
-    final done = await (check ?? MarkerLibraryCheck()).schedule(
-      (_, book) => all || keys.contains(BookIdentity.keyOf(book)),
-    );
-    if (!done) {
-      _pendingAll = _pendingAll || all;
-      if (!_pendingAll) _pendingKeys.addAll(keys);
+    // סימון שנערך בזמן הבדיקה נבדק שוב מיד, פעם אחת.
+    for (var round = 0; round < 2 && hasPending; round++) {
+      if (_runningAll || _runningKeys.isNotEmpty) return;
+      _runningAll = _pendingAll;
+      _runningKeys = _pendingKeys;
+      _pendingAll = false;
+      _pendingKeys = {};
+      final all = _runningAll;
+      final keys = _runningKeys;
+      final result = await (check ?? MarkerLibraryCheck())._schedule(
+        (_, book) => all || keys.contains(BookIdentity.keyOf(book)),
+      );
+      _runningAll = false;
+      _runningKeys = {};
+      if (result == null) {
+        _add(keys, all: all);
+        _persist();
+        return;
+      }
+      _add(result, all: false);
+      _persist();
     }
-    _persist();
   }
 
-  /// אחרי ייבוא מהתוסף הישן: הספרים של הסימונים שיובאו.
-  Future<void> afterLegacyImport(Iterable<MarkerHighlight> imported) {
+  /// אחרי ייבוא (מהתוסף הישן, מגיבוי) או שינוי גבולות: הספרים של הסימונים
+  /// שלא נבדקו מול הטקסט, או שאין להם עיצוב לרשימה.
+  Future<void> afterImport(Iterable<MarkerHighlight> imported) {
     final books = {
       for (final mark in imported)
-        if (!mark.pdf && mark.segments.any((s) => s.legacyId != null))
+        if (!mark.pdf &&
+            mark.segments.any((s) => s.legacyId != null || s.html == null))
           (title: mark.bookTitle, uid: mark.bookUid),
     };
     if (books.isEmpty) return Future.value();
@@ -168,15 +200,25 @@ class MarkerLibraryCheck {
   /// כשל שנרשם בלוג.
   Future<bool> schedule(
     bool Function(MarkerBookRef marked, TextBook book) include,
+  ) async {
+    final retry = await _schedule(include);
+    if (retry == null) return false;
+    if (retry.isNotEmpty) recordLibraryUpdate(retry, all: false);
+    return true;
+  }
+
+  /// הספרים שיש לבדוק שוב, או null כשלא נבדק דבר.
+  Future<Set<String>?> _schedule(
+    bool Function(MarkerBookRef marked, TextBook book) include,
   ) {
     final run = _queue
         .then((_) => _verify(include))
-        .then<bool>(
-          (result) => result.checked,
+        .then<Set<String>?>(
+          (result) => result.checked ? result.retry : null,
           onError: (Object error, StackTrace stackTrace) {
             debugPrint('MarkerLibraryCheck: checking marks failed: $error');
             debugPrintStack(stackTrace: stackTrace, maxFrames: 5);
-            return false;
+            return null;
           },
         );
     _queue = run;
@@ -192,17 +234,22 @@ class MarkerLibraryCheck {
     bool Function(MarkerBookRef marked, TextBook book) include,
   ) async => (await _verify(include)).saved;
 
-  Future<({bool checked, List<MarkerHighlight> saved})> _verify(
+  Future<({bool checked, List<MarkerHighlight> saved, Set<String> retry})>
+  _verify(
     bool Function(MarkerBookRef marked, TextBook book) include,
   ) async {
     const none = <MarkerHighlight>[];
     final marked = await _repository.markedTextBooks();
-    if (marked.isEmpty) return (checked: true, saved: none);
+    if (marked.isEmpty) return (checked: true, saved: none, retry: <String>{});
     final catalog = await _catalog();
-    if (catalog == null) return (checked: false, saved: none);
+    if (catalog == null) {
+      return (checked: false, saved: none, retry: <String>{});
+    }
     final relocated = <MarkerRelocated>[];
     final relink = <String, ({String title, String uid})>{};
     final done = <String>{};
+    final retry = <String>{};
+    final bookOf = <String, String>{};
     for (final entry in marked) {
       final book = catalog.find(
         entry.title,
@@ -213,17 +260,28 @@ class MarkerLibraryCheck {
       if (!include((title: entry.title, uid: entry.uid), book)) continue;
       final uid = markerBookUidOf(book);
       if (!done.add('${book.title}\u0000$uid')) continue;
-      relocated.addAll(await _verifyBook(book, uid, catalog, relink));
+      final key = BookIdentity.keyOf(book);
+      final found = await _verifyBook(book, uid, catalog, relink);
+      if (found == null) {
+        retry.add(key);
+        continue;
+      }
+      for (final mark in found) {
+        bookOf[mark.id] = key;
+      }
+      relocated.addAll(found);
     }
-    return (
-      checked: true,
-      saved: await _repository.saveRelocated(relocated, relink: relink),
+    final saved = await _repository.saveRelocated(
+      relocated,
+      relink: relink,
+      onSkipped: (id) => retry.add(bookOf[id]!),
     );
+    return (checked: true, saved: saved, retry: retry);
   }
 
-  /// הסימונים של [book] מול הטקסט שלו. סימון שמזהה ספרו התחלף או ששם ספרו
-  /// השתנה נבדק רק כשהקטלוג מאשר, ומקושר ([relink]) רק כשכל הטקסט שלו נמצא.
-  Future<List<MarkerRelocated>> _verifyBook(
+  /// הסימונים של [book] מול הטקסט שלו; null כשהקריאה נכשלה. סימון שמזהה ספרו
+  /// התחלף או שמו השתנה נבדק רק כשהקטלוג מאשר, ומקושר רק כשכל הטקסט נמצא.
+  Future<List<MarkerRelocated>?> _verifyBook(
     TextBook book,
     String uid,
     MarkerBookIndex catalog,
@@ -266,7 +324,7 @@ class MarkerLibraryCheck {
     if (marks.isEmpty) return const [];
     final content = await _readText(book);
     // טקסט ריק הוא קריאה שנכשלה, ולא ספר שכל סימוניו אבדו.
-    if (content.trim().isEmpty) return const [];
+    if (content.trim().isEmpty) return null;
     final needsHtml = loaded.any(
       (mark) => mark.segments.any((segment) => segment.html == null),
     );

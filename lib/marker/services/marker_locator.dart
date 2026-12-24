@@ -154,16 +154,52 @@ MarkerLocation locateMarkerSegment(
     }
   }
   if (chosen == null) return MarkerLocation.uncertain;
+  final bounds = _withEdges(
+    anchor.exactText,
+    text.graphemes,
+    letters[chosen.at].at,
+    letters[chosen.at + needle.length - 1].at + 1,
+  );
   final range = const ReaderSelectionService().buildRangeAnchor(
     text: sourceText,
-    startGrapheme: letters[chosen.at].at,
-    endGrapheme: letters[chosen.at + needle.length - 1].at + 1,
+    startGrapheme: bounds.start,
+    endGrapheme: bounds.end,
     layer: 'source',
     sourceTextHash: anchor.sourceTextHash == null ? null : text.hash,
   );
   return range == null
       ? MarkerLocation.uncertain
       : MarkerLocation(MarkerLocationStatus.found, range);
+}
+
+/// פיסוק וגרשיים שבקצות מה שסומן נשארים בסימון כשהם עדיין שם, כדי שהמקום
+/// שנמצא יהיה הבחירה עצמה ולא רק האותיות שבה.
+({int start, int end}) _withEdges(
+  String exactText,
+  List<String> graphemes,
+  int start,
+  int end,
+) {
+  final exact = exactText.characters.toList();
+  final first = exact.indexWhere((g) => _letterKey(g) != null);
+  final last = exact.lastIndexWhere((g) => _letterKey(g) != null);
+  if (first < 0) return (start: start, end: end);
+  final head = exact.sublist(0, first);
+  final tail = exact.sublist(last + 1);
+  bool matches(List<String> edge, int from) {
+    if (from < 0 || from + edge.length > graphemes.length) return false;
+    for (var i = 0; i < edge.length; i++) {
+      if (graphemes[from + i] != edge[i]) return false;
+    }
+    return true;
+  }
+
+  return (
+    start: head.isNotEmpty && matches(head, start - head.length)
+        ? start - head.length
+        : start,
+    end: tail.isNotEmpty && matches(tail, end) ? end + tail.length : end,
+  );
 }
 
 /// האותיות והספרות של [text], כל אחת בלי הסימנים שעליה. לכל עוגן, חדש או
