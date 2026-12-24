@@ -72,6 +72,7 @@ class AppFonts {
   /// שונה מה-regular, ולכן כותרת מודגשת נראית כגופן אחר מהגוף.
   static const Set<String> _separateBoldFaceFonts = {
     'FrankRuhlCLM',
+    'TaameyFrankCLM',
     'Mekorot',
     'OtzariaAshurit',
     'OtzariaAshuritNikud',
@@ -214,6 +215,11 @@ class AppFonts {
     FontInfo(
       value: 'TaameyDavidCLM',
       label: 'דוד',
+      category: FontCategory.serif,
+    ),
+    FontInfo(
+      value: 'TaameyFrankCLM',
+      label: 'טעמי פרנק',
       category: FontCategory.serif,
     ),
     FontInfo(
@@ -880,6 +886,7 @@ class AppFonts {
   static const Map<String, String> fontPaths = {
     'TaameyDavidCLM': 'fonts/TaameyDavidCLM-Medium.ttf',
     'FrankRuhlCLM': 'fonts/FrankRuehlCLM-Medium.ttf',
+    'TaameyFrankCLM': 'fonts/TaameyFrankTaamimFix-Regular.ttf',
     'TaameyAshkenaz': 'fonts/TaameyAshkenaz-Medium.ttf',
     'KeterYG': 'fonts/KeterYG-Medium.ttf',
     'Shofar': 'fonts/ShofarRegular.ttf',
@@ -894,6 +901,7 @@ class AppFonts {
   /// צרכן חיצוני שמקבל רק את ה-regular (WebView של תוסף) מסנתז בולד מרוח.
   static const Map<String, String> boldFontPaths = {
     'FrankRuhlCLM': 'fonts/FrankRuehlCLM-Bold.ttf',
+    'TaameyFrankCLM': 'fonts/TaameyFrankTaamimFix-Bold.ttf',
     'Mekorot': 'packages/otzaria_mekorot/Mekorot-Bold.ttf',
     ashuritFont: 'packages/otzaria_ashurit/OtzariaAshurit-Bold.otf',
     ashuritNikudFont: 'packages/otzaria_ashurit/OtzariaAshuritNikud-Bold.otf',

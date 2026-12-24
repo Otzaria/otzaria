@@ -85,6 +85,14 @@ void main() {
     FontImportFlow.debugReset();
   });
 
+  Future<void> tapImport(WidgetTester tester) async {
+    final importEntry = find.text('הוסף גופן מקובץ…');
+    await tester.ensureVisible(importEntry);
+    await tester.pumpAndSettle();
+    await tester.tap(importEntry);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openAndSearch(WidgetTester tester, String query) async {
     await tester.tap(find.byType(FontDropdownField));
     await tester.pumpAndSettle();
@@ -176,8 +184,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FontDropdownField));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('הוסף גופן מקובץ…'));
-      await tester.pumpAndSettle();
+      await tapImport(tester);
 
       expect(picker.calls, 1);
       expect(seen, isEmpty);
@@ -199,8 +206,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FontDropdownField));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('הוסף גופן מקובץ…'));
-      await tester.pumpAndSettle();
+      await tapImport(tester);
 
       expect(seen, ['/tmp/picked/Frank.ttf']);
       expect(chosen, 'Frank Ruehl');
@@ -213,17 +219,20 @@ void main() {
       UserFontImportStatus.failed,
     ]) {
       testWidgets('ייבוא שנכשל ($status): הבחירה לא משתנה', (tester) async {
-        FontImportFlow.picker = _FakePicker('/tmp/picked/x.ttf');
+        final picker = _FakePicker('/tmp/picked/x.ttf');
+        final seen = <String>[];
+        FontImportFlow.picker = picker;
         // עם משפחה בתוצאה, כדי שרק הסטטוס — ולא רשימה ריקה — ימנע את הבחירה.
         FontImportFlow.importerFactory = () =>
-            _importerReturning(UserFontImportResult(status, const ['X']), []);
+            _importerReturning(UserFontImportResult(status, const ['X']), seen);
         String? chosen;
         await tester.pumpWidget(_app((v) => chosen = v));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(FontDropdownField));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('הוסף גופן מקובץ…'));
-        await tester.pumpAndSettle();
+        await tapImport(tester);
+        expect(picker.calls, 1);
+        expect(seen, ['/tmp/picked/x.ttf']);
         expect(chosen, isNull);
       }, variant: onIos);
     }
@@ -239,8 +248,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FontDropdownField));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('הוסף גופן מקובץ…'));
-      await tester.pumpAndSettle();
+      await tapImport(tester);
       expect(picker.calls, 0);
       expect(chosen, isNull);
     }, variant: onIos);
