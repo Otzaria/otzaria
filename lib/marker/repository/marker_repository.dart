@@ -146,6 +146,33 @@ class MarkerRepository {
     return await _db.readInBackground(_readBook, book) ?? const [];
   }
 
+  /// סימונים שנשמרו במזהה [bookUid] תחת כותרת אחרת: אולי שם הספר השתנה,
+  /// ואולי המזהה הוקצה לספר אחר. אינם מוצגים עד שהטקסט שלהם נמצא בספר.
+  Future<List<MarkerHighlight>> loadRenamed({
+    required String bookTitle,
+    required String bookUid,
+    bool pdf = false,
+  }) => _read(
+    (db) => [
+      for (final mark in _db.loadByUid(
+        db,
+        bookUid: bookUid,
+        exceptTitle: bookTitle,
+        pdf: pdf,
+      ))
+        if (markerBookMatch(
+              mark.bookUid,
+              bookUid,
+              markSource: mark.bookSource,
+              markTitle: mark.bookTitle,
+              bookTitle: bookTitle,
+            ) ==
+            MarkerBookMatch.renamed)
+          mark,
+    ],
+    const [],
+  );
+
   Future<MarkerHighlight?> get(String id) =>
       _read((db) => _db.get(db, id), null);
 
@@ -337,13 +364,16 @@ class MarkerRepository {
       ),
       pdf: draft.pdf,
     )) {
-      // ספר אחר באותה כותרת (מזהים יציבים או מקורות שונים) אינו נוגע בו.
-      if (markerOtherBook(
-        candidate.bookUid,
-        draft.bookUid,
-        markSource: candidate.bookSource,
-        bookSource: _sourceOf(draft),
-      )) {
+      // רק אותו ספר בדיוק: מזהה שהתחלף או שינוי שם עוד לא אומתו בטקסט.
+      if (markerBookMatch(
+            candidate.bookUid,
+            draft.bookUid,
+            markSource: candidate.bookSource,
+            bookSource: _sourceOf(draft),
+            markTitle: candidate.bookTitle,
+            bookTitle: draft.bookTitle,
+          ) !=
+          MarkerBookMatch.same) {
         continue;
       }
       if (!candidate.sameRangeAs(segments)) continue;
@@ -477,6 +507,19 @@ class MarkerRepository {
     }
     return removed;
   }
+
+  /// מקשר סימונים שהטקסט שלהם נמצא בספר [bookTitle]/[bookUid] (שינוי שם או
+  /// מזהה שהתחלף). [versions] — הגרסה שנבדקה; סימון שנערך בינתיים לא משתנה.
+  Future<List<MarkerHighlight>> rebindBook(
+    Map<String, int> versions, {
+    required String bookTitle,
+    required String bookUid,
+  }) => _updateMany(
+    versions.keys,
+    (highlight) => highlight.version != versions[highlight.id]
+        ? null
+        : highlight.copyWith(bookTitle: bookTitle, bookUid: bookUid),
+  );
 
   /// מחזיר רשומות שנמחקו, עם אותם מזהים.
   Future<void> restore(List<MarkerHighlight> highlights) async {
@@ -713,7 +756,8 @@ int _restoreRows(
   return written;
 }
 
-/// סימון של ספר אחר באותה כותרת (מזהה או מקור) אינו נטען לספר.
+/// רק סימוני הספר עצמו: מזהה וכותרת מתאימים, או מזהה `id:` שהתחלף באותה
+/// כותרת. סימון באותו מזהה ובכותרת אחרת ממתין לאימות ([loadRenamed]).
 List<MarkerHighlight> _readBook(
   MarkerDatabase reader,
   Database db,
@@ -725,7 +769,13 @@ List<MarkerHighlight> _readBook(
     bookUid: book.uid,
     pdf: book.pdf,
   ))
-    if (!markerOtherBook(mark.bookUid, book.uid, markSource: mark.bookSource))
+    if (!markerOtherBook(
+      mark.bookUid,
+      book.uid,
+      markSource: mark.bookSource,
+      markTitle: mark.bookTitle,
+      bookTitle: book.title,
+    ))
       mark,
 ];
 

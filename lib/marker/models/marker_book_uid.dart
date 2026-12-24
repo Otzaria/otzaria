@@ -21,26 +21,77 @@ String markerBookUid(String uid, String? versionTitle) =>
         );
 }
 
-/// סימון שייך לספר אחר באותה כותרת כששני המזהים יציבים ושונים, או כשמקורות
-/// הספרים ידועים ושונים; מקור שלא נמסר נגזר מהמזהה ([markerBookSourceOfUid]).
+/// היחס בין סימון לספר, לפי המזהה, הכותרת והמקור ([markerBookMatch]).
+enum MarkerBookMatch {
+  same,
+
+  /// אותה כותרת ומקור ומזהה `id:` אחר: אותו ספר כשאין בקטלוג אחר כמותו.
+  movedId,
+
+  /// אותו מזהה יציב וכותרת אחרת: אותו ספר רק כשהטקסט המסומן נמצא בו.
+  renamed,
+  other,
+}
+
+/// סימון שייך לספר כשגם המזהה וגם הכותרת מתאימים; כותרת שלא נמסרה נחשבת
+/// זהה. מקורות ידועים ושונים הם תמיד ספר אחר; מקור חסר נגזר מהמזהה.
+MarkerBookMatch markerBookMatch(
+  String? markUid,
+  String? bookUid, {
+  String? markSource,
+  String? bookSource,
+  String? markTitle,
+  String? bookTitle,
+}) {
+  final mine = markSource ?? markerBookSourceOfUid(markUid);
+  final theirs = bookSource ?? markerBookSourceOfUid(bookUid);
+  if (mine != null && theirs != null && mine != theirs) {
+    return MarkerBookMatch.other;
+  }
+  final sameTitle =
+      markTitle == null || bookTitle == null || markTitle == bookTitle;
+  // מזהה מנתיב משתנה כשהספרייה עוברת מקום, ואז הכותרת מכריעה.
+  if (markUid == null ||
+      bookUid == null ||
+      !markerStableUid(markUid) ||
+      !markerStableUid(bookUid)) {
+    return sameTitle ? MarkerBookMatch.same : MarkerBookMatch.other;
+  }
+  if (markUid == bookUid) {
+    return sameTitle ? MarkerBookMatch.same : MarkerBookMatch.renamed;
+  }
+  final mark = splitMarkerBookUid(markUid);
+  final book = splitMarkerBookUid(bookUid);
+  // ספר שנעלם מבנייה של הספרייה וחזר מקבל id חדש, והכותרת נשארת.
+  final moved =
+      markTitle != null &&
+      markTitle == bookTitle &&
+      mark.version == book.version &&
+      mark.uid.startsWith('id:') &&
+      book.uid.startsWith('id:');
+  return moved ? MarkerBookMatch.movedId : MarkerBookMatch.other;
+}
+
+/// סימון שאינו מוצג בספר: ספר אחר, או שינוי שם שעוד לא אומת בטקסט.
+/// מזהה `id:` שהתחלף באותה כותרת ומקור נחשב לאותו ספר.
 bool markerOtherBook(
   String? markUid,
   String? bookUid, {
   String? markSource,
   String? bookSource,
-}) {
-  // מזהה מנתיב משתנה כשהספרייה עוברת מקום, ואז הכותרת והמקור מכריעים.
-  if (markUid != null &&
-      bookUid != null &&
-      markUid != bookUid &&
-      markerStableUid(markUid) &&
-      markerStableUid(bookUid)) {
-    return true;
-  }
-  final mine = markSource ?? markerBookSourceOfUid(markUid);
-  final theirs = bookSource ?? markerBookSourceOfUid(bookUid);
-  return mine != null && theirs != null && mine != theirs;
-}
+  String? markTitle,
+  String? bookTitle,
+}) => switch (markerBookMatch(
+  markUid,
+  bookUid,
+  markSource: markSource,
+  bookSource: bookSource,
+  markTitle: markTitle,
+  bookTitle: bookTitle,
+)) {
+  MarkerBookMatch.same || MarkerBookMatch.movedId => false,
+  MarkerBookMatch.renamed || MarkerBookMatch.other => true,
+};
 
 /// מזהה שאינו נגזר מנתיב הקובץ, ולכן אינו משתנה כשהספרייה עוברת מקום.
 bool markerStableUid(String uid) =>

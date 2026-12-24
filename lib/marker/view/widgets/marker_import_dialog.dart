@@ -32,9 +32,11 @@ Future<MarkerImportOptions?> showMarkerImportDialog(
     if (preview.invalid == 1) 'רשומה פגומה אחת לא תיובא.',
     if (preview.invalid > 1) '${preview.invalid} רשומות פגומות לא ייובאו.',
     if (preview.renamedBooks == 1)
-      'סימון אחד שייך לספר ששמו השתנה, ויקושר לשם החדש.',
+      'סימון אחד שייך כנראה לספר ששמו השתנה. הוא יקושר לשם החדש כשהטקסט '
+          'שלו יימצא בספר.',
     if (preview.renamedBooks > 1)
-      '${preview.renamedBooks} סימונים שייכים לספרים ששמם השתנה, ויקושרו לשם החדש.',
+      '${preview.renamedBooks} סימונים שייכים כנראה לספרים ששמם השתנה. הם '
+          'יקושרו לשם החדש כשהטקסט שלהם יימצא בספר.',
     if (preview.unknownBooks == 1)
       'סימון אחד שייך לספר שאינו בספרייה. הוא יישמר ויוצג כשהספר יתווסף.',
     if (preview.unknownBooks > 1)

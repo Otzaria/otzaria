@@ -46,6 +46,10 @@ class DataRepository {
 
   /// הקטלוג האחרון שהושלם בהצלחה, גם אם בנייה חדשה יותר נכשלה.
   Library? get lastSuccessfulLibrary => _lastSuccessfulLibrary;
+
+  /// [lastSuccessfulLibrary] של המאגר אם כבר נוצר, בלי ליצור אותו.
+  static Library? get loadedLibrary => _singleton?._lastSuccessfulLibrary;
+
   Future<Library> get library =>
       _libraryFuture ??= _trackLibraryFuture(_getLibrary());
   set library(Future<Library> value) {

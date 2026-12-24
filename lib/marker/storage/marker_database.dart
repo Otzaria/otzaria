@@ -469,6 +469,21 @@ class MarkerDatabase {
     );
   }
 
+  /// סימונים במזהה [bookUid] שכותרתם אינה [exceptTitle], מהאינדקס של המזהה.
+  List<MarkerHighlight> loadByUid(
+    Database db, {
+    required String bookUid,
+    required String exceptTitle,
+    bool pdf = false,
+  }) => _decodeRows(
+    db.select(
+      'SELECT $_columns FROM marker_highlights h '
+      'WHERE book_uid = ? AND book_title != ? AND anchor_type = ? '
+      'ORDER BY section_start, created_at',
+      [bookUid, exceptTitle, pdf ? pdfRangeAnchorType : textRangeAnchorType],
+    ),
+  );
+
   /// כמה סימונים יש לספר — זול, מהאינדקס.
   int countBook(
     Database db, {

@@ -40,7 +40,8 @@ class MarkerImportPreview {
   /// סימונים שהספר שלהם לא נמצא בספרייה. הם יובאו, ויוצגו כשהספר יתווסף.
   final int unknownBooks;
 
-  /// ספרים שזוהו לפי המזהה היציב תחת כותרת חדשה.
+  /// סימונים שהמזהה שלהם מוביל לספר בכותרת אחרת. הם נשמרים בכותרת שלהם,
+  /// ומקושרים לספר כשהטקסט שלהם נמצא בו.
   final int renamedBooks;
 
   const MarkerImportPreview({
@@ -137,12 +138,9 @@ class MarkerTransfer {
         bookSource: highlight.bookSource,
       );
       if (books != null && book == null) unknown++;
-      if (book != null && book.title != highlight.bookTitle) {
-        renamed++;
-        highlights.add(highlight.copyWith(bookTitle: book.title));
-      } else {
-        highlights.add(highlight);
-      }
+      // המזהה לבדו אינו משנה את שם הספר: הקורא מקשר רק כשהטקסט נמצא בספר.
+      if (book != null && book.title != highlight.bookTitle) renamed++;
+      highlights.add(highlight);
     }
     final existing = await _repository.existingIds(
       highlights.map((highlight) => highlight.id),

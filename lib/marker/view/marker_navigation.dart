@@ -39,6 +39,8 @@ bool revealTargetsOtherBook(PluginHighlight highlight, Book book) =>
         highlight.bookUid,
         markerBookUidOf(book),
         bookSource: markerBookSourceOf(book),
+        markTitle: highlight.bookId,
+        bookTitle: book.title,
       )
     : markerOtherBook(highlight.bookUid, PluginBookIdentity.uidOf(book));
 
@@ -71,8 +73,9 @@ void openMarkInBook(BuildContext context, MarkerHighlight mark) {
     requiresStableLayout: true,
     navigateToPositionIfReused: true,
   );
-  // ב-PDF המעבר הוא לעמוד; ההבלטה הרגעית קיימת רק בקורא הטקסט.
-  if (mark.pdf) return;
+  // ב-PDF המעבר הוא לעמוד; ההבלטה הרגעית קיימת רק בקורא הטקסט. שינוי שם
+  // שעוד לא אומת בטקסט נפתח בפסקה בלי הבלטה.
+  if (mark.pdf || book.title != mark.bookTitle) return;
   final segment = mark.segments.first;
   PluginHighlightRevealService.instance.reveal(
     PluginHighlight(

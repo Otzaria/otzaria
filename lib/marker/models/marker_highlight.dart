@@ -233,6 +233,7 @@ class MarkerHighlight extends Equatable {
 
   MarkerHighlight copyWith({
     String? bookTitle,
+    String? bookUid,
     List<MarkerSegment>? segments,
     String? text,
     String? ref,
@@ -248,7 +249,7 @@ class MarkerHighlight extends Equatable {
   }) => MarkerHighlight(
     id: id,
     bookTitle: bookTitle ?? this.bookTitle,
-    bookUid: bookUid,
+    bookUid: bookUid ?? this.bookUid,
     bookSource: bookSource,
     segments: segments ?? this.segments,
     pdf: pdf,

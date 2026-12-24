@@ -4,9 +4,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_common/highlights/section_channels.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/marker/models/marker_book_uid.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
+import 'package:otzaria/marker/services/marker_book_index.dart';
 import 'package:otzaria/marker/services/marker_paint.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
@@ -21,9 +23,11 @@ class MarkerBookCache {
     MarkerRepository? repository,
     MarkerChanges? changes,
     MarkerSettings? settings,
+    MarkerBookIndex? Function()? catalog,
   }) : _repository = repository ?? MarkerRepository(),
        _changesSource = changes ?? MarkerChanges.instance,
-       _settingsSource = settings;
+       _settingsSource = settings,
+       _catalog = catalog ?? _libraryCatalog;
 
   static MarkerBookCache _instance = MarkerBookCache();
   static MarkerBookCache get instance => _instance;
@@ -41,6 +45,14 @@ class MarkerBookCache {
   final MarkerRepository _repository;
   final MarkerChanges _changesSource;
   final MarkerSettings? _settingsSource;
+
+  /// הקטלוג שמאשר קישור סימון לספר; null כשהספרייה עוד לא נטענה.
+  final MarkerBookIndex? Function() _catalog;
+
+  static MarkerBookIndex? _libraryCatalog() {
+    final library = DataRepository.loadedLibrary;
+    return library == null ? null : MarkerBookIndex.of(library);
+  }
 
   final LinkedHashMap<_BookKey, _BookEntry> _entries = LinkedHashMap();
   final Map<String, _BookNotifier> _notifiers = {};
@@ -138,16 +150,26 @@ class MarkerBookCache {
     final entry = _entries[key] ?? _put(key);
     final generation = ++entry.generation;
     List<MarkerHighlight> marks;
+    List<MarkerHighlight> renamed;
     try {
       final loaded = await _repository.loadBook(
         bookTitle: key.title,
         bookUid: key.uid,
         pdf: key.pdf,
       );
+      final exact = _hasExactUid(loaded, key);
       marks = [
         for (final mark in loaded)
-          if (!_isOtherBook(mark, key.uid)) mark,
+          if (_shows(mark, key, exact)) mark,
       ];
+      final uid = key.uid;
+      renamed = uid != null && markerStableUid(uid)
+          ? await _repository.loadRenamed(
+              bookTitle: key.title,
+              bookUid: uid,
+              pdf: key.pdf,
+            )
+          : const [];
     } catch (error, stackTrace) {
       // הקורא ממשיך עם מה שכבר הוצג, וספר שלא נטען נשאר לא טעון עד הניסיון הבא.
       debugPrint('MarkerBookCache: loading "${key.title}" failed: $error');
@@ -167,6 +189,7 @@ class MarkerBookCache {
     final before = entry.marks;
     entry
       ..reset(marks)
+      ..renamed = renamed
       ..loading = null
       ..failures = 0
       ..failed = false;
@@ -223,9 +246,31 @@ class MarkerBookCache {
     }
   }
 
-  /// סימון עם uid של ספר אחר באותה כותרת אינו שייך לספר הזה.
-  static bool _isOtherBook(MarkerHighlight mark, String? bookUid) =>
-      markerOtherBook(mark.bookUid, bookUid, markSource: mark.bookSource);
+  /// סימון מוצג בספר כשהמזהה והכותרת מתאימים. מזהה `id:` שהתחלף באותה
+  /// כותרת — לפי הקטלוג, ובלעדיו רק כשאין סימונים במזהה הנוכחי ([exact]).
+  bool _shows(MarkerHighlight mark, _BookKey key, bool exact) =>
+      switch (markerBookMatch(
+        mark.bookUid,
+        key.uid,
+        markSource: mark.bookSource,
+        markTitle: mark.bookTitle,
+        bookTitle: key.title,
+      )) {
+        MarkerBookMatch.same => true,
+        MarkerBookMatch.movedId => switch (_catalog()) {
+          final catalog? when catalog.holds(key.title, key.uid!) =>
+            catalog.confirms(mark, bookTitle: key.title, bookUid: key.uid!),
+          _ => !exact,
+        },
+        MarkerBookMatch.renamed || MarkerBookMatch.other => false,
+      };
+
+  /// יש סימון בכותרת ובמזהה של הספר עצמו: ספר אחר באותה כותרת קיים לצדו.
+  static bool _hasExactUid(Iterable<MarkerHighlight> marks, _BookKey key) =>
+      key.uid != null &&
+      marks.any(
+        (mark) => mark.bookUid == key.uid && mark.bookTitle == key.title,
+      );
 
   bool _visible(String bookTitle, String? bookUid, bool pdf) =>
       _settings.showHighlights &&
@@ -346,6 +391,7 @@ class MarkerBookCache {
       changed[mark.id] = segments;
       versions[mark.id] = stored.version;
     }
+    _confirmIdentity(key, entry, sectionIndex, sourceText, located);
     if (changed.isEmpty) return;
     unawaited(
       _repository.saveSegmentHtml(changed, versions: versions).catchError((
@@ -353,6 +399,57 @@ class MarkerBookCache {
       ) {
         debugPrint('MarkerBookCache: saving list formatting failed: $error');
       }),
+    );
+  }
+
+  /// סימון שמזהה ספרו התחלף או ששם ספרו השתנה מקושר לספר רק כשהטקסט שלו
+  /// נמצא בפסקה והקטלוג מאשר. זה קורה אחרי ההצגה, ולא בציור.
+  void _confirmIdentity(
+    _BookKey key,
+    _BookEntry entry,
+    int section,
+    String text,
+    List<MarkerHighlight> located,
+  ) {
+    final uid = key.uid!;
+    bool here(MarkerHighlight mark) =>
+        mark.segments.any((segment) => segment.sectionIndex == section);
+    final candidates = [
+      for (final mark in located)
+        if (markerBookMatch(
+              mark.bookUid,
+              uid,
+              markSource: mark.bookSource,
+              markTitle: mark.bookTitle,
+              bookTitle: key.title,
+            ) ==
+            MarkerBookMatch.movedId)
+          mark,
+      for (final mark in entry.renamed)
+        if (here(mark)) _BookEntry._locate(mark, section, text),
+    ];
+    if (candidates.isEmpty) return;
+    final catalog = _catalog();
+    if (catalog == null) return;
+    final versions = <String, int>{
+      for (final mark in candidates)
+        if (mark.segments
+                .where((segment) => segment.sectionIndex == section)
+                .every((s) => s.status == MarkerAnchorStatus.active) &&
+            entry.identityTried.add('${mark.id}:${mark.version}') &&
+            catalog.confirms(mark, bookTitle: key.title, bookUid: uid))
+          mark.id: mark.version,
+    };
+    if (versions.isEmpty) return;
+    unawaited(
+      _repository
+          .rebindBook(versions, bookTitle: key.title, bookUid: uid)
+          .catchError((Object error) {
+            debugPrint(
+              'MarkerBookCache: linking marks to the book failed: $error',
+            );
+            return const <MarkerHighlight>[];
+          }),
     );
   }
 
@@ -394,12 +491,18 @@ class MarkerBookCache {
     List<MarkerHighlight> saved,
     Set<String> removedIds,
   ) {
+    final exact = _hasExactUid([...?entry.marks, ...saved], key);
     bool belongs(MarkerHighlight mark) =>
         mark.pdf == key.pdf &&
         (mark.bookTitle == key.title ||
             (key.uid != null && mark.bookUid == key.uid)) &&
-        !_isOtherBook(mark, key.uid);
+        _shows(mark, key, exact);
     final sections = <int>{};
+    final savedIds = {for (final mark in saved) mark.id};
+    entry.renamed = [
+      for (final mark in entry.renamed)
+        if (!savedIds.contains(mark.id)) mark,
+    ];
     for (final mark in saved) {
       final old = entry.byId(mark.id);
       if (removedIds.contains(mark.id) || !belongs(mark)) {
@@ -622,6 +725,12 @@ class _BookEntry {
 
   /// מקטעים שהעיצוב שלהם לרשימות כבר חושב, לפי מזהה, גרסה ומקטע.
   final Set<String> htmlTried = {};
+
+  /// סימונים באותו מזהה ובכותרת אחרת, שממתינים לאימות בטקסט.
+  List<MarkerHighlight> renamed = const [];
+
+  /// סימונים שקישורם לספר כבר נבדק, לפי מזהה וגרסה.
+  final Set<String> identityTried = {};
 
   /// הסימונים של [marks] כפי שהם נמצאים ב-[text]: מקטע שנמצא בוודאות מקבל את
   /// המיקום שחושב לו, ואחר אינו מצויר. הרשומות עצמן אינן משתנות.
