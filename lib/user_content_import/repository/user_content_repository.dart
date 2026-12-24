@@ -697,22 +697,6 @@ class UserContentRepository {
     return rows.map(_fromRow).toList();
   }
 
-  /// כותרות מפרשי-המשתמש של ספר בסיס: יעדי קישורים תלויי-טקסט שיוצאים ממנו
-  /// (בסיס→מפרש, כמו seforim.db), וספרים שהצביעו עליו כ'מקור' שלהם.
-  Future<List<String>> userCommentatorTitles(
-    String sourceTitle, {
-    required bool sourceIsUserBook,
-    String? sourceDb,
-    int? sourceCategoryId,
-  }) async {
-    return (await userCommentatorAvailability(
-      sourceTitle,
-      sourceIsUserBook: sourceIsUserBook,
-      sourceDb: sourceDb,
-      sourceCategoryId: sourceCategoryId,
-    )).keys.toList();
-  }
-
   /// הכותרות לרשימת הבחירה, ולכל כותרת האם יש לפחות קישור פתיר אחד.
   Future<Map<String, bool>> userCommentatorAvailability(
     String sourceTitle, {

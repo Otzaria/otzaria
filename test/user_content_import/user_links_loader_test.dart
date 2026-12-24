@@ -194,11 +194,11 @@ void main() {
       expect(forward.single.index1, 3);
       expect(forward.single.targetSource, BookSource.user);
       expect(
-        await loadUserCommentatorTitles(
+        (await loadUserCommentatorDetails(
           bookTitle: 'בסיס',
           bookCategoryId: 7,
           source: attached,
-        ),
+        )).keys.toList(),
         ['מפרש'],
       );
 
@@ -270,11 +270,11 @@ void main() {
     expect(fromBase.single.path2, 'חידושים');
     expect(fromBase.single.index1, 5);
     expect(
-      await loadUserCommentatorTitles(
+      (await loadUserCommentatorDetails(
         bookTitle: 'בסיס',
         bookCategoryId: null,
         source: BookSource.official,
-      ),
+      )).keys.toList(),
       ['חידושים'],
     );
   });
@@ -327,11 +327,12 @@ void main() {
       startLineIndex: 0,
       endLineIndex: 10,
     );
-    Future<List<String>> commentators() => loadUserCommentatorTitles(
-      bookTitle: 'עירובין',
-      bookCategoryId: null,
-      source: BookSource.official,
-    );
+    Future<List<String>> commentators() async =>
+        (await loadUserCommentatorDetails(
+          bookTitle: 'עירובין',
+          bookCategoryId: null,
+          source: BookSource.official,
+        )).keys.toList();
     expect((await baseLinks()).map((link) => link.path2), [
       commentary,
       commentary,
@@ -379,11 +380,11 @@ void main() {
     );
     await ucr.upsertUserLink(commentary('מפרש'));
 
-    Future<List<String>> titles() => loadUserCommentatorTitles(
+    Future<List<String>> titles() async => (await loadUserCommentatorDetails(
       bookTitle: 'בסיס',
       bookCategoryId: null,
       source: BookSource.official,
-    );
+    )).keys.toList();
     expect(await titles(), ['מפרש']);
 
     // רק החיבור הראשי רואה שורה שטרם נכתבה סופית.
@@ -681,11 +682,11 @@ void main() {
     });
 
     for (final entry in <String, Future<List<Object>> Function()>{
-      'מפרשים': () => loadUserCommentatorTitles(
+      'מפרשים': () async => (await loadUserCommentatorDetails(
         bookTitle: 'בסיס',
         bookCategoryId: null,
         source: BookSource.official,
-      ),
+      )).keys.toList(),
       'קישורים': () => loadUserLinksForBook(
         bookTitle: 'בסיס',
         bookCategoryId: null,

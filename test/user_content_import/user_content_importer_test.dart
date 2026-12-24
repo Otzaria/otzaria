@@ -353,10 +353,10 @@ void main() {
       expect(inverse.single.sourceIsUserBook, isFalse);
       expect(inverse.single.connectionType, 'COMMENTARY');
       // מפרשי-המשתמש של הבסיס נגזרים מהקישורים היוצאים ממנו.
-      final commentators = await repo.userCommentatorTitles(
+      final commentators = (await repo.userCommentatorAvailability(
         'ברכות',
         sourceIsUserBook: false,
-      );
+      )).keys.toList();
       expect(commentators, ['ביאורי יוסף']);
     });
 
@@ -457,11 +457,11 @@ void main() {
         ]),
       );
       expect(
-        await repo.userCommentatorTitles(
+        (await repo.userCommentatorAvailability(
           'ברכות',
           sourceIsUserBook: false,
           sourceCategoryId: 4,
-        ),
+        )).keys.toList(),
         ['ביאור', 'ללא יעד פתור', 'פירוש מצורף'],
       );
       expect(
@@ -707,7 +707,10 @@ void main() {
         expect(flipped.single.connectionType, LinkTypes.midrash);
         expect(flipped.single.targetTitle, 'הכי גרסינן מגילה');
         expect(
-          await repo.userCommentatorTitles('מגילה', sourceIsUserBook: false),
+          (await repo.userCommentatorAvailability(
+            'מגילה',
+            sourceIsUserBook: false,
+          )).keys.toList(),
           ['הכי גרסינן מגילה'],
         );
 
