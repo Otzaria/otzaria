@@ -57,7 +57,9 @@ jobs:
       # כמו build_android: בלי פינוי אין מקום ל-NDK, ל-llama.cpp ולתמונת האמולטור.
       - name: Free up disk space
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          # Java stays (links only, no space): otherwise setup-java downloads it on every run.
+          sudo find "$AGENT_TOOLSDIRECTORY" -mindepth 1 -maxdepth 1 ! -name 'Java_*' -exec rm -rf {} +
           df -h
 
       - name: Set up Java
