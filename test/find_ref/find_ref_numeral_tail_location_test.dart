@@ -84,6 +84,7 @@ void main() {
     Map<int, String> aliases = const {},
     Map<int, Map<int, String>> heRefs = const {},
     List<Map<String, dynamic>> altToc = const [],
+    double Function(int id)? orderIndex,
   }) {
     final repo = FindRefRepository(
       dataRepository: _MockDataRepository(),
@@ -104,7 +105,7 @@ void main() {
                 matchRank: normalized.startsWith(query) ? 1 : 3,
                 matchedTerm: alias,
                 isExactAlias: true,
-                orderIndex: id.toDouble(),
+                orderIndex: orderIndex?.call(id) ?? id.toDouble(),
               )
             else if (normalized.contains(query))
               ReferenceBookHit(
@@ -119,7 +120,7 @@ void main() {
                     ? 1
                     : 2,
                 matchedTerm: query,
-                orderIndex: id.toDouble(),
+                orderIndex: orderIndex?.call(id) ?? id.toDouble(),
               ),
       ],
       getCategoryPathSync: (id) => _categoryPaths[id],
@@ -286,5 +287,25 @@ void main() {
     final rows = await r.findRefs('אור הישר י');
     // הרשימה כפי שהיא ב-dev.
     expect([for (final row in rows) row.reference], ['אור הישר ירושלמי']);
+  });
+
+  test('מיקום בלי תוצאות אחרות אינו דוחק השלמה של המילה הקטועה', () async {
+    // 120 ספרים באותו מקום במדף שמתחילים ב"באר שבע ע": ההשלמות ממלאות את
+    // התקרה (100), והמיקום נוסף לפניהן בלי לדחוק אף אחת.
+    final many = <int, (String, _Toc)>{
+      1: ('באר שבע', [(id: 1, parent: null, level: 1, text: 'סימן ע')]),
+      for (var i = 2; i <= 121; i++) i: ('באר שבע על ספר $i', const []),
+    };
+    final r = buildRepo(
+      await seedDb(many),
+      {
+        for (final MapEntry(key: id, value: (title, _)) in many.entries)
+          id: title,
+      },
+      orderIndex: (id) => id == 1 ? 1 : 999,
+    );
+    final rows = await r.findRefs('באר שבע ע');
+    expect(rows.first.reference, 'באר שבע סימן ע');
+    expect(rows.length, 101);
   });
 }
