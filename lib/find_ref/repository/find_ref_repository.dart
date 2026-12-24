@@ -2426,21 +2426,21 @@ class FindRefRepository {
 
   static const int _maxVerifiedNameBooks = 3;
 
-  /// המקום שהשאילתה מציינת בספר: שורת מקור יחידה, או בלעדיה ערך יחיד ברמה
-  /// הרדודה ביותר שנמצאה. כמה כאלה ("אור הישר י": "פרק עשירי" בכל הלכות)
-  /// אינם מקום אחד, ואז לא נוסף דבר.
+  /// המקום שהשאילתה מציינת בספר: שורת מקור יחידה, או בלעדיה ערך אחד שכל
+  /// שאר הערכים שנמצאו הם בתוכו. כמה מקומות ("אור הישר י": "פרק עשירי" בכל
+  /// הלכות, גם כשאחד מהם ברמה רדודה יותר) אינם מקום אחד, ואז לא נוסף דבר.
   static List<DbReferenceResult> _singlePlace(List<DbReferenceResult> found) {
     final lines = [
       for (final r in found)
         if (r.isSourceLine) r,
     ];
     if (lines.isNotEmpty) return lines.length == 1 ? lines : const [];
-    final top = found.map((r) => r.tocLevel).reduce(min);
-    final shallowest = [
-      for (final r in found)
-        if (r.tocLevel == top) r,
-    ];
-    return shallowest.length == 1 ? shallowest : const [];
+    final top = found.reduce((a, b) => b.tocLevel < a.tocLevel ? b : a);
+    return found.every(
+          (r) => r == top || r.reference.startsWith('${top.reference} '),
+        )
+        ? [top]
+        : const [];
   }
 
   /// אותו מיקום גם כשהמסלול הקיים כבר מצא אותו וה-dedupe שמר את העותק שלו.
