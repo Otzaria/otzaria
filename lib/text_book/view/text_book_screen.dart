@@ -3066,14 +3066,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  /// שורות הספר שבקורא כשכולן טעונות, אחרת null.
-  static List<String>? _wholeLoadedContent(TextBookState state, TextBook book) {
-    if (state is! TextBookLoaded || !identical(state.book, book)) return null;
-    final flags = state.loadedLineFlags;
-    if (state.content.isEmpty || (flags?.contains(false) ?? false)) return null;
-    return state.content;
-  }
-
   Widget _buildSearchView(TextBookLoaded state) {
     final bloc = context.read<TextBookBloc>();
     final repository = bloc.repository;
@@ -3099,11 +3091,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return _searchView = TextBookSearchView(
       key: _searchViewKey,
       focusNode: textSearchFocusNode,
-      // כשהקורא כבר מחזיק את כל שורות הספר (אחרי החימום), החיפוש משתמש
-      // בהן במקום לקרוא את הספר כולו שוב מהמסד.
-      contentLoader: () async =>
-          _wholeLoadedContent(bloc.state, book) ??
-          splitContentLines(await repository.getBookContent(book)),
+      contentLoader: () => bloc.loadSearchContent(book),
       lines: widget.tab.lines,
       // הוא מעביר את טקסט החיפוש מה-state הנוכחי אל תוך רכיב החיפוש
       initialQuery: state.searchText,

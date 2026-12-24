@@ -256,6 +256,22 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   @visibleForTesting
   bool get inlineNotesFullScanDoneForTesting => _inlineNotesFullScanDone;
 
+  /// כל שורות [book] לחיפוש בספר. כשהקורא כבר מחזיק את כולן (נטענו וחוממו)
+  /// הן מוחזרות כמות שהן, בלי לקרוא ולפצל שוב את הספר כולו מהמסד.
+  Future<List<String>> loadSearchContent(TextBook book) async {
+    final current = state;
+    if (current is TextBookLoaded &&
+        identical(current.book, book) &&
+        current.content.isNotEmpty &&
+        _loadedContentBookTitle == book.title &&
+        _loadedContentTotalLines == current.content.length &&
+        _loadedContentFlags.length == current.content.length &&
+        !_loadedContentFlags.contains(false)) {
+      return current.content;
+    }
+    return splitContentLines(await repository.getBookContent(book));
+  }
+
   // pinpoint highlight ממתין להחלה כשה-bloc יגיע ל-Loaded
   ({String text, int? sectionIndex, TextHighlightRange? range})?
   _pendingPinpoint;
