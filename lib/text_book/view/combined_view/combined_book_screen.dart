@@ -1850,9 +1850,7 @@ class _CombinedViewState extends State<CombinedView> {
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.textSize,
         openPaneEntry: showOpenLinksPaneEntry
-            ? buildOpenLinksPaneEntry(
-                onTap: openLinksPane,
-              )
+            ? buildOpenLinksPaneEntry(onTap: openLinksPane)
             : null,
         onOpenLink: (link) => openLinkTarget(link, _openTab),
       );
@@ -3872,10 +3870,7 @@ class _CombinedViewState extends State<CombinedView> {
         ?.itemLeadingEdge;
     final place =
         _commentaryRevealPlace ??
-        (
-          sourceTop: leading == null ? -1.0 : leading * height,
-          height: height,
-        );
+        (sourceTop: leading == null ? -1.0 : leading * height, height: height);
     // גובה השלד זמני: גלילה בשבילו מקפיצה את הפסקה וחוזרת. ממתינים לשינוי
     // הגובה בסוף הטעינה, אלא אם תחילת הכרטיס מחוץ למסך או בסוף הספר.
     if (!_commentaryRevealAtEnd &&
@@ -4117,12 +4112,7 @@ class _CombinedViewState extends State<CombinedView> {
     List<PersonalNote> notesForLine,
   ) {
     final rawText = widget.data[lineIndex];
-    var data = _decorateReaderLine(
-      rawText,
-      lineIndex,
-      state,
-      settingsState,
-    );
+    var data = _decorateReaderLine(rawText, lineIndex, state, settingsState);
     // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
     data = decorateSectionSource(
       html: data,
@@ -4258,12 +4248,11 @@ class _CombinedViewState extends State<CombinedView> {
     );
   }
 
-  /// בזמן ההמתנה לציונים בקשות הפוקוס של הפתיחה נדחות, והפוקוס חונה על
-  /// מסך הספר שעוטף את הקורא; משם החיצים אינם מגיעים לניווט בין הקטעים
-  /// (issue #8036). בסיום ההמתנה הוא עובר לקורא — רק אם עדיין חונה שם, ולא
-  /// כשהמשתמש כבר עבר לשדה, לחלונית או לטאב אחר.
+  /// הכיסוי חוסם פוקוס: לאחר החשיפה ממקדים את הקורא רק אם הפוקוס עדיין
+  /// חונה על מסך הספר העוטף, והמשתמש לא עבר לשדה, לטאב או לחלון אחר.
   void _focusReaderAfterInitialLinks() {
     if (!mounted ||
+        !AppWindowKeys.isActiveWindow(context) ||
         widget.isPreviewMode ||
         _focusNode.hasFocus ||
         !_focusNode.canRequestFocus) {
