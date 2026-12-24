@@ -3,7 +3,9 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
@@ -11,6 +13,8 @@ import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
+import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -35,6 +39,9 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
+import 'package:otzaria/workspaces/bloc/workspace_event.dart';
+import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -65,6 +72,12 @@ void main() {
       const NavigationState(currentScreen: Screen.reading),
     );
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final workspaceBloc = _MockWorkspaceBloc();
+    whenListen(
+      workspaceBloc,
+      const Stream<WorkspaceState>.empty(),
+      initialState: const WorkspaceState(workspaces: []),
+    );
     final pluginBloc = _MockPluginSystemBloc();
     whenListen(
       pluginBloc,
@@ -90,6 +103,8 @@ void main() {
         providers: [
           BlocProvider<WorkStatusCubit>(create: (_) => WorkStatusCubit()),
           BlocProvider<TabsBloc>.value(value: tabsBloc),
+          BlocProvider<HistoryBloc>.value(value: _TestHistoryBloc()),
+          BlocProvider<WorkspaceBloc>.value(value: workspaceBloc),
           BlocProvider<NavigationBloc>.value(value: navigationBloc),
           BlocProvider<SettingsBloc>.value(value: settingsBloc),
           BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
@@ -386,6 +401,74 @@ void main() {
       contains('טולטיפ של תוסף'),
     );
   });
+
+  testWidgets(
+    'תפריט ההקשר, לחיצת גלגלת ולחיצה על כרטיסיה שלא נבנתה מחדש פועלים על הרצועה הנוכחית',
+    (tester) async {
+      final tabs = <OpenedTab>[
+        for (var i = 0; i < 6; i++) _makeTextTab('ספר $i'),
+      ];
+      final bloc = await pumpBar(tester, tabs);
+      // סגירה באמצע ואז מעבר: 'ספר 5' (עכשיו באינדקס 4) אינו נבנה מחדש.
+      bloc.emit(
+        bloc.state.copyWith(
+          tabs: [tabs[0], tabs[1], tabs[3], tabs[4], tabs[5]],
+        ),
+      );
+      await tester.pumpAndSettle();
+      var rebuilt = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        final widget = element.widget;
+        if (widget is TabTitleTooltip && widget.title == 'ספר 5') rebuilt++;
+      };
+      bloc.emit(bloc.state.copyWith(currentTabIndex: 1));
+      await tester.pumpAndSettle();
+      debugOnRebuildDirtyWidget = null;
+      expect(rebuilt, 0);
+      bloc.events.clear();
+
+      // "סגור כרטיסיות מימין/משמאל" של 'ספר 3' סוגר את 4 ו-5.
+      await tester.tap(find.text('ספר 3'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('סגור כרטיסיות מ'));
+      await tester.pumpAndSettle();
+      expect(bloc.events.whereType<RemoveTabs>().single.tabs, [
+        tabs[4],
+        tabs[5],
+      ]);
+      bloc.events.clear();
+
+      await tester.tap(find.text('ספר 5'), buttons: kMiddleMouseButton);
+      await tester.pumpAndSettle();
+      expect(bloc.events.whereType<RemoveTab>().single.tab, same(tabs[5]));
+      bloc.events.clear();
+
+      await tester.tap(find.text('ספר 5'));
+      await tester.pumpAndSettle();
+      expect(bloc.events.whereType<SetCurrentTab>().single.index, 4);
+    },
+  );
+
+  testWidgets('Ctrl+לחיצה על כרטיסיה שלא נבנתה מחדש מוסיפה אותה לבחירה', (
+    tester,
+  ) async {
+    final tabs = <OpenedTab>[
+      for (var i = 0; i < 5; i++) _makeTextTab('ספר $i'),
+    ];
+    final bloc = await pumpBar(tester, tabs);
+    bloc.emit(bloc.state.copyWith(selectedTabs: [tabs[1]]));
+    await tester.pumpAndSettle();
+    bloc.events.clear();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('ספר 4'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(
+      bloc.events.whereType<ToggleTabSelection>().single.tab,
+      same(tabs[4]),
+    );
+    expect(bloc.events.whereType<SetCurrentTab>(), isEmpty);
+  });
 }
 
 TextBookTab _makeTextTab(String title, {String currentTitle = ''}) {
@@ -453,3 +536,16 @@ class _TestNavigationBloc extends Cubit<NavigationState>
 class _MockPluginSystemBloc
     extends MockBloc<PluginSystemEvent, PluginSystemState>
     implements PluginSystemBloc {}
+
+class _TestHistoryBloc extends Cubit<HistoryState> implements HistoryBloc {
+  _TestHistoryBloc() : super(HistoryInitial());
+
+  @override
+  void add(Object? event) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MockWorkspaceBloc extends MockBloc<WorkspaceEvent, WorkspaceState>
+    implements WorkspaceBloc {}
