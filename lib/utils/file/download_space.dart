@@ -25,7 +25,7 @@ Future<int> reusableDownloadBytes(
   }
 }
 
-/// תפוסה נוספת בשיא החיבור, ומה שנשאר ממנו לקראת החילוץ.
+/// תפוסה נוספת בשיא ההורדה, ומה שנשאר ממנה לקראת החילוץ.
 typedef DownloadSpace = ({int peak, int retained});
 
 /// תוספת השטח, בניכוי בייטים שניתנים להמשך לפי חוזה המוריד.
@@ -56,11 +56,9 @@ Future<DownloadSpace> additionalDownloadSpace({
       part.size,
     );
   }
-  // החלקים נשארים עד שהארכיון המחובר נשמר, ונמחקים לפני החילוץ.
-  return (
-    peak: split.size * 2 - reusableParts,
-    retained: split.size - reusableParts,
-  );
+  // החלקים הם הארכיון: הם אינם מחוברים לעותק נוסף, ונקראים ישירות בחילוץ.
+  final remaining = split.size - reusableParts;
+  return (peak: remaining, retained: remaining);
 }
 
 /// האם נשמר קובץ חלקי של הנכס שהמוריד ימשיך ממנו (ראו [additionalDownloadSpace]).

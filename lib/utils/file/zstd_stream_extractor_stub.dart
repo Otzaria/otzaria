@@ -10,6 +10,16 @@ Future<void> extractToFile(
   bool Function()? isCancelled,
 }) => throw UnsupportedError('חילוץ zst אינו נתמך בפלטפורמה זו');
 
+Future<void> extractPartsToFile(
+  List<String> archivePaths,
+  String outputPath, {
+  required int expectedSize,
+  required String expectedSha256,
+  void Function(double progress)? onProgress,
+  int? maxOutputBytes,
+  bool Function()? isCancelled,
+}) => throw UnsupportedError('חילוץ zst אינו נתמך בפלטפורמה זו');
+
 Future<FileExtractionResult> extractVerifiedToFile(
   String archivePath,
   String outputPath, {
