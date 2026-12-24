@@ -11,6 +11,7 @@ import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     show removeFootnoteMarkers, stripInlineNotesFromHeading;
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/utils/text/ref_helper.dart' show readerTocOrReload;
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
 class CopyUtils {
@@ -116,6 +117,7 @@ class CopyUtils {
     int currentIndex, {
     List<String>? bookContent,
     bool Function(int)? isLineLoaded,
+    List<TocEntry>? tableOfContents,
   }) async {
     var knownPath = '';
     try {
@@ -127,7 +129,7 @@ class CopyUtils {
       knownPath = fromContent.path;
       if (fromContent.complete && knownPath.isNotEmpty) return knownPath;
 
-      final toc = await book.tableOfContents;
+      final toc = await readerTocOrReload(tableOfContents, book);
       if (toc.isEmpty) return knownPath;
 
       // בעץ עם דילוג ברמות (h4 אחרי h2) סדר ה-pre-order אינו לפי שורה.

@@ -714,6 +714,7 @@ class DafSelectionActions implements DafSelectionHost {
         headerBook: state.book,
         bookContent: state.content,
         isLineLoaded: state.isContentLineLoaded,
+        tableOfContents: state.tableOfContents,
         fontFamily: settingsState.fontFamily,
         fontSize: state.fontSize,
         plainTextOnly: plainTextOnly,

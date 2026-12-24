@@ -3279,6 +3279,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       isLineLoaded: widget.reportBook == null
           ? loaded?.isContentLineLoaded
           : null,
+      tableOfContents: widget.reportBook == null
+          ? loaded?.tableOfContents
+          : null,
       fontFamily: widget.fontFamily ?? settingsState.fontFamily,
       fontSize: widget.fontSize,
       plainTextOnly: plainTextOnly,

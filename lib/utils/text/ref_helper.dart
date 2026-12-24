@@ -18,6 +18,14 @@ Future<String> refFromIndex(
   return refFromTocList(index, await tableOfContents);
 }
 
+/// עץ הכותרות שבקורא ([loaded]), כשיש: טעינתו מחדש מהמסד מעכבת את הפעולה,
+/// ונכשלת בזמן עדכון ספרייה. עץ ריק עשוי להיות קריאה שנכשלה בפתיחת הספר,
+/// ולכן נקרא שוב מהספרייה.
+Future<List<TocEntry>> readerTocOrReload(
+  List<TocEntry>? loaded,
+  TextBook book,
+) async => loaded?.isNotEmpty == true ? loaded! : await book.tableOfContents;
+
 /// הכתובת ההיררכית של שורה [index] ב-[book], בשאילתה אחת על ה-DB במקום
 /// טעינת עץ הכותרות כולו — ההפרש מורגש בספרים עם עשרות אלפי כותרות.
 ///

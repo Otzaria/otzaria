@@ -2301,6 +2301,36 @@ void main() {
       }
     });
 
+    // בספרייה 44: "רבינו חננאל בן שמואל על עירובין 123" בספר "רבנו חננאל...",
+    // ב-51 ספרים שכתיב השם ב-heRef שונה משם הספר.
+    test('מספר שורה בכתיב אחר של שם הספר אינו מחליף את הדף', () async {
+      final db = sqlite3.sqlite3.open(dbPath);
+      try {
+        db.execute("UPDATE line SET heRef = 'מפירוש 3' WHERE id = 202");
+        db.execute(
+          "INSERT INTO tocText (id, text) VALUES (3, 'מפרש'), (4, 'דף יג:')",
+        );
+        db.execute(
+          'INSERT INTO tocEntry (id, bookId, parentId, textId, level, lineIndex) '
+          'VALUES (3, 2, NULL, 3, 1, 0), (4, 2, 3, 4, 2, 2)',
+        );
+        db.execute(
+          'INSERT INTO line_toc (lineId, tocEntryId) VALUES (201, 3), (202, 4)',
+        );
+      } finally {
+        db.close();
+      }
+
+      final book = TextBook(id: 2, title: 'מפרש', categoryId: 7);
+      final tab = TextBookTab(book: book, index: 2);
+      addTearDown(tab.dispose);
+      final bookmark = await bookmarkFromReadingTab(
+        tab,
+        useStoredPositionFallback: true,
+      );
+      expect(bookmark?.ref, 'מפרש, דף יג:');
+    });
+
     test('סימניה משמרת כותרת ממוספרת בספר אישי', () async {
       final repo = await UserBooksDatabaseHolder.instance.repository;
       final db = await repo.database.database;

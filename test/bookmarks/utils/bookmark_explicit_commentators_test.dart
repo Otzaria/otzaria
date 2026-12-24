@@ -21,13 +21,15 @@ import '../../helpers/memory_settings_cache.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
 class _Book extends TextBook {
-  _Book({this.pendingToc}) : super(title: 'ספר בדיקה');
+  _Book({this.pendingToc, this.tocError}) : super(title: 'ספר בדיקה');
 
   final Future<List<TocEntry>>? pendingToc;
+  final Object? tocError;
 
   @override
-  Future<List<TocEntry>> get tableOfContents =>
-      pendingToc ?? Future.value(const []);
+  Future<List<TocEntry>> get tableOfContents => tocError != null
+      ? Future.error(tocError!)
+      : pendingToc ?? Future.value(const []);
 }
 
 class _StubWorkspaceBloc extends Cubit<WorkspaceState>
@@ -64,7 +66,10 @@ class _MemoryBookmarkRepository implements BookmarkRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-TextBookLoaded _loaded(TextBook book) => TextBookLoaded(
+TextBookLoaded _loaded(
+  TextBook book, {
+  List<TocEntry> toc = const [],
+}) => TextBookLoaded(
   book: book,
   showLeftPane: false,
   content: const ['שורה'],
@@ -77,7 +82,7 @@ TextBookLoaded _loaded(TextBook book) => TextBookLoaded(
   links: const [],
   visibleLinks: const [],
   linksByLine: const {},
-  tableOfContents: const [],
+  tableOfContents: toc,
   removeNikud: false,
   removePunctuation: false,
   visibleIndices: const [0],
@@ -168,6 +173,55 @@ void main() {
     final saved = (await repository.loadBookmarks()).single;
     expect(saved.workspaceId, 'a');
     expect(_reopen(saved).commentators, equals(const <String>[]));
+  });
+
+  Future<String> sectionBookmarkRef(
+    WidgetTester tester,
+    TextBookLoaded state,
+  ) async {
+    final repository = _MemoryBookmarkRepository();
+    final bloc = BookmarkBloc(repository);
+    addTearDown(bloc.close);
+    late BuildContext context;
+    await tester.pumpWidget(
+      BlocProvider<BookmarkBloc>.value(
+        value: bloc,
+        child: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await addTextSectionBookmark(context, state, 0);
+    await tester.pump();
+    return (await repository.loadBookmarks()).single.ref;
+  }
+
+  List<TocEntry> toc() {
+    final root = TocEntry(text: 'ספר בדיקה', index: 0);
+    root.children.add(
+      TocEntry(text: 'כו:', index: 0, level: 2, parent: root),
+    );
+    return [root];
+  }
+
+  testWidgets('סימנייה נוספת מתוכן העניינים שבזיכרון גם כשהמסד סגור', (
+    tester,
+  ) async {
+    // מסד סגור (עדכון ספרייה) או חסר: תוכן העניינים שבזיכרון הקורא עדיין שם.
+    final book = _Book(tocError: StateError('db closed'));
+    final ref = await sectionBookmarkRef(tester, _loaded(book, toc: toc()));
+    expect(ref, 'ספר בדיקה, כו:');
+  });
+
+  testWidgets('תוכן עניינים ריק בקורא (קריאה שנכשלה בפתיחה) נקרא שוב', (
+    tester,
+  ) async {
+    final book = _Book(pendingToc: Future.value(toc()));
+    final ref = await sectionBookmarkRef(tester, _loaded(book));
+    expect(ref, 'ספר בדיקה, כו:');
   });
 
   test('סימנייה ישנה עם רשימה ריקה ממשיכה לקבל את ברירת המחדל', () {
