@@ -659,7 +659,13 @@ class IndexingRepository {
       );
     }
 
-    if (await requiresManualReindex(library)) {
+    // ההמתנה למנוע נמדדת בנפרד: בלעדיה ריצה שחיכתה לפתיחתו נראית כמשך ארוך
+    // בלי שלב ארוך.
+    final requiresReindex = await diagnostics.measure(
+      IndexingStage.engineWait,
+      () => requiresManualReindex(library),
+    );
+    if (requiresReindex) {
       debugPrint(
         '⚠️ האינדקס דורש איפוס ובנייה מחדש באישור המשתמש - מדלג על אינדוקס אוטומטי',
       );
@@ -669,7 +675,10 @@ class IndexingRepository {
         indexedBooks: 0,
       );
     }
-    if (await _blockIndexingOnTempFallback()) {
+    if (await diagnostics.measure(
+      IndexingStage.engineWait,
+      _blockIndexingOnTempFallback,
+    )) {
       return const IndexingRunResult.cancelled(
         processedBooks: 0,
         totalBooks: 0,
@@ -732,7 +741,10 @@ class IndexingRepository {
     }
 
     // השינויים כבר נשמרו; בלי רשימת הספרים כל ספר היה נראה חסר.
-    final booksReady = await _tantivyDataProvider.indexedBooksReady();
+    final booksReady = await diagnostics.measure(
+      IndexingStage.engineWait,
+      _tantivyDataProvider.indexedBooksReady,
+    );
     if (_indexingSuspensions != 0 ||
         cancellationGeneration != _cancellationGeneration) {
       return IndexingRunResult.cancelled(
@@ -894,6 +906,7 @@ class IndexingRepository {
       }
       onWorkListReady?.call(totalBooks);
 
+      final canaryWatch = Stopwatch()..start();
       IndexingCrashCanary.start(
         _tantivyDataProvider.activeIndexPath,
         // ספר שקרס נשאר חסום כל עוד הוא בספרייה; ריצה חלקית אינה מנקה חסימות.
@@ -914,6 +927,7 @@ class IndexingRepository {
               .where((key) => !pending.contains(key)),
         );
       }
+      diagnostics.addTime(IndexingStage.preparation, canaryWatch.elapsed);
       prefetcher = PdfExtractionPrefetcher(
         extract: (book) => diagnostics.measure(
           IndexingStage.pdfExtraction,

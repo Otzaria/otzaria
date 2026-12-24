@@ -41,6 +41,7 @@ import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
 import 'package:otzaria/indexing/repository/index_change_detector.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/services/indexing_failure_reporter.dart';
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
 import 'package:otzaria/indexing/utils/pdf_extraction_prefetcher.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
@@ -123,6 +124,56 @@ void main() {
       );
       expect(firstDiagnostics.counters[IndexingCounter.pdfPages], 1);
       expect(firstDiagnostics, isNot(same(second.diagnostics)));
+    });
+
+    test('ההמתנה לפתיחת המנוע לפני הריצה נמדדת בשלב משלה (#8045)', () async {
+      const engineDelay = Duration(milliseconds: 300);
+      final provider = _SlowEngineProvider(
+        _RecordingSearchEngine(),
+        engineDelay,
+      );
+      final repository = _FakeExtractionRepository(provider);
+      final book = TextBook(id: 62190, title: 'מנוע איטי');
+      final watch = Stopwatch()..start();
+      final result = await repository.runIndexing(
+        Library(categories: [])..books.add(book),
+        books: [book],
+        onProgress: (_, _) {},
+      );
+      watch.stop();
+      expect(result.completed, isTrue);
+      final stages = result.diagnostics!.stageTimes;
+      // הטיימר ושעון המדידה אינם אותו שעון, ולכן הסף הוא חצי מההמתנה.
+      expect(
+        stages[IndexingStage.engineWait],
+        greaterThan(engineDelay ~/ 2),
+      );
+      // כל השלבים כאן רצים בזה אחר זה: סכומם לא עולה על משך הריצה.
+      final total = stages.values.fold(Duration.zero, (a, b) => a + b);
+      expect(total, lessThanOrEqualTo(watch.elapsed));
+      expect(
+        IndexingFailureReporter.formatReport(result),
+        contains('  engineWait: '),
+      );
+    });
+
+    test('המתנה למנוע שמסתיימת בדרישת איפוס נמדדת גם בלי ריצה', () async {
+      final provider = _SlowEngineProvider(
+        _RecordingSearchEngine(),
+        const Duration(milliseconds: 100),
+      )..manualReindex = true;
+      final repository = _FakeExtractionRepository(provider);
+      final book = TextBook(id: 62191, title: 'דורש איפוס');
+      final result = await repository.runIndexing(
+        Library(categories: [])..books.add(book),
+        books: [book],
+        onProgress: (_, _) {},
+      );
+      expect(result.cancelled, isTrue);
+      expect(
+        result.diagnostics!.stageTimes[IndexingStage.engineWait],
+        greaterThan(const Duration(milliseconds: 50)),
+      );
     });
 
     test('ביטול בזמן טעינת ספר שומר אבחון בלי כתיבת מסמכים', () async {
@@ -5274,6 +5325,25 @@ class _RecordingTantivyDataProvider implements TantivyDataProvider {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     throw UnimplementedError('Unexpected call: $invocation');
+  }
+}
+
+/// מנוע שנפתח באיחור (החלפה או אתחול ברקע) — כל המתנה אליו חוסמת עד שייפתח.
+/// השעון מתחיל בבקשה הראשונה.
+class _SlowEngineProvider extends _RecordingTantivyDataProvider {
+  _SlowEngineProvider(super.engine, this._delay);
+
+  final Duration _delay;
+  Future<void>? _opened;
+  bool manualReindex = false;
+
+  @override
+  bool get requiresManualReindex => manualReindex;
+
+  @override
+  Future<SearchEngine> get engine async {
+    await (_opened ??= Future<void>.delayed(_delay));
+    return super.engine;
   }
 }
 
