@@ -78,6 +78,33 @@ jobs:
                 and ((.description // "") | contains($tag)))' <<< "$statuses" > /dev/null
           }
 
+          # ריצה עדכנית לכל workflow ואירוע, בלי לאחד jobs של workflows שונים.
+          # ריצות של automerge ושל CI required (והבקשה שלו) אינן CI: ריצה שנכשלה, או שבוטלה לטובת חדשה, הייתה חוסמת את ה-PR לתמיד.
+          head_workflows() {
+            gh api --paginate "repos/$R/actions/runs?head_sha=$1&per_page=100" \
+              --jq '.workflow_runs[] | select(.path | IN(".github/workflows/automerge.yml", ".github/workflows/ci_required.yml", ".github/workflows/ci_required_request.yml") | not)
+                | {workflow_id, event, run_number, name, status, conclusion, check_suite_id, run_started_at}' \
+              | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))'
+          }
+
+          # אחרי מיזוג כל השאר שוב מאחור. לכן בכל רגע רק PR אחד לכל בסיס עובר ריבייס ו-CI, והבא בתור אחריו.
+          # PR שנכשל, או שהריצות שלו התחילו לפני יותר מ-6 שעות, לא מעכב את האחרים.
+          wait_for_tested_pr() {
+            local line other other_head other_base
+            mapfile -t others < "$RUNNER_TEMP/heads"
+            for line in "${others[@]}"; do
+              read -r other other_head other_base <<< "$line"
+              if [ "$other_base" != "$base" ] || grep -Fxq "$other $base" "$RUNNER_TEMP/behind"; then continue; fi
+              [ "$(gh api "repos/$R/compare/$base_head...$other_head" --jq .behind_by)" = 0 ] || continue
+              if head_workflows "$other_head" | jq -e 'all(.[]; .conclusion | IN(null, "success", "skipped", "neutral"))
+                  and any(.[]; (.run_started_at // "1970-01-01T00:00:00Z" | fromdateiso8601) > now - 6 * 3600)' > /dev/null; then
+                echo "#$other contains the current $base and is being tested; #$PR is rebased after it"
+                echo "$base" >> "$RUNNER_TEMP/taken"
+                exit 0
+              fi
+            done
+          }
+
           merge_pr() {
             pr=$(gh api "repos/$R/pulls/$PR")
             [ "$(jq -r .state <<< "$pr")" = open ] || { echo "PR is $(jq -r .state <<< "$pr")"; exit 0; }
@@ -86,6 +113,9 @@ jobs:
             [ "$(jq -r .draft <<< "$pr")" = false ] || { echo "Draft"; exit 0; }
             head=$(jq -r .head.sha <<< "$pr")
             base=$(jq -r .base.ref <<< "$pr")
+            if [ "$rebase" = false ] && jq -e '.labels | map(.name) | index("run-ci") != null' <<< "$pr" > /dev/null; then
+              echo "$PR $head $base" >> "$RUNNER_TEMP/heads"
+            fi
 
             # הבדיקה הזולה ראשונה: כל ריצה עוברת על כל ה-PRs, ורובם עוד ממתינים לסטטוס הזה.
             statuses=$(gh api "repos/$R/commits/$head/status")
@@ -140,13 +170,8 @@ jobs:
               *) give_up "את התווית הוסיף \`$labeler\`, שאין לו הרשאת כתיבה בריפו." ;;
             esac
 
-            # בוחרים ריצה עדכנית לכל workflow ואירוע, בלי לאחד jobs של workflows שונים.
-            # ריצות של automerge ושל CI required (והבקשה שלו) אינן CI: ריצה שנכשלה, או שבוטלה לטובת חדשה, הייתה חוסמת את ה-PR לתמיד.
             # התוצאה של CI required נבדקת למטה, בסטטוס.
-            workflows=$(gh api --paginate "repos/$R/actions/runs?head_sha=$head&per_page=100" \
-              --jq '.workflow_runs[] | select(.path | IN(".github/workflows/automerge.yml", ".github/workflows/ci_required.yml", ".github/workflows/ci_required_request.yml") | not)
-                | {workflow_id, event, run_number, name, status, conclusion, check_suite_id}' \
-              | jq -s 'group_by([.workflow_id, .event]) | map(max_by(.run_number))')
+            workflows=$(head_workflows "$head")
             waiting=$(jq -r '.[] | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not)) | .name' <<< "$workflows")
             [ -z "$waiting" ] || { echo "Workflows not passing:"; echo "$waiting"; exit 0; }
             suites=$(jq 'map(.check_suite_id)' <<< "$workflows")
@@ -183,6 +208,12 @@ jobs:
               exit 0
             fi
             if [ "$behind" -gt 0 ]; then
+              if [ "$rebase" = false ]; then
+                echo "$behind commits behind $base; rebased when its turn comes"
+                echo "$PR $base" >> "$RUNNER_TEMP/behind"
+                exit 0
+              fi
+              wait_for_tested_pr
               head_repo=$(jq -r .head.repo.full_name <<< "$pr")
               head_ref=$(jq -r .head.ref <<< "$pr")
               if [ "$head_repo" != "$R" ] && [ "$(jq -r .maintainer_can_modify <<< "$pr")" != true ]; then
@@ -246,6 +277,7 @@ jobs:
               fi
               # הקומיט המורבס לא נבדק, ו-GitHub לא ימזג אותו בלי CI required. הדחיפה של הבוט
               # שומרת על run-ci (pr_labels.yml), ה-CI רץ עליו, וסיומו מפעיל שוב את המיזוג.
+              echo "$base" >> "$RUNNER_TEMP/taken"
               echo "Rebased and pushed $rebased_head; merging after CI passes on it"
               exit 0
             fi
@@ -265,8 +297,9 @@ jobs:
 
           queue=$(gh pr list -R "$R" --state open --label automerge --limit 1000 --json number,isDraft \
             --jq 'map(select(.isDraft == false) | .number) | sort | .[]')
+          for list in heads behind taken; do : > "$RUNNER_TEMP/$list"; done
           failed=0
-          for PR in $queue; do
+          attempt() {
             echo "::group::Automerge #$PR"
             # כל exit בתוך merge_pr מסיים רק את הניסיון על ה-PR הנוכחי; set -e פעיל בתוכו.
             set +e
@@ -275,5 +308,14 @@ jobs:
             set -e
             echo "::endgroup::"
             [ "$attempt_rc" = 0 ] || { echo "::error::Automerge #$PR failed (exit $attempt_rc)"; failed=1; }
+          }
+          # קודם מיזוג של כל מה שמוכן, ואז ריבייס ל-PR הראשון שנשאר מאחור בכל בסיס.
+          rebase=false
+          for PR in $queue; do attempt; done
+          rebase=true
+          mapfile -t turns < "$RUNNER_TEMP/behind"
+          for turn in "${turns[@]}"; do
+            read -r PR turn_base <<< "$turn"
+            grep -Fxq "$turn_base" "$RUNNER_TEMP/taken" || attempt
           done
           exit "$failed"
