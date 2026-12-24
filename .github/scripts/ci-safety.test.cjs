@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } = require('node:fs');
+const { mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -814,5 +814,13 @@ test('indexing before/after proof runs only while introducing the probe', t => {
     });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(readFileSync(output, 'utf8').trim(), expected);
+  }
+});
+
+test('freeing disk space keeps the preinstalled Java that setup-java looks up', () => {
+  for (const file of readdirSync(workflows).filter(file => file.endsWith('.yml'))) {
+    const text = readFileSync(path.join(workflows, file), 'utf8');
+    if (!text.includes('actions/setup-java@')) continue;
+    assert.doesNotMatch(text, /rm -rf [^\n]*(AGENT_TOOLSDIRECTORY|hostedtoolcache)/, file);
   }
 });
