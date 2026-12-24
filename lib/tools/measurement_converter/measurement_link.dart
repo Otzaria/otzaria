@@ -1,7 +1,7 @@
 /// חישוב במדות ושיעורים שאפשר לשתף כקישור `otzaria://open/measurements?...`.
 ///
 /// הערכים הם השמות שמוצגים בכלי (קטגוריה, יחידות ושיטה). המסך בודק אותם מול
-/// הנתונים שלו, וערך שאינו מכיר נשאר כפי שהיה.
+/// הנתונים שלו, ומתעלם מחישוב שאינו תקף.
 class MeasurementLink {
   const MeasurementLink({
     required this.category,
@@ -17,7 +17,7 @@ class MeasurementLink {
   final String toUnit;
   final String? opinion;
 
-  /// מפענח את פרמטרי הקישור; `null` כשחסר אחד מפרמטרי החובה.
+  /// מפענח את פרמטרי הקישור; `null` כשחסר פרמטר חובה או שהכמות אינה תקפה.
   static MeasurementLink? fromParameters(Map<String, String> parameters) {
     String? read(String key) {
       final value = parameters[key]?.trim();
@@ -30,6 +30,7 @@ class MeasurementLink {
     final toUnit = read('to');
     if (category == null ||
         value == null ||
+        double.tryParse(value)?.isFinite != true ||
         fromUnit == null ||
         toUnit == null) {
       return null;

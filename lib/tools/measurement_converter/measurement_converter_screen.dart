@@ -186,16 +186,23 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     final link = query.measurement;
     if (link == null) return;
     final units = _units[link.category];
-    if (units == null || double.tryParse(link.value) == null) return;
+    if (units == null ||
+        !units.contains(link.fromUnit) ||
+        !units.contains(link.toUnit) ||
+        double.tryParse(link.value)?.isFinite != true ||
+        (link.opinion != null &&
+            !_opinions[link.category]!.contains(link.opinion))) {
+      return;
+    }
 
     _saveCurrentSelections();
     setState(() {
       _selectedCategory = link.category;
       _restoreSelectionsForCurrentCategory();
-      if (units.contains(link.fromUnit)) _selectedFromUnit = link.fromUnit;
-      if (units.contains(link.toUnit)) _selectedToUnit = link.toUnit;
-      if (_opinions[link.category]?.contains(link.opinion) ?? false) {
-        _selectedOpinion = link.opinion;
+      _selectedFromUnit = link.fromUnit;
+      _selectedToUnit = link.toUnit;
+      if (link.opinion != null || _shouldShowOpinionSelector()) {
+        _selectedOpinion = link.opinion ?? _opinions[link.category]!.first;
       }
       _inputController.text = link.value;
     });
@@ -968,7 +975,11 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
                 child: SecondaryIconButton(
                   icon: OtzariaIcons.link_24_regular,
                   tooltip: 'העתק קישור לחישוב',
-                  onPressed: () => copyLinkToClipboard(_currentLink().toUri()),
+                  onPressed: () {
+                    if (hasResult && isNumber) {
+                      copyLinkToClipboard(_currentLink().toUri());
+                    }
+                  },
                 ),
               ),
             ),

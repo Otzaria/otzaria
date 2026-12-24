@@ -69,10 +69,7 @@ void main() {
         );
 
         expect(action, isA<OpenToolAction>());
-        expect(
-          (action as OpenToolAction).toolId,
-          'com.example.myplugin',
-        );
+        expect((action as OpenToolAction).toolId, 'com.example.myplugin');
       });
 
       test('שמות פעולה אינם רגישים לאותיות גדולות/קטנות', () {
@@ -118,10 +115,7 @@ void main() {
       });
 
       test('דוחה otzaria://open ללא target', () {
-        expect(
-          ExternalUriRouter.parseUri(Uri.parse('otzaria://open')),
-          isNull,
-        );
+        expect(ExternalUriRouter.parseUri(Uri.parse('otzaria://open')), isNull);
         expect(
           ExternalUriRouter.parseUri(Uri.parse('otzaria://open/')),
           isNull,
@@ -143,10 +137,7 @@ void main() {
         );
 
         expect(action, isA<OpenPluginAction>());
-        expect(
-          (action as OpenPluginAction).pluginId,
-          'com.example.myplugin',
-        );
+        expect((action as OpenPluginAction).pluginId, 'com.example.myplugin');
       });
 
       test('המילה plugin אינה רגישה לאותיות גדולות/קטנות', () {
@@ -155,10 +146,7 @@ void main() {
         );
 
         expect(action, isA<OpenPluginAction>());
-        expect(
-          (action as OpenPluginAction).pluginId,
-          'com.example.myplugin',
-        );
+        expect((action as OpenPluginAction).pluginId, 'com.example.myplugin');
       });
 
       test('המזהה נשמר עם אותיות גדולות/קטנות מקוריות', () {
@@ -166,10 +154,7 @@ void main() {
           Uri.parse('otzaria://open/plugin/com.Example.MyPlugin'),
         );
 
-        expect(
-          (action as OpenPluginAction).pluginId,
-          'com.Example.MyPlugin',
-        );
+        expect((action as OpenPluginAction).pluginId, 'com.Example.MyPlugin');
       });
 
       test('דוחה plugin/ עם מזהה ריק', () {
@@ -961,9 +946,7 @@ void main() {
 
       test('?mark=&q=ייעלם — mark עם ערך ריק עדיין גובר על q', () {
         final action = ExternalUriRouter.parseUri(
-          Uri.parse(
-            'otzaria://open/book/1?mark=&q=%D7%AA%D7%95%D7%A8%D7%94',
-          ),
+          Uri.parse('otzaria://open/book/1?mark=&q=%D7%AA%D7%95%D7%A8%D7%94'),
         ) as OpenBookAction;
 
         expect(action.markSection, isTrue);
@@ -992,9 +975,7 @@ void main() {
 
         test('false כש-URI עם q בלבד (q לא מיקום)', () {
           final action = ExternalUriRouter.parseUri(
-            Uri.parse(
-              'otzaria://open/book/1?q=%D7%AA%D7%95%D7%A8%D7%94',
-            ),
+            Uri.parse('otzaria://open/book/1?q=%D7%AA%D7%95%D7%A8%D7%94'),
           ) as OpenBookAction;
           expect(
             action.hasExplicitPosition,
@@ -1093,15 +1074,7 @@ void main() {
       // For any string of only whitespace s, parseUri with m=s
       //   returns OpenBookAction with markText=null
       test('Property 3: blank m is ignored', () {
-        final whitespaceStrings = [
-          '',
-          ' ',
-          '  ',
-          '   ',
-          '\t',
-          '\n',
-          ' \t\n ',
-        ];
+        final whitespaceStrings = ['', ' ', '  ', '   ', '\t', '\n', ' \t\n '];
 
         for (final ws in whitespaceStrings) {
           final encoded = Uri.encodeComponent(ws);
@@ -1117,13 +1090,7 @@ void main() {
       // עבור כל q לא ריק, parseUri עם mark&q=q מחזיר markSection=true ו-
       // searchQuery=null — כך הקישור לא פותח גם חיפוש כללי וגם הדגשה מקומית.
       test('Property 4: mark גובר על q (priority enforced)', () {
-        final testQueries = [
-          'בראשית',
-          'תורה',
-          'test',
-          'hello world',
-          'א ב ג',
-        ];
+        final testQueries = ['בראשית', 'תורה', 'test', 'hello world', 'א ב ג'];
 
         for (final q in testQueries) {
           final encoded = Uri.encodeComponent(q);
@@ -1151,9 +1118,8 @@ void main() {
         ];
 
         for (final uriStr in testUris) {
-          final action = ExternalUriRouter.parseUri(
-            Uri.parse(uriStr),
-          ) as OpenBookAction;
+          final action =
+              ExternalUriRouter.parseUri(Uri.parse(uriStr)) as OpenBookAction;
 
           expect(action.markSection, isFalse, reason: 'uri=$uriStr');
           expect(action.markText, isNull, reason: 'uri=$uriStr');
@@ -1827,6 +1793,40 @@ void main() {
         );
         expect(link.toUri(), isNot(contains('opinion')));
         expect(parse(link.toUri()).query!.measurement!.opinion, isNull);
+      });
+
+      test('measurements משמר כתיב מדעי ודוחה כמות לא תקפה', () {
+        const valid = MeasurementLink(
+          category: 'אורך',
+          value: '2.5e+1',
+          fromUnit: 'ס"מ',
+          toUnit: 'מ"מ',
+        );
+        expect(parse(valid.toUri()).query!.measurement!.value, valid.value);
+        expect(parse('${valid.toUri()}&%76alue=9').query, isNull);
+        expect(
+          parse('${valid.toUri()}&unrelated=1&unrelated=2')
+              .query!
+              .measurement!
+              .value,
+          valid.value,
+        );
+        for (final value in [
+          'NaN',
+          'Infinity',
+          '-Infinity',
+          '1e999',
+          'א',
+          '1,2',
+        ]) {
+          final invalid = MeasurementLink(
+            category: valid.category,
+            value: value,
+            fromUnit: valid.fromUnit,
+            toUnit: valid.toUnit,
+          );
+          expect(parse(invalid.toUri()).query, isNull, reason: value);
+        }
       });
 
       test('measurements עם פרמטר חובה חסר — הכלי נפתח בלי חישוב', () {

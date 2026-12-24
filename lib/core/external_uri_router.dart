@@ -543,9 +543,24 @@ class ExternalUriRouter {
   static ToolQuery? _toolQueryOf(
     String toolId,
     Map<String, String> parameters,
+    Uri uri,
   ) {
     if (!ToolQuery.supportedToolIds.contains(toolId)) return null;
     if (toolId == 'builtin.measurements') {
+      final seen = <String>{};
+      for (final pair in uri.query.split('&')) {
+        final key = _decodeLegacyComponent(pair.split('=').first);
+        if (const {
+              'category',
+              'value',
+              'from',
+              'to',
+              'opinion',
+            }.contains(key) &&
+            !seen.add(key)) {
+          return null;
+        }
+      }
       final link = MeasurementLink.fromParameters(parameters);
       return link == null ? null : ToolQuery.measurement(link);
     }
@@ -779,7 +794,7 @@ class ExternalUriRouter {
       if (toolId != null) {
         return OpenToolAction(
           toolId,
-          query: _toolQueryOf(toolId, queryParameters),
+          query: _toolQueryOf(toolId, queryParameters, uri),
         );
       }
       if (firstLower == 'tools') {
@@ -816,7 +831,10 @@ class ExternalUriRouter {
       if (rawId.isEmpty) {
         return null;
       }
-      return OpenToolAction(rawId, query: _toolQueryOf(rawId, queryParameters));
+      return OpenToolAction(
+        rawId,
+        query: _toolQueryOf(rawId, queryParameters, uri),
+      );
     }
 
     if (segments.length == 2 && firstLower == 'plugin') {
@@ -896,11 +914,7 @@ class ExternalUriRouter {
           ? parsedIndex
           : null;
 
-      return OpenPdfBookAction(
-        bookId,
-        source: source,
-        page: page,
-      );
+      return OpenPdfBookAction(bookId, source: source, page: page);
     }
 
     return null;

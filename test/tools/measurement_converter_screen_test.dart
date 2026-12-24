@@ -50,9 +50,7 @@ void main() {
       MaterialApp(
         home: BlocProvider.value(
           value: settingsBloc,
-          child: const Scaffold(
-            body: MeasurementConverterScreen(),
-          ),
+          child: const Scaffold(body: MeasurementConverterScreen()),
         ),
       ),
     );
@@ -105,9 +103,7 @@ void main() {
     expect(editableSize().width, editableWith.width);
   });
 
-  testWidgets('גודל תיבת ההקלדה נשמר גם במצב compactMenuMode', (
-    tester,
-  ) async {
+  testWidgets('גודל תיבת ההקלדה נשמר גם במצב compactMenuMode', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() {
@@ -126,9 +122,7 @@ void main() {
         theme: ThemeData(extensions: const [AppDensity.compact]),
         home: BlocProvider<SettingsBloc>.value(
           value: compactBloc,
-          child: const Scaffold(
-            body: MeasurementConverterScreen(),
-          ),
+          child: const Scaffold(body: MeasurementConverterScreen()),
         ),
       ),
     );
@@ -226,5 +220,67 @@ void main() {
     await tester.pump();
     expect(clipboardText, link.toUri());
     await tester.pumpAndSettle(const Duration(seconds: 7));
+    // A new link updates the same already mounted screen.
+    const updated = MeasurementLink(
+      category: 'אורך',
+      value: '2.5e+1',
+      fromUnit: 'ס"מ',
+      toUnit: 'מ"מ',
+    );
+    inbox.post(const ToolQuery.measurement(updated));
+    await tester.pumpAndSettle();
+    expect(find.text('2.5e+1 ס"מ ='), findsOneWidget);
+    expect(find.text('250 מ"מ'), findsOneWidget);
+    expect(inbox.take(), isNull);
+    await tester.tap(find.byIcon(OtzariaIcons.link_24_regular));
+    await tester.pump();
+    expect(clipboardText, updated.toUri());
+    await tester.pumpAndSettle(const Duration(seconds: 7));
+
+    // Invalid links must not produce a different calculation using old units.
+    for (final invalid in const [
+      MeasurementLink(
+        category: 'משקל',
+        value: '7',
+        fromUnit: 'ס"מ',
+        toUnit: 'גרם',
+      ),
+      MeasurementLink(
+        category: 'אורך',
+        value: '8',
+        fromUnit: 'אצבעות',
+        toUnit: 'לא קיים',
+      ),
+      MeasurementLink(
+        category: 'אורך',
+        value: '9',
+        fromUnit: 'אצבעות',
+        toUnit: 'ס"מ',
+        opinion: 'לא קיימת',
+      ),
+      MeasurementLink(
+        category: 'אחר',
+        value: '10',
+        fromUnit: 'ס"מ',
+        toUnit: 'מ"מ',
+      ),
+      MeasurementLink(
+        category: 'אורך',
+        value: 'NaN',
+        fromUnit: 'ס"מ',
+        toUnit: 'מ"מ',
+      ),
+      MeasurementLink(
+        category: 'אורך',
+        value: 'Infinity',
+        fromUnit: 'ס"מ',
+        toUnit: 'מ"מ',
+      ),
+    ]) {
+      inbox.post(ToolQuery.measurement(invalid));
+      await tester.pumpAndSettle();
+      expect(find.text('2.5e+1 ס"מ ='), findsOneWidget);
+      expect(find.text('250 מ"מ'), findsOneWidget);
+    }
   });
 }
