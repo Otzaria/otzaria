@@ -491,12 +491,14 @@ impl IDataObject_Impl for DataObject {
         let format_file_contents = unsafe { RegisterClipboardFormatW(CFSTR_FILECONTENTS) };
 
         if format.cfFormat as u32 == format_file_contents {
+            // A null stream with S_OK crashed Chromium drop targets (Otzaria#6938).
             let stream = self
-                .stream_for_virtual_file_index(format.lindex as usize, Self::is_local_request());
+                .stream_for_virtual_file_index(format.lindex as usize, Self::is_local_request())
+                .ok_or_else(|| windows::core::Error::from(DV_E_FORMATETC))?;
             return Ok(STGMEDIUM {
                 tymed: TYMED_ISTREAM.0 as u32,
                 u: STGMEDIUM_0 {
-                    pstm: ManuallyDrop::new(stream),
+                    pstm: ManuallyDrop::new(Some(stream)),
                 },
                 pUnkForRelease: ManuallyDrop::new(None),
             });
