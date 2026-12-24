@@ -522,6 +522,66 @@ void main() {
       variant: windows,
     );
 
+    testWidgets(
+      'אחרי הקלדה Enter פותח את התוצאה הראשונה, ו-↓ עובר לשנייה (issue #8040)',
+      (tester) async {
+        await openMenu(tester);
+
+        // "ת": "בראשית" ו"שמות" הפתוחות.
+        await tester.enterText(find.byType(TextField), 'ת');
+        await tester.pumpAndSettle();
+        await press(tester, enter);
+        expect(selectedIndexes(), [0]);
+        expect(find.byType(TabSearchPanel), findsNothing);
+
+        await openMenu(tester);
+        await tester.enterText(find.byType(TextField), 'ת');
+        await tester.pumpAndSettle();
+        await press(tester, arrowDown);
+        await press(tester, enter);
+        expect(selectedIndexes(), [1]);
+      },
+      variant: windows,
+    );
+
+    testWidgets(
+      'בשדה ריק Enter אינו עושה דבר, גם אחרי שהשאילתה נמחקה (issue #8040)',
+      (tester) async {
+        await openMenu(tester);
+        await press(tester, enter);
+        expect(tabsBloc.addedEvents, isEmpty);
+
+        await tester.enterText(find.byType(TextField), 'ת');
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pumpAndSettle();
+        await press(tester, enter);
+        expect(tabsBloc.addedEvents, isEmpty);
+        expect(find.byType(TabSearchPanel), findsOneWidget);
+      },
+      variant: windows,
+    );
+
+    testWidgets('Enter מיד אחרי עדכון השאילתה משתמש בתוצאות העדכניות', (
+      tester,
+    ) async {
+      await openMenu(tester);
+      final controller = tester
+          .widget<TextField>(find.byType(TextField))
+          .controller!;
+      controller.text = 'איןכזה';
+      await tester.pumpAndSettle();
+
+      // אין build בין העדכון החדש להפעלת Enter.
+      controller.text = 'ת';
+      await tester.sendKeyEvent(enter);
+      expect(
+        tabsBloc.addedEvents.whereType<SetCurrentTab>().map((e) => e.index),
+        [0],
+      );
+      await tester.pumpAndSettle();
+    }, variant: windows);
+
     testWidgets('סגירת הכרטיסיה המסומנת ב-X מעבירה את הסימון לזו שבאה במקומה', (
       tester,
     ) async {
@@ -597,10 +657,10 @@ void main() {
       );
     }
 
-    testWidgets('Alt+Shift+Down בוחר טקסט בעברית ואינו מסמן רשומה', (
+    testWidgets('Alt+Shift+Down בוחר טקסט בעברית ואינו מזיז את הסימון', (
       tester,
     ) async {
-      await openMenu(tester, openTitles: const ['כרטיסיה']);
+      await openMenu(tester, openTitles: const ['כרטיסיה', 'כרטיסיה ב']);
       await tester.enterText(find.byType(TextField), 'כרטיסיה');
       final controller = tester
           .widget<TextField>(find.byType(TextField))
@@ -619,9 +679,9 @@ void main() {
         controller.selection,
         const TextSelection(baseOffset: 0, extentOffset: 7),
       );
+      // ההקלדה סימנה את הראשונה (issue #8040), והחץ עם המקשים לא הזיז אותה.
       await press(tester, enter);
-      expect(selectedIndexes(), isEmpty);
-      expect(find.byType(TabSearchPanel), findsOneWidget);
+      expect(selectedIndexes(), [0]);
     }, variant: windows);
 
     testWidgets('Enter עם מקש שינוי אינו מפעיל את הרשומה המסומנת', (
@@ -754,9 +814,7 @@ void main() {
             .hitTestable(),
         findsOneWidget,
       );
-      await press(tester, enter);
-      expect(selectedIndexes(), isEmpty);
-      await press(tester, arrowDown);
+      // התוצאה היחידה מסומנת אחרי ההקלדה (issue #8040).
       await press(tester, enter);
       expect(selectedIndexes(), [0]);
     }, variant: windows);

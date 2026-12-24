@@ -187,7 +187,8 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
 
-  /// הרשומה שסומנה בחיצים (הפתוחות ואחריהן הנסגרות); ‎-1 — אין סימון.
+  /// הרשומה המסומנת (הפתוחות ואחריהן הנסגרות): הראשונה אחרי הקלדה, או זו
+  /// שנבחרה בחיצים; ‎-1 — אין סימון.
   int _highlighted = -1;
   List<VoidCallback> _entryActions = const [];
   final _itemScrollController = ItemScrollController();
@@ -202,7 +203,8 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
       if (_query == _controller.text) return;
       setState(() {
         _query = _controller.text;
-        _highlighted = -1;
+        // כמו באיתור: אחרי הקלדה התוצאה הראשונה מסומנת, ו-Enter פותח אותה.
+        _highlighted = _query.trim().isEmpty ? -1 : 0;
       });
     });
   }
@@ -255,7 +257,7 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
         target = _highlighted - 1;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
           when _highlighted >= 0:
-        _entryActions[_highlighted]();
+        _activateHighlighted();
         return KeyEventResult.handled;
       default:
         return KeyEventResult.ignored;
@@ -263,6 +265,20 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
     setState(() => _highlighted = target);
     _ensureHighlightedVisible();
     return KeyEventResult.handled;
+  }
+
+  void _activateHighlighted() {
+    final bloc = context.read<TabsBloc>();
+    final openTabs = bloc.state.tabs.where(_matches).toList();
+    if (_highlighted < openTabs.length) {
+      _selectTab(openTabs[_highlighted]);
+      return;
+    }
+    final closedIndex = _highlighted - openTabs.length;
+    final closedTabs = bloc.recentlyClosedTabs.where(_matches).toList();
+    if (closedIndex >= 0 && closedIndex < closedTabs.length) {
+      _restoreTab(closedTabs[closedIndex]);
+    }
   }
 
   void _ensureHighlightedVisible() {
