@@ -1544,6 +1544,69 @@ void main() {
       expect(find.byType(TabbedReportDialog), findsNothing);
     });
   });
+
+  // כתובת השורה בדיווח: עץ הכותרות שהקורא כבר טען, בלי קריאה חוזרת של כולו.
+  group('ErrorReportHelper.resolveReportTableOfContents', () {
+    final readerToc = [TocEntry(text: 'פרק א', index: 0, level: 1)];
+
+    test('ספר הקורא עם עץ טעון — העץ של הקורא, בלי קריאה מהמסד', () async {
+      final book = _CountingTocBook();
+      final state = _loadedState().copyWith(
+        book: book,
+        tableOfContents: readerToc,
+      );
+
+      final toc = await ErrorReportHelper.resolveReportTableOfContents(
+        state: state,
+        book: book,
+      );
+
+      expect(toc, same(readerToc));
+      expect(book.tocReads, 0);
+    });
+
+    test('דיווח על ספר אחר (מפרש) — העץ שלו נקרא מהמסד', () async {
+      final other = _CountingTocBook();
+      final state = _loadedState().copyWith(
+        book: _CountingTocBook(),
+        tableOfContents: readerToc,
+      );
+
+      final toc = await ErrorReportHelper.resolveReportTableOfContents(
+        state: state,
+        book: other,
+      );
+
+      expect(toc, same(other.toc));
+      expect(other.tocReads, 1);
+    });
+
+    // עץ ריק בקורא עשוי להיות קריאה שנכשלה, לא ספר בלי כותרות.
+    test('עץ ריק בקורא — נקרא מהמסד', () async {
+      final book = _CountingTocBook();
+      final state = _loadedState().copyWith(book: book);
+
+      final toc = await ErrorReportHelper.resolveReportTableOfContents(
+        state: state,
+        book: book,
+      );
+
+      expect(toc, same(book.toc));
+      expect(book.tocReads, 1);
+    });
+
+    test('בלי קורא (PDF) — נקרא מהמסד', () async {
+      final book = _CountingTocBook();
+
+      final toc = await ErrorReportHelper.resolveReportTableOfContents(
+        state: null,
+        book: book,
+      );
+
+      expect(toc, same(book.toc));
+      expect(book.tocReads, 1);
+    });
+  });
 }
 
 TextBookLoaded _loadedState() {
@@ -1607,4 +1670,18 @@ String _fullScanContext(
   final to = matches[ctxEnd].end;
   if (from < 0 || to <= from || to > fullText.length) return fullText;
   return fullText.substring(from, to);
+}
+
+/// ספר שעץ הכותרות שלו "נקרא מהמסד" — סופר את הקריאות.
+class _CountingTocBook extends TextBook {
+  _CountingTocBook() : super(title: 'ספר בדיקה');
+
+  final toc = [TocEntry(text: 'מהמסד', index: 0, level: 1)];
+  int tocReads = 0;
+
+  @override
+  Future<List<TocEntry>> get tableOfContents async {
+    tocReads++;
+    return toc;
+  }
 }
