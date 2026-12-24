@@ -2016,6 +2016,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
                       // החלון (בתצוגה מפוצלת הוא רק חלק ממנו).
                       LayoutBuilder(
                         builder: (context, screen) => AdaptiveSidePane(
+                          followsDensity: false,
                           isOpen: _isLeftSidebarOpen,
                           alignment: AlignmentDirectional.centerStart,
                           // הרוחב השמור לא נחתך במצב, רק בתצוגה: חזרה לחלון

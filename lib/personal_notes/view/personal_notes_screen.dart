@@ -464,6 +464,8 @@ class _PersonalNotesManagerScreenState
                       ),
                     ],
                   ),
+                  // שמות הקטגוריות בעץ מקוננים, וברוחב מצומצם הם נחתכים.
+                  followsDensity: false,
                   paneWidth: _navigationWidth,
                   minMainContentWidth:
                       SidePaneSpecs.personalNotes.minMainContentWidth,

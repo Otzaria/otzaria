@@ -1011,6 +1011,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                     .clamp(minWidth, maxWidth);
             final isOpen = settings.searchShowPreview && target != null;
             return AdaptiveSidePane(
+              followsDensity: false,
               isOpen: isOpen,
               alignment: AlignmentDirectional.centerStart,
               mainContent: mainContent,

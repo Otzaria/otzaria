@@ -117,6 +117,40 @@ class AppDensity extends ThemeExtension<AppDensity> {
         )
       : AppTokens.dialogPadding;
 
+  // ── רוחב לפי צפיפות ————————————————————————————————————————
+
+  /// חלק הרוחב שנשאר במצומצם לכלי ברוחב קבוע, בחלון צר מ-840
+  /// ([LayoutBreakpoints.medium]). שם נגמר המקום: חלונית הניווט ברוחב הרגיל
+  /// (300) לצד טקסט של 520 והעמודה צריכות כ-880, ובחלק הזה 225, כ-800.
+  static const double narrowWindowWidthFactor = 0.75;
+
+  /// כמו [narrowWindowWidthFactor], מ-840 עד 1200 ([LayoutBreakpoints.expanded]):
+  /// שתי חלוניות לצד הטקסט עוד לא נכנסות, אבל חלונית אחת כן. מ-1200 אין צמצום.
+  static const double mediumWindowWidthFactor = 0.9;
+
+  /// היחס בין רוחב כלי במצומצם לרוחבו ברגיל, לפי רוחב החלון: 1 ברגיל ובחלון
+  /// רחב. בהגדלת טקסט הרוחב חוזר וגדל יחד עם הטקסט, עד הרוחב הרגיל, כדי
+  /// שהצמצום לא יחתוך כיתוב.
+  static double widthScaleOf(BuildContext context) {
+    if (!of(context).isCompact) return 1;
+    final factor = switch (WindowClass.of(context)) {
+      WindowClass.compact || WindowClass.medium => narrowWindowWidthFactor,
+      WindowClass.expanded => mediumWindowWidthFactor,
+      WindowClass.large => 1.0,
+    };
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(AppTokens.fontMD) /
+        AppTokens.fontMD;
+    return (factor * textScale).clamp(factor, 1.0);
+  }
+
+  /// רוחב של כלי (דיאלוג, תפריט, חלונית, שדה) שברגיל הוא [regular].
+  ///
+  /// חל על ממשק בלבד. אזור שמציג את הספר עצמו (גוף הספר, חלונית מפרשים,
+  /// תצוגה מקדימה) שומר על רוחבו: שם הצמצום היה שובר שורות של תוכן.
+  static double widthOf(BuildContext context, double regular) =>
+      (regular * widthScaleOf(context)).roundToDouble();
+
   @override
   AppDensity copyWith({bool? isCompact}) =>
       AppDensity(isCompact: isCompact ?? this.isCompact);

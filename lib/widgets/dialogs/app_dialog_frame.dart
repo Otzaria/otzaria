@@ -35,7 +35,7 @@ enum AppDialogSize {
 
   const AppDialogSize(this.width);
 
-  /// null = כל הרוחב הפנוי.
+  /// הרוחב ברגיל; במצומצם לפי [AppDensity.widthOf]. null = כל הרוחב הפנוי.
   final double? width;
 
   /// הגובה המרבי של דיאלוג לפי תוכן, כחלק מגובה החלון.
@@ -277,7 +277,10 @@ class AppDialogFrame extends StatelessWidget {
           constraints: BoxConstraints(
             maxWidth: compact || fullscreen
                 ? double.infinity
-                : size.width ?? double.infinity,
+                : switch (size.width) {
+                    final width? => AppDensity.widthOf(context, width),
+                    null => double.infinity,
+                  },
             maxHeight: maxHeight,
           ),
           // SizedBox ו-SafeArea תמיד, כדי שמעבר מעל 600 (סיבוב טלפון, גרירת

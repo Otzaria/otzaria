@@ -1523,6 +1523,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
               );
 
         return AdaptiveSidePane(
+          followsDensity: false,
           // אין ספרייה — התצוגה המקדימה סגורה כפויה (אין ספרים להציג).
           isOpen: !isLibraryEmpty && _isPreviewPanelVisible(settingsState),
           alignment: AlignmentDirectional.centerStart, // שמאל בעברית (RTL)

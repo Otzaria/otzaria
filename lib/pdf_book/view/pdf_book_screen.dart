@@ -4863,6 +4863,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                           ),
                     ),
                     mainContent: AdaptiveSidePane(
+                      followsDensity: false,
                       isOpen:
                           showRightPane &&
                           (!_isChoosingPersonalNotePoint ||

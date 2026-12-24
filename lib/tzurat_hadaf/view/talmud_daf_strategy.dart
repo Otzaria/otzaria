@@ -1353,6 +1353,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         );
         final settings = context.read<SettingsBloc>().state;
         return AdaptiveSidePane(
+          followsDensity: false,
           isOpen: _paneOpen,
           mainContent:
               BlocSelector<TextBookBloc, TextBookState, BookProtection>(

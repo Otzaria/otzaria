@@ -338,6 +338,7 @@ Future<T?> showAnchoredAppMenu<T>({
       items: items,
       pinnedItems: pinned,
       dividerHeight: metrics.dividerHeight,
+      widthStep: metrics.widthStep,
       initialValue: initialValue,
       transitionDuration: AppMotion.duration(context, AppTokens.animPanelSlide),
       // רוחב מינימלי: רוחב הטריגר, או רוחב התוכן הרצוי (calculateAppMenuPreferredWidth) — הגדול מביניהם.
@@ -370,6 +371,7 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
     required this.items,
     required this.pinnedItems,
     required this.dividerHeight,
+    required this.widthStep,
     required this.initialValue,
     required this.constraints,
     required this.semanticLabel,
@@ -389,6 +391,7 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
   /// מעל הרשימה הנגללת ותמיד גלויים; לעולם אינם הנבחר.
   final List<PopupMenuEntry<T>> pinnedItems;
   final double dividerHeight;
+  final double widthStep;
 
   /// מפתח לכל פריט ב-[allItems].
   final List<GlobalKey> itemKeys;
@@ -629,7 +632,7 @@ class _AnchoredMenu<T> extends StatelessWidget {
           child: ConstrainedBox(
             constraints: route.constraints,
             child: IntrinsicWidth(
-              stepWidth: 56,
+              stepWidth: route.widthStep,
               child: Semantics(
                 role: SemanticsRole.menu,
                 scopesRoute: true,
