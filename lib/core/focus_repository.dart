@@ -38,11 +38,11 @@ class FocusRepository {
   static final Expando<FocusRepository> _perWindow = Expando('FocusRepository');
 
   factory FocusRepository() => current;
-  FocusRepository._internal();
+  FocusRepository._internal(this._windowKeys);
 
   /// המופע של החלון [keys]; נוצר בשימוש הראשון וחי כמו המפתחות.
   static FocusRepository forWindow(AppWindowKeys keys) =>
-      _perWindow[keys] ??= FocusRepository._internal();
+      _perWindow[keys] ??= FocusRepository._internal(keys);
 
   /// המופע של החלון הנוכחי, למי שאין לו `BuildContext`.
   static FocusRepository get current => forWindow(AppWindowKeys.current);
@@ -50,6 +50,8 @@ class FocusRepository {
   /// המופע של החלון ש-[context] יושב בו. בלי רישום תלות, כמו [AppWindowKeys.of].
   static FocusRepository of(BuildContext context) =>
       forWindow(AppWindowKeys.of(context));
+
+  final AppWindowKeys _windowKeys;
 
   final FocusNode librarySearchFocusNode = FocusNode();
   final FocusNode findRefSearchFocusNode = FocusNode();
@@ -124,6 +126,11 @@ class FocusRepository {
   /// (או ל-dialog הבא בstack, אם היו כמה).
   void unregisterActiveRestorer(FocusRestorer restorer) {
     _dialogRestorers.removeWhere((r) => identical(r, restorer));
+    final pending = _pendingTabContentFocus;
+    final requester = _tabContentFocusRequesters[pending];
+    if (pending != null && requester != null) {
+      registerTabContentFocusRequester(pending, requester);
+    }
   }
 
   // ── Screen focus requests ──────────────────────────────────────────────────
@@ -216,13 +223,18 @@ class FocusRepository {
     if (_pendingTabContentFocus != tabKey) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // בין התזמון להרצה הטאב עלול להיות מוחלף/מוסר או טאב אחר ביקש פוקוס.
-      if (_pendingTabContentFocus != tabKey) return;
+      // טאב שסיים להיטען מתחת לחלון פתוח לא לוקח ממנו את הסמן (#8051);
+      // הבקשה נשארת עד שהחלון נסגר.
+      if (_pendingTabContentFocus != tabKey || _dialogOwnsFocus) return;
       final current = _tabContentFocusRequesters[tabKey];
       if (current == null) return;
       _pendingTabContentFocus = null;
-      current();
+      if (identical(_windowKeys, AppWindowKeys.current)) current();
     });
   }
+
+  /// חלון (חיפוש, איתור...) פתוח ומחזיק את הפוקוס.
+  bool get _dialogOwnsFocus => _dialogRestorers.any((r) => r.canRestore());
 
   void unregisterTabContentFocusRequester(Object tabKey) {
     _tabContentFocusRequesters.remove(tabKey);
@@ -238,9 +250,10 @@ class FocusRepository {
 
   /// ממקד את אזור הקריאה של הטאב הפעיל (אם נרשם). מחזיר true אם נמצא ומופעל.
   /// אם התוכן עדיין לא נרשם, הבקשה נזכרת ותבוצע ברגע הרישום.
+  /// מתחת לחלון פתוח הבקשה נזכרת ומבוצעת כשהחלון נסגר: הסמן נשאר בחלון (#8051).
   bool requestTabContentFocus(Object tabKey) {
     final requester = _tabContentFocusRequesters[tabKey];
-    if (requester == null) {
+    if (requester == null || _dialogOwnsFocus) {
       _pendingTabContentFocus = tabKey;
       return false;
     }
@@ -264,13 +277,20 @@ class FocusRepository {
   void requestBookContentFocus({bool requestFocus = true}) {
     final node = _currentBookContentFocusNode;
     if (node == null) return;
-    if (requestFocus) node.requestFocus();
+    // ספר שעוד נטען: Flutter שומר בקשה על צומת בלי הורה ומבצע אותה כשהספר
+    // נבנה, גם מתחת לחלון פתוח (#8051). אחרי הטעינה מסך הספר ממקד את עצמו.
+    if (requestFocus && node.parent != null && !_dialogOwnsFocus) {
+      node.requestFocus();
+    }
     setScreenRestorer(
       restore: () {
         final n = _currentBookContentFocusNode;
-        if (n != null && !n.hasFocus && n.canRequestFocus) n.requestFocus();
+        if (n != null && !n.hasFocus) n.requestFocus();
       },
-      canRestore: () => _currentBookContentFocusNode?.canRequestFocus ?? false,
+      canRestore: () {
+        final n = _currentBookContentFocusNode;
+        return n != null && n.parent != null && n.canRequestFocus;
+      },
     );
   }
 
