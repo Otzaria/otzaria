@@ -1,8 +1,5 @@
 import 'package:characters/characters.dart';
 
-const int kReferenceWordsLimit = 10;
-
-final RegExp wordPattern = RegExp(r'[\p{L}\d]+', unicode: true);
 final RegExp wordCharPattern = RegExp(r'[\p{L}\d]', unicode: true);
 
 List<String> splitBookContentIntoLines(String content) {
@@ -20,34 +17,6 @@ List<String> splitBookContentIntoLines(String content) {
   }
   if (start < content.length) lines.add(content.substring(start));
   return lines;
-}
-
-List<String> extractReferenceWordsFromLine(
-  String line, {
-  int limit = kReferenceWordsLimit,
-  String? excludeBookTitle,
-}) {
-  // Strip HTML tags from the line before extracting words
-  final cleanedLine = _stripHtmlTags(line);
-  final matches = wordPattern.allMatches(cleanedLine);
-  final words = <String>[];
-
-  // Split book title into words for exclusion
-  final excludedWords = excludeBookTitle != null
-      ? excludeBookTitle.split(RegExp(r'\s+')).map(normalizeWord).toSet()
-      : <String>{};
-
-  for (final match in matches) {
-    final word = normalizeWord(match.group(0)!);
-    // Skip words that are part of the book title
-    if (!excludedWords.contains(word)) {
-      words.add(word);
-      if (words.length == limit) {
-        break;
-      }
-    }
-  }
-  return words;
 }
 
 String _stripHtmlTags(String htmlText) {

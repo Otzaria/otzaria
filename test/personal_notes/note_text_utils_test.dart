@@ -83,35 +83,6 @@ void main() {
     });
   });
 
-  group('extractReferenceWordsFromLine', () {
-    test('מחלץ מילים עד למגבלה', () {
-      final words = extractReferenceWordsFromLine(
-        'אחת שתיים שלוש ארבע חמש',
-        limit: 3,
-      );
-      expect(words, ['אחת', 'שתיים', 'שלוש']);
-    });
-
-    test('מסיר תגי HTML לפני חילוץ', () {
-      final words = extractReferenceWordsFromLine(
-        '<b>מילה</b> <span>נוספת</span>',
-      );
-      expect(words, ['מילה', 'נוספת']);
-    });
-
-    test('מדלג על מילים מכותרת הספר', () {
-      final words = extractReferenceWordsFromLine(
-        'בראשית ברא אלהים',
-        excludeBookTitle: 'בראשית',
-      );
-      expect(words, ['ברא', 'אלהים']);
-    });
-
-    test('שורה ריקה מחזירה רשימה ריקה', () {
-      expect(extractReferenceWordsFromLine(''), isEmpty);
-    });
-  });
-
   group('extractDisplayTextFromLine', () {
     test('מסיר ניקוד ותגי HTML', () {
       final text = extractDisplayTextFromLine('<b>בְּרֵאשִׁית בָּרָא</b>');
