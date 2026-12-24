@@ -1915,17 +1915,6 @@ String formatNotesFilterDate(DateTime date, CalendarType type) {
   };
 }
 
-/// בודקת אם הערה נכללת בטווח התאריכים שנבחר לסינון.
-///
-/// הסינון מתבצע לפי תאריך העדכון [PersonalNote.updatedAt] ברמת היום בלבד
-/// (מתעלם משעה). [range] של null פירושו שאין סינון פעיל — כל ההערות נכללות.
-@visibleForTesting
-bool noteWithinDateRange(PersonalNote note, DateTimeRange? range) {
-  if (range == null) return true;
-  final noteDay = DateUtils.dateOnly(note.updatedAt);
-  return !noteDay.isBefore(range.start) && !noteDay.isAfter(range.end);
-}
-
 enum _NotesNavRowKind { root, general, category, book, missing }
 
 /// שורה משוטחת בעץ ההערות (לבנייה עצלה ב-ListView.builder).
