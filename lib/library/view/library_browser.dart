@@ -21,6 +21,7 @@ import 'package:otzaria/core/messages/messages_exports.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
+import 'package:otzaria/widgets/misc/first_tap_now.dart';
 import 'package:otzaria/search/view/layout_fix_suggestion_banner.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -2179,45 +2180,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                     builder: (bind, bindFocus) => _withBookKeyboardActivation(
                       book,
                       _isPreviewPanelVisible(settingsState),
-                      BookGridItem(
-                        book: book,
-                        showTopics: showTopics,
-                        authorLinks: [
-                          for (final author in authors)
-                            (
-                              authors.length == 1
-                                  ? book.author ?? author
-                                  : author,
-                              () {
-                                if (BookGridItem.hasFocusedLink) {
-                                  _refocusSearchBar();
-                                }
-                                _showAuthorBooks(author);
-                              },
-                            ),
-                        ],
-                        pathLinks: [
-                          for (final category in categoryPath)
-                            (category.title, () => _openCategory(category)),
-                        ],
-                        isSelected: isPreviewed || isChecked,
-                        isChecked: isChecked,
-                        focusNode: focusNode,
-                        onBookDoubleTap: bind((modifiers) {
-                          if (_inSelectionGesture(modifiers)) return;
-                          _openBookInReader(book, book is PdfBook ? 1 : 0);
-                        }),
-                        // בזמן איסוף ספרים הפוקוס לא משנה תצוגה מקדימה.
-                        onFocused: _isPreviewPanelVisible(settingsState)
-                            ? bindFocus(() {
-                                if (!_inSelectionGesture(
-                                  _currentBookModifiers(),
-                                )) {
-                                  _showBookPreview(book);
-                                }
-                              })
-                            : null,
-                        onBookClickCallback: bind((modifiers) {
+                      FirstTapNow(
+                        onTap: bind((modifiers) {
                           if (_handleBookSelectionTap(book, modifiers)) {
                             return;
                           }
@@ -2227,11 +2191,57 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                             _openBookInReader(book, book is PdfBook ? 1 : 0);
                           }
                         }, requestsFocus: true),
-                        onBookDeleted: () {
-                          if (ctx.mounted) {
-                            ctx.read<LibraryBloc>().add(RefreshLibrary());
+                        // בבחירה הלחיצה השנייה היא עוד לחיצה; בלי תצוגה מקדימה
+                        // הראשונה כבר פתחה את הספר.
+                        onDoubleTap: bind((modifiers) {
+                          if (_handleBookSelectionTap(book, modifiers)) {
+                            return;
                           }
-                        },
+                          if (_isPreviewPanelVisible(settingsState)) {
+                            _openBookInReader(book, book is PdfBook ? 1 : 0);
+                          }
+                        }, requestsFocus: true),
+                        builder: (onTap) => BookGridItem(
+                          book: book,
+                          showTopics: showTopics,
+                          authorLinks: [
+                            for (final author in authors)
+                              (
+                                authors.length == 1
+                                    ? book.author ?? author
+                                    : author,
+                                () {
+                                  if (BookGridItem.hasFocusedLink) {
+                                    _refocusSearchBar();
+                                  }
+                                  _showAuthorBooks(author);
+                                },
+                              ),
+                          ],
+                          pathLinks: [
+                            for (final category in categoryPath)
+                              (category.title, () => _openCategory(category)),
+                          ],
+                          isSelected: isPreviewed || isChecked,
+                          isChecked: isChecked,
+                          focusNode: focusNode,
+                          // בזמן איסוף ספרים הפוקוס לא משנה תצוגה מקדימה.
+                          onFocused: _isPreviewPanelVisible(settingsState)
+                              ? bindFocus(() {
+                                  if (!_inSelectionGesture(
+                                    _currentBookModifiers(),
+                                  )) {
+                                    _showBookPreview(book);
+                                  }
+                                })
+                              : null,
+                          onBookClickCallback: onTap,
+                          onBookDeleted: () {
+                            if (ctx.mounted) {
+                              ctx.read<LibraryBloc>().add(RefreshLibrary());
+                            }
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -2470,12 +2480,13 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   }) {
     return _withCategorySelection(
       category,
-      (isSelected, onTap, onDoubleTap) => GestureDetector(
+      (isSelected, onTap, onDoubleTap) => FirstTapNow(
+        onTap: onTap,
         onDoubleTap: onDoubleTap,
-        child: CategoryGridItem(
+        builder: (onTapNow) => CategoryGridItem(
           category: category,
           isSelected: isSelected,
-          onCategoryClickCallback: onTap,
+          onCategoryClickCallback: onTapNow,
           // onDoubleTap קיים רק כשהתצוגה המקדימה פעילה, ואז onTap הוא בחירה.
           onFocused: onDoubleTap == null ? null : onTap,
           focusNode: focusNode,
