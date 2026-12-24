@@ -65,10 +65,10 @@ typedef LibraryDownloadExtractor = Future<void> Function(
 /// קריאה את גודל הארכיון כולו ואת ה-sha256 שלו.
 typedef LibraryPartsExtractor = Future<void> Function(
   List<String> archivePaths,
-  String outputPath,
-  void Function(double progress)? onProgress, {
+  String outputPath, {
   required int expectedSize,
   required String expectedSha256,
+  void Function(double progress)? onProgress,
   required int maxOutputBytes,
   bool Function()? isCancelled,
 });
@@ -106,7 +106,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
            packageImporter ??
            LibraryPackageImporter(maxOutputBytes: maxExtractedBytes),
        _extractCompressedDatabase = extractCompressedDatabase ?? _extractZst,
-       _extractCompressedParts = extractCompressedParts ?? _extractZstParts,
+       _extractCompressedParts =
+           extractCompressedParts ?? ZstdStreamExtractor.extractPartsToFile,
        _extractTarArchive = extractTarArchive ?? _extractTarZst,
        _verifyDatabase = verifyDatabase ?? _verifyDatabaseOffThread,
        super(
@@ -2186,9 +2187,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
               ? _extractCompressedParts(
                   parts,
                   dbTempPath,
-                  report,
                   expectedSize: split.size,
                   expectedSha256: split.sha256,
+                  onProgress: report,
                   maxOutputBytes: maxExtractedBytes,
                   isCancelled: () => _isDownloadCancelled,
                 )
@@ -2357,24 +2358,6 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   }) => ZstdStreamExtractor.extractToFile(
     archivePath,
     outputPath,
-    onProgress: onProgress,
-    maxOutputBytes: maxOutputBytes,
-    isCancelled: isCancelled,
-  );
-
-  static Future<void> _extractZstParts(
-    List<String> archivePaths,
-    String outputPath,
-    void Function(double progress)? onProgress, {
-    required int expectedSize,
-    required String expectedSha256,
-    required int maxOutputBytes,
-    bool Function()? isCancelled,
-  }) => ZstdStreamExtractor.extractPartsToFile(
-    archivePaths,
-    outputPath,
-    expectedSize: expectedSize,
-    expectedSha256: expectedSha256,
     onProgress: onProgress,
     maxOutputBytes: maxOutputBytes,
     isCancelled: isCancelled,
