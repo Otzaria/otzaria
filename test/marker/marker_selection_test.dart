@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
+
+import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_selection.dart';
+import 'package:otzaria/plugins/services/reader_selection_service.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -143,5 +146,144 @@ void main() {
     final segment = draft.segments.single;
     expect(segment.range.exactText, 'אלהים יהי');
     expect(segment.start, 'ויאמר '.length);
+  });
+
+  group('a selection is not guessed', () {
+    MarkerDraft? draft(
+      Map<int, String> known,
+      String selected, {
+      required int lineStart,
+      required int lineEnd,
+      int? startColumn,
+    }) => markerDraftFor(
+      book: TextBook(title: 'ספר בדיקה', id: 7),
+      bookUid: 'id:7',
+      protection: BookProtection.none,
+      ref: null,
+      lines: markerKnownLines(known),
+      paragraphIndex: lineStart,
+      selectedText: selected,
+      anchor: (
+        lineStart: lineStart,
+        lineEnd: lineEnd,
+        startColumn: startColumn,
+        pointerColumn: null,
+      ),
+      settings: settings,
+    );
+
+    test('a repeated phrase with no position hint is refused', () {
+      expect(
+        draft(
+          {0: 'אמר רבא הלכה כך אמר רבא מותר'},
+          'אמר רבא',
+          lineStart: 0,
+          lineEnd: 0,
+        ),
+        isNull,
+      );
+    });
+
+    test('a phrase that occurs once needs no hint', () {
+      final d = draft(
+        {0: 'אמר רבא הלכה כך'},
+        'הלכה',
+        lineStart: 0,
+        lineEnd: 0,
+      )!;
+      expect(d.segments.single.range.exactText, 'הלכה');
+    });
+
+    test(
+      'in lines of a commentary, a repeated phrase with no hint is refused',
+      () {
+        expect(
+          draft(
+            {4: 'אמר רבא הלכה כך אמר רבא מותר', 5: 'שורה אחרת'},
+            'אמר רבא',
+            lineStart: 4,
+            lineEnd: 5,
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test('the place in the lines marks the occurrence that was selected', () {
+      const known = {4: 'אמר רבא הלכה כך אמר רבא מותר', 5: 'שורה אחרת'};
+      const shown = 'אמר רבא הלכה כך אמר רבא מותר\nשורה אחרת';
+      final second = shown.indexOf('אמר רבא', 1);
+      final place = markerSelectionInLines(
+        known: known,
+        settings: settings,
+        shown: shown,
+        start: second,
+        end: second + 'אמר רבא'.length,
+      )!;
+      expect(place, (lineStart: 4, lineEnd: 4, startColumn: 16));
+      final d = draft(
+        known,
+        'אמר רבא',
+        lineStart: place.lineStart,
+        lineEnd: place.lineEnd,
+        startColumn: place.startColumn,
+      )!;
+      expect(d.segments.single.start, 'אמר רבא הלכה כך '.length);
+    });
+
+    test('a selection over two lines is placed in both', () {
+      const known = {2: 'ראשונה סוף', 3: 'תחילת השנייה'};
+      const shown = 'ראשונה סוף\nתחילת השנייה';
+      final place = markerSelectionInLines(
+        known: known,
+        settings: settings,
+        shown: shown,
+        start: shown.indexOf('סוף'),
+        end: shown.indexOf('השנייה'),
+      );
+      expect(place, (lineStart: 2, lineEnd: 3, startColumn: 7));
+    });
+
+    test('shown text that is not the lines gives no place', () {
+      expect(
+        markerSelectionInLines(
+          known: const {0: 'אלף בית', 1: 'גימל'},
+          settings: settings,
+          shown: 'אלף בית\nדלת',
+          start: 0,
+          end: 3,
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('the anchor is checked before it is saved', () {
+    const line = 'אלף בית אלף גימל';
+    test('a range that shows the selected letters passes', () {
+      final range = const ReaderSelectionService().buildRangeAnchor(
+        text: line,
+        startGrapheme: 4,
+        endGrapheme: 7,
+        layer: 'source',
+      )!;
+      expect(
+        markerRangeShowsSelection('ספר', 0, line, settings, range, 'בית'),
+        isTrue,
+      );
+    });
+
+    test('a range that shows other letters fails', () {
+      final range = const ReaderSelectionService().buildRangeAnchor(
+        text: line,
+        startGrapheme: 0,
+        endGrapheme: 3,
+        layer: 'source',
+      )!;
+      expect(
+        markerRangeShowsSelection('ספר', 0, line, settings, range, 'בית'),
+        isFalse,
+      );
+    });
   });
 }

@@ -538,11 +538,12 @@ RestoredSelection restoreSelectedTextLineBreaksDetailed({
 /// טווחי הבחירה פר-שורה בבחירה חוצת-שורות: לכל שורה שנכללת בבחירה — טווח
 /// ה-utf16 המסומן בטקסט המרונדר שלה. [visibleLines] הן שורות הבחירה עצמן
 /// (הראשונה = שורת ההתחלה), ולכן עדיפות למופע שפרוש מהשורה הראשונה עד
-/// האחרונה. `null` — אין התאמה.
+/// האחרונה. `null` — אין התאמה, או ב-[requireUnique] כמה מופעים בלי רמז.
 List<({int line, int start, int end})>? locateSelectionRangesPerLine({
   required String selectedText,
   required List<String> visibleLines,
   int? startColumnHint,
+  bool requireUnique = false,
 }) {
   if (selectedText.isEmpty || visibleLines.isEmpty) return null;
 
@@ -589,6 +590,7 @@ List<({int line, int start, int end})>? locateSelectionRangesPerLine({
       )
       .toList();
   final pool = spanning.isNotEmpty ? spanning : candidates;
+  if (requireUnique && startColumnHint == null && pool.length > 1) return null;
   final start = startColumnHint == null
       ? pool.first
       : pool.reduce(

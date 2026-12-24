@@ -103,6 +103,10 @@ class SmartTextWidget extends StatelessWidget {
   /// הקטע שייכים לטקסט הראשי.
   final bool highlightLayersOnly;
 
+  /// טקסט של כמה קטעים מחוברים ב-br, כמו קטע מפרש של כמה שורות: כל קטע
+  /// והמקור שלו, לפי הסדר. רק השכבות מצוירות, כל אחת לפי הקטע שלה.
+  final List<({int section, String raw})>? highlightLines;
+
   /// בדיקות: מציג כל שורה ב-HtmlWidget, כייחוס למסלול הספאנים.
   @visibleForTesting
   static bool debugForceHtmlWidget = false;
@@ -129,6 +133,7 @@ class SmartTextWidget extends StatelessWidget {
     this.highlightBookType,
     this.highlightBookSource,
     this.highlightLayersOnly = false,
+    this.highlightLines,
   });
 
   ReaderHighlightTarget _highlightTarget(String bookId) => (
@@ -151,14 +156,19 @@ class SmartTextWidget extends StatelessWidget {
         bookId != null &&
         sectionIndex != null &&
         (!highlightLayersOnly || ReaderHighlights.hasLayers);
+    final lines = highlightLines;
     if (highlighted) {
-      listenables.add(
-        ReaderHighlights.sectionListenable(
-          _highlightTarget(bookId),
-          sectionIndex,
-          plugins: !highlightLayersOnly,
-        ),
-      );
+      for (final section in [
+        if (lines == null) sectionIndex else ...lines.map((l) => l.section),
+      ]) {
+        listenables.add(
+          ReaderHighlights.sectionListenable(
+            _highlightTarget(bookId),
+            section,
+            plugins: !highlightLayersOnly && lines == null,
+          ),
+        );
+      }
     }
     Widget buildResolved() {
       final processed = TextRendererService.processText(text, settings);
@@ -171,7 +181,9 @@ class SmartTextWidget extends StatelessWidget {
         SimpleInlineHtml.wholeLineHeadingTag(shownHtml),
         _buildResolved(
           context,
-          highlighted
+          highlighted && lines != null
+              ? _linesHighlights(bookId, lines, Theme.of(context).brightness)
+              : highlighted
               ? ReaderHighlights.forSection(
                   _highlightTarget(bookId),
                   sectionIndex,
@@ -221,7 +233,17 @@ class SmartTextWidget extends StatelessWidget {
   ) {
     final bookId = highlightBookId;
     final sectionIndex = highlightSectionIndex;
-    if (bookId != null && sectionIndex != null && highlightLayersOnly) {
+    final lines = highlightLines;
+    if (bookId != null && lines != null) {
+      for (final line in lines) {
+        _reanchorLayers(
+          bookId,
+          line.section,
+          TextRendererService.processText(line.raw, settings),
+          lineRaw: line.raw,
+        );
+      }
+    } else if (bookId != null && sectionIndex != null && highlightLayersOnly) {
       _reanchorLayers(bookId, sectionIndex, processedHtml);
     } else if (bookId != null && sectionIndex != null) {
       syncReaderSectionForPlugins(
@@ -524,6 +546,17 @@ class SmartTextWidget extends StatelessWidget {
     );
   }
 
+  List<PluginHighlight> _linesHighlights(
+    String bookId,
+    List<({int section, String raw})> lines,
+    Brightness brightness,
+  ) => _linesHighlightsFor(
+    _highlightTarget(bookId),
+    lines,
+    highlightSourceText ?? text,
+    brightness,
+  );
+
   /// [rangeText] — הטקסט שבו [ranges] נמדדים (צמתי הטקסט של ה-HTML).
   Widget _withPluginFrames(
     List<PluginHighlightRenderedRange> ranges,
@@ -547,10 +580,15 @@ class SmartTextWidget extends StatelessWidget {
 
   /// עיגון שכבות ההדגשה של שורת מפרש, אחרי הפריים. שורה בלי הדגשות אינה
   /// מחשבת דבר; תוספים אינם מקבלים ממנה אירועים.
-  void _reanchorLayers(String bookId, int sectionIndex, String processedHtml) {
+  void _reanchorLayers(
+    String bookId,
+    int sectionIndex,
+    String processedHtml, {
+    String? lineRaw,
+  }) {
     final target = _highlightTarget(bookId);
     if (!ReaderHighlights.layersHaveSection(target, sectionIndex)) return;
-    final raw = highlightSourceText ?? text;
+    final raw = lineRaw ?? highlightSourceText ?? text;
     // שער הסנכרון של הטקסט הראשי, בסוג נפרד כדי לא לסמן את הקטע שלו:
     // בנייה חוזרת עם אותו טקסט, ספר ומהדורה ואותן שכבות אינה מעגנת שוב.
     if (!ReaderSectionSyncGate.instance.claimSync(
@@ -573,6 +611,32 @@ class SmartTextWidget extends StatelessWidget {
       ),
     );
   }
+}
+
+/// הדגשות השכבות בטקסט המחובר של [lines]. קטע שאינו נמצא במקומו בחיבור
+/// מבטל את הציור: לא מנחשים מקום.
+List<PluginHighlight> _linesHighlightsFor(
+  ReaderHighlightTarget target,
+  List<({int section, String raw})> lines,
+  String joinedRaw,
+  Brightness brightness,
+) {
+  final joined = TextRendererService.stripHtml(joinedRaw);
+  final separator = TextRendererService.stripHtml('<br>');
+  final spans = <({int section, int start, int end})>[];
+  var at = 0;
+  for (final line in lines) {
+    if (spans.isNotEmpty) {
+      if (!joined.startsWith(separator, at)) return const [];
+      at += separator.length;
+    }
+    final source = TextRendererService.stripHtml(line.raw);
+    if (!joined.startsWith(source, at)) return const [];
+    spans.add((section: line.section, start: at, end: at + source.length));
+    at += source.length;
+  }
+  if (at != joined.length) return const [];
+  return ReaderHighlights.forLines(target, joined, spans, brightness);
 }
 
 /// סוג הזהות שבו שורות מפרש נרשמות בשער הסנכרון, בנפרד מהטקסט הראשי.

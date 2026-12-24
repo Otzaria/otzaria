@@ -460,4 +460,74 @@ void main() {
       );
     });
   });
+
+  group('several sections shown as one text', () {
+    const first = 'אלף בית';
+    Widget joined({String? text}) => MaterialApp(
+      home: Scaffold(
+        body: SmartTextWidget(
+          text: text ?? '$first<br>$_line',
+          settings: const RenderSettings(fontSize: 20),
+          highlightBookId: _book,
+          highlightSectionIndex: 3,
+          highlightLayersOnly: true,
+          highlightLines: const [
+            (section: 3, raw: first),
+            (section: 4, raw: _line),
+          ],
+        ),
+      ),
+    );
+
+    String paintedText(WidgetTester tester) {
+      final overlay = tester.widget<PluginHighlightFrameOverlay>(
+        find.byType(PluginHighlightFrameOverlay),
+      );
+      final range = overlay.ranges.single;
+      return overlay.rangeText!.characters
+          .toList()
+          .sublist(range.start, range.end)
+          .join();
+    }
+
+    testWidgets('each line is painted by its own section, in its place', (
+      tester,
+    ) async {
+      ReaderHighlights.register(layer);
+      layer.put(4, [_layerHighlight('mark', 4, 'טקסט')]);
+
+      await tester.pumpWidget(joined());
+      await tester.pumpAndSettle();
+
+      expect(_drawn(tester), {'mark'});
+      expect(paintedText(tester), 'טקסט');
+      expect(layer.reanchored, [(_target, 4, _line)]);
+    });
+
+    testWidgets('a mark added to the second line shows at once', (
+      tester,
+    ) async {
+      ReaderHighlights.register(layer);
+      await tester.pumpWidget(joined());
+      await tester.pumpAndSettle();
+      expect(_drawn(tester), isEmpty);
+
+      layer.put(4, [_layerHighlight('mark', 4, 'סוף')]);
+      await tester.pump();
+
+      expect(paintedText(tester), 'סוף');
+    });
+
+    testWidgets('text that is not the lines joined is not painted', (
+      tester,
+    ) async {
+      ReaderHighlights.register(layer);
+      layer.put(4, [_layerHighlight('mark', 4, 'טקסט')]);
+
+      await tester.pumpWidget(joined(text: 'אחר<br>$_line'));
+      await tester.pumpAndSettle();
+
+      expect(_drawn(tester), isEmpty);
+    });
+  });
 }

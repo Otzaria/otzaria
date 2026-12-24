@@ -1,5 +1,8 @@
+import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
+import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
+import 'package:otzaria/plugins/models/text_source_map.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_registry.dart';
 
 /// הספר שמסלול ציור מבקש את הדגשותיו. [bookVersion] הוא שם המהדורה החלופית.
@@ -138,6 +141,77 @@ abstract final class ReaderHighlights {
       }
     }
     return result ?? const [];
+  }
+
+  /// השכבות של כמה קטעים שמוצגים כטקסט אחד, כמו קטע מפרש של כמה שורות.
+  /// כל קטע תופס ב-[joined] את [start] עד [end] (UTF-16), וההדגשות מוזזות לשם.
+  static List<PluginHighlight> forLines(
+    ReaderHighlightTarget target,
+    String joined,
+    List<({int section, int start, int end})> lines,
+    Brightness brightness,
+  ) {
+    List<PluginHighlight>? result;
+    for (final line in lines) {
+      final source = joined.substring(line.start, line.end);
+      final highlights = forSection(
+        target,
+        line.section,
+        brightness,
+        plugins: false,
+        sourceText: () => source,
+      );
+      if (highlights.isEmpty) continue;
+      final before = joined.substring(0, line.start);
+      final base = PluginTextOffset(
+        grapheme: before.characters.length,
+        codePoint: before.runes.length,
+        utf16: line.start,
+      );
+      for (final highlight in highlights) {
+        (result ??= []).add(_shifted(highlight, base));
+      }
+    }
+    return result ?? const [];
+  }
+
+  static PluginHighlight _shifted(PluginHighlight h, PluginTextOffset base) {
+    if (base.grapheme == 0 && base.utf16 == 0) return h;
+    PluginTextOffset plus(PluginTextOffset o) => PluginTextOffset(
+      grapheme: o.grapheme + base.grapheme,
+      codePoint: o.codePoint + base.codePoint,
+      utf16: o.utf16 + base.utf16,
+    );
+    final r = h.range;
+    return PluginHighlight(
+      highlightId: h.highlightId,
+      ownerPluginId: h.ownerPluginId,
+      bookId: h.bookId,
+      bookUid: h.bookUid,
+      sectionIndex: h.sectionIndex,
+      currentRef: h.currentRef,
+      range: PluginTextRangeAnchor(
+        layer: r.layer,
+        sourceTextHash: null,
+        renderedTextHash: null,
+        start: plus(r.start),
+        end: plus(r.end),
+        exactText: r.exactText,
+        beforeText: r.beforeText,
+        afterText: r.afterText,
+        occurrenceIndexInSection: r.occurrenceIndexInSection,
+        occurrenceCountInSection: r.occurrenceCountInSection,
+        startWordIndex: r.startWordIndex,
+        endWordIndex: r.endWordIndex,
+        normalizationProfile: r.normalizationProfile,
+      ),
+      style: h.style,
+      metadata: h.metadata,
+      status: h.status,
+      version: h.version,
+      createdAt: h.createdAt,
+      updatedAt: h.updatedAt,
+    );
   }
 
   /// הדגשות התוספים בקטע, בלי אלה ששכבה מציירת בעצמה.

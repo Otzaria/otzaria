@@ -37,8 +37,12 @@ List<AppContextMenuEntry> buildCommentaryLinkMarkerEntries({
   final first = known.keys.reduce((a, b) => a < b ? a : b);
   final last = known.keys.reduce((a, b) => a > b ? a : b);
   final key = linkKey(link);
+  final settings = RenderSettings.fromProfile(
+    displayProfile,
+    fontSize: fontSize,
+  );
   String? selected;
-  int? startColumn;
+  ({int lineStart, int lineEnd, int? startColumn})? place;
   final text = selectedText?.trim();
   if (text != null && text.isNotEmpty) {
     final itemKey = itemKeys[key];
@@ -47,15 +51,23 @@ List<AppContextMenuEntry> buildCommentaryLinkMarkerEntries({
         itemKey == null) {
       return const [];
     }
-    // היסטי המעקב רק רומזים על המופע כשמילים חוזרות; בקטע של כמה שורות הם
-    // נמדדים מתחילת הקטע ולא מהשורה, ולכן אינם רמז.
-    final tracked = known.length == 1
-        ? CommentarySelectionTracker.selectionIn(itemKey)
-        : null;
     selected = text;
-    startColumn = tracked == null
-        ? null
-        : (tracked.start < tracked.end ? tracked.start : tracked.end);
+    // היסטי המעקב הם רמז למופע כשמילים חוזרות. בקטע של כמה שורות הם נמדדים
+    // מתחילת הקטע, ומתורגמים לשורה ולעמודה בה.
+    final tracked = CommentarySelectionTracker.selectionIn(itemKey);
+    if (tracked != null) {
+      final from = tracked.start < tracked.end ? tracked.start : tracked.end;
+      final to = tracked.start < tracked.end ? tracked.end : tracked.start;
+      place = known.length == 1
+          ? (lineStart: first, lineEnd: last, startColumn: from)
+          : markerSelectionInLines(
+              known: known,
+              settings: settings,
+              shown: tracked.text,
+              start: from,
+              end: to,
+            );
+    }
   }
   final target = commentaryTargetForLink(link);
   final book = target.book;
@@ -72,13 +84,12 @@ List<AppContextMenuEntry> buildCommentaryLinkMarkerEntries({
         paragraphIndex: section,
         selectedText: selected,
         anchor: (
-          lineStart: selected == null ? section : first,
-          lineEnd: selected == null ? section : last,
-          startColumn: startColumn,
+          lineStart: selected == null ? section : place?.lineStart ?? first,
+          lineEnd: selected == null ? section : place?.lineEnd ?? last,
+          startColumn: place?.startColumn,
           pointerColumn: null,
         ),
-        settings: () =>
-            RenderSettings.fromProfile(displayProfile, fontSize: fontSize),
+        settings: () => settings,
         tapPosition: tapPosition,
       );
   if (selected != null) return entriesAt(first);

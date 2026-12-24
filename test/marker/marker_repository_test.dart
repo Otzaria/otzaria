@@ -238,6 +238,36 @@ void main() {
       expect(loaded!.status, MarkerAnchorStatus.active);
     });
 
+    test('other text at the same place is a new mark, and the old one keeps '
+        'its note', () async {
+      const note = MarkerNote(content: 'הערה', plain: 'הערה');
+      await repository.importHighlights([
+        highlightFor('old', [segmentFor(0, 'אבגד הוזח', 'אבגד')], note: note),
+      ]);
+      final fresh = await repository.create(
+        draftFor([segmentFor(0, 'שלום לכל', 'שלום')], text: 'שלום'),
+        colorOf('green'),
+      );
+      expect(fresh.outcome, MarkerCreateOutcome.created);
+      expect(fresh.highlight.id, isNot('old'));
+      expect(fresh.highlight.note, isNull);
+      expect((await repository.get('old'))!.note, note);
+    });
+
+    test('the same letters with nikud added repair the mark', () async {
+      final first = await repository.create(
+        draftFor([segmentFor(0, 'ויאמר משה אל העם', 'משה')]),
+        colorOf('yellow'),
+      );
+      final again = await repository.create(
+        draftFor([segmentFor(0, 'ויאמר מֹשֶׁה אל העם', 'מֹשֶׁה')]),
+        colorOf('yellow'),
+      );
+      expect(again.outcome, MarkerCreateOutcome.repaired);
+      expect(again.highlight.id, first.highlight.id);
+      expect(again.highlight.segments.single.range.exactText, 'מֹשֶׁה');
+    });
+
     test('overlapping marks coexist', () async {
       await repository.create(
         draftFor([segmentFor(0, _line, 'ברא אלהים את')]),

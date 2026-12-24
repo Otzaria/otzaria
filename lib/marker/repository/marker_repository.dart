@@ -8,6 +8,7 @@ import 'package:otzaria/marker/models/marker_book_uid.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/models/marker_query.dart';
+import 'package:otzaria/marker/services/marker_locator.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/models/books.dart';
@@ -377,6 +378,8 @@ class MarkerRepository {
         continue;
       }
       if (!candidate.sameRangeAs(segments)) continue;
+      // טקסט אחר באותם מספרי תווים הוא סימון חדש: הישן נשאר עם ההערה שלו.
+      if (!_sameLetters(candidate.segments, segments)) continue;
       // מזהה מנתיב משתנה בהעברת הספרייה: אותו ספר, והסימון מתעדכן ולא נוצר
       // פעמיים. עותק שהטקסט בו שונה אינו מקבל אותו — רק טקסט זהה הוא אותו מקום.
       final uid = candidate.bookUid;
@@ -389,6 +392,20 @@ class MarkerRepository {
       return candidate;
     }
     return null;
+  }
+
+  /// אותן אותיות בכל המקטעים, בלי ניקוד, פיסוק ורווחים.
+  static bool _sameLetters(
+    List<MarkerSegment> stored,
+    List<MarkerSegment> fresh,
+  ) {
+    for (var i = 0; i < stored.length; i++) {
+      if (markerLetters(stored[i].range.exactText).join() !=
+          markerLetters(fresh[i].range.exactText).join()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// אותו טקסט בכל המקטעים.

@@ -184,6 +184,16 @@ class _CommentaryContentState extends State<CommentaryContent>
     );
   }
 
+  /// שורות הקטע שמהן [data] חובר, כשהן ידועות ותואמות לו.
+  List<({int section, String raw})>? _highlightLines(String data) {
+    final lines = widget.link.loadedContentLines;
+    if (lines == null || lines.isEmpty) return null;
+    if (lines.map((line) => line.content).join('<br>') != data) return null;
+    return [
+      for (final line in lines) (section: line.lineIndex, raw: line.content),
+    ];
+  }
+
   Widget _buildContent(BuildContext context) {
     return GestureDetector(
       onDoubleTap: () {
@@ -272,9 +282,14 @@ class _CommentaryContentState extends State<CommentaryContent>
                     underlineColor: Theme.of(context).colorScheme.primary,
                   );
                   _reportRenderedText(displayData, renderSettings);
-                  // שכבות ההדגשה מצוירות רק בקטע של שורה אחת: עוגן מתייחס לשורה.
+                  // עוגן מתייחס לשורה, ולכן בקטע של כמה שורות כל שורה נצבעת לפי
+                  // שלה. בלי השורות שנטענו אין ציור.
+                  final lines = widget.link.index2End == null
+                      ? null
+                      : _highlightLines(data);
                   final highlightBook =
-                      widget.link.index2End == null && !data.startsWith('שגיאה')
+                      !data.startsWith('שגיאה') &&
+                          (widget.link.index2End == null || lines != null)
                       ? commentaryTargetForLink(widget.link).book
                       : null;
 
@@ -293,7 +308,8 @@ class _CommentaryContentState extends State<CommentaryContent>
                           highlightBookDbId: highlightBook?.id,
                           highlightSectionIndex: highlightBook == null
                               ? null
-                              : widget.link.index2 - 1,
+                              : lines?.first.section ?? widget.link.index2 - 1,
+                          highlightLines: highlightBook == null ? null : lines,
                           highlightSourceText: highlightBook == null
                               ? null
                               : data,
