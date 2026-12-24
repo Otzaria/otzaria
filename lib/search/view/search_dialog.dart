@@ -2017,7 +2017,8 @@ class _SearchDialogState extends State<SearchDialog> {
   Widget _buildHistoryButton() {
     final colorScheme = Theme.of(context).colorScheme;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    const menuWidth = 360.0, fullWidthBelow = 420.0, margin = 24.0;
+    const fullWidthBelow = 420.0, margin = 24.0;
+    final menuWidth = AppDensity.widthOf(context, 360);
     final historyMenuWidth = screenWidth < fullWidthBelow
         ? screenWidth - 2 * margin
         : menuWidth;

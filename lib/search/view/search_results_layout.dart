@@ -205,7 +205,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                         alignment: AlignmentDirectional.centerStart,
                         widthFactor: value ? 1 : 0,
                         child: SizedBox(
-                          width: 500,
+                          width: AppDensity.widthOf(context, 500),
                           child: ExcludeFocus(
                             excluding: !value,
                             child: Container(
