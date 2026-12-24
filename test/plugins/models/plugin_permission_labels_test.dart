@@ -138,7 +138,7 @@ void main() {
     // מילה מהשם שלהן.
     const methodToLabelWords = {
       'reader.addToolbarItem': 'שורת העיון',
-      'reader.addContextMenuItem': 'תפריט הטקסט',
+      'reader.addContextMenuItem': 'תפריט ההקשר',
     };
     for (final entry in methodToLabelWords.entries) {
       final permission = pluginApiMethodPermissions[entry.key]!;
@@ -201,7 +201,7 @@ void main() {
     );
 
     final reasons = pluginBackgroundActivationReasons(manifest);
-    expect(reasons, contains('לחיצה על פריט בתפריט הטקסט'));
+    expect(reasons, contains('לחיצה על פריט בתפריט ההקשר'));
     expect(reasons, contains('עליית אוצריא'));
     expect(reasons, contains('אירועי שינוי תוכן בקורא'));
 

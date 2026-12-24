@@ -437,7 +437,7 @@ void main() {
     );
 
     expect(
-      find.textContaining('לחיצה על פריט בתפריט הטקסט'),
+      find.textContaining('לחיצה על פריט בתפריט ההקשר'),
       findsWidgets,
     );
     expect(find.textContaining('3 דקות ללא פעילות'), findsWidgets);

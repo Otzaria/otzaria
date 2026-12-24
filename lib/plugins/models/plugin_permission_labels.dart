@@ -95,7 +95,7 @@ List<String> pluginBackgroundActivationReasons(PluginManifest manifest) {
     reasons.add('לחיצה על פקד בשורת העיון');
   }
   if (startup.contextMenuItems.any(_contextMenuItemActivatesBackground)) {
-    reasons.add('לחיצה על פריט בתפריט הטקסט');
+    reasons.add('לחיצה על פריט בתפריט ההקשר');
   }
   if (startup.libraryBooks.isNotEmpty) {
     reasons.add('בחירת ספר של התוסף במסך הספרייה');
@@ -192,7 +192,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
     icon: FluentIcons.puzzle_piece_24_regular,
     description:
         'כפתורים ופריטי תפריט שמופיעים עוד לפני שפתחת את התוסף. אחרי שפתחת '
-        'אותו, זה תלוי בהרשאות לשורת העיון ולתפריט הטקסט',
+        'אותו, זה תלוי בהרשאות לשורת העיון ולתפריט ההקשר',
   ),
   'app.shortcuts': PluginPermissionInfo(
     label: 'קיצורי מקלדת',
@@ -283,10 +283,10 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הטקסט של הספרים',
   ),
   'reader.context_menu': PluginPermissionInfo(
-    label: 'פריטים בתפריט הטקסט',
+    label: 'פריטים בתפריט ההקשר',
     icon: FluentIcons.text_bullet_list_square_24_regular,
     description:
-        'התוסף יכול להוסיף פריטים לתפריט שנפתח בלחיצה ימנית על טקסט. כשתלחץ '
+        'התוסף יכול להוסיף פריטים לתפריט ההקשר, שנפתח בלחיצה ימנית על טקסט. כשתלחץ '
         'על פריט כזה התוסף יקבל את הטקסט שסימנת',
   ),
   'reader.toolbar': PluginPermissionInfo(
