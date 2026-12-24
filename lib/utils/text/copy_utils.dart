@@ -128,8 +128,11 @@ class CopyUtils {
       knownPath = fromContent.path;
       if (fromContent.complete && knownPath.isNotEmpty) return knownPath;
 
-      // עץ הכותרות שבקורא, כשיש: טעינתו מחדש מהמסד מעכבת את ההעתקה.
-      final toc = tableOfContents ?? await book.tableOfContents;
+      // עץ הכותרות שבקורא, כשיש: טעינתו מחדש מהמסד מעכבת את ההעתקה. עץ ריק
+      // בקורא עשוי להיות קריאה שנכשלה בפתיחה, ולכן נקרא שוב מהספרייה.
+      final toc = tableOfContents?.isNotEmpty == true
+          ? tableOfContents!
+          : await book.tableOfContents;
       if (toc.isEmpty) return knownPath;
 
       // בעץ עם דילוג ברמות (h4 אחרי h2) סדר ה-pre-order אינו לפי שורה.
