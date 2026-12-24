@@ -253,7 +253,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'ובנתונים שאוצריא הורידה לחיפוש החכם. החיפוש מוגבל לספרייה הרשמית',
   ),
   'search.dialog': PluginPermissionInfo(
-    label: 'רכיבים בחלון החיפוש',
+    label: 'אפשרויות בחלון החיפוש',
     icon: FluentIcons.checkbox_checked_24_regular,
     description:
         'התוסף יכול להוסיף לחלון החיפוש אפשרויות לסימון, כמו "חפש גם באתר '
@@ -262,10 +262,11 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הסימון נשמר לחיפוש הבא רק אם התוסף ביקש זאת',
   ),
   pluginSearchFieldActionsPermission: PluginPermissionInfo(
-    label: 'כפתורים בשדות החיפוש',
+    label: 'כפתורים בתוך תיבות החיפוש',
     icon: FluentIcons.text_field_24_regular,
     description:
-        'התוסף יכול להוסיף כפתור בתוך שדות חיפוש, למשל להקלדה בדיבור. '
+        'התוסף יכול להוסיף כפתור בתוך תיבת ההקלדה של החיפוש, למשל להקלדה '
+        'בדיבור. '
         'הכפתור יכול להיראות רק כשיש טקסט בשדה. כשתלחץ עליו התוסף יקבל את '
         'הטקסט שבשדה ואת מצב החיפוש שלך (בחיפוש טקסט מלא: ההגדרות שבחרת; '
         'באיתור ספרים: הקטגוריה הפתוחה), ויוכל לכתוב לשדה עד שתקליד בו '
