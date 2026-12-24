@@ -230,20 +230,23 @@ void main() {
     },
   );
 
-  test('השבתה בחלון א׳ אינה טוענת את התוספים בחלון ב׳: האירוע מספיק', () async {
+  test('QA 7883w: השבתה בחלון א׳ — חלון ב׳ טוען את הרשימה פעם אחת ורואה את '
+      'התוסף מושבת, כדי שלא יציע לפתוח אותו שוב; בלי לולאה', () async {
     await openWindows();
-    final readsBefore = repositoryB!.reads;
-    final closed = <String>[];
+    final tabs = TabsBloc(repository: _TabsRepository());
+    addTearDown(tabs.close);
     final subscription = PluginRegistryRepository.closedByUser.listen(
-      (event) => closed.add(event.pluginId),
+      (closed) =>
+          closeTabsOfPluginClosedByUser(closed, tabs: tabs, plugins: windowB!),
     );
     addTearDown(subscription.cancel);
+    final readsBefore = repositoryB!.reads;
 
     windowA!.add(const DisablePluginRequested(_pluginId));
     await stateOf(windowA!, enabled: false);
+    await stateOf(windowB!, enabled: false);
     await Future<void>.delayed(const Duration(milliseconds: 500));
 
-    expect(closed, [_pluginId]);
-    expect(repositoryB!.reads, readsBefore);
+    expect(repositoryB!.reads, readsBefore + 1);
   });
 }

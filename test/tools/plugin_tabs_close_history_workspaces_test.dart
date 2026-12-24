@@ -136,6 +136,7 @@ void main() {
     List<OpenedTab> initialTabs, {
     _WorkspaceRepository? workspaceRepository,
     bool loadWorkspaces = true,
+    bool Function(String workspaceId)? isOpenInOtherWindow,
   }) async {
     late TabsBloc tabsBloc;
     WorkspaceBloc? workspaceBloc;
@@ -148,6 +149,7 @@ void main() {
       if (workspaceRepository != null) {
         final bloc = WorkspaceBloc(
           repository: workspaceRepository,
+          isOpenInOtherWindow: isOpenInOtherWindow,
           onWorkspaceTabsChanged: (tabs, index, activePane) async {
             tabsBloc.add(ReplaceAllTabs(tabs, index, activePane: activePane));
           },
@@ -285,6 +287,20 @@ void main() {
       expect(sibling.isPinned, isTrue);
       expect(_ids(env.tabs.recentlyClosedTabs), [_calendar]);
     });
+  });
+
+  testWidgets('QA 7883w: רשימה חלקית (התוסף חסר בה בלי הסרה של המשתמש) — '
+      'הכרטיסייה נסגרת כמו ב-dev, ו-Ctrl+Shift+T מחזיר אותה', (tester) async {
+    final calendar = ToolTab(toolId: _calendar, title: 'לוח שנה');
+    final env = await pump(tester, [calendar, _pluginTab()]);
+
+    env.plugins.set(const PluginSystemLoaded([]));
+    closeUninstalledPluginTabs(env.context());
+    await settle(tester);
+    expect(_ids(env.tabs.state.tabs), [_calendar]);
+
+    await restoreLast(tester, env.tabs);
+    expect(_ids(env.tabs.state.tabs), [_calendar, _pluginId]);
   });
 
   group('שולחנות עבודה שמורים (פער 3)', () {
@@ -500,6 +516,66 @@ void main() {
         _pluginId,
         _pluginId,
       ]);
+    });
+
+    for (final loaded in [true, false]) {
+      testWidgets(
+        'QA 7883w: שולחן פעיל לא מקובע — העותק השמור מתיישן עד היציאה ממנו, '
+        'ולכן כרטיסייה שנסגרה ידנית אינה מקפיצה אזהרה '
+        '(${loaded ? 'אחרי' : 'לפני'} טעינת השולחנות)',
+        (tester) async {
+          final calendar = ToolTab(toolId: _calendar, title: 'לוח שנה');
+          final repository = _WorkspaceRepository([
+            Workspace(id: 'a', name: 'א', tabs: [_pluginTab()]),
+          ], 'a');
+          final env = await pump(
+            tester,
+            [calendar, _pluginTab()],
+            workspaceRepository: repository,
+            loadWorkspaces: loaded,
+          );
+          env.tabs.add(RemoveTab(env.tabs.state.tabs.last));
+          await settle(tester);
+
+          late bool warns;
+          await tester.runAsync(() async {
+            warns = await hasOpenPluginTabs(env.context(), [
+              _plugin(enabled: true),
+            ]);
+          });
+          expect(warns, isFalse);
+        },
+      );
+    }
+
+    testWidgets('QA 7883w: השולחן הפעיל של חלון מוצג אחר — שם קובעות '
+        'הכרטיסיות החיות של אותו חלון, ולא העותק השמור', (tester) async {
+      final repository = _WorkspaceRepository([
+        Workspace(id: 'a', name: 'א', tabs: const []),
+        Workspace(id: 'b', name: 'ב', tabs: [_pluginTab()]),
+        Workspace(id: 'c', name: 'ג', tabs: [_pluginTab()], isPinned: true),
+      ], 'a');
+      Future<bool> warns(WidgetTester tester, String openElsewhere) async {
+        final env = await pump(
+          tester,
+          const [],
+          workspaceRepository: repository,
+          isOpenInOtherWindow: (id) => id == openElsewhere,
+        );
+        late bool result;
+        await tester.runAsync(() async {
+          result = await hasOpenPluginTabs(env.context(), [
+            _plugin(enabled: true),
+          ]);
+        });
+        return result;
+      }
+
+      // ב׳ פתוח בחלון אחר ואינו מקובע; ג׳ מקובע, ולכן העותק השמור שלו קובע.
+      expect(await warns(tester, 'b'), isTrue);
+      repository.workspaces.removeLast();
+      expect(await warns(tester, 'b'), isFalse);
+      expect(await warns(tester, 'none'), isTrue);
     });
   });
 }
