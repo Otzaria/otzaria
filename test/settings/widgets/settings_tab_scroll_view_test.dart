@@ -111,9 +111,81 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'דף שנשמר ב-PageView ומצויר בפריים שבו עזבו אותו נשאר במקומו (issue #4278)',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.25;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final pages = PageController();
+      final scroll = ScrollController();
+      final repaint = ValueNotifier(0);
+      addTearDown(pages.dispose);
+      addTearDown(scroll.dispose);
+      addTearDown(repaint.dispose);
+      final painter = _PaintedTopRecorder(repaint: repaint);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PageView(
+              controller: pages,
+              children: [
+                _KeptAlive(
+                  child: PrimaryScrollController(
+                    controller: scroll,
+                    child: SettingsTabScrollView(
+                      child: CustomPaint(
+                        painter: painter,
+                        child: const SizedBox(height: 3000, width: 100),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(),
+              ],
+            ),
+          ),
+        ),
+      );
+      scroll.jumpTo(100.3);
+      await tester.pump();
+      final top = painter.top;
+
+      // דף שנשמר ואינו מוצג: אין לו מיקום במסך, והשכבה שלו חוזרת כמו שצוירה.
+      pages.jumpToPage(1);
+      repaint.value++;
+      painter.top = double.maxFinite;
+      await tester.pump();
+      expect(painter.top, top);
+    },
+  );
+}
+
+class _KeptAlive extends StatefulWidget {
+  const _KeptAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeptAlive> createState() => _KeptAliveState();
+}
+
+class _KeptAliveState extends State<_KeptAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
 }
 
 class _PaintedTopRecorder extends CustomPainter {
+  _PaintedTopRecorder({super.repaint});
+
   double top = 0;
 
   @override

@@ -31,10 +31,14 @@ class _RenderPixelSnapped extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  double _shift = 0;
+
   @override
   void paint(PaintingContext context, Offset offset) {
     final top = localToGlobal(Offset.zero).dy * _devicePixelRatio;
-    final shift = (top.roundToDouble() - top) / _devicePixelRatio;
-    super.paint(context, offset.translate(0, shift));
+    // לדף שנשמר ב-PageView אין מיקום (NaN) בפריים שבו עזבו אותו, והציור שלו
+    // נשאר עד החזרה אליו: ההזזה האחרונה עדיין נכונה.
+    if (top.isFinite) _shift = (top.roundToDouble() - top) / _devicePixelRatio;
+    super.paint(context, offset.translate(0, _shift));
   }
 }
