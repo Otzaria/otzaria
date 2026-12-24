@@ -1,11 +1,10 @@
-import 'package:flutter/widgets.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -90,24 +89,12 @@ void main() {
       await tabsBloc.stream.firstWhere((s) => s.tabs.length == 2);
     });
 
-    late BuildContext context;
-    await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<TabsBloc>.value(value: tabsBloc),
-          BlocProvider<PluginSystemBloc>.value(value: pluginBloc),
-        ],
-        child: Builder(
-          builder: (c) {
-            context = c;
-            return const SizedBox();
-          },
-        ),
-      ),
-    );
-
     await tester.runAsync(() async {
-      closeUninstalledPluginTabs(context);
+      closeTabsOfPluginClosedByUser(
+        (pluginId: 'disabled.plugin', source: PluginRegistryRepository()),
+        tabs: tabsBloc,
+        plugins: pluginBloc,
+      );
       await tabsBloc.stream
           .firstWhere((s) => s.tabs.length == 1)
           .timeout(const Duration(seconds: 5), onTimeout: () => tabsBloc.state);

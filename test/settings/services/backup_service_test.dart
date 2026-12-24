@@ -44,6 +44,11 @@ import 'package:otzaria/settings/services/backup/backup_import_merge.dart';
 import 'package:otzaria/settings/services/backup/backup_store.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/tabs/models/tool_tab.dart';
+import 'package:otzaria/workspaces/workspace.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
@@ -756,6 +761,72 @@ void main() {
       );
       return (installPath: installPath, dataPath: dataPath);
     }
+
+    test(
+      'שחזור מגיבוי מקצה לקצה, רענון ועלייה אחריו: תוסף שחוזר מושבת '
+      'אינו מוחק את הכרטיסיות שלו משולחנות העבודה (#7883 סבב 3, סעיף 5)',
+      () async {
+        const pluginId = 'restored.plugin';
+        await installTestPlugin(pluginId);
+        final backup = await createPluginsBackup();
+        final json = jsonDecode(
+          await File(backup.path).readAsString(),
+        ) as Map<String, dynamic>;
+        final workspace = Workspace(
+          id: 'saved',
+          name: 'שמור',
+          tabs: [
+            ToolTab(toolId: pluginId, title: 'תוסף', isPinned: true),
+            ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה'),
+          ],
+          isPinned: true,
+        );
+        (json['includes'] as Map)['workspaces'] = true;
+        json['workspaces'] = [workspace.toJson()];
+        json['currentWorkspace'] = 'saved';
+        await File(backup.path).writeAsString(jsonEncode(json));
+        await PluginSystemDatabase.instance.deletePlugin(pluginId);
+
+        final closed = <String>[];
+        final subscription = PluginRegistryRepository.closedByUser.listen(
+          (event) => closed.add(event.pluginId),
+        );
+        addTearDown(subscription.cancel);
+        final window = PluginSystemBloc(repository: PluginRegistryRepository());
+        addTearDown(window.close);
+        Future<PluginSystemLoaded> load(PluginSystemBloc bloc) async {
+          bloc.add(LoadPlugins());
+          return await bloc.stream
+                  .firstWhere((s) => s is PluginSystemLoaded)
+                  .timeout(const Duration(seconds: 10))
+              as PluginSystemLoaded;
+        }
+
+        await load(window);
+        await BackupService.restoreFromBackup(backup.path);
+        // רענון באותו חלון, ואז "עלייה": חלון חדש שקורא הכול מההתחלה.
+        final refreshed = await load(window);
+        final restart = PluginSystemBloc(
+          repository: PluginRegistryRepository(),
+        );
+        addTearDown(restart.close);
+        final restarted = await load(restart);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+
+        for (final state in [refreshed, restarted]) {
+          final plugin = state.plugins.singleWhere(
+            (p) => p.pluginId == pluginId,
+          );
+          expect(plugin.savedEnabled, isFalse);
+        }
+        expect(closed, isEmpty);
+        final (saved, _) = await WorkspaceRepository().loadWorkspaces();
+        expect(
+          saved.single.tabs.whereType<ToolTab>().map((t) => t.toolId),
+          [pluginId, 'builtin.calendar'],
+        );
+      },
+    );
 
     test('קבוצות תוספים נשמרות בגיבוי ומשוחזרות עם המזהים שלהן', () async {
       final db = PluginSystemDatabase.instance;

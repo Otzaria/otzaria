@@ -116,37 +116,22 @@ void main() {
       expect(orphaned, [removed]);
     });
 
-    test('תוסף שהמשתמש השבית — גם הכרטיסיה המוצמדת שלו נסגרת (#7883)', () {
-      // "השבתתי את תוסף דף הבית ... כשהוא מוצמד הוא עדיין נראה בצד": הכרטיסיה
-      // המוצמדת נשארה בפאנל הכרטיסיות גם אחרי הפעלה מחדש.
-      final pinned = ToolTab(
+    test('מושבת (גם במצב בטוח) או מוסתר מהכלים — הרשימה לא סוגרת', () {
+      // תוסף מושבת עדיין מותקן. את הכרטיסיות שלו סוגר רק אירוע ההשבתה
+      // (closeTabsOfPluginClosedByUser), ולא השוואת רשימות: רשימה שמשתנה בלי
+      // החלטת משתמש (שחזור מגיבוי, רענון מאוחר) אינה סוגרת דבר (#7883 סבב 3).
+      final disabled = ToolTab(
         toolId: 'book-home',
         title: 'דף הבית',
         isPinned: true,
       );
-      final regular = ToolTab(toolId: 'book-home', title: 'דף הבית');
-      final kept = ToolTab(toolId: 'kept.plugin', title: 'שנשאר');
-
-      final orphaned = orphanedPluginToolTabsForState(
-        [pinned, kept, regular],
-        PluginSystemLoaded([
-          _plugin('book-home', enabled: false),
-          _plugin('kept.plugin'),
-        ]),
-      );
-
-      expect(orphaned, [pinned, regular]);
-    });
-
-    test('מושבת רק במצב בטוח, או מוסתר מהכלים — הכרטיסיה נשארת', () {
-      // במצב בטוח שום תוסף אינו רץ, אבל בחירת המשתמש (savedEnabled) נשמרת;
-      // סגירה הייתה מוחקת לו כרטיסיות שיחזרו לעבוד בהפעלה הרגילה הבאה.
       final safeMode = ToolTab(toolId: 'safe.plugin', title: 'בטוח');
       final hidden = ToolTab(toolId: 'hidden.plugin', title: 'מוסתר');
 
       final orphaned = orphanedPluginToolTabsForState(
-        [safeMode, hidden],
+        [disabled, safeMode, hidden],
         PluginSystemLoaded([
+          _plugin('book-home', enabled: false),
           _plugin('safe.plugin', enabled: false, savedEnabled: true),
           _plugin('hidden.plugin', showInTools: false),
         ]),

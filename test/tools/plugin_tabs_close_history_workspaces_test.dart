@@ -6,6 +6,8 @@ import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -28,6 +30,9 @@ const _gematria = 'builtin.gematria';
 class _PluginStateBloc extends Cubit<PluginSystemState>
     implements PluginSystemBloc {
   _PluginStateBloc(super.initialState);
+
+  @override
+  final repository = PluginRegistryRepository();
 
   void set(PluginSystemState next) => emit(next);
 
@@ -61,6 +66,7 @@ class _WorkspaceRepository extends WorkspaceRepository {
 
   List<Workspace> workspaces;
   final String _activeId;
+  int writes = 0;
 
   @override
   Future<(List<Workspace>, String?)> loadWorkspaces() async =>
@@ -70,6 +76,7 @@ class _WorkspaceRepository extends WorkspaceRepository {
   Future<List<Workspace>> mutateWorkspaces(
     List<Workspace> Function(List<Workspace> current) apply,
   ) async {
+    writes++;
     workspaces = List.of(apply(List.of(workspaces)));
     return List.of(workspaces);
   }
@@ -128,6 +135,7 @@ void main() {
     WidgetTester tester,
     List<OpenedTab> initialTabs, {
     _WorkspaceRepository? workspaceRepository,
+    bool loadWorkspaces = true,
   }) async {
     late TabsBloc tabsBloc;
     WorkspaceBloc? workspaceBloc;
@@ -143,8 +151,11 @@ void main() {
           onWorkspaceTabsChanged: (tabs, index, activePane) async {
             tabsBloc.add(ReplaceAllTabs(tabs, index, activePane: activePane));
           },
-        )..add(LoadWorkspaces());
-        await bloc.stream.firstWhere((s) => !s.isLoading);
+        );
+        if (loadWorkspaces) {
+          bloc.add(LoadWorkspaces());
+          await bloc.stream.firstWhere((s) => !s.isLoading);
+        }
         workspaceBloc = bloc;
       }
     });
@@ -187,7 +198,8 @@ void main() {
     () => Future<void>.delayed(const Duration(milliseconds: 200)),
   );
 
-  /// המשתמש משבית את התוסף, והמאזין של החלון סוגר את הכרטיסיות שלו.
+  /// המשתמש משבית את התוסף בחלון הזה: הרשימה מתעדכנת, ואירוע ההשבתה
+  /// (`PluginRegistryRepository.closedByUser`) מגיע למאזין של החלון.
   Future<void> disable(
     WidgetTester tester,
     ({
@@ -199,10 +211,14 @@ void main() {
     env,
   ) async {
     env.plugins.set(PluginSystemLoaded([_plugin(enabled: false)]));
-    // כמו המאזין של החלון: התוסף יצא עכשיו מרשימת התוספים הפעילים.
-    closeUninstalledPluginTabs(env.context(), pluginsRemoved: true);
+    closeTabsOfPluginClosedByUser(
+      (pluginId: _pluginId, source: env.plugins.repository),
+      tabs: env.tabs,
+      plugins: env.plugins,
+      workspaces: env.workspaces,
+    );
     await settle(tester);
-    // המאזין רץ שוב על כל שינוי ברשימת הכרטיסיות.
+    // המאזין של רשימת הכרטיסיות רץ על כל שינוי בה, ואינו משנה דבר.
     closeUninstalledPluginTabs(env.context());
     await settle(tester);
   }
@@ -333,5 +349,157 @@ void main() {
         expect(_ids(env.tabs.state.tabs), [_calendar, _gematria]);
       },
     );
+  });
+
+  group('סבב 3: מחיקה רק באירוע של המשתמש', () {
+    Workspace pinnedActive() => Workspace(
+      id: 'a',
+      name: 'א',
+      tabs: [_pluginTab()],
+      isPinned: true,
+    );
+
+    testWidgets(
+      'סעיף 1: שולחן מקובע פעיל ששומר כרטיסיית תוסף שנסגרה ידנית — האזהרה '
+      'רואה אותה, וההשבתה מוחקת אותה',
+      (tester) async {
+        final calendar = ToolTab(toolId: _calendar, title: 'לוח שנה');
+        final repository = _WorkspaceRepository([pinnedActive()], 'a');
+        final env = await pump(
+          tester,
+          [calendar, _pluginTab()],
+          workspaceRepository: repository,
+        );
+        env.tabs.add(RemoveTab(env.tabs.state.tabs.last));
+        await settle(tester);
+        expect(_ids(env.tabs.state.tabs), [_calendar]);
+
+        late bool warns;
+        await tester.runAsync(() async {
+          warns = await hasOpenPluginTabs(env.context(), [
+            _plugin(enabled: true),
+          ]);
+        });
+        expect(warns, isTrue);
+        // בלי אישור לא נשלח אירוע, ולכן כלום לא נמחק.
+        expect(_ids(repository.workspaces.single.tabs), [_pluginId]);
+        expect(repository.writes, 0);
+
+        await disable(tester, env);
+        expect(repository.workspaces.single.tabs, isEmpty);
+        expect(repository.workspaces.single.isPinned, isTrue);
+      },
+    );
+
+    testWidgets('סעיף 2: התוסף הושבת לפני ש-WorkspaceBloc נטען — אחרי טעינה, '
+        'הפעלה מחדש ומעבר הכרטיסייה לא חוזרת', (tester) async {
+      final other = Workspace(
+        id: 'b',
+        name: 'ב',
+        tabs: [
+          _pluginTab(),
+          ToolTab(toolId: _calendar, title: 'לוח שנה'),
+        ],
+      );
+      final repository = _WorkspaceRepository([
+        Workspace(id: 'a', name: 'א', tabs: const []),
+        other,
+      ], 'a');
+      final env = await pump(
+        tester,
+        const [],
+        workspaceRepository: repository,
+        loadWorkspaces: false,
+      );
+      expect(env.workspaces!.state.isLoading, isTrue);
+
+      await disable(tester, env);
+      await tester.runAsync(() async {
+        env.workspaces!.add(LoadWorkspaces());
+        await env.workspaces!.stream.firstWhere((s) => !s.isLoading);
+      });
+      env.plugins.set(PluginSystemLoaded([_plugin(enabled: true)]));
+      await tester.runAsync(() async {
+        env.workspaces!.add(
+          SwitchToWorkspace(
+            sourceWorkspaceId: 'a',
+            targetWorkspaceId: 'b',
+            readCurrentTabs: () => (
+              tabs: env.tabs.state.tabs,
+              activeTabIndex: env.tabs.state.currentTabIndex,
+              activePane: null,
+            ),
+          ),
+        );
+        await env.workspaces!.stream.firstWhere(
+          (s) => s.activeWorkspaceId == 'b' && !s.isChangingTabs,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+
+      expect(_ids(env.tabs.state.tabs), [_calendar]);
+    });
+
+    testWidgets('סעיף 2 (חלון אחר): רק החלון שבו הושבת התוסף כותב לשולחנות', (
+      tester,
+    ) async {
+      final repository = _WorkspaceRepository([pinnedActive()], 'a');
+      final env = await pump(
+        tester,
+        [_pluginTab()],
+        workspaceRepository: repository,
+      );
+
+      // האירוע הגיע מחלון אחר (מאגר אחר): נסגרת רק הכרטיסייה החיה.
+      closeTabsOfPluginClosedByUser(
+        (pluginId: _pluginId, source: PluginRegistryRepository()),
+        tabs: env.tabs,
+        plugins: env.plugins,
+        workspaces: env.workspaces,
+      );
+      await settle(tester);
+
+      expect(env.tabs.state.tabs, isEmpty);
+      expect(repository.writes, 0);
+    });
+
+    testWidgets('סעיף 3 (בסקירה ו): בלי השבתה אין כתיבה לשולחנות — בעלייה, '
+        'במעבר טאבים, בשינוי הרשימה ובאירוע של תוסף בלי כרטיסיות', (
+      tester,
+    ) async {
+      final repository = _WorkspaceRepository([
+        pinnedActive(),
+        Workspace(id: 'b', name: 'ב', tabs: [_pluginTab()]),
+      ], 'a');
+      final calendar = ToolTab(toolId: _calendar, title: 'לוח שנה');
+      final env = await pump(
+        tester,
+        [calendar, _pluginTab()],
+        workspaceRepository: repository,
+      );
+
+      env.tabs.add(const SetCurrentTab(1));
+      await settle(tester);
+      env.tabs.add(RemoveTab(calendar));
+      await settle(tester);
+      env.plugins.set(PluginSystemLoaded([_plugin(enabled: false)]));
+      closeUninstalledPluginTabs(env.context());
+      env.plugins.set(const PluginSystemLoaded([]));
+      closeUninstalledPluginTabs(env.context());
+      await settle(tester);
+      closeTabsOfPluginClosedByUser(
+        (pluginId: 'no.tabs.plugin', source: env.plugins.repository),
+        tabs: env.tabs,
+        plugins: env.plugins,
+        workspaces: env.workspaces,
+      );
+      await settle(tester);
+
+      expect(repository.writes, 0);
+      expect(_ids(repository.workspaces.expand((w) => w.tabs)), [
+        _pluginId,
+        _pluginId,
+      ]);
+    });
   });
 }

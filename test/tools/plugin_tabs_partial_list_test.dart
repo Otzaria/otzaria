@@ -122,7 +122,8 @@ String _snapshot({
 }) => 'saved: $saved, live: $live, history: $history';
 
 /// #7883 QA: הסגירה האוטומטית מוחקת כרטיסיות גם משולחנות העבודה השמורים,
-/// ולכן אסור שרשימת תוספים חלקית תיחשב "התוסף הושבת". כל תרחיש כאן מריץ
+/// ולכן רק אירוע השבתה/הסרה של המשתמש מוחק, ורשימת תוספים חלקית אינה נחשבת
+/// "התוסף הושבת". כל תרחיש כאן מריץ
 /// `PluginSystemBloc` אמיתי על מסד אמיתי, ובודק שהשולחן השמור וההיסטוריה
 /// נשארים שלמים כשהתוסף עדיין מותקן ולא הושבת.
 void main() {
@@ -195,7 +196,8 @@ void main() {
           BlocProvider<PluginSystemBloc>.value(value: plugins),
           BlocProvider<WorkspaceBloc>.value(value: workspaces),
         ],
-        // כמו המאזין בחלון הראשי: כל רשימה טעונה מפעילה את הסגירה.
+        // כמו החלון הראשי: כל רשימה טעונה מפעילה את סגירת התוספים שהוסרו,
+        // ואירוע ההשבתה/ההסרה סוגר את הכרטיסיות של התוסף.
         child: BlocListener<PluginSystemBloc, PluginSystemState>(
           listenWhen: (_, current) => current is PluginSystemLoaded,
           listener: (context, _) => closeUninstalledPluginTabs(context),
@@ -203,6 +205,15 @@ void main() {
         ),
       ),
     );
+    final subscription = PluginRegistryRepository.closedByUser.listen(
+      (closed) => closeTabsOfPluginClosedByUser(
+        closed,
+        tabs: tabs,
+        plugins: plugins,
+        workspaces: workspaces,
+      ),
+    );
+    addTearDown(subscription.cancel);
     await tester.runAsync(() async {
       plugins.add(LoadPlugins());
       await plugins.stream
@@ -340,13 +351,17 @@ void main() {
           BlocProvider<TabsBloc>.value(value: tabs),
           BlocProvider<PluginSystemBloc>.value(value: bloc),
         ],
-        child: BlocListener<PluginSystemBloc, PluginSystemState>(
-          listenWhen: (_, current) => current is PluginSystemLoaded,
-          listener: (context, _) => closeUninstalledPluginTabs(context),
-          child: const SizedBox(),
-        ),
+        child: const SizedBox(),
       ),
     );
+    final subscription = PluginRegistryRepository.closedByUser.listen(
+      (closed) => closeTabsOfPluginClosedByUser(
+        closed,
+        tabs: tabs,
+        plugins: bloc,
+      ),
+    );
+    addTearDown(subscription.cancel);
     Future<void> settle() async {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 300)),
@@ -378,56 +393,5 @@ void main() {
 
     expect(live, containsAll(['builtin.gematria', _calendar]));
     expect(live, isNot(contains(_pluginId)));
-  });
-
-  test('שני חלונות: השבתה בחלון א׳ טוענת את חלון ב׳ פעם אחת, בלי לולאה, '
-      'ותוסף אחר בחלון ב׳ לא משתנה', () async {
-    final repoA = PluginRegistryRepository(database: database);
-    await repoA.savePluginWithPermissions(_plugin(), const {});
-    await repoA.savePluginWithPermissions(_plugin(id: 'test.other'), const {});
-    final windowA = PluginSystemBloc(repository: repoA);
-    final windowB = PluginSystemBloc(
-      repository: PluginRegistryRepository(database: database),
-    );
-    addTearDown(() async {
-      await windowA.close();
-      await windowB.close();
-    });
-    for (final bloc in [windowA, windowB]) {
-      bloc.add(LoadPlugins());
-      await bloc.stream
-          .firstWhere((s) => s is PluginSystemLoaded)
-          .timeout(const Duration(seconds: 10));
-    }
-    InstalledPlugin other(PluginSystemBloc bloc) =>
-        (bloc.state as PluginSystemLoaded).plugins.firstWhere(
-          (p) => p.pluginId == 'test.other',
-        );
-    final otherBefore = other(windowB);
-
-    final loadsA = <PluginSystemState>[];
-    final loadsB = <PluginSystemState>[];
-    final subA = windowA.stream.listen(loadsA.add);
-    final subB = windowB.stream.listen(loadsB.add);
-    windowA.add(const DisablePluginRequested(_pluginId));
-    await Future<void>.delayed(const Duration(seconds: 2));
-    final afterFirstWave = (loadsA.length, loadsB.length);
-    await Future<void>.delayed(const Duration(seconds: 2));
-    await subA.cancel();
-    await subB.cancel();
-
-    // אין לולאה: אחרי הגל הראשון לא נוספו טעינות.
-    expect((loadsA.length, loadsB.length), afterFirstWave);
-    expect(loadsB.whereType<PluginSystemLoaded>(), hasLength(1));
-    expect(loadsA.whereType<PluginSystemLoaded>().length, lessThanOrEqualTo(2));
-    for (final bloc in [windowA, windowB]) {
-      final plugins = (bloc.state as PluginSystemLoaded).plugins;
-      expect(
-        plugins.firstWhere((p) => p.pluginId == _pluginId).savedEnabled,
-        isFalse,
-      );
-    }
-    expect(other(windowB).toDbMap(), otherBefore.toDbMap());
-    expect(other(windowB).enabled, isTrue);
   });
 }

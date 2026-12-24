@@ -47,6 +47,9 @@ class _WorkspaceBloc extends Cubit<WorkspaceState> implements WorkspaceBloc {
   _WorkspaceBloc(super.initialState);
 
   @override
+  Future<List<Workspace>> savedWorkspaces() async => state.workspaces;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -224,20 +227,24 @@ void main() {
   });
 
   testWidgets(
-    'הכרטיסיות השמורות של סביבת העבודה הפעילה אינן נספרות — רק החיות',
+    'כרטיסייה ששמורה רק בסביבת העבודה הפעילה (מקובעת) — גם היא תימחק, ולכן '
+    'שואלים; ביטול לא משבית',
     (tester) async {
-      // השמירה של הסביבה הפעילה יכולה להיות ישנה; מה שייסגר הוא מה שב-TabsBloc.
+      // השמירה של שולחן מקובע אינה מתעדכנת מהכרטיסיות החיות, וההשבתה מוחקת
+      // ממנה את הכרטיסייה (#7883 סבב 3, סעיף 1).
       final bloc = _RecordingPluginSystemBloc();
       addTearDown(bloc.close);
       final active = Workspace(
         id: 'active',
         name: 'פעיל',
         tabs: [_pluginTab()],
+        isPinned: true,
       );
       await _pumpAction(
         tester,
         bloc,
         (context) => togglePluginEnabled(context, _plugin()),
+        tabs: [ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה')],
         workspaces: WorkspaceState(
           workspaces: [active],
           activeWorkspaceId: 'active',
@@ -247,8 +254,10 @@ void main() {
       await tester.tap(find.text('הפעל פעולה'));
       await tester.pumpAndSettle();
 
-      expect(find.text('להשבית את התוסף?'), findsNothing);
-      expect(bloc.recorded.single, isA<DisablePluginRequested>());
+      expect(find.text(_disableWarning), findsOneWidget);
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(bloc.recorded, isEmpty);
     },
   );
 
