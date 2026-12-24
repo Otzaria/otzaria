@@ -705,6 +705,106 @@ void main() {
         });
       }
 
+      group('לחיצה כפולה בזמן בחירה אינה משנה אותה (btn-click300)', () {
+        Future<_Harness> pumpWithPreview(WidgetTester tester) => _pumpBrowser(
+          tester,
+          books: books,
+          viewMode: mode,
+          previewEnabled: true,
+        );
+
+        Future<void> doubleTap(
+          WidgetTester tester,
+          String title, {
+          LogicalKeyboardKey? holding,
+        }) async {
+          if (holding != null) await tester.sendKeyDownEvent(holding);
+          final at = tester.getCenter(find.text(title));
+          await tester.tapAt(at);
+          await tester.pump(const Duration(milliseconds: 60));
+          await tester.tapAt(at);
+          if (holding != null) await tester.sendKeyUpEvent(holding);
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump();
+        }
+
+        Future<List<String>> openSelected(
+          WidgetTester tester,
+          _Harness h,
+        ) async {
+          await tester.tap(find.text('פתח נבחרים'));
+          await tester.pumpAndSettle();
+          return h.openedTitles();
+        }
+
+        testWidgets('Ctrl+כפולה על ספר שלא נבחר', (tester) async {
+          final h = await pumpWithPreview(tester);
+          await _tapWith(
+            tester,
+            find.text('ספר א'),
+            holding: LogicalKeyboardKey.controlLeft,
+          );
+          await doubleTap(
+            tester,
+            'ספר ג',
+            holding: LogicalKeyboardKey.controlLeft,
+          );
+          expect(find.text('ספר אחד נבחר'), findsOneWidget);
+          expect(await openSelected(tester, h), ['ספר א']);
+        });
+
+        testWidgets('Ctrl+כפולה על ספר נבחר שומרת את סדר הבחירה', (
+          tester,
+        ) async {
+          final h = await pumpWithPreview(tester);
+          for (final title in ['ספר א', 'ספר ב', 'ספר ג']) {
+            await _tapWith(
+              tester,
+              find.text(title),
+              holding: LogicalKeyboardKey.controlLeft,
+            );
+          }
+          await doubleTap(
+            tester,
+            'ספר א',
+            holding: LogicalKeyboardKey.controlLeft,
+          );
+          expect(await openSelected(tester, h), ['ספר א', 'ספר ב', 'ספר ג']);
+        });
+
+        testWidgets('Shift+כפולה אינה בוחרת טווח', (tester) async {
+          final h = await pumpWithPreview(tester);
+          await doubleTap(
+            tester,
+            'ספר ב',
+            holding: LogicalKeyboardKey.shiftLeft,
+          );
+          expect(find.text('פתח נבחרים'), findsNothing);
+          await _tapWith(
+            tester,
+            find.text('ספר א'),
+            holding: LogicalKeyboardKey.controlLeft,
+          );
+          await doubleTap(
+            tester,
+            'ספר ג',
+            holding: LogicalKeyboardKey.shiftLeft,
+          );
+          expect(await openSelected(tester, h), ['ספר א']);
+        });
+
+        testWidgets('כפולה בלי מקש כשיש בחירה', (tester) async {
+          final h = await pumpWithPreview(tester);
+          await _tapWith(
+            tester,
+            find.text('ספר א'),
+            holding: LogicalKeyboardKey.controlLeft,
+          );
+          await doubleTap(tester, 'ספר ג');
+          expect(await openSelected(tester, h), ['ספר א']);
+        });
+      });
+
       group('השלמת בחירה אחרי רענון אסינכרוני', () {
         late PdfBook local;
         setUp(() {

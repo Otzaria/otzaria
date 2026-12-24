@@ -151,6 +151,7 @@ void main() {
     String viewMode = 'list',
     bool inShelf = false,
     List<Book>? searchResults,
+    bool preview = true,
   }) async {
     final data = _library();
     final visibleLibrary = hideBook
@@ -191,7 +192,10 @@ void main() {
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial().copyWith(libraryViewMode: viewMode),
+      initialState: SettingsState.initial().copyWith(
+        libraryViewMode: viewMode,
+        libraryShowPreview: preview,
+      ),
     );
     whenListen(
       navigationBloc,
@@ -924,6 +928,53 @@ void main() {
 
       expect(libraryBloc.state.previewBook, same(data.books[1]));
       await openedInReader(0);
+    });
+
+    testWidgets(
+      'בלי תצוגה מקדימה הלחיצה ממתינה כמו קודם: כפולה פותחת פעם אחת',
+      (
+        tester,
+      ) async {
+        await pump(tester, viewMode: 'grid', preview: false);
+        final title = tester.getCenter(find.text('בית יוסף'));
+
+        await tester.tapAt(title);
+        await tester.pump(kDoubleTapMinTime);
+        // הלחיצה הראשונה עוד לא פתחה: השנייה לא תיפול על הקורא.
+        await openedInReader(0);
+        await tester.tapAt(title);
+        await settle(tester);
+
+        await openedInReader(1);
+      },
+    );
+
+    testWidgets('כפתור קופץ: לחיצה שנייה מהר מ-kDoubleTapMinTime אינה כפולה', (
+      tester,
+    ) async {
+      final data = await pump(tester, viewMode: 'grid');
+      final title = tester.getCenter(find.text('בית יוסף'));
+
+      await tester.tapAt(title);
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.tapAt(title);
+      await settle(tester);
+
+      expect(libraryBloc.state.previewBook, same(data.books[1]));
+      await openedInReader(0);
+    });
+
+    testWidgets('כפתור קופץ על תיקייה אינו נכנס אליה', (tester) async {
+      final data = await inHalacha(tester);
+      final folder = tester.getCenter(find.text('טור'));
+
+      await tester.tapAt(folder);
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.tapAt(folder);
+      await settle(tester);
+
+      expect(libraryBloc.state.previewCategory, same(data.tur));
+      expect(libraryBloc.state.currentCategory, isNot(same(data.tur)));
     });
 
     testWidgets('לחיצה שנייה על ספר אחר אינה פותחת אף אחד', (tester) async {
