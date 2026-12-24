@@ -77,6 +77,14 @@ PluginPermissionInfo getPermissionInfo(
       );
 }
 
+/// ההסבר בשורה של הרשאה נעולה: איזו הרשאה צריך לאשר לפניה.
+String pluginPermissionLockedNote(
+  String missingParent, {
+  PluginManifest? manifest,
+}) =>
+    'כדי לאפשר זאת יש לאשר קודם את '
+    '"${getPermissionInfo(missingParent, manifest: manifest).label}"';
+
 /// מחזיר תיאור ידידותי של האירועים שעשויים להפעיל את מנוע התוסף ברקע.
 List<String> pluginBackgroundActivationReasons(PluginManifest manifest) {
   final startup = manifest.startup;

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_groups.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 
-/// שורות ההרשאות לכרטיס הגדרות, עם כותרת לפני כל נושא. [permissions] כבר
-/// מסודרות ב-[orderedPluginPermissions].
+/// שורות ההרשאות לכרטיס הגדרות, עם כותרת לפני כל נושא. הרשאה שתלויה בהרשאה
+/// אחרת מאותו נושא מוזחת תחתיה. [permissions] כבר מסודרות.
 List<Widget> pluginPermissionRows(
   List<String> permissions,
+  PluginManifest manifest,
   Widget Function(String permission) buildTile,
 ) {
   final rows = <Widget>[];
@@ -17,7 +19,21 @@ List<Widget> pluginPermissionRows(
       current = group;
       rows.add(_PermissionGroupHeader(group));
     }
-    rows.add(buildTile(permission));
+    final parent = pluginPermissionParent(permission, manifest);
+    final isNested =
+        permissions.contains(parent) &&
+        PluginPermissionGroup.of(parent!) == group;
+    final tile = buildTile(permission);
+    rows.add(
+      isNested
+          ? Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppTokens.spaceMD,
+              ),
+              child: tile,
+            )
+          : tile,
+    );
   }
   return rows;
 }

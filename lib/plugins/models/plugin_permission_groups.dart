@@ -1,3 +1,4 @@
+import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 
 /// נושאי ההרשאות, לפי סדר ההצגה במסכי ההרשאות. [permissions] הן ההרשאות
@@ -106,4 +107,39 @@ List<String> orderedPluginPermissions(Iterable<String> permissions) {
       ...group.permissions.where(requested.contains),
   ];
   return [...known, ...requested.difference(known.toSet()).toList()..sort()];
+}
+
+/// ההרשאה ש-[permission] אינה פועלת כלל בלעדיה, או null.
+///
+/// `reader.toolbar`, `reader.context_menu` ו-`app.shortcuts` אינן כאן: תוסף
+/// פתוח מוסיף דרכן רכיבים גם בלי `app.startup_contributions`.
+String? pluginPermissionParent(String permission, PluginManifest manifest) {
+  final parent = switch (permission) {
+    'search.dialog' ||
+    pluginSearchFieldActionsPermission ||
+    pluginLibraryBooksProvidePermission => pluginStartupContributionsPermission,
+    // תוסף מדור קודם, בלי contributes.startup, נטען ברקע לפי ההרשאה הזאת לבדה.
+    pluginRunOnStartupPermission when manifest.startup?.isEmpty == false =>
+      pluginStartupContributionsPermission,
+    pluginBackgroundKeepAlivePermission => pluginRunOnStartupPermission,
+    pluginNewTabPagePermission => 'navigation.write',
+    _ => null,
+  };
+  return manifest.permissions.contains(parent) ? parent : null;
+}
+
+/// ההרשאה הראשונה בשרשרת שצריך לאשר כדי ש-[permission] תוכל לפעול, או null
+/// אם כל ההרשאות שהיא תלויה בהן מאושרות.
+String? missingPluginPermissionParent(
+  String permission,
+  PluginManifest manifest,
+  bool Function(String permission) isGranted,
+) {
+  String? missing;
+  var parent = pluginPermissionParent(permission, manifest);
+  while (parent != null) {
+    if (!isGranted(parent)) missing = parent;
+    parent = pluginPermissionParent(parent, manifest);
+  }
+  return missing;
 }

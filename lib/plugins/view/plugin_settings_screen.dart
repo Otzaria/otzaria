@@ -213,12 +213,24 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
     });
   }
 
+  String? _missingParent(String permission, InstalledPlugin plugin) =>
+      missingPluginPermissionParent(
+        permission,
+        plugin.manifest,
+        (p) => _permissions[p] ?? false,
+      );
+
+  bool _isEffectivelyGranted(String permission, InstalledPlugin plugin) =>
+      (_permissions[permission] ?? false) &&
+      _missingParent(permission, plugin) == null;
+
   Widget _permissionTile(String p, InstalledPlugin currentPlugin) {
     final info = getPermissionInfo(
       p,
       manifest: currentPlugin.manifest,
     );
-    final isGranted = _permissions[p] ?? false;
+    final missingParent = _missingParent(p, currentPlugin);
+    final isGranted = _isEffectivelyGranted(p, currentPlugin);
     final isSensitive = p == pluginRunOnStartupPermission;
     final isCritical = p == pluginBackgroundKeepAlivePermission;
     final colorScheme = Theme.of(context).colorScheme;
@@ -232,25 +244,30 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
         : isSensitive
         ? AppSurfaces.warning(context)
         : (isGranted ? colorScheme.primary : colorScheme.error);
+    final description = p == pluginNewTabPagePermission
+        ? context.settingsText(
+            'פתיחת דף התוסף בכפתור "+". רק תוסף אחד יכול לקבל הרשאה זו. בעל הכפתור כעת: {owner}',
+            args: {
+              'owner': _newTabOwnerName ?? context.settingsText('אין'),
+            },
+          )
+        : info.description;
     return SettingsSwitchTile(
       icon: iconData,
       iconColor: iconColor,
       title: p == pluginNewTabPagePermission
           ? context.settingsText('כפתור לשונית חדשה (+)')
           : info.label,
-      subtitle: p == pluginNewTabPagePermission
-          ? context.settingsText(
-              'פתיחת דף התוסף בכפתור "+". רק תוסף אחד יכול לקבל הרשאה זו. בעל הכפתור כעת: {owner}',
-              args: {
-                'owner': _newTabOwnerName ?? context.settingsText('אין'),
-              },
-            )
-          : info.description,
+      subtitle: missingParent == null
+          ? description
+          : '$description\n${pluginPermissionLockedNote(missingParent, manifest: currentPlugin.manifest)}',
       value: isGranted,
       enabled:
-          p != pluginNewTabPagePermission ||
-          isGranted ||
-          (currentPlugin.enabled && _permissions['navigation.write'] == true),
+          missingParent == null &&
+          (p != pluginNewTabPagePermission ||
+              isGranted ||
+              (currentPlugin.enabled &&
+                  _permissions['navigation.write'] == true)),
       onChanged: (val) async {
         if (p == pluginNewTabPagePermission && val) {
           try {
@@ -317,7 +334,7 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
                 _PluginIdentity(
                   plugin: currentPlugin,
                   grantedCount: permissionKeys
-                      .where((p) => _permissions[p] ?? false)
+                      .where((p) => _isEffectivelyGranted(p, currentPlugin))
                       .length,
                   totalCount: permissionKeys.length,
                 ),
@@ -331,6 +348,7 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
                     subtitle: 'אפשר או חסום הרשאות ספציפיות כפי שנדרש במניפסט',
                     children: pluginPermissionRows(
                       permissionKeys,
+                      currentPlugin.manifest,
                       (p) => _permissionTile(p, currentPlugin),
                     ),
                   ),

@@ -8,6 +8,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_startup_contributions.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -557,6 +558,48 @@ void main() {
     ];
     expect(positions, [...positions]..sort());
     expect(find.text('פעולה ברקע'), findsNothing);
+  });
+
+  testWidgets('הרשאה תלויה נעולה עד שמאשרים את זו שלפניה (issue #8178)', (
+    tester,
+  ) async {
+    await _openDialog(
+      tester,
+      bloc,
+      _manifest(
+        permissions: [
+          'search.dialog',
+          pluginStartupContributionsPermission,
+          'reader.context_menu',
+        ],
+      ),
+      screenHeight: 1400,
+    );
+
+    Finder row(String permission) => find.ancestor(
+      of: find.text(getPermissionInfo(permission).label),
+      matching: find.byType(ListTile),
+    );
+    Switch toggle(String permission) => tester.widget<Switch>(
+      find.descendant(of: row(permission), matching: find.byType(Switch)),
+    );
+    final note = find.textContaining(
+      pluginPermissionLockedNote(pluginStartupContributionsPermission),
+    );
+
+    expect(toggle('search.dialog').value, isFalse);
+    expect(toggle('search.dialog').onChanged, isNull);
+    expect(note, findsOneWidget);
+    expect(toggle('reader.context_menu').value, isTrue);
+    expect(toggle('reader.context_menu').onChanged, isNotNull);
+
+    await tester.ensureVisible(row(pluginStartupContributionsPermission));
+    await tester.tap(row(pluginStartupContributionsPermission));
+    await tester.pumpAndSettle();
+
+    expect(toggle('search.dialog').value, isTrue);
+    expect(toggle('search.dialog').onChanged, isNotNull);
+    expect(note, findsNothing);
   });
 
   testWidgets('הרשאת הוספת רכיבים מתחילה כבויה ברירת מחדל', (tester) async {
