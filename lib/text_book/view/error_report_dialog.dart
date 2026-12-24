@@ -349,6 +349,21 @@ class ErrorReportHelper {
     return reportBook ?? state?.book;
   }
 
+  /// עץ הכותרות של [book] לכתובת השורה. הקורא כבר מחזיק את העץ של הספר שלו,
+  /// ואין לקרוא אותו כולו מהמסד שוב. עץ ריק עשוי להיות קריאה שנכשלה — אז קוראים.
+  static Future<List<TocEntry>> resolveReportTableOfContents({
+    required TextBookLoaded? state,
+    required TextBook book,
+  }) {
+    final readerToc = state?.tableOfContents;
+    if (readerToc != null &&
+        readerToc.isNotEmpty &&
+        identical(state!.book, book)) {
+      return Future.value(readerToc);
+    }
+    return book.tableOfContents;
+  }
+
   /// קורא את השורה הגולמית מ-seforim.db. null כשאין מקור מוסמך: ספר אישי,
   /// מהדורה חלופית, ספר מקובץ, או שורה שאינה זהה למה שהוצג למשתמש.
   static Future<ReportSourceSnapshot?> resolveReportSource({
@@ -1097,7 +1112,7 @@ class ErrorReportHelper {
       'contextText': contextText,
       'currentRef': await refFromIndex(
         lineIndex,
-        effectiveBook.tableOfContents,
+        resolveReportTableOfContents(state: state, book: effectiveBook),
       ),
       'libraryVersion': await DataCollectionService().readLibraryVersion(),
       'bookDetails': bookDetails,
