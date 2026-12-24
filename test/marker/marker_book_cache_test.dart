@@ -277,6 +277,29 @@ void main() {
     expect(paintedIds(uid: 'id:9'), isEmpty);
   });
 
+  test('a view with changed text paints the mark where its text is', () async {
+    await repository.importHighlights([
+      highlightFor('a', [segmentFor(0, _line, 'השמים')]),
+    ]);
+    await cache.ensureLoaded('בראשית', 'id:1');
+    const edited = 'פתיחה חדשה. $_line';
+    final piece = cache
+        .paint(
+          bookTitle: 'בראשית',
+          bookUid: 'id:1',
+          sectionIndex: 0,
+          brightness: Brightness.light,
+          sourceText: () => edited,
+        )
+        .single;
+    expect(piece.range.start.grapheme, edited.indexOf('השמים'));
+    // העוגן השמור הוא הראיה, ואינו משתנה מהציור.
+    await pumpEventQueue();
+    final saved = (await repository.get('a'))!.segments.single;
+    expect(saved.start, _line.indexOf('השמים'));
+    expect(saved.status, MarkerAnchorStatus.active);
+  });
+
   test('list formatting is saved once, without moving the anchor', () async {
     await repository.importHighlights([
       highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
@@ -380,6 +403,46 @@ void main() {
     }
     await pumpEventQueue();
     expect(writes, 0);
+  });
+
+  test('two views with different text each paint their own word', () async {
+    const a = 'הקדמה $_line';
+    const b = 'הקדמה ארוכה יותר $_line';
+    await repository.importHighlights([
+      highlightFor('a', [segmentFor(0, _line, 'השמים')]),
+    ]);
+    await cache.ensureLoaded('בראשית', 'id:1');
+    final listener = cache.sectionListenable(
+      bookTitle: 'בראשית',
+      bookUid: 'id:1',
+      sectionIndex: 0,
+    );
+    var notified = 0;
+    void count() => notified++;
+    listener.addListener(count);
+    addTearDown(() => listener.removeListener(count));
+    for (var round = 0; round < 3; round++) {
+      for (final text in [a, b]) {
+        final piece = cache
+            .paint(
+              bookTitle: 'בראשית',
+              bookUid: 'id:1',
+              sectionIndex: 0,
+              brightness: Brightness.light,
+              sourceText: () => text,
+            )
+            .single;
+        expect(piece.range.start.grapheme, text.indexOf('השמים'));
+        cache.reanchorSection(
+          bookTitle: 'בראשית',
+          bookUid: 'id:1',
+          sectionIndex: 0,
+          sourceText: text,
+        );
+      }
+    }
+    await pumpEventQueue();
+    expect(notified, 0);
   });
 
   test(
@@ -568,6 +631,7 @@ void main() {
     test(
       'the section index follows adds, edits and deletes',
       () async {
+        const edited = 'פתיחה חדשה. $_line';
         await repository.importHighlights([
           highlightFor('a', [segmentFor(1, _line, 'השמים')]),
           highlightFor('b', [
@@ -638,6 +702,21 @@ void main() {
               .note
               ?.plain,
           'הערה',
+        );
+        expect(
+          cache
+              .paint(
+                bookTitle: target.title,
+                bookUid: target.uid,
+                sectionIndex: 1,
+                brightness: Brightness.light,
+                sourceText: () => edited,
+              )
+              .firstWhere((piece) => piece.highlightId == 'a')
+              .range
+              .start
+              .grapheme,
+          edited.indexOf('השמים'),
         );
         await expectSameAsDatabase();
         await repository.delete([made.highlight.id, 'b']);
