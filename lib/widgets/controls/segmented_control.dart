@@ -92,6 +92,9 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// ([segmentPadding]) והאייקון. בלי ההגדרה, המקטעים צרים מתחת
   /// ל-[narrowBelowSegmentWidth]. בבורר של שתי אפשרויות עם תוויות קצרות
   /// המדידה יכולה להעביר לפריסה צרה גם מעל הסף.
+  ///
+  /// בצפיפות מצומצמת בחלון צר מ-1200, שם הדיאלוגים והחלוניות צרים יותר
+  /// ([AppDensity.widthOf]), כל בורר של שלוש אפשרויות ומעלה נמדד כך.
   final bool twoRowsWhenClipped;
 
   const AppSegmentedControl({
@@ -315,7 +318,11 @@ class AppSegmentedControl<T> extends StatelessWidget {
           return _build(context, cs, isFixed, options, narrow: false);
         }
         final segmentWidth = constraints.maxWidth / options.length;
-        if (!twoRowsWhenClipped || options.length <= 2) {
+        final measured =
+            twoRowsWhenClipped ||
+            (AppDensity.of(context).isCompact &&
+                WindowClass.of(context) != WindowClass.large);
+        if (!measured || options.length <= 2) {
           // תווית קצרה מוצגת גם כשהמלאה לא נכנסת במדידה, ולא נחתכת.
           return _build(
             context,

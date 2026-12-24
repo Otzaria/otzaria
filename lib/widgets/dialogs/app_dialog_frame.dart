@@ -2,6 +2,8 @@
 // המסגרת של כל הדיאלוגים: רצועת כותרת עם תג אייקון, גוף ושורת פעולות, בארבעה
 // גדלים (DD-07).
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
@@ -66,6 +68,7 @@ class AppDialogFrame extends StatelessWidget {
     required this.child,
     this.titleMaxLines,
     this.size = AppDialogSize.medium,
+    this.minWidth,
     this.subtitle,
     this.subtitleMaxLines,
     this.leading,
@@ -102,6 +105,11 @@ class AppDialogFrame extends StatelessWidget {
   final int? titleMaxLines;
 
   final AppDialogSize size;
+
+  /// הרוחב שמתחתיו הדיאלוג לא מצטמצם במצומצם ([AppDensity.widthOf]), לתוכן
+  /// שיש לו רוחב מזערי משלו: שבע עמודות של לוח, סרגל כלים שנשאר בשורה. אינו
+  /// מרחיב מעבר לרוחב של [size].
+  final double? minWidth;
   final String? subtitle;
 
   /// null = בלי הגבלה. שם ספר ארוך בשורת המשנה מוגבל לשורה אחת.
@@ -278,7 +286,13 @@ class AppDialogFrame extends StatelessWidget {
             maxWidth: compact || fullscreen
                 ? double.infinity
                 : switch (size.width) {
-                    final width? => AppDensity.widthOf(context, width),
+                    final width? => math.min(
+                      width,
+                      math.max(
+                        AppDensity.widthOf(context, width),
+                        minWidth ?? 0,
+                      ),
+                    ),
                     null => double.infinity,
                   },
             maxHeight: maxHeight,

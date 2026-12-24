@@ -2021,7 +2021,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final menuWidth = AppDensity.widthOf(context, 360);
     final historyMenuWidth = screenWidth < fullWidthBelow
         ? screenWidth - 2 * margin
-        : menuWidth;
+        : AppDensity.widthOf(context, menuWidth);
     return MenuAnchor(
       controller: _historyMenuController,
       // הכפתור בקצה הסיום של השדה: הקצה הרחוק של התפריט מיושר לקצה הכפתור

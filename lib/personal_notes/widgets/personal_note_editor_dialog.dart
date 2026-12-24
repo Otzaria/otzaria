@@ -377,6 +377,9 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       // היציאה שואלת על טיוטה ב-_handleCancel, לא בשאלת הסגירה הכללית.
       child: AppDialogFrame(
         size: AppDialogSize.medium,
+        // העורך לא מצטמצם: 13 כלי העיצוב (40 כל אחד) והריפוד תופסים 552, וכך
+        // הם נשארים בשורה אחת בצפיפות מצומצמת (q12 Q6).
+        minWidth: AppDialogSize.medium.width,
         padding: short
             ? AppDensity.of(context).dialogPadding.copyWith(
                 top: AppTokens.spaceSM,

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
@@ -159,7 +160,7 @@ class _AdPopupDialogState extends State<AdPopupDialog>
           backgroundColor: AppSurfaces.panelBackground(context),
           child: Container(
             constraints: BoxConstraints(
-              maxWidth: 600,
+              maxWidth: AppDensity.widthOf(context, 600),
               maxHeight: MediaQuery.of(context).size.height * 0.9,
             ),
             child: Stack(
