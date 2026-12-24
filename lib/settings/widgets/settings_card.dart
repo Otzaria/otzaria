@@ -1,3 +1,5 @@
+import 'dart:math' show max, min;
+
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -240,6 +242,34 @@ const _kSegLabelInset = 26.0;
 
 /// An option icon and the gap after it.
 const _kSegIconInset = 26.0;
+
+/// [_segGroupWidth], ובמצומצם בחלון צר ([AppDensity.widthScaleOf]) הרוחב
+/// שהתוויות צריכות בפועל, במקום ההערכה הנדיבה לפי מספר האותיות.
+double _segGroupWidthFor(
+  BuildContext context,
+  List<SegmentOption<dynamic>> options,
+  TextStyle labelStyle,
+) {
+  final regular = _segGroupWidth(options);
+  if (AppDensity.widthScaleOf(context) == 1) return regular;
+  final hasIcons = options.any((o) => o.icon != null || o.rtlIcon != null);
+  var widest = 0.0;
+  for (final option in options) {
+    final painter = TextPainter(
+      text: TextSpan(text: option.label, style: labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    widest = max(widest, painter.width.ceilToDouble());
+    painter.dispose();
+  }
+  final needed =
+      (widest + _kSegLabelInset + (hasIcons ? _kSegIconInset : 0)) *
+      options.length;
+  final floor = AppDensity.widthOf(context, _kSegMinWidth);
+  return needed.clamp(min(floor, regular), regular);
+}
 
 /// Whether a label would wrap inside its segment when the group is
 /// [groupWidth] wide. A wrapped label makes the control taller than a
@@ -1066,7 +1096,17 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
     final density = AppDensity.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final groupWidth = _segGroupWidth(widget.options);
+        // A segment label is the button's text style with the setting title
+        // style over it.
+        final labelStyle =
+            (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).merge(
+              AppTextStyles.settingTitle,
+            );
+        final groupWidth = _segGroupWidthFor(
+          context,
+          widget.options,
+          labelStyle,
+        );
         // A label that wraps beside the title would be cut, so the control
         // moves below the title, where the row grows with it.
         final isNarrow =
@@ -1074,10 +1114,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
             _segLabelsWrap(
               widget.options,
               groupWidth,
-              // A segment label is the button's text style with the setting
-              // title style over it.
-              (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
-                  .merge(AppTextStyles.settingTitle),
+              labelStyle,
               Directionality.of(context),
               MediaQuery.textScalerOf(context),
             );

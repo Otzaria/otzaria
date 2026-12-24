@@ -1,5 +1,7 @@
 // SidebarNavItem — פריט ניווט לסיידבר בסגנון Material 3.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -42,6 +44,30 @@ class SidebarNavItem extends StatelessWidget {
          'SidebarNavItem: חייב לספק icon או imageAsset',
        );
 
+  static const double _horizontalPadding = 14;
+  static const double _iconSize = 20;
+  static const double _iconGap = 10;
+  static const double _fontSize = 14;
+
+  /// הרוחב שבו כל אחת מ-[labels] נכנסת בשורה אחת, גם כשהיא נבחרת ומודגשת.
+  static double widthFor(BuildContext context, List<String> labels) {
+    // כמו בבנייה: הסגנון של הפריט אינו יורש מהסביבה, גם לא את הגופן.
+    const style = TextStyle(fontSize: _fontSize, fontWeight: FontWeight.bold);
+    var widest = 0.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return (widest + 2 * _horizontalPadding + _iconSize + _iconGap)
+        .ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -52,7 +78,7 @@ class SidebarNavItem extends StatelessWidget {
 
     // ── בניית ווידג'ט האייקון ──────────────────────────────────────────────
     final Widget iconWidget = imageAsset != null
-        ? ImageIcon(AssetImage(imageAsset!), size: 20, color: iconColor)
+        ? ImageIcon(AssetImage(imageAsset!), size: _iconSize, color: iconColor)
         : AnimatedSwitcher(
             duration: AppMotion.duration(context, AppTokens.animPanelOpacity),
             switchInCurve: Curves.easeInOut,
@@ -64,7 +90,7 @@ class SidebarNavItem extends StatelessWidget {
             child: RtlIcon(
               isSelected && iconFilled != null ? iconFilled! : icon!,
               key: ValueKey<bool>(isSelected),
-              size: 20,
+              size: _iconSize,
               color: iconColor,
             ),
           );
@@ -81,11 +107,14 @@ class SidebarNavItem extends StatelessWidget {
             borderRadius: AppTokens.borderRadiusAll,
             hoverColor: AppSurfaces.hoverRow(cs),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: _horizontalPadding,
+                vertical: 10,
+              ),
               child: Row(
                 children: [
                   iconWidget,
-                  const SizedBox(width: 10),
+                  const SizedBox(width: _iconGap),
                   Expanded(
                     child: AnimatedDefaultTextStyle(
                       duration: AppMotion.duration(
@@ -93,7 +122,7 @@ class SidebarNavItem extends StatelessWidget {
                         AppTokens.animPanelOpacity,
                       ),
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: _fontSize,
                         fontWeight: isSelected
                             ? FontWeight.bold
                             : FontWeight.normal,

@@ -174,6 +174,19 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
   bool _isTabAvailable(int index) =>
       !_tabsData[index].desktopOnly || !_isMobilePlatform;
 
+  /// רוחב עמודת הלשוניות ברגיל. במצומצם לפי [AppDensity.widthOf], אך לא
+  /// פחות מהתווית הארוכה בשורה אחת (באנגלית "Keyboard Shortcuts").
+  static const double _kSidebarWidth = 210;
+
+  static double _sidebarWidth(BuildContext context, List<String> labels) {
+    if (AppDensity.widthScaleOf(context) == 1) return _kSidebarWidth;
+    final labelWidth = SidebarNavItem.widthFor(context, labels);
+    return (labelWidth + 2 * AppTokens.spaceSM).clamp(
+      AppDensity.widthOf(context, _kSidebarWidth),
+      _kSidebarWidth,
+    );
+  }
+
   List<int> get _availableTabIndexes => [
     for (var index = 0; index < _tabsData.length; index++)
       if (_isTabAvailable(index)) index,
@@ -621,11 +634,13 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                   children: [
                     // ── Sidebar ──────────────────────────────────────
                     SizedBox(
-                      width: 210,
+                      width: _sidebarWidth(context, [
+                        for (final index in availableTabIndexes)
+                          context.settingsText(_tabsData[index].label),
+                      ]),
                       child: Container(
                         color: bgColor,
-                        // במצומצם פחות ריווח מעל הרשימה. הרוחב נשאר: בו
-                        // "Keyboard Shortcuts" עדיין נכנס בשורה אחת.
+                        // במצומצם פחות ריווח מעל הרשימה.
                         padding: compact
                             ? const EdgeInsets.symmetric(
                                 horizontal: AppTokens.spaceSM,
@@ -805,7 +820,7 @@ class _SettingsContentPaneState extends State<_SettingsContentPane> {
                       ),
                       if (widget.headerExtra != null)
                         SizedBox(
-                          width: 260,
+                          width: AppDensity.widthOf(context, 260),
                           child: widget.headerExtra!,
                         ),
                     ],
