@@ -84,6 +84,11 @@ class UnsatisfiedImportTests(unittest.TestCase):
         self.assertEqual(self.missing({"app.dll": ["onnxruntime.dll"]}, ["onnxruntime/onnxruntime.dll"]),
                          {"app.dll": ["onnxruntime.dll"]})
 
+    def test_only_the_jni_plugin_may_need_a_jvm(self):
+        self.assertEqual(self.missing({"dartjni.dll": ["jvm.dll", "KERNEL32.dll"]}), {})
+        self.assertEqual(self.missing({"dartjni.dll": ["jvm.dll", "other.dll"], "a.dll": ["jvm.dll"]}),
+                         {"dartjni.dll": ["other.dll"], "a.dll": ["jvm.dll"]})
+
 
 class ReleaseTreeTests(unittest.TestCase):
     def check(self, files):

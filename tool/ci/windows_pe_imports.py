@@ -9,6 +9,8 @@ import struct
 API_SET = re.compile(r"(?:api|ext)-ms-[a-z0-9-]+(?:\.dll)?", re.IGNORECASE)
 # The Visual C++ runtime. A build machine has it in System32, a user's machine may not.
 VC_RUNTIME = re.compile(r"(?:atl|concrt|mfcm?|msvc[pr]|vcamp|vccorlib|vcomp|vcruntime)\d+\w*\.dll", re.IGNORECASE)
+# The jni plugin ships its library everywhere and opens it only for a JVM, which the app uses on Android alone.
+NEVER_OPENED = {"dartjni.dll": {"jvm.dll"}}
 
 
 def imported_modules(data):
@@ -57,6 +59,8 @@ def unsatisfied_imports(modules_by_file, shipped, in_windows):
         for module in modules:
             name = module.lower()
             if name in present or (folder and f"{folder}/{name}" in present) or API_SET.fullmatch(name):
+                continue
+            if name in NEVER_OPENED.get(path.lower(), ()):
                 continue
             if VC_RUNTIME.fullmatch(name) or not in_windows(name):
                 missing.setdefault(path, []).append(module)
