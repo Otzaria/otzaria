@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -15,10 +16,7 @@ class LinkGroup {
   final String bookTitle;
   final List<Link> links;
 
-  const LinkGroup({
-    required this.bookTitle,
-    required this.links,
-  });
+  const LinkGroup({required this.bookTitle, required this.links});
 }
 
 /// סדר הדורות למיון
@@ -283,6 +281,14 @@ class CommentaryService {
     }
   }
 
+  @visibleForTesting
+  static int? Function(int bookId) deathYearOfBookId =
+      BookChronologyRepository.instance.cachedDeathYearById;
+
+  @visibleForTesting
+  static Future<void> Function() warmUpDeathYears =
+      BookChronologyRepository.instance.warmUpDeathYearsById;
+
   /// האם דורות כל יעדי הקישורים נטענו, גם אם סווגו כ"שאר מפרשים".
   static bool hasCachedErasForLinks(Iterable<Link> links) => links.every(
     (link) => _eraCache.containsKey(
@@ -338,10 +344,7 @@ class CommentaryService {
   /// ספר "הערות על XX" מעוגן לדור של XX, ולכן מי שמקבץ את הרשימה הממוינת
   /// (למשל פס מבדיל בין דורות) חייב את אותה נוסחה — [getCachedBookEra] על
   /// כותרת הפריט עצמו היה מחזיר "שאר מפרשים" ושובר את הקיבוץ.
-  static CommentaryEra sortingEraForLink(
-    Link link,
-    Set<String> presentTitles,
-  ) {
+  static CommentaryEra sortingEraForLink(Link link, Set<String> presentTitles) {
     final title = utils.getTitleFromPath(link.path2);
     return getCachedBookEra(
       _notesBaseInSet(title, presentTitles) ?? title,
@@ -354,13 +357,35 @@ class CommentaryService {
   /// [links] - רשימת הקישורים למיון
   ///
   /// מחזיר רשימה ממוינת לפי: ספר הבסיס של המפרש -> תורה שבכתב -> חז"ל -> גאונים -> ראשונים -> אחרונים -> מחברי זמננו -> שאר מפרשים
-  /// בתוך כל דור המיון הוא אלפביתי לפי שם הספר, ובתוך אותו ספר לפי מיקום הקטע
-  static Future<List<Link>> sortLinksByEra(List<Link> links) async {
+  /// בתוך כל דור (גאונים ואילך) המיון הוא לפי שנת פטירת המחבר, ספר בלי שנה
+  /// אחריהם לפי שם הספר, ובתוך אותו ספר לפי מיקום הקטע
+  static Future<List<Link>> sortLinksByEra(
+    List<Link> links, {
+    bool chronological = true,
+  }) async {
     if (links.length <= 1) return links;
 
-    // טעינת הדורות של כל ספרי היעד מראש, ואז מיון סינכרוני מהמטמון
     await preloadErasForLinks(links);
-    return sortLinksByEraSync(links);
+    if (chronological &&
+        links.any(
+          (link) =>
+              link.targetSource.isOfficial &&
+              link.targetBookId != null &&
+              _erasByDeathYear.contains(
+                getCachedBookEra(
+                  utils.getTitleFromPath(link.path2),
+                  source: link.targetSource,
+                ),
+              ),
+        )) {
+      try {
+        await warmUpDeathYears();
+      } catch (error) {
+        debugPrint('[CommentaryService] death years unavailable: $error');
+        return sortLinksByEraSync(links);
+      }
+    }
+    return _sortLinksByEra(links, chronological: chronological);
   }
 
   /// ממיין רשימת קישורים לפי דורות באופן סינכרוני מתוך המטמון
@@ -368,7 +393,13 @@ class CommentaryService {
   /// משמש בהקשרים סינכרוניים (כמו תפריט הקשר) שבהם אי אפשר להמתין ל-DB.
   /// ספרים שדורם עדיין לא במטמון יטופלו כ"שאר מפרשים".
   /// יש לקרוא ל-[preloadEras] מראש כדי לוודא שהמטמון מלא.
-  static List<Link> sortLinksByEraSync(List<Link> links) {
+  static List<Link> sortLinksByEraSync(List<Link> links) =>
+      _sortLinksByEra(links, chronological: false);
+
+  static List<Link> _sortLinksByEra(
+    List<Link> links, {
+    required bool chronological,
+  }) {
     if (links.length <= 1) return links;
 
     final titlesByPath = <String, String>{};
@@ -386,18 +417,96 @@ class CommentaryService {
       for (final title in present)
         title: getCachedBookEra(title, source: sourceByTitle[title]!),
     };
+    final yearByTitle = <String, int>{};
+    final identityByTitle = <String, String?>{};
+    if (chronological) {
+      final officialIds = <String, int>{};
+      for (final link in links) {
+        final title = titlesByPath[link.path2]!;
+        final identity = link.targetIdentityKey;
+        if (identityByTitle.containsKey(title) &&
+            identityByTitle[title] != identity) {
+          identityByTitle[title] = null;
+        } else {
+          identityByTitle[title] = identity;
+        }
+        final id = link.targetBookId;
+        if (id != null && link.targetSource.isOfficial) {
+          officialIds[title] = id;
+        }
+      }
+      for (final entry in officialIds.entries) {
+        if (identityByTitle[entry.key] == null ||
+            !_erasByDeathYear.contains(eraMap[entry.key])) {
+          continue;
+        }
+        if (deathYearOfBookId(entry.value) case final int year) {
+          yearByTitle[entry.key] = year;
+        }
+      }
+    }
     final baseByTitle = <String, String?>{
-      for (final title in present) title: _notesBaseInSet(title, present),
+      for (final title in present)
+        title:
+            _notesBaseInSet(title, present) ??
+            (chronological && identityByTitle[title] != null
+                ? _namedBaseInSet(
+                    title,
+                    eraMap,
+                    yearByTitle,
+                    sourceByTitle,
+                    identityByTitle,
+                  )
+                : null),
     };
 
     final sorted = List<Link>.from(links);
     sorted.sort(
-      (a, b) => _compareLinksByEra(a, b, titlesByPath, eraMap, baseByTitle),
+      (a, b) => _compareLinksByEra(
+        a,
+        b,
+        titlesByPath,
+        eraMap,
+        baseByTitle,
+        yearByTitle,
+      ),
     );
     return sorted;
   }
 
-  /// משווה לפי SOURCE ומהימנותו -> דור -> שם ספר -> מיקום קטע.
+  /// ספר בלי שנה ששמו הוא שם ספר אחר ברשימה עם "פסקי" לפניו ("פסקי תוספות
+  /// על ברכות" ← "תוספות על ברכות") מוצב מיד אחרי אותו ספר, באותו דור.
+  static String? _namedBaseInSet(
+    String title,
+    Map<String, CommentaryEra> eraMap,
+    Map<String, int> yearByTitle,
+    Map<String, BookSource> sourceByTitle,
+    Map<String, String?> identityByTitle,
+  ) {
+    const prefix = 'פסקי ';
+    if (!title.startsWith(prefix) ||
+        yearByTitle.containsKey(title) ||
+        !_erasByDeathYear.contains(eraMap[title])) {
+      return null;
+    }
+    final base = title.substring(prefix.length);
+    return identityByTitle[base] != null &&
+            sourceByTitle[base] == sourceByTitle[title] &&
+            eraMap[base] == eraMap[title]
+        ? base
+        : null;
+  }
+
+  /// דורות שבהם הסדר בתוך הדור הוא לפי שנת הפטירה (issue #8012). בתורה
+  /// שבכתב ובחז"ל הסדר נשאר כמו שהיה.
+  static const _erasByDeathYear = {
+    CommentaryEra.geonim,
+    CommentaryEra.rishonim,
+    CommentaryEra.acharonim,
+    CommentaryEra.modern,
+  };
+
+  /// משווה לפי SOURCE ומהימנותו -> דור -> שנת פטירה -> שם ספר -> מיקום קטע.
   /// ספר "הערות על XX" מעוגן לדור ולשם של XX, ומוצב מיד אחריו.
   static int _compareLinksByEra(
     Link a,
@@ -405,6 +514,7 @@ class CommentaryService {
     Map<String, String> titlesByPath,
     Map<String, CommentaryEra> eraMap,
     Map<String, String?> baseByTitle,
+    Map<String, int> yearByTitle,
   ) {
     final baseA = LinkTypes.normalize(a.connectionType) == LinkTypes.source;
     final baseB = LinkTypes.normalize(b.connectionType) == LinkTypes.source;
@@ -424,7 +534,18 @@ class CommentaryService {
       return eraA.order.compareTo(eraB.order);
     }
 
-    // באותו דור - מיון אלפביתי לפי שם העוגן
+    // באותו דור - לפי שנת הפטירה של העוגן, וספר בלי שנה אחריהם
+    if (_erasByDeathYear.contains(eraA)) {
+      final yearA = yearByTitle[anchorA];
+      final yearB = yearByTitle[anchorB];
+      if (yearA != yearB) {
+        if (yearA == null) return 1;
+        if (yearB == null) return -1;
+        return yearA.compareTo(yearB);
+      }
+    }
+
+    // אותה שנה, או בלי שנה - מיון אלפביתי לפי שם העוגן
     final anchorCompare = anchorA.compareTo(anchorB);
     if (anchorCompare != 0) return anchorCompare;
 
