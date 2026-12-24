@@ -176,12 +176,21 @@ bool isSearchInvisibleUnit(int c) =>
     c == 0x034F ||
     c == 0xFB1E;
 
-final RegExp _searchInvisibles = RegExp(
-  r'[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u034F\uFB1E]',
-);
-
-String removeSearchInvisibles(String text) =>
-    text.replaceAll(_searchInvisibles, '');
+/// כמו `replaceAll` של מחלקת [isSearchInvisibleUnit], בלולאה: נקרא על כל שורה
+/// שהחיפוש בספר מנקה, וב-RegExp זה היה כמחצית מזמן הניקוי.
+String removeSearchInvisibles(String text) {
+  var i = 0;
+  while (i < text.length && !isSearchInvisibleUnit(text.codeUnitAt(i))) {
+    i++;
+  }
+  if (i == text.length) return text;
+  final out = StringBuffer(text.substring(0, i));
+  for (; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (!isSearchInvisibleUnit(c)) out.writeCharCode(c);
+  }
+  return out.toString();
+}
 
 /// ניקוד וטעמים, בלי מקף, פסק, סוף פסוק ונון הפוכה.
 bool _isAttachedMark(int c) =>
