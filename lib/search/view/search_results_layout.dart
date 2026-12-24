@@ -260,6 +260,9 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                     ),
                     paneContent: _buildFacetPane(),
                     paneWidth: paneWidth,
+                    // צרה כבר ברגיל (235): תיבת הסימון, המונה והחץ לוקחים כ-120
+                    // ממנה, ובפחות מזה שמות הקטגוריות נחתכים.
+                    followsDensity: false,
                     minMainContentWidth:
                         SidePaneSpecs.searchFacets.minMainContentWidth,
                     onClose: () => _setLeftPaneOpen(false),
