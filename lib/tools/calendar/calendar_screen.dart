@@ -51,6 +51,17 @@ class CalendarWidgetState extends State<CalendarWidget> {
   LogicalKeyboardKey? _currentPressedKey;
   bool _isJumpToDateSearchOpen = false;
   bool _isCreateEventDialogOpen = false;
+
+  // אותו מופע בכל בנייה של המסך: הלוח נבנה מחדש רק כשמשתנה משהו שהוא מציג
+  // (ר' CalendarMainPanel), ולא בכל בחירת יום או עדכון של חלונית הצד.
+  late final Widget _mainPanel = CalendarMainPanel(
+    onCreateEvent: ({existingEvent, specificDate}) => _showCreateEventDialog(
+      context,
+      context.read<CalendarCubit>().state,
+      existingEvent: existingEvent,
+      specificDate: specificDate,
+    ),
+  );
   bool _isPrintDialogOpen = false;
   bool _isSidebarVisible = false;
   bool _isSidebarExplicitlyClosed = false;
@@ -510,16 +521,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
         AdaptiveSidePane(
           isOpen: _isSidebarVisible,
           alignment: AlignmentDirectional.centerStart, // שמאל בעברית (RTL)
-          mainContent: CalendarMainPanel(
-            state: state,
-            onCreateEvent: ({existingEvent, specificDate}) =>
-                _showCreateEventDialog(
-                  context,
-                  state,
-                  existingEvent: existingEvent,
-                  specificDate: specificDate,
-                ),
-          ),
+          mainContent: _mainPanel,
           paneContent: _buildSidePanel(context, state),
           paneWidth: _sidePanelWidth,
           minMainContentWidth: SidePaneSpecs.calendar.minMainContentWidth,
@@ -593,16 +595,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
             if (!panelOnly)
               Expanded(
                 flex: 3,
-                child: CalendarMainPanel(
-                  state: state,
-                  onCreateEvent: ({existingEvent, specificDate}) =>
-                      _showCreateEventDialog(
-                        context,
-                        state,
-                        existingEvent: existingEvent,
-                        specificDate: specificDate,
-                      ),
-                ),
+                child: _mainPanel,
               ),
             if (_isSidebarVisible) ...[
               if (!panelOnly)

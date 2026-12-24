@@ -18,18 +18,33 @@ import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 class CalendarMainPanel extends StatelessWidget {
-  final CalendarState state;
   final void Function({CustomEvent? existingEvent, DateTime? specificDate})
   onCreateEvent;
 
-  const CalendarMainPanel({
-    super.key,
-    required this.state,
-    required this.onCreateEvent,
-  });
+  const CalendarMainPanel({super.key, required this.onCreateEvent});
+
+  /// בחירת יום באותו חודש (או שבוע) משנה רק שני תאים, והם מאזינים לבחירה
+  /// בעצמם ([buildDayCell]); הזמנים של היום הנבחר אינם בלוח.
+  static bool _gridChanged(CalendarState previous, CalendarState current) =>
+      _buildGridKey(previous) != _buildGridKey(current) ||
+      previous.copyWith(
+            selectedJewishDate: current.selectedJewishDate,
+            selectedGregorianDate: current.selectedGregorianDate,
+            currentJewishDate: current.currentJewishDate,
+            currentGregorianDate: current.currentGregorianDate,
+            dailyTimes: current.dailyTimes,
+          ) !=
+          current;
 
   @override
   Widget build(BuildContext context) {
+    return BlocBuilder<CalendarCubit, CalendarState>(
+      buildWhen: _gridChanged,
+      builder: (context, state) => _buildPanel(context, state),
+    );
+  }
+
+  Widget _buildPanel(BuildContext context, CalendarState state) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxCalendarWidth = _resolveMaxCalendarWidth(constraints);
@@ -100,7 +115,7 @@ class CalendarMainPanel extends StatelessWidget {
     );
   }
 
-  Key _buildGridKey(CalendarState state) {
+  static Key _buildGridKey(CalendarState state) {
     if (state.calendarView == CalendarView.week) {
       final weekStart = addCalendarDays(
         state.selectedGregorianDate,
