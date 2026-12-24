@@ -517,7 +517,7 @@ void main() {
 
     final sensitiveY = tester.getTopLeft(find.text('טעינה אוטומטית ברקע')).dy;
     final contributionsY = tester
-        .getTopLeft(find.text('הוספת רכיבים לתוכנה'))
+        .getTopLeft(find.text('רכיבים בפתיחת התוכנה'))
         .dy;
     final notesY = tester.getTopLeft(find.text('צפייה בהערות')).dy;
     final calendarY = tester.getTopLeft(find.text('לוח שנה עברי')).dy;
@@ -536,7 +536,7 @@ void main() {
     );
 
     final rowFinder = find.ancestor(
-      of: find.text('הוספת רכיבים לתוכנה'),
+      of: find.text('רכיבים בפתיחת התוכנה'),
       matching: find.byType(ListTile),
     );
     final sw = tester.widget<Switch>(
