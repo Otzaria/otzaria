@@ -36,7 +36,9 @@ class TabThumbnailScope extends InheritedWidget {
       !identical(tab, oldWidget.tab) ||
       !identical(cache, oldWidget.cache) ||
       selected != oldWidget.selected ||
-      onActivate != oldWidget.onActivate;
+      // הפונקציה נוצרת מחדש בכל בנייה של הרצועה ומפעילה תמיד את [tab]; השוואה
+      // שלה הודיעה לכל הכרטיסיות על כל שינוי ברצועה.
+      (onActivate == null) != (oldWidget.onActivate == null);
 }
 
 class TabThumbnailTooltip extends StatelessWidget {
