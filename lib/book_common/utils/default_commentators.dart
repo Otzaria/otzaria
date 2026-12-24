@@ -1,6 +1,4 @@
 import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
-import 'package:otzaria/book_common/utils/commentator_group_builder.dart'
-    show orderDefaultCommentatorsForReading;
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
@@ -158,8 +156,9 @@ class DefaultCommentators {
   }
 
   /// מחזיר את רשימת המפרשים הבסיסיים של [book] (מפרשים ואחריהם תרגומים)
-  /// בסדר הקריאה: המפרשים לפי דורות ושנת פטירה
-  /// ([orderDefaultCommentatorsForReading]), והתרגומים לפי `position`.
+  /// בסדר הקריאה (issue #7781): המפרשים לפי דורות כמו בקבוצות הבחירה, ובתוך
+  /// דור לפי שנת פטירה; התרגומים לפי `position`. מפרש בלי שנה ידועה נשאר
+  /// במקומו, ו-`position` ממשיך לקבוע את עמודות צורת הדף.
   /// משמש לבחירה ההתחלתית ולהקדמת המפרשים הבסיסיים בתוך קבוצות הדורות.
   static Future<List<String>> getBaseCommentators(
     Book book, {
@@ -168,18 +167,34 @@ class DefaultCommentators {
     final data = await fetchDefaults(book);
     final titles = [for (final c in data.commentators) c.title];
     if (titles.length < 2) return [...titles, ...data.targums];
+    // הדורות מוחזרים בסדרם, ובכל דור המפרשים בסדר ה-position.
     final eras = await splitByEra(titles, source: book.source);
     final deathYears = book.source.isOfficial
         ? await (chronologyRepository ?? BookChronologyRepository.instance)
               .deathYearsByTitle(titles)
         : const <String, int>{};
     return [
-      ...orderDefaultCommentatorsForReading(
-        titles,
-        eras,
-        deathYears: deathYears,
-      ),
+      for (final era in eras.values) ..._byDeathYearInPlace(era, deathYears),
       ...data.targums,
+    ];
+  }
+
+  /// בעלי שנה מתחלפים ביניהם לפי השנה; מי שאין לו שנה נשאר במקומו.
+  static List<String> _byDeathYearInPlace(
+    List<String> group,
+    Map<String, int> deathYears,
+  ) {
+    final dated = group.where(deathYears.containsKey).toList()
+      ..sort((a, b) {
+        final byYear = deathYears[a]!.compareTo(deathYears[b]!);
+        return byYear != 0
+            ? byYear
+            : group.indexOf(a).compareTo(group.indexOf(b));
+      });
+    final next = dated.iterator;
+    return [
+      for (final title in group)
+        deathYears.containsKey(title) && next.moveNext() ? next.current : title,
     ];
   }
 
