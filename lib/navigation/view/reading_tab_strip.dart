@@ -897,6 +897,7 @@ class _DraggableTabState extends State<_DraggableTab> {
 
   @override
   void dispose() {
+    if (_dragging) TabDragPointer.kinds[widget.tab] = null;
     EscapeLayers.remove(_cancelOnEscape);
     _setContentImage(null);
     _contentImage.dispose();
@@ -947,6 +948,7 @@ class _DraggableTabState extends State<_DraggableTab> {
   void _handleDragFinished() {
     if (!_dragging) return;
     _dragging = false;
+    TabDragPointer.kinds[widget.tab] = null;
     EscapeLayers.remove(_cancelOnEscape);
     if (mounted && !_previewPending) _setContentImage(null);
     widget.onDragFinished(_dragGeneration);
@@ -968,8 +970,12 @@ class _DraggableTabState extends State<_DraggableTab> {
   }
 
   Drag? _startGatedDrag(GestureMultiDragStartCallback start, Offset position) {
+    TabDragPointer.kinds[widget.tab] = widget.touchDrag.kind;
     final drag = start(position);
-    if (drag == null) return null;
+    if (drag == null) {
+      TabDragPointer.kinds[widget.tab] = null;
+      return null;
+    }
     final session = _dragGeneration;
     final onTearOutChanged = widget.onTearOutChanged;
     return _TearOutGate(
@@ -1175,6 +1181,7 @@ class _DraggableTabState extends State<_DraggableTab> {
 
 class _TabDragSession {
   int? pointer;
+  PointerDeviceKind? kind;
 }
 
 class _TouchTabDraggable extends LongPressDraggable<OpenedTab> {
@@ -1249,6 +1256,7 @@ mixin _SingleTabDragPointer on MultiDragGestureRecognizer {
   void addAllowedPointer(PointerDownEvent event) {
     _pointer = event.pointer;
     session.pointer = event.pointer;
+    session.kind = event.kind;
     GestureBinding.instance.pointerRouter.addRoute(event.pointer, _endPointer);
     super.addAllowedPointer(event);
   }
@@ -1265,6 +1273,7 @@ mixin _SingleTabDragPointer on MultiDragGestureRecognizer {
     GestureBinding.instance.pointerRouter.removeRoute(pointer, _endPointer);
     _pointer = null;
     session.pointer = null;
+    session.kind = null;
   }
 
   @override

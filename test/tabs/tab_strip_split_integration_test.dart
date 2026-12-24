@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
@@ -32,6 +33,15 @@ void main() {
   });
 
   const tabWidth = 120.0;
+
+  /// כרטיסיות ששוחררו כדי להיפתח בחלון חדש (#7119).
+  final newWindowDrops = <OpenedTab>[];
+  final outsideDrops = <OpenedTab>[];
+  tearDown(() {
+    newWindowDrops.clear();
+    outsideDrops.clear();
+    RunnerWindowChannel.debugSupportedOverride = null;
+  });
 
   PdfBookTab leaf(String title) => PdfBookTab(
     book: PdfBook(title: title, path: '/tmp/$title.pdf'),
@@ -65,6 +75,7 @@ void main() {
                         widths: [for (final _ in state.tabs) tabWidth],
                         onReorder: (tab, index) =>
                             bloc.add(MoveTab(tab, index)),
+                        onDroppedOutside: (tab, _) => outsideDrops.add(tab),
                         acceptsExternal: (tab) => bloc.state.tabs.any(
                           (t) => t is CombinedTab && t.sibling(tab) != null,
                         ),
@@ -85,6 +96,13 @@ void main() {
                           ? const SizedBox.shrink()
                           : PaneDropTarget(
                               tab: current,
+                              // כמו ב-reading_screen (#7119).
+                              canDropToNewWindow: (dragged) =>
+                                  tabDropOpensNewWindow(
+                                    bloc.state.tabs,
+                                    dragged,
+                                  ),
+                              onDropToNewWindow: newWindowDrops.add,
                               onDrop: (dragged, side) {
                                 final incomingFirst =
                                     side == PaneDropSide.start;
@@ -163,6 +181,102 @@ void main() {
 
   Rect readingArea(WidgetTester tester) =>
       tester.getRect(find.byType(SplitPaneView));
+
+  group('כשאפשר לפתוח חלונות: אמצע = חלון חדש (issue #7119)', () {
+    setUp(() => RunnerWindowChannel.debugSupportedOverride = true);
+
+    testWidgets('גרירת עכבר ושחרור באמצע אזור הקריאה — חלון חדש, בלי פיצול', (
+      tester,
+    ) async {
+      final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
+      final dragged = bloc.state.tabs[1];
+      final area = readingArea(tester);
+
+      await dragTab(tester, 'ב', area.center);
+
+      expect(newWindowDrops, [same(dragged)]);
+      expect(outsideDrops, isEmpty);
+      expect(bloc.state.tabs, hasLength(2));
+      expect(bloc.state.tabs.whereType<CombinedTab>(), isEmpty);
+    });
+
+    testWidgets('מגע נוסף בזמן גרירת עכבר אינו משנה את יעד השחרור', (
+      tester,
+    ) async {
+      final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
+      final dragged = bloc.state.tabs[1];
+      final area = readingArea(tester);
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.text('טאב ב')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveTo(area.center);
+      await tester.pump(kTabTearOutDelay);
+
+      final touch = await tester.startGesture(
+        tester.getCenter(find.text('טאב א')),
+      );
+      await mouse.moveBy(const Offset(1, 0));
+      await mouse.up();
+      await touch.cancel();
+      await tester.pumpAndSettle();
+
+      expect(newWindowDrops, [same(dragged)]);
+      expect(outsideDrops, isEmpty);
+      expect(bloc.state.tabs.whereType<CombinedTab>(), isEmpty);
+    });
+
+    testWidgets('גם הכרטיסייה המוצגת נפתחת בחלון חדש, אפילו בקצה', (
+      tester,
+    ) async {
+      final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
+      final shown = bloc.state.currentTab!;
+      final area = readingArea(tester);
+
+      await dragTab(
+        tester,
+        shown.title,
+        Offset(area.right - 10, area.center.dy),
+      );
+
+      expect(newWindowDrops, [same(shown)]);
+      expect(bloc.state.tabs.whereType<CombinedTab>(), isEmpty);
+    });
+
+    testWidgets('שחרור בחמישית הימנית ב-RTL עדיין מפצל, הנגררת מימין', (
+      tester,
+    ) async {
+      final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
+      final area = readingArea(tester);
+
+      await dragTab(tester, 'ב', Offset(area.right - 20, area.center.dy));
+
+      expect(newWindowDrops, isEmpty);
+      expect(bloc.state.currentTab, isA<CombinedTab>());
+      expect(titles(bloc.state.currentTab!), ['ב', 'א']);
+    });
+
+    for (final kind in [
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.invertedStylus,
+    ]) {
+      testWidgets('גרירה ב־$kind נשארת פיצול לפי חצאים', (tester) async {
+        final (bloc, _) = await pumpScreen(tester, [leaf('א'), leaf('ב')]);
+        final area = readingArea(tester);
+
+        await dragTab(
+          tester,
+          'ב',
+          Offset(area.center.dx + 60, area.center.dy),
+          kind: kind,
+        );
+
+        expect(newWindowDrops, isEmpty);
+        expect(bloc.state.currentTab, isA<CombinedTab>());
+      });
+    }
+  });
 
   group('גרירה משורת הכרטיסיות אל אזור הקריאה', () {
     for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.stylus]) {

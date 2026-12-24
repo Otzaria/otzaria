@@ -186,4 +186,41 @@ void main() {
       }
     }
   });
+
+  group('edgeDropSideFor (issue #7119)', () {
+    const size = Size(1000, 600);
+    PaneDropSide? at(double x, TextDirection direction) => edgeDropSideFor(
+      localPosition: Offset(x, 300),
+      size: size,
+      textDirection: direction,
+    );
+
+    test('רק החמישית החיצונית מכל צד מפצלת', () {
+      expect(kSplitDropEdgeFraction, 0.2);
+      expect(at(0, TextDirection.rtl), PaneDropSide.end);
+      expect(at(199, TextDirection.rtl), PaneDropSide.end);
+      expect(at(200, TextDirection.rtl), isNull);
+      expect(at(500, TextDirection.rtl), isNull);
+      expect(at(799, TextDirection.rtl), isNull);
+      expect(at(800, TextDirection.rtl), PaneDropSide.start);
+      expect(at(999, TextDirection.rtl), PaneDropSide.start);
+    });
+
+    test('ב-LTR הצדדים מתהפכים', () {
+      expect(at(10, TextDirection.ltr), PaneDropSide.start);
+      expect(at(990, TextDirection.ltr), PaneDropSide.end);
+      expect(at(500, TextDirection.ltr), isNull);
+    });
+
+    test('שטח ריק — אין צד', () {
+      expect(
+        edgeDropSideFor(
+          localPosition: Offset.zero,
+          size: Size.zero,
+          textDirection: TextDirection.rtl,
+        ),
+        isNull,
+      );
+    });
+  });
 }
