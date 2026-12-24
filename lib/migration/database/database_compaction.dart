@@ -95,3 +95,19 @@ Future<int> _fileSizeOrZero(String path) async {
   final file = File(path);
   return await file.exists() ? file.length() : 0;
 }
+
+/// כותב ל-[copyPath] עותק צפוף של ספרייה ש-patches ניפחו, זהה בתוכנו. המקור
+/// נפתח לקריאה בלבד, כך שקוראים אחרים ממשיכים לעבוד בזמן ההעתקה.
+Future<void> writeCompactLibraryCopy(String dbPath, String copyPath) =>
+    Isolate.run(() {
+      final db = sqlite3.sqlite3.open(dbPath, mode: sqlite3.OpenMode.readOnly);
+      try {
+        db.execute('VACUUM INTO ?', [copyPath]);
+      } finally {
+        db.close();
+      }
+      // בלי זה, נפילת חשמל אחרי ההחלפה עלולה להשאיר קובץ חלקי בשם האמיתי.
+      File(copyPath).openSync(mode: FileMode.append)
+        ..flushSync()
+        ..closeSync();
+    });

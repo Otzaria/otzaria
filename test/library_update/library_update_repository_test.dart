@@ -2519,12 +2519,15 @@ void main() {
       LibraryDbRecoveryService recovery = const LibraryDbRecoveryService(),
       PatchApplier? applier,
       Future<DiskSpaceInfo> Function(String)? diskSpace,
+      LibraryAccessGate? accessGate,
+      int? freshDbBytes,
     }) => LibraryUpdateRepository(
-      fullDbSizeProbe: (_) async => null,
+      fullDbSizeProbe: (_) async => freshDbBytes,
       plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: downloader,
       refreshService: _NoopRefreshService(),
       recovery: recovery,
+      accessGate: accessGate,
       dbPathProvider: () => dbPath,
       dataRootProvider: () async => tmp.path,
       nowTimestamp: () => '2026-11-28T00:00:00Z',
@@ -2540,6 +2543,134 @@ void main() {
       final file = ErrorLogFile.resolveFile();
       return file.existsSync() ? file.readAsStringSync() : '';
     }
+
+    group('ספרייה שה-patches ניפחו', () {
+      late int swollenSize;
+      late int freshSize;
+      late LibraryUpdatePlan plan;
+
+      setUp(() {
+        // טבלה שנמחקה משאירה דפים פנויים, כמו migration.
+        final db = sqlite3.sqlite3.open(dbPath);
+        db.execute('CREATE TABLE junk (value BLOB)');
+        db.execute('INSERT INTO junk VALUES (zeroblob(2000000))');
+        db.execute('DROP TABLE junk');
+        db.close();
+        swollenSize = File(dbPath).lengthSync();
+        freshSize = File(p.join(tmp.path, 'expected3.db')).lengthSync();
+        plan = _schema4DeltaPlan(
+          twoSteps.deltaSteps,
+          fullDbAsset: const ReleaseAsset(
+            name: DatabaseConstants.databaseArchiveFileName,
+            downloadUrl: 'https://x/seforim.db.zst',
+            size: 1,
+          ),
+        );
+      });
+
+      /// השער האמיתי, עם [onSuspend] לפני שהספרייה נסגרת.
+      LibraryAccessGate gate(void Function() onSuspend) => LibraryAccessGate(
+        selfAccess: LibraryAccessRoutine(
+          suspend: () async {
+            onSuspend();
+            await SqliteDataProvider.instance.closeForExternalWrite();
+          },
+          resume: (_) => SqliteDataProvider.instance.reopenAfterExternalWrite(),
+        ),
+      );
+
+      test('מוחלפת אחרי העדכון בעותק קטן, זהה בתוכנו', () async {
+        final stages = <String?>[];
+        await build(
+          downloader(),
+          freshDbBytes: freshSize,
+        ).applyDeltaPlan(plan, onProgress: (e) => stages.add(e.stage));
+
+        expect(stages, contains('compact'));
+        expect(File(dbPath).lengthSync(), lessThan(swollenSize ~/ 10));
+        expect(
+          _logicalHash(dbPath),
+          _logicalHash(p.join(tmp.path, 'expected3.db')),
+        );
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
+      test('כתיבה של תוכנה אחרת בזמן ההעתקה מבטלת את ההחלפה', () async {
+        var wrote = false;
+        final result = await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() {
+            if (!File('$dbPath.new').existsSync()) return;
+            wrote = true;
+            final db = sqlite3.sqlite3.open(dbPath);
+            db.execute("UPDATE source SET name = 'other program'");
+            db.close();
+            File(dbPath).setLastModifiedSync(DateTime(2030));
+          }),
+        ).applyDeltaPlan(plan);
+
+        expect(wrote, isTrue);
+        expect(result.appliedSteps, 2);
+        expect(_readSourceName(dbPath), 'other program');
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
+      test('כתיבה באותו גודל ובאותה חותמת זמן אינה נדרסת', () async {
+        var wrote = false;
+        await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() {
+            if (!File('$dbPath.new').existsSync()) return;
+            final before = File(dbPath).statSync();
+            final db = sqlite3.sqlite3.open(dbPath);
+            db.execute("UPDATE source SET name = 'other program'");
+            db.close();
+            // מדמה מערכת קבצים שבה שתי כתיבות מקבלות אותה חותמת זמן.
+            File(dbPath).setLastModifiedSync(before.modified);
+            expect(File(dbPath).lengthSync(), before.size);
+            wrote = true;
+          }),
+        ).applyDeltaPlan(plan);
+
+        expect(wrote, isTrue);
+        expect(_readSourceName(dbPath), 'other program');
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
+      test('קובץ תפוס נשאר כמו שהוא, והעדכון מצליח', () async {
+        final result = await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() => throw StateError('held')),
+        ).applyDeltaPlan(plan);
+
+        expect(result.appliedSteps, 2);
+        expect(File(dbPath).lengthSync(), swollenSize);
+        expect(await readLog(), contains('compaction skipped'));
+      });
+
+      for (final (name, fresh, freeBytes) in [
+        ('הבזבוז קטן', () => swollenSize ~/ 1.05, 1 << 40),
+        ('גודל ההורדה המלאה אינו ידוע', () => null, 1 << 40),
+        ('המקום הפנוי אינו ידוע', () => freshSize, -1),
+      ]) {
+        test('הקוראים אינם נסגרים כש$name', () async {
+          var closed = false;
+          await build(
+            downloader(),
+            freshDbBytes: fresh(),
+            diskSpace: (_) async =>
+                DiskSpaceInfo(volumeId: 'V:', freeBytes: freeBytes),
+            accessGate: gate(() => closed = true),
+          ).applyDeltaPlan(plan);
+
+          expect(closed, isFalse);
+          expect(File(dbPath).lengthSync(), swollenSize);
+        });
+      }
+    });
 
     for (final pipeline in LibraryUpdatePipeline.values) {
       for (final scenario in [
@@ -5709,12 +5840,15 @@ PatchEdge _schema4Edge({
   );
 }
 
-LibraryUpdatePlan _schema4DeltaPlan(List<PatchEdge> steps) =>
-    LibraryUpdatePlan.delta(
-      localVersion: steps.first.fromVersion,
-      targetVersion: steps.last.toVersion,
-      steps: steps,
-    );
+LibraryUpdatePlan _schema4DeltaPlan(
+  List<PatchEdge> steps, {
+  ReleaseAsset? fullDbAsset,
+}) => LibraryUpdatePlan.delta(
+  localVersion: steps.first.fromVersion,
+  targetVersion: steps.last.toVersion,
+  steps: steps,
+  fullDbAsset: fullDbAsset,
+);
 
 String? _readSourceName(String dbPath) {
   final db = sqlite3.sqlite3.open(dbPath, mode: sqlite3.OpenMode.readOnly);

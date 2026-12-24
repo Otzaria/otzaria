@@ -16,6 +16,7 @@ import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/migration/database/database_compaction.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/download_space.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
@@ -544,6 +545,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // שבלעדיהם הבדיקה תיכשל, והניקוי שבסוף לא היה מגיע לעולם.
     await _deleteStalePatchFiles(cacheDir, steps);
     final dbInfo = await diskSpaceProvider(p.dirname(dbPath));
+    // לפני הצעדים: אחריהם הכונן של עדכון בלי רשת עשוי להיות מנותק.
+    final fullDb = plan.fullDbAsset;
+    final freshDbBytes = fullDb == null ? null : await fullDbSizeProbe(fullDb);
     // מכינים את הנתיב כעת; מתקינים אותו רק אחרי השהיית חיבורי SQLite.
     final run = _DeltaRun(
       steps: steps,
@@ -560,6 +564,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       tableBytesFile: tableBytesFile,
       verifyTotalHint: verifyTotalHint,
       verifyTableBytes: verifyTableBytes,
+      freshDbBytes: freshDbBytes,
     );
     try {
       try {
@@ -1012,9 +1017,88 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // בלבד, בלי תור פעולות, כך שניתן להמשיך לקרוא בזמן הבדיקה.
     final drifted = await _verifyRunDeferredTables(run);
     _throwIfContentDrifted(drifted, run.result);
+    if (run.result.hasDatabaseChanges) await _compactIfSwollen(run);
 
     run.progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.done));
     return run.result;
+  }
+
+  /// מחליף ספרייה מנופחת בעותק צפוף; הקוראים נסגרים רק להחלפה.
+  /// כשל אינו מכשיל עדכון שכבר נשמר, ועותק שנקטע נמחק בעלייה הבאה.
+  Future<void> _compactIfSwollen(_DeltaRun run) async {
+    final fresh = run.freshDbBytes;
+    if (fresh == null) return;
+    final dbPath = run.dbPath;
+    final before = await File(dbPath).stat();
+    // העתקת הקובץ כולו משתלמת רק כשהבזבוז ניכר.
+    if (before.size < fresh * 1.08) return;
+    // rename על קישור היה מחליף אותו בקובץ נפרד.
+    if (await FileSystemEntity.isLink(dbPath)) return;
+    final space = await diskSpaceProvider(p.dirname(dbPath));
+    if (space.freeBytes < withSafetyMargin(fresh)) return;
+
+    run.progress(
+      const LibraryUpdateProgress(
+        phase: LibraryUpdatePhase.applying,
+        stage: 'compact',
+      ),
+    );
+    final copyPath = '$dbPath.new';
+    await run.timings.measure(
+      'compact',
+      () => DatabaseLibraryProvider.operationQueue.enqueue(() async {
+        try {
+          // תוכנה אחרת שמחזיקה את הקובץ תכשיל את ההחלפה; בודקים לפני ההעתקה.
+          await accessGate.runExclusive<void>(
+            dbPath: dbPath,
+            body: (_) async {},
+          );
+          final changeCounter = await _databaseChangeCounter(dbPath);
+          await _deleteQuietlyAsync(copyPath);
+          await writeCompactLibraryCopy(dbPath, copyPath);
+          await accessGate.runExclusive<void>(
+            dbPath: dbPath,
+            body: (scope) async {
+              // תוכנה אחרת כתבה בזמן ההעתקה, או שנשאר יומן של הקובץ הישן.
+              final now = await File(dbPath).stat();
+              if (now.modified != before.modified ||
+                  now.size != before.size ||
+                  await _databaseChangeCounter(dbPath) != changeCounter ||
+                  await File('$dbPath-wal').exists() ||
+                  await File('$dbPath-journal').exists()) {
+                return;
+              }
+              File(copyPath).renameSync(dbPath);
+              scope.markDbReplaced();
+            },
+          );
+        } catch (error, stackTrace) {
+          // כשהדיסק התמלא, בלי זה לא נשאר מקום גם לרישום השגיאה.
+          await _deleteQuietlyAsync(copyPath);
+          ErrorLogFile.appendInBackground(
+            title: 'Library Update: compaction skipped',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        } finally {
+          await _deleteQuietlyAsync(copyPath);
+        }
+      }),
+    );
+  }
+
+  // SQLite מגדיל את המונה גם כשכתיבה אינה משנה גודל או חותמת זמן בדיסק.
+  static Future<int> _databaseChangeCounter(String path) async {
+    final file = await File(path).open();
+    try {
+      await file.setPosition(24);
+      final bytes = await file.read(4);
+      return bytes.buffer
+          .asByteData(bytes.offsetInBytes, bytes.length)
+          .getUint32(0);
+    } finally {
+      await file.close();
+    }
   }
 
   Future<List<String>> _verifyRunDeferredTables(_DeltaRun run) =>
@@ -2369,6 +2453,7 @@ class _DeltaRun {
     required this.tableBytesFile,
     required this.verifyTotalHint,
     required this.verifyTableBytes,
+    required this.freshDbBytes,
   }) : runId = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
   final List<PatchEdge> steps;
@@ -2385,6 +2470,9 @@ class _DeltaRun {
   final bool startsUnverified;
   final File hintFile;
   final File tableBytesFile;
+
+  /// גודל אותה גרסה בהורדה מלאה, אם ידוע.
+  final int? freshDbBytes;
   final String runId;
 
   int? verifyTotalHint;
