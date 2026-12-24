@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
@@ -48,6 +50,22 @@ TextBookLoaded _state({int? selectedIndex, int? highlightedLine}) =>
       searchText: '',
     );
 
+/// מחיל בחירת שורה כמו הבלוק האמיתי, כדי שלחיצה תגיע עד לקורא.
+class _SelectingTextBookBloc extends EmittingStubTextBookBloc {
+  _SelectingTextBookBloc(super.initialState) {
+    on<UpdateSelectedIndex>((event, emit) {
+      final current = state as TextBookLoaded;
+      emit(
+        current.copyWith(
+          selectedIndex: event.index,
+          clearSelectedIndex: event.index == null,
+          selectedIndices: {?event.index},
+        ),
+      );
+    });
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -57,9 +75,12 @@ void main() {
   Future<EmittingStubTextBookBloc> mount(
     WidgetTester tester, {
     TextBookLoaded? state,
+    bool selecting = false,
   }) async {
     final initial = state ?? _state();
-    final bloc = EmittingStubTextBookBloc(initial);
+    final bloc = selecting
+        ? _SelectingTextBookBloc(initial)
+        : EmittingStubTextBookBloc(initial);
     final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
     final settings = StubSettingsBloc(SettingsState.initial());
     final tab = TextBookTab(book: initial.book, index: 0);
@@ -126,6 +147,27 @@ void main() {
       (w) => w is ReaderLineBlock && w.lineIndex == line,
     ),
   );
+
+  testWidgets('לחיצת עכבר על שורה בלי בחירת טקסט אינה בונה את כל השורות', (
+    tester,
+  ) async {
+    final bloc = await mount(tester, selecting: true);
+    final visible = find.byType(SmartTextWidget).evaluate().length;
+    expect(visible, greaterThan(10));
+
+    final builds = await countLineBuilds(() async {
+      await tester.tap(
+        find.byType(SmartTextWidget).at(5),
+        kind: PointerDeviceKind.mouse,
+      );
+      // לחיצה יחידה מחכה ללחיצה כפולה אפשרית לפני שהיא בוחרת את השורה.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+    });
+    expect((bloc.state as TextBookLoaded).selectedIndex, 5);
+    expect(gutterOn(5), findsOneWidget);
+    expect(builds, lessThanOrEqualTo(1));
+  });
 
   testWidgets('בחירת שורה בונה מחדש רק את השורות שהבחירה בהן השתנתה', (
     tester,
