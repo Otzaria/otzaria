@@ -786,8 +786,14 @@ class TikkunPdfExporter {
       RenderObjectToWidgetAdapter<RenderBox>(
         container: boundary,
       ).attachToRenderTree(buildOwner, element);
-      buildOwner.finalizeTree();
+      buildOwner
+        ..buildScope(element)
+        ..finalizeTree();
+      buildOwner.focusManager.dispose();
       pipelineOwner.rootNode = null;
+      renderView.dispose();
+      pipelineOwner.dispose();
+      boundary.dispose();
     }
   }
 }
