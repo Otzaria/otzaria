@@ -11,6 +11,7 @@ import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_permission_rows.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
@@ -283,7 +284,8 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
                     ? 'הרשאות שהתוסף מבקש לראשונה בגרסה זו'
                     : 'הרשאות רגישות מתחילות כבויות ודורשות אישור מפורש',
                 children: [
-                  ..._visiblePermissions.map(
+                  ...pluginPermissionRows(
+                    _visiblePermissions,
                     (permission) => _permissionTile(permission, colorScheme),
                   ),
                   SettingsActionTile.text(
@@ -300,7 +302,8 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
                 subtitle:
                     'הרשאות מוכרות שאינן מוענקות כרגע — אינן חדשות בגרסה זו',
                 children: [
-                  ..._revokedPermissions.map(
+                  ...pluginPermissionRows(
+                    _revokedPermissions,
                     (permission) => _permissionTile(permission, colorScheme),
                   ),
                 ],

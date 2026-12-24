@@ -527,6 +527,38 @@ void main() {
     expect(notesY, lessThan(calendarY));
   });
 
+  testWidgets('כל נושא מופיע תחת כותרת אחת, בסדר קבוע (issue #8178)', (
+    tester,
+  ) async {
+    await _openDialog(
+      tester,
+      bloc,
+      _manifest(
+        permissions: [
+          'calendar.read',
+          'notes.read',
+          'reader.toolbar',
+          'history.read',
+        ],
+      ),
+      screenHeight: 1400,
+    );
+
+    final titles = [
+      'רכיבים שהתוסף מוסיף לאוצריא',
+      'המידע האישי שלך',
+      'כללי',
+    ];
+    for (final title in titles) {
+      expect(find.text(title), findsOneWidget);
+    }
+    final positions = [
+      for (final title in titles) tester.getTopLeft(find.text(title)).dy,
+    ];
+    expect(positions, [...positions]..sort());
+    expect(find.text('פעולה ברקע'), findsNothing);
+  });
+
   testWidgets('הרשאת הוספת רכיבים מתחילה כבויה ברירת מחדל', (tester) async {
     await _openDialog(
       tester,
