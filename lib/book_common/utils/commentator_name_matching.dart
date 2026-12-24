@@ -1,5 +1,31 @@
 import 'package:otzaria/utils/text/hebrew_quote_marks.dart';
 
+/// שמות קבוצות המפרשים לתצוגה בחלונית המפרשים של [commentedBookTitle]:
+/// בלי הסיומת המדויקת " על [commentedBookTitle]", שבחלונית של ספר אחד היא
+/// מיותרת. שם שאחרי ההסרה היה זהה לשם של קבוצה אחרת, או ריק, נשאר מלא.
+/// מפתחות המפה הם השמות המלאים.
+Map<String, String> commentaryGroupDisplayTitles(
+  Iterable<String> titles, {
+  required String commentedBookTitle,
+}) {
+  final suffix = '$_commentedBookSeparator$commentedBookTitle';
+  String stripped(String title) {
+    if (commentedBookTitle.isEmpty || !title.endsWith(suffix)) return title;
+    final base = title.substring(0, title.length - suffix.length).trim();
+    return base.isEmpty ? title : base;
+  }
+
+  final distinct = titles.toSet();
+  final counts = <String, int>{};
+  for (final title in distinct) {
+    counts.update(stripped(title), (n) => n + 1, ifAbsent: () => 1);
+  }
+  return {
+    for (final title in distinct)
+      title: counts[stripped(title)] == 1 ? stripped(title) : title,
+  };
+}
+
 /// מחזיר את שם המפרש בלי שם הספר שהוא מפרש.
 /// "רמב"ן על ברכות" → "רמב"ן"; "יכין מקואות" עם [commentedBookTitle]
 /// "משנה מקואות" → "יכין". יש משפחות מפרשים שאינן כוללות "על" בשם.

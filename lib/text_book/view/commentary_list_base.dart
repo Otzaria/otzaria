@@ -26,6 +26,7 @@ import 'package:otzaria/book_common/selection/selected_text_restore.dart'
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/utils/commentary_search_results.dart';
 import 'package:otzaria/book_common/utils/commentary_flat_items.dart';
+import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/gestures.dart';
@@ -1779,10 +1780,16 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     // אם יש מצב מעורב, לא משנים את _allExpanded
   }
 
+  /// שמות הקבוצות לתצוגה, לפי הקבוצות שנבנו עכשיו.
+  Map<String, String> _groupDisplayTitles = const {};
+
+  String _groupDisplayTitle(String bookTitle) =>
+      _groupDisplayTitles[bookTitle] ?? bookTitle;
+
   Widget _buildGroupHeader(CommentaryGroup group) {
     return _CommentaryGroupHeader(
       key: _headerKeys.putIfAbsent(group.bookTitle, GlobalKey.new),
-      bookTitle: group.bookTitle,
+      title: _groupDisplayTitle(group.bookTitle),
       fontSize: widget.fontSize,
       isExpanded: _expansionStates[group.bookTitle] ?? _allExpanded,
       onTap: () => _toggleGroupExpansion(group),
@@ -1931,7 +1938,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
         if (_headerKeys[title]?.currentContext != null) {
           lines.add(
             plainCommentarySelectionLine(
-              _commentaryGroupHeaderTitle(title, settings),
+              _commentaryGroupHeaderTitle(_groupDisplayTitle(title), settings),
             ),
           );
         }
@@ -2408,6 +2415,10 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               () => _allExpanded,
                             );
                           }
+                          _groupDisplayTitles = commentaryGroupDisplayTitles(
+                            groups.map((group) => group.bookTitle),
+                            commentedBookTitle: _bookTitle(state),
+                          );
                           final flatItems = _buildFlatItems(groups);
                           // מפת היעדים מתעדכנת רק אחרי שהקבוצות מוכנות.
                           if (_pendingScrollTarget != null) {

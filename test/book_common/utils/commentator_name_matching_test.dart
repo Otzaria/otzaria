@@ -185,4 +185,37 @@ void main() {
       );
     });
   });
+
+  group('commentaryGroupDisplayTitles', () {
+    const book = 'משנה תורה, הלכות שבת';
+    Map<String, String> titlesOf(List<String> titles, [String of = book]) =>
+        commentaryGroupDisplayTitles(titles, commentedBookTitle: of);
+
+    test('הסיומת של הספר הנלמד מוסרת', () {
+      expect(titlesOf(['מגיד משנה על $book', 'אור הישר']), {
+        'מגיד משנה על $book': 'מגיד משנה',
+        'אור הישר': 'אור הישר',
+      });
+    });
+
+    test('שם שמפנה לספר אחר נשאר מלא', () {
+      const other = 'מגיד משנה על משנה תורה, הלכות שביתת יום טוב';
+      const short = 'מעשה רקח על הלכות שבת';
+      expect(titlesOf([other, short]), {other: other, short: short});
+    });
+
+    test('כשההסרה יוצרת שם כפול, השם נשאר מלא', () {
+      expect(titlesOf(['אור שמח על $book', 'אור שמח']), {
+        'אור שמח על $book': 'אור שמח על $book',
+        'אור שמח': 'אור שמח',
+      });
+    });
+
+    test('שם שכולו הסיומת, או ספר בלי שם, אינם משתנים', () {
+      expect(titlesOf([' על $book']), {' על $book': ' על $book'});
+      expect(titlesOf(['רש"י על בראשית'], ''), {
+        'רש"י על בראשית': 'רש"י על בראשית',
+      });
+    });
+  });
 }

@@ -84,8 +84,10 @@ void main() {
     double topOf(String title) =>
         tester.getTopLeft(find.textContaining(title).first).dy;
 
-    expect(topOf(_rashi), lessThan(topOf(_tosafot)));
-    expect(topOf(_tosafot), lessThan(topOf(_chavruta)));
+    // הכותרות מוצגות בלי " על ברכות", כי כל הקבוצות על הספר הפתוח.
+    expect(topOf('רש"י'), lessThan(topOf('תוספות')));
+    expect(topOf('תוספות'), lessThan(topOf('חברותא')));
+    expect(find.textContaining('על ברכות'), findsNothing);
   });
 }
 
