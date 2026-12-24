@@ -141,27 +141,6 @@ bool pluginPermissionDefaultGrant(
   return !(isOfflineMode && permission == pluginNetworkAccessPermission);
 }
 
-/// מסדר הרשאות רגישות לפני שאר הרשאות המניפסט.
-List<String> orderedPluginPermissions(
-  List<String> permissions, {
-  required bool isOfflineMode,
-}) {
-  int rank(String permission) => switch (permission) {
-    pluginRunOnStartupPermission => 0,
-    pluginStartupContributionsPermission => 1,
-    pluginBackgroundKeepAlivePermission => 2,
-    pluginNetworkAccessPermission when isOfflineMode => 3,
-    pluginClipboardReadPermission => 4,
-    _ => 5,
-  };
-  final indexed = permissions.indexed.toList();
-  indexed.sort((a, b) {
-    final rankComparison = rank(a.$2).compareTo(rank(b.$2));
-    return rankComparison != 0 ? rankComparison : a.$1.compareTo(b.$1);
-  });
-  return indexed.map((entry) => entry.$2).toList(growable: false);
-}
-
 /// מיפוי מלא של כל ההרשאות התקפות לשם ותיאור בעברית. התיאורים כתובים למשתמש
 /// רגיל: מה התוסף יכול לעשות, בלי מונחים טכניים.
 const Map<String, PluginPermissionInfo> _permissionLabels = {

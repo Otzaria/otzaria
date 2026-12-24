@@ -180,28 +180,6 @@ void main() {
     );
   });
 
-  test('startup permissions are first and preserve their priority', () {
-    expect(
-      orderedPluginPermissions(
-        const [
-          'notes.read',
-          pluginBackgroundKeepAlivePermission,
-          pluginStartupContributionsPermission,
-          'ui.feedback',
-          pluginRunOnStartupPermission,
-        ],
-        isOfflineMode: false,
-      ),
-      const [
-        pluginRunOnStartupPermission,
-        pluginStartupContributionsPermission,
-        pluginBackgroundKeepAlivePermission,
-        'notes.read',
-        'ui.feedback',
-      ],
-    );
-  });
-
   test('host contributions wording also covers actions without WebView', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 

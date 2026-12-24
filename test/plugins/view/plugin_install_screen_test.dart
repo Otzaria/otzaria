@@ -524,7 +524,7 @@ void main() {
     expect(sensitiveY, lessThan(notesY));
     expect(contributionsY, lessThan(notesY));
     expect(sensitiveY, lessThan(calendarY));
-    expect(notesY, lessThan(calendarY), reason: 'סדר המניפסט נשמר בין השאר');
+    expect(notesY, lessThan(calendarY));
   });
 
   testWidgets('הרשאת הוספת רכיבים מתחילה כבויה ברירת מחדל', (tester) async {
