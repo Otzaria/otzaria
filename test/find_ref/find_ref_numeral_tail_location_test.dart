@@ -183,6 +183,17 @@ void main() {
     8: ('לקט נחמד', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
     9: ('לקט', [(id: 1, parent: null, level: 1, text: 'פרק נח')]),
     10: ('ספר הזהר', [(id: 1, parent: null, level: 1, text: 'הקדמה')]),
+    // "פרק עשירי" בשתי הלכות: "אור הישר י" אינו מציין מקום אחד בספר.
+    11: (
+      'אור הישר',
+      [
+        (id: 1, parent: null, level: 1, text: 'הלכות שבת'),
+        (id: 2, parent: 1, level: 2, text: 'פרק עשירי'),
+        (id: 3, parent: null, level: 1, text: 'הלכות עירובין'),
+        (id: 4, parent: 3, level: 2, text: 'פרק עשירי'),
+      ],
+    ),
+    12: ('אור הישר ירושלמי', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
   };
   final titles = {
     for (final MapEntry(key: id, value: (title, _)) in books.entries) id: title,
@@ -268,5 +279,12 @@ void main() {
     final r = await repo();
     final rows = await r.findRefs('לקט נ"ח');
     expect(rows.first.title, 'לקט נחמד');
+  });
+
+  test('מספר שמתאים לכמה ערכים בספר אינו מוסיף דבר', () async {
+    final r = await repo();
+    final rows = await r.findRefs('אור הישר י');
+    // הרשימה כפי שהיא ב-dev.
+    expect([for (final row in rows) row.reference], ['אור הישר ירושלמי']);
   });
 }
