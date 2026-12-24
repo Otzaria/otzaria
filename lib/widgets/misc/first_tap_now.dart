@@ -54,22 +54,6 @@ class _Click {
   /// כמה זמן הלחיצה העסיקה את ה-thread (עד סוף הפריים שגרמה). ב-Windows
   /// האירוע הבא מקבל את חותמת הזמן כשהוא מטופל, כלומר אחרי העבודה הזו.
   Duration busy = Duration.zero;
-
-  /// כמו DoubleTapGestureRecognizer: הלחיצה השנייה יורדת עד [kDoubleTapTimeout]
-  /// אחרי שחרור הראשונה, לא לפני [kDoubleTapMinTime] מירידתה, ובאותו מקום.
-  bool isFollowedBy(PointerDownEvent next, Duration nextAt) =>
-      _samePlace(next) &&
-      nextAt - downAt >= kDoubleTapMinTime &&
-      nextAt - upAt <= kDoubleTapTimeout + busy;
-
-  /// כפתור "קופץ": ירידה שנייה פחות מ-[kDoubleTapMinTime] אחרי הראשונה היא
-  /// אותה לחיצה.
-  bool isBounce(PointerDownEvent next, Duration nextAt) =>
-      _samePlace(next) && nextAt - downAt < kDoubleTapMinTime;
-
-  bool _samePlace(PointerDownEvent next) =>
-      next.kind == down.kind &&
-      (next.position - down.position).distance <= kDoubleTapSlop;
 }
 
 class _FirstTapNowState extends State<FirstTapNow> {
@@ -109,21 +93,24 @@ class _FirstTapNowState extends State<FirstTapNow> {
     final down = _down;
     final up = _up;
     final previous = _previous;
-    if (up != null &&
+    // כמו DoubleTapGestureRecognizer: באותו מקום, והירידה השנייה עד
+    // [kDoubleTapTimeout] אחרי שחרור הראשונה.
+    final samePlace =
+        up != null &&
         down != null &&
         previous != null &&
-        previous.isBounce(down, _downAt)) {
-      return;
-    }
+        previous.down.kind == down.kind &&
+        (down.position - previous.down.position).distance <= kDoubleTapSlop;
+    // כפתור "קופץ": ירידה שנייה פחות מ-[kDoubleTapMinTime] אחרי הראשונה היא
+    // אותה לחיצה.
+    if (samePlace && _downAt - previous.downAt < kDoubleTapMinTime) return;
     _up = null;
     _previous = null;
     _waitTimer?.cancel();
     _setWaiting(false);
     final isSecond =
-        up != null &&
-        down != null &&
-        previous != null &&
-        previous.isFollowedBy(down, _downAt);
+        samePlace &&
+        _downAt - previous.upAt <= kDoubleTapTimeout + previous.busy;
     if (isSecond && previous.waits) {
       widget.onDoubleTap!();
       return;
