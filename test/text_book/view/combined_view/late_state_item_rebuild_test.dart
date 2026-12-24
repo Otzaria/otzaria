@@ -351,6 +351,32 @@ void main() {
     expect(rebuilt, [3]);
     expect(card, findsOneWidget);
   });
+
+  // btn-reader3: בגלילה הכותרת הנוכחית (פרק/דף) מתעדכנת בכל מעבר כותרת.
+  // אף שורה אינה מציגה אותה; מי שקורא אותה (תפריט, תוספים) קורא מה-bloc.
+  testWidgets('גלילה: עדכון הכותרת הנוכחית אינו בונה מחדש שורות', (
+    tester,
+  ) async {
+    final initial = _opened().copyWith(currentTitle: 'פרק א');
+    final bloc = await mount(tester, initial);
+    final before = [for (var line = 0; line < 3; line++) html(tester, line)];
+
+    final rebuilt = await rebuiltBy(
+      tester,
+      bloc,
+      initial.copyWith(currentTitle: 'פרק ב', visibleIndices: const [1]),
+    );
+    expect(rebuilt, isEmpty);
+    expect([for (var line = 0; line < 3; line++) html(tester, line)], before);
+
+    // שינוי שהשורה כן מציגה עדיין מגיע אליה.
+    final marked = await rebuiltBy(
+      tester,
+      bloc,
+      initial.copyWith(currentTitle: 'פרק ג', divineNames: _divineNameOn(2)),
+    );
+    expect(marked, [2]);
+  });
 }
 
 class _Bloc extends EmittingStubTextBookBloc {
