@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,7 +11,9 @@ import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -18,6 +22,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
@@ -63,33 +68,49 @@ void main() {
   Future<_CountingRepository> searchInBook(
     WidgetTester tester, {
     List<bool>? loadedLineFlags,
+    _CountingRepository? repository,
+    TextBookBloc? openedBloc,
+    String query = 'שורה',
   }) async {
-    final repository = _CountingRepository();
-    final book = TextBook(title: 'ספר בדיקה');
-    final bloc = TextBookBloc(
-      repository: repository,
-      initialState: TextBookInitial.named(book, 0, true, const []),
-    );
-    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-    bloc.emit(
-      TextBookLoaded(
-        book: book,
-        content: const ['שורה א', 'שורה ב'],
-        loadedLineFlags: loadedLineFlags,
-        fontSize: 18,
-        showLeftPane: true,
-        showSplitView: false,
-        activeCommentators: const [],
-        commentatorGroups: const [],
-        availableCommentators: const [],
-        links: const [],
-        linksByLine: const {},
-        tableOfContents: const [],
-        removeNikud: false,
-        visibleIndices: const [0],
-        searchText: '',
-      ),
-    );
+    repository ??= _CountingRepository();
+    final book = openedBloc?.state.book ?? TextBook(title: 'ספר בדיקה');
+    final bloc =
+        openedBloc ??
+        TextBookBloc(
+          repository: repository,
+          initialState: TextBookInitial.named(book, 0, true, const []),
+        );
+    if (openedBloc == null) {
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      bloc.emit(
+        TextBookLoaded(
+          book: book,
+          content: const ['שורה א', 'שורה ב'],
+          loadedLineFlags: loadedLineFlags,
+          fontSize: 18,
+          showLeftPane: true,
+          showSplitView: false,
+          activeCommentators: const [],
+          commentatorGroups: const [],
+          availableCommentators: const [],
+          links: const [],
+          linksByLine: const {},
+          tableOfContents: const [],
+          removeNikud: false,
+          visibleIndices: const [0],
+          searchText: '',
+        ),
+      );
+      // הקורא מחזיק את הספר כולו כפי שהוא נטען בפועל (גם הסך הכולל).
+      if (loadedLineFlags == null) {
+        bloc.add(
+          ApplyFullBookContent(
+            bookTitle: book.title,
+            content: const ['שורה א', 'שורה ב'],
+          ),
+        );
+      }
+    }
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     final tabsBloc = StubTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
@@ -149,7 +170,7 @@ void main() {
         of: find.byType(TextBookSearchView),
         matching: find.byType(EditableText),
       ),
-      'שורה',
+      query,
     );
     await settle(tester);
     return repository;
@@ -171,6 +192,113 @@ void main() {
     );
     expect(repository.contentReads, 1);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  // תצוגה מקדימה מהירה (כ-20 שורות מתחילת הספר) מסמנת את כל שורותיה
+  // כטעונות, אבל אינה הספר כולו: החיפוש חייב לקרוא את הספר.
+  testWidgets(
+    'תצוגה מקדימה לפני טעינת הספר המלא: החיפוש קורא את הספר ומוצא את השורה האחרונה',
+    (tester) async {
+      final repository = _PreviewRepository();
+      late final TextBookBloc bloc;
+      await tester.runAsync(() async {
+        bloc = TextBookBloc(
+          repository: repository,
+          quickPreviewLoader: (
+            String title,
+            int currentLine, {
+            int? categoryId,
+            String? fileType,
+            BookSource preferSource = BookSource.official,
+          }) async => _previewLines.join('\n'),
+          initialState: TextBookInitial.named(
+            TextBook(title: 'ספר בתצוגה מקדימה'),
+            0,
+            true,
+            const [],
+          ),
+        );
+      });
+      await tester.runAsync(() async {
+        bloc.add(
+          const LoadContent(
+            fontSize: 18,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        for (var i = 0; i < 1500 && bloc.state is! TextBookLoaded; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        // כמו בשתי הבדיקות הקודמות: חלונית הצד פתוחה.
+        bloc.add(const ToggleLeftPane(true));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      final opened = bloc.state as TextBookLoaded;
+      expect(opened.content, _previewLines);
+      expect(opened.loadedLineFlags, everyElement(isTrue));
+      expect(repository.contentReads, 1, reason: 'הטעינה ברקע עדיין רצה');
+
+      await searchInBook(
+        tester,
+        repository: repository,
+        openedBloc: bloc,
+        query: 'אחרונה',
+      );
+
+      expect(repository.contentReads, 2);
+      expect(
+        find.descendant(
+          of: find.byType(TextBookSearchView),
+          matching: find.textContaining('אחרונה', findRichText: true),
+        ),
+        findsWidgets,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+}
+
+final _previewLines = [for (var i = 0; i < 20; i++) 'שורה $i'];
+final _wholeBook = [
+  ..._previewLines,
+  for (var i = 20; i < 60; i++) 'שורה $i',
+  'שורה אחרונה',
+];
+
+/// ספר שאין לו טעינת טווחים: הקורא פותח בתצוגה מקדימה וטוען את הספר ברקע.
+/// הטעינה ברקע (הקריאה הראשונה) לא מסתיימת במהלך הבדיקה.
+class _PreviewRepository extends _CountingRepository {
+  @override
+  Future<String> getBookContent(TextBook book) {
+    contentReads++;
+    if (contentReads == 1) return Completer<String>().future;
+    return Future.value(_wholeBook.join('\n'));
+  }
+
+  @override
+  Future<BookContentRange?> getBookContentRange(
+    TextBook book, {
+    required int startLine,
+    required int endLine,
+    int? maxChars,
+    bool budgetFromEnd = false,
+  }) async => null;
+
+  @override
+  Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
+
+  @override
+  Future<List<Link>> getBookLinksInRange(
+    TextBook book, {
+    required int startIndex,
+    required int endIndex,
+    Iterable<String>? targetBookTitles,
+  }) async => const [];
+
+  @override
+  Future<List<String>> getAvailableCommentators(TextBook book) async =>
+      const [];
 }
 
 class _CountingRepository extends TextBookRepository {
