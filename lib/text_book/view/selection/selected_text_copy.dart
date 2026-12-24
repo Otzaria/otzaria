@@ -532,6 +532,9 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
               identical(headerContent, textBookState?.content)
           ? textBookState?.isContentLineLoaded
           : null,
+      tableOfContents: identical(headerBook, textBookState?.book)
+          ? textBookState?.tableOfContents
+          : null,
     );
 
     // מסננים לפני הצירוף כדי שהסרת פיסוק לא תחבר את הכותרת לגוף.

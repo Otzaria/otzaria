@@ -116,6 +116,7 @@ class CopyUtils {
     int currentIndex, {
     List<String>? bookContent,
     bool Function(int)? isLineLoaded,
+    List<TocEntry>? tableOfContents,
   }) async {
     var knownPath = '';
     try {
@@ -127,7 +128,8 @@ class CopyUtils {
       knownPath = fromContent.path;
       if (fromContent.complete && knownPath.isNotEmpty) return knownPath;
 
-      final toc = await book.tableOfContents;
+      // עץ הכותרות שבקורא, כשיש: טעינתו מחדש מהמסד מעכבת את ההעתקה.
+      final toc = tableOfContents ?? await book.tableOfContents;
       if (toc.isEmpty) return knownPath;
 
       // בעץ עם דילוג ברמות (h4 אחרי h2) סדר ה-pre-order אינו לפי שורה.

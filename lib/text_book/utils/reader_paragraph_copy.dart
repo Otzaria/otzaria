@@ -60,8 +60,9 @@ String withCopiedAnchorMarkerSpaces(String html) =>
 /// The plain and HTML text that copying paragraph [index] puts on the
 /// clipboard: [processedText], the paragraph as the copy profile renders it,
 /// with the headers that [copyWithHeaders] asks for. The headers name
-/// [headerBook] and its path in [bookContent]; without a book there are no
-/// headers.
+/// [headerBook] and its path in [bookContent] and [tableOfContents] (the
+/// reader's own; null reads it from the library); without a book there are
+/// no headers.
 Future<({String plainText, String htmlText})> buildParagraphCopyText({
   required String processedText,
   required int index,
@@ -70,6 +71,7 @@ Future<({String plainText, String htmlText})> buildParagraphCopyText({
   TextBook? headerBook,
   List<String>? bookContent,
   bool Function(int)? isLineLoaded,
+  List<TocEntry>? tableOfContents,
 }) async {
   final plainText = utils.stripHtmlIfNeeded(processedText);
   var finalText = plainText;
@@ -82,6 +84,7 @@ Future<({String plainText, String htmlText})> buildParagraphCopyText({
       index,
       bookContent: bookContent,
       isLineLoaded: isLineLoaded,
+      tableOfContents: tableOfContents,
     );
     finalText = CopyUtils.formatTextWithHeaders(
       originalText: plainText,
@@ -120,6 +123,7 @@ Future<void> copyParagraphToClipboard({
   TextBook? headerBook,
   List<String>? bookContent,
   bool Function(int)? isLineLoaded,
+  List<TocEntry>? tableOfContents,
   bool plainTextOnly = false,
 }) async {
   final text = await buildParagraphCopyText(
@@ -130,6 +134,7 @@ Future<void> copyParagraphToClipboard({
     headerBook: headerBook,
     bookContent: bookContent,
     isLineLoaded: isLineLoaded,
+    tableOfContents: tableOfContents,
   );
   await SystemClipboard.instance?.write([
     CopyUtils.buildClipboardItem(
