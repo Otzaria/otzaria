@@ -1075,6 +1075,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             },
           );
         } catch (error, stackTrace) {
+          // כשהדיסק התמלא, בלי זה לא נשאר מקום גם לרישום השגיאה.
+          await _deleteQuietlyAsync(copyPath);
           ErrorLogFile.appendInBackground(
             title: 'Library Update: compaction skipped',
             error: error,
