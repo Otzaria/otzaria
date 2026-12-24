@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/services/commentary_service.dart';
 
 /// issue #8012: בתפריט "מפרשים נוספים" המפרשים בתוך דור היו לפי האלפבית,
@@ -59,17 +61,18 @@ void main() {
       _gilyon.heRef: CommentaryEra.acharonim,
     });
     CommentaryService.deathYearOfBookId = (id) => _years[id];
+    CommentaryService.warmUpDeathYears = () async {};
   });
   final originalWarmUp = CommentaryService.warmUpDeathYears;
   tearDown(() {
     CommentaryService.deathYearOfBookId =
-        CommentaryService.defaultDeathYearOfBookId;
+        BookChronologyRepository.instance.cachedDeathYearById;
     CommentaryService.warmUpDeathYears = originalWarmUp;
     CommentaryService.clearEraCache();
   });
 
-  test('בתוך דור: לפי שנת הפטירה, ו"פסקי תוספות" מיד אחרי "תוספות"', () {
-    final sorted = CommentaryService.sortLinksByEraSync([
+  test('בתוך דור: לפי שנת הפטירה, ו"פסקי תוספות" מיד אחרי "תוספות"', () async {
+    final sorted = await CommentaryService.sortLinksByEra([
       _gilyon,
       _piskeiTosafot,
       _piskeiHarosh,
@@ -95,10 +98,10 @@ void main() {
     ]);
   });
 
-  test('בלי שנים בכלל: הסדר האלפביתי של היום', () {
+  test('בלי שנים בכלל: הסדר האלפביתי של היום', () async {
     CommentaryService.deathYearOfBookId = (_) => null;
 
-    final sorted = CommentaryService.sortLinksByEraSync([
+    final sorted = await CommentaryService.sortLinksByEra([
       _rashi,
       _rif,
       _rashba,
@@ -113,7 +116,7 @@ void main() {
     ]);
   });
 
-  test('תורה שבכתב וחז"ל נשארים בסדר של היום', () {
+  test('תורה שבכתב וחז"ל נשארים בסדר של היום', () async {
     final genesis = _link(1, 'בראשית');
     final shemot = _link(2, 'שמות');
     CommentaryService.seedEraCache({
@@ -123,16 +126,16 @@ void main() {
     // שנה מדומה רק כדי לוודא שאינה משפיעה בדור הזה.
     CommentaryService.deathYearOfBookId = (id) => id == 2 ? 1 : 2;
 
-    final sorted = CommentaryService.sortLinksByEraSync([shemot, genesis]);
+    final sorted = await CommentaryService.sortLinksByEra([shemot, genesis]);
 
     expect(_titles(sorted), ['בראשית', 'שמות']);
   });
 
-  test('אותו ספר: סדר הקטעים נשמר', () {
+  test('אותו ספר: סדר הקטעים נשמר', () async {
     final a = _link(2182, 'רש"י על ברכות', index2: 7);
     final b = _link(2182, 'רש"י על ברכות', index2: 3);
 
-    final sorted = CommentaryService.sortLinksByEraSync([a, _rif, b]);
+    final sorted = await CommentaryService.sortLinksByEra([a, _rif, b]);
 
     expect([for (final l in sorted) l.index2], [1, 3, 7]);
   });
@@ -186,7 +189,7 @@ void main() {
     },
   );
 
-  test('סדר מלא ועקבי: כל סידור של אותה רשימה ממוין לאותה תוצאה', () {
+  test('סדר מלא ועקבי: כל סידור של אותה רשימה ממוין לאותה תוצאה', () async {
     final notesOnRashi = _link(9001, 'הערות על רש"י על ברכות');
     final notesOnTosafot = _link(9002, 'הערות על תוספות על ברכות');
     CommentaryService.seedEraCache({
@@ -209,18 +212,17 @@ void main() {
       notesOnRashi,
       notesOnTosafot,
     ];
-    String key(List<Link> sorted) => [
-      for (final l in sorted) '${l.heRef}#${l.index2}',
-    ].join('|');
+    String key(List<Link> sorted) =>
+        [for (final l in sorted) '${l.heRef}#${l.index2}'].join('|');
 
-    final expected = key(CommentaryService.sortLinksByEraSync(links));
+    final expected = key(await CommentaryService.sortLinksByEra(links));
     final random = Random(8012);
     for (var i = 0; i < 300; i++) {
       final shuffled = [...links]..shuffle(random);
-      expect(key(CommentaryService.sortLinksByEraSync(shuffled)), expected);
+      expect(key(await CommentaryService.sortLinksByEra(shuffled)), expected);
     }
     // הערות על ספר מיד אחרי הספר, גם כשלספר אין שנה.
-    final titles = _titles(CommentaryService.sortLinksByEraSync(links));
+    final titles = _titles(await CommentaryService.sortLinksByEra(links));
     expect(
       titles.indexOf(notesOnRashi.heRef),
       titles.lastIndexOf('רש"י על ברכות') + 1,
@@ -229,5 +231,43 @@ void main() {
       titles.indexOf(notesOnTosafot.heRef),
       titles.lastIndexOf('תוספות על ברכות') + 1,
     );
+  });
+  test('מיון סינכרוני של הפניות אינו מחכה לשנים ואינו משנה סדר אלפביתי', () {
+    var reads = 0;
+    CommentaryService.deathYearOfBookId = (id) {
+      reads++;
+      return _years[id];
+    };
+    final links = CommentaryService.sortLinksByEraSync([_rashi, _rabbeinuYona]);
+    expect(_titles(links), [_rabbeinuYona.heRef, _rashi.heRef]);
+    expect(reads, 0);
+  });
+
+  test('מפרש בשם זהה במסד מצורף אינו מקבל שנה מספר רשמי', () async {
+    final copy = Link(
+      heRef: _rashi.heRef,
+      path2: _rashi.path2,
+      index1: 1,
+      index2: 8,
+      connectionType: 'commentary',
+      targetSource: BookSource.attached('copy'),
+      targetBookId: 2182,
+    );
+    final sorted = await CommentaryService.sortLinksByEra([
+      _rashi,
+      copy,
+      _rashba,
+    ]);
+    expect(sorted.first, _rashba);
+  });
+
+  test('פסקי ספר בתורה שבכתב אינו משנה את הסדר', () async {
+    final base = _link(9991, 'שמות');
+    final psak = _link(9992, 'פסקי שמות');
+    CommentaryService.seedEraCache({
+      base.heRef: CommentaryEra.torahShebichtav,
+      psak.heRef: CommentaryEra.torahShebichtav,
+    });
+    expect(await CommentaryService.sortLinksByEra([base, psak]), [psak, base]);
   });
 }

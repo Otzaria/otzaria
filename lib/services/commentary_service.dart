@@ -6,7 +6,6 @@ import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 
-import 'dart:async';
 import 'dart:isolate';
 
 /// מייצג קבוצת קטעי פירוש רצופים מאותו ספר
@@ -17,10 +16,7 @@ class LinkGroup {
   final String bookTitle;
   final List<Link> links;
 
-  const LinkGroup({
-    required this.bookTitle,
-    required this.links,
-  });
+  const LinkGroup({required this.bookTitle, required this.links});
 }
 
 /// סדר הדורות למיון
@@ -283,37 +279,11 @@ class CommentaryService {
     for (final entry in titlesBySource.entries) {
       await preloadEras(entry.value, source: entry.key);
     }
-    // שנות הפטירה למיון בתוך דור ([sortLinksByEraSync]) נטענות ברקע.
-    if (titlesBySource.keys.any((source) => source.isOfficial)) {
-      unawaited(_warmUpDeathYearsSafely());
-    }
-  }
-
-  static bool _deathYearsLoaded = false;
-
-  /// טעינת שנות הפטירה; כשל (למשל בלי קטלוג) משאיר את המיון האלפביתי.
-  static Future<void> _warmUpDeathYearsSafely() async {
-    try {
-      await warmUpDeathYears();
-      _deathYearsLoaded = true;
-    } catch (error) {
-      debugPrint('[CommentaryService] death years unavailable: $error');
-    }
-  }
-
-  /// שנת הפטירה של מחבר ספר רשמי, מהמטמון בלבד (null כשאינה ידועה או
-  /// כשעוד לא נטענה). אינה מתחילה טעינה.
-  static int? defaultDeathYearOfBookId(int bookId) {
-    if (!_deathYearsLoaded) return null;
-    try {
-      return BookChronologyRepository.instance.cachedDeathYearById(bookId);
-    } catch (_) {
-      return null;
-    }
   }
 
   @visibleForTesting
-  static int? Function(int bookId) deathYearOfBookId = defaultDeathYearOfBookId;
+  static int? Function(int bookId) deathYearOfBookId =
+      BookChronologyRepository.instance.cachedDeathYearById;
 
   @visibleForTesting
   static Future<void> Function() warmUpDeathYears =
@@ -374,10 +344,7 @@ class CommentaryService {
   /// ספר "הערות על XX" מעוגן לדור של XX, ולכן מי שמקבץ את הרשימה הממוינת
   /// (למשל פס מבדיל בין דורות) חייב את אותה נוסחה — [getCachedBookEra] על
   /// כותרת הפריט עצמו היה מחזיר "שאר מפרשים" ושובר את הקיבוץ.
-  static CommentaryEra sortingEraForLink(
-    Link link,
-    Set<String> presentTitles,
-  ) {
+  static CommentaryEra sortingEraForLink(Link link, Set<String> presentTitles) {
     final title = utils.getTitleFromPath(link.path2);
     return getCachedBookEra(
       _notesBaseInSet(title, presentTitles) ?? title,
@@ -392,15 +359,33 @@ class CommentaryService {
   /// מחזיר רשימה ממוינת לפי: ספר הבסיס של המפרש -> תורה שבכתב -> חז"ל -> גאונים -> ראשונים -> אחרונים -> מחברי זמננו -> שאר מפרשים
   /// בתוך כל דור (גאונים ואילך) המיון הוא לפי שנת פטירת המחבר, ספר בלי שנה
   /// אחריהם לפי שם הספר, ובתוך אותו ספר לפי מיקום הקטע
-  static Future<List<Link>> sortLinksByEra(List<Link> links) async {
+  static Future<List<Link>> sortLinksByEra(
+    List<Link> links, {
+    bool chronological = true,
+  }) async {
     if (links.length <= 1) return links;
 
-    // טעינת הדורות של כל ספרי היעד מראש, ואז מיון סינכרוני מהמטמון
     await preloadErasForLinks(links);
-    if (links.any((link) => link.targetSource.isOfficial)) {
-      await _warmUpDeathYearsSafely();
+    if (chronological &&
+        links.any(
+          (link) =>
+              link.targetSource.isOfficial &&
+              link.targetBookId != null &&
+              _erasByDeathYear.contains(
+                getCachedBookEra(
+                  utils.getTitleFromPath(link.path2),
+                  source: link.targetSource,
+                ),
+              ),
+        )) {
+      try {
+        await warmUpDeathYears();
+      } catch (error) {
+        debugPrint('[CommentaryService] death years unavailable: $error');
+        return sortLinksByEraSync(links);
+      }
     }
-    return sortLinksByEraSync(links);
+    return _sortLinksByEra(links, chronological: chronological);
   }
 
   /// ממיין רשימת קישורים לפי דורות באופן סינכרוני מתוך המטמון
@@ -408,7 +393,13 @@ class CommentaryService {
   /// משמש בהקשרים סינכרוניים (כמו תפריט הקשר) שבהם אי אפשר להמתין ל-DB.
   /// ספרים שדורם עדיין לא במטמון יטופלו כ"שאר מפרשים".
   /// יש לקרוא ל-[preloadEras] מראש כדי לוודא שהמטמון מלא.
-  static List<Link> sortLinksByEraSync(List<Link> links) {
+  static List<Link> sortLinksByEraSync(List<Link> links) =>
+      _sortLinksByEra(links, chronological: false);
+
+  static List<Link> _sortLinksByEra(
+    List<Link> links, {
+    required bool chronological,
+  }) {
     if (links.length <= 1) return links;
 
     final titlesByPath = <String, String>{};
@@ -427,18 +418,46 @@ class CommentaryService {
         title: getCachedBookEra(title, source: sourceByTitle[title]!),
     };
     final yearByTitle = <String, int>{};
-    for (final link in links) {
-      final id = link.targetBookId;
-      if (id == null || !link.targetSource.isOfficial) continue;
-      final title = titlesByPath[link.path2]!;
-      if (yearByTitle.containsKey(title)) continue;
-      if (deathYearOfBookId(id) case final int year) yearByTitle[title] = year;
+    final identityByTitle = <String, String?>{};
+    if (chronological) {
+      final officialIds = <String, int>{};
+      for (final link in links) {
+        final title = titlesByPath[link.path2]!;
+        final identity = link.targetIdentityKey;
+        if (identityByTitle.containsKey(title) &&
+            identityByTitle[title] != identity) {
+          identityByTitle[title] = null;
+        } else {
+          identityByTitle[title] = identity;
+        }
+        final id = link.targetBookId;
+        if (id != null && link.targetSource.isOfficial) {
+          officialIds[title] = id;
+        }
+      }
+      for (final entry in officialIds.entries) {
+        if (identityByTitle[entry.key] == null ||
+            !_erasByDeathYear.contains(eraMap[entry.key])) {
+          continue;
+        }
+        if (deathYearOfBookId(entry.value) case final int year) {
+          yearByTitle[entry.key] = year;
+        }
+      }
     }
     final baseByTitle = <String, String?>{
       for (final title in present)
         title:
             _notesBaseInSet(title, present) ??
-            _namedBaseInSet(title, present, eraMap, yearByTitle),
+            (chronological && identityByTitle[title] != null
+                ? _namedBaseInSet(
+                    title,
+                    eraMap,
+                    yearByTitle,
+                    sourceByTitle,
+                    identityByTitle,
+                  )
+                : null),
     };
 
     final sorted = List<Link>.from(links);
@@ -459,16 +478,21 @@ class CommentaryService {
   /// על ברכות" ← "תוספות על ברכות") מוצב מיד אחרי אותו ספר, באותו דור.
   static String? _namedBaseInSet(
     String title,
-    Set<String> present,
     Map<String, CommentaryEra> eraMap,
     Map<String, int> yearByTitle,
+    Map<String, BookSource> sourceByTitle,
+    Map<String, String?> identityByTitle,
   ) {
     const prefix = 'פסקי ';
-    if (!title.startsWith(prefix) || yearByTitle.containsKey(title)) {
+    if (!title.startsWith(prefix) ||
+        yearByTitle.containsKey(title) ||
+        !_erasByDeathYear.contains(eraMap[title])) {
       return null;
     }
     final base = title.substring(prefix.length);
-    return present.contains(base) && eraMap[base] == eraMap[title]
+    return identityByTitle[base] != null &&
+            sourceByTitle[base] == sourceByTitle[title] &&
+            eraMap[base] == eraMap[title]
         ? base
         : null;
   }

@@ -706,11 +706,7 @@ class TextBookRepository {
 
     // הגבול העליון בשאילתה בלעדי, בעוד ש-[endLine] כולל את שורת הסיום.
     final rows = await repository.database.linkDao
-        .selectCommentatorsByLineRange(
-          dbBook.id,
-          startLine,
-          endLine + 1,
-        );
+        .selectCommentatorsByLineRange(dbBook.id, startLine, endLine + 1);
 
     for (final row in rows) {
       final title = row['targetBookTitle'] as String;
@@ -756,14 +752,24 @@ class TextBookRepository {
 
     // קישורי המפרשים במסד של ספר המקור; ספר ממקור אחר בשם זהה אינו אותו ספר.
     final repository = await _linksRepositoryFor(sourceBookSource);
-    if (repository == null) return CommentaryService.sortLinksByEra(external);
+    if (repository == null) {
+      return CommentaryService.sortLinksByEra(
+        external,
+        chronological: !requireExactLine,
+      );
+    }
 
     final sourceBook = await BookDatabaseResolver.findBookInRepository(
       repository,
       sourceBookTitle,
       categoryId: sourceCategoryId,
     );
-    if (sourceBook == null) return CommentaryService.sortLinksByEra(external);
+    if (sourceBook == null) {
+      return CommentaryService.sortLinksByEra(
+        external,
+        chronological: !requireExactLine,
+      );
+    }
 
     final currentBook = currentBookSource != sourceBookSource
         ? null
@@ -819,7 +825,10 @@ class TextBookRepository {
     }).toList();
 
     // מיון לפי דורות (ראשונים→אחרונים→…) לצורך פסי ההפרדה בתת-התפריט.
-    return CommentaryService.sortLinksByEra(mergeExtraLinks(links, external));
+    return CommentaryService.sortLinksByEra(
+      mergeExtraLinks(links, external),
+      chronological: !requireExactLine,
+    );
   }
 
   static Iterable<int> _lineIndexes(Object? csv) =>
