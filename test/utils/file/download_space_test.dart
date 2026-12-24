@@ -49,9 +49,12 @@ void main() {
     );
   }
 
-  test('הורדה חדשה שומרת מקום לכל החלקים ולארכיון המחובר', () async {
-    expect(await needed(), (peak: 140, retained: 70));
-  });
+  test(
+    'הורדה חדשה שומרת מקום לחלקים בלבד: הם נקראים בחילוץ בלי ארכיון מחובר',
+    () async {
+      expect(await needed(), (peak: 70, retained: 70));
+    },
+  );
 
   test('חלק שלם וחלקי עם validator מזוכים לפי הטוקן שלהם', () async {
     cache(PatchDownloader.splitPartPath(dest, 0), 50, 'v31|part-0|first');
@@ -61,18 +64,18 @@ void main() {
       'v31|part-1|second',
       '"e"',
     );
-    expect(await needed(), (peak: 80, retained: 10));
+    expect(await needed(), (peak: 10, retained: 10));
   });
 
-  test('חלקים מלאים נשמרים בזמן חיבור ולכן דרוש ארכיון נוסף', () async {
+  test('חלקים מלאים אינם דורשים מקום נוסף: אין עותק מחובר', () async {
     cache(PatchDownloader.splitPartPath(dest, 0), 50, 'v31|part-0|first');
     cache(PatchDownloader.splitPartPath(dest, 1), 20, 'v31|part-1|second');
-    expect(await needed(), (peak: 70, retained: 0));
+    expect(await needed(), (peak: 0, retained: 0));
   });
 
   test('קובץ חיבור שנקטע אינו מזוכה כעותק שניתן להמשך', () async {
     File('$dest.joining').writeAsBytesSync(List.filled(60, 0));
-    expect(await needed(), (peak: 140, retained: 70));
+    expect(await needed(), (peak: 70, retained: 70));
   });
 
   test('טוקן שונה, validator חלש וחלק ארוך מדי אינם מזוכים', () async {
@@ -83,9 +86,9 @@ void main() {
       'v31|part-1|second',
       'W/"e"',
     );
-    expect(await needed(), (peak: 140, retained: 70));
+    expect(await needed(), (peak: 70, retained: 70));
     cache(PatchDownloader.splitPartPath(dest, 0), 51, 'v31|part-0|first');
-    expect(await needed(), (peak: 140, retained: 70));
+    expect(await needed(), (peak: 70, retained: 70));
   });
 
   test('ארכיון מחובר מהורדה קודמת אינו דורש הורדה או חיבור שוב', () async {
@@ -95,7 +98,7 @@ void main() {
 
   test('ארכיון מחובר חלקי אינו ניתן להמשך', () async {
     cache(dest, 69, 'v31|joined:whole', '"e"');
-    expect(await needed(), (peak: 140, retained: 70));
+    expect(await needed(), (peak: 70, retained: 70));
   });
 
   test('קובץ יחיד מזוכה רק עם זהות תואמת ו-validator או גודל מלא', () async {
