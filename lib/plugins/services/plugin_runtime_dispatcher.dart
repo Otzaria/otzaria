@@ -424,18 +424,6 @@ class PluginRuntimeDispatcher {
     instance.hostToken = null;
   }
 
-  /// האם המופע שוחרר והמארח שלו הוא [token] — בסגירת הטאב הוא הבעלים.
-  bool isReleasedBy(
-    String pluginId, {
-    PluginInstanceId instanceId = PluginInstanceIds.defaultForeground,
-    required Object token,
-  }) {
-    final instance = _instances[_keyOf(pluginId, instanceId)];
-    return instance != null &&
-        instance.released &&
-        identical(instance.hostToken, token);
-  }
-
   /// רושם את הצופה במחזור החיים של האפליקציה (מובייל ברקע, לחץ זיכרון).
   /// נקרא מ-widget, כדי שה-binding כבר קיים.
   void ensureLifecycleObserver() {

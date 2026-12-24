@@ -670,20 +670,5 @@ void main() {
         'reloaded',
       );
     });
-
-    test('isReleasedBy מזהה את הבעלים של מופע ששוחרר', () async {
-      final owner = Object();
-      final c = _Controller();
-      _d.registerController(_pid, c, instanceId: 'a');
-      _d.registerInstanceHost(_pid, _Host(), instanceId: 'a', token: owner);
-      expect(_d.isReleasedBy(_pid, instanceId: 'a', token: owner), isFalse);
-      _d.markInstanceReleased(
-        _pid,
-        instanceId: 'a',
-        reason: PluginRestoreReason.discarded,
-      );
-      expect(_d.isReleasedBy(_pid, instanceId: 'a', token: owner), isTrue);
-      expect(_d.isReleasedBy(_pid, instanceId: 'a', token: Object()), isFalse);
-    });
   });
 }
