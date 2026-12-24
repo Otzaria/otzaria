@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 
 /// תוויות סרגל הניווט התחתון בטלפון (review-r3, q-bottom-bar).
 ///
@@ -58,10 +59,13 @@ abstract final class BottomNavLabels {
       ? NavigationDestinationLabelBehavior.alwaysShow
       : NavigationDestinationLabelBehavior.onlyShowSelected;
 
+  /// הרווח של הבלון ממרכז היעד, כמו בטולטיפ של [NavigationDestination].
+  static const double _tooltipOffset = 42;
+
   /// יעד בסרגל. כשהתווית גלויה הטולטיפ הוא [shortcut] בלבד, כי השם כבר כתוב;
-  /// כשהיא מוסתרת — "שם (קיצור)" על כל היעד, כדי שאפשר יהיה לגלות את שמו.
+  /// כשהיא מוסתרת — השם והקיצור ([ShortcutTooltip]) על כל היעד, כדי שאפשר יהיה לגלות את שמו.
   /// קורא המסך מקבל תמיד את השם מהתווית ואת הקיצור כטולטיפ, כל אחד פעם אחת.
-  static NavigationDestination destination({
+  static Widget destination({
     required Widget icon,
     Widget? selectedIcon,
     required String label,
@@ -79,12 +83,18 @@ abstract final class BottomNavLabels {
         label: label,
       );
     }
-    return NavigationDestination(
-      // הטולטיפ של NavigationDestination אינו נכנס לסמנטיקה.
-      tooltip: shortcut.isEmpty ? label : '$label ($shortcut)',
-      icon: shortcut.isEmpty ? icon : Semantics(tooltip: shortcut, child: icon),
-      selectedIcon: selectedIcon,
+    return ShortcutTooltip(
       label: label,
+      shortcut: shortcut,
+      verticalOffset: _tooltipOffset,
+      child: NavigationDestination(
+        tooltip: '',
+        icon: shortcut.isEmpty
+            ? icon
+            : Semantics(tooltip: shortcut, child: icon),
+        selectedIcon: selectedIcon,
+        label: label,
+      ),
     );
   }
 

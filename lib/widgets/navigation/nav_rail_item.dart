@@ -21,6 +21,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -84,8 +85,8 @@ class NavRailItem extends StatelessWidget {
   /// מצמצם את רוחב הפריט ([compactWidth] במקום [width]).
   final bool compact;
 
-  /// אייקון בלבד, ברוחב [iconOnlyWidth]: השם עובר ל-tooltip, עם [tooltip]
-  /// בסוגריים, ונשאר השם הנגיש של הכפתור. גובר על [compact].
+  /// אייקון בלבד, ברוחב [iconOnlyWidth]: השם עובר ל-tooltip, ו-[tooltip]
+  /// בשורה שמתחתיו ([ShortcutTooltip]), ונשאר השם הנגיש של הכפתור. גובר על [compact].
   final bool iconOnly;
 
   const NavRailItem({
@@ -161,12 +162,10 @@ class NavRailItem extends StatelessWidget {
     // טולטיפ שחוזר על התווית שמתחת לאייקון מיותר, אלא אם היא נחתכה.
     final repeatsLabel = tooltipRepeatsLabel(tooltip, label);
     if (iconOnly) {
-      final shortcut = tooltip ?? '';
       final rtl = Directionality.of(context) == TextDirection.rtl;
-      iconWidget = Tooltip(
-        message: shortcut.isEmpty ? label : '$label ($shortcut)',
-        // השם והקיצור נמסרים לקורא המסך מה-Semantics של הפריט, פעם אחת.
-        excludeFromSemantics: true,
+      iconWidget = ShortcutTooltip(
+        label: label,
+        shortcut: tooltip ?? '',
         // לצד הסרגל ולא מעל הכפתור: בלי תוויות אין רווח בין האייקונים, ובלון
         // מעל הכפתור היה מסתיר את האייקון שמעליו (#7333).
         positionDelegate: (position) =>

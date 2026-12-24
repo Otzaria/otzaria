@@ -1,0 +1,101 @@
+// הבלון של פקד בלי שם גלוי: השם מודגש, ומתחתיו הקיצור קטן יותר.
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
+
+import '../../support/golden_fonts.dart';
+
+Future<RenderParagraph> _hover(
+  WidgetTester tester, {
+  String shortcut = 'CTRL + SHIFT + F',
+  Brightness brightness = Brightness.light,
+  bool compact = false,
+  double textScale = 1,
+}) async {
+  final cs = ColorScheme.fromSeed(
+    seedColor: Colors.brown,
+    brightness: brightness,
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: brightness == Brightness.dark
+          ? AppThemeData.dark(cs, compactMenuMode: compact)
+          : AppThemeData.light(cs, compactMenuMode: compact),
+      builder: (context, child) => MediaQuery.withClampedTextScaling(
+        minScaleFactor: textScale,
+        maxScaleFactor: textScale,
+        child: Directionality(textDirection: TextDirection.rtl, child: child!),
+      ),
+      home: Center(
+        child: ShortcutTooltip(
+          label: 'חיפוש',
+          shortcut: shortcut,
+          child: const SizedBox.square(dimension: 40),
+        ),
+      ),
+    ),
+  );
+  final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  addTearDown(gesture.removePointer);
+  await gesture.addPointer(location: Offset.zero);
+  await gesture.moveTo(tester.getCenter(find.byType(ShortcutTooltip)));
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
+  return tester.renderObject<RenderParagraph>(
+    find.textContaining('חיפוש', findRichText: true),
+  );
+}
+
+void main() {
+  setUpAll(loadGoldenFonts);
+
+  for (final brightness in Brightness.values) {
+    for (final compact in [false, true]) {
+      for (final textScale in [1.0, 1.3, 2.0]) {
+        testWidgets(
+          'השם מודגש, והקיצור קטן בשורה שמתחתיו '
+          '(${brightness.name}, ${compact ? 'מצומצם' : 'רגיל'}, $textScale)',
+          (
+            tester,
+          ) async {
+            final text = await _hover(
+              tester,
+              brightness: brightness,
+              compact: compact,
+              textScale: textScale,
+            );
+            final plain = text.text.toPlainText();
+            expect(plain, 'חיפוש\nCTRL + SHIFT + F');
+            TextBox boxAt(int start, int end) => text
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: end),
+                )
+                .first;
+            final name = boxAt(0, 5);
+            final shortcut = boxAt(6, plain.length);
+            expect(shortcut.top, greaterThanOrEqualTo(name.bottom - 1));
+            expect(
+              shortcut.bottom - shortcut.top,
+              lessThan(name.bottom - name.top),
+            );
+            // שתי שורות בלבד: הקיצור לא נשבר.
+            expect(text.size.height, closeTo(shortcut.bottom, 2));
+
+            final spans = (text.text as TextSpan).children!.single as TextSpan;
+            final [title as TextSpan, keys as TextSpan] = spans.children!;
+            expect(title.style!.fontWeight, FontWeight.w600);
+            expect(keys.style!.fontWeight, isNull);
+          },
+        );
+      }
+    }
+  }
+
+  testWidgets('בלי קיצור: השם לבדו, בלי שורה ריקה', (tester) async {
+    final text = await _hover(tester, shortcut: '');
+    expect(text.text.toPlainText(), 'חיפוש');
+  });
+}

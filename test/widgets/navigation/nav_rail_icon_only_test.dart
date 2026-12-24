@@ -160,7 +160,7 @@ void main() {
             await gesture.moveTo(button.center);
             await tester.pump(const Duration(seconds: 2));
             await tester.pumpAndSettle();
-            final message = find.text('$name ($_shortcut)');
+            final message = find.text('$name\n$_shortcut');
             expect(message, findsOneWidget);
             final bubble = tester.getRect(
               find
@@ -178,7 +178,8 @@ void main() {
             expect(bubble.left, greaterThanOrEqualTo(0));
             expect(bubble.right, lessThanOrEqualTo(1366));
             final text = tester.renderObject<RenderParagraph>(message);
-            expect(text.size.height, lessThan(30), reason: 'שורה אחת');
+            expect(text.size.height, inInclusiveRange(30, 50));
+            expect(text.didExceedMaxLines, isFalse);
           }
         },
         variant: TargetPlatformVariant.only(TargetPlatform.windows),
