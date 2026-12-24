@@ -1,12 +1,12 @@
 name: otzaria_search engine from source
 description: >
-  The search engine library (seforim_search_native) is built with cargo from
-  the engine commit pinned in pubspec.lock, inside the build hook: the
-  engine's prebuilt release for the package version is an older commit than
-  the pin, so the library must come from the pinned sources. Run after `flutter pub get`: it
-  checks that pub's checkout of otzaria_search is the pinned commit, fetches
-  the engine's submodules there (pub does not) and checks that the app sets
-  the hook's source to cargo (pubspec.yaml hooks user_defines). No tracked file changes.
+  While pubspec.yaml sets the hook's source to cargo (hooks user_defines), the
+  search engine library (seforim_search_native) is built from the engine commit
+  pinned in pubspec.lock, inside the build hook; this action prepares that
+  build. Otherwise the hook downloads the engine's published library and this
+  action does nothing. Run after `flutter pub get`: it checks that pub's
+  checkout of otzaria_search is the pinned commit and fetches the engine's
+  submodules there (pub does not). No tracked file changes.
   The hook then runs cargo once per target
   architecture (a universal macOS build: arm64 and x86_64; Android: one per
   ABI). The hook keeps PATH and HOME but no CARGO_* / RUSTUP_* variable,
@@ -31,12 +31,25 @@ inputs:
 runs:
   using: composite
   steps:
+    # tool/ci/check_search_engine_pin.py verifies the pin of a downloaded library
+    - name: Where the build hook takes the library from
+      id: hook
+      shell: bash
+      run: |
+        set -euo pipefail
+        cargo=$(perl -ne '$n++ if /^      source: cargo\r?$/; END { print $n ? "true" : "false" }' pubspec.yaml)
+        echo "cargo=$cargo" >> "$GITHUB_OUTPUT"
+        [ "$cargo" = true ] || echo "pubspec.yaml sets no 'source: cargo': the hook downloads the engine's published library"
+
     - name: Rust toolchain
-      uses: dtolnay/rust-toolchain@stable
+      if: steps.hook.outputs.cargo == 'true'
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
+        toolchain: stable
         targets: ${{ inputs.rust-targets }}
 
     - name: Engine sources at the pinned commit
+      if: steps.hook.outputs.cargo == 'true'
       shell: bash
       env:
         RUST_HOST: ${{ inputs.rust-host }}
@@ -71,9 +84,6 @@ runs:
         test -f "$repo/engine/src/Cargo.toml"
         test -f "$repo/engine/tantivy/Cargo.toml"
         test -f "$repo/engine/SeforimSemanticSearch/crates/api/Cargo.toml"
-        # the hook builds from these sources: the app sets its source to cargo
-        n=$(perl -ne '$n++ if /^      source: cargo\r?$/; END { print $n + 0 }' pubspec.yaml)
-        [ "$n" = 1 ] || { echo "::error::expected the otzaria_search hook user-define 'source: cargo' in pubspec.yaml"; exit 1; }
         if [ -n "$RUST_HOST" ]; then
           host=$(rustc -vV | perl -ne 'print $1 if /^host:\s*(\S+)/')
           if [ "$host" != "$RUST_HOST" ]; then
@@ -130,6 +140,9 @@ runs:
               printf 'export RUSTUP_HOME="${RUSTUP_HOME-%s}" CARGO_HOME="${CARGO_HOME-%s}"\n' "$rustup_home" "$cargo_home"
               for v in $exports; do printf '[ -n "${%s+x}" ] || export %s=%q\n' "$v" "$v" "${!v}"; done
               [ -z "$sdkroot" ] || printf '[ -n "${SDKROOT+x}" ] || export SDKROOT=%q\n' "$sdkroot"
+              # as the engine's own release: without it the C code is built for
+              # the runner's SDK and an iOS device link misses ___chkstk_darwin
+              [ -z "$sdkroot" ] || printf '[ -n "${IPHONEOS_DEPLOYMENT_TARGET+x}" ] || export IPHONEOS_DEPLOYMENT_TARGET=13.0\n'
               # settings later steps of this action add (Android linkers)
               printf '[ ! -f %q ] || . %q\n' "$wrap/env" "$wrap/env"
               printf 'exec %q "$@"\n' "$proxies/$tool"
@@ -167,7 +180,7 @@ runs:
         done
 
     - name: NDK compilers for the hook's cargo (Android)
-      if: inputs.android == 'true'
+      if: steps.hook.outputs.cargo == 'true' && inputs.android == 'true'
       shell: bash
       env:
         API: ${{ inputs.android-api }}

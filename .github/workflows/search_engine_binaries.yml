@@ -1,0 +1,53 @@
+name: Search Engine Binaries
+
+# The engine's build hook downloads the library its release published, unless
+# pubspec.yaml sets source: cargo. A pinned commit whose Rust sources differ
+# from that release would ship an older library without any error, and one
+# without a release would fail every build.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - pubspec.lock
+      - pubspec.yaml
+      - tool/ci/check_search_engine_pin.py
+      - .github/workflows/search_engine_binaries.yml
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - pubspec.lock
+      - pubspec.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-engine-binaries-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  pin:
+    name: pinned search engine has its own library
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the library the build hook takes
+        run: python3 tool/ci/check_search_engine_pin.py

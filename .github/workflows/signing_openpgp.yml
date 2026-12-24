@@ -39,7 +39,7 @@ jobs:
   verifier:
     name: OpenPGP verifier (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -69,6 +69,9 @@ jobs:
 
       - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Tests (committed matrix, forged keys, lifecycle, fuzz, fixtures)
         run: flutter test test/update/signature --reporter expanded

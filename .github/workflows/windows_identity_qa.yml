@@ -40,7 +40,7 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     name: identity tests (clean checkout)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,9 +55,13 @@ jobs:
           cache: 'false'
 
       - name: Prepare Flutter dependencies
-        run: |
-          flutter pub get --enforce-lockfile
-          dart run tool/generate_settings_l10n.dart
+        run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
+      - name: Generate the settings translation catalog
+        run: dart run tool/generate_settings_l10n.dart
 
       - name: Generated identity files are up to date
         run: dart tool/identity/generate_identity.dart --check
@@ -108,7 +112,15 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-host: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || '' }}
+
+      - name: Generate source catalogs
+        shell: pwsh
+        run: |
           dart run tool/generate_search_index.dart
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dart run tool/generate_settings_l10n.dart

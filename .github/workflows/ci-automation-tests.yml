@@ -12,6 +12,9 @@ on:
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
       - 'tool/windows/stage_vc_runtime.ps1'
+      - '.github/workflows/**'
+      - '.github/actions/seforim-engine-from-source/**'
+      - 'pubspec.yaml'
       - 'linux/packaging/deb/make_config.yaml'
       - 'tool/release/resolve_semantic_components.sh'
       - 'tool/release/download_release_asset.sh'
@@ -46,6 +49,9 @@ on:
       - '.github/actions/setup-flutter/**'
       - 'tool/ci/**'
       - 'tool/windows/stage_vc_runtime.ps1'
+      - '.github/workflows/**'
+      - '.github/actions/seforim-engine-from-source/**'
+      - 'pubspec.yaml'
       - 'linux/packaging/deb/make_config.yaml'
       - 'tool/release/resolve_semantic_components.sh'
       - 'tool/release/download_release_asset.sh'
@@ -99,6 +105,8 @@ jobs:
           tool.ci.test_measure_db_read_admission tool.ci.test_check_flutter_engine -v
       - name: Test the Windows runtime staging and the import check of the release
         run: python3 -m unittest tool.ci.test_stage_vc_runtime tool.ci.test_windows_pe_imports -v
+      - name: Test the search engine pin check and the jobs that compile the engine
+        run: python3 -m unittest tool.ci.test_check_search_engine_pin -v
       - name: Test the check that the Linux search engine loads on Bookworm
         run: python3 -m unittest tool.ci.test_check_linux_search_library -v
       - name: Require real signature and archive verification tools
