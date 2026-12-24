@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -22,6 +24,9 @@ class PixelSnappedScrollOffset extends SingleChildRenderObjectWidget {
       MediaQuery.devicePixelRatioOf(context);
 }
 
+/// גבול ציור משלו: צעד גלילה מצייר מחדש רק את ה-viewport, כמו בלי העטיפה.
+/// ההזזה מחושבת בשכבה בזמן ההרכבה, אחרי הפריסה של אותה תמונה, ולכן היא נכונה
+/// גם אחרי תיקון היסט שאינו מודיע למאזינים (correctBy בזמן פריסה).
 class _RenderPixelSnappedScrollOffset extends RenderProxyBox {
   _RenderPixelSnappedScrollOffset(this._devicePixelRatio);
 
@@ -32,17 +37,19 @@ class _RenderPixelSnappedScrollOffset extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  /// ה-viewport הראשון מתחת; הגלילה מסמנת ציור רק בו, ולכן מאזינים להיסט.
-  RenderViewportBase? _viewport;
-  ViewportOffset? _offset;
+  @override
+  bool get isRepaintBoundary => true;
 
-  void _listenTo(RenderViewportBase? viewport) {
-    final offset = viewport?.offset;
-    _viewport = viewport;
-    if (identical(offset, _offset)) return;
-    _offset?.removeListener(markNeedsPaint);
-    _offset = offset?..addListener(markNeedsPaint);
-  }
+  /// ההזזה שצוירה בפועל בתמונה האחרונה; בדיקת פגיעה וטרנספורמציה משתמשות
+  /// בה, כך שהן תמיד תואמות את מה שעל המסך.
+  double get _shift => (layer as _PixelSnapLayer?)?.shift ?? 0;
+
+  @override
+  OffsetLayer updateCompositedLayer({
+    required covariant _PixelSnapLayer? oldLayer,
+  }) => (oldLayer ?? _PixelSnapLayer())
+    ..devicePixelRatio = _devicePixelRatio
+    ..viewport = _findViewport(this);
 
   static RenderViewportBase? _findViewport(RenderObject root) {
     RenderViewportBase? found;
@@ -59,34 +66,6 @@ class _RenderPixelSnappedScrollOffset extends RenderProxyBox {
     return found;
   }
 
-  double get _shift {
-    final viewport = _viewport;
-    final offset = _offset;
-    if (viewport == null || offset == null || !offset.hasPixels) return 0;
-    final sign = switch (viewport.axisDirection) {
-      AxisDirection.down => 1.0,
-      AxisDirection.up => -1.0,
-      _ => 0.0,
-    };
-    final physical = offset.pixels * _devicePixelRatio;
-    return sign * (physical - physical.roundToDouble()) / _devicePixelRatio;
-  }
-
-  @override
-  void detach() {
-    _listenTo(null);
-    super.detach();
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    final viewport = _viewport;
-    if (viewport == null || !viewport.attached || viewport.offset != _offset) {
-      _listenTo(_findViewport(this));
-    }
-    super.paint(context, offset.translate(0, _shift));
-  }
-
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       result.addWithPaintOffset(
@@ -99,5 +78,55 @@ class _RenderPixelSnappedScrollOffset extends RenderProxyBox {
   @override
   void applyPaintTransform(RenderBox child, Matrix4 transform) {
     transform.translateByDouble(0, _shift, 0, 1);
+  }
+}
+
+class _PixelSnapLayer extends OffsetLayer {
+  RenderViewportBase? viewport;
+  double devicePixelRatio = 1;
+  double shift = 0;
+
+  double _computeShift() {
+    final viewport = this.viewport;
+    if (viewport == null || !viewport.attached) return 0;
+    final offset = viewport.offset;
+    if (!offset.hasPixels) return 0;
+    final sign = switch (viewport.axisDirection) {
+      AxisDirection.down => 1.0,
+      AxisDirection.up => -1.0,
+      _ => 0.0,
+    };
+    final physical = offset.pixels * devicePixelRatio;
+    return sign * (physical - physical.roundToDouble()) / devicePixelRatio;
+  }
+
+  @override
+  void addToScene(ui.SceneBuilder builder) {
+    // כל שינוי היסט מצייר מחדש את ה-viewport, ולכן שכבה זו נבנית מחדש.
+    shift = _computeShift();
+    engineLayer = builder.pushOffset(
+      offset.dx,
+      offset.dy + shift,
+      oldLayer: engineLayer as ui.OffsetEngineLayer?,
+    );
+    addChildrenToScene(builder);
+    builder.pop();
+  }
+
+  @override
+  bool findAnnotations<S extends Object>(
+    AnnotationResult<S> result,
+    Offset localPosition, {
+    required bool onlyFirst,
+  }) => super.findAnnotations<S>(
+    result,
+    localPosition.translate(0, -shift),
+    onlyFirst: onlyFirst,
+  );
+
+  @override
+  void applyTransform(Layer? child, Matrix4 transform) {
+    super.applyTransform(child, transform);
+    transform.translateByDouble(0, shift, 0, 1);
   }
 }
