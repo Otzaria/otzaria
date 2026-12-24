@@ -21,6 +21,7 @@ Future<Color?> _colorOf(
   String html,
   String needle, {
   Brightness brightness = Brightness.light,
+  ColorScheme? scheme,
   bool forceHtmlWidget = false,
 }) async {
   SmartTextWidget.debugForceHtmlWidget = forceHtmlWidget;
@@ -28,7 +29,7 @@ Future<Color?> _colorOf(
   await tester.pumpWidget(
     MaterialApp(
       themeAnimationDuration: Duration.zero,
-      theme: ThemeData(colorScheme: _scheme(brightness)),
+      theme: ThemeData(colorScheme: scheme ?? _scheme(brightness)),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
@@ -84,6 +85,29 @@ void main() {
             reason: '$tag, $brightness',
           );
         }
+      }
+    });
+
+    testWidgets('$path: הגוון מתעדכן כשרק צבע אחד בערכה מתחלף', (
+      tester,
+    ) async {
+      final base = _scheme(Brightness.light);
+      for (final scheme in [
+        base,
+        base.copyWith(primary: const Color(0xFF505050)),
+        base.copyWith(onSurface: const Color(0xFF303030)),
+        base.copyWith(surface: const Color(0xFFD0D0D0)),
+      ]) {
+        expect(
+          await _colorOf(
+            tester,
+            '<h3>כותרת</h3>',
+            'כותרת',
+            scheme: scheme,
+            forceHtmlWidget: force,
+          ),
+          isSameColorAs(AppSurfaces.headingTone(scheme, 'h3')!),
+        );
       }
     });
 

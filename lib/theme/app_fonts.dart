@@ -58,14 +58,29 @@ class AppFonts {
     String? fontFamily, [
     FontWeight weight = FontWeight.bold,
   ]) {
-    if (fontFamily == null) return null;
-    fontFamily = _selectedFontFamily(fontFamily);
-    final isVariable =
-        variableWeightFonts.contains(fontFamily) ||
-        _variableSystemFonts.contains(fontFamily);
-    if (!isVariable) return null;
+    if (!_hasWeightAxis(fontFamily)) return null;
     if (weight.value < FontWeight.w600.value) return null;
     return [FontVariation('wght', weight.value.toDouble())];
+  }
+
+  /// הצירים של ספאן במשקל [weight] שירש את [inherited]. ציר `wght` מפורש גובר על
+  /// [FontWeight], ולכן ספאן קל בתוך גוף מודגש (כותרת עמוקה ב"כתב מודגש") מקבל
+  /// ציר במשקל שלו.
+  static List<FontVariation>? spanFontVariations(
+    String? fontFamily,
+    FontWeight weight,
+    List<FontVariation>? inherited,
+  ) {
+    if (inherited == null) return boldFontVariations(fontFamily, weight);
+    if (!_hasWeightAxis(fontFamily)) return inherited;
+    return [FontVariation('wght', weight.value.toDouble())];
+  }
+
+  static bool _hasWeightAxis(String? fontFamily) {
+    if (fontFamily == null) return false;
+    fontFamily = _selectedFontFamily(fontFamily);
+    return variableWeightFonts.contains(fontFamily) ||
+        _variableSystemFonts.contains(fontFamily);
   }
 
   /// גופנים מובנים שנרשמו ב-pubspec עם קובץ בולד נפרד. ב-face נפרד ציור האות

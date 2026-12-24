@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -407,10 +408,13 @@ class SmartTextWidget extends StatelessWidget {
                 colorScheme,
                 element.localName,
               );
-              final headingCss = {
-                ...smartTextHeadingCss(element.localName, fontFamily),
-                if (headingTone != null) 'color': toCssHex(headingTone),
-              };
+              final headingCss = smartTextHeadingCss(
+                element.localName,
+                fontFamily,
+              );
+              if (headingTone != null) {
+                headingCss['color'] = toCssHex(headingTone);
+              }
               if (!hasMarkdownBlock) {
                 return headingCss.isEmpty ? null : headingCss;
               }
@@ -719,7 +723,7 @@ class _SmartTextWidgetFactory extends OtzariaWidgetFactory {
     TextStyle? style,
     String? text,
   }) {
-    style = _withBoldVariations(style);
+    style = _withWeightVariations(style);
 
     final href = recognizer == null
         ? null
@@ -743,15 +747,16 @@ class _SmartTextWidgetFactory extends OtzariaWidgetFactory {
     );
   }
 
-  /// מוסיף FontVariation לספאן מודגש בגופן משתנה (אם עוד לא הוגדר), כדי לקבל
-  /// בולד אמיתי במקום מלאכותי לפי הגופן שנפתר בפועל בספאן.
-  TextStyle? _withBoldVariations(TextStyle? style) {
-    if (style == null || style.fontVariations != null) return style;
-    final variations = AppFonts.boldFontVariations(
+  /// מתאים את ציר המשקל של גופן משתנה למשקל הספאן: בולד אמיתי במקום מלאכותי,
+  /// ומשקל קל גם כשהגוף מודגש והציר שלו עבר בירושה.
+  TextStyle? _withWeightVariations(TextStyle? style) {
+    if (style == null) return style;
+    final variations = AppFonts.spanFontVariations(
       style.fontFamily,
       style.fontWeight ?? FontWeight.normal,
+      style.fontVariations,
     );
-    if (variations == null) return style;
+    if (listEquals(variations, style.fontVariations)) return style;
     return style.copyWith(fontVariations: variations);
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
 const _needle = 'כותרת';
@@ -14,6 +15,7 @@ Future<_R> _render(
   WidgetTester tester,
   String html, {
   String fontFamily = 'Rubik',
+  FontWeight? fontWeight,
   bool forceHtmlWidget = false,
 }) async {
   SmartTextWidget.debugForceHtmlWidget = forceHtmlWidget;
@@ -34,7 +36,11 @@ Future<_R> _render(
               child: SmartTextWidget(
                 key: key,
                 text: html,
-                settings: RenderSettings(fontSize: 20, fontFamily: fontFamily),
+                settings: RenderSettings(
+                  fontSize: 20,
+                  fontFamily: fontFamily,
+                  fontWeight: fontWeight,
+                ),
               ),
             ),
           ),
@@ -70,6 +76,14 @@ Future<_R> _render(
     text: tester.getRect(finder),
     style: style!,
   );
+}
+
+/// המשקל שבו האותיות מצוירות: ציר `wght` מפורש גובר על [FontWeight].
+double _paintedWeight(TextStyle style) {
+  for (final v in style.fontVariations ?? const <FontVariation>[]) {
+    if (v.axis == 'wght') return v.value;
+  }
+  return (style.fontWeight ?? FontWeight.normal).value.toDouble();
 }
 
 double _top(_R r) => r.text.top - r.box.top;
@@ -116,6 +130,37 @@ void main() {
       expect(weights.first, greaterThan(weights.last));
     });
 
+    testWidgets('$path: "כתב מודגש" בגופן משתנה אינו מבטל את הדרגת המשקל', (
+      tester,
+    ) async {
+      Future<double> weightOf(String html) async => _paintedWeight(
+        (await _render(
+          tester,
+          html,
+          fontWeight: FontWeight.bold,
+          forceHtmlWidget: force,
+        )).style,
+      );
+      const expected = [700, 700, 700, 500, 400, 400];
+      for (var i = 0; i < _tags.length; i++) {
+        final t = _tags[i];
+        expect(await weightOf('<$t>כותרת</$t>'), expected[i], reason: t);
+      }
+      expect(await weightOf('<h5>לפני <b>כותרת</b></h5>'), 700);
+      expect(await weightOf('כותרת רגילה'), 700);
+    });
+
+    testWidgets('$path: שורה עם שתי כותרות וטקסט ביניהן בלי רווח', (
+      tester,
+    ) async {
+      final r = await _render(
+        tester,
+        '<h2>כותרת</h2>תוכן<h2>שנייה</h2>',
+        forceHtmlWidget: force,
+      );
+      expect(_top(r), lessThan(5));
+    });
+
     testWidgets('$path: רווח לפני ואחרי לפי רמה', (tester) async {
       for (final t in _tags) {
         final r = await _render(
@@ -156,6 +201,22 @@ void main() {
   testWidgets('טקסט רגיל אינו מקבל רווח', (tester) async {
     final p = await _render(tester, 'כותרת רגילה');
     expect(_top(p), lessThan(5));
+  });
+
+  test('שורת כותרת: כותרת אחת בלבד, עם attributes או בלעדיהם', () {
+    const cases = {
+      '<h2>א</h2>': 'h2',
+      ' <h2 id="x">א <b>ב</b></h2>\n': 'h2',
+      '<h2>א</h2>תוכן<h2>ב</h2>': null,
+      '<h2>א</h2><h2>ב</h2>': null,
+      '<h2 id="x">א</h2>תוכן<h2 id="y">ב</h2>': null,
+      '<h2>א</h2>תוכן<h3>ב</h3>': null,
+      '<h2>א</h2>תוכן': null,
+      'תוכן': null,
+    };
+    cases.forEach((html, tag) {
+      expect(SimpleInlineHtml.wholeLineHeadingTag(html), tag, reason: html);
+    });
   });
 
   test('הרווח יורד עם הרמה (מ-h2 ומטה; h1 כבפיילוט)', () {

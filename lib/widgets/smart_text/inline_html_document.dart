@@ -1279,14 +1279,13 @@ class _InlineBuilder {
     final fontFamily = props.fontFamily;
     final fontWeight = props.fontWeight;
     final familyChanged = fontFamily != base.fontFamily;
-    // הבולד האמיתי של ה-WidgetFactory: רק כשהספאן לא ירש fontVariations.
-    // צירים של גופן אחר (ציון מפרש בגופן משלו, #4394) אינם עוברים בירושה.
-    final variations =
-        (familyChanged ? null : inheritedVariations) ??
-        AppFonts.boldFontVariations(
-          fontFamily,
-          fontWeight ?? FontWeight.normal,
-        );
+    // כמו ב-WidgetFactory. צירים של גופן אחר (ציון מפרש בגופן משלו, #4394)
+    // אינם עוברים בירושה.
+    final variations = AppFonts.spanFontVariations(
+      fontFamily,
+      fontWeight ?? FontWeight.normal,
+      familyChanged ? null : inheritedVariations,
+    );
     final fontVariations = listEquals(variations, base.fontVariations)
         ? null
         : (variations ?? const <FontVariation>[]);

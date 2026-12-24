@@ -41,7 +41,12 @@ class SimpleInlineHtml {
     if (!html.contains('<h') || html.contains(kSectionHeadingClass)) {
       return null;
     }
-    return _headingLineWithAttrs.firstMatch(html)?[1];
+    final tag = _headingLineWithAttrs.firstMatch(html)?[1];
+    // הביטוי נמתח עד הסגירה האחרונה, גם כשיש ביניהן כותרת נוספת.
+    if (tag == null || _headingTagRegex.allMatches(html).length != 2) {
+      return null;
+    }
+    return tag;
   }
 
   /// הסגנון שבו fwfh מציג שורה שכולה כותרת, או null כשהשורה אינה כותרת.
@@ -77,9 +82,11 @@ class SimpleInlineHtml {
     return baseStyle.copyWith(
       fontSize: (baseStyle.fontSize ?? 14.0) * scale,
       fontWeight: weight,
-      fontVariations:
-          baseStyle.fontVariations ??
-          AppFonts.boldFontVariations(fontFamily, weight),
+      fontVariations: AppFonts.spanFontVariations(
+        fontFamily,
+        weight,
+        baseStyle.fontVariations,
+      ),
     );
   }
 }
