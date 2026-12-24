@@ -368,6 +368,9 @@ class BackupService {
         'שאריות של חלונות נוספים מגרסה קודמת; נמחקות בהפעלה '
         '(deleteStaleWindowRoots)',
     'cache.db': 'קאש חישובים, נבנה מחדש לפי הצורך',
+    'marker_pending_checks.json':
+        'בדיקות סימונים מול ספרים שהשתנו בספרייה של מכשיר זה; '
+        'מתרוקן כשהבדיקה מסתיימת',
     'search_feedback':
         'זהות אנונימית של ההתקנה ותור משוב שלא נשלח — אסור שיעברו להתקנה אחרת',
     AppPaths.libraryDatabasePathRecordFileName:

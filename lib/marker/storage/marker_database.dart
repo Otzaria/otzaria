@@ -68,9 +68,29 @@ class MarkerDatabase {
       // החיבור הראשון מקצר את קובץ ה-shm, ובדיסק איטי זה נמשך שניות.
       final db = await openSqliteInBackground(() => _initDatabase(path));
       _databasePath = path;
-      return _database = db;
+      _database = db;
+      _runWhenOpened();
+      return db;
     } finally {
       _opening = null;
+    }
+  }
+
+  /// עבודה שממתינה עד שהמסד נפתח לצורך אחר, כדי שלא תרוץ בעליית התוכנה.
+  final List<void Function()> _whenOpened = [];
+
+  /// מריץ את [action] אחרי הפתיחה הבאה של הקובץ, או מיד כשכבר פתוח.
+  void whenOpened(void Function() action) {
+    _whenOpened.add(action);
+    if (_database != null) _runWhenOpened();
+  }
+
+  void _runWhenOpened() {
+    if (_whenOpened.isEmpty) return;
+    final actions = List.of(_whenOpened);
+    _whenOpened.clear();
+    for (final action in actions) {
+      scheduleMicrotask(action);
     }
   }
 
@@ -366,8 +386,8 @@ class MarkerDatabase {
     return result;
   }
 
-  /// כתיבה שאפשר לוותר עליה (עיגון מחדש שיחושב שוב בציור הבא): כשכתיבה
-  /// ארוכה ברקע מחזיקה את הנעילה, מוותרים מיד. false — לא נכתב.
+  /// כתיבה שאפשר לוותר עליה: כשכתיבה ארוכה ברקע מחזיקה את הנעילה, מוותרים
+  /// מיד. false — לא נכתב.
   Future<bool> tryTransaction(void Function(Database db) body) =>
       _writing(waitForWrites: false, (db, _) {
         if (_backgroundWrites.isNotEmpty) return false;
@@ -794,27 +814,6 @@ class MarkerDatabase {
         [highlight.id, tag, MarkerHighlight.tagKey(tag), i],
       );
     }
-  }
-
-  /// עדכון העוגנים בלבד, בלי לגעת ב-[MarkerHighlight.version] — עיגון מחדש
-  /// אינו עריכה של המשתמש.
-  void updateSegments(
-    Database db,
-    String id,
-    List<MarkerSegment> segments,
-    MarkerAnchorStatus status, {
-    int? version,
-  }) {
-    db.execute(
-      'UPDATE marker_highlights SET segments_json = ?, status = ? '
-      'WHERE id = ?${version == null ? '' : ' AND version = ?'}',
-      [
-        jsonEncode([for (final s in segments) s.toJson()]),
-        status.wireName,
-        id,
-        ?version,
-      ],
-    );
   }
 
   /// מקטעים שנבדקו מול טקסט חדש של הספר, עם הפסקאות שהמסד ממיין לפיהן. רק

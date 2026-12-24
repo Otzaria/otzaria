@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
+import 'package:otzaria/marker/services/marker_text_format.dart';
+import 'package:otzaria/plugins/services/text_source_map_service.dart';
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 /// כמה פסקאות לכל צד נבדקות לפני כל הספר, כמו בהערות האישיות.
@@ -21,12 +24,15 @@ typedef MarkerRelocated = ({
   List<MarkerSegment> segments,
 });
 
-/// בודק את [marks] מול [content], הטקסט המלא של הספר. רץ ב-isolate; מחזיר רק
-/// סימונים שמשהו בהם השתנה.
+/// בודק את [marks] מול [content] (כל הספר) ב-isolate, ומחזיר רק מה שהשתנה.
+/// [relink] — מוחזרים כשכל טקסטם נמצא, ורק אז; [settings] — עיצוב לרשימות.
 List<MarkerRelocated> relocateMarkerBook(
   List<MarkerRelocateInput> marks,
-  String content,
-) {
+  String content, {
+  Set<String> relink = const {},
+  RenderSettings? settings,
+  String bookId = '',
+}) {
   final paragraphs = MarkerParagraphs(
     content.isEmpty ? const [] : content.split('\n'),
   );
@@ -36,10 +42,53 @@ List<MarkerRelocated> relocateMarkerBook(
       for (final json in mark.segments) MarkerSegment.fromJson(json),
     ];
     final next = relocateMarkerSegments(segments, paragraphs);
-    if (next == null) continue;
-    result.add((id: mark.id, version: mark.version, segments: next));
+    final linking = relink.contains(mark.id);
+    final checked = next ?? segments;
+    // סימון שאינו נמצא כולו נשאר בספרו: אולי הוא שייך לספר אחר.
+    if (linking && checked.any((s) => s.status != MarkerAnchorStatus.active)) {
+      continue;
+    }
+    final formatted = settings == null
+        ? null
+        : _withHtml(checked, paragraphs, settings, bookId);
+    if (next == null && formatted == null && !linking) continue;
+    result.add((
+      id: mark.id,
+      version: mark.version,
+      segments: formatted ?? checked,
+    ));
   }
   return result;
+}
+
+/// [segments] עם עיצוב לרשימות למקטע שנמצא ואין לו; null כשלא נוסף דבר.
+List<MarkerSegment>? _withHtml(
+  List<MarkerSegment> segments,
+  MarkerParagraphs paragraphs,
+  RenderSettings settings,
+  String bookId,
+) {
+  List<MarkerSegment>? formatted;
+  for (var i = 0; i < segments.length; i++) {
+    final segment = segments[i];
+    if (segment.html != null ||
+        segment.status != MarkerAnchorStatus.active ||
+        segment.sectionIndex >= paragraphs.length) {
+      continue;
+    }
+    final raw = paragraphs.raw(segment.sectionIndex);
+    final html = markerSegmentHtml(
+      bookId: bookId,
+      sectionIndex: segment.sectionIndex,
+      rawText: raw,
+      processedHtml: TextRendererService.processText(raw, settings),
+      range: segment.range,
+      holyNames: TextSourceMapService.holyNamesFor(raw, settings),
+    );
+    if (html == null) continue;
+    (formatted ??= [...segments])[i] = segment.copyWith(html: html);
+  }
+  return formatted;
 }
 
 /// שורות הספר כפי שהקורא מחלק אותן, עם טקסט המקור של כל אחת לפי בקשה.
@@ -53,6 +102,9 @@ class MarkerParagraphs {
   final List<String?> _letters;
 
   int get length => _lines.length;
+
+  /// השורה כפי שהיא בקובץ, עם התגיות.
+  String raw(int index) => _lines[index];
 
   /// הטקסט שהקורא מאתר בו סימונים: `stripHtml` של השורה.
   String source(int index) =>

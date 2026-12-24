@@ -17,8 +17,11 @@ import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/marker/services/marker_transfer.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
+import 'package:otzaria/marker/storage/marker_pending_checks.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
 import 'marker_test_helpers.dart';
 
@@ -337,17 +340,29 @@ void main() {
     late Map<String, String> texts;
     late List<MarkerChange> changes;
 
-    MarkerLibraryCheck check() => MarkerLibraryCheck(
+    late String pendingPath;
+    late MarkerPendingChecks pending;
+
+    MarkerLibraryCheck check({
+      RenderSettings? render = const RenderSettings(formatParentheses: false),
+      bool catalog = true,
+    }) => MarkerLibraryCheck(
       repository: store.repository,
-      catalog: () async => MarkerBookIndex([
-        TextBook(title: 'בראשית', id: 1),
-        TextBook(title: 'שמות', id: 2),
-      ]),
+      catalog: () async => catalog
+          ? MarkerBookIndex([
+              TextBook(title: 'בראשית', id: 1),
+              TextBook(title: 'שמות', id: 2),
+            ])
+          : null,
       readText: (book) async => texts[book.title] ?? '',
+      renderSettings: (_) async => render,
     );
 
     setUp(() async {
       hiveDir = await Directory.systemTemp.createTemp('marker_relocate_');
+      pendingPath = '${hiveDir.path}/pending.json';
+      pending = MarkerPendingChecks(path: () async => pendingPath);
+      MarkerLibraryCheck.pendingStore = pending;
       Hive.init(hiveDir.path);
       await Hive.openBox<dynamic>(HiveCache.keyName);
       await Settings.init(cacheProvider: HiveCache());
@@ -372,6 +387,7 @@ void main() {
     });
 
     tearDown(() async {
+      await MarkerLibraryCheck.settled;
       store.db.close();
       await Hive.close();
       await hiveDir.delete(recursive: true);
@@ -416,7 +432,7 @@ void main() {
     test('unchanged text: nothing is written and nobody is told', () async {
       texts = {'בראשית': _book.join('\n'), 'שמות': _book.join('\n')};
       final before = await store.repository.all();
-      final saved = await check().verify((_, _) => true);
+      final saved = await check(render: null).verify((_, _) => true);
       expect(saved, isEmpty);
       expect(changes, isEmpty);
       expect(await store.repository.all(), before);
@@ -523,5 +539,123 @@ void main() {
       // רק ספרי הסימונים שיובאו נבדקים.
       expect((await stored('b')).segments.single.sectionIndex, 2);
     });
+
+    test('list formatting is stored once, without moving the anchor', () async {
+      texts = {'בראשית': _book.join('\n'), 'שמות': _book.join('\n')};
+      final saved = await check().verify((marked, _) => marked.uid == 'id:1');
+      expect([for (final mark in saved) mark.id], ['a']);
+      final mark = await stored('a');
+      expect(mark.segments.single.html, 'כי טוב');
+      expect(
+        mark.segments.single.start,
+        anchorFor(_l2, 'כי טוב').start.grapheme,
+      );
+      expect(mark.segments.single.moved, isNull);
+      expect(mark.version, 1);
+      expect(changes, hasLength(1));
+      // בפעם השנייה אין מה לחשב.
+      expect(
+        await check().verify((marked, _) => marked.uid == 'id:1'),
+        isEmpty,
+      );
+      expect(changes, hasLength(1));
+    });
+
+    test('list formatting maps a replaced holy name exactly', () async {
+      const line = 'ויאמר יהוה יהוה אל משה';
+      texts['בראשית'] = [line, ..._book.skip(1)].join('\n');
+      await store.repository.importHighlights([
+        highlightFor('holy', [segmentFor(0, line, 'ויאמר יהוה')]),
+      ]);
+      await check(
+        render: const RenderSettings(
+          replaceHolyNames: true,
+          holyNameStyle: HolyNameStyle.hehApostrophe,
+          formatParentheses: false,
+        ),
+      ).verify((marked, _) => marked.uid == 'id:1');
+      expect((await stored('holy')).segments.single.html, "ויאמר ה'");
+    });
+
+    test(
+      'a pending check survives a restart, and is cleared when done',
+      () async {
+        MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+        expect((await pending.read()).keys, {'id:1'});
+        // הפעלה חדשה: הזיכרון ריק, והקובץ נשאר.
+        final restarted = MarkerPendingChecks(path: () async => pendingPath);
+        MarkerLibraryCheck.pendingStore = restarted;
+        expect(MarkerLibraryCheck.hasPending, isFalse);
+        await MarkerLibraryCheck.runPending(check: check());
+        expect((await stored('a')).segments.single.sectionIndex, 3);
+        expect((await stored('b')).segments.single.sectionIndex, 2);
+        expect((await restarted.read()).keys, isEmpty);
+        expect(File(pendingPath).existsSync(), isFalse);
+      },
+    );
+
+    test('a check that could not run stays pending', () async {
+      MarkerLibraryCheck.recordLibraryUpdate({'id:1'}, all: false);
+      await MarkerLibraryCheck.runPending(check: check(catalog: false));
+      expect(MarkerLibraryCheck.hasPending, isTrue);
+      expect((await stored('a')).segments.single.sectionIndex, 2);
+      expect((await pending.read()).keys, {'id:1'});
+      await MarkerLibraryCheck.runPending(check: check());
+      expect(MarkerLibraryCheck.hasPending, isFalse);
+      expect((await stored('a')).segments.single.sectionIndex, 3);
+    });
+
+    test('the first library load does not read the pending file', () async {
+      var reads = 0;
+      MarkerLibraryCheck.pendingStore = MarkerPendingChecks(
+        path: () async {
+          reads++;
+          return pendingPath;
+        },
+      );
+      MarkerLibraryCheck.afterLibraryReload();
+      await pumpEventQueue();
+      expect(reads, 0);
+    });
+
+    test(
+      'a relocation is not undone by a view that still shows the old text',
+      () async {
+        // מטמון שלא שמע על השינוי, כמו תצוגה שנפתחה לפני הבדיקה.
+        final stale = MarkerBookCache(
+          repository: store.repository,
+          changes: MarkerChanges(),
+        );
+        addTearDown(stale.dispose);
+        await stale.ensureLoaded('בראשית', 'id:1');
+        await check(render: null).verify((marked, _) => marked.uid == 'id:1');
+        expect((await stored('a')).segments.single.sectionIndex, 3);
+        for (var i = 0; i < 2; i++) {
+          stale.paint(
+            bookTitle: 'בראשית',
+            bookUid: 'id:1',
+            sectionIndex: 2,
+            brightness: Brightness.light,
+            sourceText: () => _l2,
+          );
+          showSection(
+            stale,
+            bookTitle: 'בראשית',
+            bookUid: 'id:1',
+            sectionIndex: 2,
+            sourceText: _l2,
+          );
+          await pumpEventQueue();
+        }
+        final kept = await stored('a');
+        expect(kept.segments.single.sectionIndex, 3);
+        expect(kept.segments.single.moved, isNotNull);
+        // בדיקה נוספת משלימה את העיצוב, ואינה מחזירה את הסימון למקומו הישן.
+        await check().verify((marked, _) => marked.uid == 'id:1');
+        final formatted = await stored('a');
+        expect(formatted.segments.single.sectionIndex, 3);
+        expect(formatted.segments.single.html, 'כי טוב');
+      },
+    );
   });
 }

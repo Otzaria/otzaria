@@ -10,6 +10,7 @@ import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_book_cache.dart';
 import 'package:otzaria/marker/services/marker_book_index.dart';
 import 'package:otzaria/marker/services/marker_locator.dart';
+import 'package:otzaria/marker/services/marker_relocate.dart';
 import 'package:otzaria/marker/services/marker_selection.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
@@ -129,8 +130,15 @@ void main() {
     await repository.importHighlights([
       highlightFor('a', [real(0, 'שלום עולם', 'עולם')]),
     ]);
-    final marks = await cache.ensureLoaded('בראשית', 'id:55');
-    expect(marks, hasLength(1));
+    // בלי קטלוג אין ניחוש; כשהקטלוג מאשר שזה אותו ספר, הסימונים מוצגים.
+    expect(await cache.ensureLoaded('בראשית', 'id:55'), isEmpty);
+    final confirmed = MarkerBookCache(
+      repository: repository,
+      changes: store.changes,
+      catalog: () => MarkerBookIndex([TextBook(title: 'בראשית', id: 55)]),
+    );
+    addTearDown(confirmed.dispose);
+    expect(await confirmed.ensureLoaded('בראשית', 'id:55'), hasLength(1));
   });
 
   test(
@@ -167,7 +175,8 @@ void main() {
       final old = highlightFor('a', [real(0, 'אבגד הוזח', 'אבגד')], note: note);
       await repository.importHighlights([old]);
       await cache.ensureLoaded('בראשית', 'id:1');
-      cache.reanchorSection(
+      showSection(
+        cache,
         bookTitle: 'בראשית',
         bookUid: 'id:1',
         sectionIndex: 0,
@@ -195,7 +204,8 @@ void main() {
       addTearDown(sub.cancel);
       await cache.ensureLoaded('בראשית', 'id:1');
       for (var i = 0; i < 3; i++) {
-        cache.reanchorSection(
+        showSection(
+          cache,
           bookTitle: 'בראשית',
           bookUid: 'id:1',
           sectionIndex: 0,
@@ -263,7 +273,8 @@ void main() {
         highlightFor('a', [real(0, base, 'השמים')]),
       ]);
       await cache.ensureLoaded('בראשית', 'id:1');
-      void view(String text) => cache.reanchorSection(
+      void view(String text) => showSection(
+        cache,
         bookTitle: 'בראשית',
         bookUid: 'id:1',
         sectionIndex: 0,
@@ -301,7 +312,8 @@ void main() {
       changes: store.changes,
     );
     await c.ensureLoaded('בראשית', 'id:1');
-    c.reanchorSection(
+    showSection(
+      c,
       bookTitle: 'בראשית',
       bookUid: 'id:1',
       sectionIndex: 0,
@@ -325,10 +337,13 @@ class _Skipping extends Fake implements MarkerRepository {
   @override
   Future<Set<String>> allImportedLegacyIds() => inner.allImportedLegacyIds();
   @override
-  Future<void> saveAnchors(
-    Map<String, List<MarkerSegment>> s, {
-    Map<String, int> versions = const {},
-  }) async => onSave();
+  Future<List<MarkerHighlight>> saveRelocated(
+    List<MarkerRelocated> relocated, {
+    Map<String, ({String title, String uid})> relink = const {},
+  }) async {
+    onSave();
+    return const [];
+  }
 }
 
 /// הסימון כפי שנשמר: גרסה ומקטעים.

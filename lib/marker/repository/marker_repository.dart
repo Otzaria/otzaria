@@ -530,19 +530,6 @@ class MarkerRepository {
     return removed;
   }
 
-  /// מקשר סימונים שהטקסט שלהם נמצא בספר [bookTitle]/[bookUid] (שינוי שם או
-  /// מזהה שהתחלף). [versions] — הגרסה שנבדקה; סימון שנערך בינתיים לא משתנה.
-  Future<List<MarkerHighlight>> rebindBook(
-    Map<String, int> versions, {
-    required String bookTitle,
-    required String bookUid,
-  }) => _updateMany(
-    versions.keys,
-    (highlight) => highlight.version != versions[highlight.id]
-        ? null
-        : highlight.copyWith(bookTitle: bookTitle, bookUid: bookUid),
-  );
-
   /// מחזיר רשומות שנמחקו, עם אותם מזהים.
   Future<void> restore(List<MarkerHighlight> highlights) async {
     if (highlights.isEmpty) return;
@@ -554,42 +541,25 @@ class MarkerRepository {
     _changes.notify(MarkerChange.saved(highlights));
   }
 
-  /// שומר עוגנים שחושבו מחדש, בלי הודעה: מי שעיגן כבר מחזיק אותם. [versions]
-  /// — הגרסה שעוגנה; עריכה שנשמרה בינתיים אינה נדרסת.
-  Future<void> saveAnchors(
-    Map<String, List<MarkerSegment>> segmentsById, {
-    Map<String, int> versions = const {},
-  }) async {
-    if (segmentsById.isEmpty) return;
-    // כתיבה ארוכה ברקע: מוותרים, והעיגון יחושב שוב בציור הבא.
-    await _db.tryTransaction((db) {
-      for (final entry in segmentsById.entries) {
-        _db.updateSegments(
-          db,
-          entry.key,
-          entry.value,
-          MarkerHighlight.statusOf(entry.value),
-          version: versions[entry.key],
-        );
-      }
-    });
-  }
-
-  /// שומר בטרנזקציה אחת את מה שבדיקה מול טקסט חדש מצאה, ומודיע פעם אחת. סימון
-  /// שנערך בינתיים (גרסה אחרת) מדולג; הגרסה אינה עולה — זו אינה עריכה.
+  /// שומר בטרנזקציה אחת ומודיע פעם אחת, רק אם הגרסה לא השתנה; אינה עריכה
+  /// ואינה מעלה גרסה. [relink] — הספר החדש של סימון שאומת בו.
   Future<List<MarkerHighlight>> saveRelocated(
-    List<MarkerRelocated> relocated,
-  ) async {
+    List<MarkerRelocated> relocated, {
+    Map<String, ({String title, String uid})> relink = const {},
+  }) async {
     if (relocated.isEmpty) return const [];
     final saved = await _db.transaction((db) {
       final written = [
         for (final mark in relocated)
-          if (_db.updateRelocated(
-            db,
-            mark.id,
-            mark.segments,
-            version: mark.version,
-          ))
+          if (switch (relink[mark.id]) {
+            final book? => _relink(db, mark, book),
+            null => _db.updateRelocated(
+              db,
+              mark.id,
+              mark.segments,
+              version: mark.version,
+            ),
+          })
             mark.id,
       ];
       return written.isEmpty
@@ -600,25 +570,23 @@ class MarkerRepository {
     return saved;
   }
 
-  /// שומר את העיצוב לרשימות של מקטעים, בלי הודעה ובלי לגעת בעוגן. [versions]
-  /// — הגרסה שחושבה; סימון שנערך בינתיים אינו נדרס, והעיצוב יחושב שוב.
-  Future<void> saveSegmentHtml(
-    Map<String, List<MarkerSegment>> segmentsById, {
-    Map<String, int> versions = const {},
-  }) async {
-    if (segmentsById.isEmpty) return;
-    // כתיבה ארוכה ברקע: מוותרים; העיצוב אינו נחוץ לציור.
-    await _db.tryTransaction((db) {
-      for (final entry in segmentsById.entries) {
-        _db.updateSegments(
-          db,
-          entry.key,
-          entry.value,
-          MarkerHighlight.statusOf(entry.value),
-          version: versions[entry.key],
-        );
-      }
-    });
+  /// הסימון בספר [book] עם המקטעים שנמצאו בו, אם לא נערך מאז שנבדק.
+  bool _relink(
+    Database db,
+    MarkerRelocated mark,
+    ({String title, String uid}) book,
+  ) {
+    final current = _db.get(db, mark.id);
+    if (current == null || current.version != mark.version) return false;
+    _db.upsert(
+      db,
+      current.copyWith(
+        bookTitle: book.title,
+        bookUid: book.uid,
+        segments: List.unmodifiable(mark.segments),
+      ),
+    );
+    return true;
   }
 
   /// מחליף את [from] ב-[to] בכל הסימונים. [to] ריק מוחק את התגית.

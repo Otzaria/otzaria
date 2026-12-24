@@ -3,6 +3,8 @@ import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
+import 'package:otzaria/marker/services/marker_book_cache.dart';
+import 'package:otzaria/marker/services/marker_reader_layer.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
@@ -96,3 +98,18 @@ openTestMarkerStore({DateTime Function()? clock}) {
     changes: changes,
   );
 }
+
+/// פסקה שהקורא הציג, כמו אחרי הפריים: דרך שכבת המרקר, שאינה כותבת דבר.
+void showSection(
+  MarkerBookCache cache, {
+  required String bookTitle,
+  String? bookUid,
+  required int sectionIndex,
+  required String sourceText,
+  ({String raw, String processed}) Function()? display,
+}) => MarkerReaderLayer(cache: () => cache).reanchorSection(
+  (bookTitle: bookTitle, bookUid: bookUid, bookVersion: null),
+  sectionIndex,
+  sourceText: sourceText,
+  display: display ?? () => (raw: sourceText, processed: sourceText),
+);

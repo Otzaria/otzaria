@@ -224,13 +224,17 @@ void main() {
     test('marking a broken mark again repairs its anchor', () async {
       final draft = draftFor([segmentFor(0, _line, 'אלהים')]);
       final first = await repository.create(draft, colorOf('yellow'));
-      await repository.saveAnchors({
-        first.highlight.id: [
-          first.highlight.segments.single.copyWith(
-            status: MarkerAnchorStatus.stale,
-          ),
-        ],
-      });
+      await repository.saveRelocated([
+        (
+          id: first.highlight.id,
+          version: first.highlight.version,
+          segments: [
+            first.highlight.segments.single.copyWith(
+              status: MarkerAnchorStatus.stale,
+            ),
+          ],
+        ),
+      ]);
       final again = await repository.create(draft, colorOf('yellow'));
       expect(again.outcome, MarkerCreateOutcome.repaired);
       expect(again.highlight.id, first.highlight.id);
@@ -398,20 +402,21 @@ void main() {
       expect(await repository.tags(), isEmpty);
     });
 
-    test('re-anchoring saves anchors without counting as an edit', () async {
+    test('a relocation is saved without counting as an edit', () async {
       final moved = segmentFor(
         0,
         'פתיחה. $_line',
         'השמים',
       ).copyWith(status: MarkerAnchorStatus.stale);
-      await repository.saveAnchors({
-        mark.id: [moved],
-      });
+      changes.clear();
+      await repository.saveRelocated([
+        (id: mark.id, version: mark.version, segments: [moved]),
+      ]);
       final loaded = (await repository.get(mark.id))!;
       expect(loaded.segments.single.start, moved.start);
       expect(loaded.status, MarkerAnchorStatus.stale);
       expect(loaded.version, mark.version);
-      expect(changes, isEmpty);
+      expect(changes, hasLength(1));
     });
   });
 
@@ -603,14 +608,15 @@ void main() {
         'ברא אלהים',
         expectedVersion: before.version,
       );
-      await repository.saveAnchors(
-        {
-          'a': [
+      await repository.saveRelocated([
+        (
+          id: 'a',
+          version: before.version,
+          segments: [
             before.segments.single.copyWith(status: MarkerAnchorStatus.stale),
           ],
-        },
-        versions: {'a': before.version},
-      );
+        ),
+      ]);
       final after = (await repository.get('a'))!;
       expect(after.segments.single.range.exactText, 'ברא אלהים');
       expect(after.status, MarkerAnchorStatus.active);

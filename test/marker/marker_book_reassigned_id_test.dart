@@ -7,9 +7,11 @@ import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/marker/models/marker_book_uid.dart';
 import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
+import 'package:otzaria/marker/models/marker_query.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_book_cache.dart';
 import 'package:otzaria/marker/services/marker_book_index.dart';
+import 'package:otzaria/marker/services/marker_library_check.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/marker/services/marker_transfer.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
@@ -182,37 +184,49 @@ void main() {
 
     MarkerBookCache cacheWith(MarkerBookIndex? index) {
       catalog = index;
-      return MarkerBookCache(
+      final cache = MarkerBookCache(
         repository: repository,
         changes: store.changes,
         catalog: () => catalog,
       );
+      addTearDown(cache.dispose);
+      return cache;
     }
 
-    void show(
-      MarkerBookCache cache,
-      String title,
-      String uid,
-      String text,
-    ) => cache.reanchorSection(
-      bookTitle: title,
-      bookUid: uid,
-      sectionIndex: 0,
-      sourceText: text,
-      display: () => (raw: text, processed: text),
-    );
+    /// הבדיקה היזומה מול [text], הטקסט של כל ספר בקטלוג [index].
+    MarkerLibraryCheck check(MarkerBookIndex? index, String text) =>
+        MarkerLibraryCheck(
+          repository: repository,
+          catalog: () async => index,
+          readText: (_) async => text,
+          renderSettings: (_) async => null,
+        );
 
-    test(
-      'a new id keeps the marks; the old id in another book does not',
-      () async {
-        await repository.importHighlights([
-          highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
-        ]);
-        final cache = cacheWith(null);
-        expect(await cache.ensureLoaded('בראשית', 'id:55'), hasLength(1));
-        expect(await cache.ensureLoaded('שמות', 'id:1'), isEmpty);
-      },
-    );
+    Future<List<String>> ids(Future<List<MarkerHighlight>> marks) async => [
+      for (final mark in await marks) mark.id,
+    ];
+
+    test('the catalog loading builds no cache that was never used', () {
+      expect(MarkerBookCache.hasInstance, isFalse);
+      MarkerBookCache.catalogChanged();
+      expect(MarkerBookCache.hasInstance, isFalse);
+    });
+
+    test('a new id shows the marks only once the catalog confirms', () async {
+      await repository.importHighlights([
+        highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
+      ]);
+      final cache = cacheWith(null);
+      MarkerBookCache.instance = cache;
+      // בלי קטלוג אין ניחוש: הסימון מוסתר.
+      expect(await cache.ensureLoaded('בראשית', 'id:55'), isEmpty);
+      expect(await cache.ensureLoaded('שמות', 'id:1'), isEmpty);
+      catalog = MarkerBookIndex([TextBook(title: 'בראשית', id: 55)]);
+      MarkerBookCache.catalogChanged();
+      await pumpEventQueue();
+      expect(cache.marksOf('בראשית', 'id:55'), hasLength(1));
+      expect(cache.marksOf('שמות', 'id:1'), isEmpty);
+    });
 
     test('personal and official marks of one title stay apart', () async {
       await repository.importHighlights([
@@ -222,30 +236,88 @@ void main() {
         ], uid: 'uid:1'),
       ]);
       final cache = cacheWith(null);
-      List<String> ids(List<MarkerHighlight> marks) => [
-        for (final mark in marks) mark.id,
-      ];
-      expect(ids(await cache.ensureLoaded('בראשית', 'id:1')), ['official']);
-      expect(ids(await cache.ensureLoaded('בראשית', 'id:9')), ['official']);
-      expect(ids(await cache.ensureLoaded('בראשית', 'uid:1')), ['personal']);
+      MarkerBookCache.instance = cache;
+      expect(await ids(cache.ensureLoaded('בראשית', 'id:1')), ['official']);
+      // מזהה שהתחלף בלי קטלוג: מוסתר, עד שהקטלוג מאשר.
+      expect(await cache.ensureLoaded('בראשית', 'id:9'), isEmpty);
+      expect(await ids(cache.ensureLoaded('בראשית', 'uid:1')), ['personal']);
       expect(await cache.ensureLoaded('בראשית', 'uid:2'), isEmpty);
+      catalog = MarkerBookIndex([
+        TextBook(title: 'בראשית', id: 9),
+        TextBook(title: 'בראשית', id: 1, source: BookSource.user),
+      ]);
+      MarkerBookCache.catalogChanged();
+      await pumpEventQueue();
+      expect(
+        [
+          for (final mark in cache.marksOf('בראשית', 'id:9')!) mark.id,
+        ],
+        ['official'],
+      );
+      expect(
+        [
+          for (final mark in cache.marksOf('בראשית', 'uid:1')!) mark.id,
+        ],
+        ['personal'],
+      );
     });
 
     test('a moved id is stored once its text is found in the book', () async {
       await repository.importHighlights([
         highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
       ]);
-      final cache = cacheWith(
-        MarkerBookIndex([TextBook(title: 'בראשית', id: 55)]),
-      );
+      final index = MarkerBookIndex([TextBook(title: 'בראשית', id: 55)]);
+      final cache = cacheWith(index);
       await cache.ensureLoaded('בראשית', 'id:55');
-      show(cache, 'בראשית', 'id:55', _other);
-      await pumpEventQueue();
-      expect((await repository.get('a'))!.bookUid, 'id:1');
-      show(cache, 'בראשית', 'id:55', _line);
-      await pumpEventQueue();
+      await check(index, _other).verify((_, _) => true);
+      final missing = (await repository.get('a'))!;
+      expect(missing.bookUid, 'id:1');
+      // אינו מסומן כחסר: אולי הוא שייך לספר אחר.
+      expect(missing.status, MarkerAnchorStatus.active);
+      await check(index, _line).verify((_, _) => true);
       expect((await repository.get('a'))!.bookUid, 'id:55');
       expect(cache.marksOf('בראשית', 'id:55'), hasLength(1));
+    });
+
+    test('a new id and shifted lines: the marks move with the text', () async {
+      await repository.importHighlights([
+        highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
+      ]);
+      final index = MarkerBookIndex([TextBook(title: 'בראשית', id: 55)]);
+      final cache = cacheWith(index);
+      await cache.ensureLoaded('בראשית', 'id:55');
+      await check(index, 'שורה חדשה\n$_line').verify((_, _) => true);
+      final mark = (await repository.get('a'))!;
+      expect(mark.bookUid, 'id:55');
+      expect(mark.segments.single.sectionIndex, 1);
+      expect(mark.segments.single.originalSection, 0);
+      expect(mark.version, 1);
+      final painted = cache.paint(
+        bookTitle: 'בראשית',
+        bookUid: 'id:55',
+        sectionIndex: 1,
+        brightness: Brightness.light,
+        sourceText: () => _line,
+      );
+      expect([for (final piece in painted) piece.highlightId], ['a']);
+    });
+
+    test('a renamed book with shifted lines is linked by its text', () async {
+      await repository.importHighlights([
+        highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
+      ]);
+      final index = MarkerBookIndex([TextBook(title: 'בראשית רבה', id: 1)]);
+      await check(index, 'פתיחה\n$_line').verify((_, _) => true);
+      final mark = (await repository.get('a'))!;
+      expect(mark.bookTitle, 'בראשית רבה');
+      expect(mark.segments.single.sectionIndex, 1);
+      // החיפוש ברשימה מוצא אותו בשם החדש.
+      final found = await repository.query(
+        const MarkerQuery(search: 'רבה'),
+        offset: 0,
+        limit: 10,
+      );
+      expect([for (final mark in found) mark.id], ['a']);
     });
 
     test(
@@ -254,16 +326,14 @@ void main() {
         await repository.importHighlights([
           highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
         ]);
-        final cache = cacheWith(
-          MarkerBookIndex([
-            TextBook(title: 'בראשית', id: 55),
-            TextBook(title: 'בראשית', id: 56),
-          ]),
-        );
+        final index = MarkerBookIndex([
+          TextBook(title: 'בראשית', id: 55),
+          TextBook(title: 'בראשית', id: 56),
+        ]);
+        final cache = cacheWith(index);
         // שני ספרים באותה כותרת בקטלוג: הסימון של id:1 אינו של אף אחד מהם.
         expect(await cache.ensureLoaded('בראשית', 'id:55'), isEmpty);
-        show(cache, 'בראשית', 'id:55', _line);
-        await pumpEventQueue();
+        await check(index, _line).verify((_, _) => true);
         expect((await repository.get('a'))!.bookUid, 'id:1');
       },
     );
@@ -272,15 +342,12 @@ void main() {
       await repository.importHighlights([
         highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
       ]);
-      final cache = cacheWith(
-        MarkerBookIndex([TextBook(title: 'בראשית רבה', id: 1)]),
-      );
+      final index = MarkerBookIndex([TextBook(title: 'בראשית רבה', id: 1)]);
+      final cache = cacheWith(index);
       expect(await cache.ensureLoaded('בראשית רבה', 'id:1'), isEmpty);
-      show(cache, 'בראשית רבה', 'id:1', _other);
-      await pumpEventQueue();
+      await check(index, _other).verify((_, _) => true);
       expect((await repository.get('a'))!.bookTitle, 'בראשית');
-      show(cache, 'בראשית רבה', 'id:1', _line);
-      await pumpEventQueue();
+      await check(index, _line).verify((_, _) => true);
       final linked = (await repository.get('a'))!;
       expect(linked.bookTitle, 'בראשית רבה');
       expect(linked.bookUid, 'id:1');
@@ -292,12 +359,10 @@ void main() {
         highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
       ]);
       // בראשית איננה בקטלוג, והמזהה שלה שייך עכשיו לשמות.
-      final cache = cacheWith(
-        MarkerBookIndex([TextBook(title: 'שמות', id: 1)]),
-      );
+      final index = MarkerBookIndex([TextBook(title: 'שמות', id: 1)]);
+      final cache = cacheWith(index);
       expect(await cache.ensureLoaded('שמות', 'id:1'), isEmpty);
-      show(cache, 'שמות', 'id:1', _other);
-      await pumpEventQueue();
+      await check(index, _other).verify((_, _) => true);
       expect((await repository.get('a'))!.bookTitle, 'בראשית');
       expect(cache.marksOf('שמות', 'id:1'), isEmpty);
     });
@@ -308,19 +373,25 @@ void main() {
       ]);
       final cache = cacheWith(null);
       await cache.ensureLoaded('בראשית רבה', 'id:1');
-      show(cache, 'בראשית רבה', 'id:1', _line);
-      await pumpEventQueue();
+      showSection(
+        cache,
+        bookTitle: 'בראשית רבה',
+        bookUid: 'id:1',
+        sectionIndex: 0,
+        sourceText: _line,
+      );
+      expect(await check(null, _line).verify((_, _) => true), isEmpty);
       expect((await repository.get('a'))!.bookTitle, 'בראשית');
-      // כשהקטלוג נטען, ההצגה הבאה מקשרת.
-      catalog = MarkerBookIndex([TextBook(title: 'בראשית רבה', id: 1)]);
-      show(cache, 'בראשית רבה', 'id:1', _line);
-      await pumpEventQueue();
+      // כשהקטלוג נטען, הבדיקה מקשרת.
+      final index = MarkerBookIndex([TextBook(title: 'בראשית רבה', id: 1)]);
+      await check(index, _line).verify((_, _) => true);
       expect((await repository.get('a'))!.bookTitle, 'בראשית רבה');
     });
 
-    test('painting never links a mark', () async {
+    test('painting and showing never link a mark', () async {
       await repository.importHighlights([
         highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
+        highlightFor('b', [segmentFor(0, _line, 'השמים')], book: 'ישן'),
       ]);
       final cache = cacheWith(
         MarkerBookIndex([TextBook(title: 'בראשית', id: 55)]),
@@ -333,8 +404,25 @@ void main() {
         brightness: Brightness.light,
         sourceText: () => _line,
       );
+      showSection(
+        cache,
+        bookTitle: 'בראשית',
+        bookUid: 'id:55',
+        sectionIndex: 0,
+        sourceText: _line,
+      );
+      catalog = MarkerBookIndex([TextBook(title: 'חדש', id: 1)]);
+      await cache.ensureLoaded('חדש', 'id:1');
+      showSection(
+        cache,
+        bookTitle: 'חדש',
+        bookUid: 'id:1',
+        sectionIndex: 0,
+        sourceText: _line,
+      );
       await pumpEventQueue();
       expect((await repository.get('a'))!.bookUid, 'id:1');
+      expect((await repository.get('b'))!.bookTitle, 'ישן');
     });
 
     test('the import preview does not rename a book by its id', () async {

@@ -96,22 +96,14 @@ final class MarkerReaderLayer extends ReaderHighlightLayer {
         : marks.any((mark) => mark.id == markId);
   }
 
+  /// הסימונים ממוקמים בציור עצמו, בלי לכתוב דבר; אחרי ההצגה אין מה לעשות.
   @override
   void reanchorSection(
     ReaderHighlightTarget target,
     int sectionIndex, {
     required String sourceText,
     ({String raw, String processed}) Function()? display,
-  }) {
-    final key = _keyOf(target, sectionIndex);
-    _cache.reanchorSection(
-      bookTitle: key.title,
-      bookUid: key.uid,
-      sectionIndex: sectionIndex,
-      sourceText: sourceText,
-      display: display,
-    );
-  }
+  }) {}
 
   /// הדגשה של התוסף הישן שיובאה למרקר מצוירת ונלחצת מהמרקר בלבד. רשימת
   /// המיובאים נקראת רק כשיש לתוסף הדגשה כזו.

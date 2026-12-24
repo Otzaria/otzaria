@@ -11,6 +11,8 @@ import 'package:otzaria/marker/models/marker_highlight.dart';
 import 'package:otzaria/marker/models/marker_palette.dart';
 import 'package:otzaria/marker/repository/marker_repository.dart';
 import 'package:otzaria/marker/services/marker_book_cache.dart';
+import 'package:otzaria/marker/services/marker_book_index.dart';
+import 'package:otzaria/marker/services/marker_relocate.dart';
 import 'package:otzaria/marker/services/marker_settings.dart';
 import 'package:otzaria/marker/storage/marker_changes.dart';
 import 'package:otzaria/marker/storage/marker_database.dart';
@@ -300,41 +302,6 @@ void main() {
     expect(saved.status, MarkerAnchorStatus.active);
   });
 
-  test('list formatting is saved once, without moving the anchor', () async {
-    await repository.importHighlights([
-      highlightFor('a', [segmentFor(0, _line, 'אלהים')]),
-    ]);
-    await cache.ensureLoaded('בראשית', 'id:1');
-    var shown = 0;
-    final listener = cache.sectionListenable(
-      bookTitle: 'בראשית',
-      bookUid: 'id:1',
-      sectionIndex: 0,
-    );
-    var notified = 0;
-    void count() => notified++;
-    listener.addListener(count);
-    addTearDown(() => listener.removeListener(count));
-    void format() => cache.reanchorSection(
-      bookTitle: 'בראשית',
-      bookUid: 'id:1',
-      sectionIndex: 0,
-      sourceText: _line,
-      display: () {
-        shown++;
-        return (raw: _line, processed: _line);
-      },
-    );
-    format();
-    format();
-    await pumpEventQueue();
-    expect(shown, 1);
-    expect(notified, 0);
-    final saved = (await repository.get('a'))!.segments.single;
-    expect(saved.html, 'אלהים');
-    expect(saved.start, _line.indexOf('אלהים'));
-  });
-
   test(
     'a mark whose text is gone is not painted, and is not changed',
     () async {
@@ -375,17 +342,20 @@ void main() {
     expect(paintedIds(text: 'גימל אלף דלת אלף הא'), isEmpty);
   });
 
-  test('painting never writes to the database', () async {
+  test('painting and showing never write to the database', () async {
+    // בלי עיצוב לרשימות (כמו סימון שיובא), ואחד שמזהה ספרו התחלף.
     await repository.importHighlights([
       highlightFor('a', [segmentFor(0, _line, 'השמים')]),
+      highlightFor('moved', [segmentFor(0, _line, 'הארץ')], uid: 'id:7'),
     ]);
     var writes = 0;
     final watched = MarkerBookCache(
       repository: _CountingWrites(repository, () => writes++),
       changes: store.changes,
+      catalog: () => MarkerBookIndex([TextBook(title: 'בראשית', id: 1)]),
     );
     addTearDown(watched.dispose);
-    await watched.ensureLoaded('בראשית', 'id:1');
+    expect(await watched.ensureLoaded('בראשית', 'id:1'), hasLength(2));
     for (final text in [_line, 'פתיחה $_line', 'טקסט אחר', _line]) {
       watched.paint(
         bookTitle: 'בראשית',
@@ -394,7 +364,8 @@ void main() {
         brightness: Brightness.light,
         sourceText: () => text,
       );
-      watched.reanchorSection(
+      showSection(
+        watched,
         bookTitle: 'בראשית',
         bookUid: 'id:1',
         sectionIndex: 0,
@@ -433,7 +404,8 @@ void main() {
             )
             .single;
         expect(piece.range.start.grapheme, text.indexOf('השמים'));
-        cache.reanchorSection(
+        showSection(
+          cache,
           bookTitle: 'בראשית',
           bookUid: 'id:1',
           sectionIndex: 0,
@@ -562,7 +534,8 @@ void main() {
         brightness: Brightness.light,
         sourceText: () => 'פתיחה חדשה. $_line',
       );
-      cache.reanchorSection(
+      showSection(
+        cache,
         bookTitle: target.title,
         bookUid: target.uid,
         sectionIndex: 1,
@@ -940,7 +913,8 @@ class _ScriptedRepository extends MarkerRepository {
   }
 }
 
-/// סופר כל כתיבה של עוגן או עיצוב, כדי לוודא שהציור אינו כותב.
+/// סופר כל כתיבה, כדי לוודא שהציור וההצגה אינם כותבים; כל קריאה אחרת למאגר
+/// נכשלת (Fake), ולכן גם כתיבה שלא נספרה כאן נתפסת.
 class _CountingWrites extends Fake implements MarkerRepository {
   _CountingWrites(this.inner, this.onWrite);
   final MarkerRepository inner;
@@ -957,14 +931,11 @@ class _CountingWrites extends Fake implements MarkerRepository {
   Future<Set<String>> allImportedLegacyIds() => inner.allImportedLegacyIds();
 
   @override
-  Future<void> saveAnchors(
-    Map<String, List<MarkerSegment>> segmentsById, {
-    Map<String, int> versions = const {},
-  }) async => onWrite();
-
-  @override
-  Future<void> saveSegmentHtml(
-    Map<String, List<MarkerSegment>> segmentsById, {
-    Map<String, int> versions = const {},
-  }) async => onWrite();
+  Future<List<MarkerHighlight>> saveRelocated(
+    List<MarkerRelocated> relocated, {
+    Map<String, ({String title, String uid})> relink = const {},
+  }) async {
+    onWrite();
+    return const [];
+  }
 }
