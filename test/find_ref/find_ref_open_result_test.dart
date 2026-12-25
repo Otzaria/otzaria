@@ -466,15 +466,9 @@ void main() {
     testWidgets('הגדרת PDF ישנה אינה משנה פתיחת כמה תוצאות בבלי', (
       tester,
     ) async {
-      await Settings.setValue<String>(
-        'key-talmud-bavli-open-format',
-        'pdf',
-      );
+      await Settings.setValue<String>('key-talmud-bavli-open-format', 'pdf');
       addTearDown(
-        () => Settings.setValue<String>(
-          'key-talmud-bavli-open-format',
-          'text',
-        ),
+        () => Settings.setValue<String>('key-talmud-bavli-open-format', 'text'),
       );
       const bavliResults = [
         DbReferenceResult(
@@ -557,11 +551,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await modifiedClick(
-        tester,
-        LogicalKeyboardKey.shiftLeft,
-        results.first,
-      );
+      await modifiedClick(tester, LogicalKeyboardKey.shiftLeft, results.first);
       expect(find.text('ספר אחד נבחר'), findsOneWidget);
 
       final libraryGate = Completer<Library>();
@@ -715,18 +705,10 @@ void main() {
     expect(tab.commentators, ['מפרש']);
   });
 
-  testWidgets('הגדרת PDF ישנה אינה משנה מפרשים ויעד בשורה 0', (
-    tester,
-  ) async {
-    await Settings.setValue<String>(
-      'key-talmud-bavli-open-format',
-      'pdf',
-    );
+  testWidgets('הגדרת PDF ישנה אינה משנה מפרשים ויעד בשורה 0', (tester) async {
+    await Settings.setValue<String>('key-talmud-bavli-open-format', 'pdf');
     addTearDown(
-      () => Settings.setValue<String>(
-        'key-talmud-bavli-open-format',
-        'text',
-      ),
+      () => Settings.setValue<String>('key-talmud-bavli-open-format', 'text'),
     );
     final library = Library(categories: []);
     final bavliRoot = Category(
@@ -1180,9 +1162,10 @@ void main() {
           FindRefPreferenceStore.recordOpen((key: 'o|1', title: 'בראשית'));
         }
 
-        final frames = await reopenFrames(tester, [result.reference]);
+        final rows = [result.reference, if (withProvider) hitOf('barilan')];
+        final frames = await reopenFrames(tester, rows);
 
-        expect(frames.toSet(), {result.reference});
+        expect(frames.toSet(), {rows.join(' + ')});
         expect(repository.preferencesCalls, hasLength(2));
         if (withProvider) {
           expect(requests['barilan'], 2);
@@ -1233,10 +1216,9 @@ void main() {
     testWidgets('סגירה בזמן האיתור המקומי: שום בקשה לא נשלחת לספק', (
       tester,
     ) async {
-      final repository = _FakeRepository(
-        [result],
-        searchTime: const Duration(seconds: 1),
-      );
+      final repository = _FakeRepository([
+        result,
+      ], searchTime: const Duration(seconds: 1));
       await _showDialogWithResults(
         tester,
         result: result,
@@ -1360,9 +1342,7 @@ void main() {
       expect(repository.recordedQueries, ['שאילתה']);
     });
 
-    testWidgets('רישום פתיחה ממתינה שומר את השאילתה של התוצאה', (
-      tester,
-    ) async {
+    testWidgets('רישום פתיחה ממתינה שומר את השאילתה של התוצאה', (tester) async {
       final library = _libraryWith([TextBook(id: 1, title: 'בראשית')]);
       final repository = _FakeRepository([result]);
       final tabs = await _showDialogWithResults(
@@ -1404,9 +1384,7 @@ void main() {
         repository: repository,
       );
 
-      expect(repository.recordedOpens, [
-        'o|81 רש"י על בראשית <- בראשית פרק א',
-      ]);
+      expect(repository.recordedOpens, ['o|81 רש"י על בראשית <- בראשית פרק א']);
       expect(repository.recordedQueries, ['שאילתה']);
     });
 
@@ -1573,9 +1551,7 @@ void main() {
         tester,
         result: result,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
-        openTabs: [
-          TextBookTab(book: TextBook(id: 2, title: 'שמות'), index: 0),
-        ],
+        openTabs: [TextBookTab(book: TextBook(id: 2, title: 'שמות'), index: 0)],
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
