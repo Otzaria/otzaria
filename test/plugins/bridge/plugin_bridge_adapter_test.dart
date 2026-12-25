@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 // קידומת ל-Link של dart:io כי models/links.dart מגדיר Link משלו שמסתיר אותו.
 import 'dart:io' as io show Link;
@@ -7616,6 +7617,8 @@ Future<void> main() async {
     PluginBridgeDependencies buildDeps({
       required Future<bool> Function(String title, String content) onConfirm,
       Future<String?> Function(String initialEmail)? onSenderConfirm,
+      Future<({String email, List<AppReportImage> images})?> Function()?
+      onImagesConfirm,
     }) {
       return PluginBridgeDependencies(
         historyBloc: _MockHistoryBloc(),
@@ -7631,6 +7634,14 @@ Future<void> main() async {
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) =>
             onConfirm(title, content),
+        showReportSenderWithImagesDialog: onImagesConfirm == null
+            ? null
+            : ({
+                required title,
+                required content,
+                required initialEmail,
+                required emailRequired,
+              }) => onImagesConfirm(),
         showReportSenderDialog: onSenderConfirm == null
             ? null
             : ({
@@ -7652,12 +7663,15 @@ Future<void> main() async {
       required http.Client client,
       _InMemoryPluginReportQueue? queue,
       Future<String?> Function(String initialEmail)? onSenderConfirm,
+      Future<({String email, List<AppReportImage> images})?> Function()?
+      onImagesConfirm,
     }) {
       return PluginBridgeAdapter(
         _buildInstalledPlugin(),
         dependencies: buildDeps(
           onConfirm: onConfirm,
           onSenderConfirm: onSenderConfirm,
+          onImagesConfirm: onImagesConfirm,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
         reportService: PluginReportService(
@@ -7881,6 +7895,52 @@ Future<void> main() async {
         Settings.getValue<String>(SettingsRepository.keyErrorReportSenderEmail),
         '',
       );
+    });
+
+    test('תמונות מהדיאלוג נשלחות כ-attachments.images', () async {
+      late Map<String, dynamic> body;
+      final adapter = buildAdapter(
+        onConfirm: (_, _) async => true,
+        onImagesConfirm: () async => (
+          email: '',
+          images: [
+            AppReportImage(
+              bytes: Uint8List.fromList([1, 2, 3]),
+              fileName: 'a.png',
+              mimeType: 'image/png',
+            ),
+          ],
+        ),
+        client: MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"success":true,"images":1}', 200);
+        }),
+      );
+
+      final result = await adapter.execute('feedback', 'report', {
+        'details': 'משהו',
+      });
+
+      expect(result, 'sent');
+      expect(((body['attachments'] as Map)['images'] as List), hasLength(1));
+    });
+
+    test('ביטול בדיאלוג עם תמונות: cancelled ובלי שליחה', () async {
+      var posted = false;
+      final adapter = buildAdapter(
+        onConfirm: (_, _) async => true,
+        onImagesConfirm: () async => null,
+        client: MockClient((_) async {
+          posted = true;
+          return http.Response('{}', 200);
+        }),
+      );
+
+      expect(
+        await adapter.execute('feedback', 'report', {'details': 'משהו'}),
+        'cancelled',
+      );
+      expect(posted, isFalse);
     });
 
     test('כתובת לא תקינה מהחלון אינה נשלחת', () async {

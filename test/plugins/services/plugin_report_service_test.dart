@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -295,31 +296,56 @@ void main() {
   });
 
   group('PluginReportService.submitPendingReport', () {
-    test('הרשומה מוסרת מהתור לפני השליחה — אין שליחה כפולה מה-flush', () async {
-      final queue = _Queue(store, PluginReportService.pendingKind);
-      await queue.seed([_buildRecord('p-1')]);
-      final sent = _Queue(store, PluginReportService.sentKind);
-      var calls = 0;
-      late final PluginReportService service;
-      service = PluginReportService(
-        reportStore: store,
-        client: MockClient((request) async {
-          calls++;
-          // בזמן השליחה הרשומה כבר לא בתור — כך flush מקביל לא ימצא אותה.
-          expect(await queue.load(), isEmpty);
-          return http.Response('{"success":true}', 200);
-        }),
+    test(
+      'הרשומה נשארת בתור עד לאישור השרת, ו-flush מקביל אינו שולח אותה שוב',
+      () async {
+        final queue = _Queue(store, PluginReportService.pendingKind);
+        await queue.seed([_buildRecord('p-1')]);
+        final sent = _Queue(store, PluginReportService.sentKind);
+        var calls = 0;
+        final requested = Completer<void>();
+        final response = Completer<http.Response>();
+        final service = PluginReportService(
+          reportStore: store,
+          client: MockClient((request) {
+            calls++;
+            requested.complete();
+            return response.future;
+          }),
+        );
+
+        final submission = service.submitPendingReport('p-1');
+        await requested.future;
+        expect((await queue.load()).single.reportId, 'p-1');
+        final flush = service.flushPendingReports();
+        await pumpEventQueue();
+        response.complete(http.Response('{"success":true}', 200));
+
+        expect(await submission, PluginReportDeliveryStatus.sent);
+        expect(await flush, 0);
+        expect(calls, 1);
+        expect(await queue.load(), isEmpty);
+        expect((await sent.load()).single.reportId, 'p-1');
+      },
+    );
+
+    test('דיווח שכבר אינו בתור: נשלח כשהוא בהיסטוריה, אחרת שגיאה', () async {
+      final service = buildService(
+        client: MockClient((_) async => fail('אין מה לשלוח')),
       );
+      await _Queue(
+        store,
+        PluginReportService.sentKind,
+      ).seed([_buildRecord('done')]);
 
-      final status = await service.submitPendingReport(_buildRecord('p-1'));
-
-      expect(status, PluginReportDeliveryStatus.sent);
-      expect(calls, 1);
-      expect(await queue.load(), isEmpty);
-      expect((await sent.load()).single.reportId, 'p-1');
+      expect(
+        await service.submitPendingReport('done'),
+        PluginReportDeliveryStatus.sent,
+      );
+      await expectLater(service.submitPendingReport('gone'), throwsException);
     });
 
-    test('כשל זמני בשליחה ידנית מחזיר את הרשומה לתור', () async {
+    test('כשל זמני בשליחה ידנית משאיר את הרשומה בתור', () async {
       final queue = _Queue(store, PluginReportService.pendingKind);
       await queue.seed([_buildRecord('p-2')]);
       final service = buildService(
@@ -328,7 +354,7 @@ void main() {
         }),
       );
 
-      final status = await service.submitPendingReport(_buildRecord('p-2'));
+      final status = await service.submitPendingReport('p-2');
 
       expect(status, PluginReportDeliveryStatus.queued);
       expect((await queue.load()).single.reportId, 'p-2');
@@ -574,7 +600,7 @@ void main() {
       await second.submitReport(_buildRecord('w2-a'));
       await first.submitReport(_buildRecord('w1-b'));
 
-      expect((await second.getPendingReports()).map((r) => r.reportId), [
+      expect(await _pendingIds(second), [
         'w1-a',
         'w2-a',
         'w1-b',
@@ -590,10 +616,10 @@ void main() {
         }),
         reportStore: store,
       );
-      await sender.submitPendingReport(_buildRecord('w2-a'));
+      await sender.submitPendingReport('w2-a');
       await pumpEventQueue();
 
-      expect((await second.getPendingReports()).map((r) => r.reportId), [
+      expect(await _pendingIds(second), [
         'w1-a',
         'w1-b',
       ]);
@@ -621,7 +647,7 @@ void main() {
       expect(script.content, contains('s-1'));
       expect(script.content, contains(PluginReportService.endpoint.toString()));
       expect(script.content, contains(r'$payload = $body | ConvertFrom-Json'));
-      expect(script.content, contains(r"'reportId', $payloadLines)"));
+      expect(script.content, contains("plugin-reports', 'reportId')"));
       expect(script.content, contains(r'$reportId = $payload.$idField'));
     });
 
@@ -660,7 +686,554 @@ void main() {
       expect(restored.createdAt, record.createdAt);
     });
   });
+
+  group('PluginReportService: תמונות', () {
+    final image = AppReportImage(
+      bytes: Uint8List.fromList([1, 2, 3]),
+      fileName: 'a.png',
+      mimeType: 'image/png',
+    );
+    PluginReportRecord withImages(String id) =>
+        _buildRecord(id).copyWith(images: [image]);
+    final offline = MockClient((_) async => throw const SocketException('x'));
+
+    test('מחיקת גרסה ישנה משאירה גרסה שערך חלון אחר', () async {
+      final editingService = buildService(client: offline);
+      await editingService.submitReport(withImages('original'));
+      final deletingService = PluginReportService(
+        client: offline,
+        reportStore: _EditAfterReadingIdsStore(db, () async {
+          expect(
+            await editingService.updatePendingReport(
+              'original',
+              reportType: 'bug',
+              details: 'דיווח ערוך',
+            ),
+            isTrue,
+          );
+        }),
+      );
+
+      expect(await deletingService.deletePendingReport('original'), isFalse);
+
+      final summaries = await editingService.getPendingReportSummaries();
+      expect(summaries.single.record.details, 'דיווח ערוך');
+      expect(summaries.single.imageCount, 1);
+    });
+
+    test('בלי רשת: דיווח עם תמונות נכנס לתור V2 בלבד', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(_buildRecord('t-1'));
+
+      expect(
+        (await _Queue(
+          store,
+          PluginReportService.pendingKindV2,
+        ).load()).map((r) => r.reportId),
+        ['i-1'],
+      );
+      expect(
+        (await _Queue(
+          store,
+          PluginReportService.pendingKind,
+        ).load()).map((r) => r.reportId),
+        ['t-1'],
+      );
+      expect(await service.getPendingReportsCount(), 2);
+      expect((await service.findPendingReport('i-1'))!.images, hasLength(1));
+    });
+
+    test('רשימת התור מחזירה את מספר התמונות בלי לטעון אותן', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(_buildRecord('t-1'));
+
+      final summaries = await service.getPendingReportSummaries();
+      expect(
+        [for (final s in summaries) (s.record.reportId, s.imageCount)],
+        [('i-1', 1), ('t-1', 0)],
+      );
+      expect(summaries.expand((s) => s.record.images), isEmpty);
+    });
+
+    test('שליחה חוזרת של אותו מזהה אינה כופלת בין שני הסוגים', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(withImages('i-1'));
+      expect(await service.getPendingReportsCount(), 1);
+    });
+
+    test('גוף הבקשה כולל attachments.images', () async {
+      late Map<String, dynamic> body;
+      final service = buildService(
+        client: MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"success":true,"images":1}', 200);
+        }),
+      );
+      final status = await service.submitReport(withImages('i-2'));
+      expect(status, PluginReportDeliveryStatus.sent);
+      expect(
+        ((body['attachments'] as Map)['images'] as List).single['data'],
+        base64Encode([1, 2, 3]),
+      );
+      final sent = await _Queue(store, PluginReportService.sentKind).load();
+      expect(sent.single.images, isEmpty);
+    });
+
+    for (final reply in const [
+      '{"success":true}',
+      '{"images":1}',
+      '{"success":false,"images":1}',
+      '{"success":true,"images":0}',
+      '{"success":"true","images":1}',
+      '{"success":true,"images":"1"}',
+      '[]',
+      'ok',
+      '',
+    ]) {
+      test('תשובה בלי אישור לתמונות משאירה את הדיווח בתור: "$reply"', () async {
+        final service = buildService(
+          client: MockClient((_) async => http.Response(reply, 200)),
+        );
+        Future<void> expectQueued() async {
+          final queued = await service.findPendingReport('i-3');
+          expect(queued!.images.single.bytes, [1, 2, 3]);
+          expect(await service.getSentReports(), isEmpty);
+        }
+
+        expect(
+          await service.submitReport(withImages('i-3')),
+          PluginReportDeliveryStatus.queuedImagesUnconfirmed,
+        );
+        await expectQueued();
+        expect(
+          await service.submitPendingReport('i-3'),
+          PluginReportDeliveryStatus.queuedImagesUnconfirmed,
+        );
+        await expectQueued();
+        expect(await service.flushPendingReports(), 0);
+        await expectQueued();
+      });
+    }
+
+    test('אישור חלקי לשתי תמונות משאיר את שתיהן בתור', () async {
+      final service = buildService(
+        client: MockClient(
+          (_) async => http.Response('{"success":true,"images":1}', 200),
+        ),
+      );
+      expect(
+        await service.submitReport(
+          _buildRecord('i-two').copyWith(images: [image, image]),
+        ),
+        PluginReportDeliveryStatus.queuedImagesUnconfirmed,
+      );
+      expect((await service.findPendingReport('i-two'))!.images, hasLength(2));
+    });
+
+    test('הדיווח שמור בתור עם התמונות כבר בזמן ההעלאה', () async {
+      final requested = Completer<void>();
+      final response = Completer<http.Response>();
+      final service = buildService(
+        client: MockClient((_) {
+          requested.complete();
+          return response.future;
+        }),
+      );
+      final submission = service.submitReport(withImages('i-up'));
+      await requested.future;
+      expect((await service.findPendingReport('i-up'))!.images, hasLength(1));
+      response.complete(http.Response('{"success":true,"images":1}', 200));
+      expect(await submission, PluginReportDeliveryStatus.sent);
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    for (final (name, reply) in [
+      ('הצלחה', http.Response('{"success":true,"images":1}', 200)),
+      ('דחייה', http.Response('', 422)),
+      ('כשל זמני', http.Response('', 503)),
+      (
+        'מזהה תפוס',
+        http.Response('{"success":true,"duplicate":true,"images":0}', 200),
+      ),
+    ]) {
+      test('עריכה בזמן העלאה אינה נפגעת מהתשובה לגרסה הישנה: $name', () async {
+        final requested = Completer<void>();
+        final response = Completer<http.Response>();
+        final service = buildService(
+          client: MockClient((_) {
+            if (requested.isCompleted) throw const SocketException('down');
+            requested.complete();
+            return response.future;
+          }),
+        );
+        await store.add(
+          PluginReportService.pendingKindV2,
+          withImages('i-edit').toJson(),
+        );
+        final flush = service.flushPendingReports();
+        await requested.future;
+        // העריכה אינה ממתינה להעלאה.
+        expect(
+          await service.updatePendingReport(
+            'i-edit',
+            reportType: 'bug',
+            details: 'גרסה ערוכה',
+          ),
+          isTrue,
+        );
+        response.complete(reply);
+        await flush;
+
+        final edited = (await _Queue(
+          store,
+          PluginReportService.pendingKindV2,
+        ).load()).single;
+        expect(edited.details, 'גרסה ערוכה');
+        expect(edited.reportId, isNot('i-edit'));
+        expect(edited.images, hasLength(1));
+      });
+    }
+
+    test('עריכה של דיווח שכבר נשלח אינה מדווחת כנשמרה', () async {
+      final service = buildService(client: offline);
+      expect(
+        await service.updatePendingReport(
+          'gone',
+          reportType: 'bug',
+          details: 'x',
+        ),
+        isFalse,
+      );
+    });
+
+    test('מזהה שתפוס בשרת בלי התמונות מוחלף פעם אחת, והדיווח נשלח', () async {
+      final ids = <String>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          return http.Response(
+            ids.last == 'i-taken'
+                ? '{"success":true,"duplicate":true,"images":0}'
+                : '{"success":true,"images":1}',
+            200,
+          );
+        }),
+      );
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-taken').toJson(),
+      );
+      expect(await service.flushPendingReports(), 1);
+      expect(ids, hasLength(2));
+      expect(ids.toSet(), hasLength(2));
+      expect(await service.getPendingReportsCount(), 0);
+      expect((await service.getSentReports()).single.reportId, ids.last);
+    });
+
+    test('flush שרץ בזמן חידוש המזהה אינו מעלה את הדיווח פעם נוספת', () async {
+      final ids = <String>[];
+      final renewedRequested = Completer<void>();
+      final renewedResponse = Completer<http.Response>();
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          if (ids.last == 'i-race') {
+            return http.Response(
+              '{"success":true,"duplicate":true,"images":0}',
+              200,
+            );
+          }
+          if (!renewedRequested.isCompleted) renewedRequested.complete();
+          return renewedResponse.future;
+        }),
+      );
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-race').toJson(),
+      );
+      final manual = service.submitPendingReport('i-race');
+      await renewedRequested.future;
+      final flush = service.flushPendingReports();
+      // ה-flush קורא מהמסד ב-isolate; נותנים לו להגיע לנעילה.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      renewedResponse.complete(
+        http.Response('{"success":true,"images":1}', 200),
+      );
+
+      expect(await manual, PluginReportDeliveryStatus.sent);
+      await flush;
+      expect(ids, hasLength(2));
+      expect(await service.getPendingReportsCount(), 0);
+      expect(await service.getSentReports(), hasLength(1));
+    });
+
+    test('העלאת תמונות שלא הסתיימה בזמן אינה חוסמת דיווחים אחרים', () async {
+      final ids = <String>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          if (ids.last == 'i-slow') throw TimeoutException('slow');
+          return http.Response('{}', 200);
+        }),
+      );
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-slow').toJson(),
+      );
+      await store.add(
+        PluginReportService.pendingKind,
+        _buildRecord('t-1').toJson(),
+      );
+
+      expect(await service.flushPendingReports(automatic: true), 1);
+      expect(await service.flushPendingReports(automatic: true), 0);
+      expect(ids, ['i-slow', 't-1']);
+      expect((await service.findPendingReport('i-slow'))!.images, hasLength(1));
+    });
+
+    test('אחרי העלאה איטית אחת הסבב מדלג על שאר דיווחי התמונות', () async {
+      final ids = <String>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          if (ids.last.startsWith('i-')) throw TimeoutException('slow');
+          return http.Response('{}', 200);
+        }),
+      );
+      for (final id in ['i-dead-1', 'i-dead-2']) {
+        await store.add(
+          PluginReportService.pendingKindV2,
+          withImages(id).toJson(),
+        );
+      }
+      await store.add(
+        PluginReportService.pendingKind,
+        _buildRecord('t-1').toJson(),
+      );
+
+      expect(await service.flushPendingReports(), 1);
+      expect(ids, ['i-dead-1', 't-1']);
+      expect(await _pendingIds(service), ['i-dead-1', 'i-dead-2']);
+    });
+
+    test('זמן ההעלאה גדל עם הדיווח, ובסופו הבקשה מבוטלת', () async {
+      expect(
+        PluginReportService.uploadTimeout(1024),
+        const Duration(minutes: 2),
+      );
+      expect(
+        PluginReportService.uploadTimeout(28 * 1024 * 1024),
+        const Duration(seconds: 448),
+      );
+
+      final client = _HangingClient();
+      final service = PluginReportService(
+        client: client,
+        reportStore: store,
+        uploadTimeout: (_) => const Duration(milliseconds: 20),
+      );
+      expect(
+        await service.submitReport(withImages('i-abort')),
+        PluginReportDeliveryStatus.queued,
+      );
+      await client.aborted.future.timeout(const Duration(seconds: 5));
+      expect(
+        (await service.findPendingReport('i-abort'))!.images,
+        hasLength(1),
+      );
+    });
+
+    test('שרת שמשמיט תמונות תמיד אינו מקבל מזהה חדש בכל ניסיון', () async {
+      final ids = <String>{};
+      final service = buildService(
+        client: MockClient((request) async {
+          ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+          return http.Response(
+            '{"success":true,"duplicate":true,"images":0}',
+            200,
+          );
+        }),
+      );
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-old').toJson(),
+      );
+      for (var i = 0; i < 3; i++) {
+        expect(await service.flushPendingReports(), 0);
+      }
+      expect(ids, hasLength(2));
+      expect(await service.getPendingReportsCount(), 1);
+    });
+
+    for (final (name, reply) in [
+      ('לא מאושר', http.Response('{"success":true}', 200)),
+      ('דחוי', http.Response('', 422)),
+    ]) {
+      test('דיווח תמונות $name אינו חוסם אחרים וממתין לפני העלאה אוטומטית '
+          'חוזרת', () async {
+        final ids = <String>[];
+        final service = buildService(
+          client: MockClient((request) async {
+            ids.add((jsonDecode(request.body) as Map)['reportId'] as String);
+            return ids.last.startsWith('i-') ? reply : http.Response('{}', 200);
+          }),
+        );
+        final id = 'i-held-${reply.statusCode}';
+        await store.add(
+          PluginReportService.pendingKindV2,
+          withImages(id).toJson(),
+        );
+        await store.add(
+          PluginReportService.pendingKind,
+          _buildRecord('t-1').toJson(),
+        );
+
+        expect(await service.flushPendingReports(automatic: true), 1);
+        expect(ids, [id, 't-1']);
+        expect(await _pendingIds(service), [id]);
+        expect(await service.flushPendingReports(automatic: true), 0);
+        expect(ids, hasLength(2));
+        // לחיצה על "שלח עכשיו" אינה ממתינה.
+        expect(await service.flushPendingReports(), 0);
+        expect(ids, [id, 't-1', id]);
+      });
+    }
+
+    test('דיווח שנקלט ולא הוסר לפני סגירה אינו נשלח שוב', () async {
+      final service = buildService(
+        client: MockClient((_) async => fail('כבר נשלח')),
+      );
+      await _Queue(
+        store,
+        PluginReportService.sentKind,
+      ).seed([_buildRecord('i-done')]);
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-done').toJson(),
+      );
+      await service.flushPendingReports();
+      expect(await service.getPendingReportsCount(), 0);
+      expect(await service.getSentReports(), hasLength(1));
+    });
+
+    test('413 עם תמונות קבוע: נזרק ולא נכנס לתור', () async {
+      final service = buildService(
+        client: MockClient((_) async => http.Response('', 413)),
+      );
+      await expectLater(
+        service.submitReport(withImages('i-4')),
+        throwsException,
+      );
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    test('413 בלי תמונות נשאר זמני (התנהגות קיימת)', () async {
+      final service = buildService(
+        client: MockClient((_) async => http.Response('', 413)),
+      );
+      expect(
+        await service.submitReport(_buildRecord('t-413')),
+        PluginReportDeliveryStatus.queued,
+      );
+    });
+
+    test('flush שולח משני הסוגים ומרוקן את התור', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final service = buildService(
+        client: MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response('{"success":true,"images":1}', 200);
+        }),
+      );
+      await _Queue(
+        store,
+        PluginReportService.pendingKind,
+      ).seed([_buildRecord('t-1')]);
+      await store.add(
+        PluginReportService.pendingKindV2,
+        withImages('i-1').toJson(),
+      );
+
+      expect(await service.flushPendingReports(), 2);
+      expect(bodies.map((b) => b['reportId']), ['t-1', 'i-1']);
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    test('עריכה: שינוי תמונות נותן מזהה חדש ומעביר בין הסוגים', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(_buildRecord('t-1'));
+      await service.updatePendingReport(
+        't-1',
+        reportType: 'bug',
+        details: 'התוסף קורס',
+        images: [image],
+      );
+      var moved = await _Queue(store, PluginReportService.pendingKindV2).load();
+      expect(moved.single.reportId, isNot('t-1'));
+      expect(
+        await _Queue(store, PluginReportService.pendingKind).load(),
+        isEmpty,
+      );
+
+      await service.updatePendingReport(
+        moved.single.reportId,
+        reportType: 'bug',
+        details: 'התוסף קורס',
+        images: const [],
+      );
+      moved = await _Queue(store, PluginReportService.pendingKind).load();
+      expect(moved.single.images, isEmpty);
+      expect(
+        await _Queue(store, PluginReportService.pendingKindV2).load(),
+        isEmpty,
+      );
+    });
+
+    test('מחיקה וניקוי פועלים על שני הסוגים', () async {
+      final service = buildService(client: offline);
+      await service.submitReport(withImages('i-1'));
+      await service.submitReport(_buildRecord('t-1'));
+      await service.deletePendingReport('i-1');
+      expect(
+        await _pendingIds(service),
+        ['t-1'],
+      );
+      await service.submitReport(withImages('i-2'));
+      await service.clearPendingReports();
+      expect(await service.getPendingReportsCount(), 0);
+    });
+
+    test('סקריפט אופליין כולל את התמונות', () async {
+      final service = buildService(client: offline);
+      final script = buildOfflineReportScript(
+        target: OfflineSendScriptTarget.unix,
+        batches: [
+          service.offlineSendBatch([withImages('i-1')]),
+        ],
+      );
+      expect(script.content, contains(base64Encode([1, 2, 3])));
+    });
+  });
 }
+
+/// לעולם אינו עונה; [aborted] מושלם כשהבקשה מבוטלת.
+class _HangingClient extends http.BaseClient {
+  final aborted = Completer<void>();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    (request as http.Abortable).abortTrigger!.then(aborted.complete);
+    return Completer<http.StreamedResponse>().future;
+  }
+}
+
+Future<List<String>> _pendingIds(PluginReportService service) async => [
+  for (final summary in await service.getPendingReportSummaries())
+    summary.record.reportId,
+];
 
 PluginReportRecord _buildRecord(String id) {
   return PluginReportRecord(
@@ -694,6 +1267,30 @@ class _Queue {
   Future<List<PluginReportRecord>> load() async {
     final rows = await _store.listByKind(_kind);
     return rows.map((row) => PluginReportRecord.fromJson(row.payload)).toList();
+  }
+}
+
+class _EditAfterReadingIdsStore extends PendingReportStore {
+  _EditAfterReadingIdsStore(UserStateDatabase database, this._edit)
+    : super(database: database);
+
+  final Future<void> Function() _edit;
+
+  @override
+  Future<List<int>> idsWhere(
+    String kind,
+    String field,
+    Object? value, {
+    String? additionalKind,
+  }) async {
+    final ids = await super.idsWhere(
+      kind,
+      field,
+      value,
+      additionalKind: additionalKind,
+    );
+    await _edit();
+    return ids;
   }
 }
 

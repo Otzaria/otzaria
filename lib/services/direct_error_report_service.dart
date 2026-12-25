@@ -369,7 +369,10 @@ class DirectErrorReportService {
   }
 
   /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
-  OfflineReportBatch offlineSendBatch(List<DirectErrorReport> reports) {
+  OfflineReportBatch offlineSendBatch(List<DirectErrorReport> reports) =>
+      _offlineBatch(reports);
+
+  static OfflineReportBatch _offlineBatch(List<DirectErrorReport> reports) {
     // דיווח פסול היה נדחה בשרת ממילא; הוא נשאר בתור לעריכה ולא מפיל את הייצוא.
     final sendable = reports.where((r) => _digestOrNull(r) != null).toList();
     return OfflineReportBatch(
@@ -379,6 +382,24 @@ class DirectErrorReportService {
       idField: 'report_id',
     );
   }
+
+  /// כמו [offlineSendBatch], ישירות מהתור ודיווח אחד בכל פעם.
+  OfflineReportQueue get offlineSendQueue => OfflineReportQueue(
+    store: _reports,
+    kind: pendingKind,
+    additionalKind: linkTargetsPendingKind,
+    header: _offlineBatch(const []),
+    batchOf: _offlineBatchOf,
+    isReadable: _canReadForExport,
+  );
+
+  static bool _canReadForExport(PendingReport row) {
+    final report = _tryDecode(row);
+    return report != null && _digestOrNull(report) != null;
+  }
+
+  static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
+      _offlineBatch([?_tryDecode(row)]);
 
   Future<DirectReportDeliveryResult> submitReport(
     DirectErrorReport report, {

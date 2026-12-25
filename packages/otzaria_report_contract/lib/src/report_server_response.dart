@@ -33,6 +33,18 @@ class ReportServerResponse {
   /// התוכן כבר התקבל בשליחה קודמת.
   bool get duplicate => body?['duplicate'] == true;
 
+  bool get success => body?['success'] == true;
+
+  /// מספר התמונות ששמורות בשרת לדיווח, או null כשהשרת לא דיווח עליו.
+  int? get storedImages {
+    final images = body?['images'];
+    return images is int ? images : null;
+  }
+
+  /// השרת אישר במפורש ש-[count] התמונות שנשלחו נשמרו. תשובה חסרה או חלקית
+  /// אינה אישור, ואסור למחוק לפיה את העותק המקומי.
+  bool confirmsImages(int count) => success && (storedImages ?? -1) >= count;
+
   /// A link proposal requires explicit capability acknowledgement.
   /// Missing/false is never permission to downgrade it to a text report.
   bool get linkTargetSupported => body?['link_target_supported'] == true;

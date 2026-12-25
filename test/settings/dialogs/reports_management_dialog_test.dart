@@ -313,9 +313,18 @@ void main() {
         }
         await pumpDialog(tester, ReportsTab.books, showNotifications: true);
         try {
-          await tapVisible(tester, 'הורד לשליחה במחשב מחובר');
+          final export = find.text('הורד לשליחה במחשב מחובר').last;
+          await tester.ensureVisible(export);
+          await tester.pumpAndSettle();
+          await tester.tap(export);
           if (withOtherReports) {
             if (!Platform.isWindows) {
+              await pumpUntilReport(
+                tester,
+                () => find.text('Windows').evaluate().isNotEmpty,
+                reason: 'The target must be chosen after the queues are read.',
+              );
+              await tester.pump(const Duration(milliseconds: 350));
               expect(
                 find.text(
                   UiSnack.normalizeFinalPeriod(
@@ -324,7 +333,7 @@ void main() {
                 ),
                 findsOneWidget,
               );
-              await tapVisible(tester, 'Windows');
+              await tester.tap(find.text('Windows').last);
             }
             final warning = find.text(
               UiSnack.normalizeFinalPeriod(
@@ -343,17 +352,28 @@ void main() {
             expect(script, contains('"reportId":"plugin-1"'));
             expect(script, isNot(contains('/api/app-reports')));
           } else {
-            expect(
-              find.text(
-                UiSnack.normalizeFinalPeriod(
-                  ReportMessages.reportQueueReadFailed,
-                ),
+            final failure = find.text(
+              UiSnack.normalizeFinalPeriod(
+                ReportMessages.reportQueueReadFailed,
               ),
-              findsOneWidget,
+            );
+            await pumpUntilReport(
+              tester,
+              () => failure.evaluate().isNotEmpty,
+              reason: 'The exporter must report an unreadable queue.',
             );
             expect(find.text('מערכת ההפעלה של המחשב המחובר'), findsNothing);
             expect(file.existsSync(), isFalse);
           }
+          // ניקוי התיקייה הזמנית הוא I/O אמיתי, ש-pumpAndSettle אינו מקדם.
+          await pumpUntilReport(
+            tester,
+            () => find
+                .byWidgetPredicate((w) => w is ActionButton && w.isLoading)
+                .evaluate()
+                .isEmpty,
+            reason: 'The export button must stop loading after cleanup.',
+          );
           expect(
             await reportIo(tester, AppReportService().getPendingReportsCount),
             1,
@@ -365,6 +385,47 @@ void main() {
       },
     );
   }
+
+  _reportWidgets('pending plugin report: image count in the details, and a '
+      'warning when it left the queue before editing', (tester) async {
+    await addReport(
+      tester,
+      ReportsTab.plugins,
+      extra: {
+        'images': [
+          for (final name in ['a.png', 'b.png'])
+            AppReportImage(
+              bytes: Uint8List.fromList([1, 2, 3]),
+              fileName: name,
+              mimeType: 'image/png',
+            ).toJson(),
+        ],
+      },
+    );
+    await pumpDialog(tester, ReportsTab.plugins, showNotifications: true);
+    await tapVisible(tester, 'ניהול דיווחים שמורים');
+    await tapVisible(tester, 'צפה');
+    expect(find.text('תמונות מצורפות'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    await tapVisible(tester, 'סגור');
+
+    try {
+      await reportIo(tester, PluginReportService().clearPendingReports);
+      await tapVisible(tester, 'ערוך');
+      expect(
+        find.text(
+          UiSnack.normalizeFinalPeriod(
+            ReportMessages.pluginReportNoLongerQueued,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('תוסף בדיקה'), findsNothing);
+    } finally {
+      UiSnack.hide();
+      await tester.pumpAndSettle();
+    }
+  });
 
   _reportWidgets(
     'free book editing keeps English scope and scrolls in a low window',

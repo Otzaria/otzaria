@@ -27,6 +27,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/plugin_messages.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
@@ -413,6 +414,16 @@ class PluginBridgeDependencies {
   })?
   showReportSenderDialog;
 
+  /// כמו [showReportSenderDialog], עם אזור לצירוף תמונות. רק דיווח על תוסף
+  /// משתמש בו; דיווח תיקון ספר נשאר עם הדיאלוג הרגיל. null: בלי תמונות.
+  final Future<({String email, List<AppReportImage> images})?> Function({
+    required String title,
+    required String content,
+    required String initialEmail,
+    required bool emailRequired,
+  })?
+  showReportSenderWithImagesDialog;
+
   /// אישור עם תיבת "אל תשאל שוב" שכותרתה [rememberLabel]. null: [showConfirmDialog]
   /// בלי התיבה (בבדיקות ובמארחים בלי ממשק).
   final Future<({bool confirmed, bool remember})> Function({
@@ -623,6 +634,7 @@ class PluginBridgeDependencies {
     required this.showConfirmDialog,
     required this.showWarningDialog,
     this.showReportSenderDialog,
+    this.showReportSenderWithImagesDialog,
     this.showRememberableConfirmDialog,
     this.requestPluginInstall,
     this.requestLocalPluginInstall,
@@ -904,6 +916,37 @@ class PluginBridgeAdapter {
         SettingsRepository.keyErrorReportSenderEmail,
         email,
       );
+
+  /// אישור דיווח על תוסף: הכתובת והתמונות שהמשתמש צירף. null: בוטל.
+  Future<({String email, List<AppReportImage> images})?> _confirmPluginReport({
+    required String title,
+    required String content,
+    required String initialEmail,
+  }) async {
+    final dialog = _dependencies.showReportSenderWithImagesDialog;
+    if (dialog == null) {
+      final email = await _confirmReportSender(
+        title: title,
+        content: content,
+        initialEmail: initialEmail,
+        emailRequired: false,
+      );
+      return email == null
+          ? null
+          : (email: email, images: const <AppReportImage>[]);
+    }
+    final result = await dialog(
+      title: title,
+      content: content,
+      initialEmail: initialEmail,
+      emailRequired: false,
+    );
+    if (result == null) return null;
+    final email = result.email.trim();
+    final valid =
+        email.isEmpty || DirectErrorReportService.isValidSenderEmail(email);
+    return valid ? (email: email, images: result.images) : null;
+  }
 
   /// מציג את הכתובת שתצורף ומאפשר לערוך אותה לפני האישור. מחזיר כתובת תקינה
   /// (או ריקה כשאינה חובה), או null אם המשתמש ביטל.
@@ -8405,17 +8448,17 @@ class PluginBridgeAdapter {
         // הדיאלוג הוא גבול האבטחה, ולכן חייב לחשוף גם את הכתובת שתישלח:
         // היא בשדה הכתובת, ממולאת מהשמורה (או מזו של התוסף כשאין שמורה),
         // והמשתמש יכול לשנות או למחוק אותה.
-        final email = await _confirmReportSender(
+        final confirmed = await _confirmPluginReport(
           title: 'שליחת דיווח למפתח התוסף',
           content:
               'התוסף "${plugin.name}" מבקש לשלוח דיווח לאתר אוצריא, '
               'שיעביר אותו למפתח התוסף.\n\nתוכן הדיווח:\n$preview',
           initialEmail: savedEmail.isNotEmpty ? savedEmail : pluginEmail,
-          emailRequired: false,
         );
-        if (email == null) {
+        if (confirmed == null) {
           return 'cancelled';
         }
+        final email = confirmed.email;
         // כמו בדיווח על תקלה, כתובת שהמשתמש הקליד נשמרת לפעם הבאה. כתובת
         // שהתוסף מילא מראש לא נשמרת: תוסף לא יקבע את זהות המשתמש בדיווחים.
         if (email.isNotEmpty && email != savedEmail && email != pluginEmail) {
@@ -8431,9 +8474,17 @@ class PluginBridgeAdapter {
               ? args['reportType'] as String
               : null,
           reporterEmail: email.isEmpty ? null : email,
+          images: confirmed.images,
         );
         final status = await _reportService.submitReport(record);
-        return status == PluginReportDeliveryStatus.sent ? 'sent' : 'queued';
+        return switch (status) {
+          PluginReportDeliveryStatus.sent => 'sent',
+          PluginReportDeliveryStatus.queued => 'queued',
+          PluginReportDeliveryStatus.queuedImagesUnconfirmed => () {
+            UiSnack.showWarning(ReportMessages.pluginReportImagesUnconfirmed);
+            return 'queued';
+          }(),
+        };
 
       // ביט אחד בלבד: קיום כתובת שמורה, בלי לחשוף את הכתובת עצמה לתוסף.
       case 'hasReporterEmail':

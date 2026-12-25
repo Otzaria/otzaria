@@ -235,6 +235,16 @@ void main() {
       DirectErrorReportKind.freeText,
     );
     expect(ReportServerResponse(200, {}).linkTargetSupported, isFalse);
+    expect(ReportServerResponse(200, null).confirmsImages(1), isFalse);
+    for (final (body, confirmed) in [
+      ({'success': true, 'images': 2}, true),
+      ({'success': true, 'images': 1}, false),
+      ({'success': true}, false),
+      ({'images': 2}, false),
+      ({'success': true, 'images': '2'}, false),
+    ]) {
+      expect(ReportServerResponse(200, body).confirmsImages(2), confirmed);
+    }
     expect(
       ReportServerResponse(200, {
         'link_target_supported': true,
