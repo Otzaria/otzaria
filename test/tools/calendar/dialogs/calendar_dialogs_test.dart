@@ -8,7 +8,7 @@ import 'package:otzaria/tools/calendar/dialogs/jump_to_date_dialog.dart'
     show JumpToDatePanel;
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_date_picker_panel.dart';
-import 'package:otzaria/tools/calendar/helpers/calendar_print_helpers.dart';
+import 'package:otzaria/tools/calendar/helpers/calendar_print_options.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,8 +17,8 @@ void main() {
   group('Calendar dialogs', () {
     test('day print layout resolves to day output', () {
       expect(
-        resolveCalendarPrintLayout(CalendarView.day),
-        CalendarPrintLayout.day,
+        CalendarPrintView.fromCalendarView(CalendarView.day),
+        CalendarPrintView.day,
       );
     });
 
