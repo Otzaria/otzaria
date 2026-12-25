@@ -139,6 +139,18 @@ void main() {
         closeTo(4 / 63360, 1e-10),
       );
 
+      await tester.tap(chip('רגל', 0));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), '1');
+      await tester.pumpAndSettle();
+      final footText = tester.widget<Text>(resultFor('מייל')).data!;
+      expect(double.parse(footText.split(' ').first), closeTo(1 / 5280, 1e-9));
+
+      await tester.tap(chip('יארד', 0));
+      await tester.pumpAndSettle();
+      final yardText = tester.widget<Text>(resultFor('מייל')).data!;
+      expect(double.parse(yardText.split(' ').first), closeTo(1 / 1760, 1e-9));
+
       await tester.tap(chip('מ"מ', 0));
       await tester.pumpAndSettle();
       await tester.tap(chip('ק"מ', 1));

@@ -505,8 +505,8 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
         _resultController.clear();
       } else {
         final rounded = result.toStringAsFixed(4);
-        _resultController.text = result != 0 && result.abs() < 0.0001
-            ? result.toStringAsPrecision(6)
+        _resultController.text = result != 0 && result.abs() < 0.01
+            ? double.parse(result.toStringAsPrecision(6)).toString()
             : rounded.replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '');
       }
     });
