@@ -5,6 +5,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
+import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
@@ -52,6 +53,9 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
 
   /// כיבוי לפי פרופיל התצוגה של הכרטיסייה.
   bool get anchorLinksEnabled;
+
+  /// גודל הגופן של דיאלוג "דווח על יעד הקישור".
+  double get reportFontSize;
 
   /// האם הקטע מדגיש את הציטוט המקושר ([Link.linkedAnchorStart]); אז גם בהערה.
   bool get highlightsLinkedAnchor => false;
@@ -180,9 +184,25 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
           LinkPreviewOverlay.dismiss(window: _anchorHoverWindow);
           onOpen(link);
         },
+        onReportTarget: ContextMenuUtils.linkTargetReportAction(
+          context: context,
+          linkContext: anchorReportContext(link),
+          fontSize: reportFontSize,
+        ),
       );
     });
   }
+
+  /// מקור הקישור הוא ספר הקטע ([anchorSourceLink]) — לא הספר הפתוח.
+  LinkTargetReportContext? anchorReportContext(Link link) =>
+      link.index1 < 1 || link.index2 < 1
+      ? null
+      : LinkTargetReportContext(
+          sourceBook: ContextMenuUtils.bookNoteReportBookForLink(
+            anchorSourceLink,
+          ),
+          link: link,
+        );
 
   void _showBookNotePreview(
     String url,
@@ -530,6 +550,9 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
 
   @override
   bool get anchorLinksEnabled => widget.enabled;
+
+  @override
+  double get reportFontSize => widget.settings.fontSize;
 
   @override
   void initState() {
