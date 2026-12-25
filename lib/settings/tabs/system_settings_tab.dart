@@ -511,6 +511,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
 
   Future<void> _loadBackupStatus() async {
     final status = await BackupService.analyzeBackupStatus();
+    if (!mounted) return;
     _setLoaded(_backupLoaded, () => _backupStatus = status);
     final overview = await BackupMaintenance.getOverview();
     _setLoaded(_backupLoaded, () => _backupOverview = overview);
