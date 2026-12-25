@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/printing/print_content_models.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:pdf/pdf.dart';
 
 class WordExportService {
@@ -193,6 +194,7 @@ class WordExportService {
           basePt,
           footnotes: block.footnotes,
           bookNotes: block.bookNotes,
+          paragraphLines: block.paragraphLines,
           registry: footnotes,
           linkId: linkId,
         );
@@ -216,6 +218,7 @@ class WordExportService {
     double basePt, {
     List<PrintFootnote> footnotes = const [],
     List<PrintBookNote> bookNotes = const [],
+    List<String> paragraphLines = const [],
     int sourceOffset = 0,
     List<_WordFootnote>? registry,
     String? linkId,
@@ -241,13 +244,34 @@ class WordExportService {
     if (linkId != null) {
       buffer.write('<w:hyperlink r:id="$linkId" w:history="1">');
     }
-    for (final run in _parseInlineRuns(
-      text,
-      bookNotes: bookNotes,
-      sourceOffset: sourceOffset,
-      registry: registry,
-    )) {
-      buffer.write(_runXml(run, basePt, hyperlink: linkId != null));
+    void writeRuns(Iterable<_InlineRun> runs) {
+      for (final run in runs) {
+        buffer.write(_runXml(run, basePt, hyperlink: linkId != null));
+      }
+    }
+
+    if (paragraphLines.isEmpty) {
+      writeRuns(
+        _parseInlineRuns(
+          text,
+          bookNotes: bookNotes,
+          sourceOffset: sourceOffset,
+          registry: registry,
+        ),
+      );
+    } else {
+      for (final (index, line) in paragraphLines.indexed) {
+        if (index > 0) {
+          writeRuns(const [_InlineRun(text: ' ', style: _RunStyle())]);
+        }
+        writeRuns(
+          _parseInlineRuns(
+            line,
+            bookNotes: bookNotesForExport(line),
+            registry: registry,
+          ),
+        );
+      }
     }
     if (linkId != null) buffer.write('</w:hyperlink>');
 
