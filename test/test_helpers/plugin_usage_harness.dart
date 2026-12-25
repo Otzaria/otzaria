@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
-/// תוסף עם דף כלי, לבדיקות של מעקב השימוש בהרחבות.
+/// תוסף עם דף כלי, לבדיקות של מעקב השימוש בתוספים.
 InstalledPlugin usagePlugin(
   String id, {
   String? name,
@@ -56,7 +55,6 @@ class PluginUsageHarness {
   bool offline = false;
   int writes = 0;
   List<InstalledPlugin> plugins;
-  final Map<String, PluginTrustMark> marks = {};
   late PluginUsageTracker tracker;
 
   /// הפעלה חדשה של אוצריא על אותו אחסון.
@@ -71,11 +69,7 @@ class PluginUsageHarness {
 
   void nextDay() => now = now.add(const Duration(days: 1));
 
-  PluginTrustMark markOf(InstalledPlugin plugin) =>
-      marks[plugin.pluginId] ?? PluginTrustMark.none;
-
-  void sync() =>
-      tracker.sync(plugins, trustMarkOf: markOf, isOfflineMode: offline);
+  void sync() => tracker.sync(plugins, isOfflineMode: offline);
 
   /// [days] ימי שימוש חדשים, כל אחד בתאריך אחר.
   void useAppFor(int days) {
@@ -92,11 +86,10 @@ class PluginUsageHarness {
 
   List<String> get unused => [
     for (final plugin in plugins)
-      if (tracker.isUnused(plugin, markOf(plugin))) plugin.pluginId,
+      if (tracker.isUnused(plugin)) plugin.pluginId,
   ];
 
   List<String> get due => [
-    for (final plugin in tracker.dueForNotice(plugins, trustMarkOf: markOf))
-      plugin.pluginId,
+    for (final plugin in tracker.dueForNotice(plugins)) plugin.pluginId,
   ];
 }

@@ -133,6 +133,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     on<CancelPluginInstall>(_onCancelPluginInstall);
     on<PluginOverwriteDeclined>(_onPluginOverwriteDeclined);
     on<UninstallPluginRequested>(_onUninstallPluginRequested);
+    on<UninstallPluginsRequested>(_onUninstallPluginsRequested);
     on<ResetPluginDataRequested>(_onResetPluginDataRequested);
     on<PinPluginToNavRailRequested>(_onPinPluginToNavRailRequested);
     on<UnpinPluginFromNavRailRequested>(_onUnpinPluginFromNavRailRequested);
@@ -901,28 +902,67 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     Emitter<PluginSystemState> emit,
   ) async {
     try {
-      await _endCorrectionSessions(
+      await _uninstall(
         event.pluginId,
-        deleteDrafts: event.deleteCorrectionDrafts,
+        deleteCorrectionDrafts: event.deleteCorrectionDrafts,
       );
-      _removeDeclarative(event.pluginId);
-      ContextMenuRegistry.instance.removeAll(event.pluginId);
-      PluginToolbarRegistry.instance.removeAll(event.pluginId);
-      PluginShortcutRegistry.instance.removeAll(event.pluginId);
-      PluginHighlightRegistry.instance.removePlugin(event.pluginId);
-      PluginFileServer.instance.revokeAllForPlugin(event.pluginId);
-      _removeSearchProviders(event.pluginId);
-      // מיד, ולא בסנכרון שאחרי: רשימה שבאמצע שמירה הייתה נכתבת שוב ל-DB.
-      PluginLibraryBooksRegistry.instance.removePlugin(event.pluginId);
-      PluginNewTabPageRegistry.instance.remove(event.pluginId);
-      await _cancelPluginNotifications(event.pluginId);
-      await _installerService.uninstallPlugin(event.pluginId);
-      _pluginCalendarEventsRemoved();
-      PluginNewTabPageRegistry.instance.remove(event.pluginId);
       add(LoadPlugins());
     } catch (e) {
       UiSnack.showError(_errorText(e, PluginMessages.uninstallPluginError));
     }
+  }
+
+  Future<void> _onUninstallPluginsRequested(
+    UninstallPluginsRequested event,
+    Emitter<PluginSystemState> emit,
+  ) async {
+    final names = {
+      if (state case PluginSystemLoaded(:final plugins))
+        for (final plugin in plugins) plugin.pluginId: plugin.name,
+    };
+    final failed = <String>[];
+    for (final id in event.pluginIds) {
+      try {
+        await _uninstall(
+          id,
+          deleteCorrectionDrafts: event.deleteCorrectionDrafts,
+        );
+      } catch (e, stackTrace) {
+        debugPrint('Failed to uninstall plugin $id: $e\n$stackTrace');
+        failed.add(names[id] ?? id);
+      }
+    }
+    // גם אחרי כשל: הסרה שנקטעה באמצע אולי כבר הוציאה את התוסף מהרשימה.
+    add(LoadPlugins());
+    if (failed.isEmpty) {
+      UiSnack.show(PluginMessages.pluginsUninstalled(event.pluginIds.length));
+    } else {
+      UiSnack.showError(PluginMessages.pluginsUninstallIncomplete(failed));
+    }
+  }
+
+  Future<void> _uninstall(
+    String pluginId, {
+    required bool deleteCorrectionDrafts,
+  }) async {
+    await _endCorrectionSessions(
+      pluginId,
+      deleteDrafts: deleteCorrectionDrafts,
+    );
+    _removeDeclarative(pluginId);
+    ContextMenuRegistry.instance.removeAll(pluginId);
+    PluginToolbarRegistry.instance.removeAll(pluginId);
+    PluginShortcutRegistry.instance.removeAll(pluginId);
+    PluginHighlightRegistry.instance.removePlugin(pluginId);
+    PluginFileServer.instance.revokeAllForPlugin(pluginId);
+    _removeSearchProviders(pluginId);
+    // מיד, ולא בסנכרון שאחרי: רשימה שבאמצע שמירה הייתה נכתבת שוב ל-DB.
+    PluginLibraryBooksRegistry.instance.removePlugin(pluginId);
+    PluginNewTabPageRegistry.instance.remove(pluginId);
+    await _cancelPluginNotifications(pluginId);
+    await _installerService.uninstallPlugin(pluginId);
+    _pluginCalendarEventsRemoved();
+    PluginNewTabPageRegistry.instance.remove(pluginId);
   }
 
   Future<void> _onResetPluginDataRequested(

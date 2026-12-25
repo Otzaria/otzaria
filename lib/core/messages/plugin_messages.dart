@@ -90,6 +90,12 @@ abstract class PluginMessages {
   static String uninstallPluginError(Object error) =>
       'שגיאה בהסרת התוסף: $error';
 
+  static String pluginsUninstalled(int count) =>
+      count == 1 ? 'התוסף הוסר' : '$count תוספים הוסרו';
+
+  static String pluginsUninstallIncomplete(List<String> names) =>
+      'ההסרה לא הושלמה עבור: ${names.join(', ')}';
+
   static String pluginDataReset(String pluginName) =>
       'נתוני התוסף "$pluginName" אופסו';
 

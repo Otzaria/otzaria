@@ -396,7 +396,7 @@ class BackupService {
     SettingsRepository.keyGoogleCalendarLastSync,
     // מטמון מהחנות; גיבוי אינו רשאי לסמן תוסף כמאומת.
     SettingsRepository.keyPluginStoreTrust,
-    // השימוש בהרחבות נמדד במכשיר הזה, ולא במכשיר שממנו נלקח הגיבוי.
+    // השימוש בתוספים נמדד במכשיר הזה, ולא במכשיר שממנו נלקח הגיבוי.
     SettingsRepository.keyPluginUsage,
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.

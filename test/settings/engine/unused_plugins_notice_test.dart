@@ -17,21 +17,21 @@ void main() {
   test('ההודעה פעילה כברירת מחדל, והכיבוי נשמר ונטען', () async {
     await Settings.setValue('settings_initialized', true);
     final repository = SettingsRepository();
-    expect(SettingsState.initial().unusedExtensionsNotice, isTrue);
-    expect(repository.readSettings()['unusedExtensionsNotice'], isTrue);
+    expect(SettingsState.initial().unusedPluginsNotice, isTrue);
+    expect(repository.readSettings()['unusedPluginsNotice'], isTrue);
     final bloc = SettingsBloc(
       repository: repository,
       initialSettings: await repository.loadSettings(),
       ensureFontLoaded: (_) async {},
     );
     addTearDown(bloc.close);
-    final off = bloc.stream.firstWhere((s) => !s.unusedExtensionsNotice);
-    bloc.add(const UpdateUnusedExtensionsNotice(false));
+    final off = bloc.stream.firstWhere((s) => !s.unusedPluginsNotice);
+    bloc.add(const UpdateUnusedPluginsNotice(false));
     await off;
-    expect(repository.readSettings()['unusedExtensionsNotice'], isFalse);
+    expect(repository.readSettings()['unusedPluginsNotice'], isFalse);
     expect(
-      const UpdateUnusedExtensionsNotice(true),
-      isNot(const UpdateUnusedExtensionsNotice(false)),
+      const UpdateUnusedPluginsNotice(true),
+      isNot(const UpdateUnusedPluginsNotice(false)),
     );
   });
 
@@ -49,7 +49,7 @@ void main() {
     );
     expect(
       SettingsSearchIndex.search(
-        'unused extensions',
+        'unused plugins',
         language: SettingsLanguage.english,
       ).map((entry) => entry.id),
       contains('tools.management.unused_notice'),

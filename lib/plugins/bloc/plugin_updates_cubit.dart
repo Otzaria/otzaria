@@ -133,13 +133,6 @@ class PluginUpdatesCubit extends Cubit<PluginUpdatesState> {
     }
   }
 
-  /// האם הבדיקה המוצלחת האחרונה מול החנות הכריעה את הסיווג של ההתקנה הזו.
-  /// בלי הכרעה, סימון חסר אינו אומר שהתוסף לא אומת.
-  bool isTrustConfirmed(InstalledPlugin plugin) =>
-      _checkedInstallations?[plugin.pluginId] ==
-          (version: plugin.version, installPath: plugin.installPath) &&
-      !_trustStore.isUnresolved(plugin.pluginId);
-
   /// הסתרת הצ'יפ של תוסף עד סוף הריצה הנוכחית.
   void dismiss(String pluginId) {
     _dismissed.add(pluginId);

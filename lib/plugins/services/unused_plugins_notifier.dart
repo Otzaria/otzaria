@@ -3,50 +3,43 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
-import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
-import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 
-/// בחירת המשתמש בהודעה על הרחבות שאינן בשימוש.
-enum UnusedExtensionsChoice { manage, later, never }
+/// מה המשתמש עשה בהודעה על תוספים והרחבות שאינם בשימוש.
+enum UnusedPluginsChoice { removed, manage, later, never }
 
 /// מזין את [PluginUsageTracker] ומחליט מתי להציג את ההודעה. מופע אחד
 /// לתהליך, בחלון הראשי.
 ///
-/// בלי הרחבה מועמדת אין טיימר ואין פנייה לרשת.
-class UnusedExtensionsNotifier with WidgetsBindingObserver {
-  UnusedExtensionsNotifier({
+/// אין כאן פנייה לרשת, ובלי תוסף מועמד גם אין טיימר.
+class UnusedPluginsNotifier with WidgetsBindingObserver {
+  UnusedPluginsNotifier({
     required this._plugins,
-    required this._updates,
     required this._settings,
     required this._canShow,
     required this._show,
     required this._onManage,
     PluginUsageTracker? tracker,
-    Future<void> Function()? loadTrust,
-  }) : _tracker = tracker ?? PluginUsageTracker.instance,
-       _loadTrust = loadTrust ?? PluginTrustStore.instance.load;
+  }) : _tracker = tracker ?? PluginUsageTracker.instance;
 
   /// ההמתנה מהפריים הראשון ועד [start]: שום חלק מהבדיקה אינו במסלול העלייה.
   static const Duration startDelay = Duration(seconds: 20);
 
-  /// ההמתנה מהרגע שיש מועמדת, כדי לא לקטוע את מה שהמשתמש התחיל.
+  /// ההמתנה מהרגע שיש מועמד, כדי לא לקטוע את מה שהמשתמש התחיל.
   static const Duration showDelay = Duration(seconds: 10);
 
   /// ניסיון חוזר כשדיאלוג אחר או הסיור המודרך תופסים את המסך.
   static const Duration busyRetryDelay = Duration(minutes: 1);
 
   final PluginSystemBloc _plugins;
-  final PluginUpdatesCubit _updates;
   final SettingsBloc _settings;
   final PluginUsageTracker _tracker;
-  final Future<void> Function() _loadTrust;
 
   /// האם מותר להציג דיאלוג כעת.
   final bool Function() _canShow;
-  final Future<UnusedExtensionsChoice?> Function(List<InstalledPlugin> plugins)
+  final Future<UnusedPluginsChoice?> Function(List<InstalledPlugin> plugins)
   _show;
   final VoidCallback _onManage;
 
@@ -55,18 +48,14 @@ class UnusedExtensionsNotifier with WidgetsBindingObserver {
   bool _busy = false;
   bool _disposed = false;
 
-  Future<void> start() async {
+  void start() {
     WidgetsBinding.instance.addObserver(this);
-    // לפני טעינת האמון, תוסף מאומת נראה כמו הרחבה ונרשם לשווא.
-    await _loadTrust();
-    if (_disposed) return;
     _subscriptions
       ..add(_plugins.stream.listen((_) => _sync()))
-      ..add(_updates.stream.listen((_) => _sync()))
       ..add(
         _settings.stream
             .map(
-              (state) => (state.isOfflineMode, state.unusedExtensionsNotice),
+              (state) => (state.isOfflineMode, state.unusedPluginsNotice),
             )
             .distinct()
             .listen((_) => _sync()),
@@ -97,20 +86,13 @@ class UnusedExtensionsNotifier with WidgetsBindingObserver {
 
   void _sync() {
     if (_plugins.state is! PluginSystemLoaded) return;
-    _tracker.sync(
-      _installed,
-      trustMarkOf: _updates.state.trustMarkFor,
-      isOfflineMode: _settings.state.isOfflineMode,
-    );
+    _tracker.sync(_installed, isOfflineMode: _settings.state.isOfflineMode);
     _scheduleIfDue();
   }
 
-  List<InstalledPlugin> _due() => !_settings.state.unusedExtensionsNotice
-      ? const []
-      : _tracker.dueForNotice(
-          _installed,
-          trustMarkOf: _updates.state.trustMarkFor,
-        );
+  List<InstalledPlugin> _due() => _settings.state.unusedPluginsNotice
+      ? _tracker.dueForNotice(_installed)
+      : const [];
 
   void _scheduleIfDue([Duration delay = showDelay]) {
     if (_disposed || _busy || (_timer?.isActive ?? false) || _due().isEmpty) {
@@ -120,32 +102,24 @@ class UnusedExtensionsNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _tryShow() async {
-    if (_disposed || _busy || _due().isEmpty) return;
+    if (_disposed || _busy) return;
+    final due = _due();
+    if (due.isEmpty) return;
+    if (!_canShow()) return _scheduleIfDue(busyRetryDelay);
     _busy = true;
-    var retry = false;
     try {
-      // הרחבה שאומתה מאז תחילת הספירה, או שסיווגה לא הוכרע, יוצאת מההודעה.
-      await _updates.ensureChecked(_installed);
-      if (_disposed) return;
-      final due = _due().where(_updates.isTrustConfirmed).toList();
-      if (due.isEmpty) return;
-      if (!_canShow()) {
-        retry = true;
-        return;
-      }
       _tracker.noticeShown();
       final choice = await _show(due);
       if (_disposed) return;
       switch (choice) {
-        case UnusedExtensionsChoice.manage:
+        case UnusedPluginsChoice.manage:
           _onManage();
-        case UnusedExtensionsChoice.never:
+        case UnusedPluginsChoice.never:
           _tracker.mute([for (final plugin in due) plugin.pluginId]);
-        case UnusedExtensionsChoice.later || null:
+        case UnusedPluginsChoice.removed || UnusedPluginsChoice.later || null:
       }
     } finally {
       _busy = false;
-      if (retry) _scheduleIfDue(busyRetryDelay);
     }
   }
 }

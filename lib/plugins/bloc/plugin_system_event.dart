@@ -163,6 +163,22 @@ class UninstallPluginRequested extends PluginSystemEvent {
   List<Object?> get props => [pluginId, deleteCorrectionDrafts];
 }
 
+/// הסרת כמה תוספים בבת אחת, אחרי אישור אחד. תוסף שהסרתו נכשלה אינו עוצר את
+/// האחרים, ובסוף מוצגת הודעה אחת.
+class UninstallPluginsRequested extends PluginSystemEvent {
+  final List<String> pluginIds;
+
+  /// ראו [UninstallPluginRequested.deleteCorrectionDrafts].
+  final bool deleteCorrectionDrafts;
+  const UninstallPluginsRequested(
+    this.pluginIds, {
+    this.deleteCorrectionDrafts = false,
+  });
+
+  @override
+  List<Object?> get props => [pluginIds, deleteCorrectionDrafts];
+}
+
 /// איפוס כל הנתונים שהתוסף אגר (KV, רשומות שפורסמו, התראות, קבצים) בלי להסירו.
 class ResetPluginDataRequested extends PluginSystemEvent {
   final String pluginId;

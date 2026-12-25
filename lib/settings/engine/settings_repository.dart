@@ -269,13 +269,12 @@ class SettingsRepository {
   /// האסימון החתום שמעיד עליו וה-iat האחרון לכל תוסף (PluginTrustStore).
   static const String keyPluginStoreTrust = 'key-plugin-store-trust';
 
-  /// JSON של ימי השימוש באוצריא ושל השימוש האחרון בכל הרחבה
+  /// JSON של ימי השימוש באוצריא ושל השימוש האחרון בכל תוסף
   /// (PluginUsageTracker). נשמר במכשיר בלבד.
   static const String keyPluginUsage = 'key-plugin-usage';
 
-  /// האם להציג הודעה על הרחבות שלא היו בשימוש לאורך זמן.
-  static const String keyUnusedExtensionsNotice =
-      'key-unused-extensions-notice';
+  /// האם להציג הודעה על תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  static const String keyUnusedPluginsNotice = 'key-unused-plugins-notice';
 
   /// CSV של מזהי כלים מובנים שהמשתמש הצמיד לסרגל הניווט הראשי.
   static const String keyBuiltInToolsPinnedToNavRail =
@@ -456,7 +455,7 @@ class SettingsRepository {
     keyBundledPluginsUpgradeCheckedVersion,
     keyPluginStoreTrust,
     keyPluginUsage,
-    keyUnusedExtensionsNotice,
+    keyUnusedPluginsNotice,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
     keyToolsSortMode,
@@ -741,8 +740,8 @@ class SettingsRepository {
         keyOpenBooksInNewTab,
         defaultValue: false,
       ),
-      'unusedExtensionsNotice': _settings.getValue<bool>(
-        keyUnusedExtensionsNotice,
+      'unusedPluginsNotice': _settings.getValue<bool>(
+        keyUnusedPluginsNotice,
         defaultValue: true,
       ),
       'readingTabsPlacement': _settings.getValue<String>(
@@ -1138,8 +1137,8 @@ class SettingsRepository {
     await _settings.setValue(keyOpenBooksInNewTab, value);
   }
 
-  Future<void> updateUnusedExtensionsNotice(bool value) async {
-    await _settings.setValue(keyUnusedExtensionsNotice, value);
+  Future<void> updateUnusedPluginsNotice(bool value) async {
+    await _settings.setValue(keyUnusedPluginsNotice, value);
   }
 
   Future<void> updateReadingTabsPlacement(String value) async {
@@ -1545,7 +1544,7 @@ class SettingsRepository {
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
     await _settings.setValue(keyOpenBooksInNewTab, false);
-    await _settings.setValue(keyUnusedExtensionsNotice, true);
+    await _settings.setValue(keyUnusedPluginsNotice, true);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);

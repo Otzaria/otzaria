@@ -57,6 +57,51 @@ Future<bool> showDeletePluginDialog(
   return true;
 }
 
+/// אישור אחד למחיקת כמה תוספים, עם שמות כולם. תוסף פיתוח רק מנותק.
+///
+/// מחזירה `true` אם המשתמש אישר והמחיקה הופעלה, `false` אם ביטל.
+Future<bool> showDeletePluginsDialog(
+  BuildContext context,
+  List<InstalledPlugin> plugins,
+) async {
+  if (plugins.isEmpty) return false;
+  final bloc = context.read<PluginSystemBloc>();
+  final names = plugins.map((p) => p.name).join('\n• ');
+  final confirmed = await showWarningDialog(
+    context: context,
+    title: context.settingsText(
+      plugins.length == 1 ? 'למחוק את התוסף?' : 'למחוק את התוספים?',
+    ),
+    content: plugins.length == 1
+        ? context.settingsText(
+            'האם למחוק את "{name}"?',
+            args: {'name': names},
+          )
+        : context.settingsText(
+            'האם למחוק {count} תוסף(ים)?\n\n• {names}',
+            args: {'count': plugins.length, 'names': names},
+          ),
+    subtitle: context.settingsText(
+      'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
+    ),
+    confirmText: context.settingsText('מחק'),
+  );
+  if (confirmed != true) return false;
+  for (final p in plugins.where((p) => p.isDevelopment)) {
+    bloc.add(DetachDevelopmentPluginRequested(p.pluginId));
+  }
+  final installed = [
+    for (final p in plugins)
+      if (!p.isDevelopment) p.pluginId,
+  ];
+  if (installed.isNotEmpty) {
+    bloc.add(
+      UninstallPluginsRequested(installed, deleteCorrectionDrafts: true),
+    );
+  }
+  return true;
+}
+
 /// דיאלוג אישור לאיפוס כל הנתונים שהתוסף אגר (KV, אירועי לוח, התראות, קבצים).
 /// התוסף עצמו, הרשאותיו והגדרות התצוגה נשארים.
 ///

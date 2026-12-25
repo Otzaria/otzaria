@@ -70,7 +70,6 @@ class PluginTrustStore {
   Map<String, _InstalledTrust> _installed = const {};
   Map<String, int> _latestIat = const {};
   Set<String> _absent = const {};
-  Set<String> _unresolved = const {};
   Future<bool>? _loading;
 
   /// אימות Ed25519 עולה כמה מילישניות לאסימון, ולכן רץ מחוץ ל-isolate של הממשק.
@@ -116,10 +115,6 @@ class PluginTrustStore {
 
   @visibleForTesting
   bool isAbsentFromStore(String pluginId) => _absent.contains(pluginId);
-
-  /// האם הבדיקה המקוונת האחרונה לא הכריעה אם ההתקנה של [pluginId] מאומתת:
-  /// הגרסה מאומתת בחנות, אבל אין רישום של הארכיון שממנו הותקנה.
-  bool isUnresolved(String pluginId) => _unresolved.contains(pluginId);
 
   bool _showsMark(String id, _InstalledTrust entry) {
     final claim = entry.claim;
@@ -261,29 +256,10 @@ class PluginTrustStore {
         changed = true;
       }
     }
+    if (!changed) return;
     _installed = installed;
     _absent = absent;
-    _unresolved = {
-      for (final MapEntry(key: id, value: installation) in checked.entries)
-        if (!_isResolved(id, installation, verified[id]?.current)) id,
-    };
-    if (changed) _save();
-  }
-
-  bool _isResolved(
-    String id,
-    ({String version, String installPath}) installation,
-    PluginTrustClaim? current,
-  ) {
-    final entry = _installed[id];
-    if (entry != null &&
-        (entry.installPath != installation.installPath ||
-            entry.artifact.version != installation.version)) {
-      return false;
-    }
-    if (current == null || !current.trust.isVerified) return true;
-    return entry != null &&
-        (current.artifact != entry.artifact || _showsMark(id, entry));
+    _save();
   }
 
   /// מעלה את ה-`iat` האחרון של התוסף לפי כל אסימון תקף; `true` אם השתנה.

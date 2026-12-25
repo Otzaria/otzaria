@@ -151,7 +151,7 @@ import 'package:otzaria/core/info/view/app_info_dialog.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/plugins/services/reader_location_tracker.dart';
-import 'package:otzaria/plugins/services/unused_extensions_notifier.dart';
+import 'package:otzaria/plugins/services/unused_plugins_notifier.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/models/tour_step.dart';
@@ -159,7 +159,9 @@ import 'package:otzaria/tour/view/tour_overlay_screen.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/view/plugin_background_host.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
-import 'package:otzaria/plugins/view/unused_extensions_dialog.dart';
+import 'package:otzaria/plugins/view/plugin_settings_screen.dart'
+    show showDeletePluginsDialog;
+import 'package:otzaria/plugins/view/unused_plugins_dialog.dart';
 import 'package:otzaria/settings/panels/tools_management_panel.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/utils/navigation/external_action_dispatcher.dart';
@@ -715,8 +717,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   late final AppWindowRole _role;
   late final ProcessDuties _duties;
 
-  Timer? _unusedExtensionsStart;
-  UnusedExtensionsNotifier? _unusedExtensions;
+  Timer? _unusedPluginsStart;
+  UnusedPluginsNotifier? _unusedPlugins;
   StreamSubscription<Object?>? _semanticWorkStatusSub;
   SemanticWorkStatusReporter? _semanticWorkStatus;
   ExternalLinkWorkStatusReporter? _externalLinkWorkStatus;
@@ -854,9 +856,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
           context,
           shouldSkip: () => _tourStartedAutomaticallyThisLaunch,
         );
-        _unusedExtensionsStart = Timer(
-          UnusedExtensionsNotifier.startDelay,
-          _startUnusedExtensionsNotifier,
+        _unusedPluginsStart = Timer(
+          UnusedPluginsNotifier.startDelay,
+          _startUnusedPluginsNotifier,
         );
       }
 
@@ -1154,30 +1156,38 @@ class MainWindowScreenState extends State<MainWindowScreen>
         isAutoUpdateCheckDue(SettingsRepository.keyLastLibraryUpdateCheck);
   }
 
-  void _startUnusedExtensionsNotifier() {
+  void _startUnusedPluginsNotifier() {
     if (!mounted) return;
-    unawaited(
-      (_unusedExtensions = UnusedExtensionsNotifier(
-        plugins: context.read<PluginSystemBloc>(),
-        updates: context.read<PluginUpdatesCubit>(),
-        settings: context.read<SettingsBloc>(),
-        canShow: () =>
-            mounted &&
-            _showsSharedPrompts &&
-            !_tourCubit.state.isActive &&
-            !Navigator.of(context, rootNavigator: true).canPop(),
-        show: (plugins) => showUnusedExtensionsDialog(context, plugins),
-        onManage: () {
-          context.read<NavigationBloc>().add(
-            const NavigateToScreen(Screen.settings),
-          );
-          SettingsSearchRegistry.instance.navigateToEntry(
-            ToolsManagementPanel.unusedExtensionsTarget,
-          );
-        },
-      )).start(),
-    );
+    _unusedPlugins = UnusedPluginsNotifier(
+      plugins: context.read<PluginSystemBloc>(),
+      settings: context.read<SettingsBloc>(),
+      canShow: () =>
+          mounted &&
+          _showsSharedPrompts &&
+          !_tourCubit.state.isActive &&
+          !Navigator.of(context, rootNavigator: true).canPop(),
+      show: (plugins) => showUnusedPluginsDialog(
+        context,
+        plugins,
+        trustMarkOf: context.read<PluginUpdatesCubit>().state.trustMarkFor,
+        onRemove: _removeUnusedPlugins,
+      ),
+      onManage: () {
+        context.read<NavigationBloc>().add(
+          const NavigateToScreen(Screen.settings),
+        );
+        SettingsSearchRegistry.instance.navigateToEntry(
+          ToolsManagementPanel.unusedPluginsTarget,
+        );
+      },
+    )..start();
   }
+
+  /// ההסרה מההודעה עוקפת את מסך ההגדרות, ולכן במצב סייפר נדרשת כאן הסיסמה.
+  Future<bool> _removeUnusedPlugins(List<InstalledPlugin> plugins) async =>
+      await verifySaferModePassword(context) &&
+      mounted &&
+      await showDeletePluginsDialog(context, plugins);
 
   Future<void> _tourFinished() async {
     if (!_tourCubit.state.isActive) return;
@@ -2161,8 +2171,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _corruptLibraryDbChanged,
     );
     _tourCubit.close();
-    _unusedExtensionsStart?.cancel();
-    _unusedExtensions?.dispose();
+    _unusedPluginsStart?.cancel();
+    _unusedPlugins?.dispose();
     _readerLocationTracker?.dispose();
     _semanticWorkStatusSub?.cancel();
     _externalLinkWorkStatus?.dispose();

@@ -1844,9 +1844,10 @@ void main() {
     });
   });
 
-  group('הרחבות שאינן בשימוש', () {
+  group('תוספים והרחבות שאינם בשימוש', () {
     late PluginUsageHarness usage;
     late PluginUsageTracker original;
+    late _FakePluginSystemBloc pluginBloc;
 
     setUp(() {
       original = PluginUsageTracker.instance;
@@ -1857,10 +1858,10 @@ void main() {
           _plugin(id: 'org.verified', name: 'מאומת'),
         ],
       );
-      usage.marks['org.verified'] = PluginTrustMark.verified;
       PluginUsageTracker.instance = usage.tracker;
       usage.sync();
       usage.tracker.recordUse('org.idle');
+      usage.tracker.recordUse('org.verified');
       usage.useAppFor(31);
       usage.tracker.recordUse('org.used');
     });
@@ -1876,7 +1877,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           settingsBloc: settings,
-          pluginBloc: _FakePluginSystemBloc(usage.plugins),
+          pluginBloc: pluginBloc = _FakePluginSystemBloc(usage.plugins),
           pluginUpdates: _FixedTrustCubit({
             'org.verified': const PluginInstalledMark(
               '1.0.0',
@@ -1890,20 +1891,28 @@ void main() {
       return settings;
     }
 
-    testWidgets('הסימון והתאריך רק בשורה המתאימה', (tester) async {
+    testWidgets('הסימון על הרחבה ועל תוסף מאומת, והתאריך על כולם', (
+      tester,
+    ) async {
       await pump(tester);
-      expect(find.text('לא בשימוש'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.ancestor(
-            of: find.text('זנוחה'),
-            matching: find.byType(ListTile),
+      for (final (name, marked) in [
+        ('זנוחה', findsOneWidget),
+        ('מאומת', findsOneWidget),
+        ('בשימוש', findsNothing),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text(name),
+              matching: find.byType(ListTile),
+            ),
+            matching: find.text('לא בשימוש'),
           ),
-          matching: find.text('לא בשימוש'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('שימוש אחרון:'), findsNWidgets(2));
+          marked,
+          reason: name,
+        );
+      }
+      expect(find.textContaining('שימוש אחרון:'), findsNWidgets(3));
     });
 
     testWidgets('בחלון צר הסימון הוא אייקון עם הפירוט ברמז', (tester) async {
@@ -1914,9 +1923,9 @@ void main() {
           (w) =>
               w is Tooltip &&
               (w.message ?? '').contains('שימוש אחרון:') &&
-              (w.message ?? '').startsWith('לא הייתה בשימוש'),
+              (w.message ?? '').startsWith('ללא שימוש'),
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
     });
 
@@ -1924,7 +1933,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      final target = ToolsManagementPanel.unusedExtensionsTarget;
+      final target = ToolsManagementPanel.unusedPluginsTarget;
       final done = SettingsSearchRegistry.instance.scrollAndHighlight(
         target.cardId!,
         section: target.expandSection,
@@ -1932,21 +1941,24 @@ void main() {
       await tester.pumpAndSettle();
       await done;
       expect(find.text('זנוחה'), findsOneWidget);
+      expect(find.text('מאומת'), findsOneWidget);
       expect(find.text('בשימוש'), findsNothing);
-      expect(find.text('מאומת'), findsNothing);
 
       // הביטול של הסינון מחזיר את כל הרשימה.
-      await tester.tap(find.text('לא בשימוש (1)'));
+      await tester.tap(find.text('לא בשימוש (2)'));
       await tester.pumpAndSettle();
-      expect(find.text('מאומת'), findsOneWidget);
+      expect(find.text('בשימוש'), findsOneWidget);
     });
 
     testWidgets('שימוש מחודש מסיר את הסימון בלי לפתוח מחדש', (tester) async {
       await pump(tester);
-      usage.tracker.recordUse('org.idle');
+      usage.tracker
+        ..recordUse('org.idle')
+        ..recordUse('org.verified');
       await tester.pumpAndSettle();
       expect(find.text('לא בשימוש'), findsNothing);
-      expect(find.text('לא בשימוש (1)'), findsNothing);
+      expect(find.textContaining('לא בשימוש ('), findsNothing);
+      expect(find.text('הסרה מרוכזת'), findsNothing);
     });
 
     testWidgets('ההשבתה וההסרה דרך המנגנון הקיים', (tester) async {
@@ -1957,15 +1969,53 @@ void main() {
       expect(_rowButton('זנוחה', 'מחק תוסף'), findsOneWidget);
     });
 
+    testWidgets('הסרה מרוכזת: כולם מסומנים, אפשר לשנות, ואישור אחד', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 נבחרו'), findsOneWidget);
+      expect(find.text('בשימוש'), findsNothing);
+      expect(find.text('הסרה מרוכזת'), findsNothing);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('זנוחה\n• מאומת'), findsOneWidget);
+      await tester.tap(find.text('ביטול'));
+      await tester.pumpAndSettle();
+      expect(pluginBloc.dispatched, isEmpty);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      expect(pluginBloc.dispatched, [
+        const UninstallPluginsRequested([
+          'org.idle',
+          'org.verified',
+        ], deleteCorrectionDrafts: true),
+      ]);
+    });
+
+    testWidgets('הסרה מרוכזת בזמן חיפוש מסמנת רק את המוצגים', (tester) async {
+      await pump(tester);
+      await tester.enterText(find.byType(TextField), 'זנוחה');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 נבחרו'), findsOneWidget);
+    });
+
     testWidgets('המתג מכבה את ההודעה', (tester) async {
       final settings = await pump(tester);
-      final toggle = find.text('הודעה על הרחבות שאינן בשימוש');
+      final toggle = find.text('הודעה על תוספים והרחבות שאינם בשימוש');
       await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(
         settings.dispatched,
-        contains(const UpdateUnusedExtensionsNotice(false)),
+        contains(const UpdateUnusedPluginsNotice(false)),
       );
     });
   });

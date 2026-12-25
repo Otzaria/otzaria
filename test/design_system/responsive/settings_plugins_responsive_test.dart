@@ -29,6 +29,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/external_catalog/view/external_catalog_settings_helper.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -39,7 +40,7 @@ import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/view/plugin_confirmation_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
-import 'package:otzaria/plugins/view/unused_extensions_dialog.dart';
+import 'package:otzaria/plugins/view/unused_plugins_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
 import 'package:otzaria/settings/dialogs/books_list_dialog.dart';
 import 'package:otzaria/settings/dialogs/color_picker_dialog.dart';
@@ -578,9 +579,9 @@ void main() {
     },
   );
 
-  // ── הרחבות שאינן בשימוש: הסימון בניהול וההודעה ───────────────────────────
+  // ── תוספים והרחבות שאינם בשימוש: הסימון בניהול וההודעה ───────────────────────────
 
-  group('הרחבות שאינן בשימוש', () {
+  group('תוספים והרחבות שאינם בשימוש', () {
     final idle = [
       usagePlugin('org.long', name: _longName),
       usagePlugin('org.short', name: 'קצר'),
@@ -596,7 +597,7 @@ void main() {
     tearDown(() => PluginUsageTracker.instance = original);
 
     testResponsive(
-      'ניהול תוספים: הרחבות מסומנות ומסוננות',
+      'ניהול תוספים: מה שאינו בשימוש מסומן ומסונן',
       scaffold: false,
       viewports: _matrix(),
       wrapApp: _settingsWrap(plugins: idle),
@@ -610,17 +611,24 @@ void main() {
         await tester.tap(filter);
         await tester.pumpAndSettle();
         expectVisible(tester, run, filter, name: 'סינון');
+        expectVisible(tester, run, find.text('הסרה מרוכזת'), name: 'הסרה');
       },
     );
 
     for (final count in [1, 12]) {
       testResponsive(
-        'הודעה על $count הרחבות: כל הפעולות נגישות',
+        'הודעה על $count תוספים: כל הפעולות נגישות',
         viewports: _matrix(),
         build: (_) => opener(
-          (context) => showUnusedExtensionsDialog(context, [
-            for (var i = 0; i < count; i++) idle[i % 2],
-          ]),
+          (context) => showUnusedPluginsDialog(
+            context,
+            [
+              for (var i = 0; i < count; i++)
+                usagePlugin('org.$i', name: i.isEven ? _longName : 'קצר $i'),
+            ],
+            trustMarkOf: (_) => PluginTrustMark.verified,
+            onRemove: (_) async => true,
+          ),
         ),
         act: (tester, run) => openDialog(tester),
         verify: (tester, run) async {
@@ -631,11 +639,9 @@ void main() {
             name: 'דיאלוג',
           );
           for (final action in [
-            'ניהול הרחבות',
+            count == 1 ? 'הסר' : 'הסר את כולם',
             'הזכר לי מאוחר יותר',
-            count == 1
-                ? 'אל תציג שוב עבור הרחבה זו'
-                : 'אל תציג שוב עבור הרחבות אלו',
+            count == 1 ? 'אל תציג שוב עבור פריט זה' : 'אל תציג שוב עבור אלו',
           ]) {
             expectVisible(tester, run, find.text(action), name: action);
           }

@@ -1,24 +1,16 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
-import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
-import 'package:otzaria/plugins/services/plugin_trust_store.dart';
-import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
-import 'package:otzaria/plugins/services/unused_extensions_notifier.dart';
+import 'package:otzaria/plugins/services/unused_plugins_notifier.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 
 import '../../test_helpers/plugin_usage_harness.dart';
-import 'plugin_trust_token_test_support.dart';
 
 class _PluginBloc extends Cubit<PluginSystemState> implements PluginSystemBloc {
   _PluginBloc(super.state);
@@ -32,78 +24,38 @@ class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-const _delay = UnusedExtensionsNotifier.showDelay;
+const _delay = UnusedPluginsNotifier.showDelay;
 
 void main() {
   late PluginUsageHarness h;
   late _PluginBloc plugins;
   late _SettingsBloc settings;
-  late PluginTrustStore trustStore;
-  late PluginUpdatesCubit updates;
-  late List<http.Request> requests;
-  late Future<http.Response> Function() respond;
   late List<List<String>> shown;
   late int managed;
   late bool canShow;
-  late bool storeBuilt;
-  UnusedExtensionsChoice? choice;
-  UnusedExtensionsNotifier? notifier;
-
-  http.Response storeResponse([
-    List<Map<String, Object?>> entries = const [],
-  ]) => http.Response(jsonEncode({'updates': entries}), 200);
+  UnusedPluginsChoice? choice;
+  UnusedPluginsNotifier? notifier;
 
   setUp(() {
     h = PluginUsageHarness();
     settings = _SettingsBloc();
-    requests = [];
-    respond = () async => storeResponse();
-    storeBuilt = false;
     shown = [];
     managed = 0;
     canShow = true;
-    choice = UnusedExtensionsChoice.later;
+    choice = UnusedPluginsChoice.later;
   });
 
   tearDown(() => notifier?.dispose());
 
-  // בתוך ה-zone של הבדיקה: future שנוצר ב-setUp אינו מתקדם ב-pump.
-  void buildStore() {
-    storeBuilt = true;
-    trustStore = PluginTrustStore(
-      reader: () => null,
-      writer: (_) async {},
-      publicKey: testTrustPublicKey,
-      // ב-testWidgets אין isolate אמיתי.
-      verifier: (tokens, key) async =>
-          PluginTrustStore.verifyInline(tokens, key),
-    );
-    updates = PluginUpdatesCubit(
-      service: PluginUpdateCheckService(
-        client: MockClient((request) {
-          requests.add(request);
-          return respond();
-        }),
-        updatesAllowedReader: () => true,
-      ),
-      appVersionLoader: () async => '1.0.0',
-      clock: () => h.now,
-      trustStore: trustStore,
-    );
-  }
-
   Future<void> start(
     WidgetTester tester, {
-    Future<UnusedExtensionsChoice?> Function(List<InstalledPlugin>)? show,
+    Future<UnusedPluginsChoice?> Function(List<InstalledPlugin>)? show,
   }) async {
-    if (!storeBuilt) buildStore();
     plugins = _PluginBloc(PluginSystemLoaded(h.plugins));
-    notifier = UnusedExtensionsNotifier(
+    notifier = UnusedPluginsNotifier(
       plugins: plugins,
-      updates: updates,
       settings: settings,
       tracker: h.tracker,
-      loadTrust: () async {},
       canShow: () => canShow,
       show:
           show ??
@@ -113,16 +65,15 @@ void main() {
           },
       onManage: () => managed++,
     );
-    unawaited(notifier!.start());
+    notifier!.start();
     await tester.pump();
   }
 
-  testWidgets('בלי הרחבה מועמדת אין טיימר ואין פנייה לרשת', (tester) async {
+  testWidgets('בלי תוסף מועמד אין הודעה', (tester) async {
     h.useAppFor(5);
     await start(tester);
     await tester.pump(const Duration(hours: 1));
     expect(shown, isEmpty);
-    expect(requests, isEmpty);
   });
 
   testWidgets('הודעה מרוכזת אחת לכל ההרחבות, לא מיד בעלייה', (tester) async {
@@ -136,7 +87,6 @@ void main() {
     expect(shown, [
       ['a', 'b'],
     ]);
-    expect(requests, hasLength(1));
   });
 
   testWidgets('"הזכר לי מאוחר יותר": לא בהפעלה הבאה, רק אחרי 30 ימי שימוש', (
@@ -167,7 +117,7 @@ void main() {
     h.useAppFor(31);
     await start(
       tester,
-      show: (due) => Completer<UnusedExtensionsChoice?>().future,
+      show: (due) => Completer<UnusedPluginsChoice?>().future,
     );
     await tester.pump(_delay);
     await tester.pump();
@@ -178,7 +128,7 @@ void main() {
 
   testWidgets('"אל תציג שוב" משתיק רק את ההרחבות שהוצגו', (tester) async {
     h.useAppFor(31);
-    choice = UnusedExtensionsChoice.never;
+    choice = UnusedPluginsChoice.never;
     await start(tester);
     await tester.pump(_delay);
     await tester.pump();
@@ -190,7 +140,7 @@ void main() {
 
   testWidgets('"ניהול הרחבות" פותח את הניהול ואינו משתיק', (tester) async {
     h.useAppFor(31);
-    choice = UnusedExtensionsChoice.manage;
+    choice = UnusedPluginsChoice.manage;
     await start(tester);
     await tester.pump(_delay);
     await tester.pump();
@@ -199,16 +149,28 @@ void main() {
     expect(h.due, ['ext']);
   });
 
+  testWidgets('הסרה מההודעה אינה משתיקה את מי שנשאר', (tester) async {
+    h.plugins = [usagePlugin('removed'), usagePlugin('kept')];
+    h.useAppFor(31);
+    choice = UnusedPluginsChoice.removed;
+    await start(tester);
+    await tester.pump(_delay);
+    await tester.pump();
+    h.plugins = [usagePlugin('kept')];
+    h.useAppFor(30);
+    expect(h.due, ['kept']);
+    expect(managed, 0);
+  });
+
   testWidgets('הכיבוי בהגדרות עוצר את ההודעה, והפעלה מחזירה אותה', (
     tester,
   ) async {
     h.useAppFor(31);
-    settings.emit(settings.state.copyWith(unusedExtensionsNotice: false));
+    settings.emit(settings.state.copyWith(unusedPluginsNotice: false));
     await start(tester);
     await tester.pump(const Duration(hours: 1));
     expect(shown, isEmpty);
-    expect(requests, isEmpty);
-    settings.emit(settings.state.copyWith(unusedExtensionsNotice: true));
+    settings.emit(settings.state.copyWith(unusedPluginsNotice: true));
     await tester.pump();
     await tester.pump(_delay);
     await tester.pump();
@@ -218,7 +180,7 @@ void main() {
   testWidgets('כיבוי בזמן ההמתנה מבטל את ההודעה', (tester) async {
     h.useAppFor(31);
     await start(tester);
-    settings.emit(settings.state.copyWith(unusedExtensionsNotice: false));
+    settings.emit(settings.state.copyWith(unusedPluginsNotice: false));
     await tester.pump(_delay);
     await tester.pump();
     expect(shown, isEmpty);
@@ -235,77 +197,9 @@ void main() {
     expect(shown, isEmpty);
     expect(h.due, ['ext']);
     canShow = true;
-    await tester.pump(UnusedExtensionsNotifier.busyRetryDelay);
+    await tester.pump(UnusedPluginsNotifier.busyRetryDelay);
     await tester.pump();
     expect(shown, hasLength(1));
-  });
-
-  testWidgets('הסיווג לא אושר מול החנות: אין הודעה והמועד נשמר', (
-    tester,
-  ) async {
-    h.useAppFor(31);
-    respond = () async => http.Response('busy', 503);
-    await start(tester);
-    await tester.pump(_delay);
-    await tester.pump();
-    expect(shown, isEmpty);
-    expect(h.due, ['ext']);
-  });
-
-  testWidgets('הרחבה שאומתה בינתיים יוצאת, והשאר בהודעה', (tester) async {
-    h.plugins = [usagePlugin('now.verified'), usagePlugin('ext')];
-    h.useAppFor(31);
-    final sha = testSha('archive');
-    buildStore();
-    await trustStore.recordInstall(
-      'now.verified',
-      PluginArtifact(version: '1.0.0', sha256: sha),
-      installPath: '/plugins/now.verified',
-    );
-    respond = () async => storeResponse([
-      {
-        'uid': 'now.verified',
-        'hasUpdate': false,
-        'trustToken': signTestTrustToken(
-          uid: 'now.verified',
-          version: '1.0.0',
-          sha256: sha,
-          isVerified: true,
-          iat: 5,
-        ),
-      },
-    ]);
-    await start(tester);
-    await tester.pump(_delay);
-    await tester.pump();
-    expect(shown, [
-      ['ext'],
-    ]);
-  });
-
-  testWidgets('גרסה מאומתת בחנות בלי רישום של ההתקנה: אין הודעה', (
-    tester,
-  ) async {
-    h.useAppFor(31);
-    respond = () async => storeResponse([
-      {
-        'uid': 'ext',
-        'hasUpdate': false,
-        'trustToken': signTestTrustToken(
-          uid: 'ext',
-          version: '1.0.0',
-          sha256: testSha('archive'),
-          isVerified: true,
-          iat: 5,
-        ),
-      },
-    ]);
-    await start(tester);
-    await tester.pump(_delay);
-    await tester.pump();
-    expect(shown, isEmpty);
-    await tester.pump(_delay);
-    expect(shown, isEmpty);
   });
 
   testWidgets('הרחבה שהושבתה או שנעשה בה שימוש לפני ההצגה אינה מוצגת', (
@@ -317,7 +211,6 @@ void main() {
     await tester.pump(_delay);
     await tester.pump();
     expect(shown, isEmpty);
-    expect(requests, isEmpty);
   });
 
   testWidgets('חזרה לאוצריא ביום חדש סופרת אותו ומעירה את ההודעה', (
@@ -334,34 +227,11 @@ void main() {
     expect(shown, hasLength(1));
   });
 
-  testWidgets('תוסף מאומת אינו נרשם לפני שהאמון נטען', (tester) async {
-    final loaded = Completer<void>();
-    buildStore();
-    plugins = _PluginBloc(PluginSystemLoaded(h.plugins));
-    notifier = UnusedExtensionsNotifier(
-      plugins: plugins,
-      updates: updates,
-      settings: settings,
-      tracker: h.tracker,
-      loadTrust: () => loaded.future,
-      canShow: () => true,
-      show: (_) async => null,
-      onManage: () {},
-    );
-    unawaited(notifier!.start());
-    await tester.pump();
-    expect(h.raw, isNull);
-    loaded.complete();
-    await tester.pump();
-    expect(h.raw, isNotNull);
-  });
-
   testWidgets('אחרי סגירת החלון אין הודעה', (tester) async {
     h.useAppFor(31);
     await start(tester);
     notifier!.dispose();
     await tester.pump(_delay);
     expect(shown, isEmpty);
-    expect(requests, isEmpty);
   });
 }

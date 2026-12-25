@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
+import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 import '../../test_helpers/plugin_usage_harness.dart';
@@ -163,16 +163,14 @@ void main() {
   });
 
   group('סיווג', () {
-    test('תוסף מאומת, תוסף פיתוח וכלי מובנה אינם נרשמים כלל', () {
+    test('תוסף פיתוח וכלי מובנה אינם נרשמים כלל', () {
       h.plugins = [
         usagePlugin('ext'),
-        usagePlugin('verified'),
         usagePlugin('dev', sourceType: 'development'),
         usagePlugin('localhost', sourceType: 'localhost_dev'),
       ];
-      h.marks['verified'] = PluginTrustMark.verified;
       h.sync();
-      for (final id in ['verified', 'dev', 'localhost', 'gematria']) {
+      for (final id in ['dev', 'localhost', 'gematria']) {
         h.tracker.recordUse(id);
         expect(h.tracker.lastUsedOf(id), isNull, reason: id);
       }
@@ -181,43 +179,18 @@ void main() {
       expect(h.stored['plugins'], hasLength(1));
     });
 
-    test('הרחבה עם סימון תוכן תורני מ-AI שלא אומתה נשארת הרחבה', () {
-      h.marks['ext'] = PluginTrustMark.aiUnverified;
-      h.useAppFor(31);
-      expect(h.unused, ['ext']);
-    });
-
-    test('קבוצה מעורבת: הסיווג לכל תוסף לחוד, לא לקבוצה', () {
+    test('חברי קבוצה נספרים כל אחד לחוד', () {
       final group = PluginGroup(
         id: 'mixed',
         name: 'כתיבה',
-        pluginIds: ['verified', 'ext', 'used'],
+        pluginIds: ['idle', 'used'],
       );
       h.plugins = [for (final id in group.pluginIds) usagePlugin(id)];
-      h.marks['verified'] = PluginTrustMark.verified;
       h.useAppFor(30);
       h.tracker.recordUse('used');
       h.useAppFor(1);
-      expect(h.due, ['ext']);
-      expect(h.unused, ['ext']);
-    });
-
-    test('הרחבה שאומתה יוצאת מההודעה ומהסימון מיד', () {
-      h.useAppFor(40);
-      expect(h.due, ['ext']);
-      h.marks['ext'] = PluginTrustMark.verified;
-      expect(h.due, isEmpty);
-      expect(h.unused, isEmpty);
-    });
-
-    test('תוסף שאיבד את האימות מתחיל תקופה חדשה', () {
-      h.marks['ext'] = PluginTrustMark.verified;
-      h.useAppFor(50);
-      h.marks.clear();
-      h.useAppFor(30);
-      expect(h.unused, isEmpty);
-      h.useAppFor(1);
-      expect(h.unused, ['ext']);
+      expect(h.due, ['idle']);
+      expect(h.unused, ['idle']);
     });
 
     test('הרחבה שהוסרה והותקנה שוב מתחילה מחדש, גם אם הושתקה', () {
@@ -258,6 +231,12 @@ void main() {
       h.useAppFor(90);
       expect(h.unused, isEmpty);
       expect(h.due, isEmpty);
+    });
+
+    test('החנות נחשבת נדרשת: קישורי התקנה נפתחים בה', () {
+      h.plugins = [usagePlugin(PluginStoreLinkParser.storePluginId)];
+      h.useAppFor(60);
+      expect(h.unused, isEmpty);
     });
 
     test('בעל כפתור לשונית חדשה (+) נחשב נדרש', () {

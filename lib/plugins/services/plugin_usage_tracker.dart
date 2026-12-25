@@ -3,14 +3,14 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
-import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
+import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
-/// הרשאות שתוצאתן נראית גם בלי פעולה של המשתמש בהרחבה: אירועים בלוח השנה,
+/// הרשאות שתוצאתן נראית גם בלי פעולה של המשתמש בתוסף: אירועים בלוח השנה,
 /// התראות מתוזמנות וספרים ברשימת הספרייה.
 const _passivePermissions = <String>{
   'published_data.write',
@@ -18,13 +18,13 @@ const _passivePermissions = <String>{
   pluginLibraryBooksProvidePermission,
 };
 
-/// האם אפשר לקבוע בוודאות שההרחבה אינה בשימוש. הרחבה שפועלת ברקע או תורמת
-/// תוכן שמוצג מעצמו עשויה להועיל למשתמש בלי שום פעולה שלו.
+/// האם אפשר לקבוע בוודאות שהתוסף אינו בשימוש. תוסף שפועל ברקע או תורם
+/// תוכן שמוצג מעצמו עשוי להועיל למשתמש בלי שום פעולה שלו.
 bool isPluginUseMeasurable(InstalledPlugin plugin) {
   final manifest = plugin.manifest;
   if (manifest.permissions.any(_passivePermissions.contains)) return false;
   final startup = manifest.startup;
-  // בלי תרומות מוצהרות, הרשאת הרקע מריצה את ההרחבה מהעלייה ועד הסגירה.
+  // בלי תרומות מוצהרות, הרשאת הרקע מריצה את התוסף מהעלייה ועד הסגירה.
   if (startup == null || startup.isEmpty) return !plugin.runOnStartupGranted;
   if (startup.publishedData.isNotEmpty ||
       startup.libraryBooks.isNotEmpty ||
@@ -35,23 +35,25 @@ bool isPluginUseMeasurable(InstalledPlugin plugin) {
       (startup.activationEvents.isEmpty && !startup.keepAlive);
 }
 
-/// האם רכיב אחר נשען על ההרחבה: קורא הטקסט שנבחר או בעל כפתור ה-"+".
+/// האם אוצריא נשענת על התוסף: קורא הטקסט שנבחר, בעל כפתור ה-"+", או החנות
+/// שקישורי התקנה נפתחים בה.
 bool isPluginRequiredByApp(String pluginId) =>
+    pluginId == PluginStoreLinkParser.storePluginId ||
     PluginTextReaderRegistry.instance.selectedPluginId == pluginId ||
     PluginNewTabPageRegistry.instance.activePluginId == pluginId;
 
 @immutable
 class _UsageRecord {
-  /// ימי שימוש מלאים באוצריא שבהם ההרחבה הייתה זמינה ולא היה בה שימוש.
+  /// ימי שימוש מלאים באוצריא שבהם התוסף היה זמין ולא היה בו שימוש.
   final int idleDays;
 
   /// היום האחרון (`yyyy-MM-dd`) שבו היה שימוש; `null` אם לא נרשם.
   final String? lastUsed;
 
-  /// האם ההרחבה זמינה מתחילת היום הנוכחי; `false` נשאר עד סוף היום.
+  /// האם התוסף זמין מתחילת היום הנוכחי; `false` נשאר עד סוף היום.
   final bool? availableToday;
 
-  /// המשתמש ביקש לא להתריע עליה שוב.
+  /// המשתמש ביקש לא להתריע עליו שוב.
   final bool muted;
 
   const _UsageRecord({
@@ -89,11 +91,11 @@ class _UsageRecord {
   );
 }
 
-/// מעקב מקומי אחר השימוש בהרחבות: כמה ימי שימוש באוצריא עברו מאז השימוש
-/// האחרון בכל אחת. הנתונים נשמרים בהגדרות של המכשיר ואינם נשלחים.
+/// מעקב מקומי אחר השימוש בתוספים ובהרחבות: כמה ימי שימוש באוצריא עברו מאז
+/// השימוש האחרון בכל אחד. הנתונים נשמרים בהגדרות של המכשיר ואינם נשלחים.
 ///
-/// רק הרחבות ש-[sync] קיבל נרשמות, ולכן שימוש בכלי מובנה, בתוסף מאומת או
-/// בתוסף פיתוח אינו נרשם כלל.
+/// רק תוספים ש-[sync] קיבל נרשמים, ולכן שימוש בכלי מובנה או בתוסף פיתוח
+/// אינו נרשם כלל. הספירה אינה תלויה בסימון האמון של התוסף.
 class PluginUsageTracker {
   PluginUsageTracker({
     String? Function()? reader,
@@ -109,7 +111,7 @@ class PluginUsageTracker {
   @visibleForTesting
   static set instance(PluginUsageTracker value) => _instance = value;
 
-  /// ימי השימוש באוצריא בלי שימוש בהרחבה, שאחריהם היא נחשבת שאינה בשימוש.
+  /// ימי השימוש באוצריא בלי שימוש בתוסף, שאחריהם הוא נחשב שאינו בשימוש.
   static const int unusedAfterDays = 30;
 
   /// ימי השימוש באוצריא בין הודעה להודעה.
@@ -136,7 +138,7 @@ class PluginUsageTracker {
   Map<String, bool> _available = const {};
   final Map<String, DateTime> _shownSince = {};
 
-  /// שימוש ממשי של המשתמש: פתיחה, לחיצה או תוצאה שביקש מההרחבה.
+  /// שימוש ממשי של המשתמש: פתיחה, לחיצה או תוצאה שביקש מהתוסף.
   void recordUse(String pluginId) {
     if (!_startDayIfNeeded()) return;
     _markUsed(pluginId);
@@ -156,17 +158,16 @@ class PluginUsageTracker {
   /// המשתמש פעיל באוצריא: פותח יום שימוש חדש אם התאריך התחלף.
   void noteAppActive() => _startDayIfNeeded();
 
-  /// מעדכן את ההרחבות המותקנות ואת זמינותן. תוסף מאומת, תוסף פיתוח ותוסף
-  /// שהוסר יוצאים מהמעקב, ואם יחזרו אליו הספירה תתחיל מחדש.
+  /// מעדכן את התוספים המותקנים ואת זמינותם. תוסף פיתוח ותוסף שהוסר יוצאים
+  /// מהמעקב, ואם יחזרו אליו הספירה תתחיל מחדש.
   void sync(
     Iterable<InstalledPlugin> plugins, {
-    required PluginTrustMark Function(InstalledPlugin plugin) trustMarkOf,
     required bool isOfflineMode,
   }) {
     if (!_load()) return;
     _available = {
       for (final plugin in plugins)
-        if (_isExtension(plugin, trustMarkOf(plugin)))
+        if (!plugin.isDevelopment)
           plugin.pluginId:
               plugin.enabled && !(isOfflineMode && plugin.blockedInOfflineMode),
     };
@@ -185,7 +186,7 @@ class PluginUsageTracker {
     _save();
   }
 
-  /// הפעלה מחדש של הרחבה מושבתת פותחת לה תקופת חוסר שימוש חדשה.
+  /// הפעלה מחדש של תוסף מושבת פותחת לו תקופת חוסר שימוש חדשה.
   void restart(String pluginId) {
     if (!_startDayIfNeeded()) return;
     final record = _records[pluginId];
@@ -198,16 +199,16 @@ class PluginUsageTracker {
     _save();
   }
 
-  /// יום השימוש האחרון בהרחבה, ככל שנרשם.
+  /// יום השימוש האחרון בתוסף, ככל שנרשם.
   DateTime? lastUsedOf(String pluginId) {
     if (!_load()) return null;
     final day = _records[pluginId]?.lastUsed;
     return day == null ? null : DateTime.parse(day);
   }
 
-  /// האם לסמן את ההרחבה בממשק הניהול כמי שאינה בשימוש לאורך זמן.
-  bool isUnused(InstalledPlugin plugin, PluginTrustMark trustMark) {
-    if (!_load() || !_isExtension(plugin, trustMark)) return false;
+  /// האם לסמן את התוסף בממשק הניהול כמי שאינו בשימוש לאורך זמן.
+  bool isUnused(InstalledPlugin plugin) {
+    if (!_load() || plugin.isDevelopment) return false;
     final record = _records[plugin.pluginId];
     return record != null &&
         record.idleDays >= unusedAfterDays &&
@@ -216,18 +217,15 @@ class PluginUsageTracker {
         !isPluginRequiredByApp(plugin.pluginId);
   }
 
-  /// ההרחבות להודעה הבאה; ריק כל עוד לא עברו [noticeIntervalDays] מהקודמת.
-  List<InstalledPlugin> dueForNotice(
-    Iterable<InstalledPlugin> plugins, {
-    required PluginTrustMark Function(InstalledPlugin plugin) trustMarkOf,
-  }) {
+  /// התוספים להודעה הבאה; ריק כל עוד לא עברו [noticeIntervalDays] מהקודמת.
+  List<InstalledPlugin> dueForNotice(Iterable<InstalledPlugin> plugins) {
     if (!_load() || _usageDays < _nextNoticeDay) return const [];
     _creditShownPages();
     return [
       for (final plugin in plugins)
         if (_records[plugin.pluginId]?.muted == false &&
             _available[plugin.pluginId] == true &&
-            isUnused(plugin, trustMarkOf(plugin)))
+            isUnused(plugin))
           plugin,
     ];
   }
@@ -239,7 +237,7 @@ class PluginUsageTracker {
     _save();
   }
 
-  /// "אל תציג שוב עבור הרחבות אלו". תקף עד שההרחבה מוסרת.
+  /// "אל תציג שוב". תקף לתוספים שהוצגו, עד שהם מוסרים.
   void mute(Iterable<String> pluginIds) {
     if (!_load()) return;
     for (final id in pluginIds) {
@@ -255,9 +253,6 @@ class PluginUsageTracker {
     _save();
   }
 
-  static bool _isExtension(InstalledPlugin plugin, PluginTrustMark trustMark) =>
-      !plugin.isDevelopment && trustMark != PluginTrustMark.verified;
-
   void _creditShownPages() {
     if (_shownSince.isEmpty || _day == null || !_load()) return;
     final now = _clock();
@@ -268,7 +263,7 @@ class PluginUsageTracker {
 
   void _markUsed(String pluginId) {
     final record = _records[pluginId];
-    // הרחבה מושבתת או חסומה מציגה רק הודעה שהיא אינה זמינה.
+    // תוסף מושבת או חסום מציג רק הודעה שהוא אינו זמין.
     if (record == null || _available[pluginId] == false) return;
     if (record.lastUsed == _day && record.idleDays == 0) return;
     _records[pluginId] = _UsageRecord(

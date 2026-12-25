@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -54,6 +55,7 @@ InstalledPlugin _plugin(String id) => InstalledPlugin(
 class _FakeRepo implements PluginRegistryRepository {
   final plugins = {'p1': _plugin('p1'), 'p2': _plugin('p2')};
   final ids = <String, String>{'p1': '[7]', 'p2': '[99]'};
+  String? failUninstallOf;
 
   @override
   Future<InstalledPlugin?> getPlugin(String pluginId) async =>
@@ -95,6 +97,7 @@ class _StubInstaller extends PluginInstallerService {
 
   @override
   Future<void> uninstallPlugin(String pluginId) async {
+    if (repo.failUninstallOf == pluginId) throw StateError('קובץ נעול');
     repo.plugins.remove(pluginId);
     repo.ids.remove(pluginId);
   }
@@ -247,6 +250,35 @@ void main({bool initializeNotifications = true, bool resetFirst = false}) {
       expect(repo.ids.containsKey('p1'), isFalse);
     });
   }
+
+  test('הסרה מרוכזת מסירה את כולם וטוענת את הרשימה פעם אחת', () async {
+    final repo = _FakeRepo();
+    final bloc = blocFor(repo);
+    final loaded = <List<String>>[];
+    final subscription = bloc.stream.listen((state) {
+      if (state is PluginSystemLoaded) {
+        loaded.add([for (final p in state.plugins) p.pluginId]);
+      }
+    });
+    addTearDown(subscription.cancel);
+    bloc.add(const UninstallPluginsRequested(['p1', 'p2']));
+    await pumpEventQueue();
+    expect(cancelled, [7, 99]);
+    expect(loaded, [<String>[]]);
+  });
+
+  test('כשל בהסרת אחד אינו עוצר את האחרים, והרשימה מתעדכנת', () async {
+    final repo = _FakeRepo()..failUninstallOf = 'p1';
+    await run(
+      const UninstallPluginsRequested(['p1', 'p2']),
+      repository: repo,
+    );
+    expect(repo.plugins.keys, ['p1']);
+    expect(
+      PluginMessages.pluginsUninstallIncomplete(['תוסף p1']),
+      'ההסרה לא הושלמה עבור: תוסף p1',
+    );
+  });
 
   test('כל מזהי התוסף מבוטלים בלי לגעת בתוסף אחר', () async {
     final repo = _FakeRepo()..ids['p1'] = '[7,11]';
