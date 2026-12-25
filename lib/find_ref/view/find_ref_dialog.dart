@@ -267,8 +267,24 @@ class _FindRefDialogState extends State<FindRefDialog> {
         baseOffset: 0,
         extentOffset: controller.text.length,
       );
-      // גם סדר מותאם שההעדפות שלו השתנו מאז מתבקש מחדש.
-      if (_findRefBloc.externalService.hasProviders ||
+      // תוצאות של ספקים, סדר מותאם שהשתנה ואיתור שבוטל בסגירה מתבקשים מחדש.
+      // עד שהאיתור מסתיים מוצגת הרשימה הקודמת בלי אפשרות לפתוח ממנה (#8038).
+      final shown = _findRefBloc.state;
+      if (shown is FindRefSuccess) {
+        if (_findRefBloc.shownResultsNeedRefresh &&
+            !_findRefBloc.shownVisibilityMatches(_lastVisibilitySelection)) {
+          _supersededVisibilityState = shown;
+        } else {
+          _resultsQuery = shown.query;
+          _shownRefs = shown.refs;
+          _shownExternalRefs = shown.externalRefs;
+        }
+      }
+      if (shown is FindRefLoading ||
+          shown is FindRefSuccess &&
+              (shown.externalPending || shown.externalRefs.isNotEmpty) ||
+          _findRefBloc.externalService.hasProviders ||
+          _findRefBloc.shownResultsNeedRefresh ||
           _findRefBloc.shownOrderIsStale) {
         _dispatchSearch(controller.text);
       }
@@ -298,16 +314,15 @@ class _FindRefDialogState extends State<FindRefDialog> {
         (_findRefBloc.externalService.hasProviders ||
             state is FindRefSuccess &&
                 (state.externalPending || state.externalRefs.isNotEmpty))) {
-      _findRefBloc.add(ClearSearchRequested());
+      // התוצאות נשארות לתצוגה בפתיחה הבאה, שמאתרת אותן מחדש (#8038).
+      _findRefBloc.add(const CancelSearchRequested());
     }
     _personalBooksChanges?.cancel();
     _localVisibilityChanges?.cancel();
     _resultsScrollController.removeListener(_updateHasMoreBelow);
     _resultsScrollController.dispose();
     _hasMoreBelow.dispose();
-    _focus.findRefSearchController.removeListener(
-      _onQueryTextChanged,
-    );
+    _focus.findRefSearchController.removeListener(_onQueryTextChanged);
     _selectedIndex.dispose();
     _checked.dispose();
     _typedQuery.dispose();
@@ -373,6 +388,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// התוצאות שייכות לשאילתה ולמתג שבמסך כרגע, ולכן מותר לפתוח אותן.
   bool _isCurrentSuccess(FindRefState state) =>
       state is FindRefSuccess &&
+      !_findRefBloc.shownResultsNeedRefresh &&
       !identical(state, _supersededVisibilityState) &&
       state.includePersonalBooks == _includePersonalBooks &&
       FindRefBloc.normalizeQuery(state.query) == _typedQuery.value;
@@ -750,9 +766,8 @@ class _FindRefDialogState extends State<FindRefDialog> {
                                 '{count} ספרים נבחרו',
                                 args: {'count': count},
                               ),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: cs.onSecondaryContainer,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(color: cs.onSecondaryContainer),
                       ),
                     ),
                   ),
@@ -1283,18 +1298,14 @@ class _FindRefDialogState extends State<FindRefDialog> {
   Widget _buildQueryCard(FindRefState state, bool isShort) {
     final colorScheme = Theme.of(context).colorScheme;
     final isLoading = state is FindRefLoading;
-    final refs = identical(state, _supersededVisibilityState)
-        ? const <DbReferenceResult>[]
-        : state is FindRefSuccess
-        ? state.refs
-        : (isLoading ? _shownRefs : const <DbReferenceResult>[]);
-    final extraRefs = identical(state, _supersededVisibilityState)
-        ? const <PluginFindRefHit>[]
-        : state is FindRefSuccess
-        ? state.externalRefs
-        : isLoading
-        ? _shownExternalRefs
-        : const <PluginFindRefHit>[];
+    final success =
+        state is FindRefSuccess && !identical(state, _supersededVisibilityState)
+        ? state
+        : null;
+    final refs = success?.refs ?? (isLoading ? _shownRefs : const []);
+    final extraRefs = success != null || isLoading
+        ? _externalRefsForDisplay(success)
+        : const [];
     final totalCount = refs.length + extraRefs.length;
     return Container(
       padding: EdgeInsets.all(isShort ? 12 : 16),
@@ -1313,7 +1324,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           ListenableBuilder(
             listenable: PluginSearchFieldActionsRegistry.instance,
             builder: (context, _) => _buildQueryField(
-              isLoading ? 0 : totalCount,
+              success == null ? 0 : refs.length + success.externalRefs.length,
             ),
           ),
           TypingLayoutFixSuggestion(
@@ -1480,12 +1491,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
               // קודם מבטלים חיפוש שעדיין רץ (restartable יקטוף
               // את ה-handler הקודם), ורק אחר-כך מחזירים את
               // ה-state ל-Initial.
-              BlocProvider.of<FindRefBloc>(
-                context,
-              ).add(const SearchRefRequested(''));
-              BlocProvider.of<FindRefBloc>(
-                context,
-              ).add(ClearSearchRequested());
+              BlocProvider.of<FindRefBloc>(context)
+                  .add(const SearchRefRequested(''));
+              BlocProvider.of<FindRefBloc>(context).add(ClearSearchRequested());
               _selectedIndex.value = 0;
               _pendingEnter = false;
             },
@@ -1550,7 +1558,11 @@ class _FindRefDialogState extends State<FindRefDialog> {
             _formatChoices.clear();
           }
           _shownRefs = state.refs;
-          _shownExternalRefs = state.externalRefs;
+          if (state.query != _resultsQuery ||
+              !state.externalPending ||
+              state.externalRefs.isNotEmpty) {
+            _shownExternalRefs = state.externalRefs;
+          }
         } else if (state is! FindRefLoading) {
           _shownRefs = const <DbReferenceResult>[];
           _shownExternalRefs = const [];
@@ -1595,7 +1607,8 @@ class _FindRefDialogState extends State<FindRefDialog> {
           return _buildErrorState(state.kind);
         }
         if (state is FindRefSuccess &&
-            (state.refs.isNotEmpty || state.externalRefs.isNotEmpty)) {
+            (state.refs.isNotEmpty ||
+                _externalRefsForDisplay(state).isNotEmpty)) {
           return _buildResultsList(
             state.refs,
             horizontalPadding,
@@ -1617,6 +1630,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
     );
   }
 
+  // בפתיחה חוזרת הספק משלים את האיתור אחרי התוצאות המקומיות (#8038).
+  List<PluginFindRefHit> _externalRefsForDisplay(FindRefSuccess? source) =>
+      source == null || source.externalPending && source.externalRefs.isEmpty
+      ? _shownExternalRefs
+      : source.externalRefs;
+
   /// [source] — ה-state שהניב את [refs]; null בזמן טעינה, כשהרשימה ישנה.
   Widget _buildResultsList(
     List<DbReferenceResult> refs,
@@ -1624,6 +1643,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     FindRefSuccess? source,
   }) {
     final rowInputs = Listenable.merge([_selectedIndex, _typedQuery, _checked]);
+    final externalRefs = _externalRefsForDisplay(source);
     return NotificationListener<ScrollMetricsNotification>(
       // תופס את החיבור הראשון של ה-ListView וכל שינוי maxScrollExtent; העדכון
       // נדחה לסוף ה-frame כדי לא לשנות ValueNotifier בזמן build.
@@ -1641,9 +1661,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           horizontalPadding,
           8,
         ),
-        itemCount:
-            refs.length +
-            (source?.externalRefs.length ?? _shownExternalRefs.length),
+        itemCount: refs.length + externalRefs.length,
         itemBuilder: (context, index) => ListenableBuilder(
           key: _getKeyForIndex(index),
           listenable: rowInputs,
@@ -1659,12 +1677,11 @@ class _FindRefDialogState extends State<FindRefDialog> {
                 refs: refs,
               );
             }
-            final extra = source?.externalRefs ?? _shownExternalRefs;
             return _buildExternalTile(
-              extra[index - refs.length],
+              externalRefs[index - refs.length],
               index,
               selected: index == _selectedIndex.value,
-              interactive: interactive,
+              interactive: interactive && source.externalRefs.isNotEmpty,
             );
           },
         ),
@@ -2272,10 +2289,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
               // נמוך מאוד (מקלדת פתוחה) הגוף שמתחת לרצועה הוא המגבלה.
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: math.min(
-                    dialogHeight * 0.5,
-                    body.maxHeight * 0.6,
-                  ),
+                  maxHeight: math.min(dialogHeight * 0.5, body.maxHeight * 0.6),
                 ),
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
