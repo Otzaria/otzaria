@@ -221,6 +221,15 @@ void main() {
       );
     });
 
+    // #8167: "יש לכבות אותו" אחרי "נתוני {name}" נקרא ככיבוי החיפוש החכם.
+    test('הודעת המצב הלא מקוון אומרת במפורש מה לכבות', () {
+      final message = SemanticSearchMessages.withName(
+        SemanticSearchMessages.failure(SemanticFailureKind.offline),
+      );
+      expect(message, contains('לכבות את המצב הלא מקוון'));
+      expect(message, isNot(contains('לכבות אותו')));
+    });
+
     test('הודעות הממשק אינן מזכירות מודל או וקטורים', () {
       for (final message in SemanticSearchMessages.allFailureMessages) {
         expect(message, isNot(contains('מודל')));
