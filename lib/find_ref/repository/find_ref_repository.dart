@@ -2174,6 +2174,16 @@ class FindRefRepository {
     final queryTokens = search.queryTokens;
     final detection = search.detection;
     final preferBavli = _preferBavli(detection, queryTokens);
+    final amudCitation =
+        !search.isDibburQuery &&
+            !queryLooksDafCitation(queryTokens) &&
+            _amudMarkTokens(search.rawQuery) == 1 &&
+            _preferBavli(
+              detection,
+              queryTokens.sublist(0, queryTokens.length - 1),
+            )
+        ? parseDafCitation(queryTokens.sublist(queryTokens.length - 2))
+        : null;
 
     // כשהטוקן הראשון תפס ספרים רבים (כמו "ראש") בלי אקרוניום שמצמצם, הספר
     // המכוון עלול לשבת עמוק ברשימה ולהיחתך ע"י התקרה (למשל "ראש בבא בתרא"
@@ -2333,6 +2343,7 @@ class FindRefRepository {
       queryTokens,
       bookMatchRanks: search.bookMatchRanks,
       preferBavli: preferBavli,
+      amudCitation: amudCitation,
       directMatches: directMatches,
       dibburMatches: dibburMatches,
       rawQuery: search.rawQuery,
@@ -4562,11 +4573,23 @@ class FindRefRepository {
     );
   }
 
+  bool _matchesMarkedAmud(DbReferenceResult result, DafCitation cite) {
+    if (cite.amud == null) return false;
+    final reference = result.reference;
+    final heading = reference.startsWith('${result.title} ')
+        ? reference.substring(result.title.length + 1)
+        : reference;
+    final tokens = _tokenize(_normalizeForMatch(heading));
+    final dafAt = tokens.indexOf('דף');
+    return dafAt >= 0 && matchDafCitation(tokens.sublist(dafAt), cite) == true;
+  }
+
   List<DbReferenceResult> _rankResults(
     List<DbReferenceResult> results,
     List<String> queryTokens, {
     Map<_BookKey, _BookMatchRank> bookMatchRanks = const {},
     bool preferBavli = false,
+    DafCitation? amudCitation,
     Set<DbReferenceResult> directMatches = const {},
     Set<DbReferenceResult> dibburMatches = const {},
     bool preserveSubstringTail = false,
@@ -4718,9 +4741,14 @@ class FindRefRepository {
             r.title,
             () => query.wholeTitleWords(title.normTitle),
           ),
-          citationMatch:
-              isMishnahSourceLine ||
-              findRefCitationMatch(query.isDafCitation, r.reference),
+          citationMatch: amudCitation == null
+              ? isMishnahSourceLine ||
+                    findRefCitationMatch(query.isDafCitation, r.reference)
+              : r.source.isOfficial &&
+                    r.bookId > 0 &&
+                    (bookMatch?.wholeName ?? false) &&
+                    officialBookRank.foundationalTier == 3 &&
+                    _matchesMarkedAmud(r, amudCitation),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.
           bookRank: r.bookId > 0 && r.source.isOfficial
