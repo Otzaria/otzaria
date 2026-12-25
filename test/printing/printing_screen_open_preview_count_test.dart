@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
@@ -16,6 +19,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../helpers/printing_raster_idle.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -73,6 +77,7 @@ void main() {
     required int commentatorLevel,
     Duration? protectionDelay = const Duration(milliseconds: 600),
     Duration step = const Duration(milliseconds: 50),
+    Completer<SeforimRepository?>? attachedProtection,
   }) async {
     tester.view.physicalSize = const Size(1600, 1200);
     tester.view.devicePixelRatio = 1;
@@ -81,10 +86,20 @@ void main() {
     PrintingScreen.debugOnPrintBlocks = (_) => productions++;
     addTearDown(() => PrintingScreen.debugOnPrintBlocks = null);
     // ההגבלה של המפרש נקראת מהמאגר אחרי שהתצוגה המקדימה כבר החלה.
-    BookProtectionRepository.instance.debugRepositoryFor = (_) =>
-        protectionDelay == null
-        ? Future.value(_Repository(commentatorLevel))
-        : Future.delayed(protectionDelay, () => _Repository(commentatorLevel));
+    var attachedLookups = 0;
+    BookProtectionRepository.instance.debugRepositoryFor = (source) {
+      if (source.isAttached && attachedProtection != null) {
+        return attachedLookups++ == 0
+            ? attachedProtection.future
+            : Future.value(_Repository(0));
+      }
+      return protectionDelay == null
+          ? Future.value(_Repository(commentatorLevel))
+          : Future.delayed(
+              protectionDelay,
+              () => _Repository(commentatorLevel),
+            );
+    };
     addTearDown(BookProtectionRepository.instance.debugReset);
     final settingsBloc = _MockSettingsBloc();
     whenListen(
@@ -121,6 +136,17 @@ void main() {
                   connectionType: 'commentary',
                   targetBookId: 7,
                 ),
+                if (attachedProtection != null)
+                  Link(
+                    heRef: 'רש"י על תהילים א, ב',
+                    index1: 31,
+                    path2: _commentator,
+                    index2: 1,
+                    index2End: 41,
+                    connectionType: 'commentary',
+                    targetBookId: 7,
+                    targetSource: BookSource.attached('other-edition'),
+                  ),
               ],
             ),
           ),
@@ -133,7 +159,29 @@ void main() {
       );
       await tester.pump(step);
     }
+    if (attachedProtection != null) {
+      final renderedPage = find.byWidgetPredicate(
+        (widget) => widget is RawImage && widget.image != null,
+      );
+      for (var i = 0; i < 500 && renderedPage.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(step);
+      }
+      expect(renderedPage, findsWidgets);
+      expect(attachedLookups, greaterThanOrEqualTo(2));
+      expect(productions, 1);
+      attachedProtection.complete(_Repository(2));
+      for (var i = 0; i < 500 && productions < 2; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(step);
+      }
+    }
     await tester.pumpWidget(const SizedBox());
+    await drainPrintingRasterQueue(tester);
     return productions;
   }
 
@@ -161,6 +209,20 @@ void main() {
         step: const Duration(milliseconds: 5),
       ),
       1,
+    );
+  });
+
+  testWidgets('מכסה מאוחרת למהדורה מצורפת בעלת אותה כותרת מרעננת את התצוגה', (
+    tester,
+  ) async {
+    expect(
+      await openAndCountProductions(
+        tester,
+        commentatorLevel: 2,
+        protectionDelay: null,
+        attachedProtection: Completer<SeforimRepository?>(),
+      ),
+      2,
     );
   });
 }
