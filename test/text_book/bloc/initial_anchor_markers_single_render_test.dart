@@ -141,11 +141,18 @@ TextBookBloc _open(
   _Repository repository, {
   required int index,
   bool isReader = true,
+  bool showPageShapeView = false,
 }) {
   final book = TextBook(title: 'ספר בדיקה', source: BookSource.user);
   final bloc = TextBookBloc(
     repository: repository,
-    initialState: TextBookInitial.named(book, index, false, const []),
+    initialState: TextBookInitial.named(
+      book,
+      index,
+      false,
+      const [],
+      showPageShapeView: showPageShapeView,
+    ),
     readingPosition: isReader ? _readingPosition() : null,
   );
   bloc.add(
@@ -439,6 +446,59 @@ void main() {
         .first;
     expect(first.awaitingInitialLinks, isFalse);
     expect(repository.linkRequests, isNot(contains(null)));
+  });
+
+  test('צורת הדף: ספר בלי מפרשים או כשל בקישורים אינם ממתינים לגבול ההמתנה '
+      '(issue #8176)', () async {
+    for (final repository in [
+      _Repository(anchoredLine: 10, noCommentators: true),
+      _Repository(anchoredLine: 10, failSelectedLinks: true),
+    ]) {
+      final bloc = _open(repository, index: 10, showPageShapeView: true);
+      addTearDown(bloc.close);
+      await bloc.stream
+          .where((s) => s is TextBookLoaded && !s.awaitingInitialLinks)
+          .first
+          .timeout(
+            const Duration(milliseconds: 1500),
+            onTimeout: () => fail('צורת הדף נשארה מוסתרת עד גבול ההמתנה'),
+          );
+    }
+  });
+
+  test('ציונים שמוסתרים רק בצורת הדף: אין המתנה בצורת הדף, ויש בתצוגה הרגילה '
+      '(issue #8176)', () async {
+    final settings = SettingsRepository();
+    final original = settings.loadTextDisplayPolicy();
+    addTearDown(() => settings.updateTextDisplayPolicy(original));
+    await settings.updateTextDisplayPolicy(
+      original.merged(
+        TextDisplayBookClass.general,
+        const TextDisplaySlot(
+          target: TextTarget.body,
+          view: TextView.pageShape,
+          channel: TextChannel.display,
+        ),
+        const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      ),
+    );
+    for (final pageShape in [true, false]) {
+      final bloc = _open(
+        _Repository(anchoredLine: 10),
+        index: 10,
+        showPageShapeView: pageShape,
+      );
+      addTearDown(bloc.close);
+      final first = await bloc.stream
+          .where((state) => state is TextBookLoaded)
+          .cast<TextBookLoaded>()
+          .first;
+      expect(
+        first.awaitingInitialLinks,
+        !pageShape,
+        reason: 'pageShape=$pageShape',
+      );
+    }
   });
 
   test('אין שאילתת עוגנים בטאב המפרשים העצמאי', () async {
