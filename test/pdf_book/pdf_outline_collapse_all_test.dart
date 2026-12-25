@@ -8,13 +8,23 @@ class _PageController extends PdfViewerController {
   bool get isReady => true;
 
   @override
-  int? get pageNumber => 1;
+  int? get pageNumber => page;
+
+  int page = 1;
+  final listeners = <VoidCallback>{};
+
+  void setPage(int value) {
+    page = value;
+    for (final listener in listeners.toList()) {
+      listener();
+    }
+  }
 
   @override
-  void addListener(VoidCallback listener) {}
+  void addListener(VoidCallback listener) => listeners.add(listener);
 
   @override
-  void removeListener(VoidCallback listener) {}
+  void removeListener(VoidCallback listener) => listeners.remove(listener);
 }
 
 PdfOutlineNode _node(
@@ -88,5 +98,45 @@ void main() {
 
     expect(find.byTooltip('כווץ הכל'), findsNothing);
     expect(find.byTooltip('הרחב הכל'), findsNothing);
+  });
+
+  testWidgets('מעבר לילד ישיר פותח שורש שכֻווץ', (tester) async {
+    final controller = _PageController();
+    final focusNode = FocusNode();
+    addTearDown(focusNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: OutlineView(
+              outline: [
+                _node('שורש', 1, [_node('ילד', 5), _node('ילד אחר', 10)]),
+                _node('שורש נוסף', 20),
+              ],
+              controller: controller,
+              focusNode: focusNode,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('כווץ הכל'));
+    await tester.pumpAndSettle();
+    expect(find.text('ילד'), findsNothing);
+    controller.setPage(5);
+    await tester.pumpAndSettle();
+    expect(find.text('ילד'), findsOneWidget);
+    await tester.tap(find.byTooltip('כווץ הכל'));
+    await tester.pumpAndSettle();
+    controller.setPage(6);
+    await tester.pumpAndSettle();
+    expect(find.text('ילד'), findsNothing);
+    expect(find.byTooltip('הרחב הכל'), findsOneWidget);
+    controller.setPage(10);
+    await tester.pumpAndSettle();
+    expect(find.text('ילד אחר'), findsOneWidget);
+    expect(find.byTooltip('כווץ הכל'), findsOneWidget);
   });
 }

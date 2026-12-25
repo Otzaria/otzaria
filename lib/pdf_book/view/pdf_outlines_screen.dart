@@ -280,7 +280,11 @@ class _OutlineViewState extends State<OutlineView>
     bool needsExpansion(PdfOutlineNode node) =>
         node.children.isNotEmpty && _expanded[node] != true;
 
-    if (path.length < 3 || !path.any(needsExpansion)) return;
+    if (path.length < 2 ||
+        (path.length == 2 && identical(path.first, _activeNode)) ||
+        !path.any(needsExpansion)) {
+      return;
+    }
     setState(() {
       for (final node in path.where(needsExpansion)) {
         _expanded[node] = true;
