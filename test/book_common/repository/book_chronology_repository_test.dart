@@ -280,25 +280,6 @@ void main() {
     },
   );
 
-  test(
-    'default commentator years by title do not keep the bundle (#7781)',
-    () async {
-      var reads = 0;
-      final bios = biographies([
-        TextBook(title: 'ישן', author: 'א', id: 7),
-        TextBook(title: 'כפול', author: 'א', id: 8),
-        TextBook(title: 'כפול', author: 'ב', id: 9),
-      ], onBundleRead: () => reads++);
-      final repo = BookChronologyRepository(biographies: bios);
-      expect(await repo.deathYearsByTitle(['ישן', 'כפול', 'חסר']), {
-        'ישן': 1204,
-      });
-      expect(reads, 1);
-      expect(await bios.loadAll(), hasLength(2));
-      expect(reads, 2);
-    },
-  );
-
   test('a bundle that a view already loaded is not decoded again', () async {
     var reads = 0;
     final bios = biographies([

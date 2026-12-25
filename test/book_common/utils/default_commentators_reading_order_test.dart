@@ -23,13 +23,13 @@ import '../../test_helpers/memory_cache_provider.dart';
 /// כסף משנה 1575...). ברטנורא ותוספות אינם ממופים לשנה אחת.
 class _Years extends BookChronologyRepository {
   _Years(this.years);
-  final Map<String, int> years;
+  final Map<int, int> years;
 
   @override
-  Future<Map<String, int>> deathYearsByTitle(Iterable<String> titles) async => {
-    for (final title in titles)
-      if (years[title] case final int year) title: year,
-  };
+  Future<void> warmUpDeathYearsById() async {}
+
+  @override
+  int? cachedDeathYearById(int bookId) => years[bookId];
 }
 
 const _rambam = 'משנה תורה, הלכות איסורי ביאה';
@@ -70,7 +70,8 @@ const _books = <String, List<(String, String)>>{
   ],
 };
 
-void _addBooks(String dbPath) {
+Map<String, int> _addBooks(String dbPath) {
+  final ids = {SeforimFixtureIds.rashiTitle: SeforimFixtureIds.rashiId};
   final db = sqlite3.sqlite3.open(dbPath);
   try {
     db.execute("INSERT INTO generation VALUES (2, 'אחרונים')");
@@ -81,7 +82,7 @@ void _addBooks(String dbPath) {
         'totalLines, isBaseBook) VALUES (?, ?, 1, ?, ?, 1, ?)',
         [++id, SeforimFixtureIds.torahCategoryId, title, id, base ? 1 : 0],
       );
-      return id;
+      return ids[title] = id;
     }
 
     for (final MapEntry(key: title, value: defaults) in _books.entries) {
@@ -112,6 +113,7 @@ void _addBooks(String dbPath) {
       SeforimFixtureIds.bereshitId,
       onkelos,
     ]);
+    return ids;
   } finally {
     db.dispose();
   }
@@ -123,7 +125,8 @@ TextBook _book(String title) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
-  final chronology = _Years(_years);
+  late Map<String, int> ids;
+  late _Years chronology;
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('otzaria-7781-');
@@ -131,7 +134,11 @@ void main() {
       tempDir,
       SeforimFixtureVariant.full,
     );
-    _addBooks(fixture);
+    ids = _addBooks(fixture);
+    chronology = _Years({
+      for (final MapEntry(key: title, value: year) in _years.entries)
+        ids[title]!: year,
+    });
     await Settings.init(cacheProvider: MemoryCacheProvider());
     AppPaths.debugOverrideDataRootPath(path.join(tempDir.path, 'data_root'));
     await UserBooksDatabaseHolder.instance.close();
@@ -202,5 +209,14 @@ void main() {
       _ramban,
       _onkelos,
     ]);
+  });
+
+  test('מפרשים בלי שנה שומרים על מקומם גם כשבעלי שנה מתחלפים', () async {
+    chronology.years[ids[_rashiBb]!] = 1160;
+    chronology.years[ids[_rashbamBb]!] = 1105;
+    expect(await base(_bavli), [_rashbamBb, _tosafotBb, _rashiBb]);
+
+    chronology.years[ids[_rashiBb]!] = 1105;
+    expect(await base(_bavli), [_rashiBb, _tosafotBb, _rashbamBb]);
   });
 }

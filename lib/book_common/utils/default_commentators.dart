@@ -16,13 +16,17 @@ import 'package:otzaria/settings/services/category_commentators_service.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show splitByEra;
 
+typedef _CommentatorDefault = ({
+  String title,
+  int position,
+  BookSource source,
+  int? bookId,
+});
+
 /// מחלקה לניהול מפרשי ברירת המחדל ("מפרשים בסיסיים") של ספר.
 ///
-/// המקור הבלעדי לנתונים הוא טבלאות `default_commentator` ו-`default_targum`
-/// ב-seforim.db. ה-`position` ממיין כל טבלה בנפרד (אין מרחב position משותף
-/// בין שתי הטבלאות) — הוא קובע את סדר ההקדמה ברשימה ואת סדר המיקומים בצורת
-/// הדף בתוך כל סוג. היחס בין מפרשים לתרגומים קבוע: המפרשים תמיד קודמים
-/// לתרגומים (ב-[getBaseCommentators] וגם במיפוי לחלוניות צורת הדף).
+/// המפרשים קודמים לתרגומים. `position` קובע את מיקומי צורת הדף בכל סוג,
+/// ו-[getBaseCommentators] קובע את סדר הקריאה.
 class DefaultCommentators {
   /// מחזיר את מפרשי ותרגומי ברירת המחדל של [book], ממוינים לפי `position`.
   ///
@@ -32,8 +36,22 @@ class DefaultCommentators {
     ({List<({String title, int position})> commentators, List<String> targums})
   >
   fetchDefaults(Book book) async {
+    final data = await _fetchDefaults(book);
+    return (
+      commentators: [
+        for (final c in data.commentators)
+          (title: c.title, position: c.position),
+      ],
+      targums: data.targums,
+    );
+  }
+
+  static Future<
+    ({List<_CommentatorDefault> commentators, List<String> targums})
+  >
+  _fetchDefaults(Book book) async {
     const empty = (
-      commentators: <({String title, int position})>[],
+      commentators: <_CommentatorDefault>[],
       targums: <String>[],
     );
 
@@ -55,11 +73,13 @@ class DefaultCommentators {
         : await _selectAttachedDefaultRows(repository, book);
     if (rows == null) return empty;
 
-    final commentators = [
+    final commentators = <_CommentatorDefault>[
       for (final row in rows.commentators)
         (
           title: row['targetBookTitle'] as String,
           position: (row['position'] as num).toInt(),
+          source: source,
+          bookId: source.isOfficial ? row['targetBookId'] as int? : null,
         ),
     ];
     final targums = [
@@ -70,9 +90,26 @@ class DefaultCommentators {
     }
     final external = await _externalDefaults(book);
     var next = commentators.fold(-1, (m, c) => c.position > m ? c.position : m);
-    for (final title in external.commentators) {
-      if (commentators.any((c) => c.title == title)) continue;
-      commentators.add((title: title, position: ++next));
+    for (final MapEntry(key: title, value: source)
+        in external.commentators.entries) {
+      final existing = commentators.indexWhere((c) => c.title == title);
+      if (existing != -1) {
+        final c = commentators[existing];
+        // הכותרת המשותפת מציגה קישורים משני המקורות ולכן השנה עמומה.
+        commentators[existing] = (
+          title: c.title,
+          position: c.position,
+          source: c.source,
+          bookId: null,
+        );
+        continue;
+      }
+      commentators.add((
+        title: title,
+        position: ++next,
+        source: source,
+        bookId: null,
+      ));
     }
     for (final title in external.targums) {
       if (!targums.contains(title)) targums.add(title);
@@ -82,9 +119,9 @@ class DefaultCommentators {
 
   /// מפרשים ותרגומים שמסדים מצורפים אחרים מציעים ל-[book], לפי עדיפות המסד
   /// ואז `position`. נכלל רק ספר שמקושר בפועל ל-[book] ומוצג ברשימת מפרשיו.
-  static Future<({List<String> commentators, List<String> targums})>
+  static Future<({Map<String, BookSource> commentators, List<String> targums})>
   _externalDefaults(Book book) async {
-    final commentators = <String>[];
+    final commentators = <String, BookSource>{};
     final targums = <String>[];
     final ownSlug = switch (book.source) {
       AttachedBookSource(:final slug) => slug,
@@ -109,7 +146,7 @@ class DefaultCommentators {
         if (!_targetsBook(row['targetSource'] as String?, ownSlug)) continue;
         switch (row['kind']) {
           case 'commentator':
-            commentators.add(title);
+            commentators[title] = source;
           case 'targum':
             targums.add(title);
         }
@@ -164,15 +201,37 @@ class DefaultCommentators {
     Book book, {
     BookChronologyRepository? chronologyRepository,
   }) async {
-    final data = await fetchDefaults(book);
+    final data = await _fetchDefaults(book);
     final titles = [for (final c in data.commentators) c.title];
     if (titles.length < 2) return [...titles, ...data.targums];
-    // הדורות מוחזרים בסדרם, ובכל דור המפרשים בסדר ה-position.
-    final eras = await splitByEra(titles, source: book.source);
-    final deathYears = book.source.isOfficial
-        ? await (chronologyRepository ?? BookChronologyRepository.instance)
-              .deathYearsByTitle(titles)
-        : const <String, int>{};
+    final eras = await splitByEra(
+      titles,
+      source: book.source,
+      sourceByTitle: {
+        for (final c in data.commentators)
+          if (c.source != book.source) c.title: c.source,
+      },
+    );
+    final officialIds = <String, int?>{};
+    for (final c in data.commentators) {
+      if (c.source.isOfficial) {
+        officialIds.update(c.title, (_) => null, ifAbsent: () => c.bookId);
+      }
+    }
+    final deathYears = <String, int>{};
+    if (eras.values.any(
+      (era) => era.where((title) => officialIds[title] != null).length > 1,
+    )) {
+      final chronology =
+          chronologyRepository ?? BookChronologyRepository.instance;
+      await chronology.warmUpDeathYearsById();
+      for (final MapEntry(key: title, value: id) in officialIds.entries) {
+        if (id == null) continue;
+        if (chronology.cachedDeathYearById(id) case final int year) {
+          deathYears[title] = year;
+        }
+      }
+    }
     return [
       for (final era in eras.values) ..._byDeathYearInPlace(era, deathYears),
       ...data.targums,

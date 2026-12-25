@@ -84,23 +84,6 @@ class BookChronologyRepository {
     return request;
   }
 
-  /// שנות הפטירה של ספרים רשמיים לפי כותרת, מטבלת המזהים
-  /// ([warmUpDeathYearsById]), בלי להשאיר בזיכרון את חבילת הביוגרפיות.
-  Future<Map<String, int>> deathYearsByTitle(Iterable<String> titles) async {
-    try {
-      await warmUpDeathYearsById();
-      final byTitle = await _biographies.libraryBooksByTitle();
-      return {
-        for (final title in titles)
-          if (byTitle[title]?.id case final int id)
-            if (cachedDeathYearById(id) case final int year) title: year,
-      };
-    } catch (error) {
-      debugPrint('Commentator chronology unavailable: $error');
-      return const {};
-    }
-  }
-
   Future<void> _loadYearsById(
     _YearsVersion version,
     Future<List<Book>> books,

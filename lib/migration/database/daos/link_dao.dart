@@ -229,7 +229,7 @@ class LinkDao {
   }
 
   /// מחזיר את מפרשי ברירת המחדל של הספר [bookId], ממוינים לפי `position`.
-  /// כל שורה: `targetBookTitle` (שם ספר המפרש) ו-`position`.
+  /// כל שורה: `targetBookTitle`, `position` ו-`targetBookId` של המפרש.
   Future<List<Map<String, dynamic>>> selectDefaultCommentators(
     int bookId,
   ) async {
