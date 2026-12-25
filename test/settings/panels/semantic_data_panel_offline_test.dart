@@ -98,6 +98,36 @@ void main() {
     });
   }
 
+  testWidgets('החלפת מצב לא מקוון כשהכרטיס פתוח מעדכנת את הכפתור מיד', (
+    tester,
+  ) async {
+    installModelFiles(root);
+    final repository = buildRepository(
+      root: root,
+      settings: FakeSettingsStore()..dataEnabled = true,
+      backend: FakeBackend()..vectors = installedV30,
+    );
+    await pumpPanel(
+      tester,
+      repository,
+      SemanticAvailabilityPhase.ready,
+      offline: false,
+    );
+    final update = find.byKey(const ValueKey('semantic-data-update-now'));
+    expect(update, findsOneWidget);
+
+    for (final offline in [true, false]) {
+      await pumpPanel(
+        tester,
+        repository,
+        SemanticAvailabilityPhase.ready,
+        offline: offline,
+      );
+      expect(update, offline ? findsNothing : findsOneWidget);
+      expect(find.text('הנתונים מותקנים ומוכנים'), findsOneWidget);
+    }
+  });
+
   testWidgets('מצב לא מקוון עם נתונים מוכנים: "התקן" נשאר', (tester) async {
     final staged = File(
       p.join(
