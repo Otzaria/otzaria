@@ -204,6 +204,25 @@ void main() {
       }
     });
 
+    test('marks stay with their LTR base next to pointed Hebrew', () {
+      const hebrew = '-שָׁלוֹם';
+      for (final ltr in ['cafe\u0301', 'codeNa\u0308me', '1\uFE0F\u20E3']) {
+        final segments = layoutWith()
+            .layout('ב-$ltr$hebrew', maxWidth: 300)
+            .lines
+            .single
+            .segments;
+        expect(
+          [for (final segment in segments) segment.run.text],
+          [
+            hebrew,
+            ltr,
+            'ב-',
+          ],
+        );
+      }
+    });
+
     test('a word shaped in parts is never broken between them', () {
       final layout = layoutWith();
       const text = 'שלום ב-10:30 שלום ה-PDF';

@@ -186,8 +186,7 @@ pw.Widget _buildCalendarGrid(
   );
 }
 
-/// זמני קידוש לבנה של החודש, לשורות המקרא. חודש לועזי נוגע בשני חודשים
-/// עבריים, ולכל אחד מהם ערך משלו.
+/// זמני קידוש לבנה לשורות המקרא, פעם לכל חודש עברי שמופיע בעמוד.
 List<String> _monthlyZmanim(
   CalendarState state,
   List<_MonthDay> days,
@@ -195,7 +194,10 @@ List<String> _monthlyZmanim(
 ) {
   if (ids.isEmpty) return const [];
   final values = <String, Map<String, String>>{};
+  final months = <(int, int)>{};
   for (final day in days) {
+    final jd = day.jewishDate;
+    if (!months.add((jd.getJewishYear(), jd.getJewishMonth()))) continue;
     for (final (name, time) in calendarPrintedZmanimFor(state, day.date, ids)) {
       (values[name] ??= {}).putIfAbsent(
         time,

@@ -711,6 +711,41 @@ void main() {
       },
     );
 
+    test('מקרא קידוש לבנה שומר את דעות החישוב והזמן המקומי', () async {
+      final day = DateTime(2026, 11, 20);
+      const ids = {
+        'tchilasKidushLevana7',
+        'sofKidushLevanaMoldos',
+        'sofKidushLevana15',
+      };
+      final clock = RegExp(r'\d{1,2}:\d{2}');
+      for (final city in ['ירושלים', 'ניו יורק']) {
+        final state = stateOn(
+          day,
+          type: CalendarType.gregorian,
+          twelveHourClock: true,
+        ).copyWith(selectedCity: city, inIsrael: city == 'ירושלים');
+        final result = await render(
+          state,
+          view: CalendarPrintView.month,
+          format: PdfPageFormat.a5.landscape,
+          zmanim: ids,
+        );
+        final expected = {
+          for (var i = 1; i <= 30; i++)
+            ...calendarPrintedZmanimFor(state, DateTime(2026, 11, i), ids),
+        };
+        final expectedTimes = [
+          for (final (_, time) in expected) clock.firstMatch(time)!.group(0),
+        ]..sort();
+        final printedTimes = [
+          for (final match in clock.allMatches(result.text)) match.group(0),
+        ]..sort();
+        expect(expected, hasLength(6), reason: city);
+        expect(printedTimes, expectedTimes, reason: city);
+      }
+    });
+
     test('#7911: ראש השנה ותחילת קידוש לבנה, A5 לאורך', () async {
       final day = DateTime(2026, 9, 13);
       final result = await render(

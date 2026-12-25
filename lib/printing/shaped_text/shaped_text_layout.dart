@@ -233,12 +233,18 @@ class ShapedTextLayout {
   }
 
   static const String _ltrCharacters = r'0-9A-Za-z\u00C0-\u024F\u0370-\u058F';
+  // Keep combining marks with their base, except marks in the RTL ranges.
+  static const String _ltrCluster =
+      r'(?!\p{M})'
+      '[$_ltrCharacters]'
+      r'(?:(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])\p{M})*';
 
   /// A number or a Latin word, with the punctuation inside it and the unit sign
   /// around it: `10:30`, `16.1°`, `$10`, `PDF`.
   static final RegExp _ltrPart = RegExp(
-    '[\$€£₪+#]*[$_ltrCharacters]+'
-    '(?:[.,:/+_@&=?#%~°-]+[$_ltrCharacters]+)*[°%₪]*',
+    '[\$€£₪+#]*(?:$_ltrCluster)+'
+    '(?:[.,:/+_@&=?#%~°-]+(?:$_ltrCluster)+)*[°%₪]*',
+    unicode: true,
   );
 
   /// The shaper takes one direction per call, so a Hebrew word that carries a

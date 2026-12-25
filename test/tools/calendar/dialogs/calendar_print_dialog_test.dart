@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -286,9 +287,18 @@ void main() {
           findsOneWidget,
         );
         expect(checkedCount(tester), selectedCount);
-        // Enter מפעיל את onConfirm של המסגרת (שנבדק למעלה כ-null); הקשה על המתג
-        // מעבירה אליו את המיקוד, ולכן Enter היה מכבה אותו במקום לנסות לאשר.
+        final dialogBodyFocus = FocusNode();
+        addTearDown(dialogBodyFocus.dispose);
+        dialogBodyFocus
+            .attach(tester.element(find.text('הדפס בתצוגת:')))
+            .reparent();
+        dialogBodyFocus.requestFocus();
+        await tester.pump();
+        expect(dialogBodyFocus.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
         expect(find.byType(CalendarPrintDialog), findsOneWidget);
+        expect(checkedCount(tester), selectedCount);
         if (view == CalendarView.month) {
           for (var i = 3; i < selectedCount; i++) {
             final checkbox = find.byType(Checkbox).at(i);
