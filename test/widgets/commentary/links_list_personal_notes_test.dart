@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
+import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
@@ -12,6 +13,7 @@ import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:otzaria/widgets/commentary/panel_anchor_links.dart';
@@ -26,13 +28,15 @@ import '../../test_helpers/stub_settings_bloc.dart';
 
 const _bookTitle = 'ראשונים א';
 const _content = 'אבגד הוזח טי';
+const _nextLine = 'יכלמ נסעפ צק';
 
 class _ContentProvider extends Fake implements LibraryProvider {
   @override
   bool get isInitialized => false;
 
   @override
-  Future<String> getLinkContent(Link link) async => _content;
+  Future<String> getLinkContent(Link link) async =>
+      link.index2 == 6 ? _nextLine : _content;
 }
 
 final _link = Link(
@@ -43,15 +47,15 @@ final _link = Link(
   connectionType: 'reference',
 );
 
-PersonalNote _note() {
+PersonalNote _note({int lineNumber = 5, bool wordAnchored = true}) {
   final now = DateTime(2026);
   return PersonalNote(
     id: 'note',
     bookId: _bookTitle,
-    lineNumber: 5,
-    anchorText: 'הוזח',
-    anchorStart: _content.indexOf('הוזח'),
-    anchorEnd: _content.indexOf(' טי'),
+    lineNumber: lineNumber,
+    anchorText: wordAnchored ? 'הוזח' : null,
+    anchorStart: wordAnchored ? _content.indexOf('הוזח') : null,
+    anchorEnd: wordAnchored ? _content.indexOf(' טי') : null,
     lastKnownLineNumber: null,
     status: PersonalNoteStatus.located,
     content: 'תוכן ההערה',
@@ -85,6 +89,7 @@ Offset _centerOfText(WidgetTester tester, String needle) {
 Future<List<Object>> _pumpList(
   WidgetTester tester, {
   List<PersonalNote> Function()? notes,
+  Link? link,
 }) async {
   final settings = StubSettingsBloc(SettingsState.initial());
   addTearDown(settings.close);
@@ -97,8 +102,8 @@ Future<List<Object>> _pumpList(
           body: BlocProvider<SettingsBloc>.value(
             value: settings,
             child: LinksListView(
-              links: [_link],
-              chipSourceLinks: [_link],
+              links: [link ?? _link],
+              chipSourceLinks: [link ?? _link],
               openBookTitle: 'ספר בדיקה',
               selectedLinkTypes: const {},
               onSelectedLinkTypesChanged: (_) {},
@@ -181,9 +186,9 @@ void main() {
     final text = tester.widget<SmartTextWidget>(
       find.byType(SmartTextWidget).first,
     );
-    final href = RegExp(
-      r'href="(otzaria://note\?[^"]*)"',
-    ).firstMatch(text.text)?.group(1);
+    final href = RegExp(r'href="(otzaria://note\?[^"]*)"')
+        .firstMatch(text.text)
+        ?.group(1);
     expect(href, isNotNull, reason: 'ההערה מסומנת בקטע');
     expect(text.onNoteTap, isNotNull);
     expect(text.onAnchorHover, isNotNull);
@@ -229,4 +234,35 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(marked(), isFalse);
   });
+
+  testWidgets(
+    'בטווח המסומן לפי שורת המקור, הערה בשורה השנייה אינה חלה על הראשונה',
+    (tester) async {
+      final footnotes = BookNotesRepository.instance;
+      final divineNames = DivineNamesRepository.instance;
+      footnotes.clear();
+      divineNames.clear();
+      footnotes.debugIsDatabaseBook = (_, {categoryId, fileType}) async =>
+          false;
+      divineNames.debugIsDatabaseBook = footnotes.debugIsDatabaseBook;
+      addTearDown(() {
+        footnotes.debugIsDatabaseBook = null;
+        divineNames.debugIsDatabaseBook = null;
+        footnotes.clear();
+        divineNames.clear();
+      });
+      await _pumpList(
+        tester,
+        link: _link.withTargetRange(5, 6),
+        notes: () => [_note(lineNumber: 6, wordAnchored: false)],
+      );
+
+      final text = tester
+          .widget<SmartTextWidget>(find.byType(SmartTextWidget).first)
+          .text;
+      expect(text, startsWith('$_content<br>'));
+      expect(text, contains('otzaria://note?line=5&id=note'));
+      expect(text, contains('>$_nextLine</a>'));
+    },
+  );
 }

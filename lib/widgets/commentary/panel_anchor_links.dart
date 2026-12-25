@@ -480,16 +480,23 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
 
   /// מזריק את הסימון לשורה הגולמית — חייב לרוץ *לפני* כל עיבוד שמוסיף תוכן
   /// גלוי (סימוני הערות), כי אופסטי העוגן נמדדים על הטקסט כפי שנשמר.
-  String injectAnchorLinks(String rawLine) {
+  String injectAnchorLinks(
+    String rawLine, {
+    String Function(String marked, String source, int lineIndex)? decorateLine,
+  }) {
+    String renderLine(String source, int lineIndex) {
+      final marked = _injectLineLinks(source, lineIndex);
+      return decorateLine?.call(marked, source, lineIndex) ?? marked;
+    }
+
     final lines = _targetLines;
     if (lines == null) {
       return _isSingleLine
-          ? _injectLineLinks(rawLine, anchorSourceLink.index2 - 1)
+          ? renderLine(rawLine, anchorSourceLink.index2 - 1)
           : rawLine;
     }
-    return [
-      for (final line in lines) _injectLineLinks(line.content, line.lineIndex),
-    ].join('<br>');
+    return [for (final line in lines) renderLine(line.content, line.lineIndex)]
+        .join('<br>');
   }
 
   List<Link> _anchorsAt(int lineIndex) => [
@@ -550,7 +557,7 @@ class PanelAnchoredText extends StatefulWidget {
     required this.enabled,
     required this.openBookCallback,
     this.onAnchorActivated,
-    this.personalNotes = const [],
+    this.personalNotesByLine = const {},
   });
 
   final Link link;
@@ -559,8 +566,8 @@ class PanelAnchoredText extends StatefulWidget {
   final bool enabled;
   final void Function(OpenedTab) openBookCallback;
 
-  /// ההערות האישיות של שורת הקטע, מסומנות בו כמו במפרשים.
-  final List<PersonalNote> personalNotes;
+  /// הערות לפי מספר שורה (החל מ־1).
+  final Map<int, List<PersonalNote>> personalNotesByLine;
 
   /// נקרא לפני הניווט, כדי שהורה עם onTap משלו יוכל לוותר על אותה הקשה.
   final VoidCallback? onAnchorActivated;
@@ -614,16 +621,30 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
 
   @override
   Widget build(BuildContext context) {
-    final notes = widget.personalNotes;
-    final hovers = hasPanelLinks || notes.isNotEmpty;
+    final notesByLine = widget.personalNotesByLine;
+    final renderedNotes = <int, List<PersonalNote>>{};
+    final underlineColor = Theme.of(context).colorScheme.primary;
+    final text = injectAnchorLinks(
+      widget.html,
+      decorateLine: notesByLine.isEmpty
+          ? null
+          : (marked, source, lineIndex) {
+              final notes = notesByLine[lineIndex + 1];
+              if (notes == null) return marked;
+              final annotated = buildAnnotatedLineHtml(
+                rawLine: marked,
+                sourceLine: source,
+                notesForLine: notes,
+                lineIndex0: lineIndex,
+                underlineColor: underlineColor,
+              );
+              if (annotated != marked) renderedNotes[lineIndex] = notes;
+              return annotated;
+            },
+    );
+    final hovers = hasPanelLinks || renderedNotes.isNotEmpty;
     return SmartTextWidget(
-      text: buildAnnotatedLineHtml(
-        rawLine: injectAnchorLinks(widget.html),
-        sourceLine: widget.html,
-        notesForLine: notes,
-        lineIndex0: widget.link.index2 - 1,
-        underlineColor: Theme.of(context).colorScheme.primary,
-      ),
+      text: text,
       settings: widget.settings,
       onAnchorTap: !hasPanelLinks
           ? null
@@ -638,12 +659,22 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
               url,
               position,
               onOpen: _navigateTo,
-              personalNotes: notes,
+              personalNotes: url.startsWith('otzaria://note?')
+                  ? renderedNotes[int.tryParse(
+                          Uri.tryParse(url)?.queryParameters['line'] ?? '',
+                        )] ??
+                        const []
+                  : const [],
             ),
       onAnchorHoverExit: !hovers ? null : handleAnchorHoverExit,
-      onNoteTap: notes.isEmpty
+      onNoteTap: renderedNotes.isEmpty
           ? null
-          : (_) => showPersonalNotesDialog(context: context, notes: notes),
+          : (lineIndex) {
+              final lineNotes = renderedNotes[lineIndex];
+              if (lineNotes == null) return;
+              cancelAnchorHover();
+              showPersonalNotesDialog(context: context, notes: lineNotes);
+            },
       onTouchPreview: !hasPanelLinks ? null : handleBookNoteTouchPreview,
       touchPreviewFilter: isPanelBookNotePreviewUrl,
     );

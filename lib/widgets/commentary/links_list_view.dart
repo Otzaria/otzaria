@@ -422,6 +422,10 @@ class _LinksListViewState extends State<LinksListView> {
   @override
   void didUpdateWidget(covariant LinksListView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.personalNotesLoader != widget.personalNotesLoader ||
+        oldWidget.openBookTitle != widget.openBookTitle) {
+      _personalNotesByBook.clear();
+    }
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
         _handleExternalSelectionChange,
@@ -1418,7 +1422,10 @@ class _LinksListViewState extends State<LinksListView> {
                   enabled: widget.displayProfile.showAnchorMarkers,
                   openBookCallback: widget.openBookCallback,
                   onAnchorActivated: () => _anchorHandledTap = true,
-                  personalNotes: snapshot.data?[link.index2] ?? const [],
+                  personalNotesByLine:
+                      snapshot.connectionState == ConnectionState.done
+                      ? snapshot.data ?? const {}
+                      : const {},
                 ),
               ),
             ),
