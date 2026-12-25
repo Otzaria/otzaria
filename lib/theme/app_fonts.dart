@@ -51,6 +51,22 @@ class AppFonts {
   /// מאוכלס ב-[ensureFontLoaded]; נצרך ל-[boldFontVariations].
   static final Set<String> _variableSystemFonts = {};
 
+  static const _commonWeightVariations = {
+    100: [FontVariation('wght', 100)],
+    200: [FontVariation('wght', 200)],
+    300: [FontVariation('wght', 300)],
+    400: [FontVariation('wght', 400)],
+    500: [FontVariation('wght', 500)],
+    600: [FontVariation('wght', 600)],
+    700: [FontVariation('wght', 700)],
+    800: [FontVariation('wght', 800)],
+    900: [FontVariation('wght', 900)],
+  };
+
+  static List<FontVariation> _weightVariations(FontWeight weight) =>
+      _commonWeightVariations[weight.value] ??
+      [FontVariation('wght', weight.value.toDouble())];
+
   /// מחזיר את ה-[FontVariation] הנדרש כדי לקבל בולד אמיתי בגופן משתנה,
   /// או null כשאין צורך (גופן לא-משתנה, או משקל לא-מודגש — אז בחירת ה-face
   /// הרגילה של Flutter מטפלת). מוחזר רק ממשקל w600 ומעלה.
@@ -58,9 +74,10 @@ class AppFonts {
     String? fontFamily, [
     FontWeight weight = FontWeight.bold,
   ]) {
-    if (!_hasWeightAxis(fontFamily)) return null;
-    if (weight.value < FontWeight.w600.value) return null;
-    return [FontVariation('wght', weight.value.toDouble())];
+    if (weight.value < FontWeight.w600.value || !_hasWeightAxis(fontFamily)) {
+      return null;
+    }
+    return _weightVariations(weight);
   }
 
   /// הצירים של ספאן במשקל [weight] שירש את [inherited]. ציר `wght` מפורש גובר על
@@ -73,7 +90,7 @@ class AppFonts {
   ) {
     if (inherited == null) return boldFontVariations(fontFamily, weight);
     if (!_hasWeightAxis(fontFamily)) return inherited;
-    return [FontVariation('wght', weight.value.toDouble())];
+    return _weightVariations(weight);
   }
 
   static bool _hasWeightAxis(String? fontFamily) {

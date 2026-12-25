@@ -404,30 +404,25 @@ class SmartTextWidget extends StatelessWidget {
                 headingColorCss: headingColorCss,
               );
               if (elementCss != null) return elementCss;
-              final headingTone = AppSurfaces.headingTone(
-                colorScheme,
-                element.localName,
-              );
-              final headingCss = smartTextHeadingCss(
-                element.localName,
-                fontFamily,
-              );
-              if (headingTone != null) {
-                headingCss['color'] = toCssHex(headingTone);
+              final tag = element.localName;
+              Map<String, String>? headingCss;
+              if (AppFonts.headingTags.contains(tag)) {
+                headingCss = smartTextHeadingCss(tag, fontFamily);
+                final headingTone = AppSurfaces.headingTone(colorScheme, tag);
+                if (headingTone != null) {
+                  headingCss['color'] = toCssHex(headingTone);
+                }
               }
-              if (!hasMarkdownBlock) {
-                return headingCss.isEmpty ? null : headingCss;
-              }
+              if (!hasMarkdownBlock) return headingCss;
               final markdownCss = _markdownElementCss(
                 element,
                 linkColorCss: anchorLinkColorCss,
                 surfaceCss: markdownSurfaceCss,
                 borderCss: markdownBorderCss,
               );
-              if (headingCss.isNotEmpty) {
-                return {...headingCss, ...?markdownCss};
-              }
-              return markdownCss;
+              if (headingCss == null) return markdownCss;
+              if (markdownCss != null) headingCss.addAll(markdownCss);
+              return headingCss;
             },
             onTapUrl: onTapUrl,
           ),

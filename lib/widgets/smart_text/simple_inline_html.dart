@@ -38,12 +38,11 @@ class SimpleInlineHtml {
   /// null גם לכותרת מוזרקת ([kSectionHeadingClass], ובכללה ציון עלייה): היא
   /// צמודה לשורה שהיא פותחת, ואינה מקבלת רווח של כותרת בספר.
   static String? wholeLineHeadingTag(String html) {
-    if (!html.contains('<h') || html.contains(kSectionHeadingClass)) {
-      return null;
-    }
-    final tag = _headingLineWithAttrs.firstMatch(html)?[1];
+    final tag = _headingLineWithAttrs.matchAsPrefix(html)?[1];
     // הביטוי נמתח עד הסגירה האחרונה, גם כשיש ביניהן כותרת נוספת.
-    if (tag == null || _headingTagRegex.allMatches(html).length != 2) {
+    if (tag == null ||
+        html.contains(kSectionHeadingClass) ||
+        _headingTagRegex.allMatches(html).length != 2) {
       return null;
     }
     return tag;
