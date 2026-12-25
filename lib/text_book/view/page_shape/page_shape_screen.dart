@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:otzaria/text_book/view/split_book_next_part_button.dart';
+import 'package:otzaria/text_book/view/initial_links_cover.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
@@ -1526,35 +1527,39 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     );
   }
 
-  /// לחיצה בטקסט הראשי ממקדת את הערות הספר.
-  Widget _buildMainTextViewer(TextBookLoaded state) => Listener(
-    onPointerDown: (_) => _focusMainBookNotes(),
-    child: SimpleTextViewer(
-      key: _mainTextViewerKey,
-      content: state.content,
-      fontSize: state.fontSize,
-      selectionSyncController: _selectionSyncController,
-      openBookCallback: widget.openBookCallback,
-      lines: widget.tab?.lines,
-      isMainText: true,
-      isPersonalNotesTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kNotesTabIndex,
-      isCommentatorsTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kCommentaryTabIndex,
-      isLinksTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kLinksTabIndex,
-      onOpenCommentatorsPane: _openCommentatorsPane,
-      onOpenCommentatorsPaneWithFilter: _openCommentatorsPaneWithFilter,
-      onCommentatorPicked: _requestCommentaryScroll,
-      tab: widget.tab,
-      labelForIndex: state.tableOfContents.isEmpty
-          ? null
-          : (index) => readingScrollbarLabel(
-              state,
-              index,
-            ),
-      onOpenSidebarTab: _openLeftSidebarTab,
-      onOpenSearch: widget.onOpenSearch,
+  /// לחיצה בטקסט הראשי ממקדת את הערות הספר. בפתיחה הטקסט מוסתר עד שציוני
+  /// המפרשים נטענים, כמו בתצוגה הרגילה (issue #8176).
+  Widget _buildMainTextViewer(TextBookLoaded state) => InitialLinksCover(
+    awaiting: state.awaitingInitialLinks,
+    child: Listener(
+      onPointerDown: (_) => _focusMainBookNotes(),
+      child: SimpleTextViewer(
+        key: _mainTextViewerKey,
+        content: state.content,
+        fontSize: state.fontSize,
+        selectionSyncController: _selectionSyncController,
+        openBookCallback: widget.openBookCallback,
+        lines: widget.tab?.lines,
+        isMainText: true,
+        isPersonalNotesTabActive:
+            _isLeftSidebarOpen && _leftSidebarTabIndex == kNotesTabIndex,
+        isCommentatorsTabActive:
+            _isLeftSidebarOpen && _leftSidebarTabIndex == kCommentaryTabIndex,
+        isLinksTabActive:
+            _isLeftSidebarOpen && _leftSidebarTabIndex == kLinksTabIndex,
+        onOpenCommentatorsPane: _openCommentatorsPane,
+        onOpenCommentatorsPaneWithFilter: _openCommentatorsPaneWithFilter,
+        onCommentatorPicked: _requestCommentaryScroll,
+        tab: widget.tab,
+        labelForIndex: state.tableOfContents.isEmpty
+            ? null
+            : (index) => readingScrollbarLabel(
+                state,
+                index,
+              ),
+        onOpenSidebarTab: _openLeftSidebarTab,
+        onOpenSearch: widget.onOpenSearch,
+      ),
     ),
   );
 

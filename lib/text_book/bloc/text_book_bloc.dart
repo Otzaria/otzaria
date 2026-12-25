@@ -1200,10 +1200,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
               readingPosition == null ||
               book.versionTitle != null ||
               visibleIndices.isEmpty ||
-              initialShowPageShapeView ||
               initialShowFixedPageView ||
               !TextDisplayResolver.resolve(
-                slot: TextDisplaySlot.root,
+                slot: TextDisplaySlot(
+                  target: TextTarget.body,
+                  view: initialShowPageShapeView
+                      ? TextView.pageShape
+                      : TextView.regular,
+                  channel: TextChannel.display,
+                ),
                 layers: [
                   savedAnchorMarkers ?? bookDisplayLayer,
                   ...displayPolicy.layersFor(isTanach: isTanach),
