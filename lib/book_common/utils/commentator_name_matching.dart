@@ -22,9 +22,19 @@ Map<String, String> commentaryGroupDisplayTitles(
       })
         _splitWords(normalizeForFindRefMatch(form)),
   ];
-  bool namesCommentedBook(String text) {
+  final subjects = [
+    for (final subject in _subjectForms(commentedBookTitle))
+      _splitWords(normalizeForFindRefMatch(subject)),
+  ];
+  // בירושלמי שם מסכת לבדו הוא בדרך כלל המפרש על הבבלי ("תוספות על עבודה
+  // זרה"), ולכן הוא מוסר רק ממפרש ששמו עצמו אומר שהוא על הירושלמי.
+  final yerushalmi = commentedBookTitle.startsWith(_yerushalmiPrefix);
+  bool namesCommentedBook(String text, String commentator) {
     final words = _splitWords(normalizeForFindRefMatch(text));
-    return forms.any((form) => _sameTitleWords(words, form));
+    bool matches(List<String> form) => _sameTitleWords(words, form);
+    return forms.any(matches) ||
+        (!yerushalmi || commentator.contains('ירושלמי')) &&
+            subjects.any(matches);
   }
 
   String? withoutSuffix(String title) {
@@ -33,10 +43,12 @@ Map<String, String> commentaryGroupDisplayTitles(
       at > 0;
       at = title.indexOf(_commentedBookSeparator, at + 1)
     ) {
+      final base = title.substring(0, at).trim();
       if (namesCommentedBook(
         title.substring(at + _commentedBookSeparator.length),
+        base,
       )) {
-        return title.substring(0, at).trim();
+        return base;
       }
     }
     return null;
@@ -79,6 +91,40 @@ Map<String, String> commentaryGroupDisplayTitles(
   }
   return labels;
 }
+
+const _yerushalmiPrefix = 'תלמוד ירושלמי ';
+final _minorHalachot = RegExp(r'^הלכות קטנות לרי"ף \((.+)\)$');
+
+/// שם המסכת או הנושא של הספר הנלמד, כפי שמפרשיו כותבים אחרי "על": "גיטין"
+/// בחלונית של "רי"ף גיטין", "בכורות" בחלונית של "תוספות על בכורות".
+Set<String> _subjectForms(String title) {
+  var subject = _minorHalachot.firstMatch(title)?.group(1) ?? title;
+  final on = subject.indexOf(_commentedBookSeparator);
+  if (on > 0) {
+    subject = subject.substring(on + _commentedBookSeparator.length);
+  }
+  for (final prefix in ['רי"ף ', _yerushalmiPrefix, 'משנה ']) {
+    if (subject.startsWith(prefix) && !subject.startsWith('משנה תורה')) {
+      subject = subject.substring(prefix.length);
+    }
+  }
+  if (subject.startsWith('יכין ')) {
+    subject = subject.substring('יכין '.length);
+  }
+  return {
+    // "רמב"ם" בחלונית של הלכות ב"משנה תורה", ו"תורה" בחלונית של חומש.
+    if (title.startsWith('משנה תורה, ')) 'הרמב"ם',
+    if (_chumashim.contains(title)) ...['התורה', 'תורה'],
+    if (subject != title) ...[
+      subject,
+      'מסכת $subject',
+      'משנה $subject',
+      if (subject == 'אבות') 'פרקי אבות',
+    ],
+  };
+}
+
+const _chumashim = {'בראשית', 'שמות', 'ויקרא', 'במדבר', 'דברים'};
 
 final _volumeSuffix = RegExp(r' (?:חלק|כרך) \S+$');
 
