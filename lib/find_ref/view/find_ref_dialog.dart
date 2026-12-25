@@ -3,6 +3,9 @@ import 'dart:math' as math;
 
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
+import 'package:otzaria/core/messages/pdf_messages.dart';
+import 'package:otzaria/core/messages/text_book_messages.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
 
 import 'package:flutter/material.dart';
@@ -16,8 +19,10 @@ import 'package:otzaria/plugins/services/plugin_search_field_actions_registry.da
 import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -33,6 +38,7 @@ import 'package:otzaria/find_ref/find_ref_recent_store.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_format_resolver.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/external_uri_router.dart';
@@ -197,6 +203,10 @@ class _FindRefDialogState extends State<FindRefDialog> {
   final Map<String, List<_CommentatorEntry>?> _commentatorsByRef = {};
 
   final FindRefBookIndexCache _bookIndexes = FindRefBookIndexCache();
+  late final _formatResolver = FindRefFormatResolver(_bookIndexes);
+  final Map<Object, Future<FindRefFormatChoice?>> _formatChoices = {};
+  Object? _formatCatalogIdentity;
+  DbReferenceResult? _openingFormatRef;
   StreamSubscription<void>? _personalBooksChanges;
   StreamSubscription<HiddenLibrarySelection>? _localVisibilityChanges;
   late HiddenLibrarySelection _lastVisibilitySelection;
@@ -398,6 +408,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         : null;
     setState(() {
       _bookIndexes.clear();
+      _formatChoices.clear();
       _commentatorsByRef.clear();
       _shownRefs = const [];
       _shownExternalRefs = const [];
@@ -797,6 +808,82 @@ class _FindRefDialogState extends State<FindRefDialog> {
       _recordOpenedRef(ref, query: state.query);
     } finally {
       _openingResults = false;
+    }
+  }
+
+  /// פותח פעם אחת את המהדורה המקבילה בלי לשנות את העדפת הפורמט. הטאב נוצר רק
+  /// אחרי המיפוי והאימות, כך שסגירה או החלפת תוצאות אינן משאירות קורא יתום.
+  Future<void> _openOtherEdition(
+    DbReferenceResult ref,
+    Object catalogIdentity,
+  ) async {
+    final state = _findRefBloc.state;
+    if (_openingResults ||
+        !_dialogIsCurrent ||
+        state is! FindRefSuccess ||
+        !_isCurrentSuccess(state) ||
+        !state.refs.contains(ref)) {
+      return;
+    }
+    if (!identical(
+      DataRepository.instance.libraryCacheIdentity,
+      catalogIdentity,
+    )) {
+      setState(() {});
+      return;
+    }
+    final coordinator = bookOpenCoordinatorOf(context);
+    final navigator = Navigator.of(context);
+    final window = AppWindowKeys.of(context);
+    final visibility = _lastVisibilitySelection;
+    final revision = _visibilityRevision;
+    setState(() {
+      _openingResults = true;
+      _openingFormatRef = ref;
+    });
+    try {
+      final target = await _formatResolver.prepare(ref);
+      final current = _findRefBloc.state;
+      if (target == null ||
+          !identical(target.catalogIdentity, catalogIdentity) ||
+          !target.isCurrent ||
+          !_dialogIsCurrent ||
+          current is! FindRefSuccess ||
+          !_isCurrentSuccess(current) ||
+          current.query != state.query ||
+          !identical(current.refs, state.refs) ||
+          revision != _visibilityRevision ||
+          const HiddenLibraryStore().load() != visibility) {
+        return;
+      }
+      FindRefRecentStore.remember(state.query);
+      navigator.pop();
+      if (target.locationMissing) {
+        UiSnack.show(
+          target.book is PdfBook
+              ? TextBookMessages.pdfLocationNotFound
+              : PdfMessages.textLocationNotFound,
+          window: window,
+        );
+      }
+      coordinator.openBook(
+        target.book,
+        target.index,
+        '',
+        ignoreHistory: target.hasExplicitLocation,
+        explicitIndex: target.hasExplicitLocation && !target.locationMissing,
+        selectLine: target.hasExplicitLocation && !target.locationMissing,
+        requiresStableLayout: true,
+        // כמו בפתיחה הרגילה: טאב פתוח של אותו ספר נגלל רק באותה כותרת, ואחרת
+        // נפתח טאב חדש והקיים נשאר במקומו (#6798, #6810).
+        navigateToPositionIfReused: target.hasExplicitLocation,
+        reuseOnlyAtSameLocation: true,
+      );
+      _recordOpenedRef(ref, query: state.query);
+    } finally {
+      _openingResults = false;
+      _openingFormatRef = null;
+      if (mounted) setState(() {});
     }
   }
 
@@ -1458,6 +1545,10 @@ class _FindRefDialogState extends State<FindRefDialog> {
           _clearChecked();
         }
         if (state is FindRefSuccess) {
+          if (state.query != _resultsQuery ||
+              !identical(_shownRefs, state.refs)) {
+            _formatChoices.clear();
+          }
           _shownRefs = state.refs;
           _shownExternalRefs = state.externalRefs;
         } else if (state is! FindRefLoading) {
@@ -1559,7 +1650,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           builder: (context, _) {
             final interactive = source != null && _isCurrentSuccess(source);
             if (index < refs.length) {
-              return _buildResultTile(
+              return _buildResultTileWithFormat(
                 refs[index],
                 index,
                 isSelected: index == _selectedIndex.value,
@@ -1581,7 +1672,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     );
   }
 
-  Widget _buildResultTile(
+  Widget _buildResultTileWithFormat(
     DbReferenceResult ref,
     int index, {
     required bool isSelected,
@@ -1589,6 +1680,48 @@ class _FindRefDialogState extends State<FindRefDialog> {
     required bool isChecked,
     required List<DbReferenceResult> refs,
   }) {
+    final identity = DataRepository.instance.libraryCacheIdentity;
+    if (!identical(identity, _formatCatalogIdentity)) {
+      _formatCatalogIdentity = identity;
+      _formatChoices.clear();
+    }
+    final key = (
+      ref.source,
+      ref.bookId,
+      ref.filePath,
+      ref.title,
+      ref.isPdf,
+      talmudBavliOpensInPdf(),
+    );
+    final future = _formatChoices.putIfAbsent(
+      key,
+      () => _formatResolver.otherEditionCatalog(ref),
+    );
+    return FutureBuilder<FindRefFormatChoice?>(
+      key: ObjectKey(future),
+      future: future,
+      builder: (context, snapshot) => _buildResultTile(
+        ref,
+        index,
+        isSelected: isSelected,
+        interactive: interactive,
+        isChecked: isChecked,
+        refs: refs,
+        editionCatalog: snapshot.data?.catalogIdentity,
+      ),
+    );
+  }
+
+  Widget _buildResultTile(
+    DbReferenceResult ref,
+    int index, {
+    required bool isSelected,
+    required bool interactive,
+    required bool isChecked,
+    required List<DbReferenceResult> refs,
+    required Object? editionCatalog,
+  }) {
+    final hasOtherEdition = editionCatalog != null;
     final colorScheme = Theme.of(context).colorScheme;
     final eligible = !ref.isPdf && ref.bookId > 0 && ref.source.isOfficial;
     if (eligible && interactive) _requestCommentatorsAfterFrame(index);
@@ -1619,7 +1752,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
           selected: highlighted,
           // selected צובע את כפתור המפרשים ב-primary; שומרים על צבעו הרגיל.
           selectedColor: colorScheme.onSurfaceVariant,
-          hoverColor: showButton || openTab != null ? Colors.transparent : null,
+          hoverColor: showButton || openTab != null || hasOtherEdition
+              ? Colors.transparent
+              : null,
           visualDensity: VisualDensity.compact,
           contentPadding: const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4),
           leading: Container(
@@ -1662,7 +1797,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           // רשימת המפרשים נטענת אחרי הרינדור, ולכן הופעת הכפתור הייתה מצמצמת
           // את רוחב הכותרת ומזיזה את הטקסט. השורה שומרת את מקומו מהפריים
           // הראשון לפי `eligible`, שידוע סינכרונית.
-          trailing: openTab == null && !eligible
+          trailing: openTab == null && !eligible && !hasOtherEdition
               ? null
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1693,6 +1828,33 @@ class _FindRefDialogState extends State<FindRefDialog> {
                                 )
                               : null,
                         ),
+                      ),
+                    // אחרון בשורה, כלומר הקיצוני משמאל בממשק RTL.
+                    if (editionCatalog != null)
+                      IconButton(
+                        constraints: BoxConstraints(
+                          minWidth: AppDensity.minTapTarget(context),
+                          minHeight: AppDensity.minTapTarget(context),
+                        ),
+                        icon: identical(_openingFormatRef, ref)
+                            ? const SizedBox.square(
+                                dimension: AppTokens.iconMD,
+                                child: LoadingIndicator.inline(),
+                              )
+                            : Icon(
+                                ref.isPdf
+                                    ? OtzariaIcons
+                                          .document_bullet_list_24_regular
+                                    : OtzariaIcons.document_pdf_24_regular,
+                              ),
+                        tooltip: context.settingsText(
+                          ref.isPdf ? 'פתח בתצוגת טקסט' : 'פתח בתצוגת PDF',
+                        ),
+                        onPressed: interactive && !_openingResults
+                            ? () => unawaited(
+                                _openOtherEdition(ref, editionCatalog),
+                              )
+                            : null,
                       ),
                   ],
                 ),

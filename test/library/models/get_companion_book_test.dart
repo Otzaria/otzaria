@@ -468,4 +468,165 @@ void main() {
       expect(library.getCompanionBook(sourceText, PdfBook), same(builtInPdf));
     });
   });
+  // לחצן המהדורה המקבילה באיתור מקורות מציע מהדורה מסוימת, ולכן אינו נופל
+  // למועמד הראשון לפי סדר הסריקה (#7655).
+  group('Library.getUnambiguousCompanionBook', () {
+    test('שני PDF מאותו מקור במדפים אחרים — null ולא הראשון בסריקה', () {
+      final shelf = _category('תנ"ך');
+      final first = _category('מדף א');
+      final second = _category('מדף ב');
+      final source = TextBook(title: 'בראשית', category: shelf);
+      shelf.books.add(source);
+      final a = PdfBook(title: 'בראשית', path: 'a.pdf', category: first);
+      final b = PdfBook(title: 'בראשית', path: 'b.pdf', category: second);
+      first.books.add(a);
+      second.books.add(b);
+      final library = Library(categories: [shelf, first, second]);
+
+      expect(library.getCompanionBook(source, PdfBook), same(a));
+      expect(library.getUnambiguousCompanionBook(source, PdfBook), isNull);
+    });
+
+    test('PDF יחיד במדף אחר — מוחזר', () {
+      final shelf = _category('תנ"ך');
+      final other = _category('סריקות');
+      final source = TextBook(title: 'בראשית', category: shelf);
+      shelf.books.add(source);
+      final pdf = PdfBook(title: 'בראשית', path: 'a.pdf', category: other);
+      other.books.add(pdf);
+      final library = Library(categories: [shelf, other]);
+
+      expect(library.getUnambiguousCompanionBook(source, PdfBook), same(pdf));
+    });
+
+    test('מאותו מקור יחיד מכריע על מקור אחר', () {
+      final shelf = _category('תנ"ך');
+      final other = _category('אישי');
+      final source = TextBook(title: 'בראשית', category: shelf);
+      shelf.books.add(source);
+      final official = PdfBook(title: 'בראשית', path: 'o.pdf', category: other);
+      final personal = PdfBook(
+        title: 'בראשית',
+        path: 'p.pdf',
+        category: other,
+        source: BookSource.user,
+      );
+      other.books.addAll([personal, official]);
+      final library = Library(categories: [shelf, other]);
+
+      expect(
+        library.getUnambiguousCompanionBook(source, PdfBook),
+        same(official),
+      );
+    });
+
+    test('שני מועמדים ממקורות אחרים בלבד — null', () {
+      final shelf = _category('תנ"ך');
+      final other = _category('אחרים');
+      final source = TextBook(
+        title: 'בראשית',
+        category: shelf,
+        source: BookSource.user,
+      );
+      shelf.books.add(source);
+      other.books.addAll([
+        PdfBook(
+          title: 'בראשית',
+          path: 'x.pdf',
+          category: other,
+          externalLibraryId: 'catalog-x',
+        ),
+        PdfBook(
+          title: 'בראשית',
+          path: 'y.pdf',
+          category: other,
+          externalLibraryId: 'catalog-y',
+        ),
+      ]);
+      final library = Library(categories: [shelf, other]);
+
+      expect(library.getUnambiguousCompanionBook(source, PdfBook), isNull);
+    });
+
+    test('מועמד עמום באותו מדף אינו מוכרע ממדף אחר', () {
+      final shelf = _category('תנ"ך');
+      final other = _category('סריקות');
+      final source = TextBook(title: 'בראשית', category: shelf);
+      shelf.books.addAll([
+        source,
+        PdfBook(title: 'בראשית', path: 'a.pdf', category: shelf),
+        PdfBook(title: 'בראשית', path: 'b.pdf', category: shelf),
+      ]);
+      other.books.add(
+        PdfBook(title: 'בראשית', path: 'c.pdf', category: other),
+      );
+      final library = Library(categories: [shelf, other]);
+
+      expect(library.getUnambiguousCompanionBook(source, PdfBook), isNull);
+    });
+
+    test('עם byTitle — אותן תשובות כמו בסריקת העץ', () {
+      final shelf = _category('תנ"ך');
+      final scans = _category('סריקות');
+      final bavli = _category('תלמוד בבלי');
+      final yerushalmi = _category('תלמוד ירושלמי');
+      final genesis = TextBook(title: 'בראשית', category: shelf);
+      final exodus = TextBook(title: 'שמות', category: shelf);
+      final berakhot = TextBook(
+        title: 'ברכות',
+        category: yerushalmi,
+        categoryPath: 'תלמוד ירושלמי',
+      );
+      shelf.books.addAll([genesis, exodus]);
+      yerushalmi.books.add(berakhot);
+      scans.books.addAll([
+        PdfBook(title: 'בראשית', path: 'a.pdf', category: scans),
+        PdfBook(title: 'בראשית', path: 'b.pdf', category: scans),
+        PdfBook(title: 'שמות', path: 'c.pdf', category: scans),
+      ]);
+      bavli.books.add(
+        PdfBook(
+          title: 'ברכות',
+          path: 'd.pdf',
+          category: bavli,
+          categoryPath: 'תלמוד בבלי',
+        ),
+      );
+      final library = Library(categories: [shelf, scans, bavli, yerushalmi]);
+      final byTitle = library.booksByNormalizedTitle();
+
+      for (final source in [genesis, exodus, berakhot]) {
+        expect(
+          library.getCompanionBooks(source, PdfBook, byTitle: byTitle),
+          library.getCompanionBooks(source, PdfBook),
+        );
+        expect(
+          library.getUnambiguousCompanionBook(
+            source,
+            PdfBook,
+            byTitle: byTitle,
+          ),
+          library.getUnambiguousCompanionBook(source, PdfBook),
+        );
+      }
+      expect(
+        library.getUnambiguousCompanionBook(exodus, PdfBook, byTitle: byTitle),
+        isNotNull,
+      );
+      expect(library.getCompanionBooks(berakhot, PdfBook), isEmpty);
+    });
+
+    test('מ-PDF לטקסט: שני ספרי טקסט במדפים אחרים — null', () {
+      final shelf = _category('סריקות');
+      final first = _category('מדף א');
+      final second = _category('מדף ב');
+      final source = PdfBook(title: 'בראשית', path: 's.pdf', category: shelf);
+      shelf.books.add(source);
+      first.books.add(TextBook(title: 'בראשית', category: first));
+      second.books.add(TextBook(title: 'בראשית', category: second));
+      final library = Library(categories: [shelf, first, second]);
+
+      expect(library.getUnambiguousCompanionBook(source, TextBook), isNull);
+    });
+  });
 }

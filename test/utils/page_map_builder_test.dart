@@ -327,7 +327,7 @@ void main() {
       expect(m.pdfPages, isEmpty);
     });
 
-    test('skips duplicate pdf pages', () {
+    test('keeps the first page anchor and resolves a named bookmark', () {
       final pdf = [
         (page: 3, ref: 'ברכות/ב.'),
         (page: 3, ref: 'ברכות/ג.'), // same page
@@ -339,6 +339,8 @@ void main() {
       final m = buildPageMapFromAnchors(pdf, text);
       expect(m.pdfPages.length, 1);
       expect(m.pdfPages.first, 3);
+      expect(m.pdfToText(3), 0);
+      expect(m.pdfToText(3, outlineTitle: 'ג.'), 50);
     });
 
     test('result is sorted by pdf page', () {
