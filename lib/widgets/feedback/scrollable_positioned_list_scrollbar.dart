@@ -58,6 +58,22 @@ class _ScrollablePositionedListScrollbarState
   static const double _trackWidth = AppTokens.scrollbarGutter;
 
   ScrollMetrics? _metrics;
+
+  /// המיקום שהאגודל מציג לפי המודל, והמיקום והפריטים שהיו אז.
+  double _shownTop = 0;
+  ScrollPosition? _shownPosition;
+  int _shownItemCount = 0;
+
+  /// האגודל מציג בדיוק את היחס הפיזי. כך הוא נשאר בגלילה ובגרירה, גם כשהפריסה
+  /// שאחרי התנועה מודדת שורות חדשות.
+  bool _shownExact = true;
+  bool _movedSinceLayout = false;
+
+  /// הפריט שבראש התצוגה במדידה האחרונה והמרחק של [ScrollMetrics.pixels]
+  /// מקצהו. תיקון הערכות מעליו מזיז גם אותו וגם את הפיקסלים, ולכן ההפרש
+  /// ביניהם הוא התנועה האמיתית. ‎-1: מחוץ לפריטים, והמרחק הוא הפיקסלים.
+  int? _referenceIndex;
+  double _referenceOffset = 0;
   double _thumbPosition = 0;
   double _thumbHeight = 1;
   bool _isDragging = false;
@@ -149,7 +165,10 @@ class _ScrollablePositionedListScrollbarState
   }
 
   bool _onScrollMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth == 0) _updateMetrics(notification.metrics);
+    if (notification.depth == 0) {
+      _updateMetrics(notification.metrics);
+      _movedSinceLayout = false;
+    }
     return false;
   }
 
@@ -174,7 +193,7 @@ class _ScrollablePositionedListScrollbarState
     final previous = _metrics;
     _metrics = metrics.copyWith();
     final height = (viewport / (range + viewport)).clamp(0.05, 1.0);
-    final top = _progress(metrics.pixels, metrics) * (1 - height);
+    final top = _shownTopFor(metrics, previous, height);
     if (!_canScroll) {
       _hideLabel();
       _cancelPendingDrag();
@@ -197,6 +216,93 @@ class _ScrollablePositionedListScrollbarState
     });
   }
 
+  /// שינוי הערכות בלי תנועה משאיר את הקצה העליון של האגודל במקומו. בתנועה
+  /// ההפרש מהיחס הפיזי מצטמצם באופן יחסי למרחק אל הקצה בכיוון התנועה.
+  double _shownTopFor(
+    ScrollMetrics metrics,
+    ScrollMetrics? previous,
+    double height,
+  ) {
+    final physical = _progress(metrics.pixels, metrics);
+    final moved = _movementSinceLastUpdate(metrics);
+    final position = _position;
+    final space = 1 - height;
+    final before = _progress(metrics.pixels - (moved ?? 0), metrics);
+    // רשימה אחרת (החלפה, סינון, טעינת פריטים) אינה הערכה שהשתנתה.
+    final reset =
+        moved == null ||
+        previous == null ||
+        previous.viewportDimension != metrics.viewportDimension ||
+        _shownItemCount != widget.itemCount ||
+        !identical(_shownPosition, position) ||
+        // מקצה התוכן האגודל מראה מיד שאפשר לגלול הלאה.
+        _isAtEdge(_progress(previous.pixels, previous)) ||
+        _isAtEdge(physical);
+    if (!reset && moved.abs() > precisionErrorTolerance) {
+      _movedSinceLayout = true;
+    }
+    final shown = reset || (_shownExact && (_movedSinceLayout || _isDragging))
+        ? physical
+        : _carried(
+            space > 0 ? (_shownTop / space).clamp(0.0, 1.0) : 0.0,
+            before,
+            physical,
+            moved,
+          );
+    _shownTop = shown * space;
+    _shownExact = (shown - physical).abs() <= precisionErrorTolerance;
+    _shownPosition = position;
+    _shownItemCount = widget.itemCount;
+    return _shownTop;
+  }
+
+  static bool _isAtEdge(double progress) => progress <= 0 || progress >= 1;
+
+  static double _carried(
+    double shown,
+    double before,
+    double physical,
+    double moved,
+  ) {
+    if (moved.abs() <= precisionErrorTolerance) return shown;
+    // אגודל שנשאר בקצה בלי שהתוכן בקצה חוזר ליחס הפיזי.
+    if (physical > before) {
+      return shown >= 1
+          ? physical
+          : shown + (1 - shown) * (physical - before) / (1 - before);
+    }
+    if (physical < before) {
+      return shown <= 0 ? physical : shown * physical / before;
+    }
+    return shown;
+  }
+
+  /// התנועה האמיתית מאז העדכון הקודם, בלי תיקוני הערכות מעל הפריט שהיה
+  /// בראש התצוגה. null כשאין נקודת ייחוס.
+  double? _movementSinceLastUpdate(ScrollMetrics metrics) {
+    final list = widget.scrollController.listController;
+    if (list == null || !list.isAttached || list.isLocked) {
+      _referenceIndex = null;
+      return null;
+    }
+    final reference = _referenceIndex;
+    double? moved;
+    if (reference == -1) {
+      moved = metrics.pixels - _referenceOffset;
+    } else if (reference != null && reference < list.numberOfItems) {
+      moved =
+          metrics.pixels -
+          list.estimateOffsetToReveal(reference, 0) -
+          _referenceOffset;
+    }
+    final index = list.indexForScrollOffset(metrics.pixels);
+    _referenceIndex = index ?? -1;
+    _referenceOffset = index == null
+        ? metrics.pixels
+        : metrics.pixels - list.estimateOffsetToReveal(index, 0);
+    return moved;
+  }
+
   double _progress(double pixels, ScrollMetrics metrics) {
     final range = metrics.maxScrollExtent - metrics.minScrollExtent;
     final progress = range > 0
@@ -209,9 +315,22 @@ class _ScrollablePositionedListScrollbarState
     final metrics = _metrics!;
     final space = 1 - _thumbHeight;
     var fraction = space > 0 ? (position / space).clamp(0.0, 1.0) : 0.0;
+    fraction = _physicalFromShown(fraction, metrics, space);
     if (metrics.axisDirection == AxisDirection.up) fraction = 1 - fraction;
     return metrics.minScrollExtent +
         fraction * (metrics.maxScrollExtent - metrics.minScrollExtent);
+  }
+
+  /// היחס הפיזי שהגלילה אליו מביאה את האגודל ל-[shown], לפי [_shownTopFor].
+  /// כך לחיצה מתחת לאגודל מתקדמת בטקסט גם כשההפרש גדול מחצי אגודל.
+  double _physicalFromShown(double shown, ScrollMetrics metrics, double space) {
+    final now = space > 0 ? (_shownTop / space).clamp(0.0, 1.0) : 0.0;
+    final physical = _progress(metrics.pixels, metrics);
+    if (shown > now) {
+      return physical + (1 - physical) * (shown - now) / (1 - now);
+    }
+    if (shown < now) return physical * shown / now;
+    return physical;
   }
 
   double _thumbPositionFromTrack(double dy, double height) =>
