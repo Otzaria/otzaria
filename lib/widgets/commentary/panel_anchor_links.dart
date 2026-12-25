@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
@@ -550,6 +550,7 @@ class PanelAnchoredText extends StatefulWidget {
     required this.enabled,
     required this.openBookCallback,
     this.onAnchorActivated,
+    this.personalNotes = const [],
   });
 
   final Link link;
@@ -557,6 +558,9 @@ class PanelAnchoredText extends StatefulWidget {
   final RenderSettings settings;
   final bool enabled;
   final void Function(OpenedTab) openBookCallback;
+
+  /// ההערות האישיות של שורת הקטע, מסומנות בו כמו במפרשים.
+  final List<PersonalNote> personalNotes;
 
   /// נקרא לפני הניווט, כדי שהורה עם onTap משלו יוכל לוותר על אותה הקשה.
   final VoidCallback? onAnchorActivated;
@@ -610,8 +614,16 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
 
   @override
   Widget build(BuildContext context) {
+    final notes = widget.personalNotes;
+    final hovers = hasPanelLinks || notes.isNotEmpty;
     return SmartTextWidget(
-      text: injectAnchorLinks(widget.html),
+      text: buildAnnotatedLineHtml(
+        rawLine: injectAnchorLinks(widget.html),
+        sourceLine: widget.html,
+        notesForLine: notes,
+        lineIndex0: widget.link.index2 - 1,
+        underlineColor: Theme.of(context).colorScheme.primary,
+      ),
       settings: widget.settings,
       onAnchorTap: !hasPanelLinks
           ? null
@@ -620,11 +632,18 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
               final link = anchorLinkFromUrl(url);
               if (link != null) _openAnchorTarget(link);
             },
-      onAnchorHover: !hasPanelLinks
+      onAnchorHover: !hovers
           ? null
-          : (url, position) =>
-                handleAnchorPreview(url, position, onOpen: _navigateTo),
-      onAnchorHoverExit: !hasPanelLinks ? null : handleAnchorHoverExit,
+          : (url, position) => handleAnchorPreview(
+              url,
+              position,
+              onOpen: _navigateTo,
+              personalNotes: notes,
+            ),
+      onAnchorHoverExit: !hovers ? null : handleAnchorHoverExit,
+      onNoteTap: notes.isEmpty
+          ? null
+          : (_) => showPersonalNotesDialog(context: context, notes: notes),
       onTouchPreview: !hasPanelLinks ? null : handleBookNoteTouchPreview,
       touchPreviewFilter: isPanelBookNotePreviewUrl,
     );
