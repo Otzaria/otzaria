@@ -14,6 +14,17 @@ gradle.beforeSettings { settings ->
     useMirror(settings.pluginManagement.repositories)
     useMirror(settings.dependencyResolutionManagement.repositories)
 }
+// Flutter's included build relies on the implicit Plugin Portal. Keep its
+// exclusive plugins available and resolve Maven Central dependencies first.
+gradle.settingsEvaluated { settings ->
+    def repositories = settings.pluginManagement.repositories
+    if (repositories.isEmpty() && settings.dependencyResolutionManagement.repositories.any {
+        it instanceof MavenArtifactRepository && it.url.toString() == mirror
+    }) {
+        repositories.mavenCentral { url = mirror }
+        repositories.gradlePluginPortal()
+    }
+}
 gradle.beforeProject { project ->
     useMirror(project.buildscript.repositories)
     useMirror(project.repositories)
