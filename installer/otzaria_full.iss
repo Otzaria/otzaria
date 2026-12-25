@@ -1893,4 +1893,4 @@ Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterin
 [INI]
 Filename: "{app}\system_install.marker"; Section: "Install"; Key: "Mode"; String: "Admin"; Check: IsAdminInstallMode and not IsPortableInstall
 ; בלי רשת בזמן ההתקנה האפליקציה נפתחת במצב מנותק (AppPaths.applyInstallerOfflineMode, issue #6996).
-Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: not OtzariaSiteReachable
+Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: InstalledWithoutNetwork

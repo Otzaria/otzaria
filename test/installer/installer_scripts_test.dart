@@ -283,19 +283,53 @@ void main() {
 
   group('offline_install.marker — המתקין קובע מצב מנותק (issue #6996)', () {
     for (final name in _scripts) {
-      test('$name: המסמן נכתב לפי אותה בדיקת רשת של חנות התוספים', () {
+      test('$name: המסמן נכתב רק כשאין רשת, לא כשהאתר לא ענה 200', () {
         final script = _script(name);
         expect(
           _section(script, 'Files'),
           contains('Check: OtzariaSiteReachable'),
-          reason: 'חנות התוספים מועתקת רק כשיש רשת — זו הבדיקה הקיימת',
+          reason: 'חנות התוספים מועתקת רק כשהאתר עצמו עונה',
         );
         final match = RegExp(
           r'offline_install\.marker.*?Check:\s*(.+)$',
           multiLine: true,
         ).firstMatch(_section(script, 'INI'));
         expect(match, isNotNull, reason: 'אין רשומת [INI] למסמן');
-        expect(_squeeze(match!.group(1)!), 'not OtzariaSiteReachable');
+        expect(_squeeze(match!.group(1)!), 'InstalledWithoutNetwork');
+
+        // חסימה של מסנן (418), תקלה באתר (503) וכשל TLS אינם ניתוק: רק
+        // היעדר תשובה (0) גם מהאתר וגם מכתובת בלי TLS (issue #7934).
+        expect(
+          _routine(
+            script,
+            'function InstalledWithoutNetwork()',
+          ).replaceAll(RegExp(r'\s+'), ' '),
+          matches(
+            r'if not OtzariaSiteReachable\(\) and \(OtzariaSiteStatus = 0\) then '
+            r"NetworkMissing := HttpStatus\('http://[^']+', True\) = 0; end; "
+            r'Result := NetworkMissing;',
+          ),
+        );
+        expect(script, contains('NetworkProbeTimeoutSeconds = 8;'));
+        expect(
+          _routine(script, 'function HttpStatus('),
+          allOf(
+            contains('NetworkProbeTimeoutSeconds * 1000'),
+            contains("Request.Open('HEAD', Url, True);"),
+            contains('Request.Option(WinHttpOptionEnableRedirects) := False;'),
+            contains('Request.WaitForResponse(NetworkProbeTimeoutSeconds)'),
+            contains('Request.Abort();'),
+            contains("Request.Open('GET', Url, False);"),
+            contains('Result := Request.Status;'),
+          ),
+        );
+        expect(
+          _squeeze(_routine(script, 'function OtzariaSiteReachable()')),
+          allOf(
+            contains("HttpStatus('https://otzaria.org/', False)"),
+            contains('Result := OtzariaSiteStatus = 200;'),
+          ),
+        );
       });
 
       test('$name: מסמן מהתקנה קודמת נמחק בכל התקנה', () {
