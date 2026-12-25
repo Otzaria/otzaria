@@ -389,7 +389,9 @@ class _LinksListViewState extends State<LinksListView> {
     widget.selectionSyncController?.addListener(_handleExternalSelectionChange);
     _notesChangesSubscription = PersonalNotesChanges.stream.listen((bookId) {
       if (!mounted || !_personalNotesByBook.containsKey(bookId)) return;
-      setState(() => _personalNotesByBook.remove(bookId));
+      setState(() {
+        _personalNotesByBook.remove(bookId);
+      });
     });
   }
 
