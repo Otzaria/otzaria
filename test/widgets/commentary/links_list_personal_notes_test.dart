@@ -6,6 +6,7 @@ import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -81,7 +82,10 @@ Offset _centerOfText(WidgetTester tester, String needle) {
   throw StateError('"$needle" not rendered');
 }
 
-Future<List<Object>> _pumpList(WidgetTester tester) async {
+Future<List<Object>> _pumpList(
+  WidgetTester tester, {
+  List<PersonalNote> Function()? notes,
+}) async {
   final settings = StubSettingsBloc(SettingsState.initial());
   addTearDown(settings.close);
   final opened = <Object>[];
@@ -101,7 +105,8 @@ Future<List<Object>> _pumpList(WidgetTester tester) async {
               openBookCallback: opened.add,
               fontSize: 18,
               displayProfile: TextDisplayProfile.defaults,
-              personalNotesLoader: (bookId, {categoryId}) async => [_note()],
+              personalNotesLoader: (bookId, {categoryId}) async =>
+                  notes?.call() ?? [_note()],
             ),
           ),
         ),
@@ -203,5 +208,25 @@ void main() {
     await tester.tapAt(_centerOfText(tester, 'טי'));
     await tester.pumpAndSettle();
     expect(opened, hasLength(1), reason: 'הקשה רגילה אחריה עדיין פותחת');
+  });
+
+  testWidgets('מחיקת ההערה כשהרשימה פתוחה מסירה את הסימון', (tester) async {
+    var notes = [_note()];
+    await _pumpList(tester, notes: () => notes);
+    bool marked() => tester
+        .widget<SmartTextWidget>(find.byType(SmartTextWidget).first)
+        .text
+        .contains('otzaria://note?');
+    expect(marked(), isTrue);
+
+    notes = [];
+    // הזרם הסטטי נוצר מחוץ לזמן המדומה של הבדיקה.
+    await tester.runAsync(() async {
+      PersonalNotesChanges.notify(_bookTitle);
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(marked(), isFalse);
   });
 }
