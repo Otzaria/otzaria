@@ -1847,6 +1847,8 @@ Future<void> main() async {
 
     PluginBridgeAdapter buildAdapter({
       Future<List<PluginReferenceHit>> Function(String)? resolveReference,
+      Future<List<PluginReferenceHit>> Function(String)?
+      resolveVisibleReference,
     }) {
       return PluginBridgeAdapter(
         _buildInstalledPlugin(permissions: const ['library.books.read']),
@@ -1869,6 +1871,7 @@ Future<void> main() async {
             required subtitle,
           }) async => true,
           resolveReference: resolveReference,
+          resolveVisibleReference: resolveVisibleReference,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -2015,6 +2018,29 @@ Future<void> main() async {
         await adapter.execute('library', 'resolveRef', {'ref': 'פסחים לד'}),
         isEmpty,
       );
+    });
+
+    test('respectHidden פונה למנוע המסונן; בלעדיו — לרגיל', () async {
+      final adapter = buildAdapter(
+        resolveReference: (reference) async => [
+          _refHit(title: 'מוסתר', index: 1),
+          _refHit(title: 'גלוי', index: 2),
+        ],
+        resolveVisibleReference: (reference) async => [
+          _refHit(title: 'גלוי', index: 2),
+        ],
+      );
+      Future<List<dynamic>> titles(Map<String, dynamic> args) async => [
+        for (final hit in await adapter.execute('library', 'resolveRef', {
+          'ref': 'פסחים לד',
+          ...args,
+        }) as List)
+          (hit as Map)['title'],
+      ];
+
+      expect(await titles({}), ['מוסתר', 'גלוי']);
+      expect(await titles({'respectHidden': false}), ['מוסתר', 'גלוי']);
+      expect(await titles({'respectHidden': true}), ['גלוי']);
     });
 
     test('limit חותך את התוצאות', () async {

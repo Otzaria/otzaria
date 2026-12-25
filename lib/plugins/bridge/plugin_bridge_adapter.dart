@@ -473,6 +473,11 @@ class PluginBridgeDependencies {
   final Future<List<PluginReferenceHit>> Function(String reference)?
   resolveReference;
 
+  /// כמו [resolveReference], בלי ספרים שהמשתמש הסתיר — ל-`library.resolveRef`
+  /// עם `respectHidden: true`.
+  final Future<List<PluginReferenceHit>> Function(String reference)?
+  resolveVisibleReference;
+
   /// פותר הפניה לרמת שורה (פסוק/סעיף) דרך ה-heRef הפר-שורתי — מדויק מתחת
   /// לרזולוציית ה-TOC. אופציונלי — אם לא סופק או שאין התאמה, `openBookAtRef`
   /// ממשיך במסלולי ה-TOC הקיימים.
@@ -642,6 +647,7 @@ class PluginBridgeDependencies {
     this.pickFile,
     this.pickSaveLocation,
     this.resolveReference,
+    this.resolveVisibleReference,
     this.resolveRefToLine,
     this.altStructuresProvider,
     this.altTocEntriesProvider,
@@ -1822,8 +1828,8 @@ class PluginBridgeAdapter {
             )
             .toList();
       case 'resolveRef':
-        // spec: resolveRef({ ref, limit? }) -> [{ id, bookId, bookUid, type,
-        // title, reference, index, isPdf, isSourceLine, bookPath }]
+        // spec: resolveRef({ ref, limit?, respectHidden? }) -> [{ id, bookId,
+        // bookUid, type, title, reference, index, isPdf, isSourceLine, bookPath }]
         //
         // מריץ את מנוע `find_ref` המלא — אותו מנוע שמאחורי "איתור מקורות" —
         // ומחזיר את התוצאה במקום לפתוח אותה. זו הצורה השאילתתית של
@@ -1834,7 +1840,9 @@ class PluginBridgeAdapter {
           // סף של שני תווים — כמו ב-FindRefBloc; מחרוזת קצרה מזו מתאימה
           // לחצי הספרייה ורק מבזבזת סריקה.
           if (ref.length < 2 || limit <= 0) return <dynamic>[];
-          final resolve = _dependencies.resolveReference;
+          final resolve = args['respectHidden'] == true
+              ? _dependencies.resolveVisibleReference
+              : _dependencies.resolveReference;
           if (resolve == null) return <dynamic>[];
           final hits = await resolve(ref);
           final books = library.getAllBooks();
