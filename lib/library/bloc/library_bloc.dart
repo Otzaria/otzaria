@@ -68,6 +68,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   _hebrewBooksTree;
   Set<String> _hiddenHebrewBookIds = const {};
 
+  /// ספרי היברובוקס שהמשתמש הסתיר, לחיפוש שנעשה מחוץ ל-bloc.
+  Set<String> get hiddenHebrewBookIds => _hiddenHebrewBookIds;
+
   bool? get _localHebrewBooksPreference => Settings.isInitialized
       ? Settings.getValue<bool>(SettingsRepository.keyShowLocalHebrewBooks)
       : null;

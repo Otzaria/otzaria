@@ -12,6 +12,7 @@ import 'package:otzaria/library/view/otzar_book_dialog.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
@@ -51,6 +52,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   Timer? _debounce;
   List<Book>? _results;
   String _query = '';
+  bool _showSettings = false;
 
   @override
   void dispose() {
@@ -72,9 +74,12 @@ class _LibraryPanelState extends State<LibraryPanel> {
       // ההגדרות.
       final settings = context.read<SettingsBloc>().state;
       final pluginBooks = PluginLibraryBooksRegistry.instance;
+      final library = context.read<LibraryBloc>();
       final found = await DataRepository.instance.findBooksAndCategories(
         query,
-        null,
+        // הספרייה המסוננת, כדי שספרים מוסתרים לא יופיעו.
+        library.state.loadedLibrary,
+        hiddenHebrewBookIds: library.hiddenHebrewBookIds,
         includeOtzar: settings.showExternalBooks && settings.showOtzarHachochma,
         includeHebrewBooks:
             settings.showExternalBooks && settings.showHebrewBooks,
@@ -205,49 +210,82 @@ class _LibraryPanelState extends State<LibraryPanel> {
     );
   }
 
+  void _toggleSettings() {
+    setState(() => _showSettings = !_showSettings);
+    // ההגדרות משנות אילו ספרים נמצאים.
+    if (!_showSettings) _onQueryChanged(_controller.text);
+  }
+
+  /// אותן הגדרות שבכפתור "הגדרות ספרייה" של מסך הספרייה.
+  Widget _buildSettings() => Directionality(
+    textDirection: SettingsTextScope.languageOf(context).textDirection,
+    child: const SingleChildScrollView(
+      padding: EdgeInsets.all(16),
+      child: LibrarySettingsPanel(hebrewBooksPathWidget: null),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return AppDialogFrame(
       icon: FluentIcons.library_24_filled,
       title: context.settingsText('ספרייה'),
       padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: OtzariaSearchField(
-              controller: _controller,
-              autofocus: true,
-              hintText: context.settingsText('חיפוש ספר או מחבר'),
-              onChanged: _onQueryChanged,
-              onSubmitted: (_) {
-                final first = _results?.firstOrNull;
-                if (first != null) unawaited(_open(first));
-              },
-              onClear: () => _onQueryChanged(''),
-            ),
+      panelActions: [
+        AppIconButton(
+          key: const ValueKey('library-panel-settings'),
+          icon: Icon(
+            _showSettings
+                ? FluentIcons.settings_24_filled
+                : FluentIcons.settings_24_regular,
           ),
-          Expanded(
-            child: BlocBuilder<LibraryBloc, LibraryState>(
-              builder: (context, state) => _buildList(state.loadedLibrary),
-            ),
+          isSelected: _showSettings,
+          tooltip: context.settingsText(
+            _showSettings ? 'סגור הגדרות ספרייה' : 'הגדרות ספרייה',
           ),
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ActionButton.ghost(
-                key: const ValueKey('library-panel-full-screen'),
-                text: context.settingsText('מסך הספרייה המלא'),
-                icon: FluentIcons.full_screen_maximize_24_regular,
-                onPressed: widget.onOpenFullLibrary,
-              ),
+          onPressed: _toggleSettings,
+        ),
+      ],
+      child: _showSettings
+          ? _buildSettings()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: OtzariaSearchField(
+                    controller: _controller,
+                    autofocus: true,
+                    hintText: context.settingsText('חיפוש ספר או מחבר'),
+                    onChanged: _onQueryChanged,
+                    onSubmitted: (_) {
+                      final first = _results?.firstOrNull;
+                      if (first != null) unawaited(_open(first));
+                    },
+                    onClear: () => _onQueryChanged(''),
+                  ),
+                ),
+                Expanded(
+                  child: BlocBuilder<LibraryBloc, LibraryState>(
+                    builder: (context, state) =>
+                        _buildList(state.loadedLibrary),
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ActionButton.ghost(
+                      key: const ValueKey('library-panel-full-screen'),
+                      text: context.settingsText('מסך הספרייה המלא'),
+                      icon: FluentIcons.full_screen_maximize_24_regular,
+                      onPressed: widget.onOpenFullLibrary,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
