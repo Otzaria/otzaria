@@ -204,7 +204,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
 
   final FindRefBookIndexCache _bookIndexes = FindRefBookIndexCache();
   late final _formatResolver = FindRefFormatResolver(_bookIndexes);
-  final Map<Object, Future<bool>> _formatChoices = {};
+  final Map<Object, Future<FindRefFormatChoice?>> _formatChoices = {};
   Object? _formatCatalogIdentity;
   DbReferenceResult? _openingFormatRef;
   StreamSubscription<void>? _personalBooksChanges;
@@ -813,13 +813,23 @@ class _FindRefDialogState extends State<FindRefDialog> {
 
   /// פותח פעם אחת את המהדורה המקבילה בלי לשנות את העדפת הפורמט. הטאב נוצר רק
   /// אחרי המיפוי והאימות, כך שסגירה או החלפת תוצאות אינן משאירות קורא יתום.
-  Future<void> _openOtherEdition(DbReferenceResult ref) async {
+  Future<void> _openOtherEdition(
+    DbReferenceResult ref,
+    Object catalogIdentity,
+  ) async {
     final state = _findRefBloc.state;
     if (_openingResults ||
         !_dialogIsCurrent ||
         state is! FindRefSuccess ||
         !_isCurrentSuccess(state) ||
         !state.refs.contains(ref)) {
+      return;
+    }
+    if (!identical(
+      DataRepository.instance.libraryCacheIdentity,
+      catalogIdentity,
+    )) {
+      setState(() {});
       return;
     }
     final coordinator = bookOpenCoordinatorOf(context);
@@ -835,6 +845,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
       final target = await _formatResolver.prepare(ref);
       final current = _findRefBloc.state;
       if (target == null ||
+          !identical(target.catalogIdentity, catalogIdentity) ||
           !target.isCurrent ||
           !_dialogIsCurrent ||
           current is! FindRefSuccess ||
@@ -1684,9 +1695,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
     );
     final future = _formatChoices.putIfAbsent(
       key,
-      () => _formatResolver.hasOtherEdition(ref),
+      () => _formatResolver.otherEditionCatalog(ref),
     );
-    return FutureBuilder<bool>(
+    return FutureBuilder<FindRefFormatChoice?>(
       key: ObjectKey(future),
       future: future,
       builder: (context, snapshot) => _buildResultTile(
@@ -1696,7 +1707,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         interactive: interactive,
         isChecked: isChecked,
         refs: refs,
-        hasOtherEdition: snapshot.data ?? false,
+        editionCatalog: snapshot.data?.catalogIdentity,
       ),
     );
   }
@@ -1708,8 +1719,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
     required bool interactive,
     required bool isChecked,
     required List<DbReferenceResult> refs,
-    required bool hasOtherEdition,
+    required Object? editionCatalog,
   }) {
+    final hasOtherEdition = editionCatalog != null;
     final colorScheme = Theme.of(context).colorScheme;
     final eligible = !ref.isPdf && ref.bookId > 0 && ref.source.isOfficial;
     if (eligible && interactive) _requestCommentatorsAfterFrame(index);
@@ -1818,7 +1830,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
                         ),
                       ),
                     // אחרון בשורה, כלומר הקיצוני משמאל בממשק RTL.
-                    if (hasOtherEdition)
+                    if (editionCatalog != null)
                       IconButton(
                         constraints: BoxConstraints(
                           minWidth: AppDensity.minTapTarget(context),
@@ -1839,7 +1851,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
                           ref.isPdf ? 'פתח בתצוגת טקסט' : 'פתח בתצוגת PDF',
                         ),
                         onPressed: interactive && !_openingResults
-                            ? () => unawaited(_openOtherEdition(ref))
+                            ? () => unawaited(
+                                _openOtherEdition(ref, editionCatalog),
+                              )
                             : null,
                       ),
                   ],

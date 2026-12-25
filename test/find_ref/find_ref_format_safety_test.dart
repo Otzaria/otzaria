@@ -131,13 +131,20 @@ void main() {
     final first = FindRefFormatResolver(FindRefBookIndexCache());
     final second = FindRefFormatResolver(FindRefBookIndexCache());
     final ref = formatRef(pair);
-    expect(await first.hasOtherEdition(ref), isTrue);
-    expect(await second.hasOtherEdition(ref), isTrue);
+    final identity = DataRepository.instance.libraryCacheIdentity;
+    expect(
+      (await first.otherEditionCatalog(ref))?.catalogIdentity,
+      same(identity),
+    );
+    expect(
+      (await second.otherEditionCatalog(ref))?.catalogIdentity,
+      same(identity),
+    );
     await const HiddenLibraryStore().save(
       HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(pair.pdf)}),
     );
-    expect(await first.hasOtherEdition(ref), isFalse);
-    expect(await second.hasOtherEdition(ref), isFalse);
+    expect(await first.otherEditionCatalog(ref), isNull);
+    expect(await second.otherEditionCatalog(ref), isNull);
     expect(library.titleIndexBuilds, 1);
   });
 

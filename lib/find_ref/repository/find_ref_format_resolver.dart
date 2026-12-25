@@ -8,6 +8,7 @@ import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 
 typedef _CatalogSnapshot = ({LibraryBookIndex index, Object identity});
+typedef FindRefFormatChoice = ({Object catalogIdentity});
 
 /// יעד לפתיחה חד-פעמית במהדורה המקבילה. מיקום null = אין מיפוי אמין: מוצגת
 /// ההודעה הרגילה וכרטיסייה פתוחה אינה זזה.
@@ -25,10 +26,8 @@ class FindRefFormatTarget {
   final bool hasExplicitLocation;
 
   bool get locationMissing => hasExplicitLocation && index == null;
-  bool get isCurrent => identical(
-    DataRepository.instance.libraryCacheIdentity,
-    catalogIdentity,
-  );
+  bool get isCurrent =>
+      identical(DataRepository.instance.libraryCacheIdentity, catalogIdentity);
 }
 
 /// מהדורה מקבילה לשורת איתור (PDF לטקסט ולהפך). המלווה נבדק רק לשורות שנבנו,
@@ -73,6 +72,7 @@ class FindRefFormatResolver {
     if (book is! TextBook ||
         book.id != ref.bookId ||
         book.source != ref.source ||
+        book.title != ref.title ||
         !index.visibility.allowsBook(book)) {
       return null;
     }
@@ -81,11 +81,7 @@ class FindRefFormatResolver {
 
   // הלחצן מציע מהדורה מסוימת, ולכן רק מלווה ודאי: כשכמה מהדורות מתאימות
   // באותה מידה אין לחצן, ולא המועמד הראשון לפי סדר הסריקה.
-  Book? _companion(
-    Book source,
-    Type companionType,
-    _CatalogSnapshot snapshot,
-  ) {
+  Book? _companion(Book source, Type companionType, _CatalogSnapshot snapshot) {
     final index = snapshot.index;
     final library = index.library;
     if (library is! Library) return null;
@@ -102,38 +98,41 @@ class FindRefFormatResolver {
 
   PdfBook? _sourcePdf(DbReferenceResult ref, LibraryBookIndex index) {
     if (!ref.isPdf || ref.filePath.isEmpty) return null;
-    // לפי הנתיב ולא לפי הכותרת: לאותה כותרת יש גם ספר טקסט.
-    final book = index.pdfBookByPath(ref.filePath);
-    return book != null && index.visibility.allowsBook(book) ? book : null;
+    // הנתיב והמקור מזהים את הקובץ; הכותרת דוחה תוצאה מקטלוג קודם.
+    final book = index.pdfBookByPath(ref.filePath, source: ref.source);
+    if (book == null ||
+        book.title != ref.title ||
+        !index.visibility.allowsBook(book)) {
+      return null;
+    }
+    return book;
   }
 
-  /// האם יש לשורה מהדורה מקבילה בפורמט השני: PDF לשורת טקסט, טקסט לשורת PDF.
-  Future<bool> hasOtherEdition(DbReferenceResult ref) =>
-      ref.isPdf ? hasTextEdition(ref) : hasPdfEdition(ref);
-
-  Future<bool> hasTextEdition(DbReferenceResult ref) async {
-    if (!ref.isPdf) return false;
+  /// דור הקטלוג שבו נמצאה מהדורה מקבילה. הרשומה שומרת את ה-Future כמזהה.
+  Future<FindRefFormatChoice?> otherEditionCatalog(
+    DbReferenceResult ref,
+  ) async {
+    if (ref.isPdf ? ref.filePath.isEmpty : ref.bookId <= 0) return null;
     final snapshot = await _snapshot();
-    if (snapshot == null) return false;
-    final source = _sourcePdf(ref, snapshot.index);
-    return source != null && _companion(source, TextBook, snapshot) != null;
-  }
-
-  Future<bool> hasPdfEdition(DbReferenceResult ref) async {
-    if (ref.isPdf || ref.bookId <= 0) return false;
-    final snapshot = await _snapshot();
-    if (snapshot == null) return false;
-    final source = _sourceBook(ref, snapshot.index);
-    if (source == null) return false;
-    final companion = _companion(source, PdfBook, snapshot);
-    if (companion == null) return false;
+    if (snapshot == null) return null;
+    final source = ref.isPdf
+        ? _sourcePdf(ref, snapshot.index)
+        : _sourceBook(ref, snapshot.index);
+    if (source == null) return null;
+    final companion = _companion(
+      source,
+      ref.isPdf ? TextBook : PdfBook,
+      snapshot,
+    );
+    if (companion == null) return null;
     // מסכת בבלי עם PDF נלווה והעדפת PDF נפתחת בו כרגיל, ואין מה להציע.
     final normallyPdf =
+        !ref.isPdf &&
         source.source.isOfficial &&
         talmudBavliOpensInPdf() &&
         isTalmudBavliBook(source) &&
         isTalmudBavliBook(companion);
-    return !normallyPdf;
+    return normallyPdf ? null : (catalogIdentity: snapshot.identity);
   }
 
   /// היעד לפתיחה במהדורה השנייה של [ref].
@@ -157,12 +156,15 @@ class FindRefFormatResolver {
     int? position = 0;
     if (hasLocation) {
       try {
-        // ה-segment של שורת PDF הוא מספר העמוד; ה-outline נקרא מהקובץ.
+        final prefix = '${ref.title} ';
         position = await pdfToTextPage(
           source,
           const [],
           ref.segment.toInt(),
           textBook: target,
+          outlineTitle: ref.reference.startsWith(prefix)
+              ? ref.reference.substring(prefix.length)
+              : null,
         );
       } catch (error, stack) {
         debugPrint('[FindRef] text location mapping failed: $error\n$stack');

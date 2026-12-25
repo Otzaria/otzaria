@@ -219,11 +219,13 @@ TextBook? _companionTextBookOf(Library library, PdfBook pdfBook) {
 /// This function uses a cached, anchor-based map with local interpolation for accuracy and performance.
 /// [outline] - ה-outline של הטאב אם כבר נטען; אחרת הסימניות נקראות מהקובץ.
 /// [textBook] - מהדורת הטקסט אם כבר אותרה אצל הקורא; חוסך חיפוש נוסף.
+/// [outlineTitle] - סימנייה מסוימת, אם כמה סימניות מצביעות לאותו עמוד.
 Future<int?> pdfToTextPage(
   PdfBook pdfBook,
   List<PdfOutlineNode> outline,
   int pdfPage, {
   TextBook? textBook,
+  String? outlineTitle,
 }) async {
   final repository = DataRepository.instance;
   final catalog = textBook == null ? repository.library : null;
@@ -234,7 +236,9 @@ Future<int?> pdfToTextPage(
   }
   try {
     final map = await _pageMapFor(textBook, pdfBook, outline, cacheIdentity);
-    return map.hasReliableAnchors ? map.pdfToText(pdfPage) : null;
+    return map.hasReliableAnchors
+        ? map.pdfToText(pdfPage, outlineTitle: outlineTitle)
+        : null;
   } catch (e, st) {
     debugPrint(
       '[PageConverter] pdfToTextPage failed for "${pdfBook.path}": $e\n$st',
