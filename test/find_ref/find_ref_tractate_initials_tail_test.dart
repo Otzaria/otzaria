@@ -97,4 +97,42 @@ void main() {
     expect(results.first.title, _eigerBavaKamma.title);
     expect(results.first.reference, 'דף עז.');
   });
+
+  test('ציון דף מפורש מגיע לשבת גם כשיש חיבור על בבא קמא', () async {
+    seedLibrary(const [_eigerShabbat, _eigerBavaKamma]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        2668: [_dafKav],
+      },
+    ).findRefs('רעק"א דף בק');
+
+    expect(
+      results.any(
+        (result) =>
+            result.title == _eigerShabbat.title && result.reference == 'דף קב.',
+      ),
+      isTrue,
+    );
+  });
+
+  test('שם מלא של החיבור על עבודה זרה שומר ציון דף שבא אחריו', () async {
+    seedLibrary(const [_eigerAvodaZara]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(
+      tocQueryTokensSeen: seen,
+    ).findRefs('${_eigerAvodaZara.title} דף עז');
+
+    expect(seen.any((tokens) => tokens?.contains('עז') ?? false), isTrue);
+  });
+
+  test('שם מסכת מפורש שומר את מספר הדף', () async {
+    seedLibrary(const [
+      (id: 10, title: 'בבא קמא', acronyms: ['ב"ק']),
+      _eigerBavaKamma,
+    ]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(tocQueryTokensSeen: seen).findRefs('בבא קמא בק');
+
+    expect(seen.any((tokens) => tokens?.contains('בק') ?? false), isTrue);
+  });
 }

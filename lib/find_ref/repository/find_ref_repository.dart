@@ -2414,7 +2414,12 @@ class FindRefRepository {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
       if (remainingTokens.isEmpty ||
-          remainingTokens.any(tractateInitials.contains)) {
+          (remainingTokens.any(
+                (t) =>
+                    tractateInitials.contains(t) &&
+                    !_isExplicitPageToken(queryTokens, t),
+              ) &&
+              !_namesTractate(queryTokens, hit.titleTokens))) {
         continue;
       }
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא
@@ -4398,11 +4403,40 @@ class FindRefRepository {
       }
     }
     final initials = remaining.indexWhere(
-      (t) => _isTractateInitials(t, titleTokens),
+      (t) =>
+          _isTractateInitials(t, titleTokens) &&
+          !_namesTractate(queryTokens, titleTokens) &&
+          !_isExplicitPageToken(queryTokens, t),
     );
     if (initials != -1) remaining.removeAt(initials);
 
     return remaining;
+  }
+
+  static bool _isExplicitPageToken(List<String> query, String token) {
+    for (var i = 1; i < query.length; i++) {
+      if (query[i] == token &&
+          (query[i - 1] == 'דף' || query[i - 1] == 'עמוד')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _namesTractate(List<String> query, List<String> title) {
+    final marker = title.lastIndexWhere(
+      (word) => word == 'מסכת' || word == 'משנה',
+    );
+    final hasMarker = marker > 0 && title[marker - 1] == 'על';
+    final words = hasMarker
+        ? title.skip(marker + 1)
+        : title.skip(
+            title.isNotEmpty && (title.first == 'מסכת' || title.first == 'משנה')
+                ? 1
+                : 0,
+          );
+    final name = words.join(' ');
+    return name.isNotEmpty && ' ${query.join(' ')} '.contains(' $name ');
   }
 
   /// "בק" של "... על מסכת בבא קמא": ראשי התיבות של שם המסכת שבסוף שם הספר הם
