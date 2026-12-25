@@ -2348,7 +2348,8 @@ extension BookAcronymRepository on SeforimRepository {
   static final _tocBookTokens = Expando<Set<String>>();
 
   /// [queryTokens] כשמילה שאינה בכותרות הספר מופיעה בהן בכתיב מלא/חסר אחד
-  /// ([AltTocQueryWord]) — אותה מילה בכתיב שבספר; null אם אין שינוי.
+  /// ([AltTocQueryWord]) או עם ה' הידיעה — אותה מילה בכתיב שבספר; null אם אין
+  /// שינוי.
   static List<String>? _tocSpellingVariants(
     _TocBookCache cache,
     List<String> queryTokens,
@@ -2360,7 +2361,11 @@ extension BookAcronymRepository on SeforimRepository {
     for (final (i, token) in queryTokens.indexed) {
       if (bookTokens.contains(token)) continue;
       final word = AltTocQueryWord(token, variants: true);
-      final variants = bookTokens.where(word.matches).take(2).toList();
+      var variants = bookTokens.where(word.matches).take(2).toList();
+      // ה' הידיעה שלא הוקלדה ("וסתות" ← "הוסתות"), כמו בשם הספר.
+      if (variants.isEmpty && word.isWord && bookTokens.contains('ה$token')) {
+        variants = ['ה$token'];
+      }
       if (variants.length != 1) continue;
       (spelled ??= [...queryTokens])[i] = variants.single;
     }
