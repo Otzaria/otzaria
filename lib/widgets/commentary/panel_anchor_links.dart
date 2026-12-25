@@ -12,11 +12,14 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/services/target_line_links_service.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
+import 'package:otzaria/text_book/utils/note_inline_render.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
@@ -135,17 +138,36 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
   }
 
   /// תצוגה מקדימה. בריחוף מחכים מעט לפני הפתיחה כדי למנוע הבהוב.
+  /// [personalNotes] — ההערות האישיות של הקטע, לסימון הערה אישית בו.
   void handleAnchorPreview(
     String url,
     Offset globalPosition, {
     required void Function(Link link) onOpen,
     TextDisplayProfile? displayProfile,
     bool hoverMode = true,
+    Iterable<PersonalNote> personalNotes = const [],
   }) {
     _anchorHoverWindow = AppWindowKeys.of(context);
     LinkPreviewOverlay.cancelScheduledHide(_anchorHoverWindow);
     _cancelAnchorHoverTimer();
     final generation = _anchorHoverGeneration;
+    if (url.startsWith('otzaria://note?')) {
+      final notes = personalNotesForPreview(url, personalNotes);
+      if (notes.isEmpty) return;
+      // כמו בספר עצמו: אותה חלונית שמציגה את ההערות של הסימון.
+      _anchorHoverTimer = Timer(AppTokens.hoverPreviewDelay, () {
+        if (!mounted || generation != _anchorHoverGeneration) return;
+        LinkPreviewOverlay.showContent(
+          context,
+          globalPosition: globalPosition,
+          hoverMode: hoverMode,
+          contentScrolls: true,
+          contentBuilder: (_) =>
+              PersonalNotesListView(notes: notes, maxHeight: 220),
+        );
+      });
+      return;
+    }
     final isNoteMarker = url.startsWith('otzaria://note-marker');
     final isBookNote = url.startsWith('otzaria://book-note');
     final anchorLink = isNoteMarker || isBookNote

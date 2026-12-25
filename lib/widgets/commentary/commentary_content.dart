@@ -285,15 +285,17 @@ class _CommentaryContentState extends State<CommentaryContent>
                                   final link = anchorLinkFromUrl(url);
                                   if (link != null) _openAnchorTarget(link);
                                 },
-                          onAnchorHover: !hasPanelLinks
+                          onAnchorHover: !hasPanelLinks && notesForLine.isEmpty
                               ? null
                               : (url, position) => handleAnchorPreview(
                                   url,
                                   position,
                                   onOpen: _openAnchorTarget,
                                   displayProfile: widget.displayProfile,
+                                  personalNotes: notesForLine,
                                 ),
-                          onAnchorHoverExit: !hasPanelLinks
+                          onAnchorHoverExit:
+                              !hasPanelLinks && notesForLine.isEmpty
                               ? null
                               : handleAnchorHoverExit,
                           onTouchPreview: !hasPanelLinks
