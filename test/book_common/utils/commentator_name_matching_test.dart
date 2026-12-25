@@ -235,6 +235,14 @@ void main() {
       });
     });
 
+    test('חזרה לשם מלא אינה יוצרת התנגשות בכותרת של קבוצה נוספת', () {
+      final titles = ['אור שמח', 'אור שמח על שבת', 'אור שמח על שבת על שבת'];
+      expect(titlesOf(titles, 'שבת'), {
+        for (final title in titles) title: title,
+      });
+      expect(titlesOf(titles.skip(1).toList(), 'שבת').values, titles.take(2));
+    });
+
     test('שם שכולו הסיומת, או ספר בלי שם, אינם משתנים', () {
       expect(titlesOf([' על $book']), {' על $book': ' על $book'});
       expect(titlesOf(['רש"י על בראשית'], ''), {

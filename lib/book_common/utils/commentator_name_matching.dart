@@ -54,15 +54,30 @@ Map<String, String> commentaryGroupDisplayTitles(
     return base == null || base.isEmpty ? title : base;
   }
 
-  final distinct = titles.toSet();
+  final labels = {for (final title in titles.toSet()) title: stripped(title)};
   final counts = <String, int>{};
-  for (final title in distinct) {
-    counts.update(stripped(title), (n) => n + 1, ifAbsent: () => 1);
+  for (final label in labels.values) {
+    counts.update(label, (n) => n + 1, ifAbsent: () => 1);
   }
-  return {
-    for (final title in distinct)
-      title: counts[stripped(title)] == 1 ? stripped(title) : title,
-  };
+  final shortenedOwners = <String, String>{};
+  final restoreFullTitles = <String>[];
+  for (final MapEntry(key: title, value: label) in labels.entries) {
+    if (title == label) continue;
+    if (counts[label] == 1) {
+      shortenedOwners[label] = title;
+    } else {
+      restoreFullTitles.add(title);
+    }
+  }
+  // חזרה לשם המלא יכולה לחסום קיצור של קבוצה נוספת.
+  for (var i = 0; i < restoreFullTitles.length; i++) {
+    final title = restoreFullTitles[i];
+    labels[title] = title;
+    if (shortenedOwners.remove(title) case final collision?) {
+      restoreFullTitles.add(collision);
+    }
+  }
+  return labels;
 }
 
 final _volumeSuffix = RegExp(r' (?:חלק|כרך) \S+$');

@@ -1790,8 +1790,25 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     if (mounted) setState(() {});
   }
 
-  /// שמות הקבוצות לתצוגה, לפי הקבוצות שנבנו עכשיו.
+  (List<CommentaryGroup>, BookSource, int?, String, int)? _displayTitleInputs;
   Map<String, String> _groupDisplayTitles = const {};
+
+  void _updateGroupDisplayTitles(
+    List<CommentaryGroup> groups,
+    TextBookLoaded state,
+  ) {
+    final title = _bookTitle(state);
+    final book = state.book;
+    final acronyms = AcronymsCache.instance;
+    final inputs = (groups, book.source, book.id, title, acronyms.revision);
+    if (_displayTitleInputs == inputs) return;
+    _groupDisplayTitles = commentaryGroupDisplayTitles(
+      groups.map((group) => group.bookTitle),
+      commentedBookTitle: title,
+      commentedBookAliases: acronyms.aliasesFor(book.source, book.id, title),
+    );
+    _displayTitleInputs = inputs;
+  }
 
   String _groupDisplayTitle(String bookTitle) =>
       _groupDisplayTitles[bookTitle] ?? bookTitle;
@@ -2425,16 +2442,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               () => _allExpanded,
                             );
                           }
-                          _groupDisplayTitles = commentaryGroupDisplayTitles(
-                            groups.map((group) => group.bookTitle),
-                            commentedBookTitle: _bookTitle(state),
-                            commentedBookAliases: AcronymsCache.instance
-                                .aliasesFor(
-                                  state.book.source,
-                                  state.book.id,
-                                  _bookTitle(state),
-                                ),
-                          );
+                          _updateGroupDisplayTitles(groups, state);
                           final flatItems = _buildFlatItems(groups);
                           // מפת היעדים מתעדכנת רק אחרי שהקבוצות מוכנות.
                           if (_pendingScrollTarget != null) {
