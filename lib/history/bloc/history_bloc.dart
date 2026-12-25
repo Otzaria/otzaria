@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart';
@@ -7,7 +8,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/bookmarks/utils/bookmark_from_tab.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/pre_close_registry.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -178,6 +181,9 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
   /// גדל בכל הצגה של תוצאת כתיבה. טעינה שהתחילה לפני כן (הפענוח שלה
   /// נמשך שניות ב-isolate) מציגה רשימה ישנה, ולכן נזנחת.
   int _writeGeneration = 0;
+
+  /// בכונן פגום כל שמירה נכשלת; הכשל נרשם פעם אחת עד לשמירה מוצלחת.
+  bool _flushFailureLogged = false;
 
   void _emitWritten(Emitter<HistoryState> emit, List<Bookmark> history) {
     _writeGeneration++;
@@ -462,8 +468,35 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
     FlushHistory event,
     Emitter<HistoryState> emit,
   ) async {
-    final updatedHistory = await _flushPendingSnapshots();
-    if (updatedHistory != null) _emitWritten(emit, updatedHistory);
+    final List<Bookmark>? updatedHistory;
+    try {
+      updatedHistory = await _flushPendingSnapshots();
+    } catch (error, stackTrace) {
+      // Isolate.run may deliver an unsendable SQLite exception as RemoteError.
+      final code = error is SqliteException
+          ? error.resultCode
+          : error is RemoteError
+          ? int.tryParse(
+              RegExp(r'^SqliteException\((\d+)\)')
+                      .firstMatch('$error')
+                      ?.group(1) ??
+                  '',
+            )
+          : null;
+      if (code == null || (code & 0xff) != SqlError.SQLITE_IOERR) rethrow;
+      if (!_flushFailureLogged) {
+        _flushFailureLogged = true;
+        ErrorLogFile.appendInBackground(
+          title: 'שמירת ההיסטוריה נכשלה',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+      return;
+    }
+    if (updatedHistory == null) return;
+    _emitWritten(emit, updatedHistory);
+    _flushFailureLogged = false;
   }
 
   Future<void> _onLoadHistory(
