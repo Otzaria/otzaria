@@ -10,6 +10,7 @@ class DialogPanelScope extends InheritedWidget {
     this.headerClose,
     this.showClose = true,
     this.compactList = false,
+    this.shrinkToContent = false,
     this.headerActions = const [],
   });
 
@@ -23,6 +24,9 @@ class DialogPanelScope extends InheritedWidget {
   /// רשימה צפופה של שורות, כמו בתפריט ההיסטוריה של דפדפן.
   final bool compactList;
 
+  /// הגובה נקבע לפי התוכן (חלונית צפה), ולא ממלא את המקום.
+  final bool shrinkToContent;
+
   /// כפתורים של המארח בכותרת (נעיצה), אחרי כפתורי התוכן.
   final List<Widget> headerActions;
 
@@ -31,6 +35,9 @@ class DialogPanelScope extends InheritedWidget {
 
   static bool isCompactList(BuildContext context) =>
       maybeOf(context)?.compactList ?? false;
+
+  static bool isShrinkToContent(BuildContext context) =>
+      maybeOf(context)?.shrinkToContent ?? false;
 
   /// סוגר אחרי פתיחת פריט, אם [context] מוצג בחלונית או בדיאלוג.
   static void dismissIfShown(BuildContext context) {
@@ -56,5 +63,6 @@ class DialogPanelScope extends InheritedWidget {
       close != oldWidget.close ||
       showClose != oldWidget.showClose ||
       compactList != oldWidget.compactList ||
+      shrinkToContent != oldWidget.shrinkToContent ||
       headerActions != oldWidget.headerActions;
 }

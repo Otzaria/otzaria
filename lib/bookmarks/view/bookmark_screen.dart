@@ -75,7 +75,15 @@ Future<void> confirmClearBookmarks(
   }
 }
 
-class BookmarksDialog extends StatelessWidget {
+const _sortEntries = [
+  AppMenuEntry(value: BookmarkSortMode.category, label: 'לפי קטגוריה'),
+  AppMenuEntry(
+    value: BookmarkSortMode.dateAdded,
+    label: 'לפי תאריך הוספה',
+  ),
+];
+
+class BookmarksDialog extends StatefulWidget {
   /// אם מסופק, יוצגו רק סימניות של ספר זה (הדיאלוג הופך לתצוגת
   /// "סימניות בספר הנוכחי").
   final Book? bookFilter;
@@ -83,7 +91,22 @@ class BookmarksDialog extends StatelessWidget {
   const BookmarksDialog({super.key, this.bookFilter});
 
   @override
+  State<BookmarksDialog> createState() => _BookmarksDialogState();
+}
+
+class _BookmarksDialogState extends State<BookmarksDialog> {
+  final _sortMode = ValueNotifier(loadBookmarkSortMode());
+
+  @override
+  void dispose() {
+    _sortMode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final bookFilter = widget.bookFilter;
+    final compact = DialogPanelScope.isCompactList(context);
     return AppDialogFrame(
       size: AppDialogSize.large,
       fitTitle: true,
@@ -93,15 +116,31 @@ class BookmarksDialog extends StatelessWidget {
       title: bookFilter == null ? 'סימניות' : 'סימניות בספר זה',
       icon: FluentIcons.bookmark_multiple_24_regular,
       panelActions: [
+        ValueListenableBuilder(
+          valueListenable: _sortMode,
+          builder: (context, mode, _) => AppPopupMenuButton<BookmarkSortMode>(
+            icon: const Icon(FluentIcons.arrow_sort_24_regular),
+            tooltip: 'מיון',
+            initialValue: mode,
+            onSelected: (value) {
+              _sortMode.value = value;
+              saveBookmarkSortMode(value);
+            },
+            entries: _sortEntries,
+          ),
+        ),
         AppIconButton(
-          size: AppIconButtonSize.small,
+          size: AppIconButtonSize.medium,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           icon: const Icon(FluentIcons.delete_24_regular),
           tooltip: context.settingsText('מחק את כל הסימניות'),
           onPressed: () => confirmClearBookmarks(context, bookFilter),
         ),
       ],
-      child: BookmarkView(bookFilter: bookFilter),
+      child: BookmarkView(
+        bookFilter: bookFilter,
+        sortMode: compact ? _sortMode : null,
+      ),
     );
   }
 }
@@ -125,7 +164,11 @@ class BookmarkView extends StatefulWidget {
     this.onOpened,
     this.useNavigationSearch = false,
     this.onOpenPosition,
+    this.sortMode,
   });
+
+  /// מצב המיון שמוחזק אצל המארח, שמציג את כפתור המיון בכותרת שלו.
+  final ValueNotifier<BookmarkSortMode>? sortMode;
 
   @override
   State<BookmarkView> createState() => _BookmarkViewState();
@@ -147,11 +190,15 @@ class _BookmarkViewState extends State<BookmarkView> {
   @override
   void initState() {
     super.initState();
-    _sortMode = loadBookmarkSortMode();
+    _sortMode = widget.sortMode?.value ?? loadBookmarkSortMode();
+    widget.sortMode?.addListener(_syncSortMode);
   }
+
+  void _syncSortMode() => setState(() => _sortMode = widget.sortMode!.value);
 
   @override
   void dispose() {
+    widget.sortMode?.removeListener(_syncSortMode);
     _searchFocusNode.dispose();
     super.dispose();
   }
@@ -479,7 +526,10 @@ class _BookmarkViewState extends State<BookmarkView> {
     required String? activeId,
     required bool hasSharedBookmarks,
   }) {
-    final sortButton = _buildSortButton(context);
+    final inPanel = widget.sortMode != null;
+    final sortButton = inPanel
+        ? const SizedBox.shrink()
+        : _buildSortButton(context);
     final bookFilter = widget.bookFilter;
     if (bookFilter != null) {
       return Row(
@@ -507,15 +557,16 @@ class _BookmarkViewState extends State<BookmarkView> {
             tooltip: 'שייך את הסימניות המשותפות לשולחן עבודה זה',
             onPressed: () => _assignShared(context, activeId),
           ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 8),
-          child: IconButton(
-            icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
-            color: Theme.of(context).colorScheme.primary,
-            tooltip: 'שמור סימניה לכל הספרים הפתוחים',
-            onPressed: () => showSaveGroupBookmarkDialog(context),
+        if (!inPanel)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: IconButton(
+              icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
+              color: Theme.of(context).colorScheme.primary,
+              tooltip: 'שמור סימניה לכל הספרים הפתוחים',
+              onPressed: () => showSaveGroupBookmarkDialog(context),
+            ),
           ),
-        ),
         sortButton,
       ],
     );
@@ -601,6 +652,10 @@ class _BookmarkViewState extends State<BookmarkView> {
         }
 
         final byDate = _sortMode == BookmarkSortMode.dateAdded;
+        final compact = DialogPanelScope.isCompactList(context);
+        final fit = DialogPanelScope.isShrinkToContent(context)
+            ? FlexFit.loose
+            : FlexFit.tight;
 
         final listView = ItemsListView(
           searchFocusNode: _searchFocusNode,
@@ -611,6 +666,16 @@ class _BookmarkViewState extends State<BookmarkView> {
             activeId: scope.activeId,
             hasSharedBookmarks: hasSharedBookmarks,
           ),
+          belowSearch: compact && bookFilter == null && groups.isNotEmpty
+              ? _buildGroupsSection(context, groups)
+              : null,
+          footer: compact && bookFilter == null
+              ? CompactListRow(
+                  icon: const Icon(FluentIcons.bookmark_add_24_regular),
+                  title: const Text('שמור סימניה לכל הספרים הפתוחים'),
+                  onTap: () => showSaveGroupBookmarkDialog(context),
+                )
+              : null,
           searchAliasesBuilder: bookmarkSearchAliases,
           searchTitleBuilder: bookmarkSearchTitle,
           searchKeyBuilder: (item) {
@@ -673,9 +738,11 @@ class _BookmarkViewState extends State<BookmarkView> {
         if (bookFilter == null &&
             !state.bookmarks.any((b) => scope.isVisible(b.workspaceId))) {
           return Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               if (groups.isNotEmpty) _buildGroupsSection(context, groups),
-              Expanded(
+              Flexible(
+                fit: fit,
                 child: OtzariaEmptyState(
                   icon: FluentIcons.bookmark_24_regular,
                   title: groups.isEmpty
@@ -705,7 +772,7 @@ class _BookmarkViewState extends State<BookmarkView> {
           );
         }
 
-        if (bookFilter != null || groups.isEmpty) return listView;
+        if (compact || bookFilter != null || groups.isEmpty) return listView;
         return Column(
           children: [
             _buildGroupsSection(context, groups),
@@ -725,13 +792,7 @@ class _BookmarkViewState extends State<BookmarkView> {
         highlighted: true,
         initialValue: _sortMode,
         onSelected: _onSortModeChanged,
-        entries: const [
-          AppMenuEntry(value: BookmarkSortMode.category, label: 'לפי קטגוריה'),
-          AppMenuEntry(
-            value: BookmarkSortMode.dateAdded,
-            label: 'לפי תאריך הוספה',
-          ),
-        ],
+        entries: _sortEntries,
       ),
     );
   }

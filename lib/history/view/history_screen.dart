@@ -204,31 +204,43 @@ class _HistoryViewState extends State<HistoryView> {
       _HistoryTab.searches: context.settingsText('חיפושים'),
       _HistoryTab.closed: context.settingsText('נסגרו לאחרונה'),
     };
-    return DefaultTabController(
-      key: ValueKey(_tab),
-      length: tabs.length,
-      initialIndex: _tab.index,
-      animationDuration: Duration.zero,
-      child: TabBar(
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        indicator: UnderlineTabIndicator(
-          borderSide: BorderSide(
-            color: Theme.of(context).colorScheme.primary,
-            width: 3,
+    return Container(
+      margin: const EdgeInsets.only(top: AppTokens.spaceXS),
+      width: double.infinity,
+      alignment: AlignmentDirectional.centerStart,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
-        indicatorSize: TabBarIndicatorSize.label,
-        labelStyle: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-        unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
-        padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
-        labelPadding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.spaceSM,
+      ),
+      child: DefaultTabController(
+        key: ValueKey(_tab),
+        length: tabs.length,
+        initialIndex: _tab.index,
+        animationDuration: Duration.zero,
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          indicator: UnderlineTabIndicator(
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 3,
+            ),
+          ),
+          indicatorSize: TabBarIndicatorSize.label,
+          labelStyle: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+          unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+          labelPadding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.spaceSM,
+          ),
+          onTap: (index) => setState(() => _tab = _HistoryTab.values[index]),
+          tabs: [for (final label in tabs.values) Tab(text: label, height: 30)],
         ),
-        onTap: (index) => setState(() => _tab = _HistoryTab.values[index]),
-        tabs: [for (final label in tabs.values) Tab(text: label, height: 30)],
       ),
     );
   }
@@ -302,8 +314,12 @@ class _HistoryViewState extends State<HistoryView> {
         _locations.prepare(state.history.where(isVisible));
 
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
+            Flexible(
+              fit: DialogPanelScope.isShrinkToContent(context)
+                  ? FlexFit.loose
+                  : FlexFit.tight,
               child: ItemsListView(
                 searchFocusNode: _searchFocusNode,
                 items: state.history,

@@ -215,14 +215,14 @@ class AppDialogFrame extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(
                 context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
           ...panelActions,
           ...panel.headerActions,
           if (panel.showClose)
             AppIconButton(
-              size: AppIconButtonSize.small,
+              size: AppIconButtonSize.medium,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               icon: const Icon(FluentIcons.dismiss_24_regular),
               tooltip: context.settingsText('סגור'),
@@ -240,6 +240,9 @@ class AppDialogFrame extends StatelessWidget {
       explicitChildNodes: true,
       child: Column(
         key: surfaceKey,
+        mainAxisSize: panel.shrinkToContent
+            ? MainAxisSize.min
+            : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (panel.compactList)
@@ -270,7 +273,8 @@ class AppDialogFrame extends StatelessWidget {
               onClose: onClose ?? panel.headerClose ?? panel.close,
             ),
           ?tabs,
-          Expanded(
+          Flexible(
+            fit: panel.shrinkToContent ? FlexFit.loose : FlexFit.tight,
             child: Padding(
               padding: panel.compactList ? EdgeInsets.zero : padding,
               child: child,

@@ -124,7 +124,7 @@ class _CompactListRowState extends State<CompactListRow> {
                     if (widget.icon case final icon?) ...[
                       IconTheme.merge(
                         data: IconThemeData(
-                          size: AppTokens.iconSM,
+                          size: AppTokens.iconMD,
                           color: widget.selected ? foreground : cs.primary,
                         ),
                         child: icon,

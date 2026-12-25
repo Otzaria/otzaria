@@ -52,6 +52,9 @@ class ItemsListView extends StatefulWidget {
   /// מוצג מתחת לשדה החיפוש (לשוניות סינון).
   final Widget? belowSearch;
 
+  /// בתצוגה הצפופה: שורת פעולה מתחת לרשימה.
+  final Widget? footer;
+
   /// כשמסופק, מתווסף לתפריט ההקשר פריט "ערוך תיאור".
   final Function(BuildContext, dynamic item, int originalIndex)? onEdit;
   final String hintText;
@@ -117,6 +120,7 @@ class ItemsListView extends StatefulWidget {
     this.onEdit,
     this.trailingTextBuilder,
     this.belowSearch,
+    this.footer,
     required this.hintText,
     required this.emptyText,
     required this.notFoundText,
@@ -145,6 +149,7 @@ class ItemsListView extends StatefulWidget {
 }
 
 class _ItemsListViewState extends State<ItemsListView> {
+  static const double _emptyHeight = 140;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _internalSearchFocusNode = FocusNode();
   FocusNode get _searchFocusNode =>
@@ -470,6 +475,7 @@ class _ItemsListViewState extends State<ItemsListView> {
       scrollController: _itemScrollController,
       itemCount: rows.length,
       child: ScrollablePositionedList.builder(
+        shrinkWrap: DialogPanelScope.isShrinkToContent(context),
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,
         padding: compact
@@ -655,23 +661,44 @@ class _ItemsListViewState extends State<ItemsListView> {
   @override
   Widget build(BuildContext context) {
     final compact = DialogPanelScope.isCompactList(context);
+    final shrink = DialogPanelScope.isShrinkToContent(context);
+    final fit = shrink ? FlexFit.loose : FlexFit.tight;
+    final footer = compact && widget.footer != null
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(AppTokens.spaceXS),
+                child: widget.footer,
+              ),
+            ],
+          )
+        : null;
     final additionalFilter = widget.additionalFilter;
     final hasAnyMatching = additionalFilter == null
         ? widget.items.isNotEmpty
         : widget.items.any(additionalFilter);
     if (!hasAnyMatching) {
       _updateDisplayRows(const []);
-      final empty = OtzariaEmptyState(
+      final state = OtzariaEmptyState(
         isCompact: compact,
         icon: widget.searchIcon,
         title: widget.emptyText,
       );
+      // בחלונית שגובהה לפי התוכן המצב הריק מקבל גובה קבוע.
+      final empty = shrink
+          ? SizedBox(height: _emptyHeight, child: state)
+          : state;
       final belowSearch = widget.belowSearch;
-      if (belowSearch == null) return empty;
+      if (belowSearch == null && footer == null) return empty;
       return Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          belowSearch,
-          Expanded(child: empty),
+          ?belowSearch,
+          Flexible(fit: fit, child: empty),
+          ?footer,
         ],
       );
     }
@@ -718,10 +745,18 @@ class _ItemsListViewState extends State<ItemsListView> {
       },
       child: _withNavigationSearch(
         Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (!widget.useNavigationSearch)
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(
+                        AppTokens.spaceSMD,
+                        AppTokens.spaceXS,
+                        AppTokens.spaceSMD,
+                        0,
+                      )
+                    : const EdgeInsets.all(8.0),
                 child: Builder(
                   builder: (context) {
                     final searchField = OtzariaSearchField(
@@ -747,15 +782,20 @@ class _ItemsListViewState extends State<ItemsListView> {
                 ),
               ),
             ?widget.belowSearch,
-            Expanded(
+            Flexible(
+              fit: fit,
               child: displayEntries.isEmpty
-                  ? OtzariaEmptyState(
-                      isCompact: true,
-                      icon: widget.searchIcon,
-                      title: widget.notFoundText,
+                  ? SizedBox(
+                      height: shrink ? _emptyHeight : null,
+                      child: OtzariaEmptyState(
+                        isCompact: true,
+                        icon: widget.searchIcon,
+                        title: widget.notFoundText,
+                      ),
                     )
                   : _buildRowsList(context, displayRows),
             ),
+            ?footer,
             // בחלונית המחיקה הגורפת נמצאת בכותרת.
             if (!compact)
               Padding(

@@ -226,22 +226,34 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     List<Workspace> workspaces,
     List<OpenedTab> liveTabs,
   ) {
+    final shrink = DialogPanelScope.isShrinkToContent(context);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(AppTokens.spaceSM),
+          padding: const EdgeInsets.fromLTRB(
+            AppTokens.spaceSMD,
+            AppTokens.spaceXS,
+            AppTokens.spaceSMD,
+            AppTokens.spaceXS,
+          ),
           child: _buildSearchField(slim: true),
         ),
-        Expanded(
+        Flexible(
+          fit: shrink ? FlexFit.loose : FlexFit.tight,
           child: workspaces.isEmpty
-              ? const OtzariaEmptyState(
-                  isCompact: true,
-                  icon: OtzariaIcons.search_24_regular,
-                  title: 'לא נמצאו שולחנות עבודה',
+              ? SizedBox(
+                  height: shrink ? 140 : null,
+                  child: const OtzariaEmptyState(
+                    isCompact: true,
+                    icon: OtzariaIcons.search_24_regular,
+                    title: 'לא נמצאו שולחנות עבודה',
+                  ),
                 )
               : ListView.builder(
                   controller: _gridScroll,
+                  shrinkWrap: shrink,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppTokens.spaceXS,
                   ),

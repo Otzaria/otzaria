@@ -467,7 +467,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   TitleBarFlyoutKind? _flyout;
   bool _flyoutPinned = false;
   bool _flyoutDocked = false;
-  double? _flyoutAnchorX;
+  double? _flyoutAnchorRight;
   double _flyoutTop = AppTokens.spaceSM;
   final GlobalKey _flyoutContentKey = GlobalKey();
   final GlobalKey _bodyStackKey = GlobalKey();
@@ -2468,15 +2468,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
     }.currentContext?.findRenderObject();
     final body = _bodyStackKey.currentContext?.findRenderObject();
     if (button is! RenderBox || body is! RenderBox || !button.attached) {
-      _flyoutAnchorX = null;
+      _flyoutAnchorRight = null;
       _flyoutTop = AppTokens.spaceSM;
       return;
     }
     final anchor = button.localToGlobal(
-      button.size.bottomCenter(Offset.zero),
+      button.size.bottomRight(Offset.zero),
       ancestor: body,
     );
-    _flyoutAnchorX = anchor.dx;
+    _flyoutAnchorRight = anchor.dx;
     _flyoutTop = anchor.dy + AppTokens.spaceXS;
   }
 
@@ -2520,6 +2520,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         key: ValueKey(kind),
         kind: kind,
         pinned: _flyoutPinned,
+        docked: _flyoutDocked,
         canPin: canPin,
         onClose: _closeFlyout,
         onTogglePin: () => setState(() => _flyoutPinned = !_flyoutPinned),
@@ -2532,7 +2533,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return Positioned.fill(
       child: CustomSingleChildLayout(
         delegate: TitleBarFlyoutLayout(
-          anchorCenterX: _flyoutAnchorX,
+          anchorRight: _flyoutAnchorRight,
           top: _flyoutTop,
         ),
         child: TapRegion(

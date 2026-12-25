@@ -30,6 +30,7 @@ class TitleBarFlyoutContent extends StatelessWidget {
     super.key,
     required this.kind,
     required this.pinned,
+    required this.docked,
     required this.canPin,
     required this.onClose,
     required this.onTogglePin,
@@ -37,6 +38,9 @@ class TitleBarFlyoutContent extends StatelessWidget {
 
   final TitleBarFlyoutKind kind;
   final bool pinned;
+
+  /// עמודה לצד הטקסט (ממלאת את הגובה), להבדיל מחלונית צפה.
+  final bool docked;
   final bool canPin;
   final VoidCallback onClose;
   final VoidCallback onTogglePin;
@@ -49,10 +53,11 @@ class TitleBarFlyoutContent extends StatelessWidget {
       headerClose: onClose,
       showClose: pinned,
       compactList: true,
+      shrinkToContent: !docked,
       headerActions: [
         if (canPin)
           AppIconButton(
-            size: AppIconButtonSize.small,
+            size: AppIconButtonSize.medium,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             icon: Icon(
               pinned ? FluentIcons.pin_24_filled : FluentIcons.pin_24_regular,
@@ -77,10 +82,10 @@ class TitleBarFlyoutContent extends StatelessWidget {
 
 /// מיקום החלונית הצפה: מתחת לכפתור שפתח אותה, בתוך גבולות החלון.
 class TitleBarFlyoutLayout extends SingleChildLayoutDelegate {
-  const TitleBarFlyoutLayout({required this.anchorCenterX, required this.top});
+  const TitleBarFlyoutLayout({required this.anchorRight, required this.top});
 
-  /// מרכז הכפתור בקואורדינטות האזור; null — ממורכז.
-  final double? anchorCenterX;
+  /// הקצה הימני של הכפתור בקואורדינטות האזור; null — ממורכז.
+  final double? anchorRight;
   final double top;
 
   static const double _margin = AppTokens.spaceSM;
@@ -95,14 +100,18 @@ class TitleBarFlyoutLayout extends SingleChildLayoutDelegate {
       0.0,
       kTitleBarFlyoutMaxHeight,
     );
-    return BoxConstraints.tightFor(width: width, height: height);
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: height,
+    );
   }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    final center = anchorCenterX ?? size.width / 2;
+    final right = anchorRight ?? (size.width + childSize.width) / 2;
     final maxLeft = size.width - childSize.width - _margin;
-    final left = (center - childSize.width / 2).clamp(
+    final left = (right - childSize.width).clamp(
       _margin,
       maxLeft < _margin ? _margin : maxLeft,
     );
@@ -111,5 +120,5 @@ class TitleBarFlyoutLayout extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(TitleBarFlyoutLayout oldDelegate) =>
-      anchorCenterX != oldDelegate.anchorCenterX || top != oldDelegate.top;
+      anchorRight != oldDelegate.anchorRight || top != oldDelegate.top;
 }
