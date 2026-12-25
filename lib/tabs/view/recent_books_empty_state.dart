@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/title_bar_flyout_controller.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -139,10 +140,17 @@ class RecentBooksEmptyState extends StatelessWidget {
                         alignment: AlignmentDirectional.centerEnd,
                         child: ActionButton.inline(
                           text: 'היסטוריה מלאה',
-                          onPressed: () => showDialogUntilTornDown<void>(
-                            context: context,
-                            builder: (_) => const HistoryDialog(),
-                          ),
+                          onPressed: () {
+                            if (TitleBarFlyoutController.instance.toggle(
+                              TitleBarFlyoutKind.history,
+                            )) {
+                              return;
+                            }
+                            showDialogUntilTornDown<void>(
+                              context: context,
+                              builder: (_) => const HistoryDialog(),
+                            );
+                          },
                         ),
                       ),
                     ],

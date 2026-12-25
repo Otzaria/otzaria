@@ -75,6 +75,7 @@ class AppDialogFrame extends StatelessWidget {
     this.tone = AppDialogHeaderTone.primary,
     this.fitTitle = false,
     this.actions,
+    this.panelActions = const [],
     this.height,
     this.padding = AppTokens.dialogPadding,
     this.scrollable = false,
@@ -124,6 +125,9 @@ class AppDialogFrame extends StatelessWidget {
 
   /// כפתורי פעולה בשורה בתחתית, צמודים לסוף השורה.
   final List<Widget>? actions;
+
+  /// כפתורי הכותרת כשהתוכן מוצג בחלונית ([DialogPanelScope]).
+  final List<Widget> panelActions;
 
   /// null = גובה לפי התוכן. עם ערך — גובה קבוע, עד גובה החלון, והגוף ממלא
   /// את מה שנשאר מתחת לרצועה.
@@ -203,17 +207,29 @@ class AppDialogFrame extends StatelessWidget {
             subtitle: subtitle,
             subtitleMaxLines: subtitleMaxLines,
             leading: leading,
-            trailing: trailing,
+            trailing: panelActions.isEmpty && panel.headerActions.isEmpty
+                ? trailing
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ?trailing,
+                      ...panelActions,
+                      ...panel.headerActions,
+                    ],
+                  ),
             tone: tone,
             compact: true,
             fitTitle: fitTitle,
             closeEnabled: closeEnabled,
-            showClose: true,
-            onClose: onClose ?? panel.close,
+            showClose: panel.showClose,
+            onClose: onClose ?? panel.headerClose ?? panel.close,
           ),
           ?tabs,
           Expanded(
-            child: Padding(padding: padding, child: child),
+            child: Padding(
+              padding: panel.compactList ? EdgeInsets.zero : padding,
+              child: child,
+            ),
           ),
         ],
       ),

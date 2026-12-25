@@ -1,3 +1,6 @@
+import 'package:otzaria/widgets/misc/escape_layers.dart';
+import 'package:otzaria/navigation/view/title_bar_flyout.dart';
+import 'package:otzaria/navigation/title_bar_flyout_controller.dart';
 import 'package:otzaria/library/view/library_panel.dart';
 import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
@@ -458,6 +461,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
   SearchingTab? _panelEditTab;
   SearchMode? _panelSearchMode;
   final GlobalKey _sidePanelOverlayKey = GlobalKey();
+
+  /// חלונית ההיסטוריה/סימניות/שולחנות העבודה. המפתח שומר על מצבה במעבר בין
+  /// חלונית צפה לעמודה נעוצה.
+  TitleBarFlyoutKind? _flyout;
+  bool _flyoutPinned = false;
+  bool _flyoutDocked = false;
+  double? _flyoutAnchorX;
+  double _flyoutTop = AppTokens.spaceSM;
+  final GlobalKey _flyoutContentKey = GlobalKey();
+  final GlobalKey _bodyStackKey = GlobalKey();
   // המסך האחרון שנפתח במשגר; נשמר גם בסגירה, כדי שאנימציית הסגירה לא תחליף תוכן.
   ToolsLauncherSection _launcherSection = ToolsLauncherSection.tools;
   bool _openGenesisForTour = false;
@@ -821,6 +834,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           ),
     );
     ToolsLauncherController.instance.register(_windowKeys, _openToolsLauncher);
+    TitleBarFlyoutController.instance.register(_windowKeys, _toggleFlyout);
 
     // הצגת פופאפ פרסומת אחרי 5 שניות
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1929,16 +1943,20 @@ class MainWindowScreenState extends State<MainWindowScreen>
         );
         return true;
       case OpenHistoryAction():
-        showDialogUntilTornDown(
-          context: context,
-          builder: (_) => const HistoryDialog(),
-        );
+        if (!_toggleFlyout(TitleBarFlyoutKind.history)) {
+          showDialogUntilTornDown(
+            context: context,
+            builder: (_) => const HistoryDialog(),
+          );
+        }
         return true;
       case OpenBookmarksAction():
-        showDialogUntilTornDown(
-          context: context,
-          builder: (_) => const BookmarksDialog(),
-        );
+        if (!_toggleFlyout(TitleBarFlyoutKind.bookmarks)) {
+          showDialogUntilTornDown(
+            context: context,
+            builder: (_) => const BookmarksDialog(),
+          );
+        }
         return true;
       case ShowInfoAction():
         return await _showInfoReport(action);
@@ -2119,6 +2137,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _windowKeys,
       _openPluginInstance,
     );
+    TitleBarFlyoutController.instance.unregister(_windowKeys, _toggleFlyout);
+    EscapeLayers.remove(_handleFlyoutEscape);
     ToolsLauncherController.instance.unregister(
       _windowKeys,
       _openToolsLauncher,
@@ -2267,6 +2287,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
+    _closeFloatingFlyout();
     if (!mounted) return;
     if (_isToolsLauncherOpen &&
         _launcherSection == ToolsLauncherSection.tools) {
@@ -2282,6 +2303,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// לחיצה על "כלים" או "הרחבות": סוגרת את המשגר אם הוא כבר מציג את
   /// [section], ואחרת מציגה אותו.
   void _toggleToolsLauncher(ToolsLauncherSection section) {
+    _closeFloatingFlyout();
     _closeSidePanel();
     setState(() {
       _isToolsLauncherOpen =
@@ -2419,6 +2441,122 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return pages;
   }
 
+  bool _toggleFlyout(TitleBarFlyoutKind kind) {
+    if (!mounted || !_usesSidePanels) return false;
+    if (_flyout == kind) {
+      _closeFlyout();
+      return true;
+    }
+    if (!_closeRootOverlayRoutes(context)) return true;
+    _closeSidePanel();
+    _closeToolsLauncher();
+    // כמו בדיאלוגים: מיקום הקריאה הנוכחי נרשם לפני שהרשימה מוצגת.
+    context.read<HistoryBloc>().add(FlushHistory());
+    _locateFlyoutAnchor(kind);
+    setState(() => _flyout = kind);
+    TitleBarFlyoutController.instance.openKind(_windowKeys).value = kind;
+    EscapeLayers.add(_handleFlyoutEscape, below: true);
+    return true;
+  }
+
+  void _locateFlyoutAnchor(TitleBarFlyoutKind kind) {
+    final tour = _windowKeys.tour;
+    final button = switch (kind) {
+      TitleBarFlyoutKind.history => tour.titleBarHistoryButton,
+      TitleBarFlyoutKind.bookmarks => tour.titleBarBookmarkButton,
+      TitleBarFlyoutKind.workspaces => tour.titleBarWorkspaceButton,
+    }.currentContext?.findRenderObject();
+    final body = _bodyStackKey.currentContext?.findRenderObject();
+    if (button is! RenderBox || body is! RenderBox || !button.attached) {
+      _flyoutAnchorX = null;
+      _flyoutTop = AppTokens.spaceSM;
+      return;
+    }
+    final anchor = button.localToGlobal(
+      button.size.bottomCenter(Offset.zero),
+      ancestor: body,
+    );
+    _flyoutAnchorX = anchor.dx;
+    _flyoutTop = anchor.dy + AppTokens.spaceXS;
+  }
+
+  void _closeFlyout() {
+    if (_flyout == null || !mounted) return;
+    setState(() => _flyout = null);
+    EscapeLayers.remove(_handleFlyoutEscape);
+    TitleBarFlyoutController.instance.openKind(_windowKeys).value = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _flyout == null) {
+        context.read<FocusRepository>().scheduleRestore();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// חלונית צפה נסגרת כשפותחים משהו אחר; עמודה נעוצה נשארת.
+  void _closeFloatingFlyout() {
+    if (!_flyoutDocked) _closeFlyout();
+  }
+
+  /// דיאלוג או תפריט שמעל המסך — הלחיצות וה-Escape שלו, לא של החלונית.
+  bool get _isTopRoute => ModalRoute.of(context)?.isCurrent ?? true;
+
+  KeyEventResult _handleFlyoutEscape(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        _flyout == null ||
+        _flyoutDocked ||
+        !_isTopRoute) {
+      return KeyEventResult.ignored;
+    }
+    _closeFlyout();
+    return KeyEventResult.handled;
+  }
+
+  Widget _buildFlyoutContent(TitleBarFlyoutKind kind, {required bool canPin}) {
+    return KeyedSubtree(
+      key: _flyoutContentKey,
+      child: TitleBarFlyoutContent(
+        key: ValueKey(kind),
+        kind: kind,
+        pinned: _flyoutPinned,
+        canPin: canPin,
+        onClose: _closeFlyout,
+        onTogglePin: () => setState(() => _flyoutPinned = !_flyoutPinned),
+      ),
+    );
+  }
+
+  Widget _buildFloatingFlyout(TitleBarFlyoutKind kind, {required bool canPin}) {
+    final cs = Theme.of(context).colorScheme;
+    return Positioned.fill(
+      child: CustomSingleChildLayout(
+        delegate: TitleBarFlyoutLayout(
+          anchorCenterX: _flyoutAnchorX,
+          top: _flyoutTop,
+        ),
+        child: TapRegion(
+          groupId: TitleBarFlyoutController.instance,
+          onTapOutside: (_) {
+            if (_isTopRoute) _closeFlyout();
+          },
+          child: Material(
+            color: AppSurfaces.panelBackground(context),
+            elevation: AppTokens.elevation2,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppTokens.borderRadiusAll,
+              side: BorderSide(color: cs.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: ChromeDirectionality(
+              child: _buildFlyoutContent(kind, canPin: canPin),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// בחלון צר נשארים הדיאלוגים ומסך הספרייה: אין ליד מה להציג חלונית.
   bool get _usesSidePanels => WindowClass.usesSideNavigationOf(context);
 
@@ -2439,6 +2577,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }) {
     if (!_closeRootOverlayRoutes(context)) return;
     _closeToolsLauncher();
+    _closeFloatingFlyout();
     // כמו בדיאלוג האיתור: שדה החלונית לוקח את הפוקוס מהבחירה בספר (#6946).
     if (!_isSidePanelOpen) {
       _keptSelectionForPanel =
@@ -3521,6 +3660,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   @override
   Widget build(BuildContext context) {
+    // נקבע לפני בניית העץ: החלונית הצפה והעמודה הנעוצה נקראות ממקומות
+    // שונים, ורק אחת מהן רשאית להחזיק את תוכן החלונית.
+    final flyoutDockLimit = titleBarFlyoutDockWidth(
+      MediaQuery.sizeOf(context).width,
+    );
+    final dockWidth = _flyout != null && _flyoutPinned && _usesSidePanels
+        ? flyoutDockLimit
+        : null;
+    _flyoutDocked = dockWidth != null;
     final Widget content = MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _calendarCubit),
@@ -4332,6 +4480,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                       resizeToAvoidBottomInset:
                           Platform.isAndroid || Platform.isIOS,
                       body: Stack(
+                        key: _bodyStackKey,
                         children: [
                           Column(
                             children: [
@@ -4468,6 +4617,35 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                                                 ),
                                                           ),
                                                   ),
+                                                  // עמודת החלונית הנעוצה; תמיד
+                                                  // בעץ, במידה 0 כשאין.
+                                                  SizedBox(
+                                                    width: dockWidth ?? 0,
+                                                    child: dockWidth == null
+                                                        ? null
+                                                        : Material(
+                                                            color:
+                                                                AppSurfaces.panelBackground(
+                                                                  context,
+                                                                ),
+                                                            shape: BorderDirectional(
+                                                              end: BorderSide(
+                                                                color:
+                                                                    AppSurfaces.regionBorder(
+                                                                      context,
+                                                                    ) ??
+                                                                    Theme.of(
+                                                                      context,
+                                                                    ).dividerColor,
+                                                              ),
+                                                            ),
+                                                            child:
+                                                                _buildFlyoutContent(
+                                                                  _flyout!,
+                                                                  canPin: true,
+                                                                ),
+                                                          ),
+                                                  ),
                                                   Expanded(
                                                     child: RepaintBoundary(
                                                       child: pageView,
@@ -4494,6 +4672,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
                               ),
                             ],
                           ),
+                          if (_flyout case final kind? when !_flyoutDocked)
+                            _buildFloatingFlyout(
+                              kind,
+                              canPin: flyoutDockLimit != null,
+                            ),
                           WorkStatusOverlay(
                             showCollapsed:
                                 isImmersive ||

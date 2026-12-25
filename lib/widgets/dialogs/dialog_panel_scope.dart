@@ -7,12 +7,40 @@ class DialogPanelScope extends InheritedWidget {
     super.key,
     required this.close,
     required super.child,
+    this.headerClose,
+    this.showClose = true,
+    this.compactList = false,
+    this.headerActions = const [],
   });
 
+  /// סגירה אחרי שהמשתמש בחר פריט (בחלונית נעוצה — לא עושה דבר).
   final VoidCallback close;
+
+  /// כפתור ה-X של הכותרת; ברירת המחדל [close].
+  final VoidCallback? headerClose;
+  final bool showClose;
+
+  /// רשימה צפופה של שורות, כמו בתפריט ההיסטוריה של דפדפן.
+  final bool compactList;
+
+  /// כפתורים של המארח בכותרת (נעיצה), אחרי כפתורי התוכן.
+  final List<Widget> headerActions;
 
   static DialogPanelScope? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<DialogPanelScope>();
+
+  static bool isCompactList(BuildContext context) =>
+      maybeOf(context)?.compactList ?? false;
+
+  /// סוגר אחרי פתיחת פריט, אם [context] מוצג בחלונית או בדיאלוג.
+  static void dismissIfShown(BuildContext context) {
+    final panel = maybeOf(context);
+    if (panel != null) {
+      panel.close();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
 
   /// סגירה של מה שמציג את [context]: החלונית, או ה-route של הדיאלוג. נלכדת
   /// מראש, כדי שאפשר לקרוא לה גם אחרי `await`.
@@ -25,5 +53,8 @@ class DialogPanelScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(DialogPanelScope oldWidget) =>
-      close != oldWidget.close;
+      close != oldWidget.close ||
+      showClose != oldWidget.showClose ||
+      compactList != oldWidget.compactList ||
+      headerActions != oldWidget.headerActions;
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:otzaria/navigation/title_bar_flyout_controller.dart';
 import 'package:otzaria/android_update/view/android_update_view.dart';
 
 import 'package:otzaria/theme/app_density.dart';
@@ -498,41 +499,66 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppIconButton(
-                  key: TourTargetKeys.of(context).titleBarHistoryButton,
-                  size: AppIconButtonSize.small,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.history_24_regular),
-                  tooltip: context.settingsText(
-                    'הצג היסטוריה ({shortcut})',
-                    args: {
-                      'shortcut': ShortcutHelper.formatShortcutForDisplay(
-                        historyShortcut,
-                      ),
-                    },
+                // לחיצה על כפתורי החלוניות אינה "מחוץ" לחלונית הפתוחה.
+                TapRegion(
+                  groupId: TitleBarFlyoutController.instance,
+                  child: ValueListenableBuilder<TitleBarFlyoutKind?>(
+                    valueListenable: TitleBarFlyoutController.instance.openKind(
+                      AppWindowKeys.of(context),
+                    ),
+                    builder: (context, openFlyout, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIconButton(
+                          key: TourTargetKeys.of(context).titleBarHistoryButton,
+                          size: AppIconButtonSize.small,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          icon: const Icon(FluentIcons.history_24_regular),
+                          tooltip: context.settingsText(
+                            'הצג היסטוריה ({shortcut})',
+                            args: {
+                              'shortcut':
+                                  ShortcutHelper.formatShortcutForDisplay(
+                                    historyShortcut,
+                                  ),
+                            },
+                          ),
+                          isSelected: openFlyout == TitleBarFlyoutKind.history,
+                          onPressed: () => _showHistoryDialog(context),
+                        ),
+                        AppIconButton(
+                          key: TourTargetKeys.of(context)
+                              .titleBarBookmarkButton,
+                          size: AppIconButtonSize.small,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          icon: const Icon(
+                            FluentIcons.bookmark_multiple_24_regular,
+                          ),
+                          tooltip: context.settingsText(
+                            'הצג סימניות ({shortcut})',
+                            args: {
+                              'shortcut':
+                                  ShortcutHelper.formatShortcutForDisplay(
+                                    bookmarksShortcut,
+                                  ),
+                            },
+                          ),
+                          isSelected:
+                              openFlyout == TitleBarFlyoutKind.bookmarks,
+                          onPressed: () => _showBookmarksDialog(context),
+                        ),
+                        _WorkspaceSwitchButton(
+                          key: TourTargetKeys.of(context)
+                              .titleBarWorkspaceButton,
+                          selected: openFlyout == TitleBarFlyoutKind.workspaces,
+                          shortcut: ShortcutHelper.formatShortcutForDisplay(
+                            workspaceShortcut,
+                          ),
+                          onPressed: () => _showSaveWorkspaceDialog(context),
+                        ),
+                      ],
+                    ),
                   ),
-                  onPressed: () => _showHistoryDialog(context),
-                ),
-                AppIconButton(
-                  key: TourTargetKeys.of(context).titleBarBookmarkButton,
-                  size: AppIconButtonSize.small,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
-                  tooltip: context.settingsText(
-                    'הצג סימניות ({shortcut})',
-                    args: {
-                      'shortcut': ShortcutHelper.formatShortcutForDisplay(
-                        bookmarksShortcut,
-                      ),
-                    },
-                  ),
-                  onPressed: () => _showBookmarksDialog(context),
-                ),
-                _WorkspaceSwitchButton(
-                  shortcut: ShortcutHelper.formatShortcutForDisplay(
-                    workspaceShortcut,
-                  ),
-                  onPressed: () => _showSaveWorkspaceDialog(context),
                 ),
               ],
             ),
@@ -1079,7 +1105,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
   // --- Helper Methods ---
 
+  bool _toggleFlyout(BuildContext context, TitleBarFlyoutKind kind) =>
+      TitleBarFlyoutController.instance.toggle(
+        kind,
+        windowKeys: AppWindowKeys.of(context),
+      );
+
   void _showHistoryDialog(BuildContext context) {
+    if (_toggleFlyout(context, TitleBarFlyoutKind.history)) return;
     showDialogUntilTornDown(
       context: context,
       builder: (context) => const HistoryDialog(),
@@ -1087,6 +1120,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   }
 
   void _showBookmarksDialog(BuildContext context) {
+    if (_toggleFlyout(context, TitleBarFlyoutKind.bookmarks)) return;
     showDialogUntilTornDown(
       context: context,
       builder: (context) => const BookmarksDialog(),
@@ -1095,6 +1129,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
   void _showSaveWorkspaceDialog(BuildContext context) {
     context.read<HistoryBloc>().add(FlushHistory());
+    if (_toggleFlyout(context, TitleBarFlyoutKind.workspaces)) return;
     showDialogUntilTornDown(
       context: context,
       builder: (context) => const WorkspaceSwitcherDialog(),
@@ -2065,9 +2100,13 @@ class _HoverSelectorState extends State<_HoverSelector> {
 /// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
 class _WorkspaceSwitchButton extends StatelessWidget {
   const _WorkspaceSwitchButton({
+    super.key,
     required this.shortcut,
     required this.onPressed,
+    this.selected = false,
   });
+
+  final bool selected;
 
   final String shortcut;
   final VoidCallback onPressed;
@@ -2094,6 +2133,7 @@ class _WorkspaceSwitchButton extends StatelessWidget {
         size: AppIconButtonSize.small,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         icon: const Icon(OtzariaIcons.window_overlap_24_regular),
+        isSelected: selected,
         tooltip: name == null
             ? plainTooltip
             : context.settingsText(

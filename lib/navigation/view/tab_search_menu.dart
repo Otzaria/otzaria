@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:otzaria/navigation/title_bar_flyout_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -421,6 +422,9 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
     // הדיאלוג נפתח מה-Navigator עצמו: הקונטקסט של החלונית נהרס עם סגירתה.
     final navigator = Navigator.of(context);
     navigator.pop();
+    if (TitleBarFlyoutController.instance.toggle(TitleBarFlyoutKind.history)) {
+      return;
+    }
     showDialogUntilTornDown<void>(
       context: navigator.context,
       builder: (_) => const HistoryDialog(),

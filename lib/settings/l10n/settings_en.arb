@@ -2131,5 +2131,11 @@
   "איפה לחפש": "Where to search",
   "חיפוש חדש": "New search",
   "איך לחפש": "How to search",
-  "צורות המילה": "Word forms"
+  "צורות המילה": "Word forms",
+  "הכול": "All",
+  "חיפושים": "Searches",
+  "מחק את כל ההיסטוריה": "Delete all history",
+  "מחק את כל הסימניות": "Delete all bookmarks",
+  "ביטול הנעיצה": "Unpin",
+  "נעיצה לצד הטקסט": "Pin beside the text"
 }

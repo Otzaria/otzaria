@@ -7,7 +7,9 @@ import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/lists/list_icon_badge.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
@@ -30,6 +32,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
@@ -38,6 +41,39 @@ import 'package:otzaria/utils/calendar_days.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/workspaces/workspace_scope.dart';
+
+/// מחיקה גורפת של סימניות. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
+Future<void> confirmClearBookmarks(
+  BuildContext context,
+  Book? bookFilter,
+) async {
+  final bloc = context.read<BookmarkBloc>();
+  final scope = WorkspaceScope.of(context);
+  final confirmed = await showWarningDialog(
+    context: context,
+    title: bookFilter == null
+        ? 'למחוק את כל הסימניות?'
+        : 'למחוק את סימניות הספר?',
+    content: bookFilter == null
+        ? 'כל הסימניות השמורות יימחקו.'
+        : 'כל הסימניות בספר "${bookFilter.title}" יימחקו.',
+    subtitle: 'לא ניתן לשחזר סימניות שנמחקו.',
+    confirmText: 'מחק',
+  );
+  if (confirmed != true) return;
+
+  if (bookFilter == null) {
+    bloc.clearBookmarks(scope: scope);
+    UiSnack.show(NotesMessages.allBookmarksDeleted);
+    return;
+  }
+  // הודעת ההצלחה תוצג רק אם באמת נמחקה סימניה - בלי זה היה
+  // ייתכן שתוצג "סימניות הספר נמחקו" גם כשלא היו לספר סימניות
+  // (לחיצת כפתור בעת מצב ריק).
+  if (bloc.clearBookmarksForBook(bookFilter, scope: scope)) {
+    UiSnack.show(NotesMessages.bookBookmarksDeleted);
+  }
+}
 
 class BookmarksDialog extends StatelessWidget {
   /// אם מסופק, יוצגו רק סימניות של ספר זה (הדיאלוג הופך לתצוגת
@@ -56,6 +92,13 @@ class BookmarksDialog extends StatelessWidget {
       padding: const EdgeInsets.all(AppTokens.spaceMD),
       title: bookFilter == null ? 'סימניות' : 'סימניות בספר זה',
       icon: FluentIcons.bookmark_multiple_24_regular,
+      panelActions: [
+        AppIconButton(
+          icon: const Icon(FluentIcons.delete_24_regular),
+          tooltip: context.settingsText('מחק את כל הסימניות'),
+          onPressed: () => confirmClearBookmarks(context, bookFilter),
+        ),
+      ],
       child: BookmarkView(bookFilter: bookFilter),
     );
   }
@@ -209,8 +252,8 @@ class _BookmarkViewState extends State<BookmarkView> {
     final onOpened = widget.onOpened;
     if (onOpened != null) {
       onOpened();
-    } else if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
+    } else {
+      DialogPanelScope.dismissIfShown(context);
     }
   }
 
@@ -281,6 +324,9 @@ class _BookmarkViewState extends State<BookmarkView> {
   }
 
   Widget _buildGroupsSection(BuildContext context, List<BookmarkGroup> groups) {
+    if (DialogPanelScope.isCompactList(context)) {
+      return _buildCompactGroups(context, groups);
+    }
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     return Column(
@@ -378,6 +424,54 @@ class _BookmarkViewState extends State<BookmarkView> {
     );
   }
 
+  Widget _buildCompactGroups(
+    BuildContext context,
+    List<BookmarkGroup> groups,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceXS),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CompactListHeader(title: 'סימניות מרוכזות'),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 180),
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: groups.length,
+              itemBuilder: (context, i) {
+                final group = groups[i];
+                final count = group.items.length;
+                return CompactListRow(
+                  icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
+                  title: Text(group.name),
+                  subtitle: group.items
+                      .map((bookmark) => bookmark.book.title)
+                      .join(', '),
+                  trailingText: count == 1 ? 'ספר אחד' : '$count ספרים',
+                  onTap: () => _openGroup(context, group),
+                  actions: [
+                    CompactRowAction(
+                      icon: FluentIcons.edit_24_regular,
+                      tooltip: 'שינוי שם',
+                      onPressed: () => _renameGroup(context, group),
+                    ),
+                    CompactRowAction(
+                      icon: FluentIcons.delete_24_regular,
+                      tooltip: 'מחיקה',
+                      onPressed: () => _deleteGroup(context, group),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSearchTrailing(
     BuildContext context, {
     required String? activeId,
@@ -472,36 +566,6 @@ class _BookmarkViewState extends State<BookmarkView> {
     }
   }
 
-  /// מחיקה גורפת של סימניות. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
-  Future<void> _clearAll(BuildContext context, Book? bookFilter) async {
-    final bloc = context.read<BookmarkBloc>();
-    final scope = WorkspaceScope.of(context);
-    final confirmed = await showWarningDialog(
-      context: context,
-      title: bookFilter == null
-          ? 'למחוק את כל הסימניות?'
-          : 'למחוק את סימניות הספר?',
-      content: bookFilter == null
-          ? 'כל הסימניות השמורות יימחקו.'
-          : 'כל הסימניות בספר "${bookFilter.title}" יימחקו.',
-      subtitle: 'לא ניתן לשחזר סימניות שנמחקו.',
-      confirmText: 'מחק',
-    );
-    if (confirmed != true) return;
-
-    if (bookFilter == null) {
-      bloc.clearBookmarks(scope: scope);
-      UiSnack.show(NotesMessages.allBookmarksDeleted);
-      return;
-    }
-    // הודעת ההצלחה תוצג רק אם באמת נמחקה סימניה - בלי זה היה
-    // ייתכן שתוצג "סימניות הספר נמחקו" גם כשלא היו לספר סימניות
-    // (לחיצת כפתור בעת מצב ריק).
-    if (bloc.clearBookmarksForBook(bookFilter, scope: scope)) {
-      UiSnack.show(NotesMessages.bookBookmarksDeleted);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bookFilter = widget.bookFilter;
@@ -580,7 +644,7 @@ class _BookmarkViewState extends State<BookmarkView> {
               UiSnack.show(NotesMessages.bookmarkDeleted);
             }
           },
-          onClearAll: (ctx) => _clearAll(ctx, bookFilter),
+          onClearAll: (ctx) => confirmClearBookmarks(ctx, bookFilter),
           hintText: 'חפש בסימניות...',
           searchIcon: OtzariaIcons.search_in_bookmarks_24_regular,
           emptyText: bookFilter == null ? 'אין סימניות' : 'אין סימניות בספר זה',
@@ -673,7 +737,6 @@ class _BookmarkViewState extends State<BookmarkView> {
 
 /// קיבוץ "לפי תאריך הוספה". השבוע מתחיל ביום ראשון (מנהג ישראלי).
 /// הגבולות נשמרים כל עוד היום והיסטי אזור הזמן שלהם לא השתנו.
-@visibleForTesting
 class BookmarkDateGroups {
   static const _keys = [
     '1_today',
