@@ -55,6 +55,17 @@ void main() {
       expect(child.style?.fontStyle, FontStyle.italic);
     });
 
+    test('קו בצבע בסיס ידוע נשאר בספאן הסטטי מעל ילד בצבע אחר', () {
+      final span = SimpleInlineHtml.tryParse(
+        '<u><span style="color:blue">אב</span></u>',
+        const TextStyle(fontSize: 20, color: Color(0xFFFF0000)),
+      );
+      expect(span, isNotNull);
+      final child = span!.children!.single as TextSpan;
+      expect(child.style?.color, const Color(0xFF0000FF));
+      expect(child.style?.decorationColor, const Color(0xFFFF0000));
+    });
+
     // היחסים חייבים להיות אלה של fwfh: שורה נופלת למסלול המהיר או ל-HtmlWidget
     // לפי ה-markup שבה, וכל טקסט בסוגריים נעטף ב-<small>. יחס שונה היה מציג
     // סוגריים בגודל אחר בשורות שכנות באותו ספר.

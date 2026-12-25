@@ -57,7 +57,7 @@ dependencies:
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
   # ליבה בלבד: החבילה המורחבת רושמת בעלייה plugins של וידאו/אודיו/WebView.
-  flutter_widget_from_html_core: ^0.18.0-beta.1
+  flutter_widget_from_html_core: ^0.18.0
   # פרסר ה-CSS של fwfh: מסלול הספאנים מפרש את style בדיוק כמוהו.
   csslib: ^1.0.2
   fwfh_svg: ^0.17.0
@@ -128,7 +128,7 @@ dependencies:
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 90067a3759b9e79b53f4a0630d5cfe87067ab68c
+      ref: 4abff001766417d92aa1956a02de3bae274c46e9
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
   # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
@@ -177,7 +177,7 @@ dependencies:
   share_plus: ^13.3.1
 
 dependency_overrides:
-  # TODO: לחזור לגרסה רשמית אחרי מיזוג dart-lang/labs#390 וחידוש נתוני ה-tz באפסטרים.
+  # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#390 ונתוני ה-tz העדכניים.
   timezone:
     git:
       url: https://github.com/Otzaria/labs.git
@@ -215,15 +215,14 @@ dependency_overrides:
       url: https://github.com/Otzaria/flutter_local_notifications
       ref: f69910644911445471d584fd8692326ea5c188b6
       path: flutter_local_notifications_windows
-  # TODO: לחזור ל-pub.dev כש-drawTextSpans יאפס את מיקום הכתיבה בין קטעים באותו X.
-  # התיקון בקומיט המוצמד חסר ב-pdf 3.14.0 (DavBfr/dart_pdf#2069).
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור DavBfr/dart_pdf#2097.
   pdf:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
+      ref: c190429fea9557fd1aec6c7acb164144058e4787
       path: pdf
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור espresso3389/pdfrx#933 (#7931).
-  # בסיס upstream 3.8.1: עצירת גלילה ושמירת תמונות העמודים בהחלפת מסמך באותו מפתח.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור espresso3389/pdfrx#939.
+  # שחרור crop ממסמך קודם אחרי מיצוי ניסיונות הרינדור חסר בגרסה הרשמית.
   pdfrx:
     git:
       url: https://github.com/Otzaria/pdfrx
@@ -231,13 +230,11 @@ dependency_overrides:
       path: packages/pdfrx
   # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
   bidi: 3.0.0
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1658, #1659,
-  # #1660, #1661, #1662, #1663. בסיס upstream ב-6e9da0e כבר כולל חמישה מהם.
-  # נותר #1660, כולל תנאי debug של גבולות.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1660.
   flutter_widget_from_html_core:
     git:
       url: https://github.com/Otzaria/flutter_widget_from_html
-      ref: 5f505eb0bc8f25587724256780afffe3c5404b09
+      ref: f36c517d763a2fbcbbc4004dd9c4b37fb8d3ff1e
       path: packages/core
   # חבילות tools נשארות מוצמדות עד לפרסום גרסאות המכילות את כל התיקונים.
   # csslib: מעל upstream נשמרים clone עצמאי והשטחת כללים עליונים במעבר אחד.

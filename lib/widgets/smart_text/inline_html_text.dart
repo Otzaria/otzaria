@@ -129,8 +129,11 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     if (staticSpan != null) return staticSpan;
     _ensureRecognizers();
     final hover = widget.onAnchorHover != null;
+    final rootColor =
+        widget.style.color ?? DefaultTextStyle.of(context).style.color;
     final key = (
       document,
+      rootColor,
       widget.linkColor,
       widget.primaryColor,
       hover,
@@ -140,6 +143,7 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     if (cached != null && _spanKey == key) return cached;
 
     Color? colorOf(InlineColorRole? role) => switch (role) {
+      InlineColorRole.root => rootColor,
       InlineColorRole.readerLink => widget.linkColor,
       InlineColorRole.primary => widget.primaryColor,
       null => null,
