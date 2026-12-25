@@ -110,6 +110,7 @@ import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
+import 'package:otzaria/tools/built_in_tools_catalog.dart' show isBuiltInToolId;
 import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tzurat_hadaf/models/daf_reader_actions.dart';
@@ -5593,12 +5594,29 @@ class PluginBridgeAdapter {
               windowKeys: _windowDependencies.windowKeys,
             );
             return true;
+          case 'tool':
+            // כמו `otzaria://open/tool/<id>`: המזהה המלא או השם הקצר. תוסף אחר
+            // נפתח ב-`plugin.openOther`, שלו הרשאה משלו.
+            final tool = args['tool'];
+            final toolId = tool is String && !tool.startsWith('builtin.')
+                ? 'builtin.$tool'
+                : tool;
+            if (toolId is! String || !isBuiltInToolId(toolId)) {
+              throw Exception(
+                'error.invalid_params: Unknown built-in tool: $tool',
+              );
+            }
+            PluginPageLauncher.instance.open(
+              toolId,
+              windowKeys: _windowDependencies.windowKeys,
+            );
+            return true;
           case 'settings':
             screen = Screen.settings;
             break;
           default:
             throw Exception(
-              "error.invalid_params: Invalid navigation target: $target. Valid: library, reading, more, settings",
+              "error.invalid_params: Invalid navigation target: $target. Valid: library, reading, more, settings, tool",
             );
         }
         _windowDependencies.navigationBloc.add(NavigateToScreen(screen));
