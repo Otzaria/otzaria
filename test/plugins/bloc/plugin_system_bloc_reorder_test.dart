@@ -70,6 +70,9 @@ class _FakeRepo implements PluginRegistryRepository {
   Future<String?> getNewTabPageOwner() async => null;
 
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async {
     final sorted = List.of(plugins);
     sorted.sort(
@@ -147,9 +150,9 @@ void main() {
       bloc.add(const ReorderPluginsRequested(['c', 'a', 'b']));
 
       // ממתינים ל-Loaded final.
-      final loaded =
-          await bloc.stream.firstWhere((s) => s is PluginSystemLoaded)
-              as PluginSystemLoaded;
+      final loaded = await bloc.stream.firstWhere(
+        (s) => s is PluginSystemLoaded,
+      ) as PluginSystemLoaded;
 
       expect(loaded.plugins.map((p) => p.pluginId).toList(), [
         'c',

@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_ui_areas_section.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -211,6 +212,13 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
     });
   }
 
+  /// "התאמה לפי אזורים" בא מיד אחרי "הוספת רכיבים לתוכנה", ובסוף הרשימה בתוסף
+  /// שמוסיף רכיבים בזמן ריצה בלי לבקש אותה.
+  static int _uiAreasIndex(List<String> permissionKeys) {
+    final parent = permissionKeys.indexOf(pluginStartupContributionsPermission);
+    return parent < 0 ? permissionKeys.length : parent + 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     // Wrap with BlocBuilder so that we get latest state (e.g. for enabled)
@@ -264,89 +272,105 @@ class _PluginSettingsScreenState extends State<PluginSettingsScreen> {
                     subtitle: 'אפשר או חסום הרשאות ספציפיות כפי שנדרש במניפסט',
                     children:
                         orderedPluginPermissions(
-                          {
-                            ...effectiveManifestPermissions(
-                              currentPlugin.manifest.permissions,
-                            ),
-                            if (_permissions.containsKey(
-                              pluginNewTabPagePermission,
-                            ))
-                              pluginNewTabPagePermission,
-                          }.toList(),
-                          isOfflineMode: false,
-                        ).map((p) {
-                          final info = getPermissionInfo(
-                            p,
-                            manifest: currentPlugin.manifest,
-                          );
-                          final isGranted = _permissions[p] ?? false;
-                          final isSensitive = p == pluginRunOnStartupPermission;
-                          final isCritical =
-                              p == pluginBackgroundKeepAlivePermission;
-                          final colorScheme = Theme.of(context).colorScheme;
-                          final iconData = pluginPermissionIcon(
-                            p,
-                            isGranted: isGranted,
-                            manifest: currentPlugin.manifest,
-                          );
-                          final iconColor = isCritical
-                              ? colorScheme.error
-                              : isSensitive
-                              ? AppSurfaces.warning(context)
-                              : (isGranted
-                                    ? colorScheme.primary
-                                    : colorScheme.error);
-                          return SettingsSwitchTile(
-                            icon: iconData,
-                            iconColor: iconColor,
-                            title: p == pluginNewTabPagePermission
-                                ? context.settingsText('כפתור לשונית חדשה (+)')
-                                : info.label,
-                            subtitle: p == pluginNewTabPagePermission
-                                ? context.settingsText(
-                                    'פתיחת דף התוסף בכפתור "+". רק תוסף אחד יכול לקבל הרשאה זו. בעל הכפתור כעת: {owner}',
-                                    args: {
-                                      'owner':
-                                          _newTabOwnerName ??
-                                          context.settingsText('אין'),
-                                    },
-                                  )
-                                : info.description,
-                            value: isGranted,
-                            enabled:
-                                p != pluginNewTabPagePermission ||
-                                isGranted ||
-                                (currentPlugin.enabled &&
-                                    _permissions['navigation.write'] == true),
-                            onChanged: (val) async {
-                              if (p == pluginNewTabPagePermission && val) {
-                                try {
-                                  await choosePluginNewTabPage(
-                                    context,
-                                    currentPlugin,
-                                    _repo,
-                                  );
-                                  await _loadPermissions();
-                                } catch (error) {
-                                  UiSnack.showError(
-                                    PluginMessages.updatePermissionError(error),
-                                  );
+                            {
+                              ...effectiveManifestPermissions(
+                                currentPlugin.manifest.permissions,
+                              ),
+                              if (_permissions.containsKey(
+                                pluginNewTabPagePermission,
+                              ))
+                                pluginNewTabPagePermission,
+                            }.toList(),
+                            isOfflineMode: false,
+                          ).map<Widget>((p) {
+                            final info = getPermissionInfo(
+                              p,
+                              manifest: currentPlugin.manifest,
+                            );
+                            final isGranted = _permissions[p] ?? false;
+                            final isSensitive =
+                                p == pluginRunOnStartupPermission;
+                            final isCritical =
+                                p == pluginBackgroundKeepAlivePermission;
+                            final colorScheme = Theme.of(context).colorScheme;
+                            final iconData = pluginPermissionIcon(
+                              p,
+                              isGranted: isGranted,
+                              manifest: currentPlugin.manifest,
+                            );
+                            final iconColor = isCritical
+                                ? colorScheme.error
+                                : isSensitive
+                                ? AppSurfaces.warning(context)
+                                : (isGranted
+                                      ? colorScheme.primary
+                                      : colorScheme.error);
+                            return SettingsSwitchTile(
+                              icon: iconData,
+                              iconColor: iconColor,
+                              title: p == pluginNewTabPagePermission
+                                  ? context.settingsText(
+                                      'כפתור לשונית חדשה (+)',
+                                    )
+                                  : info.label,
+                              subtitle: p == pluginNewTabPagePermission
+                                  ? context.settingsText(
+                                      'פתיחת דף התוסף בכפתור "+". רק תוסף אחד יכול לקבל הרשאה זו. בעל הכפתור כעת: {owner}',
+                                      args: {
+                                        'owner':
+                                            _newTabOwnerName ??
+                                            context.settingsText('אין'),
+                                      },
+                                    )
+                                  : info.description,
+                              value: isGranted,
+                              enabled:
+                                  p != pluginNewTabPagePermission ||
+                                  isGranted ||
+                                  (currentPlugin.enabled &&
+                                      _permissions['navigation.write'] == true),
+                              onChanged: (val) async {
+                                if (p == pluginNewTabPagePermission && val) {
+                                  try {
+                                    await choosePluginNewTabPage(
+                                      context,
+                                      currentPlugin,
+                                      _repo,
+                                    );
+                                    await _loadPermissions();
+                                  } catch (error) {
+                                    UiSnack.showError(
+                                      PluginMessages.updatePermissionError(
+                                        error,
+                                      ),
+                                    );
+                                  }
+                                  return;
                                 }
-                                return;
-                              }
-                              context.read<PluginSystemBloc>().add(
-                                SetPluginPermissionRequested(
-                                  pluginId: currentPlugin.pluginId,
-                                  permission: p,
-                                  granted: val,
+                                context.read<PluginSystemBloc>().add(
+                                  SetPluginPermissionRequested(
+                                    pluginId: currentPlugin.pluginId,
+                                    permission: p,
+                                    granted: val,
+                                  ),
+                                );
+                                setState(() {
+                                  _permissions[p] = val;
+                                });
+                              },
+                            );
+                          }).toList()
+                          ..insertAll(
+                            _uiAreasIndex(permissionKeys),
+                            [
+                              if (relevantPluginUiAreas(currentPlugin)
+                                  .isNotEmpty)
+                                PluginUiAreasSection(
+                                  plugin: currentPlugin,
+                                  isGranted: (p) => _permissions[p] ?? false,
                                 ),
-                              );
-                              setState(() {
-                                _permissions[p] = val;
-                              });
-                            },
-                          );
-                        }).toList(),
+                            ],
+                          ),
                   ),
                 ] else ...[
                   const SizedBox(height: AppTokens.spaceMD),

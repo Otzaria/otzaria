@@ -68,6 +68,9 @@ class _FakeRepo implements PluginRegistryRepository {
   Future<String?> getNewTabPageOwner() async => null;
 
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async {
     fullReads++;
     return plugins;

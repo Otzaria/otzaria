@@ -104,6 +104,57 @@ void main() {
     },
   );
 
+  testWidgets('פעולה של סרגל בלבד אינה עוברת לתפריט "..." כשאין לה מקום', (
+    tester,
+  ) async {
+    ActionButtonData action(String tooltip) => ActionButtonData(
+      actionId: ToolbarActionId.plugin,
+      widget: IconButton(
+        onPressed: () {},
+        icon: const Icon(OtzariaIcons.book_24_regular),
+        tooltip: tooltip,
+      ),
+      icon: OtzariaIcons.book_24_regular,
+      tooltip: tooltip,
+      onPressed: () {},
+    );
+    Future<void> pump(int visible, List<ActionButtonData> actions) =>
+        tester.pumpWidget(
+          withSettings(
+            MaterialApp(
+              home: Scaffold(
+                appBar: AppBar(
+                  actions: [
+                    ResponsiveActionBar(
+                      actions: actions,
+                      alwaysInMenu: const [],
+                      maxVisibleButtons: visible,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+    final menuButton = find.byIcon(FluentIcons.more_vertical_24_regular);
+    final pinned = action('חסום').withOverflow(false);
+
+    await pump(3, [action('א'), action('ב'), pinned]);
+    expect(find.byTooltip('חסום'), findsOneWidget);
+    expect(menuButton, findsNothing);
+
+    // רק הפעולה החסומה נדחקה: אין תפריט ריק.
+    await pump(2, [action('א'), action('ב'), pinned]);
+    expect(find.byTooltip('חסום'), findsNothing);
+    expect(menuButton, findsNothing);
+
+    await pump(1, [action('א'), action('ב'), pinned]);
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    expect(find.text('א'), findsOneWidget);
+    expect(find.text('חסום'), findsNothing);
+  });
+
   group('menuHeaderActions — שורת ניווט בראש תפריט ה-"..."', () {
     const overflowIcon = FluentIcons.more_vertical_24_regular;
 

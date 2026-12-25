@@ -37,6 +37,9 @@ class _FlakyRepo implements PluginRegistryRepository {
   Future<String?> getNewTabPageOwner() async => null;
 
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async {
     if (failure case final error?) throw error;
     return List.of(plugins);

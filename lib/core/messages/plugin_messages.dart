@@ -133,6 +133,8 @@ abstract class PluginMessages {
   static String updatePermissionError(Object error) =>
       'שגיאה בעדכון הרשאה: $error';
 
+  static const String updateUiAreaError = 'הבחירה לא נשמרה. נסה שוב';
+
   // ===== תוספי פיתוח =====
   static const String duplicatePluginIdError =
       'כבר קיים תוסף מותקן (רגיל) עם אותו מזהה. מחק או שנה id.';

@@ -10,9 +10,13 @@ import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_host_action_executor.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_network_fetch_service.dart';
 import 'package:otzaria/plugins/services/plugin_network_gate.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
+
+import '../ui_area_test_support.dart';
 
 void main() {
   test('מקמפל ומבצע reader.openBook מורשה בהקשר הנכון', () async {
@@ -91,6 +95,40 @@ void main() {
       expect(matches.query, 'שבת');
     },
   );
+
+  test('מקורות חיצוניים חסומים: הספר נפתח בלי סרגל ההתאמות', () async {
+    final opener = _BookOpener();
+    final access = PluginUiAreaAccess.instance;
+    addTearDown(() => access.load(MemoryUiAreaRepository()));
+    await access.setAllowed(
+      MemoryUiAreaRepository(),
+      _plugin().pluginId,
+      PluginUiArea.externalSearch,
+      allowed: false,
+    );
+
+    final opened = await DeclarativeHostActionExecutor(bookOpener: opener)
+        .execute(
+          action: _compiler().compileResolved(
+            {
+              'type': 'reader.openBook',
+              'args': {
+                'identity': {'id': 10, 'type': 'pdf'},
+                'matchPages': [8],
+              },
+            },
+            contextSignature: 'book-7',
+            programGeneration: 7,
+          ),
+          plugin: _plugin(),
+          grantedPermissions: const {'reader.open'},
+          currentContextSignature: 'book-7',
+          currentProgramGeneration: 7,
+        );
+
+    expect(opened, isTrue);
+    expect(opener.externalMatches.single, isNull);
+  });
 
   test('matchPages עם עמוד לא חיובי נדחה בזמן קומפילציה', () {
     expect(

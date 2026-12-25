@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_item_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 
 /// סוגי פקד שילדיהם הם פריטי תפריט.
 const _typesWithChildren = {'menu', 'split'};
@@ -15,18 +17,28 @@ class PluginToolbarRegistry extends PluginItemRegistry<PluginToolbarItem> {
 
   static final PluginToolbarRegistry instance = PluginToolbarRegistry._();
   PluginToolbarRegistry._()
-    : super(evaluator: PluginConditionEvaluator.instance);
+    : super(
+        evaluator: PluginConditionEvaluator.instance,
+        areaAccess: PluginUiAreaAccess.instance,
+      );
 
   /// רישום של חלון אחד, עם אותם תנאי תצוגה כמו הרישום המשותף.
   PluginToolbarRegistry.forWindow()
-    : super(evaluator: PluginConditionEvaluator.instance);
+    : super(
+        evaluator: PluginConditionEvaluator.instance,
+        areaAccess: PluginUiAreaAccess.instance,
+      );
 
   @visibleForTesting
-  PluginToolbarRegistry.forTesting({super.evaluator});
+  PluginToolbarRegistry.forTesting({super.evaluator, super.areaAccess});
 
   /// מופע מנותק לפרסינג-יבש בוולידציה (אריזה/התקנה) — לא נוגע ב-UI.
   PluginToolbarRegistry.detached();
 
+  @override
+  PluginUiArea areaOf(PluginToolbarItem item) => item.placement == 'overflow'
+      ? PluginUiArea.overflowMenus
+      : PluginUiArea.readerToolbars;
   @override
   Exception exception(String code, String message) =>
       PluginToolbarException(code, message);

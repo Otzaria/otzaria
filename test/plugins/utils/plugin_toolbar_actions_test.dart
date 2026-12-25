@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
+import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
@@ -13,6 +16,8 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+
+import '../ui_area_test_support.dart';
 
 void main() {
   Future<Map<String, dynamic>> emptyLocation() async => const {};
@@ -414,5 +419,75 @@ void main() {
     expect(toolbarFor('text', 'user'), ['Mark']);
     expect(toolbarFor('docx', 'library'), ['Mark']);
     expect(toolbarFor('text', null), ['Mark']);
+  });
+
+  test('תוסף שחסום בתפריט "עוד פעולות" נשאר בסרגל בלבד', () async {
+    const item = PluginToolbarItem(id: 'mark', title: 'Mark');
+    final access = PluginUiAreaAccess.forTesting();
+    addTearDown(access.dispose);
+    await access.setAllowed(
+      MemoryUiAreaRepository(),
+      'blocked',
+      PluginUiArea.overflowMenus,
+      allowed: false,
+    );
+
+    final actions = buildPluginToolbarActions(
+      records: const [('blocked', item), ('open', item)],
+      context: 'reader-text',
+      compact: false,
+      locationPayload: emptyLocation,
+      areaAccess: access,
+    );
+
+    expect(actions.map((action) => action.canOverflow), [false, true]);
+    expect(actions.first.tooltip, 'Mark');
+    expect(actions.first.onPressed, isNotNull);
+  });
+
+  test('מסנני ספר ובחירת האזורים חלים יחד', () async {
+    final access = PluginUiAreaAccess.forTesting();
+    final registry = PluginToolbarRegistry.forTesting(areaAccess: access);
+    addTearDown(access.dispose);
+    addTearDown(registry.dispose);
+    registry.registerPayload('p', {
+      'id': 'mark',
+      'title': 'Mark',
+      'icon': 'bookmark_24_regular',
+      'bookCategories': ['/תלמוד'],
+    });
+
+    List<String?> toolbarFor(String category) => [
+      for (final action in buildPluginToolbarActions(
+        records: registry.getAll(),
+        context: 'reader-text',
+        compact: false,
+        locationPayload: emptyLocation,
+        book: PluginFilterBook(
+          type: 'text',
+          source: 'library',
+          uid: () => 'x',
+          categoryPath: () => category,
+        ),
+        areaAccess: access,
+      ))
+        action.tooltip,
+    ];
+    Future<void> setToolbars({required bool allowed}) => access.setAllowed(
+      MemoryUiAreaRepository(),
+      'p',
+      PluginUiArea.readerToolbars,
+      allowed: allowed,
+    );
+
+    expect(toolbarFor('/תלמוד/בבלי'), ['Mark']);
+    expect(toolbarFor('/הלכה'), isEmpty);
+
+    await setToolbars(allowed: false);
+    expect(toolbarFor('/תלמוד/בבלי'), isEmpty);
+
+    await setToolbars(allowed: true);
+    expect(toolbarFor('/תלמוד/בבלי'), ['Mark']);
+    expect(toolbarFor('/הלכה'), isEmpty);
   });
 }

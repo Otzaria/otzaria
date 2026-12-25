@@ -18,6 +18,9 @@ class _FakeRepo extends Mock implements PluginRegistryRepository {
   Future<String?> getNewTabPageOwner() async => null;
 
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async => [];
   @override
   Future<List<InstalledPlugin>> getDevelopmentPlugins() async => [];
@@ -42,6 +45,9 @@ class _DevelopmentRepo extends _FakeRepo {
     plugins.add(plugin);
     permissions = Map.of(grants);
   }
+
+  @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
 
   @override
   Future<List<InstalledPlugin>> getAllPlugins() async => List.of(plugins);

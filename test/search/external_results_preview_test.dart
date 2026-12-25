@@ -12,11 +12,13 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_runtime.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
@@ -33,6 +35,7 @@ import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperSliverList;
 
+import '../plugins/ui_area_test_support.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -256,6 +259,48 @@ void main() {
 
     expect(tab.previewTarget.value, isNull);
     expect(openedExternally, isFalse);
+  });
+
+  testWidgets('חסימת האזור מנקה את התוצאות מיד, ופתיחתו מחפשת שוב', (
+    tester,
+  ) async {
+    final areas = MemoryUiAreaRepository();
+    final access = PluginUiAreaAccess.instance;
+    addTearDown(() => access.load(MemoryUiAreaRepository()));
+    registerExternalResults(tester, const [
+      {'externalId': 1, 'title': 'תוצאה מהתוסף', 'firstPage': 1},
+    ], Future.value(const []));
+    await pumpResults(tester, showPreviewPane: false);
+    await tester.pumpAndSettle();
+    expect(find.text('תוצאה מהתוסף'), findsOneWidget);
+
+    for (final area in [
+      PluginUiArea.externalSearch,
+      PluginUiArea.searchDialog,
+    ]) {
+      await access.setAllowed(
+        areas,
+        'external.preview.test',
+        area,
+        allowed: false,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('תוצאה מהתוסף'), findsNothing, reason: area.name);
+      // הבחירה השמורה בטאב נשארת, ולכן התוצאות חוזרות בלי סימון מחדש.
+      expect(
+        searchBloc.state.configuration.pluginSearchSelections,
+        isNotEmpty,
+      );
+
+      await access.setAllowed(
+        areas,
+        'external.preview.test',
+        area,
+        allowed: true,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('תוצאה מהתוסף'), findsOneWidget, reason: area.name);
+    }
   });
 
   testWidgets('כרטיס PDF חיצוני נשאר במקומו בפתיחה ובסגירה בלחיצה', (

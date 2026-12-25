@@ -29,6 +29,8 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_actions_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/plugins/services/plugin_search_selection_preferences.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
@@ -54,6 +56,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show ResultsOrder, SearchScope, WordMatchMode;
 
 import '../support/golden_fonts.dart';
+import '../plugins/ui_area_test_support.dart';
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -605,6 +608,47 @@ Future<void> main() async {
       expect(context[PluginSearchFieldContext.pluginSelectionsKey], {
         'test.plugin/include-external': true,
       });
+    });
+
+    testWidgets('שורה באזור חסום נעלמת ממצב פתוח, ובחירתה אינה נמסרת', (
+      tester,
+    ) async {
+      final areas = MemoryUiAreaRepository();
+      final access = PluginUiAreaAccess.forTesting();
+      registry = PluginSearchDialogRegistry.forTesting(areaAccess: access);
+      registry.registerPayload('test.plugin', {
+        'id': 'source',
+        'type': 'checkbox',
+        'title': 'חפש גם במקור חיצוני',
+        'defaultValue': true,
+        'visibleInModes': ['exact'],
+      });
+      addTearDown(registry.dispose);
+      Object? selections() => tester
+          .widget<PluginSearchFieldActions>(
+            find.byType(PluginSearchFieldActions),
+          )
+          .invocationContext!()[PluginSearchFieldContext.pluginSelectionsKey];
+
+      await pumpDialog(tester, const ValueKey('first'));
+      await _openMoreOptions(tester);
+      expect(row('source'), findsOneWidget);
+
+      Future<void> allow(bool allowed) async {
+        await access.setAllowed(
+          areas,
+          'test.plugin',
+          PluginUiArea.searchDialog,
+          allowed: allowed,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await allow(false);
+      expect(row('source'), findsNothing);
+      expect(selections(), isEmpty);
+      await allow(true);
+      expect(selections(), {'test.plugin/source': true});
     });
 
     testWidgets(

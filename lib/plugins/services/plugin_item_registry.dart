@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_registry_item.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 
 /// הבסיס המשותף לרישומי הפריטים של התוספים: רישום לפי מופע, עדכון, הסרה,
 /// תצוגה מאוחדת וולידציה של השדות המשותפים.
@@ -11,14 +13,21 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
     extends ChangeNotifier {
   static const int maxTopLevelItemsPerPlugin = 2;
 
-  PluginItemRegistry({this.evaluator}) {
+  PluginItemRegistry({this.evaluator, this.areaAccess}) {
     evaluator?.addListener(notifyListeners);
+    areaAccess?.addListener(notifyListeners);
   }
 
   @protected
   final Map<PluginInstanceKey, List<T>> items = {};
   @protected
   final PluginConditionEvaluator? evaluator;
+  @protected
+  final PluginUiAreaAccess? areaAccess;
+
+  /// האזור שבו [item] מוצג, לבחירת המשתמש ב-[PluginUiAreaAccess].
+  @protected
+  PluginUiArea areaOf(T item);
 
   /// מקום קבוע לכל (pluginId, itemId) לפי הפעם הראשונה שנרשם. נשמר גם אחרי
   /// סגירת המופע, כדי שפתיחה וסגירה של תוסף לא יערבבו את סדר הפקדים.
@@ -47,6 +56,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   @override
   void dispose() {
     evaluator?.removeListener(notifyListeners);
+    areaAccess?.removeListener(notifyListeners);
     super.dispose();
   }
 
@@ -134,6 +144,13 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
     if (items.length != before) notifyListeners();
   }
 
+  /// האזורים שבהם רשומים כרגע פריטים של [pluginId], גם אם המשתמש חסם אותם.
+  Set<PluginUiArea> registeredAreas(String pluginId) => {
+    for (final entry in items.entries)
+      if (entry.key.pluginId == pluginId)
+        for (final item in entry.value) areaOf(item),
+  };
+
   /// האם למופע [key] יש פריטים רשומים משלו.
   bool hasInstance(PluginInstanceKey key) => items[key]?.isNotEmpty ?? false;
 
@@ -147,7 +164,17 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   ///
   /// תצוגה מאוחדת: פריט אחד לכל (pluginId, itemId) גם כשכמה מופעים רשמו
   /// אותו; רישום של מופע חי גובר על העותק הדקלרטיבי. הסדר לפי [_positions].
-  List<(String pluginId, T item)> getAll() {
+  ///
+  /// פריט באזור שהמשתמש חסם אינו מוחזר. הבדיקה אחרי האיחוד: אחרת העותק
+  /// הדקלרטיבי היה מופיע במקום הפריט החי שנחסם.
+  List<(String pluginId, T item)> getAll() => List.unmodifiable([
+    for (final record in itemsInAnyArea())
+      if (areaAccess?.allows(record.$1, areaOf(record.$2)) ?? true) record,
+  ]);
+
+  /// כמו [getAll], כולל פריטים באזורים שהמשתמש חסם.
+  @protected
+  List<(String pluginId, T item)> itemsInAnyArea() {
     final evaluator = this.evaluator;
     final deduped = <(String, String), (String, T)>{};
     for (final entry in items.entries) {
@@ -164,7 +191,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
     }
     final keys = deduped.keys.toList()
       ..sort((a, b) => _positions[a]!.compareTo(_positions[b]!));
-    return List.unmodifiable([for (final key in keys) deduped[key]!]);
+    return [for (final key in keys) deduped[key]!];
   }
 
   /// מזהי המופעים שרשמו את [itemId] (כולל בתוך פריטי ילדים), בסדר הרישום —

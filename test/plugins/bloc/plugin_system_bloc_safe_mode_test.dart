@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
@@ -41,6 +42,9 @@ class _FakeRepo implements PluginRegistryRepository {
   @override
   Future<void> saveEnabledChoice(String pluginId, bool enabled) async =>
       choices.add((pluginId, enabled));
+
+  @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
 
   @override
   Future<List<InstalledPlugin>> getAllPlugins() async => [_plugin()];

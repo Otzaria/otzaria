@@ -20,6 +20,9 @@ class _FakeRepo implements PluginRegistryRepository {
   int loads = 0;
 
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async {
     loads++;
     return [];

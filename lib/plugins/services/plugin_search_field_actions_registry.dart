@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
+import 'package:otzaria/plugins/models/plugin_ui_area.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
+import 'package:otzaria/plugins/services/plugin_ui_area_access.dart';
 
 /// רישום כפתורי התוספים בשדות החיפוש — מהמניפסט בלבד, בלי מנוע JS.
 ///
@@ -9,10 +11,31 @@ import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 class PluginSearchFieldActionsRegistry extends ChangeNotifier {
   static final PluginSearchFieldActionsRegistry instance =
       PluginSearchFieldActionsRegistry._();
-  PluginSearchFieldActionsRegistry._();
+  PluginSearchFieldActionsRegistry._()
+    : _areaAccess = PluginUiAreaAccess.instance {
+    _areaAccess?.addListener(_onAreaAccessChanged);
+  }
 
   @visibleForTesting
-  PluginSearchFieldActionsRegistry.forTesting();
+  PluginSearchFieldActionsRegistry.forTesting({this._areaAccess}) {
+    _areaAccess?.addListener(_onAreaAccessChanged);
+  }
+
+  final PluginUiAreaAccess? _areaAccess;
+
+  @override
+  void dispose() {
+    _areaAccess?.removeListener(_onAreaAccessChanged);
+    super.dispose();
+  }
+
+  void _onAreaAccessChanged() {
+    _dropOrphanedSourceFilter();
+    notifyListeners();
+  }
+
+  bool _isAreaAllowed(String pluginId) =>
+      _areaAccess?.allows(pluginId, PluginUiArea.searchFields) ?? true;
 
   /// מגבלה על מספר הכפתורים בשדה אחד, מכל התוספים יחד — כדי שהשדה לא
   /// יידחק לטובת כפתורים.
@@ -81,6 +104,7 @@ class PluginSearchFieldActionsRegistry extends ChangeNotifier {
   ) {
     final result = <(String, PluginSearchFieldAction)>[];
     for (final entry in _actions.entries) {
+      if (!_isAreaAllowed(entry.key)) continue;
       for (final action in entry.value) {
         if (!action.showsIn(field)) continue;
         result.add((entry.key, action));
@@ -90,6 +114,5 @@ class PluginSearchFieldActionsRegistry extends ChangeNotifier {
     return result;
   }
 
-  bool hasActionsFor(PluginSearchField field) =>
-      _actions.values.any((list) => list.any((a) => a.showsIn(field)));
+  bool hasActionsFor(PluginSearchField field) => actionsFor(field).isNotEmpty;
 }

@@ -31,6 +31,9 @@ class _FakeRepository implements PluginRegistryRepository {
   }
 
   @override
+  Future<Map<String, Set<String>>> getBlockedUiAreas() async => {};
+
+  @override
   Future<List<InstalledPlugin>> getAllPlugins() async {
     final pending = pendingPluginRead;
     pendingPluginRead = null;
