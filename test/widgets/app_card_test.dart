@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -89,6 +90,51 @@ void main() {
       expect(taps, 1);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('לחיצה שהתקבלה באיחור לא לוקחת את המקלדת מחלון שנפתח (#8051)', (
+    tester,
+  ) async {
+    final cardFocus = FocusNode();
+    final fieldFocus = FocusNode();
+    addTearDown(cardFocus.dispose);
+    addTearDown(fieldFocus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          // כמו כרטיס ספר: הלחיצה הבודדת ממתינה עד שהכפולה נפסלת.
+          body: GestureDetector(
+            onDoubleTap: () {},
+            child: AppCard(
+              focusNode: cardFocus,
+              requestFocusOnTap: true,
+              onTap: () {},
+              child: const SizedBox(height: 200, child: Text('כרטיס')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('כרטיס'));
+    await tester.pump(const Duration(milliseconds: 100));
+    showDialog<void>(
+      context: tester.element(find.text('כרטיס')),
+      builder: (_) =>
+          Dialog(child: TextField(focusNode: fieldFocus, autofocus: true)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(fieldFocus.hasFocus, isTrue);
+    await tester.pumpAndSettle(kDoubleTapTimeout);
+    expect(fieldFocus.hasFocus, isTrue);
+    expect(cardFocus.hasFocus, isFalse);
+
+    Navigator.of(tester.element(find.byType(TextField))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('כרטיס'));
+    await tester.pumpAndSettle(kDoubleTapTimeout);
+    expect(cardFocus.hasFocus, isTrue);
   });
 
   testWidgets('AppCard child actions do not focus or select the card', (
