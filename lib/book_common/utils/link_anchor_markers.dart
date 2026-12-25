@@ -119,22 +119,21 @@ Map<String, int> anchorStyleIndexByCommentator(Iterable<Link> links) {
   return {for (final title in titles) title: linkAnchorStyleIndexFor(title)};
 }
 
-/// הקומה, הסוגריים, הגופן וההדגשה של ציוני המפרשים, לפי תחילת שם הספר
-/// (#4394, העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל
+/// הקומה, הסוגריים והגופן של ציוני המפרשים, לפי תחילת שם הספר (#4394,
+/// העקרונות של Bshlomecha). שם שמתחיל במפתח ואחריו רווח מתאים, למשל
 /// "באר היטב אורח חיים" ו"טורי זהב על שולחן ערוך יורה דעה".
 ///
-/// ההבחנה העיקרית בתוך קומה היא (עגולים) מול [מרובעים], כמו בשולחן ערוך
-/// הנדפס; {מסולסלים} וכתב מרובע — כשמפרש נוסף צריך הבחנה משלו על אותו דף
-/// (כתב מרובע עדיף על הדגשה). כתב עילי בלי סוגריים — רק למפרש אחד מאלה
-/// שנפגשים על אותו דף.
+/// בתוך קומה ההבחנה בסוגריים — (עגולים), [מרובעים], {מסולסלים} — ובגופן:
+/// מקורות או כתב מרובע, בלי הדגשה. העיקרון המנחה הוא זוגות מקבילים
+/// (Bshlomecha, הערה ב על PR #7346): חלקים של אותו ספר — אותו גופן וסוגריים
+/// שונים; מפרשים מקבילים — אותם סוגריים, אחד בכתב מרובע ואחד במקורות. כתב
+/// עילי בלי סוגריים — רק למפרש אחד מאלה שנפגשים על אותו דף.
 const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
-  // נושאי כלים ראשיים.
-  'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary),
-  'טורי זהב': LinkAnchorVariant(
-    LinkAnchorTier.primary,
-    delimiter: LinkAnchorDelimiter.brackets,
-  ),
-  // משנה ברורה — {מסולסלים}: בעגולים ובמרובעים כבר מג"א וט"ז באו"ח.
+  // נושאי כלים ראשיים. מג"א וט"ז באו"ח, וש"ך וט"ז ביו"ד — מקבילים: עגולים,
+  // מג"א וש"ך בכתב מרובע ("מג"א מרובע, ט"ז רש"י" — Bshlomecha ב-#4394).
+  'מגן אברהם': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  'טורי זהב': LinkAnchorVariant(LinkAnchorTier.primary),
+  // משנה ברורה — {מסולסלים}: העגולים כבר למג"א ולט"ז באו"ח.
   'משנה ברורה': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.braces,
@@ -146,13 +145,15 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     delimiter: LinkAnchorDelimiter.braces,
     square: true,
   ),
-  'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary),
-  'מאירת עיניים': LinkAnchorVariant(
+  // ש"ך וסמ"ע בחו"מ — מקבילים.
+  'שפתי כהן': LinkAnchorVariant(LinkAnchorTier.primary, square: true),
+  'מאירת עיניים': LinkAnchorVariant(LinkAnchorTier.primary),
+  // חלקת מחוקק ובית שמואל באבה"ע — מקבילים, במרובעים: העגולים במקורות כבר
+  // לט"ז.
+  'חלקת מחוקק': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  'חלקת מחוקק': LinkAnchorVariant(LinkAnchorTier.primary),
-  // באבן העזר גם ט"ז במרובעים.
   'בית שמואל': LinkAnchorVariant(
     LinkAnchorTier.primary,
     delimiter: LinkAnchorDelimiter.brackets,
@@ -168,24 +169,29 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  'ביאור הגר"א': LinkAnchorVariant(
-    LinkAnchorTier.secondary,
-    delimiter: LinkAnchorDelimiter.braces,
-  ),
+  // הגר"א — בעגולים, בכתב מרובע: ביו"ד הוא נפגש באותה שורה עם באר היטב,
+  // כרתי ופלתי וחוות דעת, וכל ששת הסגנונות של הקומה תפוסים. כך שני הזוגות
+  // ביו"ד שומרים על העיקרון.
+  'ביאור הגר"א': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
   'עטרת זקנים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.braces,
   ),
   'חק יעקב': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  'אשל אברהם': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
   // בחו"מ: חידושים וביאורים של נתיבות המשפט — סגנון אחד (Bshlomecha).
   'נתיבות המשפט': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
   ),
-  // אורים ותומים בחו"מ — כתב מרובע: עגולים ומסולסלים בכתב מקורות כבר לבאר
-  // היטב ולגר"א.
+  // אורים ותומים בחו"מ — חלקים של ספר אחד: כתב מרובע, סוגריים שונים.
   'אורים ותומים, אורים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
     square: true,
   ),
   'אורים ותומים, תומים': LinkAnchorVariant(
@@ -194,29 +200,74 @@ const Map<String, LinkAnchorVariant> kLinkAnchorCommentatorVariants = {
     square: true,
   ),
   'שער הציון': LinkAnchorVariant(LinkAnchorTier.secondary),
-  // ביורה דעה: חוות דעת נפגש באותו מקום עם כרתי (בסוגריים מרובעים, מודגש)
-  // ועם הגר"א (במסולסלים) — כתב מרובע מבדיל אותו משניהם (PR #7346).
-  'חוות דעת חדושים': LinkAnchorVariant(
+  // ביורה דעה: כרתי ופלתי — ספר אחד, במקורות; חוות דעת ביאורים וחדושים —
+  // ספר אחד, בכתב מרובע. כרתי (ביאורים) מקביל לביאורי חוות דעת, ופלתי
+  // (חידושים) לחידושיו — אותם סוגריים.
+  'כרתי': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'פלתי': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  'חוות דעת ביאורים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
     square: true,
   ),
-  'חוות דעת ביאורים': LinkAnchorVariant(
+  'חוות דעת חדושים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.braces,
     square: true,
   ),
-  // בטור: בית יוסף במרובעים ומודגש, דרישה בעגולים — פרישה ודרכי משה בכתב
-  // מרובע, כדי שלא יקבלו את הסימון של בית יוסף.
-  'פרישה': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
-  'דרכי משה': LinkAnchorVariant(
+  // בהלכות נדה ובשר בחלב, שבהם אין כרתי ופלתי — בסגנונות שלהם.
+  'תורת השלמים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'חדושי הלכות נדה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  // מ-v44 השם נכתב "חידושי"; עד v43 — "חדושי".
+  'חידושי הלכות נדה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
+  // בטור: בית יוסף וב"ח — זוג מקביל כמו מג"א וט"ז, וב"י בכתב מרובע כמו
+  // מג"א; דרכי משה "בהדרגה למטה מב"י [...] חצי" קומה, ו"מתאים לו מקורות"
+  // (Bshlomecha על PR #7669) — באותה קומה, והב"י בולט ממנו בכתב המרובע;
+  // פרישה ודרישה — ספר אחד, בכתב מרובע.
+  'בית יוסף': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
     square: true,
   ),
+  'ב"ח': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+  ),
+  'דרכי משה': LinkAnchorVariant(LinkAnchorTier.secondary),
+  'פרישה': LinkAnchorVariant(LinkAnchorTier.secondary, square: true),
+  'דרישה': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+    square: true,
+  ),
+  'קונטרס אחרון על שולחן ערוך הרב': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.braces,
+  ),
   // ברי"ף בבא קמא: רבינו אפרים נפגש עם שלטי הגיבורים, והשגות הראב"ד עם
   // חידושי אנשי שם — ובלי שורה כאן כל זוג היה מקבל אותו ציון.
   'רבינו אפרים': LinkAnchorVariant(
+    LinkAnchorTier.secondary,
+    delimiter: LinkAnchorDelimiter.brackets,
+    square: true,
+  ),
+  // מ-v44 השם נכתב "רבנו"; עד v43 — "רבינו".
+  'רבנו אפרים': LinkAnchorVariant(
     LinkAnchorTier.secondary,
     delimiter: LinkAnchorDelimiter.brackets,
     square: true,
@@ -300,6 +351,49 @@ int linkAnchorStyleIndexFor(String title) {
     delimiter: delimiters[(hash >> 1) % delimiters.length],
     bold: hash.isOdd,
   );
+}
+
+/// אות בראש הקטע: "(א)", "[א]", "{א}" או "א)", ואחריה רווח. בחלונית המפרשים
+/// הציטוט המקושר ([Link.linkedAnchorStart]) הוא לא פעם האות עצמה, ואז היא כבר
+/// עטופה ב-`link-anchor-range`; העטיפה נשארת סביב האות.
+final _headLetterToken = RegExp(
+  r'^(\s*(?:<(?:a|span) class="link-anchor-range"[^>]*>)?)'
+  r'(\((?<p>[א-ת]{1,4})\)|\[(?<b>[א-ת]{1,4})\]|\{(?<c>[א-ת]{1,4})\}'
+  r'|(?<r>[א-ת]{1,4})\))(?=\s|</(?:a|span)>\s)',
+);
+
+/// אות הציון שבראש קטע המפרש [html], שנפתח מהקישור [link], בצורה של ציון אותו
+/// קישור בגוף הספר: הקומה, הגופן, הגוון והסוגריים של המפרש (#4394,
+/// Bshlomecha: "חובה גמורה שהאותיות האלה יהיו מעוצבות בהתאמה מלאה לצורת הציון
+/// שלהם בגוף הספר").
+///
+/// רק כשהקטע פותח באות ששווה לאות הציון של הקישור עצמו. התווים אינם משתנים:
+/// הם נעטפים ב-span שקוף, והשכבה המורמת מציירת עליהם את הציון; כשסוגרי גוף
+/// הספר שונים, הצורה שלו נמסרת ב-`data-marker`. לכן העתקה וחיפוש נשארים כשהיו.
+/// המחלקה אינה `link-anchor`, שהעתקה, חיפוש והערות אישיות מדלגים עליה כעל
+/// ציון מוזרק.
+String markCommentaryHeadLetter(String html, Link link) {
+  final match = _headLetterToken.firstMatch(html);
+  if (match == null) return html;
+  String? letter;
+  for (final span in linkAnchorSpans(link)) {
+    if (span.end == null) letter ??= anchorMarkerLetter(link, span: span);
+  }
+  final headLetter =
+      match.namedGroup('p') ??
+      match.namedGroup('b') ??
+      match.namedGroup('c') ??
+      match.namedGroup('r');
+  if (letter == null || _ordinal(letter) != headLetter) return html;
+  final styleIndex = linkAnchorStyleIndexFor(link.path2);
+  final token = match[2]!;
+  final form = kLinkAnchorVariants[styleIndex].delimiter.wrap(letter);
+  final paint = form == token
+      ? ''
+      : ' data-marker="${form.replaceAll('"', '&quot;')}"';
+  return '${match[1]}<span class="$kLinkAnchorHeadClass '
+      'link-anchor-$styleIndex"$paint>$token</span>'
+      '${html.substring(match.end)}';
 }
 
 bool _titleMatches(String title, String key) =>
@@ -465,12 +559,32 @@ String injectLinkAnchorMarkers({
   // אחר-כך לפי אופסטים גלויים, שהתגים שנוספו לא משנים. טווחים חופפים:
   // wrapHtmlRanges שומר את הראשון ומדלג על החופף לו — ויתור מכוון על
   // הדגשה כפולה כדי לא לייצר HTML מוצלב.
+  _movePointsOntoNextWord(rawLine, points);
   final wrappedRanges = splitRangesAtPointMarkers && lineIndex != null
       ? _splitRangesAtPointMarkers(rawLine, ranges, points)
       : ranges;
   final wrapped = wrapHtmlRanges(rawLine, wrappedRanges);
   final decorated = decorateBeforePointMarkers?.call(wrapped) ?? wrapped;
   return _injectAtVisibleOffsets(decorated, points);
+}
+
+/// ציון שהעוגן שלו נופל על הרווח שבין שתי מילים עובר לתחילת המילה שאחריו:
+/// הציון מתייחס למילה שאחריו (#4394, Bshlomecha), ורווח הטקסט נשאר לפני
+/// הציון — כמו בעוגן הרגיל, שבמסד הוא לרוב תחילת המילה.
+void _movePointsOntoNextWord(String rawLine, List<_PointMarker> points) {
+  if (points.isEmpty) return;
+  final chars = _VisibleChars.forOffsets(rawLine, {
+    for (final point in points) ...[point.at, point.at + 1],
+  });
+  bool isSpace(int offset) => _isSpaceAt(rawLine, chars.rawStart(offset));
+  bool exists(int offset) => chars.rawStart(offset) < rawLine.length;
+  for (var i = 0; i < points.length; i++) {
+    final point = points[i];
+    if (!exists(point.at + 1) || !isSpace(point.at) || isSpace(point.at + 1)) {
+      continue;
+    }
+    points[i] = (at: point.at + 1, order: point.order, html: point.html);
+  }
 }
 
 List<HtmlWrapRange> _splitRangesAtPointMarkers(

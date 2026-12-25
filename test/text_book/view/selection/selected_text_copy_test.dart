@@ -241,6 +241,78 @@ void main() {
     });
   });
 
+  group('בטור: רווחי תג הסעיף אחרי שחזור הבחירה מהמקור (#4394)', () {
+    // תג הסעיף של הטור, ציון מפרש וציון הערה באותה שורה. בתצוגה שני רווחי
+    // התג הם U+00A0 (markTurSeifTags), ולכן גם בטקסט שהמשתמש בחר.
+    const line =
+        'לכן <b data-otzaria-tur-seif="true">[סעיף א]</b> צריך האדם '
+        'להתגבר כארי <sup class="footnote-marker">(1)</sup> לעמוד בבוקר';
+    final link = Link(
+      heRef: 'בית יוסף א, ב',
+      index1: 1,
+      path2: 'בית יוסף',
+      index2: 2,
+      connectionType: 'commentary',
+      anchorStart: line.indexOf(' כארי'),
+      anchorLabel: 'ב',
+    );
+    final marker = anchorMarkerText(link)!;
+
+    Future<({String plainText, String htmlText})?> copy(
+      TextDisplayPatch patch,
+    ) async {
+      final shown = renderSelectionLineWithMarkers(
+        rawText: injectLinkAnchorMarkers(
+          rawLine: line,
+          anchorLinks: [link],
+          styleIndexByCommentator: anchorStyleIndexByCommentator([link]),
+          lineIndex: 0,
+        ),
+        settings: const RenderSettings(),
+      );
+      expect(shown.markers, hasLength(1));
+      expect(shown.notes, hasLength(1));
+      final selected = shown.text
+          .replaceFirst('סעיף א', 'סעיף\u00A0א')
+          .replaceFirst('] ', ']\u00A0');
+      expect(selected, contains('\u00A0'));
+      return buildSelectedTextCopy(
+        plainText: selected,
+        selectedIndex: 0,
+        sourceContent: [line],
+        textBookState: _state(line, link, patch),
+        settingsState: SettingsState.initial(),
+        copyTarget: TextTarget.body,
+        source: SourceSelection.strip(
+          shownText: selected,
+          lines: [shown],
+          startColumn: 0,
+        ),
+      );
+    }
+
+    test('ערוץ ההעתקה מסתיר ציונים — הציונים נשמטים והרווחים רגילים', () async {
+      final copied = await copy(
+        const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
+      );
+      expect(
+        copied!.plainText,
+        'לכן [סעיף א] צריך האדם להתגבר כארי לעמוד בבוקר',
+      );
+      expect(copied.htmlText, isNot(contains(marker)));
+      expect(copied.htmlText, isNot(contains('(1)')));
+      expect(copied.htmlText, isNot(contains('\u00A0')));
+    });
+
+    test('ערוץ ההעתקה מציג ציונים — הציונים נשמרים והרווחים רגילים', () async {
+      final copied = await copy(const TextDisplayPatch());
+      expect(copied!.plainText, contains(marker));
+      expect(copied.plainText, contains('(1)'));
+      expect(copied.plainText, startsWith('לכן [סעיף א] צריך'));
+      expect(copied.plainText, isNot(contains('\u00A0')));
+    });
+  });
+
   group('העתקת בחירה לפי ערוץ ההעתקה (#1859)', () {
     final link = Link(
       heRef: 'מפרש בדיקה א, ב',
@@ -268,10 +340,10 @@ void main() {
         ),
         settings: const RenderSettings(),
       );
-      // העוגן בסוף "רבי", לפני הרווח: הציון מקבל רווח רגיל לפניו (#4394).
-      // הרווח בתחום הציון: מועתק רק כשהציון עצמו מועתק (#7960).
+      // העוגן בסוף "רבי", לפני הרווח: הציון עובר לתחילת "יוחנן", והרווח שלו
+      // אחריו (#4394). הרווח בתחום הציון: מועתק רק כשהציון עצמו מועתק (#7960).
       final (markerStart, markerEnd) = shown.markers.single;
-      expect(shown.text.substring(markerStart, markerEnd), ' $marker');
+      expect(shown.text.substring(markerStart, markerEnd), '$marker ');
       final selected = select(shown.text);
       final copied = await buildSelectedTextCopy(
         plainText: selected,

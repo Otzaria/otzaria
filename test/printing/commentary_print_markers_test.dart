@@ -36,9 +36,16 @@ void main() {
     final first = _link('א', 0);
     final second = _link('ב', 5, title: 'מפרש אחר');
     final result = _prepare('ראשון שני', [first, second]);
-    // הרווח הרגיל שהסמן מוסיף — מהצד שאין בו רווח בטקסט (#4394, סבב 4).
-    expect(result, contains('${anchorMarkerText(first)} </span>ראשון'));
-    expect(result, contains(' ${anchorMarkerText(second)}</span> שני'));
+    // אחרי הציון רווח שאינו נשבר, קטן מרווח בין מילים; עוגן על הרווח שלפני
+    // מילה עובר לתחילתה (#4394).
+    expect(
+      result,
+      contains('${anchorMarkerText(first)}$kLinkAnchorTrailingGap</span>ראשון'),
+    );
+    expect(
+      result,
+      contains(' ${_marker(second, spaceBefore: true)}שני'),
+    );
     expect(result, isNot(contains('href=')));
   });
 
@@ -61,7 +68,7 @@ void main() {
         .build();
     final link = _link('א', 5);
     final result = _prepare('יהוה שני', [link], names: names);
-    expect(result, contains('${anchorMarkerText(link)} </span>שני'));
+    expect(result, contains('${_marker(link, spaceBefore: true)}שני'));
     expect(result, contains('class="divine-name"'));
   });
 
@@ -75,7 +82,7 @@ void main() {
       [inside, after],
       notes: notes,
     );
-    expect(result, contains('גוף${_marker(inside, spaceAfter: true)} הערה'));
+    expect(result, contains('גוף ${_marker(inside, spaceBefore: true)}הערה'));
     expect(result, contains('${_marker(after, spaceBefore: true)}שני'));
   });
 

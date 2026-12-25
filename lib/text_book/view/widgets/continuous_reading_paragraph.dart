@@ -9,6 +9,13 @@ import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart'
+    show
+        kTurSeifClass,
+        kTurSeifGapClass,
+        kTurSeifHiddenClass,
+        kTurSeifHiddenScale,
+        kTurSeifLetterScale;
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/view/plugin_highlight_frame_overlay.dart';
@@ -476,7 +483,16 @@ List<InlineSpan> _nodeToSpans(
 }) {
   if (node is dom.Text) {
     if (node.text.isEmpty) return const [];
-    return [TextSpan(text: node.text, style: style)];
+    // הרווח שאחרי "סעיף" בתג הסעיף של הטור אינו נשבר (כמו white-space:
+    // nowrap ב-CSS), ולכן אינו נמתח ביישור לשני הצדדים.
+    final classes = node.parent?.classes;
+    final text =
+        classes != null &&
+            (classes.contains(kTurSeifHiddenClass) ||
+                classes.contains(kTurSeifGapClass))
+        ? node.text.replaceAll(' ', '\u00A0')
+        : node.text;
+    return [TextSpan(text: text, style: style)];
   }
 
   if (node is! dom.Element) {
@@ -636,6 +652,25 @@ TextStyle _styleForElement(
   if (localName == 'big') {
     style = style.copyWith(
       fontSize: (style.fontSize ?? 18) * kHtmlLargerFontScale,
+    );
+  }
+  // תג הסעיף של הטור: רק האות נראית, מעט גדולה ובכתב מרובע (כמו ב-CSS).
+  if (classes.contains(kTurSeifClass)) {
+    style = style.copyWith(
+      fontSize: (style.fontSize ?? 18) * kTurSeifLetterScale,
+      fontFamily: kLinkAnchorSquareFont,
+    );
+  }
+  if (classes.contains(kTurSeifHiddenClass)) {
+    style = style.copyWith(
+      fontSize: (style.fontSize ?? 18) * kTurSeifHiddenScale,
+      color: const Color(0x00000000),
+    );
+  }
+  if (classes.contains(kTurSeifGapClass)) {
+    style = style.copyWith(
+      fontSize: (style.fontSize ?? 18) / kTurSeifLetterScale,
+      color: const Color(0x00000000),
     );
   }
   final inlineFontSize = _inlineFontSize(inlineStyle, style.fontSize ?? 18);

@@ -11,6 +11,8 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
+import 'package:otzaria/text_book/utils/inline_section_markers.dart'
+    show withTurSeifSpaces;
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart'
     show withCopiedAnchorMarkerSpaces;
@@ -404,14 +406,21 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     }
   }
   final hideNoteMarkers = profile?.showAnchorMarkers == false;
+  // רווחי תג הסעיף של הטור חוזרים לרווח רגיל רק אחרי שחזור הבחירה מהמקור:
+  // SourceSelection מזהה את הבחירה לפי הטקסט המוצג, שבו הם U+00A0.
   var textWithNoteMarkers = hideNoteMarkers
       ? SourceSelection.withNotesForCopy(source, plainText)
       : null;
+  if (textWithNoteMarkers != null) {
+    textWithNoteMarkers = withTurSeifSpaces(textWithNoteMarkers);
+  }
   if (hideNoteMarkers) {
-    plainText = SourceSelection.forCopy(source, plainText);
+    plainText = withTurSeifSpaces(SourceSelection.forCopy(source, plainText));
     if (plainText.trim().isEmpty) return null;
   } else {
-    plainText = SourceSelection.forCopyKeepingMarkers(source, plainText);
+    plainText = withTurSeifSpaces(
+      SourceSelection.forCopyKeepingMarkers(source, plainText),
+    );
   }
 
   final showsSubstitutedNames =

@@ -56,8 +56,10 @@ Map<String, String>? smartTextElementCss(
     return {'color': linkColorCss, 'text-decoration': 'none'};
   }
   // סמן-אות של מפרש: הגליף שקוף, והווריאנט נשאר עליו כדי שרוחב המקום יתאים
-  // לציור המורם, שנושא את הצבע והרקע הפעיל.
-  if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor')) {
+  // לציור המורם, שנושא את הצבע והרקע הפעיל. אות בראש קטע מפרש מצוירת כמוהו.
+  if ((tag == 'span' || tag == 'a') &&
+      (classes.contains('link-anchor') ||
+          classes.contains(kLinkAnchorHeadClass))) {
     return {
       'font-size': '${kLinkAnchorMarkerScale}em',
       'font-weight': 'normal',
@@ -72,6 +74,29 @@ Map<String, String>? smartTextElementCss(
   // טווח-ציטוט (לינקר): צבע הקישור בגופן הטקסט הסובב, בלי קו תחתון.
   if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor-range')) {
     return {'text-decoration': 'none', 'color': linkColorCss};
+  }
+  // תג הסעיף של הטור: רק האות נראית — מודגשת (<b>), מעט גדולה ובכתב מרובע.
+  if (tag == 'b' && classes.contains(kTurSeifClass)) {
+    return const {
+      'font-size': '${kTurSeifLetterScale}em',
+      'font-family': kLinkAnchorSquareFont,
+    };
+  }
+  // הרווח המוסתר שאחרי "סעיף" בתג שפותח שורה אינו נשבר, ולכן אינו נמתח.
+  if (tag == 'span' && classes.contains(kTurSeifHiddenClass)) {
+    return const {
+      'font-size': '${kTurSeifHiddenScale}em',
+      'color': 'transparent',
+      'white-space': 'nowrap',
+    };
+  }
+  // הרווח שאחרי "סעיף" (U+00A0): בגודל הטקסט (לא בגודל האות) ושקוף. הוא
+  // אינו נמתח ביישור לשני הצדדים, אלא מוסיף רוחב רווח טבעי לפני האות.
+  if (tag == 'span' && classes.contains(kTurSeifGapClass)) {
+    return const {
+      'font-size': '${1 / kTurSeifLetterScale}em',
+      'color': 'transparent',
+    };
   }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.
   if (tag == 'h3' && classes.contains(kAliyahHeadingClass)) {

@@ -49,7 +49,8 @@ const _commentatorsOnBase = {
     'חוות דעת ביאורים',
     'כרתי על שולחן ערוך יורה דעה',
     'פלתי על שולחן ערוך יורה דעה',
-    'חדושי הלכות נדה על שולחן ערוך יורה דעה',
+    // v44 ("חדושי" עד v43).
+    'חידושי הלכות נדה על שולחן ערוך יורה דעה',
     'תורת השלמים על שולחן ערוך יורה דעה',
   ],
   'שולחן ערוך, אבן העזר': [
@@ -136,14 +137,65 @@ const _sameSpotInYorehDeah = [
   ),
 ];
 
+/// מפרשים שאינם נפגשים באותה שורה (ספריה v42: אפס שורות משותפות), ולכן
+/// חולקים סגנון: תורת השלמים וחידושי הלכות נדה הם בהלכות נדה ובשר בחלב,
+/// ושם אין כרתי ופלתי. כל ששת הסגנונות של הקומה השנייה ביו"ד תפוסים בידי
+/// מפרשים שנפגשים באותה שורה (#4394, הערה ב).
+const _sharesStyleWith = {
+  'תורת השלמים על שולחן ערוך יורה דעה': 'כרתי על שולחן ערוך יורה דעה',
+  'חידושי הלכות נדה על שולחן ערוך יורה דעה': 'פלתי על שולחן ערוך יורה דעה',
+};
+
+/// שמות שכתיבם השתנה ב-v44: הכתיב עד v43 והכתיב של v44 — אותו ספר.
+const _respelledInV44 = [
+  (
+    'חדושי הלכות נדה על שולחן ערוך יורה דעה',
+    'חידושי הלכות נדה על שולחן ערוך יורה דעה',
+  ),
+  ('רבינו אפרים על בבא קמא', 'רבנו אפרים על בבא קמא'),
+];
+
 void main() {
+  test('שם שכתיבו השתנה ב-v44 מקבל את הציון שבטבלה בשני הכתיבים', () {
+    for (final (old, v44) in _respelledInV44) {
+      expect(_variantOf(v44), _variantOf(old), reason: v44);
+    }
+    // חידושי הלכות נדה כמו פלתי, שאינו נפגש איתו; ב-v44 הוא נפגש עם באר
+    // היטב ב-72 שורות ביו"ד.
+    expect(
+      _variantOf('חידושי הלכות נדה על שולחן ערוך יורה דעה'),
+      _variantOf('פלתי על שולחן ערוך יורה דעה'),
+    );
+    expect(
+      _variantOf('חידושי הלכות נדה על שולחן ערוך יורה דעה'),
+      isNot(_variantOf('באר היטב יורה דעה')),
+    );
+    // ברי"ף בבא קמא (v44) רבנו אפרים נפגש עם שלטי הגיבורים, ההגהות וחידושי
+    // אנשי שם.
+    const rifBavaKamma = [
+      'שלטי הגיבורים על בבא קמא',
+      'הגהות חוות יאיר על בבא קמא',
+      'הגהות הב"ח על רי"ף בבא קמא',
+      'הגהות מאלפס ישן על בבא קמא',
+      'חידושי אנשי שם על בבא קמא',
+    ];
+    for (final other in rifBavaKamma) {
+      expect(
+        _variantOf('רבנו אפרים על בבא קמא'),
+        isNot(_variantOf(other)),
+        reason: other,
+      );
+    }
+  });
+
   test('הקומה והסוגריים לפי שם המפרש, כפי שהוא במסד', () {
     const p = LinkAnchorDelimiter.parentheses;
     const b = LinkAnchorDelimiter.brackets;
     const none = LinkAnchorDelimiter.none;
     const expected = {
       'מגן אברהם': (LinkAnchorTier.primary, p),
-      'טורי זהב על שולחן ערוך אורח חיים': (LinkAnchorTier.primary, b),
+      // מקביל למג"א — אותם סוגריים; מג"א בכתב מרובע, ט"ז במקורות.
+      'טורי זהב על שולחן ערוך אורח חיים': (LinkAnchorTier.primary, p),
       'באר היטב אורח חיים': (LinkAnchorTier.secondary, p),
       'שערי תשובה על שולחן ערוך אורח חיים': (LinkAnchorTier.secondary, b),
       'שער הציון': (LinkAnchorTier.secondary, p),
@@ -163,8 +215,7 @@ void main() {
 
   test('מפרש שאינו בטבלה — קומה שנייה, בסוגריים', () {
     for (final title in [
-      'אורים ותומים, אורים',
-      'כרתי על שולחן ערוך יורה דעה',
+      'מחצית השקל על שולחן ערוך אורח חיים',
       // תחילית בלי רווח אינה מתאימה: "יכיני" אינו "יכין".
       'יכיני הכל',
     ]) {
@@ -177,15 +228,37 @@ void main() {
   test('על כל דף בשולחן ערוך כל מפרש מסומן נבדל מחברו', () {
     for (final MapEntry(key: base, value: titles)
         in _commentatorsOnBase.entries) {
+      final distinct = titles.where(
+        (title) => !_sharesStyleWith.containsKey(title),
+      );
       final variants = {
-        for (final title in titles) linkAnchorStyleIndexFor(title): title,
+        for (final title in distinct) linkAnchorStyleIndexFor(title): title,
       };
       // חידושים וביאורים של נתיבות המשפט — מפרש אחד, בסגנון אחד (סבב 4).
       final commentators = {
-        for (final title in titles)
+        for (final title in distinct)
           title.startsWith('נתיבות המשפט,') ? 'נתיבות המשפט' : title,
       };
       expect(variants, hasLength(commentators.length), reason: base);
+      // מפרש שחולק סגנון — רק עם המפרש שאינו נפגש איתו.
+      for (final title in titles.where(_sharesStyleWith.containsKey)) {
+        expect(
+          titles.where(
+            (other) =>
+                other != title &&
+                other != _sharesStyleWith[title] &&
+                linkAnchorStyleIndexFor(other) ==
+                    linkAnchorStyleIndexFor(title),
+          ),
+          isEmpty,
+          reason: title,
+        );
+        expect(
+          linkAnchorStyleIndexFor(title),
+          linkAnchorStyleIndexFor(_sharesStyleWith[title]!),
+          reason: title,
+        );
+      }
       // כתב עילי בלי סוגריים — רק למפרש אחד בדף.
       expect(
         titles.where((title) {
@@ -269,7 +342,7 @@ void main() {
     }
   });
 
-  test('ציון בסוגריים, ורווח רגיל מהצד שאין בו רווח בטקסט', () {
+  test('ציון בסוגריים, ורווח שאינו נשבר בינו לבין המילה שאחריו', () {
     // סעיף ג באורח חיים א: ציונים צמודים יצרו "מילה חדשה" (היא).
     final links = [
       _link('טורי זהב על שולחן ערוך אורח חיים', 4, 'ה'),
@@ -281,12 +354,13 @@ void main() {
       anchorLinks: links,
       styleIndexByCommentator: anchorStyleIndexByCommentator(links),
     );
-    // העוגן אחרי רווח: רווח רגיל אחרי כל ציון, גם העילי (סבב 4).
-    expect(html, contains('>[ה] </span>'));
-    expect(html, contains('>(י) </span>'));
-    expect(html, contains('>א </span>'));
+    // העוגן אחרי רווח: אחרי כל ציון, גם העילי, רווח שאינו נשבר — קטן מרווח
+    // בין מילים ואינו נמתח (#4394, הערה א של Bshlomecha).
+    expect(html, contains('>(ה)$kLinkAnchorTrailingGap</span>'));
+    expect(html, contains('>(י)$kLinkAnchorTrailingGap</span>'));
+    expect(html, contains('>א$kLinkAnchorTrailingGap</span>'));
     // בחלוניות הציון מוצג בסוגריים שלו, בלי הרווחים.
-    expect(anchorMarkerText(links[0]), '[ה]');
+    expect(anchorMarkerText(links[0]), '(ה)');
     expect(anchorMarkerText(links[2]), 'א');
   });
 
