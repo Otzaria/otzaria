@@ -157,9 +157,11 @@ void main() {
   testWidgets('כשל בטעינת הערות הספר — הציטוטים אינם מוצבים והכשל מדווח', (
     tester,
   ) async {
-    BookNotesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async =>
-            throw StateError('גוף שאינו מתפענח');
+    BookNotesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => throw StateError('גוף שאינו מתפענח');
     await _pumpPanel(
       tester,
       loaded: [_anchored(index1: 3, charStart: 2, charEnd: 6)],
@@ -243,6 +245,27 @@ void main() {
     smartText.onAnchorHoverExit!('otzaria://anchor?ref=2_0&range=1');
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.byType(LinkHoverPreviewContent), findsNothing);
+  });
+
+  // כמו בגוף הספר (#7631): גם לקישור שבטקסט המפרש יש "דווח על יעד הקישור",
+  // ומקור הקישור הוא ספר המפרש ושורתו, לא הספר הפתוח (issue #8174).
+  testWidgets('דיווח על יעד הציטוט בחלונית (issue #8174)', (tester) async {
+    final anchored = _anchored(index1: 3, charStart: 2, charEnd: 6);
+    await _pumpPanel(tester, loaded: [anchored]);
+    addTearDown(LinkPreviewOverlay.dismiss);
+    final smartText = tester.widget<SmartTextWidget>(
+      find.byType(SmartTextWidget),
+    );
+    smartText.onAnchorHover!(
+      'otzaria://anchor?ref=2_0&range=1',
+      const Offset(100, 100),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final preview = tester.widget<LinkHoverPreviewContent>(
+      find.byType(LinkHoverPreviewContent),
+    );
+    expect(preview.onReportTarget, isNotNull);
   });
 
   testWidgets('כותרת התצוגה המקדימה סוגרת אותה גם אחרי שהחלונית הוסרה', (
@@ -365,6 +388,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 280));
     expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+    expect(
+      tester
+          .widget<LinkHoverPreviewContent>(find.byType(LinkHoverPreviewContent))
+          .onReportTarget,
+      isNotNull,
+      reason: 'issue #8174: דיווח על יעד הקישור גם בחלונית המפרשים',
+    );
   });
 
   testWidgets('סמן-מספר של הערה בקטע שבחלונית פעיל לריחוף (issue #2002)', (
