@@ -367,7 +367,7 @@ void main() {
       harness.tabs.add(ReplaceAllTabs(liveTabs, 0));
       await loaded;
     }
-    if (screen != Screen.library) {
+    if (screen != harness.navigation.state.currentScreen) {
       final navigated = harness.navigation.stream.firstWhere(
         (s) => s.currentScreen == screen,
       );
@@ -412,7 +412,7 @@ void main() {
           expect(harness.tabs.state.tabs.isNotEmpty, hasBooks);
           expect(
             harness.navigation.state.currentScreen,
-            hasBooks ? Screen.reading : Screen.library,
+            Screen.reading,
           );
           expect(find.byType(WorkspaceSwitcherDialog), findsNothing);
           await tester.pumpWidget(const SizedBox.shrink());
@@ -528,7 +528,7 @@ void main() {
       await tester.tap(_tile('קבוע'));
       await tester.pumpAndSettle();
       expect(harness.tabs.state.tabs, isEmpty);
-      expect(harness.navigation.state.currentScreen, Screen.library);
+      expect(harness.navigation.state.currentScreen, Screen.reading);
       expect(find.byType(WorkspaceSwitcherDialog), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -568,7 +568,7 @@ void main() {
     expect(saved.tabs.map((t) => t.title), ['שינויים', 'נוסף בזמן האישור']);
     expect(saved.activeTabIndex, 1);
     expect(harness.workspace.state.activeWorkspaceId, target.id);
-    expect(harness.navigation.state.currentScreen, Screen.library);
+    expect(harness.navigation.state.currentScreen, Screen.reading);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

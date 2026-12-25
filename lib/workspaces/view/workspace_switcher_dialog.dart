@@ -402,11 +402,8 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
           if (hasTabs == null || !context.mounted || route?.isCurrent != true) {
             return;
           }
-          navigationBloc.add(
-            NavigateToScreen(
-              hasTabs ? Screen.reading : Screen.library,
-            ),
-          );
+          // גם שולחן ריק נפתח בעיון: מסך העיון הריק הוא הבית.
+          navigationBloc.add(const NavigateToScreen(Screen.reading));
           navigator.pop();
         },
       ),

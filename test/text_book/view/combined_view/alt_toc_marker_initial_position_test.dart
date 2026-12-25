@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
-import 'package:otzaria/navigation/navigation_repository.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -33,6 +32,9 @@ import 'package:positioned_sliver_list/positioned_list.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+import '../../../test_helpers/stub_navigation_bloc.dart';
+
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 
 /// #5748: כל סעיפי הסימן בשורה אחת; הטאב נפתח בסמן [סעיף ו] שבתוכה.
 const _target = 5;
@@ -279,10 +281,10 @@ Future<(TextBookTab, _TestTextBookBloc)> _pump(
       home: MultiBlocProvider(
         providers: [
           BlocProvider<TextBookBloc>.value(value: bloc),
+          // בלי TabsBloc בעץ: מסך שאינו העיון.
           BlocProvider<NavigationBloc>(
-            create: (_) => NavigationBloc(
-              repository: NavigationRepository(),
-              tabsRepository: _TabsRepository(),
+            create: (_) => StubNavigationBloc(
+              const NavigationState(currentScreen: Screen.library),
             ),
           ),
           BlocProvider<PersonalNotesBloc>.value(value: notes),

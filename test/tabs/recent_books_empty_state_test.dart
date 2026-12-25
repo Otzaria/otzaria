@@ -185,6 +185,6 @@ void main() {
       ),
     );
     expect(find.text('נפתחו לאחרונה'), findsNothing);
-    expect(find.text('דפדף בספרייה'), findsOneWidget);
+    expect(find.text('פתיחת ספר מהספרייה'), findsOneWidget);
   });
 }
