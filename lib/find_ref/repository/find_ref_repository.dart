@@ -2338,7 +2338,150 @@ class FindRefRepository {
       rawQuery: search.rawQuery,
       personal: search.personal,
     );
-    return await _awaitCurrent(_enrichWithPaths(ranked));
+    // אחרי הדירוג והחיתוך: הרשימה נשארת כמות שהיא, והמיקום רק נוסף לראשה.
+    final located = ranked.isEmpty || search.isDibburQuery
+        ? null
+        : await _soleNamedLocation(
+            search.books,
+            detection,
+            queryTokens,
+            search.rawQuery,
+            repository,
+          );
+    return await _awaitCurrent(
+      _enrichWithPaths([
+        ?located,
+        for (final r in ranked)
+          if (located == null ||
+              r.bookId != located.bookId ||
+              r.reference != located.reference)
+            r,
+      ]),
+    );
+  }
+
+  /// "דברים טו": הצירוף הארוך ("דברים טובים על קהלת") בלע מספר שהוא גם
+  /// מיקום בספר ששמו המדויק הוא המילים שלפניו (#7955). המיקום מוחזר רק כשהוא
+  /// המקום היחיד בספר: כל תוכן העניינים של הספר נקרא, וגם ה-AltToc נבדק, כך
+  /// שערך נוסף שמתאים למספר ("שער א" ו"פרק א" בשער אחר) מבטל אותו.
+  Future<DbReferenceResult?> _soleNamedLocation(
+    _BookSearch books,
+    _BookDetection detection,
+    List<String> queryTokens,
+    String rawQuery,
+    SeforimRepository? repository,
+  ) async {
+    // שם או כינוי מדויק לצירוף הארוך ("לקט נ"ח"): המספר שייך לשם.
+    if (detection.phraseTokenCount < 2 ||
+        detection.hits.any(
+          (hit) =>
+              hit.namesBookExactly &&
+              !detection.secondaryPhraseTokenCount.containsKey(hit),
+        )) {
+      return null;
+    }
+    // נקודה או נקודתיים בסוף ("דברים טו:") הן סימן עמוד, לא חלק מהמיקום.
+    final amudMarks = _amudMarkTokens(rawQuery);
+    for (var k = detection.phraseTokenCount - 1; k >= 1; k--) {
+      if (!isHebrewNumeral(queryTokens[k])) continue;
+      final hits = [
+        for (final hit in books.search(
+          queryTokens.take(k).join(' '),
+          limit: books.bookSearchLimit,
+        ))
+          // כותרת מלאה או כינוי שלם בלבד.
+          if (hit.bookId > 0 &&
+              hit.fileType != 'pdf' &&
+              (hit.matchRank == 0 || hit.matchRank == 3))
+            hit,
+      ];
+      if (hits.isEmpty) continue;
+      // כמה ספרים באותו שם: אין ספר אחד שהמיקום שלו.
+      if (hits.length > 1) return null;
+      final hit = hits.single;
+      var tokens = _getRemainingTokens(
+        queryTokens,
+        hit.titleTokens,
+        stripLeadingTokensCount: hit.matchRank >= 3 ? k : 0,
+        prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : k,
+      );
+      if (amudMarks > 0 && tokens.length > amudMarks) {
+        tokens = tokens.sublist(0, tokens.length - amudMarks);
+      }
+      if (tokens.isEmpty) return null;
+      // רשימה ריקה = כל תוכן העניינים, בלי החיפוש ההיררכי שנעצר בהתאמה
+      // הראשונה.
+      final [response] = await _awaitCurrent(
+        _fetchTocBatch(repository, [
+          (
+            bookId: hit.bookId,
+            bookTitle: hit.title,
+            queryTokens: const [],
+            fallbackTokens: null,
+            altTocTokens: tokens,
+          ),
+        ]),
+      );
+      final matches = [
+        for (final entry in response.toc)
+          if (_locationHasAllTokens(hit.title, entry, tokens)) entry,
+      ];
+      // ערך שבתוך ערך מתאים אחר ("פרק טו" ו"פרק טו פסוק טו") הוא אותו מקום.
+      final places = [
+        for (final entry in matches)
+          if (!matches.any(
+            (other) =>
+                !identical(other, entry) &&
+                (entry['reference'] as String).startsWith(
+                  '${other['reference']} ',
+                ),
+          ))
+            entry,
+      ];
+      if (places.length != 1) return null;
+      final place = places.single;
+      // ב-AltToc רק ערך שמצביע על אותה שורה הוא אותו מקום.
+      if (response.altToc.any(
+        (entry) =>
+            entry['segment'] != place['segment'] &&
+            _locationHasAllTokens(hit.title, entry, tokens),
+      )) {
+        return null;
+      }
+      return _dbHitResults(
+        hit,
+        tokens,
+        exactLines: const [],
+        toc: (toc: [place], altToc: const []),
+      ).firstOrNull;
+    }
+    return null;
+  }
+
+  /// כל מילות המיקום בכותרות הערך, כל אחת פעם אחת ("דברים טו ז" אינו בפרק טו
+  /// לבדו), גם כשהכותרת כתובה במספר סודר ("פרק עשירי").
+  static bool _locationHasAllTokens(
+    String title,
+    Map<String, dynamic> entry,
+    List<String> tokens,
+  ) {
+    final reference = entry['reference'] as String;
+    final location = reference == title || reference.startsWith('$title ')
+        ? reference.substring(title.length).trimLeft()
+        : reference;
+    final headingTokens = findRefHeadingTokens(location, wholePath: true);
+    for (final refTokens in {
+      _collapseSmallSeif(headingTokens),
+      _collapseSmallSeif(findRefOrdinalsAsNumerals(headingTokens)),
+    }) {
+      final left = refTokens.toList();
+      if (tokens.every(
+        (token) => hebrewTokenAlternatives(token).any(left.remove),
+      )) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// כינוי שמכיל את המילה שזוהתה ("חידושי רבי עקיבא איגר על השס" ל"עקיבא"):
