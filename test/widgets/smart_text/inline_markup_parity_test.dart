@@ -77,6 +77,15 @@ final Map<String, List<String>> _cases = {
     '<a href="otzaria://inline-link?path=x&index=1&ref=y" style="text-decoration: underline;">קישור <span style="color: blue; background-color: rgba(255, 255, 0, 0.8);">מודגש</span></a>${_anchor(1, 'ב')}',
     '<span style="color: red; ">שתי</span><span style="color: red">הדגשות</span> <span style="color: red"><span style="color: blue; background-color: rgba(255, 255, 0, 0.8);">מקוננות</span></span>',
   ],
+  'צבע קו נקבע באלמנט שמצהיר עליו': [
+    '<u style="color:red"><span style="color:blue">ילד כחול</span></u>',
+    '<u><span style="color:blue">קו בצבע השורה</span></u>',
+    '<u style="color:red"><span style="color:blue;text-decoration:none">קו האב נשמר</span></u>',
+    '<u style="color:red"><span style="color:blue;text-decoration:underline">קו חדש</span></u>',
+    '<span style="text-decoration:underline;text-decoration-color:currentcolor;color:red"><span style="color:blue">א</span></span>',
+    '<span style="color:red;text-decoration-color:currentcolor;text-decoration:underline"><span style="color:blue">ב</span></span>',
+    '<span style="color:red;text-decoration:underline #00ff00"><span style="color:blue;text-decoration:line-through">שני קווים</span></span>',
+  ],
   'רווחים וישויות': [
     '<small>(א) </small>ב <b> ג </b> ד  <i>ה</i>\n\tו',
     'א <br> ב<br>ג <br><br> ד',
