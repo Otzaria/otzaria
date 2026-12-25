@@ -2123,7 +2123,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (_navigationKeys.isRepeat(event)) {
       tab.lines.withoutHistory(() => notifier.value++);
     } else {
+      final epoch = tab.lines.navigationEpoch.value;
       notifier.value++;
+      if ((notifier == tab.navNextSegmentNotifier ||
+              notifier == tab.navPreviousSegmentNotifier) &&
+          epoch == tab.lines.navigationEpoch.value) {
+        _navigationKeys.forget(event.logicalKey);
+      }
     }
     return true;
   }

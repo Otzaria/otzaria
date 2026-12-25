@@ -2475,7 +2475,14 @@ class _CombinedViewState extends State<CombinedView> {
     if (_navigationKeys.isRepeat(event)) {
       tab.lines.withoutHistory(() => notifier.value++);
     } else {
+      final epoch = tab.lines.navigationEpoch.value;
       notifier.value++;
+      // לחיצה שרק בחרה קטע לא התחילה ניווט. הצעד הבא ישמור נקודת חזרה.
+      if ((notifier == tab.navNextSegmentNotifier ||
+              notifier == tab.navPreviousSegmentNotifier) &&
+          epoch == tab.lines.navigationEpoch.value) {
+        _navigationKeys.forget(event.logicalKey);
+      }
     }
     return KeyEventResult.handled;
   }

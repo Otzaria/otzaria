@@ -2392,11 +2392,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     ),
   );
 
-  /// שורת מקור אחת בכל לחיצה, והיעד נבחר (המפרשים נפתחים עליו). ממשיכים
-  /// מהקטע הנבחר כשהוא על המסך, ואחרת ממיקום הקריאה. המיקום מתעדכן ליעד מיד,
-  /// ולכן לחיצות רצופות ממשיכות ממנו גם לפני שהגלילה נחתה.
-  /// [selectFirst] (חיצי המקלדת): כשאין קטע נבחר על המסך הלחיצה הראשונה
-  /// בוחרת את הקטע שבמיקום הקריאה עצמו ולא מדלגת עליו (issue #8036).
+  /// מתקדמים מהבחירה הגלויה או ממיקום הקריאה. כש-[selectFirst] פעיל ואין
+  /// בחירה גלויה, החץ הראשון בוחר את הקטע שבמיקום הקריאה בלי לגלול.
   void _scrollByLines(
     TextBookLoaded state,
     int delta, {
@@ -2416,10 +2413,14 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     final onSelected =
         selected != null && (visible?.contains(selected) ?? false);
     final current = onSelected ? selected : widget.tab.index;
-    final step = selectFirst && !onSelected ? 0 : delta;
-    final target = (current + step).clamp(0, state.content.length - 1);
-    if (step != 0 && target == current) return;
+    final selectCurrent = selectFirst && !onSelected;
+    final target = (current + (selectCurrent ? 0 : delta)).clamp(
+      0,
+      state.content.length - 1,
+    );
+    if (!selectCurrent && target == current) return;
     context.read<TextBookBloc>().add(UpdateSelectedIndex(target));
+    if (selectCurrent) return;
     unawaited(
       widget.tab.lines.scrollToLine(
         target,

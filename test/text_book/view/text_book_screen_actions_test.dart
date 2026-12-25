@@ -3215,13 +3215,19 @@ void main() {
       WidgetTester tester, {
       bool continuous = false,
       bool showSplitView = false,
+      int? selectedIndex = 0,
+      String? longLine,
     }) async {
       final book = TextBook(title: 'ספר בדיקה');
       final state =
           _loadedState(
             book,
             showSplitView: showSplitView,
-            content: List.generate(200, (i) => 'שורה מספר $i'),
+            content: List.generate(
+              200,
+              (i) => i == 40 && longLine != null ? longLine : 'שורה מספר $i',
+            ),
+            selectedIndex: selectedIndex,
           ).copyWith(
             supportsContinuousReadingMode: true,
             continuousReadingMode: continuous,
@@ -3335,6 +3341,57 @@ void main() {
       tab.navPreviousSegmentNotifier.value++;
       await tester.pumpAndSettle();
       expect(tab.index, 39);
+    });
+
+    testWidgets('החץ הראשון בוחר קטע ארוך בלי להזיז את מקום הקריאה', (
+      tester,
+    ) async {
+      final (tab, _) = await pumpLongBook(
+        tester,
+        selectedIndex: null,
+        longLine: 'טקסט בתוך קטע ארוך. ' * 600,
+      );
+      final navigation = tab.lines.scrollToLine(40, intraLineFraction: .5);
+      await tester.pumpAndSettle();
+      await navigation;
+      final reader = tab.lines.itemController.scrollController!;
+      final pixels = reader.position.pixels;
+      final anchor = tab.readingAnchor;
+      expect(anchor.line, 40);
+      expect(anchor.intraLineFraction, closeTo(.5, .01));
+      final history = tab.lines.history.value;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+
+      expect((tab.bloc.state as TextBookLoaded).selectedIndex, 40);
+      expect(reader.position.pixels, closeTo(pixels, .5));
+      expect(tab.readingAnchor, anchor);
+      expect(tab.lines.history.value, history);
+    });
+
+    testWidgets('החזקת חץ אחרי בחירה ראשונה שומרת את נקודת הניווט', (
+      tester,
+    ) async {
+      final (tab, _) = await pumpLongBook(tester, selectedIndex: null);
+      final navigation = tab.lines.scrollToLine(40, alignment: 0);
+      expect(tab.lines.position.value?.isTarget, isTrue);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect((tab.bloc.state as TextBookLoaded).selectedIndex, 40);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      await navigation;
+
+      expect(tab.index, 42);
+      expect(tab.lines.backHistory.anchors.map((anchor) => anchor.line), [
+        40,
+        0,
+      ]);
     });
 
     for (final startsOutsideReader in [false, true]) {
