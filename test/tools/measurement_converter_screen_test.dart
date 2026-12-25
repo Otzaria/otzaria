@@ -276,6 +276,12 @@ void main() {
         fromUnit: 'ס"מ',
         toUnit: 'מ"מ',
       ),
+      MeasurementLink(
+        category: 'אורך',
+        value: '1e308',
+        fromUnit: 'מטר',
+        toUnit: 'מ"מ',
+      ),
     ]) {
       inbox.post(ToolQuery.measurement(invalid));
       await tester.pumpAndSettle();

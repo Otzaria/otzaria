@@ -186,14 +186,27 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     final link = query.measurement;
     if (link == null) return;
     final units = _units[link.category];
+    final opinions = _opinions[link.category];
+    final input = double.tryParse(link.value);
     if (units == null ||
+        opinions == null ||
         !units.contains(link.fromUnit) ||
         !units.contains(link.toUnit) ||
-        double.tryParse(link.value)?.isFinite != true ||
-        (link.opinion != null &&
-            !_opinions[link.category]!.contains(link.opinion))) {
+        input == null ||
+        !input.isFinite ||
+        (link.opinion != null && !opinions.contains(link.opinion))) {
       return;
     }
+
+    final opinion = link.opinion ?? opinions.first;
+    final result = _calculateConversion(
+      input,
+      link.category,
+      link.fromUnit,
+      link.toUnit,
+      opinion,
+    );
+    if (result == null || !result.isFinite) return;
 
     _saveCurrentSelections();
     setState(() {
@@ -202,11 +215,11 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       _selectedFromUnit = link.fromUnit;
       _selectedToUnit = link.toUnit;
       if (link.opinion != null || _shouldShowOpinionSelector()) {
-        _selectedOpinion = link.opinion ?? _opinions[link.category]!.first;
+        _selectedOpinion = opinion;
       }
       _inputController.text = link.value;
     });
-    _convert();
+    _showResult(result);
   }
 
   MeasurementLink _currentLink() => MeasurementLink(
@@ -392,15 +405,36 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     return null;
   }
 
+  double? _calculateConversion(
+    double input,
+    String category,
+    String fromUnit,
+    String toUnit,
+    String? opinion,
+  ) {
+    final ancientFactors = switch (category) {
+      'אורך' => lengthConversionFactors,
+      'שטח' => areaConversionFactors,
+      'נפח' => volumeConversionFactors,
+      'משקל' => weightConversionFactors,
+      'זמן' => timeConversionFactors,
+      _ => null,
+    };
+    final ancientFactor = ancientFactors?[fromUnit]?[toUnit];
+    if (ancientFactor != null) return input * ancientFactor;
+
+    final factorFrom = _getFactorToBaseUnit(category, fromUnit, opinion ?? '');
+    final factorTo = _getFactorToBaseUnit(category, toUnit, opinion ?? '');
+    if (factorFrom == null || factorTo == null) return null;
+    return (input * factorFrom) / factorTo;
+  }
+
   void _convert() {
-    final double? input = double.tryParse(_inputController.text);
-    if (input == null ||
-        _selectedFromUnit == null ||
-        _selectedToUnit == null ||
-        _inputController.text.isEmpty) {
-      setState(() {
-        _resultController.clear();
-      });
+    final input = double.tryParse(_inputController.text);
+    final fromUnit = _selectedFromUnit;
+    final toUnit = _selectedToUnit;
+    if (input == null || fromUnit == null || toUnit == null) {
+      setState(_resultController.clear);
       return;
     }
 
@@ -409,88 +443,26 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     bool fromIsAncient = !modernUnits.contains(_selectedFromUnit);
     bool toIsAncient = !modernUnits.contains(_selectedToUnit);
 
-    double result = 0.0;
-
-    // ----- CONVERSION LOGIC -----
-    if (fromIsAncient && toIsAncient) {
-      // Case 1: Ancient to Ancient conversion (doesn't need opinion)
-      double conversionFactor = 1.0;
-      switch (_selectedCategory) {
-        case 'אורך':
-          conversionFactor =
-              lengthConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'שטח':
-          conversionFactor =
-              areaConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'נפח':
-          conversionFactor =
-              volumeConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'משקל':
-          conversionFactor =
-              weightConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'זמן':
-          conversionFactor =
-              timeConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-      }
-      result = input * conversionFactor;
-    } else if (!fromIsAncient && !toIsAncient) {
-      // Case 2: Modern to Modern conversion (doesn't need opinion)
-      // Convert directly using base unit factors
-      final factorFrom = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedFromUnit!,
-        '',
-      );
-      final factorTo = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedToUnit!,
-        '',
-      );
-
-      if (factorFrom == null || factorTo == null) {
-        _resultController.clear();
-        return;
-      }
-
-      final valueInBaseUnit = input * factorFrom;
-      result = valueInBaseUnit / factorTo;
-    } else {
-      // Case 3: Conversion between ancient and modern units (requires an opinion)
-      if (_selectedOpinion == null) {
-        _resultController.text = "נא לבחור שיטה";
-        return;
-      }
-
-      // Step 1: Convert input from 'FromUnit' to the base unit (e.g., cm for length)
-      final factorFrom = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedFromUnit!,
-        _selectedOpinion!,
-      );
-      if (factorFrom == null) {
-        _resultController.clear();
-        return;
-      }
-      final valueInBaseUnit = input * factorFrom;
-
-      // Step 2: Convert the value from the base unit to the 'ToUnit'
-      final factorTo = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedToUnit!,
-        _selectedOpinion!,
-      );
-      if (factorTo == null) {
-        _resultController.clear();
-        return;
-      }
-      result = valueInBaseUnit / factorTo;
+    if (_selectedOpinion == null && fromIsAncient != toIsAncient) {
+      _resultController.text = "נא לבחור שיטה";
+      return;
     }
 
+    final result = _calculateConversion(
+      input,
+      _selectedCategory,
+      fromUnit,
+      toUnit,
+      _selectedOpinion,
+    );
+    if (result == null) {
+      _resultController.clear();
+      return;
+    }
+    _showResult(result);
+  }
+
+  void _showResult(double result) {
     setState(() {
       if (result.isNaN || result.isInfinite) {
         _resultController.clear();
