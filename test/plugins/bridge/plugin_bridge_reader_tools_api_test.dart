@@ -1043,6 +1043,116 @@ void main() {
       );
     });
 
+    group('add', () {
+      setUp(() {
+        final category = Category(
+          title: 'x',
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: [],
+          books: [
+            TextBook(id: 7, title: 'בראשית'),
+            PdfBook(title: 'סרוק', path: 'a.pdf'),
+          ],
+          parent: null,
+        );
+        final library = Library(categories: [category]);
+        category.parent = library;
+        DataRepository.instance.library = Future.value(library);
+        addTearDown(DataRepository.instance.invalidateLibraryCache);
+      });
+
+      test('רושם את ספר הספרייה במקום ובכתובת שנמסרו', () async {
+        final added = await buildAdapter().execute('history', 'add', {
+          'id': 7,
+          'index': 12,
+          'ref': 'בראשית פרק ב',
+        });
+
+        expect(added, isTrue);
+        final entry =
+            (historyBloc.lastEvent! as BulkAddHistory).snapshots.single;
+        expect(entry.book.id, 7);
+        expect(entry.book.title, 'בראשית');
+        expect(entry.index, 12);
+        expect(entry.ref, 'בראשית פרק ב');
+        expect(entry.isSearch, isFalse);
+      });
+
+      test('מחליף את הרשומה הקודמת של הספר ושומר על המפרשים שבה', () async {
+        final previous = Bookmark(
+          ref: 'בראשית פרק א',
+          book: TextBook(id: 7, title: 'בראשית'),
+          index: 1,
+          historySlot: 'slot',
+          commentatorsToShow: const ['רש"י'],
+        );
+        historyBloc.currentState = HistoryLoaded([previous]);
+
+        await buildAdapter().execute('history', 'add', {
+          'bookId': 'בראשית',
+          'index': 12,
+          'ref': 'בראשית פרק ב',
+        });
+
+        final repository = _InMemoryHistoryRepository([previous]);
+        final bloc = HistoryBloc(repository);
+        addTearDown(bloc.close);
+        await bloc.stream.firstWhere((state) => state is HistoryLoaded);
+        final written = bloc.stream.firstWhere(
+          (state) => state is HistoryLoaded,
+        );
+        bloc.add(historyBloc.lastEvent!);
+        await written;
+        expect(repository.stored.single.index, 12);
+        expect(repository.stored.single.commentatorsToShow, ['רש"י']);
+      });
+
+      test('ב-PDF האינדקס הוא מספר עמוד', () async {
+        await buildAdapter().execute('history', 'add', {
+          'bookId': 'סרוק',
+          'index': 3,
+        });
+
+        final entry =
+            (historyBloc.lastEvent! as BulkAddHistory).snapshots.single;
+        expect(entry.index, 3);
+        expect(entry.ref, 'סרוק עמוד 3');
+        await expectLater(
+          buildAdapter().execute('history', 'add', {
+            'bookId': 'סרוק',
+            'index': 0,
+          }),
+          _codedError('error.invalid_params'),
+        );
+      });
+
+      test('ספר שאינו בספרייה וקלט שגוי אינם נרשמים', () async {
+        expect(
+          await buildAdapter().execute('history', 'add', {
+            'bookId': 'אין כזה',
+            'index': 0,
+          }),
+          isFalse,
+        );
+        for (final bad in <Map<String, dynamic>>[
+          {'index': 0},
+          {'bookId': 'בראשית'},
+          {'bookId': 'בראשית', 'index': -1},
+          {'bookId': 'בראשית', 'index': 0, 'ref': 5},
+          {'bookId': 'בראשית', 'index': 0, 'ref': 'א' * 501},
+        ]) {
+          await expectLater(
+            buildAdapter().execute('history', 'add', bad),
+            _codedError('error.invalid_params'),
+            reason: '$bad',
+          );
+        }
+        expect(historyBloc.lastEvent, isNull);
+      });
+    });
+
     test('library.listRecentBooks מציג קריאות גלויות בלבד', () async {
       DataRepository.instance.library = Future.value(Library(categories: []));
       addTearDown(DataRepository.instance.invalidateLibraryCache);

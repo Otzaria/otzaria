@@ -69,6 +69,7 @@
 | `reader.getCurrentRef` | ✓ | ✓ | ✓ | ✓ |
 | `reader.getSelection` | ✓ | ✓ | ✓ | ✓ |
 | `history.list` | ✓ | ✓ | ✓ | ✓ |
+| `history.add` | קלט | קלט | קלט | קלט |
 | `history.remove` | קלט | קלט | קלט | קלט |
 | `bookmarks.list` | ✓ | ✓ | ✓ | ✓ |
 | `bookmarks.add` | קלט | קלט | קלט | קלט |
@@ -438,6 +439,7 @@ if (response.success) {
 | `feedback.hasReporterEmail` | 0.9.97 |
 | `history.list` | 0.9.89 |
 | `history.listSearches` | 0.9.89 |
+| `history.add` | 0.9.99 |
 | `history.clear` | 0.9.89 |
 | `history.remove` | 0.9.89 |
 | `bookmarks.list` | 0.9.97 |
@@ -5415,6 +5417,25 @@ const { data } = await Otzaria.call('history.listSearches', {
 //   ...
 // ]
 ```
+
+### `history.add`
+**הרשאה:** `history.write` · **מגרסה:** 0.9.99
+
+רישום ספר ומקום בהיסטוריית הקריאה, לתוסף שמציג ספרים בקורא משלו. הרשומה
+משויכת לשולחן העבודה הפעיל בחלון הקורא. רשומה קודמת של אותו ספר באותו שולחן
+מתעדכנת ועולה לראש הרשימה, כמו בקריאה רגילה, ואינה מוכפלת.
+
+```javascript
+const { data } = await Otzaria.call('history.add', {
+  bookUid: 'id:42',      // או כל זהות ספר אחרת, כמו ב-reader.openBook
+  index: 12,             // חובה: שורה (0-based) בספר טקסט, עמוד (1-based) ב-PDF
+  ref: 'בראשית פרק ב'    // אופציונלי, עד 500 תווים; בלעדיו מחושב מתוכן העניינים
+});
+// true, או false כשהספר לא נמצא בספרייה
+```
+
+יש לקרוא למתודה כשהמשתמש עובר למקום חדש, ולא בכל גלילה. תוסף שמשמש קורא
+ברירת מחדל בתוך כרטיסיית ספר אינו צריך אותה: הכרטיסייה נרשמת מאליה.
 
 ### `history.clear`
 **הרשאה:** `history.write`
