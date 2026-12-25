@@ -378,6 +378,16 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   /// נסגרה בינתיים, והנתיב החדש עדיין צריך להישמר.
   late final SettingsBloc _settingsBloc;
 
+  /// מה שנטען אחרי הפתיחה בונה מחדש רק את הכרטיס שמציג אותו.
+  final _versionsLoaded = ValueNotifier<int>(0);
+  final _backupLoaded = ValueNotifier<int>(0);
+
+  void _setLoaded(ValueNotifier<int> card, VoidCallback update) {
+    if (!mounted) return;
+    update();
+    card.value++;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -410,13 +420,13 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     _loadBackupStatus();
     _loadResolvedBackupPath();
     AppPaths.getDefaultBackupPath().then((p) {
-      if (mounted) setState(() => _defaultBackupPath = p);
+      _setLoaded(_backupLoaded, () => _defaultBackupPath = p);
     });
   }
 
   void _loadResolvedBackupPath() {
     AppPaths.getBackupPath().then((path) {
-      if (mounted) setState(() => _resolvedBackupPath = path);
+      _setLoaded(_backupLoaded, () => _resolvedBackupPath = path);
     });
   }
 
@@ -444,8 +454,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       // נשארים אפסים.
     }
 
-    if (!mounted) return;
-    setState(() {
+    _setLoaded(_versionsLoaded, () {
       _appVersion = appReleaseVersion(packageInfo);
       _libraryVersion = libVersion;
       _bookCounts = counts;
@@ -474,6 +483,8 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
       _openAdvancedSection,
     );
     unawaited(_settingsSubscription.cancel());
+    _versionsLoaded.dispose();
+    _backupLoaded.dispose();
     super.dispose();
   }
 
@@ -501,10 +512,9 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
   Future<void> _loadBackupStatus() async {
     final status = await BackupService.analyzeBackupStatus();
     if (!mounted) return;
-    setState(() => _backupStatus = status);
+    _setLoaded(_backupLoaded, () => _backupStatus = status);
     final overview = await BackupMaintenance.getOverview();
-    if (!mounted) return;
-    setState(() => _backupOverview = overview);
+    _setLoaded(_backupLoaded, () => _backupOverview = overview);
   }
 
   String _formatBytes(int bytes) {
@@ -631,7 +641,11 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // 1. גרסאות + נתיב ספרייה
-                  _buildVersionAndPathSection(context, state),
+                  ListenableBuilder(
+                    listenable: _versionsLoaded,
+                    builder: (context, _) =>
+                        _buildVersionAndPathSection(context, state),
+                  ),
 
                   // מוצגים רק בחלק מההתקנות.
                   const PortableShortcutPanel(),
@@ -647,7 +661,11 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                   const SemanticDataPanel(),
 
                   // 4. מתקדם (גיבוי + מצב סייפר)
-                  _buildAdvancedSection(context, state),
+                  ListenableBuilder(
+                    listenable: _backupLoaded,
+                    builder: (context, _) =>
+                        _buildAdvancedSection(context, state),
+                  ),
 
                   // 6. איפוס
                   _buildResetSection(context),
