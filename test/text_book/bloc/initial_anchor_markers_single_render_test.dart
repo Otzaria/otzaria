@@ -246,6 +246,53 @@ void main() {
     );
   });
 
+  test('פתיחה בצורת הדף: הטקסט הראשי מוצג פעם אחת, כבר עם ציוני המפרשים '
+      '(issue #8176)', () async {
+    final book = TextBook(title: 'ספר בדיקה', source: BookSource.user);
+    final bloc = TextBookBloc(
+      repository: _Repository(anchoredLine: 10),
+      initialState: TextBookInitial.named(
+        book,
+        10,
+        false,
+        const [],
+        showPageShapeView: true,
+      ),
+      readingPosition: _readingPosition(),
+    );
+    addTearDown(bloc.close);
+    final shownStates = <TextBookLoaded>[];
+    final done = Completer<void>();
+    final sub = bloc.stream.listen((state) {
+      if (state is! TextBookLoaded) return;
+      if (!state.awaitingInitialLinks) shownStates.add(state);
+      if (!done.isCompleted && _hasAnchorMarker(state, 10)) done.complete();
+    });
+    addTearDown(sub.cancel);
+    bloc.add(
+      const LoadContent(
+        fontSize: 20,
+        showSplitView: false,
+        removeNikud: false,
+        loadCommentators: true,
+      ),
+    );
+
+    await done.future.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => fail('ציון המפרש לא נטען כלל'),
+    );
+    expect(shownStates, isNotEmpty, reason: 'הטקסט לא הוצג כלל');
+    expect(shownStates.first.showPageShapeView, isTrue);
+    expect(
+      _hasAnchorMarker(shownStates.first, 10),
+      isTrue,
+      reason:
+          'צורת הדף הציגה את הטקסט בלי ציוני המפרשים, ושנייה אחר כך בנתה '
+          'אותו מחדש עם הציונים והשורות זזו (issue #8176)',
+    );
+  });
+
   test('קישורים שנטענו לפני שבחירת המפרשים הסופית ידועה אינם מסיימים את '
       'ההמתנה (issue #6610)', () async {
     // רשימת המפרשים איטית; בינתיים הקורא מדווח שורות נראות, וזה מפעיל טעינת
