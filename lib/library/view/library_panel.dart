@@ -6,13 +6,18 @@ import 'package:flutter/gestures.dart' show kMiddleMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/view/otzar_book_dialog.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
+import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/search_catalogue_order_helper.dart';
-import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
@@ -63,7 +68,21 @@ class _LibraryPanelState extends State<LibraryPanel> {
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 250), () async {
-      final books = await DataRepository.instance.findBooks(query, null);
+      // כמו במסך הספרייה: גם אוצר החכמה, HebrewBooks וספרי תוספים, לפי
+      // ההגדרות.
+      final settings = context.read<SettingsBloc>().state;
+      final pluginBooks = PluginLibraryBooksRegistry.instance;
+      final found = await DataRepository.instance.findBooksAndCategories(
+        query,
+        null,
+        includeOtzar: settings.showExternalBooks && settings.showOtzarHachochma,
+        includeHebrewBooks:
+            settings.showExternalBooks && settings.showHebrewBooks,
+        includeLocalHebrewBooks: settings.showLocalHebrewBooks,
+        extraBooks: pluginBooks.filteredVisibleBooks,
+        extraBooksOnly: pluginBooks.searchesExtraBooksOnly,
+      );
+      final books = found.books;
       if (!mounted || query != _query) return;
       setState(() => _results = books.take(_maxResults).toList());
     });
@@ -71,6 +90,10 @@ class _LibraryPanelState extends State<LibraryPanel> {
 
   /// Ctrl/Cmd או לחצן אמצעי פותחים ומשאירים את החלונית פתוחה.
   Future<void> _open(Book book, {bool keepOpen = false}) async {
+    if (book is ExternalLibraryBook) {
+      _openExternal(book);
+      return;
+    }
     final keyboard = HardwareKeyboard.instance;
     final stay =
         keepOpen || keyboard.isControlPressed || keyboard.isMetaPressed;
@@ -85,6 +108,30 @@ class _LibraryPanelState extends State<LibraryPanel> {
     );
     if (!handled) coordinator.openBook(book, null, '', navigate: !stay);
     if (!stay && mounted) widget.onClose();
+  }
+
+  /// ספר מקטלוג חיצוני: תוסף שהוסיף אותו, או דיאלוג אוצר החכמה.
+  void _openExternal(ExternalLibraryBook book) {
+    PluginSystemBloc? plugins;
+    try {
+      plugins = context.read<PluginSystemBloc>();
+    } on ProviderNotFoundException {
+      plugins = null;
+    }
+    if (PluginLibraryBooksRegistry.instance.open(
+      book,
+      actionDispatcher: plugins?.declarativeHost?.dispatchLibraryBookAction,
+      viewId: View.of(context).viewId,
+      windowKeys: AppWindowKeys.of(context),
+    )) {
+      return;
+    }
+    // ספר של תוסף שהוסר בינתיים: אין לו קישור, ודיאלוג אוצר החכמה ריק.
+    if (book.link.isEmpty) return;
+    showDialogUntilTornDown<void>(
+      context: context,
+      builder: (_) => OtzarBookDialog(book: book),
+    );
   }
 
   Widget _bookTile(Book book, int level, {String? subtitle}) {
