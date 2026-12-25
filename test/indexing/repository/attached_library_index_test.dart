@@ -247,8 +247,7 @@ void main() {
         'db:$_slug:99', // נמחק מהמסד
         'db:gone:5', // מסד שהוסר מהרשימה
         'id:1',
-        'id:99', // ספר רשמי שעדיין לא נטען
-        'ext:official',
+        'id:2', // ספרים רשמיים שבקטלוג אינם נוגעים לכללי db:
       });
       await IndexingRepository(
         provider,
@@ -260,7 +259,7 @@ void main() {
       );
       expect(
         provider.indexedFilePaths,
-        containsAll({'id:1', 'id:99', 'ext:official'}),
+        containsAll({'id:1', 'id:2'}),
       );
       return engine.removed.toSet();
     }
