@@ -982,6 +982,7 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
                 .map((s) => '${s.bookId}:${s.lineIndex}')
                 .join('|'),
             emptyMessage: 'אין מפרשים לקטע זה',
+            personalNotesLoader: loadStoredPersonalNotes,
           ),
         );
       },
