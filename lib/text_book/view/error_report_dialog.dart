@@ -397,6 +397,25 @@ class ErrorReportHelper {
     }
   }
 
+  /// כתובת השורה מאותו מסד ואותו ספר שבהם אומתה, בשאילתה אחת במקום עץ הכותרות
+  /// כולו. שורה בלי מיפוי כותרת — מהעץ, כמו קודם.
+  static Future<String> resolveReportRef(
+    ReportSourceSnapshot source,
+    TextBook book,
+  ) async {
+    try {
+      final ref = await DbReadWorker.batched('breadcrumb', {
+        'dbPath': SqliteDataProvider.instance.dbPath,
+        'bookId': source.bookId,
+        'lineIndex': source.lineIndex,
+      });
+      if (ref is String) return ref;
+    } catch (e) {
+      debugPrint('Report ref from DB failed: $e');
+    }
+    return refFromIndex(source.lineIndex, book.tableOfContents);
+  }
+
   /// השורה מה-DB חייבת להיות זהה לשורה שהוצגה, אחרת המשתמש סימן במקום אחר.
   /// [reportLine] — השורה שהוצגה כש-[content] אינו מסודר לפי אינדקס השורה (מפרש).
   static bool isSourceConsistentWithContent(
@@ -1095,10 +1114,7 @@ class ErrorReportHelper {
       'isSefariaSource': isSefariaSource,
       'correctionTemplate': correctionTemplate.toJson(),
       'contextText': contextText,
-      'currentRef': await refFromIndex(
-        lineIndex,
-        effectiveBook.tableOfContents,
-      ),
+      'currentRef': await resolveReportRef(source, effectiveBook),
       'libraryVersion': await DataCollectionService().readLibraryVersion(),
       'bookDetails': bookDetails,
       'source': {
