@@ -3051,6 +3051,8 @@ class _CombinedViewState extends State<CombinedView> {
     activeCommentators: current.activeCommentators,
     divineNames: current.divineNames,
     shownCommentators: current.shownCommentators,
+    // משנה רק את הרוחב; השורות מתאימות את עצמן בפריסה.
+    showLeftPane: current.showLeftPane,
   );
 
   Widget buildOuterList(
@@ -3520,10 +3522,75 @@ class _CombinedViewState extends State<CombinedView> {
                 // הטקסט הנבחר נקרא בפתיחת התפריט; האזנה אליו בנתה מחדש את
                 // שכבת התפריט של כל שורה גלויה בכל שינוי בבחירה.
                 child: _ChildBuilder(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return BlocBuilder<SettingsBloc, SettingsState>(
-                        builder: (context, settingsState) {
+                  child: BlocBuilder<SettingsBloc, SettingsState>(
+                    buildWhen: _shouldRebuildLineForSettings,
+                    builder: (context, settingsState) {
+                      final lineContext = _readerLineContext(
+                        state,
+                        settingsState,
+                        noteMap,
+                      );
+                      final content = isMultiLine
+                          ? _buildMultiLineItem(
+                              itemContext,
+                              itemLines,
+                              state,
+                              lineContext,
+                              settingsState,
+                              noteMap,
+                              commentaryAfter:
+                                  widget.showCommentaryAsExpansionTiles &&
+                                      isSelected &&
+                                      _hasCommentaries(
+                                        state,
+                                        selectedLineIndex,
+                                      )
+                                  ? selectedLineIndex
+                                  : null,
+                            )
+                          : ReaderLineBlock(
+                              lineIndex: primaryLineIndex,
+                              child: _lineTextWidget(
+                                buildReaderLineSpec(
+                                  primaryLineIndex,
+                                  lineContext,
+                                ),
+                                state,
+                                notesForLine,
+                              ),
+                            );
+                      // שומרים מקום לטקסט שטרם נטען בלי להסתיר תוכן נלווה.
+                      final text = segment?.isLoaded == false
+                          ? ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight:
+                                    widget.textSize *
+                                    settingsState.lineHeightForBook(
+                                      state.lineHeight,
+                                    ),
+                              ),
+                              child: content,
+                            )
+                          : content;
+                      // הסמן עוטף את עמודת הטקסט, כדי שיהיה צמוד אליה גם
+                      // כשהיא ממורכזת וצרה מהפריט.
+                      final column = _withSelectionGutter(
+                        isMultiLine: isMultiLine,
+                        isSelected: isSelected,
+                        selectedLines: selectedLines,
+                        joins: joins,
+                        color: theme.colorScheme.primary,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 2.0,
+                          ),
+                          child: text,
+                        ),
+                      );
+                      // שינוי רוחב (חלונית הצד, גודל החלון) עוטף מחדש את אותה
+                      // עמודה בלי לבנות את השורה מחדש.
+                      return LayoutBuilder(
+                        builder: (context, constraints) {
                           // בתצוגה מקדימה הרוחב הזמין הוא של החלונית, לא של
                           // אזור קריאה — הגבלת רוחב הטקסט הייתה מצרה אותו שוב.
                           final textMaxWidth = widget.isPreviewMode
@@ -3532,68 +3599,6 @@ class _CombinedViewState extends State<CombinedView> {
                                   setting: settingsState.textMaxWidth,
                                   availableWidth: constraints.maxWidth,
                                 );
-                          final lineContext = _readerLineContext(
-                            state,
-                            settingsState,
-                            noteMap,
-                          );
-                          final content = isMultiLine
-                              ? _buildMultiLineItem(
-                                  itemContext,
-                                  itemLines,
-                                  state,
-                                  lineContext,
-                                  settingsState,
-                                  noteMap,
-                                  commentaryAfter:
-                                      widget.showCommentaryAsExpansionTiles &&
-                                          isSelected &&
-                                          _hasCommentaries(
-                                            state,
-                                            selectedLineIndex,
-                                          )
-                                      ? selectedLineIndex
-                                      : null,
-                                )
-                              : ReaderLineBlock(
-                                  lineIndex: primaryLineIndex,
-                                  child: _lineTextWidget(
-                                    buildReaderLineSpec(
-                                      primaryLineIndex,
-                                      lineContext,
-                                    ),
-                                    state,
-                                    notesForLine,
-                                  ),
-                                );
-                          // שומרים מקום לטקסט שטרם נטען בלי להסתיר תוכן נלווה.
-                          final text = segment?.isLoaded == false
-                              ? ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight:
-                                        widget.textSize *
-                                        settingsState.lineHeightForBook(
-                                          state.lineHeight,
-                                        ),
-                                  ),
-                                  child: content,
-                                )
-                              : content;
-                          // הסמן עוטף את עמודת הטקסט, כדי שיהיה צמוד אליה גם
-                          // כשהיא ממורכזת וצרה מהפריט.
-                          final column = _withSelectionGutter(
-                            isMultiLine: isMultiLine,
-                            isSelected: isSelected,
-                            selectedLines: selectedLines,
-                            joins: joins,
-                            color: theme.colorScheme.primary,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 2.0,
-                              ),
-                              child: text,
-                            ),
-                          );
                           return textMaxWidth > 0
                               ? Center(
                                   child: ConstrainedBox(
@@ -3985,32 +3990,50 @@ class _CombinedViewState extends State<CombinedView> {
     ),
   );
 
+  static bool _shouldRebuildLineForSettings(
+    SettingsState previous,
+    SettingsState current,
+  ) {
+    if (previous.sidebarWidth == current.sidebarWidth &&
+        previous.commentaryPaneWidth == current.commentaryPaneWidth) {
+      return true;
+    }
+    // רוחב החלוניות מגיע לשורות דרך אילוצי הפריסה.
+    return previous.copyWith(
+          sidebarWidth: current.sidebarWidth,
+          commentaryPaneWidth: current.commentaryPaneWidth,
+        ) !=
+        current;
+  }
+
   /// כותרות נושא/פרשה שמוזרקות מעל השורה, ברוחב עמודת הטקסט.
   Widget _buildSectionHeadings(
     TextBookLoaded state,
     List<InlineSectionHeading> headings,
   ) {
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          BlocBuilder<SettingsBloc, SettingsState>(
-            builder: (context, settingsState) {
-              final textMaxWidth = widget.isPreviewMode
-                  ? 0.0
-                  : resolveTextColumnMaxWidth(
-                      setting: settingsState.textMaxWidth,
-                      availableWidth: constraints.maxWidth,
-                    );
-              final text = _sectionHeadingsText(state, settingsState, headings);
-              return textMaxWidth > 0
-                  ? Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: textMaxWidth),
-                        child: text,
-                      ),
-                    )
-                  : text;
-            },
-          ),
+    return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: _shouldRebuildLineForSettings,
+      builder: (context, settingsState) {
+        final text = _sectionHeadingsText(state, settingsState, headings);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final textMaxWidth = widget.isPreviewMode
+                ? 0.0
+                : resolveTextColumnMaxWidth(
+                    setting: settingsState.textMaxWidth,
+                    availableWidth: constraints.maxWidth,
+                  );
+            return textMaxWidth > 0
+                ? Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: textMaxWidth),
+                      child: text,
+                    ),
+                  )
+                : text;
+          },
+        );
+      },
     );
   }
 
