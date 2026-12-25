@@ -12,16 +12,27 @@ class MockDataRepository extends Mock implements DataRepository {}
 void main() {
   const bavli = 1;
   const mishnah = 2;
-  const titles = {bavli: 'תמורה', mishnah: 'משנה תמורה'};
+  const tanakh = 3;
+  const zohar = 4;
+  const titles = {
+    bavli: 'תמורה',
+    mishnah: 'משנה תמורה',
+    tanakh: 'שמות',
+    zohar: 'הזהר המתורגם - שמות',
+  };
   const paths = {
     bavli: 'תלמוד בבלי, סדר קדשים',
     mishnah: 'משנה, סדר קדשים',
+    tanakh: 'תנ"ך, תורה',
+    zohar: 'קבלה',
   };
 
   /// כותרות ה-TOC בפורמט של ה-DB ("דף ה." = עמוד א).
   const tocByBook = {
     bavli: ['דף ה.', 'דף ה:'],
     mishnah: ['פרק ה'],
+    tanakh: ['פרק כ'],
+    zohar: ['דף כ.'],
   };
 
   ReferenceBookHit hit(int bookId, int matchRank, String term) =>
@@ -39,6 +50,7 @@ void main() {
   /// כמו בספרייה: "תמורה" מוצא גם את "משנה תמורה".
   List<ReferenceBookHit> searchBooks(String query, {int limit = 50}) => [
     if (query == 'תמורה') ...[hit(bavli, 0, query), hit(mishnah, 2, query)],
+    if (query == 'שמות') ...[hit(tanakh, 0, query), hit(zohar, 2, query)],
   ];
 
   /// כמו החיפוש ההיררכי בייצור: ציטוט דף מותאם מיקומית, השאר לפי טוקנים.
@@ -93,6 +105,12 @@ void main() {
     final results = await refs('תמורה ה.');
     expect(results.first, 'תמורה דף ה.');
     expect(results, contains('משנה תמורה פרק ה'));
+  });
+
+  test('נקודה אחרי פרק בתנ״ך משמרת את סדר התוצאות', () async {
+    final results = await refs('שמות כ.');
+    expect(results.first, 'שמות פרק כ');
+    expect(results, contains('הזהר המתורגם - שמות דף כ.'));
   });
 
   test('"תמורה ה ע"ב" — כמו הנקודתיים: הגמרא ראשונה', () async {

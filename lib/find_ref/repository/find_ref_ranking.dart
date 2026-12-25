@@ -5,7 +5,6 @@ library;
 import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/find_ref/book_name_match.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
-import 'package:otzaria/utils/text/find_ref_text_matching.dart';
 import 'package:otzaria/utils/text/ref_key.dart';
 
 /// תקרת-ביטחון מוחלטת על מספר תוצאות האיתור.
@@ -109,10 +108,9 @@ class FindRefRankQuery {
     this.tokens, {
     this.aliasFoundationalTiers = const {},
     this.preferBavli = false,
-    this.amudCitation,
   }) : text = tokens.join(' '),
        matchTokens = tokens.map(bookNameMatchToken).toList(growable: false),
-       isDafCitation = amudCitation != null || queryLooksDafCitation(tokens);
+       isDafCitation = queryLooksDafCitation(tokens);
 
   final List<String> tokens;
   final Set<int> aliasFoundationalTiers;
@@ -122,22 +120,6 @@ class FindRefRankQuery {
   final List<String> matchTokens;
   final bool isDafCitation;
   final bool preferBavli;
-
-  /// הדף והעמוד כשהשאילתה מסתיימת בנקודה/נקודתיים אחרי מספר ("תמורה ה:").
-  /// הנרמול משאיר מהסימן רק את הטוקן "א"/"ב", שאחרי אות אחת אינו מזוהה
-  /// כציון דף ב-[queryLooksDafCitation] ("בראשית א ב").
-  final DafCitation? amudCitation;
-
-  /// [findRefCitationMatch]; בציון עמוד מפורש — רק ערך של אותו דף ועמוד, כדי
-  /// ש"דף כד:" שנמצא במילים בלבד לא יקדם לשאר התוצאות.
-  bool citationMatch(String reference) {
-    final cite = amudCitation;
-    if (cite == null) return findRefCitationMatch(isDafCitation, reference);
-    final daf = parseDafCitationFromDafToken(
-      normalizeForFindRefMatch(reference).split(' '),
-    );
-    return daf != null && daf.number == cite.number && daf.amud == cite.amud;
-  }
 
   bool get needsTokenWiseRanking => tokens.length >= 2;
 
