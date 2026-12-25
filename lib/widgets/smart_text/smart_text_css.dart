@@ -74,11 +74,13 @@ Map<String, String>? smartTextElementCss(
     return {'text-decoration': 'none', 'color': linkColorCss};
   }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.
+  // צמוד לכותרת הפרשה שמעליו ("ראשון") ולשורה שמתחתיו.
   if (tag == 'h3' && classes.contains(kAliyahHeadingClass)) {
     return {
       'font-weight': 'normal',
       'font-size': '${kHtmlSmallerFontScale}em',
       'color': headingColorCss,
+      'margin-top': '0',
       'margin-bottom': '0',
     };
   }
