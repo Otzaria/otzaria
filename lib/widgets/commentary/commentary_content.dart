@@ -112,6 +112,9 @@ class _CommentaryContentState extends State<CommentaryContent>
   bool get anchorLinksEnabled => widget.displayProfile.showAnchorMarkers;
 
   @override
+  double get reportFontSize => widget.fontSize;
+
+  @override
   bool get highlightsLinkedAnchor => true;
 
   @override

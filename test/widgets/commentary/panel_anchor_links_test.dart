@@ -266,6 +266,15 @@ void main() {
       find.byType(LinkHoverPreviewContent),
     );
     expect(preview.onReportTarget, isNotNull);
+
+    final state = tester.state(find.byType(PanelAnchoredText));
+    final report = (state as PanelAnchorLinksMixin).anchorReportContext(
+      anchored,
+    )!;
+    expect(report.sourceBook.title, 'רש״י');
+    expect(report.sourceBook.categoryId, 7);
+    expect(report.sourceLineIndex, 2);
+    expect(report.targetReference, 'בראשית א, א');
   });
 
   testWidgets('כותרת התצוגה המקדימה סוגרת אותה גם אחרי שהחלונית הוסרה', (
