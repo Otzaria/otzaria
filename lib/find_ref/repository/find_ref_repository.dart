@@ -4577,7 +4577,12 @@ class FindRefRepository {
     final quotedWords = quotedWordsOf(rawQuery, _normalizeForMatch);
     final punctuationAgrees = <String, bool>{};
 
-    final query = FindRefRankQuery(queryTokens);
+    final query = FindRefRankQuery(
+      queryTokens,
+      amudCitation: _amudMarkTokens(rawQuery) > 0 && queryTokens.length >= 3
+          ? parseDafCitation(queryTokens.sublist(queryTokens.length - 2))
+          : null,
+    );
     final rawRef = rawQuery.trimRight();
     // נרמול הופך נקודה ונקודתיים לסימון א/ב; במקור הן מציינות דף במפורש.
     final canPromoteMishnahLine =
@@ -4719,8 +4724,7 @@ class FindRefRepository {
             () => query.wholeTitleWords(title.normTitle),
           ),
           citationMatch:
-              isMishnahSourceLine ||
-              findRefCitationMatch(query.isDafCitation, r.reference),
+              isMishnahSourceLine || query.citationMatch(r.reference),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.
           bookRank: r.bookId > 0 && r.source.isOfficial
