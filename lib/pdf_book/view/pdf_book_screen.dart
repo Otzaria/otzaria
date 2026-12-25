@@ -5378,12 +5378,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         _setRightPaneVisibility(false);
       },
       initialTabIndex: _rightPaneInitialTabIndex,
-      onTabChanged: (index) {
-        if (_currentRightPaneTabIndex == index) return;
-        setState(() {
-          _currentRightPaneTabIndex = index;
-        });
-      },
+      // נקרא רק בזמן פעולה (תפריט הקשר, הוספת הערה, קיצורים) — לא בבנייה.
+      onTabChanged: (index) => _currentRightPaneTabIndex = index,
       openFilterNotifier: _openPdfFilterNotifier,
     );
   }

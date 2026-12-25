@@ -1277,9 +1277,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     trackRtlSelection(selection?.plainText);
     if (rtlSelectionPriming) return;
     final text = selection?.plainText ?? '';
-    setState(() {
-      _savedSelectedText = text.isNotEmpty ? text : null;
-    });
+    // נקרא רק בזמן פעולה (העתקה, תפריט, דיווח) — לא בבנייה.
+    _savedSelectedText = text.isNotEmpty ? text : null;
   }
 
   /// עוטף תוכן ב-SelectionArea (לבחירת טקסט) + מעקב כיוון גרירה ל-RTL.
