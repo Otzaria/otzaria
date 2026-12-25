@@ -2396,11 +2396,13 @@ class FindRefRepository {
     };
 
     // ראשי התיבות של מסכת שבשם אחד הספרים ("רעק"א על ב"ק") נוקבים בו, ואינם
-    // דף קב בחיבורים על מסכתות אחרות (#8181).
-    final tractateInitials = {
-      for (final hit in bookHits)
-        ...queryTokens.where((t) => _isTractateInitials(t, hit.titleTokens)),
-    };
+    // דף קב בחיבורים על מסכתות אחרות (#8181). רק הראשון: "ב"ק עז" הוא דף עז.
+    final tractateInitials = queryTokens
+        .where(
+          (t) => bookHits.any((hit) => _isTractateInitials(t, hit.titleTokens)),
+        )
+        .take(1)
+        .toSet();
 
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());

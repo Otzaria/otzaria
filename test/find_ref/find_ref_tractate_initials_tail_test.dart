@@ -32,6 +32,12 @@ const _eigerBavaKamma = (
   ],
 );
 
+const _eigerAvodaZara = (
+  id: 2675,
+  title: 'חידושי רבי עקיבא איגר על מסכת עבודה זרה',
+  acronyms: ['רעק"א'],
+);
+
 const _dafKav = {'reference': 'דף קב.', 'segment': 5, 'level': 2};
 
 void main() {
@@ -73,5 +79,22 @@ void main() {
 
     expect(results.first.title, _eigerShabbat.title);
     expect(results.first.reference, 'דף קב.');
+  });
+
+  // "עז" הוא גם ראשי התיבות של עבודה זרה: הטוקן הראשון הוא המסכת, השני הדף.
+  test('"רעק"א על ב"ק עז" — דף עז בבבא קמא, גם כשיש חיבור על ע"ז', () async {
+    seedLibrary(const [_eigerShabbat, _eigerBavaKamma, _eigerAvodaZara]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        2679: [
+          {'reference': 'דף עז.', 'segment': 7, 'level': 2},
+        ],
+        2675: [_dafKav],
+      },
+    ).findRefs('רעק"א על ב"ק עז');
+
+    expect(results, isNotEmpty);
+    expect(results.first.title, _eigerBavaKamma.title);
+    expect(results.first.reference, 'דף עז.');
   });
 }
