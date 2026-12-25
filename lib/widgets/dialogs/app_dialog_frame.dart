@@ -4,6 +4,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
@@ -184,6 +185,41 @@ class AppDialogFrame extends StatelessWidget {
       ? EdgeInsets.only(top: AppDensity.of(context).captionHeight)
       : EdgeInsets.zero;
 
+  /// אותה רצועה ואותו גוף, כתוכן של חלונית צד ([DialogPanelScope]): הרוחב
+  /// והגובה הם של החלונית, ובלי `Dialog`. Escape ולחיצה בחוץ של החלונית.
+  Widget _buildPanel(BuildContext context, DialogPanelScope panel) {
+    return Semantics(
+      namesRoute: true,
+      label: title,
+      explicitChildNodes: true,
+      child: Column(
+        key: surfaceKey,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppDialogHeader(
+            icon: icon,
+            title: title,
+            titleMaxLines: titleMaxLines ?? _kDefaultTitleMaxLines,
+            subtitle: subtitle,
+            subtitleMaxLines: subtitleMaxLines,
+            leading: leading,
+            trailing: trailing,
+            tone: tone,
+            compact: true,
+            fitTitle: fitTitle,
+            closeEnabled: closeEnabled,
+            showClose: true,
+            onClose: onClose ?? panel.close,
+          ),
+          ?tabs,
+          Expanded(
+            child: Padding(padding: padding, child: child),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final windowClass = WindowClass.of(context);
@@ -246,6 +282,9 @@ class AppDialogFrame extends StatelessWidget {
           ),
       ],
     );
+
+    final panel = DialogPanelScope.maybeOf(context);
+    if (panel != null) return _buildPanel(context, panel);
 
     final maxHeight = fills || height != null
         ? double.infinity

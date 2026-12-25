@@ -41,9 +41,16 @@ List<Bookmark> recentReadingBooks(Iterable<Bookmark> history, {int limit = 4}) {
 
 /// הצעות מצומצמות במסך עיון ריק, מתוך ההיסטוריה השמורה (לא רק טאבים שנסגרו).
 class RecentBooksEmptyState extends StatelessWidget {
-  const RecentBooksEmptyState({super.key, this.onFindRefRequested});
+  const RecentBooksEmptyState({
+    super.key,
+    this.onFindRefRequested,
+    this.onLibraryRequested,
+  });
 
   final VoidCallback? onFindRefRequested;
+
+  /// null — מעבר למסך הספרייה.
+  final VoidCallback? onLibraryRequested;
 
   void _openBook(BuildContext context, Bookmark bookmark) {
     final tab = tabFromBookmark(
@@ -87,8 +94,8 @@ class RecentBooksEmptyState extends StatelessWidget {
 
         return OtzariaEmptyState(
           icon: OtzariaIcons.otzaria_icon_2_page_24_regular,
-          title: 'לא נבחרו ספרים',
-          message: 'פתחו ספר מהספרייה או מהאיתור כדי להתחיל בקריאה',
+          title: 'אוצריא',
+          message: 'פותחים ספר מהספרייה או מהאיתור ומתחילים ללמוד',
           body: recent.isEmpty
               ? null
               : ConstrainedBox(
@@ -143,14 +150,16 @@ class RecentBooksEmptyState extends StatelessWidget {
                 ),
           actions: [
             ActionButton.recommended(
-              text: 'דפדף בספרייה',
+              text: 'פתיחת ספר מהספרייה',
               icon: FluentIcons.library_24_regular,
-              onPressed: () => context.read<NavigationBloc>().add(
-                const NavigateToScreen(Screen.library),
-              ),
+              onPressed:
+                  onLibraryRequested ??
+                  () => context.read<NavigationBloc>().add(
+                    const NavigateToScreen(Screen.library),
+                  ),
             ),
             ActionButton.neutral(
-              text: 'איתור ספר',
+              text: 'איתור מקור',
               icon: FluentIcons.search_24_regular,
               onPressed: onFindRefRequested,
             ),

@@ -1,3 +1,5 @@
+import 'package:otzaria/library/view/library_panel.dart';
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -335,6 +337,12 @@ bool shouldResyncMainPage({
     cachedPage != targetPage ||
     (shownPage?.round() ?? targetPage) != targetPage;
 
+/// החלוניות שנפתחות ליד העיון, כמו "כלים", במקום מסך או דיאלוג.
+enum _SidePanel { library, find, search }
+
+/// רוחב חלוניות הספרייה, האיתור והחיפוש.
+const double _kSidePanelWidth = 440;
+
 final _mainWindowScreenKeys = Expando<GlobalKey<MainWindowScreenState>>();
 
 /// רוחב חלונית הכלים: ארבע קוביות בשורה; הריפוד בתוך פאנל הכלים.
@@ -442,6 +450,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
   bool _isFindRefOpen = false;
   bool _isReadingSettingsPanelOpen = false;
   bool _isToolsLauncherOpen = false;
+  _SidePanel? _sidePanel;
+  bool _isSidePanelOpen = false;
+  int _sidePanelGeneration = 0;
+  bool _keptSelectionForPanel = false;
+  SearchingTab? _panelExistingTab;
+  SearchingTab? _panelEditTab;
+  SearchMode? _panelSearchMode;
+  final GlobalKey _sidePanelOverlayKey = GlobalKey();
   // המסך האחרון שנפתח במשגר; נשמר גם בסגירה, כדי שאנימציית הסגירה לא תחליף תוכן.
   ToolsLauncherSection _launcherSection = ToolsLauncherSection.tools;
   bool _openGenesisForTour = false;
@@ -778,7 +794,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     // להתרסטר — והמשתמש רואה פער ריק בין היעלמות הסמל להופעת החלון.
     // LoadLibrary משוגר כאן מאותה סיבה: אין שאילתת תוכן ספר שהוא עלול לעכב,
     // ועדיף שמסך הספרייה ייחשף כשהקטלוג כבר בבנייה.
-    if (_lastScreen != Screen.reading) {
+    if (_lastScreen != Screen.reading ||
+        context.read<NavigationBloc>().state.startsEmpty) {
       _initialContentReady = true;
       _splashOverlayVisible = false;
       // ⚠️ חלון שנפתח עם כרטיסיה מדלג: המסך עוד לא התחלף לקריאה, אבל
@@ -928,7 +945,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     // במסך קריאה הטאבים מאוכלסים אסינכרונית (TabsBloc.LoadTabs /
     // WorkspaceBloc.ReplaceAllTabs), כך שב-post-frame הראשון currentTab עדיין
     // null. לא חושפים עדיין — ה-listener של TabsBloc יקרא לנו שוב.
-    if (navigationState.currentScreen == Screen.reading && currentTab == null) {
+    if (navigationState.currentScreen == Screen.reading &&
+        currentTab == null &&
+        !navigationState.startsEmpty) {
       StartupTimeline.instance.markOnce('reveal:tabsPending');
       return;
     }
@@ -1016,7 +1035,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     // לא יקרה.
     final navState = context.read<NavigationBloc>().state;
     final hasActiveTab = context.read<TabsBloc>().state.currentTab != null;
-    if (navState.currentScreen == Screen.reading && !hasActiveTab) {
+    if (navState.currentScreen == Screen.reading &&
+        !hasActiveTab &&
+        !navState.startsEmpty) {
       context.read<NavigationBloc>().add(
         const NavigateToScreen(Screen.library),
       );
@@ -2207,6 +2228,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _closeToolsLauncher();
       return;
     }
+    if (_isSidePanelOpen) {
+      _closeSidePanel();
+      return;
+    }
     if (_isReadingSettingsPanelOpen) {
       _toggleReadingSettingsPanel();
       return;
@@ -2247,6 +2272,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         _launcherSection == ToolsLauncherSection.tools) {
       return;
     }
+    _closeSidePanel();
     setState(() {
       _launcherSection = ToolsLauncherSection.tools;
       _isToolsLauncherOpen = true;
@@ -2256,6 +2282,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// לחיצה על "כלים" או "הרחבות": סוגרת את המשגר אם הוא כבר מציג את
   /// [section], ואחרת מציגה אותו.
   void _toggleToolsLauncher(ToolsLauncherSection section) {
+    _closeSidePanel();
     setState(() {
       _isToolsLauncherOpen =
           !_isToolsLauncherOpen || _launcherSection != section;
@@ -2392,6 +2419,163 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return pages;
   }
 
+  /// בחלון צר נשארים הדיאלוגים ומסך הספרייה: אין ליד מה להציג חלונית.
+  bool get _usesSidePanels => WindowClass.usesSideNavigationOf(context);
+
+  int? get _openSidePanelNavIndex => !_isSidePanelOpen
+      ? null
+      : switch (_sidePanel) {
+          _SidePanel.library => 0,
+          _SidePanel.find => 1,
+          _SidePanel.search => 3,
+          null => null,
+        };
+
+  void _openSidePanel(
+    _SidePanel panel, {
+    SearchingTab? existingTab,
+    SearchingTab? editTab,
+    SearchMode? searchMode,
+  }) {
+    if (!_closeRootOverlayRoutes(context)) return;
+    _closeToolsLauncher();
+    // כמו בדיאלוג האיתור: שדה החלונית לוקח את הפוקוס מהבחירה בספר (#6946).
+    if (!_isSidePanelOpen) {
+      _keptSelectionForPanel =
+          _readingScreenKey.currentState?.rememberSelectionBeforePageHide() ??
+          false;
+    }
+    setState(() {
+      _sidePanel = panel;
+      _isSidePanelOpen = true;
+      _sidePanelGeneration++;
+      _panelExistingTab = existingTab;
+      _panelEditTab = editTab;
+      _panelSearchMode = searchMode;
+    });
+  }
+
+  void _closeSidePanel() {
+    if (!_isSidePanelOpen || !mounted) return;
+    setState(() => _isSidePanelOpen = false);
+    final keptSelection = _keptSelectionForPanel;
+    _keptSelectionForPanel = false;
+    // אחרי ה-frame, כמו בסגירת דיאלוג: החלונית כבר ויתרה על הפוקוס.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _isSidePanelOpen) return;
+      final screen = context.read<NavigationBloc>().state.currentScreen;
+      final readerPage = screen == Screen.reading || screen == Screen.search;
+      if (keptSelection && readerPage) {
+        _readingScreenKey.currentState?.restoreSelectionAfterPageShow(
+          context.read<TabsBloc>().state.activePane,
+        );
+      }
+      context.read<FocusRepository>().scheduleRestore();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _toggleSidePanel(_SidePanel panel) {
+    if (_isSidePanelOpen && _sidePanel == panel) {
+      _closeSidePanel();
+    } else {
+      _openSidePanel(panel);
+    }
+  }
+
+  /// הספרייה כחלונית. false — יש לעבור למסך הספרייה (חלון צר, או שאין
+  /// ספרייה ומסך ההגדרה הוא המקום להוסיף אותה).
+  bool _toggleLibraryPanel() {
+    final navigation = context.read<NavigationBloc>().state;
+    if (!_usesSidePanels ||
+        navigation.isLibraryEmpty ||
+        navigation.currentScreen == Screen.library) {
+      return false;
+    }
+    final library = context.read<LibraryBloc>();
+    if (library.state.library == null && !library.state.isLoading) {
+      library.add(LoadLibrary());
+    }
+    _toggleSidePanel(_SidePanel.library);
+    return true;
+  }
+
+  void _requestLibrary() {
+    if (_toggleLibraryPanel()) return;
+    context.read<NavigationBloc>().add(const NavigateToScreen(Screen.library));
+  }
+
+  /// עריכת חיפוש קיים מתוך לשונית התוצאות.
+  void openSearchEditor(SearchingTab editTab) {
+    if (_usesSidePanels) {
+      _openSidePanel(_SidePanel.search, editTab: editTab);
+      return;
+    }
+    showDialogUntilTornDown<void>(
+      context: context,
+      builder: (_) => SearchDialog(editTab: editTab),
+    );
+  }
+
+  void _openAdvancedSearch() {
+    if (_usesSidePanels) {
+      _openSidePanel(_SidePanel.search, searchMode: SearchMode.advanced);
+      return;
+    }
+    showDialogUntilTornDown<void>(
+      context: context,
+      builder: (_) => const SearchDialog(
+        existingTab: null,
+        initialSearchMode: SearchMode.advanced,
+      ),
+    );
+  }
+
+  Widget _buildSidePanel() {
+    final panel = _sidePanel;
+    return ContextOverlayPanel(
+      key: _sidePanelOverlayKey,
+      isOpen: _isSidePanelOpen,
+      onClose: _closeSidePanel,
+      alignment: AlignmentDirectional.centerStart,
+      width: _kSidePanelWidth,
+      minWidth: 300,
+      contentPadding: EdgeInsets.zero,
+      backgroundColor: AppSurfaces.panelBackground(context),
+      // התוכן יורד מיד בסגירה, כדי שהשדה שלו לא יתפוס שוב את הפוקוס.
+      child: panel == null || !_isSidePanelOpen
+          ? const SizedBox.shrink()
+          : DialogPanelScope(
+              key: ValueKey(_sidePanelGeneration),
+              close: _closeSidePanel,
+              child: switch (panel) {
+                _SidePanel.library => LibraryPanel(
+                  onClose: _closeSidePanel,
+                  onOpenFullLibrary: () {
+                    _closeSidePanel();
+                    context.read<NavigationBloc>().add(
+                      const NavigateToScreen(Screen.library),
+                    );
+                  },
+                ),
+                _SidePanel.find => FindRefDialog(),
+                _SidePanel.search => SearchDialog(
+                  existingTab: _panelExistingTab,
+                  editTab: _panelEditTab,
+                  initialSearchMode: _panelSearchMode,
+                  onNewSearch: () => _openSidePanel(_SidePanel.search),
+                ),
+              },
+            ),
+    );
+  }
+
+  /// חלוניות הצד וחלונית הכלים, זו לצד זו באותו אזור תוכן.
+  Widget _buildOverlayPanels() => Stack(
+    fit: StackFit.expand,
+    children: [_buildToolsLauncher(), _buildSidePanel()],
+  );
+
   Widget _buildToolsLauncher() => ContextOverlayPanel(
     key: _toolsLauncherOverlayKey,
     isOpen: _isToolsLauncherOpen,
@@ -2519,6 +2703,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       // גם מסלולי ניווט שאינם סרגל הניווט (קיצורי מקלדת, סימניות, קישור עמוק)
       // חייבים לסגור את הפאנל — ה-scrim שלו מכסה רק את אזור התוכן.
       _closeToolsLauncher();
+      _closeSidePanel();
       if (_lastScreen == Screen.library) {
         final libraryState = _windowKeys.libraryBrowser.currentState;
         if (libraryState != null) {
@@ -2673,6 +2858,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     if (!shouldOpenSearch && _isSearchOpen) {
       Navigator.of(context, rootNavigator: true).maybePop();
     }
+    _closeSidePanel();
     // פאנל המשגר אינו route ולכן maybePop לא נוגע בו; בלי הסגירה המפורשת הוא
     // היה נשאר פרוש מעל שאר שלבי הסיור.
     if (step.action != TourStepAction.openTools) _closeToolsLauncher();
@@ -2739,7 +2925,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         _openGenesisForTour = true;
         _openTourFindRef();
       case TourStepAction.openSearch:
-        _handleSearchTabOpen(context, closeIfOpen: false);
+        _handleSearchTabOpen(context, closeIfOpen: false, forceDialog: true);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _bringTourOverlayToFront();
@@ -4080,6 +4266,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               child: ReadingScreen(
                 key: _readingScreenKey,
                 onFindRefRequested: () => _handleFindRefOpen(context),
+                onLibraryRequested: _requestLibrary,
               ),
             );
             _cachedSettingsPage ??= KeepAlivePage(
@@ -4129,6 +4316,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
               child: KeyboardShortcuts(
                 onFindRefRequested: () => _handleFindRefOpen(context),
                 onNewSearchRequested: () => _handleSearchTabOpen(context),
+                onLibraryRequested: _toggleLibraryPanel,
+                onAdvancedSearchRequested: _openAdvancedSearch,
                 settingsController: _settingsScreenController,
                 child: MyUpdatWidget(
                   child: PopScope(
@@ -4154,7 +4343,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                 ChromeDirectionality(
                                   child: Listener(
                                     behavior: HitTestBehavior.translucent,
-                                    onPointerDown: (_) => _closeToolsLauncher(),
+                                    onPointerDown: (_) {
+                                      _closeToolsLauncher();
+                                      _closeSidePanel();
+                                    },
                                     child: CustomTitleBar(
                                       onReadingSettingsPressed:
                                           _toggleReadingSettingsPanel,
@@ -4186,7 +4378,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     final toolsInReadingPage =
                                         state.currentScreen == Screen.reading ||
                                         state.currentScreen == Screen.search;
-                                    final toolsLauncher = _buildToolsLauncher();
+                                    final toolsLauncher = _buildOverlayPanels();
                                     _pages = _buildPagesList(
                                       showSideTabs: showSideTabs,
                                       toolsLauncher: toolsInReadingPage
@@ -4418,7 +4610,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
     BuildContext context, {
     bool closeIfOpen = true,
     SearchingTab? existingTab,
+    bool forceDialog = false,
   }) {
+    if (!forceDialog && !_isSearchOpen && _usesSidePanels) {
+      if (closeIfOpen && _isSidePanelOpen && _sidePanel == _SidePanel.search) {
+        _closeSidePanel();
+      } else {
+        _openSidePanel(_SidePanel.search, existingTab: existingTab);
+      }
+      return;
+    }
     if (_isSearchOpen) {
       if (closeIfOpen) {
         Navigator.of(context).pop();
@@ -4454,6 +4655,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
     bool closeIfOpen = true,
     bool transparentBarrier = false,
   }) {
+    if (!transparentBarrier && !_isFindRefOpen && _usesSidePanels) {
+      if (closeIfOpen) {
+        _toggleSidePanel(_SidePanel.find);
+      } else {
+        _openSidePanel(_SidePanel.find);
+      }
+      return;
+    }
     if (_isFindRefOpen) {
       if (closeIfOpen) {
         Navigator.of(context).pop();
@@ -4514,6 +4723,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   int _getActiveNavigationIndex(Screen currentScreen) {
+    if (_openSidePanelNavIndex case final index?) return index;
     if (_isFindRefOpen) {
       return 1;
     }
@@ -4540,6 +4750,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     required bool hideTools,
   }) {
     final effectiveSettingsIdx = _effectiveSettingsNavIndex(hideTools);
+    if (_openSidePanelNavIndex case final index?) return index;
     if (_isFindRefOpen) return 1;
     if (_isSearchOpen) return 3;
     final launcherIndex = _openLauncherBarIndex(hideTools: hideTools);
@@ -4614,6 +4825,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     // מעבר מסך סוגר את פאנל הכלים — ה-scrim שלו מכסה רק את אזור התוכן, ולכן
     // בלי זה הוא נשאר צף מעל המסך החדש.
     if (shouldCloseToolsLauncherOnNavTap(index)) _closeToolsLauncher();
+    if (screen == Screen.library && _toggleLibraryPanel()) return;
+    if (screen != Screen.find && screen != Screen.search) _closeSidePanel();
 
     final currentIndex = _getSelectedIndex(currentScreen);
     if (index == currentIndex &&

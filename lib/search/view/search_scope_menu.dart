@@ -57,8 +57,15 @@ class SearchScopeMenuButton extends StatefulWidget {
   /// מסתיר ספרים אישיים כשאינם באינדקס ("בלי ספרים אישיים").
   final bool excludeUserBooks;
 
+  /// התפריט פרוש במקום (בתוך חלונית החיפוש) ולא צף מתחת לשדה. דורש גובה
+  /// חסום; [onInlineDone] נקרא ב-Escape כשאין לאן לחזור.
+  final bool inline;
+  final VoidCallback? onInlineDone;
+
   const SearchScopeMenuButton({
     super.key,
+    this.inline = false,
+    this.onInlineDone,
     required this.selected,
     required this.onChanged,
     this.officialBooksOnly = false,
@@ -177,6 +184,13 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     super.initState();
     _loadBaseBookIds();
     _savedScopes = SearchScopePreferences.loadSavedScopes();
+    if (widget.inline) {
+      unawaited(_refreshAliases());
+      // הפוקוס בשדה: חיצים, רווח ו-Escape עובדים מיד בתוך החלונית.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _fieldFocus.requestFocus();
+      });
+    }
     _fieldFocus.addListener(_onFocusChanged);
     _searchController.addListener(_onTextChanged);
   }
@@ -209,6 +223,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     // פתיחה בלבד בעת קבלת פוקוס. סגירה אינה תלויה בפוקוס — לחיצה על פריט
     // בתפריט מאבדת את פוקוס השדה (התנהגות EditableText), והסגירה מתבצעת רק
     // בלחיצה מחוץ לתפריט או ב-Escape.
+    if (widget.inline) return;
     if (_fieldFocus.hasFocus && _library != null && !_portal.isShowing) {
       _portal.show();
       unawaited(_refreshAliases());
@@ -230,7 +245,8 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
 
   void _onTextChanged() {
     // אחרי סגירה בלחיצה השדה נשאר בפוקוס; הקלדה מציגה שוב את תוצאות הסינון.
-    if (_searchController.text.isNotEmpty &&
+    if (!widget.inline &&
+        _searchController.text.isNotEmpty &&
         _fieldFocus.hasFocus &&
         _library != null &&
         !_portal.isShowing) {
@@ -250,6 +266,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
   }
 
   void _onFieldTap() {
+    if (widget.inline) return;
     if (_portal.isShowing) {
       if (_openAtPointerDown && _searchController.text.isEmpty) _portal.hide();
     } else if (_fieldFocus.hasFocus && _library != null) {
@@ -363,7 +380,10 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
         }
         return KeyEventResult.ignored;
       case LogicalKeyboardKey.escape:
-        if (!panel.goBack()) _close();
+        if (!panel.goBack()) {
+          _close();
+          widget.onInlineDone?.call();
+        }
         return KeyEventResult.handled;
       case LogicalKeyboardKey.backspace:
         if (_searchController.text.isEmpty && panel.goBack()) {
@@ -388,6 +408,8 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
           _baseBookNodesCache = null;
           _baseBookNodesFuture = null;
         }
+
+        if (widget.inline) return _buildInline(context, enabled: enabled);
 
         return OverlayPortal(
           controller: _portal,
@@ -594,25 +616,56 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
           ),
           // הפוקוס נשמר בשדה לאחר כל פעולה (onKeepFocus) כדי לאפשר הקלדה
           // וניווט מקלדת רציפים גם אחרי לחיצה בעכבר על פריט בתפריט.
-          child: ExcludeFocus(
-            child: _ScopeMenuPanel(
-              key: _panelKey,
-              tree: _treeCache,
-              baseBookNodes: _baseBookNodesCache,
-              onRequireTree: () => unawaited(_ensureTree()),
-              onRequireBaseBooks: () => unawaited(_ensureBaseBookNodes()),
-              searchController: _searchController,
-              selected: widget.selected,
-              onChanged: widget.onChanged,
-              onKeepFocus: () => _fieldFocus.requestFocus(),
-              savedScopes: _savedScopes,
-              onSaveCurrent: () => unawaited(_saveCurrentScope()),
-              onUpdateSaved: (name) => unawaited(_updateSavedScope(name)),
-              onDeleteSaved: (name) => unawaited(_deleteSavedScope(name)),
+          child: ExcludeFocus(child: _buildMenuPanel()),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInline(BuildContext context, {required bool enabled}) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildField(context, enabled: enabled),
+        _buildActiveChips(context),
+        const SizedBox(height: AppTokens.spaceSM),
+        Expanded(
+          child: TapRegion(
+            groupId: _tapGroup,
+            child: Material(
+              color: AppSurfaces.card(context),
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppTokens.borderRadiusAll,
+                side: BorderSide(color: colorScheme.outlineVariant),
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ExcludeFocus(child: _buildMenuPanel()),
+              ),
             ),
           ),
         ),
-      ),
+      ],
+    );
+  }
+
+  Widget _buildMenuPanel() {
+    return _ScopeMenuPanel(
+      key: _panelKey,
+      tree: _treeCache,
+      baseBookNodes: _baseBookNodesCache,
+      onRequireTree: () => unawaited(_ensureTree()),
+      onRequireBaseBooks: () => unawaited(_ensureBaseBookNodes()),
+      searchController: _searchController,
+      selected: widget.selected,
+      onChanged: widget.onChanged,
+      onKeepFocus: () => _fieldFocus.requestFocus(),
+      savedScopes: _savedScopes,
+      onSaveCurrent: () => unawaited(_saveCurrentScope()),
+      onUpdateSaved: (name) => unawaited(_updateSavedScope(name)),
+      onDeleteSaved: (name) => unawaited(_deleteSavedScope(name)),
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -134,6 +136,13 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   }
 
   void _openEditDialog() {
+    final mainScreen = AppWindowKeys.of(
+      context,
+    ).mainWindowScreen.currentState;
+    if (mainScreen != null) {
+      mainScreen.openSearchEditor(widget.tab);
+      return;
+    }
     showDialogUntilTornDown(
       context: context,
       builder: (_) => SearchDialog(editTab: widget.tab),

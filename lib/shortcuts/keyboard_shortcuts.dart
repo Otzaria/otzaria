@@ -53,6 +53,10 @@ class KeyboardShortcuts extends StatefulWidget {
   /// פתיחת/סגירת דיאלוג חיפוש חדש דרך MainWindowScreen (מעקב `_isSearchOpen`).
   final VoidCallback? onNewSearchRequested;
 
+  /// מחזיר true כשהספרייה נפתחה כחלונית, ואז אין מעבר למסך הספרייה.
+  final bool Function()? onLibraryRequested;
+  final VoidCallback? onAdvancedSearchRequested;
+
   /// בוחר את לשונית ההגדרות שתוצג במעבר למסך ההגדרות.
   final SettingsScreenController? settingsController;
 
@@ -61,6 +65,8 @@ class KeyboardShortcuts extends StatefulWidget {
     required this.child,
     required this.onFindRefRequested,
     this.onNewSearchRequested,
+    this.onLibraryRequested,
+    this.onAdvancedSearchRequested,
     this.settingsController,
   });
 
@@ -473,6 +479,8 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     }
 
     if (ShortcutHelper.matchesShortcut(event, libraryShortcut)) {
+      final onLibrary = widget.onLibraryRequested;
+      if (onLibrary != null && onLibrary()) return KeyEventResult.handled;
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
       context.read<NavigationBloc>().add(
         const NavigateToScreen(Screen.library),
@@ -591,6 +599,11 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
     if (advancedSearchShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, advancedSearchShortcut)) {
+      final onAdvanced = widget.onAdvancedSearchRequested;
+      if (onAdvanced != null) {
+        onAdvanced();
+        return KeyEventResult.handled;
+      }
       showDialogUntilTornDown(
         context: context,
         builder: (context) => const SearchDialog(

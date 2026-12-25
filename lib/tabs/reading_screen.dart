@@ -81,10 +81,15 @@ bool paneShowsPlugin(
 }
 
 class ReadingScreen extends StatefulWidget {
-  const ReadingScreen({super.key, this.onFindRefRequested});
+  const ReadingScreen({
+    super.key,
+    this.onFindRefRequested,
+    this.onLibraryRequested,
+  });
 
   /// פותח את חלונית איתור הספר דרך מעטפת החלון הראשי.
   final VoidCallback? onFindRefRequested;
+  final VoidCallback? onLibraryRequested;
 
   /// עקיפה לבדיקות של זיהוי פלטפורמת מגע (physics ו-onPageChanged של מובייל).
   @visibleForTesting
@@ -556,14 +561,15 @@ class ReadingScreenState extends State<ReadingScreen>
         ),
         BlocListener<TabsBloc, TabsState>(
           listener: (context, state) {
-            // בסגירת הטאב האחרון — למסך הספרייה. ה-PageController משוחרר, כי
+            // בסגירת הטאב האחרון — למסך העיון הריק. ה-PageController משוחרר, כי
             // ב-controller הישן _syncPageController נכשל ב-hasClients.
             if (!state.hasOpenTabs) {
               _pageController?.dispose();
               _pageController = null;
-              context.read<NavigationBloc>().add(
-                const NavigateToScreen(Screen.library),
-              );
+              final navigation = context.read<NavigationBloc>();
+              if (navigation.state.currentScreen == Screen.search) {
+                navigation.add(const NavigateToScreen(Screen.reading));
+              }
             }
           },
           listenWhen: (previous, current) =>
@@ -599,6 +605,7 @@ class ReadingScreenState extends State<ReadingScreen>
                   body: !state.hasOpenTabs
                       ? RecentBooksEmptyState(
                           onFindRefRequested: widget.onFindRefRequested,
+                          onLibraryRequested: widget.onLibraryRequested,
                         )
                       : KeyedSubtree(
                           key: TourTargetKeys.of(context).readingScreen,
