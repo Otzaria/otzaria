@@ -2036,6 +2036,153 @@ void main() {
     );
   });
 
+  // btn-readerA3: מה שמבטל את שמירת הפריים בזמן שינוי העוגן.
+  group('חלונית עוגן: ביטול השמירה', () {
+    Link anchorLink(int line, String label) => Link(
+      heRef: 'מפרש א, $line',
+      index1: line + 1,
+      path2: 'מפרש א',
+      index2: line + 1,
+      connectionType: 'commentary',
+      anchorStart: 0,
+      anchorLabel: label,
+    );
+    Future<(TextBookTab, void Function(double))> mount(
+      WidgetTester tester,
+    ) async {
+      final a = anchorLink(0, 'א');
+      final b = anchorLink(3, 'ב');
+      final content = [for (var i = 0; i < 8; i++) 'שורה מספר $i'];
+      final textBookBloc = _RecordingTextBookBloc(
+        _loadedState().copyWith(
+          content: content,
+          links: [a, b],
+          linksByLine: {
+            1: [a],
+            4: [b],
+          },
+        ),
+      );
+      final personalNotesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      final tab = TextBookTab(book: TextBook(title: 'ספר בדיקה'), index: 0);
+      addTearDown(textBookBloc.close);
+      addTearDown(personalNotesBloc.close);
+      addTearDown(settingsBloc.close);
+      addTearDown(tab.dispose);
+      addTearDown(LinkPreviewOverlay.dismiss);
+      var size = 18.0;
+      late StateSetter setOuter;
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: textBookBloc),
+            BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+            BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: StatefulBuilder(
+                builder: (context, setState) {
+                  setOuter = setState;
+                  return CombinedView(
+                    data: content,
+                    openBookCallback: (_) {},
+                    openLeftPaneTab: (_, {searchText}) {},
+                    textSize: size,
+                    showCommentaryAsExpansionTiles: false,
+                    tab: tab,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (tab, (double v) => setOuter(() => size = v));
+    }
+
+    List<SmartTextWidget> lines(WidgetTester tester) => tester
+        .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
+        .toList();
+
+    testWidgets('שינוי גודל גופן באותו פריים של פתיחת החלונית בונה הכול', (
+      tester,
+    ) async {
+      final (_, setSize) = await mount(tester);
+      const url = 'otzaria://anchor?ref=0_0';
+      final before = lines(tester);
+      before.firstWhere((w) => w.text.contains(url)).onAnchorHover!(
+        url,
+        const Offset(100, 100),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      setSize(30);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+      final after = lines(tester);
+      var rebuilt = 0;
+      for (var i = 0; i < after.length; i++) {
+        if (!identical(after[i], before[i])) rebuilt++;
+      }
+      expect(rebuilt, after.length);
+      // ועכשיו סגירה + שינוי גופן באותו פריים.
+      final opened = lines(tester);
+      LinkPreviewOverlay.dismiss();
+      setSize(20);
+      await tester.pumpAndSettle();
+      final closed = lines(tester);
+      for (var i = 0; i < closed.length; i++) {
+        expect(identical(closed[i], opened[i]), isFalse, reason: 'line $i');
+      }
+    });
+
+    testWidgets('מעבר מעוגן לעוגן בתוך פריים אחד', (tester) async {
+      await mount(tester);
+      const a = 'otzaria://anchor?ref=0_0';
+      const b = 'otzaria://anchor?ref=3_0';
+      lines(tester).firstWhere((w) => w.text.contains(a)).onTouchPreview!(
+        a,
+        const Offset(100, 100),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        lines(tester).firstWhere((w) => w.text.contains(a)).text,
+        contains('link-anchor-active'),
+      );
+      LinkPreviewOverlay.dismiss();
+      lines(tester).firstWhere((w) => w.text.contains(b)).onTouchPreview!(
+        b,
+        const Offset(100, 200),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(
+        lines(tester).firstWhere((w) => w.text.contains(a)).text,
+        isNot(contains('link-anchor-active')),
+      );
+      expect(
+        lines(tester).firstWhere((w) => w.text.contains(b)).text,
+        contains('link-anchor-active'),
+      );
+      expect(
+        lines(tester).where((w) => w.text.contains('link-anchor-active')),
+        hasLength(1),
+      );
+      LinkPreviewOverlay.dismiss();
+      await tester.pumpAndSettle();
+      expect(
+        lines(tester).where((w) => w.text.contains('link-anchor-active')),
+        isEmpty,
+      );
+    });
+  });
+
   testWidgets(
     'תת-תפריט "מפרשים" בתצוגה המשולבת נבנה מהבונה המשותף ומעדכן את הבחירה',
     (tester) async {
