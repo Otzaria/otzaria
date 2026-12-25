@@ -19,11 +19,13 @@ class NavigationKeyTracker with WidgetsBindingObserver {
 
   void release(KeyEvent event) {
     if (event is KeyUpEvent &&
-        !HardwareKeyboard.instance.isLogicalKeyPressed(event.logicalKey) &&
-        _keys.remove(event.logicalKey) &&
-        _keys.isEmpty) {
-      clear();
+        !HardwareKeyboard.instance.isLogicalKeyPressed(event.logicalKey)) {
+      forget(event.logicalKey);
     }
+  }
+
+  void forget(LogicalKeyboardKey key) {
+    if (_keys.remove(key) && _keys.isEmpty) clear();
   }
 
   void _onFocusChange() {

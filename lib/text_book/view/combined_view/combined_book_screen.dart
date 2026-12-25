@@ -1040,6 +1040,9 @@ class _CombinedViewState extends State<CombinedView> {
 
   bool _didRequestInitialFocus = false;
 
+  /// הקורא הוסתר בהמתנה לציוני המפרשים ([InitialLinksCover]), שחוסמת בו פוקוס.
+  bool _wasAwaitingInitialLinks = false;
+
   bool _isSelectionPointerDown = false;
   bool _pointerDownInCommentaryCard = false;
   bool _needsSelectionAreaRefreshOnPointerUp = false;
@@ -1847,9 +1850,7 @@ class _CombinedViewState extends State<CombinedView> {
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.textSize,
         openPaneEntry: showOpenLinksPaneEntry
-            ? buildOpenLinksPaneEntry(
-                onTap: openLinksPane,
-              )
+            ? buildOpenLinksPaneEntry(onTap: openLinksPane)
             : null,
         onOpenLink: (link) => openLinkTarget(link, _openTab),
       );
@@ -2474,7 +2475,14 @@ class _CombinedViewState extends State<CombinedView> {
     if (_navigationKeys.isRepeat(event)) {
       tab.lines.withoutHistory(() => notifier.value++);
     } else {
+      final epoch = tab.lines.navigationEpoch.value;
       notifier.value++;
+      // לחיצה שרק בחרה קטע לא התחילה ניווט. הצעד הבא ישמור נקודת חזרה.
+      if ((notifier == tab.navNextSegmentNotifier ||
+              notifier == tab.navPreviousSegmentNotifier) &&
+          epoch == tab.lines.navigationEpoch.value) {
+        _navigationKeys.forget(event.logicalKey);
+      }
     }
     return KeyEventResult.handled;
   }
@@ -3869,10 +3877,7 @@ class _CombinedViewState extends State<CombinedView> {
         ?.itemLeadingEdge;
     final place =
         _commentaryRevealPlace ??
-        (
-          sourceTop: leading == null ? -1.0 : leading * height,
-          height: height,
-        );
+        (sourceTop: leading == null ? -1.0 : leading * height, height: height);
     // גובה השלד זמני: גלילה בשבילו מקפיצה את הפסקה וחוזרת. ממתינים לשינוי
     // הגובה בסוף הטעינה, אלא אם תחילת הכרטיס מחוץ למסך או בסוף הספר.
     if (!_commentaryRevealAtEnd &&
@@ -4114,12 +4119,7 @@ class _CombinedViewState extends State<CombinedView> {
     List<PersonalNote> notesForLine,
   ) {
     final rawText = widget.data[lineIndex];
-    var data = _decorateReaderLine(
-      rawText,
-      lineIndex,
-      state,
-      settingsState,
-    );
+    var data = _decorateReaderLine(rawText, lineIndex, state, settingsState);
     // סמן חלוקה (אות/סעיף) — תוכן גלוי, אחרי סמני העוגן.
     data = decorateSectionSource(
       html: data,
@@ -4238,6 +4238,14 @@ class _CombinedViewState extends State<CombinedView> {
         _ => false,
       },
     );
+    if (awaitingInitialLinks) {
+      _wasAwaitingInitialLinks = true;
+    } else if (_wasAwaitingInitialLinks) {
+      _wasAwaitingInitialLinks = false;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _focusReaderAfterInitialLinks(),
+      );
+    }
     return InitialLinksCover(
       awaiting: awaitingInitialLinks,
       child: LineScrollScope(
@@ -4245,6 +4253,25 @@ class _CombinedViewState extends State<CombinedView> {
         child: buildKeyboardListener(bloc),
       ),
     );
+  }
+
+  /// הכיסוי חוסם פוקוס: לאחר החשיפה ממקדים את הקורא רק אם הפוקוס עדיין
+  /// חונה על מסך הספר העוטף, והמשתמש לא עבר לשדה, לטאב או לחלון אחר.
+  void _focusReaderAfterInitialLinks() {
+    if (!mounted ||
+        !AppWindowKeys.isActiveWindow(context) ||
+        widget.isPreviewMode ||
+        _focusNode.hasFocus ||
+        !_focusNode.canRequestFocus) {
+      return;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null ||
+        primary is FocusScopeNode ||
+        !_focusNode.ancestors.contains(primary)) {
+      return;
+    }
+    _focusNode.requestFocus();
   }
 
   String get _correctionTabId =>
