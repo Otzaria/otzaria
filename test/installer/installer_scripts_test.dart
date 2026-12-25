@@ -306,17 +306,29 @@ void main() {
           ).replaceAll(RegExp(r'\s+'), ' '),
           matches(
             r'if not OtzariaSiteReachable\(\) and \(OtzariaSiteStatus = 0\) then '
-            r"NetworkMissing := HttpStatus\('http://[^']+'\) = 0; end; "
+            r"NetworkMissing := HttpStatus\('http://[^']+', True\) = 0; end; "
             r'Result := NetworkMissing;',
           ),
         );
+        expect(script, contains('NetworkProbeTimeoutSeconds = 8;'));
         expect(
           _routine(script, 'function HttpStatus('),
-          contains('    Result := Request.Status;'),
+          allOf(
+            contains('NetworkProbeTimeoutSeconds * 1000'),
+            contains("Request.Open('HEAD', Url, True);"),
+            contains('Request.Option(WinHttpOptionEnableRedirects) := False;'),
+            contains('Request.WaitForResponse(NetworkProbeTimeoutSeconds)'),
+            contains('Request.Abort();'),
+            contains("Request.Open('GET', Url, False);"),
+            contains('Result := Request.Status;'),
+          ),
         );
         expect(
           _squeeze(_routine(script, 'function OtzariaSiteReachable()')),
-          contains('Result := OtzariaSiteStatus = 200;'),
+          allOf(
+            contains("HttpStatus('https://otzaria.org/', False)"),
+            contains('Result := OtzariaSiteStatus = 200;'),
+          ),
         );
       });
 

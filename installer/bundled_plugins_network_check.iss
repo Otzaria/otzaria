@@ -1,6 +1,10 @@
 // משותף ל-otzaria.iss ול-otzaria_full.iss (ראה docs/bundled_plugins.md).
 // תוסף שאין בו תועלת בלי רשת מועתק רק אם https://otzaria.org/ עונה 200.
 
+const
+  WinHttpOptionEnableRedirects = 6;
+  NetworkProbeTimeoutSeconds = 8;
+
 var
   OtzariaSiteChecked: Boolean;
   OtzariaSiteStatus: Integer;
@@ -8,7 +12,7 @@ var
   NetworkMissing: Boolean;
 
 // קוד ה-HTTP שהכתובת החזירה, או 0 כשלא הגיעה תשובה.
-function HttpStatus(const Url: String): Integer;
+function HttpStatus(const Url: String; ConnectivityProbe: Boolean): Integer;
 var
   Request: Variant;
 begin
@@ -16,10 +20,26 @@ begin
   try
     // WinHttp ולא DownloadTemporaryFile: רק כאן אפשר לקבוע timeout.
     Request := CreateOleObject('WinHttp.WinHttpRequest.5.1');
-    Request.SetTimeouts(5000, 5000, 5000, 5000);
-    Request.Open('GET', Url, False);
-    Request.Send('');
-    Result := Request.Status;
+    if ConnectivityProbe then
+    begin
+      Request.SetTimeouts(5000, 5000, 5000, NetworkProbeTimeoutSeconds * 1000);
+      // די בכותרות של התשובה הראשונה, גם כשפורטל מחזיר הפניה.
+      Request.Open('HEAD', Url, True);
+      Request.Option(WinHttpOptionEnableRedirects) := False;
+      Request.Send('');
+      // SetTimeouts מגביל כל שלב בנפרד. לבדיקה הנוספת מגבילים את ההמתנה כולה.
+      if Request.WaitForResponse(NetworkProbeTimeoutSeconds) then
+        Result := Request.Status
+      else
+        Request.Abort();
+    end
+    else
+    begin
+      Request.SetTimeouts(5000, 5000, 5000, 5000);
+      Request.Open('GET', Url, False);
+      Request.Send('');
+      Result := Request.Status;
+    end;
   except
     Log(Url + ' check failed: ' + GetExceptionMessage);
   end;
@@ -31,7 +51,7 @@ begin
   if not OtzariaSiteChecked then
   begin
     OtzariaSiteChecked := True;
-    OtzariaSiteStatus := HttpStatus('https://otzaria.org/');
+    OtzariaSiteStatus := HttpStatus('https://otzaria.org/', False);
   end;
   Result := OtzariaSiteStatus = 200;
 end;
@@ -45,7 +65,7 @@ begin
     NetworkChecked := True;
     if not OtzariaSiteReachable() and (OtzariaSiteStatus = 0) then
       NetworkMissing :=
-        HttpStatus('http://www.msftconnecttest.com/connecttest.txt') = 0;
+        HttpStatus('http://www.msftconnecttest.com/connecttest.txt', True) = 0;
   end;
   Result := NetworkMissing;
 end;
