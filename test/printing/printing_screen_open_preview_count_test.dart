@@ -71,6 +71,8 @@ void main() {
   Future<int> openAndCountProductions(
     WidgetTester tester, {
     required int commentatorLevel,
+    Duration? protectionDelay = const Duration(milliseconds: 600),
+    Duration step = const Duration(milliseconds: 50),
   }) async {
     tester.view.physicalSize = const Size(1600, 1200);
     tester.view.devicePixelRatio = 1;
@@ -80,10 +82,9 @@ void main() {
     addTearDown(() => PrintingScreen.debugOnPrintBlocks = null);
     // ההגבלה של המפרש נקראת מהמאגר אחרי שהתצוגה המקדימה כבר החלה.
     BookProtectionRepository.instance.debugRepositoryFor = (_) =>
-        Future.delayed(
-          const Duration(milliseconds: 600),
-          () => _Repository(commentatorLevel),
-        );
+        protectionDelay == null
+        ? Future.value(_Repository(commentatorLevel))
+        : Future.delayed(protectionDelay, () => _Repository(commentatorLevel));
     addTearDown(BookProtectionRepository.instance.debugReset);
     final settingsBloc = _MockSettingsBloc();
     whenListen(
@@ -130,7 +131,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(step);
     }
     await tester.pumpWidget(const SizedBox());
     return productions;
@@ -146,5 +147,20 @@ void main() {
     tester,
   ) async {
     expect(await openAndCountProductions(tester, commentatorLevel: 2), 2);
+  });
+
+  testWidgets('הגבלה שנטענה לפני התצוגה המקדימה — ההפקה אינה ממתינה לטיימר', (
+    tester,
+  ) async {
+    // 40 צעדים של 5 ms מדומים: טיימר הרענון (250 ms) אינו יורה.
+    expect(
+      await openAndCountProductions(
+        tester,
+        commentatorLevel: 0,
+        protectionDelay: null,
+        step: const Duration(milliseconds: 5),
+      ),
+      1,
+    );
   });
 }
