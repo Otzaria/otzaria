@@ -3523,6 +3523,7 @@ class _CombinedViewState extends State<CombinedView> {
                 // שכבת התפריט של כל שורה גלויה בכל שינוי בבחירה.
                 child: _ChildBuilder(
                   child: BlocBuilder<SettingsBloc, SettingsState>(
+                    buildWhen: _shouldRebuildLineForSettings,
                     builder: (context, settingsState) {
                       final lineContext = _readerLineContext(
                         state,
@@ -3989,12 +3990,29 @@ class _CombinedViewState extends State<CombinedView> {
     ),
   );
 
+  static bool _shouldRebuildLineForSettings(
+    SettingsState previous,
+    SettingsState current,
+  ) {
+    if (previous.sidebarWidth == current.sidebarWidth &&
+        previous.commentaryPaneWidth == current.commentaryPaneWidth) {
+      return true;
+    }
+    // רוחב החלוניות מגיע לשורות דרך אילוצי הפריסה.
+    return previous.copyWith(
+          sidebarWidth: current.sidebarWidth,
+          commentaryPaneWidth: current.commentaryPaneWidth,
+        ) !=
+        current;
+  }
+
   /// כותרות נושא/פרשה שמוזרקות מעל השורה, ברוחב עמודת הטקסט.
   Widget _buildSectionHeadings(
     TextBookLoaded state,
     List<InlineSectionHeading> headings,
   ) {
     return BlocBuilder<SettingsBloc, SettingsState>(
+      buildWhen: _shouldRebuildLineForSettings,
       builder: (context, settingsState) {
         final text = _sectionHeadingsText(state, settingsState, headings);
         return LayoutBuilder(

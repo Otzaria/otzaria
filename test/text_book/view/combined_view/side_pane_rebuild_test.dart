@@ -52,11 +52,12 @@ void main() {
     WidgetTester tester, {
     TextBookLoaded? state,
     ValueNotifier<double>? width,
+    StubSettingsBloc? settingsBloc,
   }) async {
     final initial = state ?? _state();
     final bloc = EmittingStubTextBookBloc(initial);
     final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
-    final settings = StubSettingsBloc(SettingsState.initial());
+    final settings = settingsBloc ?? StubSettingsBloc(SettingsState.initial());
     final tab = TextBookTab(book: initial.book, index: 0);
     addTearDown(bloc.close);
     addTearDown(notes.close);
@@ -155,6 +156,32 @@ void main() {
     expect(tester.getSize(line).width, lessThanOrEqualTo(500));
   });
 
+  testWidgets('שמירת רוחב חלוניות הצד אינה בונה מחדש את הקורא', (
+    tester,
+  ) async {
+    final settings = _EmittingSettingsBloc();
+    await mount(tester, settingsBloc: settings);
+    final line = find.byType(SmartTextWidget).first;
+    expect(tester.widget<SmartTextWidget>(line).settings.fontWeight, isNull);
+
+    final builds = await countLineBuilds(() async {
+      settings.emitState(settings.state.copyWith(sidebarWidth: 350));
+      await tester.pumpAndSettle();
+      settings.emitState(settings.state.copyWith(commentaryPaneWidth: 400));
+      await tester.pumpAndSettle();
+    });
+    expect(builds, 0);
+
+    settings.emitState(
+      settings.state.copyWith(sidebarWidth: 360, fontBold: true),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SmartTextWidget>(line).settings.fontWeight,
+      FontWeight.bold,
+    );
+  });
+
   testWidgets('שינוי שאינו רוחב עדיין בונה את כל השורות הגלויות', (
     tester,
   ) async {
@@ -166,4 +193,8 @@ void main() {
     });
     expect(builds, greaterThanOrEqualTo(visible));
   });
+}
+
+class _EmittingSettingsBloc extends StubSettingsBloc {
+  void emitState(SettingsState state) => emit(state);
 }
