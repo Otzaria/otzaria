@@ -77,6 +77,14 @@ PluginPermissionInfo getPermissionInfo(
       );
 }
 
+/// ההסבר בשורה של הרשאה נעולה: איזו הרשאה צריך לאשר לפניה.
+String pluginPermissionLockedNote(
+  String missingParent, {
+  PluginManifest? manifest,
+}) =>
+    'כדי לאפשר זאת יש לאשר קודם את '
+    '"${getPermissionInfo(missingParent, manifest: manifest).label}"';
+
 /// מחזיר תיאור ידידותי של האירועים שעשויים להפעיל את מנוע התוסף ברקע.
 List<String> pluginBackgroundActivationReasons(PluginManifest manifest) {
   final startup = manifest.startup;
@@ -84,10 +92,10 @@ List<String> pluginBackgroundActivationReasons(PluginManifest manifest) {
 
   final reasons = <String>{};
   if (startup.toolbarItems.any(_toolbarItemActivatesBackground)) {
-    reasons.add('לחיצה על פקד בשורת העיון');
+    reasons.add('לחיצה על כפתור בשורת העיון');
   }
   if (startup.contextMenuItems.any(_contextMenuItemActivatesBackground)) {
-    reasons.add('לחיצה על פריט בתפריט הטקסט');
+    reasons.add('לחיצה על פריט בתפריט ההקשר');
   }
   if (startup.libraryBooks.isNotEmpty) {
     reasons.add('בחירת ספר של התוסף במסך הספרייה');
@@ -141,27 +149,6 @@ bool pluginPermissionDefaultGrant(
   return !(isOfflineMode && permission == pluginNetworkAccessPermission);
 }
 
-/// מסדר הרשאות רגישות לפני שאר הרשאות המניפסט.
-List<String> orderedPluginPermissions(
-  List<String> permissions, {
-  required bool isOfflineMode,
-}) {
-  int rank(String permission) => switch (permission) {
-    pluginRunOnStartupPermission => 0,
-    pluginStartupContributionsPermission => 1,
-    pluginBackgroundKeepAlivePermission => 2,
-    pluginNetworkAccessPermission when isOfflineMode => 3,
-    pluginClipboardReadPermission => 4,
-    _ => 5,
-  };
-  final indexed = permissions.indexed.toList();
-  indexed.sort((a, b) {
-    final rankComparison = rank(a.$2).compareTo(rank(b.$2));
-    return rankComparison != 0 ? rankComparison : a.$1.compareTo(b.$1);
-  });
-  return indexed.map((entry) => entry.$2).toList(growable: false);
-}
-
 /// מיפוי מלא של כל ההרשאות התקפות לשם ותיאור בעברית. התיאורים כתובים למשתמש
 /// רגיל: מה התוסף יכול לעשות, בלי מונחים טכניים.
 const Map<String, PluginPermissionInfo> _permissionLabels = {
@@ -174,7 +161,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הפעלה היא רצה ואיזו ערכת נושא (צבעים) בחרת',
   ),
   'app.user_email.read': PluginPermissionInfo(
-    label: 'כתובת מייל',
+    label: 'צפייה בכתובת המייל שלך',
     icon: FluentIcons.mail_24_regular,
     description:
         'התוסף יכול לראות את כתובת המייל שהזנת באוצריא. היא מיועדת למילוי '
@@ -205,7 +192,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
     icon: FluentIcons.puzzle_piece_24_regular,
     description:
         'כפתורים ופריטי תפריט שמופיעים עוד לפני שפתחת את התוסף. אחרי שפתחת '
-        'אותו, זה תלוי בהרשאות לשורת העיון ולתפריט הטקסט',
+        'אותו, זה תלוי בהרשאות לשורת העיון ולתפריט ההקשר',
   ),
   'app.shortcuts': PluginPermissionInfo(
     label: 'קיצורי מקלדת',
@@ -217,14 +204,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== ספרייה =====
   'library.books.read': PluginPermissionInfo(
-    label: 'רשימת ספרים',
+    label: 'צפייה ברשימת הספרים',
     icon: FluentIcons.library_24_regular,
     description:
         'התוסף יכול לחפש בספרייה ולראות את רשימת הספרים: שמות, מחברים '
         'וקטגוריות. הוא אינו קורא את הטקסט של הספרים',
   ),
   'library.content.read': PluginPermissionInfo(
-    label: 'תוכן ספרים',
+    label: 'קריאת הטקסט של הספרים',
     icon: OtzariaIcons.book_24_regular,
     description: 'התוסף יכול לקרוא את הטקסט של הספרים בספרייה',
   ),
@@ -266,7 +253,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'ובנתונים שאוצריא הורידה לחיפוש החכם. החיפוש מוגבל לספרייה הרשמית',
   ),
   'search.dialog': PluginPermissionInfo(
-    label: 'רכיבים בחלון החיפוש',
+    label: 'אפשרויות בחלון החיפוש',
     icon: FluentIcons.checkbox_checked_24_regular,
     description:
         'התוסף יכול להוסיף לחלון החיפוש אפשרויות לסימון, כמו "חפש גם באתר '
@@ -275,10 +262,11 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הסימון נשמר לחיפוש הבא רק אם התוסף ביקש זאת',
   ),
   pluginSearchFieldActionsPermission: PluginPermissionInfo(
-    label: 'כפתורים בשדות החיפוש',
+    label: 'כפתורים בתוך תיבות החיפוש',
     icon: FluentIcons.text_field_24_regular,
     description:
-        'התוסף יכול להוסיף כפתור בתוך שדות חיפוש, למשל להקלדה בדיבור. '
+        'התוסף יכול להוסיף כפתור בתוך תיבת ההקלדה של החיפוש, למשל להקלדה '
+        'בדיבור. '
         'הכפתור יכול להיראות רק כשיש טקסט בשדה. כשתלחץ עליו התוסף יקבל את '
         'הטקסט שבשדה ואת מצב החיפוש שלך (בחיפוש טקסט מלא: ההגדרות שבחרת; '
         'באיתור ספרים: הקטגוריה הפתוחה), ויוכל לכתוב לשדה עד שתקליד בו '
@@ -296,14 +284,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'הטקסט של הספרים',
   ),
   'reader.context_menu': PluginPermissionInfo(
-    label: 'פריטים בתפריט הטקסט',
+    label: 'פריטים בתפריט ההקשר',
     icon: FluentIcons.text_bullet_list_square_24_regular,
     description:
-        'התוסף יכול להוסיף פריטים לתפריט שנפתח בלחיצה ימנית על טקסט. כשתלחץ '
+        'התוסף יכול להוסיף פריטים לתפריט ההקשר, שנפתח בלחיצה ימנית על טקסט. כשתלחץ '
         'על פריט כזה התוסף יקבל את הטקסט שסימנת',
   ),
   'reader.toolbar': PluginPermissionInfo(
-    label: 'פקדים בשורת העיון',
+    label: 'כפתורים בשורת העיון',
     icon: FluentIcons.app_title_24_regular,
     description:
         'התוסף יכול להוסיף כפתורים ותפריטים לשורת הכלים שבמסך העיון בספר',
@@ -374,12 +362,12 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== הערות אישיות =====
   'notes.read': PluginPermissionInfo(
-    label: 'צפייה בהערות',
+    label: 'הערות אישיות — צפייה',
     icon: FluentIcons.note_24_regular,
     description: 'התוסף יכול לקרוא את ההערות האישיות שכתבת',
   ),
   'notes.write': PluginPermissionInfo(
-    label: 'עריכת הערות',
+    label: 'הערות אישיות — עריכה',
     icon: FluentIcons.note_edit_24_regular,
     description:
         'התוסף יכול ליצור הערות אישיות חדשות, לערוך הערות קיימות ולמחוק אותן',
@@ -396,7 +384,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== הגדרות =====
   'settings.read': PluginPermissionInfo(
-    label: 'הגדרות האפליקציה',
+    label: 'צפייה בהגדרות אוצריא',
     icon: FluentIcons.settings_24_regular,
     description:
         'התוסף יכול לראות חלק מההגדרות של אוצריא, רק את אלה שאוצריא מתירה '
@@ -439,14 +427,14 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
 
   // ===== קבצים אישיים =====
   'fs.user_files.read': PluginPermissionInfo(
-    label: 'קבצים אישיים',
+    label: 'קריאת קבצים שתבחר',
     icon: FluentIcons.document_24_regular,
     description:
         'התוסף יכול לפתוח ולקרוא קבצים שתבחר בחלון בחירת קובץ. הוא אינו '
         'יכול לגשת לקבצים אחרים במחשב',
   ),
   'fs.user_files.write': PluginPermissionInfo(
-    label: 'שמירה לקבצים אישיים',
+    label: 'שמירת קבצים במקום שתבחר',
     icon: FluentIcons.document_save_24_regular,
     description:
         'התוסף יכול לשמור לקובץ שתבחר, או ליצור קובץ חדש דרך "שמירה בשם". '
@@ -492,7 +480,7 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
         'ולקבל מהם מידע',
   ),
   'network.localhost': PluginPermissionInfo(
-    label: 'גישה לשירותים מקומיים',
+    label: 'גישה לתוכנות אחרות במחשב',
     icon: FluentIcons.plug_connected_24_regular,
     description:
         'התוסף יכול לדבר עם תוכנות שרצות במחשב שלך עצמו, למשל מודל בינה '

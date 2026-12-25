@@ -7,10 +7,12 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/models/plugin_install_decision.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_permission_groups.dart';
 import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/plugins/view/widgets/plugin_permission_rows.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
@@ -147,8 +149,15 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
   Widget _permissionTile(String permission, ColorScheme colorScheme) {
     final info = getPermissionInfo(permission, manifest: widget.manifest);
     final isTemporarilyUnavailable = _isTemporarilyUnavailable(permission);
+    final missingParent = missingPluginPermissionParent(
+      permission,
+      widget.manifest,
+      (p) => _permissionToggles[p] ?? false,
+    );
     final isGranted =
-        !isTemporarilyUnavailable && (_permissionToggles[permission] ?? true);
+        !isTemporarilyUnavailable &&
+        missingParent == null &&
+        (_permissionToggles[permission] ?? true);
     final isSensitive = permission == pluginRunOnStartupPermission;
     final isCritical = permission == pluginBackgroundKeepAlivePermission;
     return SettingsSwitchTile(
@@ -165,9 +174,11 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
       title: info.label,
       subtitle: isTemporarilyUnavailable
           ? '${info.description}\nחסומה זמנית במצב מנותק; ההרשאה השמורה תישמר.'
+          : missingParent != null
+          ? '${info.description}\n${pluginPermissionLockedNote(missingParent, manifest: widget.manifest)}'
           : info.description,
       value: isGranted,
-      enabled: !isTemporarilyUnavailable,
+      enabled: !isTemporarilyUnavailable && missingParent == null,
       onChanged: (val) {
         setState(() {
           _permissionToggles[permission] = val;
@@ -283,7 +294,9 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
                     ? 'הרשאות שהתוסף מבקש לראשונה בגרסה זו'
                     : 'הרשאות רגישות מתחילות כבויות ודורשות אישור מפורש',
                 children: [
-                  ..._visiblePermissions.map(
+                  ...pluginPermissionRows(
+                    _visiblePermissions,
+                    widget.manifest,
                     (permission) => _permissionTile(permission, colorScheme),
                   ),
                   SettingsActionTile.text(
@@ -300,7 +313,9 @@ class _PluginInstallScreenState extends State<PluginInstallScreen> {
                 subtitle:
                     'הרשאות מוכרות שאינן מוענקות כרגע — אינן חדשות בגרסה זו',
                 children: [
-                  ..._revokedPermissions.map(
+                  ...pluginPermissionRows(
+                    _revokedPermissions,
+                    widget.manifest,
                     (permission) => _permissionTile(permission, colorScheme),
                   ),
                 ],

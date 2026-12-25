@@ -8,6 +8,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_startup_contributions.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -436,7 +437,7 @@ void main() {
     );
 
     expect(
-      find.textContaining('לחיצה על פריט בתפריט הטקסט'),
+      find.textContaining('לחיצה על פריט בתפריט ההקשר'),
       findsWidgets,
     );
     expect(find.textContaining('3 דקות ללא פעילות'), findsWidgets);
@@ -519,12 +520,86 @@ void main() {
     final contributionsY = tester
         .getTopLeft(find.text('רכיבים בפתיחת התוכנה'))
         .dy;
-    final notesY = tester.getTopLeft(find.text('צפייה בהערות')).dy;
+    final notesY = tester.getTopLeft(find.text('הערות אישיות — צפייה')).dy;
     final calendarY = tester.getTopLeft(find.text('לוח שנה עברי')).dy;
     expect(sensitiveY, lessThan(notesY));
     expect(contributionsY, lessThan(notesY));
     expect(sensitiveY, lessThan(calendarY));
-    expect(notesY, lessThan(calendarY), reason: 'סדר המניפסט נשמר בין השאר');
+    expect(notesY, lessThan(calendarY));
+  });
+
+  testWidgets('כל נושא מופיע תחת כותרת אחת, בסדר קבוע (issue #8178)', (
+    tester,
+  ) async {
+    await _openDialog(
+      tester,
+      bloc,
+      _manifest(
+        permissions: [
+          'calendar.read',
+          'notes.read',
+          'reader.toolbar',
+          'history.read',
+        ],
+      ),
+      screenHeight: 1400,
+    );
+
+    final titles = [
+      'רכיבים שהתוסף מוסיף לאוצריא',
+      'המידע האישי שלך',
+      'כללי',
+    ];
+    for (final title in titles) {
+      expect(find.text(title), findsOneWidget);
+    }
+    final positions = [
+      for (final title in titles) tester.getTopLeft(find.text(title)).dy,
+    ];
+    expect(positions, [...positions]..sort());
+    expect(find.text('פעולה ברקע'), findsNothing);
+  });
+
+  testWidgets('הרשאה תלויה נעולה עד שמאשרים את זו שלפניה (issue #8178)', (
+    tester,
+  ) async {
+    await _openDialog(
+      tester,
+      bloc,
+      _manifest(
+        permissions: [
+          'search.dialog',
+          pluginStartupContributionsPermission,
+          'reader.context_menu',
+        ],
+      ),
+      screenHeight: 1400,
+    );
+
+    Finder row(String permission) => find.ancestor(
+      of: find.text(getPermissionInfo(permission).label),
+      matching: find.byType(ListTile),
+    );
+    Switch toggle(String permission) => tester.widget<Switch>(
+      find.descendant(of: row(permission), matching: find.byType(Switch)),
+    );
+    final note = find.textContaining(
+      pluginPermissionLockedNote(pluginStartupContributionsPermission),
+    );
+
+    expect(toggle('search.dialog').value, isFalse);
+    expect(toggle('search.dialog').onChanged, isNull);
+    expect(note, findsOneWidget);
+    expect(toggle('reader.context_menu').value, isTrue);
+    expect(toggle('reader.context_menu').onChanged, isNotNull);
+
+    await tester.ensureVisible(row(pluginStartupContributionsPermission));
+    await tester.tap(row(pluginStartupContributionsPermission));
+    await tester.pumpAndSettle();
+
+    expect(toggle('search.dialog').value, isTrue);
+    expect(toggle('search.dialog').onChanged, isNotNull);
+    expect(note, findsNothing);
   });
 
   testWidgets('הרשאת הוספת רכיבים מתחילה כבויה ברירת מחדל', (tester) async {
@@ -574,7 +649,7 @@ void main() {
     );
 
     final rowFinder = find.ancestor(
-      of: find.text('צפייה בהערות'),
+      of: find.text('הערות אישיות — צפייה'),
       matching: find.byType(ListTile),
     );
     expect(rowFinder, findsOneWidget);
@@ -711,7 +786,7 @@ void main() {
     expect(find.text('העדכון אינו מבקש הרשאות חדשות'), findsOneWidget);
     expect(find.text('הרשאות חדשות'), findsNothing);
     expect(find.text('מידע אפליקציה'), findsNothing);
-    expect(find.text('צפייה בהערות'), findsNothing);
+    expect(find.text('הערות אישיות — צפייה'), findsNothing);
   });
 
   testWidgets('עדכון — מוצגת רק ההרשאה החדשה, לא זו שכבר הוענקה', (
@@ -726,7 +801,7 @@ void main() {
     );
 
     expect(find.text('הרשאות חדשות'), findsOneWidget);
-    expect(find.text('צפייה בהערות'), findsOneWidget);
+    expect(find.text('הערות אישיות — צפייה'), findsOneWidget);
     expect(find.text('מידע אפליקציה'), findsNothing);
   });
 
@@ -748,7 +823,7 @@ void main() {
     expect(find.text('הרשאות כבויות'), findsOneWidget);
     expect(find.text('הרשאות חדשות'), findsNothing);
     final rowFinder = find.ancestor(
-      of: find.text('צפייה בהערות'),
+      of: find.text('הערות אישיות — צפייה'),
       matching: find.byType(ListTile),
     );
     final sw = tester.widget<Switch>(
