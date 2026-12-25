@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
@@ -146,16 +147,20 @@ class SmartTextWidget extends StatelessWidget {
         processed,
         source: highlightSourceText ?? text,
       );
-      final content = _buildResolved(
-        context,
-        bookId != null && sectionIndex != null
-            ? PluginHighlightRegistry.instance.getAllHighlights(
-                bookId: bookId,
-                sectionIndex: sectionIndex,
-                bookUid: highlightBookUid,
-              )
-            : const [],
-        hadran ?? processed,
+      final shownHtml = hadran ?? processed;
+      final content = _withHeadingSpacing(
+        SimpleInlineHtml.wholeLineHeadingTag(shownHtml),
+        _buildResolved(
+          context,
+          bookId != null && sectionIndex != null
+              ? PluginHighlightRegistry.instance.getAllHighlights(
+                  bookId: bookId,
+                  sectionIndex: sectionIndex,
+                  bookUid: highlightBookUid,
+                )
+              : const [],
+          shownHtml,
+        ),
       );
       if (hadran == null) return content;
       return Padding(
@@ -174,6 +179,16 @@ class SmartTextWidget extends StatelessWidget {
           ? listenables.single
           : Listenable.merge(listenables),
       builder: (context, _) => buildResolved(),
+    );
+  }
+
+  /// רווח לפני הכותרת ואחריה, לפי רמתה (ראו [AppFonts.headingSpacing]).
+  static Widget _withHeadingSpacing(String? headingTag, Widget child) {
+    if (headingTag == null) return child;
+    final (top, bottom) = AppFonts.headingSpacing(headingTag);
+    return Padding(
+      padding: EdgeInsets.only(top: top, bottom: bottom),
+      child: child,
     );
   }
 
@@ -252,7 +267,12 @@ class SmartTextWidget extends StatelessWidget {
         if (document.plainText.isEmpty) {
           return const SizedBox.shrink();
         }
-        final lineStyle = line.style;
+        // על סגנון השורה ולא על הרצפים: צבע שנכתב בטקסט הספר גובר.
+        final lineStyle = line.isHeading
+            ? line.style.copyWith(
+                color: AppSurfaces.headingTone(colorScheme, line.headingTag),
+              )
+            : line.style;
         final staticSpan = document.staticSpan;
         final ltr = line.isLtr;
         final textAlign = settings.justifyText
@@ -341,6 +361,8 @@ class SmartTextWidget extends StatelessWidget {
               colorScheme.surfaceContainerHighest,
               colorScheme.outlineVariant,
               colorScheme.onSurfaceVariant,
+              colorScheme.onSurface,
+              colorScheme.surface,
               onAnchorHover != null,
               onOpenBook != null,
               settings.justifyText,
@@ -382,23 +404,25 @@ class SmartTextWidget extends StatelessWidget {
                 headingColorCss: headingColorCss,
               );
               if (elementCss != null) return elementCss;
-              final headingCss = smartTextHeadingCss(
-                element.localName,
-                fontFamily,
-              );
-              if (!hasMarkdownBlock) {
-                return headingCss.isEmpty ? null : headingCss;
+              final tag = element.localName;
+              Map<String, String>? headingCss;
+              if (AppFonts.headingTags.contains(tag)) {
+                headingCss = smartTextHeadingCss(tag, fontFamily);
+                final headingTone = AppSurfaces.headingTone(colorScheme, tag);
+                if (headingTone != null) {
+                  headingCss['color'] = toCssHex(headingTone);
+                }
               }
+              if (!hasMarkdownBlock) return headingCss;
               final markdownCss = _markdownElementCss(
                 element,
                 linkColorCss: anchorLinkColorCss,
                 surfaceCss: markdownSurfaceCss,
                 borderCss: markdownBorderCss,
               );
-              if (headingCss.isNotEmpty) {
-                return {...headingCss, ...?markdownCss};
-              }
-              return markdownCss;
+              if (headingCss == null) return markdownCss;
+              if (markdownCss != null) headingCss.addAll(markdownCss);
+              return headingCss;
             },
             onTapUrl: onTapUrl,
           ),
@@ -694,7 +718,7 @@ class _SmartTextWidgetFactory extends OtzariaWidgetFactory {
     TextStyle? style,
     String? text,
   }) {
-    style = _withBoldVariations(style);
+    style = _withWeightVariations(style);
 
     final href = recognizer == null
         ? null
@@ -718,15 +742,16 @@ class _SmartTextWidgetFactory extends OtzariaWidgetFactory {
     );
   }
 
-  /// מוסיף FontVariation לספאן מודגש בגופן משתנה (אם עוד לא הוגדר), כדי לקבל
-  /// בולד אמיתי במקום מלאכותי לפי הגופן שנפתר בפועל בספאן.
-  TextStyle? _withBoldVariations(TextStyle? style) {
-    if (style == null || style.fontVariations != null) return style;
-    final variations = AppFonts.boldFontVariations(
+  /// מתאים את ציר המשקל של גופן משתנה למשקל הספאן: בולד אמיתי במקום מלאכותי,
+  /// ומשקל קל גם כשהגוף מודגש והציר שלו עבר בירושה.
+  TextStyle? _withWeightVariations(TextStyle? style) {
+    if (style == null) return style;
+    final variations = AppFonts.spanFontVariations(
       style.fontFamily,
       style.fontWeight ?? FontWeight.normal,
+      style.fontVariations,
     );
-    if (variations == null) return style;
+    if (listEquals(variations, style.fontVariations)) return style;
     return style.copyWith(fontVariations: variations);
   }
 
