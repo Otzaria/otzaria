@@ -6,6 +6,7 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/pre_close_registry.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -123,7 +124,10 @@ Future<void> main() async {
       OpenedTab? current = active;
       final bloc = await loadedBloc(repository, () => current);
 
-      repository.writeError = StateError('disk I/O error');
+      repository.writeError = SqliteException(
+        extendedResultCode: 266,
+        message: 'disk I/O error',
+      );
       bloc.add(FlushHistory());
       await pumpEventQueue();
       // שמירה שלא היה בה מה לכתוב אינה שמירה מוצלחת.
