@@ -102,6 +102,39 @@ void main() {
     expect(noLinkTarget.map((child) => child.enabled), [true, false]);
   });
 
+  testWidgets('a personal book offers no link target report (#8211)', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+    LinkTargetReportContext captured(BookSource source) =>
+        LinkTargetReportContext(
+          sourceBook: TextBook(title: 'ספר אישי', source: source),
+          link: _link(),
+        );
+
+    expect(
+      ContextMenuUtils.linkTargetReportAction(
+        context: context,
+        linkContext: captured(BookSource.user),
+        fontSize: 20,
+      ),
+      isNull,
+    );
+    final children = reportRows(
+      menu(_link(), reportContext: captured(BookSource.user)),
+    ).single.children!;
+    expect(children.map((child) => child.enabled), [true, false]);
+
+    expect(
+      ContextMenuUtils.linkTargetReportAction(
+        context: context,
+        linkContext: captured(BookSource.official),
+        fontSize: 20,
+      ),
+      isNotNull,
+    );
+  });
+
   testWidgets('the real menu opens the report submenu', (tester) async {
     final key = GlobalKey<AppContextMenuRegionState>();
     var linkTargetCalls = 0;
