@@ -52,6 +52,43 @@ void main() {
     expect(book.tocReads, 0);
   });
 
+  testWidgets('החלפת מסד באותו נתיב אינה מפנה למזהה של ספר אחר', (
+    tester,
+  ) async {
+    const lines = ['שורה ראשונה'];
+    final book = _CountingTocBook(await useReportSourceLibrary(tester, lines));
+    await tester.runAsync(() async {
+      final provider = SqliteDataProvider.instance;
+      final path = provider.dbPath;
+      final repository = provider.repository;
+      updateDb(['INSERT INTO line_toc VALUES (100, 1)']);
+      final source = await ErrorReportHelper.resolveReportSource(
+        book: book,
+        lineIndex: 0,
+        content: lines,
+      );
+      final originalBook = source!;
+
+      await provider.closeForExternalWrite();
+      try {
+        updateDb([
+          "UPDATE book SET title = 'ספר אחר' WHERE id = ${originalBook.bookId}",
+          "UPDATE tocText SET text = 'פרק מספר אחר' WHERE id = 1",
+        ]);
+      } finally {
+        await provider.reopenAfterExternalWrite();
+      }
+      expect(provider.dbPath, path);
+      expect(provider.repository, isNot(same(repository)));
+
+      expect(
+        await ErrorReportHelper.resolveReportRef(originalBook, book),
+        'פרק א',
+      );
+    });
+    expect(book.tocReads, 1);
+  });
+
   testWidgets('שורה בלי מיפוי כותרת במסד — הכתובת מעץ הכותרות, כמו קודם', (
     tester,
   ) async {
