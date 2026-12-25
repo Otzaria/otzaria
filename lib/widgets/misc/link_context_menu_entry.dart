@@ -73,6 +73,8 @@ AppContextMenuEntry buildLinkContextMenuEntry({
         overflow: TextOverflow.ellipsis,
       ),
     ),
+    labelFuture: link.displayReference.then((ref) => '$labelPrefix$ref')
+      ..ignore(),
     icon: icon,
     onTap: onTap,
     hoverPreviewBuilder: (context) => LinkHoverPreviewContent(

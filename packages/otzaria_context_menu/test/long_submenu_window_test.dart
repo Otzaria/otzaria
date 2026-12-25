@@ -56,6 +56,7 @@ class _Harness {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+      labelFuture: future,
       enabled: i % 97 != 50,
       onTap: () => taps.add(i),
     );
@@ -147,6 +148,25 @@ class _Harness {
   Future<void> dispose() => refresh.close();
 }
 
+/// אותו תרחיש פעמיים: בנתיב הרגיל (קורא מסך פעיל) ובחלון.
+Future<List<T>> _bothPaths<T>(
+  WidgetTester tester,
+  _Harness Function() create,
+  Future<T> Function(_Harness h) run,
+) async {
+  final results = <T>[];
+  for (final semantics in [true, false]) {
+    final handle = semantics ? tester.ensureSemantics() : null;
+    final h = create();
+    await h.mount(tester);
+    results.add(await run(h));
+    await h.dispose();
+    handle?.dispose();
+    await tester.pumpWidget(const SizedBox());
+  }
+  return results;
+}
+
 /// בלי קורא מסך, כמו אצל רוב המשתמשים; הנתיב הרגיל נבדק עם [_bothPaths].
 void _test(String description, WidgetTesterCallback body) =>
     testWidgets(description, body, semanticsEnabled: false);
@@ -166,11 +186,140 @@ void main() {
     await h.dispose();
   });
 
+  _test('a long label off screen sets the width', (tester) async {
+    final widths = <double>[];
+    for (final longAt in [-1, 900]) {
+      final h = _Harness(946, longAt: longAt);
+      await h.mount(tester);
+      widths.add(h.panel(tester).width);
+      await h.dispose();
+    }
+    expect(widths[1], greaterThan(widths[0]));
+  });
+
   _test('at the threshold every row is built as before', (tester) async {
     // שורת הפתיחה, 2 מפרידים ו-57 קישורים: 60 שורות.
     final h = _Harness(57);
     await h.mount(tester);
     expect(h.builtRows(), 1 + 1 + 57);
     await h.dispose();
+  });
+
+  for (final variant in <String, _Harness Function()>{
+    'normal': () => _Harness(946),
+    'compact': () => _Harness(946, compact: true),
+    'text scale 1.5': () => _Harness(374, textScale: 1.5),
+    'dark': () => _Harness(165, brightness: Brightness.dark),
+    'small window': () => _Harness(946, size: const Size(800, 600)),
+    'large window': () => _Harness(946, size: const Size(1280, 800)),
+    'long label far below': () => _Harness(946, longAt: 900),
+    'long label at the top': () => _Harness(946, longAt: 3),
+  }.entries) {
+    _test('same pixels, size and extent as the full build: '
+        '${variant.key}', (tester) async {
+      final results = await _bothPaths(tester, variant.value, (h) async {
+        final shots = <Object>[
+          h.panel(tester),
+          h.position(tester).maxScrollExtent,
+        ];
+        for (final f in [0.0, 0.37, 0.5, 1.0]) {
+          final position = h.position(tester);
+          position.jumpTo(position.maxScrollExtent * f);
+          await tester.pump();
+          shots.add(await h.pixels(tester));
+          await tester.pump(const Duration(milliseconds: 200));
+          shots.add(await h.pixels(tester));
+        }
+        return shots;
+      });
+      expect(results[1], results[0]);
+    });
+  }
+
+  _test('a label that arrives later widens the menu at the same frame', (
+    tester,
+  ) async {
+    final results = await _bothPaths(
+      tester,
+      () => _Harness(400, lateAt: [5, 350]),
+      (h) async {
+        final position = h.position(tester);
+        position.jumpTo(position.maxScrollExtent / 2);
+        await tester.pump();
+        final widths = [h.panel(tester).width];
+        for (final (i, label) in [(350, 'ק' * 10), (5, 'ק' * 13)]) {
+          h.late[i]!.complete(label);
+          for (var frame = 0; frame < 3; frame++) {
+            await tester.pump();
+            widths.add(h.panel(tester).width);
+          }
+        }
+        return [...widths, await h.pixels(tester)];
+      },
+    );
+    expect(results[0][6], greaterThan(results[0][3] as double));
+    expect(results[0][3], greaterThan(results[0][0] as double));
+    expect(results[1], results[0]);
+  });
+
+  _test('the keyboard walks every row the same way', (tester) async {
+    final results = await _bothPaths(tester, () => _Harness(300), (h) async {
+      final steps = <Object?>[];
+      Future<void> key(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        steps.add(h.key.currentState!.debugKeyboardActiveId);
+        final open = find.text('חלונית').evaluate().isNotEmpty;
+        steps.add(open ? h.position(tester).pixels : null);
+      }
+
+      await key(LogicalKeyboardKey.arrowDown);
+      await key(LogicalKeyboardKey.arrowDown);
+      await key(LogicalKeyboardKey.arrowLeft);
+      await key(LogicalKeyboardKey.arrowUp); // מהראשונה לאחרונה
+      for (var i = 0; i < 320; i++) {
+        await key(LogicalKeyboardKey.arrowDown);
+      }
+      await key(LogicalKeyboardKey.end);
+      await key(LogicalKeyboardKey.home);
+      for (var i = 0; i < 40; i++) {
+        await key(LogicalKeyboardKey.arrowUp);
+      }
+      await key(LogicalKeyboardKey.enter);
+      steps.add(h.taps.toList());
+      return steps;
+    });
+    expect(results[1], results[0]);
+  });
+
+  _test('a click after a fast scroll opens the row under the pointer', (
+    tester,
+  ) async {
+    final results = await _bothPaths(tester, () => _Harness(946), (h) async {
+      final position = h.position(tester);
+      for (final f in [0.9, 0.1, 0.63]) {
+        position.jumpTo(position.maxScrollExtent * f);
+        await tester.pump();
+      }
+      await tester.tapAt(h.panel(tester).center);
+      await tester.pumpAndSettle();
+      return h.taps.toList();
+    });
+    expect(results[0], hasLength(1));
+    expect(results[1], results[0]);
+  });
+
+  _test('a refresh while scrolled keeps the rows and the offset', (
+    tester,
+  ) async {
+    final results = await _bothPaths(tester, () => _Harness(400), (h) async {
+      final position = h.position(tester);
+      position.jumpTo(position.maxScrollExtent / 2);
+      await tester.pumpAndSettle();
+      h.refresh.add(null);
+      await tester.pumpAndSettle();
+      return [h.position(tester).pixels, await h.pixels(tester)];
+    });
+    expect(results[1], results[0]);
   });
 }

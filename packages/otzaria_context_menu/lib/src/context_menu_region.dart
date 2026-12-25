@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'menu_metrics.dart';
@@ -17,6 +20,7 @@ part 'context_menu_entries.dart';
 part 'context_menu_rows.dart';
 part 'lazy_submenu_button.dart';
 part 'menu_keyboard.dart';
+part 'windowed_menu_rows.dart';
 
 /// המחווה הראשונה באצבע באזור, לפני שנבחר טקסט.
 enum TouchLongPressBehavior { openMenu, selectText }
