@@ -70,6 +70,17 @@ void main() {
     }
   });
 
+  // הסקירה ב-#7644: ממה היה מטבע האיסר נחלקו הראשונים, ואין לכתוב "נחושת" סתם.
+  test('ההערה על האיסר מביאה את המחלוקת ממה היה המטבע', () {
+    final note = weightUnitNotes['איסרים']!;
+    expect(note, contains('נחלקו'));
+    expect(note, contains('נחושת'));
+    expect(note, contains('כסף (רש"י'));
+    expect(note, contains('תלוי במקום'));
+    expect(weightUnitNotes['פונדיונים'], contains('נחלקו'));
+    expect(weightUnitNotes['מעות'], contains('כסף נקי'));
+  });
+
   test('הגרמים של כל יחידה נגזרים מהדינר של כל שיטה', () {
     for (final opinion in modernWeightFactors.entries) {
       final dinar = opinion.value['דינרים']!;
