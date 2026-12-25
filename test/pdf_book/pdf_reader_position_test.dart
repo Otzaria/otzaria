@@ -133,6 +133,36 @@ void main() {
     }
   });
 
+  testWidgets('קפיצה אחרי חישוב הפריסה גוברת על עמוד הפתיחה', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyPdfBookViewByDefault, false);
+    final tab = await pumpReader(
+      tester,
+      List.filled(12, PdfPageFormat.a4),
+      initialPage: 2,
+    );
+    try {
+      await settle(tester, 10);
+      final controller = tab.pdfViewerController;
+      final ref = tab.documentRef.value!;
+      await tester.runAsync(
+        () => ref.resolveListenable().load(forceReload: true),
+      );
+      tester.binding.addPostFrameCallback((_) {
+        expect(controller.layout.pageLayouts, hasLength(12));
+        expect(controller.pageNumber, isNull);
+        tab.jumpToPage(6);
+      });
+      await settle(tester, 20);
+      expect(controller.pageNumber, 6);
+      expect(tab.pageNumber, 6);
+      expect(tab.pendingPageJump, isNull);
+    } finally {
+      await unmount(tester);
+    }
+  });
+
   for (final order in ['קפיצה', 'קפיצה ואז ניווט', 'ניווט ואז קפיצה']) {
     testWidgets(
       'לפני הפריסה הראשונה הבקשה האחרונה גוברת ונשמרת ברענון ($order)',

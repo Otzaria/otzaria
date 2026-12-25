@@ -55,7 +55,7 @@ class _JumpController extends PdfViewerController {
   bool get isReady => true;
 
   @override
-  int? get pageNumber => null;
+  int? get pageNumber => hasLayout ? 3 : null;
 
   @override
   PdfPageLayout get layout => hasLayout

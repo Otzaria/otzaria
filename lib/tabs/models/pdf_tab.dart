@@ -47,7 +47,7 @@ class PdfBookTab extends OpenedTab {
 
   int? _pendingPageJump;
 
-  /// יעד קפיצה שהתבקש לפני שהצופה חישב פריסה.
+  /// יעד קפיצה שהתבקש לפני שהצופה קבע את עמוד הפתיחה.
   int? get pendingPageJump => _pendingPageJump;
 
   int? takePendingPageJump() {
@@ -56,15 +56,17 @@ class PdfBookTab extends OpenedTab {
     return page;
   }
 
-  /// קופץ לעמוד. לפני חישוב הפריסה `goToPage` זורק, ולכן היעד ממתין לצופה.
+  /// קופץ לעמוד לאחר שהצופה חישב פריסה וקבע את עמוד הפתיחה.
   void jumpToPage(int page) {
     pageNumber = page;
-    if (pdfReadyLayoutOrNull(pdfViewerController) == null) {
+    final controller = pdfViewerController;
+    if (pdfReadyLayoutOrNull(controller) == null ||
+        controller.pageNumber == null) {
       _pendingPageJump = page;
       return;
     }
     _pendingPageJump = null;
-    unawaited(pdfViewerController.goToPage(pageNumber: page));
+    unawaited(controller.goToPage(pageNumber: page));
   }
 
   PdfNoteAnchor? _pendingPersonalNoteAnchor;
