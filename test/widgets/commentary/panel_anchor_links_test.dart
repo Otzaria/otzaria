@@ -11,6 +11,7 @@ import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show stripHtmlIfNeeded;
@@ -861,6 +862,53 @@ void main() {
       text.onAnchorHover!('otzaria://anchor?ref=2_0', const Offset(100, 100));
       await tester.pump(const Duration(milliseconds: 280));
       expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+    });
+
+    testWidgets('ריחוף על הערה אישית בקטע מציג את ההערה (issue #8192)', (
+      tester,
+    ) async {
+      const raw = 'אבגד הוזח טי';
+      final now = DateTime(2026);
+      final note = PersonalNote(
+        id: 'note',
+        bookId: 'משנה ברורה',
+        lineNumber: 3,
+        anchorText: 'הוזח',
+        anchorStart: raw.indexOf('הוזח'),
+        anchorEnd: raw.indexOf(' טי'),
+        lastKnownLineNumber: null,
+        status: PersonalNoteStatus.located,
+        content: 'תוכן ההערה',
+        contentPlain: 'תוכן ההערה',
+        contentFormat: PersonalNoteContentFormat.plain,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final text = await pumpPane(
+        tester,
+        TextDisplayProfile.defaults,
+        content: raw,
+        links: const [],
+        personalNotes: Future.value({
+          3: [note],
+        }),
+      );
+      addTearDown(LinkPreviewOverlay.dismiss);
+
+      final href = html_parser
+          .parseFragment(text.text)
+          .querySelectorAll('a')
+          .map((a) => a.attributes['href'] ?? '')
+          .singleWhere((href) => href.startsWith('otzaria://note?'));
+      expect(text.onAnchorHover, isNotNull);
+      text.onAnchorHover!(href, const Offset(100, 100));
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(find.byType(PersonalNotesListView), findsOneWidget);
+      expect(find.text('תוכן ההערה', findRichText: true), findsOneWidget);
+
+      text.onAnchorHoverExit!(href);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(PersonalNotesListView), findsNothing);
     });
 
     testWidgets('הציון שומר על יעד הציטוט, סימון השם והערה אישית', (
