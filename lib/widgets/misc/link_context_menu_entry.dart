@@ -205,6 +205,9 @@ class LinkHoverPreviewContent extends StatefulWidget {
   /// הקטע שמעליו ברצף קטעים; כותרת זהה לשלו אינה חוזרת (#7729, כמו #4616).
   final Link? previousLink;
 
+  /// נגלל מתחת לגוף, והכותרת נשארת קבועה מעל שניהם (#8169).
+  final Widget? trailing;
+
   const LinkHoverPreviewContent({
     super.key,
     required this.link,
@@ -218,6 +221,7 @@ class LinkHoverPreviewContent extends StatefulWidget {
     this.maxFontSize,
     this.selectionSource,
     this.previousLink,
+    this.trailing,
   });
 
   @override
@@ -416,7 +420,7 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                   height: compact ? AppTokens.spaceSM : AppTokens.spaceMD,
                 ),
               ),
-              Flexible(
+              _flexibleBody(
                 child: FutureBuilder<String>(
                   future: link.content,
                   builder: (context, snapshot) {
@@ -488,6 +492,7 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                           renderSettings,
                         ) ??
                         text;
+                    if (widget.trailing != null) return padded(content);
                     if (maxContentLines == null) {
                       return SingleChildScrollView(
                         primary: false,
@@ -541,6 +546,23 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
           ),
         );
       },
+    );
+  }
+
+  /// הגוף, ומתחתיו [LinkHoverPreviewContent.trailing] באותו אזור גלילה.
+  Widget _flexibleBody({required Widget child}) {
+    final trailing = widget.trailing;
+    return Flexible(
+      child: trailing == null
+          ? child
+          : SingleChildScrollView(
+              primary: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [child, trailing],
+              ),
+            ),
     );
   }
 }

@@ -111,11 +111,13 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
   }
 
   Widget _preview(Link link, {Link? previous}) => LinkHoverPreviewContent(
-    key: ObjectKey(link),
+    // הראשון עוטף את אזור הגלילה של כולם, ולכן אינו מוחלף עם הקטע.
+    key: previous == null && widget.links.length > 1 ? null : ObjectKey(link),
     link: link,
     previousLink: previous,
     displayProfile: widget.displayProfile,
     maxFontSize: widget.maxFontSize,
+    trailing: previous == null ? _rest() : null,
     selectionSource: _selectionArea == null
         ? null
         : (
@@ -130,37 +132,38 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
           },
   );
 
+  // כותרת הראשון קבועה כמו בקטע בודד; השאר נגללים מתחת לגוף שלו (#8169).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _preview(widget.links.first);
+
+  /// הקטעים שאחרי הראשון וכפתור "הצג עוד"; null — קטע בודד.
+  Widget? _rest() {
     final links = widget.links;
-    if (links.length == 1) return _preview(links.single);
+    if (links.length == 1) return null;
     final shown = links.take(_visibleCount).toList();
     final remaining = links.length - shown.length;
-    return SingleChildScrollView(
-      primary: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, link) in shown.indexed) ...[
-            if (index > 0) const SizedBox(height: AppTokens.spaceLG),
-            _preview(link, previous: index > 0 ? shown[index - 1] : null),
-          ],
-          if (remaining > 0) ...[
-            const SizedBox(height: AppTokens.spaceSM),
-            // כל קטע מתיישר בעצמו לפי הריווח של החלונית (#7500); הכפתור כמוהם.
-            Padding(
-              padding: LinkPreviewOverlay.scrollPaddingOf(context),
-              child: ActionButton.ghost(
-                text: 'הצג עוד ($remaining)',
-                onPressed: () => setState(
-                  () => _visibleCount += kCommentatorPreviewStep,
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, link) in shown.indexed.skip(1)) ...[
+          const SizedBox(height: AppTokens.spaceLG),
+          _preview(link, previous: shown[index - 1]),
+        ],
+        if (remaining > 0) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          // כל קטע מתיישר בעצמו לפי הריווח של החלונית (#7500); הכפתור כמוהם.
+          Padding(
+            padding: LinkPreviewOverlay.scrollPaddingOf(context),
+            child: ActionButton.ghost(
+              text: 'הצג עוד ($remaining)',
+              onPressed: () => setState(
+                () => _visibleCount += kCommentatorPreviewStep,
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
