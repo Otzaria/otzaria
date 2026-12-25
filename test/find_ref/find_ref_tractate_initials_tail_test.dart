@@ -1,0 +1,138 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/seeded_reference_library.dart';
+
+/// issue #8181: "רעק"א על ב"ק" הציג את "דף קב" בחידושי רעק"א על שבת ועל
+/// כתובות, ולא את החיבור על בבא קמא. "רעק"א" הוא כינוי של כל החיבורים, ו"ב"ק"
+/// (ראשי התיבות של "בבא קמא" שבסוף שם הספר) נשאר לחיפוש ה-TOC ונקרא שם הפוך
+/// כדף קב. "רעק"א על בבא קמא" כבר מוצא את הספר.
+
+// --- נתוני אמת מ-seforim.db (v44), בלי הכינויים שאינם נוגעים לשאילתות ---
+
+const _eigerShabbat = (
+  id: 2668,
+  title: 'חידושי רבי עקיבא איגר על מסכת שבת',
+  acronyms: ['רעק"א', 'רעק"א על שבת', 'רעק"א שבת'],
+);
+
+const _eigerKetubot = (
+  id: 2672,
+  title: 'חידושי רבי עקיבא איגר על מסכת כתובות',
+  acronyms: ['רעא', 'רעקא', 'רעקא על כתובות'],
+);
+
+const _eigerBavaKamma = (
+  id: 2679,
+  title: 'חידושי רבי עקיבא איגר על מסכת בבא קמא',
+  acronyms: [
+    'חידושי רבי עקיבא איגר על מסכת בק',
+    'רעק"א',
+    'רעק"א בבא קמא',
+    'רעק"א על בבא-קמא',
+  ],
+);
+
+const _eigerAvodaZara = (
+  id: 2675,
+  title: 'חידושי רבי עקיבא איגר על מסכת עבודה זרה',
+  acronyms: ['רעק"א'],
+);
+
+const _dafKav = {'reference': 'דף קב.', 'segment': 5, 'level': 2};
+
+void main() {
+  tearDown(resetSeededLibrary);
+
+  for (final query in [
+    'רעק"א על ב"ק',
+    'רעק"א ב"ק',
+    'רעקא על בק',
+    'רעק"א על בבא קמא',
+  ]) {
+    test('"$query" — החיבור על בבא קמא ראשון, בלי "דף קב"', () async {
+      seedLibrary(const [_eigerShabbat, _eigerKetubot, _eigerBavaKamma]);
+      final results = await buildFindRefRepo(
+        tocEntries: const {
+          2668: [_dafKav],
+          2672: [_dafKav],
+          2679: [_dafKav],
+        },
+      ).findRefs(query);
+
+      expect(results, isNotEmpty);
+      expect(results.first.title, _eigerBavaKamma.title);
+      expect(
+        results.where((r) => r.reference.endsWith('דף קב.')),
+        isEmpty,
+        reason: results.map((r) => r.reference).join(' | '),
+      );
+    });
+  }
+
+  test('"רעק"א שבת קב" — דף קב בשבת עדיין נמצא', () async {
+    seedLibrary(const [_eigerShabbat, _eigerKetubot, _eigerBavaKamma]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        2668: [_dafKav],
+      },
+    ).findRefs('רעק"א שבת קב');
+
+    expect(results.first.title, _eigerShabbat.title);
+    expect(results.first.reference, 'דף קב.');
+  });
+
+  // "עז" הוא גם ראשי התיבות של עבודה זרה: הטוקן הראשון הוא המסכת, השני הדף.
+  test('"רעק"א על ב"ק עז" — דף עז בבבא קמא, גם כשיש חיבור על ע"ז', () async {
+    seedLibrary(const [_eigerShabbat, _eigerBavaKamma, _eigerAvodaZara]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        2679: [
+          {'reference': 'דף עז.', 'segment': 7, 'level': 2},
+        ],
+        2675: [_dafKav],
+      },
+    ).findRefs('רעק"א על ב"ק עז');
+
+    expect(results, isNotEmpty);
+    expect(results.first.title, _eigerBavaKamma.title);
+    expect(results.first.reference, 'דף עז.');
+  });
+
+  test('ציון דף מפורש מגיע לשבת גם כשיש חיבור על בבא קמא', () async {
+    seedLibrary(const [_eigerShabbat, _eigerBavaKamma]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        2668: [_dafKav],
+      },
+    ).findRefs('רעק"א דף בק');
+
+    expect(
+      results.any(
+        (result) =>
+            result.title == _eigerShabbat.title && result.reference == 'דף קב.',
+      ),
+      isTrue,
+    );
+  });
+
+  test('שם מלא של החיבור על עבודה זרה שומר ציון דף שבא אחריו', () async {
+    seedLibrary(const [_eigerAvodaZara]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(
+      tocQueryTokensSeen: seen,
+    ).findRefs('${_eigerAvodaZara.title} דף עז');
+
+    expect(seen.any((tokens) => tokens?.contains('עז') ?? false), isTrue);
+  });
+
+  test('שם מסכת מפורש שומר את מספר הדף', () async {
+    seedLibrary(const [
+      (id: 10, title: 'בבא קמא', acronyms: ['ב"ק']),
+      _eigerBavaKamma,
+    ]);
+    final seen = <List<String>?>[];
+    await buildFindRefRepo(tocQueryTokensSeen: seen).findRefs('בבא קמא בק');
+
+    expect(seen.any((tokens) => tokens?.contains('בק') ?? false), isTrue);
+  });
+}
