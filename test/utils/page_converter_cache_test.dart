@@ -432,6 +432,11 @@ void main() {
         expect(reads, 1);
         expect(await textToPdfPage(other, 100, pdfBook: books.pdf), 1);
         expect(await textToPdfPage(official, 30, pdfBook: books.pdf), 3);
+        expect(
+          await pdfToTextPage(books.pdf, const [], 3, textBook: other),
+          300,
+        );
+        expect(await pdfToTextPage(books.pdf, const [], 3), 30);
         final sameEdition = TextBook(
           title: other.title,
           categoryId: other.categoryId,

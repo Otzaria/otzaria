@@ -8,14 +8,14 @@ String _commentaryGroupHeaderTitle(String title, SettingsState settings) =>
 /// כותרת קבוצת מפרשים ברשימה השטוחה — לחיצה מרחיבה/מכווצת דרך ההורה,
 /// בלי להפריע לבחירת טקסט והעתקה (במקום ExpansionTile).
 class _CommentaryGroupHeader extends StatelessWidget {
-  final String bookTitle;
+  final String title;
   final double fontSize;
   final bool isExpanded;
   final VoidCallback onTap;
 
   const _CommentaryGroupHeader({
     super.key,
-    required this.bookTitle,
+    required this.title,
     required this.fontSize,
     required this.isExpanded,
     required this.onTap,
@@ -51,7 +51,7 @@ class _CommentaryGroupHeader extends StatelessWidget {
                 child: BlocBuilder<SettingsBloc, SettingsState>(
                   builder: (context, settingsState) {
                     return Text(
-                      _commentaryGroupHeaderTitle(bookTitle, settingsState),
+                      _commentaryGroupHeaderTitle(title, settingsState),
                       style: TextStyle(
                         fontSize: fontSize * 0.85,
                         fontWeight: FontWeight.bold,

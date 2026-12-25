@@ -30,8 +30,13 @@ void main() {
     '',
     '0',
     '365 לערך',
-    '70 (או: 69)',
     '1500-1505',
+    // ערכים עם חלופות מ-biographies-app.json.gz שהשנה הראשית בהם אינה שנה אחת.
+    '1305 או 1325 (או: 1325)',
+    '1530-1535 (או: 1529)',
+    '1510 בערך (או: 1512)',
+    'בערך 1165 (או: 1165)',
+    'אחרי 1409',
     'טבת תרס״א',
     '+1500',
   ]) {
@@ -42,6 +47,17 @@ void main() {
   test('reads only a complete numeric Gregorian death year', () {
     expect(BookChronologyRepository.knownDeathYear(bio(' 1204 ')), 1204);
     expect(BookChronologyRepository.knownDeathYear(bio('-100')), -100);
+  });
+
+  // החבילה מוסיפה לכל שנה מתחרה " (או: …)" אחרי הערך הראשי
+  // (app_bundle.py בתולדות גדולי ישראל), כמו אצל המאירי (Q1920221).
+  test('sorts by the main year of a value with competing years (#8012)', () {
+    int? year(String value) =>
+        BookChronologyRepository.knownDeathYear(bio(value));
+    expect(year('1316 (או: 1306)'), 1316);
+    expect(year('70 (או: 69)'), 70);
+    expect(year('1140 (או: 1139) (או: 1138)'), 1140);
+    expect(year('1345 (או: אחרי 1340)'), 1345);
   });
 
   test('requires every author to have the same exact known year', () {

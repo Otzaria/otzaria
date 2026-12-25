@@ -15,6 +15,9 @@ import 'package:otzaria/bookmarks/models/bookmark_group.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
 import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/history/bloc/history_event.dart';
+import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -124,6 +127,7 @@ void main() {
     final settings = _SettingsBloc(bookView: bookView);
     final tour = TourCubit();
     final navigation = _NavigationBloc();
+    final history = _HistoryBloc();
     final bookmarkBloc = BookmarkBloc(
       _BookmarkRepository([
         ...?bookmarks?.call(book),
@@ -140,6 +144,7 @@ void main() {
     addTearDown(settings.close);
     addTearDown(tour.close);
     addTearDown(navigation.close);
+    addTearDown(history.close);
     addTearDown(bookmarkBloc.close);
     await tester.pumpWidget(
       MaterialApp(
@@ -152,6 +157,7 @@ void main() {
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<TourCubit>.value(value: tour),
             BlocProvider<NavigationBloc>.value(value: navigation),
+            BlocProvider<HistoryBloc>.value(value: history),
             BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
             if (workspaces != null)
               BlocProvider<WorkspaceBloc>.value(value: workspaces),
@@ -442,6 +448,95 @@ void main() {
     expect(selectedLabel(tester), 'ניווט');
     expect(tester.takeException(), isNull);
   });
+
+  // PR #8022 אחרי #8076: סימניית ספר (פתיחה במקום האחרון) שנלחצת בלשונית
+  // הסימניות של PDF שכבר פתוח לא קופצת לעמוד 1 של הסימניה אלא נשארת במקום.
+  testWidgets('סימניית ספר בלשונית הסימניות של PDF פתוח נשארת בעמוד הנוכחי', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      bookmarks: (book) => [
+        Bookmark(
+          ref: book.title,
+          book: book,
+          index: 1,
+          label: 'כל הספר',
+          followsLastPosition: true,
+        ),
+        Bookmark(ref: 'ספר בדיקה עמוד 3', book: book, index: 3, label: 'סוף'),
+      ],
+    );
+    final viewer = fixture.tab.pdfViewerController;
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    await tester.tap(find.text('סוף'));
+    await settle(tester, 20);
+    expect(viewer.pageNumber, 3);
+
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    await tester.tap(find.text('כל הספר'));
+    await settle(tester, 20);
+    expect(fixture.tabs.state.tabs, [same(fixture.tab)]);
+    expect(fixture.tabs.state.currentTabIndex, 0);
+    expect(viewer.pageNumber, 3);
+    expect(fixture.tab.pageNumber, 3);
+    expect(tester.takeException(), isNull);
+  });
+
+  // אותו PDF פתוח בשתי כרטיסיות: סימניית הספר בלשונית הסימניות של הכרטיסייה
+  // הפעילה לא מעבירה לכרטיסייה האחרת של הספר.
+  testWidgets('סימניית ספר ב-PDF שפתוח בשתי כרטיסיות נשארת בכרטיסייה הפעילה', (
+    tester,
+  ) async {
+    final fixture = await open(
+      tester,
+      bookmarks: (book) => [
+        Bookmark(
+          ref: book.title,
+          book: book,
+          index: 1,
+          label: 'כל הספר',
+          followsLastPosition: true,
+        ),
+        Bookmark(ref: 'ספר בדיקה עמוד 3', book: book, index: 3, label: 'סוף'),
+      ],
+    );
+    final first = PdfBookTab(book: fixture.book, pageNumber: 2);
+    fixture.tabs.emit(
+      TabsState(tabs: [first, fixture.tab], currentTabIndex: 1),
+    );
+    await settle(tester);
+    final viewer = fixture.tab.pdfViewerController;
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    await tester.tap(find.text('סוף'));
+    await settle(tester, 20);
+    expect(fixture.tabs.state.currentTabIndex, 1);
+    expect(viewer.pageNumber, 3);
+
+    await tester.tap(bookmarksIcon());
+    await settle(tester);
+    await tester.tap(find.text('כל הספר'));
+    await settle(tester, 20);
+    expect(fixture.tabs.state.tabs, [same(first), same(fixture.tab)]);
+    expect(fixture.tabs.state.currentTabIndex, 1);
+    expect(viewer.pageNumber, 3);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _HistoryBloc extends Cubit<HistoryState> implements HistoryBloc {
+  _HistoryBloc() : super(HistoryLoaded(const []));
+  @override
+  void add(HistoryEvent event) {}
+  @override
+  String? get currentWorkspaceId => null;
+  @override
+  String? get currentWorkspaceName => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _StubWorkspaceBloc extends Cubit<WorkspaceState>

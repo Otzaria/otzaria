@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/reports/report_operation_lock.dart';
 import 'package:otzaria/reports/report_queue_flush.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/reports/repository/sent_report_history.dart';
@@ -113,7 +114,7 @@ class AppReportService {
   static const int _maxQueuedFlushPerRun = 20;
 
   static final _flush = ReportQueueFlush();
-  static final Map<String, Future<void>> _reportOperationTails = {};
+  static final _withReportLock = ReportOperationLock().run;
 
   static final http.Client _shared = _createClient();
 
@@ -535,7 +536,10 @@ class AppReportService {
   }
 
   /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
-  OfflineReportBatch offlineSendBatch(List<AppReport> reports) {
+  OfflineReportBatch offlineSendBatch(List<AppReport> reports) =>
+      _offlineBatch(reports);
+
+  static OfflineReportBatch _offlineBatch(List<AppReport> reports) {
     return OfflineReportBatch(
       endpoint: endpoint.toString(),
       payloads: reports
@@ -545,6 +549,25 @@ class AppReportService {
       idField: 'reportId',
     );
   }
+
+  /// כמו [offlineSendBatch], ישירות מהתור ודיווח אחד בכל פעם.
+  OfflineReportQueue get offlineSendQueue => OfflineReportQueue(
+    store: _reports,
+    kind: pendingKind,
+    additionalKind: currentPendingKind,
+    header: _offlineBatch(const []),
+    batchOf: _offlineBatchOf,
+    isReadable: _canReadForExport,
+    scanWithout: const ['images', 'minidump'],
+  );
+
+  static bool _canReadForExport(PendingReport row) {
+    _decode(row);
+    return true;
+  }
+
+  static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
+      _offlineBatch([_decode(row)]);
 
   static AppReport _decode(PendingReport row) =>
       AppReport.fromJson(row.payload);
@@ -580,25 +603,6 @@ class AppReportService {
       compatible.toJson(),
     );
     return compatible;
-  }
-
-  static Future<T> _withReportLock<T>(
-    String reportId,
-    Future<T> Function() action,
-  ) async {
-    final previous = _reportOperationTails[reportId];
-    final release = Completer<void>();
-    final tail = release.future;
-    _reportOperationTails[reportId] = tail;
-    await previous;
-    try {
-      return await action();
-    } finally {
-      if (identical(_reportOperationTails[reportId], tail)) {
-        _reportOperationTails.remove(reportId);
-      }
-      release.complete();
-    }
   }
 
   AppReport _sentRecord(AppReport report, _Attempt attempt) {

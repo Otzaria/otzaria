@@ -1876,12 +1876,25 @@ class IndexingRepository {
 
   /// שחזור בטוח אחרי כשל כתיבה/commit, כשמצב המנוע אינו ידוע: commit עלול
   /// היה להיחתם בדיסק גם כשהקריאה זרקה (כשל ב-reload של ה-reader בלבד).
-  Future<void> _recoverEngineAfterWriteFailure() async {
+  Future<void> _recoverEngineAfterWriteFailure({
+    Future<SearchEngine>? expectedGeneration,
+  }) async {
     // rollback קודם — משליך כתיבות ממתינות גם אם ה-reopen ידולג (throttle).
     try {
-      await (await _tantivyDataProvider.engine).rollback();
+      await (await (expectedGeneration ?? _tantivyDataProvider.engine))
+          .rollback();
     } catch (e) {
       debugPrint('⚠️ rollback אחרי כשל כתיבה נכשל: $e');
+    }
+    if (expectedGeneration != null &&
+        !_tantivyDataProvider.isCurrentEngine(expectedGeneration)) {
+      // החלפת מילון יכולה לעכב את המנוע בלי להחליף אותו. מחכים שתסתיים
+      // לפני שמחליטים אם אפשר לפתוח מחדש את הדור שכתיבתו נכשלה.
+      await _tantivyDataProvider.engine.then<void>(
+        (_) {},
+        onError: (Object _) {},
+      );
+      if (!_tantivyDataProvider.isCurrentEngine(expectedGeneration)) return;
     }
     // reader טרי מהמצב החתום בדיסק + טעינת indexedFilePaths מחדש — קריאה
     // מה-reader הישן עלולה להחזיר מצב מעופש שמשחזר מעקב שגוי.
@@ -2896,26 +2909,54 @@ class IndexingRepository {
     );
   }
 
+  // גם שחזור גיבוי והעברת ספרייה מוחקים מחוץ לתור ה-BLoC. מחיקה שלהם
+  // לא תחתום בטעות מחיקה רשמית שממתינה לאימות חוזר של הקטלוג.
+  static Future<void> _indexDeletionTail = Future<void>.value();
+
   /// מוחק רשומות אינדקס לפי מפתחות ה-filePath שלהן ומעדכן את המעקב בזיכרון
   /// רק אחרי commit מאושר. בכשל delete/commit מבצע שחזור מנוע אמין
   /// ([_recoverEngineAfterWriteFailure]: rollback + reopen מאולץ) ומחזיר
   /// false — כך המעקב לא מסומן כמנוקה בעוד מחיקה עלולה להיכתב לדיסק מאוחר.
-  Future<bool> _deleteIndexedFilePaths(Set<String> keys) async {
-    if (keys.isEmpty) return true;
+  Future<bool> _deleteIndexedFilePaths(
+    Set<String> keys, {
+    bool Function(String indexPath)? canDelete,
+  }) {
+    if (keys.isEmpty) return Future.value(true);
 
-    final engine = await _tantivyDataProvider.engine;
-    try {
-      await engine.deleteDocumentsByFilePaths(filePaths: keys.toList());
-      await engine.commit();
-    } catch (e) {
-      // מחיקה שנכנסה ל-writer בלי commit הייתה נחתמת ע"י commit מאוחר של
-      // מסלול אחר, בעוד הספר עדיין רשום כמאונדקס — rollback משליך אותה.
-      debugPrint('⚠️ מחיקת רשומות אינדקס נכשלה: $e');
-      await _recoverEngineAfterWriteFailure();
-      return false;
-    }
-    _tantivyDataProvider.indexedFilePaths.removeAll(keys);
-    return true;
+    final result = _indexDeletionTail.then((_) async {
+      final generation = _tantivyDataProvider.engine;
+      final engine = await generation;
+      if (canDelete != null && !canDelete(await AppPaths.getIndexPath())) {
+        return false;
+      }
+      try {
+        await engine.deleteDocumentsByFilePaths(filePaths: keys.toList());
+        if (canDelete != null && !canDelete(await AppPaths.getIndexPath())) {
+          await engine.rollback();
+          return false;
+        }
+        await engine.commit();
+      } catch (e) {
+        // המחיקה עלולה להיקלט ב-writer ולהיחתם בפעולה מאוחרת ללא rollback.
+        debugPrint('⚠️ מחיקת רשומות אינדקס נכשלה: $e');
+        await _recoverEngineAfterWriteFailure(
+          expectedGeneration: canDelete == null ? null : generation,
+        );
+        return false;
+      }
+      if (canDelete != null &&
+          !_tantivyDataProvider.isCurrentEngine(generation)) {
+        await _tantivyDataProvider.engine.then<void>(
+          (_) {},
+          onError: (Object _) {},
+        );
+        if (!_tantivyDataProvider.isCurrentEngine(generation)) return true;
+      }
+      _tantivyDataProvider.indexedFilePaths.removeAll(keys);
+      return true;
+    });
+    _indexDeletionTail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   /// מוחק את כל רשומות הספרים האישיים (`uid:`); false כשהמחיקה נכשלה.
@@ -2931,11 +2972,11 @@ class IndexingRepository {
   /// אישי שנמחק או תיקייה מותאמת שהוסרה). בלעדי זה מסמכי הספר ממשיכים
   /// לעלות בחיפוש ולהיפתח לספר שגוי.
   ///
-  /// שמרני בכוונה: נוגע רק במפתחות ספרים אישיים (`uid:`), מסדים מצורפים
-  /// (`db:`, ראה [_attachedOrphanRule]) ובמפתחות נתיב-מוחלט (PDF) שהקובץ
-  /// מאחוריהם כבר לא קיים בדיסק. מפתחות ספרים
-  /// רשמיים (`id:`) וחיצוניים (`ext:`) לא נמחקים כאן — טעינה חלקית של
-  /// הספרייה הרשמית לא תגרור מחיקת אינדקס המונית ואינדוקס-מחדש של שעות.
+  /// נוגע במפתחות ספרים אישיים (`uid:`), מסדים מצורפים (`db:`, ראה
+  /// [_attachedOrphanRule]), במפתחות נתיב-מוחלט (PDF) שהקובץ מאחוריהם כבר
+  /// לא קיים בדיסק, ובמפתחות רשמיים (`id:`, `ext:`) שאינם בקטלוג (#8052).
+  /// מפתח רשמי שנעדר נמחק רק כשהקטלוג הנוכחי מכיל ספרים מהמסד והמנוע
+  /// פתוח בנתיב האינדקס המבוקש.
   ///
   /// מחזיר את מספר הספרים שהוסרו.
   Future<int> dropOrphanedIndexEntries(
@@ -2951,7 +2992,8 @@ class IndexingRepository {
 
     // בלי הרשימה מהאינדקס אין לדעת אילו רשומות יתומות.
     if (!await _tantivyDataProvider.indexedBooksReady()) return 0;
-    final index = await _tantivyDataProvider.engine;
+    final indexGeneration = _tantivyDataProvider.engine;
+    final index = await indexGeneration;
 
     // ספרים אישיים ב"בלי ספרים אישיים" ו-PDF כשאינדוקסם כבוי נמחקים כמו יתומים.
     final mode = indexUpdateMode();
@@ -3003,12 +3045,21 @@ class IndexingRepository {
         ? null
         : await _nonPersonalRoots(libraryRoot, attached);
 
+    // ספר רשמי שנמחק בעדכון ספרייה נשאר באינדקס ולא נפתח (#8052). קטלוג בלי
+    // אף ספר מהמסד (המסד לא נטען) אינו מעיד שספריו נמחקו.
+    final officialCatalogueLoaded = libraryKeys
+        .followedBy(excludedKeys)
+        .any((key) => key.startsWith('id:'));
+
     final orphans = <String>{};
+    final officialOrphans = <String>{};
     // snapshot — הלולאה מכילה await ואסור שהסט החי ישתנה תחתיה.
     for (final key in _tantivyDataProvider.indexedFilePaths.toList()) {
       if (libraryKeys.contains(key)) continue;
       if (excludedKeys.contains(key)) {
         orphans.add(key);
+      } else if (key.startsWith('id:') || key.startsWith('ext:')) {
+        if (officialCatalogueLoaded) officialOrphans.add(key);
       } else if (key.startsWith('uid:')) {
         // null = כשל בקריאת user_books.db: נשארים שמרניים ולא מוחקים ספרי
         // תיקייה מוסתרת שעלולים לחזור לעץ בלי אינדוקס מחדש.
@@ -3032,17 +3083,35 @@ class IndexingRepository {
         orphans.add(key);
       }
     }
-    if (orphans.isEmpty) return 0;
-
     // כשל delete/commit ⇒ שחזור מנוע והחזרת 0: המעקב לא סומן כמנוקה, כך
     // שקובץ שיחזור לספרייה לא יידלג בטעות כ"מאונדקס".
     if (!await _deleteIndexedFilePaths(orphans)) return 0;
+    var dropped = orphans.length;
+    final activeIndexPath = officialOrphans.isEmpty
+        ? null
+        : _tantivyDataProvider.activeIndexPath;
+    if (activeIndexPath != null) {
+      final data = DataRepository.instance;
+      final catalog = data.libraryCacheIdentity;
+      // רענון יכול להחליף את הקטלוג בעוד האירוע ממתין בתור, וגם במהלך מחיקה.
+      if (catalog is Future<Library> && identical(await catalog, library)) {
+        final deleted = await _deleteIndexedFilePaths(
+          officialOrphans,
+          canDelete: (path) =>
+              identical(data.libraryCacheIdentity, catalog) &&
+              _tantivyDataProvider.isCurrentEngine(indexGeneration) &&
+              p.equals(activeIndexPath, path),
+        );
+        if (deleted) dropped += officialOrphans.length;
+      }
+    }
+    if (dropped == 0) return 0;
     // תחזוקה מפורשת בלבד: ניקוי היתומים בעלייה אינו מבקש איחוד כבד.
     if (compact && !indexPdfBooks()) {
       await optimizeIndexBestEffort(index.optimize);
     }
-    debugPrint('🧹 נוקו ${orphans.length} ספרים יתומים מהאינדקס');
-    return orphans.length;
+    debugPrint('🧹 נוקו $dropped ספרים יתומים מהאינדקס');
+    return dropped;
   }
 
   static Future<List<String>?> _nonPersonalRoots(

@@ -162,6 +162,135 @@ void main() {
       );
     });
 
+    test('a number inside a Hebrew word keeps its reading order', () {
+      for (final (text, visual) in [
+        ('ב-10:30', ['10:30', 'ב-']),
+        ('מ-16.1°', ['16.1°', 'מ-']),
+        ('פגישה12', ['12', 'פגישה']),
+        ('ה-PDF', ['PDF', 'ה-']),
+        ('PDF-ים', ['-ים', 'PDF']),
+        ('ל-\$10', ['\$10', 'ל-']),
+        ('כ-50°C', ['50°C', 'כ-']),
+        ('(ב-7)', [')', '7', '(ב-']),
+      ]) {
+        final segments = layoutWith()
+            .layout(text, maxWidth: 300)
+            .lines
+            .single
+            .segments;
+        expect([for (final s in segments) s.run.text], visual, reason: text);
+        final number = segments.firstWhere(
+          (s) => RegExp('[0-9A-Z]').hasMatch(s.run.text),
+        );
+        expect(
+          [
+            for (var i = 0; i < number.run.glyphCount; i++)
+              number.run.cluster(i),
+          ],
+          List.generate(number.run.text.length, (i) => i),
+          reason: text,
+        );
+        // The parts touch: no word gap opens inside the word.
+        for (var i = 1; i < segments.length; i++) {
+          expect(
+            segments[i].x,
+            closeTo(
+              segments[i - 1].x + segments[i - 1].run.advanceAt(14),
+              0.01,
+            ),
+            reason: text,
+          );
+        }
+      }
+    });
+
+    test('marks stay with their LTR base next to pointed Hebrew', () {
+      const hebrew = '-שָׁלוֹם';
+      for (final ltr in ['cafe\u0301', 'codeNa\u0308me', '1\uFE0F\u20E3']) {
+        final segments = layoutWith()
+            .layout('ב-$ltr$hebrew', maxWidth: 300)
+            .lines
+            .single
+            .segments;
+        expect(
+          [for (final segment in segments) segment.run.text],
+          [
+            hebrew,
+            ltr,
+            'ב-',
+          ],
+        );
+      }
+    });
+
+    test('a word shaped in parts is never broken between them', () {
+      final layout = layoutWith();
+      const text = 'שלום ב-10:30 שלום ה-PDF';
+      for (var width = 20.0; width < 200; width += 3) {
+        final lines = layout.layout(text, maxWidth: width).lines;
+        for (final line in lines) {
+          final parts = {for (final s in line.segments) s.run.text};
+          expect(parts.contains('10:30'), parts.contains('ב-'));
+          expect(parts.contains('PDF'), parts.contains('ה-'));
+        }
+      }
+    });
+
+    test('spaces stay between words when a prefix joins a Latin phrase', () {
+      const text = 'פגישה ב-Google Meet (עם Dr Cohen-ים) ל-\$10 כ-50°C היום 12';
+      for (final align in ShapedTextAlign.values) {
+        final layout = layoutWith(align: align);
+        for (var width = 90.0; width < 480; width += 7) {
+          for (final line in layout.layout(text, maxWidth: width).lines) {
+            final segments = line.segments;
+            var gaps = 0;
+            for (var i = 1; i < segments.length; i++) {
+              final gap =
+                  segments[i].x -
+                  segments[i - 1].x -
+                  segments[i - 1].run.advanceAt(14);
+              expect(gap, greaterThan(-0.01));
+              if (gap < 0.01) continue;
+              gaps++;
+              // The space falls after the prefix's phrase, never inside it.
+              expect(segments[i].run.text, isNot(anyOf('ב-', 'ל-', 'כ-')));
+            }
+            final words = segments.map((s) => s.run.text).join(' ');
+            final last = segments.last;
+            expect(segments.first.x, greaterThan(-0.01), reason: words);
+            expect(
+              last.x + last.run.advanceAt(14),
+              lessThan(width + 0.01),
+              reason: words,
+            );
+            expect(gaps, lessThan(segments.length), reason: words);
+          }
+        }
+      }
+      final google = layoutWith()
+          .layout('פגישה ב-Google Meet', maxWidth: 400)
+          .lines
+          .single
+          .segments;
+      expect(
+        [for (final segment in google) segment.run.text],
+        ['Google', 'Meet', 'ב-', 'פגישה'],
+      );
+      expect(
+        google[2].x,
+        closeTo(google[1].x + google[1].run.advanceAt(14), 0.01),
+      );
+    });
+
+    test('justify still fills the line around a word shaped in parts', () {
+      final line = layoutWith(align: ShapedTextAlign.justify)
+          .layout('שלום ב-Google Meet שלום שלום שלום', maxWidth: 160)
+          .lines
+          .first;
+      expect(line.segments.first.x, closeTo(0, 0.01));
+      expect(line.width, closeTo(160, 0.01));
+    });
+
     test('places an over-wide word on its own line', () {
       final block = layoutWith(fontSize: 40).layout(
         'תִּפְאֶרֶת שָׁלוֹם',

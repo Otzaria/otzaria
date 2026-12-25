@@ -14,6 +14,8 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/reading_layout.dart';
+import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
@@ -203,6 +205,12 @@ class PrintingScreen extends StatefulWidget {
 
   /// כולל את המפרשים מיד כשמסלול צילום מוגבל עובר להדפסת שורות מקור.
   final bool initialIncludeCommentaries;
+
+  /// הספר נקרא גם כטקסט רציף בקורא; מציג במסך את מתג "טקסט רציף".
+  final bool supportsContinuousText;
+
+  /// מצב המתג בפתיחה — כמו התצוגה בקורא באותו רגע.
+  final bool initialContinuousText;
   final bool removeNikud;
   final bool removeTaamim;
 
@@ -249,6 +257,8 @@ class PrintingScreen extends StatefulWidget {
     this.activeCommentators = const [],
     this.availableCommentators,
     this.initialIncludeCommentaries = false,
+    this.supportsContinuousText = false,
+    this.initialContinuousText = false,
     this.startLine = 0,
     this.endLine,
     this.removeNikud = false,
@@ -361,6 +371,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   bool _includeCommentaryMarkers = false;
   late List<String> _selectedCommentators;
   bool _includePersonalNotes = false;
+  late bool _continuousText;
 
   final Map<String, String> _commentaryContentCache = {};
   List<PersonalNote>? _personalNotesCache;
@@ -489,6 +500,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     super.initState();
     _selectedCommentators = List.of(widget.activeCommentators);
     _includeCommentaries = widget.initialIncludeCommentaries;
+    _continuousText =
+        widget.supportsContinuousText && widget.initialContinuousText;
     _dataFuture = widget.data;
     startLine = widget.startLine;
     endLine = startLine;
@@ -1138,6 +1151,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       _includeCommentaryMarkers,
       (List.of(_selectedCommentators)..sort()).join("\u0000"),
       _includePersonalNotes,
+      _continuousText,
       _mainProtection.effectiveLevel,
       identityHashCode(_commentatorProtection),
     ].join('|');
@@ -1727,6 +1741,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     required bool shouldReplaceHolyNames,
     required List<PersonalNote> personalNotes,
     bool keepHtml = false,
+    Map<int, List<String>>? wordParagraphs,
   }) async {
     final blocks = <Map<String, String>>[];
 
@@ -1751,6 +1766,26 @@ class _PrintingScreenState extends State<PrintingScreen> {
       selectedEnd,
     );
     final limit = CommentaryPrintLimit();
+
+    // אותה פריסה כמו בקורא: שורות ה-TOC עומדות לבדן, ושאר השורות שבין שתיים
+    // מהן מתחברות לפסקה אחת. השורות שאחרי הטווח אינן משנות את הפריסה בתוכו.
+    final layout = _continuousText
+        ? continuousReadingLayout(
+            lineCount: selectedEnd,
+            tableOfContents: widget.tableOfContents,
+          )
+        : null;
+    final paragraphLines = <String>[];
+    int? paragraphItem;
+
+    void flushParagraph() {
+      if (paragraphLines.isEmpty) return;
+      if (wordParagraphs != null && paragraphLines.length > 1) {
+        wordParagraphs[blocks.length] = List.of(paragraphLines);
+      }
+      blocks.add({'kind': 'text', 'text': paragraphLines.join(' ')});
+      paragraphLines.clear();
+    }
 
     for (var i = selectedStart; i < selectedEnd; i++) {
       final lineNumber1Based = i + 1;
@@ -1815,23 +1850,39 @@ class _PrintingScreenState extends State<PrintingScreen> {
       final notes = keepHtml
           ? const <PrintBookNote>[]
           : bookNotesForExport(line);
-      blocks.add({
-        'kind': 'text',
-        'text': keepHtml
-            ? line
-            : stripHtmlIfNeeded(stripBookNotesForExport(line, notes)),
-      });
+      final text = keepHtml
+          ? line
+          : stripHtmlIfNeeded(stripBookNotesForExport(line, notes));
+
+      // כמו בקורא: שורה מאותו פריט מצטרפת לפסקה, חתוכה ואחרי רווח; שורת
+      // בלוק (כותרת, הדרן, שורה ממורכזת) עומדת לבדה וחוצה את הפסקה.
+      final item = layout?.itemForLine(i);
+      if (item != null && !isReaderBlockLine(rawLine)) {
+        if (item != paragraphItem) flushParagraph();
+        paragraphItem = item;
+        paragraphLines.add(text.trim());
+      } else {
+        flushParagraph();
+        blocks.add({'kind': 'text', 'text': item == null ? text : text.trim()});
+      }
+
+      // תוכן שמודפס אחרי שורה מסיים את הפסקה שלה.
       if (notes.isNotEmpty) {
+        flushParagraph();
         blocks.add({'kind': 'noteTitle', 'title': 'הערות'});
         for (final note in notes) {
           blocks.add({'kind': 'note', 'text': bookNotePlainText(line, note)});
         }
       }
-      blocks.addAll(commentaryBlocks);
+      if (commentaryBlocks.isNotEmpty) {
+        flushParagraph();
+        blocks.addAll(commentaryBlocks);
+      }
 
       if (_includePersonalNotes) {
         final notes = notesByLine[lineNumber1Based] ?? const <PersonalNote>[];
         if (notes.isNotEmpty) {
+          flushParagraph();
           blocks.add({'kind': 'noteTitle', 'title': 'הערות אישיות'});
           for (final note in notes) {
             var noteText = note.contentPlain.trim().isNotEmpty
@@ -1845,6 +1896,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         }
       }
     }
+    flushParagraph();
 
     PrintingScreen.debugOnPrintBlocks?.call(blocks);
     return blocks;
@@ -1905,24 +1957,24 @@ class _PrintingScreenState extends State<PrintingScreen> {
         ? await _getPersonalNotesForBook(widget.bookId)
         : const <PersonalNote>[];
 
-    final legacyBlocks = _foldPersonalNoteBlocks(
-      await _buildPrintBlocks(
-        rangeLines: linesInRange(dataString, selectedStart, selectedEnd),
-        selectedStart: selectedStart,
-        selectedEnd: selectedEnd,
-        shouldReplaceHolyNames: shouldReplaceHolyNames,
-        personalNotes: personalNotes,
-        keepHtml: true,
-      ),
+    final wordParagraphs = <int, List<String>>{};
+    final legacyBlocks = await _buildPrintBlocks(
+      rangeLines: linesInRange(dataString, selectedStart, selectedEnd),
+      selectedStart: selectedStart,
+      selectedEnd: selectedEnd,
+      shouldReplaceHolyNames: shouldReplaceHolyNames,
+      personalNotes: personalNotes,
+      keepHtml: true,
+      wordParagraphs: wordParagraphs,
     );
 
     return PreparedPrintDocument(
       bookName: bookName,
-      blocks: legacyBlocks.map(_mapPrintBlock).toList(growable: false),
+      blocks: _foldPersonalNoteBlocks(legacyBlocks, wordParagraphs),
     );
   }
 
-  PrintBlock _mapPrintBlock(Map<String, String> block) {
+  PrintBlock _mapPrintBlock(Map<String, String> block, List<String> lines) {
     final kindName = block['kind'] ?? 'text';
     final kind = switch (kindName) {
       'commentaryTitle' => PrintBlockKind.commentaryTitle,
@@ -1935,6 +1987,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     return PrintBlock(
       kind: kind,
       text: block['text'] ?? block['title'] ?? '',
+      paragraphLines: lines,
       headingLevel: int.tryParse(block['headingLevel'] ?? ''),
       footnotes: (block['footnotes'] ?? '')
           .split('\u241E')
@@ -1944,17 +1997,18 @@ class _PrintingScreenState extends State<PrintingScreen> {
     );
   }
 
-  List<Map<String, String>> _foldPersonalNoteBlocks(
+  List<PrintBlock> _foldPersonalNoteBlocks(
     List<Map<String, String>> blocks,
+    Map<int, List<String>> wordParagraphs,
   ) {
-    final folded = <Map<String, String>>[];
+    final folded = <(Map<String, String>, List<String>)>[];
     Map<String, String>? currentTarget;
 
-    for (final block in blocks) {
+    for (final (index, block) in blocks.indexed) {
       final kind = block['kind'];
       if (kind == 'text' || kind == 'heading') {
         final copy = Map<String, String>.from(block);
-        folded.add(copy);
+        folded.add((copy, wordParagraphs[index] ?? const []));
         currentTarget = copy;
         continue;
       }
@@ -1977,10 +2031,10 @@ class _PrintingScreenState extends State<PrintingScreen> {
         continue;
       }
 
-      folded.add(Map<String, String>.from(block));
+      folded.add((block, const []));
     }
 
-    return folded;
+    return [for (final (block, lines) in folded) _mapPrintBlock(block, lines)];
   }
 
   String _normalizeLegacyNoteText(String rawText) {
@@ -2153,8 +2207,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
   }
 
   static PrintBlock _withWordBookNotes(PrintBlock block) {
-    if (block.kind != PrintBlockKind.heading &&
-        block.kind != PrintBlockKind.text) {
+    if (block.paragraphLines.isNotEmpty ||
+        (block.kind != PrintBlockKind.heading &&
+            block.kind != PrintBlockKind.text)) {
       return block;
     }
     final notes = bookNotesForExport(block.text);
@@ -2870,6 +2925,15 @@ class _PrintingScreenState extends State<PrintingScreen> {
               onSelectionChanged: (selected) => setState(() {
                 _selectedCommentators = List.of(selected);
                 _syncDestinationWithProtection();
+                _refreshPreview();
+              }),
+            ),
+          if (widget.supportsContinuousText)
+            PrintingSwitchRow(
+              label: 'טקסט רציף',
+              value: _continuousText,
+              onChanged: (value) => setState(() {
+                _continuousText = value;
                 _refreshPreview();
               }),
             ),

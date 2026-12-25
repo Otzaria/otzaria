@@ -117,6 +117,10 @@ class Bookmark {
   /// מחסניות החזרה/קדימה של הקורא; נשמרות ברשומת היסטוריה בלבד.
   final Map<String, dynamic>? navigationHistory;
 
+  /// סימניה לספר כולו: נפתחת במקום הקריאה האחרון שבהיסטוריה ולא ב-[index]
+  /// (issue #7985). false ברשומות ישנות.
+  final bool followsLastPosition;
+
   /// הגדרות השאילתה לשחזור, כולל רשומות שנשמרו לפני שמירת המפה המלאה.
   SearchConfiguration get restoredSearchConfiguration {
     final config = searchConfiguration;
@@ -159,8 +163,8 @@ class Bookmark {
   String get bookmarkIdentity {
     final hint = readingAnchor?.viewHint;
     final base =
-        '${bookIdentity(book)}|$index|${targetKind.name}'
-        '${hint == null ? '' : '|view:$hint'}';
+        '${bookIdentity(book)}|${followsLastPosition ? 'last' : index}'
+        '|${targetKind.name}${hint == null ? '' : '|view:$hint'}';
     final id = workspaceId;
     return id == null || id.isEmpty ? base : '$base@ws:$id';
   }
@@ -198,6 +202,7 @@ class Bookmark {
     this.markerReference,
     this.historySlot,
     this.navigationHistory,
+    this.followsLastPosition = false,
   }) : searchConfiguration = searchConfiguration == null
            ? null
            : (Map.of(searchConfiguration)
@@ -244,6 +249,7 @@ class Bookmark {
       markerReference: markerReference,
       historySlot: historySlot ?? this.historySlot,
       navigationHistory: navigationHistory ?? this.navigationHistory,
+      followsLastPosition: followsLastPosition,
     );
   }
 
@@ -341,6 +347,7 @@ class Bookmark {
       navigationHistory: json['navigationHistory'] is Map
           ? castMap(json['navigationHistory'])
           : null,
+      followsLastPosition: json['followsLastPosition'] == true,
     );
   }
 
@@ -400,6 +407,7 @@ class Bookmark {
       'createdAt': createdAt?.toIso8601String(),
       'historySlot': ?historySlot,
       'navigationHistory': ?navigationHistory,
+      if (followsLastPosition) 'followsLastPosition': true,
     };
   }
 }

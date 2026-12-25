@@ -761,11 +761,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/core"
-      ref: "5f505eb0bc8f25587724256780afffe3c5404b09"
-      resolved-ref: "5f505eb0bc8f25587724256780afffe3c5404b09"
+      ref: f36c517d763a2fbcbbc4004dd9c4b37fb8d3ff1e
+      resolved-ref: f36c517d763a2fbcbbc4004dd9c4b37fb8d3ff1e
       url: "https://github.com/Otzaria/flutter_widget_from_html"
     source: git
-    version: "0.18.0-beta.1"
+    version: "0.18.0"
   freezed_annotation:
     dependency: transitive
     description:
@@ -1344,8 +1344,8 @@ packages:
     dependency: "direct main"
     description:
       path: pdf
-      ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
-      resolved-ref: "9e813a5be3b063e90a7870299d91b990e998e06e"
+      ref: c190429fea9557fd1aec6c7acb164144058e4787
+      resolved-ref: c190429fea9557fd1aec6c7acb164144058e4787
       url: "https://github.com/Otzaria/dart_pdf"
     source: git
     version: "3.13.2"
@@ -1643,8 +1643,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "90067a3759b9e79b53f4a0630d5cfe87067ab68c"
-      resolved-ref: "90067a3759b9e79b53f4a0630d5cfe87067ab68c"
+      ref: "4abff001766417d92aa1956a02de3bae274c46e9"
+      resolved-ref: "4abff001766417d92aa1956a02de3bae274c46e9"
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
     version: "0.10.0"
@@ -2153,8 +2153,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/window_manager"
-      ref: "181407ed09f1ec98dc6cd47086a4a34b8a38da5a"
-      resolved-ref: "181407ed09f1ec98dc6cd47086a4a34b8a38da5a"
+      ref: "529b0a9641f99b60c2fe699dd3ae6fd14483324a"
+      resolved-ref: "529b0a9641f99b60c2fe699dd3ae6fd14483324a"
       url: "https://github.com/Otzaria/window_manager"
     source: git
     version: "0.5.2"

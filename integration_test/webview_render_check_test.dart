@@ -514,8 +514,11 @@ void main() {
             await dataDir.delete(recursive: true);
           } on FileSystemException catch (error) {
             final code = error.osError?.errorCode;
+            // The closing WebView2 processes still hold, or delete, these files.
             if (code != ERROR_SHARING_VIOLATION.code &&
-                code != ERROR_DIR_NOT_EMPTY.code) {
+                code != ERROR_DIR_NOT_EMPTY.code &&
+                code != ERROR_FILE_NOT_FOUND.code &&
+                code != ERROR_PATH_NOT_FOUND.code) {
               rethrow;
             }
             _report({'phase': 'reportCaptureCleanup', 'errorCode': code});

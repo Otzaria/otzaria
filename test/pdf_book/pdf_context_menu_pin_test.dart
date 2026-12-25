@@ -5,6 +5,7 @@ import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../test_helpers/context_menu_description.dart';
+import '../test_helpers/book_bookmark_guard.dart';
 
 /// מקבע את תפריט ההקשר של ספר PDF: פריטים, סדר, אייקונים, רמזים, והפעולה
 /// שכל פריט מפעיל.
@@ -114,6 +115,22 @@ void main() {
       'הוסף סימניה לעמוד זה',
     ]);
   });
+
+  // החלטת מתחזקים ב-PR #8022: סימניית הספר (פתיחה במקום האחרון) לא נכנסת
+  // לתפריט הקליק הימני; הסימניה שבתפריט נשארת למיקום קבוע.
+  for (final selected in [false, true]) {
+    test('#8022 אין סימניית ספר בתפריט, בחירה: $selected', () {
+      final menu = describeContextMenu(
+        entries(
+          selectedText: selected ? 'בראשית ברא' : null,
+          hasTextSelection: selected,
+        ),
+        withIcons: true,
+      );
+      expect(bookBookmarkMenuLines(menu), isEmpty);
+      expect(menu, contains(startsWith('הוסף סימניה לעמוד זה')));
+    });
+  }
 
   test('כל פריט מפעיל את הפעולה שלו', () {
     final menu = entries(selectedText: 'בראשית ברא', hasTextSelection: true);

@@ -69,6 +69,46 @@ void main() {
   );
 
   for (final forceHtml in [false, true]) {
+    testWidgets('קו בצבע השורש מתעדכן עם ערכת הנושא (HtmlWidget: $forceHtml)', (
+      tester,
+    ) async {
+      SmartTextWidget.debugForceHtmlWidget = forceHtml;
+      addTearDown(() => SmartTextWidget.debugForceHtmlWidget = false);
+      const child = SmartTextWidget(
+        text: '<u>קו <span style="color:blue">כחול</span></u>',
+        settings: RenderSettings(fontSize: 20),
+      );
+      for (final scheme in [
+        AppThemeData.createColorScheme(AppSeedColors.white, Brightness.light),
+        AppThemeData.createColorScheme(AppSeedColors.grey, Brightness.dark),
+        cs,
+      ]) {
+        for (final width in [360.0, 800.0]) {
+          for (final scale in [1.0, 1.3]) {
+            await tester.pumpWidget(
+              _host(
+                scheme,
+                MediaQuery(
+                  data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+                  child: SizedBox(width: width, child: child),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.byType(HtmlWidget),
+              forceHtml ? findsOneWidget : findsNothing,
+            );
+            final style = _paintedStyle(tester, 'כחול');
+            expect(style.color, const Color(0xFF0000FF));
+            expect(style.decorationColor, scheme.onSurface);
+          }
+        }
+      }
+    });
+  }
+
+  for (final forceHtml in [false, true]) {
     testWidgets('קו הקישור בצבע הקישור, לא בצבע הטקסט '
         '(HtmlWidget: $forceHtml)', (tester) async {
       SmartTextWidget.debugForceHtmlWidget = forceHtml;

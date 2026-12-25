@@ -32,7 +32,7 @@ Widget? buildBuiltInToolPage(
     case 'builtin.shamor_zachor':
       return ShamorZachorWidget(onTitleChanged: (_) {});
     case 'builtin.measurements':
-      return const MeasurementConverterScreen();
+      return MeasurementConverterScreen(queryInbox: queryInbox);
     case 'builtin.notes':
       return const PersonalNotesManagerScreen();
     case 'builtin.tikkun_korim':

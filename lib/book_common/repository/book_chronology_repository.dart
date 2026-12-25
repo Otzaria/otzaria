@@ -19,7 +19,7 @@ class BookChronologyRepository {
     : _biographies = biographies ?? BiographiesRepository.instance;
 
   static int? knownDeathYear(Biography biography) =>
-      biography.died?.gregorianYear;
+      biography.died?.mainGregorianYear;
 
   /// דרושה אותה שנה מוכרת לכל המחברים. סדר שמותיהם בקטלוג אלפביתי,
   /// ולכן אין קדימות למחבר הראשון.

@@ -7,6 +7,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/services.dart';
 
 import 'measurement_data.dart';
+import 'measurement_link.dart';
 
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
@@ -19,6 +20,8 @@ import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/shortcuts/current_window_search_activator.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
+import 'package:otzaria/utils/link_helpers.dart';
+import 'package:otzaria/tools/tool_query.dart';
 
 const List<String> modernLengthUnits = ['מ"מ', 'ס"מ', 'מטר', 'ק"מ'];
 const List<String> modernAreaUnits = ['ס"מ רבוע', 'מ"ר', 'ק"מ רבוע', 'דונם'];
@@ -33,6 +36,25 @@ const List<String> modernVolumeUnits = [
 ];
 const List<String> modernWeightUnits = ['מ"ג', 'גרם', 'ק"ג', 'טון'];
 const List<String> modernTimeUnits = ['שניות', 'חלקים', 'דקות', 'שעות', 'ימים'];
+
+/// מידות אמריקאיות לפי יחידת הבסיס של הקטגוריה (ס"מ, מ"ר, סמ"ק, גרם).
+/// היחסים מוגדרים בתקן, ולכן ההמרה בינן לבין המידות המודרניות אינה תלויה בשיטה.
+const Map<String, Map<String, double>> americanUnitFactors = {
+  'אורך': {"אינץ'": 2.54, 'רגל': 30.48, 'יארד': 91.44, 'מייל': 160934.4},
+  'שטח': {
+    'רגל רבועה': 0.09290304,
+    'אקר': 4046.8564224,
+    'מייל רבוע': 2589988.110336,
+  },
+  'נפח': {
+    'אונקיית נוזל': 29.5735295625,
+    'כוס': 236.5882365,
+    'פיינט': 473.176473,
+    'קווארט': 946.352946,
+    'גלון': 3785.411784,
+  },
+  'משקל': {'אונקיה': 28.349523125, 'פאונד': 453.59237},
+};
 
 // Basic ancient time units (first row)
 const List<String> basicAncientTimeUnits = [
@@ -51,15 +73,17 @@ const List<String> complexAncientTimeUnits = [
 ];
 
 class MeasurementConverterScreen extends StatefulWidget {
-  const MeasurementConverterScreen({super.key});
+  const MeasurementConverterScreen({super.key, this.queryInbox});
+
+  final ToolQueryInbox? queryInbox;
 
   @override
   State<MeasurementConverterScreen> createState() =>
       _MeasurementConverterScreenState();
 }
 
-class _MeasurementConverterScreenState
-    extends State<MeasurementConverterScreen> {
+class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
+    with ToolQueryConsumer {
   static const _categories = ['אורך', 'שטח', 'נפח', 'משקל', 'זמן'];
   static const double _wideMinWidth = 700;
 
@@ -84,10 +108,26 @@ class _MeasurementConverterScreenState
   final Map<String, String> _rememberedInputValues = {};
 
   final Map<String, List<String>> _units = {
-    'אורך': lengthConversionFactors.keys.toList()..addAll(modernLengthUnits),
-    'שטח': areaConversionFactors.keys.toList()..addAll(modernAreaUnits),
-    'נפח': volumeConversionFactors.keys.toList()..addAll(modernVolumeUnits),
-    'משקל': weightConversionFactors.keys.toList()..addAll(modernWeightUnits),
+    'אורך': [
+      ...lengthConversionFactors.keys,
+      ...modernLengthUnits,
+      ...americanUnitFactors['אורך']!.keys,
+    ],
+    'שטח': [
+      ...areaConversionFactors.keys,
+      ...modernAreaUnits,
+      ...americanUnitFactors['שטח']!.keys,
+    ],
+    'נפח': [
+      ...volumeConversionFactors.keys,
+      ...modernVolumeUnits,
+      ...americanUnitFactors['נפח']!.keys,
+    ],
+    'משקל': [
+      ...weightConversionFactors.keys,
+      ...modernWeightUnits,
+      ...americanUnitFactors['משקל']!.keys,
+    ],
     'זמן': [
       ...basicAncientTimeUnits,
       ...complexAncientTimeUnits,
@@ -173,6 +213,58 @@ class _MeasurementConverterScreenState
     }
   }
 
+  @override
+  ToolQueryInbox? get toolQueryInbox => widget.queryInbox;
+
+  @override
+  void applyToolQuery(ToolQuery query) {
+    final link = query.measurement;
+    if (link == null) return;
+    final units = _units[link.category];
+    final opinions = _opinions[link.category];
+    final input = double.tryParse(link.value);
+    if (units == null ||
+        opinions == null ||
+        !units.contains(link.fromUnit) ||
+        !units.contains(link.toUnit) ||
+        input == null ||
+        !input.isFinite ||
+        (link.opinion != null && !opinions.contains(link.opinion))) {
+      return;
+    }
+
+    final opinion = link.opinion ?? opinions.first;
+    final result = _calculateConversion(
+      input,
+      link.category,
+      link.fromUnit,
+      link.toUnit,
+      opinion,
+    );
+    if (result == null || !result.isFinite) return;
+
+    _saveCurrentSelections();
+    setState(() {
+      _selectedCategory = link.category;
+      _restoreSelectionsForCurrentCategory();
+      _selectedFromUnit = link.fromUnit;
+      _selectedToUnit = link.toUnit;
+      if (link.opinion != null || _shouldShowOpinionSelector()) {
+        _selectedOpinion = opinion;
+      }
+      _inputController.text = link.value;
+    });
+    _showResult(result);
+  }
+
+  MeasurementLink _currentLink() => MeasurementLink(
+    category: _selectedCategory,
+    value: _inputController.text,
+    fromUnit: _selectedFromUnit!,
+    toUnit: _selectedToUnit!,
+    opinion: _shouldShowOpinionSelector() ? _selectedOpinion : null,
+  );
+
   void _saveCurrentSelections() {
     if (_selectedFromUnit != null) {
       _rememberedFromUnits[_selectedCategory] = _selectedFromUnit!;
@@ -232,6 +324,8 @@ class _MeasurementConverterScreenState
 
   // Core logic to get the conversion factor from any unit to a base modern unit
   double? _getFactorToBaseUnit(String category, String unit, String opinion) {
+    final american = americanUnitFactors[category]?[unit];
+    if (american != null) return american;
     final normalizedUnit = _normalizeUnitName(unit);
 
     switch (category) {
@@ -348,112 +442,72 @@ class _MeasurementConverterScreenState
     return null;
   }
 
+  double? _calculateConversion(
+    double input,
+    String category,
+    String fromUnit,
+    String toUnit,
+    String? opinion,
+  ) {
+    final ancientFactors = switch (category) {
+      'אורך' => lengthConversionFactors,
+      'שטח' => areaConversionFactors,
+      'נפח' => volumeConversionFactors,
+      'משקל' => weightConversionFactors,
+      'זמן' => timeConversionFactors,
+      _ => null,
+    };
+    final ancientFactor = ancientFactors?[fromUnit]?[toUnit];
+    if (ancientFactor != null) return input * ancientFactor;
+
+    final factorFrom = _getFactorToBaseUnit(category, fromUnit, opinion ?? '');
+    final factorTo = _getFactorToBaseUnit(category, toUnit, opinion ?? '');
+    if (factorFrom == null || factorTo == null) return null;
+    return (input * factorFrom) / factorTo;
+  }
+
   void _convert() {
-    final double? input = double.tryParse(_inputController.text);
-    if (input == null ||
-        _selectedFromUnit == null ||
-        _selectedToUnit == null ||
-        _inputController.text.isEmpty) {
-      setState(() {
-        _resultController.clear();
-      });
+    final input = double.tryParse(_inputController.text);
+    final fromUnit = _selectedFromUnit;
+    final toUnit = _selectedToUnit;
+    if (input == null || fromUnit == null || toUnit == null) {
+      setState(_resultController.clear);
       return;
     }
 
     // Check if both units are ancient
-    final modernUnits = _getModernUnitsForCategory(_selectedCategory);
-    bool fromIsAncient = !modernUnits.contains(_selectedFromUnit);
-    bool toIsAncient = !modernUnits.contains(_selectedToUnit);
+    final fixedUnits = _fixedUnitsForCategory(_selectedCategory);
+    bool fromIsAncient = !fixedUnits.contains(_selectedFromUnit);
+    bool toIsAncient = !fixedUnits.contains(_selectedToUnit);
 
-    double result = 0.0;
-
-    // ----- CONVERSION LOGIC -----
-    if (fromIsAncient && toIsAncient) {
-      // Case 1: Ancient to Ancient conversion (doesn't need opinion)
-      double conversionFactor = 1.0;
-      switch (_selectedCategory) {
-        case 'אורך':
-          conversionFactor =
-              lengthConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'שטח':
-          conversionFactor =
-              areaConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'נפח':
-          conversionFactor =
-              volumeConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'משקל':
-          conversionFactor =
-              weightConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-        case 'זמן':
-          conversionFactor =
-              timeConversionFactors[_selectedFromUnit]![_selectedToUnit]!;
-          break;
-      }
-      result = input * conversionFactor;
-    } else if (!fromIsAncient && !toIsAncient) {
-      // Case 2: Modern to Modern conversion (doesn't need opinion)
-      // Convert directly using base unit factors
-      final factorFrom = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedFromUnit!,
-        '',
-      );
-      final factorTo = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedToUnit!,
-        '',
-      );
-
-      if (factorFrom == null || factorTo == null) {
-        _resultController.clear();
-        return;
-      }
-
-      final valueInBaseUnit = input * factorFrom;
-      result = valueInBaseUnit / factorTo;
-    } else {
-      // Case 3: Conversion between ancient and modern units (requires an opinion)
-      if (_selectedOpinion == null) {
-        _resultController.text = "נא לבחור שיטה";
-        return;
-      }
-
-      // Step 1: Convert input from 'FromUnit' to the base unit (e.g., cm for length)
-      final factorFrom = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedFromUnit!,
-        _selectedOpinion!,
-      );
-      if (factorFrom == null) {
-        _resultController.clear();
-        return;
-      }
-      final valueInBaseUnit = input * factorFrom;
-
-      // Step 2: Convert the value from the base unit to the 'ToUnit'
-      final factorTo = _getFactorToBaseUnit(
-        _selectedCategory,
-        _selectedToUnit!,
-        _selectedOpinion!,
-      );
-      if (factorTo == null) {
-        _resultController.clear();
-        return;
-      }
-      result = valueInBaseUnit / factorTo;
+    if (_selectedOpinion == null && fromIsAncient != toIsAncient) {
+      _resultController.text = "נא לבחור שיטה";
+      return;
     }
 
+    final result = _calculateConversion(
+      input,
+      _selectedCategory,
+      fromUnit,
+      toUnit,
+      _selectedOpinion,
+    );
+    if (result == null) {
+      _resultController.clear();
+      return;
+    }
+    _showResult(result);
+  }
+
+  void _showResult(double result) {
     setState(() {
       if (result.isNaN || result.isInfinite) {
         _resultController.clear();
       } else {
-        _resultController.text = result
-            .toStringAsFixed(4)
-            .replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '');
+        final rounded = result.toStringAsFixed(4);
+        _resultController.text = result != 0 && result.abs() < 0.01
+            ? double.parse(result.toStringAsPrecision(6)).toString()
+            : rounded.replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '');
       }
     });
   }
@@ -922,6 +976,23 @@ class _MeasurementConverterScreenState
                 ),
               ),
             ),
+            const SizedBox(width: AppTokens.spaceXS),
+            AnimatedOpacity(
+              opacity: hasResult && isNumber ? 1.0 : 0.3,
+              duration: AppMotion.duration(context, AppTokens.animFast),
+              child: IgnorePointer(
+                ignoring: !(hasResult && isNumber),
+                child: SecondaryIconButton(
+                  icon: OtzariaIcons.link_24_regular,
+                  tooltip: 'העתק קישור לחישוב',
+                  onPressed: () {
+                    if (hasResult && isNumber) {
+                      copyLinkToClipboard(_currentLink().toUri());
+                    }
+                  },
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -1018,7 +1089,10 @@ class _MeasurementConverterScreenState
     final cs = Theme.of(context).colorScheme;
     final units = _units[_selectedCategory]!;
     final modernUnits = _getModernUnitsForCategory(_selectedCategory);
-    final ancientUnits = units.where((u) => !modernUnits.contains(u)).toList();
+    final americanUnits =
+        americanUnitFactors[_selectedCategory]?.keys.toList() ?? const [];
+    final fixedUnits = _fixedUnitsForCategory(_selectedCategory);
+    final ancientUnits = units.where((u) => !fixedUnits.contains(u)).toList();
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1083,6 +1157,20 @@ class _MeasurementConverterScreenState
                         .toList(),
                   ),
                 ],
+                if (americanUnits.isNotEmpty) ...[
+                  const SizedBox(height: AppTokens.spaceMD),
+                  _sectionLabel('אמריקאי'),
+                  const SizedBox(height: AppTokens.spaceSM),
+                  Wrap(
+                    spacing: AppTokens.spaceSM,
+                    runSpacing: AppTokens.spaceSM,
+                    children: americanUnits
+                        .map(
+                          (u) => _buildChip(u, selectedValue == u, onChanged),
+                        )
+                        .toList(),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1132,7 +1220,7 @@ class _MeasurementConverterScreenState
       return false;
     }
 
-    final moderns = _modernUnits[_selectedCategory] ?? [];
+    final moderns = _fixedUnitsForCategory(_selectedCategory);
     final bool isFromModern = moderns.contains(_selectedFromUnit);
     final bool isToModern = moderns.contains(_selectedToUnit);
 
@@ -1156,13 +1244,11 @@ class _MeasurementConverterScreenState
     }
   }
 
-  final Map<String, List<String>> _modernUnits = {
-    'אורך': modernLengthUnits,
-    'שטח': modernAreaUnits,
-    'נפח': modernVolumeUnits,
-    'משקל': modernWeightUnits,
-    'זמן': modernTimeUnits,
-  };
+  /// יחידות שערכן קבוע ואינו תלוי בשיטה: מודרניות ואמריקאיות.
+  List<String> _fixedUnitsForCategory(String category) => [
+    ..._getModernUnitsForCategory(category),
+    ...?americanUnitFactors[category]?.keys,
+  ];
 
   // ── טיפול במקלדת ────────────────────────────────────────────────────────────
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {

@@ -31,6 +31,7 @@
 | `otzaria://open/notes` | פותח הערות אישיות |
 | `otzaria://open/shamor_zachor` | פותח שמור וזכור |
 | `otzaria://open/measurements` | פותח מדות ושיעורים |
+| `otzaria://open/measurements?category=<קטגוריה>&value=<n>&from=<יחידה>&to=<יחידה>&opinion=<שיטה>` | פותח מדות ושיעורים עם החישוב. השמות כפי שהם מוצגים בכלי; `opinion` אופציונלי (אם נדרשת שיטה והיא חסרה, נבחרת שיטת ברירת המחדל). חישוב עם ערכים שגויים אינו מוחל. כפתור "העתק קישור לחישוב" בכלי יוצר את הקישור הזה |
 | `otzaria://open/aramaic_dictionary` | פותח מילון ארמי-עברי |
 | `otzaria://open/aramaic_dictionary?q=<text>` | פותח את המילון ומחפש את `text` מארמית לעברית |
 | `otzaria://open/aramaic_dictionary?q=<text>&from=hebrew` | כנ"ל, מעברית לארמית. `from=aramaic`, ערך לא מוכר או בלי `from` — מארמית לעברית |
@@ -88,6 +89,7 @@
 otzaria://open/calendar
 otzaria://open/shamor_zachor
 otzaria://open/measurements
+otzaria://open/measurements?category=%D7%90%D7%95%D7%A8%D7%9A&value=5&from=%D7%90%D7%A6%D7%91%D7%A2%D7%95%D7%AA&to=%D7%98%D7%A4%D7%97%D7%99%D7%9D
 otzaria://open/aramaic_dictionary
 otzaria://open/acronyms_dictionary
 otzaria://open/acronyms_dictionary?q=%D7%A8%D7%A9%22%D7%99
