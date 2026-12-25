@@ -52,6 +52,8 @@ class TitleBarFlyoutContent extends StatelessWidget {
       headerActions: [
         if (canPin)
           AppIconButton(
+            size: AppIconButtonSize.small,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             icon: Icon(
               pinned ? FluentIcons.pin_24_filled : FluentIcons.pin_24_regular,
             ),

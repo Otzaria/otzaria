@@ -231,7 +231,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       children: [
         Padding(
           padding: const EdgeInsets.all(AppTokens.spaceSM),
-          child: _buildSearchField(),
+          child: _buildSearchField(slim: true),
         ),
         Expanded(
           child: workspaces.isEmpty
@@ -347,7 +347,8 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     );
   }
 
-  Widget _buildSearchField() => OtzariaSearchField(
+  Widget _buildSearchField({bool? slim}) => OtzariaSearchField(
+    slim: slim,
     controller: _search,
     focusNode: _searchFocus,
     // במגע, המקלדת הווירטואלית לא תיפתח מעצמה מעל האריחים.

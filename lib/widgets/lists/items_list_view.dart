@@ -725,6 +725,7 @@ class _ItemsListViewState extends State<ItemsListView> {
                 child: Builder(
                   builder: (context) {
                     final searchField = OtzariaSearchField(
+                      slim: compact ? true : null,
                       controller: _searchController,
                       icon: widget.searchIcon,
                       focusNode: _searchFocusNode,

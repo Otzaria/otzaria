@@ -94,6 +94,8 @@ class BookmarksDialog extends StatelessWidget {
       icon: FluentIcons.bookmark_multiple_24_regular,
       panelActions: [
         AppIconButton(
+          size: AppIconButtonSize.small,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           icon: const Icon(FluentIcons.delete_24_regular),
           tooltip: context.settingsText('מחק את כל הסימניות'),
           onPressed: () => confirmClearBookmarks(context, bookFilter),

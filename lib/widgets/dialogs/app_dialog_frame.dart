@@ -4,6 +4,9 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -191,6 +194,45 @@ class AppDialogFrame extends StatelessWidget {
 
   /// אותה רצועה ואותו גוף, כתוכן של חלונית צד ([DialogPanelScope]): הרוחב
   /// והגובה הם של החלונית, ובלי `Dialog`. Escape ולחיצה בחוץ של החלונית.
+  /// כותרת נמוכה בלי תג אייקון, לחלוניות שנפתחות מפס הכותרת.
+  Widget _buildCompactPanelHeader(
+    BuildContext context,
+    DialogPanelScope panel,
+  ) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppTokens.spaceMD,
+        AppTokens.spaceXS,
+        AppTokens.spaceXS,
+        0,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          ...panelActions,
+          ...panel.headerActions,
+          if (panel.showClose)
+            AppIconButton(
+              size: AppIconButtonSize.small,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              icon: const Icon(FluentIcons.dismiss_24_regular),
+              tooltip: context.settingsText('סגור'),
+              onPressed: onClose ?? panel.headerClose ?? panel.close,
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPanel(BuildContext context, DialogPanelScope panel) {
     return Semantics(
       namesRoute: true,
@@ -200,30 +242,33 @@ class AppDialogFrame extends StatelessWidget {
         key: surfaceKey,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppDialogHeader(
-            icon: icon,
-            title: title,
-            titleMaxLines: titleMaxLines ?? _kDefaultTitleMaxLines,
-            subtitle: subtitle,
-            subtitleMaxLines: subtitleMaxLines,
-            leading: leading,
-            trailing: panelActions.isEmpty && panel.headerActions.isEmpty
-                ? trailing
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ?trailing,
-                      ...panelActions,
-                      ...panel.headerActions,
-                    ],
-                  ),
-            tone: tone,
-            compact: true,
-            fitTitle: fitTitle,
-            closeEnabled: closeEnabled,
-            showClose: panel.showClose,
-            onClose: onClose ?? panel.headerClose ?? panel.close,
-          ),
+          if (panel.compactList)
+            _buildCompactPanelHeader(context, panel)
+          else
+            AppDialogHeader(
+              icon: icon,
+              title: title,
+              titleMaxLines: titleMaxLines ?? _kDefaultTitleMaxLines,
+              subtitle: subtitle,
+              subtitleMaxLines: subtitleMaxLines,
+              leading: leading,
+              trailing: panelActions.isEmpty && panel.headerActions.isEmpty
+                  ? trailing
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ?trailing,
+                        ...panelActions,
+                        ...panel.headerActions,
+                      ],
+                    ),
+              tone: tone,
+              compact: true,
+              fitTitle: fitTitle,
+              closeEnabled: closeEnabled,
+              showClose: panel.showClose,
+              onClose: onClose ?? panel.headerClose ?? panel.close,
+            ),
           ?tabs,
           Expanded(
             child: Padding(

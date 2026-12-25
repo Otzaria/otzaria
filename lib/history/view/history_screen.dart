@@ -114,6 +114,8 @@ class HistoryDialog extends StatelessWidget {
       icon: FluentIcons.history_24_regular,
       panelActions: [
         AppIconButton(
+          size: AppIconButtonSize.small,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           icon: const Icon(FluentIcons.delete_24_regular),
           tooltip: context.settingsText('מחק את כל ההיסטוריה'),
           onPressed: () => confirmClearAllHistory(context),
@@ -210,12 +212,23 @@ class _HistoryViewState extends State<HistoryView> {
       child: TabBar(
         isScrollable: true,
         tabAlignment: TabAlignment.start,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary,
+            width: 3,
+          ),
+        ),
+        indicatorSize: TabBarIndicatorSize.label,
+        labelStyle: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
         padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
         labelPadding: const EdgeInsets.symmetric(
           horizontal: AppTokens.spaceSM,
         ),
         onTap: (index) => setState(() => _tab = _HistoryTab.values[index]),
-        tabs: [for (final label in tabs.values) Tab(text: label, height: 34)],
+        tabs: [for (final label in tabs.values) Tab(text: label, height: 30)],
       ),
     );
   }

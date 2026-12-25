@@ -2677,6 +2677,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       isOpen: _isSidePanelOpen,
       onClose: _closeSidePanel,
       alignment: AlignmentDirectional.centerStart,
+      // צמוד לסרגל הניווט שפתח אותו.
+      sideMargin: AppTokens.spaceXS,
       width: _kSidePanelWidth,
       minWidth: 300,
       contentPadding: EdgeInsets.zero,
