@@ -274,6 +274,7 @@ class _RecordingReaderCoordinator extends BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    bool applyNewTabPreference = true,
     OpenedTab? targetPane,
   }) {
     opened = tab;

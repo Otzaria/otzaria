@@ -19,12 +19,15 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/backup/backup_merge.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/book_bookmark_guard.dart';
@@ -86,6 +89,14 @@ class _CapturingTabsBloc extends Cubit<TabsState> implements TabsBloc {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MemoryTabsRepository extends Fake implements TabsRepository {
+  @override
+  Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {}
+
+  @override
+  Future<void> flushPendingWrites() async {}
 }
 
 class _StubNavigationBloc extends Cubit<NavigationState>
@@ -265,7 +276,7 @@ void main() {
     expect(repository.saved.single.followsLastPosition, isFalse);
   });
 
-  Future<_CapturingTabsBloc> pumpView(
+  Future<TabsBloc> pumpView(
     WidgetTester tester, {
     required List<Bookmark> bookmarks,
     required HistoryState history,
@@ -273,9 +284,10 @@ void main() {
     _StubBookmarkBloc? bookmarkBloc,
     VoidCallback? onOpened,
     String? currentWorkspaceId,
+    TabsBloc? tabsBloc,
   }) async {
     final bloc = bookmarkBloc ?? _StubBookmarkBloc(bookmarks);
-    final tabs = _CapturingTabsBloc();
+    final tabs = tabsBloc ?? _CapturingTabsBloc();
     final navigation = _StubNavigationBloc();
     final historyBloc = _History();
     when(() => historyBloc.state).thenReturn(history);
@@ -307,14 +319,16 @@ void main() {
 
   Future<OpenOrFocusTab> tapBookmark(
     WidgetTester tester,
-    _CapturingTabsBloc tabs,
+    TabsBloc tabs,
     Book book,
   ) async {
     await tester.tap(
       find.ancestor(of: find.text(book.title), matching: find.byType(InkWell)),
     );
     await tester.pump();
-    return tabs.captured.whereType<OpenOrFocusTab>().single;
+    return (tabs as _CapturingTabsBloc).captured
+        .whereType<OpenOrFocusTab>()
+        .single;
   }
 
   testWidgets('סימניית ספר טקסט נפתחת במקום הקריאה האחרון', (tester) async {
@@ -329,6 +343,43 @@ void main() {
     expect((request.tab as TextBookTab).index, 4180);
     // ספר שכבר פתוח רק מקבל מיקוד ונשאר במקום שבו הקורא עומד.
     expect(request.matchBookOnly, isTrue);
+  });
+
+  testWidgets('סימניית ספר ממקדת אותו גם כשהעדפת כרטיסייה חדשה פעילה', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyOpenBooksInNewTab, true);
+    final personal = TextBook(id: 7, title: 'ספר', source: BookSource.user);
+    final attached = TextBook(
+      id: 7,
+      title: 'ספר',
+      source: BookSource.attached('attached'),
+    );
+    final existing = TextBookTab(book: attached, index: 42);
+    final other = TextBookTab(book: personal, index: 17);
+    final tabs = TabsBloc(repository: _MemoryTabsRepository())
+      ..add(ReplaceAllTabs([other, existing], 0));
+    await pumpView(
+      tester,
+      bookmarks: [bookBookmark(attached)],
+      history: HistoryLoaded([
+        Bookmark(ref: attached.title, book: attached, index: 12),
+      ]),
+      tabsBloc: tabs,
+    );
+    expect(tabs.state.currentTab, same(other));
+
+    await tester.tap(
+      find.ancestor(
+        of: find.text(attached.title),
+        matching: find.byType(InkWell),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tabs.state.tabs, [same(other), same(existing)]);
+    expect(tabs.state.currentTab, same(existing));
+    expect(existing.index, 42);
   });
 
   testWidgets('סימניית ספר בחלונית הטקסט אינה מבקשת לפתוח כרטיסייה אחרת', (
@@ -350,7 +401,7 @@ void main() {
     );
     await tester.pump();
     expect(closed, isTrue);
-    expect(tabs.captured, isEmpty);
+    expect((tabs as _CapturingTabsBloc).captured, isEmpty);
   });
 
   testWidgets('סימניית ספר PDF נפתחת בעמוד האחרון', (tester) async {

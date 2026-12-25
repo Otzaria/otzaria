@@ -174,7 +174,8 @@ class _BookmarkViewState extends State<BookmarkView> {
       // הפתוח נשארים בכרטיסייה הפעילה, גם כשהספר פתוח בכרטיסייה נוספת.
       if (widget.onOpenPosition == null &&
           (widget.bookFilter == null || widget.onOpened == null)) {
-        bookOpenCoordinatorOf(context).openBook(bookmark.book, null, '');
+        bookOpenCoordinatorOf(context)
+            .openBook(bookmark.book, null, '', applyNewTabPreference: false);
       }
       _finishOpening(context);
       return;
