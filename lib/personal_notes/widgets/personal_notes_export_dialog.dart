@@ -71,6 +71,7 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
   NotesExportMode _mode = NotesExportMode.all;
   final Set<String> _selectedBooks = {};
   DateTimeRange? _dateRange;
+  List<PersonalNote> _dateRangeNotes = const [];
   final TextEditingController _searchController = TextEditingController();
   final Set<String> _manualSelection = {};
 
@@ -142,9 +143,9 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
   }
 
   bool get _canSubmit => switch (_mode) {
-    NotesExportMode.all => true,
+    NotesExportMode.all => widget.allNotes.isNotEmpty,
     NotesExportMode.byBook => _selectedBooks.isNotEmpty,
-    NotesExportMode.byDateRange => _dateRange != null,
+    NotesExportMode.byDateRange => _dateRangeNotes.isNotEmpty,
     NotesExportMode.manual => _manualSelection.isNotEmpty,
   };
 
@@ -174,16 +175,8 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
           },
         );
       case NotesExportMode.byDateRange:
-        final start = DateUtils.dateOnly(_dateRange!.start);
-        final endExclusive = addCalendarDays(_dateRange!.end, 1);
         return NotesExportSelection(
-          notes: notes
-              .where(
-                (note) =>
-                    !note.updatedAt.isBefore(start) &&
-                    note.updatedAt.isBefore(endExclusive),
-              )
-              .toList(),
+          notes: _dateRangeNotes,
           description:
               'הערות בתאריכים ${_dateRange!.start.toIso8601String()} - ${_dateRange!.end.toIso8601String()}',
         );
@@ -246,9 +239,20 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
                     firstDate: DateTime(2000),
                     lastDate: DateTime.now().add(const Duration(days: 365)),
                   );
-                  if (picked != null) {
-                    setState(() => _dateRange = picked);
-                  }
+                  if (picked == null || !mounted) return;
+                  final start = DateUtils.dateOnly(picked.start);
+                  final endExclusive = addCalendarDays(picked.end, 1);
+                  final selectedNotes = widget.allNotes
+                      .where(
+                        (note) =>
+                            !note.updatedAt.isBefore(start) &&
+                            note.updatedAt.isBefore(endExclusive),
+                      )
+                      .toList();
+                  setState(() {
+                    _dateRange = picked;
+                    _dateRangeNotes = selectedNotes;
+                  });
                 },
               ),
             if (_mode == NotesExportMode.byBook ||
@@ -265,6 +269,9 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
     final shown = _shownRows();
     final selected = _selected;
     final filtered = _searchController.text.trim().isNotEmpty;
+    final allShownSelected =
+        selected.length >= shown.length &&
+        (!filtered || shown.every((row) => selected.contains(row.id)));
     return [
       RtlTextField(
         controller: _searchController,
@@ -284,7 +291,7 @@ class _PersonalNotesExportDialogState extends State<PersonalNotesExportDialog> {
           ActionButton.ghost(
             icon: FluentIcons.checkbox_checked_24_regular,
             text: filtered ? 'בחר את המוצגים' : 'בחר הכל',
-            onPressed: shown.every((row) => selected.contains(row.id))
+            onPressed: allShownSelected
                 ? null
                 : () => setState(
                     () => selected.addAll(shown.map((row) => row.id)),

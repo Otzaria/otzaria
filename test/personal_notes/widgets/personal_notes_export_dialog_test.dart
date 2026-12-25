@@ -257,6 +257,54 @@ void main() {
       expect(_exportButton(tester).onPressed, isNull);
     });
 
+    testWidgets('טווח ללא הערות משאיר את הדיאלוג פתוח', (tester) async {
+      NotesExportSelection? selection;
+      await _open(
+        tester,
+        notes,
+        mode: 'טווח זמן',
+        onExport: (result) => selection = result,
+      );
+
+      Future<void> pickDay(DateTime date) async {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(PersonalNotesExportDialog),
+            matching: find.byType(ListTile),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final localizations = MaterialLocalizations.of(
+          tester.element(find.byType(DateRangePickerDialog)),
+        );
+        await tester.tap(
+          find.byTooltip(localizations.inputDateModeButtonLabel),
+        );
+        await tester.pumpAndSettle();
+        final fields = find.byType(TextField);
+        for (final field in [fields.at(0), fields.at(1)]) {
+          await tester.enterText(field, localizations.formatCompactDate(date));
+        }
+        await tester.tap(find.text(localizations.okButtonLabel));
+        await tester.pumpAndSettle();
+      }
+
+      await pickDay(DateTime(2025, 12, 31));
+      expect(_exportButton(tester).onPressed, isNull);
+      expect(find.byType(PersonalNotesExportDialog), findsOneWidget);
+
+      await pickDay(DateTime(2026));
+      expect(_exportButton(tester).onPressed, isNotNull);
+      await tester.tap(find.text('ייצא'));
+      await tester.pumpAndSettle();
+      expect(selection!.notes, notes);
+    });
+
+    testWidgets('אין ייצוא כשכל רשימת ההערות ריקה', (tester) async {
+      await _open(tester, [], mode: 'הכל');
+      expect(_exportButton(tester).onPressed, isNull);
+    });
+
     testWidgets('חלון צר, ערכה כהה והגדלת טקסט — בלי גלישה', (tester) async {
       await tester.binding.setSurfaceSize(const Size(400, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
