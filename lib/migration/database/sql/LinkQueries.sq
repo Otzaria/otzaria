@@ -129,7 +129,7 @@ ORDER BY b.orderIndex, b.title;
 -- עם position משלהם) — הוא קובע את ההקדמה ברשימה ואת סדר המיקומים בצורת הדף.
 -- פרמטר: (bookId).
 selectDefaultCommentators:
-SELECT b.title AS targetBookTitle, dc.position
+SELECT b.title AS targetBookTitle, dc.position, b.id AS targetBookId
 FROM default_commentator dc
 JOIN book b ON dc.commentatorBookId = b.id
 WHERE dc.bookId = ?

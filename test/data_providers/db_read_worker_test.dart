@@ -465,8 +465,8 @@ void main() {
     expect(
       first.commentators,
       [
-        {'targetBookTitle': 'מפרש', 'position': 0},
-        {'targetBookTitle': 'ספר גדול', 'position': 3},
+        {'targetBookTitle': 'מפרש', 'position': 0, 'targetBookId': 2},
+        {'targetBookTitle': 'ספר גדול', 'position': 3, 'targetBookId': 3},
       ],
     );
     expect(
