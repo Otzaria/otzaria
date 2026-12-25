@@ -644,7 +644,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
 
                   const SearchFeedbackPanel(),
 
-                  const SemanticDataPanel(),
+                  SemanticDataPanel(isOfflineMode: state.isOfflineMode),
 
                   // 4. מתקדם (גיבוי + מצב סייפר)
                   _buildAdvancedSection(context, state),
