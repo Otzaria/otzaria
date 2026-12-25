@@ -254,11 +254,12 @@ class ContextMenuUtils {
   }
 
   /// Freezes feature-owned report data before handing an action to shared UI.
+  /// A link in a personal book is not Otzaria's data, so it is not reported.
   static AsyncCallback? linkTargetReportAction({
     required BuildContext context,
     required LinkTargetReportContext? linkContext,
     required double fontSize,
-  }) => linkContext == null
+  }) => linkContext == null || linkContext.sourceBook.isUserBook
       ? null
       : () => ErrorReportHelper.showLinkTargetReportDialog(
           context: context,
