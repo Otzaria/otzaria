@@ -1945,6 +1945,97 @@ void main() {
     );
   });
 
+  // btn-readerA3: פתיחת חלונית עוגן וסגירתה בנו מחדש את כל שורות הקורא.
+  testWidgets('חלונית עוגן בונה מחדש רק את שורת הסמן', (tester) async {
+    final link = Link(
+      heRef: 'מפרש א, א',
+      index1: 1,
+      path2: 'מפרש א',
+      index2: 1,
+      connectionType: 'commentary',
+      anchorStart: 0,
+      anchorLabel: 'א',
+    );
+    final content = [for (var i = 0; i < 8; i++) 'שורה מספר $i'];
+    final textBookBloc = _RecordingTextBookBloc(
+      _loadedState().copyWith(
+        content: content,
+        links: [link],
+        linksByLine: {
+          1: [link],
+        },
+      ),
+    );
+    final personalNotesBloc = StubPersonalNotesBloc(
+      const PersonalNotesState.initial(),
+    );
+    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final tab = TextBookTab(book: TextBook(title: 'ספר בדיקה'), index: 0);
+    addTearDown(textBookBloc.close);
+    addTearDown(personalNotesBloc.close);
+    addTearDown(settingsBloc.close);
+    addTearDown(tab.dispose);
+    addTearDown(LinkPreviewOverlay.dismiss);
+
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<TextBookBloc>.value(value: textBookBloc),
+          BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+          BlocProvider<SettingsBloc>.value(value: settingsBloc),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: CombinedView(
+              data: content,
+              openBookCallback: (_) {},
+              openLeftPaneTab: (_, {searchText}) {},
+              textSize: 18,
+              showCommentaryAsExpansionTiles: false,
+              tab: tab,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    const url = 'otzaria://anchor?ref=0_0';
+    List<SmartTextWidget> lines() => tester
+        .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
+        .toList();
+    int rebuiltSince(List<SmartTextWidget> before) {
+      final after = lines();
+      expect(after, hasLength(before.length));
+      return [
+        for (var i = 0; i < after.length; i++)
+          if (!identical(after[i], before[i])) i,
+      ].length;
+    }
+
+    final before = lines();
+    expect(before.length, greaterThanOrEqualTo(content.length));
+    final anchored = before.firstWhere((w) => w.text.contains(url));
+    expect(anchored.text, isNot(contains('link-anchor-active')));
+
+    anchored.onAnchorHover!(url, const Offset(100, 100));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+    expect(rebuiltSince(before), 1);
+    final active = lines().firstWhere((w) => w.text.contains(url));
+    expect(active.text, contains('link-anchor-active'));
+
+    final opened = lines();
+    LinkPreviewOverlay.dismiss();
+    await tester.pumpAndSettle();
+    expect(rebuiltSince(opened), 1);
+    expect(
+      lines().firstWhere((w) => w.text.contains(url)).text,
+      isNot(contains('link-anchor-active')),
+    );
+  });
+
   testWidgets(
     'תת-תפריט "מפרשים" בתצוגה המשולבת נבנה מהבונה המשותף ומעדכן את הבחירה',
     (tester) async {
