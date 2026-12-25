@@ -32,6 +32,8 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import 'talmud_daf_test_support.dart';
+import '../test_helpers/book_bookmark_guard.dart';
+import '../test_helpers/context_menu_description.dart';
 
 const _book = 'ברכות';
 const _text = 'בָּרוּךְ אַתָּה ועוד';
@@ -527,6 +529,13 @@ void main() {
       selected.map((e) => e.label),
       contains(startsWith('חפש "')),
     );
+    // החלטת מתחזקים ב-PR #8022: סימניית הספר (פתיחה במקום האחרון) לא נכנסת
+    // לתפריט הקליק הימני, עם בחירה ובלעדיה.
+    for (final menu in [entries, selected]) {
+      final described = describeContextMenu(menu, withIcons: true);
+      expect(bookBookmarkMenuLines(described), isEmpty);
+      expect(described, contains(startsWith('הוסף סימניה לקטע זה')));
+    }
   });
   testWidgets('closing the reader mid-action reports and shows nothing', (
     t,

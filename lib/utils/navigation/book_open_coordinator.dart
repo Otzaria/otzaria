@@ -59,6 +59,7 @@ class BookOpenCoordinator {
     ExternalBookMatches? externalMatches,
     bool navigate = true,
     bool captureHistory = true,
+    bool applyNewTabPreference = true,
     String? markerReference,
   }) {
     final tab = buildTab(
@@ -87,6 +88,7 @@ class BookOpenCoordinator {
       inSidePane: inSidePane,
       navigate: navigate,
       captureHistory: captureHistory,
+      applyNewTabPreference: applyNewTabPreference,
     );
   }
 
@@ -105,6 +107,7 @@ class BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    bool applyNewTabPreference = true,
     OpenedTab? targetPane,
   }) {
     final tabsState = tabsBloc.state;
@@ -127,13 +130,11 @@ class BookOpenCoordinator {
       reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
       matchBookOnly: matchBookOnly,
     );
-    tabsBloc.add(
-      targetPane != null
-          ? request
-          : inSidePane
-          ? (canSplit ? OpenTabInSidePane(tab) : request)
-          : bookOpeningEvent(request),
-    );
+    tabsBloc.add(switch ((targetPane, inSidePane)) {
+      (null, true) when canSplit => OpenTabInSidePane(tab),
+      (null, false) when applyNewTabPreference => bookOpeningEvent(request),
+      _ => request,
+    });
     if (navigate) showReadingScreen();
   }
 

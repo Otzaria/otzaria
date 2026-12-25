@@ -895,9 +895,8 @@ class PluginBridgeAdapter {
   }
 
   String _savedReportSenderEmail() =>
-      Settings.getValue<String>(
-        SettingsRepository.keyErrorReportSenderEmail,
-      )?.trim() ??
+      Settings.getValue<String>(SettingsRepository.keyErrorReportSenderEmail)
+          ?.trim() ??
       '';
 
   Future<void> _saveReportSenderEmail(String email) =>
@@ -1461,10 +1460,7 @@ class PluginBridgeAdapter {
   // ----------------------------------------------------------------
   // icons.*, fonts.*, app.*
   // ----------------------------------------------------------------
-  Future<dynamic> _handleIcons(
-    String action,
-    Map<String, dynamic> args,
-  ) async {
+  Future<dynamic> _handleIcons(String action, Map<String, dynamic> args) async {
     switch (action) {
       case 'resolve':
         final scheme =
@@ -1482,10 +1478,7 @@ class PluginBridgeAdapter {
     }
   }
 
-  Future<dynamic> _handleFonts(
-    String action,
-    Map<String, dynamic> args,
-  ) async {
+  Future<dynamic> _handleFonts(String action, Map<String, dynamic> args) async {
     switch (action) {
       case 'resolveFamilies':
         final families = args['families'];
@@ -1737,9 +1730,7 @@ class PluginBridgeAdapter {
         return AttachedLibrariesRepository.instance.libraries
             .map((attached) {
               final update = AttachedLibraryUpdateService.instance
-                  .statusForMetadata(
-                    attached,
-                  );
+                  .statusForMetadata(attached);
               final bool? updateAvailable = update.offer != null
                   ? true
                   : switch (update) {
@@ -3605,9 +3596,7 @@ class PluginBridgeAdapter {
                 tabsBloc.isClosed ||
                 !tabsBloc.state.tabs
                     .expand(leafPanes)
-                    .any(
-                      (pane) => identical(pane, target),
-                    )) {
+                    .any((pane) => identical(pane, target))) {
               return false;
             }
             final coordinator = _windowDependencies.bookOpenCoordinator;
@@ -3644,10 +3633,7 @@ class PluginBridgeAdapter {
               ? (await DeclarativeLibraryBookAccess.otzaria(
                   _windowDependencies.bookOpenCoordinator,
                 ).findUniqueBooks([_identityFields(args)])).single
-              : _findPluginBook(
-                  await DataRepository.instance.library,
-                  args,
-                );
+              : _findPluginBook(await DataRepository.instance.library, args);
           if (book == null) return false;
           if (reader == 'native' && book is TextBook) {
             final registry = PluginTextReaderRegistry.instance;
@@ -4234,11 +4220,7 @@ class PluginBridgeAdapter {
         final ref = currentPane is TextBookTab
             ? await resolveTextReaderRef(currentPane)
             : null;
-        return _buildCurrentSelection(
-          currentPane,
-          ref,
-          rawNames: rawNames,
-        );
+        return _buildCurrentSelection(currentPane, ref, rawNames: rawNames);
       case 'copySelection':
         return copyReaderSelection(args);
       case 'findTextOccurrences':
@@ -4690,9 +4672,7 @@ class PluginBridgeAdapter {
             !identical(window.tabsBloc.state.readingPane, tab) ||
             !window.tabsBloc.state.tabs
                 .expand(leafPanes)
-                .any(
-                  (candidate) => identical(candidate, tab),
-                ) ||
+                .any((candidate) => identical(candidate, tab)) ||
             !registration.isCurrent ||
             !identical(tab.blocState, state) ||
             !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
@@ -6852,9 +6832,7 @@ class PluginBridgeAdapter {
     if (canonical == null || !await File(canonical).exists()) {
       throw Exception('error.not_found: selected file does not exist');
     }
-    final registration = await _registerUserFile(
-      canonicalPath: canonical,
-    );
+    final registration = await _registerUserFile(canonicalPath: canonical);
     await _saveUserFileGrant(registration.token, canonical, writable: writable);
     final size = await File(canonical).length();
     _checkFileAccess();
@@ -7014,9 +6992,7 @@ class PluginBridgeAdapter {
         throw Exception('error.invalid_params: could not resolve target path');
       }
       await _atomicWrite(upload, canonical);
-      final registration = await _registerUserFile(
-        canonicalPath: canonical,
-      );
+      final registration = await _registerUserFile(canonicalPath: canonical);
       await _saveUserFileGrant(registration.token, canonical, writable: true);
       final size = await File(canonical).length();
       await FilePickerDirectoryHistory.remember(
@@ -7392,10 +7368,7 @@ class PluginBridgeAdapter {
     final token = args['token'] as String?;
     if (token == null) throw Exception('error.invalid_params: token required');
     final canonical = await _resolveGrantedFilePath(token);
-    final url = await _registerUserFile(
-      canonicalPath: canonical,
-      token: token,
-    );
+    final url = await _registerUserFile(canonicalPath: canonical, token: token);
     return {
       'token': token,
       'url': url.url,
@@ -7716,9 +7689,7 @@ class PluginBridgeAdapter {
         writable: writable || existingWritable,
       );
     }
-    final registration = await _registerUserFile(
-      canonicalPath: canonical,
-    );
+    final registration = await _registerUserFile(canonicalPath: canonical);
     await _saveUserFileGrant(registration.token, canonical, writable: writable);
     return (
       token: registration.token,
@@ -8691,7 +8662,10 @@ class PluginBridgeAdapter {
             ? WorkspaceScope.all
             : _workspaceScope();
         return bloc.state.bookmarks
-            .where((b) => scope.isVisible(b.workspaceId))
+            // ה-API הקיים מזהה סימניות לפי ספר ואינדקס קבוע.
+            .where(
+              (b) => !b.followsLastPosition && scope.isVisible(b.workspaceId),
+            )
             .take(limit < 0 ? 0 : limit)
             .map(
               (b) => {
@@ -8759,7 +8733,10 @@ class PluginBridgeAdapter {
           final scope = _workspaceScope();
           for (var i = 0; i < bookmarks.length; i++) {
             final item = bookmarks[i];
-            if (!scope.isVisible(item.workspaceId)) continue;
+            if (item.followsLastPosition ||
+                !scope.isVisible(item.workspaceId)) {
+              continue;
+            }
             if (!PluginBookIdentity.matches(
               item.book,
               id: id,
@@ -10010,9 +9987,7 @@ class PluginBridgeAdapter {
     try {
       final canonical =
           await canonicalizeNearestExistingAsync(file.path) ?? file.path;
-      final registration = await _registerUserFile(
-        canonicalPath: canonical,
-      );
+      final registration = await _registerUserFile(canonicalPath: canonical);
       await _dropEvictedRemoteGrants();
       await _saveUserFileGrant(registration.token, canonical, writable: false);
       if (generation != _remoteFiles.generationForPlugin(plugin.pluginId)) {
