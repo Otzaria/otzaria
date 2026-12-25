@@ -697,6 +697,30 @@ void main() {
         _buildRecord(id).copyWith(images: [image]);
     final offline = MockClient((_) async => throw const SocketException('x'));
 
+    test('מחיקת גרסה ישנה משאירה גרסה שערך חלון אחר', () async {
+      final editingService = buildService(client: offline);
+      await editingService.submitReport(withImages('original'));
+      final deletingService = PluginReportService(
+        client: offline,
+        reportStore: _EditAfterReadingIdsStore(db, () async {
+          expect(
+            await editingService.updatePendingReport(
+              'original',
+              reportType: 'bug',
+              details: 'דיווח ערוך',
+            ),
+            isTrue,
+          );
+        }),
+      );
+
+      expect(await deletingService.deletePendingReport('original'), isFalse);
+
+      final summaries = await editingService.getPendingReportSummaries();
+      expect(summaries.single.record.details, 'דיווח ערוך');
+      expect(summaries.single.imageCount, 1);
+    });
+
     test('בלי רשת: דיווח עם תמונות נכנס לתור V2 בלבד', () async {
       final service = buildService(client: offline);
       await service.submitReport(withImages('i-1'));
@@ -1243,6 +1267,30 @@ class _Queue {
   Future<List<PluginReportRecord>> load() async {
     final rows = await _store.listByKind(_kind);
     return rows.map((row) => PluginReportRecord.fromJson(row.payload)).toList();
+  }
+}
+
+class _EditAfterReadingIdsStore extends PendingReportStore {
+  _EditAfterReadingIdsStore(UserStateDatabase database, this._edit)
+    : super(database: database);
+
+  final Future<void> Function() _edit;
+
+  @override
+  Future<List<int>> idsWhere(
+    String kind,
+    String field,
+    Object? value, {
+    String? additionalKind,
+  }) async {
+    final ids = await super.idsWhere(
+      kind,
+      field,
+      value,
+      additionalKind: additionalKind,
+    );
+    await _edit();
+    return ids;
   }
 }
 

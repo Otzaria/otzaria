@@ -297,11 +297,15 @@ class _PluginReportsPanelState extends State<PluginReportsPanel> {
   }
 
   Future<void> _deletePendingPluginReport(PluginReportRecord record) async {
-    await _reportService.deletePendingReport(record.reportId);
+    final deleted = await _reportService.deletePendingReport(record.reportId);
     if (!mounted) return;
     _reload();
     widget.onPendingReportsChanged?.call();
-    UiSnack.show(ReportMessages.removedFromQueue);
+    if (deleted) {
+      UiSnack.show(ReportMessages.removedFromQueue);
+    } else {
+      UiSnack.showWarning(ReportMessages.pluginReportNoLongerQueued);
+    }
   }
 
   Future<void> _deleteSentPluginReport(PluginReportRecord record) async {

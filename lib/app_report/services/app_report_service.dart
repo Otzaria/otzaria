@@ -557,7 +557,14 @@ class AppReportService {
     additionalKind: currentPendingKind,
     header: _offlineBatch(const []),
     batchOf: _offlineBatchOf,
+    isReadable: _canReadForExport,
+    scanWithout: const ['images', 'minidump'],
   );
+
+  static bool _canReadForExport(PendingReport row) {
+    _decode(row);
+    return true;
+  }
 
   static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
       _offlineBatch([_decode(row)]);

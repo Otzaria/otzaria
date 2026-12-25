@@ -199,6 +199,35 @@ void main() {
     }, timeout: const Timeout(Duration(minutes: 2)));
   }
 
+  test('windows: מערך בן איבר אחד אינו אישור מסירה', () async {
+    final (server, _) = await _server(
+      (id) => switch (id) {
+        'array-success' => '{"success":[true],"images":2}',
+        'array-count' => '{"success":true,"images":[2]}',
+        _ => '{"success":true,"images":2}',
+      },
+    );
+    final records = [
+      for (final id in ['array-success', 'array-count', 'scalar'])
+        _record(id, images: 2),
+    ];
+    final result = await _run(
+      OfflineSendScriptTarget.windows,
+      buildOfflineReportScript(
+        target: OfflineSendScriptTarget.windows,
+        batches: [service.offlineSendBatch(records)],
+      ).content,
+      server,
+    );
+    if (result == null) return;
+
+    final output = '${result.stdout}\n${result.stderr}';
+    expect(result.exitCode, 1, reason: output);
+    expect(output, contains('נכשל: array-success'));
+    expect(output, contains('נכשל: array-count'));
+    expect(output, contains('נשלח: scalar'));
+  });
+
   group('ייצוא ישירות מהתורים', () {
     late Directory directory;
     late UserStateDatabase database;
@@ -291,6 +320,56 @@ void main() {
       expect(rows.isPartial, isTrue);
     });
 
+    test('סריקת השורות אינה בונה בקשת רשת לפני בחירת יעד', () async {
+      final row = await store.add(
+        PluginReportService.pendingKindV2,
+        _record('scan-only', images: 1).toJson(),
+      );
+      final source = PluginReportService(reportStore: store).offlineSendQueue;
+      final queue = OfflineReportQueue(
+        store: store,
+        kind: source.kind,
+        additionalKind: source.additionalKind,
+        header: source.header,
+        batchOf: _unexpectedPayload,
+        isReadable: _withoutImages,
+        scanWithout: source.scanWithout,
+      );
+
+      final rows = await queue.readableRows();
+
+      expect(rows.rowIds, [row]);
+      expect(rows.isPartial, isFalse);
+    });
+
+    test('שורה שנפגמה אחרי הסריקה אינה מבטלת את הייצוא', () async {
+      final bad = await store.add(
+        PluginReportService.pendingKindV2,
+        _record('bad', images: 1).toJson(),
+      );
+      await store.add(
+        PluginReportService.pendingKind,
+        _record('good').toJson(),
+      );
+      final queues = await scan();
+      await store.updatePayload(bad, {
+        ..._record('bad', images: 1).toJson(),
+        'pluginName': 7,
+      });
+
+      final file = File(p.join(directory.path, 'script'));
+      final written = await writeOfflineReportScript(
+        target: OfflineSendScriptTarget.unix,
+        queues: queues,
+        file: file,
+      );
+
+      final content = await file.readAsString();
+      expect(written, (written: 1, isPartial: true));
+      expect(content, contains('"reportId":"good"'));
+      expect(content, isNot(contains('"reportId":"bad"')));
+    });
+
     test('דיווח שנשלח בין הסריקה לכתיבה מדולג', () async {
       final gone = await store.add(
         PluginReportService.pendingKind,
@@ -315,3 +394,8 @@ void main() {
     });
   });
 }
+
+OfflineReportBatch _unexpectedPayload(PendingReport _) =>
+    throw StateError('An export scan must not build the API payload.');
+
+bool _withoutImages(PendingReport row) => !row.payload.containsKey('images');

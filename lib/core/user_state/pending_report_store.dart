@@ -35,25 +35,32 @@ class PendingReportStore {
   static String _kindPredicate(String? additionalKind) =>
       additionalKind == null ? 'kind = ?' : 'kind IN (?, ?)';
 
-  /// הכתיבה ב-isolate: דוח נוסף לתור דווקא כשהמחשב איטי, וכתיבה סינכרונית
-  /// לדיסק על ה-UI הייתה תוקעת אותו.
-  Future<int> add(String kind, Map<String, dynamic> payload) {
-    final encoded = jsonEncode(payload);
+  /// שומר תמונת מצב של מפה לפני הכניסה לתור הכתיבה. רשומה שלא משתנה עם
+  /// `toJson` מקודדת בחיבור הכתיבה ב-isolate, בלי לקודד מצורפים ב-UI.
+  Future<int> add(String kind, Object payload) {
+    final encode = _encodeForWrite(payload);
     final now = DateTime.now().millisecondsSinceEpoch;
     return _database.runInWriteQueue(
-      (_) => _database.runOnWriteConnection(_inserter(kind, encoded, now)),
+      (_) => _database.runOnWriteConnection(_inserter(kind, encode, now)),
     );
   }
 
+  static String Function() _encodeForWrite(Object payload) => payload is Map
+      ? _encodedSnapshot(jsonEncode(payload))
+      : () => jsonEncode(payload);
+
+  static String Function() _encodedSnapshot(String payload) =>
+      () => payload;
+
   static int Function(Database) _inserter(
     String kind,
-    String encoded,
+    String Function() encode,
     int now,
   ) => (db) {
     db.execute(
       'INSERT INTO pending_reports (kind, payload_json, created_at) '
       'VALUES (?, ?, ?)',
-      [kind, encoded, now],
+      [kind, encode(), now],
     );
     return db.lastInsertRowId;
   };
@@ -206,12 +213,23 @@ class PendingReportStore {
     int rowId,
     R Function(PendingReport row) map, {
     String? additionalKind,
-  }) => _select(
-    'SELECT id,kind,payload_json,created_at FROM pending_reports '
-    'WHERE ${_kindPredicate(additionalKind)} AND id=?',
-    [kind, ?additionalKind, rowId],
-    _rowMapper(map),
-  );
+    List<String> omitFields = const [],
+  }) {
+    final payload = omitFields.isEmpty
+        ? 'payload_json'
+        : 'json_remove(payload_json, ${List.filled(omitFields.length, '?').join(',')})';
+    return _select(
+      'SELECT id,kind,$payload AS payload_json,created_at FROM pending_reports '
+      'WHERE ${_kindPredicate(additionalKind)} AND id=?',
+      [
+        for (final field in omitFields) '\$.$field',
+        kind,
+        ?additionalKind,
+        rowId,
+      ],
+      _rowMapper(map),
+    );
+  }
 
   static R? Function(ResultSet) _rowMapper<R>(
     R Function(PendingReport row) map,
@@ -359,7 +377,7 @@ class PendingReportStore {
   /// כשהשורה הוסרה, או שהמזהה בשדה [idField] כבר אינו [expectedPayloadId].
   Future<bool> updatePayload(
     int id,
-    Map<String, dynamic> payload, {
+    Object payload, {
     String? kind,
     String? expectedPayloadId,
     String idField = 'id',
@@ -369,26 +387,32 @@ class PendingReportStore {
         '${kind == null ? '' : ', kind = ?'} WHERE id = ?'
         '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
         [
-          jsonEncode(payload),
           ?kind,
           id,
           if (expectedPayloadId != null) ...['\$.$idField', expectedPayloadId],
         ],
+        encodePayload: _encodeForWrite(payload),
       ) >
       0;
 
   /// כתיבה בתור הכתיבות ב-isolate, כמו [add]: על החיבור הראשי היא תקעה את
   /// ה-UI כשהדיסק איטי (#7517).
-  Future<int> _execute(String sql, List<Object?> args) =>
-      _database.runInWriteQueue(
-        (_) => _database.runOnWriteConnection(_executor(sql, args)),
-      );
+  Future<int> _execute(
+    String sql,
+    List<Object?> args, {
+    String Function()? encodePayload,
+  }) => _database.runInWriteQueue(
+    (_) => _database.runOnWriteConnection(_executor(sql, args, encodePayload)),
+  );
 
-  static int Function(Database) _executor(String sql, List<Object?> args) =>
-      (db) {
-        db.execute(sql, args);
-        return db.updatedRows;
-      };
+  static int Function(Database) _executor(
+    String sql,
+    List<Object?> args,
+    String Function()? encodePayload,
+  ) => (db) {
+    db.execute(sql, encodePayload == null ? args : [encodePayload(), ...args]);
+    return db.updatedRows;
+  };
 
   Future<int> countByKind(String kind, {String? additionalKind}) => _select(
     'SELECT COUNT(*) FROM pending_reports WHERE ${_kindPredicate(additionalKind)}',
@@ -444,15 +468,15 @@ class PendingReportStore {
 
   static const _payloadIdPredicate = ' AND json_extract(payload_json, ?) = ?';
 
-  Future<void> deleteIds(
+  Future<int> deleteIds(
     Iterable<int> ids, {
     String? expectedPayloadId,
     String idField = 'id',
   }) async {
     final list = ids.toList();
-    if (list.isEmpty) return;
+    if (list.isEmpty) return 0;
     final placeholders = List.filled(list.length, '?').join(',');
-    await _execute(
+    return _execute(
       'DELETE FROM pending_reports WHERE id IN ($placeholders)'
       '${expectedPayloadId == null ? '' : _payloadIdPredicate}',
       [

@@ -73,6 +73,8 @@ class OfflineReportQueue {
     required this.additionalKind,
     required this.header,
     required this.batchOf,
+    this.isReadable,
+    this.scanWithout = const [],
   });
 
   final PendingReportStore store;
@@ -85,9 +87,12 @@ class OfflineReportQueue {
   /// האצווה של שורה אחת, ריקה כשאין מה לשלוח. סטטית, כי היא רצה ב-isolate.
   final OfflineReportBatch Function(PendingReport row) batchOf;
 
+  /// בדיקת שורה לפני בחירת יעד, בלי לבנות את גוף הבקשה.
+  final bool Function(PendingReport row)? isReadable;
+  final List<String> scanWithout;
+
   /// השורות שניתן לשלוח; [isPartial] כשחלק מהתור לא נקרא.
   Future<({List<int> rowIds, bool isPartial})> readableRows() async {
-    final readable = <int>[];
     final List<int> rowIds;
     try {
       rowIds = await store.listRowIds(
@@ -97,12 +102,22 @@ class OfflineReportQueue {
         limit: 1 << 30,
       );
     } catch (_) {
-      return (rowIds: readable, isPartial: true);
+      return (rowIds: <int>[], isPartial: true);
     }
+    final validate = isReadable;
+    if (validate == null) return (rowIds: rowIds, isPartial: false);
+    final readable = <int>[];
     var isPartial = false;
     for (final rowId in rowIds) {
       try {
-        if (await _mapRow(rowId, _hasItem(batchOf)) ?? false) {
+        if (await store.mapRow(
+              kind,
+              rowId,
+              validate,
+              additionalKind: additionalKind,
+              omitFields: scanWithout,
+            ) ??
+            false) {
           readable.add(rowId);
         }
       } catch (_) {
@@ -115,17 +130,16 @@ class OfflineReportQueue {
   Future<R?> _mapRow<R>(int rowId, R Function(PendingReport row) map) =>
       store.mapRow(kind, rowId, map, additionalKind: additionalKind);
 
-  static bool Function(PendingReport) _hasItem(
-    OfflineReportBatch Function(PendingReport) batchOf,
-  ) =>
-      (row) => batchOf(row).payloads.isNotEmpty;
-
-  static Uint8List Function(PendingReport) _encoder(
+  static Uint8List? Function(PendingReport) _encoder(
     OfflineReportBatch Function(PendingReport) batchOf,
     OfflineSendScriptTarget target,
     int index,
-  ) =>
-      (row) => utf8.encode(_scriptItem(target, batchOf(row), 0, index));
+  ) => (row) {
+    final batch = batchOf(row);
+    return batch.payloads.isEmpty
+        ? null
+        : utf8.encode(_scriptItem(target, batch, 0, index));
+  };
 }
 
 /// שם קובץ הסקריפט, בלי הסיומת.
@@ -162,7 +176,7 @@ OfflineSendScript buildOfflineReportScript({
 
 /// כותב ל-[file] את הסקריפט של [buildOfflineReportScript] מתוך התורים, כשרק
 /// דיווח אחד נמצא בזיכרון. `rowIds` מגיעים מ-[OfflineReportQueue.readableRows].
-Future<void> writeOfflineReportScript({
+Future<({int written, bool isPartial})> writeOfflineReportScript({
   required OfflineSendScriptTarget target,
   required List<({OfflineReportQueue queue, List<int> rowIds})> queues,
   required File file,
@@ -171,20 +185,29 @@ Future<void> writeOfflineReportScript({
   final headers = [for (final q in nonEmpty) q.queue.header];
   final total = nonEmpty.fold<int>(0, (n, q) => n + q.rowIds.length);
   final output = await file.open(mode: FileMode.write);
+  var written = 0;
+  var isPartial = false;
   try {
     await output.writeString(_scriptStart(target, headers, total));
-    var index = 0;
     for (final (:queue, :rowIds) in nonEmpty) {
       await output.writeString(
         _scriptBatchStart(target, headers, queue.header),
       );
       for (final rowId in rowIds) {
-        final item = await queue._mapRow(
-          rowId,
-          OfflineReportQueue._encoder(queue.batchOf, target, index++),
-        );
-        // null: הדיווח נשלח או נמחק מאז שהתור נסרק.
-        if (item != null) await output.writeFrom(item);
+        final Uint8List? item;
+        try {
+          item = await queue._mapRow<Uint8List?>(
+            rowId,
+            OfflineReportQueue._encoder(queue.batchOf, target, written),
+          );
+        } catch (_) {
+          isPartial = true;
+          continue;
+        }
+        // null: הדיווח כבר לא בתור או אינו ניתן לשליחה.
+        if (item == null) continue;
+        await output.writeFrom(item);
+        written++;
       }
       await output.writeString(_scriptBatchEnd(target));
     }
@@ -192,6 +215,7 @@ Future<void> writeOfflineReportScript({
   } finally {
     await output.close();
   }
+  return (written: written, isPartial: isPartial);
 }
 
 String _scriptStart(
@@ -287,7 +311,7 @@ function Get-RootValue(\$content, \$name) {
     \$decoded = \$content | ConvertFrom-Json
     if (\$content.TrimStart().StartsWith('{') -and \$decoded -is [PSCustomObject]) {
       \$property = @(\$decoded.PSObject.Properties | Where-Object { \$_.Name -ceq \$name })
-      if (\$property.Count -eq 1) { return \$property[0].Value }
+      if (\$property.Count -eq 1) { return ,(\$property[0].Value) }
     }
   } catch {}
   return \$null

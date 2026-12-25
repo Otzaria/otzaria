@@ -282,9 +282,13 @@ class PluginReportService {
   /// כל הדיווחים שנשלחו אי-פעם — לא רק אלה שנשארו בהיסטוריה.
   Future<int> getSentReportsTotal() => _sentHistory.total();
 
-  Future<void> deletePendingReport(String reportId) async {
-    await _reports.deleteIds(await _rowIdsOf(reportId));
-  }
+  Future<bool> deletePendingReport(String reportId) async =>
+      await _reports.deleteIds(
+        await _rowIdsOf(reportId),
+        expectedPayloadId: reportId,
+        idField: 'reportId',
+      ) >
+      0;
 
   /// מעדכן סוג ופירוט של דיווח בתור. שינוי בתוכן מקבל `reportId` חדש: השרת
   /// מסנן מזהה שכבר נקלט, והגרסה המתוקנת הייתה נבלעת כשליחה כפולה.
@@ -357,7 +361,7 @@ class PluginReportService {
     PluginReportRecord updated,
   ) => _reports.updatePayload(
     rowId,
-    updated.toJson(),
+    updated,
     kind: _kindFor(updated),
     expectedPayloadId: expectedReportId,
     idField: 'reportId',
@@ -525,7 +529,14 @@ class PluginReportService {
     additionalKind: pendingKindV2,
     header: _offlineBatch(const []),
     batchOf: _offlineBatchOf,
+    isReadable: _canReadForExport,
+    scanWithout: const ['images'],
   );
+
+  static bool _canReadForExport(PendingReport row) {
+    _decode(row);
+    return true;
+  }
 
   static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
       _offlineBatch([_decode(row)]);
@@ -535,7 +546,7 @@ class PluginReportService {
       return;
     }
 
-    await _reports.add(_kindFor(record), record.toJson());
+    await _reports.add(_kindFor(record), record);
   }
 
   Future<void> _saveSentReport(PluginReportRecord record) =>

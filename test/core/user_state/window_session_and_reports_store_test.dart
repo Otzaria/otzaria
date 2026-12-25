@@ -51,6 +51,24 @@ void main() {
   });
 
   group('PendingReportStore', () {
+    test('הוספה ועדכון מצלמים מפה לפני ההמתנה לכתיבה', () async {
+      final store = PendingReportStore(database: db);
+      final values = [1];
+      final report = {'values': values};
+      final added = store.add('plugin', report);
+      values.add(2);
+      final id = await added;
+      expect((await store.findByRowId('plugin', id))!.payload['values'], [1]);
+
+      final updated = store.updatePayload(id, report);
+      values.add(3);
+      expect(await updated, isTrue);
+      expect((await store.findByRowId('plugin', id))!.payload['values'], [
+        1,
+        2,
+      ]);
+    });
+
     test('עדכון ומחיקה מותנים במזהה, גם בשדה שאינו id', () async {
       final store = PendingReportStore(database: db);
       final id = await store.add('plugin', {'reportId': 'new', 'v': 1});

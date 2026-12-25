@@ -390,7 +390,13 @@ class DirectErrorReportService {
     additionalKind: linkTargetsPendingKind,
     header: _offlineBatch(const []),
     batchOf: _offlineBatchOf,
+    isReadable: _canReadForExport,
   );
+
+  static bool _canReadForExport(PendingReport row) {
+    final report = _tryDecode(row);
+    return report != null && _digestOrNull(report) != null;
+  }
 
   static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
       _offlineBatch([?_tryDecode(row)]);

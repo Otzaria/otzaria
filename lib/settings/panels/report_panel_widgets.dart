@@ -472,19 +472,27 @@ Future<void> exportOfflineSendScript(
     workDirectory = await Directory.systemTemp.createTemp('otzaria-reports-');
     final fileName = offlineSendScriptFileName(target);
     final script = File(p.join(workDirectory.path, fileName));
-    await writeOfflineReportScript(
+    final written = await writeOfflineReportScript(
       target: target,
       queues: [for (final q in queues) (queue: q.queue, rowIds: q.rows.rowIds)],
       file: script,
     );
     if (!context.mounted) return;
+    if (written.written == 0) {
+      if (written.isPartial) {
+        UiSnack.showError(ReportMessages.reportQueueReadFailed);
+      } else {
+        UiSnack.show(ReportMessages.noPendingToExport);
+      }
+      return;
+    }
     final saved = await saveOfflineSendScript(context, script);
     if (!saved || !context.mounted) return;
 
     final savedMessage = target == OfflineSendScriptTarget.unix
         ? ReportMessages.scriptSavedUnix(fileName)
         : ReportMessages.scriptSavedWindows;
-    if (isPartial) {
+    if (isPartial || written.isPartial) {
       UiSnack.showWarning(
         ReportMessages.partialOfflineScriptSaved(savedMessage),
       );
