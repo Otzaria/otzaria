@@ -474,6 +474,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       }
     }
     if (!mounted) return;
+    final started = _renderGeneration > 0;
     final before = (startLine, endLine, _printLimitsKey);
     setState(() {
       _mainProtection = main;
@@ -484,7 +485,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       await _applyCurrentRange();
       // תצוגה שטרם החלה תיבנה עם ההגבלות; שהחלה — רק אם הפלט משתנה.
       if (mounted &&
-          _renderGeneration > 0 &&
+          started &&
           before != (startLine, endLine, _printLimitsKey)) {
         _refreshPreview();
       }
