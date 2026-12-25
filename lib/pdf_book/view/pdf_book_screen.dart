@@ -658,6 +658,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       widget.tab.pageNumber = 1;
     }
     _initialPageNumber = widget.tab.pageNumber;
+    // pageNumber כבר כולל את היעד הממתין.
+    widget.tab.takePendingPageJump();
     pdfController = PdfViewerController();
     widget.tab.pdfViewerController = pdfController;
     _searchIndexRestorer = PdfSearchIndexRestorer(
@@ -1720,8 +1722,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         });
 
         final totalPages = document.pages.length;
+        final pendingJump = widget.tab.takePendingPageJump();
+        // בלי זה דפדוף או רענון הבאים היו חוזרים ליעד שקדם לקפיצה.
+        if (pendingJump != null) _lastInitiatedTargetPage = null;
         final initialTargetPage =
-            (_initialPageNumber ?? replacementPage ?? widget.tab.pageNumber)
+            (pendingJump ??
+                    _initialPageNumber ??
+                    replacementPage ??
+                    widget.tab.pageNumber)
                 .clamp(1, totalPages);
         final restoredViewport = _pdfFontReloadViewport.restore(
           document,
@@ -2774,6 +2782,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }) async {
     final controller = widget.tab.pdfViewerController;
     if (!controller.isReady || controller.pageNumber == null) {
+      // הניווט המאוחר גובר על קפיצה שעוד ממתינה.
+      widget.tab.takePendingPageJump();
       _initialPageNumber = pageNumber;
       return;
     }
@@ -4344,6 +4354,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   // pdfrx פותח טעינה מחדש באותו מפתח בעמוד ההתחלתי; onDocumentChanged כבר קבע את היעד.
   int? _initialViewerPage(PdfDocument document, PdfViewerController viewer) =>
+      widget.tab.pendingPageJump ??
       _pdfFontReloadViewport.initialPage(document, viewer) ??
       _initialPageNumber;
 

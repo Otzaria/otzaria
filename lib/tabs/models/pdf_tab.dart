@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/models/books.dart';
@@ -9,6 +11,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:otzaria/pdf_book/models/pdf_reading_location.dart';
+import 'package:otzaria/pdf_book/utils/pdf_viewer_lifecycle_policy.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
@@ -41,6 +44,28 @@ class PdfBookTab extends OpenedTab {
   void rememberLocationForJump() => navigationHistory.remember(
     PdfReadingLocation.capture(pdfViewerController),
   );
+
+  int? _pendingPageJump;
+
+  /// יעד קפיצה שהתבקש לפני שהצופה חישב פריסה.
+  int? get pendingPageJump => _pendingPageJump;
+
+  int? takePendingPageJump() {
+    final page = _pendingPageJump;
+    _pendingPageJump = null;
+    return page;
+  }
+
+  /// קופץ לעמוד. לפני חישוב הפריסה `goToPage` זורק, ולכן היעד ממתין לצופה.
+  void jumpToPage(int page) {
+    pageNumber = page;
+    if (pdfReadyLayoutOrNull(pdfViewerController) == null) {
+      _pendingPageJump = page;
+      return;
+    }
+    _pendingPageJump = null;
+    unawaited(pdfViewerController.goToPage(pageNumber: page));
+  }
 
   PdfNoteAnchor? _pendingPersonalNoteAnchor;
   final ValueNotifier<int> _personalNoteNavigationRequests = ValueNotifier(0);

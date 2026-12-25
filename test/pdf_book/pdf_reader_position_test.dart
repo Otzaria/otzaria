@@ -8,6 +8,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/pdf_headings.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
+import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/models/pdf_book_render_observation.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -131,6 +132,62 @@ void main() {
       await unmount(tester);
     }
   });
+
+  for (final order in ['קפיצה', 'קפיצה ואז ניווט', 'ניווט ואז קפיצה']) {
+    testWidgets(
+      'לפני הפריסה הראשונה הבקשה האחרונה גוברת ונשמרת ברענון ($order)',
+      (tester) async {
+        await Settings.setValue(
+          SettingsRepository.keyPdfBookViewByDefault,
+          false,
+        );
+        final tab = await pumpReader(
+          tester,
+          List.filled(12, PdfPageFormat.a4),
+          initialPage: 2,
+        );
+        try {
+          await settle(tester, 10);
+          final ref = tab.documentRef.value!;
+          await tester.runAsync(
+            () => ref.resolveListenable().load(forceReload: true),
+          );
+          expect(tab.pdfViewerController.isReady, isTrue);
+          expect(tab.pdfViewerController.pageNumber, isNull);
+          final navigate = tester
+              .widget<PageNumberDisplay>(find.byType(PageNumberDisplay))
+              .onNavigateToPage!;
+          if (order == 'ניווט ואז קפיצה') await navigate(10);
+          tab.jumpToPage(6);
+          if (order == 'קפיצה ואז ניווט') await navigate(10);
+          final target = order == 'קפיצה ואז ניווט' ? 10 : 6;
+          await pumpUntil(
+            tester,
+            () =>
+                tab.pdfViewerController.isReady &&
+                tab.pdfViewerController.pageNumber == target &&
+                tab.pageNumber == target,
+          );
+          await settle(tester, 10);
+          expect(tab.pdfViewerController.pageNumber, target);
+          expect(tab.pendingPageJump, isNull);
+
+          await tester.runAsync(
+            () => ref.resolveListenable().load(forceReload: true),
+          );
+          // חזרה במיקומים לפני הפריסה אינה זורקת.
+          tester
+              .element(find.byType(PdfViewer))
+              .read<PdfBookBloc>()
+              .add(const ReturnToPreviousPdfLocation());
+          await settle(tester, 15);
+          expect(tab.pdfViewerController.pageNumber, target);
+        } finally {
+          await unmount(tester);
+        }
+      },
+    );
+  }
 
   testWidgets('רענון ספר בזמן קפיצה שומר את היעד ולא את עמוד הביניים', (
     tester,
