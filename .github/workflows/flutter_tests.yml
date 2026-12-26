@@ -264,8 +264,8 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # שארד תקין לוקח ~15 דקות; טסט תקוע מחזיק אחרת ראנר 6 שעות ומעכב את CI result.
-    timeout-minutes: 30
+    # משאירים זמן להכנה, לבדיקה חוזרת ולהעלאת דוחות אחרי מגבלות הזמן של Flutter.
+    timeout-minutes: 45
 
     strategy:
       fail-fast: false
@@ -375,8 +375,15 @@ jobs:
           echo "════════════════════════════════════════"
 
           # ברירת המחדל (ליבות÷2) משאירה כמחצית מה-CPU של הראנר פנוי.
-          flutter test -j 4 --file-reporter json:test-results.json "${shard_files[@]}"
+          # GNU timeout returns a failure that CI can retry. A cancelled job
+          # (GitHub's job deadline or a superseding run) is not retried.
+          timeout --kill-after=20s 32m flutter test -j 4 --file-reporter json:test-results.json "${shard_files[@]}"
           first_exit=$?
+
+          if [ $first_exit -eq 124 ]; then
+            echo "::error::ריצת הטסטים חרגה ממגבלת 32 דקות"
+            exit $first_exit
+          fi
 
           if [ $first_exit -eq 0 ]; then
             echo "כל הטסטים עברו בהצלחה בריצה הראשונה"
@@ -431,8 +438,13 @@ jobs:
 
           # ה-retry רץ על רשימת קבצים מפורשת - בלי דגלי shard,
           # כדי שהפיצול לא ישמיט חלק מהקבצים שנכשלו.
-          flutter test --file-reporter json:retry-results.json "${files_array[@]}"
+          timeout --kill-after=20s 7m flutter test --file-reporter json:retry-results.json "${files_array[@]}"
           second_exit=$?
+
+          if [ $second_exit -eq 124 ]; then
+            echo "::error::ההרצה החוזרת של הטסטים חרגה ממגבלת 7 דקות"
+            exit $second_exit
+          fi
 
           if [ $second_exit -eq 0 ]; then
             echo ""
