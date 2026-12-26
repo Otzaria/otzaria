@@ -16,7 +16,6 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
-import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
@@ -92,104 +91,112 @@ void main() {
       ];
 
   for (final c in cases) {
-    testWidgets('סרגל PDF אישי מציג את שם הספר: ${c.name} (issue #3499)', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(1600, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'סרגל PDF אישי מציג את שם הספר, בלי בחירה: ${c.name} (issues #3499, #8235)',
+      (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1600, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      final file = File('${directory.path}/book.pdf');
-      await tester.runAsync(() async {
-        await pdfrxFlutterInitialize();
-        final pdf = pw.Document();
-        for (var i = 0; i < c.headings.length; i++) {
-          final text = pw.Text('page ${i + 1}');
-          final heading = c.headings[i];
-          pdf.addPage(
-            pw.Page(
-              build: (_) => heading == null
-                  ? text
-                  : pw.Outline(name: 'h$i', title: heading, child: text),
-            ),
-          );
-        }
-        await file.writeAsBytes(await pdf.save());
-      });
-      final tab = PdfBookTab(
-        book: PdfBook(title: _bookTitle, path: file.path),
-        pageNumber: 1,
-      );
-      final tabsBloc = TabsBloc(repository: _TabsRepository());
-      // ignore: invalid_use_of_visible_for_testing_member
-      tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
-      final settings = StubSettingsBloc();
-      final tour = TourCubit();
-      addTearDown(tabsBloc.close);
-      addTearDown(settings.close);
-      addTearDown(tour.close);
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: const [
-            mui.DefaultMaterialLocalizations.delegate,
-          ],
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: MultiBlocProvider(
-              providers: [
-                BlocProvider<SettingsBloc>.value(value: settings),
-                BlocProvider<TabsBloc>.value(value: tabsBloc),
-                BlocProvider<TourCubit>.value(value: tour),
-              ],
-              child: PdfBookScreen(tab: tab, isInCombinedView: c.combined),
+        final file = File('${directory.path}/book.pdf');
+        await tester.runAsync(() async {
+          await pdfrxFlutterInitialize();
+          final pdf = pw.Document();
+          for (var i = 0; i < c.headings.length; i++) {
+            final text = pw.Text('page ${i + 1}');
+            final heading = c.headings[i];
+            pdf.addPage(
+              pw.Page(
+                build: (_) => heading == null
+                    ? text
+                    : pw.Outline(name: 'h$i', title: heading, child: text),
+              ),
+            );
+          }
+          await file.writeAsBytes(await pdf.save());
+        });
+        final tab = PdfBookTab(
+          book: PdfBook(title: _bookTitle, path: file.path),
+          pageNumber: 1,
+        );
+        final tabsBloc = TabsBloc(repository: _TabsRepository());
+        // ignore: invalid_use_of_visible_for_testing_member
+        tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
+        final settings = StubSettingsBloc();
+        final tour = TourCubit();
+        addTearDown(tabsBloc.close);
+        addTearDown(settings.close);
+        addTearDown(tour.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              mui.DefaultMaterialLocalizations.delegate,
+            ],
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MultiBlocProvider(
+                providers: [
+                  BlocProvider<SettingsBloc>.value(value: settings),
+                  BlocProvider<TabsBloc>.value(value: tabsBloc),
+                  BlocProvider<TourCubit>.value(value: tour),
+                ],
+                child: PdfBookScreen(tab: tab, isInCombinedView: c.combined),
+              ),
             ),
           ),
-        ),
-      );
-      final bloc = await pumpUntilPdfViewer(tester);
-      for (var i = 0; i < 100 && bloc.state is! PdfBookLoaded; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
-        await tester.pump(const Duration(milliseconds: 20));
-      }
-      expect(bloc.state, isA<PdfBookLoaded>());
-      final document = tab.pdfViewerController.document;
-      for (var i = 0; i < 30; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+        final bloc = await pumpUntilPdfViewer(tester);
+        for (var i = 0; i < 100 && bloc.state is! PdfBookLoaded; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(bloc.state, isA<PdfBookLoaded>());
+        final document = tab.pdfViewerController.document;
+        for (var i = 0; i < 30; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
 
-      final page = tab.pageNumber;
-      final outlineLoaded = tab.outline.value != null;
-      final title = tester.widget<Text>(
-        find.descendant(
+        final page = tab.pageNumber;
+        final outlineLoaded = tab.outline.value != null;
+        final titleFinder = find.descendant(
           of: find.descendant(
             of: find.byType(AppTopBar),
-            matching: find.byType(AppSelectionArea),
+            matching: find.byType(AppTopBarTitle),
           ),
           matching: find.byType(Text),
-        ),
-      );
-      final counters = find
-          .descendant(
-            of: find.byType(AppTopBar),
-            matching: find.text('1/${c.headings.length}'),
-          )
-          .evaluate()
-          .length;
-      await tester.pumpWidget(const SizedBox.shrink());
-      await disposePdfDocument(tester, document);
+        );
+        final title = tester.widget<Text>(titleFinder);
+        // שם הספר בסרגל אינו ניתן לבחירה, כמו בספרי טקסט (issue #8235).
+        final selectableTitle = find
+            .ancestor(of: titleFinder, matching: find.byType(SelectableRegion))
+            .evaluate()
+            .length;
+        final counters = find
+            .descendant(
+              of: find.byType(AppTopBar),
+              matching: find.text('1/${c.headings.length}'),
+            )
+            .evaluate()
+            .length;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await disposePdfDocument(tester, document);
 
-      expect(page, 1);
-      expect(outlineLoaded, isTrue, reason: 'הכותרת חושבה מתוכן העניינים');
-      expect(title.data, c.title);
-      if (!c.combined) {
-        expect(counters, 1, reason: 'מונה העמודים נשאר לצד הכותרת');
-      }
-    });
+        expect(page, 1);
+        expect(outlineLoaded, isTrue, reason: 'הכותרת חושבה מתוכן העניינים');
+        expect(title.data, c.title);
+        expect(selectableTitle, 0, reason: 'הכותרת אינה בתוך אזור בחירה');
+        if (!c.combined) {
+          expect(counters, 1, reason: 'מונה העמודים נשאר לצד הכותרת');
+        }
+      },
+    );
   }
 }
 
