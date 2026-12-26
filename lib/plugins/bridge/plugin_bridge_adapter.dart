@@ -8642,6 +8642,79 @@ class PluginBridgeAdapter {
             )
             .toList();
 
+      case 'add':
+        {
+          final index = args['index'];
+          if (index is! int || index < 0) {
+            throw Exception('error.invalid_params: index must be nonnegative');
+          }
+          final rawRef = args['ref'];
+          if (rawRef != null && (rawRef is! String || rawRef.length > 500)) {
+            throw Exception(
+              'error.invalid_params: ref must be a string up to 500 characters',
+            );
+          }
+          _requireBookIdentity(args);
+          // נלכד לפני ההמתנה: השולחן הפעיל עשוי להתחלף בזמן טעינת הספרייה.
+          final historyBloc = _windowDependencies.historyBloc;
+          final workspaceId = historyBloc.currentWorkspaceId;
+          final workspaceName = historyBloc.currentWorkspaceName;
+          final found = _findPluginBook(
+            await DataRepository.instance.library,
+            args,
+          );
+          if (found == null) return false;
+          // הקורא הרגיל רושם מסמך כ-TextBook, והזהות בהיסטוריה חייבת להיות זהה.
+          final book = found is ConvertibleDocumentBook
+              ? found.toTextBook()
+              : found;
+          if (book is! TextBook && book is! PdfBook) {
+            throw Exception(
+              'error.unsupported_context: only text and PDF books are supported',
+            );
+          }
+          if (book is PdfBook && index < 1) {
+            throw Exception('error.invalid_params: PDF pages start at 1');
+          }
+          var ref = (rawRef as String?)?.trim() ?? '';
+          if (ref.isEmpty) {
+            ref = book is TextBook
+                ? addBookTitleToRef(
+                    await refFromDbLine(book, index) ??
+                        await refFromIndex(index, book.tableOfContents),
+                    book.title,
+                  )
+                : '${book.title} עמוד $index';
+          }
+          // כמו פתיחת הספר בקורא: ממשיכים את הרשומה האחרונה שלו בשולחן, ולא
+          // מאבדים את המפרשים ואת מחסנית הניווט שנשמרו בה.
+          final bookKey = bookIdentity(book);
+          final previous = historyBloc.state.history.firstWhereOrNull(
+            (b) =>
+                !b.isSearch &&
+                b.targetKind == BookmarkTargetKind.book &&
+                b.workspaceId == workspaceId &&
+                bookIdentity(b.book) == bookKey,
+          );
+          historyBloc.add(
+            BulkAddHistory([
+              Bookmark(
+                ref: ref,
+                book: book,
+                index: index,
+                commentatorsToShow: previous?.commentatorsToShow ?? const [],
+                hasExplicitCommentators:
+                    previous?.hasExplicitCommentators ?? false,
+                historySlot: previous?.historySlot,
+                navigationHistory: previous?.navigationHistory,
+                workspaceId: workspaceId,
+                workspaceName: workspaceName,
+              ),
+            ]),
+          );
+          return true;
+        }
+
       case 'clear':
         _windowDependencies.historyBloc.add(ClearHistory());
         return true;
