@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -11,11 +12,13 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/note_delta_preview.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
+import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 
@@ -25,12 +28,82 @@ Future<bool?> showPersonalNotesDialog({
   required List<PersonalNote> notes,
 }) => showSingleActionDialog(
   context: context,
-  title: notes.length == 1 ? 'הערה אישית' : 'הערות אישיות',
+  title: _notesTitle(notes),
   icon: FluentIcons.note_24_regular,
   size: AppDialogSize.medium,
   customContent: PersonalNotesListView(notes: notes),
   confirmText: 'סגור',
 );
+
+/// הגובה המרבי של ההערות בחלונית הריחוף: כשבע שורות, והשאר בגלילה.
+const double _notesPreviewMaxHeight = 180;
+
+/// חלונית הריחוף של סימון הערה אישית, אותה חלונית של הקישורים והמפרשים, עם
+/// כותרת שאומרת שזו הערה (#8191).
+void showPersonalNotesPreview(
+  BuildContext context, {
+  required List<PersonalNote> notes,
+  required Offset globalPosition,
+  bool hoverMode = false,
+  void Function(String url)? onLinkTap,
+}) {
+  final settings = context.read<SettingsBloc>();
+  LinkPreviewOverlay.showContent(
+    context,
+    globalPosition: globalPosition,
+    hoverMode: hoverMode,
+    contentScrolls: true,
+    // ה-Overlay יושב מעל המסך הפותח, ולא בהכרח רואה את ה-bloc שלו.
+    contentBuilder: (_) => BlocProvider<SettingsBloc>.value(
+      value: settings,
+      child: _PersonalNotesPreview(notes: notes, onLinkTap: onLinkTap),
+    ),
+  );
+}
+
+/// הכותרת, הקו וההערות, במבנה של תצוגת קישור קטנה ([LinkHoverPreviewContent]).
+/// הרוחב לפי ההערה, כי הערה היא לעיתים מילה אחת.
+class _PersonalNotesPreview extends StatelessWidget {
+  final List<PersonalNote> notes;
+  final void Function(String url)? onLinkTap;
+
+  const _PersonalNotesPreview({required this.notes, this.onLinkTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scrollPadding = LinkPreviewOverlay.scrollPaddingOf(context);
+    return IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: scrollPadding,
+            child: PreviewPanelTitle(
+              title: _notesTitle(notes),
+              contentFontSize: context.select<SettingsBloc, double>(
+                (bloc) => previewFontSize(bloc.state, null),
+              ),
+              compact: true,
+            ),
+          ),
+          Padding(
+            padding: scrollPadding,
+            child: const Divider(height: AppTokens.spaceSM),
+          ),
+          PersonalNotesListView(
+            notes: notes,
+            maxHeight: _notesPreviewMaxHeight,
+            onLinkTap: onLinkTap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _notesTitle(List<PersonalNote> notes) =>
+    notes.length == 1 ? 'הערה אישית' : 'הערות אישיות';
 
 /// מציגה תוכן הערה, עם משאבי Quill רק כשנדרשת אינטראקציה או עיצוב מורכב.
 class PersonalNoteContentView extends StatefulWidget {

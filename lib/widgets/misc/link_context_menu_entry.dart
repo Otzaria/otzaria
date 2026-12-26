@@ -103,6 +103,70 @@ double previewFontSize(SettingsState settingsState, double? maxFontSize) =>
 double compactPreviewTitleFontSize(double contentFontSize) =>
     (contentFontSize * 0.85).clamp(11.0, 14.0);
 
+/// כותרת של חלונית תצוגה מקדימה, אחת לכולן: קישור, מפרש, הערות הספר והערה
+/// אישית (#8191).
+class PreviewPanelTitle extends StatelessWidget {
+  final String title;
+
+  /// גודל התוכן שמתחת לכותרת; ראה [compactPreviewTitleFontSize].
+  final double contentFontSize;
+
+  /// שורה אחת ואייקון קטן, לחלונית קופצת קטנה.
+  final bool compact;
+
+  /// כשמסופק — הכותרת לחיצה, ולצידה אייקון פתיחה.
+  final VoidCallback? onOpen;
+
+  const PreviewPanelTitle({
+    super.key,
+    required this.title,
+    required this.contentFontSize,
+    this.compact = false,
+    this.onOpen,
+  });
+
+  static double iconSize({required bool compact}) =>
+      compact ? AppTokens.iconXS : AppTokens.iconSM;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    final style = TextStyle(
+      fontSize: compactPreviewTitleFontSize(contentFontSize),
+      fontWeight: FontWeight.bold,
+      fontFamily: AppFonts.renderFontFamily(
+        context.select<SettingsBloc, String>(
+          (bloc) => bloc.state.commentatorsFontFamily,
+        ),
+      ),
+      color: color,
+    );
+    final text = compact
+        ? Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          )
+        : OverflowTooltipText(text: title, maxLines: 2, style: style);
+    if (onOpen == null) return text;
+    return InkWell(
+      onTap: onOpen,
+      child: Row(
+        children: [
+          Expanded(child: text),
+          const SizedBox(width: AppTokens.spaceSM),
+          Icon(
+            FluentIcons.open_24_regular,
+            size: iconSize(compact: compact),
+            color: color,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // שורת כותרת לבדה נשארת בלי attributes, במסלול המהיר של SmartTextWidget.
 final _headingLineBreak = RegExp(r'<br><h[1-6][\s>]|</h[1-6]><br>');
 
@@ -328,43 +392,12 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                 style: profile.holyNameStyle,
               );
             }
-            final titleStyle = TextStyle(
-              fontSize: compactPreviewTitleFontSize(fontSize),
-              fontWeight: FontWeight.bold,
-              fontFamily: AppFonts.renderFontFamily(
-                settingsState.commentatorsFontFamily,
-              ),
-              color: colorScheme.primary,
+            final opener = PreviewPanelTitle(
+              title: title,
+              contentFontSize: fontSize,
+              compact: compact,
+              onOpen: onOpen,
             );
-            final titleText = compact
-                ? Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle,
-                  )
-                : OverflowTooltipText(
-                    text: title,
-                    maxLines: 2,
-                    style: titleStyle,
-                  );
-            final iconSize = compact ? AppTokens.iconXS : AppTokens.iconSM;
-            final opener = onOpen == null
-                ? titleText
-                : InkWell(
-                    onTap: onOpen,
-                    child: Row(
-                      children: [
-                        Expanded(child: titleText),
-                        const SizedBox(width: AppTokens.spaceSM),
-                        Icon(
-                          FluentIcons.open_24_regular,
-                          size: iconSize,
-                          color: colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  );
             final onReportTarget = widget.onReportTarget;
             if (onReportTarget == null) return opener;
             return Row(
@@ -375,7 +408,9 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                   icon: const Icon(FluentIcons.error_circle_24_regular),
                   tooltip: context.settingsText('דווח על יעד הקישור'),
                   size: AppIconButtonSize.small,
-                  extent: iconSize + AppTokens.spaceSM,
+                  extent:
+                      PreviewPanelTitle.iconSize(compact: compact) +
+                      AppTokens.spaceSM,
                   foregroundColor: colorScheme.onSurfaceVariant,
                   onPressed: onReportTarget,
                 ),
