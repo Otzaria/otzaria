@@ -52,6 +52,19 @@ FindRefRepository buildFindRefRepository({bool respectHiddenLibrary = true}) {
         searchEpoch: request.epoch,
       );
     },
+    getSoleTocLocation:
+        (bookId, bookTitle, locationTokens, {amudTokens = 0}) async {
+          final request = await searchWorker();
+          repository.throwIfSearchGenerationCancelled(request.epoch);
+          return request.worker.getSoleTocLocation(
+            bookId,
+            bookTitle,
+            locationTokens,
+            amudTokens: amudTokens,
+            searchScope: scope,
+            searchEpoch: request.epoch,
+          );
+        },
     getAllAltTocFlatEntries: () async =>
         (await FindRefDbIsolate.instance()).getAllAltTocFlat(),
     searchAltTocFlatEntries: (query) async {
