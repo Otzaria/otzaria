@@ -35,6 +35,7 @@ import 'package:otzaria/services/data_collection_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/book_details_service.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
@@ -161,7 +162,9 @@ class _DirectReportDetails extends StatelessWidget {
               if (report.linkTarget case final linkTarget?)
                 _ReportDetailRow(
                   label: 'היעד המדויק המוצע',
-                  value: linkTarget.proposedTarget,
+                  value:
+                      linkTarget.proposedTarget ??
+                      LinkProblem.of(linkTarget).label,
                 ),
               if (report.correction case final correction?)
                 _ReportDetailRow(
@@ -1726,6 +1729,69 @@ class RegularReportTab extends StatefulWidget {
 
 const String _sendShortcut = 'ctrl+enter';
 
+/// מה המשתמש מדווח על קישור (#7976), כשדה `link_problem` בדיווח (חוזה §2.6.1).
+/// רק בהגדרת היעד הנכון נדרש יעד.
+enum LinkProblem {
+  notALink(LinkTargetReportData.notALink, 'זה לא קישור'),
+  wrongTarget(LinkTargetReportData.wrongTarget, 'קישור לא נכון'),
+  correctTarget(LinkTargetReportData.target, 'הגדרת היעד הנכון');
+
+  const LinkProblem(this.apiName, this.label);
+
+  final String apiName;
+  final String label;
+
+  /// הדיווח המובנה: יעד נשלח רק בהגדרת היעד הנכון.
+  LinkTargetReportData data(Map<String, dynamic> context, String typed) =>
+      LinkTargetReportData(
+        context: context,
+        linkProblem: apiName,
+        proposedTarget: this == correctTarget ? typed : null,
+      );
+
+  static LinkProblem of(LinkTargetReportData data) => values.firstWhere(
+    (problem) => problem.apiName == data.linkProblem,
+    orElse: () => correctTarget,
+  );
+}
+
+/// בורר [LinkProblem], בחלון הדיווח ובעריכת דיווח שמור.
+class LinkProblemChoice extends StatelessWidget {
+  const LinkProblemChoice({
+    super.key = const ValueKey('link-problem-choice'),
+    required this.value,
+    required this.onChanged,
+  });
+
+  final LinkProblem value;
+  final ValueChanged<LinkProblem> onChanged;
+
+  @override
+  Widget build(BuildContext context) => AppSegmentedControl<LinkProblem>(
+    options: [
+      SegmentOption(
+        value: LinkProblem.notALink,
+        label: context.settingsText(LinkProblem.notALink.label),
+        icon: FluentIcons.link_dismiss_24_regular,
+      ),
+      SegmentOption(
+        value: LinkProblem.wrongTarget,
+        label: context.settingsText(LinkProblem.wrongTarget.label),
+        icon: FluentIcons.warning_24_regular,
+      ),
+      SegmentOption(
+        value: LinkProblem.correctTarget,
+        label: context.settingsText(LinkProblem.correctTarget.label),
+        icon: FluentIcons.link_edit_24_regular,
+      ),
+    ],
+    currentValue: value,
+    expandToFillWidth: true,
+    twoRowsWhenClipped: true,
+    onChanged: onChanged,
+  );
+}
+
 class _RegularReportTabState extends State<RegularReportTab> {
   bool _isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
@@ -1736,6 +1802,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
   final _emailKey = GlobalKey<ReportSenderEmailFieldState>();
   late String _editorText;
   late ProposalMode _proposalMode;
+  late LinkProblem _linkProblem;
   TextCorrectionDraft? _draft;
   bool _validating = false;
 
@@ -1759,14 +1826,18 @@ class _RegularReportTabState extends State<RegularReportTab> {
         draft.correction.proposedText != widget.correctionTemplate?.target;
     return _hasDetails ||
         editedProposal ||
-        (_isLinkTarget && _targetController.text.isNotEmpty);
+        (_isLinkTarget &&
+            (_targetController.text.isNotEmpty ||
+                _linkProblem != LinkProblem.correctTarget));
   }
 
   void _reportDirty() => widget.onDirtyChanged?.call(_isDirty);
 
   bool get _canSubmit {
     if (_validating) return false;
-    if (_isLinkTarget) return _validTarget;
+    if (_isLinkTarget) {
+      return _linkProblem != LinkProblem.correctTarget || _validTarget;
+    }
     if (!_isCorrection || widget.sourceChanged) return false;
     final draft = _draft;
     return draft != null && draft.isValid && draft.hasProposal;
@@ -1778,6 +1849,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
     final form = widget.initialForm;
     _detailsController.text = form?['details'] as String? ?? '';
     _targetController.text = form?['proposedTarget'] as String? ?? '';
+    _linkProblem = LinkProblem.values.firstWhere(
+      (problem) => problem.name == form?['linkProblem'],
+      orElse: () => LinkProblem.correctTarget,
+    );
     // לא נשמרת בטיוטה: טיוטה ישנה לא תדרוס כתובת שהשתנתה מאז בהגדרות.
     _emailController.text = _savedSenderEmail;
     _editorText =
@@ -1838,7 +1913,10 @@ class _RegularReportTabState extends State<RegularReportTab> {
     }
     return {
       'mode': _isLinkTarget ? 'linkTarget' : 'correction',
-      if (_isLinkTarget) 'proposedTarget': _targetController.text,
+      if (_isLinkTarget) ...{
+        'proposedTarget': _targetController.text,
+        'linkProblem': _linkProblem.name,
+      },
       'details': _detailsController.text,
       'proposedText': _editorText,
       'proposalMode': _proposalMode.name,
@@ -2097,23 +2175,33 @@ class _RegularReportTabState extends State<RegularReportTab> {
           ],
         ),
         const SizedBox(height: AppTokens.spaceMD),
-        RtlTextField(
-          key: const ValueKey('link-proposed-target-field'),
-          controller: _targetController,
-          onChanged: _handleDetailsChanged,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 4,
-          decoration: InputDecoration(
-            labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
-            hintText: context.settingsText(
-              'ציינו ספר, פרק או סימן ופסקה, או קישור לקטע המדויק',
-            ),
-            errorText: _targetController.text.isNotEmpty && !_validTarget
-                ? context.settingsText(ReportMessages.linkTargetRequired)
-                : null,
-          ),
+        LinkProblemChoice(
+          value: _linkProblem,
+          onChanged: (problem) {
+            setState(() => _linkProblem = problem);
+            _draftChanged();
+          },
         ),
+        if (_linkProblem == LinkProblem.correctTarget) ...[
+          const SizedBox(height: AppTokens.spaceMD),
+          RtlTextField(
+            key: const ValueKey('link-proposed-target-field'),
+            controller: _targetController,
+            onChanged: _handleDetailsChanged,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(
+              labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
+              hintText: context.settingsText(
+                'ציינו ספר, פרק או סימן ופסקה, או קישור לקטע המדויק',
+              ),
+              errorText: _targetController.text.isNotEmpty && !_validTarget
+                  ? context.settingsText(ReportMessages.linkTargetRequired)
+                  : null,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -2126,10 +2214,7 @@ class _RegularReportTabState extends State<RegularReportTab> {
     senderEmail: _emailController.text.trim(),
     correction: _isCorrection ? _draft?.correction : null,
     linkTarget: _isLinkTarget
-        ? LinkTargetReportData(
-            context: widget.linkContext!,
-            proposedTarget: _targetController.text,
-          )
+        ? _linkProblem.data(widget.linkContext!, _targetController.text)
         : null,
   );
 
