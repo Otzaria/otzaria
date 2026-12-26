@@ -38,6 +38,34 @@ const _eigerAvodaZara = (
   acronyms: ['רעק"א'],
 );
 
+const _eigerBavaBatra = (
+  id: 2677,
+  title: 'חידושי רבי עקיבא איגר על מסכת בבא בתרא',
+  acronyms: ['חידושי רבי עקיבא איגר על מסכת בב', 'רעק"א בבא בתרא'],
+);
+
+const _bavaBatra = (id: 124, title: 'בבא בתרא', acronyms: ['ב"ב', 'בבא']);
+
+const _rashbaBavaKamma = (
+  id: 2476,
+  title: 'רשב"א על בבא קמא',
+  acronyms: ['רשב"א', 'רשבא בבא קמא', 'רשבא על בק'],
+);
+
+const _avodaZara = (id: 128, title: 'עבודה זרה', acronyms: ['ע"ז']);
+
+const _boazAvodaZara = (
+  id: 1300,
+  title: 'בועז על משנה עבודה זרה',
+  acronyms: ['בועז ע"ז', 'בועז על משנה ע"ז'],
+);
+
+const _ibnEzraZechariah = (
+  id: 3615,
+  title: 'אבן עזרא על זכריה',
+  acronyms: ['אבן עזרא זכריה'],
+);
+
 const _dafKav = {'reference': 'דף קב.', 'segment': 5, 'level': 2};
 
 void main() {
@@ -118,9 +146,8 @@ void main() {
   test('שם מלא של החיבור על עבודה זרה שומר ציון דף שבא אחריו', () async {
     seedLibrary(const [_eigerAvodaZara]);
     final seen = <List<String>?>[];
-    await buildFindRefRepo(
-      tocQueryTokensSeen: seen,
-    ).findRefs('${_eigerAvodaZara.title} דף עז');
+    await buildFindRefRepo(tocQueryTokensSeen: seen)
+        .findRefs('${_eigerAvodaZara.title} דף עז');
 
     expect(seen.any((tokens) => tokens?.contains('עז') ?? false), isTrue);
   });
@@ -134,5 +161,50 @@ void main() {
     await buildFindRefRepo(tocQueryTokensSeen: seen).findRefs('בבא קמא בק');
 
     expect(seen.any((tokens) => tokens?.contains('בק') ?? false), isTrue);
+  });
+  // ראשי התיבות של מסכת אינם תחילית של מילה בשם ספר אחר: "ב"ב" אינו "בבא"
+  // של בבא קמא, ו"ע"ז" אינו "עזרא". ספר כזה לא נבדק בתוכן העניינים.
+  test('"ב"ב צה" — דף צה בבבא בתרא, בלי הרשב"א על בבא קמא', () async {
+    seedLibrary(const [_bavaBatra, _eigerBavaBatra, _rashbaBavaKamma]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        124: [
+          {'reference': 'דף צה.', 'segment': 3, 'level': 2},
+        ],
+        2476: [
+          {'reference': 'דף צה.', 'segment': 4, 'level': 2},
+        ],
+      },
+    ).findRefs('ב"ב צה');
+
+    expect(results, isNotEmpty);
+    expect(results.first.title, _bavaBatra.title);
+    expect(
+      results.where((r) => r.title == _rashbaBavaKamma.title),
+      isEmpty,
+      reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
+
+  test('"ע"ז ז." — דף ז בעבודה זרה, בלי אבן עזרא', () async {
+    seedLibrary(const [_avodaZara, _boazAvodaZara, _ibnEzraZechariah]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        128: [
+          {'reference': 'דף ז.', 'segment': 3, 'level': 2},
+        ],
+        3615: [
+          {'reference': 'פרק ז', 'segment': 4, 'level': 2},
+        ],
+      },
+    ).findRefs('ע"ז ז.');
+
+    expect(results, isNotEmpty);
+    expect(results.first.title, _avodaZara.title);
+    expect(
+      results.where((r) => r.title == _ibnEzraZechariah.title),
+      isEmpty,
+      reason: results.map((r) => r.reference).join(' | '),
+    );
   });
 }
