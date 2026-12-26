@@ -84,10 +84,14 @@ class LinkPreviewOverlay {
   /// [contentScrolls] — התוכן הוא אזור גלילה אחד: החלונית לא מרווחת אותו
   /// בצד הפס, כדי שהפס ישב בשוליה ולא בתוך הריווח, צמוד לטקסט (#7500). את
   /// הריווח הזה התוכן מחיל בתוך אזור הגלילה שלו, לפי [scrollPaddingOf].
+  ///
+  /// [header] — החלונית היא כרטיס עם שורת כותרת קבועה, שנשארת במקומה כשהתוכן
+  /// נגלל, וברוחב התוכן שלו במקום ברוחב מלא (#8191).
   static void showContent(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
     bool contentScrolls = false,
+    LinkPreviewHeader? header,
     DeferredAppSelectionActionBuilder? deferredSelectionAction,
     required Offset globalPosition,
     VoidCallback? onDismissed,
@@ -98,14 +102,16 @@ class LinkPreviewOverlay {
       contentBuilder: contentBuilder,
       deferredSelectionAction: deferredSelectionAction,
       anchorPosition: globalPosition,
-      style: _PanelStyle.floating(contentScrolls: contentScrolls),
+      style: header == null
+          ? _PanelStyle.floating(contentScrolls: contentScrolls)
+          : _PanelStyle.titled(header, contentScrolls: contentScrolls),
       onDismissed: onDismissed,
       hoverMode: hoverMode,
     );
   }
 
-  /// הריווח שתוכן של [showContent] מחיל בתוך אזור הגלילה שלו, בצד הפס;
-  /// אפס מחוץ לחלונית כזו.
+  /// הריווח שתוכן של [showContent] מחיל בתוך אזור הגלילה שלו: בצד הפס, ובכרטיס
+  /// עם כותרת מכל הצדדים; אפס מחוץ לחלונית כזו.
   static EdgeInsets scrollPaddingOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_ScrollPadding>()?.padding ??
       EdgeInsets.zero;
@@ -248,9 +254,12 @@ extension on AppWindowKeys {
   _PreviewSlot get _previewSlot => _previewSlots[this] ??= _PreviewSlot();
 }
 
+/// שורת הכותרת של חלונית שהיא כרטיס; ראה [LinkPreviewOverlay.showContent].
+typedef LinkPreviewHeader = ({IconData icon, String title});
+
 /// עיצוב ומידות של חלונית התצוגה המקדימה: חלונית צפה ליד מילה, על משטח
-/// מוגבה כמו תפריט ו-tooltip, או חלונית צמודה לפריט בתפריט הקשר — עם מסגרת,
-/// כהמשך שלו.
+/// מוגבה כמו תפריט ו-tooltip, חלונית כזו כשהיא כרטיס עם כותרת ומסגרת, או
+/// חלונית צמודה לפריט בתפריט הקשר — עם מסגרת, כהמשך שלו.
 class _PanelStyle {
   const _PanelStyle.floating({this.contentScrolls = false})
     : maxWidth = 420,
@@ -261,7 +270,23 @@ class _PanelStyle {
         horizontal: AppTokens.spaceMD,
         vertical: AppTokens.spaceSMD,
       ),
+      header = null,
       _inMenu = false;
+
+  /// המרווח מהעוגן גדול מב-[_PanelStyle.floating]: הסימון של ההערה הוא קו
+  /// תחתון, והמסגרת לא מכסה אותו.
+  const _PanelStyle.titled(
+    LinkPreviewHeader this.header, {
+    this.contentScrolls = false,
+  }) : maxWidth = 420,
+       maxHeight = null,
+       minWidth = 0,
+       anchorGap = AppTokens.spaceMD,
+       padding = const EdgeInsets.symmetric(
+         horizontal: AppTokens.spaceMD,
+         vertical: AppTokens.spaceSM,
+       ),
+       _inMenu = false;
 
   const _PanelStyle.besideMenuItem({required this.minWidth})
     : maxWidth = 380,
@@ -269,6 +294,7 @@ class _PanelStyle {
       anchorGap = 0,
       padding = const EdgeInsets.all(AppTokens.spaceSMD),
       contentScrolls = true,
+      header = null,
       _inMenu = true;
 
   final double maxWidth;
@@ -281,15 +307,20 @@ class _PanelStyle {
 
   /// התוכן הוא אזור גלילה אחד; ראה [LinkPreviewOverlay.showContent].
   final bool contentScrolls;
+  final LinkPreviewHeader? header;
   final bool _inMenu;
 
   Color color(ColorScheme colorScheme) =>
       _inMenu ? colorScheme.surfaceContainer : colorScheme.surfaceContainerHigh;
 
-  ShapeBorder shape(BuildContext context) => _inMenu
+  ShapeBorder shape(BuildContext context) => _inMenu || header != null
       ? RoundedRectangleBorder(
           borderRadius: AppTokens.borderRadiusAll,
-          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          side: BorderSide(
+            color:
+                (_inMenu ? null : AppSurfaces.regionBorder(context)) ??
+                Theme.of(context).colorScheme.outlineVariant,
+          ),
         )
       : AppSurfaces.raisedShape(context);
 }
@@ -353,6 +384,49 @@ class InlineBookNotePreviewContent extends StatelessWidget {
             ),
             onAnchorTap: onAnchorTap,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// הכותרת מחוץ לאזור הבחירה: היא תווית של החלונית ולא חלק מהטקסט המועתק.
+class _PanelHeader extends StatelessWidget {
+  const _PanelHeader(this.header);
+
+  final LinkPreviewHeader header;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppSurfaces.floatingPanelHeader(colorScheme),
+        border: Border(bottom: BorderSide(color: colorScheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceMD,
+          vertical: AppTokens.spaceXS,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              header.icon,
+              size: AppTokens.iconSM,
+              color: colorScheme.primary,
+            ),
+            const SizedBox(width: AppTokens.spaceSM),
+            Flexible(
+              child: Text(
+                header.title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -597,16 +671,44 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
       // הפס בשולי החלונית: הריווח בצד שלו (הימין הפיזי, כמו
       // EdgeScrollbarBehavior.right) עובר לתוך אזור הגלילה, ולפס אין רצועה
       // משלו — הריווח הזה הוא המרווח בינו לבין הטקסט.
-      child = _ScrollPadding(
-        padding: EdgeInsets.zero.copyWith(right: padding.right),
-        child: ScrollConfiguration(
-          behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
+      child = ScrollConfiguration(
+        behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
+        child: child,
+      );
+      if (style.header == null) {
+        child = _ScrollPadding(
+          padding: EdgeInsets.zero.copyWith(right: padding.right),
           child: child,
+        );
+        padding = padding.copyWith(right: 0);
+      } else {
+        // בכרטיס הטקסט נחתך בקו הכותרת ובשולי הכרטיס, והפס גלוי גם בלי
+        // תנועה, כדי שייראה שההערה ממשיכה.
+        child = _ScrollPadding(
+          padding: padding,
+          child: ScrollbarTheme(
+            data: ScrollbarTheme.of(context).copyWith(
+              thumbVisibility: const WidgetStatePropertyAll(true),
+            ),
+            child: child,
+          ),
+        );
+        padding = EdgeInsets.zero;
+      }
+    }
+    Widget content = Padding(padding: padding, child: child);
+    if (style.header case final header?) {
+      content = IntrinsicWidth(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PanelHeader(header),
+            Flexible(child: content),
+          ],
         ),
       );
-      padding = padding.copyWith(right: 0);
     }
-    final content = Padding(padding: padding, child: child);
     return ConstrainedBox(
       constraints: BoxConstraints(
         minWidth: style.minWidth.clamp(0.0, maxWidth),

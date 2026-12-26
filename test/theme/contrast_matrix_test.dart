@@ -121,6 +121,14 @@ final List<_Pair> _pairs = [
     ),
   ],
 
+  _Pair(
+    'primary/כותרת חלונית צפה',
+    'כותרת חלונית הריחוף של הערה אישית',
+    (p) => p.cs.primary,
+    (p) => p.over(AppSurfaces.floatingPanelHeader(p.cs), _dialog(p)),
+    _text,
+  ),
+
   // onX מול X.
   _Pair(
     'onPrimary/primary',

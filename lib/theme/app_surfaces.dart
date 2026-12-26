@@ -78,6 +78,11 @@ class AppSurfaces {
   static Color tintedRow(ColorScheme cs) =>
       cs.surfaceTint.withValues(alpha: 0.05);
 
+  /// שורת הכותרת של חלונית צפה שהיא כרטיס (הערה אישית בריחוף): 4% primary מעל
+  /// המשטח המוגבה. גוון חזק יותר מוריד את הכותרת (primary) מתחת ל־4.5:1 בזרע "בז׳".
+  static Color floatingPanelHeader(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.04);
+
   /// הקו הדק (אפור בינוני) שמפריד בין אזורי החלון בערכת "לבן" בבהיר
   /// ([AppSurfaceColors.regionBorder]). `null` בשאר הערכות, ואז האזור שומר על
   /// ההפרדה שלו: `regionBorder(context) ?? <הקו הקיים>`.
