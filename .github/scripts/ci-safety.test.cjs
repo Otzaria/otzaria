@@ -401,12 +401,14 @@ const lateFlutterError = [
 const failedFlutterRun = { type: 'done', success: false };
 const unmappedFlutterError = { type: 'error', testID: 3, error: 'unmapped engine failure' };
 
-for (const [description, first, retry, expected] of [
+for (const [description, first, retry, expected, timeoutBudget = ''] of [
   ['retries a late failure in a completed Flutter shard', [...lateFlutterError, failedFlutterRun], null, 0],
   ['keeps a truncated Flutter shard failed', lateFlutterError, null, 1],
   ['keeps a Flutter shard with an unmapped error failed', [...lateFlutterError, unmappedFlutterError, failedFlutterRun], null, 1],
   ['reports both late and unmapped errors on a failed Flutter retry', [...lateFlutterError, failedFlutterRun],
     [...lateFlutterError, unmappedFlutterError, failedFlutterRun], 2],
+  ['fails the shard when its first Flutter invocation times out', [], null, 124, '32m'],
+  ['fails the shard when the Flutter retry times out', [...lateFlutterError, failedFlutterRun], null, 124, '7m'],
 ]) {
   test(description, t => {
     const dir = mkdtempSync(path.join(tmpdir(), 'otzaria-flutter-retry-'));
@@ -416,6 +418,11 @@ for (const [description, first, retry, expected] of [
     if (retry) writeFileSync(path.join(dir, 'second.json'), retry.map(event => JSON.stringify(event)).join('\n'));
     const result = spawnSync('bash', ['-c', `
 dart() { printf '%s\\n' test/watcher_test.dart test/passing_test.dart; }
+timeout() {
+  if [[ "$2" == "$FLUTTER_TIMEOUT_BUDGET" ]]; then return 124; fi
+  shift 2
+  "$@"
+}
 flutter() {
   if [[ " $* " == *" json:test-results.json "* ]]; then
     cp first.json test-results.json
@@ -427,10 +434,11 @@ flutter() {
     return 2
   fi
 }
-${flutterRetryScript}`], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: 'summary' } });
+${flutterRetryScript}`], { cwd: dir, encoding: 'utf8', env: { ...process.env,
+      GITHUB_STEP_SUMMARY: 'summary', FLUTTER_TIMEOUT_BUDGET: timeoutBudget } });
     assert.equal(result.status, expected, result.stdout + result.stderr);
     const retryArgs = path.join(dir, 'retry-args');
-    if (expected === 1) assert.equal(existsSync(retryArgs), false);
+    if (expected === 1 || expected === 124) assert.equal(existsSync(retryArgs), false);
     else assert.equal(readFileSync(retryArgs, 'utf8'), 'test\n--file-reporter\njson:retry-results.json\ntest/watcher_test.dart\n');
     if (retry) {
       const summary = readFileSync(path.join(dir, 'summary'), 'utf8');
