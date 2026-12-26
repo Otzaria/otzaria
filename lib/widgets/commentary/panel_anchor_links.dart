@@ -157,13 +157,11 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
       // כמו בספר עצמו: אותה חלונית שמציגה את ההערות של הסימון.
       _anchorHoverTimer = Timer(AppTokens.hoverPreviewDelay, () {
         if (!mounted || generation != _anchorHoverGeneration) return;
-        LinkPreviewOverlay.showContent(
+        showPersonalNotesPreview(
           context,
+          notes: notes,
           globalPosition: globalPosition,
           hoverMode: hoverMode,
-          contentScrolls: true,
-          contentBuilder: (_) =>
-              PersonalNotesListView(notes: notes, maxHeight: 220),
         );
       });
       return;

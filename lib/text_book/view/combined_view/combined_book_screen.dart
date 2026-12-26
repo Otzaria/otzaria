@@ -822,20 +822,16 @@ class _CombinedViewState extends State<CombinedView> {
         context.read<PersonalNotesBloc>().state.locatedNotes,
       );
       if (notes.isEmpty) return;
-      LinkPreviewOverlay.showContent(
+      showPersonalNotesPreview(
         context,
+        notes: notes,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        contentScrolls: true,
-        contentBuilder: (_) => PersonalNotesListView(
-          notes: notes,
-          maxHeight: 220,
-          onLinkTap: (url) => openNoteLink(
-            context,
-            url,
-            notes.first.bookId,
-            (line, {note}) => widget.tab.lines.scrollToLine(line - 1),
-          ),
+        onLinkTap: (url) => openNoteLink(
+          context,
+          url,
+          notes.first.bookId,
+          (line, {note}) => widget.tab.lines.scrollToLine(line - 1),
         ),
       );
       return;

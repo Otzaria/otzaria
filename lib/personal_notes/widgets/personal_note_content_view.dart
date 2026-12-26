@@ -25,12 +25,41 @@ Future<bool?> showPersonalNotesDialog({
   required List<PersonalNote> notes,
 }) => showSingleActionDialog(
   context: context,
-  title: notes.length == 1 ? 'הערה אישית' : 'הערות אישיות',
+  title: _notesTitle(notes),
   icon: FluentIcons.note_24_regular,
   size: AppDialogSize.medium,
   customContent: PersonalNotesListView(notes: notes),
   confirmText: 'סגור',
 );
+
+/// הגובה המרבי של ההערות בחלונית הריחוף: כשבע שורות, והשאר בגלילה.
+const double _notesPreviewMaxHeight = 180;
+
+/// חלונית הריחוף של סימון הערה אישית: כרטיס עם כותרת, ומתחתיה ההערות (#8191).
+void showPersonalNotesPreview(
+  BuildContext context, {
+  required List<PersonalNote> notes,
+  required Offset globalPosition,
+  bool hoverMode = false,
+  void Function(String url)? onLinkTap,
+}) => LinkPreviewOverlay.showContent(
+  context,
+  globalPosition: globalPosition,
+  hoverMode: hoverMode,
+  contentScrolls: true,
+  header: (
+    icon: FluentIcons.note_24_regular,
+    title: _notesTitle(notes),
+  ),
+  contentBuilder: (_) => PersonalNotesListView(
+    notes: notes,
+    maxHeight: _notesPreviewMaxHeight,
+    onLinkTap: onLinkTap,
+  ),
+);
+
+String _notesTitle(List<PersonalNote> notes) =>
+    notes.length == 1 ? 'הערה אישית' : 'הערות אישיות';
 
 /// מציגה תוכן הערה, עם משאבי Quill רק כשנדרשת אינטראקציה או עיצוב מורכב.
 class PersonalNoteContentView extends StatefulWidget {
