@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -1596,6 +1597,96 @@ void main() {
       // היעד תוקן, והשורה שבראש התצוגה נשארה זו שהלחיצה בחרה.
       expect(pixels.position.pixels, greaterThan(target + 100));
       expect(tester.getRect(_thumb).center.dy, closeTo(dy, 1));
+    },
+  );
+
+  Future<(_ListFixture, ValueNotifier<bool>)> shrinkingAroundAnchor(
+    WidgetTester tester,
+  ) async {
+    final shrunk = ValueNotifier(false);
+    addTearDown(shrunk.dispose);
+    final fixture = await _pumpList(
+      tester,
+      itemBuilder: (_, index) => ValueListenableBuilder<bool>(
+        valueListenable: shrunk,
+        builder: (_, shrunk, _) => SizedBox(
+          height: !shrunk || index == 50
+              ? 100
+              : index < 50
+              ? 8
+              : 12,
+        ),
+      ),
+    );
+    fixture.pixels.jumpTo(5000);
+    await tester.pumpAndSettle();
+    return (fixture, shrunk);
+  }
+
+  testWidgets(
+    'אגודל שהתארך עד תחתית המסילה אינו עולה בגלילה כלפי מטה (סקירת #8247)',
+    (tester) async {
+      final (fixture, shrunk) = await shrinkingAroundAnchor(tester);
+      final anchor = fixture.item.anchor;
+
+      shrunk.value = true;
+      await tester.pumpAndSettle();
+      // השורות שמעל ומתחת לשורה 50 התקצרו והעוגן נשאר: האגודל התארך, וקצהו
+      // העליון נשאר במקומו עד שהאגודל הגיע לתחתית המסילה.
+      expect(fixture.item.anchor?.index, anchor?.index);
+      final track = tester.getRect(_track);
+      var thumb = tester.getRect(_thumb);
+      expect(thumb.bottom, closeTo(track.bottom, 0.01));
+      final position = fixture.pixels.position;
+      expect(position.pixels, lessThan(position.maxScrollExtent - 50));
+
+      for (var step = 0; step < 5; step++) {
+        final top = thumb.top;
+        fixture.pixels.jumpTo(fixture.pixels.offset + 10);
+        await tester.pumpAndSettle();
+        thumb = tester.getRect(_thumb);
+        expect(thumb.top, greaterThanOrEqualTo(top - 0.01), reason: '$step');
+      }
+
+      // כלפי מעלה האגודל יורד רק לכיוון ההתחלה, ומגיע אליה עם התוכן.
+      var top = thumb.top;
+      while (fixture.pixels.offset > 0) {
+        fixture.pixels.jumpTo(math.max(0, fixture.pixels.offset - 40));
+        await tester.pumpAndSettle();
+        final now = tester.getRect(_thumb).top;
+        expect(now, lessThanOrEqualTo(top + 0.01));
+        top = now;
+      }
+      _expectPhysicalThumb(tester, fixture);
+    },
+  );
+
+  testWidgets(
+    'גלילה בתוכן מדוד אינה יוצרת אובייקטי רינדור זמניים (סקירת #8247)',
+    (tester) async {
+      final (fixture, shrunk) = await shrinkingAroundAnchor(tester);
+      shrunk.value = true;
+      await tester.pumpAndSettle();
+      fixture.pixels.jumpTo(fixture.pixels.offset - 60);
+      await tester.pumpAndSettle();
+      var created = 0;
+      void count(ObjectEvent event) {
+        if (event is ObjectCreated && event.object is RenderObject) created++;
+      }
+
+      FlutterMemoryAllocations.instance.addListener(count);
+      addTearDown(
+        () => FlutterMemoryAllocations.instance.removeListener(count),
+      );
+      final top = tester.getRect(_thumb).top;
+      for (var step = 0; step < 20; step++) {
+        fixture.pixels.jumpTo(fixture.pixels.offset + 1);
+        await tester.pump();
+      }
+      FlutterMemoryAllocations.instance.removeListener(count);
+
+      expect(tester.getRect(_thumb).top, greaterThan(top));
+      expect(created, 0);
     },
   );
 }
