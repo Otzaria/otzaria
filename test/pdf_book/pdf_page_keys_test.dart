@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -627,6 +628,55 @@ void main() {
       }
     });
   }
+
+  // issue #8234: "חזרה" ב-PDF פותח מהחץ את המיקומים הקודמים, כמו בספר טקסט.
+  testWidgets('חזרה ב־PDF בוחרת מיקום קודם מהחץ (issue #8234)', (
+    tester,
+  ) async {
+    final (_, tab) = await pumpBook(tester);
+    final controller = tab.pdfViewerController;
+    final document = controller.document;
+    try {
+      final start = PdfReadingLocation.capture(controller)!;
+      PdfReadingLocation at(int page) => PdfReadingLocation(
+        pageNumber: page,
+        pageOffset: start.pageOffset,
+        zoom: start.zoom,
+      );
+      for (final page in [3, 5, 7]) {
+        tab.navigationHistory.remember(at(page));
+      }
+      await tester.pump();
+      final back = find.byKey(const ValueKey('pdf-back-location'));
+      await tester.tap(
+        find.descendant(
+          of: back,
+          matching: find.byIcon(FluentIcons.chevron_down_16_regular),
+        ),
+      );
+      await settle(tester, rounds: 5);
+      final labels = ['עמוד 7', 'עמוד 5', 'עמוד 3'];
+      for (final label in labels) {
+        expect(find.text(label), findsOneWidget);
+      }
+      // מהקרוב לרחוק, כמו בספר טקסט.
+      final tops = [for (final l in labels) tester.getTopLeft(find.text(l)).dy];
+      expect(tops, orderedEquals([...tops]..sort()));
+
+      await tester.tap(find.text('עמוד 5'));
+      await settle(tester, rounds: 15);
+      expect(controller.pageNumber, 5);
+      // כמו שתי חזרות: 3 נשאר לחזרה, 7 ומיקום ההתחלה עברו לקדימה.
+      expect(tab.navigationHistory.last, at(3));
+      expect(tab.navigationHistory.next, at(7));
+      expect(tab.navigationHistory.takeNext(), at(7));
+      expect(tab.navigationHistory.next?.pageNumber, start.pageNumber);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposePdfDocument(tester, document);
+    }
+  });
 
   testWidgets('קדימה ב־PDF מתעדכן מהמתאר ומדלג פעם אחת כשהחץ מוחזק', (
     tester,
