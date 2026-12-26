@@ -969,7 +969,12 @@ class SemanticSearchRepository {
     if (failure != null) {
       return of(SemanticAvailabilityPhase.failed, failure: failure);
     }
-    if (installedDataUsable) return of(SemanticAvailabilityPhase.ready);
+    if (installedDataUsable) {
+      return of(
+        SemanticAvailabilityPhase.ready,
+        stagedDataFound: await _hasStagedUpdate(),
+      );
+    }
     if (_unpublishedVersion != null) {
       return of(SemanticAvailabilityPhase.vectorsNotPublished);
     }
@@ -2482,6 +2487,41 @@ class SemanticSearchRepository {
       installed.libraryVersion == release.toLibraryVersion &&
       installed.identityDigest.isNotEmpty &&
       installed.identityDigest == release.identityDigest;
+
+  /// נתונים מוכנים שעבודת ההורדה תתקין מעל הסט המותקן: סט לגרסת הספרייה
+  /// שאינו מותקן. שאריות אחרות (סט מותקן, דיוק אחר) אינן נחשבות.
+  Future<bool> _hasStagedUpdate() async {
+    final installed = _vectors;
+    if (installed == null || !await _staged.hasData()) return false;
+    try {
+      final version = await _libraryVersion();
+      final family = await _installedFamily(installed);
+      if (version == null ||
+          (installed.libraryVersion == version && family == _preferredFamily)) {
+        return false;
+      }
+      final release = await _staged.stagedRelease(
+        version,
+        await _vectorsCandidates(family),
+      );
+      return release != null &&
+          release.releaseTag != _settings.skippedVectorsRelease &&
+          !_isInstalledRelease(installed, release) &&
+          await _hasStagedPayload(release);
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// לפחות קובץ אחד של [release] נשאר מוכן בגודלו: המניפסט נשאר גם אחרי
+  /// שהקבצים הועברו להתקנה.
+  Future<bool> _hasStagedPayload(SemanticVectorsRelease release) async {
+    for (final file in release.files) {
+      final staged = await _staged.stagedFile(file.name);
+      if (staged != null && await staged.length() == file.size) return true;
+    }
+    return false;
+  }
 
   static SemanticFailure _failureOf(Object error) => switch (error) {
     final SemanticFailure failure => failure,
