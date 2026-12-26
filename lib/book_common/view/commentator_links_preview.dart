@@ -27,20 +27,21 @@ const int kCommentatorPreviewStep = 5;
 /// תצוגה מקדימה של קטעי מפרש אחד בפסקה, בריחוף על שמו בתפריט.
 ///
 /// קטע בודד מוצג כמו כל הצצה בקישורים. כמה קטעים נערמים בעמודה גוללת,
-/// והחלונית תוחמת את הגובה. כל הקטעים מאותו מפרש, ולכן כפתור המעבר רק בראשון,
-/// וכותרת שחוזרת על הקודמת אינה חוזרת (#7729). מה שמוצג הוא גם מה שנבחר ומועתק.
+/// והחלונית תוחמת את הגובה. כותרת שחוזרת על הקודמת אינה חוזרת (#7729), וכל
+/// כותרת שמוצגת פותחת את ספר המפרש בקטע שלה, כמו בהצצת קישור (#8054). מה שמוצג
+/// הוא גם מה שנבחר ומועתק.
 class CommentatorLinksPreview extends StatefulWidget {
   final List<Link> links;
   final TextDisplayProfile? displayProfile;
   final double? maxFontSize;
 
-  /// נקרא בלחיצה על כותרת הקטע הראשון, אחרי סגירת החלונית.
-  final VoidCallback onOpen;
+  /// נקרא בלחיצה על כותרת של קטע, עם הקטע, אחרי סגירת החלונית.
+  final ValueChanged<Link>? onOpen;
 
   const CommentatorLinksPreview({
     super.key,
     required this.links,
-    required this.onOpen,
+    this.onOpen,
     this.displayProfile,
     this.maxFontSize,
   });
@@ -124,12 +125,13 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
             scope: this,
             wrapBody: (child, settings) => _trackBody(link, child, settings),
           ),
-    onOpen: previous != null
-        ? null
-        : () {
-            LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
-            widget.onOpen();
-          },
+    onOpen: switch (widget.onOpen) {
+      null => null,
+      final open => () {
+        LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+        open(link);
+      },
+    },
   );
 
   // כותרת הראשון קבועה כמו בקטע בודד; השאר נגללים מתחת לגוף שלו (#8169).
