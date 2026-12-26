@@ -544,6 +544,28 @@ void main() {
         expect(top('פלא יועץ'), lessThan(top('ספר הפלאה')));
       });
     }
+
+    // כתיב אחר של אותה מילה ('זוהר' ל'זהר') מוצא את המדף כמו את הספרים, והמדף
+    // נשאר לפניהם כמו ב-dev: רק שאילתה שבאמצע מילה מורידה מדף אחרי הספרים.
+    testWidgets('מדף שנמצא בכתיב אחר של מילה בשמו קודם לספרים', (
+      tester,
+    ) async {
+      final library = Library(categories: []);
+      await _pumpLibraryBrowser(
+        tester,
+        LibraryState(
+          library: library,
+          currentCategory: library,
+          searchResults: [TextBook(title: 'תיקוני זהר', author: '')],
+          searchCategoryResults: [_category('זהר', library, isOfficial: true)],
+          searchQuery: 'זוהר',
+        ),
+        size: const Size(1200, 800),
+        showPreview: false,
+      );
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('זהר'), lessThan(top('תיקוני זהר')));
+    });
   });
 
   testWidgets('סינון לפי קטגוריה מסנן גם את התיקיות בתוצאות (issue #2070)', (
