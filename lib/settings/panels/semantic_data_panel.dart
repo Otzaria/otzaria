@@ -250,10 +250,12 @@ class _SemanticDataCard extends StatelessWidget {
           onPressed: () => bloc.add(const SemanticDownloadCancelRequested()),
         ),
       ],
-      SemanticAvailabilityPhase.ready when !offline => [
+      SemanticAvailabilityPhase.ready when canDownload => [
         ActionButton.neutral(
           key: const ValueKey('semantic-data-update-now'),
-          text: context.settingsText('בדוק עדכון'),
+          text: context.settingsText(
+            offline ? SemanticSearchMessages.install : 'בדוק עדכון',
+          ),
           isLoading: isRequesting,
           onPressed: () => bloc.add(const SemanticDownloadRequested()),
         ),
