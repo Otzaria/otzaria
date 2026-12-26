@@ -1079,7 +1079,7 @@ Otzaria.on('plugin.boot', async (payload) => {
   הגבלה מצד ה-RPC, ובהם: `search.query`,‏ `network.fetchStream`,‏
   `network.download`,‏ `network.fetchFile`,‏ `fs.extractZip`,‏
   `library.refreshUserBooks`,‏ `fs.commitUserFileWrite`,‏ `ui.print`,‏
-  `ui.printFile`,‏ `ui.exportPdf` ו-`feedback.report`.
+  `ui.printFile`,‏ `ui.exportPdf`,‏ `feedback.report`,‏ `app.openUrl` ו-`shortcut.create`.
 - **אל תעטפו אותם ב-timeout עצמי של 30 שניות.** `feedback.report` וכל פעולה
   שממתינה לדיאלוג ממתינות למשתמש; ביטול מצד התוסף יקטע פעולה שהמשתמש
   באמצע אישורה, ובמקרה של דיווח — אחרי שכבר נשלח.

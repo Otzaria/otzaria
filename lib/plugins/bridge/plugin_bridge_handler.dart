@@ -194,6 +194,8 @@ class PluginBridgeHandler {
       // בחירת תיקייה ממתינה לדיאלוג המערכת, וה-grant שלה קבוע: timeout גנרי
       // היה מחזיר שגיאה לתוסף בזמן שהתיקייה עוד נשמרת אחרי שהמשתמש בחר.
       method == 'fs.pickUserFolder' ||
+      method == 'fs.pickUserFile' ||
+      method == 'ui.pickFolder' ||
       // דיאלוג ההדפסה של המערכת ממתין לבחירת מדפסת ללא הגבלת זמן.
       method == 'ui.print' ||
       method == 'ui.printFile' ||
@@ -201,7 +203,14 @@ class PluginBridgeHandler {
       method == 'reader.printRange' ||
       // החלטה אנושית אינה מוגבלת בזמן; סגירת ה-host מבטלת את הדיאלוג.
       method == 'ui.showConfirm' ||
+      method == 'ui.showWarning' ||
       method == 'ui.verifySaferMode' ||
+      // ממתינות לאישור המשתמש בדיאלוג. timeout גנרי החזיר שגיאה לתוסף כשהדיאלוג
+      // עוד פתוח, והאישור שבא אחריו פתח את הקישור בכל זאת (issue #8276).
+      method == 'app.openUrl' ||
+      method == 'shortcut.create' ||
+      // שינויים שלא נשמרו מציגים אזהרה לפני הסגירה.
+      method == 'reader.closeTab' ||
       method == 'feedback.report' ||
       method == 'feedback.submitBookCorrection';
 
@@ -249,8 +258,7 @@ class PluginBridgeHandler {
         semantic || extractZstd || download || libraryMetadata || calendarTimes
         ? adapter.pageToken
         : null;
-    final revocationGeneration =
-        extractZstd || libraryMetadata || calendarTimes
+    final revocationGeneration = extractZstd || libraryMetadata || calendarTimes
         ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
           )
