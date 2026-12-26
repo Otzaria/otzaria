@@ -262,65 +262,84 @@ void main() {
     );
   });
 
-  _penSite('pdf_commentary_panel (מפרשי PDF)', (tester) async {
-    final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
-    final settings = StubSettingsBloc();
-    final tab = PdfBookTab(
-      book: PdfBook(title: 'מכות', path: '/books/מכות.pdf'),
-      pageNumber: 1,
-    );
-    tab.currentTextLineNumber = 1;
-    tab.currentTextLineNumberEnd = 1;
-    tab.links = [
-      Link(
-        heRef: 'בראשית א',
-        index1: 1,
-        path2: 'מפרש בדיקה.txt',
-        index2: 1,
-        connectionType: 'COMMENTARY',
-        targetCategoryId: 1,
-        targetFileType: 'txt',
-      ),
-    ];
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 20));
-      tab.dispose();
-      await notes.close();
-      await settings.close();
-    });
-    await _pumpApp(
-      tester,
-      providers: [
-        BlocProvider<SettingsBloc>.value(value: settings),
-        BlocProvider<PersonalNotesBloc>.value(value: notes),
-      ],
-      child: PdfCommentaryPanel(
-        tab: tab,
-        linksCount: tab.links.length,
-        linksLoading: false,
-        openBookCallback: (_) {},
-        fontSize: 18,
-        initialTabIndex: 0,
-        isFullScreen: true,
-        enableInternalFilter: false,
-      ),
-      settle: false,
-    );
-    await _pumpUntil(
-      tester,
-      () => find
-          .textContaining('פירוש לבדיקה', findRichText: true)
-          .evaluate()
-          .isNotEmpty,
-    );
-    await tester.pump();
-    return _Probe(
-      text: find.text('מפרש בדיקה', findRichText: true),
-      // הפאנל לא חושף את הבחירה השמורה שלו; נבדקת רק הבחירה עצמה.
-      saved: null,
-    );
+  _penSite('pdf_commentary_panel (מפרשי PDF)', _pumpPdfPanel);
+
+  testWidgets(
+    'pdf_commentary_panel: גרירת בחירה לא בונה מחדש את כל הפאנל',
+    (tester) async {
+      final probe = await _pumpPdfPanel(tester);
+      var panelBuilds = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is PdfCommentaryPanel) panelBuilds++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      await _dragAcross(tester, probe.text, PointerDeviceKind.mouse);
+      debugOnRebuildDirtyWidget = null;
+      expect(_selectionWidth(tester, probe.text), greaterThan(60));
+      expect(panelBuilds, 0);
+    },
+  );
+}
+
+/// פאנל מפרשי PDF עם מפרש אחד שנטען.
+Future<_Probe> _pumpPdfPanel(WidgetTester tester) async {
+  final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
+  final settings = StubSettingsBloc();
+  final tab = PdfBookTab(
+    book: PdfBook(title: 'מכות', path: '/books/מכות.pdf'),
+    pageNumber: 1,
+  );
+  tab.currentTextLineNumber = 1;
+  tab.currentTextLineNumberEnd = 1;
+  tab.links = [
+    Link(
+      heRef: 'בראשית א',
+      index1: 1,
+      path2: 'מפרש בדיקה.txt',
+      index2: 1,
+      connectionType: 'COMMENTARY',
+      targetCategoryId: 1,
+      targetFileType: 'txt',
+    ),
+  ];
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 20));
+    tab.dispose();
+    await notes.close();
+    await settings.close();
   });
+  await _pumpApp(
+    tester,
+    providers: [
+      BlocProvider<SettingsBloc>.value(value: settings),
+      BlocProvider<PersonalNotesBloc>.value(value: notes),
+    ],
+    child: PdfCommentaryPanel(
+      tab: tab,
+      linksCount: tab.links.length,
+      linksLoading: false,
+      openBookCallback: (_) {},
+      fontSize: 18,
+      initialTabIndex: 0,
+      isFullScreen: true,
+      enableInternalFilter: false,
+    ),
+    settle: false,
+  );
+  await _pumpUntil(
+    tester,
+    () => find
+        .textContaining('פירוש לבדיקה', findRichText: true)
+        .evaluate()
+        .isNotEmpty,
+  );
+  await tester.pump();
+  return _Probe(
+    text: find.text('מפרש בדיקה', findRichText: true),
+    // הפאנל לא חושף את הבחירה השמורה שלו; נבדקת רק הבחירה עצמה.
+    saved: null,
+  );
 }
 
 /// אתר בחירה אחד: מגדיר בדיקת עט, ובקרת עכבר על אותה סצנה.

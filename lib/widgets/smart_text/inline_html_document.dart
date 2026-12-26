@@ -80,14 +80,18 @@ class InlineHtmlLine {
   InlineHtmlLine(
     this.style,
     this.document, {
-    required this.isHeading,
+    this.headingTag,
     this.isLtr = false,
   });
 
   final TextStyle style;
   final InlineHtmlDocument document;
-  final bool isHeading;
+
+  /// `h1`–`h6` כשכל השורה היא כותרת אחת.
+  final String? headingTag;
   final bool isLtr;
+
+  bool get isHeading => headingTag != null;
 
   /// קיבוע גובה השורה; נקבע לפי גדלי הגופן בלבד, ולא לפי צבעים וקישורים.
   late final StrutStyle? strutStyle = exactLineHeightStrut(
@@ -195,14 +199,13 @@ class InlineHtmlDocument {
         rootFontSize: baseStyle.fontSize,
       ).build(heading.nodes);
       if (document == null || document.plainText.isEmpty) return null;
-      return InlineHtmlLine(style, document, isHeading: true);
+      return InlineHtmlLine(style, document, headingTag: heading.localName);
     }
     final document = _InlineBuilder(baseStyle).build(nodes);
     if (document == null) return null;
     return InlineHtmlLine(
       baseStyle,
       document,
-      isHeading: false,
       isLtr: isLtrDominantLine(html, nodes: nodes),
     );
   }
@@ -1276,14 +1279,13 @@ class _InlineBuilder {
     final fontFamily = props.fontFamily;
     final fontWeight = props.fontWeight;
     final familyChanged = fontFamily != base.fontFamily;
-    // הבולד האמיתי של ה-WidgetFactory: רק כשהספאן לא ירש fontVariations.
-    // צירים של גופן אחר (ציון מפרש בגופן משלו, #4394) אינם עוברים בירושה.
-    final variations =
-        (familyChanged ? null : inheritedVariations) ??
-        AppFonts.boldFontVariations(
-          fontFamily,
-          fontWeight ?? FontWeight.normal,
-        );
+    // כמו ב-WidgetFactory. צירים של גופן אחר (ציון מפרש בגופן משלו, #4394)
+    // אינם עוברים בירושה.
+    final variations = AppFonts.spanFontVariations(
+      fontFamily,
+      fontWeight ?? FontWeight.normal,
+      familyChanged ? null : inheritedVariations,
+    );
     final fontVariations = listEquals(variations, base.fontVariations)
         ? null
         : (variations ?? const <FontVariation>[]);

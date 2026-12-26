@@ -62,6 +62,7 @@ import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/personal_notes/widgets/personal_notes_sidebar.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -1277,9 +1278,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     trackRtlSelection(selection?.plainText);
     if (rtlSelectionPriming) return;
     final text = selection?.plainText ?? '';
-    setState(() {
-      _savedSelectedText = text.isNotEmpty ? text : null;
-    });
+    // נקרא רק בזמן פעולה (העתקה, תפריט, דיווח) — לא בבנייה.
+    _savedSelectedText = text.isNotEmpty ? text : null;
   }
 
   /// עוטף תוכן ב-SelectionArea (לבחירת טקסט) + מעקב כיוון גרירה ל-RTL.
@@ -2145,6 +2145,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         copyDisplayProfile: widget.copyDisplayProfile,
         contentScopeKey: _currentLinksScopeKey(),
         emptyMessage: 'לא נמצאו קישורים לדף זה',
+        personalNotesLoader: loadStoredPersonalNotes,
       ),
     );
   }

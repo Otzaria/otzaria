@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/core/pre_close_registry.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -22,6 +27,8 @@ import '../../support/search_engine_test_init.dart';
 /// הכרטיסיה כאן היא טאב חיפוש — היחיד שמייצר רשומת היסטוריה בלי מסך חי.
 class _MemoryHistoryRepository extends HistoryRepository {
   List<Bookmark> stored = [];
+  Object? writeError;
+  int failedWrites = 0;
 
   @override
   Future<List<Bookmark>> load() async => stored;
@@ -30,6 +37,10 @@ class _MemoryHistoryRepository extends HistoryRepository {
   Future<List<Bookmark>> mutate(
     List<Bookmark> Function(List<Bookmark> current) apply,
   ) async {
+    if (writeError case final error?) {
+      failedWrites++;
+      throw error;
+    }
     stored = List<Bookmark>.from(apply(List<Bookmark>.from(stored)));
     return List<Bookmark>.from(stored);
   }
@@ -94,6 +105,53 @@ Future<void> main() async {
         bloc.state.history.map((b) => b.book.title),
         containsAll(['הפעילה', 'קודמת']),
       );
+    },
+    skip: engineReady ? false : searchEngineSkipReason,
+  );
+
+  test(
+    'כשל דיסק ב-FlushHistory נרשם פעם אחת ואינו שגיאה לא מטופלת',
+    () async {
+      final tmp = Directory.systemTemp.createTempSync('otzaria_history_flush_');
+      AppPaths.debugOverrideDataRootPath(tmp.path);
+      addTearDown(() async {
+        await ErrorLogFile.flushPending();
+        AppPaths.debugOverrideDataRootPath(null);
+        tmp.deleteSync(recursive: true);
+      });
+      final repository = _MemoryHistoryRepository();
+      final active = search('הפעילה');
+      OpenedTab? current = active;
+      final bloc = await loadedBloc(repository, () => current);
+
+      repository.writeError = SqliteException(
+        extendedResultCode: 266,
+        message: 'disk I/O error',
+      );
+      bloc.add(FlushHistory());
+      await pumpEventQueue();
+      // שמירה שלא היה בה מה לכתוב אינה שמירה מוצלחת.
+      current = null;
+      bloc.add(FlushHistory());
+      await pumpEventQueue();
+      current = active;
+      bloc.add(FlushHistory());
+      await pumpEventQueue();
+      expect(repository.failedWrites, 2);
+      await ErrorLogFile.flushPending();
+      expect(
+        'שמירת ההיסטוריה נכשלה'.allMatches(
+          File('${tmp.path}/logs/errors.txt').readAsStringSync(),
+        ),
+        hasLength(1),
+      );
+      expect(repository.stored, isEmpty);
+      expect(bloc.state, isA<HistoryLoaded>());
+
+      repository.writeError = null;
+      bloc.add(FlushHistory());
+      await bloc.stream.firstWhere((s) => s is HistoryLoaded);
+      expect(repository.stored.map((b) => b.book.title), ['הפעילה']);
     },
     skip: engineReady ? false : searchEngineSkipReason,
   );

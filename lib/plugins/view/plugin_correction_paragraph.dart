@@ -14,6 +14,7 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 /// עריכה מקומית בפסקת מקור, ללא היסטים או עוגנים של נוסח אחר.
@@ -541,6 +542,24 @@ class _PluginCorrectionParagraphState extends State<PluginCorrectionParagraph> {
     // שדה טקסט ממזג את bodyLarge (ריווח אותיות 0.5) והקורא יורש את ברירת
     // המחדל; ריווח שונה שובר שורות אחרת, ולכן לוקחים אותו מאותו מקור.
     final inherited = DefaultTextStyle.of(context).style;
+    final bodyStyle = TextStyle(
+      fontSize: settings.fontSize,
+      fontFamily: AppFonts.renderFontFamily(family),
+      fontWeight: settings.fontWeight,
+      fontVariations: AppFonts.boldFontVariations(
+        family,
+        settings.fontWeight ?? FontWeight.normal,
+      ),
+      height: settings.lineHeight,
+      letterSpacing: inherited.letterSpacing ?? 0,
+      wordSpacing: inherited.wordSpacing ?? 0,
+    );
+    // שורת כותרת נשארת במקומה: אותו רווח, ואותו סגנון שקובע את גובה השורה.
+    final heading = SimpleInlineHtml.wholeLineHeadingTag(widget.sourceText);
+    _controller!.lineHeading = heading;
+    final (top, bottom) = heading == null
+        ? (0.0, 0.0)
+        : AppFonts.headingSpacing(heading);
     final field = RtlTextField(
       key: _editorKey,
       controller: _controller!,
@@ -549,23 +568,20 @@ class _PluginCorrectionParagraphState extends State<PluginCorrectionParagraph> {
       minLines: 1,
       textInputAction: TextInputAction.newline,
       textAlign: settings.justifyText ? TextAlign.justify : TextAlign.right,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         border: InputBorder.none,
         isDense: true,
-        contentPadding: EdgeInsets.zero,
+        // צפיפות הערכה בשולחן העבודה הייתה מקטינה את הרווח ומזיזה את הטקסט.
+        visualDensity: VisualDensity.standard,
+        contentPadding: EdgeInsets.only(top: top, bottom: bottom),
       ),
-      style: TextStyle(
-        fontSize: settings.fontSize,
-        fontFamily: AppFonts.renderFontFamily(family),
-        fontWeight: settings.fontWeight,
-        fontVariations: AppFonts.boldFontVariations(
-          family,
-          settings.fontWeight ?? FontWeight.normal,
-        ),
-        height: settings.lineHeight,
-        letterSpacing: inherited.letterSpacing ?? 0,
-        wordSpacing: inherited.wordSpacing ?? 0,
-      ),
+      style: heading == null
+          ? bodyStyle
+          : PluginCorrectionController.headingStyle(
+              heading,
+              bodyStyle,
+              Theme.of(context).colorScheme,
+            ),
       inputFormatters: [TextInputFormatter.withFunction(_validate)],
     );
     final controller = _controller!;

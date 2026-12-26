@@ -25,6 +25,7 @@ import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -70,11 +71,20 @@ class ReportSourceSnapshot {
   final int bookId;
   final int lineIndex;
   final String? heRef;
+  final SeforimRepository? _repository;
 
   /// `line.content` הגולמי, כפי שהוא ב-DB.
   final String originalLine;
 
   const ReportSourceSnapshot({
+    required this.bookId,
+    required this.lineIndex,
+    required this.heRef,
+    required this.originalLine,
+  }) : _repository = null;
+
+  const ReportSourceSnapshot._fromRepository(
+    this._repository, {
     required this.bookId,
     required this.lineIndex,
     required this.heRef,
@@ -371,14 +381,20 @@ class ErrorReportHelper {
           resolved.book.isFileBacked) {
         return null;
       }
+      final provider = SqliteDataProvider.instance;
+      if (!identical(provider.repository, resolved.repository)) return null;
       final line = (await DbReadWorker.lines(
-        SqliteDataProvider.instance.dbPath,
+        provider.dbPath,
         resolved.book.id,
         lineIndex,
         lineIndex,
       )).firstOrNull;
-      if (line == null) return null;
-      final snapshot = ReportSourceSnapshot(
+      if (line == null ||
+          !identical(provider.repository, resolved.repository)) {
+        return null;
+      }
+      final snapshot = ReportSourceSnapshot._fromRepository(
+        resolved.repository,
         bookId: resolved.book.id,
         lineIndex: lineIndex,
         heRef: line.heRef,
@@ -395,6 +411,32 @@ class ErrorReportHelper {
       debugPrint('Resolving report source failed: $e');
       return null;
     }
+  }
+
+  /// כתובת השורה מאותו מסד ואותו ספר שבהם אומתה, בשאילתה אחת במקום עץ הכותרות
+  /// כולו. שורה בלי מיפוי כותרת — מהעץ, כמו קודם.
+  static Future<String> resolveReportRef(
+    ReportSourceSnapshot source,
+    TextBook book,
+  ) async {
+    final provider = SqliteDataProvider.instance;
+    final repository = source._repository;
+    // בהחלפת הספרייה הנתיב יכול להישאר זהה, אבל מזהי הספרים עשויים להשתנות.
+    if (repository != null && identical(provider.repository, repository)) {
+      try {
+        final ref = await DbReadWorker.batched('breadcrumb', {
+          'dbPath': provider.dbPath,
+          'bookId': source.bookId,
+          'lineIndex': source.lineIndex,
+        });
+        if (ref is String && identical(provider.repository, repository)) {
+          return ref;
+        }
+      } catch (e) {
+        debugPrint('Report ref from DB failed: $e');
+      }
+    }
+    return refFromIndex(source.lineIndex, book.tableOfContents);
   }
 
   /// השורה מה-DB חייבת להיות זהה לשורה שהוצגה, אחרת המשתמש סימן במקום אחר.
@@ -1095,10 +1137,7 @@ class ErrorReportHelper {
       'isSefariaSource': isSefariaSource,
       'correctionTemplate': correctionTemplate.toJson(),
       'contextText': contextText,
-      'currentRef': await refFromIndex(
-        lineIndex,
-        effectiveBook.tableOfContents,
-      ),
+      'currentRef': await resolveReportRef(source, effectiveBook),
       'libraryVersion': await DataCollectionService().readLibraryVersion(),
       'bookDetails': bookDetails,
       'source': {

@@ -336,6 +336,19 @@ final List<_Pair> _pairs = [
       bg,
       _large,
     ),
+  // כותרות בגוף הספר לפי רמה: טקסט לכל דבר, גם הבהירה ביותר.
+  for (final (name, bg) in <(String, _Pick)>[
+    ('קריאה', _reader),
+    ('כרטיס', _card),
+  ])
+    for (final tag in const ['h3', 'h4', 'h5', 'h6'])
+      _Pair(
+        'headingTone/$tag/$name',
+        'כותרת $tag על $name',
+        (p) => AppSurfaces.headingTone(p.cs, tag)!,
+        bg,
+        _text,
+      ),
   for (final (name, bg) in <(String, _Pick)>[
     ('קריאה', _reader),
     ('כרטיס', _card),

@@ -395,6 +395,30 @@ void main() {
     expect(find.text('רש"י על בראשית'), findsOneWidget);
     expect(find.byIcon(FluentIcons.open_24_regular), findsOneWidget);
   });
+
+  // issue #8165: הקו שמתחת לכותרת שייך לכותרת. כשהכותרת מוסתרת כי היא חוזרת
+  // על הקודמת, גם הקו לא מוצג, כדי שלא יופיע קו מפריד בין קטע לקטע.
+  testWidgets('קטעים באותו מקום: קו אחד מתחת לכותרת, בלי קו בין קטעים', (
+    tester,
+  ) async {
+    const reference = 'רש"י על בראשית, א, א';
+    await mount(tester, [
+      for (var i = 1; i <= 3; i++) _PreviewLink(2, i, i, reference: reference),
+    ], height: 2000);
+
+    expect(built(tester), 3);
+    expect(find.byType(Divider), findsOneWidget);
+  });
+
+  testWidgets('מקום חדש מקבל כותרת וקו משלו', (tester) async {
+    await mount(tester, [
+      _PreviewLink(2, 1, 1, reference: 'רש"י על בראשית, א, א'),
+      _PreviewLink(2, 2, 2, reference: 'רש"י על בראשית, א, א'),
+      _PreviewLink(2, 3, 3, reference: 'רש"י על בראשית, א, ב'),
+    ], height: 2000);
+
+    expect(find.byType(Divider), findsNWidgets(2));
+  });
 }
 
 // אנימציית הטעינה של התוכן אינסופית, ולכן pumpAndSettle אינו מסתיים.

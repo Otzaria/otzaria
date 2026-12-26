@@ -11,6 +11,7 @@ import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show stripHtmlIfNeeded;
@@ -157,9 +158,11 @@ void main() {
   testWidgets('כשל בטעינת הערות הספר — הציטוטים אינם מוצבים והכשל מדווח', (
     tester,
   ) async {
-    BookNotesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async =>
-            throw StateError('גוף שאינו מתפענח');
+    BookNotesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => throw StateError('גוף שאינו מתפענח');
     await _pumpPanel(
       tester,
       loaded: [_anchored(index1: 3, charStart: 2, charEnd: 6)],
@@ -243,6 +246,36 @@ void main() {
     smartText.onAnchorHoverExit!('otzaria://anchor?ref=2_0&range=1');
     await tester.pumpAndSettle(const Duration(seconds: 1));
     expect(find.byType(LinkHoverPreviewContent), findsNothing);
+  });
+
+  // כמו בגוף הספר (#7631): גם לקישור שבטקסט המפרש יש "דווח על יעד הקישור",
+  // ומקור הקישור הוא ספר המפרש ושורתו, לא הספר הפתוח (issue #8174).
+  testWidgets('דיווח על יעד הציטוט בחלונית (issue #8174)', (tester) async {
+    final anchored = _anchored(index1: 3, charStart: 2, charEnd: 6);
+    await _pumpPanel(tester, loaded: [anchored]);
+    addTearDown(LinkPreviewOverlay.dismiss);
+    final smartText = tester.widget<SmartTextWidget>(
+      find.byType(SmartTextWidget),
+    );
+    smartText.onAnchorHover!(
+      'otzaria://anchor?ref=2_0&range=1',
+      const Offset(100, 100),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final preview = tester.widget<LinkHoverPreviewContent>(
+      find.byType(LinkHoverPreviewContent),
+    );
+    expect(preview.onReportTarget, isNotNull);
+
+    final state = tester.state(find.byType(PanelAnchoredText));
+    final report = (state as PanelAnchorLinksMixin).anchorReportContext(
+      anchored,
+    )!;
+    expect(report.sourceBook.title, 'רש״י');
+    expect(report.sourceBook.categoryId, 7);
+    expect(report.sourceLineIndex, 2);
+    expect(report.targetReference, 'בראשית א, א');
   });
 
   testWidgets('כותרת התצוגה המקדימה סוגרת אותה גם אחרי שהחלונית הוסרה', (
@@ -365,6 +398,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 280));
     expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+    expect(
+      tester
+          .widget<LinkHoverPreviewContent>(find.byType(LinkHoverPreviewContent))
+          .onReportTarget,
+      isNotNull,
+      reason: 'issue #8174: דיווח על יעד הקישור גם בחלונית המפרשים',
+    );
   });
 
   testWidgets('סמן-מספר של הערה בקטע שבחלונית פעיל לריחוף (issue #2002)', (
@@ -822,6 +862,53 @@ void main() {
       text.onAnchorHover!('otzaria://anchor?ref=2_0', const Offset(100, 100));
       await tester.pump(const Duration(milliseconds: 280));
       expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+    });
+
+    testWidgets('ריחוף על הערה אישית בקטע מציג את ההערה (issue #8192)', (
+      tester,
+    ) async {
+      const raw = 'אבגד הוזח טי';
+      final now = DateTime(2026);
+      final note = PersonalNote(
+        id: 'note',
+        bookId: 'משנה ברורה',
+        lineNumber: 3,
+        anchorText: 'הוזח',
+        anchorStart: raw.indexOf('הוזח'),
+        anchorEnd: raw.indexOf(' טי'),
+        lastKnownLineNumber: null,
+        status: PersonalNoteStatus.located,
+        content: 'תוכן ההערה',
+        contentPlain: 'תוכן ההערה',
+        contentFormat: PersonalNoteContentFormat.plain,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final text = await pumpPane(
+        tester,
+        TextDisplayProfile.defaults,
+        content: raw,
+        links: const [],
+        personalNotes: Future.value({
+          3: [note],
+        }),
+      );
+      addTearDown(LinkPreviewOverlay.dismiss);
+
+      final href = html_parser
+          .parseFragment(text.text)
+          .querySelectorAll('a')
+          .map((a) => a.attributes['href'] ?? '')
+          .singleWhere((href) => href.startsWith('otzaria://note?'));
+      expect(text.onAnchorHover, isNotNull);
+      text.onAnchorHover!(href, const Offset(100, 100));
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(find.byType(PersonalNotesListView), findsOneWidget);
+      expect(find.text('תוכן ההערה', findRichText: true), findsOneWidget);
+
+      text.onAnchorHoverExit!(href);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(PersonalNotesListView), findsNothing);
     });
 
     testWidgets('הציון שומר על יעד הציטוט, סימון השם והערה אישית', (

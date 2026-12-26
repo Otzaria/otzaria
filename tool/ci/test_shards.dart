@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'dart:io';
 
 const _timingsPath = 'tool/ci/test_timings.json';
+// Each file incurs compilation and loading work before its root group runs.
+const _fileOverheadSeconds = 1.0;
 
 void main(List<String> args) {
   if (args.isNotEmpty && args.first == '--record') {
@@ -61,11 +63,14 @@ List<String> shardFiles(
   final known = files.map((f) => timings[f]).whereType<double>().toList()
     ..sort();
   final fallback = known.isEmpty ? 1.0 : known[known.length ~/ 2];
-  final weighted = [for (final f in files) (f, timings[f] ?? fallback)]
-    ..sort((a, b) {
-      final byWeight = b.$2.compareTo(a.$2);
-      return byWeight != 0 ? byWeight : a.$1.compareTo(b.$1);
-    });
+  final weighted =
+      [
+        for (final f in files)
+          (f, (timings[f] ?? fallback) + _fileOverheadSeconds),
+      ]..sort((a, b) {
+        final byWeight = b.$2.compareTo(a.$2);
+        return byWeight != 0 ? byWeight : a.$1.compareTo(b.$1);
+      });
   final loads = List<double>.filled(total, 0);
   final mine = <String>[];
   for (final (file, weight) in weighted) {
@@ -87,6 +92,7 @@ void _record(List<String> reports) {
     final testSuites = <int, int>{};
     final starts = <int, int>{};
     final ends = <int, int>{};
+    var finished = false;
     for (final line in File(report).readAsLinesSync()) {
       if (line.trim().isEmpty) continue;
       final event = jsonDecode(line) as Map<String, dynamic>;
@@ -98,17 +104,25 @@ void _record(List<String> reports) {
           if (path != null) suitePaths[suite['id'] as int] = path;
         case 'testStart':
           final test = event['test'] as Map<String, dynamic>;
-          final suiteId = test['suiteID'] as int;
-          testSuites[test['id'] as int] = suiteId;
-          starts[suiteId] = starts[suiteId] ?? time;
+          testSuites[test['id'] as int] = test['suiteID'] as int;
+        case 'group':
+          final group = event['group'] as Map<String, dynamic>;
+          // The synthetic 'loading' test starts before the suite gets a worker.
+          if (group['parentID'] == null) starts[group['suiteID'] as int] = time;
         case 'testDone':
           final suiteId = testSuites[event['testID'] as int];
           if (suiteId != null) ends[suiteId] = time;
+        case 'done':
+          finished = true;
       }
+    }
+    if (!finished) {
+      stderr.writeln('Skipping incomplete test report: $report');
+      continue;
     }
     for (final MapEntry(key: id, value: path) in suitePaths.entries) {
       final start = starts[id], end = ends[id];
-      if (start == null || end == null) continue;
+      if (start == null || end == null || end < start) continue;
       final file = files.where((f) => path.endsWith('/$f')).firstOrNull;
       if (file != null) timings[file] = (end - start) / 1000;
     }

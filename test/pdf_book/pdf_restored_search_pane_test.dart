@@ -12,6 +12,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart' as pdf_events;
 import 'package:otzaria/pdf_book/view/pdf_search_screen.dart';
@@ -487,6 +488,31 @@ void main() {
       expect((searcher.pattern as RegExp).pattern, contains('zero'));
     },
   );
+
+  testWidgets('switching a tab of the right pane does not rebuild the screen', (
+    tester,
+  ) async {
+    await openRestored(tester, '/page/');
+    tester
+        .element(find.byType(PdfBookSearchView))
+        .read<PdfBookBloc>()
+        .add(const pdf_events.ToggleRightPane(show: true));
+    await settle(tester, 6);
+    final panel = tester.widget<PdfCommentaryPanel>(
+      find.byType(PdfCommentaryPanel),
+    );
+    var screenBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is PdfBookScreen) screenBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    panel.onTabChanged!(1);
+    await tester.pump();
+    panel.onTabChanged!(2);
+    await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+    expect(screenBuilds, 0);
+  });
 
   testWidgets('opening then closing before a frame keeps focus on the PDF', (
     tester,

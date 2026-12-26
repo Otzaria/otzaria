@@ -937,17 +937,27 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       onPressed: widget.onReadingSettingsPressed ?? showReadingSettingsDialog,
     );
     final fullscreen = _buildMobileFullscreenButton(context);
-    return AppDragToMoveArea(
-      aboveDialogs: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-        child: fullscreen == null
-            ? settings
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [settings, fullscreen],
-              ),
-      ),
+    // אזור הגרירה מאחורי הכפתורים, כמו ב-_buildActionButtons: כשהוא עוטף
+    // אותם, מזהה הלחיצה הכפולה שלו מעכב כל לחיצה בודדת ב-300ms.
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        const Positioned.fill(
+          child: AppDragToMoveArea(
+            aboveDialogs: false,
+            child: SizedBox.expand(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4.0),
+          child: fullscreen == null
+              ? settings
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [settings, fullscreen],
+                ),
+        ),
+      ],
     );
   }
 

@@ -22,6 +22,7 @@ import 'package:otzaria/plugins/services/plugin_tab_info.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/core/windowing/app_drag_to_move_area.dart';
 import 'package:otzaria/core/windowing/app_window_caption.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
@@ -1084,6 +1085,52 @@ void main() {
       });
     }
   }
+
+  // הכפתור היה בתוך AppDragToMoveArea, שמזהה לחיצה כפולה להגדלת החלון:
+  // כל לחיצה בודדת על הכפתור חיכתה kDoubleTapTimeout (300ms) לפני התגובה.
+  testWidgets('"הגדרות תצוגת הספרים" מגיב מיד, בלי להמתין ללחיצה כפולה', (
+    tester,
+  ) async {
+    final tab = _makeTextTab('ספר א');
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final navigationBloc = _TestNavigationBloc(
+      const NavigationState(currentScreen: Screen.reading),
+    );
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      tab.dispose();
+      await tabsBloc.close();
+      await navigationBloc.close();
+      await settingsBloc.close();
+    });
+    var pressed = 0;
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTitleBar(
+      tester,
+      tabsBloc: tabsBloc,
+      navigationBloc: navigationBloc,
+      settingsBloc: settingsBloc,
+      onReadingSettingsPressed: () => pressed++,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('הגדרות תצוגת הספרים'));
+    await tester.pump();
+    expect(pressed, 1);
+
+    // הגרירה ולחיצה כפולה להגדלה נשארות ברווח שליד הכפתור.
+    await tester.pumpAndSettle();
+    final drag = find.descendant(
+      of: find.byType(CustomTitleBar),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is AppDragToMoveArea &&
+            w.aboveDialogs == false &&
+            w.child is SizedBox,
+      ),
+    );
+    expect(drag, findsOneWidget);
+  });
 
   group('מיקום הכרטיסיות', () {
     /// שורת כותרת עם כרטיסיה אחת, במיקום הכרטיסיות הנתון.
@@ -5498,6 +5545,7 @@ Future<void> _pumpTitleBar(
   bool captionScope = false,
   TextDirection? textDirection,
   WorkStatusCubit? workStatusCubit,
+  VoidCallback? onReadingSettingsPressed,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -5542,7 +5590,7 @@ Future<void> _pumpTitleBar(
               child: Directionality(
                 textDirection: textDirection ?? TextDirection.ltr,
                 child: CustomTitleBar(
-                  onReadingSettingsPressed: () {},
+                  onReadingSettingsPressed: onReadingSettingsPressed ?? () {},
                 ),
               ),
             ),

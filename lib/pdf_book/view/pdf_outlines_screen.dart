@@ -11,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
+import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
@@ -279,7 +280,11 @@ class _OutlineViewState extends State<OutlineView>
     bool needsExpansion(PdfOutlineNode node) =>
         node.children.isNotEmpty && _expanded[node] != true;
 
-    if (path.length < 3 || !path.any(needsExpansion)) return;
+    if (path.length < 2 ||
+        (path.length == 2 && identical(path.first, _activeNode)) ||
+        !path.any(needsExpansion)) {
+      return;
+    }
     setState(() {
       for (final node in path.where(needsExpansion)) {
         _expanded[node] = true;
@@ -474,7 +479,13 @@ class _OutlineViewState extends State<OutlineView>
                     key: _headerKey,
                     child: NavTreeHeader(
                       title: widget.title ?? '',
-                      trailing: const NavPanelSearchToggle(),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ?_buildCollapseAllButton(outline, rows, query),
+                          const NavPanelSearchToggle(),
+                        ],
+                      ),
                     ),
                   );
                 }
@@ -494,6 +505,40 @@ class _OutlineViewState extends State<OutlineView>
           ],
         ),
       ),
+    );
+  }
+
+  /// "כווץ הכל" / "הרחב הכל" כמו בעצי הטקסט והחיפוש (#3103): רק כשיש בעץ
+  /// ענף, ולא בזמן סינון.
+  Widget? _buildCollapseAllButton(
+    List<PdfOutlineNode> outline,
+    List<_OutlineRow> rows,
+    String query,
+  ) {
+    if (query.isNotEmpty || !outline.any((n) => n.children.isNotEmpty)) {
+      return null;
+    }
+    void setAll(bool expanded) {
+      void visit(PdfOutlineNode node) {
+        if (node.children.isEmpty) return;
+        _expanded[node] = expanded;
+        for (final child in node.children) {
+          visit(child);
+        }
+      }
+
+      setState(() {
+        for (final node in outline) {
+          visit(node);
+        }
+        _expandedRevision++;
+      });
+    }
+
+    return NavTreeCollapseAllButton(
+      isCollapsed: !rows.any((r) => r.isExpanded && r.node.children.isNotEmpty),
+      onCollapseAll: () => setAll(false),
+      onExpandAll: () => setAll(true),
     );
   }
 

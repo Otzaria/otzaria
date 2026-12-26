@@ -1,4 +1,5 @@
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_permission_groups.dart';
 import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 
@@ -8,7 +9,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 /// מה להציג, והמארח, שמחליט אם בכלל לפתוח אותו (issue #1410). שני עותקים של
 /// הכלל היו מתפצלים בשינוי הראשון.
 class PluginInstallDecision {
-  /// הרשאות המניפסט בסדר ההצגה — הרגישות ראשונות.
+  /// הרשאות המניפסט בסדר ההצגה ([orderedPluginPermissions]).
   final List<String> orderedPermissions;
 
   /// הרשאות שהתוסף מבקש לראשונה (אין עליהן החלטה שמורה).
@@ -75,10 +76,7 @@ PluginInstallDecision resolvePluginInstallDecision({
       previousGrantedPermissions[permission] == true;
 
   final toggles = {for (final p in effective) p: initialGrantFor(p)};
-  final ordered = orderedPluginPermissions(
-    effective,
-    isOfflineMode: isOfflineMode,
-  );
+  final ordered = orderedPluginPermissions(effective);
 
   return PluginInstallDecision(
     orderedPermissions: ordered,

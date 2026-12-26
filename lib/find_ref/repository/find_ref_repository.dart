@@ -2174,6 +2174,16 @@ class FindRefRepository {
     final queryTokens = search.queryTokens;
     final detection = search.detection;
     final preferBavli = _preferBavli(detection, queryTokens);
+    final amudCitation =
+        !search.isDibburQuery &&
+            !queryLooksDafCitation(queryTokens) &&
+            _amudMarkTokens(search.rawQuery) == 1 &&
+            _preferBavli(
+              detection,
+              queryTokens.sublist(0, queryTokens.length - 1),
+            )
+        ? parseDafCitation(queryTokens.sublist(queryTokens.length - 2))
+        : null;
 
     // כשהטוקן הראשון תפס ספרים רבים (כמו "ראש") בלי אקרוניום שמצמצם, הספר
     // המכוון עלול לשבת עמוק ברשימה ולהיחתך ע"י התקרה (למשל "ראש בבא בתרא"
@@ -2333,6 +2343,7 @@ class FindRefRepository {
       queryTokens,
       bookMatchRanks: search.bookMatchRanks,
       preferBavli: preferBavli,
+      amudCitation: amudCitation,
       directMatches: directMatches,
       dibburMatches: dibburMatches,
       rawQuery: search.rawQuery,
@@ -2395,6 +2406,15 @@ class FindRefRepository {
       for (final bookId in nextTokenBookIds) ?_rootCategory(bookId),
     };
 
+    // ראשי התיבות של מסכת שבשם אחד הספרים ("רעק"א על ב"ק") נוקבים בו, ואינם
+    // דף קב בחיבורים על מסכתות אחרות (#8181). רק הראשון: "ב"ק עז" הוא דף עז.
+    final tractateInitials = queryTokens
+        .where(
+          (t) => bookHits.any((hit) => _isTractateInitials(t, hit.titleTokens)),
+        )
+        .take(1)
+        .toSet();
+
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
 
@@ -2404,7 +2424,15 @@ class FindRefRepository {
     for (var i = 0; i < bookHits.length; i++) {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
-      if (remainingTokens.isEmpty) continue;
+      if (remainingTokens.isEmpty ||
+          (remainingTokens.any(
+                (t) =>
+                    tractateInitials.contains(t) &&
+                    !_isExplicitPageToken(queryTokens, t),
+              ) &&
+              !_namesTractate(queryTokens, hit.titleTokens))) {
+        continue;
+      }
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא
       // בשמו המדויק ("זוהר בראשית"), הטוקן בכותרתו, או שבזנב ציטוט דף.
       final suppressTocForCrossBook =
@@ -4385,8 +4413,57 @@ class FindRefRepository {
         remaining.removeAt(idx);
       }
     }
+    final initials = remaining.indexWhere(
+      (t) =>
+          _isTractateInitials(t, titleTokens) &&
+          !_namesTractate(queryTokens, titleTokens) &&
+          !_isExplicitPageToken(queryTokens, t),
+    );
+    if (initials != -1) remaining.removeAt(initials);
 
     return remaining;
+  }
+
+  static bool _isExplicitPageToken(List<String> query, String token) {
+    for (var i = 1; i < query.length; i++) {
+      if (query[i] == token &&
+          (query[i - 1] == 'דף' || query[i - 1] == 'עמוד')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _namesTractate(List<String> query, List<String> title) {
+    final marker = title.lastIndexWhere(
+      (word) => word == 'מסכת' || word == 'משנה',
+    );
+    final hasMarker = marker > 0 && title[marker - 1] == 'על';
+    final words = hasMarker
+        ? title.skip(marker + 1)
+        : title.skip(
+            title.isNotEmpty && (title.first == 'מסכת' || title.first == 'משנה')
+                ? 1
+                : 0,
+          );
+    final name = words.join(' ');
+    return name.isNotEmpty && ' ${query.join(' ')} '.contains(' $name ');
+  }
+
+  /// "בק" של "... על מסכת בבא קמא": ראשי התיבות של שם המסכת שבסוף שם הספר הם
+  /// חלק משמו, לא דף קב בתוכו (#8181). רק אחרי "מסכת"/"משנה", כדי שסימן כמו
+  /// "שע" לא ייקרא כ"שלחן ערוך".
+  static bool _isTractateInitials(String token, List<String> titleTokens) {
+    final marker = titleTokens.lastIndexWhere(
+      (word) => word == 'מסכת' || word == 'משנה',
+    );
+    if (token.length < 2 ||
+        marker < 1 ||
+        titleTokens[marker - 1] != 'על' ||
+        titleTokens.length - marker - 1 != token.length) {
+      return false;
+    }
+    return titleTokens.skip(marker + 1).map((word) => word[0]).join() == token;
   }
 
   List<DbReferenceResult> _dedupeRefs(
@@ -4496,11 +4573,23 @@ class FindRefRepository {
     );
   }
 
+  bool _matchesMarkedAmud(DbReferenceResult result, DafCitation cite) {
+    if (cite.amud == null) return false;
+    final reference = result.reference;
+    final heading = reference.startsWith('${result.title} ')
+        ? reference.substring(result.title.length + 1)
+        : reference;
+    final tokens = _tokenize(_normalizeForMatch(heading));
+    final dafAt = tokens.indexOf('דף');
+    return dafAt >= 0 && matchDafCitation(tokens.sublist(dafAt), cite) == true;
+  }
+
   List<DbReferenceResult> _rankResults(
     List<DbReferenceResult> results,
     List<String> queryTokens, {
     Map<_BookKey, _BookMatchRank> bookMatchRanks = const {},
     bool preferBavli = false,
+    DafCitation? amudCitation,
     Set<DbReferenceResult> directMatches = const {},
     Set<DbReferenceResult> dibburMatches = const {},
     bool preserveSubstringTail = false,
@@ -4652,9 +4741,14 @@ class FindRefRepository {
             r.title,
             () => query.wholeTitleWords(title.normTitle),
           ),
-          citationMatch:
-              isMishnahSourceLine ||
-              findRefCitationMatch(query.isDafCitation, r.reference),
+          citationMatch: amudCitation == null
+              ? isMishnahSourceLine ||
+                    findRefCitationMatch(query.isDafCitation, r.reference)
+              : r.source.isOfficial &&
+                    r.bookId > 0 &&
+                    (bookMatch?.wholeName ?? false) &&
+                    officialBookRank.foundationalTier == 3 &&
+                    _matchesMarkedAmud(r, amudCitation),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.
           bookRank: r.bookId > 0 && r.source.isOfficial

@@ -1126,16 +1126,12 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       final targetPage = incomingTab.pageNumber;
       final noteAnchor = incomingTab.takePersonalNoteNavigationRequest();
       if (noteAnchor == null) targetPdf.rememberLocationForJump();
-      // עדכון pageNumber בטאב כך שיישמר ל-restore עתידי וכך שאם המסך עוד
-      // לא הצטרף ל-controller, הטעינה הבאה תיפתח בעמוד הנכון.
-      targetPdf.pageNumber = targetPage;
       if (noteAnchor != null) {
+        targetPdf.pageNumber = targetPage;
         targetPdf.requestPersonalNoteNavigation(noteAnchor);
         return;
       }
-      if (targetPdf.pdfViewerController.isReady) {
-        targetPdf.pdfViewerController.goToPage(pageNumber: targetPage);
-      }
+      targetPdf.jumpToPage(targetPage);
       return;
     }
 
