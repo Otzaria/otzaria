@@ -842,7 +842,8 @@ void main() {
         final forward = find
             .byKey(const ValueKey('pdf-forward-location'))
             .hitTestable();
-        if (width > 208) {
+        // "חזרה" עם חץ המיקומים (#8234) רחב יותר, ולכן ב-320 "קדימה" עובר ל"עוד".
+        if (width > 320) {
           expect(forward, findsOneWidget);
           expect(
             backRect.left - tester.getRect(forward).right,
