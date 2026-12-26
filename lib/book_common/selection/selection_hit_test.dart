@@ -422,10 +422,8 @@ TextSelection _selectionInParagraph(
   );
 }
 
-/// מאתר את ה-RenderParagraph העמוק ביותר בתת-העץ של [root] שתיבתו מכילה את
-/// [globalPosition]. מחזיר `null` אם אין כזה.
 /// הלחיצה בשורת-תצוגה שיש בה טקסט מסומן — לכל רוחב הפסקה, ולא רק על
-/// הזכוכיות המסומנות עצמן (issue #8269). הנקודה כבר בתוך [paragraph].
+/// התיבות המסומנות עצמן (issue #8269). הנקודה כבר בתוך [paragraph].
 bool _isOnSelectedRow(
   RenderParagraph paragraph,
   List<TextBox> boxes,
@@ -435,6 +433,8 @@ bool _isOnSelectedRow(
   return boxes.any((box) => y >= box.top && y < box.bottom);
 }
 
+/// מאתר את ה-RenderParagraph העמוק ביותר בתת-העץ של [root] שתיבתו מכילה את
+/// [globalPosition]. מחזיר `null` אם אין כזה.
 RenderParagraph? _findParagraphContaining(
   RenderObject root,
   Offset globalPosition,
