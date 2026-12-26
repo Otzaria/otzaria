@@ -152,6 +152,11 @@ void main() {
       expect(selectedSearch, findsOneWidget);
       await closeMenu();
 
+      // issue #8269: מילה לא-מסומנת באותה שורת-תצוגה — הבחירה נשמרת.
+      await rightClick(wordCenter('ועוד'));
+      expect(selectedSearch, findsOneWidget);
+      await closeMenu();
+
       await expectMenuWithoutSelection(wordCenter('ראשונה', last: true));
       await closeMenu();
 
