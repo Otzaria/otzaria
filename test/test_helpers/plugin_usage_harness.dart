@@ -14,6 +14,7 @@ InstalledPlugin usagePlugin(
   bool networkAccess = false,
   String sourceType = 'packaged',
   List<String> permissions = const [],
+  DateTime? installedAt,
 }) => InstalledPlugin(
   pluginId: id,
   name: name ?? id,
@@ -38,7 +39,7 @@ InstalledPlugin usagePlugin(
       'toolTab': {'title': name ?? id},
     },
   }),
-  installedAt: DateTime(2026),
+  installedAt: installedAt ?? DateTime(2026),
   updatedAt: DateTime(2026),
 );
 

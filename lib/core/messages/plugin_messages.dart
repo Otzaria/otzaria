@@ -96,6 +96,9 @@ abstract class PluginMessages {
   static String pluginsUninstallIncomplete(List<String> names) =>
       'ההסרה לא הושלמה עבור: ${names.join(', ')}';
 
+  static String pluginsUninstallSkipped(List<String> names) =>
+      'לא הוסרו, כי השתנו או היו בשימוש מאז האישור: ${names.join(', ')}';
+
   static String pluginDataReset(String pluginName) =>
       'נתוני התוסף "$pluginName" אופסו';
 

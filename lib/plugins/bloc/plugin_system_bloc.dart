@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
@@ -902,9 +903,12 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     Emitter<PluginSystemState> emit,
   ) async {
     try {
-      await _uninstall(
+      await PluginInstallationLock.run(
         event.pluginId,
-        deleteCorrectionDrafts: event.deleteCorrectionDrafts,
+        () => _uninstall(
+          event.pluginId,
+          deleteCorrectionDrafts: event.deleteCorrectionDrafts,
+        ),
       );
       add(LoadPlugins());
     } catch (e) {
@@ -916,30 +920,51 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     UninstallPluginsRequested event,
     Emitter<PluginSystemState> emit,
   ) async {
-    final names = {
-      if (state case PluginSystemLoaded(:final plugins))
-        for (final plugin in plugins) plugin.pluginId: plugin.name,
-    };
     final failed = <String>[];
-    for (final id in event.pluginIds) {
+    final skipped = <String>[];
+    for (final plugin in event.plugins) {
+      final id = plugin.pluginId;
       try {
-        await _uninstall(
-          id,
-          deleteCorrectionDrafts: event.deleteCorrectionDrafts,
-        );
+        final removed = await PluginInstallationLock.run(id, () async {
+          final current = await repository.getPlugin(id);
+          // הוסר בינתיים מחלון אחר.
+          if (current == null) return true;
+          if (!_isSameInstallation(current, plugin) ||
+              (event.onlyIfUnused &&
+                  !PluginUsageTracker.instance.isStillUnused(current))) {
+            return false;
+          }
+          await _uninstall(
+            id,
+            deleteCorrectionDrafts: event.deleteCorrectionDrafts,
+          );
+          return true;
+        });
+        if (!removed) skipped.add(plugin.name);
       } catch (e, stackTrace) {
         debugPrint('Failed to uninstall plugin $id: $e\n$stackTrace');
-        failed.add(names[id] ?? id);
+        failed.add(plugin.name);
       }
     }
     // גם אחרי כשל: הסרה שנקטעה באמצע אולי כבר הוציאה את התוסף מהרשימה.
     add(LoadPlugins());
-    if (failed.isEmpty) {
-      UiSnack.show(PluginMessages.pluginsUninstalled(event.pluginIds.length));
-    } else {
-      UiSnack.showError(PluginMessages.pluginsUninstallIncomplete(failed));
+    if (failed.isEmpty && skipped.isEmpty) {
+      UiSnack.show(PluginMessages.pluginsUninstalled(event.plugins.length));
+      return;
     }
+    UiSnack.showError(
+      [
+        if (failed.isNotEmpty)
+          PluginMessages.pluginsUninstallIncomplete(failed),
+        if (skipped.isNotEmpty) PluginMessages.pluginsUninstallSkipped(skipped),
+      ].join('\n'),
+    );
   }
+
+  /// עדכון או התקנה מחדש כותבים תיקייה חדשה; התקנה מחדש גם זמן התקנה חדש.
+  static bool _isSameInstallation(InstalledPlugin a, InstalledPlugin b) =>
+      a.installPath == b.installPath &&
+      a.installedAt.isAtSameMomentAs(b.installedAt);
 
   Future<void> _uninstall(
     String pluginId, {

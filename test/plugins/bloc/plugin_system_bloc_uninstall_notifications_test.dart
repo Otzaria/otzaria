@@ -12,19 +12,26 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_owner.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
+import '../../test_helpers/plugin_usage_harness.dart';
 import '../../tools/calendar/support/calendar_alerts_fakes.dart';
 
-InstalledPlugin _plugin(String id) => InstalledPlugin(
+InstalledPlugin _plugin(
+  String id, {
+  String? path,
+  DateTime? installedAt,
+}) => InstalledPlugin(
   pluginId: id,
   name: 'תוסף $id',
   version: '1.0.0',
-  installPath: '/tmp/$id',
+  installPath: path ?? '/tmp/$id',
   entrypointPath: '/tmp/$id/index.html',
   enabled: true,
   pinned: true,
@@ -47,7 +54,7 @@ InstalledPlugin _plugin(String id) => InstalledPlugin(
     defaultPinned: true,
     publishedDataTypes: const [],
   ),
-  installedAt: DateTime.utc(2026),
+  installedAt: installedAt ?? DateTime.utc(2026),
   updatedAt: DateTime.utc(2026),
 );
 
@@ -261,7 +268,7 @@ void main({bool initializeNotifications = true, bool resetFirst = false}) {
       }
     });
     addTearDown(subscription.cancel);
-    bloc.add(const UninstallPluginsRequested(['p1', 'p2']));
+    bloc.add(UninstallPluginsRequested([_plugin('p1'), _plugin('p2')]));
     await pumpEventQueue();
     expect(cancelled, [7, 99]);
     expect(loaded, [<String>[]]);
@@ -270,7 +277,7 @@ void main({bool initializeNotifications = true, bool resetFirst = false}) {
   test('כשל בהסרת אחד אינו עוצר את האחרים, והרשימה מתעדכנת', () async {
     final repo = _FakeRepo()..failUninstallOf = 'p1';
     await run(
-      const UninstallPluginsRequested(['p1', 'p2']),
+      UninstallPluginsRequested([_plugin('p1'), _plugin('p2')]),
       repository: repo,
     );
     expect(repo.plugins.keys, ['p1']);
@@ -278,6 +285,60 @@ void main({bool initializeNotifications = true, bool resetFirst = false}) {
       PluginMessages.pluginsUninstallIncomplete(['תוסף p1']),
       'ההסרה לא הושלמה עבור: תוסף p1',
     );
+  });
+
+  for (final (change, replacement) in [
+    ('עודכנה', _plugin('p1', path: '/tmp/p1-new')),
+    ('הותקנה מחדש', _plugin('p1', installedAt: DateTime.utc(2027))),
+  ]) {
+    test('התקנה ש$change מאז האישור אינה מוסרת, ונתוניה נשארים', () async {
+      final repo = _FakeRepo()..plugins['p1'] = replacement;
+      await run(
+        UninstallPluginsRequested([_plugin('p1'), _plugin('p2')]),
+        repository: repo,
+      );
+      expect(repo.plugins, {'p1': replacement});
+      expect(repo.ids, {'p1': '[7]'});
+      expect(cancelled, [99]);
+    });
+  }
+
+  test('התקנה שמסתיימת בזמן שההסרה ממתינה בתור נבדקת מחדש', () async {
+    final repo = _FakeRepo();
+    final bloc = blocFor(repo);
+    final install = Completer<void>();
+    unawaited(
+      PluginInstallationLock.run('p1', () async {
+        await install.future;
+        repo.plugins['p1'] = _plugin('p1', path: '/tmp/p1-new');
+      }),
+    );
+    bloc.add(UninstallPluginsRequested([_plugin('p1')]));
+    await pumpEventQueue();
+    expect(repo.plugins, contains('p1'));
+    install.complete();
+    await pumpEventQueue();
+    expect(repo.plugins['p1']?.installPath, '/tmp/p1-new');
+    expect(cancelled, isEmpty);
+  });
+
+  test('הסרה מההודעה מדלגת על מי שנעשה בו שימוש מאז', () async {
+    final previous = PluginUsageTracker.instance;
+    addTearDown(() => PluginUsageTracker.instance = previous);
+    // בלי הרשאת התראות: תוסף שמתריע מעצמו אינו נחשב שאינו בשימוש.
+    final repo = _FakeRepo()
+      ..plugins['p1'] = usagePlugin('p1')
+      ..plugins['p2'] = usagePlugin('p2');
+    final harness = PluginUsageHarness(plugins: repo.plugins.values.toList())
+      ..useAppFor(31);
+    PluginUsageTracker.instance = harness.tracker;
+    final approved = repo.plugins.values.toList();
+    harness.tracker.recordUse('p1');
+    await run(
+      UninstallPluginsRequested(approved, onlyIfUnused: true),
+      repository: repo,
+    );
+    expect(repo.plugins.keys, ['p1']);
   });
 
   test('כל מזהי התוסף מבוטלים בלי לגעת בתוסף אחר', () async {

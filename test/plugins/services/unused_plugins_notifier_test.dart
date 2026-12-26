@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/services/unused_plugins_notifier.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -20,6 +22,13 @@ class _PluginBloc extends Cubit<PluginSystemState> implements PluginSystemBloc {
 
 class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
   _SettingsBloc() : super(SettingsState.initial());
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoopDatabase implements PluginSystemDatabase {
+  @override
+  Future<void> insertOrUpdatePlugin(InstalledPlugin plugin) async {}
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -50,11 +59,13 @@ void main() {
   Future<void> start(
     WidgetTester tester, {
     Future<UnusedPluginsChoice?> Function(List<InstalledPlugin>)? show,
+    bool pastStartDelay = true,
   }) async {
     plugins = _PluginBloc(PluginSystemLoaded(h.plugins));
     notifier = UnusedPluginsNotifier(
       plugins: plugins,
       settings: settings,
+      readPlugins: () async => h.plugins,
       tracker: h.tracker,
       canShow: () => canShow,
       show:
@@ -67,6 +78,7 @@ void main() {
     );
     notifier!.start();
     await tester.pump();
+    if (pastStartDelay) await tester.pump(UnusedPluginsNotifier.startDelay);
   }
 
   testWidgets('בלי תוסף מועמד אין הודעה', (tester) async {
@@ -225,6 +237,42 @@ void main() {
     await tester.pump(_delay);
     await tester.pump();
     expect(shown, hasLength(1));
+  });
+
+  testWidgets('המעקב מתחיל מיד, וההודעה רק אחרי ההמתנה מהעלייה', (
+    tester,
+  ) async {
+    h.useAppFor(30);
+    h.nextDay();
+    await start(tester, pastStartDelay: false);
+    expect(h.stored['days'], 31, reason: 'גם הפעלה קצרה היא יום שימוש');
+    await tester.pump(UnusedPluginsNotifier.startDelay ~/ 2);
+    await tester.pump();
+    expect(shown, isEmpty);
+    await tester.pump(UnusedPluginsNotifier.startDelay ~/ 2);
+    await tester.pump(_delay);
+    await tester.pump();
+    expect(shown, hasLength(1));
+  });
+
+  testWidgets('השבתה בחלון אחר נקלטת אף שה-bloc של חלון זה לא התעדכן', (
+    tester,
+  ) async {
+    h.useAppFor(30);
+    await start(tester);
+    // הכתיבה של החלון האחר, בלי LoadPlugins בחלון הזה.
+    h.plugins = [usagePlugin('ext', enabled: false)];
+    await PluginRegistryRepository(
+      database: _NoopDatabase(),
+    ).savePlugin(h.plugins.single);
+    await tester.pump();
+    h.plugins = [usagePlugin('ext')];
+    h.sync();
+    h.nextDay();
+    h.sync();
+    expect(h.idleDaysOf('ext'), 29, reason: 'היום שבו הושבת אינו נספר');
+    await tester.pump(const Duration(hours: 1));
+    expect(shown, isEmpty);
   });
 
   testWidgets('אחרי סגירת החלון אין הודעה', (tester) async {

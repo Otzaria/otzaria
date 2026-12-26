@@ -275,6 +275,52 @@ void main() {
     });
   });
 
+  group('שימוש לפני סנכרון המלאי', () {
+    test('שימוש בתוסף שעוד לא סונכרן נזקף בסנכרון הראשון', () {
+      final h = PluginUsageHarness();
+      h.tracker.recordUse('ext');
+      h.tracker.recordUse('builtin.calendar');
+      h.sync();
+      expect(h.tracker.lastUsedOf('ext'), DateTime(2026, 3));
+      expect((h.stored['plugins'] as Map).keys, ['ext']);
+      h.nextDay();
+      h.sync();
+      expect(h.idleDaysOf('ext'), 0);
+    });
+
+    test('שימוש אחרי הפעלה מחדש ולפני סנכרון מאפס את הספירה', () {
+      final h = PluginUsageHarness()..useAppFor(31);
+      h.restartApp();
+      h.tracker.recordUse('ext');
+      h.sync();
+      expect(h.unused, isEmpty);
+    });
+
+    test('התקנה מחדש באותו מזהה מתחילה מחדש גם בלי סנכרון ביניהן', () {
+      final h = PluginUsageHarness()..useAppFor(31);
+      expect(h.unused, ['ext']);
+      h.plugins = [usagePlugin('ext', installedAt: DateTime(2026, 4))];
+      h.sync();
+      expect(h.idleDaysOf('ext'), 0);
+    });
+  });
+
+  group('בדיקה חוזרת לפני הסרה', () {
+    test('שימוש או השבתה מאז ההצגה מבטלים את הזכאות', () {
+      final h = PluginUsageHarness(
+        plugins: [usagePlugin('a'), usagePlugin('b')],
+      )..useAppFor(31);
+      final [a, b] = h.plugins;
+      expect(h.tracker.isStillUnused(a), isTrue);
+      h.tracker.recordUse('a');
+      expect(h.tracker.isStillUnused(a), isFalse);
+      h.tracker.updateShownPages({'b'});
+      expect(h.tracker.isStillUnused(b), isTrue);
+      h.now = h.now.add(PluginUsageTracker.viewDwell);
+      expect(h.tracker.isStillUnused(b), isFalse);
+    });
+  });
+
   group('מועד ההודעה', () {
     test('אחרי הצגה, ההודעה הבאה רק אחרי 30 ימי שימוש נוספים', () {
       h.useAppFor(31);

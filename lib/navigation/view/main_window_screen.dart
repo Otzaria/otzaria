@@ -717,7 +717,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
   late final AppWindowRole _role;
   late final ProcessDuties _duties;
 
-  Timer? _unusedPluginsStart;
   UnusedPluginsNotifier? _unusedPlugins;
   StreamSubscription<Object?>? _semanticWorkStatusSub;
   SemanticWorkStatusReporter? _semanticWorkStatus;
@@ -856,10 +855,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           context,
           shouldSkip: () => _tourStartedAutomaticallyThisLaunch,
         );
-        _unusedPluginsStart = Timer(
-          UnusedPluginsNotifier.startDelay,
-          _startUnusedPluginsNotifier,
-        );
+        _startUnusedPluginsNotifier();
       }
 
       // רענון plugin calendar events עם scope אמיתי לאחר שה-context מוכן.
@@ -1161,6 +1157,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _unusedPlugins = UnusedPluginsNotifier(
       plugins: context.read<PluginSystemBloc>(),
       settings: context.read<SettingsBloc>(),
+      readPlugins: () => PluginRegistryRepository().getAllPlugins(),
       canShow: () =>
           mounted &&
           _showsSharedPrompts &&
@@ -1187,7 +1184,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   Future<bool> _removeUnusedPlugins(List<InstalledPlugin> plugins) async =>
       await verifySaferModePassword(context) &&
       mounted &&
-      await showDeletePluginsDialog(context, plugins);
+      await showDeletePluginsDialog(context, plugins, onlyIfUnused: true);
 
   Future<void> _tourFinished() async {
     if (!_tourCubit.state.isActive) return;
@@ -2171,7 +2168,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _corruptLibraryDbChanged,
     );
     _tourCubit.close();
-    _unusedPluginsStart?.cancel();
     _unusedPlugins?.dispose();
     _readerLocationTracker?.dispose();
     _semanticWorkStatusSub?.cancel();

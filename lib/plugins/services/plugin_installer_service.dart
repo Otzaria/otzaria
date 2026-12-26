@@ -18,6 +18,7 @@ import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 import 'package:otzaria/plugins/utils/plugin_version_utils.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/services/plugin_trust_token.dart';
 
@@ -211,24 +212,33 @@ class PluginInstallerService {
     required Map<String, bool> grantedPermissions,
     InstalledPlugin? expectedPlugin,
     Map<String, bool> expectedPermissions = const {},
-  }) => _finalizeInstall(
-    tempDirPath,
-    manifest,
-    grantedPermissions: grantedPermissions,
-    expectedPlugin: expectedPlugin,
-    expectedPermissions: expectedPermissions,
-  );
+  }) {
+    Future<void> finalize() => _finalizeInstall(
+      tempDirPath,
+      manifest,
+      grantedPermissions: grantedPermissions,
+      expectedPlugin: expectedPlugin,
+      expectedPermissions: expectedPermissions,
+    );
+    // שדרוג עם [expectedPlugin] נבדק בטרנזקציה עצמה, ונכשל אם התוסף הוסר.
+    return expectedPlugin == null
+        ? PluginInstallationLock.run(manifest.id, finalize)
+        : finalize();
+  }
 
   /// מתקין חבילה רק כאשר המזהה פנוי ואין עבורו נתונים שמורים.
   Future<void> finalizeNewInstall(
     String tempDirPath,
     PluginManifest manifest, {
     required Map<String, bool> grantedPermissions,
-  }) => _finalizeInstall(
-    tempDirPath,
-    manifest,
-    grantedPermissions: grantedPermissions,
-    requireNewInstallation: true,
+  }) => PluginInstallationLock.run(
+    manifest.id,
+    () => _finalizeInstall(
+      tempDirPath,
+      manifest,
+      grantedPermissions: grantedPermissions,
+      requireNewInstallation: true,
+    ),
   );
 
   Future<void> _finalizeInstall(

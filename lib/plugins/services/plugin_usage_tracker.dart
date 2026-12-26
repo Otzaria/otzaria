@@ -138,6 +138,13 @@ class PluginUsageTracker {
   Map<String, bool> _available = const {};
   final Map<String, DateTime> _shownSince = {};
 
+  /// שימוש בתוסף ש-[sync] עוד לא קיבל, למשל מיד אחרי העלייה או אחרי התקנה
+  /// בחלון אחר, עם היום שלו. נזקף בסנכרון הבא.
+  final Map<String, String> _pendingUses = {};
+
+  /// זמן ההתקנה מהסנכרון האחרון: התקנה אחרת באותו מזהה מתחילה מחדש.
+  Map<String, DateTime> _installedAt = const {};
+
   /// שימוש ממשי של המשתמש: פתיחה, לחיצה או תוצאה שביקש מהתוסף.
   void recordUse(String pluginId) {
     if (!_startDayIfNeeded()) return;
@@ -171,16 +178,31 @@ class PluginUsageTracker {
           plugin.pluginId:
               plugin.enabled && !(isOfflineMode && plugin.blockedInOfflineMode),
     };
+    final installedAt = {
+      for (final plugin in plugins)
+        if (!plugin.isDevelopment) plugin.pluginId: plugin.installedAt,
+    };
+    final replaced = {
+      for (final MapEntry(key: id, value: at) in installedAt.entries)
+        if (_installedAt[id]?.isAtSameMomentAs(at) == false) id,
+    };
+    _installedAt = installedAt;
     // היום הקודם נסגר לפי מה שנשמר בו, לפני שהזמינות של היום נרשמת.
     _startDayIfNeeded();
-    var changed = _records.keys.any((id) => !_available.containsKey(id));
+    var changed =
+        replaced.isNotEmpty ||
+        _records.keys.any((id) => !_available.containsKey(id));
     final next = <String, _UsageRecord>{};
     for (final MapEntry(key: id, value: available) in _available.entries) {
-      final record = _records[id];
+      final record = replaced.contains(id) ? null : _records[id];
       final today = available && record?.availableToday != false;
       changed |= record?.availableToday != today;
-      next[id] = (record ?? const _UsageRecord()).withAvailability(today);
+      final usedOn = available ? _pendingUses[id] : null;
+      next[id] = (record ?? _UsageRecord(lastUsed: usedOn)).withAvailability(
+        today,
+      );
     }
+    _pendingUses.clear();
     if (!changed) return;
     _records = next;
     _save();
@@ -215,6 +237,12 @@ class PluginUsageTracker {
         plugin.enabled &&
         isPluginUseMeasurable(plugin) &&
         !isPluginRequiredByApp(plugin.pluginId);
+  }
+
+  /// בדיקה חוזרת ברגע ההסרה: שימוש מכל חלון, גם דף שעדיין מוצג, מבטל אותה.
+  bool isStillUnused(InstalledPlugin plugin) {
+    _creditShownPages();
+    return _available[plugin.pluginId] == true && isUnused(plugin);
   }
 
   /// התוספים להודעה הבאה; ריק כל עוד לא עברו [noticeIntervalDays] מהקודמת.
@@ -262,9 +290,13 @@ class PluginUsageTracker {
   }
 
   void _markUsed(String pluginId) {
-    final record = _records[pluginId];
     // תוסף מושבת או חסום מציג רק הודעה שהוא אינו זמין.
-    if (record == null || _available[pluginId] == false) return;
+    if (_available[pluginId] == false) return;
+    final record = _records[pluginId];
+    if (record == null) {
+      if (_day case final day?) _pendingUses[pluginId] = day;
+      return;
+    }
     if (record.lastUsed == _day && record.idleDays == 0) return;
     _records[pluginId] = _UsageRecord(
       lastUsed: _day,

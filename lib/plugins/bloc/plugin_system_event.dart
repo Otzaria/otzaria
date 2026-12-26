@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
@@ -166,17 +167,30 @@ class UninstallPluginRequested extends PluginSystemEvent {
 /// הסרת כמה תוספים בבת אחת, אחרי אישור אחד. תוסף שהסרתו נכשלה אינו עוצר את
 /// האחרים, ובסוף מוצגת הודעה אחת.
 class UninstallPluginsRequested extends PluginSystemEvent {
-  final List<String> pluginIds;
+  /// ההתקנות שהמשתמש אישר להסיר. התקנה שהוחלפה מאז באותו מזהה אינה מוסרת.
+  final List<InstalledPlugin> plugins;
+
+  /// להסיר רק מי שעדיין אינו בשימוש ברגע ההסרה.
+  final bool onlyIfUnused;
 
   /// ראו [UninstallPluginRequested.deleteCorrectionDrafts].
   final bool deleteCorrectionDrafts;
   const UninstallPluginsRequested(
-    this.pluginIds, {
+    this.plugins, {
     this.deleteCorrectionDrafts = false,
+    this.onlyIfUnused = false,
   });
 
   @override
-  List<Object?> get props => [pluginIds, deleteCorrectionDrafts];
+  List<Object?> get props => [
+    for (final plugin in plugins) ...[
+      plugin.pluginId,
+      plugin.installedAt,
+      plugin.installPath,
+    ],
+    deleteCorrectionDrafts,
+    onlyIfUnused,
+  ];
 }
 
 /// איפוס כל הנתונים שהתוסף אגר (KV, רשומות שפורסמו, התראות, קבצים) בלי להסירו.

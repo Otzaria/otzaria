@@ -1991,9 +1991,9 @@ void main() {
       await tester.tap(find.text('מחק').last);
       await tester.pumpAndSettle();
       expect(pluginBloc.dispatched, [
-        const UninstallPluginsRequested([
-          'org.idle',
-          'org.verified',
+        UninstallPluginsRequested([
+          _plugin(id: 'org.idle', name: 'זנוחה'),
+          _plugin(id: 'org.verified', name: 'מאומת'),
         ], deleteCorrectionDrafts: true),
       ]);
     });
