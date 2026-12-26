@@ -44,6 +44,7 @@ import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_selection_preferences.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/utils/category_query_parser.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -93,6 +94,7 @@ void launchPluginSearch(
   String pluginId,
   Map<String, dynamic> payload,
 ) {
+  PluginUsageTracker.instance.recordUse(pluginId);
   PluginPageLauncher.instance.open(
     pluginId,
     topic: 'search.requested',

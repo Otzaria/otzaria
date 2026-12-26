@@ -215,6 +215,7 @@ import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/plugins/bridge/plugin_jewish_date_payload_builder.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 /// גופן הממשק שאוצריא מוסרת לתוספים: sans מובנה שנשאר חד ב-11-12px.
 /// גופן הקריאה (`fontFamily`) אינו תחליף לו — הוא מצויר ל-25px,
@@ -5981,21 +5982,27 @@ class PluginBridgeAdapter {
       final viewId = _windowDependencies.viewId;
       final windowKeys = _windowDependencies.windowKeys;
       // ניווט לדף התוסף עם מסירת האירוע — כמו openPlugin בתפריט ההקשר.
-      return () => PluginPageLauncher.instance.open(
-        plugin.pluginId,
-        topic: topic,
-        payload: payload,
-        viewId: viewId,
-        windowKeys: windowKeys,
-      );
+      return () {
+        PluginUsageTracker.instance.recordUse(plugin.pluginId);
+        PluginPageLauncher.instance.open(
+          plugin.pluginId,
+          topic: topic,
+          payload: payload,
+          viewId: viewId,
+          windowKeys: windowKeys,
+        );
+      };
     }
     final dispatch =
         _dependencies.dispatchEventToPlugin ??
         PluginRuntimeDispatcher.instance.dispatchEventToPlugin;
     // הלחיצה חוזרת למופע שהציג את ההודעה — לא לבחירת הדיספצ'ר.
-    return () => unawaited(
-      dispatch(plugin.pluginId, topic, payload, instanceId: instanceId),
-    );
+    return () {
+      PluginUsageTracker.instance.recordUse(plugin.pluginId);
+      unawaited(
+        dispatch(plugin.pluginId, topic, payload, instanceId: instanceId),
+      );
+    };
   }
 
   /// בורר התיקיות המוגדר כברירת מחדל — דיאלוג המערכת דרך [FilePicker].

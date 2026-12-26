@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
@@ -41,6 +42,7 @@ import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart' show isBuiltInToolId;
 import 'package:otzaria/plugins/services/plugin_install_results_log.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_plugin_host_service.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -132,6 +134,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     on<CancelPluginInstall>(_onCancelPluginInstall);
     on<PluginOverwriteDeclined>(_onPluginOverwriteDeclined);
     on<UninstallPluginRequested>(_onUninstallPluginRequested);
+    on<UninstallPluginsRequested>(_onUninstallPluginsRequested);
     on<ResetPluginDataRequested>(_onResetPluginDataRequested);
     on<PinPluginToNavRailRequested>(_onPinPluginToNavRailRequested);
     on<UnpinPluginFromNavRailRequested>(_onUnpinPluginFromNavRailRequested);
@@ -900,28 +903,91 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     Emitter<PluginSystemState> emit,
   ) async {
     try {
-      await _endCorrectionSessions(
+      await PluginInstallationLock.run(
         event.pluginId,
-        deleteDrafts: event.deleteCorrectionDrafts,
+        () => _uninstall(
+          event.pluginId,
+          deleteCorrectionDrafts: event.deleteCorrectionDrafts,
+        ),
       );
-      _removeDeclarative(event.pluginId);
-      ContextMenuRegistry.instance.removeAll(event.pluginId);
-      PluginToolbarRegistry.instance.removeAll(event.pluginId);
-      PluginShortcutRegistry.instance.removeAll(event.pluginId);
-      PluginHighlightRegistry.instance.removePlugin(event.pluginId);
-      PluginFileServer.instance.revokeAllForPlugin(event.pluginId);
-      _removeSearchProviders(event.pluginId);
-      // מיד, ולא בסנכרון שאחרי: רשימה שבאמצע שמירה הייתה נכתבת שוב ל-DB.
-      PluginLibraryBooksRegistry.instance.removePlugin(event.pluginId);
-      PluginNewTabPageRegistry.instance.remove(event.pluginId);
-      await _cancelPluginNotifications(event.pluginId);
-      await _installerService.uninstallPlugin(event.pluginId);
-      _pluginCalendarEventsRemoved();
-      PluginNewTabPageRegistry.instance.remove(event.pluginId);
       add(LoadPlugins());
     } catch (e) {
       UiSnack.showError(_errorText(e, PluginMessages.uninstallPluginError));
     }
+  }
+
+  Future<void> _onUninstallPluginsRequested(
+    UninstallPluginsRequested event,
+    Emitter<PluginSystemState> emit,
+  ) async {
+    final failed = <String>[];
+    final skipped = <String>[];
+    for (final plugin in event.plugins) {
+      final id = plugin.pluginId;
+      try {
+        final removed = await PluginInstallationLock.run(id, () async {
+          final current = await repository.getPlugin(id);
+          // הוסר בינתיים מחלון אחר.
+          if (current == null) return true;
+          if (!_isSameInstallation(current, plugin) ||
+              (event.onlyIfUnused &&
+                  !PluginUsageTracker.instance.isStillUnused(current))) {
+            return false;
+          }
+          await _uninstall(
+            id,
+            deleteCorrectionDrafts: event.deleteCorrectionDrafts,
+          );
+          return true;
+        });
+        if (!removed) skipped.add(plugin.name);
+      } catch (e, stackTrace) {
+        debugPrint('Failed to uninstall plugin $id: $e\n$stackTrace');
+        failed.add(plugin.name);
+      }
+    }
+    // גם אחרי כשל: הסרה שנקטעה באמצע אולי כבר הוציאה את התוסף מהרשימה.
+    add(LoadPlugins());
+    if (failed.isEmpty && skipped.isEmpty) {
+      UiSnack.show(PluginMessages.pluginsUninstalled(event.plugins.length));
+      return;
+    }
+    UiSnack.showError(
+      [
+        if (failed.isNotEmpty)
+          PluginMessages.pluginsUninstallIncomplete(failed),
+        if (skipped.isNotEmpty) PluginMessages.pluginsUninstallSkipped(skipped),
+      ].join('\n'),
+    );
+  }
+
+  /// עדכון או התקנה מחדש כותבים תיקייה חדשה; התקנה מחדש גם זמן התקנה חדש.
+  static bool _isSameInstallation(InstalledPlugin a, InstalledPlugin b) =>
+      a.installPath == b.installPath &&
+      a.installedAt.isAtSameMomentAs(b.installedAt);
+
+  Future<void> _uninstall(
+    String pluginId, {
+    required bool deleteCorrectionDrafts,
+  }) async {
+    await _endCorrectionSessions(
+      pluginId,
+      deleteDrafts: deleteCorrectionDrafts,
+    );
+    _removeDeclarative(pluginId);
+    ContextMenuRegistry.instance.removeAll(pluginId);
+    PluginToolbarRegistry.instance.removeAll(pluginId);
+    PluginShortcutRegistry.instance.removeAll(pluginId);
+    PluginHighlightRegistry.instance.removePlugin(pluginId);
+    PluginFileServer.instance.revokeAllForPlugin(pluginId);
+    _removeSearchProviders(pluginId);
+    // מיד, ולא בסנכרון שאחרי: רשימה שבאמצע שמירה הייתה נכתבת שוב ל-DB.
+    PluginLibraryBooksRegistry.instance.removePlugin(pluginId);
+    PluginNewTabPageRegistry.instance.remove(pluginId);
+    await _cancelPluginNotifications(pluginId);
+    await _installerService.uninstallPlugin(pluginId);
+    _pluginCalendarEventsRemoved();
+    PluginNewTabPageRegistry.instance.remove(pluginId);
   }
 
   Future<void> _onResetPluginDataRequested(
@@ -1000,6 +1066,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       final plugin = await repository.getPlugin(event.pluginId);
       if (plugin != null) {
         await repository.savePlugin(plugin.copyWith(enabled: true));
+        PluginUsageTracker.instance.restart(event.pluginId);
         PluginRuntimeDispatcher.instance.invalidatePlugin(event.pluginId);
         add(LoadPlugins());
       }

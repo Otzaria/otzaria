@@ -111,6 +111,7 @@ import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
@@ -3680,6 +3681,7 @@ Future<void> _dispatchPluginShortcut({
     return;
   }
   if (target.command == null) return;
+  PluginUsageTracker.instance.recordUse(target.pluginId);
   await PluginRuntimeDispatcher.instance.dispatchEventToPlugin(
     target.pluginId,
     'app.command',

@@ -40,6 +40,10 @@ import 'package:provider/provider.dart';
 import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_navigation_bloc.dart';
 
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
+
+import '../test_helpers/plugin_usage_harness.dart';
+
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
@@ -303,8 +307,13 @@ void main() {
       dispatcher.repositoryForTesting = PluginRegistryRepository();
       dispatcher.invalidatePlugin(pluginId);
     });
+    final usage = PluginUsageHarness(plugins: [usagePlugin(pluginId)])..sync();
+    final originalTracker = PluginUsageTracker.instance;
+    PluginUsageTracker.instance = usage.tracker;
+    addTearDown(() => PluginUsageTracker.instance = originalTracker);
     await pumpWindows(tester);
     AppWindowKeys.activateWindow(b.keys.id);
+    expect(usage.tracker.lastUsedOf(pluginId), isNull);
 
     await _press(tester, [
       LogicalKeyboardKey.controlLeft,
@@ -312,6 +321,7 @@ void main() {
       LogicalKeyboardKey.f12,
     ]);
 
+    expect(usage.tracker.lastUsedOf(pluginId), isNotNull);
     expect(
       controllerA.events.where((event) => event.contains('app.command')),
       isEmpty,

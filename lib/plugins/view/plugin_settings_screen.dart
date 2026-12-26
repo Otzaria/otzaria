@@ -10,7 +10,9 @@ import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_trusted_link_targets.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
+import 'package:otzaria/plugins/utils/plugin_last_used_text.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_permission_rows.dart';
@@ -52,6 +54,57 @@ Future<bool> showDeletePluginDialog(
   bloc.add(
     UninstallPluginRequested(plugin.pluginId, deleteCorrectionDrafts: true),
   );
+  return true;
+}
+
+/// אישור אחד למחיקת כמה תוספים, עם שמות כולם. תוסף פיתוח רק מנותק.
+/// [onlyIfUnused]: מי שנעשה בו שימוש בזמן שהדיאלוג פתוח אינו נמחק.
+///
+/// מחזירה `true` אם המשתמש אישר והמחיקה הופעלה, `false` אם ביטל.
+Future<bool> showDeletePluginsDialog(
+  BuildContext context,
+  List<InstalledPlugin> plugins, {
+  bool onlyIfUnused = false,
+}) async {
+  if (plugins.isEmpty) return false;
+  final bloc = context.read<PluginSystemBloc>();
+  final names = plugins.map((p) => p.name).join('\n• ');
+  final confirmed = await showWarningDialog(
+    context: context,
+    title: context.settingsText(
+      plugins.length == 1 ? 'למחוק את התוסף?' : 'למחוק את התוספים?',
+    ),
+    content: plugins.length == 1
+        ? context.settingsText(
+            'האם למחוק את "{name}"?',
+            args: {'name': names},
+          )
+        : context.settingsText(
+            'האם למחוק {count} תוסף(ים)?\n\n• {names}',
+            args: {'count': plugins.length, 'names': names},
+          ),
+    subtitle: context.settingsText(
+      'פעולה זו אינה הפיכה! נתוני התוסף יימחקו, וגם טיוטות תיקון שלא נשלחו.',
+    ),
+    confirmText: context.settingsText('מחק'),
+  );
+  if (confirmed != true) return false;
+  for (final p in plugins.where((p) => p.isDevelopment)) {
+    bloc.add(DetachDevelopmentPluginRequested(p.pluginId));
+  }
+  final installed = [
+    for (final p in plugins)
+      if (!p.isDevelopment) p,
+  ];
+  if (installed.isNotEmpty) {
+    bloc.add(
+      UninstallPluginsRequested(
+        installed,
+        deleteCorrectionDrafts: true,
+        onlyIfUnused: onlyIfUnused,
+      ),
+    );
+  }
   return true;
 }
 
@@ -476,6 +529,7 @@ class _PluginIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final author = plugin.manifest.author.trim();
+    final lastUsed = PluginUsageTracker.instance.lastUsedOf(plugin.pluginId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -511,6 +565,11 @@ class _PluginIdentity extends StatelessWidget {
               MetaChip(
                 icon: FluentIcons.shield_checkmark_24_regular,
                 label: '$grantedCount מתוך $totalCount הרשאות מופעלות',
+              ),
+            if (lastUsed != null)
+              MetaChip(
+                icon: FluentIcons.clock_24_regular,
+                label: pluginLastUsedText(context, lastUsed),
               ),
           ],
         ),

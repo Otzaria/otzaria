@@ -3,6 +3,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 /// בעלות התוסף על '+' שורדת סגירת WebView; מתחרה אינו ממתין להשתלטות עתידית.
 class PluginNewTabPageRegistry extends ChangeNotifier {
@@ -65,6 +66,7 @@ class PluginNewTabPageRegistry extends ChangeNotifier {
             ) ==
             'true';
     if (activePluginId != pluginId) return;
+    PluginUsageTracker.instance.recordUse(pluginId);
     if (newTab) {
       PluginPageLauncher.instance.openInNewTab(
         pluginId,
