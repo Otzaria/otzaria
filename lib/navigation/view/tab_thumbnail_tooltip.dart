@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -99,9 +100,10 @@ class TabThumbnailTooltip extends StatelessWidget {
         return FadeTransition(
           opacity: animation,
           child: ExcludeSemantics(
-            child: _activatable(
-              source.onActivate,
-              _TabThumbnailBody(
+            child: _ActivatablePreview(
+              tab: source.tab,
+              onActivate: source.onActivate,
+              child: _TabThumbnailBody(
                 tab: source.tab,
                 cache: source.selected ? null : source.cache,
                 message: message,
@@ -115,20 +117,57 @@ class TabThumbnailTooltip extends StatelessWidget {
   }
 }
 
-/// הלחיצה נקלטת כבר בירידת הכפתור: RawTooltip סוגר את עצמו בכל ירידת מצביע,
-/// ולחיצה שהייתה מחכה לשחרור הייתה נקטעת עם הסרת החלונית.
-Widget _activatable(VoidCallback? onActivate, Widget child) {
-  if (onActivate == null) return child;
-  return MouseRegion(
-    cursor: SystemMouseCursors.click,
-    child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        if (event.buttons == kPrimaryButton) onActivate();
-      },
-      child: child,
-    ),
-  );
+/// ריחוף על החלונית מציץ בכרטיסייה באזור הקריאה ([AppWindowKeys.tabPeek]),
+/// ולחיצה עוברת אליה. הלחיצה נקלטת כבר בירידת הכפתור: RawTooltip סוגר את
+/// עצמו בכל ירידת מצביע, ולחיצה שהייתה מחכה לשחרור הייתה נקטעת עם הסרתו.
+class _ActivatablePreview extends StatefulWidget {
+  const _ActivatablePreview({
+    required this.tab,
+    required this.onActivate,
+    required this.child,
+  });
+
+  final Object tab;
+  final VoidCallback? onActivate;
+  final Widget child;
+
+  @override
+  State<_ActivatablePreview> createState() => _ActivatablePreviewState();
+}
+
+class _ActivatablePreviewState extends State<_ActivatablePreview> {
+  ValueNotifier<Object?>? _peek;
+
+  void _endPeek() {
+    if (identical(_peek?.value, widget.tab)) _peek!.value = null;
+  }
+
+  @override
+  void dispose() {
+    // MouseRegion אינו קורא ל-onExit כשהחלונית נסגרת מתחת לעכבר.
+    _endPeek();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onActivate = widget.onActivate;
+    // בלי onActivate (העמודה הצדדית) החלונית שקופה לעכבר.
+    if (onActivate == null) return widget.child;
+    final peek = _peek = AppWindowKeys.of(context).tabPeek;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => peek.value = widget.tab,
+      onExit: (_) => _endPeek(),
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) {
+          if (event.buttons == kPrimaryButton) onActivate();
+        },
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 class _TabThumbnailBody extends StatefulWidget {
