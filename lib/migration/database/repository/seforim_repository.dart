@@ -2406,8 +2406,15 @@ extension BookAcronymRepository on SeforimRepository {
   }
 
   /// מילות כותרת אחת לבדיקת היעד: גם כתיב סודר ("פרק עשירי") ומספר הפרק
-  /// שנשמר לצד הכותרת ב-AltToc.
-  static List<String> _locationWords(List<String> ownTokens, [int? chapter]) {
+  /// שנשמר לצד הכותרת ב-AltToc. נשמרות לכל רשימת מילים (משותפת לכל ערך עם
+  /// אותו טקסט) או לכל ערך AltToc.
+  static final _locationWordsOf = Expando<List<String>>();
+
+  static List<String> _locationWords(
+    Object key,
+    List<String> ownTokens, [
+    int? chapter,
+  ]) => _locationWordsOf[key] ??= () {
     final numerals = findRefOrdinalsAsNumerals(ownTokens);
     return [
       ...ownTokens,
@@ -2416,17 +2423,31 @@ extension BookAcronymRepository on SeforimRepository {
           if (word != ownTokens[i]) word,
       if (chapter != null && chapter > 0) toHebrewNumeral(chapter),
     ];
-  }
+  }();
 
   /// [left] בלי המילים שבכותרת אחת; כל מילת כותרת נספרת פעם אחת.
-  static List<String> _consumeLocation(List<String> left, List<String> words) {
-    if (left.isEmpty) return left;
-    final pool = words.toList();
-    final out = <String>[];
-    for (final token in left) {
-      if (!hebrewTokenAlternatives(token).any(pool.remove)) out.add(token);
+  /// [alternatives] — החלופות של כל מילה ([hebrewTokenAlternatives]).
+  static List<String> _consumeLocation(
+    List<String> left,
+    List<String> words,
+    Map<String, List<String>> alternatives,
+  ) {
+    List<String>? pool;
+    List<String>? out;
+    for (final (i, token) in left.indexed) {
+      final available = pool ?? words;
+      final word = alternatives[token]!.where(available.contains).firstOrNull;
+      if (word == null) {
+        out?.add(token);
+        continue;
+      }
+      if (pool == null) {
+        pool = words.toList();
+        out = left.sublist(0, i);
+      }
+      pool.remove(word);
     }
-    return out.length == left.length ? left : out;
+    return out ?? left;
   }
 
   /// היעד היחיד בתוכן העניינים, [_competingTargets] כשיש יותר מאחד או
@@ -2436,12 +2457,19 @@ extension BookAcronymRepository on SeforimRepository {
     List<AltTocIndexEntry> altToc,
     List<String> tokens,
   ) {
+    final alternatives = {
+      for (final token in tokens) token: hebrewTokenAlternatives(token),
+    };
     _CachedTocEntry? target;
     // מעבר על העץ: יעד הוא הערך הראשון בנתיב שמכסה את כל המילים, וצאצאיו
     // הם אותו יעד ולכן לא נבדקים.
     bool walk(List<_CachedTocEntry> entries, List<String> left) {
       for (final entry in entries) {
-        final rest = _consumeLocation(left, _locationWords(entry.ownTokens));
+        final rest = _consumeLocation(
+          left,
+          _locationWords(entry.ownTokens, entry.ownTokens),
+          alternatives,
+        );
         if (rest.isEmpty) {
           if (target != null) return false;
           target = entry;
@@ -2465,7 +2493,8 @@ extension BookAcronymRepository on SeforimRepository {
     List<String> leftAt(AltTocIndexEntry entry) =>
         leftOf[entry] ??= _consumeLocation(
           entry.parent == null ? tokens : leftAt(entry.parent!),
-          _locationWords(entry.ownTokens, entry.chapter),
+          _locationWords(entry, entry.ownTokens, entry.chapter),
+          alternatives,
         );
     for (final entry in altToc) {
       if (entry.segment == place.segment || leftAt(entry).isNotEmpty) continue;
