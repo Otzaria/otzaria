@@ -258,8 +258,7 @@ class PluginBridgeHandler {
         semantic || extractZstd || download || libraryMetadata || calendarTimes
         ? adapter.pageToken
         : null;
-    final revocationGeneration =
-        extractZstd || libraryMetadata || calendarTimes
+    final revocationGeneration = extractZstd || libraryMetadata || calendarTimes
         ? PluginRegistryRepository.fileAccessGenerationForPlugin(
             plugin.pluginId,
           )
