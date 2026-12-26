@@ -1452,6 +1452,23 @@ export interface UiVerifySaferModeResult {
   active: boolean;
 }
 
+/** כלי מובנה ל-`navigation.goTo`, כמו ב-`otzaria://open/tool/<id>`. */
+export type BuiltInToolName =
+  | 'calendar'
+  | 'shamor_zachor'
+  | 'notes'
+  | 'measurements'
+  | 'tikkun_korim'
+  | 'gematria'
+  | 'aramaic_dictionary'
+  | 'acronyms_dictionary'
+  | 'biographies';
+
+/** ארגומנטים ל-`navigation.goTo`. `'tool'` — מ-0.9.99. */
+export type NavigationGoToArgs =
+  | { target: 'library' | 'reading' | 'more' | 'settings' }
+  | { target: 'tool'; tool: BuiltInToolName | `builtin.${BuiltInToolName}` };
+
 /** ארגומנטים ל-`bookmarks.add`. הספר מזוהה ב-`id` או ב-`bookId`. */
 export interface BookmarkAddArgs extends BookIdentity {
   index?: number;
@@ -3571,6 +3588,12 @@ export interface OtzariaGlobal {
   call(
     method: 'plugin.setRestoreState',
     payload: PluginSetRestoreStateArgs
+  ): Promise<OtzariaResponse<boolean>>;
+
+  /** מעבר למסך ראשי, או פתיחת כלי מובנה (`target: 'tool'`, מ-0.9.99). */
+  call(
+    method: 'navigation.goTo',
+    payload: NavigationGoToArgs
   ): Promise<OtzariaResponse<boolean>>;
 
   /** מחזיר רשימה של כל התוספים המותקנים. */

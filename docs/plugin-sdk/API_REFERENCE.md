@@ -3809,6 +3809,31 @@ const { data } = await Otzaria.call('navigation.goTo', {
 // true
 ```
 
+**פתיחת כלי מובנה (מ-0.9.99)** — `target: 'tool'` עם `tool`:
+
+```javascript
+await Otzaria.call('navigation.goTo', { target: 'tool', tool: 'calendar' });
+// true
+```
+
+| `tool` | הכלי |
+|--------|------|
+| `calendar` | לוח שנה |
+| `shamor_zachor` | שמור וזכור |
+| `notes` | הערות אישיות |
+| `measurements` | מדות ושיעורים |
+| `tikkun_korim` | תיקון קוראים |
+| `gematria` | גימטריה |
+| `aramaic_dictionary` | מילון ארמי-עברי |
+| `acronyms_dictionary` | ראשי תיבות |
+| `biographies` | ביוגרפיות |
+
+אלה המזהים של `otzaria://open/tool/<id>`, וגם הצורה המלאה (`builtin.calendar`)
+מתקבלת. כלי שכבר פתוח ממוקד. כלי שהמשתמש הסתיר אינו נפתח: אוצריא מציגה לו הודעה,
+והקריאה מחזירה `true`. מזהה לא מוכר, וגם מזהה של תוסף (ראו `plugin.openOther`),
+נדחה ב-`error.invalid_params`. כך גם כל קריאה עם `target: 'tool'` במארח ישן, ואז
+אפשר ליפול ל-`target: 'more'`.
+
 ---
 
 ### `plugin.openSelf`
