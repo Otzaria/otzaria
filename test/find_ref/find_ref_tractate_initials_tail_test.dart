@@ -66,6 +66,24 @@ const _ibnEzraZechariah = (
   acronyms: ['אבן עזרא זכריה'],
 );
 
+const _mishnaShabbat = (
+  id: 51,
+  title: 'משנה שבת',
+  acronyms: ['מסכת שבת', 'מש', 'משנה שבת מסכת', 'שבת משנה', 'שבת משניות'],
+);
+
+const _mishnaMaaserSheni = (
+  id: 47,
+  title: 'משנה מעשר שני',
+  acronyms: ['מ"ש', 'מסכת מעשר שני', 'מעשר שני'],
+);
+
+const _bartenuraMaaserSheni = (
+  id: 619,
+  title: 'ברטנורא על משנה מעשר שני',
+  acronyms: ['ברטנו', 'ברטנורא', 'ברטנורא מעשר שני'],
+);
+
 const _dafKav = {'reference': 'דף קב.', 'segment': 5, 'level': 2};
 
 void main() {
@@ -205,6 +223,29 @@ void main() {
       results.where((r) => r.title == _ibnEzraZechariah.title),
       isEmpty,
       reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
+
+  // ספר שהכינוי שלו עצמו הוא ראשי התיבות ("מש" של משנה שבת) נוקב בהם, ואינו
+  // תחילית של מילה בשמו.
+  test('"מש טו" — משנה שבת פרק טו, לפי הכינוי "מש" של הספר', () async {
+    seedLibrary(const [
+      _mishnaShabbat,
+      _mishnaMaaserSheni,
+      _bartenuraMaaserSheni,
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        51: [
+          {'reference': 'פרק טו', 'segment': 3, 'level': 2},
+        ],
+      },
+    ).findRefs('מש טו');
+
+    expect(
+      results.where((r) => r.title == _mishnaShabbat.title),
+      isNotEmpty,
+      reason: results.map((r) => '${r.title}: ${r.reference}').join(' | '),
     );
   });
 }
