@@ -1526,9 +1526,17 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       extractedDbSize: extractedDbSize,
       firstFrameSize: frameSize,
       archiveSpace: await additionalDownloadSpace(
+        downloader: downloader,
         destPath: archivePath,
         identity: resumeToken,
         size: asset.size,
+        url: asset.downloadUrl,
+        sha256: switch (asset.digest) {
+          final digest? when digest.startsWith('sha256:') => digest.substring(
+            'sha256:'.length,
+          ),
+          _ => null,
+        },
         split: asset.split,
       ),
       dbDir: p.dirname(dbPath),

@@ -1823,18 +1823,22 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     }
   }
 
-  static Future<DownloadSpace> _downloadSpaceForAssets(
+  Future<DownloadSpace> _downloadSpaceForAssets(
     List<_DownloadAsset> assets,
     String directory,
   ) async {
+    final downloader = _createDownloader();
     DownloadSpace total = (peak: 0, retained: 0);
     for (final asset in assets) {
       final measuredBytes = asset.measuredSize.compressed;
       final space = asset.compressedSize > 0
           ? await additionalDownloadSpace(
+              downloader: downloader,
               destPath: path.join(directory, asset.tempFileName),
               identity: asset.identity!,
               size: asset.compressedSize,
+              url: asset.resolvedUrl ?? asset.url,
+              sha256: asset.sha256,
               split: asset.split,
             )
           : (peak: measuredBytes, retained: measuredBytes);
@@ -2029,12 +2033,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     // מנקה sidecar מהפורמט המקומי הישן. מכאן ואילך PatchDownloader מנהל
     // Range/If-Range, אימות 206/416, גודל, timeout וסגירת משאבים במקום אחד.
     await deleteDownloadSidecar(tempPath);
-    final downloader = PatchDownloader(
-      decompress: (_) async => null,
-      httpClient: createDownloadClient(_httpClient),
-      connectTimeout: downloadConnectTimeout,
-      stallTimeout: _downloadStallTimeout,
-    );
+    final downloader = _createDownloader();
     await DownloadNetworkPolicy.instance.runResumable(
       () async {
         if (split != null) {
@@ -2081,6 +2080,14 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       ?..endPhase()
       ..pause();
   }
+
+  /// המוריד של ההתקנה; גם אומדן המקום נשען עליו, כדי שתכנית הטווחים תהיה זהה.
+  PatchDownloader _createDownloader() => PatchDownloader(
+    decompress: (_) async => null,
+    httpClient: createDownloadClient(_httpClient),
+    connectTimeout: downloadConnectTimeout,
+    stallTimeout: _downloadStallTimeout,
+  );
 
   Future<int> _reusableDownloadOffset(
     File file,
