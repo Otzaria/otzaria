@@ -551,8 +551,7 @@
       "lib/find_ref/view/find_ref_dialog.dart": [
         {"scope":"_FindRefDialogState._buildFooter","fp":"a1dc0748","n":1},
         {"scope":"_FindRefDialogState._buildIdleState","fp":"06da8626","n":1},
-        {"scope":"_FindRefDialogState._buildIdleState","fp":"12694dc9","n":1},
-        {"scope":"_FindRefDialogState._buildResultTile","fp":"6fc01d77","n":1}
+        {"scope":"_FindRefDialogState._buildIdleState","fp":"12694dc9","n":1}
       ],
       "lib/library/view/category_preview_panel.dart": [
         {"scope":"CategoryPreviewPanel.build","fp":"57925901","n":1}
@@ -573,7 +572,6 @@
       "lib/library/view/library_browser.dart": [
         {"scope":"_LibraryBrowserState._buildCategoryHeaderRow","fp":"f9cd5bdc","n":1},
         {"scope":"_LibraryBrowserState._buildSecondaryRow","fp":"ebe52bba","n":1},
-        {"scope":"_LibraryBrowserState._buildShowMoreRow","fp":"ca4f84c4","n":1},
         {"scope":"_LibraryBrowserState._buildTopicsSelection","fp":"4dbd7630","n":1}
       ],
       "lib/library/view/otzar_book_dialog.dart": [
@@ -657,9 +655,7 @@
         {"scope":"_MemorialCard.build","fp":"3bee9d82","n":1}
       ],
       "lib/settings/view/settings_screen.dart": [
-        {"scope":"_MySettingsScreenState._buildContent","fp":"c7433116","n":1},
-        {"scope":"_MySettingsScreenState._buildContent","fp":"c913ce2e","n":1},
-        {"scope":"_SettingsContentPaneState.build","fp":"6cb1f15f","n":1}
+        {"scope":"_MySettingsScreenState._buildContent","fp":"c913ce2e","n":1}
       ],
       "lib/text_book/view/error_report_dialog.dart": [
         {"scope":"_RegularReportTabState._buildDictaSelfEditBanner","fp":"2797d389","n":1}
@@ -756,8 +752,6 @@
         {"scope":"_ItemsListViewState._buildInlineSubtitle","fp":"ab929327","n":1}
       ],
       "lib/widgets/lists/nav_tree_tile.dart": [
-        {"scope":"NavTreeContentRow.build","fp":"acbb3b55","n":1},
-        {"scope":"NavTreeHeader.build","fp":"b4b2b7a9","n":1},
         {"scope":"NavTreeTile.build","fp":"f9cd5bdc","n":1},
         {"scope":"kNavTreeListPadding","fp":"e639945e","n":1}
       ],
@@ -799,8 +793,7 @@
       ],
       "lib/library/view/library_browser.dart": [
         {"scope":"_LibraryBrowserState._buildCategoryHeaderRow","fp":"72751e03","n":1},
-        {"scope":"_LibraryBrowserState._buildLibraryListRowBase","fp":"72751e03","n":1},
-        {"scope":"_LibraryBrowserState._buildShowMoreRow","fp":"ca4f84c4","n":1}
+        {"scope":"_LibraryBrowserState._buildLibraryListRowBase","fp":"72751e03","n":1}
       ],
       "lib/navigation/view/reading_tab_strip.dart": [
         {"scope":"_InsertIndicator.build","fp":"5bfd1353","n":1}
@@ -1078,9 +1071,6 @@
         {"scope":"WorkStatusOverlay.build","fp":"89f0467d","n":1},
         {"scope":"_PrimaryItemRow.build","fp":"f9f7b292","n":2},
         {"scope":"_WorkItemRowState.build","fp":"89f0467d","n":1}
-      ],
-      "lib/workspaces/view/workspace_switcher_dialog.dart": [
-        {"scope":"_WorkspaceSwitcherDialogState._buildWorkspacePreview","fp":"f9f7b292","n":1}
       ]
     },
     "UIL-030": {

@@ -18,6 +18,7 @@ import 'package:otzaria/search/utils/personal_notes_book_filter.dart';
 import 'package:otzaria/search/utils/personal_notes_result_actions.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
@@ -328,8 +329,8 @@ class _PersonalNotesResultsSectionState
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: AppTokens.spaceMD,
+          padding: EdgeInsetsDirectional.symmetric(
+            horizontal: AppDensity.of(context).spacing(AppTokens.spaceMD),
           ),
           sliver: SliverList.builder(
             itemCount: _hits.length,
@@ -383,7 +384,7 @@ class _PersonalNotesResultsSectionState
           // הדיאלוג נשאר פעיל גם כשהכרטיס מוחלף ברענון התוצאות.
           onTap: () => unawaited(_actions.view(this.context, note)),
           child: Padding(
-            padding: AppTokens.cardPadding,
+            padding: AppDensity.of(context).cardPadding,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -391,7 +392,9 @@ class _PersonalNotesResultsSectionState
                   location == null ? title : '$title · $location',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: AppTokens.spaceXS),
+                SizedBox(
+                  height: AppDensity.of(context).spacing(AppTokens.spaceXS),
+                ),
                 Text.rich(
                   TextSpan(
                     style: style,

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -47,6 +48,16 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
 
   /// הריבוע שסביב ה־+ באריח "שולחן עבודה חדש".
   static const double _newTileIconBox = 100;
+  static const double _newTileIconBoxCompact = 64;
+
+  /// רוחב לגובה של אריח. במצומצם האריח נמוך יותר, ובאותו רוחב, כדי שהשם
+  /// וכפתוריו לא יצטופפו; כך נכנסות יותר שורות.
+  static const double _tileAspectRatio = 1.2;
+  static const double _tileAspectRatioCompact = 1.6;
+
+  /// אייקון התצוגה המקדימה באריח.
+  static const double _previewIconSize = 44;
+  static const double _previewIconSizeCompact = 32;
 
   bool _switchPending = false;
   final _search = TextEditingController();
@@ -142,6 +153,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
             (TabsBloc bloc) => bloc.state.tabs,
           );
           final workspaces = _matching(state.workspaces);
+          final density = AppDensity.of(context);
           final grid = LayoutBuilder(
             builder: (context, constraints) {
               // מספר עמודות לפי הרוחב הזמין; במסך צר יורד ל-1-2 עמודות
@@ -152,11 +164,13 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                 controller: _gridScroll,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: crossAxisCount,
-                  crossAxisSpacing: AppTokens.spaceMD,
-                  mainAxisSpacing: AppTokens.spaceMD,
+                  crossAxisSpacing: density.spacing(AppTokens.spaceMD),
+                  mainAxisSpacing: density.spacing(AppTokens.spaceMD),
                   // האריח גבוה יותר כשהטקסט מוגדל: בהגדלה 2.0 תוכנו גבוה מ-1/1.2 מרוחבו.
                   childAspectRatio:
-                      1.2 /
+                      (density.isCompact
+                          ? _tileAspectRatioCompact
+                          : _tileAspectRatio) /
                       (MediaQuery.textScalerOf(context).scale(1) / 1.5).clamp(
                         1.0,
                         2.0,
@@ -207,7 +221,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                 onChanged: (value) => setState(() => _query = value),
                 onClear: () => setState(() => _query = ''),
               ),
-              const SizedBox(height: AppTokens.spaceSM),
+              SizedBox(height: density.spacing(AppTokens.spaceSM)),
               if (workspaces.isEmpty)
                 const OtzariaEmptyState(
                   isCompact: true,
@@ -223,10 +237,14 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
   }
 
   Widget _buildNewWorkspaceTile(BuildContext context) {
+    final density = AppDensity.of(context);
+    final iconBox = density.isCompact
+        ? _newTileIconBoxCompact
+        : _newTileIconBox;
     return BlocBuilder<TabsBloc, TabsState>(
       builder: (context, tabsState) {
         return AppCard(
-          margin: const EdgeInsets.all(4),
+          margin: EdgeInsets.all(density.spacing(AppTokens.spaceXS)),
           onTap: () {
             final workspaceBloc = context.read<WorkspaceBloc>();
             final newWorkspaceName = uniqueWorkspaceName(
@@ -244,8 +262,8 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: _newTileIconBox,
-                height: _newTileIconBox,
+                width: iconBox,
+                height: iconBox,
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: AppTokens.borderRadiusAll,
@@ -256,7 +274,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: density.spacing(AppTokens.spaceSM)),
               const Text(
                 'שולחן עבודה חדש',
                 style: TextStyle(
@@ -278,11 +296,12 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     FocusNode? focusNode,
   }) {
     final cs = Theme.of(context).colorScheme;
+    final density = AppDensity.of(context);
     final switching = context.read<WorkspaceBloc>().state.isChangingTabs;
     // הפעיל: מסגרת הבחירה, ורק אזור התצוגה המקדימה בצבע "נבחר" (q9 שאלה 7).
     return AppCard(
       key: ValueKey<String>(workspace.id),
-      margin: const EdgeInsets.all(4),
+      margin: EdgeInsets.all(density.spacing(AppTokens.spaceXS)),
       active: isActive,
       focusNode: focusNode,
       onTap: () => _openWorkspace(context, workspace),
@@ -304,7 +323,7 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: EdgeInsets.all(density.spacing(AppTokens.spaceSM)),
                 child: _WorkspaceNameField(
                   workspace: workspace,
                   // הפעיל לא נמחק: הכפתור מושבת, במקום הודעת שגיאה.
@@ -507,7 +526,13 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
     final preview = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(OtzariaIcons.lectern_24_filled, size: 44, color: color),
+        Icon(
+          OtzariaIcons.lectern_24_filled,
+          size: AppDensity.of(context).isCompact
+              ? _previewIconSizeCompact
+              : _previewIconSize,
+          color: color,
+        ),
         if (tabs.isNotEmpty) ...[
           const SizedBox(height: AppTokens.spaceXS),
           Text(

@@ -170,9 +170,17 @@ const double kToolGridScrollbarGutter = 14;
 
 /// מספר העמודות ברשת לרוחב נתון. הרוחב שמועבר הוא זה שנשאר לקוביות — כלומר
 /// לאחר הפחתת [kToolGridScrollbarGutter].
+///
+/// [compact] (צפיפות מצומצמת): קוביות של 72 ועד 6 בשורה, כך שבפאנל ברוחב
+/// ברירת המחדל נכנסות חמש במקום ארבע.
 @visibleForTesting
-int toolGridColumns(double width) =>
-    (width / kToolTileTargetWidth).floor().clamp(2, 5);
+int toolGridColumns(double width, {bool compact = false}) => compact
+    ? (width / kToolTileTargetWidthCompact).floor().clamp(2, 6)
+    : (width / kToolTileTargetWidth).floor().clamp(2, 5);
+
+/// רוחב היעד לקובייה בצפיפות מצומצמת.
+@visibleForTesting
+const double kToolTileTargetWidthCompact = 72;
 
 /// האינדקס המסומן הבא בניווט מקלדת. `-1` = אין סימון, והחץ הראשון מסמן את
 /// הקובייה הראשונה.
@@ -1191,6 +1199,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       hiddenOfflineCount: hiddenOfflineCount,
     );
 
+    final density = AppDensity.of(context);
     final panel = PluginDropZone(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1198,15 +1207,15 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           _buildHeader(),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(AppTokens.spaceMD),
+              padding: EdgeInsets.all(density.panelPadding),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildSearchField(entries),
-                  const SizedBox(height: AppTokens.spaceMD),
+                  SizedBox(height: density.spacing(AppTokens.spaceMD)),
                   if (activeGroup != null) ...[
                     _buildGroupNavigation(activeGroup, entries.length),
-                    const SizedBox(height: AppTokens.spaceSM),
+                    SizedBox(height: density.spacing(AppTokens.spaceSM)),
                   ],
                   Expanded(
                     child: Stack(
@@ -1552,6 +1561,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       builder: (context, constraints) {
         final columns = toolGridColumns(
           constraints.maxWidth - kToolGridScrollbarGutter,
+          compact: AppDensity.of(context).isCompact,
         );
         _keyboardColumns = columns;
         final groups = groupToolEntries(entries, section: widget.section);
@@ -1596,6 +1606,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     required ThemeData theme,
     Widget? footer,
   }) {
+    final density = AppDensity.of(context);
     final slivers = <Widget>[
       if (widget.section == ToolsLauncherSection.extensions)
         SliverPadding(
@@ -1611,14 +1622,14 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       final isNewLabel = i == 0 || group.label != groups[i - 1].label;
       if (i > 0 && isNewLabel) {
         slivers.add(
-          const SliverPadding(
+          SliverPadding(
             // ui-lint: allow UIL-021 — המרווח בימין הפיזי בכוונה, מול פס הגלילה שמוצמד לימין (EdgeScrollbarBehavior.right, q10 Q16 A)
             padding: EdgeInsets.only(
-              top: AppTokens.spaceMD,
+              top: density.spacing(AppTokens.spaceMD),
               right: kToolGridScrollbarGutter,
-              bottom: AppTokens.spaceSM,
+              bottom: density.spacing(AppTokens.spaceSM),
             ),
-            sliver: SliverToBoxAdapter(child: Divider(height: 1)),
+            sliver: const SliverToBoxAdapter(child: Divider(height: 1)),
           ),
         );
       }
@@ -1626,10 +1637,10 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         slivers.add(
           SliverPadding(
             // ui-lint: allow UIL-021 — המרווח בימין הפיזי בכוונה, מול פס הגלילה שמוצמד לימין (EdgeScrollbarBehavior.right, q10 Q16 A)
-            padding: const EdgeInsets.only(
-              top: AppTokens.spaceSM,
+            padding: EdgeInsets.only(
+              top: density.spacing(AppTokens.spaceSM),
               right: kToolGridScrollbarGutter,
-              bottom: AppTokens.spaceSM,
+              bottom: density.spacing(AppTokens.spaceSM),
             ),
             sliver: SliverToBoxAdapter(
               child: Row(
@@ -1694,8 +1705,8 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             key: _gridSectionKeys[i],
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              mainAxisSpacing: AppTokens.spaceSM,
-              crossAxisSpacing: AppTokens.spaceSM,
+              mainAxisSpacing: density.listItemGap,
+              crossAxisSpacing: density.listItemGap,
               childAspectRatio: 1.0,
             ),
             delegate: SliverChildBuilderDelegate(
@@ -1724,7 +1735,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           child: Column(
             children: [
               SizedBox(key: _gridEndKey, height: 0),
-              const SizedBox(height: AppTokens.spaceMD),
+              SizedBox(height: density.spacing(AppTokens.spaceMD)),
               ?footer,
             ],
           ),
@@ -2334,6 +2345,9 @@ class ToolTile extends StatelessWidget {
   /// ריבוע הקבוצה גדול מאייקון רגיל, כדי שארבעת האייקונים שבו יהיו קריאים.
   static const double maxGroupIconSize = AppTokens.iconXL;
 
+  /// אייקון כלי בצפיפות מצומצמת, שבה הקובייה קטנה ([kToolTileTargetWidthCompact]).
+  static const double maxIconSizeCompact = 32;
+
   final ToolCatalogEntry entry;
   final bool isOpen;
   final bool isHighlighted;
@@ -2404,6 +2418,8 @@ class ToolTile extends StatelessWidget {
                                     constraints.maxHeight,
                                     max: folder != null
                                         ? maxGroupIconSize
+                                        : AppDensity.of(context).isCompact
+                                        ? maxIconSizeCompact
                                         : ToolTileMetrics.maxIconSize,
                                   ),
                                 ),

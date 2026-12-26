@@ -219,6 +219,7 @@ class _ItemsListViewState extends State<ItemsListView> {
     final subtitleTooltip = widget.subtitleTooltipBuilder?.call(item);
     final titleSpan = widget.titleSpanBuilder?.call(item);
     final cs = Theme.of(context).colorScheme;
+    final density = AppDensity.of(context);
     final titleStyle = TextStyle(
       fontSize: AppTokens.fontLG,
       fontWeight: FontWeight.bold,
@@ -229,16 +230,13 @@ class _ItemsListViewState extends State<ItemsListView> {
       onTap: () => widget.onItemTap(context, item, originalIndex),
       hoverColor: AppSurfaces.hoverRow(cs),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.spaceMD,
-          vertical: AppTokens.spaceSMD,
-        ),
+        padding: density.listRowPadding,
         child: Row(
           children: [
             if (widget.leadingIconBuilder?.call(item) case final leadingIcon?)
               Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  end: AppTokens.spaceMD,
+                padding: EdgeInsetsDirectional.only(
+                  end: density.spacing(AppTokens.spaceMD),
                 ),
                 child: ListIconBadge(icon: leadingIcon),
               ),
@@ -332,14 +330,16 @@ class _ItemsListViewState extends State<ItemsListView> {
   }
 
   Widget _buildHeaderRow(BuildContext context, String? title) {
+    final density = AppDensity.of(context);
     if (title == null || title.isEmpty) {
-      return const SizedBox(height: 12);
+      return SizedBox(height: density.spacing(AppTokens.spaceSMD));
     }
     final theme = Theme.of(context);
+    // 16/8, ובמצומצם 8/4. הכותרת עצמה בגודל הרגיל.
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppTokens.spaceMD,
-        bottom: AppTokens.spaceSM,
+      padding: EdgeInsets.only(
+        top: density.spacing(AppTokens.spaceMD),
+        bottom: density.spacing(AppTokens.spaceSM),
       ),
       child: Text(
         title,

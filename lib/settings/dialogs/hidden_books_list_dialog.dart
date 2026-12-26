@@ -4,6 +4,7 @@ import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/settings/dialogs/list_dialog_frame.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
@@ -120,7 +121,7 @@ class _HiddenBooksListDialogState extends State<_HiddenBooksListDialog> {
       title: context.settingsText('בחירות הסתרה ישירות'),
       trailing: ListDialogCounter('${entries.length}'),
       size: AppDialogSize.large,
-      padding: AppTokens.dialogPadding.copyWith(top: 0),
+      padding: AppDensity.of(context).dialogPadding.copyWith(top: 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -128,6 +128,8 @@ class AppDialogFrame extends StatelessWidget {
   /// את מה שנשאר מתחת לרצועה.
   final double? height;
 
+  /// ברירת המחדל ([AppTokens.dialogPadding]) עוקבת אחרי הצפיפות
+  /// ([AppDensity.dialogPadding]); ערך אחר נשאר כמו שהוא.
   final EdgeInsetsGeometry padding;
 
   /// עוטף את [child] בגלילה עם פס גלוי. false כשהתוכן גולל בעצמו.
@@ -194,6 +196,11 @@ class AppDialogFrame extends StatelessWidget {
     final fills = fullscreen || size == AppDialogSize.full;
     final fixedHeight = fills || height != null;
     final hasActions = actions != null && actions!.isNotEmpty;
+    // ההחלטה על מסך מלא למעלה תלויה בגודל החלון בלבד (DD-16), לא בצפיפות.
+    final density = AppDensity.of(context);
+    final padding = this.padding == AppTokens.dialogPadding
+        ? density.dialogPadding
+        : this.padding;
     // בגוף שגולל, הריפוד התחתון גולל יחד עם התוכן: כשהתוכן נחתך, הכפתורים
     // נצמדו לקצה שלו (#6922). לכן הריפוד הזה עובר לשורת הפעולות.
     final bodyPadding = padding.resolve(Directionality.of(context));
@@ -204,7 +211,7 @@ class AppDialogFrame extends StatelessWidget {
             child: child,
           )
         : Padding(padding: padding, child: child);
-    final actionsPadding = AppTokens.dialogPadding.copyWith(
+    final actionsPadding = density.dialogPadding.copyWith(
       top: scrollable ? bodyPadding.bottom : 0,
     );
     final content = Column(

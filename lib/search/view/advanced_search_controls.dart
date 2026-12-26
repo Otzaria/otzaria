@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/toggle_pill.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -315,13 +316,15 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
     final optionsEnabled = useGlobal || isWordSelected;
     // מרווח/מילה חילופית עובדים על מילה בודדת בלבד — מנוטרלים בבחירת טווח
     final perWordInputsEnabled = isWordSelected && _selectedSpans.length <= 1;
+    // ריווח בין הפקדים לפי הצפיפות (במצומצם צעד אחד למטה).
+    final density = AppDensity.of(context);
 
     // המתגים ממוקמים לצד שורת הניווט; ברוחב צר יורדים לשורה נפרדת
     final navigationWithToggle = LayoutBuilder(
       builder: (context, constraints) {
         final toggles = Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: density.spacing(AppTokens.spaceSM),
+          runSpacing: density.spacing(AppTokens.spaceXS),
           alignment: WrapAlignment.center,
           children: [
             _buildSavedAlternativesToggle(),
@@ -334,7 +337,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildNavigationRow(isWordSelected),
-              const SizedBox(height: 4),
+              SizedBox(height: density.spacing(AppTokens.spaceXS)),
               toggles,
             ],
           );
@@ -352,7 +355,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         navigationWithToggle,
-        const SizedBox(height: 12),
+        SizedBox(height: density.spacing(AppTokens.spaceSMD)),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Text(
@@ -365,10 +368,10 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: density.spacing(AppTokens.spaceSM)),
         _buildOptionChips(optionsEnabled),
         if (perWordInputsEnabled) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: density.spacing(AppTokens.spaceSMD)),
           _buildInputColumn(perWordInputsEnabled),
         ],
       ],
@@ -534,7 +537,9 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(
+              width: AppDensity.of(context).spacing(AppTokens.spaceSMD),
+            ),
             Expanded(
               child: RtlTextField(
                 controller: _alternativeWordController,
@@ -573,7 +578,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
           ],
         ),
         if (_currentAlternatives.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSM)),
           _buildAlternativeWordsList(),
         ],
       ],
@@ -722,11 +727,12 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
           : Tooltip(message: context.settingsText(tooltip), child: chip);
     }
 
+    final density = AppDensity.of(context);
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Wrap(
-        spacing: AppTokens.spaceSM,
-        runSpacing: 4,
+        spacing: density.spacing(AppTokens.spaceSM),
+        runSpacing: density.spacing(AppTokens.spaceXS),
         children: options.map(buildChip).toList(),
       ),
     );

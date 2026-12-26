@@ -12,6 +12,7 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart'
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:flutter/rendering.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -1367,10 +1368,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     final trace = widget.tab.searchBloc.paintTrace;
     return SliverPadding(
       // צדדים צרים: המרווח בין התוצאות לחלונית הניווט ולתצוגה המקדימה כבר כולל
-      // את מרווח החלונית עצמה.
-      padding: const EdgeInsets.symmetric(
+      // את מרווח החלונית עצמה. מעל ומתחת 16, ובמצומצם 8.
+      padding: EdgeInsets.symmetric(
         horizontal: AppTokens.spaceSM,
-        vertical: 16,
+        vertical: AppDensity.of(context).spacing(AppTokens.spaceMD),
       ),
       // SliverList בונה בקפיצה בפס הגלילה כל כרטיס שבדרך (#4766).
       sliver: SuperSliverList.builder(
@@ -1747,7 +1748,9 @@ class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
     final hiddenCount = widget.mergedCount - widget.siblings.length - 1;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: EdgeInsets.only(
+        top: AppDensity.of(context).spacing(AppTokens.spaceSM),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1891,8 +1894,9 @@ class EngineResultCard extends StatelessWidget {
       fontSize: 13,
       color: colorScheme.onSurfaceVariant,
     );
+    final density = AppDensity.of(context);
     return Padding(
-      padding: AppTokens.cardPadding,
+      padding: density.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1978,7 +1982,7 @@ class EngineResultCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          const SizedBox(height: 8),
+          SizedBox(height: density.spacing(AppTokens.spaceSM)),
           // הטקסט שנמצא
           if (isResultTextUnavailable(result))
             Text(

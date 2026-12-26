@@ -271,7 +271,7 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
     return FocusTraversalOrder(
       order: const NumericFocusOrder(1),
       child: SizedBox(
-        height: AppTokens.panelTabHeight,
+        height: PanelTab.tabHeight(context),
         child: widget.leadingTab == null
             ? TabBar(
                 controller: widget.controller,
@@ -307,8 +307,8 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
           SizedBox(
             width: tabWidth,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppTokens.spaceMD,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppDensity.of(context).spacing(AppTokens.spaceMD),
               ),
               child: _tab(widget.tabs[i], i + 1 == sel),
             ),
@@ -334,13 +334,15 @@ class _NavPanelTabHeaderState extends State<NavPanelTabHeader> {
       ),
     );
     final label = data.label;
+    final height = PanelTab.tabHeight(context);
     if (label != null && (iconOnly || !PanelTab.labelFits(context))) {
       return PanelTab.buildTab(
         Tooltip(message: label, child: iconWidget),
         null,
+        height: height,
       );
     }
-    return PanelTab.buildTab(iconWidget, label);
+    return PanelTab.buildTab(iconWidget, label, height: height);
   }
 }
 

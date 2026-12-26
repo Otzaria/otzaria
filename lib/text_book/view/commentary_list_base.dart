@@ -2708,7 +2708,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       itemCount: 4, // מציג 4 שלדים של פרשנויות
       itemBuilder: (context, index) => Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: 16.0,
+          horizontal: AppDensity.of(context).panelPadding,
           vertical: AppDensity.of(context).spacing(AppTokens.spaceSMD),
         ),
         child: const Column(

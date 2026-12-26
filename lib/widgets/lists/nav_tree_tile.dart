@@ -39,8 +39,50 @@ class NavTreeFocusGroup extends StatelessWidget {
 /// אופקיים לרשימה בכל חלונית בנפרד.
 const double kNavTreeSideInset = 14;
 
-/// שוליים אנכיים בקצות רשימת עץ הניווט.
+/// שוליים אנכיים בקצות רשימת עץ הניווט, בצפיפות רגילה. רשימה שתלויה בצפיפות
+/// קוראת [navTreeListPadding].
 const EdgeInsets kNavTreeListPadding = EdgeInsets.symmetric(vertical: 6);
+
+/// [kNavTreeListPadding] לפי הצפיפות: 6, ובמצומצם 4.
+EdgeInsets navTreeListPadding(BuildContext context) =>
+    AppDensity.of(context).isCompact
+    ? const EdgeInsets.symmetric(vertical: AppTokens.spaceXS)
+    : kNavTreeListPadding;
+
+/// הגובה המזערי של שורת עץ במצומצם: יעד הלחיצה של הפלטפורמה (40 בדסקטופ, 48
+/// במגע). שורת [NavTreeTile] שיש בה רק כותרת נמוכה מ-48 כבר ברגיל (42), וגם
+/// במגע נשארת 42, כדי שלא תגדל (#7855). שורה גבוהה יותר ([tall]) נעצרת ב-48.
+double _compactRowMinHeight(BuildContext context, {required bool tall}) {
+  final target = AppDensity.minTapTarget(context);
+  return tall
+      ? target
+      : math.min(target, 2 * AppTokens.spaceSM + NavTreeTile.iconBoxSize);
+}
+
+/// הריפוד האנכי של שורת עץ ([AppDensity.treeRowVerticalPadding]) והגובה
+/// המזערי של תוכנה. במצומצם השורה כולה לא יורדת מתחת ל-[_compactRowMinHeight]
+/// במגע, ובדסקטופ רק כש-[keepsTapTarget] (שורות תוכן העניינים).
+({double padding, double minContentHeight}) _navTreeRowMetrics(
+  BuildContext context, {
+  required double minContentHeight,
+  bool keepsTapTarget = false,
+  bool tall = false,
+}) {
+  final density = AppDensity.of(context);
+  final padding = density.treeRowVerticalPadding;
+  final touch =
+      Theme.of(context).materialTapTargetSize == MaterialTapTargetSize.padded;
+  if (!density.isCompact || !(touch || keepsTapTarget)) {
+    return (padding: padding, minContentHeight: minContentHeight);
+  }
+  return (
+    padding: padding,
+    minContentHeight: math.max(
+      minContentHeight,
+      _compactRowMinHeight(context, tall: tall) - 2 * padding,
+    ),
+  );
+}
 
 /// שורת ניווט מרכזית בעיצוב מסך הספרייה: קופסת אייקון עם
 /// [ColorScheme.secondaryContainer], כותרת, מונה ו-[ExpandingChevron].
@@ -93,9 +135,9 @@ class NavTreeTile extends StatelessWidget {
 
   final FontWeight fontWeight;
 
-  /// השורה מצטמצמת במצב "מצומצם" (צפיפות ממשק). כרגע רק שורות כותרת של
+  /// במצומצם השורה לא יורדת מתחת ליעד הלחיצה גם בדסקטופ: שורות הכותרת של
   /// תוכן העניינים ([NavTreeTile.heading], #7855).
-  final bool followsDensity;
+  final bool keepsTapTarget;
 
   const NavTreeTile({
     super.key,
@@ -118,7 +160,7 @@ class NavTreeTile extends StatelessWidget {
     this.extraIndent = 0,
     this.indentPerLevel = 12,
     this.fontWeight = FontWeight.w600,
-    this.followsDensity = false,
+    this.keepsTapTarget = false,
   });
 
   /// שורת קטגוריה (תיקייה).
@@ -228,19 +270,26 @@ class NavTreeTile extends StatelessWidget {
       fontWeight: level == 0
           ? FontWeight.w700
           : (level == 1 ? FontWeight.w600 : FontWeight.w500),
-      followsDensity: true,
+      keepsTapTarget: true,
     );
   }
 
+  /// קופסת האייקון בצפיפות רגילה; [iconBoxSizeOf] לפי הצפיפות.
   static const double iconBoxSize = 26;
+  static const double _compactIconBoxSize = 22;
   static const double iconContentSize = 14;
+
+  /// גודל קופסת האייקון לפי הצפיפות: 26, ובמצומצם 22 (האייקון שבתוכה נשאר 14).
+  static double iconBoxSizeOf(BuildContext context) =>
+      AppDensity.of(context).isCompact ? _compactIconBoxSize : iconBoxSize;
 
   /// קופסת האייקון התקנית של שורת העץ — ל-[leading] מותאם שתוכנו אינו
   /// [IconData] (למשל לוגו או תמונה).
   static Widget iconBox(BuildContext context, {required Widget child}) {
+    final size = iconBoxSizeOf(context);
     return Container(
-      width: iconBoxSize,
-      height: iconBoxSize,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.secondaryContainer,
         borderRadius: AppTokens.borderRadiusAll,
@@ -253,10 +302,6 @@ class NavTreeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final indent = level * indentPerLevel + extraIndent;
-    final density = followsDensity
-        ? AppDensity.of(context)
-        : AppDensity.regular;
-    final verticalPadding = density.spacing(AppTokens.spaceSM);
 
     final iconData = useFolderIcon
         ? (isExpanded
@@ -277,6 +322,14 @@ class NavTreeTile extends StatelessWidget {
                 ),
               ));
 
+    final metrics = _navTreeRowMetrics(
+      context,
+      minContentHeight: iconBoxSizeOf(context),
+      keepsTapTarget: keepsTapTarget,
+      // עם פקד בקצה או כותרת משנה השורה הרגילה במגע היא לפחות 48.
+      tall: trailing != null || (subtitle?.isNotEmpty ?? false),
+    );
+
     return Semantics(
       selected: isSelected,
       expanded: hasChildren ? isExpanded : null,
@@ -285,26 +338,16 @@ class NavTreeTile extends StatelessWidget {
         onTap: onTap,
         focusOnTap: focusOnTap,
         child: Container(
-          // במצומצם השורה יורדת עד יעד הלחיצה של הפלטפורמה, ולא גבוהה
-          // מהשורה הרגילה הנמוכה ביותר (42).
-          constraints: density.isCompact
-              ? BoxConstraints(
-                  minHeight: math.min(
-                    AppDensity.minTapTarget(context),
-                    2 * AppTokens.spaceSM + iconBoxSize,
-                  ),
-                )
-              : null,
           padding: EdgeInsetsDirectional.only(
             start: 12 + indent,
             end: 12,
-            top: verticalPadding,
-            bottom: verticalPadding,
+            top: metrics.padding,
+            bottom: metrics.padding,
           ),
           // גובה מזערי כגובה קופסת האייקון — שורה ללא קופסה (TOC) שומרת על
           // אותו קצב רשימה כמו שורה שיש בה קופסה.
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: iconBoxSize),
+            constraints: BoxConstraints(minHeight: metrics.minContentHeight),
             child: Row(
               children: [
                 if (leadingWidget != null) ...[
@@ -475,14 +518,20 @@ class NavTreeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final hasFilter = onClearFilter != null;
+    // עם סינון פעיל הכותרת כולה אזור לחיצה, ובמגע היא לא קטנה מברגיל (§2.5.6).
+    final keepsHeight =
+        hasFilter &&
+        AppDensity.minTapTarget(context) >= kMinInteractiveDimension;
+    final compact = AppDensity.of(context).isCompact && !keepsHeight;
 
     // הכותרת מיושרת לטקסט שבתוך הכרטיסים: שוליי הכרטיס + הזחת השורה.
+    // במצומצם 4 מעל ומתחת במקום 10/8.
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         kNavTreeSideInset + 12,
-        10,
+        compact ? AppTokens.spaceXS : 10,
         kNavTreeSideInset + 12,
-        8,
+        compact ? AppTokens.spaceXS : 8,
       ),
       child: OverflowBar(
         alignment: MainAxisAlignment.spaceBetween,
@@ -551,19 +600,25 @@ class NavTreeContentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // ברגיל 10 מעל ומתחת; במצומצם כמו [NavTreeTile].
+    final metrics = _navTreeRowMetrics(context, minContentHeight: 0);
+    final vertical = AppDensity.of(context).isCompact ? metrics.padding : 10.0;
     return Semantics(
       selected: isSelected,
       child: _NavTreeRowSurface(
         isSelected: isSelected,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsetsDirectional.only(
+          padding: EdgeInsetsDirectional.only(
             start: 12,
             end: 12,
-            top: 10,
-            bottom: 10,
+            top: vertical,
+            bottom: vertical,
           ),
-          child: child,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: metrics.minContentHeight),
+            child: child,
+          ),
         ),
       ),
     );

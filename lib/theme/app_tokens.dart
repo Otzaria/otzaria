@@ -131,6 +131,9 @@ class AppTokens {
 
   // ── Panel Tab ————————————————————————————————
   static const double panelTabHeight = 44;
+
+  /// גובה לשונית חלונית בצפיפות מצומצמת (`AppDensity.panelTabHeight`).
+  static const double panelTabHeightCompact = 36;
   static const double panelTabIconSize = 16;
   static const double panelTabFontSize = 11;
   static const EdgeInsets panelTabIconMargin = EdgeInsets.only(bottom: 1);

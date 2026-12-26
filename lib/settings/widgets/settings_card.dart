@@ -49,20 +49,49 @@ class SettingsCard extends StatelessWidget {
     return card;
   }
 
+  /// במצומצם השורות שבכרטיס נמוכות יותר: ריפוד 12 בצדדים, ושורה של 40
+  /// בדסקטופ (ריפוד 4 מעל ומתחת) ו-48 במגע (§2.5.6). ברגיל — בלי שינוי.
+  static Widget compactRows(BuildContext context, Widget child) {
+    // העטיפה קיימת גם ברגיל (בלי ערכים, ולכן בלי שינוי): עץ שמשתנה עם הצפיפות
+    // היה בונה מחדש את שורות הכרטיס ומאבד פוקוס, טקסט שהוקלד ו-State.
+    final compact = AppDensity.of(context).isCompact;
+    final touch = AppDensity.minTapTarget(context) > 40;
+    return ListTileTheme.merge(
+      contentPadding: compact
+          ? const EdgeInsetsDirectional.symmetric(
+              horizontal: AppTokens.spaceSMD,
+            )
+          : null,
+      horizontalTitleGap: compact ? AppTokens.spaceSMD : null,
+      // במגע הריפוד נשאר, כדי ששורה עם תת-כותרת לא תרד מתחת ל-48.
+      minVerticalPadding: compact && !touch ? AppTokens.spaceXS : null,
+      visualDensity: compact
+          ? VisualDensity(
+              horizontal: Theme.of(context).visualDensity.horizontal,
+              vertical: touch ? -2 : -4,
+            )
+          : null,
+      child: child,
+    );
+  }
+
   Widget _buildCard(BuildContext context) {
     final theme = Theme.of(context);
+    final density = AppDensity.of(context);
+    final section = compactRows(context, AppCard.section(children: children));
 
-    if (!_hasTitle) return AppCard.section(children: children);
+    if (!_hasTitle) return section;
 
     final titleStyle = titleStyleOf(context);
 
+    // הכותרת מיושרת לטקסט שבשורות (listRowPadding).
     final header = Container(
       width: double.infinity,
-      padding: const EdgeInsetsDirectional.only(
-        start: AppTokens.spaceMD,
-        end: AppTokens.spaceMD,
-        top: AppTokens.sectionGap,
-        bottom: AppTokens.titleContentGap,
+      padding: EdgeInsetsDirectional.only(
+        start: density.listRowPadding.left,
+        end: density.listRowPadding.right,
+        top: density.sectionGap,
+        bottom: density.titleContentGap,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,7 +103,7 @@ class SettingsCard extends StatelessWidget {
                   child: title as Widget,
                 ),
           if (subtitle != null) ...[
-            const SizedBox(height: 4),
+            SizedBox(height: density.spacing(AppTokens.spaceXS)),
             subtitleEmphasis == null
                 ? Text(
                     subtitle!,
@@ -97,7 +126,7 @@ class SettingsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         header,
-        AppCard.section(children: children),
+        section,
       ],
     );
   }
@@ -570,8 +599,9 @@ class SettingsActionTile extends StatelessWidget {
       alignment: WrapAlignment.start,
       children: actions,
     );
+    final density = AppDensity.of(context);
     Widget content = Padding(
-      padding: AppTokens.listRowPadding,
+      padding: density.listRowPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -581,7 +611,12 @@ class SettingsActionTile extends StatelessWidget {
             children: [
               if (iconWidget != null) ...[
                 iconWidget,
-                const SizedBox(width: 16),
+                // כמו horizontalTitleGap של השורה ([SettingsCard.compactRows]).
+                SizedBox(
+                  width: density.isCompact
+                      ? AppTokens.spaceSMD
+                      : AppTokens.spaceMD,
+                ),
               ],
               Expanded(
                 child: Column(
@@ -590,7 +625,7 @@ class SettingsActionTile extends StatelessWidget {
                   children: [
                     title,
                     if (subtitle != null) ...[
-                      const SizedBox(height: 4),
+                      SizedBox(height: density.spacing(AppTokens.spaceXS)),
                       subtitle!,
                     ],
                     if (actionsUnderText && actions.isNotEmpty) actionsWrap,
@@ -604,7 +639,7 @@ class SettingsActionTile extends StatelessWidget {
             ],
           ),
           if (!actionsUnderText && actions.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: density.spacing(AppTokens.spaceSMD)),
             actionsWrap,
           ],
         ],
@@ -1028,6 +1063,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final groupWidth = _segGroupWidth(widget.options);
@@ -1114,7 +1150,11 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
                     : null,
               ),
               Padding(
-                padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+                padding: EdgeInsetsDirectional.only(
+                  start: density.listRowPadding.left,
+                  end: density.listRowPadding.right,
+                  bottom: density.spacing(AppTokens.spaceSMD),
+                ),
                 child: control,
               ),
             ],

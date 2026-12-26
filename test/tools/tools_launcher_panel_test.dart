@@ -153,8 +153,10 @@ Widget _launcherHost({
   bool showDevTools = false,
   ToolsLauncherSection section = ToolsLauncherSection.tools,
   PluginUpdatesCubit? pluginUpdates,
+  ThemeData? theme,
 }) => MaterialApp(
-  theme: ThemeData(colorSchemeSeed: Colors.blue),
+  themeAnimationDuration: Duration.zero,
+  theme: theme ?? ThemeData(colorSchemeSeed: Colors.blue),
   home: Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
@@ -602,6 +604,223 @@ void main() {
 
     test('רשימה ריקה', () {
       expect(orderedToolEntries(const []), isEmpty);
+    });
+  });
+
+  group('צפיפות מצומצמת', () {
+    ThemeData densityTheme({required bool compact}) => AppThemeData.light(
+      AppThemeData.createColorScheme(
+        AppSeedColors.defaultLight,
+        Brightness.light,
+      ),
+      compactMenuMode: compact,
+    );
+
+    /// הקוביות בפאנל ברוחב ברירת המחדל (440) בחלון 1024×600: גודל הקובייה
+    /// ומספר הקוביות שנראות במלואן.
+    Future<({Size tile, int visible})> pumpGrid(
+      WidgetTester tester, {
+      required bool compact,
+    }) async {
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      final pluginSystemBloc = _MockPluginSystemBloc();
+      final tabsBloc = _MockTabsBloc();
+      whenListen(
+        pluginSystemBloc,
+        const Stream<PluginSystemState>.empty(),
+        initialState: PluginSystemInitial(),
+      );
+      whenListen(
+        tabsBloc,
+        const Stream<TabsState>.empty(),
+        initialState: TabsState.initial(),
+      );
+      await tester.binding.setSurfaceSize(const Size(1024, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _launcherHost(
+          settingsBloc: settingsBloc,
+          pluginSystemBloc: pluginSystemBloc,
+          tabsBloc: tabsBloc,
+          onToolSelected: (_) {},
+          width: 440,
+          height: 600,
+          theme: densityTheme(compact: compact),
+        ),
+      );
+      await tester.pump();
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      final tiles = find.byType(ToolTile);
+      final visible = tiles
+          .evaluate()
+          .map((e) => tester.getRect(find.byWidget(e.widget)))
+          .where(
+            (r) => r.top >= viewport.top - 0.5 && r.bottom <= viewport.bottom,
+          )
+          .length;
+      return (tile: tester.getSize(tiles.first), visible: visible);
+    }
+
+    testWidgets('רגיל: ארבע קוביות בשורה, בגודל של היום', (tester) async {
+      final grid = await pumpGrid(tester, compact: false);
+      // (440 − 2×16 − 14 − 3×8) / 4.
+      expect(grid.tile.width, closeTo(92.5, 0.01));
+      expect(grid.tile.height, closeTo(92.5, 0.01));
+    });
+
+    testWidgets('מצומצם: חמש קוביות קטנות בשורה, ויותר קוביות נראות', (
+      tester,
+    ) async {
+      final regular = await pumpGrid(tester, compact: false);
+      final compact = await pumpGrid(tester, compact: true);
+      // (440 − 2×8 − 14 − 4×4) / 5.
+      expect(compact.tile.width, closeTo(78.8, 0.01));
+      expect(compact.tile.width, lessThan(regular.tile.width));
+      // בקטלוג הבדיקה כל הכלים נכנסים גם ברגיל; לא פחות קוביות נראות.
+      expect(compact.visible, greaterThanOrEqualTo(regular.visible));
+      expect(compact.tile.height, lessThan(regular.tile.height));
+      debugPrint(
+        'tool tiles visible 1024x600: regular ${regular.visible}, '
+        'compact ${compact.visible}',
+      );
+      // האייקון קטן עם הקובייה.
+      final icon = tester.widget<Icon>(
+        find
+            .descendant(
+              of: find.byType(ToolTile).first,
+              matching: find.byType(Icon),
+            )
+            .first,
+      );
+      expect(icon.size, ToolTile.maxIconSizeCompact);
+    });
+
+    testWidgets('החלפה בזמן שימוש: הסימון והחיפוש נשמרים, והחצים לפי מספר '
+        'העמודות החדש', (tester) async {
+      await _asDesktop(() async {
+        final settingsBloc = StubSettingsBloc(SettingsState.initial());
+        final pluginSystemBloc = _MockPluginSystemBloc();
+        final tabsBloc = _MockTabsBloc();
+        whenListen(
+          pluginSystemBloc,
+          const Stream<PluginSystemState>.empty(),
+          initialState: PluginSystemInitial(),
+        );
+        whenListen(
+          tabsBloc,
+          const Stream<TabsState>.empty(),
+          initialState: TabsState.initial(),
+        );
+        await tester.binding.setSurfaceSize(const Size(1024, 600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        Future<void> pump({required bool compact, double width = 440}) async {
+          await tester.pumpWidget(
+            _launcherHost(
+              settingsBloc: settingsBloc,
+              pluginSystemBloc: pluginSystemBloc,
+              tabsBloc: tabsBloc,
+              onToolSelected: (_) {},
+              width: width,
+              theme: densityTheme(compact: compact),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        List<ToolTile> tiles() =>
+            tester.widgetList<ToolTile>(find.byType(ToolTile)).toList();
+        int highlighted() => tiles().indexWhere((t) => t.isHighlighted);
+        Future<void> down() async {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+
+        await pump(compact: false);
+        final state = tester.state(find.byType(ToolsLauncherPanel));
+        await down();
+        expect(highlighted(), 0);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(highlighted(), 1);
+
+        await pump(compact: true);
+        expect(
+          identical(tester.state(find.byType(ToolsLauncherPanel)), state),
+          isTrue,
+        );
+        expect(highlighted(), 1);
+        await down();
+        expect(highlighted(), 6, reason: 'חמש עמודות במצומצם');
+
+        await pump(compact: false);
+        expect(highlighted(), 6);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+        expect(highlighted(), 2, reason: 'ארבע עמודות ברגיל');
+
+        await pump(compact: true, width: 320);
+        await down();
+        // 320 − 16 − 14 = 290: ארבע עמודות.
+        expect(highlighted(), 6);
+
+        // שדה החיפוש: הטקסט והפוקוס.
+        final field = find.byType(EditableText).first;
+        await tester.enterText(field, 'לוח');
+        await tester.pumpAndSettle();
+        await pump(compact: false, width: 320);
+        expect(tester.widget<EditableText>(field).controller.text, 'לוח');
+        expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      });
+    });
+
+    for (final width in [240.0, 320.0, 440.0]) {
+      for (final textScale in [1.0, 1.3, 2.0]) {
+        testWidgets('מצומצם: רוחב $width וטקסט $textScale בלי גלישה', (
+          tester,
+        ) async {
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(
+            tester.platformDispatcher.clearTextScaleFactorTestValue,
+          );
+          final settingsBloc = StubSettingsBloc(SettingsState.initial());
+          final pluginSystemBloc = _MockPluginSystemBloc();
+          final tabsBloc = _MockTabsBloc();
+          whenListen(
+            pluginSystemBloc,
+            const Stream<PluginSystemState>.empty(),
+            initialState: PluginSystemInitial(),
+          );
+          whenListen(
+            tabsBloc,
+            const Stream<TabsState>.empty(),
+            initialState: TabsState.initial(),
+          );
+          await tester.pumpWidget(
+            _launcherHost(
+              settingsBloc: settingsBloc,
+              pluginSystemBloc: pluginSystemBloc,
+              tabsBloc: tabsBloc,
+              onToolSelected: (_) {},
+              width: width,
+              theme: densityTheme(compact: true),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final tile = tester.getSize(find.byType(ToolTile).first);
+          expect(tile.shortestSide, greaterThanOrEqualTo(48));
+        });
+      }
+    }
+
+    test('עמודות במצומצם: קוביות של 72, עד שש', () {
+      expect(toolGridColumns(394), 4);
+      expect(toolGridColumns(410, compact: true), 5);
+      expect(
+        toolGridColumns(kToolTileTargetWidthCompact * 20, compact: true),
+        6,
+      );
+      expect(toolGridColumns(0, compact: true), 2);
     });
   });
 
