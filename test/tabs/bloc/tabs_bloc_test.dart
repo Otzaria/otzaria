@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Size;
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart' show FlutterError;
@@ -38,9 +39,39 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:path/path.dart' as p;
+import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../plugins/services/plugin_text_reader_registry_test.dart' as reader;
+
+/// מדמה את pdfrx: `isReady` נכון לפני הפריסה, ואז `layout` ו-`goToPage` זורקים.
+class _JumpController extends PdfViewerController {
+  _JumpController({required this.hasLayout});
+
+  final bool hasLayout;
+  final jumps = <int>[];
+
+  @override
+  bool get isReady => true;
+
+  @override
+  int? get pageNumber => hasLayout ? 3 : null;
+
+  @override
+  PdfPageLayout get layout => hasLayout
+      ? PdfPageLayout(pageLayouts: const [], documentSize: Size.zero)
+      : throw TypeError();
+
+  @override
+  Future<void> goToPage({
+    required int pageNumber,
+    PdfPageAnchor? anchor,
+    Duration duration = const Duration(milliseconds: 200),
+  }) async {
+    if (!hasLayout) throw TypeError();
+    jumps.add(pageNumber);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1200,6 +1231,37 @@ void main() {
         if (!split) other.dispose();
         await _closeBlocAndAllowDeferredDispose(bloc);
       });
+
+      for (final hasLayout in [false, true]) {
+        test('קפיצה ל-PDF קיים (layout=$hasLayout, split=$split)', () async {
+          final bloc = _newBloc(_FakeTabsRepository());
+          final controller = _JumpController(hasLayout: hasLayout);
+          final existing = PdfBookTab(
+            book: PdfBook(id: 42, title: 'מסמך PDF', path: 'jump.pdf'),
+            pageNumber: 3,
+          )..pdfViewerController = controller;
+          final OpenedTab top = split
+              ? CombinedTab(
+                  rightTab: existing,
+                  leftTab: _createTextTab('ספר נוסף', categoryId: 2),
+                )
+              : existing;
+          bloc.add(AddTab(top));
+          await bloc.stream.firstWhere((s) => s.tabs.length == 1);
+          final incoming = PdfBookTab(
+            book: PdfBook(id: 42, title: 'מסמך PDF', path: 'jump.pdf'),
+            pageNumber: 12,
+          );
+          bloc.add(OpenOrFocusTab(incoming, navigateToPositionIfReused: true));
+          await pumpEventQueue();
+
+          expect(existing.pageNumber, 12);
+          expect(controller.jumps, hasLayout ? [12] : isEmpty);
+          expect(existing.takePendingPageJump(), hasLayout ? isNull : 12);
+          expect(existing.takePendingPageJump(), isNull);
+          await _closeBlocAndAllowDeferredDispose(bloc);
+        });
+      }
 
       test('נקודת הערה ממתינה בקורא PDF קיים (split=$split)', () async {
         final bloc = _newBloc(_FakeTabsRepository());
