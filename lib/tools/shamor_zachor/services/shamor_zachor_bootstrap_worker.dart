@@ -2,6 +2,7 @@ import 'dart:isolate';
 
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/database/db_capabilities.dart';
+import 'package:otzaria/models/book_listing.dart';
 
 import '../models/book_model.dart';
 import 'mishnah_tracking_catalog.dart';
@@ -41,6 +42,7 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
       'heRef',
       'sourceId',
       'isPersonal',
+      'unlisted',
     ].map((column) => capabilities.column('book', column)).join(', ');
     final allBooks = _selectMaps(db, '''
       SELECT id, categoryId, title, orderIndex, totalLines, isBaseBook,
@@ -50,7 +52,9 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
     ''');
     final relevantBooks = allBooks.where((book) {
       final id = book['id'] as int;
-      final isBaseBook = (book['isBaseBook'] as int? ?? 0) == 1;
+      final isBaseBook =
+          (book['isBaseBook'] as int? ?? 0) == 1 &&
+          BookListing.fromDb(book['unlisted']).isListed;
       return isBaseBook || trackedBookIds.contains(id);
     }).toList();
 

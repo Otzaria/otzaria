@@ -30,11 +30,10 @@ class ReleaseIndexBuilderConfig {
   });
 }
 
-typedef ReleaseIndexBuild =
-    Future<void> Function(
-      ReleaseIndexBuilderConfig config,
-      void Function(String message) log,
-    );
+typedef ReleaseIndexBuild = Future<void> Function(
+  ReleaseIndexBuilderConfig config,
+  void Function(String message) log,
+);
 
 /// פקודת headless שבונה אינדקס Tantivy מאותו DB ואותו מנוע של האפליקציה.
 class ReleaseIndexBuilderCli {
@@ -196,6 +195,7 @@ class ReleaseIndexBuilderCli {
       if (books.any(
         (book) =>
             IndexingRepository.isIndexableBook(book) &&
+            book.listing.isSearchable &&
             !repository.isBookIndexed(book),
       )) {
         throw StateError('האינדקס נוצר, אך חסרים בו ספרים הניתנים לאינדוקס');

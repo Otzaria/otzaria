@@ -126,6 +126,7 @@ class IndexingRepository {
         .where(
           (book) =>
               isIndexableBook(book) &&
+              book.listing.isSearchable &&
               (includePdfBooks || book is! PdfBook) &&
               mode.admits(book) &&
               !hidden.excludesFromIndex(
@@ -2995,11 +2996,14 @@ class IndexingRepository {
     final indexGeneration = _tantivyDataProvider.engine;
     final index = await indexGeneration;
 
-    // ספרים אישיים ב"בלי ספרים אישיים" ו-PDF כשאינדוקסם כבוי נמחקים כמו יתומים.
+    // ספרים אישיים ב"בלי ספרים אישיים", PDF כשאינדוקסם כבוי, וספר שהספרייה
+    // הוציאה מהחיפוש ([BookListing]) נמחקים כמו יתומים.
     final mode = indexUpdateMode();
     final includePdfs = indexPdfBooks();
     bool admits(Book book) =>
-        mode.admits(book) && (includePdfs || book is! PdfBook);
+        mode.admits(book) &&
+        book.listing.isSearchable &&
+        (includePdfs || book is! PdfBook);
     final libraryKeys = <String>{
       for (final book in books)
         if (admits(book)) BookIdentity.indexedFilePath(book),

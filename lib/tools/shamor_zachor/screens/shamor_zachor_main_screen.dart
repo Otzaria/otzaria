@@ -392,13 +392,14 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
       UiSnack.showError(ToolsMessages.libraryStillLoading);
       return;
     }
-    // מפתח שלילי הוא ספר PDF שבמעקב, ו-[line] הוא מספר העמוד.
+    // מפתח שלילי הוא ספר PDF שבמעקב, ו-[line] הוא מספר העמוד. ספר שבמעקב נפתח
+    // גם כשהספרייה הוציאה אותו מהעץ, ולכן getIndexableBooks.
     final Book? book = bookId < 0
         ? await context.read<ShamorZachorDataProvider>().findTrackedPdf(
             bookId,
-            library.getAllBooks().whereType<PdfBook>(),
+            library.getIndexableBooks().whereType<PdfBook>(),
           )
-        : library.getAllBooks().whereType<TextBook>().firstWhereOrNull(
+        : library.getIndexableBooks().whereType<TextBook>().firstWhereOrNull(
             (b) => b.source.isOfficial && b.id == bookId,
           );
     if (!mounted) return;

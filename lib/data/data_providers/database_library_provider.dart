@@ -40,6 +40,7 @@ import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/user_content_import/repository/user_alt_toc_repository.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
@@ -5210,6 +5211,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     // רק בספרייה הרשמית; ספר אישי או מסד מצורף נשאר אחרי תתי-התיקיות.
     final leadsShelf =
         source.isOfficial && ((bookMap['leadsShelf'] as num?) ?? 0) != 0;
+    final listing = source.isOfficial
+        ? BookListing.fromDb(bookMap['unlisted'])
+        : BookListing.listed;
     final categoryId =
         categoryIdOverride ?? (bookMap['categoryId'] as int? ?? 0);
 
@@ -5251,6 +5255,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       pubPlace: pubPlace,
       order: order,
       leadsShelf: leadsShelf,
+      listing: listing,
       topics: topics,
       categoryPath: categoryPath,
       categoryId: categoryId,

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 
@@ -136,5 +137,18 @@ void main() {
     });
     await Future.wait([first, second]);
     expect(updates, ['A', 'B']);
+  });
+
+  test('book.unlisted: 1 נשאר בחיפוש, 2 אינו מאונדקס', () {
+    final result = IndexingRepository.booksForIndexing(
+      [
+        TextBook(title: 'רגיל'),
+        TextBook(title: 'לא מוצג', listing: BookListing.unlisted),
+        TextBook(title: 'בלי חיפוש', listing: BookListing.unlistedUnsearchable),
+      ],
+      includePdfBooks: true,
+      hidden: const HiddenLibrarySelection(),
+    );
+    expect(result.map((book) => book.title), ['רגיל', 'לא מוצג']);
   });
 }
