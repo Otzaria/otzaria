@@ -4,6 +4,7 @@ import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 
@@ -197,5 +198,70 @@ void main() {
     expect(filtered.offTreeBooks, [visibleVersion, hiddenVersion]);
     expect(indexed, contains('בראשית (אישי)'));
     expect(indexed, isNot(contains('שמות (אישי)')));
+  });
+
+  group('ספר שהספרייה הגדירה כלא מוצג (book.unlisted)', () {
+    test('יורד מהעץ גם בלי הסתרות של המשתמש, והמקור אינו משתנה', () {
+      final library = _buildLibrary();
+      library.subCategories.first.subCategories.first.books.add(
+        TextBook(title: 'הערות', listing: BookListing.unlisted),
+      );
+      final filtered = filterHiddenFromLibrary(
+        library,
+        const HiddenLibrarySelection(),
+      );
+      expect(_titles(filtered), ['בראשית', 'שמות', 'תנחומא']);
+      expect(_titles(library), contains('הערות'));
+      // פתיחה מהערה אישית מחפשת בעץ המסונן, כולל הספרים שמחוץ לעץ.
+      expect(filtered.offTreeBooks.map((book) => book.title), ['הערות']);
+      expect(library.offTreeBooks, isEmpty);
+    });
+
+    test('קטגוריה שכל ספריה אינם מוצגים יורדת עם קטגוריית האב שלה', () {
+      final library = _buildLibrary();
+      final outer = Category(
+        title: 'נספחים',
+        description: '',
+        shortDescription: '',
+        order: 3,
+        subCategories: [],
+        books: [],
+        parent: library,
+      );
+      outer.subCategories.add(
+        Category(
+          title: 'הערות',
+          description: '',
+          shortDescription: '',
+          order: 1,
+          subCategories: [],
+          books: [
+            TextBook(title: 'א', listing: BookListing.unlisted),
+            TextBook(title: 'ב', listing: BookListing.unlistedUnsearchable),
+          ],
+          parent: outer,
+        ),
+      );
+      library.subCategories.add(outer);
+      final filtered = filterHiddenFromLibrary(
+        library,
+        const HiddenLibrarySelection(),
+      );
+      expect(filtered.subCategories.map((c) => c.title), ['תנ"ך', 'מדרש']);
+      expect(filtered.offTreeBooks.map((book) => book.title), ['א', 'ב']);
+    });
+
+    test('אינו נחשב מוסתר בידי המשתמש, ולכן נשאר במפרשים', () {
+      final library = _buildLibrary();
+      library.subCategories.last.books.add(
+        TextBook(title: 'הערות', listing: BookListing.unlistedUnsearchable),
+      );
+      final selection = HiddenLibrarySelection(
+        bookKeys: {
+          PerBookSettings.bookKey(TextBook(title: 'שמות', categoryId: 10)),
+        },
+      );
+      expect(hiddenBookTitlesForSelection(library, selection), {'שמות'});
+    });
   });
 }
