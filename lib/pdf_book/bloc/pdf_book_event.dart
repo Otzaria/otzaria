@@ -102,13 +102,20 @@ class RememberPdfLocation extends PdfBookEvent {
   List<Object> get props => [location, keepForward];
 }
 
-/// חוזר לעוגן הקודם; [current] נשמר כיעד של [GoForwardPdfLocation].
+/// חוזר לעוגן הקודם, או ל-[target] במקום [index] ברשימת החזרה; [current]
+/// נשמר כיעד של [GoForwardPdfLocation].
 class ReturnToPreviousPdfLocation extends PdfBookEvent {
-  const ReturnToPreviousPdfLocation([this.current]);
+  const ReturnToPreviousPdfLocation([
+    this.current,
+    this.target,
+    this.index = 0,
+  ]);
   final PdfReadingLocation? current;
+  final PdfReadingLocation? target;
+  final int index;
 
   @override
-  List<Object?> get props => [current];
+  List<Object?> get props => [current, target, index];
 }
 
 /// מתקדם לעוגן שממנו חזרו; [current] נשמר כנקודת חזרה.
