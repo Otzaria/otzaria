@@ -3,6 +3,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/marker/view/reader/marker_notes_section.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
@@ -104,13 +105,15 @@ void main() {
             as _TestPersonalNotesBloc;
 
     void openNote() {
-      final panel = tester.widget<TabbedCommentaryPanel>(
-        find.byType(TabbedCommentaryPanel),
-      );
-      (panel.notesFooter! as CommentaryNotesSection).onOpenNote(
-        'מפרש בדיקה',
-        7,
-      );
+      final panel = find.byType(TabbedCommentaryPanel);
+      // בלי סימונים, עוטף הערות המרקר מחזיר את הערות המפרשים כמות שהן.
+      final footer =
+          tester.widget<TabbedCommentaryPanel>(panel).notesFooter!
+              as MarkerCommentaryNoteTiles;
+      (footer.builder(
+        tester.element(panel),
+        const {},
+      ) as CommentaryNotesSection).onOpenNote('מפרש בדיקה', 7);
     }
 
     openNote();

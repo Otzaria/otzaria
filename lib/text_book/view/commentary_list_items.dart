@@ -419,7 +419,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                         ) ??
                         true; // לא הוכרע — סלחני
                   },
-                  menuBuilder: (menuCtx, _) {
+                  menuBuilder: (menuCtx, tapPosition) {
                     final savedTextAtBuild = captureSelectedTextForMenu(
                       widget.savedSelectedTextListenable,
                     );
@@ -427,19 +427,36 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                       savedTextAtBuild,
                       widget.lastSelectedLinkListenable.value ?? link,
                     );
-                    return ContextMenuUtils.buildCommentaryContextMenu(
-                      context: menuCtx,
-                      link: link,
-                      linkReportContext: widget.captureReportContext?.call(),
-                      openBookCallback: widget.openBookCallback,
-                      fontSize: widget.fontSize,
-                      displayProfile: widget.displayProfile,
-                      copyDisplayProfile: widget.copyDisplayProfile,
-                      savedSelectedText: savedTextAtBuild,
-                      onNavigateToLink: _navigateToLink,
-                      onCopySelected: () => _copySelection(menuCtx, selection),
-                      onCopySelectedWithoutNikud: () =>
-                          _copySelection(menuCtx, selection, removeNikud: true),
+                    return withMarkerEntries(
+                      ContextMenuUtils.buildCommentaryContextMenu(
+                        context: menuCtx,
+                        link: link,
+                        linkReportContext: widget.captureReportContext?.call(),
+                        openBookCallback: widget.openBookCallback,
+                        fontSize: widget.fontSize,
+                        displayProfile: widget.displayProfile,
+                        copyDisplayProfile: widget.copyDisplayProfile,
+                        savedSelectedText: savedTextAtBuild,
+                        onNavigateToLink: _navigateToLink,
+                        onCopySelected: () =>
+                            _copySelection(menuCtx, selection),
+                        onCopySelectedWithoutNikud: () => _copySelection(
+                          menuCtx,
+                          selection,
+                          removeNikud: true,
+                        ),
+                      ),
+                      buildCommentaryLinkMarkerEntries(
+                        context: context,
+                        link: link,
+                        selectedText: selection.text,
+                        selectedLink: selection.link,
+                        itemKeys: widget.itemKeys,
+                        linkKey: widget.getLinkKey,
+                        displayProfile: widget.displayProfile,
+                        fontSize: widget.fontSize,
+                        tapPosition: tapPosition,
+                      ),
                     )..addAll(_pluginEntries(menuCtx, savedTextAtBuild));
                   },
                   child: CommentaryContent(

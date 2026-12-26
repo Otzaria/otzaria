@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:otzaria/book_common/highlights/reader_highlights.dart';
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:otzaria/tabs/models/tab.dart';
@@ -30,7 +31,6 @@ import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_css.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
-import 'package:otzaria/plugins/services/plugin_highlight_registry.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/plugins/services/reader_section_content_tracker.dart';
@@ -84,17 +84,28 @@ class SmartTextWidget extends StatelessWidget {
   /// מצב רינדור של HtmlWidget
   final RenderMode renderMode;
 
-  /// כאשר שניהם מסופקים, הווידג'ט מצייר Highlights זמניים של תוספים.
+  /// כאשר שניהם מסופקים, הווידג'ט מצייר את הדגשות הקורא ([ReaderHighlights]).
   final String? highlightBookId;
 
   /// מזהה הספר היציב (`PluginBookIdentity.uidOf`). מבדיל בין שני ספרים בעלי
   /// אותה כותרת; הדגשה ישנה ללא uid מצוירת כמקודם.
   final String? highlightBookUid;
+
+  /// מהדורה חלופית של הספר; לשכבות ההדגשה שמפרידות בין מהדורות.
+  final String? highlightBookVersion;
   final int? highlightSectionIndex;
   final String? highlightSourceText;
   final int? highlightBookDbId;
   final String? highlightBookType;
   final String? highlightBookSource;
+
+  /// שורה של מפרש: מצוירות רק שכבות ההדגשה. הדגשות התוספים ותיעוד תוכן
+  /// הקטע שייכים לטקסט הראשי.
+  final bool highlightLayersOnly;
+
+  /// טקסט של כמה קטעים מחוברים ב-br, כמו קטע מפרש של כמה שורות: כל קטע
+  /// והמקור שלו, לפי הסדר. רק השכבות מצוירות, כל אחת לפי הקטע שלה.
+  final List<({int section, String raw})>? highlightLines;
 
   /// בדיקות: מציג כל שורה ב-HtmlWidget, כייחוס למסלול הספאנים.
   @visibleForTesting
@@ -115,12 +126,21 @@ class SmartTextWidget extends StatelessWidget {
     this.renderMode = RenderMode.column,
     this.highlightBookId,
     this.highlightBookUid,
+    this.highlightBookVersion,
     this.highlightSectionIndex,
     this.highlightSourceText,
     this.highlightBookDbId,
     this.highlightBookType,
     this.highlightBookSource,
+    this.highlightLayersOnly = false,
+    this.highlightLines,
   });
+
+  ReaderHighlightTarget _highlightTarget(String bookId) => (
+    bookTitle: bookId,
+    bookUid: highlightBookUid,
+    bookVersion: highlightBookVersion,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -132,14 +152,23 @@ class SmartTextWidget extends StatelessWidget {
     if (settings.searchText.isNotEmpty) {
       listenables.add(utils.highlightPatternRevision);
     }
-    if (bookId != null && sectionIndex != null) {
-      listenables.add(
-        PluginHighlightRegistry.instance.sectionListenable(
-          bookId: bookId,
-          sectionIndex: sectionIndex,
-          bookUid: highlightBookUid,
-        ),
-      );
+    final highlighted =
+        bookId != null &&
+        sectionIndex != null &&
+        (!highlightLayersOnly || ReaderHighlights.hasLayers);
+    final lines = highlightLines;
+    if (highlighted) {
+      for (final section in [
+        if (lines == null) sectionIndex else ...lines.map((l) => l.section),
+      ]) {
+        listenables.add(
+          ReaderHighlights.sectionListenable(
+            _highlightTarget(bookId),
+            section,
+            plugins: !highlightLayersOnly && lines == null,
+          ),
+        );
+      }
     }
     Widget buildResolved() {
       final processed = TextRendererService.processText(text, settings);
@@ -152,11 +181,17 @@ class SmartTextWidget extends StatelessWidget {
         SimpleInlineHtml.wholeLineHeadingTag(shownHtml),
         _buildResolved(
           context,
-          bookId != null && sectionIndex != null
-              ? PluginHighlightRegistry.instance.getAllHighlights(
-                  bookId: bookId,
-                  sectionIndex: sectionIndex,
-                  bookUid: highlightBookUid,
+          highlighted && lines != null
+              ? _linesHighlights(bookId, lines, Theme.of(context).brightness)
+              : highlighted
+              ? ReaderHighlights.forSection(
+                  _highlightTarget(bookId),
+                  sectionIndex,
+                  Theme.of(context).brightness,
+                  plugins: !highlightLayersOnly,
+                  sourceText: () => TextRendererService.stripHtml(
+                    highlightSourceText ?? text,
+                  ),
                 )
               : const [],
           shownHtml,
@@ -199,10 +234,23 @@ class SmartTextWidget extends StatelessWidget {
   ) {
     final bookId = highlightBookId;
     final sectionIndex = highlightSectionIndex;
-    if (bookId != null && sectionIndex != null) {
+    final lines = highlightLines;
+    if (bookId != null && lines != null) {
+      for (final line in lines) {
+        _reanchorLayers(
+          bookId,
+          line.section,
+          TextRendererService.processText(line.raw, settings),
+          lineRaw: line.raw,
+        );
+      }
+    } else if (bookId != null && sectionIndex != null && highlightLayersOnly) {
+      _reanchorLayers(bookId, sectionIndex, processedHtml);
+    } else if (bookId != null && sectionIndex != null) {
       syncReaderSectionForPlugins(
         bookId: bookId,
         bookUid: highlightBookUid,
+        bookVersion: highlightBookVersion,
         bookDbId: highlightBookDbId,
         bookType: highlightBookType,
         bookSource: highlightBookSource,
@@ -213,6 +261,7 @@ class SmartTextWidget extends StatelessWidget {
       );
     }
     var frameRanges = const <PluginHighlightRenderedRange>[];
+    String? frameText;
     if (highlights.isNotEmpty) {
       const highlightRenderer = PluginHighlightRenderer();
       final rendering = highlightRenderer.renderWithRanges(
@@ -222,9 +271,11 @@ class SmartTextWidget extends StatelessWidget {
         processedHtml: processedHtml,
         highlights: highlights,
         revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
+        holyNames: PluginHighlightRenderer.holyNamesFor(text, settings),
       );
       processedHtml = rendering.html;
       frameRanges = rendering.ranges;
+      frameText = rendering.text;
     }
     // צבעי ההדגשה נפתרים לפני חילוץ הסימונים המורמים, כדי שהדגשה בתוך
     // sup תצויר גם בשכבה המורמת.
@@ -282,6 +333,7 @@ class SmartTextWidget extends StatelessWidget {
         // ב-Center (הגבלת רוחב קריאה) ימרכזו שורות קצרות בטעות.
         return _withPluginFrames(
           frameRanges,
+          frameText,
           _withRaisedMarkers(
             context,
             raisedMarkers,
@@ -338,6 +390,7 @@ class SmartTextWidget extends StatelessWidget {
 
     return _withPluginFrames(
       frameRanges,
+      frameText,
       _withRaisedMarkers(
         context,
         raisedMarkers,
@@ -494,8 +547,21 @@ class SmartTextWidget extends StatelessWidget {
     );
   }
 
+  List<PluginHighlight> _linesHighlights(
+    String bookId,
+    List<({int section, String raw})> lines,
+    Brightness brightness,
+  ) => _linesHighlightsFor(
+    _highlightTarget(bookId),
+    lines,
+    highlightSourceText ?? text,
+    brightness,
+  );
+
+  /// [rangeText] — הטקסט שבו [ranges] נמדדים (צמתי הטקסט של ה-HTML).
   Widget _withPluginFrames(
     List<PluginHighlightRenderedRange> ranges,
+    String? rangeText,
     Widget child,
   ) {
     if (!ranges.any(
@@ -506,9 +572,90 @@ class SmartTextWidget extends StatelessWidget {
     )) {
       return child;
     }
-    return PluginHighlightFrameOverlay(ranges: ranges, child: child);
+    return PluginHighlightFrameOverlay(
+      ranges: ranges,
+      rangeText: rangeText,
+      child: child,
+    );
+  }
+
+  /// עיגון שכבות ההדגשה של שורת מפרש, אחרי הפריים. שורה בלי הדגשות אינה
+  /// מחשבת דבר; תוספים אינם מקבלים ממנה אירועים.
+  void _reanchorLayers(
+    String bookId,
+    int sectionIndex,
+    String processedHtml, {
+    String? lineRaw,
+  }) {
+    final target = _highlightTarget(bookId);
+    if (!ReaderHighlights.layersHaveSection(target, sectionIndex)) return;
+    final raw = lineRaw ?? highlightSourceText ?? text;
+    // שער הסנכרון של הטקסט הראשי, בסוג נפרד כדי לא לסמן את הקטע שלו:
+    // בנייה חוזרת עם אותו טקסט, ספר ומהדורה ואותן שכבות אינה מעגנת שוב.
+    if (!ReaderSectionSyncGate.instance.claimSync(
+      bookId: bookId,
+      bookType: _layersOnlyGateType,
+      sectionIndex: sectionIndex,
+      rawSourceHtml: raw,
+      processedHtml: processedHtml,
+      renderingSignature: (target.bookUid, target.bookVersion),
+      highlightsRevision: ReaderHighlights.layersRevision,
+    )) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ReaderHighlights.reanchorLayers(
+        target,
+        sectionIndex,
+        sourceText: () => TextRendererService.stripHtml(raw),
+        display: () => (raw: raw, processed: processedHtml),
+      ),
+    );
   }
 }
+
+/// הדגשות השכבות בטקסט המחובר של [lines]. קטע שאינו נמצא במקומו בחיבור
+/// מבטל את הציור: לא מנחשים מקום.
+List<PluginHighlight> _linesHighlightsFor(
+  ReaderHighlightTarget target,
+  List<({int section, String raw})> lines,
+  String joinedRaw,
+  Brightness brightness,
+) {
+  final spans = readerLineSpans(lines, joinedRaw);
+  if (spans == null) return const [];
+  return ReaderHighlights.forLines(
+    target,
+    spans.joined,
+    spans.lines,
+    brightness,
+  );
+}
+
+/// טקסט המקור של [joinedRaw] (שורות מחוברות ב-br) ומקום כל שורה בו (UTF-16),
+/// או null כשהוא אינו בדיוק השורות של [lines].
+({String joined, List<({int section, int start, int end})> lines})?
+readerLineSpans(List<({int section, String raw})> lines, String joinedRaw) {
+  final joined = TextRendererService.stripHtml(joinedRaw);
+  final separator = TextRendererService.stripHtml('<br>');
+  final spans = <({int section, int start, int end})>[];
+  var at = 0;
+  for (final line in lines) {
+    if (spans.isNotEmpty) {
+      if (!joined.startsWith(separator, at)) return null;
+      at += separator.length;
+    }
+    final source = TextRendererService.stripHtml(line.raw);
+    if (!joined.startsWith(source, at)) return null;
+    spans.add((section: line.section, start: at, end: at + source.length));
+    at += source.length;
+  }
+  if (at != joined.length) return null;
+  return (joined: joined, lines: spans);
+}
+
+/// סוג הזהות שבו שורות מפרש נרשמות בשער הסנכרון, בנפרד מהטקסט הראשי.
+const _layersOnlyGateType = 'reader-layers-only';
 
 /// ה-HTML העטוף נשמר לפי ה-HTML המעובד (שמוחזר ממטמון processText), כדי
 /// ש-HtmlWidget יקבל בכל build את אותו מופע ולא ישווה מחרוזת חדשה תו אחר תו.
@@ -660,6 +807,18 @@ class _SmartTextWidgetFactory extends OtzariaWidgetFactory {
     return callback != null && await callback(url);
   }
 
+  /// מספור הרשימה נוסף בתצוגה בלבד, ולכן אינו נספר בהדגשות.
+  @override
+  Widget? buildListMarker(
+    BuildTree tree,
+    InheritedProperties resolved,
+    String listStyleType,
+    int index,
+  ) {
+    final marker = super.buildListMarker(tree, resolved, listStyleType, index);
+    return marker == null ? null : PluginHighlightSkipped(child: marker);
+  }
+
   @override
   GestureRecognizer? buildGestureRecognizer(
     BuildTree tree, {
@@ -796,11 +955,12 @@ class _TimedCallbacksElement extends InheritedElement {
   }
 }
 
-/// עיגון מחדש של הדגשות התוספים ותיעוד תוכן הקטע (#828) לשורה מוצגת.
+/// עיגון מחדש של הדגשות הקורא ותיעוד תוכן הקטע (#828) לשורה מוצגת.
 /// [processedHtml] הוא התוצר של `processText`, לפני ציור ההדגשות.
 void syncReaderSectionForPlugins({
   required String bookId,
   String? bookUid,
+  String? bookVersion,
   int? bookDbId,
   String? bookType,
   String? bookSource,
@@ -820,18 +980,18 @@ void syncReaderSectionForPlugins({
     rawSourceHtml: rawSourceHtml,
     processedHtml: processedHtml,
     renderingSignature: renderingSignature,
-    highlightsRevision: PluginHighlightRegistry.instance.revision,
+    highlightsRevision: ReaderHighlights.revision,
   )) {
     return;
   }
   final sourceText = TextRendererService.stripHtml(rawSourceHtml);
   final renderedText = TextRendererService.stripHtml(processedHtml);
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    PluginHighlightRegistry.instance.reanchorSection(
-      bookId: bookId,
-      sectionIndex: sectionIndex,
+    ReaderHighlights.reanchorSection(
+      (bookTitle: bookId, bookUid: bookUid, bookVersion: bookVersion),
+      sectionIndex,
       sourceText: sourceText,
-      bookUid: bookUid,
+      display: () => (raw: rawSourceHtml, processed: processedHtml),
     );
     unawaited(
       _recordSectionContentSnapshot(

@@ -21,6 +21,7 @@ const kReportMenuLabel = 'דווח על שגיאה';
 List<AppContextMenuEntry> buildReaderContextMenu({
   required AppContextMenuEntry actionsRow,
   AppContextMenuEntry? copyAsEntry,
+  List<AppContextMenuEntry> markerEntries = const [],
   required String searchLabel,
   required IconData searchIcon,
   required VoidCallback onSearchInBook,
@@ -41,6 +42,7 @@ List<AppContextMenuEntry> buildReaderContextMenu({
   return [
     actionsRow,
     ?copyAsEntry,
+    ...markerEntries,
     const AppContextMenuEntry.divider(),
     AppContextMenuEntry(
       label: searchLabel,

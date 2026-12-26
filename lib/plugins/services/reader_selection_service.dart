@@ -10,9 +10,7 @@ import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/plugins/utils/grapheme_occurrences.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
-import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
-import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 class ReaderSelectionService {
   static const int contextLength = 30;
@@ -363,87 +361,16 @@ class ReaderSelectionService {
     required RenderSettings settings,
     required ({int start, int end}) renderedRange,
   }) {
-    final intermediateSettings = settings.copyWith(replaceHolyNames: false);
-    final intermediateHtml = TextRendererService.processText(
-      rawText,
-      intermediateSettings,
-    );
-    final intermediateMap = _sourceMapService.buildFromProcessedHtml(
+    final mapping = _sourceMapService.holyNameMapping(
       bookId: map.bookId,
       sectionIndex: map.sectionIndex,
       rawText: rawText,
-      processedHtml: intermediateHtml,
+      holyNames: TextSourceMapService.holyNamesFor(rawText, settings)!,
+      renderedText: map.renderedText,
     );
-    final replacements = text_utils.findReplaceableHolyNames(
-      intermediateHtml,
-    );
-    final replacedHtml = text_utils.replaceHolyNames(
-      intermediateHtml,
-      style: settings.holyNameStyle,
-    );
-    if (TextRendererService.stripHtml(replacedHtml) != map.renderedText) {
-      return null;
-    }
-
-    final intermediateText = intermediateMap.renderedText;
-    final sourceBoundaries = _GraphemeBoundaries(intermediateText);
-    final replacementRanges =
-        <
-          ({int sourceStart, int sourceEnd, int renderedStart, int renderedEnd})
-        >[];
-    var htmlOffset = 0;
-    var htmlScanOffset = 0;
-    var insideHtmlTag = false;
-    var visibleOffset = 0;
-    var delta = 0;
-    final projectedText = StringBuffer();
-    for (final match in replacements) {
-      while (htmlScanOffset < match.start) {
-        final code = intermediateHtml.codeUnitAt(htmlScanOffset++);
-        if (code == 0x3C) insideHtmlTag = true;
-        if (code == 0x3E) insideHtmlTag = false;
-      }
-      final isInsideTag = insideHtmlTag;
-      htmlScanOffset = match.end;
-      if (isInsideTag) continue;
-
-      final precedingText = TextRendererService.stripHtml(
-        intermediateHtml.substring(htmlOffset, match.start),
-      );
-      projectedText.write(precedingText);
-      visibleOffset += precedingText.length;
-      final visibleMatch = TextRendererService.stripHtml(match[0]!);
-      projectedText.write(visibleMatch);
-      final sourceStart = sourceBoundaries.graphemeAtUtf16(visibleOffset);
-      final sourceEnd = sourceBoundaries.graphemeAtUtf16(
-        visibleOffset + visibleMatch.length,
-      );
-      if (sourceStart == null || sourceEnd == null) return null;
-      final replacement = text_utils.replaceHolyNames(
-        visibleMatch,
-        style: settings.holyNameStyle,
-      );
-      final replacementLength = replacement.characters.length;
-      final outputStart = sourceStart - delta;
-      replacementRanges.add((
-        sourceStart: sourceStart,
-        sourceEnd: sourceEnd,
-        renderedStart: outputStart,
-        renderedEnd: outputStart + replacementLength,
-      ));
-      delta += (sourceEnd - sourceStart) - replacementLength;
-      visibleOffset += visibleMatch.length;
-      htmlOffset = match.end;
-    }
-    final trailingText = TextRendererService.stripHtml(
-      intermediateHtml.substring(htmlOffset),
-    );
-    projectedText.write(trailingText);
-    visibleOffset += trailingText.length;
-    if (visibleOffset != intermediateText.length ||
-        projectedText.toString() != intermediateText) {
-      return null;
-    }
+    if (mapping == null) return null;
+    final intermediateMap = mapping.intermediate;
+    final replacementRanges = mapping.replacements;
     if (replacementRanges.isEmpty) {
       return (hasVisibleReplacements: false, range: null);
     }
@@ -463,20 +390,22 @@ class ReaderSelectionService {
         }
         if (boundary <= replacement.renderedEnd) {
           if (boundary == replacement.renderedStart) {
-            return replacement.sourceStart;
+            return replacement.intermediateStart;
           }
           if (boundary == replacement.renderedEnd) {
-            return replacement.sourceEnd;
+            return replacement.intermediateEnd;
           }
           if (replacement.renderedEnd - replacement.renderedStart ==
-              replacement.sourceEnd - replacement.sourceStart) {
-            return replacement.sourceStart +
+              replacement.intermediateEnd - replacement.intermediateStart) {
+            return replacement.intermediateStart +
                 (boundary - replacement.renderedStart);
           }
-          return endBoundary ? replacement.sourceEnd : replacement.sourceStart;
+          return endBoundary
+              ? replacement.intermediateEnd
+              : replacement.intermediateStart;
         }
         deltaBefore +=
-            (replacement.sourceEnd - replacement.sourceStart) -
+            (replacement.intermediateEnd - replacement.intermediateStart) -
             (replacement.renderedEnd - replacement.renderedStart);
       }
       return boundary + deltaBefore;

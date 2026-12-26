@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -182,6 +184,16 @@ class _CommentaryContentState extends State<CommentaryContent>
     );
   }
 
+  /// שורות הקטע שמהן [data] חובר, כשהן ידועות ותואמות לו.
+  List<({int section, String raw})>? _highlightLines(String data) {
+    final lines = widget.link.loadedContentLines;
+    if (lines == null || lines.isEmpty) return null;
+    if (lines.map((line) => line.content).join('<br>') != data) return null;
+    return [
+      for (final line in lines) (section: line.lineIndex, raw: line.content),
+    ];
+  }
+
   Widget _buildContent(BuildContext context) {
     return GestureDetector(
       onDoubleTap: () {
@@ -270,6 +282,16 @@ class _CommentaryContentState extends State<CommentaryContent>
                     underlineColor: Theme.of(context).colorScheme.primary,
                   );
                   _reportRenderedText(displayData, renderSettings);
+                  // עוגן מתייחס לשורה, ולכן בקטע של כמה שורות כל שורה נצבעת לפי
+                  // שלה. בלי השורות שנטענו אין ציור.
+                  final lines = widget.link.index2End == null
+                      ? null
+                      : _highlightLines(data);
+                  final highlightBook =
+                      !data.startsWith('שגיאה') &&
+                          (widget.link.index2End == null || lines != null)
+                      ? commentaryTargetForLink(widget.link).book
+                      : null;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,6 +300,20 @@ class _CommentaryContentState extends State<CommentaryContent>
                         child: SmartTextWidget(
                           text: displayData,
                           settings: renderSettings,
+                          highlightBookId: highlightBook?.title,
+                          // מפרש בלי book_id מזוהה לפי הכותרת, כמו בסימון שלו.
+                          highlightBookUid: highlightBook?.id == null
+                              ? null
+                              : BookIdentity.keyOf(highlightBook!),
+                          highlightBookDbId: highlightBook?.id,
+                          highlightSectionIndex: highlightBook == null
+                              ? null
+                              : lines?.first.section ?? widget.link.index2 - 1,
+                          highlightLines: highlightBook == null ? null : lines,
+                          highlightSourceText: highlightBook == null
+                              ? null
+                              : data,
+                          highlightLayersOnly: true,
                           onAnchorTap: !hasPanelLinks
                               ? null
                               : (url) {

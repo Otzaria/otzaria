@@ -37,6 +37,9 @@ abstract final class AppMenuVisuals {
   static const double swatchRadius = 5;
   static const Duration swatchAnimation = Duration(milliseconds: 120);
 
+  /// דגימה בלי פעולה: שקיפות כמו של פריט מושבת ב-Material.
+  static const double disabledSwatchOpacity = 0.38;
+
   /// שורת אייקונים: גודל תווית הכפתור ורדיוס אזור הלחיצה שלו.
   static const double iconRowLabelFontSize = 11;
   static const double iconRowButtonRadius = 8;

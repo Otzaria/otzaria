@@ -77,6 +77,10 @@ class PersonalNotesSidebar extends StatefulWidget {
   /// מוצג בסוף הרשימה, אחרי הערות הספר (למשל הערות המפרשים בצורת הדף).
   final Widget? footer;
 
+  /// מוצג בראש הרשימה, אחרי עורך ההערה החדשה (למשל הערות על סימונים במרקר).
+  /// כותרת שהיא [PersonalNotesHeaderItems] תורמת כמה פריטים לרשימה.
+  final Widget? header;
+
   const PersonalNotesSidebar({
     super.key,
     required this.bookId,
@@ -93,11 +97,26 @@ class PersonalNotesSidebar extends StatefulWidget {
     this.onReanchorNote,
     this.pdfOutline,
     this.footer,
+    this.header,
   });
 
   @override
   State<PersonalNotesSidebar> createState() => PersonalNotesSidebarState();
 }
+
+/// כותרת שמוסיפה לרשימת ההערות פריטים משלה, כדי שכל אחד ייבנה רק כשהוא
+/// נגלל למסך, כמו ההערות עצמן.
+abstract interface class PersonalNotesHeaderItems {
+  /// בונה את הרשימה דרך [list] עם פריטי הכותרת. reveal גולל לפריט לפי מקומו
+  /// בפריטים האלה, ונקרא מחוץ לבנייה (למשל אחרי הפריים).
+  Widget withItems(PersonalNotesHeaderList list);
+}
+
+/// מה שהחלונית נותנת ל-[PersonalNotesHeaderItems.withItems].
+typedef PersonalNotesHeaderList = ({
+  Widget Function(List<Widget> items) build,
+  void Function(int item) reveal,
+});
 
 class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     with AutomaticKeepAliveClientMixin<PersonalNotesSidebar> {
@@ -526,6 +545,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     if (hasNewEditor) {
       items.add(_buildNewNoteEditor(context, state));
     }
+    final headerIndex = items.length;
 
     final bookNotes = [
       for (final note in filtered.missingNotes)
@@ -678,13 +698,15 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     }
 
     if (items.isEmpty) {
+      // מעל הרשימה עשויות להופיע הערות מסוג אחר, ולכן ההודעה מדייקת.
+      final notes = widget.header == null ? 'הערות' : 'הערות אישיות';
       final message = state.showOnlyVisible && visibleLineIndices.isNotEmpty
           ? (widget.isPdf
-                ? 'אין הערות לעמוד המוצג'
-                : 'אין הערות לטקסט הנראה במסך')
+                ? 'אין $notes לעמוד המוצג'
+                : 'אין $notes לטקסט הנראה במסך')
           : (state.searchQuery.isNotEmpty
-                ? 'לא נמצאו הערות התואמות לחיפוש'
-                : 'אין עדיין הערות על ספר זה');
+                ? 'לא נמצאו $notes התואמות לחיפוש'
+                : 'אין עדיין $notes על ספר זה');
       items.add(
         OtzariaEmptyState(
           isCompact: true,
@@ -705,21 +727,40 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       );
     }
 
-    _revealRequestedItem(
-      state,
-      filtered.locatedNotes,
-      filtered.missingNotes,
-      hasNewEditor,
-    );
-    return ScrollablePositionedListScrollbar(
-      scrollController: _itemScrollController,
-      itemCount: items.length,
-      child: ScrollablePositionedList.builder(
-        itemScrollController: _itemScrollController,
-        itemCount: items.length,
-        itemBuilder: (context, index) => items[index],
-      ),
-    );
+    Widget list(List<Widget> headerItems) {
+      final all = [...items]..insertAll(headerIndex, headerItems);
+      _revealRequestedItem(
+        state,
+        filtered.locatedNotes,
+        filtered.missingNotes,
+        hasNewEditor,
+        headerItems: headerItems.length,
+      );
+      return ScrollablePositionedListScrollbar(
+        scrollController: _itemScrollController,
+        itemCount: all.length,
+        child: ScrollablePositionedList.builder(
+          itemScrollController: _itemScrollController,
+          itemCount: all.length,
+          itemBuilder: (context, index) => all[index],
+        ),
+      );
+    }
+
+    return switch (widget.header) {
+      final PersonalNotesHeaderItems header => header.withItems((
+        build: list,
+        reveal: (item) => _revealHeaderItem(headerIndex + item),
+      )),
+      final header? => list([header]),
+      null => list(const []),
+    };
+  }
+
+  /// גולל לפריט של הכותרת, גם כשהוא מחוץ למסך ועוד לא נבנה.
+  void _revealHeaderItem(int index) {
+    if (!mounted || !_itemScrollController.isAttached) return;
+    _itemScrollController.jumpTo(index: index, alignment: 0.1);
   }
 
   bool _matchesExpansion(PersonalNote note, PersonalNotesState state) {
@@ -734,8 +775,9 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     PersonalNotesState state,
     List<PersonalNote> locatedNotes,
     List<PersonalNote> missingNotes,
-    bool hasNewEditor,
-  ) {
+    bool hasNewEditor, {
+    required int headerItems,
+  }) {
     final generation = ++_revealGeneration;
     if (state.isLoading) return;
     final expansion = (
@@ -769,7 +811,9 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       }
     }
     if (!revealDraft && noteIndex < 0) return;
-    final index = revealDraft ? 0 : noteIndex + (hasNewEditor ? 1 : 0);
+    final index = revealDraft
+        ? 0
+        : noteIndex + (hasNewEditor ? 1 : 0) + headerItems;
 
     // הפריט עשוי להיות מחוץ למסך או להגיע מטעינה אסינכרונית; גוללים אחרי הבנייה.
     WidgetsBinding.instance.addPostFrameCallback((_) {

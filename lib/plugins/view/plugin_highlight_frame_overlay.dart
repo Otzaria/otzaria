@@ -9,33 +9,47 @@ int debugPluginHighlightParagraphScans = 0;
 class PluginHighlightFrameOverlay extends SingleChildRenderObjectWidget {
   final List<PluginHighlightRenderedRange> ranges;
 
+  /// הטקסט שבו [ranges] נמדדים, כשהוא שונה מהמוצג (רווחים שה-HTML מכווץ,
+  /// `<br>` שמוצג כמעבר שורה). null: הטווחים כבר בטקסט המוצג.
+  final String? rangeText;
+
   const PluginHighlightFrameOverlay({
     super.key,
     required this.ranges,
+    this.rangeText,
     required super.child,
   });
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      RenderPluginHighlightFrameOverlay(ranges);
+      RenderPluginHighlightFrameOverlay(ranges, rangeText);
 
   @override
   void updateRenderObject(
     BuildContext context,
     covariant RenderPluginHighlightFrameOverlay renderObject,
   ) {
-    renderObject.ranges = ranges;
+    renderObject
+      ..ranges = ranges
+      ..rangeText = rangeText;
   }
 }
 
 class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
-  RenderPluginHighlightFrameOverlay(this._ranges);
+  RenderPluginHighlightFrameOverlay(this._ranges, [this._rangeText]);
 
   List<PluginHighlightRenderedRange> _ranges;
+  String? _rangeText;
 
   set ranges(List<PluginHighlightRenderedRange> value) {
     if (identical(value, _ranges)) return;
     _ranges = value;
+    markNeedsPaint();
+  }
+
+  set rangeText(String? value) {
+    if (value == _rangeText) return;
+    _rangeText = value;
     markNeedsPaint();
   }
 
@@ -48,15 +62,88 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
     }
 
     final paragraphs = _collectParagraphs();
-    _paintRanges(context, offset, paragraphs, paintFrames: false);
+    // המיפוי לטקסט המוצג מחושב פעם אחת לשני המעברים.
+    final ranges = _displayedRanges(paragraphs);
+    _paintRanges(context, offset, paragraphs, ranges, paintFrames: false);
     super.paint(context, offset);
-    _paintRanges(context, offset, paragraphs, paintFrames: true);
+    _paintRanges(context, offset, paragraphs, ranges, paintFrames: true);
+  }
+
+  /// הטווחים כפי שהם נצבעים, ב-graphemes של הטקסט המוצג.
+  @visibleForTesting
+  List<PluginHighlightRenderedRange> get displayedRanges =>
+      _displayedRanges(_collectParagraphs());
+
+  /// ממפה את הטווחים מ-[_rangeText] לטקסט המוצג לפי התווים שאינם רווח, שהם
+  /// זהים בשניהם.
+  List<PluginHighlightRenderedRange> _displayedRanges(
+    List<_ParagraphGraphemes> paragraphs,
+  ) {
+    final source = _rangeText;
+    if (source == null) return _ranges;
+    final sourceSolid = _solidGraphemes(source.characters);
+    final displayedSolid = <int>[];
+    for (final p in paragraphs) {
+      if (p.skipped) continue;
+      displayedSolid.addAll(
+        _solidGraphemes(p.text.characters, p.start),
+      );
+    }
+    // מספר התווים שאינם רווח לפני הגבול [boundary] ב-[_rangeText].
+    int solidBefore(int boundary) {
+      var lo = 0;
+      var hi = sourceSolid.length;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (sourceSolid[mid] < boundary) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      return lo;
+    }
+
+    final result = <PluginHighlightRenderedRange>[];
+    for (final range in _ranges) {
+      final from = solidBefore(range.start);
+      final to = solidBefore(range.end);
+      if (to <= from || to > displayedSolid.length) continue;
+      result.add(
+        PluginHighlightRenderedRange(
+          start: displayedSolid[from],
+          end: displayedSolid[to - 1] + 1,
+          highlight: range.highlight,
+        ),
+      );
+    }
+    return result;
+  }
+
+  /// סמן אובייקט (U+FFFC, תמונה בתוך השורה) אינו תו של הטקסט, ולכן אינו נספר.
+  static List<int> _solidGraphemes(Characters text, [int base = 0]) {
+    final result = <int>[];
+    var i = base;
+    for (final grapheme in text) {
+      if (grapheme != '\uFFFC' && grapheme.trim().isNotEmpty) result.add(i);
+      i++;
+    }
+    return result;
   }
 
   List<_ParagraphGraphemes> _collectParagraphs() {
     final result = <_ParagraphGraphemes>[];
     var graphemeCursor = 0;
+    var skipped = false;
     void visit(RenderObject object) {
+      if (object is RenderPluginHighlightSkipped) {
+        // נספר במיקום הגרפמות כמו כל פסקה, אך אינו ממופה ואינו נצבע.
+        final outer = skipped;
+        skipped = true;
+        object.visitChildren(visit);
+        skipped = outer;
+        return;
+      }
       if (object is RenderParagraph) {
         debugPluginHighlightParagraphScans++;
         final text = object.text.toPlainText();
@@ -69,9 +156,11 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
         result.add(
           _ParagraphGraphemes(
             object,
+            text,
             graphemeCursor,
             utf16Offsets,
             object.localToGlobal(Offset.zero, ancestor: this),
+            skipped,
           ),
         );
         graphemeCursor += graphemeCount;
@@ -87,15 +176,17 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
   void _paintRanges(
     PaintingContext context,
     Offset offset,
-    List<_ParagraphGraphemes> paragraphs, {
+    List<_ParagraphGraphemes> paragraphs,
+    List<PluginHighlightRenderedRange> ranges, {
     required bool paintFrames,
   }) {
     for (final p in paragraphs) {
+      if (p.skipped) continue;
       final graphemeCount = p.utf16Offsets.length - 1;
       final paragraphStart = p.start;
       final paragraphEnd = paragraphStart + graphemeCount;
 
-      for (final range in _ranges) {
+      for (final range in ranges) {
         final mode = range.highlight.style.markerMode;
         if ((paintFrames ? mode != 'box' : mode != 'text-background') ||
             range.start >= paragraphEnd ||
@@ -139,18 +230,34 @@ class RenderPluginHighlightFrameOverlay extends RenderProxyBox {
   }
 }
 
+/// תוכן שהתצוגה מוסיפה ואינו בטקסט (מספור של רשימה): שכבת ההדגשות אינה
+/// ממפה אליו טווחים ואינה צובעת אותו.
+class PluginHighlightSkipped extends SingleChildRenderObjectWidget {
+  const PluginHighlightSkipped({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderPluginHighlightSkipped();
+}
+
+class RenderPluginHighlightSkipped extends RenderProxyBox {}
+
 class _ParagraphGraphemes {
   const _ParagraphGraphemes(
     this.paragraph,
+    this.text,
     this.start,
     this.utf16Offsets,
     this.offset,
+    this.skipped,
   );
 
   final RenderParagraph paragraph;
+  final String text;
   final int start;
   final List<int> utf16Offsets;
   final Offset offset;
+  final bool skipped;
 }
 
 Color _parseColor(String hex, {double opacity = 1}) {

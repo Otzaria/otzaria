@@ -110,6 +110,12 @@ void main() {
         maxPane: 500,
       );
       expectSpec(
+        SidePaneSpecs.marker,
+        minMain: 320,
+        minPane: 150,
+        maxPane: 500,
+      );
+      expectSpec(
         SidePaneSpecs.calendar,
         minMain: 500,
         minPane: 280,

@@ -1737,9 +1737,12 @@ void main() {
       final entries = ToolsManagementPanel.toolSearchEntries(plugins);
       final builtIn = kBuiltInToolsCatalog.first;
 
+      // תוסף בשם של כלי מובנה (תוסף המרקר הישן) נמצא לצד הכלי עצמו.
       expect(
-        SettingsSearchIndex.search('מרקר', extraEntries: entries).first.id,
-        'tools.plugin.org.a',
+        SettingsSearchIndex.search('מרקר', extraEntries: entries).map(
+          (e) => e.id,
+        ),
+        containsAll(['tools.plugin.org.a', 'tools.builtin.builtin.marker']),
       );
       expect(
         SettingsSearchIndex.search('לימוד', extraEntries: entries).map(

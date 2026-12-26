@@ -80,6 +80,7 @@ import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/personal_notes/widgets/commentary_notes_section.dart';
+import 'package:otzaria/marker/view/reader/marker_notes_section.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
@@ -176,6 +177,14 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   String? _notesBookIdOverride;
   int? _notesCategoryIdOverride;
   int? _notesFocusLineNumber;
+
+  /// ספרי המפרשים שבטורים, לפי מפתח ההערות שלהם: חלונית ההערות מציגה גם את
+  /// הערות המרקר של מפרש שהיא עברה אליו.
+  final Map<String, TextBook> _commentaryBooks = {};
+
+  /// סימון במפרש שנלחץ בחלונית ההערות: הטור שלו גולל אליו.
+  final ValueNotifier<({String title, int index})?> _commentaryMarkTarget =
+      ValueNotifier(null);
 
   // פאנל הגדרות צורת הדף (overlay צף בצד הימני). המפתח מאולץ מחדש בכל פתיחה
   // כדי שהפאנל ייטען עם הערכים העדכניים גם אחרי שינויים במסך.
@@ -926,6 +935,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           selectionSyncController: _selectionSyncController,
           mainLines: widget.tab?.lines,
           syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
+          onBookLoaded: _rememberCommentaryBook,
+          markTarget: _commentaryMarkTarget,
           onLoadFailed: () => _hideColumn(
             'right',
             showSnack: false,
@@ -1207,6 +1218,31 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     int lineNumber,
   ) => revealPersonalNotesTarget(bookId, categoryId, lineNumber);
 
+  void _rememberCommentaryBook(TextBook book) {
+    final key = personalNotesBookKey(book);
+    if (identical(_commentaryBooks[key], book)) return;
+    _commentaryBooks[key] = book;
+    if (mounted) setState(() {});
+  }
+
+  /// ספרי המפרשים המוצגים שכבר נטענו, לפי סדר התצוגה.
+  List<TextBook> _displayedCommentaryBooks(TextBookLoaded state) => [
+    for (final title in _displayedCommentators(state))
+      ?_commentaryBooks.values.where((book) => book.title == title).firstOrNull,
+  ];
+
+  /// סימון במפרש מחלונית ההערות: החלונית עוברת להערות המפרש, והטור שלו
+  /// גולל אל הסימון, גם בלחיצה חוזרת.
+  void _openCommentaryMark(TextBook commentary, int section) {
+    _openCommentaryPersonalNote(
+      personalNotesBookKey(commentary),
+      commentary.categoryId,
+      section + 1,
+    );
+    _commentaryMarkTarget.value = null;
+    _commentaryMarkTarget.value = (title: commentary.title, index: section);
+  }
+
   @override
   void revealPersonalNotesTarget(
     String bookId,
@@ -1404,6 +1440,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     _openCommentatorsFilterNotifier.dispose();
     _closeCommentatorsFilterNotifier.dispose();
     _commentaryScrollTarget.dispose();
+    _commentaryMarkTarget.dispose();
     super.dispose();
   }
 
@@ -1467,6 +1504,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       isBottom: isBottom,
       selectionSyncController: _selectionSyncController,
       onOpenPersonalNote: _openCommentaryPersonalNote,
+      onBookLoaded: _rememberCommentaryBook,
+      markTarget: _commentaryMarkTarget,
       mainLines: widget.tab?.lines,
       syncDiagnostics: widget.tab?.pageShapeSyncDiagnostics,
       superCommentatorParent: superParent,
@@ -1494,12 +1533,19 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     notesBookIdOverride: _notesBookIdOverride,
     notesCategoryIdOverride: _notesCategoryIdOverride,
     notesFocusLineNumber: _notesFocusLineNumber,
-    notesFooter: CommentaryNotesSection(
-      bookIds: _displayedCommentators(state),
-      onOpenNote: (bookId, lineNumber) => _openCommentaryPersonalNote(
-        bookId,
-        null,
-        lineNumber,
+    notesCommentaryBook: _notesBookIdOverride == null
+        ? null
+        : _commentaryBooks[_notesBookIdOverride],
+    onNavigateCommentaryMark: _openCommentaryMark,
+    // הערות על סימונים במפרש מוצגות תחת שמו, אחרי ההערות האישיות עליו.
+    notesFooter: MarkerCommentaryNoteTiles(
+      commentaries: _displayedCommentaryBooks(state),
+      onNavigate: _openCommentaryMark,
+      builder: (context, markerTiles) => CommentaryNotesSection(
+        bookIds: _displayedCommentators(state),
+        onOpenNote: (bookId, lineNumber) =>
+            _openCommentaryPersonalNote(bookId, null, lineNumber),
+        extraTiles: markerTiles,
       ),
     ),
     onNavigateToLine: (lineNumber, {note}) =>
@@ -2091,6 +2137,12 @@ class _CommentaryPane extends StatefulWidget {
   /// כשהטור הוא מפרש-על: המפרש של הספר הראשי שדרכו מסונכרן הטור.
   final String? superCommentatorParent;
 
+  /// ספר המפרש, כשנטען.
+  final void Function(TextBook book)? onBookLoaded;
+
+  /// סימון במפרש שהטור צריך לגלול אליו.
+  final ValueListenable<({String title, int index})?>? markTarget;
+
   const _CommentaryPane({
     required this.column,
     required this.commentatorName,
@@ -2103,6 +2155,8 @@ class _CommentaryPane extends StatefulWidget {
     this.mainLines,
     this.syncDiagnostics,
     this.superCommentatorParent,
+    this.onBookLoaded,
+    this.markTarget,
   });
 
   @override
@@ -2269,6 +2323,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     super.initState();
     widget.syncDiagnostics?.register(this, _captureSyncDiagnostics);
     _positionsListener.itemPositions.addListener(_onPanePositionsChanged);
+    widget.markTarget?.addListener(_scrollToMark);
     widget.mainLines?.positionsListener.itemPositions.addListener(
       _onMainPositionsChanged,
     );
@@ -2427,6 +2482,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       _lastSyncedIndex = null;
       _lastSyncedMainIndex = null;
     });
+    widget.onBookLoaded?.call(book);
     _scheduleInitialSync();
     return true;
   }
@@ -2457,6 +2513,29 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
         _onMainPositionsChanged,
       );
     }
+    if (oldWidget.markTarget != widget.markTarget) {
+      oldWidget.markTarget?.removeListener(_scrollToMark);
+      widget.markTarget?.addListener(_scrollToMark);
+    }
+  }
+
+  /// קופץ לסימון שנלחץ בחלונית ההערות, אחרי שהשורות סביבו נטענו: גלילה אל
+  /// שורות שעוד לא נטענו נוחתת במקום אחר.
+  Future<void> _scrollToMark() async {
+    final target = widget.markTarget?.value;
+    final content = _content;
+    if (target == null ||
+        target.title != widget.commentatorName ||
+        content == null ||
+        target.index < 0 ||
+        target.index >= content.length) {
+      return;
+    }
+    if (_useWindowedLoading) {
+      await _ensureWindowLoaded(target.index, target.index);
+    }
+    if (!mounted || !_scrollController.isAttached) return;
+    _scrollController.jumpTo(index: target.index, alignment: _syncAlignment);
   }
 
   /// גלילה בתוך פסקה ארוכה אינה משנה את השורות הגלויות ב-bloc, ולכן
@@ -2492,6 +2571,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     widget.syncDiagnostics?.unregister(this);
     _loadRetry?.cancel();
     _positionsListener.itemPositions.removeListener(_onPanePositionsChanged);
+    widget.markTarget?.removeListener(_scrollToMark);
     widget.mainLines?.positionsListener.itemPositions.removeListener(
       _onMainPositionsChanged,
     );
@@ -2878,6 +2958,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       _lastSyncedIndex = null;
       _lastSyncedMainIndex = null;
     });
+    widget.onBookLoaded?.call(data.book);
 
     _scheduleInitialSync();
   }

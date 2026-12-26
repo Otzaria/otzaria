@@ -749,6 +749,81 @@ void main() {
     });
   });
 
+  // ─── צבע לבלוק ─────────────────────────────────────────────────────────────
+  group('WordExportService - צבע לבלוק', () {
+    XmlElement paragraphProps(String xml, String text) =>
+        XmlDocument.parse(xml)
+            .findAllElements('w:p')
+            .firstWhere((p) => p.innerText.contains(text))
+            .getElement('w:pPr')!;
+
+    test('בלוק ממולא מקבל פס בצד ורקע, לפני bidi כסדר הסכמה', () {
+      final xml = _readArchiveFile(
+        _buildArchive(const [
+          PrintBlock(
+            kind: PrintBlockKind.text,
+            text: 'מסומן',
+            accent: PrintAccent(0xFF336699, PrintAccentStyle.filled),
+            footnotes: [PrintFootnote(text: 'הערת שוליים')],
+          ),
+        ]),
+        'word/document.xml',
+      );
+      final props = paragraphProps(xml, 'מסומן');
+      final names = props.childElements.map((e) => e.qualifiedName).toList();
+      expect(names.indexOf('w:pBdr'), lessThan(names.indexOf('w:shd')));
+      expect(names.indexOf('w:shd'), lessThan(names.indexOf('w:bidi')));
+      expect(
+        props
+            .getElement('w:pBdr')!
+            .getElement('w:right')!
+            .getAttribute(
+              'w:color',
+            ),
+        '24476B',
+      );
+      expect(props.getElement('w:shd')!.getAttribute('w:fill'), '8FABC7');
+      expect(xml, contains('w:footnoteReference'));
+    });
+
+    test('שורת פרטים וגוף מקבלים פס בלי רקע; בלי צבע אין פס', () {
+      final xml = _readArchiveFile(
+        _buildArchive(const [
+          PrintBlock(
+            kind: PrintBlockKind.text,
+            text: '<small>פרטים</small>',
+            accent: PrintAccent(0xFF336699, PrintAccentStyle.detail),
+          ),
+          PrintBlock(kind: PrintBlockKind.text, text: 'רגיל'),
+        ]),
+        'word/document.xml',
+      );
+      final detail = paragraphProps(xml, 'פרטים');
+      expect(detail.getElement('w:pBdr'), isNotNull);
+      expect(detail.getElement('w:shd'), isNull);
+      expect(paragraphProps(xml, 'רגיל').getElement('w:pBdr'), isNull);
+    });
+  });
+
+  group('PrintBlock - צבע', () {
+    test('נשמר ב-JSON וב-copyWith', () {
+      const block = PrintBlock(
+        kind: PrintBlockKind.text,
+        text: 'א',
+        sourceLink: 'otzaria://book',
+        accent: PrintAccent(0xFF336699, PrintAccentStyle.detail),
+      );
+      final restored = PrintBlock.fromJson(block.toJson());
+      expect(restored.accent, block.accent);
+      expect(restored.sourceLink, block.sourceLink);
+      final copy = block.copyWith(text: 'ב');
+      expect(copy.text, 'ב');
+      expect(copy.accent, block.accent);
+      expect(copy.sourceLink, block.sourceLink);
+      expect(PrintBlock.fromJson(const {'kind': 'text'}).accent, isNull);
+    });
+  });
+
   // ─── עיצוב סגנונות לעברית ───────────────────────────────────────────────────
   group('WordExportService - סגנונות מודגשים בעברית', () {
     test('כל סגנון מודגש נושא גם w:bCs (issue #1201)', () {

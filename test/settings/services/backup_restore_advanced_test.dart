@@ -15,6 +15,7 @@ import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
+import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -74,6 +75,7 @@ void main() {
 
   tearDown(() async {
     await PersonalNotesDatabase.instance.close();
+    await MarkerDatabase.instance.close();
     PluginSystemDatabase.instance.resetForTests();
     await Hive.close();
     UserStateDatabase.instance.close();
@@ -910,6 +912,7 @@ void main() {
 
         UserStateDatabase.instance.close();
         await PersonalNotesDatabase.instance.close();
+        await MarkerDatabase.instance.close();
         PluginSystemDatabase.instance.resetForTests();
         for (final f in Directory(
           p.join(tempDir.path, 'databases'),

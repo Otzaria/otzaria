@@ -13,6 +13,8 @@ import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
+import 'package:otzaria/marker/view/marker_navigation.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
@@ -1303,9 +1305,11 @@ class _CombinedViewState extends State<CombinedView> {
 
   void _handlePluginHighlightReveal() {
     final highlight = PluginHighlightRevealService.instance.highlight;
+    // ספר אחר באותה כותרת (מהדורה, ספר אישי) אינו נגלל.
     if (!mounted ||
         highlight == null ||
-        highlight.bookId != widget.tab.book.title) {
+        highlight.bookId != widget.tab.book.title ||
+        revealTargetsOtherBook(highlight, widget.tab.book)) {
       return;
     }
     final tab = widget.tab;
@@ -1872,6 +1876,21 @@ class _CombinedViewState extends State<CombinedView> {
       lineEnd: _selectionLineEnd,
     );
 
+    final ReaderSelectionAnchor selectionAnchor = (
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      startColumn: source.column,
+      pointerColumn: SourceSelection.resolvePointerColumn(
+        _sourceSelection,
+        selectedText,
+        _selectionPointerColumn,
+        lineStart: _selectionLineStart,
+        pointerLineIndex: _selectionPointerLineIndex,
+      ),
+    );
+    RenderSettings selectionSettings() =>
+        _selectionRenderSettings(state, menuContext.read<SettingsBloc>().state);
+
     // נקבע עכשיו, כמו בהעתקה: עד הלחיצה הבחירה כבר עשויה להתאפס. שורות מקור
     // באותה פסקה ממוזגת מופרדות ברווח, ולכן הספירה לפי הטקסט לבדו חסרה.
     final shareSegmentCount = selectionSegmentCount(
@@ -1897,10 +1916,7 @@ class _CombinedViewState extends State<CombinedView> {
           lineStart: _selectionLineStart,
           lineEnd: _selectionLineEnd,
           startColumn: source.column,
-          settings: _selectionRenderSettings(
-            state,
-            menuContext.read<SettingsBloc>().state,
-          ),
+          settings: selectionSettings(),
         ),
         protection: state.protection,
         onCopy: () => _copyFormattedText(selectedText),
@@ -1917,6 +1933,19 @@ class _CombinedViewState extends State<CombinedView> {
             : null,
       ),
       copyAsEntry: _copyAsEntry(state, selectedText),
+      markerEntries: buildMarkerMenuEntries(
+        context: context,
+        root: context.findRenderObject(),
+        state: state,
+        lines: widget.data,
+        paragraphIndex: paragraphIndex,
+        selectedText: menuSelection.hasText ? sourceText : null,
+        anchor: selectionAnchor,
+        settings: selectionSettings,
+        tapPosition: tapPosition,
+        lineRange: lineRange,
+        openNotes: widget.onOpenPersonalNotes,
+      ),
       searchLabel: readerSearchInBookLabel(menuSelection),
       searchIcon: FluentIcons.search_24_regular,
       onSearchInBook: menuSelection.hasText
@@ -1983,22 +2012,8 @@ class _CombinedViewState extends State<CombinedView> {
         paragraphIndex: paragraphIndex,
         hasSelection: menuSelection.hasOriginalText,
         selectedText: sourceText,
-        anchor: (
-          lineStart: _selectionLineStart,
-          lineEnd: _selectionLineEnd,
-          startColumn: source.column,
-          pointerColumn: SourceSelection.resolvePointerColumn(
-            _sourceSelection,
-            selectedText,
-            _selectionPointerColumn,
-            lineStart: _selectionLineStart,
-            pointerLineIndex: _selectionPointerLineIndex,
-          ),
-        ),
-        settings: () => _selectionRenderSettings(
-          state,
-          menuContext.read<SettingsBloc>().state,
-        ),
+        anchor: selectionAnchor,
+        settings: selectionSettings,
         tapPosition: tapPosition,
         menuContext: menuContext,
         lineRange: lineRange,
@@ -4176,6 +4191,7 @@ class _CombinedViewState extends State<CombinedView> {
       text: spec.html,
       highlightBookId: state.book.title,
       highlightBookUid: PluginBookIdentity.uidOf(state.book),
+      highlightBookVersion: state.book.versionTitle,
       highlightBookDbId: state.book.id,
       highlightBookType: PluginBookIdentity.typeOf(state.book),
       highlightBookSource: PluginBookIdentity.sourceOf(state.book),

@@ -187,6 +187,10 @@ Future<bool> matchesReaderBookUid(
   return (await _resolveReaderTextBookIdentity(book)).uid == uid;
 }
 
+/// ה-uid של ספר בקורא כפי שנמסר לתוספים: עם ה-id שבקטלוג כשהספר נפתח בלי id.
+Future<String> resolveReaderTextBookUid(TextBook book) async =>
+    (await _resolveReaderTextBookIdentity(book)).uid;
+
 Future<({int? id, String uid})> _resolveReaderTextBookIdentity(
   TextBook book,
 ) async {
