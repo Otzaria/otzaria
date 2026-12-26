@@ -15,6 +15,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
@@ -418,6 +419,23 @@ void main() {
     ], height: 2000);
 
     expect(find.byType(Divider), findsNWidgets(2));
+  });
+
+  // #8165 (המשך): בלי הכותרת והקו של קטע שחוזר על הקודם, המרווח בין קטע
+  // לקטע נשאר רווח ריק בלבד. המתחזק ביקש שיישאר מרווח, אבל צר יותר.
+  testWidgets('קטעים באותו מקום: מרווח צר בין גוף לגוף', (tester) async {
+    const reference = 'רש"י על בראשית, א, א';
+    await mount(tester, [
+      for (var i = 1; i <= 2; i++) _PreviewLink(2, i, i, reference: reference),
+    ], height: 2000);
+
+    final bodies = find.byType(SmartTextWidget);
+    expect(bodies, findsNWidgets(2));
+    final gap =
+        tester.getTopLeft(bodies.at(1)).dy -
+        tester.getBottomLeft(bodies.at(0)).dy;
+    expect(gap, greaterThan(0));
+    expect(gap, lessThan(AppTokens.spaceLG));
   });
 }
 
