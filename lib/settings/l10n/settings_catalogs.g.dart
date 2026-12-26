@@ -1488,7 +1488,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'מצב גיבוי': 'Backup Options',
     'מצב הנתונים': 'Data status',
     'מצב כהה': 'Dark mode',
-    'מצב לא מקוון פעיל. כדי לקבל את נתוני {name} יש לכבות אותו, או להתקין אותם בעזרת גרסה עדכנית של "עדכוני אוצריא".': 'Offline mode is on. To get the {name} data, turn it off, or install the data with an up-to-date version of the Otzaria offline updater.',
+    'מצב לא מקוון פעיל. כדי לקבל את נתוני {name} יש לכבות את המצב הלא מקוון, או להתקין אותם בעזרת גרסה עדכנית של "עדכוני אוצריא".': 'Offline mode is on. To get the {name} data, turn off offline mode, or install the data with an up-to-date version of the Otzaria offline updater.',
     'מצב לא מקוון — העדכונים כבויים': 'Offline mode — updates are off',
     'מצב מנותק: הדיווח יישמר בתור לשליחה או להעברה, לאחר השלמת השדות הנדרשים.': 'Offline mode: after completing the required fields, you can queue the report for sending or transfer.',
     'מצב סייפר': 'Safer Mode',
