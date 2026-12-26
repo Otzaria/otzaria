@@ -131,7 +131,9 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       child: BlocBuilder<WorkspaceBloc, WorkspaceState>(
         builder: (context, state) {
           if (state.isLoading) {
-            return const LoadingIndicator();
+            return DialogPanelScope.isShrinkToContent(context)
+                ? const SizedBox(height: 140, child: LoadingIndicator())
+                : const LoadingIndicator();
           }
 
           if (state.error != null) {

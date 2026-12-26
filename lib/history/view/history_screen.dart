@@ -293,8 +293,12 @@ class _HistoryViewState extends State<HistoryView> {
         _searchDisplayKeys = Expando<Object>();
         _searchDisplays.clear();
 
-        if (state is HistoryLoading) {
-          return const Center(child: CircularProgressIndicator());
+        // בחלונית שגובהה לפי התוכן, מחוון שממלא את הגובה היה פותח אותה
+        // גדולה ומכווץ אותה בסוף הטעינה. רשימה שכבר טעונה נשארת על המסך.
+        final shrink = DialogPanelScope.isShrinkToContent(context);
+        if (state is HistoryLoading && !(shrink && state.history.isNotEmpty)) {
+          const spinner = Center(child: CircularProgressIndicator());
+          return shrink ? const SizedBox(height: 140, child: spinner) : spinner;
         }
 
         if (state is HistoryError) {
