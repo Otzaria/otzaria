@@ -1146,12 +1146,17 @@ bool _hasDoubledVavYod(String word) =>
 String _collapseDoubledVavYod(String word) =>
     word.replaceAll('וו', 'ו').replaceAll('יי', 'י');
 
-/// האם כל מילה בשאילתה פותחת מילה ב-[title], בנרמול של חיפוש הספרייה.
-/// 'פלא' פותח את 'פלא יועץ' אך לא את 'ספר הפלאה' (issue #8277).
+/// האם כל מילה בשאילתה תואמת מילה ב-[title] כמו בחיפוש הספרייה, אבל לא
+/// כרצף שבאמצע המילה: 'פלא' פותח את 'פלא יועץ' אך לא את 'ספר הפלאה'
+/// (issue #8277), ו'זוהר' תואם את 'זהר' בכתיב אחר.
 bool bookSearchTitleStartsQueryWords(String title, String query) {
   final titleWords = _normalizeBookSearchText(title).split(' ');
   return BookSearchQuery.parse(query).queryWords.every(
-    (queryWord) => titleWords.any((word) => word.startsWith(queryWord)),
+    (queryWord) => titleWords.any(
+      (word) => word.contains(queryWord)
+          ? word.startsWith(queryWord)
+          : _wordPairMatches(queryWord, word),
+    ),
   );
 }
 
