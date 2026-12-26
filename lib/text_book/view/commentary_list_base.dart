@@ -188,6 +188,21 @@ bool shouldResetScrollForSectionChange({
   required bool hasPendingAnchorScroll,
 }) => !hasPendingAnchorScroll;
 
+/// השורות שרשימת המפרשים מציגה: [indexes] אם נמסרו, אחרת הבחירה המרובה, אחרת
+/// השורות הנראות (וכשאין — הנבחרת או הראשונה).
+List<int> commentaryLinesFor(TextBookLoaded state, List<int>? indexes) {
+  final raw =
+      indexes ??
+      (state.selectedIndices.isNotEmpty
+          ? state.selectedIndices.toList()
+          : state.visibleIndices);
+  if (raw.isNotEmpty) return raw;
+  return [
+    state.selectedIndex ??
+        (state.visibleIndices.isNotEmpty ? state.visibleIndices.first : 0),
+  ];
+}
+
 class CommentaryListBase extends StatefulWidget {
   final Function(OpenedTab) openBookCallback;
   final double fontSize;
@@ -762,18 +777,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   /// אינדקסי השורות הנוכחיים (בחירה מרובה אם יש, אחרת הנראות) — לקביעת אילו
   /// מפרשים נדירים כן להציג ברשימת הבחירה.
-  List<int> _currentIndexes(TextBookLoaded state) {
-    final raw =
-        widget.indexes ??
-        (state.selectedIndices.isNotEmpty
-            ? state.selectedIndices.toList()
-            : state.visibleIndices);
-    if (raw.isNotEmpty) return raw;
-    return [
-      state.selectedIndex ??
-          (state.visibleIndices.isNotEmpty ? state.visibleIndices.first : 0),
-    ];
-  }
+  List<int> _currentIndexes(TextBookLoaded state) =>
+      commentaryLinesFor(state, widget.indexes);
 
   int _getItemSearchIndex(Link link) => _searchIndexOf(_getLinkKey(link));
 
@@ -1472,6 +1477,12 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       _showCommentatorsFilter = false;
       _userInteractedWithFilter = false;
     });
+  }
+
+  /// "עבור למפרש" מרשימת הבחירה: סוגר אותה וגולל אל המפרש (#8126).
+  void _jumpFromFilter(String title) {
+    _closeCommentatorsFilter();
+    scrollToCommentator(title);
   }
 
   void _onOpenFilterRequest() {
@@ -2600,6 +2611,12 @@ class CommentaryListBaseState extends State<CommentaryListBase>
             final groups = _commentatorGroups(state);
             final customSelection =
                 widget.onSelectedCommentatorsOverrideChanged;
+            final jumpTargets = commentatorsWithTextOnLines(
+              currentIndexes: currentIndexes,
+              linksByLine: state.linksByLine,
+              types: effectiveTypes,
+              hasNotes: _searchNotes.isNotEmpty,
+            );
             return CommentatorsFilterScreen(
               onBack: _closeCommentatorsFilter,
               child: customSelection != null
@@ -2631,11 +2648,15 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                           TextBookPerBookSettings.clearActiveCommentators(
                             state.book,
                           ),
+                      onJumpToCommentator: _jumpFromFilter,
+                      jumpTargets: jumpTargets,
                     )
                   : CommentatorsListView(
                       typeChipKeys: visibleTypeChipKeys,
                       selectedTypeChips: effectiveTypes,
                       onTypeChipsChanged: _setSelectedCommentaryTypes,
+                      onJumpToCommentator: _jumpFromFilter,
+                      jumpTargets: jumpTargets,
                     ),
             );
           }

@@ -24,6 +24,8 @@ import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
+    as inline_notes;
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
@@ -1225,8 +1227,10 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       );
     }
     final chapters = _getChapters(state.tableOfContents);
-    final indexes =
-        _effectiveIndexes(chapters, state.content.length) ?? const <int>[];
+    final listIndexes = _effectiveIndexes(chapters, state.content.length);
+    final indexes = listIndexes ?? const <int>[];
+    // אותן שורות שהרשימה מציגה, גם כשאין פרק נבחר (ספר בלי תוכן עניינים).
+    final shownIndexes = commentaryLinesFor(state, listIndexes);
     final chipKeys = CommentaryTypeFilter.chipKeysForCommentators(
       links: state.links,
       selectedCommentators: selected,
@@ -1271,6 +1275,21 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                 state.book,
                 selected,
               ),
+          // רשימת הבחירה יושבת לצד המפרשים, ולכן היא נשארת פתוחה (#8126).
+          onJumpToCommentator: (title) =>
+              _commentaryKey.currentState?.scrollToCommentator(title),
+          jumpTargets: commentatorsWithTextOnLines(
+            currentIndexes: shownIndexes,
+            linksByLine: state.linksByLine,
+            types: effectiveTypes,
+            hasNotes: inline_notes
+                .notesForLines(
+                  state.content,
+                  shownIndexes,
+                  dbNotes: state.bookNotes,
+                )
+                .isNotEmpty,
+          ),
         );
       },
     );

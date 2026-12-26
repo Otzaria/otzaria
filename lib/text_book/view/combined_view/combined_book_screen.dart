@@ -142,6 +142,7 @@ class CombinedView extends StatefulWidget {
     this.onOpenCommentatorsPane,
     this.onOpenCommentatorsPaneWithFilter,
     this.onCommentaryPaneScrollRequested,
+    this.commentatorJumpRequests,
     this.onOpenLinksPane,
     this.isCommentatorsTabActive,
     this.isLinksTabActive,
@@ -167,6 +168,10 @@ class CombinedView extends StatefulWidget {
   /// [commentaryLinkKey] של הקטע אל פאנל המפרשים, שאינו בעץ הזה.
   final void Function(String title, String? linkKey, int? sourceLine)?
   onCommentaryPaneScrollRequested;
+
+  /// "עבור למפרש" מרשימת הבחירה במצב "מפרשים מתחת" (#8126): הכרטיס של
+  /// הפסקה הנבחרת נגלל אל המפרש, כמו בבחירתו מתפריט הלחצן הימני.
+  final ValueListenable<CommentaryScrollRequest?>? commentatorJumpRequests;
   final VoidCallback? onOpenLinksPane;
   final bool Function()? isCommentatorsTabActive;
   final bool Function()? isLinksTabActive;
@@ -1059,6 +1064,7 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   void initState() {
     super.initState();
+    widget.commentatorJumpRequests?.addListener(_onCommentatorJumpRequest);
     _previewWindow = AppWindowKeys.of(context);
     _focus = FocusRepository.of(context);
     _localCorrectionActive = _hasLocalCorrections;
@@ -1325,6 +1331,12 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   void didUpdateWidget(covariant CombinedView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.commentatorJumpRequests != widget.commentatorJumpRequests) {
+      oldWidget.commentatorJumpRequests?.removeListener(
+        _onCommentatorJumpRequest,
+      );
+      widget.commentatorJumpRequests?.addListener(_onCommentatorJumpRequest);
+    }
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
         _handleExternalSelectionChange,
@@ -1416,6 +1428,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   @override
   void dispose() {
+    widget.commentatorJumpRequests?.removeListener(_onCommentatorJumpRequest);
     _copyRegistration?.dispose();
     PluginCorrectionSessionService.instance.removeListener(
       _onLocalCorrectionChanged,
@@ -1750,29 +1763,7 @@ class _CombinedViewState extends State<CombinedView> {
         onCommentatorPicked: (title) {
           if (!mounted || bloc.isClosed) return;
           if (widget.showCommentaryAsExpansionTiles) {
-            final sourceLine = section == null
-                ? paragraphIndex
-                : firstCommentatorSourceIndex(
-                    title: title,
-                    content: state.content,
-                    paragraphIndex: paragraphIndex,
-                    endIndex: section.end,
-                    linksByLine: state.linksByLine,
-                    bookNotes: state.bookNotes,
-                    queriedSourceIndex: _paragraphCommentatorsCache
-                        .firstSourceIndex(
-                          state.book,
-                          paragraphIndex,
-                          title,
-                          endIndex: section.end,
-                        ),
-                  );
-            if (sourceLine == null) return;
-            _revealCommentaryCardBelow(
-              sourceLine,
-              commentator: title,
-              selectionLine: paragraphIndex,
-            );
+            _revealCommentatorBelow(state, paragraphIndex, title);
           } else {
             widget.onCommentaryPaneScrollRequested?.call(
               title,
@@ -3768,6 +3759,50 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
     _onTextBookState(_textBookBloc.state);
+  }
+
+  /// פותח את כרטיס המפרשים שמתחת ל-[paragraphIndex] וגולל בו אל [title].
+  void _revealCommentatorBelow(
+    TextBookLoaded state,
+    int paragraphIndex,
+    String title,
+  ) {
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: state.content,
+      index: paragraphIndex,
+    );
+    final sourceLine = section == null
+        ? paragraphIndex
+        : firstCommentatorSourceIndex(
+            title: title,
+            content: state.content,
+            paragraphIndex: paragraphIndex,
+            endIndex: section.end,
+            linksByLine: state.linksByLine,
+            bookNotes: state.bookNotes,
+            queriedSourceIndex: _paragraphCommentatorsCache.firstSourceIndex(
+              state.book,
+              paragraphIndex,
+              title,
+              endIndex: section.end,
+            ),
+          );
+    if (sourceLine == null) return;
+    _revealCommentaryCardBelow(
+      sourceLine,
+      commentator: title,
+      selectionLine: paragraphIndex,
+    );
+  }
+
+  void _onCommentatorJumpRequest() {
+    final request = widget.commentatorJumpRequests?.value;
+    final state = _textBookBloc.state;
+    if (!mounted || request == null || state is! TextBookLoaded) return;
+    final paragraphIndex = commentatorJumpParagraph(state);
+    if (paragraphIndex == null) return;
+    _revealCommentatorBelow(state, paragraphIndex, request.title);
   }
 
   void _onCommentaryScrollTargetHandled(_CommentaryScrollTarget target) {

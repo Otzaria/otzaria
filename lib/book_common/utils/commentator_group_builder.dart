@@ -46,6 +46,32 @@ Set<String> lineRelevantRareCommentators({
   return relevant;
 }
 
+/// מפרשים שיש להם קטע מוצג בשורות [currentIndexes], אחרי סינון [types]
+/// (ריק = כל הסוגים), באותם תנאים שבהם רשימת המפרשים מציגה קישור. אלה היעדים
+/// של "עבור למפרש" ברשימת הבחירה (#8126).
+/// [currentIndexes] ממופתח מ-0, ו-[linksByLine] ממופתח מ-1. [hasNotes] = יש
+/// בשורות הערות, ואז גם "הערות" הוא יעד.
+Set<String> commentatorsWithTextOnLines({
+  required Iterable<int> currentIndexes,
+  required Map<int, List<Link>> linksByLine,
+  Set<String> types = const {},
+  bool hasNotes = false,
+}) {
+  final titles = <String>{if (hasNotes) kNotesCommentatorTitle};
+  for (final idx in currentIndexes) {
+    for (final link in linksByLine[idx + 1] ?? const <Link>[]) {
+      if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+      if (types.isNotEmpty &&
+          !types.contains(LinkTypes.canonicalType(link.connectionType))) {
+        continue;
+      }
+      if (link.path2.isEmpty || link.index2 <= 0) continue;
+      titles.add(getTitleFromPath(link.path2));
+    }
+  }
+  return titles;
+}
+
 /// בונה קבוצות דורות; [baseCommentators] מוקדמים בכל קבוצה לפי position,
 /// ושאר המפרשים שומרים על סדרם המקורי.
 List<CommentatorGroup> buildCommentatorGroups(
