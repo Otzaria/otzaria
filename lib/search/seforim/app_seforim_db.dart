@@ -143,17 +143,6 @@ class AppSeforimDb implements SeforimDataSource, LineNotesSource {
     }
   }
 
-  int? firstLineId(int bookId) =>
-      sql.connection
-              .select(
-                'SELECT id FROM line WHERE bookId = ? '
-                'ORDER BY lineIndex LIMIT 1',
-                [bookId],
-              )
-              .firstOrNull
-              ?.first
-          as int?;
-
   Set<int> baseBooks() => sql.baseBooks();
 
   @override

@@ -521,22 +521,16 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   /// The words shown on each side of a match.
   static const _contextWords = 40;
 
-  /// The most books whose place is looked up to start a search there.
-  static const _fewBooks = 8;
-
   /// The request's search: [options], inside the lines the request names.
-  Future<se.SearchOptions> _scoped(
+  se.SearchOptions _scoped(
     SearchEngineRequest r, {
     bool forceExact = false,
     bool smart = false,
-  }) async {
+  }) {
     final o = smart ? smartOptions(r) : options(r, forceExact: forceExact);
     o.contextWords = _contextWords;
     final ranges = r.lineRanges;
-    if (ranges == null) {
-      await _startAtBooks(o);
-      return o;
-    }
+    if (ranges == null) return o;
     final allowed = o.books?.toSet();
     final scoped = [
       for (final range in ranges)
@@ -554,28 +548,6 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     return o;
   }
 
-  /// Starts a search of a few books at the first of them. By relevance the
-  /// engine looks for matches that continue onto the next line in every book.
-  Future<void> _startAtBooks(se.SearchOptions o) async {
-    final books = o.books ?? const [];
-    if (!o.crossLine ||
-        o.order != se.ResultsOrder.relevance ||
-        books.isEmpty ||
-        books.length > _fewBooks) {
-      return;
-    }
-    final places = await _lib.worker.firstValues('position', [
-      for (final id in books)
-        ?sdb.isUserId(id)
-            // a user line's position is its id
-            ? sdb.userIdBase + ((id - sdb.userIdBase) << sdb.userLineBits)
-            : (_lib.source as AppSeforimDb).firstLineId(id),
-    ]);
-    if (places.isEmpty) return;
-    final first = places.reduce(min);
-    if (first > 0) o.afterPosition = first - 1;
-  }
-
   /// The engine's book id of an indexed file path; null for an unknown book.
   int? _bookIdOf(String key) => key.startsWith('id:')
       ? int.tryParse(key.substring(3))
@@ -585,7 +557,6 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
             ?.key;
 
   /// A range as the engine takes it, its last line included; null when empty.
-  /// Past the book's end it would reach the lines of other books searched.
   (int, int, int)? _linesOf(int bookId, BookLineRange range) {
     final first = max(range.start, 0);
     final count = sdb.isUserId(bookId)
@@ -613,7 +584,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     var next = r.offset;
     var restarted = false;
     try {
-      final o = await _scoped(r, forceExact: forceExact, smart: smart);
+      final o = _scoped(r, forceExact: forceExact, smart: smart);
       final regex = o.lineRegex != null || tr.isRegexSearch(o);
       if (r.grouping == ResultGrouping.identicalText && !regex) {
         await for (final update in _identicalText(r, o, size, token)) {
@@ -837,7 +808,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   ) async {
     final token = _token(r);
     try {
-      final o = await _scoped(r);
+      final o = _scoped(r);
       if (o.lineRegex != null) {
         final c = await _lib.counts(o, cancel: token);
         return (hits: c, truncated: c.total == o.maxHits);
