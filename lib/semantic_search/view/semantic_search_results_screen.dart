@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
@@ -191,6 +192,13 @@ class _SemanticSearchResultsScreenState
 
   void _openEditDialog() {
     _narrowRequestId++;
+    final mainScreen = AppWindowKeys.of(
+      context,
+    ).mainWindowScreen.currentState;
+    if (mainScreen != null) {
+      mainScreen.openSearchEditor(widget.tab);
+      return;
+    }
     showDialogUntilTornDown(
       context: context,
       builder: (_) => SearchDialog(editTab: widget.tab),

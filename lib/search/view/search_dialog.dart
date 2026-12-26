@@ -3,6 +3,8 @@ import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
@@ -13,6 +15,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/toggle_pill.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/focus_repository.dart';
@@ -165,7 +168,11 @@ class SearchDialog extends StatefulWidget {
   /// בחיפוש בתוך ספר: הספר, שבו מוצע החיפוש החכם כשיש לו וקטורים.
   final Book? semanticBook;
 
+  /// "חיפוש חדש" בחלונית בזמן עריכת חיפוש קיים.
+  final VoidCallback? onNewSearch;
+
   const SearchDialog({
+    this.onNewSearch,
     super.key,
     this.existingTab,
     this.editTab,
@@ -621,7 +628,7 @@ class _SearchDialogState extends State<SearchDialog> {
             final mainScreen = AppWindowKeys.of(
               context,
             ).mainWindowScreen.currentState;
-            Navigator.of(context).pop();
+            DialogPanelScope.dismisserOf(context)();
             mainScreen?.handleInternalDeepLink(
               'otzaria://open/settings/library',
             );
@@ -830,6 +837,9 @@ class _SearchDialogState extends State<SearchDialog> {
   /// ולכן רק שם "איפוס חיפוש" נוגע בסינון הספרים השמור.
   bool get _hasScopeFilter => widget.bookTitle == null;
 
+  /// בחלונית: בחירת הספרים פתוחה במקום שאר האפשרויות.
+  bool _scopeDrill = false;
+
   /// האם סינון הספרים או אפשרויות החיפוש שונים מברירת המחדל (issue #7145).
   bool _differsFromDefaults(SearchState state) {
     final categories = FacetHelper.categoryFacetsOf(_scopeSelection);
@@ -873,15 +883,17 @@ class _SearchDialogState extends State<SearchDialog> {
           key: const ValueKey('search-dialog-reset-filter'),
           icon: FluentIcons.arrow_reset_24_regular,
           tooltip: context.settingsText('איפוס חיפוש'),
-          onPressed: () {
-            if (_hasScopeFilter) _onScopeChanged({'/'});
-            if (state.configuration.searchMode != SearchMode.fuzzy) {
-              _resetOptionsToDefaults();
-            }
-          },
+          onPressed: () => _resetToDefaults(state),
         );
       },
     );
+  }
+
+  void _resetToDefaults(SearchState state) {
+    if (_hasScopeFilter) _onScopeChanged({'/'});
+    if (state.configuration.searchMode != SearchMode.fuzzy) {
+      _resetOptionsToDefaults();
+    }
   }
 
   /// תפריט ברירות המחדל של המצב הנוכחי — פעולה נדירה, ולכן בתפריט
@@ -1409,7 +1421,7 @@ class _SearchDialogState extends State<SearchDialog> {
       final spacingValues = normalizedParameters.customSpacing;
       final distance = _searchTab.searchBloc.state.distance;
 
-      Navigator.of(context).pop();
+      DialogPanelScope.dismisserOf(context)();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         onSearch(
           query,
@@ -1448,7 +1460,7 @@ class _SearchDialogState extends State<SearchDialog> {
       if (widget.editTab != null) {
         SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
       }
-      Navigator.of(context).pop();
+      DialogPanelScope.dismisserOf(context)();
       return;
     }
 
@@ -1517,7 +1529,7 @@ class _SearchDialogState extends State<SearchDialog> {
     SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
 
     // סגירת הדיאלוג
-    Navigator.of(context).pop();
+    DialogPanelScope.dismisserOf(context)();
 
     // פתיחת טאב חדש תמיד
     _existingTabHandedOff = true;
@@ -1672,7 +1684,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final edited = _editedSemanticTab;
     final history = context.read<HistoryBloc>();
     if (edited != null) {
-      Navigator.of(context).pop();
+      DialogPanelScope.dismisserOf(context)();
       edited.submit(options);
       history.add(AddHistory(edited));
       return;
@@ -1685,7 +1697,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
     history.add(AddHistory(tab));
-    Navigator.of(context).pop();
+    DialogPanelScope.dismisserOf(context)();
     tabsBloc.add(AddTab(tab));
     navigationBloc.add(const NavigateToScreen(Screen.search));
   }
@@ -1895,7 +1907,7 @@ class _SearchDialogState extends State<SearchDialog> {
     );
 
     final tabsBloc = context.read<TabsBloc>();
-    Navigator.of(context).pop();
+    DialogPanelScope.dismisserOf(context)();
     // שמירת הטאבים אחרי שאירועי ה-configuration הסינכרוניים עובדו,
     // אחרת ה-snapshot היה מצלם את המצב הישן של הטאב הנערך.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2063,9 +2075,13 @@ class _SearchDialogState extends State<SearchDialog> {
       key: AppWindowKeys.of(context).enhancedSearchField,
       tab: _searchTab,
       onSubmit: _performSearch,
+      // בחלונית "איפוס" יושב בתחתית.
       trailingAction: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [_buildResetFilterButton(state), _buildHistoryButton()],
+        children: [
+          if (!_inPanel) _buildResetFilterButton(state),
+          _buildHistoryButton(),
+        ],
       ),
       pluginInvocationContext: () => _query.pluginInvocationContext(
         library: _library,
@@ -2096,6 +2112,9 @@ class _SearchDialogState extends State<SearchDialog> {
                 !IndexUpdateMode.readStored().indexesPersonalBooks,
           )
         : null;
+
+    // בחלונית ההיקף והמרווח יושבים בקבוצות "איפה" ו"איך".
+    if (_inPanel) return searchField;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2301,6 +2320,203 @@ class _SearchDialogState extends State<SearchDialog> {
     );
   }
 
+  bool get _inPanel => DialogPanelScope.maybeOf(context) != null;
+
+  Widget _panelSection(String title, Widget child) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppTokens.spaceMD),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sectionLabel(context.settingsText(title)),
+          const SizedBox(height: AppTokens.spaceSM),
+          _optionsCard(child: child),
+        ],
+      ),
+    );
+  }
+
+  /// תיאור קצר של ההיקף הנבחר, לשורת "ספרים" בחלונית.
+  String _scopeSummary() {
+    final categories = FacetHelper.categoryFacetsOf(
+      _scopeSelection,
+    ).where((f) => f != '/').toList();
+    final parts = <String>[
+      if (categories.length == 1)
+        ScopeTree.facetDisplayName(
+              categories.first,
+              tree: switch (_library) {
+                final library? => ScopeTree.cachedFor(library),
+                null => null,
+              },
+            ) ??
+            context.settingsText('{count} פריטים', args: {'count': 1})
+      else if (categories.length > 1)
+        context.settingsText(
+          '{count} פריטים',
+          args: {'count': categories.length},
+        ),
+      for (final facet in FacetHelper.dimensionFacetsOf(_scopeSelection))
+        if (facet == FacetHelper.baseDimensionFacet)
+          context.settingsText('ספרי יסוד')
+        else if (facet.startsWith(FacetHelper.eraDimensionPrefix))
+          facet.substring(FacetHelper.eraDimensionPrefix.length)
+        else if (facet.startsWith(FacetHelper.authorDimensionPrefix))
+          facet.substring(FacetHelper.authorDimensionPrefix.length)
+        else
+          facet,
+    ];
+    return parts.isEmpty ? context.settingsText('כל הספרים') : parts.join(', ');
+  }
+
+  Widget _buildScopeRow() {
+    final colorScheme = Theme.of(context).colorScheme;
+    // Material: בלעדיו רקע הכרטיס מסתיר את ה-ink של השורה.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        key: const ValueKey('search-panel-scope-row'),
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          FluentIcons.library_24_regular,
+          color: colorScheme.primary,
+        ),
+        title: Text(context.settingsText('ספרים')),
+        trailing: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  _scopeSummary(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppTokens.spaceXS),
+              const Icon(
+                FluentIcons.chevron_right_24_regular,
+                size: AppTokens.iconSM,
+              ),
+            ],
+          ),
+        ),
+        onTap: () => setState(() => _scopeDrill = true),
+      ),
+    );
+  }
+
+  /// בחירת הספרים נפתחת בתוך החלונית ומחליפה את שאר האפשרויות.
+  Widget _buildScopeDrill() {
+    void back() => setState(() => _scopeDrill = false);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppIconButton(
+                icon: const Icon(FluentIcons.arrow_left_24_regular),
+                tooltip: context.settingsText('חזרה'),
+                onPressed: back,
+              ),
+              const SizedBox(width: AppTokens.spaceSM),
+              _sectionLabel(context.settingsText('איפה לחפש')),
+            ],
+          ),
+          const SizedBox(height: AppTokens.spaceSM),
+          Expanded(
+            child: SearchScopeMenuButton(
+              inline: true,
+              onInlineDone: back,
+              selected: _scopeSelection,
+              onChanged: _onScopeChanged,
+              excludeUserBooks:
+                  !IndexUpdateMode.readStored().indexesPersonalBooks,
+            ),
+          ),
+          const SizedBox(height: AppTokens.spaceSM),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: ActionButton.recommended(
+              key: const ValueKey('search-panel-scope-done'),
+              text: context.settingsText('אישור'),
+              onPressed: back,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// אפשרויות החיפוש בחלונית, בקבוצות: איפה, איך וצורות המילה.
+  List<Widget> _buildPanelSections(SearchState state) {
+    final mode = state.configuration.searchMode;
+    final pluginItems = _visiblePluginItems(mode);
+    final distance = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: FuzzyDistance(
+        tab: _searchTab,
+        inputFocusNotifier: _advancedControlsHasFocus,
+        triggerSearch: !_usesStagedSubmit,
+      ),
+    );
+    final pluginChips = pluginItems.isEmpty || mode == SearchMode.exact
+        ? null
+        : Wrap(
+            spacing: AppTokens.spaceSM,
+            runSpacing: 4,
+            children: _buildPluginSearchChips(pluginItems),
+          );
+    return [
+      if (_hasScopeFilter) _panelSection('איפה לחפש', _buildScopeRow()),
+      _panelSection(
+        'איך לחפש',
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            distance,
+            if (mode == SearchMode.exact) ...[
+              const SizedBox(height: AppTokens.spaceSM),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _buildWordOrderChip(state),
+              ),
+            ],
+          ],
+        ),
+      ),
+      if (mode == SearchMode.exact)
+        _panelSection(
+          'צורות המילה',
+          _buildExactOptionsRow(
+            _disabledSearchOptionIds(state),
+            SearchQueryBuilder.exactWordOptionKeys.toList(),
+            trailing: _buildPluginSearchChips(pluginItems),
+          ),
+        ),
+      if (mode == SearchMode.advanced) ...[
+        const SizedBox(height: AppTokens.spaceMD),
+        ?_buildModeContent(state),
+        if (widget.onSearch == null && !widget.returnResultOnSubmit) ...[
+          const SizedBox(height: AppTokens.spaceMD),
+          _buildNegativeSection(),
+        ],
+      ],
+      if (pluginChips != null) ...[
+        const SizedBox(height: AppTokens.spaceSM),
+        pluginChips,
+      ],
+    ];
+  }
+
   String _pluginSelectionKey(String pluginId, String itemId) =>
       '$pluginId/$itemId';
 
@@ -2412,7 +2628,29 @@ class _SearchDialogState extends State<SearchDialog> {
               ),
             ),
           ),
+          if (_inPanel)
+            BlocBuilder<SearchBloc, SearchState>(
+              builder: (context, state) => ListenableBuilder(
+                listenable: _searchTab.searchOptionsChanged,
+                builder: (context, _) => _differsFromDefaults(state)
+                    ? ActionButton.ghost(
+                        key: const ValueKey('search-panel-reset'),
+                        text: context.settingsText('איפוס'),
+                        onPressed: () => _resetToDefaults(state),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
           const Spacer(),
+          if (_inPanel &&
+              widget.editTab != null &&
+              widget.onNewSearch != null) ...[
+            ActionButton.ghost(
+              text: context.settingsText('חיפוש חדש'),
+              onPressed: widget.onNewSearch,
+            ),
+            const SizedBox(width: AppTokens.spaceSM),
+          ],
           ListenableBuilder(
             listenable: Listenable.merge([
               provider.isInitialized,
@@ -2530,77 +2768,85 @@ class _SearchDialogState extends State<SearchDialog> {
             return KeyEventResult.ignored;
           },
           child: SizedBox.expand(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _IndexMissingGate(
-                    missingBuilder: _buildIndexMissingState,
-                    child: ListenableBuilder(
-                      listenable: _pluginSearchDialogRegistry,
-                      builder: (context, _) =>
-                          BlocBuilder<SearchBloc, SearchState>(
-                            builder: (context, state) =>
-                                _withSemanticAvailability((
-                                  semanticAvailability,
-                                ) {
-                                  final semanticActive =
-                                      _semanticSelected &&
-                                      _semanticVisible(semanticAvailability);
-                                  final modeContent = semanticActive
-                                      ? null
-                                      : _buildModeContent(state);
-                                  final moreOptions = semanticActive
-                                      ? null
-                                      : _buildMoreOptions(state);
-                                  return SingleChildScrollView(
-                                    padding: EdgeInsets.fromLTRB(
-                                      horizontalPadding,
-                                      8,
-                                      horizontalPadding,
-                                      8,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _buildIndexWarning(),
-                                        if (_editedSemanticTab
-                                                ?.lockedBookFacet ==
-                                            null) ...[
-                                          _buildModeSelector(
-                                            context,
-                                            state,
-                                            semanticAvailability,
+            child: _inPanel && _scopeDrill && !_semanticSelected
+                ? _buildScopeDrill()
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _IndexMissingGate(
+                          missingBuilder: _buildIndexMissingState,
+                          child: ListenableBuilder(
+                            listenable: _pluginSearchDialogRegistry,
+                            builder: (context, _) =>
+                                BlocBuilder<SearchBloc, SearchState>(
+                                  builder: (context, state) =>
+                                      _withSemanticAvailability((
+                                        semanticAvailability,
+                                      ) {
+                                        final semanticActive =
+                                            _semanticSelected &&
+                                            _semanticVisible(
+                                              semanticAvailability,
+                                            );
+                                        final modeContent = semanticActive
+                                            ? null
+                                            : _buildModeContent(state);
+                                        final moreOptions = semanticActive
+                                            ? null
+                                            : _buildMoreOptions(state);
+                                        return SingleChildScrollView(
+                                          padding: EdgeInsets.fromLTRB(
+                                            horizontalPadding,
+                                            8,
+                                            horizontalPadding,
+                                            8,
                                           ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                        if (semanticActive)
-                                          _buildSemanticPanel(
-                                            semanticAvailability!,
-                                          )
-                                        else
-                                          _buildQueryRow(state),
-                                        if (modeContent != null) ...[
-                                          const SizedBox(height: 12),
-                                          modeContent,
-                                        ],
-                                        if (moreOptions != null) ...[
-                                          const SizedBox(height: 4),
-                                          moreOptions,
-                                        ],
-                                      ],
-                                    ),
-                                  );
-                                }),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              _buildIndexWarning(),
+                                              if (_editedSemanticTab
+                                                      ?.lockedBookFacet ==
+                                                  null) ...[
+                                                _buildModeSelector(
+                                                  context,
+                                                  state,
+                                                  semanticAvailability,
+                                                ),
+                                                const SizedBox(height: 12),
+                                              ],
+                                              if (semanticActive)
+                                                _buildSemanticPanel(
+                                                  semanticAvailability!,
+                                                )
+                                              else
+                                                _buildQueryRow(state),
+                                              if (_inPanel && !semanticActive)
+                                                ..._buildPanelSections(state)
+                                              else ...[
+                                                if (modeContent != null) ...[
+                                                  const SizedBox(height: 12),
+                                                  modeContent,
+                                                ],
+                                                if (moreOptions != null) ...[
+                                                  const SizedBox(height: 4),
+                                                  moreOptions,
+                                                ],
+                                              ],
+                                            ],
+                                          ),
+                                        );
+                                      }),
+                                ),
                           ),
-                    ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      _buildFooter(),
+                    ],
                   ),
-                ),
-                const Divider(height: 1),
-                _buildFooter(),
-              ],
-            ),
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
@@ -678,7 +679,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     final indexes = checked.toList()..sort();
     if (indexes.isEmpty) return;
     final coordinator = bookOpenCoordinatorOf(context);
-    final navigator = Navigator.of(context);
+    final dismiss = DialogPanelScope.dismisserOf(context);
     final visibility = _lastVisibilitySelection;
     final visibilityRevision = _visibilityRevision;
     final prepared = <(DbReferenceResult, Book, OpenedTab)>[];
@@ -708,7 +709,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
       }
       FindRefRecentStore.remember(state.query);
       _clearChecked();
-      navigator.pop();
+      dismiss();
       final currentTab = coordinator.tabsBloc.state.currentTab;
       if (currentTab != null) {
         coordinator.historyBloc.add(CaptureStateForHistory(currentTab));
@@ -801,7 +802,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     }
     FindRefRecentStore.remember(state.query);
     final coordinator = bookOpenCoordinatorOf(context);
-    final navigator = Navigator.of(context);
+    final dismiss = DialogPanelScope.dismisserOf(context);
     final visibility = _lastVisibilitySelection;
     _openingResults = true;
     try {
@@ -812,7 +813,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         target.tab.dispose();
         return;
       }
-      navigator.pop();
+      dismiss();
       // נגלל בטאב קיים רק באותה כותרת; אחרת נפתח טאב חדש (#6798, #2587).
       coordinator.openTab(
         target.tab,
@@ -1021,7 +1022,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     final query = _rememberCurrentQuery();
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
-    Navigator.of(context).pop();
+    DialogPanelScope.dismisserOf(context)();
     tabsBloc.add(SetCurrentTab(target.index, pane: target.pane));
     navigationBloc.add(const NavigateToScreen(Screen.reading));
     _recordOpenedRef(ref, query: query);
@@ -1099,7 +1100,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     }
     FindRefRecentStore.remember(state.query);
     final coordinator = bookOpenCoordinatorOf(context);
-    final navigator = Navigator.of(context);
+    final dismiss = DialogPanelScope.dismisserOf(context);
     final visibility = _lastVisibilitySelection;
     _openingResults = true;
     try {
@@ -1110,7 +1111,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         target.tab.dispose();
         return;
       }
-      navigator.pop();
+      dismiss();
       final source = target.tab;
       coordinator.openTab(
         source is TextBookTab
@@ -1139,7 +1140,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
   ) {
     if (query != null) FindRefRecentStore.remember(query);
     final segment = entry.targetSegment ?? 0;
-    Navigator.of(context).pop();
+    DialogPanelScope.dismisserOf(context)();
     openBook(
       context,
       entry.book,
@@ -1192,7 +1193,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
       return true;
     }
 
-    final navigator = Navigator.of(context);
+    final dismiss = DialogPanelScope.dismisserOf(context);
     _openingResults = true;
     try {
       final handled = await _host.handleDeepLink(normalized.toString());
@@ -1200,7 +1201,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         _focus.findRefSearchController.clear();
         _findRefBloc.add(const SearchRefRequested(''));
         _findRefBloc.add(ClearSearchRequested());
-        navigator.pop();
+        dismiss();
       }
       return handled;
     } finally {
@@ -1911,7 +1912,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     }
     final service = context.read<FindRefBloc>().externalService;
     _rememberCurrentQuery();
-    Navigator.of(context).pop();
+    DialogPanelScope.dismisserOf(context)();
     try {
       await service.open(hit);
     } catch (e, stack) {
@@ -2218,7 +2219,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           const SizedBox(width: 8),
           ActionButton.neutral(
             text: context.settingsText('סגור'),
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: DialogPanelScope.dismisserOf(context),
           ),
         ],
       ),

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:otzaria/navigation/title_bar_flyout_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -143,12 +144,16 @@ class MacMenuBar extends StatelessWidget {
           PlatformMenuItem(
             label: t('סימניות'),
             shortcut: accel('key-shortcut-open-bookmarks'),
-            onSelected: () => _showDialog(const BookmarksDialog()),
+            onSelected: () => _showDialog(
+              const BookmarksDialog(),
+              TitleBarFlyoutKind.bookmarks,
+            ),
           ),
           PlatformMenuItem(
             label: t('היסטוריה'),
             shortcut: accel('key-shortcut-open-history'),
-            onSelected: () => _showDialog(const HistoryDialog()),
+            onSelected: () =>
+                _showDialog(const HistoryDialog(), TitleBarFlyoutKind.history),
           ),
         ],
       ),
@@ -204,9 +209,10 @@ class MacMenuBar extends StatelessWidget {
     ToolsLauncherController.instance.open();
   }
 
-  static void _showDialog(Widget dialog) {
+  static void _showDialog(Widget dialog, TitleBarFlyoutKind flyout) {
     final context = navigatorKey.currentContext;
     if (context == null || !_closeOverlayRoutes(context)) return;
+    if (TitleBarFlyoutController.instance.toggle(flyout)) return;
     showDialogUntilTornDown(context: context, builder: (_) => dialog);
   }
 

@@ -64,7 +64,19 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
     if (!isEmpty) {
       unawaited(AppPaths.markLibraryLoadedOnce());
     }
-    emit(state.copyWith(isLibraryEmpty: isEmpty, hasCheckedLibrary: true));
+    // בלי ספרייה ובלי כרטיסיות הבית הוא מסך ההגדרה של הספרייה.
+    final needsSetup =
+        isEmpty &&
+        !state.hasCheckedLibrary &&
+        state.startsEmpty &&
+        state.currentScreen == Screen.reading;
+    emit(
+      state.copyWith(
+        currentScreen: needsSetup ? Screen.library : null,
+        isLibraryEmpty: isEmpty,
+        hasCheckedLibrary: true,
+      ),
+    );
   }
 
   Future<void> refreshLibrary() async {

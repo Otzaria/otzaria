@@ -95,8 +95,12 @@ class ContextOverlayPanel extends StatefulWidget {
   /// כש-false (ברירת מחדל): ה-child אחראי לניהול הגלילה שלו.
   final bool scrollable;
 
+  /// הרווח בין הפאנל לדופן האזור.
+  final double sideMargin;
+
   const ContextOverlayPanel({
     super.key,
+    this.sideMargin = 10,
     required this.isOpen,
     required this.onClose,
     required this.child,
@@ -384,7 +388,7 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
     final showHandle = widget.isOpen;
     final overhang = showHandle ? kPaneHandleInnerReach : 0.0;
     // בחלון צר מצמצמים את הרוחב כדי להשאיר שוליים משני הצדדים
-    const sideMargin = 10.0;
+    final sideMargin = widget.sideMargin;
     final maxPanelWidth = (constraints.maxWidth - sideMargin * 2).clamp(
       0.0,
       double.infinity,

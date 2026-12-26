@@ -54,6 +54,9 @@ class TourTargetKeys {
   final GlobalKey titleBarBookmarkButton = GlobalKey(
     debugLabel: 'tour_title_bar_bookmark_button_target',
   );
+  final GlobalKey titleBarWorkspaceButton = GlobalKey(
+    debugLabel: 'title_bar_workspace_button',
+  );
 
   /// פאנל משגר הכלים. נשאר בעץ גם כשהוא סגור, ולכן הריבוע נלקח רק כשהוא פתוח.
   final GlobalKey toolsLauncherPanel = GlobalKey(

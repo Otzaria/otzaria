@@ -3,6 +3,14 @@ import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/history/utils/history_location_resolver.dart';
+import 'package:otzaria/history/view/history_time.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart'
+    show BookmarkDateGroups;
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
@@ -70,6 +78,27 @@ String? _searchSettingsLabel(Map<String, dynamic>? config) {
   return label.isEmpty ? null : label;
 }
 
+/// מחיקת כל ההיסטוריה. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
+Future<void> confirmClearAllHistory(BuildContext context) async {
+  final bloc = context.read<HistoryBloc>();
+  final scope = WorkspaceScope.of(context);
+  final confirmed = await showWarningDialog(
+    context: context,
+    title: 'למחוק את כל ההיסטוריה?',
+    content: scope.activeId == null
+        ? 'כל רשומות ההיסטוריה יימחקו.'
+        : 'יימחקו רשומות הקריאה של שולחן העבודה הנבחר, '
+              'רשומות הקריאה המשותפות והיסטוריית החיפוש.',
+    subtitle: 'לא ניתן לשחזר היסטוריה שנמחקה.',
+    confirmText: 'מחק',
+  );
+  if (confirmed != true) return;
+  bloc.add(ClearHistory(scope: scope));
+  UiSnack.show(NotesMessages.allHistoryDeleted);
+}
+
+enum _HistoryTab { all, books, searches, closed }
+
 class HistoryDialog extends StatelessWidget {
   const HistoryDialog({super.key});
 
@@ -83,6 +112,15 @@ class HistoryDialog extends StatelessWidget {
       padding: const EdgeInsets.all(AppTokens.spaceMD),
       title: 'היסטוריה',
       icon: FluentIcons.history_24_regular,
+      panelActions: [
+        AppIconButton(
+          size: AppIconButtonSize.small,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          icon: const Icon(FluentIcons.delete_24_regular),
+          tooltip: context.settingsText('מחק את כל ההיסטוריה'),
+          onPressed: () => confirmClearAllHistory(context),
+        ),
+      ],
       child: HistoryView(),
     );
   }
@@ -104,6 +142,8 @@ class _HistoryViewState extends State<HistoryView> {
   final _searchDisplays = <Object, ({String? subtitle, String? tooltip})>{};
   Library? _library;
   Library? _scopeTreeRequestedFor;
+  _HistoryTab _tab = _HistoryTab.all;
+  final _dateGroups = BookmarkDateGroups();
   final FocusNode _searchFocusNode = FocusNode();
   late final HistoryLocationResolver _locations;
 
@@ -146,29 +186,7 @@ class _HistoryViewState extends State<HistoryView> {
       ),
     );
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
-    // Close the dialog if this view is displayed inside one
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
-  }
-
-  /// מחיקת כל ההיסטוריה. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
-  Future<void> _clearAllHistory(BuildContext context) async {
-    final bloc = context.read<HistoryBloc>();
-    final scope = WorkspaceScope.of(context);
-    final confirmed = await showWarningDialog(
-      context: context,
-      title: 'למחוק את כל ההיסטוריה?',
-      content: scope.activeId == null
-          ? 'כל רשומות ההיסטוריה יימחקו.'
-          : 'יימחקו רשומות הקריאה של שולחן העבודה הנבחר, '
-                'רשומות הקריאה המשותפות והיסטוריית החיפוש.',
-      subtitle: 'לא ניתן לשחזר היסטוריה שנמחקה.',
-      confirmText: 'מחק',
-    );
-    if (confirmed != true) return;
-    bloc.add(ClearHistory(scope: scope));
-    UiSnack.show(NotesMessages.allHistoryDeleted);
+    DialogPanelScope.dismissIfShown(context);
   }
 
   Widget? _getLeadingIcon(Book book, bool isSearch) {
@@ -179,8 +197,87 @@ class _HistoryViewState extends State<HistoryView> {
     return Icon(bookFormatIcon(book));
   }
 
+  Widget _buildTabs(BuildContext context) {
+    final tabs = {
+      _HistoryTab.all: context.settingsText('הכול'),
+      _HistoryTab.books: context.settingsText('ספרים'),
+      _HistoryTab.searches: context.settingsText('חיפושים'),
+      _HistoryTab.closed: context.settingsText('נסגרו לאחרונה'),
+    };
+    return Container(
+      margin: const EdgeInsets.only(top: AppTokens.spaceXS),
+      width: double.infinity,
+      alignment: AlignmentDirectional.centerStart,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+      ),
+      child: DefaultTabController(
+        key: ValueKey(_tab),
+        length: tabs.length,
+        initialIndex: _tab.index,
+        animationDuration: Duration.zero,
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          indicator: UnderlineTabIndicator(
+            borderSide: BorderSide(
+              color: Theme.of(context).colorScheme.primary,
+              width: 3,
+            ),
+          ),
+          indicatorSize: TabBarIndicatorSize.label,
+          labelStyle: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+          unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+          labelPadding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.spaceSM,
+          ),
+          onTap: (index) => setState(() => _tab = _HistoryTab.values[index]),
+          tabs: [for (final label in tabs.values) Tab(text: label, height: 30)],
+        ),
+      ),
+    );
+  }
+
+  /// הכרטיסיות שנסגרו (כמו בתפריט חיפוש הכרטיסיות), בתוך חלונית ההיסטוריה.
+  Widget _buildClosedTabs(BuildContext context) {
+    return BlocBuilder<TabsBloc, TabsState>(
+      builder: (context, _) => ItemsListView(
+        key: const ValueKey('closedTabs'),
+        items: context.read<TabsBloc>().recentlyClosedTabs,
+        belowSearch: _buildTabs(context),
+        titleBuilder: (item) => (item as OpenedTab).title,
+        searchKeyBuilder: (item) => (item as OpenedTab).title,
+        leadingIconBuilder: (_) =>
+            const Icon(FluentIcons.arrow_undo_24_regular),
+        onItemTap: (ctx, item, _) {
+          ctx.read<TabsBloc>().add(RestoreClosedTab(item as OpenedTab));
+          ctx.read<NavigationBloc>().add(
+            const NavigateToScreen(Screen.reading),
+          );
+          DialogPanelScope.dismissIfShown(ctx);
+        },
+        onDelete: null,
+        onClearAll: (_) {},
+        hintText: 'חפש בהיסטוריה...',
+        searchIcon: OtzariaIcons.search_in_history_24_regular,
+        emptyText: 'לא נסגרו כרטיסיות',
+        notFoundText: 'לא נמצאו תוצאות',
+        clearAllText: '',
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final compact = DialogPanelScope.isCompactList(context);
+    if (compact && _tab == _HistoryTab.closed) return _buildClosedTabs(context);
     final library = context.select<LibraryBloc?, Library?>(
       (bloc) => bloc?.state.library,
     );
@@ -196,8 +293,12 @@ class _HistoryViewState extends State<HistoryView> {
         _searchDisplayKeys = Expando<Object>();
         _searchDisplays.clear();
 
-        if (state is HistoryLoading) {
-          return const Center(child: CircularProgressIndicator());
+        // בחלונית שגובהה לפי התוכן, מחוון שממלא את הגובה היה פותח אותה
+        // גדולה ומכווץ אותה בסוף הטעינה. רשימה שכבר טעונה נשארת על המסך.
+        final shrink = DialogPanelScope.isShrinkToContent(context);
+        if (state is HistoryLoading && !(shrink && state.history.isNotEmpty)) {
+          const spinner = Center(child: CircularProgressIndicator());
+          return shrink ? const SizedBox(height: 140, child: spinner) : spinner;
         }
 
         if (state is HistoryError) {
@@ -217,12 +318,35 @@ class _HistoryViewState extends State<HistoryView> {
         _locations.prepare(state.history.where(isVisible));
 
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
+            Flexible(
+              fit: DialogPanelScope.isShrinkToContent(context)
+                  ? FlexFit.loose
+                  : FlexFit.tight,
               child: ItemsListView(
                 searchFocusNode: _searchFocusNode,
                 items: state.history,
-                additionalFilter: (item) => isVisible(item as Bookmark),
+                additionalFilter: (item) {
+                  final bookmark = item as Bookmark;
+                  if (!isVisible(bookmark)) return false;
+                  return switch (compact ? _tab : _HistoryTab.all) {
+                    _HistoryTab.books => !bookmark.isSearch,
+                    _HistoryTab.searches => bookmark.isSearch,
+                    _ => true,
+                  };
+                },
+                belowSearch: compact ? _buildTabs(context) : null,
+                groupKeyBuilder: compact
+                    ? (item) => _dateGroups.keyFor((item as Bookmark).createdAt)
+                    : null,
+                groupTitleBuilder: compact
+                    ? (item) =>
+                          _dateGroups.labelFor((item as Bookmark).createdAt)
+                    : null,
+                groupWhileSearching: false,
+                trailingTextBuilder: (item) =>
+                    historyTimeLabel((item as Bookmark).createdAt),
                 searchAliasesBuilder: bookmarkSearchAliases,
                 searchTitleBuilder: bookmarkSearchTitle,
                 searchKeyBuilder: (item) {
@@ -252,7 +376,7 @@ class _HistoryViewState extends State<HistoryView> {
                       ctx.read<NavigationBloc>().add(
                         const NavigateToScreen(Screen.search),
                       );
-                      if (Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
+                      DialogPanelScope.dismissIfShown(ctx);
                       return;
                     }
                     final scopeFacets =
@@ -337,9 +461,7 @@ class _HistoryViewState extends State<HistoryView> {
                     ctx.read<NavigationBloc>().add(
                       const NavigateToScreen(Screen.search),
                     );
-                    if (Navigator.of(ctx).canPop()) {
-                      Navigator.of(ctx).pop();
-                    }
+                    DialogPanelScope.dismissIfShown(ctx);
                     return;
                   }
                   _openBook(
@@ -357,7 +479,7 @@ class _HistoryViewState extends State<HistoryView> {
                   );
                   UiSnack.show(NotesMessages.historyEntryDeleted);
                 },
-                onClearAll: _clearAllHistory,
+                onClearAll: confirmClearAllHistory,
                 hintText: 'חפש בהיסטוריה...',
                 searchIcon: OtzariaIcons.search_in_history_24_regular,
                 emptyText: 'אין היסטוריה',

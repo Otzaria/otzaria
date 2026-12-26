@@ -7,15 +7,21 @@ class NavigationState extends Equatable {
   final bool isLibraryEmpty;
   final bool hasCheckedLibrary;
 
+  /// האפליקציה עלתה בלי כרטיסיות שמורות: מסך העיון הריק הוא הבית, ואין
+  /// כרטיסיה להמתין לה לפני חשיפת החלון.
+  final bool startsEmpty;
+
   const NavigationState({
     required this.currentScreen,
     this.isLibraryEmpty = false,
     this.hasCheckedLibrary = false,
+    this.startsEmpty = false,
   });
 
   factory NavigationState.initial(bool hasTabs) {
     return NavigationState(
-      currentScreen: hasTabs ? Screen.reading : Screen.library,
+      currentScreen: Screen.reading,
+      startsEmpty: !hasTabs,
       isLibraryEmpty: false,
     );
   }
@@ -29,9 +35,15 @@ class NavigationState extends Equatable {
       currentScreen: currentScreen ?? this.currentScreen,
       isLibraryEmpty: isLibraryEmpty ?? this.isLibraryEmpty,
       hasCheckedLibrary: hasCheckedLibrary ?? this.hasCheckedLibrary,
+      startsEmpty: startsEmpty,
     );
   }
 
   @override
-  List<Object?> get props => [currentScreen, isLibraryEmpty, hasCheckedLibrary];
+  List<Object?> get props => [
+    currentScreen,
+    isLibraryEmpty,
+    hasCheckedLibrary,
+    startsEmpty,
+  ];
 }

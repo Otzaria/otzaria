@@ -363,6 +363,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
         index: 0,
         isSearch: true,
         semanticSearch: search,
+        createdAt: DateTime.now(),
         workspaceName: workspaceName,
         workspaceId: workspaceId,
       );
@@ -398,6 +399,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
         book: TextBook(title: text), // Use the original text for the book title
         index: 0, // No specific index for a search
         isSearch: true,
+        createdAt: DateTime.now(),
         // שמירת האפשרויות האפקטיביות (מורחבות מגלובלי לפר-מילה אם רלוונטי)
         // כדי שטעינה חוזרת תייצר את אותו חיפוש בדיוק
         searchOptions: searchingTab.effectiveSearchOptions(query: text),
@@ -434,6 +436,7 @@ class HistoryBloc extends Bloc<HistoryEvent, HistoryState> {
       historySlot: tab.historySlot,
       navigationHistory: navigationHistory,
       workspaceId: workspaceId,
+      createdAt: DateTime.now(),
     );
   }
 

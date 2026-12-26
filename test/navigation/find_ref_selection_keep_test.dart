@@ -193,8 +193,10 @@ void main() {
       await settle();
       expect(dialog, findsOneWidget);
       expect(selected(), before, reason: 'באיתור שנפתח שוב');
-      final navigator = Navigator.of(tester.element(dialog));
-      if (!switchWhileOpen) navigator.pop();
+      // בחלון רחב האיתור והחיפוש הם חלוניות ולא routes: נסגרים ב-Escape.
+      if (!switchWhileOpen) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      }
       // ה-fixture מקבל את מצב הטאבים ישירות במקום לטפל ב-AddTab.
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       tabs.emit(
@@ -204,7 +206,7 @@ void main() {
       if (switchWhileOpen) {
         expect(dialog, findsOneWidget);
         expect(selected(), before, reason: 'הטאב השתנה כשהאיתור פתוח');
-        navigator.pop();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settle();
       }
       expect(dialog, findsNothing);
@@ -228,14 +230,18 @@ void main() {
     expect(dialog, findsNothing);
     expect(selected(), before, reason: 'כשהחיפוש החליף את האיתור');
     expect(owner.hasFocus, isFalse);
-    Navigator.of(tester.element(search)).pop();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle();
     expect(selected(), before, reason: 'אחרי סגירת החיפוש');
     expect(owner.hasFocus, isTrue);
 
     for (final navigateWhileOpen in [false, true]) {
       if (!navigateWhileOpen) {
-        await tester.tap(navButton('ספרייה'));
+        // "ספרייה" בסרגל פותחת חלונית; מסך הספרייה המלא נפתח בניווט.
+        tester
+            .element(window)
+            .read<NavigationBloc>()
+            .add(const NavigateToScreen(Screen.library));
         await settle();
       }
       await tester.tap(navButton('איתור'));
@@ -249,10 +255,9 @@ void main() {
             );
         await settle();
       }
-      expect(dialog, findsOneWidget);
-      if (navigateWhileOpen) {
-        Navigator.of(tester.element(dialog)).pop();
-      } else {
+      expect(dialog, navigateWhileOpen ? findsNothing : findsOneWidget);
+      // מעבר מסך כבר סוגר את החלונית.
+      if (!navigateWhileOpen) {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       }
       await settle();

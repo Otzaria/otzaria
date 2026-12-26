@@ -72,9 +72,10 @@ NavigationBloc _makeBloc({
 void main() {
   group('NavigationBloc', () {
     group('initial state', () {
-      test('מתחיל במסך הספרייה כשאין טאבים', () {
+      test('מתחיל במסך העיון הריק כשאין טאבים', () {
         final bloc = _makeBloc(hasTabs: false);
-        expect(bloc.state.currentScreen, Screen.library);
+        expect(bloc.state.currentScreen, Screen.reading);
+        expect(bloc.state.startsEmpty, isTrue);
       });
 
       test('מתחיל במסך הקריאה כשיש טאבים', () {

@@ -162,7 +162,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('איתור ספר'));
+    await tester.tap(find.text('איתור מקור'));
     await tester.pump();
 
     expect(findRequests, 1);

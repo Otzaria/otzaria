@@ -1,3 +1,5 @@
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/list_icon_badge.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
@@ -39,8 +41,19 @@ class _ListRow {
 class ItemsListView extends StatefulWidget {
   final List<dynamic> items;
   final Function(BuildContext, dynamic, int originalIndex) onItemTap;
-  final Function(BuildContext, int originalIndex) onDelete;
+
+  /// null — בלי כפתור מחיקה בשורה.
+  final Function(BuildContext, int originalIndex)? onDelete;
   final Function(BuildContext) onClearAll;
+
+  /// בתצוגה הצפופה: טקסט קצר בסוף השורה (שעה), שמתחלף בכפתורים בריחוף.
+  final String? Function(dynamic item)? trailingTextBuilder;
+
+  /// מוצג מתחת לשדה החיפוש (לשוניות סינון).
+  final Widget? belowSearch;
+
+  /// בתצוגה הצפופה: שורת פעולה מתחת לרשימה.
+  final Widget? footer;
 
   /// כשמסופק, מתווסף לתפריט ההקשר פריט "ערוך תיאור".
   final Function(BuildContext, dynamic item, int originalIndex)? onEdit;
@@ -105,6 +118,9 @@ class ItemsListView extends StatefulWidget {
     required this.onDelete,
     required this.onClearAll,
     this.onEdit,
+    this.trailingTextBuilder,
+    this.belowSearch,
+    this.footer,
     required this.hintText,
     required this.emptyText,
     required this.notFoundText,
@@ -133,6 +149,7 @@ class ItemsListView extends StatefulWidget {
 }
 
 class _ItemsListViewState extends State<ItemsListView> {
+  static const double _emptyHeight = 140;
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _internalSearchFocusNode = FocusNode();
   FocusNode get _searchFocusNode =>
@@ -213,6 +230,58 @@ class _ItemsListViewState extends State<ItemsListView> {
     );
   }
 
+  Widget _buildCompactRow(
+    BuildContext context,
+    dynamic item,
+    int originalIndex,
+  ) {
+    final onDelete = widget.onDelete;
+    final onEdit = widget.onEdit;
+    final titleSpan = widget.titleSpanBuilder?.call(item);
+    final row = CompactListRow(
+      icon: widget.leadingIconBuilder?.call(item),
+      title: titleSpan != null
+          ? Text.rich(titleSpan)
+          : Text(
+              widget.titleBuilder?.call(item) ?? item.book.title as String,
+            ),
+      subtitle: widget.subtitleBuilder?.call(item),
+      subtitleTooltip: widget.subtitleTooltipBuilder?.call(item),
+      trailingText: widget.trailingTextBuilder?.call(item),
+      onTap: () => widget.onItemTap(context, item, originalIndex),
+      actions: [
+        if (onEdit != null)
+          CompactRowAction(
+            icon: FluentIcons.edit_24_regular,
+            tooltip: context.settingsText('ערוך תיאור'),
+            onPressed: () => onEdit(context, item, originalIndex),
+          ),
+        if (onDelete != null)
+          CompactRowAction(
+            icon: FluentIcons.delete_24_regular,
+            tooltip: context.settingsText('מחק'),
+            onPressed: () => onDelete(context, originalIndex),
+          ),
+      ],
+    );
+    return ValueListenableBuilder<int>(
+      valueListenable: _focusedOriginalIndex,
+      child: row,
+      builder: (context, focusedOriginalIndex, child) {
+        final cs = Theme.of(context).colorScheme;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: originalIndex == focusedOriginalIndex
+                ? AppSurfaces.focusedRow(cs)
+                : null,
+            borderRadius: AppTokens.borderRadiusAll,
+          ),
+          child: child,
+        );
+      },
+    );
+  }
+
   Widget _buildItemRow(BuildContext context, dynamic item, int originalIndex) {
     final onDelete = widget.onDelete;
     final subtitle = widget.subtitleBuilder?.call(item);
@@ -260,11 +329,12 @@ class _ItemsListViewState extends State<ItemsListView> {
                 ],
               ),
             ),
-            AppIconButton(
-              icon: const Icon(FluentIcons.delete_24_regular),
-              tooltip: context.settingsText('מחק'),
-              onPressed: () => onDelete(context, originalIndex),
-            ),
+            if (onDelete != null)
+              AppIconButton(
+                icon: const Icon(FluentIcons.delete_24_regular),
+                tooltip: context.settingsText('מחק'),
+                onPressed: () => onDelete(context, originalIndex),
+              ),
           ],
         ),
       ),
@@ -282,12 +352,13 @@ class _ItemsListViewState extends State<ItemsListView> {
           icon: FluentIcons.edit_24_regular,
           onTap: () => onEdit(menuContext, item, originalIndex),
         ),
-        AppContextMenuEntry(
-          label: context.settingsText('מחק'),
-          icon: FluentIcons.delete_24_regular,
-          isDestructive: true,
-          onTap: () => onDelete(menuContext, originalIndex),
-        ),
+        if (onDelete != null)
+          AppContextMenuEntry(
+            label: context.settingsText('מחק'),
+            icon: FluentIcons.delete_24_regular,
+            isDestructive: true,
+            onTap: () => onDelete(menuContext, originalIndex),
+          ),
       ],
       child: content,
     );
@@ -399,19 +470,33 @@ class _ItemsListViewState extends State<ItemsListView> {
   }
 
   Widget _buildRowsList(BuildContext context, List<_ListRow> rows) {
+    final compact = DialogPanelScope.isCompactList(context);
     return ScrollablePositionedListScrollbar(
       scrollController: _itemScrollController,
       itemCount: rows.length,
       child: ScrollablePositionedList.builder(
+        shrinkWrap: DialogPanelScope.isShrinkToContent(context),
         itemScrollController: _itemScrollController,
         itemPositionsListener: _itemPositionsListener,
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: compact
+            ? const EdgeInsets.fromLTRB(
+                AppTokens.spaceXS,
+                0,
+                AppTokens.spaceXS,
+                AppTokens.spaceSM,
+              )
+            : const EdgeInsets.only(bottom: 8),
         itemCount: rows.length,
         itemBuilder: (context, index) {
           final row = rows[index];
+          if (!compact) {
+            return row.isHeader
+                ? _buildHeaderRow(context, row.headerTitle)
+                : _buildCardRow(context, row);
+          }
           return row.isHeader
-              ? _buildHeaderRow(context, row.headerTitle)
-              : _buildCardRow(context, row);
+              ? CompactListHeader(title: row.headerTitle)
+              : _buildCompactRow(context, row.entry!.value, row.entry!.key);
         },
       ),
     );
@@ -575,15 +660,46 @@ class _ItemsListViewState extends State<ItemsListView> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = DialogPanelScope.isCompactList(context);
+    final shrink = DialogPanelScope.isShrinkToContent(context);
+    final fit = shrink ? FlexFit.loose : FlexFit.tight;
+    final footer = compact && widget.footer != null
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(AppTokens.spaceXS),
+                child: widget.footer,
+              ),
+            ],
+          )
+        : null;
     final additionalFilter = widget.additionalFilter;
     final hasAnyMatching = additionalFilter == null
         ? widget.items.isNotEmpty
         : widget.items.any(additionalFilter);
     if (!hasAnyMatching) {
       _updateDisplayRows(const []);
-      return OtzariaEmptyState(
+      final state = OtzariaEmptyState(
+        isCompact: compact,
         icon: widget.searchIcon,
         title: widget.emptyText,
+      );
+      // בחלונית שגובהה לפי התוכן המצב הריק מקבל גובה קבוע.
+      final empty = shrink
+          ? SizedBox(height: _emptyHeight, child: state)
+          : state;
+      final belowSearch = widget.belowSearch;
+      if (belowSearch == null && footer == null) return empty;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ?belowSearch,
+          Flexible(fit: fit, child: empty),
+          ?footer,
+        ],
       );
     }
 
@@ -629,13 +745,22 @@ class _ItemsListViewState extends State<ItemsListView> {
       },
       child: _withNavigationSearch(
         Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (!widget.useNavigationSearch)
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(
+                        AppTokens.spaceSMD,
+                        AppTokens.spaceXS,
+                        AppTokens.spaceSMD,
+                        0,
+                      )
+                    : const EdgeInsets.all(8.0),
                 child: Builder(
                   builder: (context) {
                     final searchField = OtzariaSearchField(
+                      slim: compact ? true : null,
                       controller: _searchController,
                       icon: widget.searchIcon,
                       focusNode: _searchFocusNode,
@@ -656,22 +781,30 @@ class _ItemsListViewState extends State<ItemsListView> {
                   },
                 ),
               ),
-            Expanded(
+            ?widget.belowSearch,
+            Flexible(
+              fit: fit,
               child: displayEntries.isEmpty
-                  ? OtzariaEmptyState(
-                      isCompact: true,
-                      icon: widget.searchIcon,
-                      title: widget.notFoundText,
+                  ? SizedBox(
+                      height: shrink ? _emptyHeight : null,
+                      child: OtzariaEmptyState(
+                        isCompact: true,
+                        icon: widget.searchIcon,
+                        title: widget.notFoundText,
+                      ),
                     )
                   : _buildRowsList(context, displayRows),
             ),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: ActionButton.neutral(
-                text: widget.clearAllText,
-                onPressed: () => widget.onClearAll(context),
+            ?footer,
+            // בחלונית המחיקה הגורפת נמצאת בכותרת.
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: ActionButton.neutral(
+                  text: widget.clearAllText,
+                  onPressed: () => widget.onClearAll(context),
+                ),
               ),
-            ),
           ],
         ),
       ),

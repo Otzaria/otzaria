@@ -5,6 +5,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/widgets/dialogs/dialog_panel_scope.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -111,6 +112,41 @@ Future<void> main() async {
   // בניית כותרת עשירה עם אפשרויות מפצלת מילים דרך המנוע; מדולג כשאין build.
   final engineReady = await tryInitSearchEngine();
   setUpAll(() => Settings.init(cacheProvider: MemorySettingsCache()));
+
+  testWidgets('חלונית צפה בזמן טעינה: מחוון בגובה קבוע, לא על כל הגובה', (
+    tester,
+  ) async {
+    final history = MockHistoryBloc();
+    addTearDown(history.close);
+    whenListen(
+      history,
+      const Stream<HistoryState>.empty(),
+      initialState: HistoryLoading(const []),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 500),
+              child: BlocProvider<HistoryBloc>.value(
+                value: history,
+                child: DialogPanelScope(
+                  close: () {},
+                  compactList: true,
+                  shrinkToContent: true,
+                  child: const HistoryView(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(HistoryView)).height, lessThan(200));
+  });
 
   group('שחזור תחום וסינון מההיסטוריה', () {
     late Directory temp;
