@@ -202,6 +202,10 @@ class PluginBridgeHandler {
       // החלטה אנושית אינה מוגבלת בזמן; סגירת ה-host מבטלת את הדיאלוג.
       method == 'ui.showConfirm' ||
       method == 'ui.verifySaferMode' ||
+      // ממתינות לאישור המשתמש בדיאלוג. timeout גנרי החזיר שגיאה לתוסף כשהדיאלוג
+      // עוד פתוח, והאישור שבא אחריו פתח את הקישור בכל זאת (issue #8276).
+      method == 'app.openUrl' ||
+      method == 'shortcut.create' ||
       method == 'feedback.report' ||
       method == 'feedback.submitBookCorrection';
 
