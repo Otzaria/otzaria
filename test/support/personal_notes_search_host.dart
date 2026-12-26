@@ -39,7 +39,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/search/models/search_engine_types.dart'
     show SearchStreamUpdate;
 import 'package:path/path.dart' as p;
 

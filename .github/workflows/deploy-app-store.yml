@@ -21,7 +21,7 @@ jobs:
   deploy_app_store:
     name: Build and submit to App Store review
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 140
     env:
       RUSTUP_HOME: ${{ github.workspace }}/.rustup
       CARGO_HOME: ${{ github.workspace }}/.cargo
@@ -120,6 +120,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-ios
 
       - name: Install Flutter dependencies
         run: |

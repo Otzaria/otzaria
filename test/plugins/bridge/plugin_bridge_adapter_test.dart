@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:io';
@@ -75,17 +78,6 @@ import 'package:otzaria/search/search_engine_gateway.dart'
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show
-        MergedSibling,
-        ResultGrouping,
-        ResultsOrder,
-        SearchPageResult,
-        SearchResult,
-        SearchScope,
-        SearchStreamUpdate,
-        WordMatchMode,
-        TextStatus;
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';

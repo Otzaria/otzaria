@@ -14,8 +14,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder;
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
@@ -186,7 +185,7 @@ class SemanticModePanel extends StatelessWidget {
           args: name,
         ),
       SemanticAvailabilityPhase.needsDownload => context.settingsText(
-        'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-1.8GB).',
+        'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-3GB).',
         args: name,
       ),
       SemanticAvailabilityPhase.vectorsNotPublished => context.settingsText(

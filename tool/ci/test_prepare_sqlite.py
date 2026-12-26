@@ -329,19 +329,20 @@ class SqliteWorkflowTest(unittest.TestCase):
     def test_apple_bootstrap_prepares_sqlite_before_locked_dependency_resolution(self):
         workflow = (sqlite.ROOT / ".github/workflows/webview_apple_smoke.yml").read_text()
         scenarios = [
-            ("portable-webview", "Resolve locked dependencies", "macos",
+            ("portable-webview", ["Resolve locked dependencies"], "macos",
              "--target macos-arm64 --target macos-x64", 2),
-            ("portable-webview", "Resolve locked dependencies", "ios",
+            ("portable-webview", ["Resolve locked dependencies"], "ios",
              "--ios-simulator", 2),
-            ("ios-pdf", "Resolve locked dependencies and verify PDF contracts", "ios",
-             "--ios-simulator", 3),
+            ("ios-pdf", ["Prepare SQLite and resolve locked dependencies", "Verify PDF contracts"],
+             "ios", "--ios-simulator", 3),
         ]
-        for job_name, step_name, platform, targets, call_count in scenarios:
+        for job_name, step_names, platform, targets, call_count in scenarios:
             with self.subTest(job=job_name, platform=platform), tempfile.TemporaryDirectory() as directory:
                 job = workflow.split(f"  {job_name}:", 1)[1]
                 job = re.split(r"(?m)^  [a-zA-Z0-9_-]+:", job, maxsplit=1)[0]
-                step = job.split(f"- name: {step_name}\n", 1)[1].split("\n      - ", 1)[0]
-                script = textwrap.dedent(step.split("run: |\n", 1)[1])
+                self.assertEqual(sorted(step_names, key=lambda name: job.index(f"- name: {name}\n")), step_names)
+                steps = [job.split(f"- name: {name}\n", 1)[1].split("\n      - ", 1)[0] for name in step_names]
+                script = "\n".join(textwrap.dedent(step.split("run: |\n", 1)[1]) for step in steps)
                 root = Path(directory)
                 (root / f"apple-webview-{platform}").mkdir()
                 helper = root / "tool/ci/prepare_sqlite.py"

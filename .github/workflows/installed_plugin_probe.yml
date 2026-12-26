@@ -72,7 +72,7 @@ jobs:
             arch: arm64
             runner: windows-11-arm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       CARGO_BUILD_JOBS: '2'
       BOT: 'true'
@@ -140,6 +140,10 @@ jobs:
         run: |
           export OTZARIA_SQLITE_BASH="$(cygpath -w "$BASH")"
           python tool/ci/prepare_sqlite.py 2>&1 | tee "$(cygpath -u "$RUNNER_TEMP")/installed-plugin-probe/sqlite-cache.log"
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Validate fixture and negative evidence contracts
         run: |
           node --test tool/perf_probe/test_installed_plugin_fixture.mjs tool/perf_probe/test_installed_plugin_store.mjs 2>&1 | Tee-Object '${{ runner.temp }}/installed-plugin-probe/fixture-tests.log'

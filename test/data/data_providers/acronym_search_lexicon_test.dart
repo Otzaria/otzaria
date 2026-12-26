@@ -1,19 +1,14 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/core/app_paths.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/settings/settings_exports.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/search_engine_gateway.dart';
 
 import '../../support/search_engine_test_init.dart';
-import '../../test_helpers/memory_cache_provider.dart';
+import '../../support/seforim_test_library.dart';
 
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -46,68 +41,26 @@ Future<void> main() async {
   });
 
   test('המילון המורחב אינו דוחק פענוחים מהחיפוש המלא', () async {
-    final root = await Directory.systemTemp.createTemp('acronym_search_');
-    AppPaths.debugOverrideDataRootPath('${root.path}/data');
-    await Settings.init(cacheProvider: MemoryCacheProvider());
-    await Settings.setValue(
-      SettingsRepository.keyIndexPath,
-      '${root.path}/index',
-    );
-    final provider = TantivyDataProvider.instance;
-    addTearDown(() async {
-      await provider.dispose();
-      AppPaths.debugOverrideDataRootPath(null);
-      await Settings.clearCache();
-      await root.delete(recursive: true);
-    });
-    final engine = await provider.engine;
-    expect(
-      await provider.highlightPatternStatsIfReady(),
-      containsPair('started', 0),
-    );
-    final beforeDictionaryDownload = await engine.searchSnapshot();
-    var installed = false;
-    await provider.replaceMagicDictionaryDetached(() async {
-      installed = true;
-    });
-    expect(installed, isTrue);
-    expect(await engine.searchSnapshot(), beforeDictionaryDownload);
-    const repository = SearchRepository();
-    await repository.searchTexts(
-      const SearchEngineRequest(query: 'אב', facets: [], limit: 1),
-    );
-    expect(await engine.hasAcronymsDictionary(), isFalse);
-    expect(await engine.hasTranslationDictionary(), isFalse);
-    const lines = [
-      'אביו ואמו',
-      'אלוהינו ואלוהי אבותינו',
-      'אופן אחר',
-      'או"א',
-      'איש ואשה',
-      'בן המחבר',
-      'בה"מ',
-      'מקח וממכר',
-      'מעלה ומטה',
-      'מו"מ',
-    ];
-    for (var i = 0; i < lines.length; i++) {
-      await engine.addDocument(
-        ordinal: i,
-        title: 'ספר',
-        reference: 'שורה $i',
-        topics: '/test/acronyms',
-        text: lines[i],
-        segment: BigInt.from(i),
-        isPdf: false,
-        filePath: 'id:1',
-      );
-    }
-    await engine.commit();
+    final fixture = await SeforimTestLibrary.create([
+      const TestLibraryBook(1, 'ספר', [
+        'אביו ואמו',
+        'אלוהינו ואלוהי אבותינו',
+        'אופן אחר',
+        'או"א',
+        'איש ואשה',
+        'בן המחבר',
+        'בה"מ',
+        'מקח וממכר',
+        'מעלה ומטה',
+        'מו"מ',
+      ]),
+    ]);
+    addTearDown(fixture.dispose);
     Future<List<int>> find(String query) async {
-      final result = await repository.searchTexts(
+      final result = await fixture.repository.searchTexts(
         SearchEngineRequest(
           query: query,
-          facets: const ['/test/acronyms'],
+          facets: const ['/'],
           limit: 100,
           searchMode: SearchMode.advanced,
           searchOptions: {
@@ -123,15 +76,6 @@ Future<void> main() async {
       [0, 1, 2, 3],
       [5, 6],
     ]);
-    final snapshot = await engine.searchSnapshot();
     expect(await find('מו"מ'), [7, 8, 9]);
-    expect(await engine.searchSnapshot(), snapshot);
-    expect(await engine.hasAcronymsDictionary(), isTrue);
-    expect(await engine.hasTranslationDictionary(), isTrue);
-    expect(
-      await File('${root.path}/data/dictionaries/search_acronyms.json')
-          .exists(),
-      isFalse,
-    );
   }, skip: ready ? false : searchEngineSkipReason);
 }

@@ -13,7 +13,7 @@ import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 
 /// אזהרה לא-חוסמת על דריפט תוכן בין ספר לאינדקס החיפוש.
 ///
@@ -22,8 +22,8 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 /// בלי לחסום דבר. ההשוואה היא מול חתימת הטקסט-בלבד (`textHash`), שאינה
 /// נפסלת משינויי metadata כמו הסדר הקטלוגי (issue #828).
 ///
-/// החתימה נקראת פר-ספר (`getBookTextFingerprint` — TermQuery על filePath),
-/// ולא כמפת קורפוס מלאה: בדיקה של ספר אחד אינה משלמת O(כל המסמכים).
+/// The signature is the user index's stamp of the book (an official book
+/// is updated from seforim.db by the engine itself and is never checked).
 class IndexFreshnessWarner {
   IndexFreshnessWarner._();
 
@@ -60,15 +60,53 @@ class IndexFreshnessWarner {
   /// חולקות ריצה אחת במקום לגבב אותו פעמיים ולהזהיר פעמיים.
   final Map<String, Future<void>> _inFlightByKey = {};
   ValueNotifier<bool>? _hookedIsIndexing;
-  Future<SearchEngine>? _engineGeneration;
+  int? _engineGeneration;
   Future<Library>? _libraryGeneration;
 
   /// מונה שעולה בכל פסילת מטמון. זהויות ה-Future אינן מספיקות: מעבר
   /// isIndexing מאפס את המטמון בלי לשנות אף אחת מהן.
   int _invalidationToken = 0;
 
+  /// ראה [SeforimBackend.leavesOutBooksOf]; מוחלף בבדיקות.
+  @visibleForTesting
+  String? Function() leftOutResolver = _leftOutOfBackend;
+
+  static String? _leftOutOfBackend() =>
+      SeforimBackend.instance.leavesOutBooksOf;
+
+  /// גרסת הספרייה שההודעה עליה כבר הוצגה.
+  String? _shownLeftOut;
+
+  /// כשהעדכון האוטומטי כבוי, ספרים שהשתנו בעדכון ספרייה חסרים בתוצאות עד
+  /// שהמשתמש מעדכן. ההודעה מוצגת פעם אחת לכל עדכון ספרייה.
+  void warnIfBooksLeftOut({
+    IndexingBloc? indexingBloc,
+    AppWindowKeys? window,
+  }) {
+    final leftOut = leftOutResolver();
+    if (leftOut == null ||
+        leftOut == _shownLeftOut ||
+        indexingBloc == null ||
+        providerResolver().isIndexing.value) {
+      return;
+    }
+    _shownLeftOut = leftOut;
+    (debugActionNotifier ?? UiSnack.showWithAction)(
+      message: LibraryMessages.booksLeftOutOfSearch,
+      actionLabel: LibraryMessages.updateSearchIndex,
+      actionPlacement: UiSnackActionPlacement.belowMessage,
+      window: window ?? AppWindowKeys.current,
+      onAction: () async {
+        final library = await DataRepository.instance.library;
+        if (!indexingBloc.isClosed) indexingBloc.add(StartIndexing(library));
+      },
+    );
+  }
+
   @visibleForTesting
   void resetForTesting() {
+    leftOutResolver = _leftOutOfBackend;
+    _shownLeftOut = null;
     _checkedRevisionByKey.clear();
     _inFlightByKey.clear();
     _hookedIsIndexing?.removeListener(_invalidate);
@@ -78,6 +116,7 @@ class IndexFreshnessWarner {
     _invalidationToken = 0;
     providerResolver = () => TantivyDataProvider.instance;
     debugBookVerifier = null;
+    debugIndexHash = null;
     debugNotifier = null;
     debugActionNotifier = null;
   }
@@ -87,14 +126,14 @@ class IndexFreshnessWarner {
     _checkedRevisionByKey.clear();
   }
 
-  /// reopen מחליף את `provider.engine`, ורענון ספרייה את
+  /// reopen reloads the provider's indexed books, ורענון ספרייה את
   /// `DataRepository.instance.library` — התחלפות של אחד מהם פוסלת את כל
   /// מה שנבדק מול הדור הקודם.
   void _invalidateOnGenerationChange(
-    Future<SearchEngine> engineGeneration,
+    int engineGeneration,
     Future<Library> libraryGeneration,
   ) {
-    if (identical(engineGeneration, _engineGeneration) &&
+    if (engineGeneration == _engineGeneration &&
         identical(libraryGeneration, _libraryGeneration)) {
       return;
     }
@@ -124,7 +163,7 @@ class IndexFreshnessWarner {
     // צילום הדור *לפני* כל await: אינדקס שנפתח מחדש, ספרייה שהתרעננה או
     // ריצת אינדוקס בזמן ההמתנה הופכים את התוצאה הזו ללא-רלוונטית, גם אם
     // שום בדיקה אחרת לא נכנסה בינתיים כדי להבחין בכך.
-    final engineGeneration = provider.engine;
+    final engineGeneration = provider.indexedFilePathsGeneration;
     final libraryGeneration = DataRepository.instance.library;
     _invalidateOnGenerationChange(engineGeneration, libraryGeneration);
     final token = _invalidationToken;
@@ -185,13 +224,13 @@ class IndexFreshnessWarner {
     required String revision,
     required int token,
     required TantivyDataProvider provider,
-    required Future<SearchEngine> engineGeneration,
+    required int engineGeneration,
     required Future<Library> libraryGeneration,
     required IndexingBloc? indexingBloc,
     required AppWindowKeys window,
   }) async {
-    final engine = await engineGeneration;
-    final indexHash = await engine.getBookTextFingerprint(filePath: key);
+    final indexHash = await (debugIndexHash ?? _indexTextHash)(key);
+    if (indexHash == null) return;
     final matches = await (debugBookVerifier ?? _bookMatches)(book, indexHash);
     final library = !matches && indexingBloc != null && !indexingBloc.isClosed
         ? await libraryGeneration
@@ -233,12 +272,13 @@ class IndexFreshnessWarner {
               DataRepository.instance.libraryCacheIdentity,
               libraryGeneration,
             ) &&
-            provider.isCurrentEngine(engineGeneration);
+            provider.indexedFilePathsGeneration == engineGeneration;
 
         Future<bool> stillNeedsUpdate() async {
           try {
-            final hash = await engine.getBookTextFingerprint(filePath: key);
+            final hash = await (debugIndexHash ?? _indexTextHash)(key);
             if (!isCurrent()) return false;
+            if (hash == null) return false;
             final matches = await (debugBookVerifier ?? _bookMatches)(
               book,
               hash,
@@ -284,7 +324,7 @@ class IndexFreshnessWarner {
     required String revision,
     required int token,
     required TantivyDataProvider provider,
-    required Future<SearchEngine> engineGeneration,
+    required int engineGeneration,
     required Future<Library> libraryGeneration,
     required IndexingBloc? indexingBloc,
   }) async {
@@ -335,14 +375,14 @@ class IndexFreshnessWarner {
   bool _generationUnchanged(
     TantivyDataProvider provider,
     int token,
-    Future<SearchEngine> engineGeneration,
+    int engineGeneration,
     Future<Library> libraryGeneration,
   ) =>
       token == _invalidationToken &&
       // אינדוקס שהתחיל בזמן ההמתנה אינו מנפיק מעבר שה-token יתפוס אם הוא
       // עדיין פעיל — הערך עצמו הוא התנאי.
       !provider.isIndexing.value &&
-      identical(provider.engine, engineGeneration) &&
+      provider.indexedFilePathsGeneration == engineGeneration &&
       identical(DataRepository.instance.library, libraryGeneration);
 
   /// סוף ריצת אינדוקס משנה את תוכן האינדקס; המאזין מאפס על כל מעבר, כך
@@ -352,6 +392,15 @@ class IndexFreshnessWarner {
     _hookedIsIndexing?.removeListener(_invalidate);
     _hookedIsIndexing = provider.isIndexing..addListener(_invalidate);
   }
+
+  /// The text hash the user index stamped for [key]; null for an official
+  /// book or one without a stamp (nothing to compare).
+  Future<BigInt?> _indexTextHash(String key) async =>
+      (await providerResolver().indexWriter()).getBookTextHash(key);
+
+  /// The index's text hash of a key, injected in tests.
+  @visibleForTesting
+  Future<BigInt?> Function(String key)? debugIndexHash;
 
   Future<bool> _bookMatches(Book book, BigInt indexHash) => IndexingRepository(
     providerResolver(),

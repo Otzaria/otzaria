@@ -2,6 +2,8 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
 
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
 import 'package:otzaria/search/search_paint_trace.dart';
 import 'package:otzaria/theme/app_fonts.dart';
@@ -62,8 +64,6 @@ import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/widgets/layout/result_card_frame.dart';
 import 'package:otzaria/theme/app_motion.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show MergedSibling, SearchResult, TextStatus;
 
 /// אזור התוצאות של טאב החיפוש — רשימת גלילה אחת לשני המקורות: תוצאות
 /// המנוע המובנה, ואיתן (כשספק חיצוני של תוסף פעיל) בלוק התוצאות החיצוניות
@@ -949,6 +949,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   /// ספר שהמנוע מצא בו שורה שהשתנתה מאז האינדוקס עובר לבדיקת הטריות. בזה
   /// אחר זה: כל בדיקה טוענת ספר שלם, והמטמון של הבודק חוסך את החוזרות.
   Future<void> _warnForStaleResults(List<SearchResult> results) async {
+    IndexFreshnessWarner.instance.warnIfBooksLeftOut(
+      indexingBloc: context.read<IndexingBloc?>(),
+      window: AppWindowKeys.of(context),
+    );
     final staleBooks = <String, String>{
       for (final result in results)
         if (result.textStatus == TextStatus.stale && !result.isPdf)
@@ -1697,40 +1701,43 @@ class SearchResultOpenInNewTabRegion extends StatelessWidget {
 
 /// חיווי "תוצאות מאוחדות" בתחתית כרטיס: מונה שנפתח לשאר חברות הקבוצה,
 /// ולחיצה על שורה פותחת את המיקום כמו תוצאה ראשית.
-class MergedSiblingsSection extends StatefulWidget {
+class MergedSiblingsSection<S> extends StatefulWidget {
   const MergedSiblingsSection({
     super.key,
     required this.mergedCount,
     required this.siblings,
+    required this.label,
     required this.groupingMode,
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
     this.onPreviewSibling,
-    this.referenceForSibling,
   });
 
   /// גודל הקבוצה כולה (כולל הנציג המוצג בכרטיס).
   final int mergedCount;
 
   /// שאר חברות הקבוצה (עד התקרה במנוע — ייתכן ש-mergedCount גדול יותר).
-  final List<MergedSibling> siblings;
+  final List<S> siblings;
+
+  /// The row text of a sibling (title and reference).
+  final String Function(S sibling) label;
 
   final ResultGroupingMode groupingMode;
-  final ValueChanged<MergedSibling> onOpenSibling;
+  final ValueChanged<S> onOpenSibling;
 
   /// "פתח בכרטיסייה חדשה" (תפריט הקשר / לחיצת גלגל) על שורת sibling.
-  final ValueChanged<MergedSibling> onOpenSiblingInBackground;
+  final ValueChanged<S> onOpenSiblingInBackground;
 
   /// כשהתצוגה המקדימה פעילה: לחיצה אחת על שורה עוברת לכאן (טוגל תצוגה)
   /// ולחיצה כפולה פותחת בעיון; null = לחיצה אחת פותחת בעיון כרגיל.
-  final ValueChanged<MergedSibling>? onPreviewSibling;
-  final String Function(MergedSibling)? referenceForSibling;
+  final ValueChanged<S>? onPreviewSibling;
 
   @override
-  State<MergedSiblingsSection> createState() => _MergedSiblingsSectionState();
+  State<MergedSiblingsSection<S>> createState() =>
+      _MergedSiblingsSectionState<S>();
 }
 
-class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
+class _MergedSiblingsSectionState<S> extends State<MergedSiblingsSection<S>> {
   bool _expanded = false;
 
   String get _badgeText => switch (widget.groupingMode) {
@@ -1811,8 +1818,7 @@ class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
                             vertical: 4.0,
                           ),
                           child: Text(
-                            '${sibling.title} — '
-                            '${widget.referenceForSibling?.call(sibling) ?? sibling.reference}',
+                            widget.label(sibling),
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.primary,
@@ -2019,7 +2025,8 @@ class EngineResultCard extends StatelessWidget {
               onOpenSibling: onOpenSibling,
               onOpenSiblingInBackground: onOpenSiblingInBackground,
               onPreviewSibling: onPreviewSibling,
-              referenceForSibling: referenceForSibling,
+              label: (s) =>
+                  '${s.title} — ${referenceForSibling?.call(s) ?? s.reference}',
             ),
         ],
       ),

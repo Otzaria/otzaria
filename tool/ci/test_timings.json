@@ -241,7 +241,6 @@
   "test/indexing/repository/text_book_bytes_equivalence_test.dart": 2.4,
   "test/indexing/services/indexing_failure_reporter_test.dart": 1.6,
   "test/indexing/services/indexing_wakelock_test.dart": 3.8,
-  "test/indexing/services/release_index_builder_cli_test.dart": 1.4,
   "test/indexing/utils/indexing_crash_canary_test.dart": 2.1,
   "test/indexing/utils/pdf_extraction_prefetcher_test.dart": 1.8,
   "test/installer/deployment_paths_regression_test.dart": 3.4,

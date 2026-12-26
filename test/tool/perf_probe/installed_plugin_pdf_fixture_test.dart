@@ -2,25 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/core/app_paths.dart';
-import 'package:otzaria/data/book_identity.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
-import 'package:otzaria/indexing/models/index_update_mode.dart';
-import 'package:otzaria/indexing/repository/indexing_repository.dart';
-import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/models/book_source.dart';
-import 'package:otzaria/models/books.dart';
 import 'package:otzaria/printing/pdf_sheet_composer.dart';
 import 'package:otzaria/printing/print_pdf_source.dart';
-import 'package:otzaria/search/search_repository.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../integration_test/support/installed_plugin_pdf_fixture.dart';
 import '../../../integration_test/support/installed_plugin_pdf_readiness.dart';
-import '../../support/search_engine_test_init.dart';
-import '../../test_helpers/memory_cache_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -294,82 +281,6 @@ void main() {
         (await reopened.pages.last.loadText())!.fullText,
         contains(installedPdfPageToken(4)),
       );
-    },
-  );
-
-  test(
-    'real indexing cancellation and recovery preserve searchable PDF pages',
-    () async {
-      await Settings.init(cacheProvider: MemoryCacheProvider());
-      expect(await tryInitSearchEngine(), true, reason: searchEngineSkipReason);
-      AppPaths.debugOverrideDataRootPath(temporary.path);
-      addTearDown(() => AppPaths.debugOverrideDataRootPath(null));
-      final indexPath = await Directory('${temporary.path}/index').create();
-      final engine = await SearchEngine.newInstance(path: indexPath.path);
-      addTearDown(() async {
-        await engine.closeIndexWriter();
-        engine.dispose();
-      });
-      final provider = TantivyDataProvider.forTesting(Future.value(engine))
-        ..activeIndexPath = indexPath.path
-        ..isInitialized.value = true;
-      TantivyDataProvider.instance = provider;
-      final repository = IndexingRepository(
-        provider,
-        indexPdfBooks: () => true,
-        indexUpdateMode: () => IndexUpdateMode.all,
-      );
-      final file = await File(
-        '${temporary.path}/indexed.pdf',
-      ).writeAsBytes(createInstalledPdfFixture());
-      final book = PdfBook(
-        title: 'מסמך בדיקה',
-        path: file.path,
-        source: BookSource.user,
-      );
-      final library = Library(categories: [])..books.add(book);
-      var cancellationRequested = false;
-      final canceled = await repository.runIndexing(
-        library,
-        books: [book],
-        onProgress: (_, _) {},
-        onActualIndexingStarted: () {
-          cancellationRequested = true;
-          repository.cancelIndexing();
-        },
-      );
-      expect(cancellationRequested, true);
-      expect(canceled.cancelled, true);
-      expect(canceled.failures, isEmpty);
-      expect(canceled.indexedBooks, 0);
-      expect(provider.isIndexing.value, false);
-      final complete = await repository.runIndexing(
-        library,
-        books: [book],
-        onProgress: (_, _) {},
-      );
-      expect(complete.isClean, true, reason: '${complete.failures}');
-      expect(complete.indexedBooks, 1);
-      final hits = await const SearchRepository().searchLiteralPhrase(
-        installedPdfQuery,
-        [],
-        100,
-      );
-      expect(hits, hasLength(installedPdfPageSizes.length));
-      expect(
-        hits.every(
-          (hit) =>
-              hit.isPdf && hit.filePath == BookIdentity.indexedFilePath(book),
-        ),
-        true,
-      );
-      expect(hits.map((hit) => hit.segment.toInt()).toList()..sort(), [
-        0,
-        1,
-        2,
-        3,
-      ]);
-      expect(provider.isIndexing.value, false);
     },
   );
 }

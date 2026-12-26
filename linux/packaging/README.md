@@ -72,6 +72,7 @@ The packages include the following system dependencies:
 - libgtk-3-0 / gtk3
 - libblkid1 / util-linux  
 - liblzma5 / xz-libs
+- libgomp1 / libgomp (OpenMP, used by the search engine)
 
 These will be automatically installed when users install your package.
 

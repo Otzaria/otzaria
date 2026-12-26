@@ -1,3 +1,6 @@
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -7,21 +10,19 @@ import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_bridge.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_api.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 import '../../semantic_search/semantic_test_support.dart';
 
 final _berakhot = TextBook(id: 7, title: 'ברכות');
 final _byPath = {BookIdentity.indexedFilePath(_berakhot): _berakhot};
 
-engine.SemanticNearestHit _hit(int segment) => engine.SemanticNearestHit(
+SemanticNearestHit _hit(int segment) => SemanticNearestHit(
   filePath: BookIdentity.indexedFilePath(_berakhot),
   id: BigInt.from(segment),
   title: 'ברכות',
@@ -44,8 +45,8 @@ class _ObservedBackend extends FakeBackend {
   final nearestStarted = Completer<void>();
 
   @override
-  Future<engine.SemanticNearestResponse> nearest(
-    engine.SemanticNearestInput input, {
+  Future<SemanticNearestResponse> nearest(
+    SemanticNearestInput input, {
     required SemanticCancelHandle cancel,
   }) {
     // The fake records the input before waiting for searchGate.

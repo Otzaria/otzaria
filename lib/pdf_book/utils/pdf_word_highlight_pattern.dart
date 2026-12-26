@@ -1,5 +1,5 @@
 import 'package:otzaria/pdf_book/utils/proximity_highlight_pattern.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 class PdfWordHighlightPattern implements Pattern {
   const PdfWordHighlightPattern(
@@ -18,7 +18,7 @@ class PdfWordHighlightPattern implements Pattern {
   Iterable<Match> allMatches(String string, [int start = 0]) sync* {
     RangeError.checkValueInInterval(start, 0, string.length, 'start');
     for (final match in matcher.findPdfWordMatches(
-      data: string,
+      string,
       requireTokenBoundaries: boundaries,
       wordMatchMode: wordMatchMode,
       wordMatchCount: wordMatchCount,

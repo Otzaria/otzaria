@@ -6,9 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/settings/l10n/settings_catalogs.g.dart';
+import 'package:path/path.dart' as p;
 
 import '../../tool/download_assistant/fixtures/generate_fixtures.dart';
 import '../../tool/release/download_assistant_selection.dart';
@@ -322,6 +324,127 @@ void main() {
         github.resolve(),
         throwsA(isA<SemanticComponentsOmitted>()),
       );
+    });
+
+    test('סט במבנה של המנוע: גם קובצי המפתחות, שהמניפסט אינו מונה', () async {
+      final profile = SemanticModelCatalog.parse(
+        File('assets/semantic/catalog.json').readAsStringSync(),
+      ).preferred!;
+      final tag = '${profile.family.releaseTagPrefix}$_tag';
+      const part = 'otzaria-vectors-bda2b58a-v30-base.ivf.faiss.zst.part-000';
+      const manifestName = 'otzaria-vectors-bda2b58a-v30-base.manifest.json';
+      final manifest = jsonEncode({
+        'kind': 'base',
+        'identity': {'model': jsonDecode(profile.identity.rawJson)},
+        'toLibraryVersion': 30,
+        'libraryReleaseTag': _tag,
+        'ivf': {'nlist': 4096},
+        'files': [
+          {'file': part, 'sha256': 'ab' * 32, 'size': 7},
+        ],
+      });
+      Future<List<Map<String, Object?>>> resolve({required bool digests}) =>
+          resolveSemanticComponents(
+            model: profile.release,
+            libraryTag: _tag,
+            modelIdentityJson: profile.identity.rawJson,
+            apiBase: _api,
+            clientFactory: () => MockClient((request) async {
+              final url = '${request.url}';
+              if (url == 'https://dl.test/$manifestName') {
+                return http.Response(manifest, 200);
+              }
+              Map<String, Object?> asset(String name, int size, String sha) => {
+                'name': name,
+                'size': size,
+                if (digests) 'digest': 'sha256:$sha',
+                'browser_download_url': 'https://dl.test/$name',
+              };
+              final release = profile.release;
+              return _GitHub._json({
+                'body': 'Manifest SHA-256 `${_sha(manifest)}`',
+                'assets': url.endsWith('/tags/$tag')
+                    ? [
+                        asset('gates.json', 1, 'aa' * 32),
+                        asset('keys.oka', 3, 'cc' * 32),
+                        asset('keys.olk', 5, 'dd' * 32),
+                        asset(part, 7, 'ab' * 32),
+                        asset(manifestName, manifest.length, _sha(manifest)),
+                      ]
+                    : [
+                        for (final file in [
+                          release.graph,
+                          release.tokenizer,
+                          release.identity,
+                          release.license,
+                          release.notice!,
+                        ])
+                          asset(file.name, file.size, file.sha256),
+                      ],
+              });
+            }),
+          );
+
+      final vectors = (await resolve(digests: true))[1];
+      final assets = (vectors['assets'] as List).cast<Map>();
+      expect(assets.map((a) => (a['name'], a['size'], a['sha256'])), [
+        (part, 7, 'ab' * 32),
+        ('keys.olk', 5, 'dd' * 32),
+        ('keys.oka', 3, 'cc' * 32),
+        (manifestName, manifest.length, _sha(manifest)),
+      ]);
+      expect(assets.map((a) => a['releaseTag']).toSet(), {tag});
+
+      // בלי digest המסייע לא היה יכול לאמת את קובצי המפתחות.
+      await expectLater(
+        resolve(digests: false),
+        throwsA(isA<SemanticComponentsOmitted>()),
+      );
+    });
+
+    test('כלי ה-Dart שה-workflows מריצים אינם מייבאים את Flutter', () {
+      final scripts = [
+        for (final dir in ['.github/workflows', 'tool/release'])
+          ...Directory(dir)
+              .listSync()
+              .whereType<File>()
+              .where((f) => f.path.endsWith('.yml') || f.path.endsWith('.sh')),
+      ];
+      final tools = {
+        for (final script in scripts)
+          for (final match in RegExp(
+            r'\bdart (?:run )?(tool/release/[\w/]+\.dart)',
+          ).allMatches(script.readAsStringSync()))
+            match[1]!,
+      };
+      expect(tools, contains('tool/release/semantic_release_components.dart'));
+      final directive = RegExp(
+        r"^(?:import|export|part) '([^']+)'",
+        multiLine: true,
+      );
+      for (final tool in tools) {
+        final seen = <String>{};
+        void walk(String path) {
+          if (!seen.add(path)) return;
+          for (final match in directive.allMatches(
+            File(path).readAsStringSync(),
+          )) {
+            final uri = match[1]!;
+            expect(
+              uri.startsWith('package:flutter/') || uri == 'dart:ui',
+              isFalse,
+              reason: '$tool: $path imports $uri',
+            );
+            if (uri.startsWith('package:otzaria/')) {
+              walk('lib/${uri.substring('package:otzaria/'.length)}');
+            } else if (!uri.contains(':')) {
+              walk(p.posix.normalize(p.posix.join(p.posix.dirname(path), uri)));
+            }
+          }
+        }
+
+        walk(tool);
+      }
     });
 
     test('ה-workflow מעביר את הרכיבים ואינו נכשל בלעדיהם', () {

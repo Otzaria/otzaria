@@ -62,7 +62,8 @@ model=(--catalog released-app/assets/semantic/catalog.json)
 if [ ! -f released-app/assets/semantic/catalog.json ]; then
   model=(--model-identity released-app/assets/semantic/meivin-qa491-onnx/model.json)
 fi
-dart run tool/release/semantic_release_components.dart --library-tag "$LIBRARY_TAG" \
+# "dart run" would also run the build hooks of the app, which compile the search engine.
+dart tool/release/semantic_release_components.dart --library-tag "$LIBRARY_TAG" \
   "${model[@]}" --out "$work/components.json"
-dart run tool/release/refresh_semantic_manifest.dart \
+dart tool/release/refresh_semantic_manifest.dart \
   "$work/otzaria-release-manifest.json" "$work/components.json" "$LIBRARY_TAG"

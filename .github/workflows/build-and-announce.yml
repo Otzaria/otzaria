@@ -648,6 +648,15 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
         run: |
@@ -729,25 +738,7 @@ jobs:
             throw $msg
           }
           Write-Host "System32 msvcp140.dll ($actualMsvcpVersion) meets minimum $env:VC_REDIST_MIN_VERSION"
-          $destDir = "installer\vcredist\x64"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          $dlls = @(
-            'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll',
-            'concrt140.dll', 'vccorlib140.dll'
-          )
-          foreach ($d in $dlls) {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path $src) {
-              Copy-Item -Path $src -Destination (Join-Path $destDir $d) -Force
-              $ver = (Get-Item $src).VersionInfo.FileVersion
-              Write-Host "  copied $d (v$ver)"
-            } else {
-              Write-Host "::warning::$d not found in System32 — skipping"
-            }
-          }
-          Write-Host "VC++ runtime DLLs staged in $destDir"
+          ./tool/windows/stage_vc_runtime.ps1 -Arch x64 -Destination 'installer\vcredist\x64'
 
       - name: Build Flutter Windows app
         shell: pwsh
@@ -1252,6 +1243,17 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-host: aarch64-pc-windows-msvc
+
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
         run: |
@@ -1263,31 +1265,7 @@ jobs:
 
       - name: Bundle VC++ Redistributable runtime DLLs (app-local, ARM64)
         shell: pwsh
-        run: |
-          # System32 includes the x64-only FH4 runtime; do not bundle it with ARM64.
-          $ErrorActionPreference = 'Stop'
-          $destDir = "installer\vcredist\arm64"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          $dlls = @(
-            'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_threads.dll',
-            'concrt140.dll', 'vccorlib140.dll'
-          )
-          $copied = 0
-          foreach ($d in $dlls) {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path $src) {
-              Copy-Item -Path $src -Destination (Join-Path $destDir $d) -Force
-              $ver = (Get-Item $src).VersionInfo.FileVersion
-              Write-Host "  copied $d (v$ver)"
-              $copied++
-            } else {
-              Write-Host "::warning::$d not found in System32 — skipping"
-            }
-          }
-          if ($copied -eq 0) { throw "No VC++ runtime DLLs found in System32" }
-          Write-Host "VC++ runtime DLLs staged in $destDir"
+        run: ./tool/windows/stage_vc_runtime.ps1 -Arch arm64 -Destination 'installer\vcredist\arm64'
 
       - name: Build Flutter Windows app (ARM64)
         shell: pwsh
@@ -1905,6 +1883,15 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Prepare Flutter dependencies for Linux release
         shell: bash
         run: |
@@ -1913,20 +1900,6 @@ jobs:
           # Generate the settings .g.dart files: search index + translation catalog.
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
-
-      # The container's glibc decides compatibility. The clipboard hook already
-      # builds from source; this user define also rebuilds the search engine here.
-      - name: Build the search engine inside the compatibility container
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s\n' \
-            '' \
-            'hooks:' \
-            '  user_defines:' \
-            '    otzaria_search_engine:' \
-            '      build_from_source: true' \
-            >> pubspec.yaml
 
       # התוסף קורא ל-webkit_web_view_get_theme_color (קיים רק מ-WebKit 2.50) בלי guard גרסה;
       # ה-SDK הוא 2.48 — עוטפים ב-WEBKIT_CHECK_VERSION עד שיתוקן בחבילה.
@@ -1992,21 +1965,9 @@ jobs:
             exit 1
           fi
 
-      - name: Verify search engine glibc compatibility
+      - name: Verify that the search engine loads on Bookworm
         shell: bash
-        run: |
-          set -euo pipefail
-          search_lib="${FLUTTER_BUILD_DIR}/bundle/lib/libsearch_engine.so"
-          test -f "$search_lib"
-          incompatible=$(strings "$search_lib" \
-            | grep -Eo 'GLIBC_2\.(3[7-9]|[4-9][0-9])' \
-            | sort -Vu || true)
-          if [ -n "$incompatible" ]; then
-            echo "::error::libsearch_engine.so requires a glibc newer than Bookworm"
-            printf '%s\n' "$incompatible"
-            exit 1
-          fi
-          strings "$search_lib" | grep -Eo 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 1
+        run: bash tool/ci/check_linux_search_library.sh "${FLUTTER_BUILD_DIR}/bundle/lib/libseforim_search_native.so"
 
       - name: Dump CMake error log on failure
         if: failure()
@@ -2325,7 +2286,7 @@ jobs:
           path: linux-build/*
 
       # build-library-index.yml שבמאגר SeforimLibrary בונה את אינדקס הספרייה
-      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search_engine נבנה. הנעילה
+      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search נבנה. הנעילה
       # נוסעת לשם כארטיפקט לצד החבילה — הבנייה כאן מסרבת לאינדקס שנבנה בגרסה אחרת.
       - name: Upload index build inputs
         if: matrix.target == 'raw' && matrix.arch == 'x86_64'
@@ -2764,6 +2725,18 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+          android: 'true'
+
       - name: Build Android APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/keystore/otzaria-keystore.jks
@@ -3112,6 +3085,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Prepare Flutter dependencies for macOS release
         run: |
@@ -4260,7 +4244,8 @@ jobs:
           done
           [ "$ARM64_RESULT" = skipped ] || required+=(windows-arm64)
           flutter pub get --enforce-lockfile
-          dart run tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
+          # לא "dart run": הוא מריץ גם את ה-build hooks, שמקמפלים את מנוע החיפוש.
+          dart tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
             "$RUNNER_TEMP/release-assets.json" "${required[@]/#/otzaria-release-record-}"
 
       # נתוני החיפוש החכם לתג הספרייה שהשחרור אורז, ממאגרים אחרים בארגון.
@@ -4274,7 +4259,8 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
-          dart run tool/release/semantic_release_components.dart \
+          # לא "dart run": הוא מריץ גם את ה-build hooks, שמקמפלים את מנוע החיפוש.
+          dart tool/release/semantic_release_components.dart \
             --library-tag "$LIBRARY_TAG" \
             --out "$RUNNER_TEMP/semantic-components.json"
 
@@ -4293,7 +4279,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/semantic-components.json" ]; then
             external=(--external "$RUNNER_TEMP/semantic-components.json")
           fi
-          dart run tool/release/generate_release_manifest.dart \
+          dart tool/release/generate_release_manifest.dart \
             --tag "$RELEASE_TAG" \
             --version "$RELEASE_VERSION" \
             --dir release-files \

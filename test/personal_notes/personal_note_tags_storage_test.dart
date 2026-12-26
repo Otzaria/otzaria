@@ -44,7 +44,7 @@ PersonalNote _note(
 Future<PersonalNote?> _readNoteInIsolate(
   String rootPath,
   String id,
-  String libraryPath,
+  String? libraryPath,
 ) => Isolate.run(() async {
   AppPaths.debugOverrideDataRootPath(rootPath);
   await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -98,11 +98,11 @@ void main() {
     db.execute('ALTER TABLE personal_notes DROP COLUMN content_search');
     await database.close();
 
+    // null: each worker loads the engine's native asset itself
     final libraryPath = PersonalNotesSearchNormalizer.workerLibraryPath;
-    expect(libraryPath, isNotNull);
     final opened = await Future.wait([
       for (var i = 0; i < 4; i++)
-        _readNoteInIsolate(root.path, legacy.id, libraryPath!),
+        _readNoteInIsolate(root.path, legacy.id, libraryPath),
     ]);
     expect(opened, everyElement(legacy));
     final migrated = await database.database;

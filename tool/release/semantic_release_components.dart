@@ -4,7 +4,7 @@
 // generate_release_manifest.dart): מודל השאילתות הנעוץ באפליקציה, והוקטורים
 // של תג הספרייה שה-release אורז.
 //
-//   dart run tool/release/semantic_release_components.dart \
+//   dart tool/release/semantic_release_components.dart \
 //     --library-tag v30-20260930165019 --out semantic-components.json
 //
 // כל כשל (אין release וקטורים לתג, רשת, נכס שאינו תואם) כותב רשימה ריקה,
@@ -12,9 +12,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
-import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
@@ -22,7 +22,6 @@ import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
-import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 
 /// הפלטפורמות שיש בהן חיפוש סמנטי (`isSemanticSearchPlatformSupported`).
 /// לכל אחת זוג רכיבים משלה, כי שדה הפלטפורמה במניפסט מקבל ערך אחד.
@@ -117,8 +116,11 @@ List<SemanticModelFile> _offlineModelFiles(SemanticModelRelease model) => [
 List<Map<String, Object?>> buildSemanticComponents({
   required SemanticModelRelease model,
   required String modelFamilyId,
-  required SemanticVectorsRelease vectors,
-  required String vectorsManifestName,
+  required String libraryTag,
+  required int libraryVersion,
+  required String vectorsTag,
+  required List<SemanticModelFile> vectorsFiles,
+  required String vectorsManifestSha256,
   List<String> platforms = kSemanticComponentPlatforms,
 }) {
   final source = _modelBaseUrl.firstMatch(model.baseUrl);
@@ -129,11 +131,6 @@ List<Map<String, Object?>> buildSemanticComponents({
   }
   final modelRepository = source.group(1)!;
   final modelTag = source.group(2)!;
-  final manifestBytes = utf8.encode(vectors.manifestJson);
-  final manifestSha = vectors.publishedManifestSha256;
-  if (manifestSha == null) {
-    throw SemanticComponentsOmitted('vectors manifest has no published digest');
-  }
 
   Map<String, Object?> asset(
     String repository,
@@ -155,21 +152,14 @@ List<Map<String, Object?>> buildSemanticComponents({
       asset(modelRepository, modelTag, file.name, file.size, file.sha256),
   ];
   final vectorsAssets = [
-    for (final file in vectors.files)
+    for (final file in vectorsFiles)
       asset(
         kSemanticVectorsRepository,
-        vectors.releaseTag,
+        vectorsTag,
         file.name,
         file.size,
         file.sha256,
       ),
-    asset(
-      kSemanticVectorsRepository,
-      vectors.releaseTag,
-      vectorsManifestName,
-      manifestBytes.length,
-      manifestSha,
-    ),
   ];
   int total(List<Map<String, Object?>> assets) =>
       assets.fold(0, (sum, a) => sum + (a['size'] as int));
@@ -213,12 +203,12 @@ List<Map<String, Object?>> buildSemanticComponents({
         'description':
             'מה שמצב "$kSemanticSearchModeName" צריך כדי לעבוד בלי אינטרנט: '
             'המודל שמבין את מילות החיפוש, והנתונים לגרסת הספרייה '
-            '${vectors.toLibraryVersion}, זו שבהתקנה המלאה.'
+            '$libraryVersion, זו שבהתקנה המלאה.'
             '${platform == 'macos' ? macNote : ''}',
         'descriptionEn':
             'What $kSemanticSearchModeNameEn needs to work without internet: '
             'the model that understands your search words, and the data for '
-            'library version ${vectors.toLibraryVersion}, the one included in '
+            'library version $libraryVersion, the one included in '
             'the full installation.'
             '${platform == 'macos' ? macNoteEn : ''}',
         'type': kSemanticVectorsComponentType,
@@ -232,10 +222,10 @@ List<Map<String, Object?>> buildSemanticComponents({
         'outputNote': semanticOutputNote(platform),
         'outputNoteEn': semanticOutputNoteEn(platform),
         'compatibility': {
-          'libraryReleaseTag': vectors.libraryTag,
-          'libraryVersion': vectors.toLibraryVersion,
+          'libraryReleaseTag': libraryTag,
+          'libraryVersion': libraryVersion,
           'modelFamilyId': modelFamilyId,
-          'vectorsManifestSha256': manifestSha,
+          'vectorsManifestSha256': vectorsManifestSha256,
         },
         'assets': vectorsAssets,
       },
@@ -257,84 +247,80 @@ Future<List<Map<String, Object?>>> resolveSemanticComponents({
   if (release == null) {
     throw SemanticComponentsOmitted('the app pins no int8 model release');
   }
-  final version = SemanticVectorsReleaseLocator.versionOfTag(libraryTag);
+  final version = int.tryParse(
+    RegExp(r'^v(\d+)-').firstMatch(libraryTag)?.group(1) ?? '',
+  );
   if (version == null) {
     throw SemanticComponentsOmitted('library tag $libraryTag has no version');
   }
   final identity = SemanticModelIdentity.parse(modelIdentityJson);
-  // המסייע אורז את המשפחה הישנה: כל גרסת מנוע פותחת אותה.
-  final SemanticVectorsRelease? vectors;
-  try {
-    vectors =
-        await SemanticVectorsReleaseLocator(
-          clientFactory: clientFactory,
-          apiBase: '$apiBase/$kSemanticVectorsRepository',
-        ).findForLibraryVersion(
-          version,
-          libraryTag: libraryTag,
-          candidates: [
-            (
-              family: release.family ?? SemanticVectorsFamily.anchor,
-              modelFamilyId: identity.familyId,
-              chunkingIdentity: identity.chunkingIdentity,
-            ),
-          ],
-        );
-  } on SemanticFailure catch (failure) {
-    if (failure.kind != SemanticFailureKind.artifactIncompatible ||
-        failure.field != 'model.family_id') {
-      rethrow;
-    }
-    throw SemanticComponentsOmitted(
-      'vectors-qa491-$libraryTag was built for another model than the bundled '
-      '${identity.familyId}',
-    );
-  }
-  if (vectors == null) {
-    throw SemanticComponentsOmitted(
-      '$kSemanticVectorsRepository has no release vectors-qa491-$libraryTag',
-    );
-  }
+  final family = release.family ?? SemanticVectorsFamily.anchor;
+  final vectorsTag = '${family.releaseTagPrefix}$libraryTag';
 
   final client = clientFactory();
   try {
-    final vectorAssets = await _releaseAssets(
+    final (assets: vectorAssets, :notes) = await _release(
       client,
       '$apiBase/$kSemanticVectorsRepository/releases/tags/'
-      '${Uri.encodeComponent(vectors.releaseTag)}',
+      '${Uri.encodeComponent(vectorsTag)}',
     );
-    for (final file in vectors.files) {
-      _checkAsset(vectorAssets, file.name, file.size, file.sha256);
-    }
     final manifestName = vectorAssets.keys.firstWhere(
       (name) =>
           name.startsWith(kSemanticVectorsManifestPrefix) &&
           name.endsWith(kSemanticVectorsManifestSuffix),
       orElse: () => throw SemanticComponentsOmitted('no vectors manifest'),
     );
-    _checkAsset(
-      vectorAssets,
-      manifestName,
-      utf8.encode(vectors.manifestJson).length,
-      vectors.publishedManifestSha256!,
+    final manifestBytes = await _download(
+      client,
+      vectorAssets[manifestName]!['browser_download_url'] as String,
     );
+    final manifestSha = sha256.convert(manifestBytes).toString();
+    _checkAsset(vectorAssets, manifestName, manifestBytes.length, manifestSha);
+    if (!notes.toLowerCase().contains(manifestSha)) {
+      throw SemanticComponentsOmitted(
+        '$vectorsTag does not publish the digest of $manifestName',
+      );
+    }
 
-    final built = (jsonDecode(vectors.manifestJson) as Map)['identity'];
-    final builtModel = built is Map ? built['model'] : null;
-    if (builtModel is! Map ||
-        builtModel['family_id'] != identity.familyId ||
+    final manifestJson = utf8.decode(manifestBytes);
+    final manifest = jsonDecode(manifestJson) as Map<String, dynamic>;
+    if (manifest['kind'] != 'base' ||
+        manifest['toLibraryVersion'] != version ||
+        manifest['libraryReleaseTag'] != libraryTag) {
+      throw SemanticComponentsOmitted(
+        '$manifestName is not a base of library $libraryTag',
+      );
+    }
+    final built = SemanticVectorsRelease.identityOf(
+      manifest,
+      rawJson: manifestJson,
+    );
+    final builtModel = (manifest['identity'] as Map)['model'] as Map;
+    if (built.modelFamilyId != identity.familyId ||
+        built.chunkingIdentity != identity.chunkingIdentity ||
         builtModel['tokenizer_checksum'] != identity.tokenizerChecksum) {
       throw SemanticComponentsOmitted(
-        'vectors-qa491-$libraryTag was built for another model than the bundled '
+        '$vectorsTag was built for another model than the bundled '
         '${identity.familyId}',
       );
+    }
+    final files = [
+      for (final entry in manifest['files'] as List)
+        SemanticModelFile(
+          name: (entry as Map)['file'] as String,
+          size: entry['size'] as int,
+          sha256: entry['sha256'] as String,
+        ),
+    ];
+    for (final file in files) {
+      _checkAsset(vectorAssets, file.name, file.size, file.sha256);
     }
 
     final source = _modelBaseUrl.firstMatch(release.baseUrl);
     if (source == null) {
       throw SemanticComponentsOmitted('bad model release ${release.baseUrl}');
     }
-    final modelAssets = await _releaseAssets(
+    final (assets: modelAssets, notes: _) = await _release(
       client,
       '$apiBase/${source.group(1)}/releases/tags/'
       '${Uri.encodeComponent(source.group(2)!)}',
@@ -346,15 +332,57 @@ Future<List<Map<String, Object?>>> resolveSemanticComponents({
     return buildSemanticComponents(
       model: release,
       modelFamilyId: identity.familyId,
-      vectors: vectors,
-      vectorsManifestName: manifestName,
+      libraryTag: libraryTag,
+      libraryVersion: version,
+      vectorsTag: vectorsTag,
+      vectorsFiles: [
+        ...files,
+        ..._companions(manifest, vectorAssets),
+        SemanticModelFile(
+          name: manifestName,
+          size: manifestBytes.length,
+          sha256: manifestSha,
+        ),
+      ],
+      vectorsManifestSha256: manifestSha,
     );
   } finally {
     client.close();
   }
 }
 
-Future<Map<String, Map<String, dynamic>>> _releaseAssets(
+/// מה שסט במבנה של המנוע צריך מעבר לקבצים שהמניפסט מונה; סט OXV — כלום.
+List<SemanticModelFile> _companions(
+  Map<dynamic, dynamic> manifest,
+  Map<String, Map<String, dynamic>> assets,
+) {
+  final ivf = manifest['ivf'];
+  if (ivf is! Map) return const [];
+  return [
+    for (final name in [
+      ...kSemanticKeyAssets,
+      if (ivf['rotation'] != null)
+        assets.keys.firstWhere(
+          (name) => name.endsWith(kSemanticRotationSuffix),
+          orElse: () => '*$kSemanticRotationSuffix',
+        ),
+    ])
+      switch (assets[name]) {
+        {'size': final int size, 'digest': final String digest}
+            when digest.startsWith('sha256:') =>
+          SemanticModelFile(
+            name: name,
+            size: size,
+            sha256: digest.substring(7),
+          ),
+        _ => throw SemanticComponentsOmitted(
+          'asset $name is missing or has no digest',
+        ),
+      },
+  ];
+}
+
+Future<({Map<String, Map<String, dynamic>> assets, String notes})> _release(
   http.Client client,
   String url,
 ) async {
@@ -376,13 +404,25 @@ Future<Map<String, Map<String, dynamic>>> _releaseAssets(
       Uri.parse(url),
     );
   }
-  final release = jsonDecode(response.body);
-  return {
-    for (final asset
-        in (release is Map ? release['assets'] as List? : null) ?? const [])
-      if (asset is Map<String, dynamic> && asset['name'] is String)
-        asset['name'] as String: asset,
-  };
+  final release = jsonDecode(response.body) as Map<String, dynamic>;
+  return (
+    assets: {
+      for (final asset in release['assets'] as List? ?? const [])
+        if (asset is Map<String, dynamic> && asset['name'] is String)
+          asset['name'] as String: asset,
+    },
+    notes: release['body'] as String? ?? '',
+  );
+}
+
+Future<List<int>> _download(http.Client client, String url) async {
+  final response = await client
+      .get(Uri.parse(url), headers: const {'User-Agent': 'otzaria-release'})
+      .timeout(const Duration(seconds: 30));
+  if (response.statusCode != 200) {
+    throw http.ClientException('HTTP ${response.statusCode}', Uri.parse(url));
+  }
+  return response.bodyBytes;
 }
 
 /// הנכס קיים, בגודל הצפוי, ו-digest של GitHub (כשיש) שווה ל-[sha256].
@@ -438,7 +478,7 @@ Future<void> main(List<String> args) async {
   final out = _option(args, 'out');
   if (tag == null || out == null) {
     stderr.writeln(
-      'usage: dart run tool/release/semantic_release_components.dart '
+      'usage: dart tool/release/semantic_release_components.dart '
       '--library-tag <tag> --out <file> [--model-identity <model.json>]',
     );
     exitCode = 2;

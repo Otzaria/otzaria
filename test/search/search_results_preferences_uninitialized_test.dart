@@ -1,10 +1,9 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder;
 
 /// טאב חיפוש נבנה גם לפני שההעדפות אותחלו (טסטי ווידג'ט, אתחול מוקדם).
 /// הקובץ הזה מריץ בכוונה בלי `Settings.init` — קריאת ההעדפה שם אסור שתקרוס.

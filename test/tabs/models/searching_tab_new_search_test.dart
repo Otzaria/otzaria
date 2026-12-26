@@ -1,11 +1,10 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope, WordMatchMode;
 
 import '../../helpers/memory_settings_cache.dart';
 

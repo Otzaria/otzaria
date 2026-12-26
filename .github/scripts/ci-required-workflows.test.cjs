@@ -33,7 +33,7 @@ test('every job of every PR workflow is read down to the names of its check runs
 // A job whose condition depends on another job may be skipped and still count. Each one is a decision, so a new one must be added here.
 test('the jobs that may be skipped, or never run on a PR, are the known ones', () => {
   const list = runs => ON_PR.flatMap(workflow => workflow.jobs.filter(entry => entry.runs === runs).map(entry => `${workflow.short} / ${entry.id}`));
-  assert.deepEqual(list('sometimes'), ['flutter_tests.yml / native_linux', 'flutter_tests.yml / native_macos', 'perf_probe.yml / indexing_pair',
+  assert.deepEqual(list('sometimes'), ['flutter_tests.yml / native_linux', 'flutter_tests.yml / native_macos',
     'signing_guard.yml / policy', 'signing_guard.yml / tests', 'signing_guard.yml / tests_other_os']);
   assert.deepEqual(list('never'), ['perf_probe_paired.yml / pair', 'perf_probe_paired.yml / posix_pair']);
   assert.deepEqual(ON_PR.flatMap(workflow => workflow.jobs.filter(entry => entry.informational).map(entry => entry.id)), ['design_report']);

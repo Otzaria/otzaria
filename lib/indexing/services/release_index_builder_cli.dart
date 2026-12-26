@@ -1,14 +1,20 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
+import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/search/seforim/app_sql_connection.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria_search/seforim_db.dart';
+import 'package:otzaria_search/otzaria_search.dart';
 import 'package:path/path.dart' as p;
 
 class ReleaseIndexBuilderCliExitCode {
@@ -30,11 +36,10 @@ class ReleaseIndexBuilderConfig {
   });
 }
 
-typedef ReleaseIndexBuild =
-    Future<void> Function(
-      ReleaseIndexBuilderConfig config,
-      void Function(String message) log,
-    );
+typedef ReleaseIndexBuild = Future<void> Function(
+  ReleaseIndexBuilderConfig config,
+  void Function(String message) log,
+);
 
 /// פקודת headless שבונה אינדקס Tantivy מאותו DB ואותו מנוע של האפליקציה.
 class ReleaseIndexBuilderCli {
@@ -158,10 +163,15 @@ class ReleaseIndexBuilderCli {
         ),
       }),
     );
-    await RustLib.init();
-
     final libraryProvider = DatabaseLibraryProvider.instance;
     await libraryProvider.initialize();
+    final unsupported = SqliteDataProvider.instance.unsupportedDbSchemaVersion;
+    if (unsupported != null) {
+      throw StateError(
+        'המסד בסכמה $unsupported, וגרסה זו קוראת עד סכמה '
+        '${DatabaseConstants.readableDbSchemaVersion}',
+      );
+    }
     final library = await libraryProvider.buildLibraryCatalog(
       const {},
       config.libraryPath,
@@ -170,72 +180,227 @@ class ReleaseIndexBuilderCli {
     if (books.isEmpty) {
       throw StateError('מסד הספרייה אינו מכיל ספרים לאינדוקס');
     }
+    DataRepository.instance.library = Future.value(library);
 
+    // הבנייה של האפליקציה עצמה, בסדר הספרים שלה, עד סוף המיזוג
     log('נמצאו ${books.length} ספרים; מתחיל אינדוקס...');
-    var lastReported = 0;
-    final repository = IndexingRepository(TantivyDataProvider.instance);
-    final engine = await TantivyDataProvider.instance.engine;
-    await withBulkIndexing(engine, () async {
-      final result = await repository.indexAllBooks(
-        library,
-        onProgress: (processed, total) {
-          if (processed == total || processed - lastReported >= 100) {
-            lastReported = processed;
-            log('התקדמות אינדוקס: $processed/$total');
-          }
-        },
-      );
-      if (!result.completed) {
-        throw StateError('האינדוקס בוטל או לא הושלם');
+    final backend = SeforimBackend.instance;
+    var lastLine = '';
+    void report(IndexBuildProgress state) {
+      final line = '${state.stage.name} ${state.done}/${state.total}';
+      if (line != lastLine &&
+          (state.done % 500 == 0 || state.done == state.total)) {
+        lastLine = line;
+        log('התקדמות: $line');
       }
-      if (!result.isClean) {
-        throw StateError(
-          'האינדקס נוצר עם ${result.failures.length} כשלים',
-        );
-      }
-      if (books.any(
-        (book) =>
-            IndexingRepository.isIndexableBook(book) &&
-            !repository.isBookIndexed(book),
-      )) {
-        throw StateError('האינדקס נוצר, אך חסרים בו ספרים הניתנים לאינדוקס');
-      }
-      await engine.setBookOrder(
-        entries: await IndexingRepository.buildBookOrder(library),
-      );
-      verifyBookOrderFiles(
-        TantivyDataProvider.instance.activeIndexPath ?? config.indexPath,
-      );
-    });
+    }
+
+    try {
+      await backend.buildLibraryIndex(onProgress: report);
+    } finally {
+      await backend.closeForIndexReplace();
+    }
+    // The user's own index is made on their machine; never ship one.
+    final userIndex = Directory(await SeforimBackend.userIndexDir());
+    if (userIndex.existsSync()) userIndex.deleteSync(recursive: true);
+    final libraryIndex = await SeforimBackend.indexDir();
+    verifyReleaseIndex(libraryIndex);
+    final info = verifyIndexComplete(
+      libraryIndex,
+      database.path,
+      libraryBooks: [
+        for (final book in library.getIndexableBooks())
+          if (IndexingRepository.isIndexableBook(book))
+            BookIdentity.indexedFilePath(book),
+      ],
+      log: log,
+    );
+    writeIndexMeta(config.indexPath, info);
   }
 
-  /// בונה ומאחד להפצה עם bulk, ומשחזר מצב רגיל גם בכשל.
+  /// The file the release pipeline reads to tell whether this build's engine
+  /// opens the shipped index (tool/release/fetch_prebuilt_library_index.sh).
+  static const indexMetaFileName = 'otzaria_index_meta.json';
+
+  /// גרסת חוקי הטקסט של ערכות הווקטורים שהאפליקציה מתקינה
+  /// (`LINE_TEXT_VERSION` במנוע הסמנטי); ערכה בגרסה אחרת נדחית בשחרור.
+  static const lineTextVersion = 4;
+
   @visibleForTesting
-  static Future<T> withBulkIndexing<T>(
-    SearchEngine engine,
-    Future<T> Function() build,
-  ) async {
-    await engine.setBulkIndexing(enabled: true);
-    try {
-      final result = await build();
-      await engine.optimize();
-      return result;
-    } finally {
-      await engine.setBulkIndexing(enabled: false);
+  static void writeIndexMeta(String indexPath, IndexInfo info) {
+    File(p.join(indexPath, indexMetaFileName)).writeAsStringSync(
+      jsonEncode({
+        'format': indexFormat,
+        'schema_version': indexSchemaVersion,
+        'engine_version': SeforimIndex.nativeVersion,
+        'line_text_version': lineTextVersion,
+        'options': {
+          'positions': info.positions,
+          'keepMarks': info.keepMarks,
+          'textParts': info.textParts,
+        },
+      }),
+    );
+  }
+
+  @visibleForTesting
+  static void verifyReleaseIndex(String libraryIndexPath) {
+    if (SeforimLibrary.needsBuild(
+      libraryIndexPath,
+      options: SeforimBackend.indexOptions,
+    )) {
+      throw StateError('האינדקס נוצר, אך המנוע אינו פותח אותו כמות שהוא');
     }
   }
 
-  /// קבצי מספרי הספרים ומיפוי הסדר נארזים עם האינדקס; בלעדיהם מיון לפי
-  /// הקטלוג שגוי עד שהתוכנה דוחפת מיפוי משלה.
+  /// מוכיח שהאינדקס שלם: כל ספר בר-אינדוקס של הספרייה נמצא במסד, כל שורה
+  /// נמצאת באינדקס תחת הספר שלה, ואין בו שורות אחרות. ההערות נספרות לחוד.
   @visibleForTesting
-  static void verifyBookOrderFiles(String indexPath) {
-    for (final name in const [
-      'otzaria_book_order.json',
-      'otzaria_book_numbers.json',
-    ]) {
-      if (!File(p.join(indexPath, name)).existsSync()) {
-        throw StateError('האינדקס נוצר בלי $name');
+  static IndexInfo verifyIndexComplete(
+    String libraryIndexPath,
+    String databasePath, {
+    required Iterable<String> libraryBooks,
+    required void Function(String message) log,
+  }) {
+    final db = SeforimSqlDb(databasePath, openAppSeforimConnection);
+    final index = SeforimIndex.open(libraryIndexPath, noMerge: true);
+    try {
+      // כשל מיזוג (כמו דיסק מלא) אינו מכשיל את הבנייה, והמיזוג היה עובר
+      // לכל משתמש
+      if (index.backgroundMergePending) {
+        throw StateError('מיזוג האינדקס לא הסתיים');
       }
+      final info = index.info();
+      final lines = _verifyLines(index, db);
+      final indexed = {
+        for (final id in lines.keys) BookIdentity.officialBookKey(id),
+      };
+      final missing = libraryBooks.where((key) => !indexed.contains(key));
+      if (missing.isNotEmpty) {
+        throw StateError(
+          'חסרים באינדקס ${missing.length} ספרים הניתנים לאינדוקס: '
+          '${missing.take(5).join(', ')}',
+        );
+      }
+      checkLineCounts(
+        lines: lines,
+        indexed: info.numLines,
+        payload: info.payload,
+        hashes: db.bookContentHashes(),
+      );
+      final notes = _verifyNotes(db);
+      log(
+        'נבדקו ${lines.length} ספרים, ${info.numLines} שורות '
+        'ו-$notes הערות שוליים',
+      );
+      return info;
+    } finally {
+      index.close();
+      db.close();
+    }
+  }
+
+  /// מספר השורות של כל ספר במסד, אחרי שכל שורה נמצאה באינדקס תחת ספרה.
+  static Map<int, int> _verifyLines(SeforimIndex index, SeforimSqlDb db) {
+    const chunk = 100000;
+    final lines = {
+      for (final row in db.connection.select('SELECT id FROM book'))
+        row[0] as int: 0,
+    };
+    final broken = <int, int>{};
+    var last = -1;
+    while (true) {
+      final rows = db.connection.select(
+        'SELECT id, bookId FROM line WHERE id > ? ORDER BY id LIMIT $chunk',
+        [last],
+      );
+      if (rows.isEmpty) break;
+      last = rows.last[0] as int;
+      final books = index.firstValues('book_id', [
+        for (final row in rows) row[0] as int,
+      ]);
+      for (var i = 0; i < rows.length; i++) {
+        final book = rows[i][1] as int;
+        lines[book] = (lines[book] ?? 0) + 1;
+        if (books[i] != book) broken[book] = (broken[book] ?? 0) + 1;
+      }
+    }
+    if (broken.isNotEmpty) {
+      throw StateError(
+        'חסרות באינדקס שורות של ${broken.length} ספרים (ספר: שורות): '
+        '${Map.fromEntries(broken.entries.take(5))}',
+      );
+    }
+    return lines;
+  }
+
+  /// מספר הערות השוליים. הן חלק מהשורה שלהן ולא שורות באינדקס, והבנייה
+  /// מדלגת בשקט על הערה שאינה נקראת — לכן כולן נקראות כאן שוב.
+  static int _verifyNotes(SeforimSqlDb db) {
+    if (!db.hasNotes) return 0;
+    final expected =
+        db.connection.select('SELECT count(*) FROM line_note').first[0] as int;
+    final sources = [
+      for (final row in db.connection.select(
+        'SELECT DISTINCT lineId FROM line_note',
+      ))
+        row[0] as int,
+    ];
+    var read = 0;
+    for (var i = 0; i < sources.length; i += 10000) {
+      final rows = db.lineNoteRows(sources.skip(i).take(10000));
+      read += rows.values.fold<int>(0, (sum, notes) => sum + notes.length);
+    }
+    if (read != expected) {
+      throw StateError(
+        'רק $read מתוך $expected הערות שוליים נקראות ושייכות לשורה קיימת',
+      );
+    }
+    return read;
+  }
+
+  /// [lines]: שורות כל ספר במסד; [hashes]: גיבוב כל ספר, שנרשם אחרת לספר
+  /// עם שורה פגומה. בלי רישום הספרים האינדקס נבנה מחדש אצל כל משתמש.
+  @visibleForTesting
+  static void checkLineCounts({
+    required Map<int, int> lines,
+    required int indexed,
+    required String? payload,
+    Map<int, int>? hashes,
+  }) {
+    final expected = lines.values.fold<int>(0, (sum, n) => sum + n);
+    if (expected <= 0) throw StateError('אין במסד שורות לאינדוקס');
+    Object? json;
+    try {
+      json = payload == null ? null : jsonDecode(payload);
+    } on FormatException {
+      json = null;
+    }
+    final built = json is Map ? json['lines'] : null;
+    if (built != expected || indexed != expected) {
+      throw StateError(
+        'האינדקס אינו שלם: במסד $expected שורות, הבנייה רשמה $built '
+        'ובאינדקס $indexed',
+      );
+    }
+    json as Map;
+    if (json['format'] != indexSchemaVersion ||
+        (json['db'] ?? '') == '' ||
+        json['order'] == null ||
+        json['line_ids'] is! Map) {
+      throw StateError('רישום המצב באינדקס חסר: ${json.keys.join(', ')}');
+    }
+    final recorded = json['books'];
+    if (recorded is! Map ||
+        recorded.length != lines.length ||
+        lines.entries.any((e) {
+          final book = recorded['${e.key}'];
+          return book is! List ||
+              book.length < 2 ||
+              book[1] != e.value ||
+              (hashes != null && book[0] != hashes[e.key]);
+        })) {
+      throw StateError('רישום הספרים באינדקס חסר או אינו תואם למסד');
     }
   }
 

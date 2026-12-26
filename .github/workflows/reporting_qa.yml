@@ -55,7 +55,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       CI: 'true'
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
@@ -104,6 +104,8 @@ jobs:
 
       - name: Analyze the patched native drag source
         run: flutter analyze --no-pub packages/super_native_extensions/lib/src/native/drag.dart
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Generate and verify the translation catalog
         shell: bash
@@ -124,7 +126,7 @@ jobs:
             test/app_report/index_report_snapshot_test.dart \
             test/app_report/app_report_collector_test.dart \
             test/app_report/session_context_snapshot_test.dart \
-            test/data/data_providers/tantivy_data_provider_init_io_test.dart \
+            test/data/data_providers/tantivy_data_provider_test.dart \
             test/indexing/bloc/indexing_bloc_test.dart \
             test/app_report/app_report_image_sources_test.dart \
             test/app_report/view/app_report_dialog_test.dart \

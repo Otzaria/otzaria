@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart' as engine;
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 import '../../support/search_engine_test_init.dart';
 

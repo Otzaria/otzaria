@@ -30,7 +30,7 @@ import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/search/models/search_engine_types.dart'
     show SearchScope, WordMatchMode;
 
 import '../support/search_engine_test_init.dart';

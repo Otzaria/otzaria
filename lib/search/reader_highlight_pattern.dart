@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
@@ -15,7 +15,7 @@ VoidCallback? retainReaderHighlightPattern(
   SearchEngineRequest request,
   SearchQuerySemantics semantics,
 ) {
-  final indexed = RustSearchEngineOperations.indexHighlightRequest(request);
+  final indexed = IndexHighlightRequests.indexHighlightRequest(request);
   if (indexed == null) return null;
   final release = text_utils.retainHighlightPattern(
     searchQuery: indexed.query,
@@ -30,14 +30,14 @@ VoidCallback? retainReaderHighlightPattern(
   final id = LexicalSearchRequestIds.next();
   final owned = indexed.copyWith(cancelRequestId: id);
   var visible = true;
-  RustSearchEngineOperations? active;
+  SearchEngineOperations? active;
   Timer? retry;
 
   Future<void> attempt(int tried) async {
     try {
-      final engine = await TantivyDataProvider.instance.engineForSearch(owned);
+      final operations = await SearchRepository.engineOperations();
       if (!visible) return;
-      final operations = active = RustSearchEngineOperations(engine);
+      active = operations;
       final settled = await operations.primeReaderHighlightPattern(
         owned,
         semantics,

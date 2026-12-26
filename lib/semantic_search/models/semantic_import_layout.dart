@@ -22,6 +22,20 @@ const String kSemanticVectorsRepository = 'Otzaria/SeforimLibrary';
 const String kSemanticVectorsManifestPrefix = 'otzaria-vectors-';
 const String kSemanticVectorsManifestSuffix = '.manifest.json';
 
+/// קובצי המפתחות שלצד סט במבנה של המנוע; המניפסט אינו מונה אותם.
+const List<String> kSemanticKeyAssets = ['keys.olk', 'keys.oka'];
+
+/// סיומת קובץ הסיבוב, שיש רק לסט שהמניפסט שלו נוקב בו.
+const String kSemanticRotationSuffix = '.ivf.rot';
+
+/// שם קובץ בלי נתיב.
+bool isPlainSemanticFileName(String name) =>
+    name.isNotEmpty &&
+    name != '.' &&
+    name != '..' &&
+    !name.contains('/') &&
+    !name.contains(r'\');
+
 /// כתובת ההורדה של נכס ב-release הוקטורים של [libraryTag]; [releaseTagPrefix]
 /// היא תחילית המשפחה.
 String semanticVectorsAssetUrl(

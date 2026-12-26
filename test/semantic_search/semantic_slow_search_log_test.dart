@@ -1,6 +1,6 @@
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/semantic_search/services/semantic_slow_search_log.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 SemanticSearchResponse _response({SemanticTimings? timings}) =>
     SemanticSearchResponse(

@@ -1,6 +1,6 @@
 import 'package:otzaria/search/models/search_match_policy.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_query_builder.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 export 'package:otzaria/search/models/search_match_policy.dart';
 export 'package:otzaria/search/models/in_book_search_template.dart';

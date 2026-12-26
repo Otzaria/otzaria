@@ -46,7 +46,7 @@ jobs:
     needs: [gate, contracts]
     if: needs.gate.outputs.run == 'true'
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       CI: 'true'
       BOT: 'true'
@@ -65,6 +65,12 @@ jobs:
           targets: aarch64-apple-ios-sim,x86_64-apple-ios
       - name: Prepare verified host and iOS Simulator SQLite assets
         run: python3 tool/ci/prepare_sqlite.py --ios-simulator
+      - name: Resolve the locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-ios-sim,x86_64-apple-ios
       - name: Build Runner and execute all native and real Files tests
         timeout-minutes: 80
         run: >-

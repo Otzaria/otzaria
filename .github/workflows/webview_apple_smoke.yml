@@ -97,7 +97,7 @@ jobs:
     needs: [gate, report-contracts]
     name: Native Apple app / ${{ inputs.platform || 'macos' }}
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       CI: 'true'
       BOT: 'true'
@@ -148,6 +148,11 @@ jobs:
           fi
           flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios-sim
+
       - name: Create only an owned iOS Simulator
         if: env.PROBE_PLATFORM == 'ios'
         shell: bash
@@ -185,7 +190,7 @@ jobs:
           flutter devices --machine > "$RUNNER_TEMP/apple-webview-ios/devices.json"
 
       - name: Run real native WebView scenario (no mocks, no threshold waivers)
-        timeout-minutes: 35
+        timeout-minutes: 55
         shell: bash
         run: |
           set -euo pipefail
@@ -354,7 +359,7 @@ jobs:
     needs: [gate, report-contracts]
     if: needs.gate.outputs.run == 'true' && (github.event_name == 'pull_request' || inputs.platform == 'ios')
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       CI: 'true'
       BOT: 'true'
@@ -369,20 +374,25 @@ jobs:
         with:
           flutter-version: 3.50.1
           cache: false
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Resolve locked dependencies and verify PDF contracts
+      - name: Prepare SQLite and resolve locked dependencies
+        run: |
+          python3 tool/ci/prepare_sqlite.py --ios-simulator
+          flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-ios-sim
+      - name: Verify PDF contracts
         shell: bash
         run: |
           set -euo pipefail
-          python3 tool/ci/prepare_sqlite.py --ios-simulator
-          flutter pub get --enforce-lockfile
           flutter test --no-pub --concurrency=1 --reporter expanded \
             test/tool/perf_probe/installed_plugin_pdf_ios_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_macos_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_runtime_test.dart test/tool/perf_probe/installed_plugin_pdf_desktop_test.dart test/tool/perf_probe/installed_plugin_memory_pressure_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_fixture_test.dart
       - name: Run actual PDF app and verify Simulator bundle provenance
-        timeout-minutes: 45
+        timeout-minutes: 65
         shell: bash
         run: |
           set -euo pipefail

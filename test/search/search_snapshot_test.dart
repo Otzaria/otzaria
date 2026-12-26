@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -10,14 +10,16 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../helpers/memory_settings_cache.dart';
 import '../support/recording_search_engine.dart';
 import '../support/search_engine_test_init.dart';
+import '../support/seforim_test_library.dart';
 
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -352,46 +354,41 @@ Future<void> main() async {
   test(
     'commit במנוע האמיתי משנה snapshot ופוסל offset מהתוצאות הקודמות',
     () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'search-snapshot-',
-      );
-      final engine = await SearchEngine.newInstance(path: directory.path);
-      addTearDown(() async {
-        engine.dispose();
-        if (!Platform.isWindows) await directory.delete(recursive: true);
-      });
-      Future<void> add(int ordinal) => engine.addDocument(
-        ordinal: ordinal,
-        title: 'ספר',
-        reference: 'שורה $ordinal',
-        topics: '/scope',
-        text: 'שלום $ordinal',
-        segment: BigInt.from(ordinal),
-        isPdf: false,
-        filePath: 'id:1',
-      );
-      await add(10);
-      await add(20);
-      await engine.commit();
-      final operations = RustSearchEngineOperations(engine);
-      final repository = SearchRepository(
-        engineProvider: () async => operations,
+      final fixture = await SeforimTestLibrary.create([
+        const TestLibraryBook(1, 'ספר', ['שלום 10', 'שלום 20']),
+      ]);
+      addTearDown(fixture.dispose);
+      final repository = fixture.repository;
+      SearchEngineRequest request({String? snapshot}) => SearchEngineRequest(
+        query: 'שלום',
+        facets: const ['/'],
+        limit: 1,
+        offset: snapshot == null ? 0 : 1,
+        order: ResultsOrder.catalogue,
+        expectedSnapshot: snapshot,
       );
       final initial = await repository
-          .searchTextsStreamWithCounts(_request())
+          .searchTextsStreamWithCounts(request())
           .toList();
       final snapshot = (initial.first as SearchSnapshotUpdate).snapshot;
-      await add(0);
-      await engine.commit();
-      final current = await operations.searchSnapshot();
-      expect(current, isNot(snapshot));
-      await expectLater(
-        repository.searchTexts(_request(snapshot: snapshot)),
-        throwsA(isA<SearchSnapshotChanged>()),
-      );
       expect(
-        await repository.searchTexts(_request(snapshot: current)),
+        await repository.searchTexts(request(snapshot: snapshot)),
         hasLength(1),
+      );
+
+      final writer = await SeforimBackend.instance.indexWriter();
+      await writer.addTextBookBytes(
+        title: 'מסמך אישי',
+        topics: '/אישי',
+        filePath: '/personal.txt',
+        text: utf8.encode('שלום 0'),
+        textStorage: TextStorage.inIndex,
+      );
+      await writer.commit();
+
+      await expectLater(
+        repository.searchTexts(request(snapshot: snapshot)),
+        throwsA(isA<SearchSnapshotChanged>()),
       );
     },
     skip: ready ? false : searchEngineSkipReason,

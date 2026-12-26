@@ -21,7 +21,7 @@ const int kUpdatePackageTreeSchemaVersion = 2;
 /// patch נבחר רק אם הוא קטן מ-90% מהקובץ המלא הדחוס.
 ///
 /// נמדד על המעבר 0.9.97+769 → 0.9.97+789: היחס הגרוע ביותר היה 55%
-/// (`data/app.so`), ולעומתו 27% (`search_engine.dll`) ו-1.3% (`sqlite3.dll`).
+/// (`data/app.so`), ולעומתו 27% (מנוע החיפוש) ו-1.3% (`sqlite3.dll`).
 /// הסף אינו פוסל אף patch שנמדד, ופוסל רק patch שאינו מחזיר את מחירו בצד
 /// הלקוח — תלות בקובץ ישן זהה-בית, טעינתו כמילון, ואימות hash שני.
 const double kPatchBenefitThreshold = 0.90;

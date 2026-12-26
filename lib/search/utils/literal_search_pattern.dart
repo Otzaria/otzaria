@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:otzaria_search/otzaria_text.dart' as engine;
+
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 final RegExp _whitespaceRun = RegExp(r'\s+');
 final RegExp _htmlContextTokens = RegExp(
@@ -283,7 +284,7 @@ String? _partialPhrase(
 /// תבנית המנוע ל-[query], שבה כל כינוי נתמך מתאים גם לכתיב המקורי — כל מופע
 /// בנפרד, לפי אותו זיהוי של החיפוש הכללי.
 String? _literalSource(String query) {
-  var source = engine.generateLiteralHighlightPattern(query: query);
+  var source = engine.generateLiteralHighlightPattern(query);
   for (final placeholderWord in utils.holyNamePlaceholders) {
     if (source == null) return null;
     source = _withHolyNameFor(query, source, placeholderWord);
@@ -297,7 +298,7 @@ String _withHolyNameFor(String query, String source, String placeholderWord) {
   if (!query.contains(placeholderWord)) return source;
   // מיקומי המקור משמרים את המיפוי גם כשהטוקנייזר משמיט כתיב שבסוגריים.
   final expandableOffsets = {
-    for (final span in engine.queryWordSpans(query: query))
+    for (final span in engine.queryWordSpans(query))
       if (utils.holyNameForPlaceholderWord(span.word) != null)
         for (final match in placeholderWord.allMatches(
           query.substring(span.start, span.end),
@@ -327,7 +328,7 @@ String _withHolyNameFor(String query, String source, String placeholderWord) {
 /// תבנית המילה בלי גבולות ובלי עטיפת `(?:…)` של הביטוי — כפי שהיא מופיעה
 /// בתוך תבנית של שאילתה ארוכה יותר.
 String? _wordPhrase(String word) {
-  final source = engine.generateLiteralHighlightPattern(query: word);
+  final source = engine.generateLiteralHighlightPattern(word);
   final phrase = source == null ? null : stripWordBoundaryWrapper(source);
   if (phrase == null || !phrase.startsWith('(?:') || !phrase.endsWith(')')) {
     return null;

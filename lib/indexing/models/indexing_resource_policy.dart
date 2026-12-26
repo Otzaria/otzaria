@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+
 /// ההעדפה נשמרת בנפרד מהמצב שנבחר אוטומטית לריצת האינדוקס.
 enum IndexingResourceMode {
   automatic,
@@ -11,6 +14,13 @@ enum IndexingResourceMode {
     'normal' => normal,
     _ => automatic,
   };
+
+  /// הבחירה השמורה. בלי הגדרות מאותחלות (בדיקות) — [automatic].
+  static IndexingResourceMode readStored() => fromStorage(
+    Settings.isInitialized
+        ? Settings.getValue<String>(SettingsRepository.keyIndexingResourceMode)
+        : null,
+  );
 }
 
 enum IndexingResourceReason {

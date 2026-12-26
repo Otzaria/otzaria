@@ -258,7 +258,8 @@ Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}*"; DestDir: "{app}
 Source: "bundled_plugins\{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
 ; נתוני החיפוש החכם שמסייע ההורדה מכין לצד המתקין, אל ליד תיקיית הספרייה.
 Source: "{src}\semantic-import\*"; DestDir: "{code:GetSemanticImportDir}"; \
-  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall
+  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall; \
+  Check: HasEngineVectors
 ; חבילת מחברי זמננו שמסייע ההורדה מניח לצד המתקין, אל מיקום האיסוף של האפליקציה.
 Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; \
   Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall
@@ -974,6 +975,13 @@ begin
     mbError);
 end;
 
+// סט OXV שמסייע ותיק הכין אינו נפתח במנוע הנוכחי. מועתקים רק סט עם קובצי מפתחות או מראה.
+function HasEngineVectors(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{src}\semantic-import\vectors\keys.olk')) or
+    FileExists(ExpandConstant('{src}\semantic-import\otzaria-mirror-api.json'));
+end;
+
 // "הבא" ב"איך להתקין" (wpSelectDir, אחרי הבדיקות של Inno לתיקייה): במעבר בין
 // משתמש-נוכחי לכל-המשתמשים — שיגור-מחדש במצב ההתקנה המתאים (מצב ההתקנה של Inno
 // נקבע בעליית התהליך ולא ניתן להחלפה תוך כדי ריצה).
@@ -994,7 +1002,7 @@ begin
   end;
   if CurPageID = wpReady then
   begin
-    HasLibraryPayload := DirExists(ExpandConstant('{src}\semantic-import'));
+    HasLibraryPayload := HasEngineVectors();
 #ifdef LibraryParts
     HasLibraryPayload := HasLibraryPayload or HasSplitArchiveParts(
       ExtractFileDir(ExpandConstant('{srcexe}')), '{#LibraryArchiveName}');
@@ -2037,6 +2045,8 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    // ה-DLL של מנוע חיפוש ישן נשאר משדרוג; נמחק רק אחרי שההתקנה הצליחה.
+    DeleteFile(ExpandConstant('{app}\search_engine.dll'));
     // קובץ ה-marker מפעיל את המצב הנייד באפליקציה: כל הנתונים נשמרים
     // ב-otzaria_data ליד ה-EXE (ראה lib/core/app_paths.dart → isPortable).
     if PortableMode then

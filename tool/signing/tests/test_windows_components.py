@@ -22,6 +22,9 @@ WIN = ROOT / "tool" / "signing" / "windows"
 POLICY = WIN / "components.json"
 PUBLISHED = Path(__file__).parent / "fixtures" / "windows_published_pe_files.json"
 WORKFLOW = ROOT / ".github" / "workflows" / "build-and-announce.yml"
+STAGE_VC_RUNTIME = ROOT / "tool" / "windows" / "stage_vc_runtime.ps1"
+# In the published trees, but no longer built: seforim_search_native.dll took its place.
+REMOVED_SINCE_PUBLISHED = {"search_engine.dll"}
 PWSH = shutil.which("pwsh")
 FAKE_FINGERPRINT = "AB" * 32
 VENDOR_EXE = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "whoami.exe"
@@ -99,6 +102,9 @@ class PolicyFileTest(unittest.TestCase):
         classes = {e["path"].lower(): cls for cls, e in all_entries(load_policy())}
         for arch in ("x64", "arm64"):
             for name, info in published[arch].items():
+                if name in REMOVED_SINCE_PUBLISHED:
+                    self.assertNotIn(name, classes, f"{name} is still listed")
+                    continue
                 self.assertIn(name.lower(), classes, f"{arch}: published PE file {name} is in no list")
                 if info["status"] == "Valid":
                     self.assertEqual(classes[name.lower()], "vendor", f"{arch}: {name} is vendor-signed upstream")
@@ -114,24 +120,35 @@ class PolicyFileTest(unittest.TestCase):
             for arch in ("x64", "arm64"):
                 self.assertIn(entry["path"], published[arch], f"{entry['path']} ({cls}) is not in the published {arch} tree")
 
-    def test_files_added_after_the_published_release_are_explicit_otzaria_owned_and_not_in_the_old_trees(self):
+    def test_files_added_after_the_published_release_are_explicit_and_not_in_the_old_trees(self):
         # The published 0.9.98.3 trees are the evidence for every other entry. A file a later dependency update
         # added is allowed only with the explicit flag and a note, must be Otzaria-owned (a new vendor-signed or
         # pinned file needs its own evidence) and must not be in the old trees (otherwise the flag is stale).
+        # vcomp140.dll's evidence is the runtime DLLs it is staged with: see the test below.
         published = json.loads(PUBLISHED.read_text(encoding="utf-8"))
         flagged = []
         for cls, entry in all_entries(load_policy()):
             if not entry.get("addedAfterPublished"):
                 continue
             flagged.append(entry["path"])
-            self.assertEqual(cls, "otzaria", entry["path"])
+            self.assertEqual(cls, "vendor" if entry["path"] == "vcomp140.dll" else "otzaria", entry["path"])
             self.assertTrue(entry.get("note"), entry["path"])
             for arch in ("x64", "arm64"):
                 self.assertNotIn(entry["path"], published[arch], f"{entry['path']} is in the published tree: drop the flag")
         self.assertEqual(
             sorted(flagged),
-            ["otzaria_crash_wer.dll", "share_plus_plugin.dll", "super_native_extensions_native.dll"],
+            ["otzaria_crash_wer.dll", "seforim_search_native.dll", "share_plus_plugin.dll",
+             "super_native_extensions_native.dll", "vcomp140.dll"],
         )
+
+    def test_every_vc_runtime_dll_the_build_stages_is_vendor_signed_like_the_others(self):
+        listed = {entry["path"]: entry["allowedSubjects"] for entry in load_policy()["thirdParty"]["vendorSigned"]
+                  if entry["vendor"] == "microsoft-vc-runtime"}
+        staged = set(re.findall(r"'(\w+\.dll)'", STAGE_VC_RUNTIME.read_text(encoding="utf-8")))
+        self.assertIn("vcomp140.dll", staged)
+        self.assertEqual(staged, set(listed))
+        for name, subjects in listed.items():
+            self.assertEqual(subjects, listed["vcruntime140.dll"], name)
 
 
 class WorkflowOrderTest(unittest.TestCase):

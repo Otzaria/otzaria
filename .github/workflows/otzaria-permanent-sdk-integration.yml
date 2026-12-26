@@ -139,6 +139,14 @@ jobs:
           toolchain: 1.99.0-${{ matrix.rust-host }}
           targets: ${{ matrix.rust-host }}
 
+      - name: Resolve the locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-host: ${{ matrix.rust-host }}
+
       - name: Build the real Otzaria app and verify its whole Release bundle
         run: |
           $ErrorActionPreference = 'Stop'
