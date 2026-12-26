@@ -100,7 +100,14 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     on<ReturnToPreviousPdfLocation>(
       (event, emit) => _travelToPdfLocation(
         emit,
-        (history) => history.takePrevious(event.current),
+        (history) => switch (event.target) {
+          final target? => history.takePreviousAt(
+            event.index,
+            target,
+            event.current,
+          ),
+          null => history.takePrevious(event.current),
+        },
       ),
     );
     on<GoForwardPdfLocation>(

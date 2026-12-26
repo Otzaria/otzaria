@@ -5854,10 +5854,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             widget.tab.outline,
           ]),
           builder: (context, _) {
-            final page = loaded
-                ? widget.tab.navigationHistory.last?.pageNumber
-                : null;
-            return BarButton.icon(
+            final previous = loaded
+                ? widget.tab.navigationHistory.previous
+                : const <PdfReadingLocation>[];
+            final page = previous.firstOrNull?.pageNumber;
+            return BarSplitButton<int>(
               key: const ValueKey('pdf-back-location'),
               tooltip: historyTooltip(
                 context,
@@ -5868,6 +5869,22 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               icon: FluentIcons.bookmark_24_regular,
               compact: AppDensity.of(context).isCompact,
               onPressed: page == null ? null : _returnToPreviousLocation,
+              entries: [
+                for (var index = 0; index < previous.length; index++)
+                  AppMenuEntry(
+                    value: index,
+                    label: _describePage(context, previous[index].pageNumber),
+                  ),
+              ],
+              onSelected: (index) => _travelToLocation(
+                previous[index],
+                (current) => pdf_events.ReturnToPreviousPdfLocation(
+                  current,
+                  previous[index],
+                  index,
+                ),
+              ),
+              menuTooltip: context.settingsText('מיקומים קודמים בספר'),
             );
           },
         ),
