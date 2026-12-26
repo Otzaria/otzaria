@@ -6,6 +6,7 @@ import 'package:otzaria/data/data_providers/official_catalog_rows.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/book_dao.dart';
+import 'package:otzaria/models/book_listing.dart';
 
 /// Shared in-memory cache for the `book` table.
 ///
@@ -29,6 +30,7 @@ class BooksCache {
 
   final List<BookCacheEntry> _books = <BookCacheEntry>[];
   final Map<int, BookCacheEntry> _booksById = <int, BookCacheEntry>{};
+  Set<int>? _unlistedIds;
 
   bool get isLoaded => _isLoaded;
 
@@ -39,6 +41,12 @@ class BooksCache {
   /// מעבר עליה חייב להעתיק.
   List<BookCacheEntry> get books => _booksView;
   late final List<BookCacheEntry> _booksView = UnmodifiableListView(_books);
+
+  /// מזהי הספרים שאינם מוצגים באיתור ([BookListing]); ריק עד הטעינה.
+  Set<int> get unlistedIds => _unlistedIds ??= {
+    for (final book in _books)
+      if (!book.listing.isListed) book.id,
+  };
 
   /// Returns a book by its ID, or null if not found
   BookCacheEntry? getBookById(int id) => _booksById[id];
@@ -65,6 +73,7 @@ class BooksCache {
       debugPrint('[BooksCache] DB not initialized; skipping warmup');
       if (myGen == _generation) {
         _books.clear();
+        _unlistedIds = null;
         _booksById.clear();
         _isLoaded = false;
       }
@@ -97,6 +106,7 @@ class BooksCache {
       _books
         ..clear()
         ..addAll(localBooks);
+      _unlistedIds = null;
       _booksById
         ..clear()
         ..addAll(localBooksById);
@@ -110,6 +120,7 @@ class BooksCache {
       // ב-warmUp הבא, במקום ספרייה ריקה לכל ה-session.
       if (myGen == _generation) {
         _books.clear();
+        _unlistedIds = null;
         _booksById.clear();
       }
     }
@@ -135,6 +146,7 @@ class BooksCache {
     _books
       ..clear()
       ..addAll(localBooks);
+    _unlistedIds = null;
     _booksById
       ..clear()
       ..addAll(localBooksById);
@@ -154,6 +166,7 @@ class BooksCache {
     // הקטלוג מדלג על categoryId חסר; זריקה כאן תפיל את טעינת הספרייה כולה.
     categoryId: row['categoryId'] as int? ?? 0,
     orderIndex: (row['orderIndex'] as num?)?.toDouble() ?? 999.0,
+    listing: BookListing.fromDb(row['unlisted']),
   );
 
   static Future<List<Map<String, dynamic>>> _readRows() async {
@@ -177,6 +190,7 @@ class BooksCache {
   void clear() {
     _generation++;
     _books.clear();
+    _unlistedIds = null;
     _booksById.clear();
     _isLoaded = false;
     _loadingFuture = null;
@@ -188,6 +202,7 @@ class BooksCache {
     _books
       ..clear()
       ..addAll(books);
+    _unlistedIds = null;
     _booksById
       ..clear()
       ..addEntries(books.map((b) => MapEntry(b.id, b)));
@@ -203,6 +218,7 @@ class BookCacheEntry {
   final String fileType;
   final int categoryId;
   final double orderIndex;
+  final BookListing listing;
 
   const BookCacheEntry({
     required this.id,
@@ -211,5 +227,6 @@ class BookCacheEntry {
     required this.fileType,
     required this.categoryId,
     required this.orderIndex,
+    this.listing = BookListing.listed,
   });
 }

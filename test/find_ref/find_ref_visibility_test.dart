@@ -11,6 +11,7 @@ import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
@@ -695,5 +696,70 @@ void main() {
     );
     addTearDown(repository.dispose);
     expect((await repository.findRefs('בראשית')).length, 2);
+  });
+
+  group('ספר שהספרייה הגדירה כלא מוצג (book.unlisted)', () {
+    setUp(() {
+      BooksCache.instance.setBooksForTesting([
+        for (final (id, listing) in [
+          (1, BookListing.unlisted),
+          (2, BookListing.listed),
+          (3, BookListing.unlistedUnsearchable),
+        ])
+          BookCacheEntry(
+            id: id,
+            title: 'בראשית',
+            filePath: null,
+            fileType: 'txt',
+            categoryId: 0,
+            orderIndex: 0,
+            listing: listing,
+          ),
+      ]);
+    });
+    tearDown(BooksCache.instance.clear);
+
+    test('אינו מועמד באיתור, אבל זמין כמפרש', () {
+      final visibility = FindRefVisibility.unlistedOnly();
+      expect(visibility.isUnrestricted, isFalse);
+      expect(visibility.allowsCandidate(BookSource.official, 1, ''), isFalse);
+      expect(visibility.allowsCandidate(BookSource.official, 2, ''), isTrue);
+      expect(visibility.allowsCandidate(BookSource.official, 3, ''), isFalse);
+      expect(visibility.allowsCandidate(BookSource.user, 1, ''), isTrue);
+      expect(visibility.hiddenOfficialTextIds, {1, 3});
+      expect(visibility.allowsCommentator('בראשית', 1), isTrue);
+      expect(visibility.allowsBook(hidden), isTrue);
+    });
+
+    test('מצטרף להסתרות של המשתמש', () {
+      final visibility = FindRefVisibility(
+        HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(visible)}),
+        library,
+      );
+      expect(visibility.hiddenOfficialTextIds, {1, 2, 3});
+      expect(visibility.allowsCommentator('בראשית', 1), isTrue);
+      expect(visibility.allowsCommentator('בראשית', 2), isFalse);
+    });
+
+    test('חלון האיתור מדלג עליו; האיתור של התוספים מוצא אותו', () async {
+      for (final (respect, expected) in [
+        (true, [2]),
+        (false, [1, 2]),
+      ]) {
+        final repository = FindRefRepository(
+          dataRepository: data,
+          respectHiddenLibrary: respect,
+          isReferenceBooksCacheLoaded: () => true,
+          searchReferenceBooks: (_, {limit = 50}) => [
+            _hit(1, 'בראשית'),
+            _hit(2, 'בראשית'),
+          ],
+          getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+        );
+        addTearDown(repository.dispose);
+        final found = await repository.findRefs('בראשית');
+        expect(found.map((r) => r.bookId), unorderedEquals(expected));
+      }
+    });
   });
 }

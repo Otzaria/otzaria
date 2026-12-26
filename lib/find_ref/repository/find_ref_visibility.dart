@@ -1,3 +1,4 @@
+import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -5,9 +6,17 @@ import 'package:otzaria/models/books.dart';
 
 /// צילום זהויות הספרים המוסתרים לחיפוש, שנבנה רק כשבחירת ההסתרה משתנה.
 class FindRefVisibility {
-  FindRefVisibility.empty() : selection = const HiddenLibrarySelection();
+  /// בלי הסתרות כלל, גם לא של ספרים שאינם מוצגים (התוספים).
+  FindRefVisibility.empty()
+    : selection = const HiddenLibrarySelection(),
+      _hidesUnlisted = false;
 
-  FindRefVisibility(this.selection, Library library) {
+  /// בלי הסתרות של המשתמש; אינו דורש את עץ הספרייה.
+  FindRefVisibility.unlistedOnly()
+    : selection = const HiddenLibrarySelection(),
+      _hidesUnlisted = true;
+
+  FindRefVisibility(this.selection, Library library) : _hidesUnlisted = true {
     if (selection.isEmpty) return;
     final categoryHidden = selection.booksHiddenByCategory(library);
     final categoryMemo = Expando<bool>();
@@ -35,6 +44,16 @@ class FindRefVisibility {
   }
 
   final HiddenLibrarySelection selection;
+  final bool _hidesUnlisted;
+
+  /// ספרים שהספרייה הגדירה כלא מוצגים. נקרא חי, כי הקאש נטען אחרי הבנייה. הם
+  /// יורדים מהמועמדים בלבד: כמפרשים ([allowsCommentator], [allowsBook]) הם זמינים.
+  Set<int> get _unlistedIds =>
+      _hidesUnlisted ? BooksCache.instance.unlistedIds : const {};
+
+  /// true כש-[allowsCandidate] מאשר כל ספר.
+  bool get isUnrestricted => selection.isEmpty && _unlistedIds.isEmpty;
+
   final Set<Book> _hiddenBooks = {};
   final Set<(BookSource, int)> _hiddenTextIds = {};
   final Set<(BookSource, int, String)> _hiddenFileIds = {};
@@ -45,6 +64,7 @@ class FindRefVisibility {
 
   /// מזהי ספרי הטקסט הרשמיים המוסתרים — [allowsCandidate] של ספר רשמי בלי נתיב.
   Set<int> get hiddenOfficialTextIds => {
+    ..._unlistedIds,
     for (final (source, id) in _hiddenTextIds)
       if (source == BookSource.official) id,
   };
@@ -55,6 +75,9 @@ class FindRefVisibility {
     String filePath, {
     String fileType = 'txt',
   }) =>
+      !(source.isOfficial &&
+          fileType == 'txt' &&
+          _unlistedIds.contains(bookId)) &&
       (filePath.isEmpty || !_hiddenPaths.contains((source, filePath))) &&
       (bookId <= 0 ||
           (fileType == 'txt'

@@ -9,6 +9,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import 'dart:convert';
 
+import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
@@ -260,8 +261,13 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
       final allBooks = await repository.database.bookDao.getAllBooks();
       if (!_isCurrent(generation)) return;
+      final unlistedIds = BooksCache.instance.unlistedIds;
       final relevantBooks = allBooks
-          .where((book) => book.isBaseBook || _trackedBookIds.contains(book.id))
+          .where(
+            (book) =>
+                (book.isBaseBook && !unlistedIds.contains(book.id)) ||
+                _trackedBookIds.contains(book.id),
+          )
           .toList();
 
       final allCategories = await repository.database.categoryDao

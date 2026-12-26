@@ -125,10 +125,11 @@ dependencies:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
   tzurat_hadaf: ^0.12.1
+  # TODO: אחרי מיזוג ה-PR של book.unlisted ב-otzaria_library_updater להצמיד לקומיט המיזוג.
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 4abff001766417d92aa1956a02de3bae274c46e9
+      ref: 19be93038984fb026fa98e17ddb33607c65ae6f7
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
   # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.

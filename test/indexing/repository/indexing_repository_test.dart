@@ -50,6 +50,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
@@ -788,6 +789,29 @@ void main() {
   });
 
   group('IndexingRepository.dropOrphanedIndexEntries', () {
+    test('ספר שהספרייה הוציאה מהחיפוש נמחק, ולא מוצג שבחיפוש נשאר', () async {
+      final engine = _RecordingSearchEngine();
+      final provider = _RecordingTantivyDataProvider(engine);
+      final library = Library(categories: [])
+        ..books.addAll([
+          TextBook(id: 1, title: 'רגיל'),
+          TextBook(id: 2, title: 'לא מוצג', listing: BookListing.unlisted),
+          TextBook(
+            id: 3,
+            title: 'בלי חיפוש',
+            listing: BookListing.unlistedUnsearchable,
+          ),
+        ]);
+      provider.indexedFilePaths.addAll(['id:1', 'id:2', 'id:3']);
+      expect(
+        await IndexingRepository(
+          provider,
+        ).dropOrphanedIndexEntries(library, customFolders: []),
+        1,
+      );
+      expect(provider.indexedFilePaths, {'id:1', 'id:2'});
+    });
+
     test('ניקוי רגיל בכיבוי PDF אינו מוסיף איחוד לנתיב העלייה', () async {
       final engine = _RecordingSearchEngine();
       final provider = _RecordingTantivyDataProvider(engine);
