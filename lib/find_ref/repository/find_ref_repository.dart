@@ -333,6 +333,17 @@ class FindRefRepository {
   final Future<List<TocBatchResult>> Function(List<TocBatchRequest> books)?
   getTocForBooks;
 
+  /// היעד היחיד של מיקום בספר. In production:
+  /// [FindRefDbIsolate.getSoleTocLocation]; בלעדיו —
+  /// [SeforimRepository.getSoleTocLocation].
+  final Future<Map<String, dynamic>?> Function(
+    int bookId,
+    String bookTitle,
+    List<String> locationTokens, {
+    int amudTokens,
+  })?
+  getSoleTocLocation;
+
   /// Injection for testing: returns the global flat list of AltToc entries
   /// across all books, as raw rows. In production this calls
   /// [SeforimRepository.getAllAltTocFlatEntries].
@@ -607,6 +618,7 @@ class FindRefRepository {
     this.getTocEntriesForReference,
     this.getAltTocEntriesForReference,
     this.getTocForBooks,
+    this.getSoleTocLocation,
     this.getAllAltTocFlatEntries,
     this.searchAltTocFlatEntries,
     this.prewarmAltTocFlatEntries,
@@ -2349,7 +2361,123 @@ class FindRefRepository {
       rawQuery: search.rawQuery,
       personal: search.personal,
     );
-    return await _awaitCurrent(_enrichWithPaths(ranked));
+    // אחרי הדירוג והחיתוך: הרשימה נשארת כמות שהיא, והמיקום רק נוסף לראשה.
+    final located =
+        ranked.isEmpty ||
+            search.isDibburQuery ||
+            !search.books.source.isOfficial
+        ? null
+        : await _soleNamedLocation(search, repository);
+    return await _awaitCurrent(
+      _enrichWithPaths(withLocationFirst(located, ranked)),
+    );
+  }
+
+  /// [located] בראש [ranked], בלי ההופעה שלו שם. ההשוואה כוללת את המסד:
+  /// ספר מצורף באותו `bookId` ובאותה הפניה הוא ספר אחר.
+  @visibleForTesting
+  static List<DbReferenceResult> withLocationFirst(
+    DbReferenceResult? located,
+    List<DbReferenceResult> ranked,
+  ) => [
+    ?located,
+    for (final r in ranked)
+      if (located == null ||
+          r.source != located.source ||
+          r.bookId != located.bookId ||
+          r.reference != located.reference)
+        r,
+  ];
+
+  /// "דברים טו": הצירוף הארוך ("דברים טובים על קהלת") בלע מספר שהוא גם
+  /// מיקום בספר ששמו המדויק הוא המילים שלפניו (#7955). המיקום מוחזר רק כשה-
+  /// worker מוכיח מהמבנה של הספר שזה היעד היחיד שלו
+  /// ([SeforimRepository.getSoleTocLocation]).
+  Future<DbReferenceResult?> _soleNamedLocation(
+    _FindRefSearch search,
+    SeforimRepository? repository,
+  ) async {
+    final detection = search.detection;
+    final queryTokens = search.queryTokens;
+    final books = search.books;
+    // שם או כינוי מדויק לצירוף הארוך ("לקט נ"ח"): המספר שייך לשם.
+    if (detection.phraseTokenCount < 2 ||
+        detection.hits.any(
+          (hit) =>
+              hit.namesBookExactly &&
+              !detection.secondaryPhraseTokenCount.containsKey(hit),
+        )) {
+      return null;
+    }
+    for (var k = detection.phraseTokenCount - 1; k >= 1; k--) {
+      if (!isHebrewNumeral(queryTokens[k])) continue;
+      final hits = [
+        for (final hit in books.search(
+          queryTokens.take(k).join(' '),
+          limit: books.bookSearchLimit,
+        ))
+          // כותרת מלאה או כינוי שלם בלבד.
+          if (hit.bookId > 0 &&
+              hit.fileType != 'pdf' &&
+              (hit.matchRank == 0 || hit.matchRank == 3))
+            hit,
+      ];
+      if (hits.isEmpty) continue;
+      // כמה ספרים באותו שם: אין ספר אחד שהמיקום שלו.
+      if (hits.length > 1) return null;
+      final hit = hits.single;
+      final tokens = _getRemainingTokens(
+        queryTokens,
+        hit.titleTokens,
+        stripLeadingTokensCount: hit.matchRank >= 3 ? k : 0,
+        prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : k,
+      );
+      if (tokens.isEmpty) return null;
+      final place = await _awaitCurrent(
+        _fetchSoleTocLocation(
+          repository,
+          hit.bookId,
+          hit.title,
+          tokens,
+          // סימן העמוד ("דברים טו:") נשאר במילים: ה-worker משמיט אותו רק
+          // כשאין לו יעד ואין בספר כותרות של עמודים.
+          amudTokens: _amudMarkTokens(search.rawQuery),
+        ),
+      );
+      if (place == null) return null;
+      return _dbHitResults(
+        hit,
+        (place['locationTokens'] as List).cast<String>(),
+        exactLines: const [],
+        toc: (toc: [place], altToc: const []),
+      ).firstOrNull;
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> _fetchSoleTocLocation(
+    SeforimRepository? repository,
+    int bookId,
+    String bookTitle,
+    List<String> locationTokens, {
+    required int amudTokens,
+  }) {
+    final injected = getSoleTocLocation;
+    if (injected != null) {
+      return injected(
+        bookId,
+        bookTitle,
+        locationTokens,
+        amudTokens: amudTokens,
+      );
+    }
+    return repository?.getSoleTocLocation(
+          bookId,
+          bookTitle,
+          locationTokens,
+          amudTokens: amudTokens,
+        ) ??
+        Future.value();
   }
 
   /// כינוי שמכיל את המילה שזוהתה ("חידושי רבי עקיבא איגר על השס" ל"עקיבא"):
