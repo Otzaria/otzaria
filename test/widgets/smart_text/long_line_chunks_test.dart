@@ -233,6 +233,47 @@ void main() {
       expect(split.chunks.map((chunk) => chunk.toPlainText()).join(), text);
     });
 
+    test('מילה ענקית בלי רווחים נחתכת גם באמצעה (#8265)', () {
+      final text = '1234567890' * 20000;
+      final split = splitLongLine(TextSpan(text: text))!;
+
+      expect(split.chunks.map((chunk) => chunk.toPlainText()).join(), text);
+      for (final chunk in split.chunks) {
+        expect(
+          chunk.toPlainText().length,
+          lessThanOrEqualTo(kLongLineChunkChars + kLongWordChars),
+        );
+      }
+    });
+
+    test('חיתוך באמצע מילה אינו מפריד ניקוד, זוג surrogate או ZWJ', () {
+      for (final cluster in ['בָּ', '😀', '👨\u200D👩']) {
+        // ההיסט מזיז את נקודת החיתוך לכל מקום בתוך התו.
+        for (var shift = 0; shift < cluster.length; shift++) {
+          final text = '${'1' * shift}${cluster * 20000}';
+          final split = splitLongLine(TextSpan(text: text))!;
+          expect(split.starts.length, greaterThan(1));
+          for (final start in split.starts.skip(1)) {
+            expect((start - shift) % cluster.length, 0, reason: cluster);
+          }
+        }
+      }
+    });
+
+    test('מילה ארוכה אינה נחתכת בתוך עיצוב או בידוד כיווני', () {
+      final digits = '1' * (3 * kLongLineChunkChars);
+      const bold = TextStyle(fontWeight: FontWeight.bold);
+      expect(
+        splitLongLine(
+          TextSpan(
+            children: [TextSpan(text: digits, style: bold)],
+          ),
+        ),
+        isNull,
+      );
+      expect(splitLongLine(TextSpan(text: '\u2066$digits\u2069')), isNull);
+    });
+
     test('בדיקת סימן צירוף רצה רק בחלונות הבחירה ולא בכל רווח', () {
       final text = List.filled(60000, 'מילה\u05B0 \u05B1מילה').join(' ');
       final spaces = ' '.allMatches(text).length;
@@ -277,6 +318,23 @@ void main() {
     expect(plain.length, greaterThan(100000));
     expect(plain, isNot(contains('<')));
     expect(plain, contains('מודגש בתוך השורה'));
+  });
+
+  testWidgets('מילה ענקית בלי רווחים מוצגת במקטעים קצרים (#8265)', (
+    tester,
+  ) async {
+    final line = '1234567890' * 20000;
+    await tester.pumpWidget(
+      _host(SmartTextWidget(text: line, settings: _settings)),
+    );
+    await tester.pumpAndSettle();
+    for (final paragraph in _paragraphs(tester)) {
+      expect(
+        paragraph.text.toPlainText().length,
+        lessThanOrEqualTo(kLongLineChunkChars + kLongWordChars),
+      );
+    }
+    expect(_textOf(tester), line);
   });
 
   testWidgets('שורה ארוכה שירדה מהעץ באמצע הבנייה אינה מעכבת ניווט', (
