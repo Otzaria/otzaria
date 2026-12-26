@@ -17,6 +17,10 @@ const int kLongLineMinChars = 2 * kLongLineChunkChars;
 /// בפריסה מחדש (שינוי רוחב), ולכן מקטעים קטנים יותר מאטים אותה.
 const int kLongLineChunkChars = 16000;
 
+/// רצף בלי רווח שארוך מזה נחתך גם באמצעו: זמן שבירת השורות ב-Skia גדל
+/// בריבוע אורך המילה (#8265).
+const int kLongWordChars = kLongLineChunkChars ~/ 4;
+
 /// כמה מקטעים נבנים בכל פריים, כולל הראשון.
 const int kLongLineChunksPerFrame = 1;
 
@@ -104,7 +108,7 @@ LongLineSplit? _split(TextSpan span) {
 
 /// מקומות החיתוך בטקסט: אחרי רווח בספאן בלי עיצוב, מחוץ לבידוד או הטבעה
 /// כיווניים, ולא לפני סימן צירוף. עדיף סוף משפט קרוב. סימן הצירוף נבדק
-/// רק במועמדים בחלונות הבחירה, לא בכל רווח.
+/// רק במועמדים בחלונות הבחירה, לא בכל רווח. ראו גם [kLongWordChars].
 List<int> _cutPositions(String text, List<TextSpan> leaves) {
   final cuttable = Uint8List(text.length + 1);
   var depth = 0;
@@ -116,7 +120,10 @@ List<int> _cutPositions(String text, List<TextSpan> leaves) {
       if (_opensDirectional(c)) depth++;
       if ((c == 0x2069 || c == 0x202C) && depth > 0) depth--;
       final at = offset + i + 1;
-      if (leaf.style == null && c == 0x20 && depth == 0 && at < text.length) {
+      if (leaf.style != null || depth != 0 || at >= text.length) continue;
+      if (c != 0x20) {
+        cuttable[at] = _insideWord;
+      } else {
         final previous = i > 0 ? leafText.codeUnitAt(i - 1) : -1;
         final sentence =
             previous == 0x2E ||
@@ -148,8 +155,16 @@ List<int> _cutPositions(String text, List<TextSpan> leaves) {
       }
     }
     if (cut < 0) {
+      var wordStart = target;
       for (var i = target; i < text.length; i++) {
-        if (cuttable[i] != 0 && !_startsWithMark(text, i)) {
+        final kind = cuttable[i];
+        if (_isSpace(text.codeUnitAt(i - 1))) wordStart = i;
+        if (kind == 0) continue;
+        if (kind == _insideWord &&
+            (i - wordStart < kLongWordChars || _joinsPrevious(text, i))) {
+          continue;
+        }
+        if (!_startsWithMark(text, i)) {
           cut = i;
           break;
         }
@@ -160,6 +175,19 @@ List<int> _cutPositions(String text, List<TextSpan> leaves) {
     target = cut + kLongLineChunkChars;
   }
   return cuts;
+}
+
+/// סימון ב-`_cutPositions`: מותר לחתוך כאן רק בתוך מילה ארוכה מאוד.
+const int _insideWord = 3;
+
+bool _isSpace(int c) => c == 0x20 || (c >= 0x09 && c <= 0x0D);
+
+/// חצי שני של זוג surrogate, או חיבור ZWJ.
+bool _joinsPrevious(String text, int at) {
+  final c = text.codeUnitAt(at);
+  return (c & 0xFC00) == 0xDC00 ||
+      c == 0x200D ||
+      text.codeUnitAt(at - 1) == 0x200D;
 }
 
 /// LRE RLE LRO RLO ו-LRI RLI FSI; נסגרים ב-PDF וב-PDI.
