@@ -317,6 +317,10 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         layoutWidth: readingLayoutWidthResolverOf(context),
       ),
       resolveReference: buildPluginReferenceResolver(findRefRepository),
+      resolveVisibleReference: buildPluginReferenceResolver(
+        findRefRepository,
+        respectHidden: true,
+      ),
       resolveRefToLine: (book, ref) =>
           PluginRefLineResolver().resolve(book: book, ref: ref),
       themePayloadBuilder: currentThemePayload,

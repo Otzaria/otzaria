@@ -343,6 +343,8 @@ export interface ResolveRefArgs {
   ref: string;
   /** ברירת מחדל 20. */
   limit?: number;
+  /** `true` = בלי ספרים שהמשתמש הסתיר. ברירת מחדל `false`. מ-0.9.99. */
+  respectHidden?: boolean;
 }
 
 /**

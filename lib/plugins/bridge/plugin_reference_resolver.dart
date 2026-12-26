@@ -20,13 +20,18 @@ typedef PluginReferenceHit = ({
 /// הרשאת `library.books.read` כוללת את כל קטלוג הספרייה, לרבות ספרים
 /// אישיים, ולכן החיפוש כולל אותם בכל מופע של תוסף (קדמי או רקע).
 /// תוסף רשאי לפתור כמה ציונים במקביל, ולכן פתירה אינה מבטלת את קודמתה.
+///
+/// ההסתרה היא של ממשק הספרייה, ולכן תוסף רואה כברירת מחדל גם ספרים מוסתרים;
+/// [respectHidden] מסנן אותם לתוסף שביקש זאת.
 Future<List<PluginReferenceHit>> Function(String) buildPluginReferenceResolver(
-  FindRefRepository findRefRepository,
-) {
+  FindRefRepository findRefRepository, {
+  bool respectHidden = false,
+}) {
   return (reference) async {
     final results = await findRefRepository.findRefsConcurrently(
       reference,
       includePersonalBooks: true,
+      respectHidden: respectHidden,
     );
     return results.map(_toPluginReferenceHit).toList();
   };
