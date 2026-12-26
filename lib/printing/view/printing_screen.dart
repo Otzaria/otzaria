@@ -6,8 +6,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:otzaria/printing/printing_footer.dart';
-import 'package:flutter/foundation.dart'
-    show listEquals, mapEquals, visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -91,6 +90,8 @@ class _PrintBaseLease {
 
   Future<void> dispose() => _release?.call() ?? Future<void>.value();
 }
+
+typedef _CommentatorProtection = ({String title, BookProtection policy});
 
 /// Captured before opening the target chooser; preview metadata arriving later
 /// must not change the requested range or sheet arrangement.
@@ -420,18 +421,22 @@ class _PrintingScreenState extends State<PrintingScreen> {
   bool get _supportsPdf => _exportProtection.allowsPdfExport;
 
   BookProtection _mainProtection = BookProtection.none;
-  Map<String, BookProtection> _commentatorProtection = const {};
+  final _commentatorProtection = <String, _CommentatorProtection>{};
   late final Future<void> _protectionReady;
+
+  Iterable<MapEntry<String, _CommentatorProtection>>
+  get _includedCommentatorProtection sync* {
+    if (widget.prebuiltBlocks != null || !_includeCommentaries) return;
+    for (final entry in _commentatorProtection.entries) {
+      if (_selectedCommentators.contains(entry.value.title)) yield entry;
+    }
+  }
 
   /// ההגבלה המחמירה מבין הספר והמפרשים שנכללים בפלט — קובעת את יעדי השמירה.
   BookProtection get _exportProtection {
     var result = _mainProtection;
-    if (widget.prebuiltBlocks == null && _includeCommentaries) {
-      for (final title in _selectedCommentators) {
-        result = result.strictest(
-          _commentatorProtection[title] ?? BookProtection.none,
-        );
-      }
+    for (final entry in _includedCommentatorProtection) {
+      result = result.strictest(entry.value.policy);
     }
     return result;
   }
@@ -441,14 +446,21 @@ class _PrintingScreenState extends State<PrintingScreen> {
   int _limitPrintEnd(int start, int end) =>
       _mainProtection.limitPrintEnd(start, end);
 
-  /// מגבלת ההדפסה של מפרש שנכלל, ב-[_buildPrintBlocks].
-  int? _commentatorPrintLimit(String title) =>
-      _commentatorProtection[title]?.maxPrintSegments;
+  /// לכל ספר יעד יש מכסה נפרדת, גם כששתי מהדורות חולקות אותה כותרת.
+  String get _printLimitsKey => jsonEncode([
+    _mainProtection.maxPrintSegments,
+    for (final key
+        in (_includedCommentatorProtection
+            .where((entry) => entry.value.policy.maxPrintSegments != null)
+            .map((entry) => entry.key)
+            .toList()
+          ..sort()))
+      [key, _commentatorProtection[key]!.policy.maxPrintSegments],
+  ]);
 
-  bool get _anyIncludedCommentatorLimited =>
-      widget.prebuiltBlocks == null &&
-      _includeCommentaries &&
-      _selectedCommentators.any((t) => _commentatorPrintLimit(t) != null);
+  bool get _anyIncludedCommentatorLimited => _includedCommentatorProtection.any(
+    (entry) => entry.value.policy.maxPrintSegments != null,
+  );
 
   Future<void> _loadProtection() async {
     final repository = BookProtectionRepository.instance;
@@ -456,25 +468,26 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final main =
         widget.protection ??
         (book == null ? BookProtection.none : await repository.forBook(book));
-    final commentators = <String, BookProtection>{};
-    if (widget.prebuiltBlocks == null) {
-      final seen = <String>{};
-      for (final link in widget.links) {
-        if (!seen.add(link.targetIdentityKey)) continue;
-        final title = getTitleFromPath(link.path2);
-        commentators[title] = (commentators[title] ?? BookProtection.none)
-            .strictest(await repository.forLink(link));
-      }
-    }
+    final commentators =
+        widget.prebuiltBlocks == null && widget.links.isNotEmpty
+        ? await _readCommentaryProtection(widget.links)
+        : const <String, _CommentatorProtection>{};
     if (!mounted) return;
+    final started = _renderGeneration > 0;
+    final before = (startLine, endLine, _printLimitsKey);
     setState(() {
       _mainProtection = main;
-      _commentatorProtection = commentators;
+      _commentatorProtection.addAll(_mergeCommentaryProtection(commentators));
       _syncDestinationWithProtection();
     });
     if (!_isPdfSource && widget.prebuiltBlocks == null) {
       await _applyCurrentRange();
-      if (mounted) _refreshPreview();
+      // תצוגה שטרם החלה תיבנה עם ההגבלות; שהחלה — רק אם הפלט משתנה.
+      if (mounted &&
+          started &&
+          before != (startLine, endLine, _printLimitsKey)) {
+        _refreshPreview();
+      }
     }
   }
 
@@ -1152,8 +1165,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       (List.of(_selectedCommentators)..sort()).join("\u0000"),
       _includePersonalNotes,
       _continuousText,
-      _mainProtection.effectiveLevel,
-      identityHashCode(_commentatorProtection),
+      _printLimitsKey,
     ].join('|');
   }
 
@@ -1716,22 +1728,47 @@ class _PrintingScreenState extends State<PrintingScreen> {
     );
   }
 
-  Future<void> _loadCommentaryProtection(Iterable<Link> links) async {
-    final protections = Map<String, BookProtection>.of(_commentatorProtection);
-    final seen = <String>{};
+  Future<Map<String, _CommentatorProtection>> _readCommentaryProtection(
+    Iterable<Link> links,
+  ) async {
+    final protections = <String, _CommentatorProtection>{};
     for (final link in links) {
-      if (!seen.add(link.targetIdentityKey)) continue;
-      final title = getTitleFromPath(link.path2);
-      protections[title] = (protections[title] ?? BookProtection.none)
-          .strictest(
-            await BookProtectionRepository.instance.forLink(link),
-          );
+      final key = link.targetIdentityKey;
+      if (protections.containsKey(key)) continue;
+      protections[key] = (
+        title: getTitleFromPath(link.path2),
+        policy: await BookProtectionRepository.instance.forLink(link),
+      );
     }
-    if (!mounted || mapEquals(protections, _commentatorProtection)) return;
-    setState(() {
-      _commentatorProtection = protections;
-      _syncDestinationWithProtection();
-    });
+    return protections;
+  }
+
+  Map<String, _CommentatorProtection> _mergeCommentaryProtection(
+    Map<String, _CommentatorProtection> protections,
+  ) => protections.map(
+    (key, entry) => MapEntry(key, (
+      title: entry.title,
+      policy: (_commentatorProtection[key]?.policy ?? BookProtection.none)
+          .strictest(entry.policy),
+    )),
+  );
+
+  Future<Map<String, _CommentatorProtection>> _loadCommentaryProtection(
+    Iterable<Link> links,
+  ) async {
+    final protections = _mergeCommentaryProtection(
+      await _readCommentaryProtection(links),
+    );
+    if (mounted &&
+        protections.entries.any(
+          (entry) => _commentatorProtection[entry.key] != entry.value,
+        )) {
+      setState(() {
+        _commentatorProtection.addAll(protections);
+        _syncDestinationWithProtection();
+      });
+    }
+    return protections;
   }
 
   Future<List<Map<String, String>>> _buildPrintBlocks({
@@ -1759,13 +1796,17 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final rangeLinks = _includeCommentaries
         ? await _loadLinksForPrintRange(selectedStart, selectedEnd)
         : <Link>[];
-    await _loadCommentaryProtection(rangeLinks);
+    final protections = await _loadCommentaryProtection(rangeLinks);
     final linksByLine = groupLinksBySourceLine(
       rangeLinks,
       selectedStart + 1,
       selectedEnd,
     );
-    final limit = CommentaryPrintLimit();
+    final limit = CommentaryPrintLimit(
+      protectionResolver: (link) async =>
+          (protections[link.targetIdentityKey]?.policy ?? BookProtection.none)
+              .strictest(await BookProtectionRepository.instance.forLink(link)),
+    );
 
     // אותה פריסה כמו בקורא: שורות ה-TOC עומדות לבדן, ושאר השורות שבין שתיים
     // מהן מתחברות לפסקה אחת. השורות שאחרי הטווח אינן משנות את הפריסה בתוכו.
