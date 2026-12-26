@@ -1613,6 +1613,40 @@ void main() {
     });
   }
 
+  // issue #8276: גם הפעולות האלה ממתינות לדיאלוג אישור של המשתמש. timeout
+  // גנרי החזיר לתוסף שגיאה כשהדיאלוג עוד פתוח, והתוסף הציג "לא ניתן לפתוח"
+  // לצד הדיאלוג — ואם המשתמש אישר אחר כך, הקישור נפתח בכל זאת.
+  for (final (method, permission, payload) in [
+    ('app.openUrl', 'app.open_url', {'url': 'https://example.com/'}),
+    ('shortcut.create', 'ui.create_shortcut', {'label': 'קיצור'}),
+  ]) {
+    testWidgets('$method waits for a slow confirmation (issue #8276)', (
+      tester,
+    ) async {
+      final dialog = Completer<bool>();
+      final adapter = _FakeAdapter(result: dialog.future);
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: [permission]),
+        adapter: adapter,
+        registry: _StubRegistry(true),
+      );
+      Map<String, dynamic>? response;
+      final pending = handler
+          .handleRpcForTesting([
+            {'method': method, 'payload': payload},
+          ])
+          .then((value) => response = value as Map<String, dynamic>);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 31));
+      expect(response, isNull, reason: 'התשובה לא תגיע לפני החלטת המשתמש');
+      dialog.complete(true);
+      await tester.pump();
+      await pending;
+      expect(response!['data'], isTrue);
+      expect(adapter.executeCalls, 1);
+    });
+  }
+
   testWidgets('ui.showConfirm keeps the parallel-dialog conflict code', (
     tester,
   ) async {
