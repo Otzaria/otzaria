@@ -1,8 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
+import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 import 'package:otzaria/semantic_search/repository/semantic_staged_import.dart';
@@ -155,4 +160,132 @@ void main() {
       findsOneWidget,
     );
   });
+
+  /// מה שמסייע ההורדה מכין לגרסת ספרייה: segment ומניפסט.
+  void stageVectors(int version) {
+    const segment = 'segment';
+    final name = 'otzaria-vectors-0c3f95be-v$version-base.oxv.zst';
+    final dir = p.join(
+      SemanticStagedImport.directoryOf(
+        SemanticPaths(p.join(root.path, 'otzaria')),
+      ),
+      kSemanticImportVectorsFolderName,
+    );
+    File(p.join(dir, name))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(segment);
+    File(
+      p.join(dir, 'otzaria-vectors-0c3f95be-v$version-base.manifest.json'),
+    ).writeAsStringSync(
+      jsonEncode({
+        'format': 'otzaria-vectors-release',
+        'kind': 'base',
+        'identity': {
+          'model': {
+            'family_id': kTestModelFamilyId,
+            'chunking_identity': SemanticModelIdentity.parse(
+              bundledModelJson(),
+            ).chunkingIdentity,
+          },
+        },
+        'fromLibraryVersion': 0,
+        'toLibraryVersion': version,
+        'libraryReleaseTag': 'v$version-20260930165019',
+        'segment': {'sha256': 'cd' * 32, 'size': 99},
+        'files': [
+          {
+            'file': name,
+            'sha256': sha256.convert(utf8.encode(segment)).toString(),
+            'size': segment.length,
+          },
+        ],
+      }),
+    );
+  }
+
+  testWidgets(
+    'מותקן, לא מקוון, נתונים מוכנים חדשים יותר: "התקן" מתקין בלי רשת',
+    (tester) async {
+      installModelFiles(root);
+      stageVectors(31);
+      final backend = FakeBackend()..vectors = installedV30;
+      final locator = FakeLocator(releaseV30());
+      final downloads = FakeDownloads();
+      final repository = buildRepository(
+        root: root,
+        settings: FakeSettingsStore()
+          ..dataEnabled = true
+          ..isOfflineMode = true,
+        backend: backend,
+        locator: locator,
+        download: downloads.call,
+        libraryVersion: 31,
+      );
+      await pumpPanel(
+        tester,
+        repository,
+        SemanticAvailabilityPhase.ready,
+        offline: true,
+      );
+
+      expect(repository.availability.stagedDataFound, isTrue);
+      final install = find.byKey(const ValueKey('semantic-data-update-now'));
+      expect(install, findsOneWidget);
+      expect(
+        find.descendant(of: install, matching: find.text('התקן')),
+        findsOneWidget,
+      );
+
+      await tester.tap(install);
+      await tester.runAsync(
+        () => waitFor(() => backend.installRequests.isNotEmpty),
+      );
+      await tester.runAsync(() async => repository.pendingJob);
+
+      expect(backend.installRequests, hasLength(1));
+      expect(locator.lookups, isEmpty);
+      expect(downloads.urls, isEmpty);
+    },
+  );
+
+  for (final leftover in ['same version', 'other quantization']) {
+    testWidgets('מותקן, לא מקוון, שארית שאינה מתקינה דבר ($leftover): '
+        'אין כפתור', (tester) async {
+      installModelFiles(root);
+      if (leftover == 'same version') {
+        stageVectors(30);
+      } else {
+        File(
+            p.join(
+              SemanticStagedImport.directoryOf(
+                SemanticPaths(p.join(root.path, 'otzaria')),
+              ),
+              kSemanticModelFolderName,
+              SemanticQuantization.fp32.modelFileName,
+            ),
+          )
+          ..createSync(recursive: true)
+          ..writeAsStringSync('fp32');
+      }
+      final repository = buildRepository(
+        root: root,
+        settings: FakeSettingsStore()
+          ..dataEnabled = true
+          ..isOfflineMode = true,
+        backend: FakeBackend()..vectors = installedV30,
+      );
+      await pumpPanel(
+        tester,
+        repository,
+        SemanticAvailabilityPhase.ready,
+        offline: true,
+      );
+
+      expect(repository.availability.stagedDataFound, isFalse);
+      expect(
+        find.byKey(const ValueKey('semantic-data-update-now')),
+        findsNothing,
+      );
+    });
+  }
 }
