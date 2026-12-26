@@ -1619,6 +1619,11 @@ void main() {
   for (final (method, permission, payload) in [
     ('app.openUrl', 'app.open_url', {'url': 'https://example.com/'}),
     ('shortcut.create', 'ui.create_shortcut', {'label': 'קיצור'}),
+    // תאומים: ממתינים לדיאלוג בלי החרגה, כמו ui.showConfirm ו-fs.pickUserFolder.
+    ('ui.showWarning', 'ui.feedback', {'title': 'אזהרה', 'content': 'למחוק?'}),
+    ('ui.pickFolder', 'fs.folder_access', <String, dynamic>{}),
+    ('fs.pickUserFile', 'fs.user_files.read', <String, dynamic>{}),
+    ('reader.closeTab', 'reader.open', {'index': 0}),
   ]) {
     testWidgets('$method waits for a slow confirmation (issue #8276)', (
       tester,
