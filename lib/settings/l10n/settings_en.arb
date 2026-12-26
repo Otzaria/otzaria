@@ -2097,7 +2097,7 @@
   "הרשומה השמורה אינה תואמת למבנה הספר הזמין כעת. היא נשמרה ללא שינוי. אפשר לעדכן את הספרייה או לטעון אותה שוב.": "The saved record does not match the book currently available. The record has been kept unchanged. You can update the library or reload the record.",
   "תווית הקישור": "Link label",
   "ההצעה תישלח לצוות אוצריא לבדיקת יעד הקישור. השינוי ייבחן בידי עורך.": "The proposal will be sent to the Otzaria team for an editor to review the link target.",
-  "יש לציין יעד מדויק מוצע, עד 2000 תווים. אפשר לשמור טיוטה חלקית בכל עת.": "Enter a proposed precise target, up to 2000 characters. You can save an incomplete draft at any time.",
+  "יש לכתוב בשדה את היעד המדויק המוצע (אורך הטקסט: עד 2,000 תווים). אפשר לשמור טיוטה חלקית בכל עת.": "Type the exact proposed target in the field (text length: up to 2,000 characters). You can save an incomplete draft at any time.",
   "פרטי הקישור בטיוטה אינם תקינים. הטיוטה נשמרה; יש לפתוח דיווח חדש מתוך הקישור.": "The link details in this draft are invalid. The draft has been preserved; open a new report from the link.",
   "השרת עדיין אינו תומך בהצעות ליעדי קישורים. הדיווח לא סומן כנשלח; ההצעה נשמרה וניתן לנסות שוב לאחר עדכון השרת.": "The server does not yet support link target proposals. The report was not marked as sent; the proposal has been preserved and can be retried after the server is updated.",
   "הסבר להצעת היעד (רשות)": "Explanation of the proposed target (optional)",
