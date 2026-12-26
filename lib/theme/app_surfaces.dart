@@ -213,6 +213,25 @@ class AppSurfaces {
   static Color relatedLineMarker(ColorScheme cs) =>
       cs.primary.withValues(alpha: cs.isDark ? 0.5 : 0.7);
 
+  /// שמות גדולי הדורות שעל ציר השנים בחלון "אודות הספר": גוון ה־primary
+  /// בעוצמה מופחתת, רקע שאינו מתחרה בשם המחבר עצמו.
+  static Color timelineLandmark(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.6);
+
+  /// הקו שבצד קבוצת קשרים בתרשים המחבר ("אודות הספר"): גוון ה־primary
+  /// בשלוש עוצמות — רבותיו ותלמידיו, משפחתו, וחיתוניו — כדי שהסוגים ייבדלו
+  /// בלי שהצבע יתחרה בשמות.
+  static Color lineageStudy(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.8);
+  static Color lineageFamily(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.45);
+  static Color lineageMarriage(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.25);
+
+  /// רקע שם המחבר עצמו במרכז תרשים המחבר: בהיר ורך.
+  static Color lineageSelf(ColorScheme cs) =>
+      cs.primaryContainer.withValues(alpha: 0.45);
+
   /// פס בצד תחילת השורה לפסקה שתוקנה מקומית בסשן תיקון של תוסף.
   static Color correctedParagraphMarker(ColorScheme cs) => cs.tertiary;
 
