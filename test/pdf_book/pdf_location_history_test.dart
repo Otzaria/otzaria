@@ -89,6 +89,35 @@ void main() {
     expect(history.last!.pageNumber, 5);
   });
 
+  // issue #8234: בחירה מהרשימה = חזרות עוקבות; רשימה ישנה לא מזיזה כלום.
+  test('בחירת מיקום קודם מהרשימה (issue #8234)', () {
+    PdfReadingLocation at(int page) =>
+        PdfReadingLocation(pageNumber: page, pageOffset: Offset.zero, zoom: 1);
+    PdfLocationHistory make() {
+      final history = PdfLocationHistory();
+      for (final page in [3, 5, 7]) {
+        history.remember(at(page));
+      }
+      return history;
+    }
+
+    final steps = make();
+    expect(steps.takePrevious(at(9)), at(7));
+    expect(steps.takePrevious(at(7)), at(5));
+    final picked = make();
+    expect(picked.previous, [at(7), at(5), at(3)]);
+    expect(picked.takePreviousAt(1, at(5), at(9)), at(5));
+    expect(picked.toJson(() => at(5)), steps.toJson(() => at(5)));
+
+    final stale = make();
+    final menu = stale.previous;
+    stale.remember(at(8));
+    expect(stale.takePreviousAt(1, menu[1], at(9)), isNull);
+    expect(stale.takePreviousAt(4, at(3)), isNull);
+    expect(stale.previous, [at(8), at(7), at(5), at(3)]);
+    expect(stale.canGoForward, isFalse);
+  });
+
   test(
     'זכירה ושחזור מתבצעים דרך אירועים מפורשים',
     () async {
