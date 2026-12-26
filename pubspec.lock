@@ -1394,10 +1394,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
+      sha256: c57b021ad4ce3cb6a3bb9b8d7dbd204b4d4326456c06557255dc11d454ed2db5
       url: "https://pub.dev"
     source: hosted
-    version: "7.3.0"
+    version: "7.4.0"
   pinenacl:
     dependency: "direct main"
     description:
@@ -2178,11 +2178,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
-      resolved-ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
-      url: "https://github.com/Otzaria/dart-xml.git"
+      ref: "7ed40daa976c48dfebd8d011c99ef0139398dfeb"
+      resolved-ref: "7ed40daa976c48dfebd8d011c99ef0139398dfeb"
+      url: "https://github.com/renggli/dart-xml.git"
     source: git
-    version: "7.2.0"
+    version: "7.4.0"
   yaml:
     dependency: "direct dev"
     description:
