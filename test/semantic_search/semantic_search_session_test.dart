@@ -2,14 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/semantic_search/repository/semantic_results_source.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
-
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SemanticVote;
 
 import 'semantic_test_support.dart';
 

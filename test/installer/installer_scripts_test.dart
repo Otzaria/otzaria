@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_protocol_registration_service.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
@@ -807,6 +808,48 @@ void main() {
         contains(
           "ExtractFileDir(GetLibraryBooksPath()) + "
           "'\\$kSemanticImportFolderName'",
+        ),
+      );
+    });
+  });
+
+  group('סט OXV ישן לצד המתקין', () {
+    for (final name in _scripts) {
+      test('$name: semantic-import מועתק רק כשהמנוע יודע להתקין ממנו', () {
+        final script = _script(name);
+        final line =
+            _squeeze(
+                  _sections(script, 'Files').join().replaceAll('\\\n', ' '),
+                )
+                .split('\n')
+                .singleWhere(
+                  (l) =>
+                      l.startsWith('Source:') &&
+                      l.contains(kSemanticImportFolderName),
+                );
+        expect(line, endsWith('Check: HasEngineVectors'));
+        expect(
+          _routine(script, 'function HasEngineVectors('),
+          allOf(
+            contains(
+              "'{src}\\$kSemanticImportFolderName\\"
+              "${LibraryMirror.indexFileName}'",
+            ),
+            contains(
+              "'{src}\\$kSemanticImportFolderName\\"
+              "$kSemanticImportVectorsFolderName\\${kSemanticKeyAssets.first}'",
+            ),
+          ),
+        );
+      });
+    }
+
+    test('$_regular: תיקייה שלא תועתק אינה דורשת מיקום ספרייה', () {
+      expect(
+        _routine(_script(_regular), 'function NextButtonClick('),
+        allOf(
+          contains('HasLibraryPayload := HasEngineVectors()'),
+          isNot(contains(kSemanticImportFolderName)),
         ),
       );
     });
@@ -1655,6 +1698,27 @@ void main() {
           'procedure UiCancelButtonClick(',
         );
         expect(cancel, contains('if UiClosing then'));
+      });
+    }
+  });
+
+  group('ה-DLL של מנוע החיפוש הישן', () {
+    const postInstall = {
+      _regular: 'if CurStep = ssPostInstall then',
+      _full: 'if CurStep <> ssPostInstall then',
+    };
+    for (final name in _scripts) {
+      test('$name: נמחק בשדרוג, רק אחרי שהקבצים החדשים הותקנו', () {
+        final body = _routine(_script(name), 'procedure CurStepChanged(');
+        final delete = body.indexOf(
+          r"DeleteFile(ExpandConstant('{app}\search_engine.dll'));",
+        );
+        expect(delete, greaterThan(body.indexOf(postInstall[name]!)));
+        expect(
+          _section(_script(name), 'InstallDelete'),
+          isNot(contains('search_engine.dll')),
+          reason: 'מחיקה לפני ההתקנה משאירה התקנה שבוטלה בלי חיפוש',
+        );
       });
     }
   });

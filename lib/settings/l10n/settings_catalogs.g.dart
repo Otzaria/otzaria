@@ -1114,7 +1114,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'כדאי לפתוח מפרשים': 'It\'s worth opening the meforshim',
     'כדי להציג ספרי היברובוקס מקומיים, יש להוריד את הקטלוג באמצעות "הורד קטלוג".': 'To display local HebrewBooks files, download the catalog using "Download Catalog".',
     'כדי להציג ספרי היברובוקס שברשותך, יש לבחור תיקייה ב"מיקום ספרי היברובוקס".': 'To display your HebrewBooks files, select a folder under "HebrewBooks Folder".',
-    'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-1.8GB).': 'To use {name}, first download its data (about 1.8GB).',
+    'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-3GB).': 'To use {name}, first download its data (about 3GB).',
     'כדי להשתמש ב{name} יש להפעיל את "שיפור המנגנון"': 'To use {name}, turn on "Help Improve the Engine"',
     'כדי להשתמש באוצריא, צריך ספרייה של ספרים. אפשר להוריד את הספרייה, לבחור תיקייה קיימת או לחלץ מקובץ ZIP.': 'To use Otzaria you need a library of seforim. You can download the library, choose an existig folder, or extract it from a ZIP file.',
     'כדי לחפש בתוכן הספרים יש לבנות תחילה את אינדקס החיפוש. הבנייה רצה ברקע, וניתן להמשיך לעיין בספרים בינתיים.': 'To search the text of the books, build the search index first. It runs in the background, and you can keep reading in the meantime.',

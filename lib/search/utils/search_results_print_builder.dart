@@ -11,7 +11,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 class SearchResultsPrintBuilder {
   SearchResultsPrintBuilder({

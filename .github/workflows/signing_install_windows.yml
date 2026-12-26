@@ -168,6 +168,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path $release | Out-Null
           Expand-Archive -LiteralPath ".real\$env:RELEASE_ASSET" -DestinationPath $release -Force
           Remove-Item "$release\portable.marker" -Force -ErrorAction SilentlyContinue
+          # the search engine of that release; builds no longer contain it, so components.json does not list it
+          Remove-Item "$release\search_engine.dll" -Force -ErrorAction SilentlyContinue
           "RELEASE_DIR=$release" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           # the published engine's own hash stands in for the one a release build pins
           $engine = (Get-FileHash "$release\flutter_windows.dll" -Algorithm SHA256).Hash.ToLowerInvariant()

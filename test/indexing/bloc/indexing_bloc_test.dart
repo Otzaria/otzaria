@@ -1613,8 +1613,7 @@ void main() {
       await bloc.close();
     });
 
-    // issue #7735: הלחצן מראה מיד את הבחירה, והמנוע מוחלף רק בגבול ספר
-    // (_applyResourcePolicy) — החלפה באמצע ספר חותמת ספר חלקי.
+    // issue #7735: הלחצן מראה מיד את הבחירה, גם לפני שהמנוע מוחלף.
     group('בחירת משאבי האינדוקס בזמן ריצה', () {
       Future<void> chooseMode(IndexingResourceMode mode) => Settings.setValue(
         SettingsRepository.keyIndexingResourceMode,
@@ -1624,7 +1623,7 @@ void main() {
       tearDown(() => chooseMode(IndexingResourceMode.automatic));
 
       blocTest<IndexingBloc, IndexingState>(
-        '"חסכוני" מסמן את הלחצן מיד בלי לגעת במנוע',
+        '"חסכוני" מסמן את הלחצן מיד, והבחירה מוחלת על העבודה שרצה',
         seed: () => inProgress,
         build: _FakeIndexingBloc.new,
         act: (bloc) async {
@@ -1639,7 +1638,12 @@ void main() {
             isEconomy: true,
           ),
         ],
-        verify: (bloc) => expect(repositoryOf(bloc).economyValues, isEmpty),
+        verify: (bloc) {
+          expect(repositoryOf(bloc).economyValues, isEmpty);
+          expect(repositoryOf(bloc).appliedModes, [
+            IndexingResourceMode.economy,
+          ]);
+        },
       );
 
       blocTest<IndexingBloc, IndexingState>(
@@ -1801,6 +1805,7 @@ class _FakeIndexingRepository extends IndexingRepository {
   @override
   bool isEconomyIndexing = false;
   final economyValues = <bool>[];
+  final appliedModes = <IndexingResourceMode>[];
   Object? economyError;
   Completer<void>? economyGate;
 
@@ -1961,6 +1966,10 @@ class _FakeIndexingRepository extends IndexingRepository {
     resumeCalls++;
     super.resumeIndexing();
   }
+
+  @override
+  Future<void> applyResourceMode() async =>
+      appliedModes.add(IndexingResourceMode.readStored());
 
   @override
   Future<void> setEconomyIndexing(bool enabled) async {

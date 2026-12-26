@@ -10,7 +10,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/attached_libraries/bloc/attached_libraries_bloc.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
-import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
@@ -34,18 +33,10 @@ import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_blo
 import 'package:otzaria/settings/tabs/library_settings_tab.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
-
-class _OpenEngine implements SearchEngine {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('$invocation');
-}
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -138,13 +129,10 @@ void main() {
     LibraryState initial, {
     IndexingBloc? indexing,
     TransitionBuilder? appBuilder,
-    IndexCompatibility? compatibility,
   }) async {
     // מנוע פתוח בלי צורך באיפוס. נוצר בתוך הבדיקה, כדי שההמתנה לו תסתיים
     // ב-pump.
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(_OpenEngine()),
-    )..indexCompatibility = compatibility;
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     // הלשונית קוראת את הנתיבים מ־SettingsState, שנטען מההגדרות השמורות.
     settingsState = SettingsState.initial().copyWith(
       libraryPath: Settings.getValue<String>(SettingsRepository.keyLibraryPath),
@@ -522,67 +510,5 @@ void main() {
     expect(find.text('האינדוקס מושהה: 3/10'), findsOneWidget);
     expect(find.text('המשך'), findsOneWidget);
     expect(find.text('עצור'), findsOneWidget);
-  });
-
-  testWidgets('איפוס שנכשל מחזיר את כפתור "אפס ועדכן" ללחיצה חוזרת', (
-    tester,
-  ) async {
-    registerFallbackValue(CancelIndexing());
-    final library = libraryWithBook('תהילים');
-    DataRepository.instance.library = Future.value(library);
-    const incompatible = IndexCompatibility(
-      compatible: false,
-      status: 'rebuild_required',
-      requiredSchemaVersion: 2,
-      engineVersion: 'test',
-      metadataPath: '',
-    );
-    final indexing = mock<_MockIndexingBloc, IndexingState>(
-      _MockIndexingBloc(),
-      IndexingInitial(),
-    );
-    await pumpTab(
-      tester,
-      LibraryState(library: library, currentCategory: library),
-      indexing: indexing,
-      compatibility: incompatible,
-    );
-
-    final resetButton = find.widgetWithText(ActionButton, 'אפס ועדכן');
-    VoidCallback? onPressed() =>
-        tester.widget<ActionButton>(resetButton).onPressed;
-    Future<ResetAndIndex> tapReset() async {
-      await tester.ensureVisible(resetButton);
-      await tester.tap(resetButton);
-      await tester.pump();
-      await tester.pump();
-      return verify(
-            () => indexing.add(captureAny(that: isA<ResetAndIndex>())),
-          ).captured.last
-          as ResetAndIndex;
-    }
-
-    final failed = await tapReset();
-    expect(onPressed(), isNull);
-
-    // האיפוס נכשל: הבלוק מסיים את העבודה והדרישה נקראת מחדש.
-    failed.onSettled!();
-    await tester.pump();
-    await tester.pump();
-    expect(resetButton, findsOneWidget);
-    expect(onPressed(), isNotNull);
-
-    final succeeded = await tapReset();
-    TantivyDataProvider.instance.indexCompatibility = const IndexCompatibility(
-      compatible: true,
-      status: 'compatible',
-      requiredSchemaVersion: 2,
-      engineVersion: 'test',
-      metadataPath: '',
-    );
-    succeeded.onSettled!();
-    await tester.pump();
-    await tester.pump();
-    expect(resetButton, findsNothing);
   });
 }

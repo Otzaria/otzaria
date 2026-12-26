@@ -1,4 +1,5 @@
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -8,8 +9,6 @@ import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope, WordMatchMode;
 
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';

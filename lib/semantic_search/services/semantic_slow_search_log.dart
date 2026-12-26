@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/diagnostics/memory_info.dart';
 import 'package:otzaria/core/error_log_file.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show SemanticSearchResponse, SemanticTimings;
 
 /// רושם ב-errors.txt חיפוש חכם שנמשך [threshold] ומעלה, עם זמני השלבים של

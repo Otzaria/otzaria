@@ -242,7 +242,8 @@ def prepare(app_tag, library_tag, work, gh, provider):
         measured = [append.local_record(p).__dict__ for p in sorted(additions.iterdir())]
         (work / "additions.json").write_bytes(append.json_bytes(measured))
         intended = work / "intended-manifest.json"
-        subprocess.run(["dart", "run", "tool/release/refresh_library_index_manifest.dart",
+        # "dart run" would also run the build hooks of the app, which compile the search engine.
+        subprocess.run(["dart", "tool/release/refresh_library_index_manifest.dart",
                         str(current / append.MANIFEST), str(additions), str(work / "additions.json"),
                         str(intended)], cwd=ROOT, check=True, timeout=120)
         data = append.create_receipt(release, current, source_sha, source_release, intended, additions, provider)

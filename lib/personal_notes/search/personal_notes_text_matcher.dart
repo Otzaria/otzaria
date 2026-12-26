@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
+import 'package:otzaria_search/otzaria_text.dart' as engine;
 
 import 'personal_notes_search_normalizer.dart';
 import 'personal_notes_text_query.dart';
@@ -78,12 +78,12 @@ final _whitespace = RegExp(r'\s+');
 class _TextPredicate {
   _TextPredicate(String rawQuery, this.policy, {bool isRegex = false}) {
     if (isRegex) {
-      _regex = engine.prepareUserRegexMatcher(raw: rawQuery);
+      _regex = engine.prepareUserRegexMatcher(rawQuery);
       if (_regex == null) throw StateError('Note regex matcher is unavailable');
       return;
     }
     final query = normalizePersonalNotesSearchText(rawQuery);
-    final words = engine.splitQueryWords(query: query);
+    final words = engine.splitQueryWords(query);
     if (words.isEmpty) return;
     if (policy.mode == PersonalNotesWordMatch.window) {
       final phrase = engine.generateHighlightPattern(
@@ -139,7 +139,7 @@ class _TextPredicate {
   final PersonalNotesTextPolicy policy;
   final List<engine.HighlightPattern> _patterns = [];
   final List<List<engine.HighlightPattern>> _groups = [];
-  engine.UserRegexMatcher? _regex;
+  engine.HighlightMatcher? _regex;
   int _required = 1;
 
   bool _matchesText(String text) {
@@ -155,7 +155,7 @@ class _TextPredicate {
 
   bool matches(String plain) {
     if (_regex case final regex?) {
-      return regex.findMatches(data: plain).isNotEmpty;
+      return regex.findMatches(plain).isNotEmpty;
     }
     if (policy.scope == PersonalNotesTextScope.note) {
       return _matchesText(plain);
@@ -172,7 +172,7 @@ class _TextPredicate {
     final ranges = <PersonalNotesTextRange>[];
     if (_regex case final regex?) {
       return [
-        for (final match in regex.findMatches(data: text))
+        for (final match in regex.findMatches(text))
           (start: match.start, end: match.end),
       ];
     }
@@ -205,12 +205,10 @@ class _TextPredicate {
   List<engine.HighlightMatch> _matches(
     engine.HighlightPattern pattern,
     String text,
-  ) =>
-      pattern.matcher?.findMatches(
-        data: text,
-        requireTokenBoundaries: pattern.wordBoundaryEligible,
-      ) ??
-      const [];
+  ) => pattern.matcher.findMatches(
+    text,
+    requireTokenBoundaries: pattern.wordBoundaryEligible,
+  );
 }
 
 bool _lowSurrogate(int code) => code >= 0xDC00 && code <= 0xDFFF;

@@ -5,19 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/search_engine_gateway.dart';
+import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/seforim/seforim_highlight_prime.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../support/recording_search_engine.dart';
 import '../../support/search_engine_test_init.dart';
+import '../../support/seforim_prime_engine.dart';
 import '../../test_helpers/pdf_document_dispose.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 
@@ -35,22 +39,13 @@ class _HighlightCanvas implements Canvas {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _RetryEngine extends Fake implements SearchEngine {
+/// שתי הבקשות הראשונות למנוע נכשלות, והשלישית מצליחה.
+class _RetryEngine {
   var attempts = 0;
 
-  @override
-  Future<HighlightPattern?> generateIndexHighlightPattern({
-    required String query,
-    required int distance,
-    required Map<String, String> customSpacing,
-    required Map<int, List<String>> alternativeWords,
-    required Map<String, Map<String, bool>> searchOptions,
-    bool? anyOrder,
-    bool? boldOnly,
-    int? cancelRequestId,
-  }) async {
+  Future<SearchEngineOperations> call() async {
     if (++attempts < 3) throw StateError('engine unavailable');
-    return null;
+    return RecordingSearchEngine();
   }
 }
 
@@ -319,14 +314,10 @@ Future<void> main() async {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final settings = StubSettingsBloc();
     addTearDown(settings.close);
-    final previousProvider = TantivyDataProvider.instanceIfCreated;
+    final previousEngine = SearchRepository.debugEngine;
     final engine = _RetryEngine();
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(engine),
-    );
-    if (previousProvider != null) {
-      addTearDown(() => TantivyDataProvider.instance = previousProvider);
-    }
+    SearchRepository.debugEngine = engine.call;
+    addTearDown(() => SearchRepository.debugEngine = previousEngine);
 
     Future<void> show(bool foreground, {bool isOpen = true}) =>
         tester.pumpWidget(
@@ -403,29 +394,24 @@ Future<void> main() async {
           source.addPage(pw.Page(build: (_) => pw.Text('Distant page $i')));
         }
         await File(book.path).writeAsBytes(await source.save());
-        final index = await Directory('${directory.path}/index').create();
-        final engine = await SearchEngine.newInstance(path: index.path);
+        final index = await PrimeIndex.create(['alpha beta alpha gamma']);
         try {
-          await engine.addDocument(
-            ordinal: 0,
-            title: 'PDF',
-            reference: '1',
-            topics: '/pdf',
-            text: 'alpha beta alpha gamma',
-            segment: BigInt.zero,
-            isPdf: true,
-            filePath: book.path,
-          );
-          await engine.commit();
           return <String, HighlightPattern?>{
             for (final query in ['alpa', 'gama', 'alph', 'alphaa'])
-              query: await engine.generateIndexFuzzyHighlightPattern(
-                query: query,
-                maxDistance: 1,
+              query: await SeforimHighlightPrime.pattern(
+                SearchEngineRequest(
+                  query: query,
+                  facets: const [],
+                  searchMode: SearchMode.fuzzy,
+                  distance: 1,
+                ),
+                SearchQuerySemantics.regular,
+                options: PrimeIndex.options,
+                worker: index.worker,
               ),
           };
         } finally {
-          engine.dispose();
+          await index.dispose();
         }
       }))!;
       expect(patterns.values, everyElement(isNotNull));

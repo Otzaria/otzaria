@@ -32,6 +32,7 @@ import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
@@ -510,7 +511,10 @@ Future<void> performLibraryMove({
     // 1. מעתיקים ל-staging בלבד. אם ההעתקה נכשלת, היעד הסופי נשאר נקי.
     await copyDirectoryEntries(from, stagedLibrary, includeOnly: include);
     if (shouldCopyIndex) {
-      await copyDirectoryEntries(oldIndex, stagedIndex);
+      // מיזוג שרץ ברקע מחליף קבצים בזמן ההעתקה
+      await SeforimBackend.instance.withIndexClosed(
+        () => copyDirectoryEntries(oldIndex, stagedIndex),
+      );
     }
     if (databasesNeedsMove) {
       await UserStateDatabase.instance.flushWrites();

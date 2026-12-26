@@ -1,6 +1,7 @@
 // Responsive: חיפוש, תוצאות, חיפוש סמנטי וכלי העזר (מילונים, ביוגרפיות, גימטריה,
 // מדות ושיעורים, משגר הכלים). לכל מסך: רוחב צר, גובה נמוך, הגדלת טקסט, צפיפות
 // מצומצמת וכהה; ובכל אחד מצבי הקצה (טקסט ארוך, ריק, שגיאה, מאות תוצאות).
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -41,8 +42,8 @@ import 'package:otzaria/semantic_search/view/semantic_search_results_screen.dart
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchResult, SemanticResultSource, TextStatus;
+import 'package:otzaria/search/models/search_engine_types.dart'
+    show SearchResult, TextStatus;
 
 import '../../semantic_search/semantic_test_support.dart'
     show FakeBackend, FakeConsentStore, FakeSettingsStore;

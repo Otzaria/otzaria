@@ -10,7 +10,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
-import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 
 import '../../release/download_assistant_selection.dart';
 import '../../release/generate_release_manifest.dart';
@@ -154,37 +153,28 @@ SemanticModelFile _fakeModelFile(String name, int size) =>
 /// רכיבי החיפוש הסמנטי, בקנה המידה המוקטן של שאר הקבצים — כפי ש-
 /// semantic_release_components.dart בונה אותם ב-CI.
 List<Map<String, Object?>> buildFixtureSemanticComponents() {
-  const segment = 'otzaria-vectors-0c3f95be-v30-base.oxv.zst';
   const manifest = '{"kind":"base"}';
   return buildSemanticComponents(
     model: SemanticModelRelease(
-      baseUrl:
-          'https://github.com/Otzaria/otzaria-semantic-search/releases/download/model-meivin-qa491-int8-v1',
+      baseUrl: 'https://github.com/Otzaria/otzaria-semantic-search/releases/download/model-meivin-qa491-int8-v1',
       graph: _fakeModelFile('query.int8.onnx', 42),
       tokenizer: _fakeModelFile('tokenizer.json', 2),
       identity: _fakeModelFile('model.json', 1),
       license: _fakeModelFile('LICENSE', 1),
     ),
     modelFamilyId: 'ArieLLL123/judaic-semantic-round2-onnx-zayit@1ec8dc68',
-    vectors: SemanticVectorsRelease(
-      libraryTag: 'v30-20260930165019',
-      releaseTag: 'vectors-qa491-v30-20260930165019',
-      toLibraryVersion: 30,
-      kind: 'base',
-      manifestJson: manifest,
-      publishedManifestSha256: _fakeSha(manifest),
-      files: [
-        SemanticVectorsFile(
-          name: segment,
-          downloadUrl: '',
-          size: 1642,
-          sha256: _fakeSha(segment),
-          assetId: '1',
-        ),
-      ],
-      segmentUncompressedSize: 1779,
-    ),
-    vectorsManifestName: 'otzaria-vectors-0c3f95be-v30-base.manifest.json',
+    libraryTag: 'v30-20260930165019',
+    libraryVersion: 30,
+    vectorsTag: 'vectors-qa491-v30-20260930165019',
+    vectorsFiles: [
+      _fakeModelFile('otzaria-vectors-0c3f95be-v30-base.oxv.zst', 1642),
+      SemanticModelFile(
+        name: 'otzaria-vectors-0c3f95be-v30-base.manifest.json',
+        size: manifest.length,
+        sha256: _fakeSha(manifest),
+      ),
+    ],
+    vectorsManifestSha256: _fakeSha(manifest),
   );
 }
 

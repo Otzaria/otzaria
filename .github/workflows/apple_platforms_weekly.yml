@@ -50,13 +50,11 @@ jobs:
           # ב-macOS ה-cache (~2.5GB) כמעט לא נמצא בין ריצות, ושמירתו איטית מהתקנה.
           cache: false
 
-      # הבדיקות מריצות את build hooks של מנוע החיפוש; בלי בינארי מפורסם ל-hash
-      # שלו הוא מתקמפל ממקור.
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # הבדיקות תלויות בקבצים המחוללים, כמו בכל shard ב-flutter_tests.yml.
       - name: Generate settings search index
@@ -98,8 +96,15 @@ jobs:
         run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
 
       - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-ios
+
+      - name: Generate source catalogs
         run: |
-          flutter pub get --enforce-lockfile
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
 

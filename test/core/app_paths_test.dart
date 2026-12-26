@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
@@ -1384,6 +1385,71 @@ void main() {
       ).writeAsString('');
       AppPaths.debugOverrideResolvedExecutable(exe.path);
       expect(await AppPaths.getIndexPath(), adjacentIndex);
+    });
+  });
+
+  group('תיקיית האינדקס אינה מתחלפת כשהאינדקס של המנוע הקודם מוסר', () {
+    late Directory root;
+    late String adjacentIndex;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('otzaria_index_stays_');
+      adjacentIndex = p.join(root.path, 'custom', 'index');
+      AppPaths.debugOverrideDataRootPath(p.join(root.path, 'user'));
+      await Settings.setValue(SettingsRepository.keyIndexPath, '');
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        p.join(root.path, 'custom', 'books'),
+      );
+    });
+
+    tearDown(() async => root.delete(recursive: true));
+
+    Future<void> file(String dir, String name) =>
+        File(p.join(dir, name)).create(recursive: true);
+
+    /// אינדקס של המנוע הקודם, ולצידו זה שהפתיחה במנוע הנוכחי יוצרת.
+    Future<void> upgradedIndex(String dir, {bool prebuilt = false}) async {
+      await file(dir, 'meta.json');
+      await file(dir, '.managed.json');
+      await file(dir, p.join('library', 'meta.json'));
+      if (prebuilt) await file(dir, AppPaths.prebuiltIndexMarkerFileName);
+    }
+
+    Future<void> expectStays(String dir) async {
+      expect(await AppPaths.getIndexPath(), dir);
+      await SeforimBackend.removeForeignIndex(dir);
+      expect(File(p.join(dir, 'meta.json')).existsSync(), isFalse);
+      expect(await AppPaths.getIndexPath(), dir);
+    }
+
+    test('התקנה מערכתית', () async {
+      final system = p.join(root.path, 'ProgramData', 'otzaria');
+      AppPaths.debugSystemWideLibraryRootPath = system;
+      await file(adjacentIndex, AppPaths.prebuiltIndexMarkerFileName);
+      await upgradedIndex(p.join(system, 'index'));
+      await expectStays(p.join(system, 'index'));
+    });
+
+    test('התקנה מערכתית עם אינדקס מוכן ליד ספרייה מותאמת', () async {
+      final system = p.join(root.path, 'ProgramData', 'otzaria');
+      AppPaths.debugSystemWideLibraryRootPath = system;
+      await Directory(p.join(system, 'index')).create(recursive: true);
+      await upgradedIndex(adjacentIndex, prebuilt: true);
+      await expectStays(adjacentIndex);
+    });
+
+    test('התקנה למשתמש עם אינדקס מוכן, ותיקיית אינדקס ישנה', () async {
+      await Directory(
+        p.join(root.path, 'user', 'index'),
+      ).create(recursive: true);
+      await upgradedIndex(adjacentIndex, prebuilt: true);
+      await expectStays(adjacentIndex);
+    });
+
+    test('התקנה למשתמש עם תיקיית אינדקס ישנה בלבד', () async {
+      await upgradedIndex(p.join(root.path, 'user', 'index'));
+      await expectStays(p.join(root.path, 'user', 'index'));
     });
   });
 

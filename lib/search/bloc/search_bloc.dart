@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'dart:async';
 import 'dart:collection';
@@ -30,7 +31,6 @@ import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:flutter/foundation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// צילום קלטי ספירת ה-facets ברגע בניית החתימה. אירועי *WithoutSearch יכולים
 /// לשנות את ה-state בזמן שהספירה רצה ברקע — הספירה חייבת לרוץ בדיוק עם

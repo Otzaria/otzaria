@@ -20,6 +20,7 @@ class SemanticMirrorSource {
     required this.mirror,
     required this.locator,
     required this.download,
+    this.client,
     this.read = untrackedDriveRead,
     this.stallTimeout = const Duration(minutes: 2),
     this.abandonGrace = const Duration(seconds: 1),
@@ -38,12 +39,16 @@ class SemanticMirrorSource {
     download: CompanionAssetsService(
       clientFactory: () => client,
     ).downloadVerifiedFile,
+    client: client,
     read: monitor.track,
   );
 
   final LibraryMirror mirror;
   final SemanticVectorsReleaseLocator locator;
   final SemanticFileDownloader download;
+
+  /// לקוח המראה עצמו, שדרכו קורא המעדכן של המנוע.
+  final http.Client? client;
 
   /// כל קריאה ישירה מקובץ בכונן עוברת כאן, כדי שהכונן לא ישוחרר לפני סיומה.
   final DriveRead read;

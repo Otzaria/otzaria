@@ -1,28 +1,20 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/book_facet.dart';
-import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/search/utils/category_query_parser.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
 import 'package:otzaria/semantic_search/models/semantic_mode_gate.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
-
-import '../support/search_engine_test_init.dart';
 
 /// תיקייה שבשמה פסיק, כמו "נתיבות המשפט, ביאורים" בקטלוג: האינדקס והספירות
 /// מנרמלים את הפסיק למפריד, ולכן גם העץ, תחום החיפוש ו-@ חייבים לעשות כך.
-Future<void> main() async {
-  final ready = await tryInitSearchEngine();
-
+void main() {
   Category category(String title, {List<Category> sub = const []}) {
     final created = Category(
       title: title,
@@ -113,80 +105,40 @@ Future<void> main() async {
   }
 
   group('מול המנוע', () {
-    late Directory temporary;
-    late SearchEngine engine;
-    late SearchRepository repository;
-
-    setUpAll(() async {
-      if (!ready) return;
-      temporary = await Directory.systemTemp.createTemp('comma-category-');
-      engine = await SearchEngine.newInstance(path: temporary.path);
-      for (var i = 0; i < books.length; i++) {
-        await engine.addDocument(
-          ordinal: i,
-          title: books[i].title,
-          reference: books[i].title,
-          topics: indexedFacetOf(books[i]),
-          text: 'המוחזק בקרקע',
-          segment: BigInt.zero,
-          isPdf: false,
-          filePath: filePathOf(books[i]),
-        );
-      }
-      await engine.commit();
-      repository = SearchRepository(
-        engineProvider: () async => RustSearchEngineOperations(engine),
-      );
+    // The engine's book filter for the app's facets (the seforim engine's
+    // SearchOptions.books), from the catalog the app builds.
+    final catalog = BookCatalog({
+      for (final book in books)
+        book.id!: CatalogBook(book, filePathOf(book), [indexedFacetOf(book)]),
     });
 
-    tearDownAll(() async {
-      if (!ready) return;
-      engine.dispose();
-      if (Platform.isWindows) return;
-      try {
-        await temporary.delete(recursive: true);
-      } on FileSystemException {
-        // ignore
-      }
-    });
+    List<String> filePathsIn(List<String> facets) => [
+      for (final id in catalog.booksFor(facets)!)
+        if (catalog.byId[id] case final entry?) entry.key,
+    ]..sort();
 
-    Future<List<String>> filePathsIn(List<String> facets) async {
-      final results = await repository.searchTexts(
-        SearchEngineRequest(query: 'המוחזק', facets: facets, limit: 10),
-      );
-      return results.map((result) => result.filePath).toList()..sort();
-    }
-
-    test('תיקייה עם פסיק כתחום חיפוש מוצאת את ספריה', () async {
-      if (!ready) {
-        markTestSkipped(searchEngineSkipReason);
-        return;
-      }
+    test('תיקייה עם פסיק כתחום חיפוש מוצאת את ספריה', () {
       final scope = scopeNode('נתיבות המשפט, ביאורים');
 
       expect(
-        await filePathsIn([scope.facet]),
+        filePathsIn([scope.facet]),
         [
           filePathOf(simanBook),
           filePathOf(biurim),
         ]..sort(),
       );
       final sibling = scopeNode('נתיבות המשפט, חידושים');
-      expect(await filePathsIn([sibling.facet]), [filePathOf(chidushim)]);
+      expect(filePathsIn([sibling.facet]), [filePathOf(chidushim)]);
     });
 
-    test('@ לתת-תיקייה של תיקייה עם פסיק מוצא את ספריה', () async {
-      if (!ready) {
-        markTestSkipped(searchEngineSkipReason);
-        return;
-      }
+    test('@ לתת-תיקייה של תיקייה עם פסיק מוצא את ספריה', () {
       final parsed = parseCategoryQuery(
         'המוחזק@נתיבות המשפט/סימנים',
         library,
       );
 
       expect(parsed.categoryFound, isTrue);
-      expect(await filePathsIn(parsed.facets!), [filePathOf(simanBook)]);
+      expect(filePathsIn(parsed.facets!), [filePathOf(simanBook)]);
     });
   });
 

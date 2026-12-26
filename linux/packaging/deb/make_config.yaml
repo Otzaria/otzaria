@@ -24,6 +24,7 @@ dependencies:
   - libx11-xcb1
   - libcurl4
   - libxmu6
+  - libgomp1
 
 essential: false
 

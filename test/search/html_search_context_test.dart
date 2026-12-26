@@ -1,15 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/utils/section_search_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 void main() {
-  test('כל התווים השקופים תואמים למתכון הטקסט של המנוע', () {
+  test('תווים שקופים אינם מפרידים אות עילית או תחתית ממילתה', () {
     const controls = [
       0x200B,
       0x200C,
@@ -49,15 +46,6 @@ void main() {
         ('ַ$c<sup>נ</sup>$cשה', 'נ שה'),
       ]) {
         expect(cleanLineForSearch(html), expected, reason: html);
-        final indexed = text.removeSearchInvisibles(
-          engine.normalizeTextForIndexing(input: html),
-        );
-        final searchText = text
-            .collapseWhitespace(
-              text.removeVolwels(text.stripHtmlForSearch(html)),
-            )
-            .trim();
-        expect(searchText, indexed.trim(), reason: html);
       }
     }
   });
@@ -141,12 +129,5 @@ void main() {
       ),
       'א\u2066₃₀\u2069ב',
     );
-  });
-
-  test('המנוע המקובע דורש סכמה 12 עם שדות הדגשת מקור', () async {
-    final root = Directory.systemTemp.createTempSync('script_schema_');
-    addTearDown(() => root.deleteSync(recursive: true));
-    final compatibility = await engine.checkIndexCompatibility(path: root.path);
-    expect(compatibility.requiredSchemaVersion, 12);
   });
 }

@@ -17,9 +17,9 @@
 
 | מסך | קובץ ראשי | מנוע חיפוש |
 |-----|-----------|-------------|
-| חיפוש כללי | `lib/search/` | Tantivy (Rust) דרך FFI |
-| חיפוש בתוך ספר טקסט | `lib/text_book/view/text_book_search_screen.dart` | פשוט: `String.indexOf` / מתקדם: Tantivy |
-| חיפוש בתוך ספר PDF | `lib/pdf_book/view/pdf_search_screen.dart` | פשוט: PdfRx Native / מתקדם: Tantivy |
+| חיפוש כללי | `lib/search/` | מנוע החיפוש (`otzaria_search`, ‏Rust) דרך FFI |
+| חיפוש בתוך ספר טקסט | `lib/text_book/view/text_book_search_screen.dart` | פשוט: `String.indexOf` / מתקדם: מנוע החיפוש |
+| חיפוש בתוך ספר PDF | `lib/pdf_book/view/pdf_search_screen.dart` | פשוט: PdfRx Native / מתקדם: מנוע החיפוש |
 
 כל שלושת המסכים **משתפים** את אותו דיאלוג עריכת חיפוש מתקדם (`lib/search/view/search_dialog.dart`).
 
@@ -437,10 +437,10 @@
 ### מנוע החיפוש הכללי — Tantivy
 
 **מה זה Tantivy?**  
-ספריית full-text search בשפת Rust, דומה ל-Apache Lucene. הספרייה מותקנת דרך חבילת `search_engine` שנבנית עם Cargo ומחוברת לאפליקציה דרך FFI (Flutter-Rust Bridge).
+ספריית full-text search בשפת Rust, דומה ל-Apache Lucene. מנוע החיפוש של האפליקציה בנוי עליה: חבילת `otzaria_search`, שמחוברת דרך `dart:ffi` לספרייה `seforim_search_native`. האינדקס אינו מחזיק את טקסט ספרי הספרייה; שורות התוצאה נקראות מ-`seforim.db`.
 
-**קובץ גישה:** `lib/data/data_providers/tantivy_data_provider.dart`  
-**instance:** `TantivyDataProvider.instance.engine` — singleton שנטען פעם אחת בהפעלה.
+**קובצי גישה:** `lib/search/seforim/seforim_backend.dart` (פתיחה, בנייה וסגירה של האינדקס), `lib/search/seforim/seforim_search_engine_operations.dart` (תרגום הבקשות והתוצאות)  
+**מצב האינדקס וכתיבת ספרי המשתמש:** `TantivyDataProvider.instance` (`lib/data/data_providers/tantivy_data_provider.dart`).
 
 ---
 

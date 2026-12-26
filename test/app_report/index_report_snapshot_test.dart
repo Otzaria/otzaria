@@ -4,35 +4,44 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/repository/app_report_collector.dart';
-import 'package:otzaria/app_report/services/index_report_snapshot.dart';
 import 'package:otzaria/app_report/services/session_context_snapshot.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/indexing/services/indexing_diagnostics.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('דוח ותמונת הפעלה אינם יוצרים ספק או נוגעים באינדקס', () async {
-    expect(TantivyDataProvider.instanceIfCreated, isNull);
-    expect(collectIndexReportSnapshot()['providerCreated'], false);
+  test('דוח ותמונת הפעלה אינם פותחים את האינדקס או קוראים ממנו', () async {
+    var reads = 0;
+    final provider = TantivyDataProvider.forTesting(
+      open: false,
+      loadIndexed: () async {
+        reads++;
+        return const [];
+      },
+    );
+    final previous = TantivyDataProvider.instance;
+    TantivyDataProvider.instance = provider;
+    addTearDown(() => TantivyDataProvider.instance = previous);
     final report = await AppReportCollector(
       appInfoLoader: () async => {},
     ).collectDiagnostics();
-    expect(report['indexing'], {
-      'providerCreated': false,
-      'work': {'phase': 'notCreated'},
-    });
+    final indexing = report['indexing'] as Map;
+    expect(indexing['providerCreated'], true);
+    expect(indexing['index'], containsPair('initialized', false));
+    expect(indexing['work'], {'phase': 'notCreated'});
     final tmp = await Directory.systemTemp.createTemp('index_snapshot_');
     addTearDown(() => tmp.delete(recursive: true));
     final snapshot = SessionContextSnapshot(path: '${tmp.path}/context.json');
     await snapshot.record();
     final saved = jsonDecode(await File(snapshot.path).readAsString()) as Map;
     expect(saved['indexing'], report['indexing']);
-    expect(TantivyDataProvider.instanceIfCreated, isNull);
+    await pumpEventQueue();
+    expect(reads, 0);
+    expect(provider.isInitialized.value, isFalse);
   });
 
   test('דוח על הפעלה קודמת אינו מייחס לה את מצב האינדקס הנוכחי', () async {
@@ -53,31 +62,27 @@ void main() {
     });
   });
 
-  test('צילום ספק שממתין לאתחול אינו ממתין למנוע או קורא ממנו', () async {
-    final pending = Completer<SearchEngine>();
-    final provider = TantivyDataProvider.forTesting(pending.future);
-    final engine = _Engine();
-    final snapshot = provider.collectDiagnostics();
-    expect(snapshot['initialized'], false);
-    expect(snapshot, isNot(contains('cachedIndexedBooks')));
+  test('צילום ספק שממתין לאתחול אינו ממתין לאינדקס או קורא ממנו', () async {
+    final pending = Completer<List<String>>();
+    var reads = 0;
+    final provider = TantivyDataProvider.forTesting(
+      loadIndexed: () {
+        reads++;
+        return pending.future;
+      },
+    );
+    await pumpEventQueue();
+    final before = reads;
+    expect(provider.collectDiagnostics()['initialized'], false);
     provider.isInitialized.value = true;
     provider.indexedFilePaths.add('/private/book.txt');
-    provider.isTempFallback = true;
-    expect(provider.collectDiagnostics()['indexedBooksStatus'], 'notLoaded');
-    expect(
-      provider.collectDiagnostics(),
-      isNot(contains('cachedIndexedBooks')),
-    );
-    expect(
-      provider.collectDiagnostics(),
-      containsPair('temporaryFallback', true),
-    );
-    expect(
-      jsonEncode(provider.collectDiagnostics()),
-      isNot(contains('private')),
-    );
-    expect(engine.calls, isEmpty);
-    pending.complete(engine);
+    provider.activeIndexPath = '/private/index';
+    final snapshot = provider.collectDiagnostics();
+    expect(snapshot, containsPair('indexedBooks', 1));
+    expect(jsonEncode(snapshot), isNot(contains('private')));
+    expect(reads, before);
+    pending.complete(const []);
+    await pumpEventQueue();
     await provider.dispose();
   });
 
@@ -222,15 +227,4 @@ void main() {
       containsPair('outcome', 'failed'),
     );
   });
-}
-
-class _Engine implements SearchEngine {
-  final calls = <String>[];
-  @override
-  Future<void> closeIndexWriter() async => calls.add('close');
-  @override
-  void dispose() => calls.add('dispose');
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw StateError('Unexpected engine access: ${invocation.memberName}');
 }

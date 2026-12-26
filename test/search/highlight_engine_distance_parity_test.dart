@@ -1,10 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
+import '../support/seforim_test_library.dart';
 
 /// שקילות בין מה שמנוע החיפוש מוצא לבין מה שההדגשה בצד האפליקציה מסמנת.
 ///
@@ -12,11 +12,11 @@ import '../support/search_engine_test_init.dart';
 /// ההדגשה. כששני הצדדים סופרים מילים אחרת, המשתמש רואה מילים מודגשות ולידן
 /// "אין תוצאות" — לכן כל טקסט נבדק כאן בשני הצדדים באותם מרווחים בדיוק.
 Future<void> main() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final engineReady = await tryInitSearchEngine();
 
   group('פריטי מנוע ↔ הדגשה', () {
-    late Directory indexDir;
-    late SearchEngine engine;
+    late SeforimTestLibrary fixture;
 
     const samples = <String, String>{
       'customGaps': 'אמר רבי שמעון בן לקיש',
@@ -34,35 +34,15 @@ Future<void> main() async {
 
     setUpAll(() async {
       if (!engineReady) return;
-      indexDir = Directory.systemTemp.createTempSync('highlight_parity');
-      engine = await SearchEngine.newInstance(path: indexDir.path);
-      var id = 1;
-      for (final entry in samples.entries) {
-        await engine.addDocument(
-          ordinal: id - 1,
-          title: entry.key,
-          reference: entry.key,
-          topics: '/parity/${entry.key}',
-          text: entry.value,
-          segment: BigInt.from(id),
-          isPdf: false,
-          filePath: 'id:$id',
-        );
-        id++;
-      }
-      await engine.commit();
+      // הספרים בשמות עבריים: שם הספר אינו חלק מהבדיקה.
+      fixture = await SeforimTestLibrary.create([
+        for (final (index, text) in samples.values.indexed)
+          TestLibraryBook(index + 1, 'דוגמה ${index + 1}', [text]),
+      ]);
     });
 
-    tearDownAll(() {
-      if (!engineReady) return;
-      if (!indexDir.existsSync()) return;
-      // ב-Windows המנוע עדיין מחזיק את קובצי האינדקס פתוחים כשהטסט מסתיים;
-      // ניקוי תיקיית הזמנית אינו סיבה להפיל את הריצה.
-      try {
-        indexDir.deleteSync(recursive: true);
-      } on FileSystemException {
-        // ignore
-      }
+    tearDownAll(() async {
+      if (engineReady) await fixture.dispose();
     });
 
     Future<bool> engineFinds(
@@ -71,25 +51,17 @@ Future<void> main() async {
       int distance, {
       Map<String, String> customSpacing = const {},
     }) async {
-      final results = await engine.searchAdvanced(
-        query: query,
-        negativeQuery: '',
-        facets: ['/parity/$sample'],
-        limit: 10,
-        offset: 0,
-        distance: distance,
-        negativeDistance: 0,
-        customSpacing: customSpacing,
-        negativeCustomSpacing: const {},
-        alternativeWords: const {},
-        negativeAlternativeWords: const {},
-        searchOptions: const {},
-        negativeSearchOptions: const {},
-        order: ResultsOrder.catalogue,
-        matchNikud: false,
-        matchTaamim: false,
-        scope: SearchScope.wordDistance,
-        negativeScope: SearchScope.wordDistance,
+      final results = await fixture.repository.searchTexts(
+        SearchEngineRequest(
+          query: query,
+          facets: [
+            fixture.facetOf(samples.keys.toList().indexOf(sample) + 1),
+          ],
+          limit: 10,
+          searchMode: SearchMode.advanced,
+          distance: distance,
+          customSpacing: customSpacing,
+        ),
       );
       return results.isNotEmpty;
     }

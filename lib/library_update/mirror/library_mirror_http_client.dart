@@ -58,12 +58,16 @@ class LibraryMirrorHttpClient extends http.BaseClient
     if (repository == null) return _status(request, 404);
     final path = repository.releasesPath;
     final List<Map<String, dynamic>> releases;
-    try {
-      releases = await (_releases[path] ??= _readReleases(path));
-    } on LibraryMirrorException {
-      // קריאה שנכשלה לא נשמרת: ניסיון חוזר קורא שוב מהכונן.
-      _releases.remove(path);
-      rethrow;
+    if (path == null) {
+      releases = [...?repository.releases?.map(_withFileDigests)];
+    } else {
+      try {
+        releases = await (_releases[path] ??= _readReleases(path));
+      } on LibraryMirrorException {
+        // קריאה שנכשלה לא נשמרת: ניסיון חוזר קורא שוב מהכונן.
+        _releases.remove(path);
+        rethrow;
+      }
     }
 
     final rest = segments.sublist(4);

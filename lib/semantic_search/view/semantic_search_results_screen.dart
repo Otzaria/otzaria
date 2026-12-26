@@ -58,7 +58,7 @@ import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show MergedSibling, SemanticLexicalMode, TextStatus;
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
@@ -288,6 +288,10 @@ class _SemanticSearchResultsScreenState
 
   /// מאמת רק תוצאות חדשות, בתור סדרתי שאינו מעכב את הצגתן.
   void _warnForStaleResults(SemanticResultsState state) {
+    IndexFreshnessWarner.instance.warnIfBooksLeftOut(
+      indexingBloc: context.read<IndexingBloc?>(),
+      window: AppWindowKeys.of(context),
+    );
     final staleBooks = <String, String>{
       for (final item in state.items.skip(_freshnessResultCount))
         if (item.textStatus == TextStatus.stale && !item.isPdf)

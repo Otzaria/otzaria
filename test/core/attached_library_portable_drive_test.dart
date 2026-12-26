@@ -26,7 +26,6 @@ void main() {
       final previousGate = AttachedLibraryRegistry.startupGate;
       final previousMigrationGate =
           AttachedLibrariesRepository.portableMigrationGate;
-      final previousEngine = AttachedLibraryRegistry.configureEngineSource;
       final root = await Directory.systemTemp.createTemp('portable-real-db');
       final portability = AttachedLibraryPortability();
       final registry = AttachedLibraryRegistry(idleTimeout: null);
@@ -40,8 +39,6 @@ void main() {
       AttachedLibrariesRepository.instance = repository;
       AttachedLibrariesRepository.portableMigrationGate = () async {};
       AttachedLibraryRegistry.startupGate = repository.preparePortablePaths;
-      AttachedLibraryRegistry.configureEngineSource =
-          ({required slug, dbPath, required immutable}) async {};
       addTearDown(() async {
         try {
           await registry.closeAll();
@@ -53,7 +50,6 @@ void main() {
           AttachedLibraryRegistry.startupGate = previousGate;
           AttachedLibrariesRepository.portableMigrationGate =
               previousMigrationGate;
-          AttachedLibraryRegistry.configureEngineSource = previousEngine;
           await root.delete(recursive: true);
         }
       });

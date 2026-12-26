@@ -1,10 +1,9 @@
 import 'package:flutter/painting.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope;
 
 void main() {
   group('RenderSettings equality', () {

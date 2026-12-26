@@ -1,22 +1,20 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/search_engine_gateway.dart'
-    show RustSearchEngineOperations;
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder, SearchEngine, SemanticLexicalMode;
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
+    show SemanticLexicalMode;
 
 import '../support/search_engine_test_init.dart';
+import '../support/seforim_test_library.dart';
 
 /// הדגשת מילות החיפוש החכם בספר שנפתח מתוצאה (issue #2508), באותו מסלול
 /// רינדור של הקורא: [highLight] עם פרמטרי הטאב ושורות התוצאה.
 Future<void> main() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final engineReady = await tryInitSearchEngine();
 
   // הפרמטרים שמסך התוצאות מוסר לטאב הקריאה.
@@ -80,36 +78,10 @@ Future<void> main() async {
         '$redברך</span> $redלחם</span>',
         '$redלחם</span> בלבד',
       ];
-      const facet = '/smart-result-highlight';
-      final temporary = await Directory.systemTemp.createTemp(
-        'smart-result-highlight-',
-      );
-      await Directory('${temporary.path}/index').create();
-      final engine = await SearchEngine.newInstance(
-        path: '${temporary.path}/index',
-      );
-      addTearDown(() async {
-        engine.dispose();
-        if (Platform.isWindows) return;
-        try {
-          await temporary.delete(recursive: true);
-        } on FileSystemException {
-          // תהליכוני מיזוג עשויים עדיין להחזיק קובצי אינדקס זמניים.
-        }
-      });
-      for (var i = 0; i < lines.length; i++) {
-        await engine.addDocument(
-          ordinal: i,
-          title: 'ספר',
-          reference: 'שורה $i',
-          topics: facet,
-          text: lines[i],
-          segment: BigInt.from(i),
-          isPdf: false,
-          filePath: 'smart-result-highlight',
-        );
-      }
-      await engine.commit();
+      final fixture = await SeforimTestLibrary.create([
+        const TestLibraryBook(1, 'ספר', lines),
+      ]);
+      addTearDown(fixture.dispose);
 
       void checkHighlights(String phase) {
         for (final searchQuery in [query, quoted]) {
@@ -134,56 +106,36 @@ Future<void> main() async {
       }
 
       checkHighlights('before priming');
-      // המסלול הקודם לשאילתה לא מצוטטת, על אותו בינארי מאומת.
-      final previousRoute = await engine.searchFuzzy(
-        query: query,
-        facets: const [facet],
-        limit: 100,
-        offset: 0,
-        maxDistance: smart.distance,
-        order: ResultsOrder.catalogue,
-        matchNikud: false,
-        matchTaamim: false,
-      );
-      expect(previousRoute.map((hit) => hit.segment.toInt()), [0, 1]);
-
+      final engine = await SearchRepository.engineOperations();
       for (final searchQuery in [query, quoted]) {
-        final pattern = await engine.generateIndexSmartHighlightPattern(
-          query: searchQuery,
-          lexicalMode: kSmartSearchLexicalMode,
-          maxDistance: smart.distance,
-        );
-        expect(pattern, isNotNull);
         final revision = highlightPatternRevision.value;
-        await primeHighlightPattern(
-          searchQuery: searchQuery,
-          searchOptions: const {},
-          alternativeWords: const {},
-          spacingValues: const {},
-          searchDistance: smart.distance,
-          isFuzzy: smart.searchMode == SearchMode.fuzzy,
-          querySemantics: smart.matchPolicy.querySemantics,
-          fetch: () async => pattern,
+        expect(
+          await engine.primeReaderHighlightPattern(
+            SearchEngineRequest(
+              query: searchQuery,
+              facets: const [],
+              searchMode: smart.searchMode,
+              distance: smart.distance,
+            ),
+            smart.matchPolicy.querySemantics,
+          ),
+          isTrue,
         );
         expect(highlightPatternRevision.value, greaterThan(revision));
       }
       checkHighlights('after priming');
 
-      final repository = SearchRepository(
-        engineProvider: () async => RustSearchEngineOperations(engine),
-      );
-      final settings = InBookSearchSettings(
-        searchMode: smart.searchMode,
-        distance: smart.distance,
-        matchPolicy: smart.matchPolicy,
-      );
       for (final searchQuery in [query, quoted]) {
         final results = await searchBookWithEngine(
-          repository,
+          fixture.repository,
           query: searchQuery,
-          bookPath: facet,
+          bookPath: fixture.facetOf(1),
           limit: 100,
-          settings: settings,
+          settings: InBookSearchSettings(
+            searchMode: smart.searchMode,
+            distance: smart.distance,
+            matchPolicy: smart.matchPolicy,
+          ),
         );
         expect(
           results.map((hit) => hit.segment.toInt()),

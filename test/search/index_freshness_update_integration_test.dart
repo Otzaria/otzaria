@@ -17,13 +17,13 @@ import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
-import '../test_helpers/memory_cache_provider.dart';
+import '../support/seforim_test_library.dart';
 
 /// מקור הספר בלבד מוזרק: קובץ טקסט אמיתי, עם מונה קריאות ושער לביטול.
 /// בדיקת הטריות, התור, רשימת העבודה וכתיבת האינדקס נשארים אמיתיים.
@@ -52,8 +52,8 @@ Future<void> main() async {
 
   group('עדכון מהאזהרה מול מנוע אמיתי', () {
     late Directory root;
+    late SeforimTestLibrary fixture;
     late String indexPath;
-    late SearchEngine engine;
     late TantivyDataProvider provider;
     late IndexingRepository repository;
     late IndexingBloc bloc;
@@ -63,6 +63,15 @@ Future<void> main() async {
     late _FileBook pending;
     late _FileBook missing;
     late List<VoidCallback> actions;
+
+    Future<BigInt?> stamp(TextBook book) async {
+      final writer = await SeforimBackend.instance.indexWriter();
+      final key = BookIdentity.indexedFilePath(book);
+      for (final stamp in await writer.getBookStamps()) {
+        if (stamp.filePath == key) return stamp.textHash;
+      }
+      return null;
+    }
 
     Future<void> settle() async {
       final done = Completer<void>();
@@ -90,7 +99,7 @@ Future<void> main() async {
               Library(categories: []),
             );
           } else if (change == 'engine') {
-            provider.engine = Future.value(engine);
+            await provider.reopenIndex(force: true);
           }
         } finally {
           release.complete();
@@ -150,10 +159,14 @@ Future<void> main() async {
       expect(a.reads, 1, reason: 'בוצע אימות ללא כתיבה נוספת');
     });
 
-    void connect() {
-      provider = TantivyDataProvider.forTesting(Future.value(engine))
-        ..activeIndexPath = indexPath
-        ..isInitialized.value = true;
+    Future<void> connect() async {
+      provider = TantivyDataProvider.forTesting(
+        open: false,
+        loadIndexed: () async =>
+            (await SeforimBackend.instance.indexWriter()).getIndexedFilePaths(),
+      );
+      await provider.reopenIndex(force: true);
+      indexPath = provider.activeIndexPath!;
       repository = IndexingRepository(
         provider,
         sampleResources: () async => const IndexingResourcePolicy(
@@ -179,16 +192,16 @@ Future<void> main() async {
 
     setUp(() async {
       if (!engineReady) return;
-      await Settings.init(cacheProvider: MemoryCacheProvider());
+      fixture = await SeforimTestLibrary.create([
+        const TestLibraryBook(1, 'ספר רשמי', ['שורה']),
+      ]);
+      root = fixture.root;
       await Settings.setValue<bool>(
         SettingsRepository.keyAutoUpdateIndex,
         false,
       );
       warner.resetForTesting();
       PendingReindexStore.resetMemoryForTesting();
-      root = await Directory.systemTemp.createTemp('freshness_update');
-      indexPath = '${root.path}/index';
-      await Directory(indexPath).create();
       Future<_FileBook> book(String name) async {
         final file = File('${root.path}/$name.txt');
         await file.writeAsString('<h1>ספר $name</h1>\nתוכן מקורי של ספר $name');
@@ -201,9 +214,8 @@ Future<void> main() async {
       missing = await book('חסר');
       library = Library(categories: [])..books.addAll([a, b, pending, missing]);
       DataRepository.instance.library = Future.value(library);
-      engine = await SearchEngine.newInstance(path: indexPath);
       actions = [];
-      connect();
+      await connect();
       final initial = await repository.runIndexing(
         library,
         books: [a, b, pending],
@@ -219,22 +231,16 @@ Future<void> main() async {
       if (a.gate != null && !a.gate!.isCompleted) a.gate!.complete();
       repository.cancelIndexing();
       if (!bloc.isClosed) await bloc.close();
-      await engine.closeIndexWriter();
-      engine.dispose();
       PendingReindexStore.resetMemoryForTesting();
-      try {
-        await root.delete(recursive: true);
-      } on FileSystemException {
-        // Windows עשוי לשמור reader פתוח עד לשחרור משאבי המנוע.
-      }
+      await fixture.dispose();
     });
 
     for (final includePending in [false, true]) {
       test(
         'מחליף את א ושינויים ממתינים=$includePending, בלי לכתוב מחדש את ב',
         () async {
-          final bKey = BookIdentity.indexedFilePath(b);
-          final oldB = await engine.getBookTextFingerprint(filePath: bKey);
+          final oldB = await stamp(b);
+          expect(oldB, isNotNull);
           await a.file.writeAsString(
             '<h1>ספר א</h1>\nתוכן חדש אחרי שינוי הספר הראשון',
           );
@@ -257,13 +263,11 @@ Future<void> main() async {
           expect(b.reads, 0);
           expect(pending.reads, includePending ? greaterThan(0) : 0);
           expect(missing.reads, 0);
-          expect(await engine.getBookTextFingerprint(filePath: bKey), oldB);
+          expect(await stamp(b), oldB);
           expect(
             await repository.textBookContentMatchesIndex(
               a,
-              await engine.getBookTextFingerprint(
-                filePath: BookIdentity.indexedFilePath(a),
-              ),
+              (await stamp(a))!,
             ),
             isTrue,
           );
@@ -312,14 +316,10 @@ Future<void> main() async {
 
       await bloc.close();
       warner.resetForTesting();
-      await engine.closeIndexWriter();
-      engine.dispose();
-      engine = await SearchEngine.newInstance(path: indexPath);
       a.entered = null;
       a.gate = null;
       actions.clear();
-      connect();
-      provider.indexedFilePaths.addAll(await engine.getIndexedFilePaths());
+      await connect();
       a.reads = b.reads = 0;
       // כמו „עדכן” בהגדרות הספרייה אחרי חזרה לתוכנה: העבודה שנשמרה
       // נטענת מהדיסק, וספרים קיימים שלא השתנו אינם נכתבים מחדש.

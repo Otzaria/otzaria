@@ -23,7 +23,7 @@ import 'package:otzaria/tzurat_hadaf/view/daf_highlights.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/search/models/search_engine_types.dart'
     show HighlightPattern;
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 

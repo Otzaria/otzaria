@@ -1,48 +1,31 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
+import '../support/seforim_test_library.dart';
 
 Future<void> main() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final ready = await tryInitSearchEngine();
-  const topic = '/books/note-annotation-3292';
-  const path = '/notes-3292-fixture.txt';
   // קטע סינתטי; ספר זה אינו מתחזה לפסקה המקורית שבמסד הספרים.
   const source =
       'גוף<sup class="footnote-marker">12</sup>'
       '<i class="footnote">מפורשת</i> סוף';
-  late Directory directory;
-  late SearchEngine engine;
-  late SearchRepository repository;
+  late SeforimTestLibrary fixture;
 
   setUpAll(() async {
     if (!ready) return;
-    directory = await Directory.systemTemp.createTemp('snippet-note-3292-');
-    engine = await SearchEngine.newInstance(path: directory.path);
-    await engine.addTextBook(
-      title: 'ספר בדיקת הערות',
-      topics: topic,
-      filePath: path,
-      text: source,
-      textStorage: TextStorage.inIndex,
-    );
-    await engine.commit();
-    repository = SearchRepository(
-      engineProvider: () async => RustSearchEngineOperations(engine),
-    );
+    fixture = await SeforimTestLibrary.create([
+      const TestLibraryBook(1, 'ספר בדיקת הערות', [source]),
+    ]);
   });
 
   tearDownAll(() async {
-    if (!ready) return;
-    engine.dispose();
-    if (!Platform.isWindows) await directory.delete(recursive: true);
+    if (ready) await fixture.dispose();
   });
 
   for (final inBook in [false, true]) {
@@ -50,13 +33,13 @@ Future<void> main() async {
       test('הערות native ${inBook ? 'בספר' : 'כללי'}: $query', () async {
         final results = inBook
             ? await searchBookWithEngine(
-                repository,
+                fixture.repository,
                 query: query,
-                bookPath: topic,
+                bookPath: fixture.facetOf(1),
                 limit: 10,
                 settings: const InBookSearchSettings(distance: 0),
               )
-            : await repository.searchTexts(
+            : await fixture.repository.searchTexts(
                 SearchEngineRequest(
                   query: query,
                   facets: const ['/'],
@@ -65,7 +48,7 @@ Future<void> main() async {
               );
         expect(results, hasLength(1));
         final result = results.single;
-        expect(result.filePath, path);
+        expect(result.filePath, 'id:1');
         expect(result.textStatus, TextStatus.ok);
         expect(result.text, contains('<otzaria-note>'));
         expect(result.text, contains('<otzaria-note-marker>'));
