@@ -135,9 +135,6 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
     ],
   };
 
-  // ברירת המחדל היא היחידה הראשונה, חוץ ממשקל: שם המטבעות הקטנים לפני הדינר.
-  static const _defaultUnits = {'משקל': 'דינרים'};
-
   final Map<String, List<String>> _opinions = {
     'אורך': modernLengthFactors.keys.toList(),
     'שטח': modernAreaFactors.keys.toList(),
@@ -166,8 +163,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
 
   void _restoreSelectionsForCurrentCategory() {
     // Restore remembered selections or use defaults
-    final defaultUnit =
-        _defaultUnits[_selectedCategory] ?? _units[_selectedCategory]!.first;
+    final defaultUnit = _units[_selectedCategory]!.first;
     _selectedFromUnit = _rememberedFromUnits[_selectedCategory] ?? defaultUnit;
     _selectedToUnit = _rememberedToUnits[_selectedCategory] ?? defaultUnit;
     _selectedOpinion =
@@ -307,17 +303,6 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
       'איפות': 'איפה',
       'לתכים': 'לתך',
       'כורים': 'כור',
-      'פרוטות': 'פרוטה',
-      'איסרים': 'איסר',
-      'פונדיונים': 'פונדיון',
-      'מעות': 'מעה',
-      'דינרים': 'דינר',
-      'שקלים': 'שקל',
-      'סלעים': 'סלע',
-      'טרטימרים': 'טרטימר',
-      'מנים': 'מנה',
-      'ככרות': 'כיכר',
-      'קנטרים': 'קנטר',
     };
     return normalizationMap[unit] ?? unit;
   }
@@ -411,13 +396,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
           if (opinion.isEmpty) {
             return null; // Opinion required for ancient units
           }
-          final value = modernWeightFactors[opinion]![_normalizeUnitName(unit)];
-          if (value == null) return null;
-          // Units in data are g, kg. Convert all to g
-          if (['כיכר', 'קנטר'].contains(normalizedUnit)) {
-            return value * 1000; // kg to g
-          }
-          return value; // Already in g
+          return modernWeightFactors[opinion]![unit];
         }
         break;
       case 'זמן': // Base unit: seconds
@@ -1187,6 +1166,7 @@ class _MeasurementConverterScreenState extends State<MeasurementConverterScreen>
   ) {
     return ChoiceChip(
       label: Text(unit),
+      tooltip: _selectedCategory == 'משקל' ? weightUnitNotes[unit] : null,
       selected: isSelected,
       showCheckmark: false,
       visualDensity: VisualDensity.compact,
