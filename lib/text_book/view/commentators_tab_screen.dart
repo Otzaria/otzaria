@@ -482,6 +482,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   void initState() {
     super.initState();
     _focus = FocusRepository.of(context);
+    widget.tab.bloc.add(SetBookWorkspace(activeWorkspaceIdOf(context)));
     final settingsBloc = context.read<SettingsBloc>();
     var previousSettings = settingsBloc.state;
     _settingsSub = settingsBloc.stream.listen((settings) {
@@ -1057,6 +1058,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     try {
       final saved = (await TextBookPerBookSettings.load(
         widget.tab.sourceTab.book,
+        workspaceId: activeWorkspaceIdOf(context),
       ))?.commentatorsTabSelection;
       if (!mounted ||
           saved == null ||
@@ -1076,6 +1078,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     TextBookPerBookSettings.saveCommentatorsTabSelection(
       widget.tab.sourceTab.book,
       list,
+      workspaceId: activeWorkspaceIdOf(context),
     ).catchError(
       (Object e) =>
           debugPrint('⚠️ Failed to save commentators tab selection: $e'),
@@ -1270,6 +1273,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
               TextBookPerBookSettings.clearCommentatorsTabSelection(
                 state.book,
                 selected,
+                workspaceId: activeWorkspaceIdOf(context),
               ),
         );
       },

@@ -1,3 +1,4 @@
+import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/book_common/view/commentary_panel_toolbar.dart';
@@ -1437,11 +1438,17 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
           final settings = PdfBookPerBookSettings(
             activeCommentators: List.from(widget.tab.activeCommentators),
           );
-          await settings.save(widget.tab.book);
+          await settings.save(
+            widget.tab.book,
+            workspaceId: activeWorkspaceIdOf(context),
+          );
         },
         heCategories: bookCategoriesSource(widget.tab.book),
         onCategoryDefaultsSaved: () =>
-            PdfBookPerBookSettings.clearActiveCommentators(widget.tab.book),
+            PdfBookPerBookSettings.clearActiveCommentators(
+              widget.tab.book,
+              workspaceId: activeWorkspaceIdOf(context),
+            ),
       ),
     );
   }
