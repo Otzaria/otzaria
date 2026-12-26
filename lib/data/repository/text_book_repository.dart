@@ -486,6 +486,22 @@ class TextBookRepository {
 
   ({TextBook book, int generation, List<TocEntry> toc})? _lastToc;
 
+  /// השורות שלא מוצגות כשהספר פתוח במהדורה (#7861): קטעים שאין בהם שום שורה
+  /// של המהדורה. בלי מהדורה, או לספר שאינו במסד — אין.
+  Future<Set<int>> getEditionHiddenLines(TextBook book) async {
+    final versionTitle = book.versionTitle;
+    final categoryId = book.categoryId;
+    if (versionTitle == null || categoryId == null || book.source.isUser) {
+      return const {};
+    }
+    return DatabaseLibraryProvider.instance.getEditionHiddenLines(
+      book.title,
+      categoryId,
+      versionTitle,
+      source: book.source,
+    );
+  }
+
   Future<List<TocEntry>> getTableOfContents(TextBook book) async {
     final manager = LibraryProviderManager.instance;
     final provider = manager.getProviderForBook(
