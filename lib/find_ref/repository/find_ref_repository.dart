@@ -2414,6 +2414,13 @@ class FindRefRepository {
         )
         .take(1)
         .toSet();
+    final tractateName = [
+      for (final hit in bookHits)
+        if (tractateInitials.any(
+          (t) => _isTractateInitials(t, hit.titleTokens),
+        ))
+          _tractateOfTitle(hit.titleTokens),
+    ].firstOrNull;
 
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
@@ -2430,7 +2437,13 @@ class FindRefRepository {
                     tractateInitials.contains(t) &&
                     !_isExplicitPageToken(queryTokens, t),
               ) &&
-              !_namesTractate(queryTokens, hit.titleTokens))) {
+              !_namesTractate(queryTokens, hit.titleTokens)) ||
+          // ראשי התיבות שנקראו כתחילית של מילה בשם ספר אחר ("ב"ב" ← "בבא" של
+          // בבא קמא, "ע"ז" ← "עזרא") אינם מחברים אותו לשאילתה.
+          (tractateName != null &&
+              !remainingTokens.any(tractateInitials.contains) &&
+              !hit.titleTokens.any(tractateInitials.contains) &&
+              !' ${hit.titleTokens.join(' ')} '.contains(' $tractateName '))) {
         continue;
       }
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא
@@ -4435,19 +4448,25 @@ class FindRefRepository {
   }
 
   static bool _namesTractate(List<String> query, List<String> title) {
+    final name = _tractateOfTitle(title);
+    return name.isNotEmpty && ' ${query.join(' ')} '.contains(' $name ');
+  }
+
+  /// "בבא קמא" של "... על מסכת בבא קמא" (או של "משנה בבא קמא").
+  static String _tractateOfTitle(List<String> title) {
     final marker = title.lastIndexWhere(
       (word) => word == 'מסכת' || word == 'משנה',
     );
     final hasMarker = marker > 0 && title[marker - 1] == 'על';
-    final words = hasMarker
-        ? title.skip(marker + 1)
-        : title.skip(
-            title.isNotEmpty && (title.first == 'מסכת' || title.first == 'משנה')
-                ? 1
-                : 0,
-          );
-    final name = words.join(' ');
-    return name.isNotEmpty && ' ${query.join(' ')} '.contains(' $name ');
+    return (hasMarker
+            ? title.skip(marker + 1)
+            : title.skip(
+                title.isNotEmpty &&
+                        (title.first == 'מסכת' || title.first == 'משנה')
+                    ? 1
+                    : 0,
+              ))
+        .join(' ');
   }
 
   /// "בק" של "... על מסכת בבא קמא": ראשי התיבות של שם המסכת שבסוף שם הספר הם
