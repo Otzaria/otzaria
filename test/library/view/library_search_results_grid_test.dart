@@ -510,6 +510,40 @@ void main() {
       expect(top('משנה'), lessThan(top('משנה ברורה')));
       expect(top('משניות'), lessThan(top('משנה - סיכומים')));
     });
+
+    // issue #8277: 'פלא' מצא 25 מדפים 'ספר הפלאה' (פלא רק בתוך מילה), והם
+    // הוצגו לפני 'פלא יועץ'. מדף רשמי קודם לספרים רק כשהשאילתה פותחת מילה בשמו.
+    LibraryState peleSearch() {
+      final library = Library(categories: []);
+      final mishneTorah = _category('משנה תורה', library, isOfficial: true);
+      return LibraryState(
+        library: library,
+        currentCategory: library,
+        searchResults: [TextBook(title: 'פלא יועץ', author: 'רבי אליעזר פאפו')],
+        searchCategoryResults: [
+          _category('ספר הפלאה', mishneTorah, isOfficial: true),
+          _category('פלאי הכנסת', library, isOfficial: true),
+        ],
+        searchQuery: 'פלא',
+      );
+    }
+
+    for (final viewMode in ['grid', 'list']) {
+      testWidgets('$viewMode: מדף שבו השאילתה רק בתוך מילה בא אחרי הספרים', (
+        tester,
+      ) async {
+        await _pumpLibraryBrowser(
+          tester,
+          peleSearch(),
+          size: const Size(1200, 800),
+          showPreview: false,
+          viewMode: viewMode,
+        );
+        double top(String text) => tester.getTopLeft(find.text(text)).dy;
+        expect(top('פלאי הכנסת'), lessThan(top('פלא יועץ')));
+        expect(top('פלא יועץ'), lessThan(top('ספר הפלאה')));
+      });
+    }
   });
 
   testWidgets('סינון לפי קטגוריה מסנן גם את התיקיות בתוצאות (issue #2070)', (
