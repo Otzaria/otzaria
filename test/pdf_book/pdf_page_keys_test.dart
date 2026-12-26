@@ -1001,7 +1001,8 @@ void main() {
           await disposePdfDocument(tester, document);
         }
       }
-      expect(folded, everyElement(lessThan(312)));
+      // "חזרה" עם חץ המיקומים (#8234) רחב ב-27 פיקסלים: הסף עלה מ-312 ל-336.
+      expect(folded, everyElement(lessThan(336)));
     });
   }
 
