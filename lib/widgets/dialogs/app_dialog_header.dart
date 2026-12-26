@@ -4,6 +4,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
@@ -94,7 +95,12 @@ class _AppDialogHeaderState extends State<AppDialogHeader> {
         : KeyedSubtree(key: _trailingKey, child: widget.trailing!);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final vertical = widget.compact ? AppTokens.spaceSM : AppTokens.spaceMD;
+    final density = AppDensity.of(context);
+    // 8/16, ובמצומצם 4/8: רצועה נמוכה יותר. כפתור הסגירה נשאר בגודלו.
+    final vertical = density.spacing(
+      widget.compact ? AppTokens.spaceSM : AppTokens.spaceMD,
+    );
+    final gap = density.spacing(AppTokens.spaceMD);
     // ברוחב טלפון ה-trailing (מונה, שם צבע) היה מצמצם את הכותרת לרוחב של אות
     // אחת; שם הוא יורד לשורה משלו מתחת לכותרת. נמדד לפי המסך ולא לפי
     // LayoutBuilder, כי AlertDialog מודד רוחב פנימי.
@@ -112,7 +118,7 @@ class _AppDialogHeaderState extends State<AppDialogHeader> {
         ),
       ),
       padding: EdgeInsetsDirectional.fromSTEB(
-        AppTokens.spaceLG,
+        density.isCompact ? AppTokens.spaceMD : AppTokens.spaceLG,
         vertical,
         AppTokens.spaceSM,
         vertical,
@@ -123,11 +129,11 @@ class _AppDialogHeaderState extends State<AppDialogHeader> {
           children: [
             if (leading != null && !stackLeading) ...[
               leading,
-              const SizedBox(width: AppTokens.spaceMD),
+              SizedBox(width: gap),
             ],
             if (widget.icon != null) ...[
               AppDialogIconBadge(icon: widget.icon!, tone: widget.tone),
-              const SizedBox(width: AppTokens.spaceMD),
+              SizedBox(width: gap),
             ] else
               const SizedBox(width: AppTokens.spaceSM),
             Expanded(
@@ -228,9 +234,11 @@ class AppDialogIconBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isError = tone == AppDialogHeaderTone.error;
+    // 40, ובמצומצם 32; האייקון נשאר 20.
+    final size = AppDensity.of(context).isCompact ? 32.0 : 40.0;
     return Container(
-      width: 40,
-      height: 40,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: isError ? cs.errorContainer : cs.primaryContainer,
         borderRadius: AppTokens.borderRadiusAll,

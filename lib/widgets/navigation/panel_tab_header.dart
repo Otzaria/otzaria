@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -29,11 +30,23 @@ class PanelTab extends StatelessWidget {
     final tab = buildTab(
       Icon(icon, size: AppTokens.panelTabIconSize),
       withLabel ? label : null,
+      height: tabHeight(context),
     );
     return withLabel ? tab : Tooltip(message: label, child: tab);
   }
 
-  /// האם אייקון ותווית נכנסים יחד בגובה הלשונית, שהוא קבוע. בהגדלת הטקסט של
+  /// גובה הלשונית: 44, ובצפיפות מצומצמת 36 ([AppDensity.panelTabHeight]).
+  /// במגע נשאר 44, כדי לא להקטין את שטח הלחיצה (§2.5.6).
+  static double tabHeight(BuildContext context) =>
+      AppDensity.minTapTarget(context) > AppTokens.panelTabHeight
+      ? AppTokens.panelTabHeight
+      : AppDensity.of(context).panelTabHeight;
+
+  /// הריפוד ש-[TabBar] מוסיף מתחת לכל לשונית (ברירת המחדל של indicatorWeight),
+  /// על חשבון הגובה שנשאר לתוכן שלה.
+  static const double _tabBarIndicatorWeight = 2;
+
+  /// האם אייקון ותווית נכנסים יחד בגובה הלשונית ([tabHeight]). בהגדלת הטקסט של
   /// המערכת (2.0) התווית גבוהה מהמקום, ואז הלשונית מציגה רק אייקון, והתווית
   /// ב-tooltip, כמו במצב compact.
   static bool labelFits(BuildContext context) {
@@ -48,21 +61,26 @@ class PanelTab extends StatelessWidget {
     final fits =
         AppTokens.panelTabIconSize +
             AppTokens.panelTabIconMargin.vertical +
-            painter.height <=
-        AppTokens.panelTabHeight;
+            painter.height +
+            _tabBarIndicatorWeight <=
+        tabHeight(context);
     painter.dispose();
     return fits;
   }
 
   /// הטאב עם אייקון כלשהו — גם האייקון המונפש של `NavPanelTabHeader`.
-  static Tab buildTab(Widget icon, String? label) {
+  static Tab buildTab(
+    Widget icon,
+    String? label, {
+    double height = AppTokens.panelTabHeight,
+  }) {
     if (label == null) {
-      return Tab(icon: icon, height: AppTokens.panelTabHeight);
+      return Tab(icon: icon, height: height);
     }
     return Tab(
       icon: icon,
       iconMargin: AppTokens.panelTabIconMargin,
-      height: AppTokens.panelTabHeight,
+      height: height,
       child: Text(
         label,
         style: const TextStyle(fontSize: AppTokens.panelTabFontSize),
@@ -236,7 +254,7 @@ class PanelTabHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: AppTokens.panelTabHeight,
+      height: PanelTab.tabHeight(context),
       child: Row(
         children: [
           Expanded(

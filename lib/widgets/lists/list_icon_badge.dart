@@ -16,9 +16,9 @@ class ListIconBadge extends StatelessWidget {
         color: cs.primaryContainer,
         borderRadius: AppTokens.borderRadiusAll,
       ),
-      child: SizedBox(
-        width: 40,
-        height: 40,
+      // 40, ובמצומצם 32; האייקון עצמו נשאר 20.
+      child: SizedBox.square(
+        dimension: AppDensity.of(context).isCompact ? 32 : 40,
         child: IconTheme.merge(
           data: IconThemeData(
             size: AppTokens.iconMD,

@@ -549,6 +549,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
               final paneWidths = _calculatePaneWidths(availableWidth);
 
               return AdaptiveSidePane(
+                followsDensity: false,
                 isOpen: _paneOpen,
                 alignment: AlignmentDirectional.centerStart,
                 paneWidth: paneWidths.paneWidth,

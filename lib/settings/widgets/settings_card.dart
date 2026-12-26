@@ -1,3 +1,5 @@
+import 'dart:math' show max, min;
+
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -49,20 +51,49 @@ class SettingsCard extends StatelessWidget {
     return card;
   }
 
+  /// במצומצם השורות שבכרטיס נמוכות יותר: ריפוד 12 בצדדים, ושורה של 40
+  /// בדסקטופ (ריפוד 4 מעל ומתחת) ו-48 במגע (§2.5.6). ברגיל — בלי שינוי.
+  static Widget compactRows(BuildContext context, Widget child) {
+    // העטיפה קיימת גם ברגיל (בלי ערכים, ולכן בלי שינוי): עץ שמשתנה עם הצפיפות
+    // היה בונה מחדש את שורות הכרטיס ומאבד פוקוס, טקסט שהוקלד ו-State.
+    final compact = AppDensity.of(context).isCompact;
+    final touch = AppDensity.minTapTarget(context) > 40;
+    return ListTileTheme.merge(
+      contentPadding: compact
+          ? const EdgeInsetsDirectional.symmetric(
+              horizontal: AppTokens.spaceSMD,
+            )
+          : null,
+      horizontalTitleGap: compact ? AppTokens.spaceSMD : null,
+      // במגע הריפוד נשאר, כדי ששורה עם תת-כותרת לא תרד מתחת ל-48.
+      minVerticalPadding: compact && !touch ? AppTokens.spaceXS : null,
+      visualDensity: compact
+          ? VisualDensity(
+              horizontal: Theme.of(context).visualDensity.horizontal,
+              vertical: touch ? -2 : -4,
+            )
+          : null,
+      child: child,
+    );
+  }
+
   Widget _buildCard(BuildContext context) {
     final theme = Theme.of(context);
+    final density = AppDensity.of(context);
+    final section = compactRows(context, AppCard.section(children: children));
 
-    if (!_hasTitle) return AppCard.section(children: children);
+    if (!_hasTitle) return section;
 
     final titleStyle = titleStyleOf(context);
 
+    // הכותרת מיושרת לטקסט שבשורות (listRowPadding).
     final header = Container(
       width: double.infinity,
-      padding: const EdgeInsetsDirectional.only(
-        start: AppTokens.spaceMD,
-        end: AppTokens.spaceMD,
-        top: AppTokens.sectionGap,
-        bottom: AppTokens.titleContentGap,
+      padding: EdgeInsetsDirectional.only(
+        start: density.listRowPadding.left,
+        end: density.listRowPadding.right,
+        top: density.sectionGap,
+        bottom: density.titleContentGap,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,7 +105,7 @@ class SettingsCard extends StatelessWidget {
                   child: title as Widget,
                 ),
           if (subtitle != null) ...[
-            const SizedBox(height: 4),
+            SizedBox(height: density.spacing(AppTokens.spaceXS)),
             subtitleEmphasis == null
                 ? Text(
                     subtitle!,
@@ -97,7 +128,7 @@ class SettingsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         header,
-        AppCard.section(children: children),
+        section,
       ],
     );
   }
@@ -211,6 +242,34 @@ const _kSegLabelInset = 26.0;
 
 /// An option icon and the gap after it.
 const _kSegIconInset = 26.0;
+
+/// [_segGroupWidth], ובמצומצם בחלון צר ([AppDensity.widthScaleOf]) הרוחב
+/// שהתוויות צריכות בפועל, במקום ההערכה הנדיבה לפי מספר האותיות.
+double _segGroupWidthFor(
+  BuildContext context,
+  List<SegmentOption<dynamic>> options,
+  TextStyle labelStyle,
+) {
+  final regular = _segGroupWidth(options);
+  if (AppDensity.widthScaleOf(context) == 1) return regular;
+  final hasIcons = options.any((o) => o.icon != null || o.rtlIcon != null);
+  var widest = 0.0;
+  for (final option in options) {
+    final painter = TextPainter(
+      text: TextSpan(text: option.label, style: labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    widest = max(widest, painter.width.ceilToDouble());
+    painter.dispose();
+  }
+  final needed =
+      (widest + _kSegLabelInset + (hasIcons ? _kSegIconInset : 0)) *
+      options.length;
+  final floor = AppDensity.widthOf(context, _kSegMinWidth);
+  return needed.clamp(min(floor, regular), regular);
+}
 
 /// Whether a label would wrap inside its segment when the group is
 /// [groupWidth] wide. A wrapped label makes the control taller than a
@@ -570,8 +629,9 @@ class SettingsActionTile extends StatelessWidget {
       alignment: WrapAlignment.start,
       children: actions,
     );
+    final density = AppDensity.of(context);
     Widget content = Padding(
-      padding: AppTokens.listRowPadding,
+      padding: density.listRowPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -581,7 +641,12 @@ class SettingsActionTile extends StatelessWidget {
             children: [
               if (iconWidget != null) ...[
                 iconWidget,
-                const SizedBox(width: 16),
+                // כמו horizontalTitleGap של השורה ([SettingsCard.compactRows]).
+                SizedBox(
+                  width: density.isCompact
+                      ? AppTokens.spaceSMD
+                      : AppTokens.spaceMD,
+                ),
               ],
               Expanded(
                 child: Column(
@@ -590,7 +655,7 @@ class SettingsActionTile extends StatelessWidget {
                   children: [
                     title,
                     if (subtitle != null) ...[
-                      const SizedBox(height: 4),
+                      SizedBox(height: density.spacing(AppTokens.spaceXS)),
                       subtitle!,
                     ],
                     if (actionsUnderText && actions.isNotEmpty) actionsWrap,
@@ -604,7 +669,7 @@ class SettingsActionTile extends StatelessWidget {
             ],
           ),
           if (!actionsUnderText && actions.isNotEmpty) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: density.spacing(AppTokens.spaceSMD)),
             actionsWrap,
           ],
         ],
@@ -1028,9 +1093,20 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final groupWidth = _segGroupWidth(widget.options);
+        // A segment label is the button's text style with the setting title
+        // style over it.
+        final labelStyle =
+            (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).merge(
+              AppTextStyles.settingTitle,
+            );
+        final groupWidth = _segGroupWidthFor(
+          context,
+          widget.options,
+          labelStyle,
+        );
         // A label that wraps beside the title would be cut, so the control
         // moves below the title, where the row grows with it.
         final isNarrow =
@@ -1038,10 +1114,7 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
             _segLabelsWrap(
               widget.options,
               groupWidth,
-              // A segment label is the button's text style with the setting
-              // title style over it.
-              (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
-                  .merge(AppTextStyles.settingTitle),
+              labelStyle,
               Directionality.of(context),
               MediaQuery.textScalerOf(context),
             );
@@ -1114,7 +1187,11 @@ class _SettingsSegmentedTileState<T> extends State<SettingsSegmentedTile<T>> {
                     : null,
               ),
               Padding(
-                padding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+                padding: EdgeInsetsDirectional.only(
+                  start: density.listRowPadding.left,
+                  end: density.listRowPadding.right,
+                  bottom: density.spacing(AppTokens.spaceSMD),
+                ),
                 child: control,
               ),
             ],

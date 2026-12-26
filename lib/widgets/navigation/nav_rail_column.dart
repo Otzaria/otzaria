@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 
 /// עמודת סרגל הניווט הצדי: [items] למעלה, [bottomItem] צמוד לתחתית.
 ///
@@ -9,6 +10,7 @@ class NavRailColumn extends StatelessWidget {
     super.key,
     required this.items,
     required this.bottomItem,
+    this.iconOnly = false,
   });
 
   /// פריטי הניווט העליונים, לפי סדרם.
@@ -17,20 +19,27 @@ class NavRailColumn extends StatelessWidget {
   /// הפריט הצמוד לתחתית הסרגל (הגדרות).
   final Widget bottomItem;
 
+  /// הפריטים אייקונים בלבד, ברוחב יעד הלחיצה בדיוק. פס הגלילה מצויר אז
+  /// בשוליים שלצד האייקון ולא ברצועה משלו, שהייתה מצרה את הכפתורים.
+  final bool iconOnly;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight.isFinite
-                  ? constraints.maxHeight
-                  : 0,
-            ),
-            child: IntrinsicHeight(
-              child: Column(
-                children: [...items, const Spacer(), bottomItem],
+        return ScrollConfiguration(
+          behavior: EdgeScrollbarBehavior.right(reserveGutter: !iconOnly),
+          child: SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : 0,
+              ),
+              child: IntrinsicHeight(
+                child: Column(
+                  children: [...items, const Spacer(), bottomItem],
+                ),
               ),
             ),
           ),

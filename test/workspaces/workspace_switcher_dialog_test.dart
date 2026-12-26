@@ -17,7 +17,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
-import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
@@ -26,12 +26,14 @@ import 'package:otzaria/workspaces/workspace.dart';
 import 'package:otzaria/workspaces/workspace_delete_cleanup.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/golden_fonts.dart';
 
 Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   WidgetTester tester,
   Size window,
-  List<String> names,
-) async {
+  List<String> names, {
+  ThemeData? theme,
+}) async {
   final workspaces = [
     for (final name in names) Workspace(name: name, tabs: const []),
   ];
@@ -64,6 +66,7 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
         BlocProvider<NavigationBloc>.value(value: navigationBloc),
       ],
       child: MaterialApp(
+        theme: theme,
         locale: const Locale('he', 'IL'),
         localizationsDelegates: const [
           GlobalCupertinoLocalizations.delegate,
@@ -96,11 +99,117 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   return workspaceBloc;
 }
 
+ThemeData _densityTheme({required bool compact}) => AppThemeData.light(
+  AppThemeData.createColorScheme(AppSeedColors.defaultLight, Brightness.light),
+  compactMenuMode: compact,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
+  });
+
+  group('צפיפות מצומצמת', () {
+    final names = [for (var i = 1; i <= 12; i++) 'שולחן $i'];
+
+    int visibleTiles(WidgetTester tester) {
+      final grid = tester.getRect(find.byType(GridView));
+      return find
+          .byType(AppCard)
+          .evaluate()
+          .map((e) => tester.getRect(find.byWidget(e.widget)))
+          .where((r) => r.top >= grid.top && r.bottom <= grid.bottom)
+          .length;
+    }
+
+    testWidgets('רגיל: אריח 1.2:1 ומרווח 16, כמו היום', (tester) async {
+      await _pumpSwitcherAt(
+        tester,
+        const Size(1024, 600),
+        names,
+        theme: _densityTheme(compact: false),
+      );
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      final delegate =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.crossAxisCount, 3);
+      expect(delegate.childAspectRatio, 1.2);
+      expect(delegate.mainAxisSpacing, 16);
+      expect(
+        tester.widget<AppCard>(find.byType(AppCard).first).margin,
+        const EdgeInsets.all(4),
+      );
+    });
+
+    testWidgets('מצומצם: אריחים נמוכים יותר, ויותר אריחים נראים', (
+      tester,
+    ) async {
+      await _pumpSwitcherAt(
+        tester,
+        const Size(1024, 600),
+        names,
+        theme: _densityTheme(compact: false),
+      );
+      final regularSize = tester.getSize(find.byType(AppCard).first);
+      final regularVisible = visibleTiles(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpSwitcherAt(
+        tester,
+        const Size(1024, 600),
+        names,
+        theme: _densityTheme(compact: true),
+      );
+      final compactSize = tester.getSize(find.byType(AppCard).first);
+      final delegate =
+          tester.widget<GridView>(find.byType(GridView)).gridDelegate
+              as SliverGridDelegateWithFixedCrossAxisCount;
+      // אותן עמודות: השם וכפתוריו לא מצטופפים.
+      expect(delegate.crossAxisCount, 3);
+      expect(delegate.mainAxisSpacing, 8);
+      expect(compactSize.height, lessThan(regularSize.height));
+      expect(visibleTiles(tester), greaterThan(regularVisible));
+      expect(find.text('שולחן 1'), findsOneWidget);
+      debugPrint(
+        'workspace tiles 1024x600: $regularSize -> $compactSize, visible '
+        '$regularVisible -> ${visibleTiles(tester)}',
+      );
+    });
+  });
+
+  group('צפיפות מצומצמת: הגדלת טקסט וחלון צר', () {
+    setUpAll(() async {
+      // גופן אמיתי: הגלישה תלויה בגובה השורה.
+      await loadGoldenFonts();
+      final roboto = FontLoader('Roboto')
+        ..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'));
+      await roboto.load();
+    });
+
+    for (final size in [
+      const Size(320, 640),
+      const Size(600, 480),
+      const Size(800, 600),
+      const Size(1024, 600),
+    ]) {
+      for (final textScale in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('${size.width.toInt()}×${size.height.toInt()}, טקסט '
+            '$textScale: האריחים בלי גלישה', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(
+            tester.platformDispatcher.clearTextScaleFactorTestValue,
+          );
+          await _pumpSwitcherAt(
+            tester,
+            size,
+            ['שולחן לימוד', 'שם ארוך מאוד של שולחן עבודה שלא נכנס בשורה', 'ג'],
+            theme: _densityTheme(compact: true),
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
   });
 
   group('שמירת פוקוס מקלדת בשינוי שם שולחן עבודה', () {

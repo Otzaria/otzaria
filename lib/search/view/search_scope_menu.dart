@@ -393,7 +393,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
           controller: _portal,
           overlayChildBuilder: _buildOverlay,
           child: SizedBox(
-            width: 300,
+            width: AppDensity.widthOf(context, 300),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -13,6 +13,7 @@ import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
@@ -376,8 +377,11 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       // היציאה שואלת על טיוטה ב-_handleCancel, לא בשאלת הסגירה הכללית.
       child: AppDialogFrame(
         size: AppDialogSize.medium,
+        // העורך לא מצטמצם: 13 כלי העיצוב (40 כל אחד) והריפוד תופסים 552, וכך
+        // הם נשארים בשורה אחת בצפיפות מצומצמת (q12 Q6).
+        minWidth: AppDialogSize.medium.width,
         padding: short
-            ? AppTokens.dialogPadding.copyWith(
+            ? AppDensity.of(context).dialogPadding.copyWith(
                 top: AppTokens.spaceSM,
                 bottom: AppTokens.spaceSM,
               )

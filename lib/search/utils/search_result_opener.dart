@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/cross_line_result.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -20,6 +19,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 
 /// ספר העיון של תוצאת חיפוש: [resolvedBook] כשפוענח, ואחרת לפי הכותרת והנתיב.
 Book searchResultBook(
@@ -60,12 +60,13 @@ Future<OpenedTab?> openSearchResultInReader(
   bool markResultLine = true,
 }) async {
   final tabsBloc = context.read<TabsBloc>();
-  final openLeftPane =
-      (Settings.getValue<bool>('key-default-sidebar-open') ?? false) ||
-      shouldAutoOpenReadingLeftPane(
-        screenWidth: readingLayoutWidthOf(context),
-        hasSearchText: searchText.isNotEmpty,
-      );
+  final openLeftPane = shouldAutoOpenReadingLeftPane(
+    screenWidth: readingLayoutWidthOf(context),
+    hasSearchText: searchText.isNotEmpty,
+    minMainContentWidth: isPdf
+        ? SidePaneSpecs.pdfReaderNav.minMainContentWidth
+        : SidePaneSpecs.textReaderNav.minMainContentWidth,
+  );
   // filePath הוא מפתח האינדקס היציב — בלעדיו תוצאה מספר אישי הייתה מתמקדת
   // בטאב פתוח של ספר רשמי באותה כותרת.
   final dedupeKey =

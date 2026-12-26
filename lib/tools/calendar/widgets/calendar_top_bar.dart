@@ -722,9 +722,12 @@ class _CalendarTopBarState extends State<CalendarTopBar>
               settingsBtn,
             ],
           );
-          final dateAreaWidth = state.calendarView == CalendarView.week
-              ? _kWeekDateAreaWidth
-              : _kMonthDateAreaWidth;
+          final dateAreaWidth = AppDensity.widthOf(
+            context,
+            state.calendarView == CalendarView.week
+                ? _kWeekDateAreaWidth
+                : _kMonthDateAreaWidth,
+          );
           final dateNavGap = state.calendarView == CalendarView.week
               ? _kWeekDateNavGap
               : _kMonthDateNavGap;

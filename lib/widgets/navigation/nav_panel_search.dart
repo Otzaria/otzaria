@@ -483,7 +483,7 @@ class _NavPanelCollapsibleSearchState extends State<NavPanelCollapsibleSearch> {
                   child: widget.child,
                 ),
                 PositionedDirectional(
-                  top: kNavTreeListPadding.top + AppTokens.spaceXS,
+                  top: navTreeListPadding(context).top + AppTokens.spaceXS,
                   end: kNavTreeSideInset + 12,
                   child: AnimatedSwitcher(
                     duration: AppMotion.duration(context, AppTokens.animFast),

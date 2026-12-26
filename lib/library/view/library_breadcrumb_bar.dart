@@ -2,6 +2,7 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/theme/app_density.dart';
 
 /// שורת פירורי-לחם המציגה את הנתיב המלא של המיקום הנוכחי בקטלוג.
 ///
@@ -28,7 +29,10 @@ class LibraryBreadcrumbBar extends StatelessWidget {
 
   static const double _chevronWidth = 13;
   static const double _segmentPadding = 12;
-  static const double _barPadding = 24;
+
+  /// השוליים בצדי השורה: 12, ובמצומצם 8.
+  static double _barSidePadding(BuildContext context) =>
+      AppDensity.of(context).spacing(AppTokens.spaceSMD);
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +96,14 @@ class LibraryBreadcrumbBar extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 0),
+          padding: AppDensity.of(context).isCompact
+              ? EdgeInsetsDirectional.fromSTEB(
+                  _barSidePadding(context),
+                  AppTokens.space2XS,
+                  _barSidePadding(context),
+                  0,
+                )
+              : const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 0),
           child: Row(mainAxisSize: MainAxisSize.min, children: children),
         ),
       ),
@@ -147,7 +158,8 @@ class LibraryBreadcrumbBar extends StatelessWidget {
     }
 
     final budget = width * maxWidthFraction;
-    final fixed = _barPadding + AppTokens.iconSM + _segmentPadding;
+    final fixed =
+        2 * _barSidePadding(context) + AppTokens.iconSM + _segmentPadding;
     final widths = [for (final c in chain) widthOf(c)];
     final ellipsisWidth = _segmentPadding + _chevronWidth + 8;
     final full = fixed + widths.fold<double>(0, (a, b) => a + b);

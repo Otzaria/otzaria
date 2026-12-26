@@ -344,7 +344,7 @@ void main() {
   });
 
   group('AppMenuMetrics', () {
-    test('compactMenus מצופף רק את גובה הפריט והריפוד שלו', () {
+    test('compactMenus מצופף את הפריט ומצמיד את רוחב התפריט לתוכן', () {
       final regular = AppMenuMetrics.create(compactMenus: false);
       final compact = AppMenuMetrics.create(compactMenus: true);
       expect(regular.itemHeight, 36);
@@ -356,10 +356,12 @@ void main() {
         expect(m.visualDensity, VisualDensity.standard);
         expect(m.dividerHeight, 8);
         expect(m.fontSize, 14);
-        expect(m.iconSize, 18);
-        expect(m.menuMinWidth, 150);
         expect(m.itemFontWeight, FontWeight.w400);
       }
+      expect((regular.iconSize, compact.iconSize), (18, 16));
+      expect((regular.iconGap, compact.iconGap), (8, 6));
+      expect((regular.menuMinWidth, compact.menuMinWidth), (150, 112));
+      expect((regular.widthStep, compact.widthStep), (56, 4));
       expect(compact.compactMenus, isTrue);
       expect(regular.compactMenus, isFalse);
     });

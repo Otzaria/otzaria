@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 
 /// תוויות סרגל הניווט התחתון בטלפון (review-r3, q-bottom-bar).
 ///
@@ -57,6 +58,56 @@ abstract final class BottomNavLabels {
       : allFit(context, barWidth: barWidth, labels: labels)
       ? NavigationDestinationLabelBehavior.alwaysShow
       : NavigationDestinationLabelBehavior.onlyShowSelected;
+
+  /// הרווח של הבלון ממרכז היעד, כמו בטולטיפ של [NavigationDestination].
+  static const double _tooltipOffset = 42;
+
+  /// יעד בסרגל. כשהתווית גלויה הטולטיפ הוא [shortcut] בלבד, כי השם כבר כתוב;
+  /// כשהיא מוסתרת — השם והקיצור ([ShortcutTooltip]) על כל היעד, כדי שאפשר יהיה לגלות את שמו.
+  /// קורא המסך מקבל תמיד את השם מהתווית ואת הקיצור כטולטיפ, כל אחד פעם אחת.
+  static Widget destination({
+    required Widget icon,
+    Widget? selectedIcon,
+    required String label,
+    String shortcut = '',
+    required bool labelVisible,
+  }) {
+    if (labelVisible) {
+      return NavigationDestination(
+        tooltip: '',
+        // פעולה שהמשתמש ביטל את הקיצור שלה — בלי tooltip ריק.
+        icon: shortcut.isEmpty
+            ? icon
+            : Tooltip(preferBelow: false, message: shortcut, child: icon),
+        selectedIcon: selectedIcon,
+        label: label,
+      );
+    }
+    return ShortcutTooltip(
+      label: label,
+      shortcut: shortcut,
+      preferBelow: false,
+      verticalOffset: _tooltipOffset,
+      child: NavigationDestination(
+        tooltip: '',
+        icon: shortcut.isEmpty
+            ? icon
+            : Semantics(tooltip: shortcut, child: icon),
+        selectedIcon: selectedIcon,
+        label: label,
+      ),
+    );
+  }
+
+  /// האם התווית של יעד גלויה תחת [behavior].
+  static bool isVisible(
+    NavigationDestinationLabelBehavior behavior, {
+    required bool selected,
+  }) => switch (behavior) {
+    NavigationDestinationLabelBehavior.alwaysShow => true,
+    NavigationDestinationLabelBehavior.onlyShowSelected => selected,
+    NavigationDestinationLabelBehavior.alwaysHide => false,
+  };
 
   /// סגנון התווית כמו ש־NavigationBar פותר אותו: מערכת הנושא של הסרגל, ואם
   /// אין — labelMedium (ברירת המחדל של M3). יעד נבחר ויעד שלא נבחר נמדדים

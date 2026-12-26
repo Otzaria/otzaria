@@ -360,6 +360,8 @@ class _CrashPromptDialogState extends State<CrashPromptDialog> {
         ),
         const SizedBox(height: 8),
         AppSegmentedControl<AppCrashReportMode>(
+          // "תמיד לשלוח אוטומטית" לא נכנסת בשורה בדיאלוג צר או בטקסט מוגדל.
+          maxLabelLines: AppDensity.of(context).isCompact ? 2 : 1,
           options: [
             SegmentOption(
               value: AppCrashReportMode.ask,

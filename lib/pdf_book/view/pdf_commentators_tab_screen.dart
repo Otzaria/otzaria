@@ -1213,7 +1213,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
               itemScrollController: _navScrollController,
               // +1 עבור הכותרת הראשית, שנגללת עם הרשימה (פריט 0).
               itemCount: filteredIdx.length + 1,
-              padding: kNavTreeListPadding,
+              padding: navTreeListPadding(context),
               itemBuilder: (context, listIdx) {
                 if (listIdx == 0) {
                   return NavTreeHeader(

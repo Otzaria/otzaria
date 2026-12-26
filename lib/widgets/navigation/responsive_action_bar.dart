@@ -632,7 +632,7 @@ class _ResponsiveActionBarState extends State<ResponsiveActionBar> {
                           context,
                           AppMenuEntry<ActionButtonData>(
                             value: subAction,
-                            label: subAction.tooltip ?? '',
+                            label: subAction.menuLabel,
                             icon: subAction.icon,
                             enabled: subAction.onPressed != null,
                           ),
@@ -646,7 +646,7 @@ class _ResponsiveActionBarState extends State<ResponsiveActionBar> {
                   return buildAppSubmenuPopupMenuItem<ActionButtonData>(
                     context: context,
                     metrics: menuMetrics,
-                    label: action.tooltip ?? '',
+                    label: action.menuLabel,
                     icon: action.icon,
                     menuChildren: subEntries,
                     onSelected: (subAction) => subAction.onPressed?.call(),
@@ -658,7 +658,7 @@ class _ResponsiveActionBarState extends State<ResponsiveActionBar> {
                   context,
                   AppMenuEntry<ActionButtonData>(
                     value: action,
-                    label: action.tooltip ?? '',
+                    label: action.menuLabel,
                     icon: action.icon,
                     enabled: action.onPressed != null,
                   ),
@@ -721,20 +721,27 @@ class _MenuIconActionRow extends StatelessWidget {
           // הכפתורים מצטמצמים קצת במקום לגלוש מהקצה. ברוחב מספיק הם 48 כרגיל.
           for (final action in actions)
             Flexible(
-              child: IconButton(
-                onPressed: action.onPressed,
-                tooltip: action.tooltip,
-                icon: RtlIcon(action.icon!, size: _iconSize),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: _buttonSize,
-                  minHeight: _buttonSize,
-                ),
-                style: IconButton.styleFrom(
-                  // צבע פריט תפריט רגיל, לא הגוון המושתק של כפתור סרגל.
-                  foregroundColor: colorScheme.onSurface,
-                  shape: AppTokens.roundedShape,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              child: ShortcutTooltip.wrapButton(
+                label: action.tooltip ?? '',
+                shortcut: action.shortcut,
+                button: IconButton(
+                  onPressed: action.onPressed,
+                  tooltip: ShortcutTooltip.buttonTooltip(
+                    action.tooltip,
+                    action.shortcut,
+                  ),
+                  icon: RtlIcon(action.icon!, size: _iconSize),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: _buttonSize,
+                    minHeight: _buttonSize,
+                  ),
+                  style: IconButton.styleFrom(
+                    // צבע פריט תפריט רגיל, לא הגוון המושתק של כפתור סרגל.
+                    foregroundColor: colorScheme.onSurface,
+                    shape: AppTokens.roundedShape,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
               ),
             ),
@@ -754,6 +761,12 @@ class ActionButtonData {
 
   /// הטקסט להצגה בתפריט הנפתח
   final String? tooltip;
+
+  /// קיצור המקשים לתצוגה. ריק = אין.
+  final String shortcut;
+
+  /// [tooltip] ו-[shortcut] בשורה אחת, לפריט בתפריט.
+  String get menuLabel => labelWithShortcut(tooltip ?? '', shortcut);
 
   /// הפעולה לביצוע כשלוחצים על הכפתור בתפריט
   final VoidCallback? onPressed;
@@ -776,6 +789,7 @@ class ActionButtonData {
     required this.widget,
     this.icon,
     this.tooltip,
+    this.shortcut = '',
     this.onPressed,
     this.submenuItems,
     this.toolbarWidth,
@@ -790,6 +804,7 @@ class ActionButtonData {
   factory ActionButtonData.simple({
     required IconData icon,
     required String tooltip,
+    String shortcut = '',
     required VoidCallback? onPressed,
     required bool compact,
     bool selected = false,
@@ -803,19 +818,25 @@ class ActionButtonData {
           key: key,
           compact: compact,
           tooltip: tooltip,
+          shortcut: shortcut,
           icon: icon,
           selected: selected,
           onPressed: onPressed,
         ),
-        ActionButtonVisual.iconButton => IconButton(
-          key: key,
-          onPressed: onPressed,
-          icon: Icon(icon),
-          tooltip: tooltip,
+        ActionButtonVisual.iconButton => ShortcutTooltip.wrapButton(
+          label: tooltip,
+          shortcut: shortcut,
+          button: IconButton(
+            key: key,
+            onPressed: onPressed,
+            icon: Icon(icon),
+            tooltip: ShortcutTooltip.buttonTooltip(tooltip, shortcut),
+          ),
         ),
       },
       icon: icon,
       tooltip: tooltip,
+      shortcut: shortcut,
       onPressed: onPressed,
       toolbarWidth: switch (visual) {
         ActionButtonVisual.toolbar => BarButton.toolbarWidth(compact),
@@ -853,7 +874,7 @@ class ActionButtonData {
           for (var i = 0; i < menuItems.length; i++)
             AppMenuEntry<int>(
               value: i,
-              label: menuItems[i].tooltip ?? '',
+              label: menuItems[i].menuLabel,
               icon: menuItems[i].icon,
               enabled: menuItems[i].onPressed != null,
             ),

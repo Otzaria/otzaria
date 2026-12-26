@@ -23,12 +23,14 @@ List<ActionButtonData> buildBookViewNavigationActions({
 ActionButtonData buildBookViewFirstNavigationAction({
   required Widget widget,
   required String tooltip,
+  String shortcut = '',
   required VoidCallback onPressed,
 }) {
   return ActionButtonData(
     widget: widget,
     icon: FluentIcons.arrow_previous_24_filled,
     tooltip: tooltip,
+    shortcut: shortcut,
     onPressed: onPressed,
   );
 }
@@ -93,12 +95,14 @@ ActionButtonData buildBookViewNextTocNavigationAction({
 ActionButtonData buildBookViewLastNavigationAction({
   required Widget widget,
   required String tooltip,
+  String shortcut = '',
   required VoidCallback onPressed,
 }) {
   return ActionButtonData(
     widget: widget,
     icon: FluentIcons.arrow_next_24_filled,
     tooltip: tooltip,
+    shortcut: shortcut,
     onPressed: onPressed,
   );
 }

@@ -45,7 +45,7 @@ class LibrarySelectionBar extends StatelessWidget {
         final actions = [
           ActionButton.inline(
             text: context.settingsText('ביטול בחירה'),
-            tooltip: context.settingsText('ביטול הבחירה (Esc)'),
+            tooltip: 'Esc',
             onPressed: selection.clear,
           ),
           ActionButton.recommended(

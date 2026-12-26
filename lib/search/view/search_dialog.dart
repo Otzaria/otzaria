@@ -7,6 +7,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -640,11 +641,12 @@ class _SearchDialogState extends State<SearchDialog> {
     List<String> keys, {
     List<Widget> trailing = const [],
   }) {
+    final density = AppDensity.of(context);
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Wrap(
-        spacing: AppTokens.spaceSM,
-        runSpacing: 4,
+        spacing: density.spacing(AppTokens.spaceSM),
+        runSpacing: density.spacing(AppTokens.spaceXS),
         children: [
           for (final key in keys)
             Tooltip(
@@ -2015,10 +2017,11 @@ class _SearchDialogState extends State<SearchDialog> {
   Widget _buildHistoryButton() {
     final colorScheme = Theme.of(context).colorScheme;
     final screenWidth = MediaQuery.sizeOf(context).width;
-    const menuWidth = 360.0, fullWidthBelow = 420.0, margin = 24.0;
+    const fullWidthBelow = 420.0, margin = 24.0;
+    final menuWidth = AppDensity.widthOf(context, 360);
     final historyMenuWidth = screenWidth < fullWidthBelow
         ? screenWidth - 2 * margin
-        : menuWidth;
+        : AppDensity.widthOf(context, menuWidth);
     return MenuAnchor(
       controller: _historyMenuController,
       // הכפתור בקצה הסיום של השדה: הקצה הרחוק של התפריט מיושר לקצה הכפתור
@@ -2097,16 +2100,17 @@ class _SearchDialogState extends State<SearchDialog> {
           )
         : null;
 
+    final density = AppDensity.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         searchField,
-        const SizedBox(height: 8),
+        SizedBox(height: density.spacing(AppTokens.spaceSM)),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: density.spacing(AppTokens.spaceSM),
+            runSpacing: density.spacing(AppTokens.spaceSM),
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [?scopeButton, distanceWidget],
           ),
@@ -2121,7 +2125,7 @@ class _SearchDialogState extends State<SearchDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _sectionLabel(context.settingsText('החרגת תוצאות')),
-        const SizedBox(height: 8),
+        SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSM)),
         RtlTextField(
           controller: _searchTab.negativeQueryController,
           decoration: InputDecoration(
@@ -2141,7 +2145,7 @@ class _SearchDialogState extends State<SearchDialog> {
           onSubmitted: (_) => _performSearch(),
         ),
         if (_searchTab.negativeQueryController.text.trim().isNotEmpty) ...[
-          const SizedBox(height: 8),
+          SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSM)),
           AdvancedSearchControls(
             tab: _searchTab,
             onEmptySubmit: _performSearch,
@@ -2167,7 +2171,8 @@ class _SearchDialogState extends State<SearchDialog> {
   Widget _optionsCard({required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      // ריפוד כרטיס: 12, ובמצומצם 8.
+      padding: AppDensity.of(context).cardPadding,
       decoration: BoxDecoration(
         color: AppSurfaces.card(context),
         borderRadius: AppTokens.borderRadiusAll,
@@ -2262,8 +2267,8 @@ class _SearchDialogState extends State<SearchDialog> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Wrap(
-              spacing: AppTokens.spaceSM,
-              runSpacing: 4,
+              spacing: AppDensity.of(context).spacing(AppTokens.spaceSM),
+              runSpacing: AppDensity.of(context).spacing(AppTokens.spaceXS),
               children: _buildPluginSearchChips(pluginItems),
             ),
           ),
@@ -2294,7 +2299,7 @@ class _SearchDialogState extends State<SearchDialog> {
         ),
         if (expanded)
           for (final section in sections) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: AppDensity.of(context).spacing(AppTokens.spaceSM)),
             section,
           ],
       ],
@@ -2475,6 +2480,8 @@ class _SearchDialogState extends State<SearchDialog> {
         ? screenHeight - 24
         : (screenHeight * 0.84).clamp(500.0, 720.0);
     final horizontalPadding = isCompact ? 16.0 : 24.0;
+    // ריווח בין הפקדים לפי הצפיפות (במצומצם צעד אחד למטה).
+    final density = AppDensity.of(context);
 
     return BlocProvider.value(
       value: _searchTab.searchBloc,
@@ -2556,9 +2563,9 @@ class _SearchDialogState extends State<SearchDialog> {
                                   return SingleChildScrollView(
                                     padding: EdgeInsets.fromLTRB(
                                       horizontalPadding,
-                                      8,
+                                      density.spacing(AppTokens.spaceSM),
                                       horizontalPadding,
-                                      8,
+                                      density.spacing(AppTokens.spaceSM),
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
@@ -2573,7 +2580,11 @@ class _SearchDialogState extends State<SearchDialog> {
                                             state,
                                             semanticAvailability,
                                           ),
-                                          const SizedBox(height: 12),
+                                          SizedBox(
+                                            height: density.spacing(
+                                              AppTokens.spaceSMD,
+                                            ),
+                                          ),
                                         ],
                                         if (semanticActive)
                                           _buildSemanticPanel(
@@ -2582,11 +2593,19 @@ class _SearchDialogState extends State<SearchDialog> {
                                         else
                                           _buildQueryRow(state),
                                         if (modeContent != null) ...[
-                                          const SizedBox(height: 12),
+                                          SizedBox(
+                                            height: density.spacing(
+                                              AppTokens.spaceSMD,
+                                            ),
+                                          ),
                                           modeContent,
                                         ],
                                         if (moreOptions != null) ...[
-                                          const SizedBox(height: 4),
+                                          SizedBox(
+                                            height: density.spacing(
+                                              AppTokens.spaceXS,
+                                            ),
+                                          ),
                                           moreOptions,
                                         ],
                                       ],

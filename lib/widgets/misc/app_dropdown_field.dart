@@ -77,6 +77,9 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
   static const double _endPadding = AppTokens.spaceSM;
   static const double _arrowGap = 8;
 
+  /// האייקון שיורש הכפתור מ-[FilledButton] (M3).
+  static const double _fieldIconSize = 18;
+
   final GlobalKey _anchorKey = GlobalKey();
   final FocusNode _focusNode = FocusNode();
   bool _menuOpen = false;
@@ -119,6 +122,27 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
       textScaler: MediaQuery.textScalerOf(context),
     );
     return max(computed, widget.menuMinWidth ?? 0.0);
+  }
+
+  /// רוחב הכפתור: כמו התפריט. במצומצם רצפת הרוחב של התפריט נמוכה והריפוד שלו
+  /// קטן מזה של הכפתור, ולכן הכפתור מקבל את מה שהתווית שלו צריכה.
+  double _preferredFieldWidth(BuildContext context) {
+    final menuWidth = _preferredMenuWidth(context);
+    final metrics = Theme.of(context).extension<AppMenuMetrics>();
+    if (metrics == null || !metrics.compactMenus) return menuWidth;
+    const fieldChrome =
+        _startPadding + _endPadding + _arrowGap + _fieldIconSize;
+    final menuChrome =
+        metrics.itemPadding.horizontal + metrics.iconSize + metrics.iconGap;
+    final content = calculateAppMenuPreferredWidth(
+      metrics.copyWith(menuMinWidth: 0),
+      [...widget.pinnedEntries, ...widget.entries],
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    // המידה כבר כוללת סימן בחירה וריפוד של תפריט: מחליפים אותם בחץ ובריפוד
+    // של הכפתור. הסגנון של הכפתור (labelLarge) מרווח מעט יותר בין האותיות.
+    final letterSpacing = MediaQuery.textScalerOf(context).scale(4);
+    return max(menuWidth, content + fieldChrome - menuChrome + letterSpacing);
   }
 
   Future<void> _openSelectionMenu() async {
@@ -269,7 +293,7 @@ class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
 
     // ללא isExpanded: הכפתור רחב כמו התפריט הנפתח (לפי הפריט הארוך ביותר),
     // אך לא יותר מהמקום שההורה מקצה לו.
-    final preferredWidth = _preferredMenuWidth(context);
+    final preferredWidth = _preferredFieldWidth(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.hasBoundedWidth

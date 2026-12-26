@@ -14,7 +14,6 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/reading_tab_history.dart';
 import 'package:otzaria/tabs/models/tab.dart';
-import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 
 class BookOpenCoordinator {
@@ -25,7 +24,7 @@ class BookOpenCoordinator {
   /// מקור שהמתקשר מכיר לפני פתרון אסינכרוני של הספר.
   final bool fromLibrary;
 
-  /// רוחב החלון שהטאבים נפתחים בו, נקרא בכל פתיחה (ראה
+  /// רוחב הקורא בחלון שהטאבים נפתחים בו, נקרא בכל פתיחה (ראה
   /// [readingLayoutWidthResolverOf]); null — ברירת המחדל של המדיניות.
   final double? Function()? layoutWidth;
 
@@ -222,9 +221,7 @@ class BookOpenCoordinator {
     final shouldOpenLeftPane = shouldAutoOpenReadingLeftPane(
       screenWidth: layoutWidth?.call(),
       hasSearchText: searchQuery.isNotEmpty,
-      minMainContentWidth: book is PdfBook
-          ? SidePaneSpecs.pdfReaderNav.minMainContentWidth
-          : SidePaneSpecs.textReaderNav.minMainContentWidth,
+      minMainContentWidth: minContentBesideReadingLeftPane(book),
     );
 
     // חישוב highlightText ו-permanentHighlightLine לפי סדר עדיפות:

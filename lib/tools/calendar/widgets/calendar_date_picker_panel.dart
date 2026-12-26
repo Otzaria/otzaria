@@ -6,6 +6,7 @@
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:kosher_dart/kosher_dart.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
@@ -51,6 +52,10 @@ Future<DateTime?> showCalendarDatePickerDialog({
             : null,
         handleEnterKey: false,
         size: size,
+        // שבע עמודות ימים, כל אחת ביעד לחיצה מלא.
+        minWidth:
+            _kWeekdayLabels.length * AppDensity.minTapTarget(ctx) +
+            AppDensity.of(ctx).dialogPadding.horizontal,
         cancelText: cancelText,
         confirmText: confirmText,
         customContent: SizedBox(
@@ -287,8 +292,7 @@ class _DateCell extends StatelessWidget {
                           : enabled
                           ? cs.onSurface
                           : Theme.of(context).disabledColor,
-                      fontWeight:
-                          isToday ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
                 ),

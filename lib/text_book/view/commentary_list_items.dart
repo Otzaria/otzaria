@@ -5,6 +5,11 @@ String _commentaryGroupHeaderTitle(String title, SettingsState settings) =>
     ? utils.replaceHolyNames(title, style: settings.holyNameStyle)
     : title;
 
+/// הזחת פריט מפרש מתחת לכותרת הקבוצה: 32, ובצפיפות מצומצמת 24.
+@visibleForTesting
+double commentaryItemIndent(AppDensity density) =>
+    density.isCompact ? AppTokens.spaceLG : AppTokens.spaceXL;
+
 /// כותרת קבוצת מפרשים ברשימה השטוחה — לחיצה מרחיבה/מכווצת דרך ההורה,
 /// בלי להפריע לבחירת טקסט והעתקה (במקום ExpansionTile).
 class _CommentaryGroupHeader extends StatelessWidget {
@@ -33,7 +38,7 @@ class _CommentaryGroupHeader extends StatelessWidget {
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: 16.0,
+            horizontal: density.panelPadding,
             vertical: density.spacing(AppTokens.spaceSMD),
           ),
           child: Row(
@@ -250,8 +255,8 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
       child: Padding(
         key: widget.itemKeys[widget.getLinkKey(link)],
         padding: EdgeInsetsDirectional.only(
-          start: 32.0,
-          end: 16.0,
+          start: commentaryItemIndent(density),
+          end: density.panelPadding,
           bottom: density.spacing(AppTokens.spaceSM),
         ),
         child: Column(
@@ -824,7 +829,7 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
                       children: [
                         Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: 16.0,
+                            horizontal: density.panelPadding,
                             vertical: density.spacing(AppTokens.spaceSMD),
                           ),
                           child: Text(
@@ -846,8 +851,8 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
                           return Padding(
                             key: widget.noteKeys[index],
                             padding: EdgeInsetsDirectional.only(
-                              start: 32.0,
-                              end: 16.0,
+                              start: commentaryItemIndent(density),
+                              end: density.panelPadding,
                               bottom: density.spacing(AppTokens.spaceSMD),
                             ),
                             child: SmartTextWidget(

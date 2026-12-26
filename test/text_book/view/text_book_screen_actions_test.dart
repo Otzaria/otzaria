@@ -1156,17 +1156,10 @@ void main() {
       );
 
       final zoomIn =
-          'הגדל את גודל הטקסט '
-          '(${ShortcutHelper.formatShortcutForDisplay('ctrl+shift+k')})';
+          'הגדל את גודל הטקסט\n'
+          '${ShortcutHelper.formatShortcutForDisplay('ctrl+shift+k')}';
       expect(find.byTooltip(zoomIn), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Tooltip &&
-              (widget.message ?? '').startsWith('הקטן את גודל הטקסט ('),
-        ),
-        findsNothing,
-      );
+      expect(find.byTooltip(RegExp('^הקטן את גודל הטקסט\n')), findsNothing);
       expect(find.byTooltip('הקטן את גודל הטקסט'), findsWidgets);
     });
 

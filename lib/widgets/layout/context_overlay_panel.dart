@@ -53,7 +53,8 @@ class ContextOverlayPanel extends StatefulWidget {
   /// תוכן הפאנל
   final Widget child;
 
-  /// רוחב הפאנל ([SidePaneSpecs.overlayPanelWidth]).
+  /// רוחב הפאנל ברגיל ([SidePaneSpecs.overlayPanelWidth]); במצומצם הוא, וגם
+  /// [minWidth] ו-[maxWidth], לפי [AppDensity.widthScaleOf].
   final double width;
 
   /// יישור הפאנל (ברירת מחדל: start - ימין בעברית)
@@ -389,11 +390,15 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
       0.0,
       double.infinity,
     );
-    final effectiveWidth = _currentWidth > maxPanelWidth
+    // _currentWidth הוא תמיד ברוחב הרגיל; במצומצם מוצג צר יותר, וכך רוחב
+    // שנגרר נשמר גם כשהצפיפות מתחלפת.
+    final widthScale = AppDensity.widthScaleOf(context);
+    final scaledWidth = _currentWidth * widthScale;
+    final effectiveWidth = scaledWidth > maxPanelWidth
         ? maxPanelWidth
-        : _currentWidth;
+        : scaledWidth;
     // בחלון צר מ-minWidth הטווח היה מתהפך ו-clamp היה זורק בזמן גרירה
-    final dragMaxWidth = widget.maxWidth ?? maxPanelWidth;
+    final dragMaxWidth = widget.maxWidth ?? maxPanelWidth / widthScale;
     final effectiveDragMax = dragMaxWidth < widget.minWidth
         ? widget.minWidth
         : dragMaxWidth;
@@ -483,14 +488,14 @@ class _ContextOverlayPanelState extends State<ContextOverlayPanel> {
                 // רוחב שמור גדול מהחלון: מוצג חתוך, והערך הפנימי חייב להתאים למה
                 // שנראה, אחרת הגרירה הראשונה לא עושה כלום (אזור מת).
                 onDragStart: () {
-                  if (_currentWidth > effectiveWidth) {
-                    setState(() => _currentWidth = effectiveWidth);
+                  if (scaledWidth > effectiveWidth) {
+                    setState(() => _currentWidth = effectiveWidth / widthScale);
                   }
                 },
                 onDragDelta: (delta) {
                   final d = isLeft ? delta : -delta;
                   setState(() {
-                    _currentWidth = (_currentWidth + d).clamp(
+                    _currentWidth = (_currentWidth + d / widthScale).clamp(
                       widget.minWidth,
                       effectiveDragMax,
                     );

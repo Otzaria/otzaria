@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
@@ -135,6 +137,148 @@ void main() {
         expect(toggled, isTrue);
       },
     );
+  });
+
+  group('צפיפות', () {
+    ThemeData appTheme({required bool compact}) => AppThemeData.light(
+      AppThemeData.createColorScheme(
+        AppSeedColors.defaultLight,
+        Brightness.light,
+      ),
+      compactMenuMode: compact,
+    );
+
+    // מודד את השורות בעץ קטן: קטגוריה עם חץ, ספר, כותרת TOC, שורת תוכן
+    // וכותרת שורש, ואת גובה הטקסט שבשורת התוכן ובכותרת.
+    Future<Map<String, double>> measure(
+      WidgetTester tester, {
+      required bool compact,
+      required TargetPlatform platform,
+    }) async {
+      debugDefaultTargetPlatformOverride = platform;
+      late EdgeInsets listPadding;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(compact: compact),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                listPadding = navTreeListPadding(context);
+                return Column(
+                  children: [
+                    const NavTreeHeader(key: Key('header'), title: 'שורש'),
+                    NavTreeTile.category(
+                      key: const Key('category'),
+                      title: 'תנ"ך',
+                      level: 0,
+                      hasChildren: true,
+                      onToggleExpand: () {},
+                    ),
+                    NavTreeTile.book(
+                      key: const Key('book'),
+                      title: 'בראשית',
+                      level: 1,
+                    ),
+                    NavTreeTile.heading(
+                      key: const Key('heading'),
+                      title: 'פרק א',
+                      level: 1,
+                    ),
+                    const NavTreeContentRow(
+                      key: Key('content'),
+                      child: Text('קטע', key: Key('contentText')),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      // ערכת הנושא עוברת במעבר מונפש; הצפיפות מתהפכת באמצעו.
+      await tester.pumpAndSettle();
+      double h(String key) => tester.getSize(find.byKey(Key(key))).height;
+      final iconBox = tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.byIcon(OtzariaIcons.book_24_regular),
+                  matching: find.byType(Container),
+                )
+                .first,
+          )
+          .height;
+      final result = {
+        'header': h('header'),
+        'headerText': tester.getSize(find.text('שורש')).height,
+        'category': h('category'),
+        'book': h('book'),
+        'heading': h('heading'),
+        'content': h('content'),
+        'contentText': h('contentText'),
+        'iconBox': iconBox,
+        'listPadding': listPadding.top,
+        'chevron': tester.getSize(find.byType(IconButton)).height,
+      };
+      debugDefaultTargetPlatformOverride = null;
+      return result;
+    }
+
+    testWidgets('דסקטופ: רגיל כמו קודם, מצומצם נמוך יותר', (tester) async {
+      final regular = await measure(
+        tester,
+        compact: false,
+        platform: TargetPlatform.windows,
+      );
+      // הערכים שלפני הצפיפות.
+      expect(regular['category'], 48); // 8 + חץ 32 + 8
+      expect(regular['book'], 42); // 8 + קופסה 26 + 8
+      expect(regular['heading'], 42);
+      expect(regular['content'], regular['contentText']! + 20);
+      expect(regular['header'], regular['headerText']! + 18);
+      expect(regular['iconBox'], 26);
+      expect(regular['listPadding'], 6);
+
+      final compact = await measure(
+        tester,
+        compact: true,
+        platform: TargetPlatform.windows,
+      );
+      expect(compact['category'], 40); // 4 + חץ 32 + 4
+      expect(compact['book'], 30); // 4 + קופסה 22 + 4
+      // שורת תוכן עניינים נעצרת ביעד הלחיצה (#7855).
+      expect(compact['heading'], 40);
+      expect(compact['content'], compact['contentText']! + 8);
+      expect(compact['header'], compact['headerText']! + 8);
+      expect(compact['iconBox'], 22);
+      expect(compact['listPadding'], 4);
+      // שטח הלחיצה של החץ לא קטן.
+      expect(compact['chevron'], regular['chevron']);
+    });
+
+    testWidgets('מגע: מצומצם לא יורד מתחת לשורה הרגילה הנמוכה, והחץ נשאר', (
+      tester,
+    ) async {
+      final regular = await measure(
+        tester,
+        compact: false,
+        platform: TargetPlatform.android,
+      );
+      expect(regular['category'], 56);
+      expect(regular['book'], 42);
+      expect(regular['heading'], 42);
+
+      final compact = await measure(
+        tester,
+        compact: true,
+        platform: TargetPlatform.android,
+      );
+      expect(compact['category'], 48);
+      expect(compact['book'], 42);
+      expect(compact['heading'], 42);
+      expect(compact['content'], greaterThanOrEqualTo(42));
+      expect(compact['chevron'], regular['chevron']);
+    });
   });
 
   group('NavTreeHeader', () {

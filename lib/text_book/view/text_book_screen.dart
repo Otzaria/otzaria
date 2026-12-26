@@ -2265,17 +2265,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     TextBookLoaded state, {
     Key? key,
   }) {
-    final shortcut =
-        ShortcutValidator.getShortcutValue(
-          ShortcutValidator.currentWindowSearchKey,
-        ) ??
-        '';
     final isCompact = AppDensity.of(context).isCompact;
     return BarButton.icon(
       key: key,
-      tooltip: shortcut.isEmpty
-          ? 'חיפוש'
-          : 'חיפוש (${ShortcutHelper.formatShortcutForDisplay(shortcut)})',
+      tooltip: 'חיפוש',
+      shortcut: ShortcutValidator.displayShortcut(
+        ShortcutValidator.currentWindowSearchKey,
+      ),
       icon: FluentIcons.search_24_regular,
       compact: isCompact,
       onPressed: _openSearchFromToolbar,
@@ -2285,12 +2281,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   Widget _buildZoomInButton(BuildContext context, TextBookLoaded state) {
     final isCompact = AppDensity.of(context).isCompact;
     return BarButton.icon(
-      tooltip: _withShortcut(
-        state.showFixedPageView
-            ? context.settingsText('הגדלה')
-            : 'הגדל את גודל הטקסט',
-        ShortcutValidator.zoomInKey,
-      ),
+      tooltip: state.showFixedPageView
+          ? context.settingsText('הגדלה')
+          : 'הגדל את גודל הטקסט',
+      shortcut: ShortcutValidator.displayShortcut(ShortcutValidator.zoomInKey),
       icon: FluentIcons.zoom_in_24_regular,
       compact: isCompact,
       onPressed: () =>
@@ -2301,12 +2295,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   Widget _buildZoomOutButton(BuildContext context, TextBookLoaded state) {
     final isCompact = AppDensity.of(context).isCompact;
     return BarButton.icon(
-      tooltip: _withShortcut(
-        state.showFixedPageView
-            ? context.settingsText('הקטנה')
-            : 'הקטן את גודל הטקסט',
-        ShortcutValidator.zoomOutKey,
-      ),
+      tooltip: state.showFixedPageView
+          ? context.settingsText('הקטנה')
+          : 'הקטן את גודל הטקסט',
+      shortcut: ShortcutValidator.displayShortcut(ShortcutValidator.zoomOutKey),
       icon: FluentIcons.zoom_out_24_regular,
       compact: isCompact,
       onPressed: () =>
@@ -2551,12 +2543,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     TextBookLoaded state, {
     Key? key,
   }) {
-    final shortcut =
-        ShortcutValidator.getShortcutValue(ShortcutValidator.printKey) ?? '';
     return BarButton.icon(
       key: key,
       icon: FluentIcons.print_24_regular,
-      tooltip: 'הדפסה (${ShortcutHelper.formatShortcutForDisplay(shortcut)})',
+      tooltip: 'הדפסה',
+      shortcut: ShortcutValidator.displayShortcut(ShortcutValidator.printKey),
       compact: AppDensity.of(context).isCompact,
       onPressed: () => _printForView(state),
     );
@@ -3164,14 +3155,6 @@ KeyEventResult passSegmentArrowsToGlobalShortcuts(FocusNode _, KeyEvent event) {
     return KeyEventResult.ignored;
   }
   return KeyEventResult.skipRemainingHandlers;
-}
-
-/// [label] followed by the shortcut the user set for [settingKey], or the
-/// label alone when the shortcut is cleared.
-String _withShortcut(String label, String settingKey) {
-  final shortcut = ShortcutValidator.getShortcutValue(settingKey);
-  if (shortcut == null || shortcut.isEmpty) return label;
-  return '$label (${ShortcutHelper.formatShortcutForDisplay(shortcut)})';
 }
 
 /// Steps the text size by 3 within 15 to 50 and saves it for the book.
