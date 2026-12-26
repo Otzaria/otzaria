@@ -1447,7 +1447,14 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     );
     for (final category in categories) {
       if (!state.searchScope.matchesCategory(category)) continue;
-      (category.isOfficial ? official : other).add(category);
+      // מדף שהשאילתה רק בתוך מילה בשמו ('הפלאה' ל'פלא') אינו קודם לספרים.
+      final leads =
+          category.isOfficial &&
+          bookSearchTitleStartsQueryWords(
+            category.title,
+            state.searchQuery ?? '',
+          );
+      (leads ? official : other).add(category);
     }
     return (official: official, other: other);
   }
