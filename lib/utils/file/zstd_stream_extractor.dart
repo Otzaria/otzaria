@@ -24,6 +24,28 @@ class ZstdStreamExtractor {
     isCancelled: isCancelled,
   );
 
+  /// כמו [extractToFile], כשהארכיון הדחוס הוא השרשור של [archivePaths] לפי
+  /// הסדר (חלקי נכס מפוצל), בלי לחבר אותם לקובץ אחד. גודל ו-sha256 של
+  /// הארכיון כולו נבדקים על הבתים שנקראו, באותה קריאה; אי-התאמה מוחקת את
+  /// הפלט וזורקת [PatchDownloadException], כמו כשל חיבור החלקים.
+  static Future<void> extractPartsToFile(
+    List<String> archivePaths,
+    String outputPath, {
+    required int expectedSize,
+    required String expectedSha256,
+    void Function(double progress)? onProgress,
+    int? maxOutputBytes = kDefaultMaxExtractedBytes,
+    bool Function()? isCancelled,
+  }) => impl.extractPartsToFile(
+    archivePaths,
+    outputPath,
+    expectedSize: expectedSize,
+    expectedSha256: expectedSha256,
+    onProgress: onProgress,
+    maxOutputBytes: maxOutputBytes,
+    isCancelled: isCancelled,
+  );
+
   /// חילוץ חסום בגודל עם SHA-256 המחושב בזמן הכתיבה, ללא קריאה חוזרת של הפלט.
   static Future<FileExtractionResult> extractVerifiedToFile(
     String archivePath,

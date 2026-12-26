@@ -1,12 +1,11 @@
 import 'dart:math' as math;
 
 /// שלב עיבוד שקט שאחרי ההורדה (או בתוכה) ושנכלל בזמן הנותר.
-enum EtaPhaseKind { hash, join, extract, copy }
+enum EtaPhaseKind { hash, extract, copy }
 
 /// קצבי ברירת מחדל (בייט/שנייה) לשלב שעדיין לא נמדד בעבודה הנוכחית.
 const Map<EtaPhaseKind, double> _defaultPhaseRates = {
   EtaPhaseKind.hash: 150e6,
-  EtaPhaseKind.join: 100e6,
   EtaPhaseKind.copy: 100e6,
   EtaPhaseKind.extract: 40e6,
 };
@@ -456,7 +455,6 @@ String? _composeText(EtaReading reading) {
     case EtaStatus.phase:
       final label = switch (reading.phase) {
         EtaPhaseKind.hash => 'מאמת את הקובץ…',
-        EtaPhaseKind.join => 'מחבר חלקים…',
         _ => null,
       };
       final lines = [?label, ?etaLine];

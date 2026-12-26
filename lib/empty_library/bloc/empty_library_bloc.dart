@@ -61,6 +61,18 @@ typedef LibraryDownloadExtractor = Future<void> Function(
   bool Function()? isCancelled,
 });
 
+/// מחלץ ארכיון מפוצל ישירות מחלקיו ([archivePaths] לפי הסדר), ובודק באותה
+/// קריאה את גודל הארכיון כולו ואת ה-sha256 שלו.
+typedef LibraryPartsExtractor = Future<void> Function(
+  List<String> archivePaths,
+  String outputPath, {
+  required int expectedSize,
+  required String expectedSha256,
+  void Function(double progress)? onProgress,
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+});
+
 typedef LibraryDatabaseVerifier = Future<void> Function(
   String dbPath, {
   required bool verifyLibrarySchema,
@@ -73,6 +85,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   EmptyLibraryBloc({
     http.Client? httpClient,
     LibraryDownloadExtractor? extractCompressedDatabase,
+    LibraryPartsExtractor? extractCompressedParts,
     LibraryDownloadExtractor? extractTarArchive,
     LibraryDatabaseVerifier? verifyDatabase,
     this.maxExtractedBytes = kDefaultMaxExtractedBytes,
@@ -93,6 +106,8 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
            packageImporter ??
            LibraryPackageImporter(maxOutputBytes: maxExtractedBytes),
        _extractCompressedDatabase = extractCompressedDatabase ?? _extractZst,
+       _extractCompressedParts =
+           extractCompressedParts ?? ZstdStreamExtractor.extractPartsToFile,
        _extractTarArchive = extractTarArchive ?? _extractTarZst,
        _verifyDatabase = verifyDatabase ?? _verifyDatabaseOffThread,
        super(
@@ -207,6 +222,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   String _downloadPathOf(_DownloadAsset asset) =>
       path.join(_downloadDir, asset.tempFileName);
   final LibraryDownloadExtractor _extractCompressedDatabase;
+  final LibraryPartsExtractor _extractCompressedParts;
   final LibraryDownloadExtractor _extractTarArchive;
   final LibraryDatabaseVerifier _verifyDatabase;
 
@@ -1732,7 +1748,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
         (sum, a) => sum + a.compressedSize,
       );
 
-      // הנכסים מורדים לפי הסדר. בין שתי הורדות נשאר רק הארכיון המחובר.
+      // הנכסים מורדים לפי הסדר; ארכיון מפוצל נשמר בחלקיו עד החילוץ.
       final activeAssets = assets.where((asset) => !asset.skipped).toList();
       final location = await selectLibraryDownloadDir(
         preferredDir: _downloadDir,
@@ -1764,10 +1780,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       final eta = _EtaLine(
         grandTotal > 0 && activeAssets.every((a) => a.compressedSize > 0)
             ? (DownloadEtaEstimator()..planPhases([
-                for (final asset in activeAssets) ...[
-                  if (asset.split != null) asset.joinPhase,
-                  asset.extractPhase,
-                ],
+                for (final asset in activeAssets) asset.extractPhase,
               ]))
             : null,
       );
@@ -1810,18 +1823,22 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     }
   }
 
-  static Future<DownloadSpace> _downloadSpaceForAssets(
+  Future<DownloadSpace> _downloadSpaceForAssets(
     List<_DownloadAsset> assets,
     String directory,
   ) async {
+    final downloader = _createDownloader();
     DownloadSpace total = (peak: 0, retained: 0);
     for (final asset in assets) {
       final measuredBytes = asset.measuredSize.compressed;
       final space = asset.compressedSize > 0
           ? await additionalDownloadSpace(
+              downloader: downloader,
               destPath: path.join(directory, asset.tempFileName),
               identity: asset.identity!,
               size: asset.compressedSize,
+              url: asset.resolvedUrl ?? asset.url,
+              sha256: asset.sha256,
               split: asset.split,
             )
           : (peak: measuredBytes, retained: measuredBytes);
@@ -1877,9 +1894,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           if (!asset.optional) rethrow;
           debugPrint('הורדת ${asset.tempFileName} (אופציונלי) נכשלה: $e');
           asset.skipped = true;
-          eta.estimator
-            ?..dropPhase(asset.joinPhase.id)
-            ..dropPhase(asset.extractPhase.id);
+          eta.estimator?.dropPhase(asset.extractPhase.id);
         }
       }
       downloadedBase += asset.compressedSize;
@@ -1991,22 +2006,17 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       downloadedBytes = downloaded;
       final estimator = eta.estimator;
       if (estimator != null) {
-        // הקובץ המחובר לא אומת ומורד מחדש — חוזרים למצב הורדה רגיל.
+        // הקובץ השלם לא אומת ומורד מחדש — חוזרים למצב הורדה רגיל.
         if (postDownloadStarted && downloaded < asset.compressedSize) {
           postDownloadStarted = false;
           estimator.endPhase();
-          if (split != null) estimator.planPhases([asset.joinPhase]);
         }
         estimator.addProgress(cumulativeBase + downloaded, grandTotal);
         if (!postDownloadStarted && downloaded >= asset.compressedSize) {
           postDownloadStarted = true;
-          if (split != null && !firstReport) {
-            estimator.startPhase(asset.joinPhase, tracksProgress: false);
-          } else if (firstReport && (split != null || asset.sha256 != null)) {
+          if (firstReport && (split != null || asset.sha256 != null)) {
             // קובץ שכבר היה שלם על הדיסק מאומת ממנו בלי דיווח התקדמות.
-            estimator
-              ..dropPhase(asset.joinPhase.id)
-              ..startPhase(asset.hashPhase, tracksProgress: false);
+            estimator.startPhase(asset.hashPhase, tracksProgress: false);
           } else {
             estimator.pause();
           }
@@ -2023,16 +2033,12 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     // מנקה sidecar מהפורמט המקומי הישן. מכאן ואילך PatchDownloader מנהל
     // Range/If-Range, אימות 206/416, גודל, timeout וסגירת משאבים במקום אחד.
     await deleteDownloadSidecar(tempPath);
-    final downloader = PatchDownloader(
-      decompress: (_) async => null,
-      httpClient: createDownloadClient(_httpClient),
-      connectTimeout: downloadConnectTimeout,
-      stallTimeout: _downloadStallTimeout,
-    );
+    final downloader = _createDownloader();
     await DownloadNetworkPolicy.instance.runResumable(
       () async {
         if (split != null) {
-          await downloader.downloadSplitToFile(
+          // החלקים הם הארכיון: החילוץ קורא אותם ישירות, בלי עותק מחובר.
+          asset.sourcePaths = await downloader.downloadSplitParts(
             split: split,
             destPath: tempPath,
             resumeToken: identity,
@@ -2074,6 +2080,14 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       ?..endPhase()
       ..pause();
   }
+
+  /// המוריד של ההתקנה; גם אומדן המקום נשען עליו, כדי שתכנית הטווחים תהיה זהה.
+  PatchDownloader _createDownloader() => PatchDownloader(
+    decompress: (_) async => null,
+    httpClient: createDownloadClient(_httpClient),
+    connectTimeout: downloadConnectTimeout,
+    stallTimeout: _downloadStallTimeout,
+  );
 
   Future<int> _reusableDownloadOffset(
     File file,
@@ -2172,28 +2186,52 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
           // מחיקת shm/wal (בתוך ההעברה האטומית) מונעת מ-SQLite לקרוא WAL ישן.
           await SqliteDataProvider.instance.dispose();
         }
+        final split = asset.split;
+        final parts = asset.sourcePaths;
         await _writeDbAtomically(
           outputPath,
-          (dbTempPath) => _extractCompressedDatabase(
-            tempPath,
-            dbTempPath,
-            report,
-            maxOutputBytes: maxExtractedBytes,
-            isCancelled: () => _isDownloadCancelled,
-          ),
+          (dbTempPath) => split != null && parts != null
+              ? _extractCompressedParts(
+                  parts,
+                  dbTempPath,
+                  expectedSize: split.size,
+                  expectedSha256: split.sha256,
+                  onProgress: report,
+                  maxOutputBytes: maxExtractedBytes,
+                  isCancelled: () => _isDownloadCancelled,
+                )
+              : _extractCompressedDatabase(
+                  tempPath,
+                  dbTempPath,
+                  report,
+                  maxOutputBytes: maxExtractedBytes,
+                  isCancelled: () => _isDownloadCancelled,
+                ),
           verifySchema: asset.isMainDb,
           maxOutputBytes: maxExtractedBytes,
           isCancelled: () => _isDownloadCancelled,
         );
       }
-    } on FormatException {
-      // חילוץ שנכשל על קובץ שלם (פגום/franken) משאיר temp שיגרום לדילוג על
-      // ההורדה בניסיון הבא ולולאה אינסופית — מוחקים כדי לכפות הורדה מחדש.
-      await deleteDownloadWithSidecars(tempPath);
+    } on Exception catch (e) {
+      if (asset.split != null) {
+        // גודל/sha256 של השלם, פענוח או בדיקת התקינות נכשלו: בתי החלקים
+        // נשמרים, אך הניסיון הבא מאמת כל חלק מחדש ומוריד רק חלק פגום — כמו
+        // כשל חיבור החלקים עד כה.
+        if (e is FormatException || e is PatchDownloadException) {
+          await PatchDownloader.invalidateSplitParts(tempPath);
+        }
+      } else if (e is FormatException) {
+        // חילוץ שנכשל על קובץ שלם (פגום/franken) משאיר temp שיגרום לדילוג על
+        // ההורדה בניסיון הבא ולולאה אינסופית — מוחקים כדי לכפות הורדה מחדש.
+        await deleteDownloadWithSidecars(tempPath);
+      }
       rethrow;
     }
 
-    // מחיקת קובץ ה-temp לאחר חילוץ מוצלח.
+    // מחיקת קובץ ה-temp (או חלקי הנכס המפוצל) לאחר חילוץ מוצלח.
+    if (asset.split != null) {
+      await PatchDownloader.deleteSplitDownload(tempPath);
+    }
     await deleteDownloadWithSidecars(tempPath);
   }
 
@@ -2596,9 +2634,6 @@ class _DownloadAsset {
   /// sha256 של הנכס מה-API — לאימות ההורדה ולסימון גרסת התלמוד והמילון.
   final String? sha256;
 
-  EtaPhase get joinPhase =>
-      EtaPhase('join:$tempFileName', EtaPhaseKind.join, compressedSize);
-
   EtaPhase get hashPhase =>
       EtaPhase('hash:$tempFileName', EtaPhaseKind.hash, compressedSize);
 
@@ -2608,8 +2643,11 @@ class _DownloadAsset {
     compressedSize,
   );
 
-  /// החלקים כשהנכס מפוצל; אז הם מורדים ומחוברים אל קובץ ה-temp.
+  /// החלקים כשהנכס מפוצל; אז הם מורדים ליד קובץ ה-temp ומחולצים ישירות.
   final SplitAsset? split;
+
+  /// הקבצים שהשרשור שלהם הוא הארכיון של נכס מפוצל (נקבע בזמן ההורדה).
+  List<String>? sourcePaths;
 
   /// ה-URL הסופי לאחר פתרון redirect (נקבע בזמן ריצה).
   String? resolvedUrl;

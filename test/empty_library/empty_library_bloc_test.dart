@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1325,7 +1324,7 @@ void main() {
     });
 
     test(
-      'DownloadLibraryRequested מוריד DB מפוצל, מחבר ומחלץ את השלם',
+      'DownloadLibraryRequested מוריד DB מפוצל ומחלץ אותו ישירות מהחלקים',
       () async {
         final tempDir = await Directory.systemTemp.createTemp(
           'otzaria-empty-library-split-',
@@ -1416,9 +1415,39 @@ void main() {
                 required maxOutputBytes,
                 isCancelled,
               }) async {
-                if (path.basename(archivePath) == 'otzaria_$name') {
-                  extractedDb = await File(archivePath).readAsBytes();
-                }
+                expect(path.basename(archivePath), isNot('otzaria_$name'));
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+              },
+          extractCompressedParts:
+              (
+                archivePaths,
+                outputPath, {
+                required expectedSize,
+                required expectedSha256,
+                onProgress,
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                expect(archivePaths.map(path.basename), [
+                  for (var i = 0; i < parts.length; i++)
+                    'otzaria_${partName(i)}',
+                ]);
+                // אין עותק מחובר של הארכיון ליד החלקים.
+                expect(
+                  File(
+                    path.join(
+                      path.dirname(archivePaths.first),
+                      'otzaria_$name',
+                    ),
+                  ).existsSync(),
+                  isFalse,
+                );
+                expect(expectedSize, whole.length);
+                expect(expectedSha256, sha256.convert(whole).toString());
+                extractedDb = [
+                  for (final part in archivePaths)
+                    ...await File(part).readAsBytes(),
+                ];
                 await File(outputPath).writeAsBytes(const [1], flush: true);
               },
           extractTarArchive: ignoreTarArchive,
@@ -1431,11 +1460,9 @@ void main() {
         bloc.add(DownloadLibraryRequested());
         await selected.timeout(const Duration(seconds: 5));
 
-        // חיבור חלקי המסד מסתיים לפני הורדת הנכסים הנלווים.
-        expect(
-          checkedSizes.single,
-          math.max(whole.length * 2, whole.length + 15),
-        );
+        // החלקים אינם מחוברים לעותק נוסף: השיא הוא החלקים ושני הנכסים
+        // הנלווים (הקטלוגים והמילון, 'other' כל אחד).
+        expect(checkedSizes.single, whole.length + 2 * 'other'.length);
         expect(extractedDb, whole);
         expect(requested, contains('https://example.com/v31/part1'));
         // רק קובצי הנעילה הקבועים נשארים, כדי לשמור על אותו inode
@@ -1458,6 +1485,307 @@ void main() {
             FileSystemEntityType.file,
           );
           expect(File(lock.path).lengthSync(), 0);
+        }
+      },
+    );
+
+    test(
+      'sha256 של השלם שגוי בחילוץ מהחלקים → אין DB; החלקים נשמרים ומאומתים '
+      'מחדש, והניסיון הבא אינו מוריד אותם שוב',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria-empty-library-split-mismatch-',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) await tempDir.delete(recursive: true);
+        });
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        await Settings.setValue<String>(SettingsRepository.keyLibraryPath, '');
+        await Settings.setValue<String>(
+          SettingsRepository.keyLibraryFolderName,
+          '',
+        );
+
+        const name = 'seforim-schema6.db.zst';
+        final whole = utf8.encode('compressed-library-mismatch-in-parts');
+        final parts = [whole.sublist(0, 12), whole.sublist(12)];
+        String partName(int i) => '$name.part-00$i';
+        final manifest = jsonEncode({
+          'schemaVersion': 1,
+          'archive': name,
+          'size': whole.length,
+          'sha256': sha256.convert(whole).toString(),
+          'parts': [
+            for (var i = 0; i < parts.length; i++)
+              {
+                'name': partName(i),
+                'size': parts[i].length,
+                'sha256': sha256.convert(parts[i]).toString(),
+              },
+          ],
+        });
+        final partRequests = <String>[];
+        final client = MockClient((request) async {
+          final url = request.url.toString();
+          if (request.url.path.endsWith('/SeforimLibrary/releases/latest')) {
+            return http.Response(
+              jsonEncode({
+                'tag_name': 'v31',
+                'assets': [
+                  {
+                    'name': '$name.manifest.json',
+                    'browser_download_url': 'https://example.com/v31/manifest',
+                    'size': manifest.length,
+                  },
+                  for (var i = 0; i < parts.length; i++)
+                    {
+                      'name': partName(i),
+                      'browser_download_url': 'https://example.com/v31/part$i',
+                      'size': parts[i].length,
+                    },
+                ],
+              }),
+              200,
+            );
+          }
+          if (url == 'https://example.com/v31/manifest') {
+            return http.Response(manifest, 200);
+          }
+          for (var i = 0; i < parts.length; i++) {
+            if (url == 'https://example.com/v31/part$i') {
+              partRequests.add(url);
+              return http.Response.bytes(parts[i], 200);
+            }
+          }
+          if (request.url.host == 'github.com') {
+            return http.Response.bytes(utf8.encode('other'), 200);
+          }
+          return http.Response('not found', 404);
+        });
+
+        var attempt = 0;
+        List<String>? sources;
+        final bloc = EmptyLibraryBloc(
+          verifyDatabase: verifyFixtureDatabase,
+          httpClient: client,
+          downloadSpaceChecker: (_) async => null,
+          defaultLibraryPathOverride: tempDir.path,
+          extractCompressedDatabase:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+              },
+          extractCompressedParts:
+              (
+                archivePaths,
+                outputPath, {
+                required expectedSize,
+                required expectedSha256,
+                onProgress,
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                sources = archivePaths;
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+                if (++attempt == 1) {
+                  // כמו המחלץ האמיתי: הפלט נמחק לפני הזריקה.
+                  await File(outputPath).delete();
+                  throw PatchDownloadException(
+                    LibraryUpdaterMessages.current.joinedArchiveHashMismatch,
+                  );
+                }
+              },
+          extractTarArchive: ignoreTarArchive,
+        );
+        addTearDown(bloc.close);
+        final dbPath = path.join(
+          tempDir.path,
+          DatabaseConstants.databaseFileName,
+        );
+
+        final failed = bloc.stream
+            .where((state) => state is EmptyLibraryError)
+            .first;
+        bloc.add(DownloadLibraryRequested());
+        await failed.timeout(const Duration(seconds: 5));
+
+        expect(attempt, 1);
+        expect(File(dbPath).existsSync(), isFalse);
+        expect(partRequests, hasLength(parts.length));
+        for (var i = 0; i < parts.length; i++) {
+          // הבתים נשמרים, סימון האימות נמחק: הניסיון הבא מחשב hash לכל חלק.
+          expect(File(sources![i]).readAsBytesSync(), parts[i]);
+          expect(
+            File(PatchDownloader.resumeSidecarPath(sources![i])).existsSync(),
+            isFalse,
+          );
+        }
+
+        final selected = bloc.stream
+            .where((state) => state is EmptyLibraryDirectorySelected)
+            .first;
+        bloc.add(DownloadLibraryRequested());
+        await selected.timeout(const Duration(seconds: 5));
+
+        expect(attempt, 2);
+        expect(partRequests, hasLength(parts.length));
+        expect(File(dbPath).existsSync(), isTrue);
+        for (final source in sources!) {
+          expect(File(source).existsSync(), isFalse);
+        }
+      },
+    );
+
+    test(
+      'חלק שנמחק בין ההורדה לחילוץ → שגיאה בלי DB; הניסיון הבא מוריד רק '
+      'אותו ומחלץ',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'otzaria-empty-library-split-missing-',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) await tempDir.delete(recursive: true);
+        });
+        await Settings.init(cacheProvider: MemoryCacheProvider());
+        await Settings.setValue<String>(SettingsRepository.keyLibraryPath, '');
+        await Settings.setValue<String>(
+          SettingsRepository.keyLibraryFolderName,
+          '',
+        );
+
+        const name = 'seforim-schema6.db.zst';
+        final whole = utf8.encode('compressed-library-part-vanished');
+        final parts = [whole.sublist(0, 12), whole.sublist(12)];
+        String partName(int i) => '$name.part-00$i';
+        final manifest = jsonEncode({
+          'schemaVersion': 1,
+          'archive': name,
+          'size': whole.length,
+          'sha256': sha256.convert(whole).toString(),
+          'parts': [
+            for (var i = 0; i < parts.length; i++)
+              {
+                'name': partName(i),
+                'size': parts[i].length,
+                'sha256': sha256.convert(parts[i]).toString(),
+              },
+          ],
+        });
+        final partRequests = <String>[];
+        final client = MockClient((request) async {
+          final url = request.url.toString();
+          if (request.url.path.endsWith('/SeforimLibrary/releases/latest')) {
+            return http.Response(
+              jsonEncode({
+                'tag_name': 'v31',
+                'assets': [
+                  {
+                    'name': '$name.manifest.json',
+                    'browser_download_url': 'https://example.com/v31/manifest',
+                    'size': manifest.length,
+                  },
+                  for (var i = 0; i < parts.length; i++)
+                    {
+                      'name': partName(i),
+                      'browser_download_url': 'https://example.com/v31/part$i',
+                      'size': parts[i].length,
+                    },
+                ],
+              }),
+              200,
+            );
+          }
+          if (url == 'https://example.com/v31/manifest') {
+            return http.Response(manifest, 200);
+          }
+          for (var i = 0; i < parts.length; i++) {
+            if (url == 'https://example.com/v31/part$i') {
+              partRequests.add(url);
+              return http.Response.bytes(parts[i], 200);
+            }
+          }
+          if (request.url.host == 'github.com') {
+            return http.Response.bytes(utf8.encode('other'), 200);
+          }
+          return http.Response('not found', 404);
+        });
+
+        var attempt = 0;
+        List<String>? sources;
+        final bloc = EmptyLibraryBloc(
+          verifyDatabase: verifyFixtureDatabase,
+          httpClient: client,
+          downloadSpaceChecker: (_) async => null,
+          defaultLibraryPathOverride: tempDir.path,
+          extractCompressedDatabase:
+              (
+                archivePath,
+                outputPath,
+                onProgress, {
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+              },
+          extractCompressedParts:
+              (
+                archivePaths,
+                outputPath, {
+                required expectedSize,
+                required expectedSha256,
+                onProgress,
+                required maxOutputBytes,
+                isCancelled,
+              }) async {
+                sources = archivePaths;
+                // אנטי-וירוס או ניקוי של המשתמש מוחקים את החלק השני אחרי
+                // שאומת; המחלץ האמיתי קורא קודם את אורך כל החלקים.
+                if (++attempt == 1) await File(archivePaths[1]).delete();
+                for (final part in archivePaths) {
+                  await File(part).length();
+                }
+                await File(outputPath).writeAsBytes(const [1], flush: true);
+              },
+          extractTarArchive: ignoreTarArchive,
+        );
+        addTearDown(bloc.close);
+        final dbPath = path.join(
+          tempDir.path,
+          DatabaseConstants.databaseFileName,
+        );
+
+        final failed = bloc.stream
+            .where((state) => state is EmptyLibraryError)
+            .first;
+        bloc.add(DownloadLibraryRequested());
+        await failed.timeout(const Duration(seconds: 5));
+
+        expect(attempt, 1);
+        expect(File(dbPath).existsSync(), isFalse);
+        expect(partRequests, hasLength(parts.length));
+        expect(File(sources![0]).readAsBytesSync(), parts[0]);
+
+        final selected = bloc.stream
+            .where((state) => state is EmptyLibraryDirectorySelected)
+            .first;
+        bloc.add(DownloadLibraryRequested());
+        await selected.timeout(const Duration(seconds: 5));
+
+        expect(attempt, 2);
+        // רק החלק החסר ירד שוב.
+        expect(partRequests, [
+          'https://example.com/v31/part0',
+          'https://example.com/v31/part1',
+          'https://example.com/v31/part1',
+        ]);
+        expect(File(dbPath).existsSync(), isTrue);
+        for (final source in sources!) {
+          expect(File(source).existsSync(), isFalse);
         }
       },
     );
