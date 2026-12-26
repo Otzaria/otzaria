@@ -2443,6 +2443,10 @@ class FindRefRepository {
           (tractateName != null &&
               !remainingTokens.any(tractateInitials.contains) &&
               !hit.titleTokens.any(tractateInitials.contains) &&
+              // כינוי הספר עצמו הוא ראשי התיבות ("מש" של משנה שבת).
+              !(AcronymsCache.instance.getAcronymsForBook(hit.bookId) ??
+                      const [])
+                  .any(tractateInitials.contains) &&
               !' ${hit.titleTokens.join(' ')} '.contains(' $tractateName '))) {
         continue;
       }
