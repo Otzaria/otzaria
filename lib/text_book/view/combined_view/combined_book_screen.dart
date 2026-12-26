@@ -476,10 +476,28 @@ class _CombinedViewState extends State<CombinedView> {
   void _setActiveAnchor(int? line, int? index) {
     if (_disposed || !mounted) return;
     if (_activeAnchorLine == line && _activeAnchorIndex == index) return;
+    final lines = {_activeAnchorLine, line}.nonNulls;
     setState(() {
       _activeAnchorLine = line;
       _activeAnchorIndex = index;
     });
+    // רק פריטי הסמן הישן והחדש משתנים: השאר נשמרים (ראו build).
+    if (_textBookBloc.state case final TextBookLoaded state) {
+      final layout = readingLayoutOf(state);
+      for (final line in lines) {
+        _readerItems.remove(layout.itemForLine(line));
+      }
+      _onlyActiveAnchorChanged = true;
+    }
+  }
+
+  /// ה-build הבא נגרם רק מ-[_setActiveAnchor]; כל סיבה אחרת מאפסת.
+  bool _onlyActiveAnchorChanged = false;
+
+  @override
+  void setState(VoidCallback fn) {
+    _onlyActiveAnchorChanged = false;
+    super.setState(fn);
   }
 
   Map<String, int> _anchorStyles(TextBookLoaded state) {
@@ -1261,6 +1279,7 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _onlyActiveAnchorChanged = false;
     _updateTextBookBloc();
   }
 
@@ -1324,6 +1343,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   @override
   void didUpdateWidget(covariant CombinedView oldWidget) {
+    _onlyActiveAnchorChanged = false;
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
@@ -4252,7 +4272,8 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   Widget build(BuildContext context) {
     // הפריטים קוראים שדות של ה-State ושל ההקשר; כאן הם אולי השתנו.
-    _readerItems.clear();
+    if (!_onlyActiveAnchorChanged) _readerItems.clear();
+    _onlyActiveAnchorChanged = false;
     // קישורים פנימיים מנווטים דרך ה-scope — גם בתצוגה המקדימה, שאינה בתוך הקורא.
     final bloc = context.select<TextBookBloc, TextBookBloc>((bloc) => bloc);
     final awaitingInitialLinks = context.select<TextBookBloc, bool>(
