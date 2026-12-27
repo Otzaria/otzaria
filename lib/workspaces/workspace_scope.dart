@@ -51,6 +51,15 @@ class WorkspaceScope {
     }
   }
 
+  /// עדכוני [WorkspaceScope] בלי תלות ב-build; null בלי WorkspaceBloc.
+  static Stream<WorkspaceScope>? changes(BuildContext context) {
+    try {
+      return context.read<WorkspaceBloc>().stream.map(WorkspaceScope.fromState);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// שם היסטורי שאינו ייחודי או אינו מוכר משאיר את הרשומה גלויה כיתומה.
   bool isVisible(String? itemWorkspaceId, {String? legacyName}) {
     if (activeId == null) return true;
