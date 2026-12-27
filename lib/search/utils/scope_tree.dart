@@ -17,7 +17,44 @@ class ScopeTree {
   final List<ScopeNode> rootNodes;
   final Map<String, ScopeNode> nodesByFacet;
 
-  ScopeTree._(this.rootNodes, this.nodesByFacet);
+  /// ספרים שהספרייה הגדירה כלא מוצגים ונשארו בחיפוש: אינם בעץ, אבל בחירת
+  /// מדף כוללת אותם, ולכן גם פירוק שלו ("הכול חוץ מספר אחד").
+  final List<BookScopeNode> _unlisted;
+
+  ScopeTree._(this.rootNodes, this.nodesByFacet, this._unlisted);
+
+  static List<BookScopeNode> _unlistedOf(Library library) => [
+    for (final book in library.offTreeBooks)
+      if (!book.listing.isListed && book.listing.isSearchable) _bookNode(book),
+  ];
+
+  /// המדף הקרוב שמוצג בעץ מעל כל אחד מ-[_unlisted]; ריק = השורש.
+  late final Map<String, String> _shelfOfUnlisted = {
+    for (final node in _unlisted) node.facet: _nearestShelf(node.facet),
+  };
+
+  String _nearestShelf(String facet) {
+    final shelf = facet.substring(0, facet.lastIndexOf('/'));
+    final shown = shelf.isEmpty || nodesByFacet.containsKey(shelf);
+    return shown ? shelf : _nearestShelf(shelf);
+  }
+
+  Iterable<String> _unlistedUnder(String shelf) => _shelfOfUnlisted.keys.where(
+    (facet) => _shelfOfUnlisted[facet] == (shelf == '/' ? '' : shelf),
+  );
+
+  /// ספר לא מוצג נבחר רק לצד בחירה שמוצגת במדף שלו.
+  void _dropStrayUnlisted(Set<String> selection) {
+    if (_unlisted.isEmpty) return;
+    final shelves = ancestorsOfSelectedFacets({
+      for (final facet in selection)
+        if (!_shelfOfUnlisted.containsKey(facet)) facet,
+    });
+    selection.removeAll([
+      for (final MapEntry(key: facet, value: shelf) in _shelfOfUnlisted.entries)
+        if (!shelves.contains(shelf)) facet,
+    ]);
+  }
 
   // מפתח חלש מונע מהמטמון להאריך את חיי הספרייה והעץ לאחר רענון.
   static final Expando<ScopeTree> _cache = Expando<ScopeTree>('scopeTree');
@@ -101,7 +138,7 @@ class ScopeTree {
     final rootNodes = [
       for (final category in _sortedTop(library)) buildCategoryNode(category),
     ];
-    return ScopeTree._(rootNodes, nodesByFacet);
+    return ScopeTree._(rootNodes, nodesByFacet, _unlistedOf(library));
   }
 
   static Future<ScopeTree> _buildAsync(Library library, int batchSize) async {
@@ -131,7 +168,7 @@ class ScopeTree {
     for (final category in _sortedTop(library)) {
       rootNodes.add(await buildCategoryNode(category));
     }
-    return ScopeTree._(rootNodes, nodesByFacet);
+    return ScopeTree._(rootNodes, nodesByFacet, _unlistedOf(library));
   }
 
   // התיקיות העליונות בסדר מסך הספרייה (topCategoryOrder), בדיוק כמו
@@ -222,9 +259,14 @@ class ScopeTree {
       return pruned;
     }
 
-    return ScopeTree._([
-      for (final node in rootNodes) ?prune(node),
-    ], nodesByFacet);
+    return ScopeTree._(
+      [for (final node in rootNodes) ?prune(node)],
+      nodesByFacet,
+      [
+        for (final node in _unlisted)
+          if (keep(node.book)) node,
+      ],
+    );
   }
 
   // --- שאילתות מצב ---
@@ -306,25 +348,30 @@ class ScopeTree {
     bool isExcluded(String facet) =>
         excluded.contains(facet) ||
         ancestorsOfSelectedFacets({facet}).any(excluded.contains);
-    void keepAllBut(List<ScopeNode> nodes, Set<String> result) {
+    void keepAllBut(
+      String shelf,
+      List<ScopeNode> nodes,
+      Set<String> result,
+    ) {
       for (final node in nodes) {
         if (excluded.contains(node.facet)) continue;
         if (excludedAncestors.contains(node.facet)) {
-          keepAllBut(node.children, result);
+          keepAllBut(node.facet, node.children, result);
         } else {
           result.add(node.facet);
         }
       }
+      result.addAll(_unlistedUnder(shelf));
     }
 
     final result = <String>{};
     for (final facet in selection) {
       if (facet == '/') {
-        keepAllBut(rootNodes, result);
+        keepAllBut(facet, rootNodes, result);
       } else if (isExcluded(facet)) {
         continue;
       } else if (excludedAncestors.contains(facet)) {
-        keepAllBut(nodesByFacet[facet]?.children ?? const [], result);
+        keepAllBut(facet, nodesByFacet[facet]?.children ?? const [], result);
       } else {
         result.add(facet);
       }
@@ -408,6 +455,7 @@ class ScopeTree {
         selection.add(child.facet);
       }
     }
+    selection.addAll(_unlistedUnder(coveringFacet));
   }
 
   bool _isAncestorFacet(String ancestor, String facet) {
@@ -428,6 +476,7 @@ class ScopeTree {
       return {'/'};
     }
 
+    _dropStrayUnlisted(result);
     return result;
   }
 

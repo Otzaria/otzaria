@@ -2,7 +2,10 @@ import 'dart:collection';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
@@ -415,6 +418,82 @@ void main() {
           }
         }
       }
+    });
+  });
+
+  group('ScopeTree — ספרים שהספרייה הגדירה כלא מוצגים (book.unlisted)', () {
+    TextBook book(int id, String shelf, [BookListing? listing]) => TextBook(
+      id: id,
+      title: 'ספר $id',
+      categoryPath: shelf,
+      listing: listing ?? BookListing.listed,
+    );
+
+    const a = '/מדף/א', b = '/מדף/ב', gone = '/מדף/הגהות/id:7';
+
+    // מדף: {א: 1,2 ולא מוצגים 3,4(רמה 2)}, {ב: 5 ולא מוצג 6}, {הגהות: 7 לא מוצג}
+    ScopeTree build() {
+      final shelf = _mkCat(
+        'מדף',
+        children: [
+          _mkCat(
+            'א',
+            books: [
+              book(1, a),
+              book(2, a),
+              book(3, a, BookListing.unlisted),
+              book(4, a, BookListing.unlistedUnsearchable),
+            ],
+          ),
+          _mkCat('ב', books: [book(5, b), book(6, b, BookListing.unlisted)]),
+          _mkCat('הגהות', books: [book(7, '/מדף/הגהות', BookListing.unlisted)]),
+        ],
+      );
+      final library = _lib([
+        shelf,
+        _mkCat('תוספת', books: [book(8, '/תוספת')]),
+        _mkCat('נעלם', books: [book(9, '/נעלם', BookListing.unlisted)]),
+      ]);
+      return ScopeTree.fromLibrary(
+        filterHiddenFromLibrary(library, const HiddenLibrarySelection()),
+      );
+    }
+
+    test('"מדף חוץ מספר" אינו מאבד אותם, וסימון חוזר מאחד הכול', () {
+      final tree = build();
+      final split = tree.deselectFacet('$a/id:1', {'/מדף'});
+      expect(split, {b, '$a/id:2', '$a/id:3', gone});
+      expect(tree.deselectFacets(['$a/id:1'], {'/מדף'}), split);
+      expect(tree.selectFacet('$a/id:1', {...split}), {'/מדף'});
+
+      final all = tree.deselectFacet('$a/id:1', {'/'});
+      expect(all, {...split, '/תוספת', '/נעלם/id:9'});
+      expect(tree.deselectFacets(['$a/id:1'], {'/'}), all);
+      expect(tree.selectFacet('$a/id:1', {...all}), {'/'});
+    });
+
+    test('בלי סימון מוצג במדף הם אינם נשארים בבחירה', () {
+      final tree = build();
+      var selection = tree.deselectFacet('$a/id:1', {'/מדף'});
+      selection = tree.deselectFacet('$a/id:2', selection);
+      expect(selection, {b, gone});
+      expect(tree.deselectFacet('$b/id:5', {...selection}), isEmpty);
+      expect(tree.deselectFacet(b, {...selection}), isEmpty);
+      expect(tree.selectFacet('$a/id:1', {}), {'$a/id:1'});
+    });
+
+    test('אינם מוצגים בעץ ובחיפוש שבו, ועוברים לעצים המצומצמים', () {
+      final tree = build();
+      expect(tree.nodesByFacet.keys, isNot(contains('$a/id:3')));
+      expect(tree.allBookNodes().map((n) => n.book.id), [1, 2, 5, 8]);
+      expect(tree.search(normalizeFindText('ספר 3')), isEmpty);
+      expect(tree.singleBookOf(tree.nodesByFacet[b]!)!.book.id, 5);
+
+      final covered = tree.coveredOnly({'id:1', 'id:2', 'id:3', 'id:7'});
+      expect(
+        covered.deselectFacet('$a/id:1', {'/'}),
+        {'$a/id:2', '$a/id:3', gone},
+      );
     });
   });
 
