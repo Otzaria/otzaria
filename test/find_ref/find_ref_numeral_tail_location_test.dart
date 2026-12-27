@@ -481,4 +481,170 @@ void main() {
     }
     expect(calls.where((tokens) => tokens == null || tokens.isEmpty), isEmpty);
   });
+
+  group('סקירת #8297', () {
+    Future<List<String>> refsOf(
+      Map<int, (String, _Toc)> shelf,
+      String query, {
+      Map<int, _Alt> alt = const {},
+      Map<int, String> aliases = const {},
+      bool locate = true,
+    }) async => refs(
+      buildRepo(
+        await seedDb(shelf, alt: alt),
+        {
+          for (final MapEntry(key: id, value: (title, _)) in shelf.entries)
+            id: title,
+        },
+        aliases: aliases,
+        locate: locate,
+      ),
+      query,
+    );
+
+    test('דף ועמוד נבדקים לפי הסדר: "ב." אינו "דף א:"', () async {
+      Map<int, (String, _Toc)> shelf(List<String> pages) => {
+        1: (
+          'זבחים',
+          [
+            for (final (i, page) in pages.indexed)
+              (id: i + 1, parent: null, level: 1, text: page),
+          ],
+        ),
+        2: ('זבחים ביאור', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
+      };
+      // "דף א:" ו"דף ב.": "ב." הוא "דף ב." בלבד.
+      final both = shelf(['דף א:', 'דף ב.']);
+      expect((await refsOf(both, 'זבחים ב.')).first, 'זבחים דף ב.');
+      // רק "דף א:": אין יעד ל"ב.", והרשימה זהה ל-dev.
+      final onlyA = shelf(['דף א:', 'דף ג.']);
+      final located = await refsOf(onlyA, 'זבחים ב.');
+      expect(located, await refsOf(onlyA, 'זבחים ב.', locate: false));
+      expect(located, isNot(contains('זבחים דף א:')));
+      final seforim = await seedDb(both);
+      expect(
+        (await seforim.getSoleTocLocation(1, 'זבחים', const [
+          'ב',
+          'א',
+        ], amudTokens: 1))?['reference'],
+        'זבחים דף ב.',
+      );
+      // ה-worker עצמו: "ב." אינו "דף א:".
+      expect(
+        await (await seedDb(onlyA)).getSoleTocLocation(1, 'זבחים', const [
+          'ב',
+          'א',
+        ], amudTokens: 1),
+        isNull,
+      );
+    });
+
+    test('עמוד בספר פרקים אינו "פסוק ב" בתוך הפרק', () async {
+      final shelf = <int, (String, _Toc)>{
+        1: books[1]!,
+        2: (
+          'דברים',
+          [
+            (id: 1, parent: null, level: 1, text: 'פרק יד'),
+            (id: 2, parent: null, level: 1, text: 'פרק טו'),
+            (id: 3, parent: 2, level: 2, text: 'פסוק א'),
+            (id: 4, parent: 2, level: 2, text: 'פסוק ב'),
+          ],
+        ),
+      };
+      // אין בספר כותרות דף: סימן העמוד נשמט, והיעד הוא הפרק כולו.
+      expect((await refsOf(shelf, 'דברים טו:')).first, 'דברים פרק טו');
+      final seforim = await seedDb(shelf);
+      expect(
+        (await seforim.getSoleTocLocation(2, 'דברים', const [
+          'טו',
+          'ב',
+        ], amudTokens: 1))?['reference'],
+        'דברים פרק טו',
+      );
+    });
+
+    test('כינוי מדויק של ספר אחר (isExactAlias) מונע ייחוס לספר אחד', () async {
+      final shelf = <int, (String, _Toc)>{
+        1: books[1]!,
+        2: books[2]!,
+        7: books[7]!,
+      };
+      // "דברים" הוא גם כינוי של "דברים רבה": שתי התאמות מדויקות.
+      const alias = {7: 'דברים'};
+      expect(
+        await refsOf(shelf, 'דברים טו', aliases: alias),
+        await refsOf(shelf, 'דברים טו', aliases: alias, locate: false),
+      );
+      expect(
+        await refsOf(shelf, 'דברים טו', aliases: alias),
+        isNot(contains('דברים פרק טו')),
+      );
+    });
+
+    Map<int, (String, _Toc)> chapters(List<String> names) => {
+      1: books[1]!,
+      2: (
+        'דברים',
+        [
+          for (final (i, name) in names.indexed)
+            (id: i + 1, parent: null, level: 1, text: name),
+        ],
+      ),
+    };
+
+    test('כותרת AltToc בלי שורת יעד אינה יעד מתחרה', () async {
+      // פרק טו בשורה השנייה. בגלגול הקודם הכותרת שבלי שורה נספרה כיעד 0.
+      final shelf = chapters(['פרק יד', 'פרק טו', 'פרק טז']);
+      final lineless = <int, _Alt>{
+        2: [(id: 1, parent: null, text: 'סדר טו', line: null, number: null)],
+      };
+      expect(
+        (await refsOf(shelf, 'דברים טו', alt: lineless)).first,
+        'דברים פרק טו',
+      );
+    });
+
+    test('ערך בתוך כותרת AltToc בלי שורה נבדק לפי השורה שלו', () async {
+      // פרק טו בשורה הראשונה (0), והערך שבתוך הכותרת מצביע על פרק טז: יעד
+      // מתחרה. בגלגול הקודם הכותרת נחשבה לאותו יעד, והערך שבתוכה לא נבדק.
+      final shelf = chapters(['פרק טו', 'פרק טז']);
+      final hidden = <int, _Alt>{
+        2: [
+          (id: 1, parent: null, text: 'סדר טו', line: null, number: null),
+          (id: 2, parent: 1, text: 'עליה א', line: 2, number: null),
+        ],
+      };
+      expect(
+        await refsOf(shelf, 'דברים טו', alt: hidden),
+        await refsOf(shelf, 'דברים טו', alt: hidden, locate: false),
+      );
+    });
+
+    test('AltToc לא נבנה לפני שיש יעד יחיד בתוכן העניינים', () async {
+      final alt = <int, _Alt>{
+        2: [(id: 1, parent: null, text: 'סדר א', line: 1, number: null)],
+        11: [(id: 1, parent: null, text: 'סדר א', line: 1, number: null)],
+      };
+      final seforim = await seedDb(books, alt: alt);
+      // שני יעדים ("פרק עשירי" בשתי הלכות), ובלי יעד ("ז" בדברים).
+      expect(
+        await seforim.getSoleTocLocation(11, 'אור הישר', const ['י']),
+        isNull,
+      );
+      expect(
+        await seforim.getSoleTocLocation(2, 'דברים', const ['ז']),
+        isNull,
+      );
+      expect(seforim.debugAltTocCachedBookIds, isEmpty);
+      // יעד יחיד: רק עכשיו נבדק ה-AltToc.
+      expect(
+        (await seforim.getSoleTocLocation(2, 'דברים', const [
+          'טו',
+        ]))?['reference'],
+        'דברים פרק טו',
+      );
+      expect(seforim.debugAltTocCachedBookIds, [2]);
+    });
+  });
 }
