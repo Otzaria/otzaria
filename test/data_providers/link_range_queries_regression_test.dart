@@ -655,7 +655,8 @@ void main() {
       final db = dbs[shape]!;
       final inversePlan = _plan(
         db,
-        'WITH anchors(linkId, anchorLineId) AS ($officialInverseWindowLinksSql) '
+        'WITH anchors(linkId, anchorLineId) AS '
+        '(${officialInverseWindowLinksSql(const ['COMMENTARY'])}) '
         'SELECT * FROM anchors',
         [_commentaryA, 0, 10],
       );
@@ -671,7 +672,7 @@ void main() {
       );
       _expectNoLinkScan(inversePlan, reason: 'inverse');
       _expectNoLinkScan(forwardPlan, reason: 'forward');
-      expect(inversePlan, contains('COVERING INDEX idx_link_target_line'));
+      expect(inversePlan, contains('COVERING INDEX idx_link_type_target_line'));
       expect(forwardPlan, matches(sourceLineIndex));
 
       for (final (sql, params) in [

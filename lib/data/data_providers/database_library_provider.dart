@@ -437,11 +437,15 @@ Future<List<Map<String, Object?>>> scanExternalFolderForTest(
 
 // ──────────────────────────────────────────────────────────────────────────
 
-/// חלון הקישורים ההפוך ל-seforim.db הרשמי בלבד: IN על idx_link_target_line.
+/// חלון הקישורים ההפוך ל-seforim.db הרשמי בלבד: הסוג קודם, על
+/// idx_link_type_target_line, כדי ש-LINKER (רוב הקישורים הנכנסים) לא ייקרא.
 /// פרמטרים: (bookId, start, end).
 @visibleForTesting
-const officialInverseWindowLinksSql = '''SELECT l.id, l.targetLineId FROM link l
-          WHERE l.targetLineId IN (
+String officialInverseWindowLinksSql(List<String> types) =>
+    '''SELECT l.id, l.targetLineId FROM connection_type wct
+          CROSS JOIN link l ON l.connectionTypeId = wct.id
+          WHERE wct.name IN (${types.map((t) => "'$t'").join(', ')})
+            AND l.targetLineId IN (
             SELECT id FROM line WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
           )''';
 
@@ -516,12 +520,12 @@ List<Map<String, dynamic>> _loadAnchoredSourceLines(
       ${suppressedSideFilter(hasSuppressedSide, displayedSide: 0)}
     UNION
     SELECT w.lineIndex
-    FROM win w
-    $linkJoin link l ON l.targetLineId = w.id
-      ${official ? '' : 'AND l.targetBookId = w.bookId'}
+    ${official ? '''FROM connection_type ct CROSS JOIN win w
+    CROSS JOIN link l ON l.connectionTypeId = ct.id AND l.targetLineId = w.id''' : '''FROM win w
+    JOIN link l ON l.targetLineId = w.id AND l.targetBookId = w.bookId
+    JOIN connection_type ct ON ct.id = l.connectionTypeId'''}
     JOIN line sl ON sl.id = l.sourceLineId
     JOIN book sb ON sb.id = l.sourceBookId
-    JOIN connection_type ct ON ct.id = l.connectionTypeId
     WHERE ct.name IN ($typePlaceholders)
       ${_inverseDisplayedBookFilter(capabilities, displayedLineId: 'w.id')}
       ${suppressedSideFilter(hasSuppressedSide, displayedSide: 1)}
@@ -578,7 +582,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
   if (hasRange) {
     // מסד שאינו הרשמי נשאר בדיוק עם השאילתה המקורית (ראו officialForwardWindowSql).
     windowLinksArm = official
-        ? officialInverseWindowLinksSql
+        ? officialInverseWindowLinksSql(types)
         : '''SELECT l.id, l.targetLineId FROM link l
           WHERE l.targetLineId IN (
             SELECT id FROM line WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
