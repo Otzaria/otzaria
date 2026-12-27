@@ -47,6 +47,7 @@ const _seforimTargetOrderLinkIndexes = '''
     CREATE INDEX idx_link_target_line ON link(targetLineId);
     CREATE INDEX idx_link_type ON link(connectionTypeId);
     CREATE INDEX idx_link_type_source_line ON link(connectionTypeId, sourceLineId);
+    CREATE INDEX idx_link_type_target_line ON link(connectionTypeId, targetLineId);
 ''';
 
 const _attachedLinkIndexes = '''
@@ -380,6 +381,59 @@ void main() {
     expect(read(), {1, 3});
     db.execute('DROP TABLE link_anchor');
     expect(read(), isEmpty);
+  });
+
+  test('הקישורים הנכנסים לחלון נקראים לפי סוג במסד הרשמי, בלי LINKER', () {
+    // LINKER הוא רוב הקישורים הנכנסים במסד האמיתי (26,705 מ-31,431 בבראשית
+    // 0-215), ושתי השאילתות ההפוכות אינן מחזירות אותו לעולם.
+    final db = sqlite3.sqlite3.openInMemory();
+    addTearDown(db.close);
+    _buildFixture(db, _Shape.seforim);
+    final capabilities = DbCapabilities.probe(db);
+    for (final anchorLinesOnly in [true, false]) {
+      final statements = <String>[];
+      db.trace = sqlite3.SqliteTraceCallback(
+        (event) {
+          if (event is sqlite3.SqliteTraceStatement) statements.add(event.sql!);
+          return 0;
+        },
+        row: false,
+        profile: false,
+      );
+      final rows = runRangeRequestOnConnection(
+        'linksRange',
+        {
+          'dbPath': 'unused',
+          'title': 'base',
+          'categoryId': 7,
+          'fileType': 'txt',
+          'startLineIndex': 0,
+          'endLineIndex': _linesPerBook - 1,
+          'targetBookTitles': null,
+          'anchorLinesOnly': anchorLinesOnly,
+        },
+        (db: db, capabilities: capabilities),
+      ) as List;
+      db.trace = null;
+      expect(rows, isNotEmpty);
+
+      final plans = [
+        for (final sql in statements)
+          _plan(db, sql, List.filled('?'.allMatches(sql).length, 0)),
+      ].join('\n');
+      expect(
+        plans,
+        isNot(contains('idx_link_target_line')),
+        reason: 'anchorLinesOnly=$anchorLinesOnly',
+      );
+      expect(
+        plans,
+        contains(
+          'idx_link_type_target_line (connectionTypeId=? AND targetLineId=?)',
+        ),
+        reason: 'anchorLinesOnly=$anchorLinesOnly',
+      );
+    }
   });
 
   test('inverse anchors are read only after visibility and type filtering', () {
