@@ -4382,6 +4382,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   int? _linksWindowStart; // 1-based, כולל
   int? _linksWindowEnd;
   int _linksWindowRequestId = 0;
+  // החלון שבטעינה: שני מסלולי הפתיחה ביקשו אותו חלון פעמיים.
+  ({int startLine, int endLine})? _linksWindowPending;
   late final TextBookRepository _linksRepository =
       widget.linksRepository ??
       TextBookRepository(fileSystem: FileSystemData.instance);
@@ -4393,11 +4395,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final range = _getCurrentPdfLinesRange();
     if (range == null) return;
 
+    final pending = _linksWindowPending;
     final window = PdfLinksWindowPolicy.nextWindow(
       rangeStart: range.startLine,
       rangeEnd: range.endLine,
-      loadedStart: _linksWindowStart,
-      loadedEnd: _linksWindowEnd,
+      loadedStart: pending?.startLine ?? _linksWindowStart,
+      loadedEnd: pending?.endLine ?? _linksWindowEnd,
     );
     if (window == null) return;
     // טעינה מוקדמת לפני הקצה: החלון הישן עדיין מכסה את הטווח המוצג, ובנייה
@@ -4409,6 +4412,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         range.endLine <= _linksWindowEnd!;
 
     final requestId = ++_linksWindowRequestId;
+    _linksWindowPending = window;
     late final List<otz_links.Link> loaded;
     try {
       loaded = await _linksRepository.getBookLinksInRange(
@@ -4462,6 +4466,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     } catch (e, stackTrace) {
       debugPrint('Failed to load PDF links window: $e\n$stackTrace');
       return;
+    } finally {
+      if (requestId == _linksWindowRequestId) _linksWindowPending = null;
     }
     // הצרכנים (פאנל מפרשים, תפריט הקשר) מסתמכים על מיון לפי index1.
     loaded.sort((a, b) => a.index1.compareTo(b.index1));
