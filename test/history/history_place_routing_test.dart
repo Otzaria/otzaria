@@ -187,6 +187,24 @@ void main() {
     },
   );
 
+  test('היסטוריה: הטאב של ה-slot קודם לטאב אחר שמציג את השורה', () async {
+    final book = TextBook(id: 7, title: 'ספר');
+    final other = TextBookTab(book: book, index: 40)..historySlot = 'a';
+    final own = TextBookTab(book: book, index: 50)..historySlot = 'b';
+    await send(AddTab(other));
+    await send(AddTab(own));
+    other.lines.reportExternalLine(40, visibleLines: [40, 45, 50]);
+    await send(SetCurrentTab(0));
+    await send(
+      OpenOrFocusTab(
+        TextBookTab(book: book, index: 50)..historySlot = 'b',
+        matchHistorySlot: true,
+      ),
+    );
+    expect(bloc.state.tabs, [other, own]);
+    expect(bloc.state.currentTab, same(own));
+  });
+
   test('אותו slot בספר שונה אינו ממקד ספר אחר', () async {
     final first = _pdf(10, slot: 'a');
     await send(AddTab(first));
