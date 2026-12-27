@@ -126,8 +126,8 @@ void main() {
   // (the bootstrap's setState that builds App, everything after) were
   // skipped, so App never appeared and the window was never revealed
   // (run 50578805101: frames=0 with a frame scheduled, on Linux).
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized().framePolicy =
-      LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('semantic search on the engine layer, live', (tester) async {
     final savedOnError = FlutterError.onError;
@@ -209,6 +209,12 @@ void main() {
       if (repo.availability.phase.name != 'ready') {
         await SearchFeedbackService.instance.grant();
         final dl = Stopwatch()..start();
+        // Linux runners draw in software, over a second a frame, on the thread
+        // that also reads the download: no frames until it is done.
+        if (Platform.isLinux) {
+          binding.framePolicy =
+              LiveTestWidgetsFlutterBindingFramePolicy.benchmark;
+        }
         // GitHub's unauthenticated API limit is per address, and hosted
         // runners share addresses: a rate-limited download is tried again
         // after the reset GitHub gave, a network failure after a minute, as a
@@ -261,6 +267,11 @@ void main() {
             'semantic download failed (${kind!.name}, try $attempt): ${failure!.message}; trying again in ${wait.inMinutes} min',
           );
           await Future<void>.delayed(wait);
+        }
+        if (Platform.isLinux) {
+          binding.framePolicy =
+              LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+          binding.scheduleForcedFrame();
         }
         _log('semantic data in ${dl.elapsed.inSeconds} s');
       }
