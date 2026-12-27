@@ -4030,7 +4030,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     _loadLinksInBackground(
       currentState.book,
       currentState.visibleIndices,
-      force: true,
+      force: event.force,
     );
   }
 
