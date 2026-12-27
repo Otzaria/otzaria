@@ -325,12 +325,11 @@ dependency_overrides:
       ref: 180ab56efeb18a171acad58790290135566a950b
       path: packages/file_picker_web
 
-  # main של upstream עם שיפור הסריקה renggli/dart-xml#219.
-  # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 ושחרורו.
+  # TODO: לחזור ל-pub.dev אחרי שחרור גרסה שאחרי 7.4.0, הכוללת את renggli/dart-xml#219.
   xml:
     git:
-      url: https://github.com/Otzaria/dart-xml.git
-      ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
+      url: https://github.com/renggli/dart-xml.git
+      ref: 7ed40daa976c48dfebd8d011c99ef0139398dfeb
 
 flutter_launcher_icons:
   android: true
