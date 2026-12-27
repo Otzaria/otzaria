@@ -2412,15 +2412,31 @@ extension BookAcronymRepository on SeforimRepository {
       altToc.any((e) => _isAmudHeading(e.ownTokens, e.text));
 
   /// מילות כותרת אחת לבדיקת היעד: גם כתיב סודר ("פרק עשירי") ומספר הפרק
-  /// שנשמר לצד הכותרת ב-AltToc. נשמרות לכל רשימת מילים (משותפת לכל ערך עם
-  /// אותו טקסט) או לכל ערך AltToc.
+  /// שנשמר לצד הכותרת ב-AltToc. צד העמוד ("דף ד:", "דף ד עמוד ב", ובספר
+  /// דפים גם "ד:") אינו מספר: "ב" אינו "דף ד:". נשמרות לכל רשימת מילים
+  /// (משותפת לכל ערך עם אותו טקסט באותו ספר) או לכל ערך AltToc.
   static final _locationWordsOf = Expando<List<String>>();
 
   static List<String> _locationWords(
     Object key,
-    List<String> ownTokens, [
+    List<String> heading, {
     int? chapter,
-  ]) => _locationWordsOf[key] ??= () {
+    bool implicitDaf = false,
+  }) => _locationWordsOf[key] ??= () {
+    final sideAt = heading.firstOrNull == 'דף' && heading.length > 2
+        ? (heading[2] == 'עמוד' ? 3 : 2)
+        : implicitDaf && heading.length == 2 && heading.first.length <= 3
+        ? 1
+        : -1;
+    final ownTokens =
+        sideAt > 0 &&
+            sideAt < heading.length &&
+            const {'א', 'ב', 'עא', 'עב'}.contains(heading[sideAt])
+        ? [
+            ...heading.take(sideAt == 3 ? 2 : sideAt),
+            ...heading.skip(sideAt + 1),
+          ]
+        : heading;
     final numerals = findRefOrdinalsAsNumerals(ownTokens);
     return [
       ...ownTokens,
@@ -2473,7 +2489,11 @@ extension BookAcronymRepository on SeforimRepository {
       for (final entry in entries) {
         final rest = _consumeLocation(
           left,
-          _locationWords(entry.ownTokens, entry.ownTokens),
+          _locationWords(
+            entry.ownTokens,
+            entry.ownTokens,
+            implicitDaf: cache.hasBareDafHeadings,
+          ),
           alternatives,
         );
         if (rest.isEmpty &&
@@ -2518,7 +2538,7 @@ extension BookAcronymRepository on SeforimRepository {
     List<String> leftAt(AltTocIndexEntry entry) =>
         leftOf[entry] ??= _consumeLocation(
           entry.parent == null ? tokens : leftAt(entry.parent!),
-          _locationWords(entry, entry.ownTokens, entry.chapter),
+          _locationWords(entry, entry.ownTokens, chapter: entry.chapter),
           alternatives,
         );
     final citeOf = <AltTocIndexEntry, bool>{};
