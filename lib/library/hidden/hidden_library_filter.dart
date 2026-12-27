@@ -1,8 +1,10 @@
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/books.dart';
 
 /// מחזיר עותק של [library] בלי הספרים והקטגוריות שב-[hidden]. [Library.offTreeBooks]
 /// עוברים כמות שהם: העותק מגיע גם לאינדוקס, ו-booksForIndexing מוציא את המוסתרים.
+/// ספר שהספרייה הגדירה כלא מוצג ([Book.listing]) עובר מהעץ לשם, ונשאר ניתן לפתיחה.
 ///
 /// העותק נבנה מחדש ואינו חולק אובייקטי קטגוריה עם המקור: העץ המקורי משותף
 /// עם גשר התוספים ועם קוד התחזוקה, וההסתרה היא של הממשק בלבד (issue #1448).
@@ -12,49 +14,62 @@ Library filterHiddenFromLibrary(
   Library library,
   HiddenLibrarySelection hidden,
 ) {
-  if (hidden.isEmpty) return library;
+  if (hidden.isEmpty && !_hasUnlisted(library)) return library;
 
-  final filtered = Library(
-    categories: library.subCategories
-        .map((category) => _filterCategory(category, hidden))
-        .whereType<Category>()
-        .toList(),
-  );
-  for (final category in filtered.subCategories) {
-    category.parent = filtered;
-  }
-  filtered.books.addAll(
-    library.books.where((book) => !hidden.isBookHidden(book)),
-  );
-  filtered.offTreeBooks = library.offTreeBooks;
+  final filtered = Library(categories: []);
+  final unlisted = <Book>[];
+  _copyVisible(library, filtered, hidden, unlisted);
+  filtered.offTreeBooks = [...library.offTreeBooks, ...unlisted];
   return filtered;
 }
 
-/// `null` = הקטגוריה עצמה מוסתרת ויורדת מהעץ עם כל מה שתחתיה.
+bool _hasUnlisted(Category category) =>
+    category.books.any((book) => !book.listing.isListed) ||
+    category.subCategories.any(_hasUnlisted);
+
+/// מעתיק אל [to] את מה שמוצג מתוך [from]; ספרים שהספרייה הגדירה כלא מוצגים
+/// נוספים ל-[unlisted]. מחזיר האם להציג את המדף.
 ///
-/// קטגוריה שהתרוקנה מהסתרת כל ספריה נשארת: הסתרת ספר אינה אמורה להעלים
-/// מדף שלם, והמשתמש יסתיר את הקטגוריה במפורש אם זה מה שהוא רוצה.
-Category? _filterCategory(Category category, HiddenLibrarySelection hidden) {
-  if (hidden.isCategoryHidden(category)) return null;
-
-  final copy = Category(
-    title: category.title,
-    pathSegment: category.pathSegment,
-    description: category.description,
-    shortDescription: category.shortDescription,
-    order: category.order,
-    subCategories: [],
-    books: category.books.where((book) => !hidden.isBookHidden(book)).toList(),
-    parent: category.parent,
-    isOfficial: category.isOfficial,
-  );
-
-  for (final sub in category.subCategories) {
-    final filteredSub = _filterCategory(sub, hidden);
-    if (filteredSub == null) continue;
-    filteredSub.parent = copy;
-    copy.subCategories.add(filteredSub);
+/// מדף שהתרוקן מהסתרות של המשתמש נשאר: הסתרת ספר אינה אמורה להעלים מדף שלם,
+/// ואפשר להסתיר את הקטגוריה במפורש. מדף שכל ספריו אינם מוצגים יורד.
+bool _copyVisible(
+  Category from,
+  Category to,
+  HiddenLibrarySelection hidden,
+  List<Book> unlisted,
+) {
+  var hiddenByUser = false;
+  for (final book in from.books) {
+    final listed = book.listing.isListed;
+    if (hidden.isBookHidden(book)) {
+      hiddenByUser |= listed;
+    } else {
+      (listed ? to.books : unlisted).add(book);
+    }
   }
-
-  return copy;
+  for (final category in from.subCategories) {
+    if (hidden.isCategoryHidden(category)) {
+      hiddenByUser = true;
+      continue;
+    }
+    final copy = Category(
+      title: category.title,
+      pathSegment: category.pathSegment,
+      description: category.description,
+      shortDescription: category.shortDescription,
+      order: category.order,
+      subCategories: [],
+      books: [],
+      parent: to,
+      isOfficial: category.isOfficial,
+    );
+    if (_copyVisible(category, copy, hidden, unlisted)) {
+      to.subCategories.add(copy);
+    }
+  }
+  final wasEmpty = from.books.isEmpty && from.subCategories.isEmpty;
+  return wasEmpty ||
+      hiddenByUser ||
+      to.books.isNotEmpty ||
+      to.subCategories.isNotEmpty;
 }

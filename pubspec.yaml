@@ -133,7 +133,7 @@ dependencies:
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 4abff001766417d92aa1956a02de3bae274c46e9
+      ref: e81763be15f0a515f5d5cca3ab15b0ae67760b0d
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
   # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.

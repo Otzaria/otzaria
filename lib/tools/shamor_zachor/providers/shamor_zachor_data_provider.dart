@@ -17,6 +17,7 @@ import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/migration/models/book.dart' as db_models;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:path/path.dart' as p;
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart' show PdfBook;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -260,8 +261,19 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
       final allBooks = await repository.database.bookDao.getAllBooks();
       if (!_isCurrent(generation)) return;
+      // הדגל נקרא מהמסד: הקאש המשותף עלול להיות ריק כאן.
+      final rows = await repository.database.bookDao.selectAllLocalBooksSlim();
+      if (!_isCurrent(generation)) return;
+      final unlistedIds = {
+        for (final row in rows)
+          if (!BookListing.fromDb(row['unlisted']).isListed) row['id'],
+      };
       final relevantBooks = allBooks
-          .where((book) => book.isBaseBook || _trackedBookIds.contains(book.id))
+          .where(
+            (book) =>
+                (book.isBaseBook && !unlistedIds.contains(book.id)) ||
+                _trackedBookIds.contains(book.id),
+          )
           .toList();
 
       final allCategories = await repository.database.categoryDao

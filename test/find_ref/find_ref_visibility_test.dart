@@ -11,6 +11,7 @@ import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
@@ -695,5 +696,87 @@ void main() {
     );
     addTearDown(repository.dispose);
     expect((await repository.findRefs('בראשית')).length, 2);
+  });
+
+  group('ספר שהספרייה הגדירה כלא מוצג (book.unlisted)', () {
+    setUp(() {
+      BooksCache.instance.setBooksForTesting([
+        for (final (id, listing, fileType) in [
+          (1, BookListing.unlisted, 'txt'),
+          (2, BookListing.listed, 'txt'),
+          (3, BookListing.unlistedUnsearchable, 'txt'),
+          (4, BookListing.unlisted, 'pdf'),
+          (5, BookListing.unlisted, 'docx'),
+        ])
+          BookCacheEntry(
+            id: id,
+            title: 'בראשית',
+            filePath: null,
+            fileType: fileType,
+            categoryId: 0,
+            orderIndex: 0,
+            listing: listing,
+          ),
+      ]);
+    });
+    tearDown(BooksCache.instance.clear);
+
+    test('אינו מועמד באיתור, אבל זמין כמפרש', () {
+      final visibility = FindRefVisibility.unlistedOnly();
+      expect(visibility.isUnrestricted, isFalse);
+      expect(visibility.allowsCandidate(BookSource.official, 1, ''), isFalse);
+      expect(visibility.allowsCandidate(BookSource.official, 2, ''), isTrue);
+      expect(visibility.allowsCandidate(BookSource.official, 3, ''), isFalse);
+      expect(visibility.allowsCandidate(BookSource.user, 1, ''), isTrue);
+      expect(visibility.hiddenOfficialTextIds, {1, 3, 4, 5});
+      expect(visibility.allowsCommentator('בראשית', 1), isTrue);
+      expect(visibility.allowsBook(hidden), isTrue);
+    });
+
+    test('הסימון חל על השורה שבמסד, ולא על PDF נלווה או קובץ אישי', () {
+      bool allows(int id, String fileType, [BookSource? source]) =>
+          FindRefVisibility.unlistedOnly().allowsCandidate(
+            source ?? BookSource.official,
+            id,
+            '/b/$id.$fileType',
+            fileType: fileType,
+          );
+      expect(allows(4, 'pdf'), isFalse);
+      expect(allows(5, 'docx'), isFalse);
+      expect(allows(1, 'pdf'), isTrue);
+      expect(allows(-1, 'pdf'), isTrue);
+      expect(allows(4, 'pdf', BookSource.user), isTrue);
+    });
+
+    test('מצטרף להסתרות של המשתמש', () {
+      final visibility = FindRefVisibility(
+        HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(visible)}),
+        library,
+      );
+      expect(visibility.hiddenOfficialTextIds, {1, 2, 3, 4, 5});
+      expect(visibility.allowsCommentator('בראשית', 1), isTrue);
+      expect(visibility.allowsCommentator('בראשית', 2), isFalse);
+    });
+
+    test('חלון האיתור מדלג עליו; האיתור של התוספים מוצא אותו', () async {
+      for (final (respect, expected) in [
+        (true, [2]),
+        (false, [1, 2]),
+      ]) {
+        final repository = FindRefRepository(
+          dataRepository: data,
+          respectHiddenLibrary: respect,
+          isReferenceBooksCacheLoaded: () => true,
+          searchReferenceBooks: (_, {limit = 50}) => [
+            _hit(1, 'בראשית'),
+            _hit(2, 'בראשית'),
+          ],
+          getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+        );
+        addTearDown(repository.dispose);
+        final found = await repository.findRefs('בראשית');
+        expect(found.map((r) => r.bookId), unorderedEquals(expected));
+      }
+    });
   });
 }

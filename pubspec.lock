@@ -1628,8 +1628,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "4abff001766417d92aa1956a02de3bae274c46e9"
-      resolved-ref: "4abff001766417d92aa1956a02de3bae274c46e9"
+      ref: "e81763be15f0a515f5d5cca3ab15b0ae67760b0d"
+      resolved-ref: "e81763be15f0a515f5d5cca3ab15b0ae67760b0d"
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
     version: "0.10.0"

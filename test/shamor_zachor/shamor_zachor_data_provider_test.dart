@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -23,6 +25,7 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_pro
 import 'package:otzaria/tools/shamor_zachor/services/pdf_tracking_identity.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
+
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -186,6 +189,36 @@ void main() {
     },
   );
 
+  test('מסלול הגיבוי קורא את book.unlisted מהמסד, גם כשהקאש ריק', () async {
+    BooksCache.instance.clear();
+    sqlite3.sqlite3.open(dbPath)
+      ..execute(
+        'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
+      )
+      ..execute('UPDATE book SET unlisted = 1')
+      ..close();
+    await SqliteDataProvider.instance.initialize();
+    final ids = [fixtureBookIds['ספר אישי'], fixtureBookIds['בראשית']];
+    for (final (tracked, baseBook) in [
+      (ids.sublist(0, 1), isNull),
+      (ids, isNotNull),
+    ]) {
+      await Settings.setValue<String>('sz:tracked_books', '$tracked');
+      final provider = ShamorZachorDataProvider(
+        sqliteDataProvider: SqliteDataProvider.instance,
+        categoryTreeLoader: ({
+          required String dbPath,
+          required List<int> trackedBookIds,
+        }) async => throw Exception('worker failed'),
+      );
+      addTearDown(provider.dispose);
+      await provider.loadAllData();
+      expect(provider.error, isNull);
+      expect(provider.getBookDetails('תנ"ך', 'ספר אישי'), isNotNull);
+      expect(provider.getBookDetails('תנ"ך', 'בראשית'), baseBook);
+    }
+  });
+
   group('addCustomBooks', () {
     ShamorZachorDataProvider buildProvider() => ShamorZachorDataProvider(
       sqliteDataProvider: SqliteDataProvider.instance,
@@ -286,11 +319,9 @@ void main() {
         const {};
 
     List<Map<String, dynamic>> persistedPdfBooks() => [
-      for (final e
-          in jsonDecode(
-                Settings.getValue<String>('sz:tracked_pdf_books') ?? '[]',
-              )
-              as List)
+      for (final e in jsonDecode(
+        Settings.getValue<String>('sz:tracked_pdf_books') ?? '[]',
+      ) as List)
         (e as Map).cast<String, dynamic>(),
     ];
 

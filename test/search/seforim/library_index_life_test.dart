@@ -14,6 +14,7 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/services/release_index_builder_cli.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -24,10 +25,15 @@ import 'package:otzaria/search/search_engine_gateway.dart';
 import 'package:otzaria/search/seforim/app_seforim_db.dart';
 import 'package:otzaria/search/seforim/library_index_job.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
+import 'package:otzaria/semantic_search/engine/keyed_semantic_backend.dart';
+import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria_search/otzaria_search.dart' as se;
-import 'package:otzaria_search/seforim_db.dart' show IndexBuildCancelled;
+import 'package:otzaria_search/seforim_db.dart'
+    show IndexBuildCancelled, noteIdBase;
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' show Database;
 
@@ -358,6 +364,149 @@ void main() {
         'id:5',
         reason: 'the new book is the first of the library',
       );
+    },
+  );
+
+  test(
+    'book.unlisted 2: out of every search, and the index stays whole',
+    () async {
+      if (!engine) return markTestSkipped(searchEngineSkipReason);
+      await index();
+      Future<void> unlist(Map<int, int> levels) async {
+        await library.update((db) {
+          if (db
+              .select('PRAGMA table_info(book)')
+              .every((column) => column['name'] != 'unlisted')) {
+            db.execute(
+              'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
+            );
+          }
+          db.execute('UPDATE book SET unlisted = 0');
+          for (final MapEntry(key: id, value: level) in levels.entries) {
+            db.execute('UPDATE book SET unlisted = ? WHERE id = ?', [
+              level,
+              id,
+            ]);
+          }
+        });
+        await backend.operations();
+        expect(backend.collectDiagnostics(), containsPair('booksToWrite', 0));
+        expect(backend.needsLibraryBuild, isFalse);
+      }
+
+      Future<void> searchable(Iterable<int> books) async {
+        final keys = {for (final id in books) 'id:$id'};
+        final engine = await backend.operations();
+        const request = SearchEngineRequest(
+          query: 'שורה',
+          facets: ['/'],
+          limit: 100,
+          order: ResultsOrder.catalogue,
+        );
+        expect(await found('שורה'), linesOf(books));
+        expect(await engine.countExact(request), books.length * 5);
+        expect((await engine.countByBookExact(request)).keys.toSet(), keys);
+        expect(
+          [
+            for (final f in await engine.getFacetCountsExact(
+              request,
+              facetPrefix: '/',
+            ))
+              if (f.path == '/מדף') f.count.toInt(),
+          ],
+          [books.length * 5],
+        );
+        expect(
+          (await engine.countByBookUserRegex(request.copyWith(query: '/שור./')))
+              .counts
+              .keys
+              .toSet(),
+          keys,
+        );
+        expect(
+          await AppKeyedSemanticHost().booksFor(const ['/']),
+          books.length == _books
+              ? isNull
+              : [
+                  for (final id in books) ...[id, noteIdBase + id],
+                ],
+        );
+      }
+
+      await searchable([1, 2, 3, 4]);
+      await unlist({2: 1, 3: 2});
+      await searchable([1, 2, 4]);
+      Future<Set<(int, int)>> foundIn(String facet) async => {
+        for (final r in await library.search('שורה', facets: [facet]))
+          (int.parse(r.filePath.substring(3)), r.segment.toInt()),
+      };
+      final (_, catalog) = await backend.library();
+      expect(await foundIn('/מדף'), linesOf([1, 2, 4]));
+      // היקף שנשמר לפני שהספר ירד מהחיפוש נוקב בו במפורש
+      final ownFacet = catalog.byId[3]!.facets.first;
+      expect(await foundIn(ownFacet), isEmpty);
+
+      // הספר הפתוח עצמו נקרא בחיפוש שבתוכו, גם במצב החכם
+      for (final insideBook in [false, true]) {
+        final tab = SemanticSearchTab(
+          options: SemanticQueryOptions(query: 'שורה', facets: [ownFacet]),
+          lockedBookFacet: insideBook ? ownFacet : null,
+        );
+        addTearDown(tab.dispose);
+        final SemanticQueryOptions(:facets, insideBook: inside) = tab.options;
+        final host = AppKeyedSemanticHost();
+        final books = insideBook ? [3, noteIdBase + 3] : isEmpty;
+        expect(await host.booksFor(facets, insideBook: inside), books);
+        final fullText = await host.fullText(
+          SemanticSearchRequest(
+            query: 'שורה',
+            facets: facets,
+            insideBook: inside,
+          ),
+        );
+        expect(fullText!.books, books);
+      }
+      final inBook = SearchEngineRequest(
+        query: 'שורה',
+        facets: const [],
+        lineRanges: const [BookLineRange(filePath: 'id:3', start: 1, end: 3)],
+        limit: 100,
+        order: ResultsOrder.catalogue,
+      );
+      final operations = await backend.operations();
+      for (final results in [
+        await operations.searchExact(inBook),
+        await operations.searchSmartLexical(inBook),
+      ]) {
+        expect(results.map((r) => (r.filePath, r.segment.toInt())), [
+          ('id:3', 1),
+          ('id:3', 2),
+        ]);
+      }
+
+      // הריצה והניקוי שאחרי עדכון ספרייה אינם נוגעים בו, ואינדקס מוכן תקין
+      await index();
+      expect(await repository.hasUnindexedBooks(library.library), isFalse);
+      expect(
+        await repository.dropOrphanedIndexEntries(
+          library.library,
+          customFolders: const [],
+        ),
+        0,
+      );
+      await searchable([1, 2, 4]);
+      await backend.close();
+      ReleaseIndexBuilderCli.verifyIndexComplete(
+        library.libraryIndex,
+        library.dbPath,
+        libraryBooks: [for (var id = 1; id <= _books; id++) 'id:$id'],
+        log: (_) {},
+      );
+
+      await unlist({2: 2});
+      await searchable([1, 3, 4]);
+      await unlist({});
+      await searchable([1, 2, 3, 4]);
     },
   );
 

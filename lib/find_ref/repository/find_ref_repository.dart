@@ -253,7 +253,7 @@ class FindRefRepository {
       if (_visibilitySelection != selection) _commentatorsCache.clear();
       _visibilitySelection = selection;
       _visibilityLibrary = null;
-      _visibility = FindRefVisibility.empty();
+      _visibility = FindRefVisibility.unlistedOnly();
       return _visibility!;
     }
     final library = await _awaitCurrent(
@@ -2954,7 +2954,7 @@ class FindRefRepository {
     final List<ReferenceBookHit> hits;
     if (injected != null) {
       final candidates = injected(era, topicTokens, limit: _maxResultCap);
-      hits = visibility.selection.isEmpty
+      hits = visibility.isUnrestricted
           ? candidates
           : candidates
                 .where(
@@ -2973,7 +2973,7 @@ class FindRefRepository {
         era,
         topicTokens,
         limit: _maxResultCap,
-        allowsBook: visibility.selection.isEmpty
+        allowsBook: visibility.isUnrestricted
             ? null
             : (id, path, type) => visibility.allowsCandidate(
                 BookSource.official,
@@ -3729,7 +3729,7 @@ class FindRefRepository {
   ) {
     final phraseLength = phrase.split(' ').length;
     final found = {for (final hit in hits) hit.bookId};
-    final restrict = !visibility.selection.isEmpty;
+    final restrict = !visibility.isUnrestricted;
     final out = <ReferenceBookHit>[];
     for (final position in candidates) {
       final book = index.books[position];
@@ -5085,7 +5085,7 @@ class _BookSearch {
   ReferenceBookSearchBatch? _batch;
 
   late final bool Function(int, String, String)? _allows =
-      visibility.selection.isEmpty
+      visibility.isUnrestricted
       ? null
       : (int id, String path, String type) =>
             visibility.allowsCandidate(source, id, path, fileType: type);
@@ -5122,7 +5122,7 @@ class _BookSearch {
     final injected = this.injected;
     if (injected != null) {
       final hits = injected(query, limit: limit);
-      if (visibility.selection.isEmpty) return hits;
+      if (visibility.isUnrestricted) return hits;
       return hits
           .where(
             (hit) => visibility.allowsCandidate(
@@ -5191,7 +5191,7 @@ class _FindRefSearch {
   bool get isDibburQuery => dibburPrefix != null;
 
   FindRefVisibility? get visibilityFilter =>
-      visibility.selection.isEmpty ? null : visibility;
+      visibility.isUnrestricted ? null : visibility;
 }
 
 /// ההעדפות האישיות של שאילתה אחת, עם ספרי הבסיס שלפיהם מחושבת הזיקה.

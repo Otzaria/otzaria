@@ -44,7 +44,9 @@ import 'package:otzaria/settings/services/backup/backup_rotation.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library_update/changes_notes/library_changes_notes.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -447,7 +449,7 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     var counts = (library: 0, personal: 0);
     try {
       final library = await DataRepository.instance.library;
-      final books = library.getAllBooks();
+      final books = _listedBooks(library);
       final personal = books.where((book) => book.isPersonalBook).length;
       counts = (library: books.length - personal, personal: personal);
     } catch (_) {
@@ -551,13 +553,19 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
     return '$base\n$now';
   }
 
+  /// בלי ספרים שהספרייה הגדירה כלא מוצגים ([Book.listing]).
+  static List<Book> _listedBooks(Library library) => [
+    for (final book in library.getAllBooks())
+      if (book.listing.isListed) book,
+  ];
+
   Future<void> _openBooksListDialog(BuildContext context) async {
     try {
       final library = await DataRepository.instance.library;
       if (!context.mounted) return;
       await showBooksListDialog(
         context: context,
-        books: library.getAllBooks(),
+        books: _listedBooks(library),
       );
     } catch (e) {
       if (!mounted) return;

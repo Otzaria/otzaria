@@ -65,7 +65,10 @@ class _Host implements KeyedSemanticHost {
       : SearchOptions(terms: [WordSpec(word)], books: [2, 3]);
 
   @override
-  Future<List<int>?> booksFor(List<String> facets) async => [2, 3];
+  Future<List<int>?> booksFor(
+    List<String> facets, {
+    bool insideBook = false,
+  }) async => [2, 3];
 
   @override
   Future<Map<int, String>> texts(List<int> lineIds) async => {

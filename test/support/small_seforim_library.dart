@@ -6,6 +6,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
@@ -203,15 +204,14 @@ INSERT INTO source VALUES (1, 'בדיקה');
       );
       library = Library(categories: [shelf]);
       shelf.parent = library;
-      for (final r in db.select(
-        'SELECT id, title, orderIndex FROM book ORDER BY orderIndex, id',
-      )) {
+      for (final r in db.select('SELECT * FROM book ORDER BY orderIndex, id')) {
         shelf.books.add(
           TextBook(
             id: r['id'] as int,
             title: r['title'] as String,
             order: r['orderIndex'] as int,
             category: shelf,
+            listing: BookListing.fromDb(r['unlisted']),
           ),
         );
       }
