@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
+
+/// כותרת הספר בסרגל העליון, אחת לקורא הטקסט ולקורא ה-PDF: שם הספר והמיקום,
+/// ומתחתיה [subtitle] כשיש לו מקום. אינה ניתנת לבחירה (#6776, #8235). גובה
+/// הסרגל קבוע, ולכן היא גדלה עם הגדלת הטקסט רק עד [AppTopBar.maxTextScale].
+class ReaderBookTitle extends StatelessWidget {
+  /// הכותרת המלאה: שם הספר, ואחריו המיקום אם יש.
+  final String title;
+
+  /// שם הספר כפי שהוא מופיע בתחילת [title].
+  final String bookTitle;
+
+  /// שורה שנייה (מחבר או שם מהדורה); null — אין.
+  final String? subtitle;
+
+  /// שם הספר והכותרות שמהן מורכבת [title], לקיצור מתחילתה כשאינה נכנסת.
+  final List<String>? headings;
+
+  const ReaderBookTitle({
+    super.key,
+    required this.title,
+    required this.bookTitle,
+    this.subtitle,
+    this.headings,
+  });
+
+  @override
+  Widget build(BuildContext context) => AppTopBarTitle(
+    child: LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final subtitle = this.subtitle;
+        // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
+        // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
+        final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
+        final authorStyle = AppTopBar.subtitleStyle(
+          context,
+        ).copyWith(height: 1.1);
+        final painter = TextPainter(
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        );
+        void measure(String text) => painter
+          ..text = TextSpan(text: text, style: titleStyle)
+          ..layout(maxWidth: constraints.maxWidth);
+
+        final namePrefix = '$bookTitle, ';
+        final location = title.startsWith(namePrefix)
+            ? title.substring(namePrefix.length)
+            : null;
+        final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
+        var subtitleFits = true;
+        final bool titleOverflows;
+        var hasSeparateLocation = false;
+        String? elided;
+        try {
+          measure(title);
+          titleOverflows = painter.didExceedMaxLines;
+          // מפצלים את שם הספר רק כשנשאר מקום למיקום ולאליפסה (#891).
+          if (location != null) {
+            measure(location);
+            final locationWidth = painter.width;
+            measure('…');
+            hasSeparateLocation =
+                locationWidth + painter.width <= constraints.maxWidth;
+          }
+          final headings = this.headings;
+          if (!hasSeparateLocation &&
+              titleOverflows &&
+              headings != null &&
+              headings.join(', ') == title) {
+            elided = startTruncatedTitle(headings, (text) {
+              measure(text);
+              return !painter.didExceedMaxLines;
+            });
+          }
+          // המחבר נשאר מתחת לכותרת רק כששתי השורות נכנסות בגובה שהסרגל נותן
+          // (הוא קבוע, והגדלת הטקסט מגדילה את השורות). בלי מקום הוא נשאר ב-tooltip.
+          if (hasSubtitle && constraints.hasBoundedHeight) {
+            measure(title);
+            final titleHeight = painter.height;
+            painter
+              ..text = TextSpan(text: subtitle, style: authorStyle)
+              ..layout(maxWidth: constraints.maxWidth);
+            subtitleFits =
+                titleHeight + painter.height <= constraints.maxHeight;
+          }
+        } finally {
+          painter.dispose();
+        }
+
+        final titleWidget = hasSeparateLocation
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      namePrefix,
+                      style: titleStyle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(location!, style: titleStyle, maxLines: 1),
+                ],
+              )
+            : Text(
+                elided ?? title,
+                semanticsLabel: elided == null ? null : title,
+                style: titleStyle,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              );
+        // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
+        final child = hasSubtitle && subtitleFits
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  titleWidget,
+                  Text(
+                    subtitle,
+                    style: authorStyle,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              )
+            : titleWidget;
+
+        if (titleOverflows || (hasSubtitle && !subtitleFits)) {
+          return Tooltip(
+            message: subtitle != null ? '$title\n$subtitle' : title,
+            child: child,
+          );
+        }
+
+        return child;
+      },
+    ),
+  );
+}
+
+/// מקצרת כותרת לפי [headings] (שם הספר והכותרות, מהעליונה לעמוקה) מתחילתה:
+/// "…, " ואחריו הסיפא הארוכה ביותר של כותרות שלמות שנכנסת לפי [fits]. כשאין
+/// מקום אף ל"…, " ולכותרת העמוקה מוצגת הכותרת העמוקה לבדה (ותיחתך מסופה אם
+/// צריך). פחות משתי כותרות — null.
+@visibleForTesting
+String? startTruncatedTitle(
+  List<String> headings,
+  bool Function(String text) fits,
+) {
+  if (headings.length < 2) return null;
+  final last = headings.length - 1;
+  if (!fits('…, ${headings[last]}')) return headings[last];
+  var first = last;
+  while (first > 1 && fits('…, ${headings.sublist(first - 1).join(', ')}')) {
+    first--;
+  }
+  return '…, ${headings.sublist(first).join(', ')}';
+}
