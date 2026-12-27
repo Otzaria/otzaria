@@ -136,6 +136,14 @@ jobs:
             echo "LIBRARY_PATH=/opt/wpe-sdk/lib"
           } >> "$GITHUB_ENV"
 
+      # Bookworm-slim has no rustup; super_native_extensions' build hook compiles
+      # its Rust library when none is published for its sources.
+      - name: Rust toolchain (Linux container)
+        if: steps.on.outputs.run == 'true' && runner.os == 'Linux'
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
       - name: macOS tools
         if: steps.on.outputs.run == 'true' && runner.os == 'macOS'
         run: |
