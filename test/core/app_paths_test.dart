@@ -1964,4 +1964,79 @@ void main() {
       expect(log, contains(internal));
     },
   );
+
+  group('בדיקת כתיבה של תיקיית המסדים נזכרת', () {
+    late Directory root;
+
+    setUp(() async {
+      root = await Directory.systemTemp.createTemp('otzaria_probe_cache_');
+      AppPaths.debugOverrideDataRootPath(p.join(root.path, 'data'));
+    });
+
+    tearDown(() async {
+      if (await root.exists()) await root.delete(recursive: true);
+    });
+
+    Future<String> resolveTwice(_ProbeCounter probes) =>
+        IOOverrides.runWithIOOverrides(() async {
+          await AppPaths.resolveUserBooksDbPath();
+          return AppPaths.resolveNotesDbPath('personal_notes.db');
+        }, probes);
+
+    test('תיקייה כתיבה נבדקת פעם אחת בלבד', () async {
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        p.join(root.path, 'lib', 'books'),
+      );
+      final probes = _ProbeCounter();
+
+      final path = await resolveTwice(probes);
+
+      expect(path, p.join(root.path, 'lib', 'databases', 'personal_notes.db'));
+      expect(probes.writeProbes, 1);
+    });
+
+    test('תיקייה שאינה כתיבה נופלת ונבדקת שוב בכל פעם', () async {
+      // תיקייה בשם קובץ הבדיקה: הכתיבה נכשלת גם כשהבדיקה רצה כ-root.
+      final preferred = p.join(root.path, 'readonly', 'databases');
+      Directory(
+        p.join(preferred, '.otzaria_write_probe'),
+      ).createSync(recursive: true);
+      await Settings.setValue(SettingsRepository.keyDatabasesPath, preferred);
+      final probes = _ProbeCounter();
+
+      final path = await resolveTwice(probes);
+
+      expect(path, p.join(root.path, 'data', 'databases', 'personal_notes.db'));
+      expect(probes.writeProbes, 2);
+    });
+
+    test('תיקיית ספרייה חדשה נבדקת מחדש', () async {
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        p.join(root.path, 'old', 'books'),
+      );
+      await AppPaths.resolveUserBooksDbPath();
+      await Settings.setValue(
+        SettingsRepository.keyLibraryPath,
+        p.join(root.path, 'new', 'books'),
+      );
+      final probes = _ProbeCounter();
+
+      final path = await resolveTwice(probes);
+
+      expect(path, p.join(root.path, 'new', 'databases', 'personal_notes.db'));
+      expect(probes.writeProbes, 1);
+    });
+  });
+}
+
+final class _ProbeCounter extends IOOverrides {
+  int writeProbes = 0;
+
+  @override
+  File createFile(String path) {
+    if (p.basename(path) == '.otzaria_write_probe') writeProbes++;
+    return super.createFile(path);
+  }
 }

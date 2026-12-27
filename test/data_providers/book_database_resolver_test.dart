@@ -17,6 +17,7 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/services/book_details_service.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/text_book/utils/he_categories_enricher.dart';
 import 'package:path/path.dart' as path;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -635,6 +636,39 @@ void main() {
       },
     );
 
+    test(
+      'שתי פתיחות של ספר רשמי בודקות כתיבה לכל היותר פעם אחת',
+      () async {
+        final catId = await seforimRepo.insertCategory(
+          const migration_models.Category(title: 'תורה'),
+        );
+        await seforimRepo.insertBook(
+          migration_models.Book(
+            categoryId: catId,
+            sourceId: await seforimRepo.insertSource('test', -1),
+            title: 'בראשית',
+            fileType: 'txt',
+          ),
+        );
+
+        // פתיחת ספר: עץ הכותרות והעשרת הקטגוריה, פעמיים.
+        final probes = _ProbeCounter();
+        await IOOverrides.runWithIOOverrides(() async {
+          // משתמש עם ספרים אישיים: user_books.db נפתח.
+          await UserBooksDatabaseHolder.instance.repository;
+          for (var i = 0; i < 2; i++) {
+            expect(
+              await SqliteDataProvider.instance.getBookTocFromDb('בראשית'),
+              isNotNull,
+            );
+            await enrichHeCategories(TextBook(title: 'בראשית'));
+          }
+        }, probes);
+
+        expect(probes.writeProbes, lessThanOrEqualTo(1));
+      },
+    );
+
     test('מסד מצורף אינו נופל לספר רשמי בשם זהה', () async {
       final catId = await seforimRepo.insertCategory(
         const migration_models.Category(title: 'תורה'),
@@ -821,4 +855,14 @@ void main() {
       },
     );
   });
+}
+
+final class _ProbeCounter extends IOOverrides {
+  int writeProbes = 0;
+
+  @override
+  File createFile(String filePath) {
+    if (path.basename(filePath) == '.otzaria_write_probe') writeProbes++;
+    return super.createFile(filePath);
+  }
 }
