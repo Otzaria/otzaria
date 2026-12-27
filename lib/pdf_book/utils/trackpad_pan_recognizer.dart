@@ -119,7 +119,6 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
           }
           _claim = _PanClaim.accepted;
           resolve(GestureDisposition.accepted);
-          if (_beginScaleIfNeeded(event)) return;
           // מפצים על התזוזה שנצברה עד התביעה כדי לא "לבלוע" את תחילת המחווה.
           onPanDelta(_pendingPan, event.position);
         case _PanClaim.accepted:
