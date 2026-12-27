@@ -40,8 +40,7 @@ class _LinesDb extends SeforimSqlDb {
 
 /// seforim.db as the results show it: a line's reference is its heading path
 /// (the app's table of contents), not the line's own `heRef`. A read of many
-/// lines (every hit of a grouped search, the lines a `/regex/` checks) goes to
-/// [SeforimLineReaders].
+/// lines (the first ones a `/regex/` checks) goes to [SeforimLineReaders].
 class AppSeforimDb implements SeforimDataSource, LineNotesSource {
   AppSeforimDb(String path, SeforimSqlOpener opener)
     : sql = _LinesDb(path, opener);
@@ -73,12 +72,7 @@ class AppSeforimDb implements SeforimDataSource, LineNotesSource {
   }
 
   @override
-  FutureOr<Map<int, int>> sectionsOf(Iterable<int> ids) {
-    final list = ids.toList();
-    return list.length <= _linesHere
-        ? sql.sectionsOf(list)
-        : _readers.sections(list);
-  }
+  Map<int, int> sectionsOf(Iterable<int> ids) => sql.sectionsOf(ids);
 
   /// Heading path by TOC entry; a few hundred entries serve a results page.
   final _headings = <int, String>{};

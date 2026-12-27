@@ -125,6 +125,36 @@ void main() {
       (phase as Map)['phase'],
   ];
 
+  test('a regex finds the line of a rare word among many', () async {
+    if (!engine) return markTestSkipped(searchEngineSkipReason);
+    String word(int n) => [
+      for (var i = 0; i < 8; i++, n ~/= 10) String.fromCharCode(0x5D0 + n % 10),
+    ].join();
+    library.edit(
+      (db) => SmallSeforimLibrary.writeBook(db, 3, [
+        for (var i = 0; i < 510; i++)
+          [for (var j = 0; j < 100; j++) word(i * 100 + j)].join(' '),
+        'סוף ${word(1)}${word(2)}',
+      ]),
+    );
+    await index();
+    final updates = await (await backend.operations())
+        .searchUserRegexStream(
+          const SearchEngineRequest(
+            query: '/סוף [א-ת]{8,}/',
+            facets: ['/'],
+            limit: 10,
+          ),
+          chunkSize: 10,
+        )
+        .toList();
+    final results = [for (final u in updates) ...u.results];
+    expect(results.map((r) => (r.filePath, r.segment.toInt())), [
+      ('id:3', 510),
+    ]);
+    expect(updates.any((u) => u.truncated), isFalse);
+  });
+
   test('a first run opens at once, and the indexing run builds', () async {
     if (!engine) return markTestSkipped(searchEngineSkipReason);
     expect(await found('שורה'), isEmpty);
