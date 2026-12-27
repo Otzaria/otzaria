@@ -199,6 +199,36 @@ void main() {
     await tester.pump();
     verify(() => h.bloc.add(const UpdateFontSize(30))).called(1);
   });
+
+  testWidgets('שינוי גודל הגופן הכללי בלבד לא בונה מחדש את הקורא', (
+    tester,
+  ) async {
+    final h = await pumpHiddenTab(tester);
+    var readerBuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is BlocBuilder<SettingsBloc, SettingsState> &&
+          element.debugGetCreatorChain(2).contains('LineScrollScope')) {
+        readerBuilds++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    final bigger = SettingsState.initial().fontSize + 4;
+
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontSize: bigger),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(readerBuilds, 0);
+
+    // שינוי של הגדרה אחרת עדיין בונה את הקורא מחדש.
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontSize: bigger, fontBold: true),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(readerBuilds, 1);
+  });
 }
 
 TextBookLoaded _loadedState(TextBook book, {required double fontSize}) {
