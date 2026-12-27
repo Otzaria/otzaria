@@ -32,9 +32,13 @@ class _ReaderBackButtonState extends State<ReaderBackButton> {
     final lines = widget.lines;
     final snapshot = lines.backHistory;
     if (snapshot.anchors.isEmpty) return;
+    // מקום שנראה זהה למקום חדש ממנו ברשימה לא חוזר; החזרה צעד אחר צעד עוברת בו.
+    final shown = <String>{};
     final entries = <AppMenuEntry<int>>[
       for (var index = 0; index < snapshot.anchors.length; index++)
-        AppMenuEntry(value: index, label: _labelFor(snapshot.anchors[index])),
+        if (_labelFor(snapshot.anchors[index]) case final label
+            when shown.add(label))
+          AppMenuEntry(value: index, label: label),
     ];
     final selected = await showAnchoredAppMenu<int>(
       context: context,
