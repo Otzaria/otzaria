@@ -621,6 +621,23 @@ void main() {
       );
     });
 
+    test('כינוי אינו מוכיח את הספר: אין מיקום בכרך שרירותי', () async {
+      // ב-v44 כינוי כללי שייך לפעמים לכרך אחד בלבד ("תשובות הרשבא" לחלק ד,
+      // "טורי זהב" לחושן משפט, "תשובות" לתשובות הרדב"ז חלק א). רק הכותרת
+      // המלאה של הספר מוכיחה שזה הספר.
+      final shelf = <int, (String, _Toc)>{
+        1: books[1]!,
+        2: ('ספר דברים חלק ב', books[2]!.$2),
+      };
+      const alias = {2: 'דברים'};
+      final located = await refsOf(shelf, 'דברים טו', aliases: alias);
+      expect(
+        located,
+        await refsOf(shelf, 'דברים טו', aliases: alias, locate: false),
+      );
+      expect(located, isNot(contains('ספר דברים חלק ב פרק טו')));
+    });
+
     Map<int, (String, _Toc)> chapters(List<String> names) => {
       1: books[1]!,
       2: (
