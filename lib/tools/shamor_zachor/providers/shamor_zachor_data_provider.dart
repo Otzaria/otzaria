@@ -77,6 +77,41 @@ class ShamorZachorDataProvider with ChangeNotifier {
   ShamorZachorError? get error => _error;
   bool get hasData => _allBookData.isNotEmpty;
 
+  // לכפתור בקורא מספיק לדעת אם הספר בעץ; העץ המלא (פרקי כל ספרי הבסיס, מאות
+  // שאילתות) נטען כשמשתמשים בשמור וזכור עצמו.
+  Set<int>? _catalogBookIds;
+  Future<void>? _catalogBookIdsLoad;
+
+  /// האם [bookId] בעץ; null כשעוד לא ידוע.
+  bool? containsBook(int bookId) =>
+      hasData ? getBookById(bookId) != null : _catalogBookIds?.contains(bookId);
+
+  /// טוען את מזהי הספרים שבעץ, כשהעץ עצמו עוד לא נטען.
+  Future<void> ensureCatalogBookIds() {
+    if (hasData || _catalogBookIds != null) return Future.value();
+    return _catalogBookIdsLoad ??= _loadCatalogBookIds(
+      _generation,
+    ).whenComplete(() => _catalogBookIdsLoad = null);
+  }
+
+  Future<void> _loadCatalogBookIds(int generation) async {
+    final sqlite = _sqliteDataProvider;
+    if (sqlite == null || !sqlite.isInitialized) return;
+    _loadTrackedBooksList();
+    try {
+      final ids = await ShamorZachorBootstrapWorker.loadCatalogBookIds(
+        dbPath: sqlite.dbPath,
+        trackedBookIds: _trackedBookIds.toList(),
+      );
+      if (!_isCurrent(generation)) return;
+      _catalogBookIds = ids;
+      notifyListeners();
+    } catch (e) {
+      // כמו בטעינת העץ: נופלים לטעינה המלאה.
+      if (_isCurrent(generation)) await loadAllData();
+    }
+  }
+
   /// הקטגוריה הווירטואלית "כל הספרים": קטגוריות העל של [allBookData], בסדרן.
   BookCategory get allBooksCategory => BookCategory(
     name: 'כל הספרים',
@@ -173,6 +208,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
   void _onRepositoryChanged() {
     _generation++;
     _allBookData = {};
+    _catalogBookIds = null;
     _tocCache.clear();
     _error = null;
     _loadFuture = null;
@@ -1068,6 +1104,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
   /// Save tracked books lists to Hive
   Future<void> _saveTrackedBooksList() async {
+    _catalogBookIds = null;
     try {
       await Future.wait([
         Settings.setValue<String>(

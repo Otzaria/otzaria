@@ -21,6 +21,7 @@ import 'package:otzaria/settings/services/backup/backup_merge.dart';
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
 import 'package:otzaria/tools/shamor_zachor/models/progress_model.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
+import 'package:otzaria/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/services/pdf_tracking_identity.dart';
 import 'package:path/path.dart' as p;
@@ -85,6 +86,38 @@ void main() {
 
     expect(sections, isNotEmpty, reason: 'הכשל נצרב בקאש במקום להתאפשר שוב');
     expect(sections.first.title, 'פרק א');
+  });
+
+  test('כפתור הקורא יודע אם הספר בעץ בלי לטעון את העץ', () async {
+    await SqliteDataProvider.instance.initialize();
+    var treeLoads = 0;
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: SqliteDataProvider.instance,
+      categoryTreeLoader: ({required dbPath, required trackedBookIds}) {
+        treeLoads++;
+        return ShamorZachorBootstrapWorker.loadCategoryTree(
+          dbPath: dbPath,
+          trackedBookIds: trackedBookIds,
+        );
+      },
+    );
+    addTearDown(provider.dispose);
+
+    await provider.ensureCatalogBookIds();
+    expect(treeLoads, 0);
+    final before = {
+      for (final id in fixtureBookIds.values) id: provider.containsBook(id),
+    };
+    expect(before[fixtureBookIds['בראשית']], isTrue);
+    expect(before[fixtureBookIds['ספר אישי']], isTrue);
+    expect(before[fixtureBookIds['לא במעקב']], isFalse);
+
+    // העץ המלא נותן אותה תשובה לכל ספר.
+    await provider.ensureLoaded();
+    expect(treeLoads, 1);
+    expect({
+      for (final id in fixtureBookIds.values) id: provider.containsBook(id),
+    }, before);
   });
 
   test('loadAllData hydrates provider state from loader result', () async {

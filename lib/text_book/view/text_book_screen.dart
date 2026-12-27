@@ -120,7 +120,6 @@ import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart'
     show withSelectionEventDivineNames;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
-import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
@@ -325,7 +324,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void initState() {
     super.initState();
 
-    // טעינת נתוני שמור וזכור ברקע כדי שהמצב יהיה נכון בפתיחת ספר
+    // כפתור שמור וזכור צריך לדעת אם הספר במעקב
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
@@ -333,11 +332,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
       _resolveBookVersions();
 
-      context.read<ShamorZachorDataProvider>().ensureLoaded().then((_) {
-        if (mounted) {
-          context.read<ShamorZachorProgressProvider>().ensureLoaded();
-        }
-      });
+      context.read<ShamorZachorDataProvider>().ensureCatalogBookIds();
     });
 
     // האזנה לקיצורי הניווט הגלובליים (קטע/דף-פרק קודם והבא).
