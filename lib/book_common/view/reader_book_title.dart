@@ -92,6 +92,8 @@ class ReaderBookTitle extends StatelessWidget {
 
         final titleWidget = hasSeparateLocation
             ? Row(
+                // ברוחב הטקסט, כדי שמספר העמוד ב-PDF יישאר צמוד לכותרת (#4945).
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Flexible(
