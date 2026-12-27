@@ -1055,7 +1055,10 @@ class FindRefRepository {
         replaceable: replaceable,
         hiddenBookIds: visibility?.hiddenOfficialTextIds ?? const {},
         bookRanks: await _altBookRanks(),
-        perBookCap: globalAltTocPerBookCap(queryTokens, singleWord: singleWord),
+        perBookCap: globalAltTocPerBookCap(
+          queryTokens,
+          singleWord: singleWord,
+        ),
         substringQuota: singleWord ? _substringTailQuota : 0,
       );
 
@@ -1093,8 +1096,11 @@ class FindRefRepository {
         return altTocFlatMatchesAll((variants) {
           final hostTitleWords = <String, Set<String>>{};
           final hostTitleTokens = <String, List<String>>{};
-          List<String> tokensOfTitle(String title) => hostTitleTokens
-              .putIfAbsent(title, () => _tokenize(_normalizeForMatch(title)));
+          List<String> tokensOfTitle(String title) =>
+              hostTitleTokens.putIfAbsent(
+                title,
+                () => _tokenize(_normalizeForMatch(title)),
+              );
           return [
             for (final entry in flat)
               if ((!citesChapter || entry.chapter != null) &&
@@ -1140,7 +1146,10 @@ class FindRefRepository {
         results.add(
           DbReferenceResult(
             title: entry.bookTitle,
-            reference: qualifyAltTocReference(entry.bookTitle, entry.reference),
+            reference: qualifyAltTocReference(
+              entry.bookTitle,
+              entry.reference,
+            ),
             segment: entry.segment,
             orderIndex: entry.bookOrderIndex,
             tocLevel: entry.level,
@@ -2709,9 +2718,9 @@ class FindRefRepository {
           when volumes[work]!.length > _tocVolumesPerWork &&
               (coverage[hit]! >= 2 ||
                   hit.namesBookExactly ||
-                  bookNameMatchForm(normalizeForFindRefMatch(title))
-                      .split(' ')
-                      .contains(normalizedFirst))) {
+                  bookNameMatchForm(
+                    normalizeForFindRefMatch(title),
+                  ).split(' ').contains(normalizedFirst))) {
         donors.add(slot);
       }
     }
@@ -3237,7 +3246,9 @@ class FindRefRepository {
     _FindRefSearch search,
   ) async {
     try {
-      final index = await _awaitCurrent(search.userBooks ?? _loadUserBooks());
+      final index = await _awaitCurrent(
+        search.userBooks ?? _loadUserBooks(),
+      );
       if (index.books.isEmpty) return const [];
       return await _searchSecondaryBooks(
         search,
@@ -3254,8 +3265,9 @@ class FindRefRepository {
     }
   }
 
-  static List<String> _nameWords(String text) =>
-      _SecondaryBook._tokens(bookNameMatchForm(normalizeForFindRefMatch(text)));
+  static List<String> _nameWords(String text) => _SecondaryBook._tokens(
+    bookNameMatchForm(normalizeForFindRefMatch(text)),
+  );
 
   /// [name] מתחיל ב-[word], גם אחרי ו' החיבור ("ואחרונים").
   static bool _startsWithWord(String name, String word) =>
@@ -3928,8 +3940,9 @@ class FindRefRepository {
           filePath: record.filePath ?? '',
           fileType: record.fileType,
           matchRank: name == phrase ? 0 : 1,
-          isWholeTitlePrefix: bookNameMatchForm(name)
-              .startsWith('${bookNameMatchForm(phrase)} '),
+          isWholeTitlePrefix: bookNameMatchForm(
+            name,
+          ).startsWith('${bookNameMatchForm(phrase)} '),
           orderIndex: record.orderIndex,
           titleTokens: candidate,
         );
@@ -4064,11 +4077,9 @@ class FindRefRepository {
         if (number == volume.number) {
           namedWorks.add(work);
         } else {
-          (otherVolumes[work] ??= []).add((
-            title: hit.title,
-            unit: volume.unit,
-            number: number,
-          ));
+          (otherVolumes[work] ??= []).add(
+            (title: hit.title, unit: volume.unit, number: number),
+          );
         }
       }
     }
@@ -4222,8 +4233,9 @@ class FindRefRepository {
   /// מחזיר את ראש השאילתה (שם הספר וציון פנימי) ואת טקסט הדיבור.
   @visibleForTesting
   static ({List<String> headTokens, String prefix})?
-  detectDibburQueryForTesting(List<String> tokens) =>
-      _detectDibburQuery(tokens);
+  detectDibburQueryForTesting(
+    List<String> tokens,
+  ) => _detectDibburQuery(tokens);
 
   static ({List<String> headTokens, String prefix})? _detectDibburQuery(
     List<String> tokens,
@@ -4288,11 +4300,13 @@ class FindRefRepository {
     for (final row in rows) {
       final display = (row['display'] as String?) ?? '';
       if (display.isEmpty) continue;
-      (resolved[row['bookId'] as int] ??= []).add((
-        lineIndex: row['lineIndex'] as int,
-        lineId: row['lineId'] as int? ?? 0,
-        display: display,
-      ));
+      (resolved[row['bookId'] as int] ??= []).add(
+        (
+          lineIndex: row['lineIndex'] as int,
+          lineId: row['lineId'] as int? ?? 0,
+          display: display,
+        ),
+      );
     }
     return resolved;
   }
@@ -4419,7 +4433,11 @@ class FindRefRepository {
   }) {
     final leaf = _leafCategory(bookId);
     if (leaf == null) return false;
-    return _tokensNameLeafCategory(leaf, remainingTokens, wholeName: wholeName);
+    return _tokensNameLeafCategory(
+      leaf,
+      remainingTokens,
+      wholeName: wholeName,
+    );
   }
 
   String? _leafCategory(int bookId) {
@@ -4706,7 +4724,10 @@ class FindRefRepository {
   }
 
   /// האם הספר כותב בגרשיים את כל [quotedWords] — בשמו או באחד מכינוייו.
-  static bool _spellsQuotedWords(DbReferenceResult r, Set<String> quotedWords) {
+  static bool _spellsQuotedWords(
+    DbReferenceResult r,
+    Set<String> quotedWords,
+  ) {
     final own = quotedWordsOf(r.title, normalizeForFindRefMatch);
     final aliases = r.source.isOfficial && r.bookId > 0
         ? AcronymsCache.instance.quotedWordsForBook(r.bookId)
@@ -4729,10 +4750,9 @@ class FindRefRepository {
     ({bool exactMatch, bool startsWithMatch, List<bool> titleWordMatches})
     literal,
   ) {
-    final titleWords = bookNameMatchForm(normTitle)
-        .split(' ')
-        .where((w) => w.isNotEmpty)
-        .toList();
+    final titleWords = bookNameMatchForm(
+      normTitle,
+    ).split(' ').where((w) => w.isNotEmpty).toList();
     final queryWords = query.matchTokens;
     var startsWith = queryWords.length <= titleWords.length;
     for (var i = 0; startsWith && i < queryWords.length; i++) {
@@ -5050,10 +5070,10 @@ class FindRefRepository {
       affinities.add(
         book == null
             ? 0
-            : byBookTitle.putIfAbsent((
-                book,
-                r.title,
-              ), () => personal.affinityOf(r, book)),
+            : byBookTitle.putIfAbsent(
+                (book, r.title),
+                () => personal.affinityOf(r, book),
+              ),
       );
     }
     personal.addTitleProximity(decorated, kept, cutoff, query, affinities);
