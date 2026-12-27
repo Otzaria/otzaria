@@ -1068,6 +1068,13 @@ class _PersonalNotesManagerScreenState
           ),
         ];
         _flattenNotes(rootCategory, 0, rows, categoryCounts);
+        for (final book in unlistedBooksWithNotes(
+          rootCategory,
+          _getNotesCountForBook,
+        )) {
+          final count = _getNotesCountForBook(personalNotesBookKey(book));
+          rows.add(_NotesNavRow.book(book, 1, count));
+        }
         rows.add(_NotesNavRow.missing());
         // כל הקטגוריות/הספרים הם כרטיס אחד רציף (מעוגל בקצוות, מפריד בין
         // כל השורות). השורש וה"הערות ללא מיקום" נשארים מחוץ לכרטיס.

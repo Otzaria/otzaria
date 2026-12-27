@@ -52,6 +52,23 @@ Map<Category, int> personalNotesCategoryCounts(
   return counts;
 }
 
+/// ספרים עם הערות שהספרייה הגדירה כלא מוצגים, ולכן אין להם שורה בעץ.
+Iterable<Book> unlistedBooksWithNotes(
+  Library library,
+  int Function(String bookKey) countForBook,
+) {
+  final books = {
+    for (final book in library.offTreeBooks)
+      if (!book.listing.isListed &&
+          countForBook(personalNotesBookKey(book)) > 0)
+        personalNotesBookKey(book): book,
+  };
+  if (books.isNotEmpty) {
+    library.getAllBooks().map(personalNotesBookKey).forEach(books.remove);
+  }
+  return books.values;
+}
+
 /// כמו [personalNotesBookKey], מכותרת ומקור.
 String personalNotesBookKeyFor(String title, BookSource source) =>
     switch (source) {
