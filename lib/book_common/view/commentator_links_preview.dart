@@ -147,7 +147,7 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, link) in shown.indexed.skip(1)) ...[
-          const SizedBox(height: AppTokens.spaceLG),
+          const SizedBox(height: AppTokens.spaceMD),
           _preview(link, previous: shown[index - 1]),
         ],
         if (remaining > 0) ...[

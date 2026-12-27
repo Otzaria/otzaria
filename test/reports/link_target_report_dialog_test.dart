@@ -1263,6 +1263,38 @@ void main() {
     );
   }
 
+  // #8279: "יעד מדויק מוצע, עד 2000 תווים" נקרא כאילו יש יעד בן 2000 תווים.
+  // 2000 הוא אורך הטקסט שמקלידים בשדה, וכך ההודעה צריכה לומר.
+  for (final (language, limit, ambiguous) in [
+    ('he', 'אורך הטקסט: עד 2,000 תווים', 'יעד מדויק מוצע, עד 2000 תווים'),
+    (
+      'en',
+      'text length: up to 2,000 characters',
+      'precise target, up to 2000 characters',
+    ),
+  ]) {
+    reportTest(
+      'the target guidance says 2,000 is the length of the typed text in $language',
+      (tester, harness) async {
+        await harness.open(_capture());
+        await tester.pumpAndSettle();
+        expect(find.textContaining(limit), findsOneWidget);
+        expect(find.textContaining(ambiguous), findsNothing);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('link-proposed-target-field')),
+          'א' * (LinkTargetReportData.maxProposedTargetLength + 1),
+        );
+        await tester.pumpAndSettle();
+        // שגיאת השדה ושורת העזר שמתחת לכפתורים.
+        expect(find.textContaining(limit), findsNWidgets(2));
+        expect(find.textContaining(ambiguous), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      language: language,
+    );
+  }
+
   testWidgets('link proposal dialog is tall enough for its email field', (
     tester,
   ) async {
