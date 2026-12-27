@@ -268,6 +268,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   }) async {
     final token = _token(request);
     try {
+      await SeforimBackend.instance.lexiconsFor(request);
       return await SeforimHighlightPrime.prime(
         request,
         semantics,
@@ -294,6 +295,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     }
     final token = _token(indexed);
     try {
+      await SeforimBackend.instance.lexiconsFor(indexed);
       return await SeforimHighlightPrime.pattern(
         indexed,
         SearchQuerySemantics.regular,
@@ -587,6 +589,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     var next = r.offset;
     var restarted = false;
     try {
+      await SeforimBackend.instance.lexiconsFor(r);
       final o = _scoped(r, forceExact: forceExact, smart: smart);
       final regex = o.lineRegex != null || tr.isRegexSearch(o);
       if (r.grouping == ResultGrouping.identicalText && !regex) {
@@ -811,6 +814,7 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   ) async {
     final token = _token(r);
     try {
+      await SeforimBackend.instance.lexiconsFor(r);
       final o = _scoped(r);
       if (o.lineRegex != null) {
         final c = await _lib.counts(o, cancel: token);
