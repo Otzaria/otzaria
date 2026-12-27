@@ -413,6 +413,29 @@ void main() {
       expect(row.mainAxisAlignment, MainAxisAlignment.center);
     });
 
+    testWidgets(
+      'the split title fills the center, as before the shared title',
+      (
+        tester,
+      ) async {
+        // בלי זה, בתצוגה מפוצלת "שם, מיקום" זז ממרכז המקום הפנוי בין הכפתורים
+        // אל מרכז הסרגל (102 פיקסלים כאן).
+        await pumpWithTitle(
+          tester,
+          bookTitle: 'ספר בדיקה',
+          currentTitle: 'ספר בדיקה, פרק א',
+          isInCombinedView: true,
+        );
+
+        final row = tester.renderObject<RenderBox>(
+          find
+              .ancestor(of: find.text('פרק א'), matching: find.byType(Row))
+              .first,
+        );
+        expect(row.size.width, row.constraints.maxWidth);
+      },
+    );
+
     testWidgets('a title without a location is centered too', (tester) async {
       await pumpWithTitle(
         tester,
