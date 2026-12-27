@@ -2362,9 +2362,14 @@ extension BookAcronymRepository on SeforimRepository {
       if (bookTokens.contains(token)) continue;
       final word = AltTocQueryWord(token, variants: true);
       var variants = bookTokens.where(word.matches).take(2).toList();
-      // ה' הידיעה שלא הוקלדה ("וסתות" ← "הוסתות"), כמו בשם הספר.
-      if (variants.isEmpty && word.isWord && bookTokens.contains('ה$token')) {
-        variants = ['ה$token'];
+      // ה' הידיעה שלא הוקלדה ("וסתות" ← "הוסתות"), כמו בשם הספר — אבל לא
+      // מילה משם הספר עצמו ("קובץ הערות ערות"), שאינה מוסיפה מיקום.
+      final withArticle = 'ה$token';
+      if (variants.isEmpty &&
+          word.isWord &&
+          bookTokens.contains(withArticle) &&
+          !cache.titleHeadingTokens.contains(withArticle)) {
+        variants = [withArticle];
       }
       if (variants.length != 1) continue;
       (spelled ??= [...queryTokens])[i] = variants.single;
