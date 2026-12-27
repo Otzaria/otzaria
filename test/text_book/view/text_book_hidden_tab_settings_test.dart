@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -72,14 +74,19 @@ void main() {
       ValueNotifier<bool> shown,
     })
   >
-  pumpHiddenTab(WidgetTester tester) async {
+  pumpHiddenTab(
+    WidgetTester tester, {
+    Stream<TextBookState> states = const Stream.empty(),
+    TextBookState Function(TextBook book)? initialState,
+  }) async {
     final book = TextBook(title: 'ספר בדיקה');
     final bloc = _MockTextBookBloc();
     when(() => bloc.isClosed).thenReturn(false);
     whenListen(
       bloc,
-      const Stream<TextBookState>.empty(),
-      initialState: _loadedState(book, fontSize: 18),
+      states,
+      initialState:
+          initialState?.call(book) ?? _loadedState(book, fontSize: 18),
     );
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     final otherBook = TextBook(title: 'ספר אחר');
@@ -228,6 +235,31 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(readerBuilds, 1);
+  });
+
+  testWidgets('טעינת ספר אחרי שינוי גודל הגופן לוקחת את הגודל החדש', (
+    tester,
+  ) async {
+    final states = StreamController<TextBookState>();
+    addTearDown(states.close);
+    final h = await pumpHiddenTab(
+      tester,
+      states: states.stream,
+      initialState: (book) => TextBookInitial(book, 0, false, const []),
+    );
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontSize: 30),
+    );
+    await tester.pump();
+
+    // ה-builder של הקורא רץ שוב במצב התחלתי בלי שה-SettingsBloc בנה אותו.
+    states.add(TextBookInitial(h.tab.book, 0, false, const []));
+    await tester.pump();
+
+    final loads = verify(
+      () => h.bloc.add(captureAny(that: isA<LoadContent>())),
+    ).captured.cast<LoadContent>();
+    expect(loads.last.fontSize, 30);
   });
 }
 
