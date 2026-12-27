@@ -905,6 +905,13 @@ const hebrew = data.families.filter(f => f.scripts.includes('hebrew'));
 
 ## library.* - גישה לספרייה
 
+**ספרים מוסתרים:** ספר או קטגוריה שהמשתמש הסתיר באוצריא אינם נמסרים לתוסף
+ב-`findBooks`, `resolveRef`, `getTree`, `getBooksPage`, וכמפרשים ב-`getCommentators`,
+`getLinks`, `getRawLinks` ו-`getLinkTargetsSummary` (מ-0.9.99). `search.*` מסנן אותם
+ממילא. ספר שהספרייה עצמה הגדירה כלא מוצג אינו נמסר בארבע הראשונות, ונשאר
+זמין כמפרש. כמו באוצריא עצמה, כל אלה עדיין נפתחים ונקראים לפי זהות מפורשת,
+למשל מקישור או מסימנייה.
+
 ### `library.findBooks`
 **הרשאה:** `library.books.read`
 

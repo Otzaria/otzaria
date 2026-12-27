@@ -45,7 +45,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   /// העץ שהממשק מציג — בלי מה שהמשתמש הסתיר (issue #1448).
   ///
   /// ⚠️ הסינון כאן ולא ב-[DataRepository]: העץ שם משותף עם גשר התוספים ועם
-  /// קוד התחזוקה, וההסתרה היא של הממשק בלבד.
+  /// קוד התחזוקה, שצריכים גם ספר מוסתר.
   Future<Library> _visibleLibrary() async {
     var pending = _repository.library;
     var base = await pending;

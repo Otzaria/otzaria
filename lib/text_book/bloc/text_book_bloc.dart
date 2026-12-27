@@ -4125,8 +4125,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         );
       }
       // מפרש שהמשתמש הסתיר יורד מרשימות הבחירה ומהתצוגה (issue #1448).
-      // הסינון כאן ולא ב-repository: גשר התוספים קורא לאותה שאילתה, וההסתרה
-      // היא של הממשק בלבד.
+      // גשר התוספים קורא לאותה שאילתה ומסנן בעצמו.
       final hiddenTitles = await currentHiddenBookTitles();
       if (!groupsCurrent() && !openingCurrent()) return;
       if (groupsCurrent()) _hiddenCommentatorTitlesCache = hiddenTitles;

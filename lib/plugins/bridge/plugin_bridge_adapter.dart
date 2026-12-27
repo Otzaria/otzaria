@@ -72,11 +72,14 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
+import 'package:otzaria/library/hidden/hidden_titles.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
     show isSearchCancelledError, LexicalSearchRequestIds, SearchCountProgress;
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/plugins/bridge/plugin_visible_library.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/bridge/plugin_icon_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
@@ -475,6 +478,12 @@ class PluginBridgeDependencies {
   final Future<List<PluginReferenceHit>> Function(String reference)?
   resolveReference;
 
+  /// כמו [resolveReference], בלי ספרים שהמשתמש הסתיר — ל-`library.resolveRef`.
+  /// [resolveReference] נשאר מלא: `reader.openBookAtRef` פותח ספר מפורש, וספר
+  /// מוסתר נפתח בו כמו מקישור.
+  final Future<List<PluginReferenceHit>> Function(String reference)?
+  resolveVisibleReference;
+
   /// פותר הפניה לרמת שורה (פסוק/סעיף) דרך ה-heRef הפר-שורתי — מדויק מתחת
   /// לרזולוציית ה-TOC. אופציונלי — אם לא סופק או שאין התאמה, `openBookAtRef`
   /// ממשיך במסלולי ה-TOC הקיימים.
@@ -644,6 +653,7 @@ class PluginBridgeDependencies {
     this.pickFile,
     this.pickSaveLocation,
     this.resolveReference,
+    this.resolveVisibleReference,
     this.resolveRefToLine,
     this.altStructuresProvider,
     this.altTocEntriesProvider,
@@ -1811,8 +1821,11 @@ class PluginBridgeAdapter {
         // שלוקח את התוצאה הראשונה יקבל את הספר הנכון (ולא פירוש על
         // "ירושלמי עירובין").
         final List<dynamic> matched = query.trim().isEmpty
-            ? library.getAllBooks()
-            : await DataRepository.instance.findBooks(query, null);
+            ? visibleLibraryForPlugins(library).getAllBooks()
+            : await DataRepository.instance.findBooks(
+                query,
+                visibleLibraryForPlugins(library),
+              );
         return matched
             .take(limit)
             // spec: returns [{id, type, bookId, title, author?, topics?}]
@@ -1836,7 +1849,9 @@ class PluginBridgeAdapter {
           // סף של שני תווים — כמו ב-FindRefBloc; מחרוזת קצרה מזו מתאימה
           // לחצי הספרייה ורק מבזבזת סריקה.
           if (ref.length < 2 || limit <= 0) return <dynamic>[];
-          final resolve = _dependencies.resolveReference;
+          final resolve =
+              _dependencies.resolveVisibleReference ??
+              _dependencies.resolveReference;
           if (resolve == null) return <dynamic>[];
           final hits = await resolve(ref);
           final books = library.getAllBooks();
@@ -2193,7 +2208,7 @@ class PluginBridgeAdapter {
         if (!identical(catalog, DataRepository.instance.libraryCacheIdentity)) {
           throw Exception('error.invalid_params: library catalog changed');
         }
-        return _getBooksPage(library, args);
+        return _getBooksPage(visibleLibraryForPlugins(library), args);
       case 'getTree':
         // spec: getTree({ path?, includeBooks? }) -> מבנה עץ הספרייה המלא
         // path אופציונלי: מצמצם את העץ לתת-קטגוריה לפי הנתיב שלה (כמו '/תנך/ראשונים').
@@ -2207,9 +2222,10 @@ class PluginBridgeAdapter {
           args['types'],
           'types',
         )?.map((t) => t.toLowerCase()).toSet();
+        final visibleLibrary = visibleLibraryForPlugins(library);
         final root = (path == null || path.isEmpty || path == '/')
-            ? library
-            : _findCategoryByPath(library, path);
+            ? visibleLibrary
+            : _findCategoryByPath(visibleLibrary, path);
         if (root == null) return null;
         if (types != null) {
           return _categoryToFilteredTree(
@@ -2351,6 +2367,13 @@ class PluginBridgeAdapter {
       commentators = detailed.commentators;
       rare = detailed.rare;
     }
+    final hiddenTitles = _hiddenTitles(library);
+    if (hiddenTitles.isNotEmpty) {
+      commentators = [
+        for (final c in commentators)
+          if (!hiddenTitles.contains(c.title)) c,
+      ];
+    }
     if (titlePrefixes != null) {
       commentators = [
         for (final c in commentators)
@@ -2471,6 +2494,7 @@ class PluginBridgeAdapter {
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginLinksMaxRecords,
+      hiddenTitles: _hiddenTitles(library),
       // index1/index2 הם 1-based במודל; ה-wire של getLinks 0-based — זו
       // נקודת ההמרה. getRawLinks נשאר 1-based, כמוסכמת links.json.
       toRecord: (link, targetTitle) => {
@@ -2517,6 +2541,7 @@ class PluginBridgeAdapter {
             targetTitlePrefixes: targetTitlePrefixes,
             connectionTypes: connectionTypes,
             maxRecords: remaining,
+            hiddenTitles: _hiddenTitles(library),
             pathIsTitle: true,
             toRecord: (link, sourceTitle) => {
               'direction': 'incoming',
@@ -2651,6 +2676,7 @@ class PluginBridgeAdapter {
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginRawLinksMaxRecords,
+      hiddenTitles: _hiddenTitles(library),
       toRecord: (link, _) => link.toJson(),
     );
     return {
@@ -2661,6 +2687,20 @@ class PluginBridgeAdapter {
     };
   }
 
+  Set<String> _hiddenTitles(Library library) => hiddenBookTitlesForSelection(
+    library,
+    const HiddenLibraryStore().load(),
+  );
+
+  /// מפרש מוסתר אינו נמסר, כמו בקורא. הפניה רגילה אל ספר מוסתר נשארת.
+  bool _isHiddenCommentary(
+    String title,
+    String connectionType,
+    Set<String> hiddenTitles,
+  ) =>
+      hiddenTitles.contains(title) &&
+      LinkTypes.isDependentTextLink(connectionType);
+
   /// הסינון המשותף ל-`getLinks` ול-`getRawLinks`, כדי ששתיהן יחזירו בדיוק את
   /// אותה קבוצת קישורים ויישארו כאלה. כל קישור שעבר מומר דרך [toRecord].
   ({List<Map<String, dynamic>> records, bool truncated}) _filterLinkRecords(
@@ -2669,6 +2709,7 @@ class PluginBridgeAdapter {
     required List<String>? targetTitlePrefixes,
     required List<String>? connectionTypes,
     required int maxRecords,
+    required Set<String> hiddenTitles,
     bool pathIsTitle = false,
     required Map<String, dynamic> Function(Link link, String targetTitle)
     toRecord,
@@ -2681,7 +2722,8 @@ class PluginBridgeAdapter {
       final targetTitle = pathIsTitle
           ? link.path2
           : getTitleFromPath(link.path2);
-      if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes)) {
+      if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes) ||
+          _isHiddenCommentary(targetTitle, link.connectionType, hiddenTitles)) {
         continue;
       }
       if (typesFilter != null &&
@@ -2748,14 +2790,20 @@ class PluginBridgeAdapter {
       throw Exception('error.internal: link targets summary unavailable');
     }
     final titlesFilter = targetTitles?.toSet();
+    final hiddenTitles = _hiddenTitles(library);
     return {
       'targets': [
         for (final target in summary.targets)
           if (_titleAllowed(
-            target.targetTitle,
-            titlesFilter,
-            targetTitlePrefixes,
-          ))
+                target.targetTitle,
+                titlesFilter,
+                targetTitlePrefixes,
+              ) &&
+              !_isHiddenCommentary(
+                target.targetTitle,
+                target.connectionType,
+                hiddenTitles,
+              ))
             {
               'targetTitle': target.targetTitle,
               'connectionType': target.connectionType,
