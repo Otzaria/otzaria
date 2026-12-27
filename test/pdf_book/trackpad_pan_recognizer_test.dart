@@ -428,6 +428,27 @@ void main() {
     expect(panEnds, 1);
   });
 
+  testWidgets('צביטה איטית אחרי גלילה מעבירה את כל ה-scale של המחווה (#7887)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildHarness(forwardScaling: true));
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    const center = Offset(400, 300);
+    await gesture.panZoomStart(center);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8));
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.01);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.02);
+    await gesture.panZoomUpdate(center, pan: const Offset(0, 8), scale: 1.3);
+    await gesture.panZoomEnd();
+
+    final updates = forwardedEvents
+        .whereType<PointerPanZoomUpdateEvent>()
+        .toList();
+    expect(updates.map((event) => event.scale), [1.02, 1.3]);
+  });
+
   testWidgets('פירוק בזמן pan מאפס את נעילת הציר פעם אחת', (tester) async {
     await tester.pumpWidget(buildHarness());
     final gesture = await tester.createGesture(

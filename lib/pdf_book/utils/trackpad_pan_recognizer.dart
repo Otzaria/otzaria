@@ -57,7 +57,6 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
   Duration _startTime = Duration.zero;
   int _updateCount = 0;
   Offset _scaleOriginPan = Offset.zero;
-  double _scaleOrigin = 1;
   double _rotationOrigin = 0;
   VelocityTracker _velocity = VelocityTracker.withKind(
     PointerDeviceKind.trackpad,
@@ -173,7 +172,6 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
     if (onPanZoomEvent == null || !_isPinch(event)) return false;
     final previous = _lastUpdate;
     _scaleOriginPan = previous?.pan ?? Offset.zero;
-    _scaleOrigin = previous?.scale ?? 1;
     _rotationOrigin = previous?.rotation ?? 0;
     _claim = _PanClaim.scaling;
     onPanZoomEvent!(
@@ -201,7 +199,7 @@ class TrackpadPanRecognizer extends OneSequenceGestureRecognizer {
         position: event.position,
         pan: event.pan - _scaleOriginPan,
         panDelta: event.panDelta,
-        scale: event.scale / _scaleOrigin,
+        scale: event.scale,
         rotation: event.rotation - _rotationOrigin,
       ),
     );
