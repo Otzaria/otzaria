@@ -8,10 +8,10 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria_context_menu/otzaria_context_menu.dart'
-    show AppContextMenuEntry;
+    show AppContextMenuEntry, debugBuildAllMenuRows;
 
 /// תת־תפריט "קישורים" ארוך בערכות הנושא של האפליקציה (כולל עטיפת הריחוף):
-/// החלון של השורות נראה בדיוק כמו בנייתן כולן (הנתיב של קורא מסך פעיל).
+/// החלון של השורות נראה בדיוק כמו בנייתן כולן.
 void main() {
   tearDown(LinkPreviewOverlay.dismiss);
 
@@ -105,8 +105,9 @@ void main() {
       tester,
     ) async {
       final shots = <List<Object>>[];
-      for (final semantics in [true, false]) {
-        final handle = semantics ? tester.ensureSemantics() : null;
+      addTearDown(() => debugBuildAllMenuRows = false);
+      for (final all in [true, false]) {
+        debugBuildAllMenuRows = all;
         await open(tester, theme);
         final scrollable = tester.state<ScrollableState>(
           find
@@ -121,7 +122,7 @@ void main() {
             .byType(MenuItemButton, skipOffstage: false)
             .evaluate()
             .length;
-        expect(buttons, semantics ? 300 : lessThan(100));
+        expect(buttons, all ? 300 : lessThan(100));
         final shot = <Object>[
           tester.getRect(find.byWidget(scrollable.widget)),
           position.maxScrollExtent,
@@ -132,11 +133,10 @@ void main() {
           shot.add(await pixels(tester, find.byType(Overlay).evaluate().first));
         }
         shots.add(shot);
-        handle?.dispose();
         await tester.pumpWidget(const SizedBox());
         LinkPreviewOverlay.dismiss();
       }
       expect(shots[1], shots[0]);
-    }, semanticsEnabled: false);
+    });
   }
 }

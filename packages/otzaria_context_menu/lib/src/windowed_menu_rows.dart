@@ -10,10 +10,14 @@ const Widget _submenuDivider = Padding(
   child: Divider(height: 1),
 );
 
+/// לבדיקות בלבד: בונה את כל השורות, כמו לפני חלון השורות.
+@visibleForTesting
+bool debugBuildAllMenuRows = false;
+
 /// שורות עלה פשוטות ומפרידים בלבד: לכל השורות אותו גובה ורוחב לפי התווית.
 bool _canWindowRows(List<AppContextMenuEntry> entries) =>
     entries.length > _kWindowedRowsThreshold &&
-    !SemanticsBinding.instance.semanticsEnabled &&
+    !debugBuildAllMenuRows &&
     entries.every(
       (e) =>
           e.isDivider ||

@@ -145,31 +145,27 @@ class _Harness {
   Future<void> dispose() => refresh.close();
 }
 
-/// אותו תרחיש פעמיים: בנתיב הרגיל (קורא מסך פעיל) ובחלון.
+/// אותו תרחיש פעמיים: כשכל השורות נבנות (כמו לפני החלון) ובחלון.
 Future<List<T>> _bothPaths<T>(
   WidgetTester tester,
   _Harness Function() create,
   Future<T> Function(_Harness h) run,
 ) async {
   final results = <T>[];
-  for (final semantics in [true, false]) {
-    final handle = semantics ? tester.ensureSemantics() : null;
+  addTearDown(() => debugBuildAllMenuRows = false);
+  for (final all in [true, false]) {
+    debugBuildAllMenuRows = all;
     final h = create();
     await h.mount(tester);
     results.add(await run(h));
     await h.dispose();
-    handle?.dispose();
     await tester.pumpWidget(const SizedBox());
   }
   return results;
 }
 
-/// בלי קורא מסך, כמו אצל רוב המשתמשים; הנתיב הרגיל נבדק עם [_bothPaths].
-void _test(String description, WidgetTesterCallback body) =>
-    testWidgets(description, body, semanticsEnabled: false);
-
 void main() {
-  _test('a long submenu builds only the rows near the visible area', (
+  testWidgets('a long submenu builds only the rows near the visible area', (
     tester,
   ) async {
     final h = _Harness(1000);
@@ -183,7 +179,7 @@ void main() {
     await h.dispose();
   });
 
-  _test('a long label off screen sets the width', (tester) async {
+  testWidgets('a long label off screen sets the width', (tester) async {
     final widths = <double>[];
     for (final longAt in [-1, 900]) {
       final h = _Harness(946, longAt: longAt);
@@ -194,7 +190,7 @@ void main() {
     expect(widths[1], greaterThan(widths[0]));
   });
 
-  _test('at the threshold every row is built as before', (tester) async {
+  testWidgets('at the threshold every row is built as before', (tester) async {
     // שורת הפתיחה, 2 מפרידים ו-57 קישורים: 60 שורות.
     final h = _Harness(57);
     await h.mount(tester);
@@ -212,7 +208,7 @@ void main() {
     'long label far below': () => _Harness(946, longAt: 900),
     'long label at the top': () => _Harness(946, longAt: 3),
   }.entries) {
-    _test('same pixels, size and extent as the full build: '
+    testWidgets('same pixels, size and extent as the full build: '
         '${variant.key}', (tester) async {
       final results = await _bothPaths(tester, variant.value, (h) async {
         final shots = <Object>[
@@ -233,7 +229,7 @@ void main() {
     });
   }
 
-  _test('a label that arrives later widens the menu at the same frame', (
+  testWidgets('a label that arrives later widens the menu at the same frame', (
     tester,
   ) async {
     final results = await _bothPaths(
@@ -245,7 +241,9 @@ void main() {
         await tester.pump();
         final widths = [h.panel(tester).width];
         for (final (i, label) in [(350, 'ק' * 10), (5, 'ק' * 13)]) {
+          // כמו באפליקציה: התשובה מגיעה בין פריימים.
           h.late[i]!.complete(label);
+          await tester.idle();
           for (var frame = 0; frame < 3; frame++) {
             await tester.pump();
             widths.add(h.panel(tester).width);
@@ -259,7 +257,7 @@ void main() {
     expect(results[1], results[0]);
   });
 
-  _test('the keyboard walks every row the same way', (tester) async {
+  testWidgets('the keyboard walks every row the same way', (tester) async {
     final results = await _bothPaths(tester, () => _Harness(300), (h) async {
       final steps = <Object?>[];
       Future<void> key(LogicalKeyboardKey key) async {
@@ -289,7 +287,7 @@ void main() {
     expect(results[1], results[0]);
   });
 
-  _test('a click after a fast scroll opens the row under the pointer', (
+  testWidgets('a click after a fast scroll opens the row under the pointer', (
     tester,
   ) async {
     final results = await _bothPaths(tester, () => _Harness(946), (h) async {
@@ -306,7 +304,7 @@ void main() {
     expect(results[1], results[0]);
   });
 
-  _test('a refresh while scrolled keeps the rows and the offset', (
+  testWidgets('a refresh while scrolled keeps the rows and the offset', (
     tester,
   ) async {
     final results = await _bothPaths(tester, () => _Harness(400), (h) async {
@@ -324,7 +322,7 @@ void main() {
     (946, 0.5, 300),
     (400, 1.0, 59),
   ]) {
-    _test('a refresh that shortens the list from $from to $to rows', (
+    testWidgets('a refresh that shortens the list from $from to $to rows', (
       tester,
     ) async {
       final results = await _bothPaths(tester, () => _Harness(from), (h) async {
@@ -346,7 +344,31 @@ void main() {
       expect(results[1], results[0]);
     });
   }
+
   group('screen reader', () {
+    testWidgets('scroll actions reach and activate the last row', (
+      tester,
+    ) async {
+      final results = await _bothPaths(tester, () => _Harness(946), (h) async {
+        final positions = <double>[];
+        final built = <int>[];
+        final position = h.position(tester);
+        while (position.pixels < position.maxScrollExtent) {
+          tester.semantics.scrollUp(scrollable: find.semantics.scrollable());
+          await tester.pumpAndSettle();
+          positions.add(position.pixels);
+          built.add(h.builtRows());
+          expect(positions.length, lessThan(300));
+        }
+        tester.semantics.tap(find.semantics.byLabel('ק945').first);
+        await tester.pumpAndSettle();
+        return [positions, h.taps.toList(), built];
+      });
+      expect(results[0][1], [945]);
+      expect(results[1].sublist(0, 2), results[0].sublist(0, 2));
+      expect((results[1][2] as List<int>).every((n) => n < 80), isTrue);
+    });
+
     testWidgets('the keyboard reaches and activates the last row', (
       tester,
     ) async {
