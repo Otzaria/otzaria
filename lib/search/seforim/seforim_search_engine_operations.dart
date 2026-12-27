@@ -146,7 +146,8 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     );
     o.crossLine =
         !forceExact && mode != tr.SearchMode.fuzzy && _crossesLines(o);
-    o.maxExpandedTerms = _maxForms;
+    // the texts decide a regex of a whole line: a capped word would lose lines
+    o.maxExpandedTerms = o.lineRegex == null ? _maxForms : 0;
     o.capInScope = true;
     _orderBy(o, r.order);
     return o;

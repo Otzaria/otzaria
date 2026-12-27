@@ -11,7 +11,7 @@ import 'package:otzaria_search/seforim_db.dart';
 
 import 'app_sql_connection.dart';
 
-enum _Read { texts, notes, sections }
+enum _Read { texts, notes }
 
 /// A few isolates, each with its own connection, that share a read between
 /// them. They start with the first read and end when none came for a while, at
@@ -48,12 +48,6 @@ class SeforimLineReaders {
       ids,
     ))
       ...notes,
-  };
-
-  Future<Map<int, int>> sections(List<int> ids) async => {
-    for (final (ids, sections) in await _read<Int64List>(_Read.sections, ids))
-      for (var i = 0; i < ids.length; i++)
-        if (sections[i] >= 0) ids[i]: sections[i],
   };
 
   /// [ids] in parts, each with its answer.
@@ -178,9 +172,6 @@ class _Reader {
         return [for (final id in ids) texts[id]];
       case _Read.notes:
         return db.lineNoteRows(ids);
-      case _Read.sections:
-        final sections = db.sectionsOf(ids);
-        return Int64List.fromList([for (final id in ids) sections[id] ?? -1]);
     }
   }
 }
