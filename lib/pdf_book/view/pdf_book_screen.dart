@@ -170,11 +170,16 @@ class PdfBookScreen extends StatefulWidget {
   /// מספר חלוניות ה-PDF בטאב — קובע את חלקו של ה-viewer בתקציב הזיכרון.
   final int pdfPaneCount;
 
+  /// מקור חלונות הקישורים; בבדיקות — כדי לספור קריאות.
+  @visibleForTesting
+  final TextBookRepository? linksRepository;
+
   const PdfBookScreen({
     super.key,
     required this.tab,
     this.isInCombinedView = false,
     this.pdfPaneCount = 1,
+    this.linksRepository,
   });
 
   /// תצפית נקודתית לכלי מדידה: אינה רושמת מאזין, מרנדרת או שומרת תמונות.
@@ -4377,9 +4382,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   int? _linksWindowStart; // 1-based, כולל
   int? _linksWindowEnd;
   int _linksWindowRequestId = 0;
-  late final TextBookRepository _linksRepository = TextBookRepository(
-    fileSystem: FileSystemData.instance,
-  );
+  late final TextBookRepository _linksRepository =
+      widget.linksRepository ??
+      TextBookRepository(fileSystem: FileSystemData.instance);
 
   /// טוען חלון קישורים חדש אם הטווח הנוכחי מתקרב לקצה החלון הטעון.
   Future<void> _refreshLinksWindow() async {
