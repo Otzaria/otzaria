@@ -214,6 +214,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   StreamSubscription<LibraryState>? _libraryReloadSub;
   StreamSubscription<BookmarkState>? _bookmarksSub;
   WorkspaceScope _bookmarkScope = WorkspaceScope.all;
+  ValueListenable<TickerModeData>? _tickerModeNotifier;
+
+  /// בקשת הפוקוס לתוכן מהבנייה האחרונה של הספר הטעון.
+  void Function(Duration)? _focusContentAfterFrame;
   bool _pendingTextDisplayPolicyReload = false;
   bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
@@ -521,9 +525,27 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
+  /// טאב רקע שנשמר חי לא נבנה מחדש כשהוא מוצג; בלי בקשת הפוקוס כאן הוא
+  /// נשאר חונה בשורש אחרי שהתצוגה איבדה פוקוס (טאב תוסף ב-Windows,
+  /// issue #7323).
+  void _onTickerModeChanged() {
+    final focusContent = _focusContentAfterFrame;
+    if (focusContent == null ||
+        !(_tickerModeNotifier?.value.enabled ?? false)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback(focusContent);
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final tickerMode = TickerMode.getValuesNotifier(context);
+    if (!identical(tickerMode, _tickerModeNotifier)) {
+      _tickerModeNotifier?.removeListener(_onTickerModeChanged);
+      _tickerModeNotifier = tickerMode..addListener(_onTickerModeChanged);
+    }
     _bookmarkScope = WorkspaceScope.of(context, listen: true);
     final bookmarks = context.read<BookmarkBloc?>();
     if (bookmarks != null) _updateBookBookmarks(bookmarks.state);
@@ -782,6 +804,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
   @override
   void dispose() {
+    _tickerModeNotifier?.removeListener(_onTickerModeChanged);
     _navPeek.dispose();
     // ביטול רישום ה-FocusNode מ-FocusRepository (שימוש בהפניה שנשמרה)
     _focusRepository?.unregisterBookContentFocusNode(_bookContentFocusNode);
@@ -1097,8 +1120,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             }
 
             if (state is TextBookLoaded) {
-              // בקשת focus אוטומטית כשהספר נטען
-              WidgetsBinding.instance.addPostFrameCallback((_) {
+              // בקשת focus אוטומטית כשהספר נטען, וגם כשהטאב מוצג שוב
+              // (_onTickerModeChanged).
+              _focusContentAfterFrame = (_) {
                 if (!mounted) {
                   return;
                 }
@@ -1156,7 +1180,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     _bookContentFocusNode.requestFocus();
                   }
                 }
-              });
+              };
+              WidgetsBinding.instance.addPostFrameCallback(
+                _focusContentAfterFrame!,
+              );
 
               return Focus(
                 focusNode: _bookContentFocusNode,
