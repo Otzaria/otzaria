@@ -146,6 +146,7 @@ import 'package:otzaria/pdf_book/utils/pdf_shortcut_bindings.dart';
 import 'package:otzaria/pdf_book/models/pdf_reading_location.dart';
 import 'package:otzaria/pdf_book/models/pdf_book_render_observation.dart';
 import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/pdf_book/view/widgets/pdf_navigation_back_scope.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/utils/link_helpers.dart';
@@ -6246,13 +6247,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         if (value.isNotEmpty && !value.contains(widget.tab.book.title)) {
           displayTitle = '${widget.tab.book.title}, $value';
         }
-        return AppTopBarTitle(
-          child: Text(
-            displayTitle,
-            style: AppTopBar.titleStyle(context),
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-          ),
+        return ReaderBookTitle(
+          title: displayTitle,
+          bookTitle: widget.tab.book.title,
         );
       },
     );
