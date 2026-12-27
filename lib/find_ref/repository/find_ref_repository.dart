@@ -2416,21 +2416,20 @@ class FindRefRepository {
           queryTokens.take(k).join(' '),
           limit: books.bookSearchLimit,
         ))
-          // כותרת מלאה או כינוי שלם בלבד.
-          if (hit.bookId > 0 &&
-              hit.fileType != 'pdf' &&
-              (hit.matchRank == 0 || hit.matchRank == 3))
+          // כותרת מלאה או כינוי שלם בלבד, גם כינוי שהוא תחילת הכותרת.
+          if (hit.bookId > 0 && hit.fileType != 'pdf' && hit.namesBookExactly)
             hit,
       ];
       if (hits.isEmpty) continue;
       // כמה ספרים באותו שם: אין ספר אחד שהמיקום שלו.
       if (hits.length > 1) return null;
       final hit = hits.single;
+      final isAlias = hit.matchRank != 0;
       final tokens = _getRemainingTokens(
         queryTokens,
         hit.titleTokens,
-        stripLeadingTokensCount: hit.matchRank >= 3 ? k : 0,
-        prefixMatchTokensCount: hit.matchRank >= 3 ? 0 : k,
+        stripLeadingTokensCount: isAlias ? k : 0,
+        prefixMatchTokensCount: isAlias ? 0 : k,
       );
       if (tokens.isEmpty) return null;
       final place = await _awaitCurrent(
