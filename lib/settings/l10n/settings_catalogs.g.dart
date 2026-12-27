@@ -1126,6 +1126,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'יש כאן פירוש זמין למילה שסימנת': 'There is a translation available for the word you selected',
     'יש כרגע {count} דיווחים שמורים בתור': '{count} reports are pending',
     'יש להזין כתובת דוא"ל תקינה.': 'Please enter a valid email address.',
+    'יש לו אותו מזהה ({id}) כמו המסד "{name}", ולכן ספריו אינם מוצגים. אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי שבנה אותה ובנה אותה מחדש': 'It has the same ID ({id}) as the database "{name}", so its seforim are not shown. If these are two different libraries, create a new ID for the second one in the tool that built it, and build it again',
     'יש לכתוב בשדה את היעד המדויק המוצע (אורך הטקסט: עד 2,000 תווים). אפשר לשמור טיוטה חלקית בכל עת.': 'Type the exact proposed target in the field (text length: up to 2,000 characters). You can save an incomplete draft at any time.',
     'יש למלא כותרת': 'Enter a title',
     'יש למלא כותרת לדיווח.': 'Enter a report title.',

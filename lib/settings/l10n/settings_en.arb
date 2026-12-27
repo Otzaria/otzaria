@@ -1637,6 +1637,7 @@
   "אינדקס הקישורים לא הושלם — המפרשים של המסד אינם מוצגים": "The links index is incomplete — this library's commentaries are not shown",
   "בנה אינדקס מחדש": "Rebuild index",
   "מזהה כפול": "Duplicate ID",
+  "יש לו אותו מזהה ({id}) כמו המסד \"{name}\", ולכן ספריו אינם מוצגים. אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי שבנה אותה ובנה אותה מחדש": "It has the same ID ({id}) as the database \"{name}\", so its seforim are not shown. If these are two different libraries, create a new ID for the second one in the tool that built it, and build it again",
   "אינו מסד SQLite": "Not an SQLite database",
   "פתוח בתוכנה אחרת": "Open in another program",
   "אין טבלת ספרים": "No books table",

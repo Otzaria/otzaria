@@ -377,6 +377,17 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
             for (var i = 0; i < libraries.length; i++)
               _AttachedLibraryTile(
                 library: libraries[i],
+                duplicateOf:
+                    libraries[i].status == AttachedLibraryStatus.duplicateSlug
+                    ? libraries
+                          .where(
+                            (other) =>
+                                other.slug == libraries[i].slug &&
+                                other.status !=
+                                    AttachedLibraryStatus.duplicateSlug,
+                          )
+                          .firstOrNull
+                    : null,
                 placement: libraries[i].isOk && libraries[i].rootFolder == null
                     ? placement
                     : null,
@@ -546,6 +557,7 @@ enum _MenuAction {
 class _AttachedLibraryTile extends StatelessWidget {
   const _AttachedLibraryTile({
     required this.library,
+    required this.duplicateOf,
     required this.placement,
     required this.isLoading,
     required this.linksTooLarge,
@@ -563,6 +575,9 @@ class _AttachedLibraryTile extends StatelessWidget {
   });
 
   final AttachedLibrary library;
+
+  /// כשהמסד מסומן כפול: המסד המוצג שמחזיק באותו מזהה.
+  final AttachedLibrary? duplicateOf;
   final ({String separateLabel, String mergeLabel, double sideBySideWidth})?
   placement;
   final bool isLoading;
@@ -751,7 +766,20 @@ class _AttachedLibraryTile extends StatelessWidget {
         MetaChipTone.error,
       ),
     };
-    return MetaChip(size: MetaChipSize.small, tone: tone, label: label);
+    final holder = duplicateOf;
+    return MetaChip(
+      size: MetaChipSize.small,
+      tone: tone,
+      label: label,
+      tooltip: holder == null
+          ? null
+          : context.settingsText(
+              'יש לו אותו מזהה ({id}) כמו המסד "{name}", ולכן ספריו אינם '
+              'מוצגים. אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי '
+              'שבנה אותה ובנה אותה מחדש',
+              args: {'id': holder.slug, 'name': holder.displayName},
+            ),
+    );
   }
 
   static String _problemLabel(
