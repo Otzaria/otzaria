@@ -37,8 +37,8 @@ class ScopeTree {
     return byShelf;
   }();
 
-  late final Set<String> _unlistedFacets = {
-    for (final node in _unlisted) node.facet,
+  late final Map<String, BookScopeNode> _unlistedByFacet = {
+    for (final node in _unlisted) node.facet: node,
   };
 
   String _nearestShelf(String facet) {
@@ -69,7 +69,10 @@ class ScopeTree {
     bool allowLegacyFallback = true,
   }) {
     final isDimension = FacetHelper.isDimensionFacet(facet);
-    final node = isDimension ? null : tree?.nodesByFacet[facet];
+    // ספר לא מוצג שנותר לבדו בבחירה אינו בעץ, אבל שמו מוצג.
+    final node = isDimension
+        ? null
+        : tree?.nodesByFacet[facet] ?? tree?._unlistedByFacet[facet];
     if (node != null) return node.title;
 
     // מפתח ספר ישן ושם קטגוריה יכולים להכיל '|'.
@@ -460,9 +463,6 @@ class ScopeTree {
     if (selection.contains('/')) {
       return {'/'};
     }
-
-    // ספר לא מוצג אינו נראה בתפריט, ולכן אינו נשאר בחירה בפני עצמה.
-    if (selection.every(_unlistedFacets.contains)) return {};
 
     final result = Set<String>.from(selection);
     final allCovered =

@@ -490,15 +490,35 @@ void main() {
       }
     });
 
-    test('ביטול של מדף מבטל אותם איתו, ובלי סימון מוצג לא נשאר דבר', () {
+    // בחירה ריקה פירושה "כל הספרייה", ולכן ביטול של ספר לא ירחיב את ההיקף.
+    test('ביטול הספר המוצג היחיד משאיר אותם לבדם, בשמם', () {
+      final tree = build();
+      const left = {'$b/id:6'};
+      expect(tree.deselectFacet('$b/id:5', {b}), left);
+      expect(tree.deselectFacets(['$b/id:5'], {b}), left);
+      expect(ScopeTree.facetDisplayName(left.single, tree: tree), 'ספר 6');
+      expect(tree.categoryCheckState(b, left), isNull);
+      expect(
+        tree.selectFacets(
+          ['$a/id:1', '$a/id:2'],
+          tree.deselectFacets(['$a/id:1', '$a/id:2'], {a}),
+        ),
+        {a},
+      );
+      expect(tree.deselectFacet(b, tree.selectFacet(b, {...left})), isEmpty);
+    });
+
+    test('ביטול של מדף מבטל אותם איתו', () {
       final tree = build();
       expect(tree.deselectFacet(b, {'/מדף'}), {a, gone});
       expect(tree.deselectFacets([b], {'/מדף'}), {a, gone});
       expect(tree.deselectFacet('$b/id:5', {a, gone, '$b/id:5'}), {a, gone});
-      expect(tree.deselectFacets([a, '$b/id:5'], {'/מדף'}), isEmpty);
+      expect(tree.deselectFacet(b, {b}), isEmpty);
+      const both = [a, '$b/id:5'];
+      expect(tree.deselectFacets(both, {'/מדף'}), {'$b/id:6', gone});
       expect(
-        [a, '$b/id:5'].fold({'/מדף'}, (s, f) => tree.deselectFacet(f, s)),
-        isEmpty,
+        both.fold({'/מדף'}, (s, f) => tree.deselectFacet(f, s)),
+        {'$b/id:6', gone},
       );
     });
 

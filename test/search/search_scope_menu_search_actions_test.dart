@@ -13,6 +13,7 @@ import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
@@ -167,6 +168,33 @@ Future<void> main() async {
         await typeQuery(tester, 'רבינו בח');
 
         expect(textInList('רבנו בחיי'), findsOneWidget);
+      });
+
+      testWidgets('ביטול הספר המוצג היחיד במדף אינו מרחיב לכל הספרייה', (
+        tester,
+      ) async {
+        final library = _buildLibrary();
+        TextBook book(int id, String title, [BookListing? listing]) => TextBook(
+          id: id,
+          title: title,
+          categoryPath: '/תנ״ך/תורה',
+          listing: listing ?? BookListing.listed,
+        );
+        library.subCategories.single.subCategories.single.books
+          ..clear()
+          ..add(book(1, 'בראשית'));
+        library.offTreeBooks = [book(2, 'הגהות', BookListing.unlisted)];
+        await pumpMenu(tester, {'/תנ״ך/תורה'}, library: library);
+        await typeQuery(tester, 'בראשית');
+
+        await tester.tap(rowOf('בראשית'));
+        await tester.pumpAndSettle();
+        expect(selection, {'/תנ״ך/תורה/id:2'});
+        expect(find.widgetWithText(InputChip, 'הגהות'), findsOneWidget);
+
+        tester.widget<InputChip>(find.byType(InputChip)).onDeleted!();
+        await tester.pumpAndSettle();
+        expect(selection, isEmpty);
       });
 
       testWidgets('עץ שכבר נפתח מתעדכן כשמגיעה רשימת הכיסוי', (tester) async {
