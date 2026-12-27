@@ -4383,7 +4383,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   int? _linksWindowEnd;
   int _linksWindowRequestId = 0;
   // החלון שבטעינה: שני מסלולי הפתיחה ביקשו אותו חלון פעמיים.
-  ({int startLine, int endLine})? _linksWindowPending;
+  ({int startLine, int endLine, Future<void> load})? _linksWindowPending;
   late final TextBookRepository _linksRepository =
       widget.linksRepository ??
       TextBookRepository(fileSystem: FileSystemData.instance);
@@ -4402,7 +4402,21 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       loadedStart: pending?.startLine ?? _linksWindowStart,
       loadedEnd: pending?.endLine ?? _linksWindowEnd,
     );
-    if (window == null) return;
+    if (window == null) return pending?.load;
+    final load = _loadLinksWindow(textBook, range, window);
+    _linksWindowPending = (
+      startLine: window.startLine,
+      endLine: window.endLine,
+      load: load,
+    );
+    return load;
+  }
+
+  Future<void> _loadLinksWindow(
+    TextBook textBook,
+    ({int startLine, int endLine}) range,
+    ({int startLine, int endLine}) window,
+  ) async {
     // טעינה מוקדמת לפני הקצה: החלון הישן עדיין מכסה את הטווח המוצג, ובנייה
     // נוספת של החלונית הייתה מציגה בדיוק אותם מפרשים.
     final shownRangeCovered =
@@ -4412,7 +4426,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         range.endLine <= _linksWindowEnd!;
 
     final requestId = ++_linksWindowRequestId;
-    _linksWindowPending = window;
     late final List<otz_links.Link> loaded;
     try {
       loaded = await _linksRepository.getBookLinksInRange(

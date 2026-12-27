@@ -232,6 +232,8 @@ void main() {
     expect(links.windows, isNotEmpty);
     await pumpWhile(() => links.windows.length < 2, rounds: 100);
     expect(links.windows, hasLength(1));
+    // מסלול הפתיחה השני ממתין לאותה קריאה, ולכן הטעינה עדיין מסומנת.
+    expect(tab.linksLoadingNotifier.value, isTrue);
 
     final document = tab.pdfViewerController.document;
     links.releaseAll();
