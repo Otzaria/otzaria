@@ -102,6 +102,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   Offset? _currentMenuOffset;
   // מיקום והצגה בלבד: הפאנל עצמו לא נבנה מחדש כשהוא רק זז או מוצג.
   final _placement = ValueNotifier<int>(0);
+  Size? _menuBuiltForOverlay;
   double? _menuAnchorX;
 
   VoidCallback? _unregisterEscape;
@@ -411,7 +412,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
         screenPadding: _contextMenuScreenPadding,
       ).topLeft;
       _isMenuVisible = true;
-      _placement.value++;
+      _showPlacement(overlaySize);
       return;
     }
     final maxDx =
@@ -443,7 +444,17 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
     _currentMenuOffset = adjustedOffset;
     _isMenuVisible = true;
-    _placement.value++;
+    _showPlacement(overlaySize);
+  }
+
+  // המידות המרביות של הפאנל נקבעות לפי גודל החלון; אם השתנה מאז הבנייה
+  // (חלון שהוקטן בזמן שהתפריט פתוח), הפאנל נבנה מחדש כמו קודם.
+  void _showPlacement(Size overlaySize) {
+    if (overlaySize == _menuBuiltForOverlay) {
+      _placement.value++;
+    } else {
+      _menuOverlayEntry?.markNeedsBuild();
+    }
   }
 
   Future<void> _openContextMenu(
@@ -523,6 +534,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
       builder: (overlayContext) {
         final metrics = presentation.metrics;
         final menuStyle = _menuStyle(context);
+        _menuBuiltForOverlay = overlayRenderObject.size;
         final maxMenuWidth = _resolveContextMenuMaxWidth(
           overlayRenderObject.size.width,
         );
