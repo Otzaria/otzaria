@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 void main() {
   group('formatGeneralSearchSettings — חיווי הגדרות כלליות בפריט היסטוריה', () {

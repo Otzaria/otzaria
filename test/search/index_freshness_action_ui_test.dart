@@ -18,22 +18,12 @@ import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
-class _Engine extends Fake implements SearchEngine {
-  @override
-  Future<BigInt> getBookTextFingerprint({required String filePath}) async =>
-      BigInt.one;
-}
-
 class _Provider extends Fake implements TantivyDataProvider {
   @override
-  final Future<SearchEngine> engine = Future.value(_Engine());
-  @override
-  bool isCurrentEngine(Future<SearchEngine> generation) =>
-      identical(engine, generation);
+  final int indexedFilePathsGeneration = 0;
   @override
   final ValueNotifier<bool> isIndexing = ValueNotifier(false);
 }
@@ -88,6 +78,7 @@ void main() {
           await tester.runAsync(() async {
             final provider = _Provider();
             warner.providerResolver = () => provider;
+            warner.debugIndexHash = (_) async => BigInt.one;
             warner.debugBookVerifier = (_, _) async => false;
             DataRepository.instance.library = Future.value(
               Library(categories: [])..books.add(book),

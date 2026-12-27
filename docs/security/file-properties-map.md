@@ -47,7 +47,7 @@
 
 ## צד שלישי (לא משנים)
 
-`flutter_windows.dll`, `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`, `pdfium.dll`, `sqlite3.dll`, `zstd.exe`, `7za.exe`, `onnxruntime.dll`,
+`flutter_windows.dll`, `msvcp140*.dll`, `vcruntime140*.dll`, `concrt140.dll`, `vcomp140.dll`, `pdfium.dll`, `sqlite3.dll`, `zstd.exe`, `7za.exe`, `onnxruntime.dll`,
 `WebView2Loader.dll`, `MicrosoftEdgeWebview2Setup.exe`, DLL של תוספי pub (`*_plugin.dll`) וקבצי ה-`.dll`/`.exe` שמורדים ל-installer.
 הדוח `tool/windows/Get-OtzariaFileProperties.ps1` מסווג אותם כ-`third-party` ולא שופט אותם.
 DLL נייטיב שמקורם בריפו אחר (למשל מנוע החיפוש) אינם נבנים כאן ולכן לא משתנים כאן.

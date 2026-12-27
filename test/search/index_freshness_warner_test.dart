@@ -1,3 +1,6 @@
+import 'package:otzaria/search/models/search_engine_types.dart' show BookStamps;
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -20,9 +23,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
-import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 /// האזהרה הלא-חוסמת על דריפט תוכן (issue #828): התוצאה נפתחת תמיד,
@@ -30,7 +31,6 @@ import '../test_helpers/memory_cache_provider.dart';
 /// בכל התחלפות דור (אינדקס/ספרייה) או שינוי בקובץ המקור.
 Future<void> main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final engineReady = await tryInitSearchEngine();
 
   final warner = IndexFreshnessWarner.instance;
   late _FakeTantivyDataProvider provider;
@@ -43,6 +43,8 @@ Future<void> main() async {
     warner.resetForTesting();
     provider = _FakeTantivyDataProvider(_FakeSearchEngine());
     warner.providerResolver = () => provider;
+    warner.debugIndexHash = (key) =>
+        provider.fakeEngine.getBookTextFingerprint(filePath: key);
     DataRepository.instance.library = Future.value(
       Library(categories: const []),
     );
@@ -380,185 +382,6 @@ Future<void> main() async {
     });
   });
 
-  group('פעולת עדכון מתוך האזהרה', () {
-    late Directory dir;
-    late TextBook book;
-    late Library library;
-    late _RecordingIndexingBloc bloc;
-    late List<VoidCallback> actions;
-    late List<AppWindowKeys?> windows;
-
-    Future<void> settle() async {
-      final settled = Completer<void>();
-      bloc.add(IndexingWorkBarrier(onSettled: settled.complete));
-      await settled.future.timeout(const Duration(seconds: 2));
-    }
-
-    setUp(() async {
-      dir = await Directory.systemTemp.createTemp('freshness_action');
-      provider.activeIndexPath = dir.path;
-      provider.indexedFilePaths.add('id:1');
-      book = TextBook(id: 1, title: 'ספר');
-      library = Library(categories: [])..books.add(book);
-      DataRepository.instance.library = Future.value(library);
-      bloc = _RecordingIndexingBloc(IndexingRepository(provider));
-      actions = [];
-      windows = [];
-      warner.debugBookVerifier = (_, _) async => false;
-      warner.debugActionNotifier =
-          ({
-            required message,
-            required actionLabel,
-            required onAction,
-            required actionPlacement,
-            window,
-          }) {
-            expect(message, LibraryMessages.searchResultContentDrifted);
-            expect(actionLabel, LibraryMessages.updateSearchIndex);
-            expect(actionPlacement, UiSnackActionPlacement.belowMessage);
-            actions.add(onAction);
-            windows.add(window);
-          };
-      final automatic =
-          Settings.getValue<bool>(SettingsRepository.keyAutoUpdateIndex) ??
-          true;
-      addTearDown(
-        () => Settings.setValue<bool>(
-          SettingsRepository.keyAutoUpdateIndex,
-          automatic,
-        ),
-      );
-      await Settings.setValue<bool>(
-        SettingsRepository.keyAutoUpdateIndex,
-        false,
-      );
-      addTearDown(() async {
-        if (!bloc.isClosed) await bloc.close();
-        PendingReindexStore.resetMemoryForTesting();
-        await dir.delete(recursive: true);
-      });
-    });
-
-    test(
-      'לחיצה מבקשת החלפת הספר פעם אחת ומשמרת אינדוקס אוטומטי כבוי',
-      () async {
-        await Future.wait([
-          warner.warnIfContentDrifted(book, indexingBloc: bloc),
-          warner.warnIfContentDrifted(book, indexingBloc: bloc),
-        ]);
-        await settle();
-        expect(actions, hasLength(1));
-        expect(bloc.runs, isEmpty);
-        expect(bloc.deferred, hasLength(1));
-        expect(provider.isIndexing.value, isFalse);
-        actions.single();
-        actions.single();
-        expect(bloc.runs, hasLength(1));
-        expect(bloc.runs.single.library, same(library));
-        expect(bloc.runs.single.books, isEmpty);
-        expect(bloc.runs.single.changedBooks, [book]);
-        expect(bloc.runs.single.check.isNone, isTrue);
-        expect(IndexUpdateMode.readStored(), IndexUpdateMode.off);
-      },
-    );
-
-    for (final change in ['library', 'engine', 'closed']) {
-      test('פעולה מהקשר ישן אינה מעדכנת: $change', () async {
-        await warner.warnIfContentDrifted(book, indexingBloc: bloc);
-        await settle();
-        switch (change) {
-          case 'library':
-            DataRepository.instance.library = Future.value(library);
-          case 'engine':
-            provider.replaceEngine(_FakeSearchEngine());
-          case 'closed':
-            await bloc.close();
-        }
-        expect(actions.single, returnsNormally);
-        expect(bloc.runs, isEmpty);
-      });
-    }
-
-    test('פעולה ישנה אחרי סגירת המנוע אינה מנסה לפתוח אותו', () async {
-      final native = _FakeSearchEngine();
-      var opens = 0;
-      final realProvider = TantivyDataProvider.forTesting(
-        Future.value(native),
-        createEngine: () async {
-          opens++;
-          return native;
-        },
-      );
-      warner.providerResolver = () => realProvider;
-      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
-      await settle();
-      await realProvider.dispose();
-      actions.single();
-      await Future<void>.delayed(Duration.zero);
-      expect(opens, 0);
-      expect(bloc.runs, isEmpty);
-    });
-
-    test('פעולה בזמן אינדוקס אחר נמסרת לתור הקיים', () async {
-      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
-      await settle();
-      provider.isIndexing.value = true;
-      actions.single();
-      expect(bloc.runs.single.changedBooks, [book]);
-      expect(IndexUpdateMode.readStored(), IndexUpdateMode.off);
-    });
-
-    test('פעולה מיידית אינה משאירה מסירת Defer מאוחרת אחרי הריצה', () async {
-      warner.debugActionNotifier = ({
-        required message,
-        required actionLabel,
-        required onAction,
-        required actionPlacement,
-        window,
-      }) => onAction();
-      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
-      await settle();
-      expect(bloc.runs.single.changedBooks, [book]);
-      expect(bloc.deferred, isEmpty);
-    });
-
-    test('החלון נלכד לפני האימות ונשמר אחרי החלפת החלון הפעיל', () async {
-      final original = AppWindowKeys.current;
-      addTearDown(() => AppWindowKeys.activate(original));
-      final first = AppWindowKeys();
-      final second = AppWindowKeys();
-      final gate = Completer<bool>();
-      warner.debugBookVerifier = (_, _) => gate.future;
-      AppWindowKeys.activate(first);
-      final pending = warner.warnIfContentDrifted(book, indexingBloc: bloc);
-      AppWindowKeys.activate(second);
-      gate.complete(false);
-      await pending;
-      await settle();
-      expect(windows, [same(first)]);
-    });
-
-    test('חלון מפורש מקבל את הפעולה גם כשחלון אחר פעיל', () async {
-      final owner = AppWindowKeys();
-      await warner.warnIfContentDrifted(
-        book,
-        indexingBloc: bloc,
-        window: owner,
-      );
-      await settle();
-      expect(windows, [same(owner)]);
-    });
-
-    test('ספר טרי אינו מציע עדכון', () async {
-      warner.debugBookVerifier = (_, _) async => true;
-      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
-      await settle();
-      expect(actions, isEmpty);
-      expect(bloc.deferred, isEmpty);
-      expect(bloc.runs, isEmpty);
-    });
-  });
-
   test(
     'ספר בלי חתימה באינדקס — לא ניתן לאימות, אין אזהרה (מסלול אמיתי)',
     () async {
@@ -875,78 +698,221 @@ Future<void> main() async {
     });
   });
 
-  group('אינטגרציה מול המנוע האמיתי', () {
-    late Directory indexDir;
-    late SearchEngine engine;
-    const bookText = '<h1>ספר</h1>\nשורה ראשונה של תוכן\nשורה שנייה';
+  group('פעולת עדכון מתוך האזהרה', () {
+    late Directory dir;
+    late TextBook book;
+    late Library library;
+    late _RecordingIndexingBloc bloc;
+    late List<VoidCallback> actions;
+    late List<AppWindowKeys?> windows;
 
-    setUp(() async {
-      if (!engineReady) return;
-      indexDir = Directory.systemTemp.createTempSync('freshness_warner');
-      engine = await SearchEngine.newInstance(path: indexDir.path);
-    });
-
-    tearDown(() {
-      if (!engineReady) return;
-      try {
-        indexDir.deleteSync(recursive: true);
-      } on FileSystemException {
-        // ב-Windows המנוע עדיין מחזיק קבצים פתוחים; אין להפיל את הריצה.
-      }
-    });
-
-    Future<void> indexBook(String text) async {
-      await engine.addTextBook(
-        title: 'ספר',
-        topics: '/root/ספר',
-        filePath: 'id:1',
-        text: text,
-        textStorage: TextStorage.inIndex,
-      );
-      await engine.commit();
+    Future<void> settle() async {
+      final settled = Completer<void>();
+      bloc.add(IndexingWorkBarrier(onSettled: settled.complete));
+      await settled.future.timeout(const Duration(seconds: 2));
     }
 
-    test('אינדוקס → getBookTextFingerprint → שינוי תוכן מזוהה', () async {
-      await indexBook(bookText);
-
-      // ה-API הממוקד — זה שהאזהרה קוראת בפועל — ובאותו נשימה גם parity
-      // מול הגרסה האסינכרונית שהאימות משתמש בה.
-      final indexed = await engine.getBookTextFingerprint(filePath: 'id:1');
-      expect(
-        indexed,
-        await computeContentFingerprintBytes(text: utf8Bytes(bookText)),
-        reason: 'החתימה באינדקס זהה לחישוב האסינכרוני על תוכן הספר',
-      );
-      expect(
-        indexed,
-        computeContentFingerprint(text: bookText),
-        reason: 'parity בין המסלול הסינכרוני לאסינכרוני',
-      );
-
-      const editedText = '$bookText\nשורה שנוספה בעריכה';
-      expect(
-        indexed,
-        isNot(
-          await computeContentFingerprintBytes(text: utf8Bytes(editedText)),
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('freshness_action');
+      provider.activeIndexPath = dir.path;
+      provider.indexedFilePaths.add('id:1');
+      book = TextBook(id: 1, title: 'ספר');
+      library = Library(categories: [])..books.add(book);
+      DataRepository.instance.library = Future.value(library);
+      bloc = _RecordingIndexingBloc(IndexingRepository(provider));
+      actions = [];
+      windows = [];
+      warner.debugBookVerifier = (_, _) async => false;
+      warner.debugActionNotifier =
+          ({
+            required message,
+            required actionLabel,
+            required onAction,
+            required actionPlacement,
+            window,
+          }) {
+            expect(message, LibraryMessages.searchResultContentDrifted);
+            expect(actionLabel, LibraryMessages.updateSearchIndex);
+            expect(actionPlacement, UiSnackActionPlacement.belowMessage);
+            actions.add(onAction);
+            windows.add(window);
+          };
+      final automatic =
+          Settings.getValue<bool>(SettingsRepository.keyAutoUpdateIndex) ??
+          true;
+      addTearDown(
+        () => Settings.setValue<bool>(
+          SettingsRepository.keyAutoUpdateIndex,
+          automatic,
         ),
-        reason: 'תוכן שהשתנה אינו תואם את החתימה הישנה',
       );
+      await Settings.setValue<bool>(
+        SettingsRepository.keyAutoUpdateIndex,
+        false,
+      );
+      addTearDown(() async {
+        if (!bloc.isClosed) await bloc.close();
+        PendingReindexStore.resetMemoryForTesting();
+        await dir.delete(recursive: true);
+      });
+    });
 
-      await engine.deleteDocumentsByFilePath(filePath: 'id:1');
-      await indexBook(editedText);
-      expect(
-        await engine.getBookTextFingerprint(filePath: 'id:1'),
-        await computeContentFingerprintBytes(text: utf8Bytes(editedText)),
-      );
-    }, skip: !engineReady);
+    test(
+      'לחיצה מבקשת החלפת הספר פעם אחת ומשמרת אינדוקס אוטומטי כבוי',
+      () async {
+        await Future.wait([
+          warner.warnIfContentDrifted(book, indexingBloc: bloc),
+          warner.warnIfContentDrifted(book, indexingBloc: bloc),
+        ]);
+        await settle();
+        expect(actions, hasLength(1));
+        expect(bloc.runs, isEmpty);
+        expect(bloc.deferred, hasLength(1));
+        expect(provider.isIndexing.value, isFalse);
+        actions.single();
+        actions.single();
+        expect(bloc.runs, hasLength(1));
+        expect(bloc.runs.single.library, same(library));
+        expect(bloc.runs.single.books, isEmpty);
+        expect(bloc.runs.single.changedBooks, [book]);
+        expect(bloc.runs.single.check.isNone, isTrue);
+        expect(IndexUpdateMode.readStored(), IndexUpdateMode.off);
+      },
+    );
 
-    test('ספר שאינו באינדקס מוכרע "לא ניתן לאימות" (0)', () async {
-      await indexBook(bookText);
-      expect(
-        await engine.getBookTextFingerprint(filePath: 'id:404'),
-        BigInt.zero,
+    for (final change in ['library', 'engine', 'closed']) {
+      test('פעולה מהקשר ישן אינה מעדכנת: $change', () async {
+        await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+        await settle();
+        switch (change) {
+          case 'library':
+            DataRepository.instance.library = Future.value(library);
+          case 'engine':
+            provider.replaceEngine(_FakeSearchEngine());
+          case 'closed':
+            await bloc.close();
+        }
+        expect(actions.single, returnsNormally);
+        expect(bloc.runs, isEmpty);
+      });
+    }
+
+    test('פעולה ישנה אחרי סגירת המנוע אינה מנסה לפתוח אותו', () async {
+      var opens = 0;
+      final realProvider = TantivyDataProvider.forTesting(
+        loadIndexed: () async {
+          opens++;
+          return const ['id:1'];
+        },
       );
-    }, skip: !engineReady);
+      // הפתיחה עצמה מקדמת את הדור: בלי ההמתנה הפעולה הייתה מתיישנת גם בלי סגירה
+      expect(await realProvider.indexedBooksReady(), isTrue);
+      warner.providerResolver = () => realProvider;
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      await realProvider.dispose();
+      opens = 0;
+      actions.single();
+      await Future<void>.delayed(Duration.zero);
+      expect(opens, 0);
+      expect(bloc.runs, isEmpty);
+    });
+
+    test('פעולה בזמן אינדוקס אחר נמסרת לתור הקיים', () async {
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      provider.isIndexing.value = true;
+      actions.single();
+      expect(bloc.runs.single.changedBooks, [book]);
+      expect(IndexUpdateMode.readStored(), IndexUpdateMode.off);
+    });
+
+    test('פעולה מיידית אינה משאירה מסירת Defer מאוחרת אחרי הריצה', () async {
+      warner.debugActionNotifier = ({
+        required message,
+        required actionLabel,
+        required onAction,
+        required actionPlacement,
+        window,
+      }) => onAction();
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      expect(bloc.runs.single.changedBooks, [book]);
+      expect(bloc.deferred, isEmpty);
+    });
+
+    test('החלון נלכד לפני האימות ונשמר אחרי החלפת החלון הפעיל', () async {
+      final original = AppWindowKeys.current;
+      addTearDown(() => AppWindowKeys.activate(original));
+      final first = AppWindowKeys();
+      final second = AppWindowKeys();
+      final gate = Completer<bool>();
+      warner.debugBookVerifier = (_, _) => gate.future;
+      AppWindowKeys.activate(first);
+      final pending = warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      AppWindowKeys.activate(second);
+      gate.complete(false);
+      await pending;
+      await settle();
+      expect(windows, [same(first)]);
+    });
+
+    test('חלון מפורש מקבל את הפעולה גם כשחלון אחר פעיל', () async {
+      final owner = AppWindowKeys();
+      await warner.warnIfContentDrifted(
+        book,
+        indexingBloc: bloc,
+        window: owner,
+      );
+      await settle();
+      expect(windows, [same(owner)]);
+    });
+
+    test('ספרים שנשארו מחוץ לחיפוש מוצגים פעם אחת לכל עדכון ספרייה', () async {
+      String? leftOut;
+      final messages = <String>[];
+      warner.leftOutResolver = () => leftOut;
+      warner.debugActionNotifier =
+          ({
+            required message,
+            required actionLabel,
+            required onAction,
+            required actionPlacement,
+            window,
+          }) {
+            messages.add(message);
+            actions.add(onAction);
+          };
+      void search() => warner.warnIfBooksLeftOut(indexingBloc: bloc);
+
+      search();
+      expect(messages, isEmpty);
+      leftOut = 'v1';
+      provider.isIndexing.value = true;
+      search();
+      expect(messages, isEmpty, reason: 'העדכון כבר רץ');
+      provider.isIndexing.value = false;
+      search();
+      search();
+      expect(messages, [LibraryMessages.booksLeftOutOfSearch]);
+      leftOut = 'v2';
+      search();
+      expect(messages, hasLength(2));
+      expect(bloc.runs, isEmpty);
+      actions.last();
+      await pumpEventQueue();
+      expect(bloc.runs.single, isA<StartIndexing>());
+      expect(bloc.runs.single.library, same(library));
+    });
+
+    test('ספר טרי אינו מציע עדכון', () async {
+      warner.debugBookVerifier = (_, _) async => true;
+      await warner.warnIfContentDrifted(book, indexingBloc: bloc);
+      await settle();
+      expect(actions, isEmpty);
+      expect(bloc.deferred, isEmpty);
+      expect(bloc.runs, isEmpty);
+    });
   });
 }
 
@@ -970,12 +936,11 @@ class _RecordingIndexingBloc extends IndexingBloc {
   }
 }
 
-class _FakeSearchEngine implements SearchEngine {
+class _FakeSearchEngine {
   final List<String> requestedPaths = [];
   final Map<String, BigInt> textFingerprints = {};
   int failuresBeforeSuccess = 0;
 
-  @override
   Future<BigInt> getBookTextFingerprint({required String filePath}) {
     requestedPaths.add(filePath);
     if (failuresBeforeSuccess > 0) {
@@ -984,33 +949,18 @@ class _FakeSearchEngine implements SearchEngine {
     }
     return Future.value(textFingerprints[filePath] ?? BigInt.zero);
   }
-
-  @override
-  Future<void> closeIndexWriter() async {}
-
-  @override
-  void dispose() {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeTantivyDataProvider implements TantivyDataProvider {
   @override
   Future<bool> indexedBooksReady() async => true;
 
-  _FakeTantivyDataProvider(this.fakeEngine) {
-    engine = Future.value(fakeEngine);
-  }
+  _FakeTantivyDataProvider(this.fakeEngine);
 
   _FakeSearchEngine fakeEngine;
 
   @override
-  late Future<SearchEngine> engine;
-
-  @override
-  bool isCurrentEngine(Future<SearchEngine> generation) =>
-      identical(engine, generation);
+  int indexedFilePathsGeneration = 0;
 
   @override
   ValueNotifier<bool> isIndexing = ValueNotifier(false);
@@ -1027,12 +977,29 @@ class _FakeTantivyDataProvider implements TantivyDataProvider {
   @override
   bool get requiresManualReindex => false;
 
+  @override
+  Future<IndexWriteEngine> indexWriter() async => _IdleWriter();
+
   /// מדמה reopen: המנוע (וזהות ה-Future) מוחלפים, כמו ב-_doReopen האמיתי.
   void replaceEngine(_FakeSearchEngine next) {
     fakeEngine = next;
-    engine = Future.value(next);
+    indexedFilePathsGeneration++;
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _IdleWriter implements IndexWriteEngine {
+  @override
+  Future<List<String>> getIndexedFilePaths() async => const [];
+
+  @override
+  Future<List<BookStamps>> getBookStamps() async => const [];
+
+  @override
+  Future<BigInt?> getBookTextHash(String filePath) async => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }

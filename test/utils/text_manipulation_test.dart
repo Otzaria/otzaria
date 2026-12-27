@@ -1,9 +1,9 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show HighlightPattern;
 
 import '../support/search_engine_test_init.dart';
 
@@ -244,13 +244,20 @@ Future<void> main() async {
         },
       );
 
-      test('a custom gap does not widen a different missing gap', () {
-        const text = 'אמר רבי שמעון בן לקיש';
-        expect(
-          highLight(text, 'אמר שמעון לקיש', spacingValues: const {'0-1': '1'}),
-          text,
-        );
-      });
+      test(
+        'a custom gap does not widen a different missing gap',
+        () {
+          const text = 'אמר רבי שמעון בן לקיש';
+          expect(
+            highLight(
+              text,
+              'אמר שמעון לקיש',
+              spacingValues: const {'0-1': '1'},
+            ),
+            text,
+          );
+        },
+      );
 
       test(
         'a missing gap uses the global distance rather than another override',
@@ -1012,7 +1019,7 @@ Future<void> main() async {
   group('primeHighlightPattern', () {
     // תבנית "מבוססת אינדקס" מזויפת: מדגישה גם את וריאנט שגיאת הכתיב מסה,
     // שה-fallback (שמכיר רק את צורת השאילתה משה) לעולם לא היה מדגיש.
-    const primedPattern = HighlightPattern(
+    final primedPattern = HighlightPattern(
       combinedPattern: '(?:משה|מסה)',
       wordPatterns: ['(?:משה|מסה)'],
       wordBoundaryEligible: [true],
@@ -1123,7 +1130,7 @@ Future<void> main() async {
         spacingValues: const {},
         searchDistance: 0,
         isFuzzy: false,
-        fetch: () async => const HighlightPattern(
+        fetch: () async => HighlightPattern(
           combinedPattern: '(?:[בכלמהוש])?מיעוט',
           wordPatterns: ['מיעוט'],
           wordBoundaryEligible: [true],
@@ -1149,7 +1156,7 @@ Future<void> main() async {
           spacingValues: const {},
           searchDistance: 0,
           isFuzzy: false,
-          fetch: () async => const HighlightPattern(
+          fetch: () async => HighlightPattern(
             combinedPattern: 'מיעוט',
             wordPatterns: ['מיעוט'],
             wordBoundaryEligible: [true],

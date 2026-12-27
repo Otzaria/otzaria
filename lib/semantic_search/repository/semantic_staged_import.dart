@@ -10,6 +10,8 @@ import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
@@ -224,11 +226,13 @@ class SemanticStagedImport {
     final identity = SemanticVectorsRelease.identityOf(manifest, rawJson: text);
     final parsedFiles = [
       for (final entry in files)
-        if (entry case {
-          'file': final String name,
-          'size': final int size,
-          'sha256': final String sha,
-        } when _isPlainName(name))
+        if (entry
+            case {
+              'file': final String name,
+              'size': final int size,
+              'sha256': final String sha,
+            }
+            when isPlainSemanticFileName(name))
           (name: name, size: size, sha: sha.toLowerCase())
         else
           throw const FormatException('manifest file entry'),
@@ -361,7 +365,7 @@ class SemanticStagedImport {
 
   /// הקובץ המוכן בשם [name] (במודל או בוקטורים), או `null`.
   Future<File?> stagedFile(String name) async {
-    if (!_isPlainName(name)) return null;
+    if (!isPlainSemanticFileName(name)) return null;
     final root = directoryOf(await _paths());
     for (final folder in const [
       kSemanticModelFolderName,
@@ -373,12 +377,88 @@ class SemanticStagedImport {
     return null;
   }
 
-  static bool _isPlainName(String name) =>
-      name.isNotEmpty &&
-      name != '.' &&
-      name != '..' &&
-      !name.contains('/') &&
-      !name.contains(r'\');
+  /// מוחק נתונים במבנה הקודם, שהמנוע של היום אינו קורא: קבצים שהמניפסט שלהם
+  /// או [kSemanticModelReleases] מונים, באותו שם וגודל. כל קובץ אחר נשאר.
+  Future<void> deleteSegmentData() async {
+    final root = directoryOf(await _paths());
+    final found = <String>[];
+    Future<void> add(String folder, Object? name, Object? size) async {
+      if (name is! String || !isPlainSemanticFileName(name)) return;
+      final path = p.join(root, folder, name);
+      if (await FileSystemEntity.type(path, followLinks: false) ==
+              FileSystemEntityType.file &&
+          await File(path).length() == size) {
+        found.add(path);
+      }
+    }
+
+    const folder = kSemanticImportVectorsFolderName;
+    final vectors = Directory(p.join(root, folder));
+    if (await vectors.exists()) {
+      await for (final entity in vectors.list(followLinks: false)) {
+        final name = p.basename(entity.path);
+        if (entity is! File ||
+            !name.startsWith(kSemanticVectorsManifestPrefix) ||
+            !name.endsWith(kSemanticVectorsManifestSuffix)) {
+          continue;
+        }
+        try {
+          final manifest = jsonDecode(await entity.readAsString());
+          // סט במבנה של היום, שממתין לספרייה שלו.
+          if (manifest case {'ivf': Map()}) continue;
+          if (manifest case {'files': final List<dynamic> files}) {
+            for (final file in files.whereType<Map<String, dynamic>>()) {
+              await add(folder, file['file'], file['size']);
+            }
+            found.add(entity.path);
+          }
+        } on FormatException catch (error) {
+          debugPrint('[SemanticSearch] staged manifest $name ignored: $error');
+        }
+      }
+    }
+    final model = kSemanticModelReleases[SemanticQuantization.int8]!;
+    for (final file in [
+      model.graph,
+      ?model.passageGraph,
+      model.tokenizer,
+      model.identity,
+      model.license,
+    ]) {
+      await add(kSemanticModelFolderName, file.name, file.size);
+    }
+    await deleteFiles(root, found);
+  }
+
+  /// מוחק את [paths] שתחת [root], לפי הסדר, ואז את התיקיות שהתרוקנו. קישור
+  /// שמוביל אל מחוץ ל-[root] נשאר, וגם הקובץ שהוא מצביע עליו.
+  static Future<void> deleteFiles(String root, List<String> paths) async {
+    if (paths.isEmpty) return;
+    final real = await Directory(root).resolveSymbolicLinks();
+    final folders = <String>{};
+    for (final path in paths) {
+      final file = File(path);
+      if (await file.exists() &&
+          p.isWithin(real, await file.resolveSymbolicLinks())) {
+        await file.delete();
+      }
+      for (
+        var folder = p.dirname(path);
+        folder == root || p.isWithin(root, folder);
+        folder = p.dirname(folder)
+      ) {
+        folders.add(folder);
+      }
+    }
+    // תיקייה פנימית לפני זו שמכילה אותה
+    for (final folder
+        in folders.toList()..sort((a, b) => b.length.compareTo(a.length))) {
+      final directory = Directory(folder);
+      if (await directory.exists() && await directory.list().isEmpty) {
+        await directory.delete();
+      }
+    }
+  }
 
   static bool _isUnreachable(Object error) =>
       error is IOException ||

@@ -1,3 +1,5 @@
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -9,7 +11,6 @@ import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 /// תרגום פרמטרי `semantic.*` של ה-Plugin SDK לטיפוסי המנוע, והתשובות חזרה
 /// ל-JSON. הטקסט של השורות אינו בתשובות: תוסף קורא אותו בהרשאת התוכן שלו.
@@ -112,12 +113,11 @@ class PluginSemanticApi {
     return texts;
   }
 
-  static Map<String, dynamic> tokensToJson(engine.SemanticQueryTokens tokens) =>
-      {
-        'counts': tokens.counts.toList(),
-        'queryMaxTokens': tokens.queryMaxTokens,
-        'overheadTokens': tokens.overheadTokens,
-      };
+  static Map<String, dynamic> tokensToJson(SemanticQueryTokens tokens) => {
+    'counts': tokens.counts.toList(),
+    'queryMaxTokens': tokens.queryMaxTokens,
+    'overheadTokens': tokens.overheadTokens,
+  };
 
   /// שומר את הטקסטים כפי שנשלחו; trim משמש רק לפסילת טקסט ריק.
   static ({List<String> texts, bool asPassage}) parseEmbed(
@@ -148,7 +148,7 @@ class PluginSemanticApi {
 
   /// float32 little-endian מפורש, בלי שינוי נרמול ובלי תשובה חלקית.
   static Map<String, dynamic> embeddingsToJson(
-    engine.SemanticEmbeddingBatch batch, {
+    SemanticEmbeddingBatch batch, {
     required int expectedCount,
     required bool asPassage,
   }) {
@@ -226,7 +226,7 @@ class PluginSemanticApi {
     return value;
   }
 
-  static engine.SemanticPoint _point(Object? raw, int index) {
+  static SemanticPoint _point(Object? raw, int index) {
     if (raw is! Map) _invalid('from[$index] must be an object');
     final point = Map<String, dynamic>.from(raw);
     final text = point['text'];
@@ -248,13 +248,13 @@ class PluginSemanticApi {
       if (role != 'query' && role != 'passage') {
         _invalid('from[$index].as must be "query" or "passage"');
       }
-      return engine.SemanticPoint(text: text, asPassage: role == 'passage');
+      return SemanticPoint(text: text, asPassage: role == 'passage');
     }
     _rejectUnknownKeys(point, const {'vector'});
     if (vector is! String) {
       _invalid('from[$index].vector must be a base64 string of float32 values');
     }
-    return engine.SemanticPoint(
+    return SemanticPoint(
       asPassage: false,
       vector: decodeVector(vector, 'from[$index].vector'),
     );
@@ -300,7 +300,7 @@ class PluginSemanticApi {
   };
 
   /// `semantic.nearest`. [findBook] מאתר ספר לפי זהות ה-SDK, כמו ב-`search.query`.
-  static engine.SemanticNearestInput parseNearest(
+  static SemanticNearestInput parseNearest(
     Map<String, dynamic> args, {
     required Book? Function(Map<String, dynamic> identity) findBook,
     required List<String> bookPaths,
@@ -330,11 +330,11 @@ class PluginSemanticApi {
     ];
 
     final pool = switch (args['pool'] ?? 'best') {
-      'best' => engine.SemanticPool.best,
-      'perPoint' => engine.SemanticPool.perPoint,
+      'best' => SemanticPool.best,
+      'perPoint' => SemanticPool.perPoint,
       _ => _invalid('pool must be "best" or "perPoint"'),
     };
-    final best = pool == engine.SemanticPool.best;
+    final best = pool == SemanticPool.best;
     final k = _intArg(args['k'], 'k', fallback: defaultK, min: 1, max: maxK);
     if (!best && points.length * k > maxHits) {
       _invalid('perPoint: points × k must not exceed $maxHits');
@@ -363,7 +363,7 @@ class PluginSemanticApi {
       return book?.hasOfficialSemanticIdentity == true ? book : null;
     }
 
-    return engine.SemanticNearestInput(
+    return SemanticNearestInput(
       points: points,
       topK: k,
       facets: PluginSearchApi.resolveFacets(args, findBook: findOfficialBook),
@@ -376,7 +376,7 @@ class PluginSemanticApi {
     );
   }
 
-  static List<engine.SemanticLineSpan> _exclude(
+  static List<SemanticLineSpan> _exclude(
     Object? raw,
     Book? Function(Map<String, dynamic> identity) findBook,
   ) {
@@ -388,7 +388,7 @@ class PluginSemanticApi {
     return [for (var i = 0; i < raw.length; i++) _span(raw[i], i, findBook)];
   }
 
-  static engine.SemanticLineSpan _span(
+  static SemanticLineSpan _span(
     Object? raw,
     int index,
     Book? Function(Map<String, dynamic> identity) findBook,
@@ -419,7 +419,7 @@ class PluginSemanticApi {
         '(${identity['bookId'] ?? identity['id'] ?? identity['bookUid']})',
       );
     }
-    return engine.SemanticLineSpan(
+    return SemanticLineSpan(
       filePath: BookIdentity.indexedFilePath(book),
       fromSegment: BigInt.from(from),
       toSegment: BigInt.from(to),
@@ -428,7 +428,7 @@ class PluginSemanticApi {
 
   /// שורה שנמצאה, בזהות ספר של ה-SDK. ציון שאין לו וקטור (NaN) הוא `null`.
   static Map<String, dynamic>? hitToJson(
-    engine.SemanticNearestHit hit,
+    SemanticNearestHit hit,
     Map<String, Book> booksByPath, {
     required bool rescored,
   }) {
@@ -456,14 +456,14 @@ class PluginSemanticApi {
   /// ה-chunks של תשובה: השורות בקבוצות, ואחריהן `done`. עד [maxHits] שורות
   /// בכל הרשימות יחד; מה שמעבר נחתך ומסומן ב-`clipped`.
   static Iterable<Map<String, dynamic>> responseChunks(
-    engine.SemanticNearestResponse response,
+    SemanticNearestResponse response,
     Map<String, Book> booksByPath, {
     required bool rescored,
   }) sync* {
     var left = maxHits;
     var clipped = false;
     Iterable<Map<String, dynamic>> chunksFor(
-      List<engine.SemanticNearestHit> hits,
+      List<SemanticNearestHit> hits,
       int? point,
     ) sync* {
       final kept = <Map<String, dynamic>>[];

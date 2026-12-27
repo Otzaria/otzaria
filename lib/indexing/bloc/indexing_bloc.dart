@@ -75,7 +75,11 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     on<PauseIndexing>(_onPauseIndexing);
     on<ResumeIndexing>(_onResumeIndexing);
     on<SetEconomyIndexing>(_onSetEconomyIndexing, transformer: sequential());
-    on<IndexingResourceModeChanged>((_, emit) => _reemitProgressFlags(emit));
+    on<IndexingResourceModeChanged>((_, emit) async {
+      _reemitProgressFlags(emit);
+      await _repository.applyResourceMode();
+      _reemitProgressFlags(emit);
+    });
     on<ActualIndexingStarted>(_onActualIndexingStarted);
     on<IndexingFinalizing>(_onFinalizing);
     on<UpdateIndexingProgress>(_onUpdateProgress);
@@ -345,6 +349,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
         },
         onWorkListReady: (total) {
           if (_activeWorkId != workId) return;
+          _isFinalizing = false;
           emit(_inProgress(booksProcessed: 0, totalBooks: total));
           unawaited(_warnIfIndexDiskLow(workId));
         },
@@ -519,6 +524,7 @@ class IndexingBloc extends Bloc<IndexingEvent, IndexingState> {
     CancelIndexing event,
     Emitter<IndexingState> emit,
   ) {
+    IndexingRepository.stopLibraryUpdate();
     _cancelWork();
     emit(IndexingStopped());
   }

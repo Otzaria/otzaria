@@ -34,7 +34,7 @@ jobs:
   e2e:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -77,6 +77,9 @@ jobs:
 
       - name: Dependencies
         run: flutter pub get
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Signed update end to end + trust-boundary tests
         shell: bash

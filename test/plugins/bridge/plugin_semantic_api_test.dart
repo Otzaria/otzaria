@@ -1,3 +1,5 @@
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,14 +11,13 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_api.dart';
 import 'package:otzaria/plugins/models/plugin_rpc_response.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 final _berakhot = TextBook(id: 7, title: 'ברכות');
 
 Book? _find(Map<String, dynamic> identity) =>
     identity['bookId'] == 'ברכות' || identity['id'] == 7 ? _berakhot : null;
 
-engine.SemanticNearestInput _parse(Map<String, dynamic> args) =>
+SemanticNearestInput _parse(Map<String, dynamic> args) =>
     PluginSemanticApi.parseNearest(
       args,
       findBook: _find,
@@ -40,8 +41,8 @@ String _vector(List<double> values) {
   return base64.encode(data.buffer.asUint8List());
 }
 
-engine.SemanticNearestHit _hit(int segment, {Float32List? pointScores}) =>
-    engine.SemanticNearestHit(
+SemanticNearestHit _hit(int segment, {Float32List? pointScores}) =>
+    SemanticNearestHit(
       filePath: BookIdentity.indexedFilePath(_berakhot),
       id: BigInt.from(segment),
       title: 'ברכות',
@@ -54,10 +55,10 @@ engine.SemanticNearestHit _hit(int segment, {Float32List? pointScores}) =>
       pointScores: pointScores ?? Float32List(0),
     );
 
-engine.SemanticNearestResponse _response({
-  List<engine.SemanticNearestHit> hits = const [],
-  List<engine.SemanticNearestList> perPoint = const [],
-}) => engine.SemanticNearestResponse(
+SemanticNearestResponse _response({
+  List<SemanticNearestHit> hits = const [],
+  List<SemanticNearestList> perPoint = const [],
+}) => SemanticNearestResponse(
   hits: hits,
   perPoint: perPoint,
   generation: BigInt.from(4),
@@ -138,13 +139,13 @@ void main() {
   });
 
   group('embeddingsToJson', () {
-    engine.SemanticEmbeddingBatch batch({
+    SemanticEmbeddingBatch batch({
       List<Float32List>? vectors,
       int dim = 2,
       bool asPassage = false,
       String modelFamilyId = 'model-family',
       int maxTokens = 128,
-    }) => engine.SemanticEmbeddingBatch(
+    }) => SemanticEmbeddingBatch(
       vectors:
           vectors ??
           [
@@ -304,7 +305,7 @@ void main() {
       expect(input.points.single.text, 'אמר רבא');
       expect(input.points.single.asPassage, isFalse);
       expect(input.topK, PluginSemanticApi.defaultK);
-      expect(input.pool, engine.SemanticPool.best);
+      expect(input.pool, SemanticPool.best);
       expect(input.maxCandidates, PluginSemanticApi.defaultMaxCandidates);
       expect(input.rescore, isFalse);
       expect(input.minScore, isNull);
@@ -347,7 +348,7 @@ void main() {
         ],
         'pool': 'perPoint',
       };
-      expect(_parse(base).pool, engine.SemanticPool.perPoint);
+      expect(_parse(base).pool, SemanticPool.perPoint);
       expect(() => _parse({...base, 'rescore': true}), _invalid('rescore'));
       expect(
         () => _parse({...base, 'maxCandidates': 10}),
@@ -572,8 +573,8 @@ void main() {
       final chunks = PluginSemanticApi.responseChunks(
         _response(
           perPoint: [
-            engine.SemanticNearestList(hits: [_hit(1)]),
-            const engine.SemanticNearestList(hits: []),
+            SemanticNearestList(hits: [_hit(1)]),
+            const SemanticNearestList(hits: []),
           ],
         ),
         byPath,

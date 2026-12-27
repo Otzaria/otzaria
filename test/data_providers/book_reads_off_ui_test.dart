@@ -10,14 +10,12 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/models/book.dart' as db_models;
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/common.dart' show CommonDatabase;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 enum _Schema { full, noRelations, minimal }
@@ -218,7 +216,6 @@ void main() {
     DbReadWorker.disposeForTesting();
     await DbReadWorker.resumeAfterExternalWrite();
     DbReadWorker.workerSetUpForTesting = null;
-    LibraryLineSource.debugReset(engine: FakeLineSourceEngine());
     await Settings.init(cacheProvider: MemoryCacheProvider());
     tempDir = await Directory.systemTemp.createTemp('otzaria_book_reads_');
     final libraryPath = p.join(tempDir.path, 'library');
@@ -241,7 +238,6 @@ void main() {
     await provider.dispose();
     DbReadWorker.disposeForTesting();
     await DbReadWorker.resumeAfterExternalWrite();
-    LibraryLineSource.debugReset();
     AppPaths.debugOverrideDataRootPath(previousDataRoot);
     await tempDir.delete(recursive: true);
   });

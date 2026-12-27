@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/search/models/search_engine_types.dart' as engine;
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
@@ -10,7 +11,6 @@ import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show removeAttachedMarks;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
 
 /// תרגום פרמטרי `search.query` של ה-Plugin SDK לחוזה [SearchRepository],
 /// וסידור התוצאות חזרה ל-JSON. הפרמטרים הם אותם פרמטרים שמסך החיפוש של

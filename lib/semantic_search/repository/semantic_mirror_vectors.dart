@@ -24,13 +24,10 @@ class SemanticSearchMirrorVectors implements MirrorSemanticVectors {
   @override
   Future<CompanionMarker?> offer() async {
     if (!_dataEnabled()) return null;
-    final release = await _repository().mirrorVectorsOffer(_source);
-    return release == null
+    final marker = await _repository().mirrorVectorsMarker(_source);
+    return marker == null
         ? null
-        : CompanionMarker(
-            tag: release.releaseTag,
-            digest: release.publishedManifestSha256,
-          );
+        : CompanionMarker(tag: marker.tag, digest: marker.digest);
   }
 
   @override

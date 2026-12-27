@@ -30,10 +30,20 @@ class LibraryMirrorFile {
 
 /// מאגר GitHub שהמראה מחזיק את רשימת ה-releases שלו.
 class LibraryMirrorRepository {
-  const LibraryMirrorRepository({required this.releasesPath, this.latestTag});
+  const LibraryMirrorRepository({
+    required String this.releasesPath,
+    this.latestTag,
+  }) : releases = null;
+
+  const LibraryMirrorRepository.of(List<Map<String, dynamic>> this.releases)
+    : releasesPath = null,
+      latestTag = null;
 
   /// קובץ JSON עם רשימת ה-releases כפי ש-GitHub מחזיר אותה, מהחדש לישן.
-  final String releasesPath;
+  final String? releasesPath;
+
+  /// אותה רשימה, במראה שנבנתה מהקבצים עצמם ([LibraryMirror.ofReleases]).
+  final List<Map<String, dynamic>>? releases;
 
   /// התג ש-`releases/latest` מחזיר; בלעדיו — ה-release היציב הראשון ברשימה.
   final String? latestTag;
@@ -43,6 +53,19 @@ class LibraryMirrorRepository {
 /// מכל כתובת הורדה לקובץ בכונן. הנתיבים יחסיים, כי אות הכונן משתנה.
 class LibraryMirror {
   LibraryMirror._(this.rootPath, this._repositories, this._files);
+
+  /// מראה של תיקייה בלי אינדקס: מי שמכיר את הקבצים שבה מונה אותם.
+  LibraryMirror.ofReleases(
+    this.rootPath, {
+    required Map<String, List<Map<String, dynamic>>> releases,
+    required Map<Uri, LibraryMirrorFile> files,
+  }) : _repositories = {
+         for (final MapEntry(:key, :value) in releases.entries)
+           key.toLowerCase(): LibraryMirrorRepository.of(value),
+       },
+       _files = {
+         for (final MapEntry(:key, :value) in files.entries) urlKey(key): value,
+       };
 
   static const String indexFileName = 'otzaria-mirror-api.json';
 
@@ -133,6 +156,17 @@ class LibraryMirror {
       _repositories[_repositoryKey(owner, name)];
 
   LibraryMirrorFile? file(Uri url) => _files[urlKey(url)];
+
+  /// קובצי רשימות ה-releases של כל המאגרים.
+  Iterable<String> get releaseLists => _repositories.values
+      .map((repository) => repository.releasesPath)
+      .nonNulls;
+
+  /// כל הקבצים שהאינדקס מונה, בלי האינדקס עצמו.
+  Set<String> get paths => {
+    ...releaseLists,
+    for (final file in _files.values) file.path,
+  };
 
   /// פותח לקריאה רק קובץ רגיל מתוך המראה, בלי לעבור דרך קישורים.
   Future<File> readableFile(String path) async {

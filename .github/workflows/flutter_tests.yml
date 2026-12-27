@@ -107,6 +107,10 @@ jobs:
           flutter-version: 3.50.1
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Test native SHA-256 (macOS)
         run: flutter test test/utils/file/native_sha256_test.dart
       - name: Test clipboard native asset loading (macOS)
@@ -152,6 +156,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # חילול אינדקס חיפוש בהגדרות. ה-.g.dart נדחף לרפו, אבל הסקריפט הזה
       # יוודא שהוא עדכני בכל הרצה (אם searchEntries השתנו במהלך ה-PR).
@@ -289,6 +296,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # flutter test runs the build hooks of the engine and the shaper. A crate
       # hash with no published binary (a Git-pinned engine) compiles from
@@ -547,7 +557,7 @@ jobs:
     # מדידה מקומית: בנייה קרה 6 דקות. ראנר CI איטי יותר ומוסיף checkout,
     # setup ו-pub get, ועוד בדיקת ריבוי התצוגות. 40 נותן מרווח בלי לתת ל-job תקוע לשרוף שעה שלמה.
     # לכווץ אחרי הריצה הראשונה לפי הזמן שנמדד בפועל.
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
@@ -567,6 +577,9 @@ jobs:
           # עץ חלקי, ואז הבנייה נופלת על קובץ חסר במקום על ה-clone.
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # The Git-pinned engine may not have precompiled release assets yet.
       - name: Install Rust for native source fallback
@@ -645,11 +658,6 @@ jobs:
           Write-Output "::error::Native asset build hooks failed in 3 attempts"
           exit 1
 
-      # המנוע בבניית האפליקציה בלי SQLite משלו; כשל ברישום אינו נראה בשום טסט
-      # יחידה. רץ על הבנייה הנייטיבית שלמעלה, ולכן מוסיף רק קומפילציה וריצה.
-      - name: Engine SQLite integration test (Windows)
-        run: flutter test integration_test/external_line_text_test.dart -d windows --timeout 5m
-
       - name: Native report clipboard and keyboard (Windows)
         shell: pwsh
         env:
@@ -706,7 +714,7 @@ jobs:
     runs-on: windows-2025
     env:
       OTZARIA_REQUIRE_SEARCH_ENGINE: '1'
-    timeout-minutes: 30
+    timeout-minutes: 50
 
     steps:
       - name: Checkout code
@@ -722,6 +730,9 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # ההיקף מכוון וצר: הסוללה המלאה רצה על Linux ב-5 shards. כאן רצות
       # רק הקבוצות שאומתו כירוקות ב-Windows (1,073 בדיקות, ועוד 146 של
@@ -750,7 +761,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 40
 
     steps:
       - name: Checkout code
@@ -766,6 +777,9 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # The GitHub reporter can exit 1 without naming a failure; the JSON events show which suite ended early.
       - name: Run golden tests
@@ -807,6 +821,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Cache native build hook output
         uses: actions/cache@v6.1.0
@@ -936,7 +953,7 @@ jobs:
     # שה-PC modules נמצאים, ולכן אינו מייצג build נתמך של המוצר.
     container:
       image: debian:bookworm-slim
-    timeout-minutes: 30
+    timeout-minutes: 50
     defaults:
       run:
         shell: bash
@@ -1020,6 +1037,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Test fractional scaling policy
         run: linux/runner/test/run_fractional_scaling_test.sh
 
@@ -1034,17 +1054,67 @@ jobs:
       - name: Build Linux (debug)
         run: flutter build linux --debug --verbose
 
-      # ראו את הצעד המקביל ב-build_windows. ה-runner של GTK צריך תצוגה.
-      - name: Engine SQLite integration test (Linux)
-        run: >-
-          xvfb-run -a flutter test integration_test/external_line_text_test.dart
-          -d linux --timeout 5m
+  keyed_semantic:
+    name: Keyed semantic search (engine test set)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          flutter-version: 3.50.1
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
+      - name: Cache native build hook output
+        uses: actions/cache@v6.1.0
+        with:
+          path: .dart_tool/hooks_runner/shared
+          key: ${{ runner.os }}-native-hooks-v1-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
+
+      # The engine's own test set (dev/semantic-test-library: a keyed vector
+      # set, mock embedding) and a native library built with its test
+      # feature, from pub's checkout of the pinned engine commit. pub fetches
+      # no submodules, and the engine's crates are in two of them.
+      - name: Engine test vector set and test native library
+        shell: bash
+        run: |
+          set -euo pipefail
+          uri=$(perl -0ne 'print $1 if /"name":\s*"otzaria_search",\s*"rootUri":\s*"([^"]+)"/' .dart_tool/package_config.json)
+          repo=$(git -C "${uri#file://}" rev-parse --show-toplevel)
+          cd "$repo"
+          git submodule update --init --recursive --depth 1
+          export OTZARIA_FAISS_DIR="$(dev/faiss-prebuilt/fetch_prebuilt.sh)"
+          cargo build --release --locked -p seforim-engine --no-default-features --features semantic-test,faiss --target-dir "$RUNNER_TEMP/sss" 2>&1 | tail -3
+          cargo build --release --locked -p semantic-test-library --target-dir "$RUNNER_TEMP/sss" 2>&1 | tail -3
+          "$RUNNER_TEMP/sss/release/semantic-test-library" "$RUNNER_TEMP/sss-fixture" > "$RUNNER_TEMP/sss-fixture.json"
+          test -s "$RUNNER_TEMP/sss-fixture.json"
+          echo "SEFORIM_SEMANTIC_TEST_LIBRARY=$RUNNER_TEMP/sss-fixture.json" >> "$GITHUB_ENV"
+          echo "SEFORIM_SEARCH_NATIVE=$RUNNER_TEMP/sss/release/libseforim_search_native.so" >> "$GITHUB_ENV"
+
+      - name: Generate settings search index
+        run: dart run tool/generate_search_index.dart
+
+      - name: Generate settings translation catalog
+        run: dart run tool/generate_settings_l10n.dart
+
+      - name: Keyed semantic backend against the test set
+        run: flutter test test/semantic_search/engine/keyed_semantic_backend_test.dart -r expanded
 
   # סיכום אחד לכל ה-jobs, שהמיזוג האוטומטי דורש. job שדולג נראה כהצלחה, ולכן
   # הסיכום רץ רק כשהשער פתוח: בלי run-ci הוא מדולג ולא מאפשר מיזוג.
   ci_result:
     name: CI result
-    needs: [gate, changes, native_linux, native_macos, analyze, test, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
+    needs: [gate, changes, native_linux, native_macos, analyze, test, keyed_semantic, build_windows, test_windows, goldens_windows, responsive_ui, build_linux]
     if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     steps:

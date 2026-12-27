@@ -325,7 +325,7 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     name: Dart tests of the update path (x86_64)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -333,10 +333,13 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: 3.50.1
+      - name: Fetch dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
       - name: Run the update tests that exercise the real helper and scripts
         run: |
           set -euo pipefail
-          flutter pub get --enforce-lockfile
           flutter test --no-pub test/update/tree_swap_test.dart test/update/swap_recovery_test.dart \
             test/update/linux_installer_test.dart test/update/updater_swap_test.dart test/update/portable_zip_update_test.dart \
             test/update/tree_update_test.dart test/update/tree_fs_verification_test.dart

@@ -1,10 +1,14 @@
 import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/utils/book_fingerprints.dart';
 import 'package:otzaria/indexing/services/indexing_resource_sampler.dart';
 import 'package:otzaria/indexing/utils/indexing_yield.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
+import 'package:otzaria/search/seforim/seforim_index_writer.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
@@ -27,6 +31,7 @@ import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/data/cache/generation_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
@@ -53,7 +58,7 @@ import 'package:otzaria/pdf_book/utils/pdf_viewer_activity.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/book_facet.dart';
-import 'package:otzaria/search/library_line_source.dart';
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/search/utils/search_catalogue_order_helper.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
@@ -62,8 +67,9 @@ import 'package:otzaria/utils/file/document_converter.dart';
 import 'package:otzaria/utils/file/document_conversion_exceptions.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:path/path.dart' as p;
+import 'package:otzaria_search/seforim_db.dart'
+    show IndexBuildCancelled, IndexBuildProgress, IndexBuildStage;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 export 'package:otzaria/indexing/utils/pdf_extraction_prefetcher.dart'
     show PdfExtraction;
@@ -158,6 +164,12 @@ class IndexingRepository {
   })
   libraryFingerprint = libraryBookContentFingerprint;
 
+  /// The app's own SQLite reads every database the engine indexes from
+  /// (seforim.db, user_books.db, attached libraries): their books go by
+  /// database rows. Tests of the per-book file path turn it off.
+  @visibleForTesting
+  static bool hostReadsDatabases = true;
+
   @visibleForTesting
   static IndexCommitPolicy Function() newCommitPolicy = IndexCommitPolicy.new;
 
@@ -175,19 +187,15 @@ class IndexingRepository {
   bool get isPaused => _paused;
   bool get isEconomyIndexing => _tantivyDataProvider.isEconomyIndexing;
 
-  /// מצב הלחצן: בחירה מפורשת מוצגת מיד, גם לפני שהמנוע מוחלף בגבול הספר
-  /// הבא ([_applyResourcePolicy]); "אוטומטי" מציג את מצב המנוע.
+  /// מצב הלחצן: בחירה מפורשת מוצגת מיד, גם לפני שהמנוע מוחלף
+  /// ([applyResourceMode]); "אוטומטי" מציג את מצב המנוע.
   bool get requestsEconomyIndexing => switch (_resourceMode) {
     IndexingResourceMode.economy => true,
     IndexingResourceMode.normal => false,
     IndexingResourceMode.automatic => isEconomyIndexing,
   };
 
-  IndexingResourceMode get _resourceMode => IndexingResourceMode.fromStorage(
-    Settings.isInitialized
-        ? Settings.getValue<String>(SettingsRepository.keyIndexingResourceMode)
-        : null,
-  );
+  IndexingResourceMode get _resourceMode => IndexingResourceMode.readStored();
 
   /// משהה את לולאת האינדוקס לפני הספר הבא; הספר שבעיבוד מסתיים כרגיל, ושאר
   /// ספרי אצוות הספרייה שבעיבוד ינוסו שוב בהמשך.
@@ -196,12 +204,14 @@ class IndexingRepository {
     _paused = true;
     _resumeGate = Completer<void>();
     _libraryBatchToken?.cancel();
+    SeforimBackend.instance.libraryBuildPaused = true;
   }
 
   void resumeIndexing() {
     _paused = false;
     _resumeGate?.complete();
     _resumeGate = null;
+    SeforimBackend.instance.libraryBuildPaused = false;
   }
 
   /// בחירה מפורשת נשמרת; המדיניות האוטומטית נבחרת מחדש בתחילת ריצה.
@@ -222,6 +232,12 @@ class IndexingRepository {
   ]) async {
     _resources = await sampleResources();
     await _applyResourcePolicy(diagnostics);
+  }
+
+  /// מחיל את הבחירה על עבודת האינדקס שכבר רצה, גם על עדכון ברקע.
+  Future<void> applyResourceMode() async {
+    _resources ??= await sampleResources();
+    await _applyResourcePolicy();
   }
 
   Future<void> _applyResourcePolicy([
@@ -388,15 +404,17 @@ class IndexingRepository {
     return parts.isEmpty ? null : parts.join(', ');
   }
 
-  /// המנוע רץ על אינדקס זמני (כשל בפתיחת אינדקס הדיסק) — אינדוקס במצב זה
-  /// היה נכתב לתיקייה זמנית ונזרק בהפעלה הבאה. מדווח למשתמש ומחזיר true.
+  /// האינדקס אינו נפתח (תיקייה לקריאה בלבד, כונן שנותק) — אין לאן לאנדקס.
+  /// מחזיר true ומדווח למשתמש, מלבד בזמן עדכון הספרייה: אז הוא נפתח אחריו.
   /// נבדק אחרי [requiresManualReindex]: אינדקס שדורש בנייה מחדש אינו כשל פתיחה.
-  Future<bool> _blockIndexingOnTempFallback() async {
-    // הדגל נקבע רק בסיום אתחול המנוע — בדיקה לפני ההמתנה הייתה מחמיצה
-    // כשל פתיחה שמתרחש בזמן שהאתחול עוד רץ.
-    await _tantivyDataProvider.engine;
-    if (!_tantivyDataProvider.isTempFallback) return false;
-    debugPrint('⚠️ המנוע על אינדקס זמני — האינדוקס מושהה כדי לא לאבד עבודה');
+  Future<bool> _blockIndexingOnOpenFailure() async {
+    try {
+      await _writer();
+      if (!_tantivyDataProvider.isTempFallback) return false;
+    } catch (e) {
+      debugPrint('⚠️ האינדקס אינו נפתח — האינדוקס מושהה: $e');
+    }
+    if (SqliteDataProvider.instance.isClosedForExternalWrite) return true;
     final configuredPath = Settings.isInitialized
         ? Settings.getValue<String>(SettingsRepository.keyIndexPath)
         : null;
@@ -463,7 +481,15 @@ class IndexingRepository {
     _idle = null;
   }
 
-  /// האם הספר כבר מאונדקס — לפי המסמכים החיים שנקראו מהאינדקס עצמו.
+  /// The index the run writes: the seforim engine's user index (the
+  /// provider reads which books it holds).
+  Future<IndexWriteEngine> _writer() => _tantivyDataProvider.indexWriter();
+
+  /// Where the run keeps its pending / crash-canary state: beside the index
+  /// it writes.
+  Future<String?> _indexStatePath() async =>
+      _tantivyDataProvider.activeIndexPath;
+
   bool isBookIndexed(Book book) => _tantivyDataProvider.indexedFilePaths
       .contains(BookIdentity.indexedFilePath(book));
 
@@ -473,13 +499,45 @@ class IndexingRepository {
     if (shouldSkipManualReindexCheck(library)) {
       return false;
     }
-    // ממתינים להחלפה פעילה לפני שבודקים תאימות של המנוע.
-    try {
-      await _tantivyDataProvider.engine;
-    } on StateError {
-      if (!_tantivyDataProvider.indexResetFailed.value) rethrow;
-    }
+    // the seforim engine rebuilds an index of another format itself: no need
+    // to open the library here (it fails without seforim.db)
     return _tantivyDataProvider.requiresManualReindex;
+  }
+
+  /// האם גרסה קודמת השאירה אינדקס שאינו נקרא עוד, ושום בנייה לא התחילה מאז.
+  Future<bool> lostLibraryIndex() => SeforimBackend.instance.lostLibraryIndex();
+
+  /// The user's own documents (not library books) missing from the index,
+  /// when the engine recreated the user index and they were not all fed again;
+  /// empty otherwise. Consumes the rebuild mark: asked once, at startup.
+  List<Book> unindexedUserDocumentsAfterRebuild(Library library) {
+    if (!_tantivyDataProvider.takeUserIndexRebuilt()) return const [];
+    final missing = _unindexedUserDocuments(library);
+    if (missing.isEmpty) unawaited(SeforimBackend.instance.endUserRefeed());
+    return missing;
+  }
+
+  List<Book> _unindexedUserDocuments(Library library) => booksForIndexing(
+    library.getIndexableBooks(),
+    includePdfBooks: indexPdfBooks(),
+    hidden: hiddenStore.load(),
+    library: library,
+    mode: indexUpdateMode(),
+  ).where((book) => !_isLibraryBook(book) && !isBookIndexed(book)).toList();
+
+  /// ההזנה מחדש של אינדקס המסמכים האישיים נגמרת כשלא חסר בו מסמך, מלבד אלה
+  /// שנכשלו ב-[run].
+  Future<void> _endUserRefeedAfter(
+    IndexingRunResult run,
+    Library library,
+  ) async {
+    final backend = SeforimBackend.instance;
+    if (!run.completed || !backend.userRefeedPending) return;
+    final failed = {for (final failure in run.failures) failure.bookPath};
+    final missing = _unindexedUserDocuments(library).any(
+      (book) => !failed.contains(BookIdentity.indexedFilePath(book)),
+    );
+    if (!missing) await backend.endUserRefeed();
   }
 
   /// האם קיימים ספרים בני-אינדוקס שאינם באינדקס. השוואה בזיכרון מול
@@ -487,9 +545,17 @@ class IndexingRepository {
   /// ספר שממתין להחלפה ([PendingReindexStore]) נחשב כחסר: תוכנו באינדקס ישן.
   /// כשהרשימה לא נקראה אין מה להסיק: השינויים הממתינים נשמרו ויטופלו אחריה.
   Future<bool> hasUnindexedBooks(Library library) async {
+    try {
+      await _writer();
+    } catch (_) {
+      // ריצת האינדוקס היא שמודיעה למשתמש שהאינדקס אינו נפתח
+      return true;
+    }
+    final backend = SeforimBackend.instance;
+    if (backend.needsLibraryBuild || backend.needsLibraryUpdate) return true;
     if (!await _tantivyDataProvider.indexedBooksReady()) return false;
     final store = PendingReindexStore.forIndex(
-      _tantivyDataProvider.activeIndexPath,
+      await _indexStatePath(),
     );
     final stored = await store?.read();
     if (stored?.checkLibrary ?? false) {
@@ -598,6 +664,7 @@ class IndexingRepository {
           onFinalizing: onFinalizing,
         ),
       );
+      await _endUserRefeedAfter(result, library);
       return result.cancelled
           ? IndexingRunResult.cancelled(
               processedBooks: result.processedBooks,
@@ -615,6 +682,97 @@ class IndexingRepository {
             );
     } finally {
       _runEnded();
+    }
+  }
+
+  static bool _isLibraryBook(Book book) =>
+      SeforimIndexWriteEngine.isLibraryKey(BookIdentity.indexedFilePath(book));
+
+  /// מפנה מקום לאינדקס ספרי הספרייה; כשאינו נכנס בכונן מודיע ומחזיר false.
+  Future<bool> _makeRoomForLibraryBuild() async {
+    final freeBytes = await indexDriveFreeBytes();
+    if (await SeforimBackend.instance.makeRoomForLibraryBuild(freeBytes)) {
+      return true;
+    }
+    UiSnack.showError(
+      LibraryMessages.indexDiskSpaceLow(
+        freeBytes,
+        canMove: DeviceChrome.hasWindowCaption,
+      ),
+    );
+    return false;
+  }
+
+  /// בונה או מעדכן את אינדקס ספרי הספרייה, גם מה שנקטע. false כשהמשתמש עצר;
+  /// ספרים שכבר נכתבו נשארים.
+  Future<bool> _buildLibraryIndex(
+    IndexingRunDiagnosticsCollector diagnostics, {
+    required int cancellationGeneration,
+    void Function(int total)? onWorkListReady,
+    void Function()? onActualIndexingStarted,
+    required void Function(int processed, int total) onProgress,
+    void Function()? onFinalizing,
+  }) async {
+    final backend = SeforimBackend.instance;
+    if (_indexingSuspensions != 0 ||
+        cancellationGeneration != _cancellationGeneration) {
+      return false;
+    }
+    final indexing = _tantivyDataProvider.isIndexing..value = true;
+    final onFirstBook = _callOnce(onActualIndexingStarted);
+    var total = 0;
+    try {
+      await prepareIndexingResources(diagnostics);
+      await diagnostics.measure(
+        IndexingStage.engine,
+        () => _untilSearchable(
+          backend,
+          onProgress: (p) {
+            if (!indexing.value) {
+              backend.cancelLibraryBuild();
+            } else if (p.stage == IndexBuildStage.merging) {
+              onFinalizing?.call();
+            } else if (p.total > 0) {
+              if (total != p.total) onWorkListReady?.call(total = p.total);
+              onFirstBook();
+              onProgress(p.done, p.total);
+            }
+          },
+        ),
+      );
+      return indexing.value;
+    } on IndexBuildCancelled {
+      return false;
+    } finally {
+      indexing.value = false;
+      await _readIndexedBooks();
+    }
+  }
+
+  /// בונה עד שכל הספרים ניתנים לחיפוש; מיזוג הקבצים נמשך אחר כך ברקע.
+  static Future<void> _untilSearchable(
+    SeforimBackend backend, {
+    required void Function(IndexBuildProgress progress) onProgress,
+  }) {
+    final searchable = Completer<void>();
+    final build = backend.buildLibraryIndex(
+      onProgress: (p) {
+        if (!searchable.isCompleted) onProgress(p);
+      },
+      onSearchable: () {
+        if (!searchable.isCompleted) searchable.complete();
+      },
+    )..ignore();
+    return Future.any([build, searchable.future]);
+  }
+
+  /// גם אחרי עצירה: מה שכבר נבנה זמין לחיפוש.
+  Future<void> _readIndexedBooks() async {
+    try {
+      final keys = await (await _writer()).getIndexedFilePaths();
+      _tantivyDataProvider.indexedFilePaths.addAll(keys);
+    } catch (e) {
+      debugPrint('⚠️ רשימת הספרים שבאינדקס לא נקראה: $e');
     }
   }
 
@@ -677,13 +835,69 @@ class IndexingRepository {
     }
     if (await diagnostics.measure(
       IndexingStage.engineWait,
-      _blockIndexingOnTempFallback,
+      _blockIndexingOnOpenFailure,
     )) {
+      await rememberChangedBooks(
+        changedBooks,
+        checkBooks: check.books,
+        checkLibrary: check.wholeLibrary,
+      );
       return const IndexingRunResult.cancelled(
         processedBooks: 0,
         totalBooks: 0,
         indexedBooks: 0,
       );
+    }
+
+    final coversLibrary =
+        wholeLibrary || [...scope, ...explicitChanged].any(_isLibraryBook);
+    final backend = SeforimBackend.instance;
+    final build = backend.needsLibraryBuild;
+    if (coversLibrary && (build || backend.needsLibraryUpdate)) {
+      if (build && !await _makeRoomForLibraryBuild()) {
+        // למסמכים האישיים אינדקס קטן משלהם; בלי ספרי הספרייה הריצה לא הושלמה.
+        List<Book> personal(List<Book> books) =>
+            books.where((book) => !_isLibraryBook(book)).toList();
+        final run = await _runIndexing(
+          library,
+          diagnostics: diagnostics,
+          cancellationGeneration: cancellationGeneration,
+          books: personal(scope),
+          changedBooks: personal(changedBooks),
+          check: IndexCheckScope.books(
+            personal(
+              check.wholeLibrary ? library.getIndexableBooks() : check.books,
+            ),
+          ),
+          includePdfBooks: includePdfBooks,
+          onScanProgress: onScanProgress,
+          onWorkListReady: onWorkListReady,
+          onPdfProgress: onPdfProgress,
+          onActualIndexingStarted: onActualIndexingStarted,
+          onProgress: onProgress,
+          onFinalizing: onFinalizing,
+        );
+        return IndexingRunResult.cancelled(
+          processedBooks: run.processedBooks,
+          totalBooks: run.totalBooks,
+          indexedBooks: run.indexedBooks,
+          failures: run.failures,
+        );
+      }
+      if (!await _buildLibraryIndex(
+        diagnostics,
+        cancellationGeneration: cancellationGeneration,
+        onWorkListReady: onWorkListReady,
+        onActualIndexingStarted: onActualIndexingStarted,
+        onProgress: onProgress,
+        onFinalizing: onFinalizing,
+      )) {
+        return IndexingRunResult.cancelled(
+          processedBooks: 0,
+          totalBooks: scope.length,
+          indexedBooks: 0,
+        );
+      }
     }
 
     await diagnostics.measure(
@@ -695,7 +909,7 @@ class IndexingRepository {
         : eligible(library.getIndexableBooks());
     // מפתח רשימת ההחלפה שאינו עוד ספר בר-אינדוקס נזרק: ניקוי היתומים מטפל בו.
     final pendingStore = PendingReindexStore.forIndex(
-      _tantivyDataProvider.activeIndexPath,
+      await _indexStatePath(),
     );
     final stored = await pendingStore?.read();
     final storedPending = stored?.keys ?? const <String>{};
@@ -908,7 +1122,7 @@ class IndexingRepository {
 
       final canaryWatch = Stopwatch()..start();
       IndexingCrashCanary.start(
-        _tantivyDataProvider.activeIndexPath,
+        await _indexStatePath(),
         // ספר שקרס נשאר חסום כל עוד הוא בספרייה; ריצה חלקית אינה מנקה חסימות.
         pendingKeys: wholeLibrary
             ? () =>
@@ -923,8 +1137,9 @@ class IndexingRepository {
       if (canary?.recovering ?? false) {
         // ספר שהוחלף נשאר באינדקס החתום בתוכנו הישן — אינו מעיד שלא קרס.
         canary!.forgetIndexed(
-          (await (await _tantivyDataProvider.engine).getIndexedFilePaths())
-              .where((key) => !pending.contains(key)),
+          (await (await _writer()).getIndexedFilePaths()).where(
+            (key) => !pending.contains(key),
+          ),
         );
       }
       diagnostics.addTime(IndexingStage.preparation, canaryWatch.elapsed);
@@ -1268,7 +1483,6 @@ class IndexingRepository {
       prefetcher?.dispose();
       await IndexingCrashCanary.current?.finish();
       _tantivyDataProvider.isIndexing.value = false;
-      await LibraryLineSource.reportLibraryFallbacks();
     }
   }
 
@@ -1285,7 +1499,7 @@ class IndexingRepository {
           BookIdentity.indexedFilePath(book),
     ];
     if (keys.isEmpty) return;
-    final engine = await _tantivyDataProvider.engine;
+    final engine = await _writer();
     await engine.deleteDocumentsByFilePaths(filePaths: keys);
     replaceKeys.removeAll(keys);
   }
@@ -1319,7 +1533,7 @@ class IndexingRepository {
       if (!_tantivyDataProvider.isIndexing.value) {
         return 0;
       }
-      final engine = await _tantivyDataProvider.engine;
+      final engine = await _writer();
       final title = book.title;
       final topics = _bookTopics(book);
       final filePath = BookIdentity.indexedFilePath(book);
@@ -1330,9 +1544,8 @@ class IndexingRepository {
         libraryDbBookId: source.libraryDbBookId,
         userBooksDbBookId: source.userBooksDbBookId,
         attachedDbBookId: source.attachedDbBookId,
-        hostApiReady: LibraryLineSource.hostApiReady,
-        userBooksConfigured: LibraryLineSource.userBooksConfigured,
-        attachedConfigured: _attachedEngineSourceConfigured,
+        hostApiReady: hostReadsDatabases,
+        userBooksConfigured: hostReadsDatabases,
       );
       final storedLines = textStorage == TextStorage.libraryDb
           ? source.dataUriLines
@@ -1414,9 +1627,8 @@ class IndexingRepository {
 
   LibraryBookSource? _engineBookSource(Book book) => engineBookSource(
     book,
-    hostApiReady: LibraryLineSource.hostApiReady,
-    userBooksConfigured: LibraryLineSource.userBooksConfigured,
-    attachedConfigured: _attachedEngineSourceConfigured,
+    hostApiReady: hostReadsDatabases,
+    userBooksConfigured: hostReadsDatabases,
   );
 
   static String? _attachedSlug(Book book) => switch (book.source) {
@@ -1490,7 +1702,7 @@ class IndexingRepository {
       await canary?.flush();
       if (picked.isEmpty) break;
 
-      final engine = await _tantivyDataProvider.engine;
+      final engine = await _writer();
       await _waitWhilePaused();
       if (!_tantivyDataProvider.isIndexing.value) break;
       final token = newCancellationToken();
@@ -1712,7 +1924,7 @@ class IndexingRepository {
     if (!_tantivyDataProvider.isIndexing.value) {
       return 0;
     }
-    final engine = await _tantivyDataProvider.engine;
+    final engine = await _writer();
     final engineStopwatch = Stopwatch()..start();
     final added = await diagnostics.measure(
       IndexingStage.engine,
@@ -1775,7 +1987,7 @@ class IndexingRepository {
     if (!_tantivyDataProvider.isIndexing.value) {
       return;
     }
-    final index = await _tantivyDataProvider.engine;
+    final index = await _writer();
     // add (ולא upsert): כל מסלולי הכתיבה מדלגים על ספר שכבר מאונדקס
     // (isBookIndexed), כך שהספר כאן תמיד חדש ואין מה למחוק.
     final stopwatch = Stopwatch()..start();
@@ -1855,7 +2067,7 @@ class IndexingRepository {
   /// ה-commit הבא חותם ספר חלקי, שנחשב "מאונדקס" ולעולם לא מנוסה שוב.
   Future<bool> _discardPartialBookWrites(Book book) async {
     try {
-      final engine = await _tantivyDataProvider.engine;
+      final engine = await _writer();
       await engine.deleteDocumentsByFilePaths(
         filePaths: [BookIdentity.indexedFilePath(book)],
       );
@@ -1876,25 +2088,12 @@ class IndexingRepository {
 
   /// שחזור בטוח אחרי כשל כתיבה/commit, כשמצב המנוע אינו ידוע: commit עלול
   /// היה להיחתם בדיסק גם כשהקריאה זרקה (כשל ב-reload של ה-reader בלבד).
-  Future<void> _recoverEngineAfterWriteFailure({
-    Future<SearchEngine>? expectedGeneration,
-  }) async {
+  Future<void> _recoverEngineAfterWriteFailure() async {
     // rollback קודם — משליך כתיבות ממתינות גם אם ה-reopen ידולג (throttle).
     try {
-      await (await (expectedGeneration ?? _tantivyDataProvider.engine))
-          .rollback();
+      await (await _writer()).rollback();
     } catch (e) {
       debugPrint('⚠️ rollback אחרי כשל כתיבה נכשל: $e');
-    }
-    if (expectedGeneration != null &&
-        !_tantivyDataProvider.isCurrentEngine(expectedGeneration)) {
-      // החלפת מילון יכולה לעכב את המנוע בלי להחליף אותו. מחכים שתסתיים
-      // לפני שמחליטים אם אפשר לפתוח מחדש את הדור שכתיבתו נכשלה.
-      await _tantivyDataProvider.engine.then<void>(
-        (_) {},
-        onError: (Object _) {},
-      );
-      if (!_tantivyDataProvider.isCurrentEngine(expectedGeneration)) return;
     }
     // reader טרי מהמצב החתום בדיסק + טעינת indexedFilePaths מחדש — קריאה
     // מה-reader הישן עלולה להחזיר מצב מעופש שמשחזר מעקב שגוי.
@@ -2585,10 +2784,10 @@ class IndexingRepository {
   }
 
   /// commit לאינדקס ורישום הספרים שנחתמו בקנרית הקריסות.
-  Future<SearchEngine> _commitIndex([
+  Future<IndexWriteEngine> _commitIndex([
     IndexingRunDiagnosticsCollector? diagnostics,
   ]) async {
-    final index = await _tantivyDataProvider.engine;
+    final index = await _writer();
     final stopwatch = Stopwatch()..start();
     try {
       await index.commit();
@@ -2707,9 +2906,6 @@ class IndexingRepository {
 
   static Map<String, int>? _bookOrderRanks;
 
-  Future<void> _bookOrderWrites = Future<void>.value();
-  ({SearchEngine engine, List<BookOrderEntry> entries})? _sentBookOrder;
-
   /// מיקום כל ספר במיפוי הסדר — כפי שהמנוע ממיין בסדר הקטלוג.
   static Future<Map<String, int>> bookOrderRanks() async {
     final cached = _bookOrderRanks;
@@ -2724,25 +2920,10 @@ class IndexingRepository {
 
   /// מעדכן במנוע את מיפוי הסדר; מיון התוצאות משתנה בלי אינדוקס מחדש.
   Future<void> syncBookOrder(Library library) async {
-    final generation = _orderGeneration;
     try {
       final entries = await buildBookOrder(library);
-      // כתיבה שכבר הועברה למנוע אינה ניתנת לביטול. סדר חדש נשלח אחריה.
-      final write = _bookOrderWrites.then((_) async {
-        if (generation != _orderGeneration) return;
-        final engine = await _tantivyDataProvider.engine;
-        if (generation != _orderGeneration) return;
-        final sent = _sentBookOrder;
-        if (sent != null &&
-            identical(sent.engine, engine) &&
-            identical(sent.entries, entries)) {
-          return;
-        }
-        await engine.setBookOrder(entries: entries);
-        _sentBookOrder = (engine: engine, entries: entries);
-      });
-      _bookOrderWrites = write.then<void>((_) {}, onError: (Object _) {});
-      await write;
+      final engine = await _writer();
+      await engine.setBookOrder(entries: entries);
     } catch (e) {
       debugPrint('⚠️ עדכון סדר הספרים במנוע נכשל: $e');
     }
@@ -2781,9 +2962,6 @@ class IndexingRepository {
   }
 
   static bool _noAttachedSource(String slug) => false;
-
-  static bool _attachedEngineSourceConfigured(String slug) =>
-      AttachedLibraryRegistry.instance.isEngineSourceConfigured(slug);
 
   /// האם תוכן הספר עדיין תואם את `textHash` שבאינדקס (בלי metadata — #828).
   /// בדיקה רכה: `true` כשאין חתימה או כשהספר אינו בר-אימות.
@@ -2839,9 +3017,8 @@ class IndexingRepository {
     bool checkLibrary = false,
   }) async {
     if (books.isEmpty && checkBooks.isEmpty && !checkLibrary) return;
-    await _tantivyDataProvider.engine;
     final store = PendingReindexStore.forIndex(
-      _tantivyDataProvider.activeIndexPath,
+      await _indexStatePath(),
     );
     if (store == null) return;
     final stored = await store.read();
@@ -2864,9 +3041,15 @@ class IndexingRepository {
     _cancellationGenerations[_tantivyDataProvider] =
         _cancellationGeneration + 1;
     _tantivyDataProvider.isIndexing.value = false;
+    SeforimBackend.instance.cancelLibraryBuild();
     // ביטול בזמן השהיה מעיר את הלולאה כדי שתפגוש את דגל הביטול.
     resumeIndexing();
   }
+
+  /// עוצר גם את עדכון ספרי הספרייה שרץ ברקע. לעצירה של המשתמש, לפני
+  /// [cancelIndexing].
+  static void stopLibraryUpdate() =>
+      SeforimBackend.instance.stopLibraryUpdate();
 
   /// Clears the index and resets the list of indexed books.
   Future<bool> clearIndex() async {
@@ -2909,8 +3092,8 @@ class IndexingRepository {
     );
   }
 
-  // גם שחזור גיבוי והעברת ספרייה מוחקים מחוץ לתור ה-BLoC. מחיקה שלהם
-  // לא תחתום בטעות מחיקה רשמית שממתינה לאימות חוזר של הקטלוג.
+  // גם שחזור גיבוי והעברת ספרייה מוחקים מחוץ לתור ה-BLoC. rollback של
+  // מחיקה שנכשלה היה משליך גם מחיקה אחרת שעוד לא נחתמה.
   static Future<void> _indexDeletionTail = Future<void>.value();
 
   /// מוחק רשומות אינדקס לפי מפתחות ה-filePath שלהן ומעדכן את המעקב בזיכרון
@@ -2919,38 +3102,21 @@ class IndexingRepository {
   /// false — כך המעקב לא מסומן כמנוקה בעוד מחיקה עלולה להיכתב לדיסק מאוחר.
   Future<bool> _deleteIndexedFilePaths(
     Set<String> keys, {
-    bool Function(String indexPath)? canDelete,
+    Future<bool> Function()? canDelete,
   }) {
     if (keys.isEmpty) return Future.value(true);
 
     final result = _indexDeletionTail.then((_) async {
-      final generation = _tantivyDataProvider.engine;
-      final engine = await generation;
-      if (canDelete != null && !canDelete(await AppPaths.getIndexPath())) {
-        return false;
-      }
+      final engine = await _writer();
+      if (canDelete != null && !await canDelete()) return false;
       try {
         await engine.deleteDocumentsByFilePaths(filePaths: keys.toList());
-        if (canDelete != null && !canDelete(await AppPaths.getIndexPath())) {
-          await engine.rollback();
-          return false;
-        }
         await engine.commit();
       } catch (e) {
         // המחיקה עלולה להיקלט ב-writer ולהיחתם בפעולה מאוחרת ללא rollback.
         debugPrint('⚠️ מחיקת רשומות אינדקס נכשלה: $e');
-        await _recoverEngineAfterWriteFailure(
-          expectedGeneration: canDelete == null ? null : generation,
-        );
+        await _recoverEngineAfterWriteFailure();
         return false;
-      }
-      if (canDelete != null &&
-          !_tantivyDataProvider.isCurrentEngine(generation)) {
-        await _tantivyDataProvider.engine.then<void>(
-          (_) {},
-          onError: (Object _) {},
-        );
-        if (!_tantivyDataProvider.isCurrentEngine(generation)) return true;
       }
       _tantivyDataProvider.indexedFilePaths.removeAll(keys);
       return true;
@@ -2974,9 +3140,9 @@ class IndexingRepository {
   ///
   /// נוגע במפתחות ספרים אישיים (`uid:`), מסדים מצורפים (`db:`, ראה
   /// [_attachedOrphanRule]), במפתחות נתיב-מוחלט (PDF) שהקובץ מאחוריהם כבר
-  /// לא קיים בדיסק, ובמפתחות רשמיים (`id:`, `ext:`) שאינם בקטלוג (#8052).
-  /// מפתח רשמי שנעדר נמחק רק כשהקטלוג הנוכחי מכיל ספרים מהמסד והמנוע
-  /// פתוח בנתיב האינדקס המבוקש.
+  /// לא קיים בדיסק, ובמפתחות חיצוניים (`ext:`) שאינם בקטלוג (#8052). מפתח
+  /// חיצוני נמחק רק כשהקטלוג הנוכחי מכיל ספרים מהמסד והמנוע פתוח בנתיב
+  /// האינדקס המבוקש. ספרי המסד (`id:`) מתעדכנים מהמסד עצמו, לא כאן.
   ///
   /// מחזיר את מספר הספרים שהוסרו.
   Future<int> dropOrphanedIndexEntries(
@@ -2992,8 +3158,6 @@ class IndexingRepository {
 
     // בלי הרשימה מהאינדקס אין לדעת אילו רשומות יתומות.
     if (!await _tantivyDataProvider.indexedBooksReady()) return 0;
-    final indexGeneration = _tantivyDataProvider.engine;
-    final index = await indexGeneration;
 
     // ספרים אישיים ב"בלי ספרים אישיים" ו-PDF כשאינדוקסם כבוי נמחקים כמו יתומים.
     final mode = indexUpdateMode();
@@ -3045,21 +3209,21 @@ class IndexingRepository {
         ? null
         : await _nonPersonalRoots(libraryRoot, attached);
 
-    // ספר רשמי שנמחק בעדכון ספרייה נשאר באינדקס ולא נפתח (#8052). קטלוג בלי
+    // ספר חיצוני שהוסר מהספרייה נשאר באינדקס ולא נפתח (#8052). קטלוג בלי
     // אף ספר מהמסד (המסד לא נטען) אינו מעיד שספריו נמחקו.
     final officialCatalogueLoaded = libraryKeys
         .followedBy(excludedKeys)
         .any((key) => key.startsWith('id:'));
 
     final orphans = <String>{};
-    final officialOrphans = <String>{};
+    final externalOrphans = <String>{};
     // snapshot — הלולאה מכילה await ואסור שהסט החי ישתנה תחתיה.
     for (final key in _tantivyDataProvider.indexedFilePaths.toList()) {
       if (libraryKeys.contains(key)) continue;
       if (excludedKeys.contains(key)) {
         orphans.add(key);
-      } else if (key.startsWith('id:') || key.startsWith('ext:')) {
-        if (officialCatalogueLoaded) officialOrphans.add(key);
+      } else if (key.startsWith('ext:')) {
+        if (officialCatalogueLoaded) externalOrphans.add(key);
       } else if (key.startsWith('uid:')) {
         // null = כשל בקריאת user_books.db: נשארים שמרניים ולא מוחקים ספרי
         // תיקייה מוסתרת שעלולים לחזור לעץ בלי אינדוקס מחדש.
@@ -3087,7 +3251,7 @@ class IndexingRepository {
     // שקובץ שיחזור לספרייה לא יידלג בטעות כ"מאונדקס".
     if (!await _deleteIndexedFilePaths(orphans)) return 0;
     var dropped = orphans.length;
-    final activeIndexPath = officialOrphans.isEmpty
+    final activeIndexPath = externalOrphans.isEmpty
         ? null
         : _tantivyDataProvider.activeIndexPath;
     if (activeIndexPath != null) {
@@ -3096,18 +3260,18 @@ class IndexingRepository {
       // רענון יכול להחליף את הקטלוג בעוד האירוע ממתין בתור, וגם במהלך מחיקה.
       if (catalog is Future<Library> && identical(await catalog, library)) {
         final deleted = await _deleteIndexedFilePaths(
-          officialOrphans,
-          canDelete: (path) =>
-              identical(data.libraryCacheIdentity, catalog) &&
-              _tantivyDataProvider.isCurrentEngine(indexGeneration) &&
-              p.equals(activeIndexPath, path),
+          externalOrphans,
+          canDelete: () async =>
+              p.equals(activeIndexPath, await SeforimBackend.userIndexDir()) &&
+              identical(data.libraryCacheIdentity, catalog),
         );
-        if (deleted) dropped += officialOrphans.length;
+        if (deleted) dropped += externalOrphans.length;
       }
     }
     if (dropped == 0) return 0;
     // תחזוקה מפורשת בלבד: ניקוי היתומים בעלייה אינו מבקש איחוד כבד.
     if (compact && !indexPdfBooks()) {
+      final index = await _writer();
       await optimizeIndexBestEffort(index.optimize);
     }
     debugPrint('🧹 נוקו $dropped ספרים יתומים מהאינדקס');
@@ -3259,7 +3423,7 @@ class IndexingRepository {
   /// Waits until the underlying data provider is fully initialized
   /// (indexedFilePaths loaded from the index itself).
   Future<void> awaitReady() async {
-    await _tantivyDataProvider.engine;
+    await _writer();
   }
 
   /// Checks if indexing is currently in progress.
@@ -3320,7 +3484,7 @@ class StampChangeDetector implements IndexChangeDetector {
     void Function(Book book)? onMetadataOnlyChanged,
     void Function(int processed, int total)? onProgress,
   }) async {
-    final engine = await _repository._tantivyDataProvider.engine;
+    final engine = await _repository._writer();
     final stamps = {
       for (final stamp in await engine.getBookStamps()) stamp.filePath: stamp,
     };

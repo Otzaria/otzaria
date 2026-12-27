@@ -1,0 +1,263 @@
+name: Semantic search live (release build)
+
+# The app on the engine's Dart package (package:otzaria_search). This builds
+# the app in RELEASE mode with a live test as its entry point and runs it on
+# Windows x64, Linux x64 and macOS arm64: `test: semantic`
+# (integration_test/semantic_engine_live_test.dart, semantic and combined
+# search) or `test: fulltext` (integration_test/seforim_live_test.dart: index
+# build, every search mode, in-book find, user books).
+# Real library (seforim.db), the app's own download of the real model and
+# vector set, real hybrid and semantic-only searches through the semantic
+# search tabs; results asserted. The engine library is built by the package's
+# build hook with cargo from pub's checkout of the engine commit pinned in
+# pubspec.lock (.github/actions/seforim-engine-from-source). Results are
+# printed into the log.
+
+on:
+  workflow_dispatch:
+    inputs:
+      db_tag:
+        description: Otzaria/SeforimLibrary seforim.db release (empty = latest)
+        default: ''
+      platforms:
+        description: Comma-separated, no spaces (windows,linux,macos)
+        default: windows,linux,macos
+      test:
+        description: semantic or fulltext
+        default: semantic
+  push:
+    branches: [dev]
+    paths:
+      - lib/semantic_search/**
+      - lib/search/seforim/**
+      - test/semantic_search/**
+      - integration_test/semantic_engine_live_test.dart
+      - .github/workflows/semantic_engine_live.yml
+      - pubspec.yaml
+
+permissions:
+  contents: read
+
+
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: windows, os: windows-latest, lib: seforim_search_native.dll }
+          # the WPE SDK is built for Debian Bookworm: build there, as flutter_tests.yml build_linux
+          - { platform: linux, os: ubuntu-latest, lib: libseforim_search_native.so, image: 'debian:bookworm-slim' }
+          # macos-15 (arm64), not macos-latest (macos-26 arm64): the macos-26 pool's
+          # capacity left the job "not acquired by Runner of type hosted" and cancelled
+          - { platform: macos, os: macos-15, lib: libseforim_search_native.dylib }
+    runs-on: ${{ matrix.os }}
+    # one group per leg: a newer run of a leg cancels the older run of that
+    # leg only; a leg not selected (platforms input) gets a group of its own
+    concurrency:
+      group: ${{ format('semantic-engine-live-{0}-{1}-{2}', github.ref, matrix.platform, contains(format(',{0},', inputs.platforms || 'windows,linux,macos'), format(',{0},', matrix.platform)) && 'on' || github.run_id) }}
+      cancel-in-progress: true
+    container:
+      image: ${{ matrix.image || '' }}
+      # host folders the job does not need, removed for disk space (Linux)
+      volumes:
+        - /usr/share/dotnet:/host-rm/dotnet
+        - /usr/local/lib/android:/host-rm/android
+        - /opt/ghc:/host-rm/ghc
+    timeout-minutes: 330
+    env:
+      PYTHONUTF8: '1'
+      CI: 'true'
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      GH_TOKEN: ${{ github.token }}
+      SEFORIM_LIBRARY_TAG: ${{ inputs.db_tag }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Platform selected
+        id: on
+        env:
+          PLATFORMS: ${{ inputs.platforms || 'windows,linux,macos' }}
+          # the same rule as the job's concurrency group (case aside)
+        run: |
+          list=$(printf '%s' "$PLATFORMS" | tr 'A-Z' 'a-z')
+          case ",$list," in *",${{ matrix.platform }},"*) echo "run=true" >> "$GITHUB_OUTPUT" ;; *) echo "run=false" >> "$GITHUB_OUTPUT" ;; esac
+
+      - name: Linux container base, disk space
+        if: steps.on.outputs.run == 'true' && runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          rm -rf /host-rm/dotnet/* /host-rm/android/* /host-rm/ghc/* || true
+          apt-get update -y
+          apt-get install -y ca-certificates curl git jq unzip xz-utils zstd python3 sudo
+          ln -sf /usr/bin/python3 /usr/local/bin/python
+          git config --global --add safe.directory '*'
+          {
+            echo "RUSTUP_HOME=$GITHUB_WORKSPACE/.rustup"
+            echo "CARGO_HOME=$GITHUB_WORKSPACE/.cargo"
+            echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64"
+            echo "CC=clang"
+            echo "CXX=clang++"
+            echo "CFLAGS=-Wno-error=unknown-warning-option"
+            echo "CXXFLAGS=-Wno-error=unknown-warning-option"
+          } >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/.cargo/bin" >> "$GITHUB_PATH"
+          df -h "$GITHUB_WORKSPACE" | tail -1
+
+      - name: Checkout app
+        if: steps.on.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        if: steps.on.outputs.run == 'true' && runner.os != 'Linux'
+        with:
+          python-version: '3.14'
+
+      - name: Linux build dependencies
+        if: steps.on.outputs.run == 'true' && runner.os == 'Linux'
+        run: |
+          apt-get install -y build-essential clang-14 cmake ninja-build pkg-config \
+            libblkid1 libcurl4-openssl-dev libglib2.0-dev libgtk-3-dev liblzma5 liblzma-dev libsecret-1-dev \
+            libsoup-3.0-dev libwebkit2gtk-4.1-dev libxkbcommon-dev openjdk-17-jdk-headless xvfb xauth
+          update-alternatives --install /usr/bin/clang clang /usr/bin/clang-14 100
+          update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-14 100
+          # the app's WPE web view (as flutter_tests.yml build_linux)
+          asset="wpe-runtime-2.48.7-linux-x86_64.tar.zst"
+          # the download reads GITHUB_TOKEN (unauthenticated, the API call
+          # shares the runner address's 60 calls an hour and got 403)
+          GITHUB_TOKEN="$GH_TOKEN" bash tool/ci/download_verified_wpe_sdk.sh x86_64 2.48.7 ca7e706c0ec2f66623fede2c369e3e13339448843e125f2ccd1553f4a3c4bcaf "/tmp/$asset"
+          mkdir -p /opt
+          tar -C /opt -I zstd -xf "/tmp/$asset"
+          {
+            echo "WPE_SDK=/opt/wpe-sdk"
+            echo "PKG_CONFIG_PATH=/opt/wpe-sdk/lib/pkgconfig"
+            echo "LD_LIBRARY_PATH=/opt/wpe-sdk/lib"
+            echo "LIBRARY_PATH=/opt/wpe-sdk/lib"
+          } >> "$GITHUB_ENV"
+
+      - name: macOS tools
+        if: steps.on.outputs.run == 'true' && runner.os == 'macOS'
+        run: |
+          brew list zstd >/dev/null 2>&1 || brew install zstd
+
+      - name: seforim.db into the app's default library folder
+        if: steps.on.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          start=$SECONDS
+          case "${{ runner.os }}" in
+            Windows) root="$APPDATA/otzaria" ;;
+            macOS) root="$HOME/Library/Application Support/otzaria" ;;
+            *) root="$HOME/.local/share/otzaria" ;;
+          esac
+          # forward slashes: Git Bash's sha256sum escapes a path with backslashes
+          tmp=$(cygpath -m "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          mkdir -p "$root/books" "$tmp/db"
+          bash tool/release/download_library_db.sh "$tmp/db/seforim.db.zst"
+          zstd -d -f --long=31 --memory=2048MB "$tmp/db/seforim.db.zst" -o "$root/books/seforim.db"
+          rm -f "$tmp/db/seforim.db.zst"
+          ls -l "$root/books"
+          echo "library download: $((SECONDS-start)) s"
+          df -h . | tail -1
+
+      - name: Setup Flutter
+        if: steps.on.outputs.run == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+
+      - name: Install dependencies
+        if: steps.on.outputs.run == 'true'
+        run: |
+          git config --global core.longpaths true
+          flutter pub get
+
+      - name: Search engine from source (pinned commit)
+        if: steps.on.outputs.run == 'true'
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      # Flutter Driver does not run release builds: the app is built in release
+      # with the test as its entry point and the built executable is run; the
+      # test writes its log and exits 0 (passed) or 1.
+      - name: Release build with the live test as entry point
+        if: steps.on.outputs.run == 'true'
+        run: |
+          set +e -o pipefail
+          start=$SECONDS
+          case "${{ inputs.test || 'semantic' }}" in
+            fulltext) target=integration_test/seforim_live_test.dart ;;
+            *) target=integration_test/semantic_engine_live_test.dart ;;
+          esac
+          flutter build ${{ matrix.platform }} --release --target=$target \
+            --dart-define=LIVE_OUT="$RUNNER_TEMP/live" > "$RUNNER_TEMP/build.log" 2>&1
+          code=$?
+          if [ $code != 0 ]; then grep -E -B2 -A12 '(^error|error:|Error:|cargo build failed)' "$RUNNER_TEMP/build.log" | sed 's/[^ -~]/?/g' | head -200; fi
+          if [ "${{ runner.os }}" = macOS ]; then
+            # the build hook's output per architecture (hook/build.dart copies
+            # each cargo build into its own output directory)
+            find .dart_tool -name '${{ matrix.lib }}' -type f -exec lipo -info {} \; || true
+          fi
+          sed 's/[^ -~]/?/g' "$RUNNER_TEMP/build.log" | tail -25
+          echo "BUILD exit=$code in $((SECONDS-start)) s"
+          exit $code
+
+      # the app's GitHub API calls time out (15 s) in the Linux container
+      # only: the resolver, address families and times the container gets
+      # (again after the app, the last step)
+      - name: Network to GitHub (Linux container)
+        if: steps.on.outputs.run == 'true' && runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          cat /etc/resolv.conf || true
+          time getent ahosts api.github.com || true
+          for fam in -4 -6; do
+            curl $fam -sS -o /dev/null --max-time 30 \
+              -w "api.github.com $fam: %{http_code} ip %{remote_ip} dns %{time_namelookup}s connect %{time_connect}s tls %{time_appconnect}s first byte %{time_starttransfer}s total %{time_total}s %{size_download} bytes %{errormsg}\n" \
+              -H 'User-Agent: otzaria' -H "Authorization: Bearer $GH_TOKEN" \
+              'https://api.github.com/repos/Otzaria/SeforimLibrary/releases?per_page=100&page=1' || echo "api.github.com $fam: curl exit $?"
+          done
+
+      - name: Run the release app (live semantic search)
+        if: steps.on.outputs.run == 'true'
+        timeout-minutes: 280
+        run: |
+          case "${{ runner.os }}" in
+            Windows) exe=build/windows/x64/runner/Release/otzaria.exe ;;
+            macOS) app=$(ls -d build/macos/Build/Products/Release/*.app | head -1); exe="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw -o - "$app/Contents/Info.plist")" ;;
+            *) exe=$(find build/linux/x64/release/bundle -maxdepth 1 -type f -perm -u+x | head -1) ;;
+          esac
+          echo "running $exe"
+          if [ "${{ runner.os }}" = macOS ]; then
+            # one slice per architecture, each from the build hook's cargo run
+            find "$app/Contents/Frameworks" -path '*seforim_search_native*' -type f -perm -u+x -exec lipo -info {} \; || true
+          fi
+          set +e
+          start=$SECONDS
+          if [ "${{ runner.os }}" = Linux ]; then xvfb-run -a "$exe" > "$RUNNER_TEMP/app.out" 2>&1; else "$exe" > "$RUNNER_TEMP/app.out" 2>&1; fi
+          code=$?
+          echo "APP exit=$code in $((SECONDS-start)) s"
+          case "${{ inputs.test || 'semantic' }}" in
+            fulltext) log="$RUNNER_TEMP/live/live_test.log" ;;
+            *) log="$RUNNER_TEMP/live/semantic_live.log" ;;
+          esac
+          if [ -f "$log" ]; then sed 's/[^ -~]/?/g' "$log"; else echo "no semantic_live.log"; fi
+          echo "--- app output (tail)"; grep -v "SEMANTIC-LIVE" "$RUNNER_TEMP/app.out" | tail -40 | sed 's/[^ -~]/?/g'
+          grep -q "failures: 0" "$log" 2>/dev/null && [ $code = 0 ]
+
+      - name: Network to GitHub after the app (Linux container)
+        if: always() && steps.on.outputs.run == 'true' && runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          cat /etc/resolv.conf || true
+          time getent ahosts api.github.com || true
+          for fam in -4 -6; do
+            curl $fam -sS -o /dev/null --max-time 30 \
+              -w "api.github.com $fam: %{http_code} ip %{remote_ip} dns %{time_namelookup}s connect %{time_connect}s tls %{time_appconnect}s first byte %{time_starttransfer}s total %{time_total}s %{size_download} bytes %{errormsg}\n" \
+              -H 'User-Agent: otzaria' -H "Authorization: Bearer $GH_TOKEN" \
+              'https://api.github.com/repos/Otzaria/SeforimLibrary/releases?per_page=100&page=1' || echo "api.github.com $fam: curl exit $?"
+          done

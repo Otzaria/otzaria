@@ -5,7 +5,7 @@ import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart' as engine;
+import 'package:otzaria/search/models/search_engine_types.dart' as engine;
 
 import 'personal_notes_search_cancellation.dart';
 import 'personal_notes_search_models.dart';
@@ -57,9 +57,7 @@ class PersonalNotesSearch {
         // הכנת התבנית שייכת לאותה בקשה, גם כשהאתחול הנייטיבי ממתין.
         // מחרוזת בלבד מועברת ל-worker; החיפוש אינו מוגבל לאורך התבנית.
         if (normalized.isNotEmpty && normalized.length <= 200) {
-          final source = engine.generateLiteralHighlightPattern(
-            query: normalized,
-          );
+          final source = engine.generateLiteralHighlightPattern(normalized);
           snippetPattern = source == null
               ? null
               : stripWordBoundaryWrapper(source) ?? source;

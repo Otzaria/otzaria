@@ -26,7 +26,8 @@ import 'package:otzaria/migration/models/model_adapters.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
-import 'package:otzaria/search/library_line_source.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart'
+    show SeforimBackend;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' show SqliteException;
@@ -151,7 +152,6 @@ class SqliteDataProvider {
       _isInitialized = true;
       _canReopenAfterClose = true;
       DbReadWorker.allowReopen();
-      unawaited(LibraryLineSource.configure(_dbPath));
       if (_externalWriteGate == null) {
         _repositoryChanges.value = _repository;
       }
@@ -215,7 +215,7 @@ class SqliteDataProvider {
   /// [forAppExit] לא ממתין ל-worker עסוק: התהליך מסתיים ממילא.
   Future<void> dispose({bool forAppExit = false}) async {
     if (forAppExit) _canReopenAfterClose = false;
-    if (forAppExit) return _dispose(waitForWorker: false);
+    if (forAppExit) return _dispose(waitForWorker: false, forAppExit: true);
     // קוראי צורת הדף מחזיקים את הקובץ: נסגרים בהשהיה, ותצוגות פתוחות נבנות מחדש.
     await TalmudDafRepository.withLibraryReadHold(() async {
       await TalmudDafAvailability.waitForReads();
@@ -227,10 +227,21 @@ class SqliteDataProvider {
     });
   }
 
-  Future<void> _dispose({required bool waitForWorker}) async {
+  Future<void> _dispose({
+    required bool waitForWorker,
+    bool forAppExit = false,
+  }) async {
     // אחרי החלפת ספרייה החסימה נבדקת מחדש רק בפתיחה הבאה.
     _unsupportedDbSchemaVersion = null;
     if (_isInitialized) {
+      final search = SeforimBackend.instance;
+      if (forAppExit) {
+        // מצב המשתמש נשמר אחרי הסגירה הזו, ואסור שמנוע עסוק יעכב אותו
+        search.closeForAppExit();
+      } else {
+        // the search engine reads this connection; the next search opens it again
+        await search.close();
+      }
       _repository.database.retire(reason: const DbReadWorkerSuspended());
       _isInitialized = false;
       _repositoryChanges.value = null;
@@ -243,9 +254,6 @@ class SqliteDataProvider {
         LibraryDbNotReleased(LibraryMessages.libraryDbBusy),
         stackTrace,
       );
-    } finally {
-      // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
-      if (waitForWorker) await LibraryLineSource.closeNow();
     }
   }
 
@@ -326,7 +334,7 @@ class SqliteDataProvider {
       await TalmudDafRepository.holdForLibraryWrite();
       await TalmudDafAvailability.waitForReads();
       TalmudDafAvailability.invalidate();
-      await LibraryLineSource.holdForExternalWrite();
+      await SeforimBackend.instance.holdForExternalWrite();
       try {
         await _initializationFuture;
       } finally {
@@ -374,7 +382,9 @@ class SqliteDataProvider {
       // וקטלוג עד סוף ה-session.
       await FindRefDbIsolate.resumeAfterExternalWrite();
       await DbReadWorker.resumeAfterExternalWrite();
-      await LibraryLineSource.releaseExternalWriteHold();
+      SeforimBackend.instance.releaseExternalWriteHold(
+        reopened: reopenDatabase && _isInitialized,
+      );
       _repositoryChanges.value = repository;
       // משחררים את הקוראים הממתינים. ה-finally מבטיח שחרור גם אם הפתיחה-מחדש
       // נכשלה (אחרת היו נתקעים לנצח).

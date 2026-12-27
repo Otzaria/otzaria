@@ -71,6 +71,7 @@ class PatchRpmSpecTest(unittest.TestCase):
             self.assertRegex(dropped, pattern, dropped)
         for kept in ("libcurl.so.4()(64bit)", "libgtk-3.so.0()(64bit)", "libc.so.6(GLIBC_2.34)(64bit)", GLES,
                      "libxml2.so.20()(64bit)", "libxml2-extra.so.2()(64bit)", "libstdc++.so.6x()(64bit)",
+                     "libgomp.so.1(GOMP_4.0)(64bit)",
                      "libcurl.so.4(CURL_OPENSSL_3)(64bit)", "rtld(GNU_HASH)", "/bin/sh", "libsqlite3.so.0()(64bit)"):
             self.assertNotRegex(kept, pattern, kept)
 

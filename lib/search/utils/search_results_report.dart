@@ -5,8 +5,9 @@ import 'package:otzaria/semantic_search/bloc/semantic_results_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SemanticResultSource, TextStatus;
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
+    show SemanticResultSource;
 
 /// כמה תוצאות לא מודגשות מפורטות בדיווח.
 const int maxUnhighlightedSamples = 10;

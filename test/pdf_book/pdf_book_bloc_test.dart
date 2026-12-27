@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'package:bloc/bloc.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
@@ -22,8 +24,6 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:path/path.dart' as path;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope;
 import 'package:pdfrx/pdfrx.dart';
 
 // ─── fakes ───────────────────────────────────────────────────────────────────

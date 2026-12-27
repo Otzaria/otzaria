@@ -314,7 +314,7 @@ void main() {
       );
       expect(
         check,
-        lessThan(verify.indexOf('dart run tool/release/verify_release_draft.dart')),
+        lessThan(verify.indexOf('dart tool/release/verify_release_draft.dart')),
       );
     });
 

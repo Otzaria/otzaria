@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
@@ -11,7 +13,6 @@ import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -298,7 +299,7 @@ class _Provider implements TantivyDataProvider {
   final indexedFilePaths = <String>{};
 
   @override
-  Future<SearchEngine> get engine async => _Engine();
+  Future<IndexWriteEngine> indexWriter() async => _Engine();
 
   @override
   bool get isTempFallback => false;
@@ -311,7 +312,7 @@ class _Provider implements TantivyDataProvider {
       throw UnimplementedError('$invocation');
 }
 
-class _Engine implements SearchEngine {
+class _Engine implements IndexWriteEngine {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('$invocation');

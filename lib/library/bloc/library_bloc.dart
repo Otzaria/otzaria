@@ -477,8 +477,8 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       // ייבוא, מחיקה וסנכרון תיקיות כותבים ל-user_books.db לפני הרענון.
       FindRefRepository.revalidateUserBooks();
       try {
-        // פתיחה מחדש סוגרת את ה-writer. גם אחרי ביטול הריצה עוד יכולה
-        // לחתום את הכתיבות שכבר הושלמו.
+        // פתיחה מחדש קוראת מהאינדקס את רשימת הספרים, בלי מה שריצה פעילה
+        // (גם אחרי ביטול) עוד לא חתמה, והספרים היו נכתבים שוב.
         if (!IndexingRepository.hasActiveRuns) {
           await TantivyDataProvider.instance.reopenIndex();
         }

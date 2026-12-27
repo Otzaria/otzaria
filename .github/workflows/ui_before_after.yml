@@ -47,7 +47,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 45
     concurrency:
       group: ui-before-after-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -88,6 +88,9 @@ jobs:
         run: |
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # ה"אחרי" הוא מה שהקוד של ה-PR מצייר, גם כשלא עודכנו התמונות ב-PR.
       - name: Render the goldens

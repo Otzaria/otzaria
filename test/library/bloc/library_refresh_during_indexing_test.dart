@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
@@ -19,15 +19,13 @@ import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/settings/settings_exports.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../../helpers/memory_settings_cache.dart';
 import '../../support/search_engine_test_init.dart';
+import '../../support/small_seforim_library.dart';
 
 class _Files extends Fake implements FileSystemData {
   _Files(this.next);
@@ -45,46 +43,20 @@ class _EmptyHiddenStore extends HiddenLibraryStore {
   HiddenLibrarySelection load() => const HiddenLibrarySelection();
 }
 
-/// מנוע אמיתי, ופתיחה מחדש כמו ב-[TantivyDataProvider]: שחרור ה-writer,
-/// dispose, מנוע חדש על אותה תיקייה וקריאת רשימת הספרים ממנו.
-class _ReopeningIndex extends Fake implements TantivyDataProvider {
-  _ReopeningIndex(this.value, this.path);
-  SearchEngine value;
-  final String path;
+/// האינדקס האמיתי של האפליקציה, עם ספירה של הפתיחות מחדש.
+class _CountingIndex extends TantivyDataProvider {
+  _CountingIndex()
+    : super.forTesting(
+        loadIndexed: () async =>
+            (await SeforimBackend.instance.indexWriter()).getIndexedFilePaths(),
+      );
+
   int reopens = 0;
-  @override
-  final Set<String> indexedFilePaths = {};
-  @override
-  final ValueNotifier<bool> isIndexing = ValueNotifier(false);
-  @override
-  String? get activeIndexPath => path;
-  @override
-  bool isEconomyIndexing = false;
-  @override
-  Future<void> setEconomyIndexing(bool enabled) async {
-    await value.setEconomyIndexing(enabled: enabled);
-    isEconomyIndexing = enabled;
-  }
 
   @override
-  Future<bool> indexedBooksReady() async => true;
-  @override
-  bool get requiresManualReindex => false;
-  @override
-  bool get isTempFallback => false;
-  @override
-  Future<SearchEngine> get engine async => value;
-  @override
-  Future<bool> reopenIndex({bool force = false}) async {
+  Future<bool> reopenIndex({bool force = false}) {
     reopens++;
-    final old = value;
-    await old.closeIndexWriter();
-    old.dispose();
-    value = await SearchEngine.newInstance(path: path);
-    indexedFilePaths
-      ..clear()
-      ..addAll(await value.getIndexedFilePaths());
-    return true;
+    return super.reopenIndex(force: force);
   }
 }
 
@@ -153,52 +125,41 @@ class _SlowRepository extends IndexingRepository {
   }
 }
 
-Library _attachedLibrary(int count) {
-  final library = Library(categories: []);
-  final category = Category(
-    title: 'מצורף',
-    description: '',
-    shortDescription: '',
-    order: 0,
-    subCategories: [],
-    books: [],
-    parent: library,
-  );
-  library.subCategories.add(category);
-  for (var i = 1; i <= count; i++) {
-    category.books.add(
-      TextBook(
-        id: i,
-        title: 'ספר $i',
-        category: category,
-        source: BookSource.attached('mine'),
-      ),
-    );
-  }
-  return library;
-}
-
 Future<void> main() async {
   final nativeAvailable = await tryInitSearchEngine();
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Directory directory;
-  late _ReopeningIndex provider;
+  late SmallSeforimLibrary small;
+  late _CountingIndex provider;
   late Library library;
+  late List<Book> attached;
   late LibraryBloc libraryBloc;
 
   setUp(() async {
-    await Settings.init(cacheProvider: MemorySettingsCache());
-    directory = await Directory.systemTemp.createTemp('refresh_during_index_');
-    provider = _ReopeningIndex(
-      await SearchEngine.newInstance(path: directory.path),
-      directory.path,
-    );
+    if (!nativeAvailable) return;
+    small = await SmallSeforimLibrary.create(books: 1);
+    small.personal.addAll([
+      for (var i = 1; i <= 30; i++)
+        (shelf) => TextBook(
+          id: i,
+          title: 'מצורף $i',
+          category: shelf,
+          source: BookSource.attached('mine'),
+        ),
+    ]);
+    await small.loadLibrary();
+    library = small.library;
+    attached = [
+      for (final book in library.getIndexableBooks())
+        if (book.source == BookSource.attached('mine')) book,
+    ];
     final previousIndex = TantivyDataProvider.instance;
     final previousFiles = FileSystemData.instance;
+    provider = _CountingIndex();
+    // לא דרך reopenIndex: פתיחה מחדש בתוך 5 שניות ממנה מדולגת
+    await provider.indexedBooksReady();
     TantivyDataProvider.instance = provider;
-    library = _attachedLibrary(30);
-    final files = _Files(_attachedLibrary(30));
+    final files = _Files(library);
     FileSystemData.instance = files;
     final repository = DataRepository(fileSystemData: files)
       ..library = Future.value(library)
@@ -211,10 +172,16 @@ Future<void> main() async {
       await libraryBloc.close();
       TantivyDataProvider.instance = previousIndex;
       FileSystemData.instance = previousFiles;
-      provider.value.dispose();
-      await directory.delete(recursive: true);
+      await small.dispose();
     });
   });
+
+  Future<List<String>> written() async => [
+    for (final path
+        in await (await SeforimBackend.instance.indexWriter())
+            .getIndexedFilePaths())
+      if (!path.startsWith('id:')) path,
+  ];
 
   Future<void> refresh(int id) async {
     final done = libraryBloc.stream.firstWhere(
@@ -226,46 +193,42 @@ Future<void> main() async {
     await done;
   }
 
-  test(
-    'רענון ספרייה באמצע ריצת אינדוקס אינו משליך את מה שנכתב, '
-    'והריצה הבאה אינה כותבת שוב את אותם ספרים (#8045)',
-    () async {
-      final repository = _SlowRepository(provider);
-      final books = library.getIndexableBooks();
-      Future<IndexingRunResult> run({
-        List<Book>? books,
-        IndexCheckScope check = IndexCheckScope.none,
-      }) => repository.runIndexing(
-        library,
-        books: books,
-        check: check,
-        onProgress: (_, _) {},
-      );
+  test('רענון ספרייה באמצע ריצת אינדוקס אינו משליך את מה שנכתב, '
+      'והריצה הבאה אינה כותבת שוב את אותם ספרים (#8045)', () async {
+    final repository = _SlowRepository(provider);
+    final books = attached;
+    Future<IndexingRunResult> run({
+      List<Book>? books,
+      IndexCheckScope check = IndexCheckScope.none,
+    }) => repository.runIndexing(
+      library,
+      books: books,
+      check: check,
+      onProgress: (_, _) {},
+    );
 
-      final first = run(books: books);
-      while (repository.loads < 15) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      // מסד מצורף שהשתנה (או כל רענון אחר) בזמן שהריצה כותבת.
-      await refresh(1);
-      await first;
-      // מה ש-IndexingBloc מריץ אחריה, לפי הסדר: אותם ספרים, ובדיקת המסד.
-      await run(books: books);
-      await run(check: IndexCheckScope.books(books));
+    final first = run(books: books);
+    while (repository.loads < 15) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    // מסד מצורף שהשתנה (או כל רענון אחר) בזמן שהריצה כותבת.
+    await refresh(1);
+    await first;
+    // מה ש-IndexingBloc מריץ אחריה, לפי הסדר: אותם ספרים, ובדיקת המסד.
+    await run(books: books);
+    await run(check: IndexCheckScope.books(books));
 
-      expect(repository.results, hasLength(3));
-      expect(repository.results.first.indexedBooks, 30);
-      expect(
-        [for (final r in repository.results.skip(1)) r.indexedBooks],
-        [0, 0],
-        reason: 'ספרים שכבר נכתבו נכתבים שוב',
-      );
-      expect(await provider.value.getIndexedFilePaths(), hasLength(30));
-    },
-    skip: nativeAvailable ? false : searchEngineSkipReason,
-  );
+    expect(repository.results, hasLength(3));
+    expect(repository.results.first.indexedBooks, 30);
+    expect(
+      [for (final r in repository.results.skip(1)) r.indexedBooks],
+      [0, 0],
+      reason: 'ספרים שכבר נכתבו נכתבים שוב',
+    );
+    expect(await written(), hasLength(30));
+  }, skip: nativeAvailable ? false : searchEngineSkipReason);
 
-  test('רענון כשאין ריצת אינדוקס פותח את המנוע מחדש, כמו קודם', () async {
+  test('רענון כשאין ריצת אינדוקס פותח את האינדקס מחדש', () async {
     await refresh(2);
     expect(provider.reopens, 1);
   }, skip: nativeAvailable ? false : searchEngineSkipReason);
@@ -283,7 +246,7 @@ Future<void> main() async {
     );
     final run = repository.runIndexing(
       library,
-      books: library.getIndexableBooks(),
+      books: attached,
       onProgress: (_, _) {},
     );
     await Future.any([loadingSecond.future, run]);
@@ -295,58 +258,49 @@ Future<void> main() async {
       releaseLoad.complete();
     }
     expect((await run).cancelled, isTrue);
-    expect(await provider.value.getIndexedFilePaths(), hasLength(1));
+    expect(await written(), hasLength(1));
     expect(provider.reopens, 0);
   }, skip: nativeAvailable ? false : searchEngineSkipReason);
 
   test(
     'החלפת מילון מורפולוגי משחררת את הקובץ ומשמרת כתיבה שטרם נחתמה',
     () async {
-      await Settings.setValue(
-        SettingsRepository.keyLibraryPath,
-        directory.path,
-      );
-      expect(await LibraryLineSource.ensureHostSqlite(), isTrue);
       final dictionaryPath = await AppPaths.getMagicDictionaryPath();
+      await File(dictionaryPath).parent.create(recursive: true);
       final staged = File('$dictionaryPath.next');
-      final dictionary = sqlite3.open(dictionaryPath);
-      dictionary.execute('''
+      for (final path in [dictionaryPath, staged.path]) {
+        sqlite3.open(path)
+          ..execute('''
       CREATE TABLE base (id INTEGER PRIMARY KEY, value TEXT NOT NULL UNIQUE);
       CREATE TABLE surface (id INTEGER PRIMARY KEY, value TEXT NOT NULL UNIQUE, base_id INTEGER NOT NULL, notes TEXT);
       CREATE TABLE variant (id INTEGER PRIMARY KEY, value TEXT NOT NULL UNIQUE);
       CREATE TABLE surface_variant (surface_id INTEGER NOT NULL, variant_id INTEGER NOT NULL, PRIMARY KEY (surface_id, variant_id));
-    ''');
-      dictionary.close();
-      await File(dictionaryPath).copy(staged.path);
-      sqlite3.open(staged.path)
-        ..execute("INSERT INTO base VALUES (1, 'שלום')")
-        ..close();
-
-      final engine = provider.value;
-      addTearDown(engine.closeIndexWriter);
-      final realProvider = TantivyDataProvider.forTesting(Future.value(engine))
-        ..isIndexing.value = true;
-      expect(await engine.setMagicDictionaryPath(path: dictionaryPath), isTrue);
-      await engine.addDocument(
-        ordinal: 0,
+    ''')
+          ..close();
+      }
+      final backend = SeforimBackend.instance;
+      await backend.close();
+      await backend.operations();
+      provider.isIndexing.value = true;
+      final writer = await backend.indexWriter();
+      expect(backend.magicDictionary, isNotNull);
+      await writer.addTextBookBytes(
         title: 'ספר',
-        reference: '',
         topics: '/בדיקה',
-        text: 'שלום עולם',
-        segment: BigInt.zero,
-        isPdf: false,
-        filePath: 'id:1',
+        filePath: 'ספר אישי',
+        text: utf8.encode('שלום עולם'),
+        textStorage: TextStorage.inIndex,
       );
-      await realProvider.replaceMagicDictionaryDetached(() async {
-        expect(await engine.hasMagicDictionary(), isFalse);
+      await provider.replaceMagicDictionaryDetached(() async {
+        expect(backend.magicDictionary, isNull);
         await MagicDictionaryDownloader.replaceDownloadedFile(
           staged,
           dictionaryPath,
         );
       });
-      expect(await engine.hasMagicDictionary(), isTrue);
-      await engine.commit();
-      expect(await engine.getIndexedFilePaths(), ['id:1']);
+      expect(backend.magicDictionary, isNotNull);
+      await writer.commit();
+      expect(await written(), ['ספר אישי']);
     },
     skip: nativeAvailable ? false : searchEngineSkipReason,
   );

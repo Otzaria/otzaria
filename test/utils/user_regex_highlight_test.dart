@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
 

@@ -1,8 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/search_query_builder.dart';
-import 'package:otzaria/search/search_engine_library.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria_search/otzaria_search.dart' show SeforimNative;
 
 /// אותם ניקוי ניקוד/טעמים ונרמול שאילתה המשמשים בחיפוש הכללי.
 /// המקור נשאר ב-content_plain; השדה הנגזר אינו חלק מייצוא או מגיבוי.
@@ -20,21 +19,14 @@ abstract final class PersonalNotesSearchNormalizer {
   @visibleForTesting
   static set debugLibraryPath(String? path) => _loadedTestLibraryPath = path;
 
-  static Future<void> ensureLoaded() async {
-    if (_loadedTestLibraryPath == null) {
-      await SearchEngineLibrary.ensureLoaded();
-    }
-  }
+  /// The engine's helpers load the native library on first use.
+  static Future<void> ensureLoaded() async {}
 
   /// רק למיגרציה ברקע. אין כאן פתיחת אינדקס ספרים או טעינת מודל.
   static Future<bool> initializeInWorker(String? libraryPath) async {
-    await RustLib.init(
-      externalLibrary: libraryPath == null
-          ? null
-          : ExternalLibrary.open(libraryPath),
-    );
+    if (libraryPath != null) SeforimNative.load(libraryPath);
     return true;
   }
 
-  static void disposeInWorker() => RustLib.dispose();
+  static void disposeInWorker() {}
 }

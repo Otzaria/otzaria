@@ -21,7 +21,7 @@ jobs:
   deploy_play:
     name: Build and publish to Google Play production
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     # id-token ו-attestations נדרשים ל-Attestation של ה-AAB; בקריאה מ-build-and-announce.yml
     # ה-job הקורא (trigger_google_play_deploy) חייב להעניק אותם.
     permissions:
@@ -250,6 +250,12 @@ jobs:
 
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
 
       - name: Generate settings search index
         run: dart run tool/generate_search_index.dart

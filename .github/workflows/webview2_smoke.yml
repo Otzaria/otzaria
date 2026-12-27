@@ -64,7 +64,7 @@ jobs:
     runs-on: windows-2025
     # בנייה קרה ושמירת ה-cache בסיום דורשות זמן מעבר להרצת הבדיקה.
     # מגבלת ה-lifecycle עצמה נשארת 3 דקות בפקודת flutter test.
-    timeout-minutes: 35
+    timeout-minutes: 55
 
     steps:
       - name: Checkout code
@@ -82,6 +82,9 @@ jobs:
           # עץ חלקי, ואז הבנייה נופלת על קובץ חסר במקום על ה-clone.
           git config --global core.longpaths true
           flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       - name: Check lifecycle fixture formatting
         shell: pwsh

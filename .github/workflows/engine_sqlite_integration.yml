@@ -1,10 +1,7 @@
 name: Engine SQLite Integration
 
-# מנוע החיפוש בבניית האפליקציה אינו כולל SQLite ומקבל את זה של Dart דרך
-# sqlite3_auto_extension. כשל ברישום בפלטפורמה אחת אינו נראה בשום טסט יחידה:
-# האינדוקס נופל לטקסט באינדקס, והמילון המורפולוגי לא נטען כלל.
-# Windows ו-Linux רצים בכל PR ב-flutter_tests.yml, על הבנייה שכבר נעשית שם.
-# כאן Android, רק כשמשתנה מה שמשפיע על הרישום.
+# המנוע פותח את seforim.db ב-SQLite שלו; Windows ו-Linux מריצים אותו בבדיקות היחידה.
+# כאן Android: טעינה, אינדוקס, חיפוש ועדכון, רק כשמשתנה מה שמשפיע עליהם.
 
 on:
   pull_request:
@@ -14,11 +11,13 @@ on:
       - 'y-ploni/webview-*'
     paths:
       - ".github/workflows/engine_sqlite_integration.yml"
-      - "integration_test/external_line_text_test.dart"
-      - "lib/search/library_line_source.dart"
+      - "integration_test/search_engine_test.dart"
+      - "test/support/small_seforim_library.dart"
+      - "lib/search/seforim/**"
       - "lib/data/sqlite/**"
       - '.github/otzaria-sdk.json'
       - '.github/actions/setup-flutter/**'
+      - '.github/actions/seforim-engine-from-source/**'
       - 'tool/ci/setup_flutter_sdk.py'
       - 'tool/ci/flutter_sdk_identity.py'
       # גרסת המנוע ו-package:sqlite3.
@@ -90,6 +89,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: x86_64-linux-android
+
       # The action downloads these without retrying; a truncated download fails the job.
       - name: Preinstall emulator and system image
         run: |
@@ -106,5 +111,5 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: >-
-            flutter test integration_test/external_line_text_test.dart -d emulator-5554 --flavor direct --timeout 10m
+            flutter test integration_test/search_engine_test.dart -d emulator-5554 --flavor direct --timeout 10m
             --dart-define=OTZARIA_TEST_ZSTD_DICT="$(base64 < test/fixtures/line_content_codec/dict.zdict | tr -d '\r\n')"

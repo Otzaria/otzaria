@@ -1,179 +1,311 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
+import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/indexing/services/release_index_builder_cli.dart';
+import 'package:otzaria/search/seforim/library_index_job.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:path/path.dart' as p;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria_search/otzaria_search.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-class _Engine extends Fake implements SearchEngine {
-  final modes = <bool>[];
-  final events = <String>[];
-  Object? optimizeError;
+import '../../helpers/seforim_fixture_db.dart';
+import '../../support/search_engine_test_init.dart';
 
-  @override
-  Future<void> setBulkIndexing({required bool enabled}) async {
-    modes.add(enabled);
-    events.add('bulk:$enabled');
-  }
-
-  @override
-  Future<void> optimize() async {
-    events.add('optimize');
-    if (optimizeError case final error?) throw error;
-  }
-}
-
-class _Sink implements StringSink {
-  final buffer = StringBuffer();
-
-  @override
-  void write(Object? object) => buffer.write(object);
-
-  @override
-  void writeAll(Iterable objects, [String separator = '']) =>
-      buffer.writeAll(objects, separator);
-
-  @override
-  void writeCharCode(int charCode) => buffer.writeCharCode(charCode);
-
-  @override
-  void writeln([Object? object = '']) => buffer.writeln(object);
-
-  @override
-  String toString() => buffer.toString();
-}
-
-void main() {
-  late _Sink out;
-  late _Sink err;
+Future<void> main() async {
+  final engineReady = await tryInitSearchEngine();
+  late StringBuffer out;
+  late StringBuffer err;
+  late Directory tmp;
 
   setUp(() {
-    out = _Sink();
-    err = _Sink();
+    out = StringBuffer();
+    err = StringBuffer();
+    tmp = Directory.systemTemp.createTempSync('release_index_cli');
   });
+  tearDown(() => tmp.deleteSync(recursive: true));
 
-  test('מצב bulk פעיל בזמן הבנייה ומשוחזר אחרי הצלחה', () async {
-    final engine = _Engine();
-    final result = await ReleaseIndexBuilderCli.withBulkIndexing(
-      engine,
-      () async {
-        expect(engine.modes, [true]);
-        engine.events.add('build');
-        return 42;
-      },
-    );
-    expect(result, 42);
-    expect(engine.modes, [true, false]);
-    expect(engine.events, ['bulk:true', 'build', 'optimize', 'bulk:false']);
-  });
-
-  test('מצב bulk משוחזר גם כשהבנייה נכשלת', () async {
-    final engine = _Engine();
-    final error = StateError('build failed');
-    await expectLater(
-      ReleaseIndexBuilderCli.withBulkIndexing(engine, () async => throw error),
-      throwsA(same(error)),
-    );
-    expect(engine.modes, [true, false]);
-  });
-
-  test('כשל איחוד אינו מדווח כבניית הפצה מוצלחת ומשחזר מצב רגיל', () async {
-    final engine = _Engine()..optimizeError = StateError('optimize failed');
+  test('missing arguments are a usage error', () async {
     final code = await ReleaseIndexBuilderCli.run(
-      const ['--library=books', '--index=index', '--data=data'],
+      ['--library', 'x'],
       out: out,
       err: err,
-      build: (_, _) =>
-          ReleaseIndexBuilderCli.withBulkIndexing(engine, () async {}),
     );
-    expect(code, ReleaseIndexBuilderCliExitCode.buildFailed);
-    expect(err.toString(), contains('optimize failed'));
-    expect(out.toString(), isNot(contains('נבנה בהצלחה')));
-    expect(engine.events, ['bulk:true', 'optimize', 'bulk:false']);
-  });
-
-  test('מעביר לבונה את שלושת הנתיבים כנתיבים מוחלטים', () async {
-    ReleaseIndexBuilderConfig? received;
-
-    final code = await ReleaseIndexBuilderCli.run(
-      const [
-        '--library',
-        'staging/books',
-        '--index=staging/index',
-        '--data',
-        'staging/data',
-      ],
-      out: out,
-      err: err,
-      build: (config, log) async => received = config,
-    );
-
-    expect(code, ReleaseIndexBuilderCliExitCode.success);
-    expect(received, isNotNull);
-    expect(received!.libraryPath, p.absolute('staging/books'));
-    expect(received!.indexPath, p.absolute('staging/index'));
-    expect(received!.dataPath, p.absolute('staging/data'));
-    expect(err.toString(), isEmpty);
-  });
-
-  test('מחזיר usage error כשנתיב חובה חסר', () async {
-    final code = await ReleaseIndexBuilderCli.run(
-      const ['--library', 'books', '--index', 'index'],
-      out: out,
-      err: err,
-      build: (_, _) async => fail('אסור להפעיל את הבונה'),
-    );
-
     expect(code, ReleaseIndexBuilderCliExitCode.usageError);
-    expect(err.toString(), contains('--library, --index'));
+    expect(err.toString(), isNotEmpty);
   });
 
-  test('--help אינו מפעיל בנייה', () async {
+  test('--help prints usage and succeeds', () async {
     final code = await ReleaseIndexBuilderCli.run(
-      const ['--help'],
+      ['--help'],
       out: out,
       err: err,
-      build: (_, _) async => fail('אסור להפעיל את הבונה'),
     );
-
     expect(code, ReleaseIndexBuilderCliExitCode.success);
     expect(out.toString(), contains('build-release-index'));
-    expect(err.toString(), isEmpty);
   });
 
-  test('כשל בנייה מוחזר כקוד 1 ונכתב ל-stderr', () async {
+  test('a failed build exits 1', () async {
     final code = await ReleaseIndexBuilderCli.run(
-      const [
-        '--library=books',
-        '--index=index',
-        '--data=data',
-      ],
+      ['--library=a', '--index=b', '--data=c'],
       out: out,
       err: err,
-      build: (_, _) async => throw const FileSystemException('boom'),
+      build: (config, log) async => throw StateError('boom'),
     );
-
     expect(code, ReleaseIndexBuilderCliExitCode.buildFailed);
     expect(err.toString(), contains('boom'));
   });
 
-  test('אינדקס להפצה חייב לכלול את מספרי הספרים ואת מיפוי הסדר', () async {
-    final dir = await Directory.systemTemp.createTemp('release_order');
-    addTearDown(() => dir.delete(recursive: true));
-    File(p.join(dir.path, 'otzaria_book_numbers.json')).writeAsStringSync('{}');
+  test('the build gets absolute paths and succeeds', () async {
+    ReleaseIndexBuilderConfig? seen;
+    final code = await ReleaseIndexBuilderCli.run(
+      ['--library', 'a', '--index', 'b', '--data', 'c'],
+      out: out,
+      err: err,
+      build: (config, log) async => seen = config,
+    );
+    expect(code, ReleaseIndexBuilderCliExitCode.success);
+    expect(p.isAbsolute(seen!.indexPath), isTrue);
+  });
 
-    expect(
-      () => ReleaseIndexBuilderCli.verifyBookOrderFiles(dir.path),
-      throwsA(
-        isA<StateError>().having(
-          (e) => e.message,
-          'message',
-          contains('otzaria_book_order.json'),
-        ),
+  test('index meta carries what the release pipeline checks', () {
+    ReleaseIndexBuilderCli.writeIndexMeta(
+      tmp.path,
+      const IndexInfo(
+        numLines: 1,
+        positions: true,
+        keepMarks: false,
+        textParts: true,
       ),
     );
+    final meta = jsonDecode(
+      File(
+        p.join(tmp.path, ReleaseIndexBuilderCli.indexMetaFileName),
+      ).readAsStringSync(),
+    );
+    expect(meta, {
+      'format': indexFormat,
+      'schema_version': indexSchemaVersion,
+      'engine_version': SeforimIndex.nativeVersion,
+      'line_text_version': 4,
+      'options': {'positions': true, 'keepMarks': false, 'textParts': true},
+    });
+  }, skip: engineReady ? false : searchEngineSkipReason);
 
-    File(p.join(dir.path, 'otzaria_book_order.json')).writeAsStringSync('{}');
-    ReleaseIndexBuilderCli.verifyBookOrderFiles(dir.path);
+  test('an empty library index is rejected', () {
+    expect(
+      () => ReleaseIndexBuilderCli.verifyReleaseIndex(tmp.path),
+      throwsStateError,
+    );
   });
+
+  group('line-count completeness', () {
+    void check({
+      Map<int, int> lines = const {1: 7, 2: 3},
+      int indexed = 10,
+      required String? payload,
+    }) => ReleaseIndexBuilderCli.checkLineCounts(
+      lines: lines,
+      indexed: indexed,
+      payload: payload,
+    );
+    const state =
+        '"db":"x","order":"a","line_ids":{},"format":"$indexSchemaVersion"';
+    const books = '$state,"books":{"1":[5,7,0],"2":[6,3,0]}';
+
+    test('equal counts pass', () {
+      check(payload: '{"lines":10,$books}');
+    });
+    test('fewer indexed lines fail', () {
+      expect(
+        () => check(indexed: 9, payload: '{"lines":10,$books}'),
+        throwsStateError,
+      );
+    });
+    test('a build that fed fewer lines fails', () {
+      expect(() => check(payload: '{"lines":9,$books}'), throwsStateError);
+    });
+    test('no payload or an empty catalogue fails', () {
+      expect(() => check(payload: null), throwsStateError);
+      expect(
+        () => check(lines: {}, indexed: 0, payload: '{"lines":0}'),
+        throwsStateError,
+      );
+    });
+    test('a missing or different book record fails', () {
+      for (final record in [
+        '{"lines":10}',
+        '{"lines":10,$state}',
+        '{"lines":10,${books.replaceFirst('"db":"x"', '"db":""')}}',
+        '{"lines":10,${books.replaceFirst(indexSchemaVersion, 'other')}}',
+        '{"lines":10,${books.replaceFirst('line_ids', 'other')}}',
+        '{"lines":10,$state,"books":{"1":[5,7,0]}}',
+        '{"lines":10,$state,"books":{"1":[5,7,0],"2":[6,2,0]}}',
+        '{"lines":10,$state,"books":{"1":[5,7,0],"3":[6,3,0]}}',
+      ]) {
+        expect(() => check(payload: record), throwsStateError);
+      }
+    });
+  });
+
+  group('a real build', () {
+    late String library;
+    late String database;
+    late String index;
+    final previousDataRoot = AppPaths.cachedDataRootPath;
+
+    void sql(String statement, [List<Object?> args = const []]) {
+      final db = sqlite3.sqlite3.open(database);
+      try {
+        db.execute(statement, args);
+      } finally {
+        db.close();
+      }
+    }
+
+    setUp(() {
+      library = p.join(tmp.path, 'library');
+      index = p.join(tmp.path, 'index');
+      Directory(library).createSync();
+      database = p.join(library, DatabaseConstants.databaseFileName);
+      File(
+        SeforimFixtureDb.create(tmp, SeforimFixtureVariant.full),
+      ).renameSync(database);
+      sql('ALTER TABLE book ADD COLUMN contentHash INTEGER NOT NULL DEFAULT 0');
+      sql('UPDATE book SET contentHash = id + 100');
+      sql(
+        'CREATE TABLE line_note (lineId INTEGER NOT NULL, '
+        'noteIndex INTEGER NOT NULL, charPos INTEGER NOT NULL, '
+        'hasMarker INTEGER NOT NULL, body TEXT NOT NULL, '
+        'PRIMARY KEY (lineId, noteIndex)) WITHOUT ROWID',
+      );
+      sql(
+        "INSERT INTO line_note VALUES (1, 0, 3, 0, 'הערהראשונה'), "
+        "(1, 1, 5, 0, 'הערהשנייה'), (4, 0, 2, 0, 'הערהשלישית')",
+      );
+    });
+    tearDown(() async {
+      DatabaseLibraryProvider.instance.clearCache();
+      await DatabaseLibraryProvider.instance.sqliteProvider.dispose();
+      // סגירת המסד מחזיקה את המנוע סגור עד לפתיחה הבאה
+      SeforimBackend.instance.releaseExternalWriteHold(reopened: false);
+      AppPaths.debugOverrideDataRootPath(previousDataRoot);
+    });
+
+    Future<int> run() => ReleaseIndexBuilderCli.run(
+      [
+        ...['--library', library],
+        ...['--index', index],
+        ...['--data', p.join(tmp.path, 'data')],
+      ],
+      out: out,
+      err: err,
+    );
+
+    test('footnotes do not count as lines, and the output is what the '
+        'pipeline reads', () async {
+      expect(await run(), 0, reason: '$err');
+      expect(
+        out.toString(),
+        matches(RegExp(r'^נמצאו 2 ספרים', multiLine: true)),
+      );
+      expect(out.toString(), contains('2 ספרים, 5 שורות ו-3 הערות שוליים'));
+      expect(Directory(p.join(index, 'user')).existsSync(), isFalse);
+      expect(
+        File(
+          p.join(index, ReleaseIndexBuilderCli.indexMetaFileName),
+        ).existsSync(),
+        isTrue,
+      );
+
+      // אצל המשתמש תאריך המסד שונה: האינדקס מתאים כמות שהוא
+      File(database).setLastModifiedSync(DateTime(2020));
+      final libraryIndex = p.join(index, 'library');
+      final needs = await prepareLibraryIndex(
+        database,
+        libraryIndex,
+        SeforimBackend.indexOptions,
+        const [],
+      );
+      expect(needs.build, isFalse);
+      expect(needs.toWrite, isEmpty);
+      final built = SeforimIndex.open(libraryIndex);
+      addTearDown(built.close);
+      final hits = built.count(SearchOptions(terms: [WordSpec('הערהשנייה')]));
+      expect(hits.byBook, {1: 1}, reason: 'a footnote is part of its line');
+    });
+
+    test('a database newer than this version is refused by name', () async {
+      sql("INSERT INTO schema_meta VALUES ('db_schema_version', '99')");
+      expect(await run(), 1);
+      expect(err.toString(), contains('בסכמה 99'));
+      expect(Directory(p.join(index, 'library')).existsSync(), isFalse);
+    });
+
+    group('verifyIndexComplete', () {
+      late String built;
+      setUp(() {
+        built = p.join(tmp.path, 'built');
+        LibraryIndexJob.runHere(
+          dbPath: database,
+          dir: built,
+          options: SeforimBackend.indexOptions,
+          order: const [2, 1],
+        );
+      });
+
+      void verify([List<String> books = const ['id:1', 'id:2']]) =>
+          ReleaseIndexBuilderCli.verifyIndexComplete(
+            built,
+            database,
+            libraryBooks: books,
+            log: out.writeln,
+          );
+      Matcher fails(String text) => throwsA(
+        isA<StateError>().having((e) => e.message, 'message', contains(text)),
+      );
+
+      test('a whole index passes', () => verify());
+      test('a library book that is not in the database fails', () {
+        expect(() => verify(['id:1', 'id:3']), fails('id:3'));
+      });
+      test('an index whose last merge did not end fails', () {
+        final index = SeforimIndex.open(built, noMerge: true);
+        index.recordBackgroundMerge(null);
+        index.close();
+        expect(() => verify(), fails('מיזוג'));
+      });
+      test('a book recorded with another content hash fails', () {
+        sql('UPDATE book SET contentHash = 5 WHERE id = 2');
+        expect(() => verify(), fails('רישום הספרים'));
+      });
+      test('a line that is not in the index fails', () {
+        sql(
+          "INSERT INTO line (id, bookId, lineIndex, content) "
+          "VALUES (6, 2, 2, 'חדשה')",
+        );
+        expect(() => verify(), fails('{2: 1}'));
+      });
+      test('a line indexed under another book fails', () {
+        sql('UPDATE line SET bookId = 1 WHERE id = 5');
+        expect(() => verify(), fails('{1: 1}'));
+      });
+      test('an indexed line that is not in the database fails', () {
+        sql('DELETE FROM line_note WHERE lineId = 4');
+        sql('DELETE FROM line WHERE id = 4');
+        expect(() => verify(), fails('במסד 4 שורות'));
+      });
+      test('a footnote that cannot be read fails', () {
+        sql("UPDATE line_note SET body = x'00ff' WHERE lineId = 4");
+        expect(() => verify(), fails('רק 2 מתוך 3'));
+      });
+      test('a footnote of a line that does not exist fails', () {
+        sql("INSERT INTO line_note VALUES (77, 0, 0, 0, 'יתומה')");
+        expect(() => verify(), fails('רק 3 מתוך 4'));
+      });
+    });
+  }, skip: engineReady ? false : searchEngineSkipReason);
 }

@@ -31,7 +31,6 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
@@ -47,7 +46,6 @@ import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../../support/fake_line_source_engine.dart';
 import '../../shamor_zachor/helpers/mishnah_tracking_fixture.dart';
 import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../models/direct_error_report_text_correction_test.dart'
@@ -305,43 +303,10 @@ void main() {
     skip: !Platform.isWindows,
   );
 
-  test('שחזור user_books.db סוגר אותו במנוע החיפוש לפני ההחלפה, ופתיחה '
-      'מחדש מגדירה אותו שוב', () async {
-    final engine = FakeLineSourceEngine();
-    LibraryLineSource.debugReset(engine: engine);
-    addTearDown(LibraryLineSource.debugReset);
-    addTearDown(UserBooksDatabaseHolder.instance.close);
-    final dbPath = await AppPaths.resolveUserBooksDbPath();
-
-    await UserBooksDatabaseHolder.instance.repository;
-    expect(engine.userBooksCalls, [dbPath]);
-    expect(LibraryLineSource.userBooksConfigured, isTrue);
-
-    final result = await BackupService.createBackup(
-      includeSettings: true,
-      includeBookmarks: false,
-      includeHistory: false,
-      includeNotes: false,
-      includeWorkspaces: false,
-      includeShamorZachor: false,
-      includePlugins: false,
-    );
-    final restored = await BackupService.restoreFromBackup(result.path);
-    expect(restored.skippedSections, isNot(contains('userBooks')));
-    expect(engine.userBooksCalls, [dbPath, null]);
-    expect(LibraryLineSource.userBooksConfigured, isFalse);
-
-    await UserBooksDatabaseHolder.instance.repository;
-    expect(engine.userBooksCalls, [dbPath, null, dbPath]);
-  });
-
   for (final defect in ['truncated', 'corrupt', 'schema']) {
     for (final stored in [false, true]) {
       test('גיבוי מסד $defect (${stored ? 'blob' : 'base64'}) '
           'אינו מחליף מסד פעיל ותקין', () async {
-        final engine = FakeLineSourceEngine();
-        LibraryLineSource.debugReset(engine: engine);
-        addTearDown(LibraryLineSource.debugReset);
         addTearDown(UserBooksDatabaseHolder.instance.close);
         final dbPath = await AppPaths.resolveUserBooksDbPath();
         final original = await _openUserBooksDb();
@@ -390,7 +355,6 @@ void main() {
           UserBooksDatabaseHolder.instance.repositoryIfInitialized,
           same(repository),
         );
-        expect(engine.userBooksCalls, [dbPath]);
         expect(File('$dbPath.restore').existsSync(), isFalse);
         final db = sqlite3.sqlite3.open(dbPath);
         addTearDown(db.close);

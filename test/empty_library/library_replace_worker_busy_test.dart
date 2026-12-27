@@ -13,12 +13,10 @@ import 'package:otzaria/empty_library/bloc/empty_library_state.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/journal_mode.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as path;
 
-import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import 'library_release_test_support.dart';
 
@@ -104,9 +102,6 @@ void main() {
   test(
     'הורדה מחדש כשתור הבקרה מלא: הודעה ברורה, בלי כתיבה, וניסיון חוזר מצליח',
     () async {
-      final lineSource = FakeLineSourceEngine();
-      LibraryLineSource.debugReset(engine: lineSource);
-      addTearDown(LibraryLineSource.debugReset);
       final workerDb = await seedWorkerDb();
       final libDir = Directory(path.join(tempDir.path, 'library'))
         ..createSync();
@@ -159,7 +154,6 @@ void main() {
       expect(failed.errorMessage, contains('לנסות שוב'));
       expect(fileRequests, 0, reason: 'no download starts without a release');
       expect(await dbFile.readAsString(), 'old-db');
-      expect(lineSource.depth, 0, reason: 'the line source hold is gone');
       expect(await full.result, isA<DbReadWorkerSuspended>());
       // קריאה שעוברת אחרי ההתאוששות מוכיחה שהתור התרוקן.
       DbReadWorker.allowReopen();
@@ -185,7 +179,7 @@ void main() {
       expect(await dbFile.readAsString(), 'new-db');
       // המצב הסופי נפלט לפני שה-finally משחרר את ה-hold.
       final deadline = DateTime.now().add(signalTimeout);
-      while (lineSource.depth != 0) {
+      while (SqliteDataProvider.instance.isClosedForExternalWrite) {
         if (DateTime.now().isAfter(deadline)) fail('the hold was not released');
         await Future<void>.delayed(const Duration(milliseconds: 1));
       }
@@ -196,9 +190,6 @@ void main() {
   test(
     'השגיאה שנזרקת כשהתור מלא מוצגת בייבוא ובעדכון בלי טקסט חריגה גולמי',
     () async {
-      final lineSource = FakeLineSourceEngine();
-      LibraryLineSource.debugReset(engine: lineSource);
-      addTearDown(LibraryLineSource.debugReset);
       final workerDb = await seedWorkerDb();
       final full = await fillControlQueue(workerDb);
       Object? thrown;
@@ -233,7 +224,6 @@ void main() {
       await SqliteDataProvider.instance.reopenAfterExternalWrite(
         reopenDatabase: false,
       );
-      expect(lineSource.depth, 0);
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );

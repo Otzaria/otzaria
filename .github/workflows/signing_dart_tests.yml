@@ -35,7 +35,7 @@ jobs:
   update-tests:
     name: update verification tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +57,9 @@ jobs:
 
       - name: Fetch dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
 
       # format first, analyze after: the curly-braces lint only shows up on formatted code
       - name: Format

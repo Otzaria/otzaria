@@ -29,7 +29,8 @@ def command(args, cwd, log, env=None):
     try:
         result = subprocess.run(
             args, cwd=cwd, text=True, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, timeout=600, check=False, env=env,
+            # the first command that runs the build hooks may compile the engine
+            stderr=subprocess.STDOUT, timeout=1200, check=False, env=env,
         )
     except subprocess.TimeoutExpired as error:
         output = error.stdout or b""

@@ -14,7 +14,7 @@ import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart'
     show kSemanticWindowsIdentityFileName;
 import 'package:path/path.dart' as p;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show SemanticHighlightTarget;
 
 import 'semantic_test_support.dart';

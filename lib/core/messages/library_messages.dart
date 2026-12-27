@@ -93,6 +93,9 @@ abstract class LibraryMessages {
       'תוכן הספר השתנה. אפשר לרענן ספרים שהשתנו באמצעות „עדכן” '
       'בהגדרות הספרייה, ללא איפוס האינדקס.';
 
+  static const String booksLeftOutOfSearch =
+      'ספרים שנוספו או השתנו אינם נכללים בחיפוש עד לעדכון האינדקס.';
+
   static const String updateSearchIndex = 'עדכן אינדקס';
 
   static String indexingCompleted(List<IndexingFailure> failures) {

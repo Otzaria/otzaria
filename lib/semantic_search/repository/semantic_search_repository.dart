@@ -1,4 +1,10 @@
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show SearchSnapshotEngineOperations;
+import 'package:otzaria/search/search_repository.dart' show SearchRepository;
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' show min;
@@ -12,17 +18,17 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
+import 'package:otzaria/library_update/mirror/library_mirror_http_client.dart';
 import 'package:otzaria/library_update/mirror/mirror_companion_gate.dart'
     show logCompanionGateIssue;
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/library_update/services/update_error_log.dart';
-import 'package:otzaria/search/search_engine_gateway.dart'
-    show SemanticSearchRequest;
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/search_feedback/search_feedback_service.dart';
+import 'package:otzaria/semantic_search/engine/keyed_vectors_updater.dart';
 import 'package:otzaria/semantic_search/engine/semantic_engine_backend.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
@@ -38,8 +44,10 @@ import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart'
 import 'package:otzaria/semantic_search/repository/semantic_download_client.dart';
 import 'package:otzaria/semantic_search/repository/semantic_drive_files.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
+import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/repository/semantic_mirror_source.dart';
+import 'package:otzaria/semantic_search/repository/semantic_prepared_set.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart';
@@ -50,19 +58,18 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
-        SemanticEmbeddingBatch,
         SemanticHighlightTarget,
-        SemanticNearestInput,
-        SemanticNearestResponse,
         SemanticPassageHighlight,
-        SemanticQueryTokens,
         SemanticRetrievalMode;
+import 'package:otzaria_search/semantic_search.dart'
+    show SemanticUpdateOutcome, SemanticUpdateProgress;
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     show PatchDownloadCancelled, PatchDownloadException, PatchNetworkException;
 
+part 'semantic_keyed_update.dart';
 part 'semantic_mirror_update.dart';
 
 /// בתיקיית הוקטורים: ה-identity digest של סט ממשפחת החלונות.
@@ -105,12 +112,15 @@ class SemanticSearchRepository {
     Map<SemanticQuantization, SemanticModelRelease?>? modelReleases,
     Future<String> Function()? indexStamp,
     SemanticCatalogClient? catalogClient,
+    KeyedVectorsUpdate? vectorsUpdate,
     this._busyRetryDelay = const Duration(minutes: 2),
   }) : _catalogClient =
            catalogClient ??
            (backend == null && modelReleases == null && identityLoader == null
                ? SemanticCatalogClient()
                : null),
+       _vectorsUpdate =
+           vectorsUpdate ?? (backend == null ? runKeyedVectorsUpdate : null),
        _indexStamp = indexStamp ?? _defaultIndexStamp,
        _backend = backend ?? createSemanticEngineBackend(),
        _consentFactory = consent ?? (() => SearchFeedbackService.instance),
@@ -302,6 +312,12 @@ class SemanticSearchRepository {
 
   final Duration _busyRetryDelay;
 
+  /// המעדכן של המנוע; `null` — הסט מגיע כ-segment ב-[SemanticEngineBackend.installVectors].
+  final KeyedVectorsUpdate? _vectorsUpdate;
+
+  /// הותקן סט אחרי הפתיחה: החיפוש הבא פותח אותו.
+  bool _reopenSet = false;
+
   final StreamController<SemanticAvailability> _changes =
       StreamController<SemanticAvailability>.broadcast();
   SemanticAvailability _availability = SemanticAvailability.initial;
@@ -402,14 +418,17 @@ class SemanticSearchRepository {
 
   /// טקסט רישיון המודל שהורד, או `null` כשהמודל לא הורד.
   Future<String?> readModelLicense() async {
-    final file = File((await _paths()).licenseFile);
+    final paths = await _paths();
+    final directory = _vectorsUpdate == null
+        ? paths.modelDirectory
+        : _keyedModelDirectory(paths.vectorsDirectory);
+    if (directory == null) return null;
+    final file = File(p.join(directory, p.basename(paths.licenseFile)));
     if (!await file.exists()) return null;
     final license = await file.readAsString();
     final notice = _modelReleases[quantization]?.notice;
     if (notice == null) return license;
-    final attribution = File(
-      p.join((await _paths()).modelDirectory, notice.name),
-    );
+    final attribution = File(p.join(directory, notice.name));
     return await attribution.exists()
         ? '${await attribution.readAsString()}\n\n$license'
         : license;
@@ -563,14 +582,7 @@ class SemanticSearchRepository {
         paths.vectorsDownloadDirectory,
       ];
       // רק תיקיות שלנו: תיקיית vectors של המשתמש באותו שם לא נמחקת.
-      for (final dir in [
-        for (final choice in SemanticModelChoice.values)
-          paths.forModel(choice).modelDirectory,
-        for (final profile in _catalog?.profiles ?? <SemanticCatalogProfile>[])
-          p.join(paths.databaseDirectory, profile.folder),
-        ...vectorDirectories,
-        ...paths.legacyModelDirectories,
-      ]) {
+      for (final dir in [..._modelDirectories(paths), ...vectorDirectories]) {
         await deleteSemanticOwnedDirectory(
           dir,
           allowVectorMarkers: vectorDirectories.contains(dir),
@@ -581,6 +593,15 @@ class SemanticSearchRepository {
     }
     await refresh();
   }
+
+  /// תיקיות המודל שליד המסד, של כל המודלים והגרסאות.
+  Iterable<String> _modelDirectories(SemanticPaths paths) => [
+    for (final choice in SemanticModelChoice.values)
+      paths.forModel(choice).modelDirectory,
+    for (final profile in _catalog?.profiles ?? <SemanticCatalogProfile>[])
+      p.join(paths.databaseDirectory, profile.folder),
+    ...paths.legacyModelDirectories,
+  ];
 
   /// פותח את הוקטורים והמודל בשימוש הראשון, ומריץ חימום ברקע.
   ///
@@ -919,7 +940,9 @@ class SemanticSearchRepository {
           ? null
           : '${family.releaseTagPrefix}${installed.libraryReleaseTag}',
       vectorsLibraryVersion: installed?.libraryVersion,
-      vectorSegments: installed?.segments.length,
+      vectorSegments: installed == null || status.vectorSegments == 0
+          ? installed?.segments.length
+          : status.vectorSegments,
     );
   }
 
@@ -952,7 +975,11 @@ class SemanticSearchRepository {
       );
     }
     final status = await _safeStatus();
-    if (status.state == SemanticBackendState.notInBuild) {
+    // a keyed set is served by the engine even where the other backend is
+    // not in the build
+    if (status.state == SemanticBackendState.notInBuild &&
+        _vectorsUpdate == null &&
+        !await _engineManaged((await _basePaths()).vectorsDirectory)) {
       return of(
         SemanticAvailabilityPhase.hidden,
         hiddenReason: SemanticHiddenReason.engineNotInBuild,
@@ -975,13 +1002,29 @@ class SemanticSearchRepository {
     }
     return of(
       SemanticAvailabilityPhase.needsDownload,
-      stagedDataFound: await _staged.hasData(),
+      stagedDataFound: _vectorsUpdate == null
+          ? await _staged.hasData()
+          : await _preparedMirror(verify: false) != null,
     );
+  }
+
+  /// The vectors folder holds a set in the engine's keyed format: the
+  /// engine opens and maintains it, the OXV download path stays out
+  /// ([RoutingSemanticBackend.isKeyed], the one decision).
+  Future<bool> _engineManaged(String dir) async {
+    final backend = _backend;
+    return backend is RoutingSemanticBackend && await backend.isKeyed(dir);
   }
 
   Future<bool> _isInstalled() async {
     try {
       final base = await _basePaths();
+      if (await _engineManaged(base.vectorsDirectory)) {
+        final vectors = _vectors = await _backend.vectorsInfo(
+          base.vectorsDirectory,
+        );
+        return vectors.present && !_needsRepair;
+      }
       final vectors = _vectors = await _backend.vectorsInfo(
         base.vectorsDirectory,
       );
@@ -1054,15 +1097,23 @@ class SemanticSearchRepository {
     // פתיחה מחדש של האינדקס יוצרת מנוע חדש בלי session; בלי הבדיקה כל
     // חיפוש נופל למילולי עד הפעלה מחדש של התוכנה.
     if (_openQuantization == quantization &&
-        (await _safeStatus()).state != SemanticBackendState.notConfigured) {
+        !_reopenSet &&
+        !{
+          SemanticBackendState.notConfigured,
+          SemanticBackendState.notInBuild,
+        }.contains((await _safeStatus()).state)) {
       if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
         throw const SemanticFailure(SemanticFailureKind.cancelled);
       }
       return;
     }
     await _closeSession(waitForOpening: false, invalidateOpening: false);
+    _reopenSet = false;
     final paths = await _paths();
-    final identity = await _loadIdentity(await _installedFamily(_vectors));
+    final keyed = await _engineManaged(paths.vectorsDirectory);
+    final identity = keyed
+        ? null
+        : await _loadIdentity(await _installedFamily(_vectors));
     if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
       throw const SemanticFailure(SemanticFailureKind.cancelled);
     }
@@ -1070,8 +1121,9 @@ class SemanticSearchRepository {
       await _backend.open(
         SemanticOpenRequest(
           vectorsDir: paths.vectorsDirectory,
-          modelPath: paths.modelFile(quantization),
-          modelIdentityJson: identity.rawJson,
+          // a keyed set carries its own model
+          modelPath: keyed ? '' : paths.modelFile(quantization),
+          modelIdentityJson: identity?.rawJson ?? '',
           onnxRuntimePath: _onnxRuntimePath(),
         ),
       );
@@ -1085,6 +1137,7 @@ class SemanticSearchRepository {
         SemanticFailureKind.modelInvalid,
         SemanticFailureKind.modelIdentityMismatch,
         SemanticFailureKind.tokenizerMissing,
+        if (keyed) SemanticFailureKind.modelMissing,
       }.contains(failure.kind)) {
         _repairModel = true;
       }
@@ -1101,6 +1154,7 @@ class SemanticSearchRepository {
     }
     _openQuantization = quantization;
     _retiredGeneration = null;
+    if (keyed) unawaited(_removeSegmentSetLeftovers());
     final warmUp = _warmingUp = _warmUp();
     unawaited(
       warmUp.whenComplete(() async {
@@ -1507,6 +1561,7 @@ class SemanticSearchRepository {
     if (!_isConsentGranted()) {
       return _skipOrThrow(SemanticFailureKind.consentRequired);
     }
+    if (_vectorsUpdate case final update?) return _performKeyedJob(update);
     final offline = _settings.isOfflineMode;
     _jobFromStaged = await _staged.hasData();
     if (offline && !_jobFromStaged) {
@@ -1516,6 +1571,8 @@ class SemanticSearchRepository {
     if ((await _safeStatus()).state == SemanticBackendState.notInBuild) return;
 
     var paths = await _paths(model: modelChoice);
+    // a keyed set is the engine's: its own update keeps it current
+    if (await _engineManaged(paths.vectorsDirectory)) return;
     final version = await _libraryVersion();
     if (version == null) {
       throw const SemanticFailure(SemanticFailureKind.libraryVersionUnknown);
@@ -2514,7 +2571,9 @@ class SemanticSearchRepository {
 
   /// משתנה בכל שינוי בתוכן האינדקס הלקסיקלי, שגם בו תלוי הכיסוי.
   static Future<String> _defaultIndexStamp() async =>
-      (await TantivyDataProvider.instance.engine).searchSnapshot();
+      ((await SearchRepository.engineOperations())
+              as SearchSnapshotEngineOperations)
+          .searchSnapshot();
 
   static Future<int?> _defaultLibraryVersion() async =>
       int.tryParse(await DataCollectionService().readLibraryVersion());

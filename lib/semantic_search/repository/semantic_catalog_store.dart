@@ -211,7 +211,10 @@ class SemanticCatalogStore {
       final id = entry['id'] as String;
       final existing = history[id];
       if (existing != null &&
-          !const DeepCollectionEquality().equals(existing, entry)) {
+          !const DeepCollectionEquality().equals(
+            _descriptor(existing),
+            _descriptor(entry),
+          )) {
         throw const FormatException('A catalogue profile ID is immutable');
       }
       history[id] = entry;
@@ -225,6 +228,11 @@ class SemanticCatalogStore {
       }
     }
   }
+
+  /// The immutable part of a profile: the model. The release prefix names the
+  /// layout its vectors are published in, which follows the app's engine.
+  static Map<String, dynamic> _descriptor(Map<String, dynamic> profile) =>
+      {...profile}..remove('vectorReleasePrefix');
 
   void _index() {
     _profiles

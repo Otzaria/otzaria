@@ -45,7 +45,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Free space for Android native tools
@@ -77,13 +77,19 @@ jobs:
         run: >-
           python3 -m unittest -v tool.pdf_export_android.test_android_pdf_export
           tool.pdf_export_android.test_apk_build
+      - name: Resolve the locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: x86_64-linux-android
       - name: Build the real Dart service and isolated native fixture
         run: |
           mkdir -p build/pdf-mobile-export-android
           flutter --version --machine > build/pdf-mobile-export-android/flutter.json
           python3 tool/pdf_export_android/run_android_pdf_export.py --record-source \
             --flutter-json build/pdf-mobile-export-android/flutter.json --output build/pdf-mobile-export-android
-          flutter pub get --enforce-lockfile
           python3 tool/ci/prepare_sqlite.py --target android-x64
           flutter analyze --no-pub integration_test/pdf_android_file_export_probe.dart
           exec python3 tool/pdf_export_android/run_apk_build.py \

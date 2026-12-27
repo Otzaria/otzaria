@@ -65,7 +65,7 @@ jobs:
           - platform: macos
             runner: macos-latest
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 65
     env:
       BOT: 'true'
       CI: 'true'
@@ -87,6 +87,8 @@ jobs:
         run: git config --global core.longpaths true
       - name: Resolve the locked dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
       - name: Prepare verified SQLite native asset
         shell: bash
         run: |
@@ -101,7 +103,7 @@ jobs:
       - name: Record the tested source and tree
         run: git rev-parse HEAD 'HEAD^{tree}' > pdf-file-export-source.txt
       - name: Test file ownership, publication, native content and export UI
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: >-
           flutter test --no-pub --concurrency=1 --reporter expanded
           --file-reporter json:pdf-file-export-tests.jsonl

@@ -1,5 +1,5 @@
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 /// מנוע מזויף שלוכד את הבקשה האחרונה שהגיעה אליו.
 class RecordingSearchEngine extends SearchEngineOperations {

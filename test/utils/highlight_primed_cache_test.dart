@@ -1,7 +1,6 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show HighlightPattern;
 
 import '../support/search_engine_test_init.dart';
 
@@ -61,7 +60,7 @@ Future<void> main() async {
           spacingValues: const {},
           searchDistance: 0,
           isFuzzy: false,
-          fetch: () async => const HighlightPattern(
+          fetch: () async => HighlightPattern(
             combinedPattern: 'ישועה',
             wordPatterns: ['ישועה'],
             wordBoundaryEligible: [true],
@@ -85,7 +84,7 @@ Future<void> main() async {
           spacingValues: const {},
           searchDistance: 0,
           isFuzzy: false,
-          fetch: () async => const HighlightPattern(
+          fetch: () async => HighlightPattern(
             combinedPattern: 'תחינה',
             wordPatterns: ['תחינה'],
             wordBoundaryEligible: [true],

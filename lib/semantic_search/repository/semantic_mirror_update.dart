@@ -10,6 +10,23 @@ typedef _MirrorTarget = ({
 /// עדכון הוקטורים המותקנים מכונן המראה. מעדכנים רק התקנה קיימת שהמשתמש הפעיל
 /// (התקנה ראשונה נשארת בהורדה מהרשת), ורק לגרסת ספרייה חדשה ממה שמותקן.
 extension SemanticMirrorUpdate on SemanticSearchRepository {
+  /// תג הסט שבכונן שחדש מהמותקן ו-SHA-256 שלו כשידוע, או `null`. זורק כמו
+  /// [mirrorVectorsOffer].
+  Future<({String tag, String? digest})?> mirrorVectorsMarker(
+    SemanticMirrorSource source,
+  ) async {
+    if (_vectorsUpdate case final update?) {
+      final tag = await _keyedMirrorOffer(update, source);
+      if (tag == null) return null;
+      _requireIdle();
+      return (tag: tag, digest: null);
+    }
+    final release = await mirrorVectorsOffer(source);
+    return release == null
+        ? null
+        : (tag: release.releaseTag, digest: release.publishedManifestSha256);
+  }
+
   /// ה-release שבכונן שחדש באופן מוכח מהסט המותקן, או `null`. זורק
   /// [CompanionSourceUnreadable] או [CompanionItemFailed].
   Future<SemanticVectorsRelease?> mirrorVectorsOffer(
@@ -206,6 +223,9 @@ extension SemanticMirrorUpdate on SemanticSearchRepository {
     }
 
     try {
+      if (_vectorsUpdate case final update?) {
+        return await _performKeyedMirrorJob(update, source, status, onProgress);
+      }
       return await _performMirrorJob(source, status, onProgress, lingering);
     } on PatchDownloadCancelled {
       return false;

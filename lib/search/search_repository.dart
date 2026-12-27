@@ -1,7 +1,9 @@
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
+import 'package:otzaria/search/seforim/seforim_search_engine_operations.dart';
 
 export 'package:otzaria/search/search_engine_gateway.dart'
     show SearchEngineRequest;
@@ -37,83 +39,29 @@ class SearchRepository {
     this._engineProvider,
   });
 
-  Future<SearchEngineOperations> _engine({
-    SearchEngineRequest? request,
-    bool morphology = false,
-  }) async {
+  Future<SearchEngineOperations> _engine({SearchEngineRequest? request}) async {
     final provider = _engineProvider;
     if (provider != null) return provider();
 
-    final owner = TantivyDataProvider.instance;
-    final engine = await (morphology
-        ? owner.engineForMorphology()
-        : request == null
-        ? owner.engine
-        : owner.engineForSearch(request));
-    await AttachedLibraryRegistry.instance.engineSourcesSettled;
-    return RustSearchEngineOperations(engine);
+    return engineOperations();
   }
 
-  Future<SemanticSearchEngineOperations> _semanticEngine({
-    bool searching = false,
-  }) async {
-    final engine = await _engine(morphology: searching);
-    if (engine case final SemanticSearchEngineOperations semanticEngine) {
-      return semanticEngine;
+  /// The app's search engine operations (the seforim engine).
+  static Future<SearchEngineOperations> engineOperations() =>
+      (debugEngine ?? SeforimBackend.instance.operations)();
+
+  /// Replaces the seforim engine for every repository without its own
+  /// provider (widget tests that search through the app's own blocs).
+  @visibleForTesting
+  static Future<SearchEngineOperations> Function()? debugEngine;
+
+  /// Cancels the engine calls of [requestId]. [engineOperations] would wait
+  /// for the very engine that the search keeps busy.
+  static Future<void> cancelEngineSearch(int requestId) async {
+    if (debugEngine case final engine?) {
+      return (await engine()).cancelLexicalSearch(requestId);
     }
-    throw StateError('מנוע החיפוש שסופק אינו תומך בפעולות סמנטיות');
-  }
-
-  /// מבצע חיפוש לקסיקלי, היברידי או סמנטי דרך חוזה המנוע המאוחד.
-  Future<SemanticSearchResponse> searchSemantic(
-    SemanticSearchRequest request,
-  ) async {
-    return _gateway.searchSemantic(
-      await _semanticEngine(searching: true),
-      request,
-    );
-  }
-
-  /// פותח session סמנטי. המודל נטען עצלנית בתחילת האינדוקס.
-  Future<SemanticStatus> configureSemantic(SemanticConfigInput config) async {
-    return _gateway.configureSemantic(await _semanticEngine(), config);
-  }
-
-  /// סוגר את ה-session הסמנטי ומאפשר להגדיר מודל או שורש אחרים.
-  Future<void> disableSemantic() async {
-    return _gateway.disableSemantic(await _semanticEngine());
-  }
-
-  /// מחזיר את זמינות ה-backend, מצב המודל ונתוני האינדקס הסמנטי.
-  Future<SemanticStatus> semanticStatus() async {
-    return _gateway.semanticStatus(await _semanticEngine());
-  }
-
-  /// מחשב אילו ספרים נוספו, השתנו או הוסרו מאז האינדוקס האחרון.
-  Future<SemanticIndexDiff> semanticIndexDiff() async {
-    return _gateway.semanticIndexDiff(await _semanticEngine());
-  }
-
-  /// מוסיף או מעדכן ספרים באינדקס הסמנטי.
-  Future<SemanticIndexingSummary> semanticIndexBooks(
-    List<SemanticBookInput> books,
-  ) async {
-    return _gateway.semanticIndexBooks(await _semanticEngine(), books);
-  }
-
-  /// מסיר ספרים מהאינדקס הסמנטי לפי מפתחות המקור שלהם.
-  Future<SemanticRemoveResult> removeSemanticBooks(
-    List<String> sourceBookKeys,
-  ) async {
-    return _gateway.removeSemanticBooks(
-      await _semanticEngine(),
-      sourceBookKeys,
-    );
-  }
-
-  /// מוחק את כל הווקטורים וה-manifest של האינדקס הסמנטי.
-  Future<SemanticResetResult> resetSemanticIndex() async {
-    return _gateway.resetSemanticIndex(await _semanticEngine());
+    SeforimSearchEngineOperations.cancel(requestId);
   }
 
   /// ביטוי ליטרלי בסדר הקטלוג, ללא הרחבות של מילות השאילתה.
@@ -144,27 +92,24 @@ class SearchRepository {
     final expected = request.expectedSnapshot;
     if (expected != null) await _verifySnapshot(engine, expected, request);
     final results = await _gateway.search(engine, request);
-    if (expected != null) await _verifySnapshot(engine, expected, request);
+    if (expected != null) {
+      // the operations of before the search know only the state of then
+      await _verifySnapshot(await _engine(), expected, request);
+    }
     return results;
   }
 
-  /// תבנית לקורא PDF, אם הספר נכתב כמסמכי עמוד.
+  /// תבנית לקורא PDF מהמילים שהמנוע התאים בו (הדגשת מילים בעמוד).
   Future<HighlightPattern?> preparePdfWordHighlightPattern(
     SearchEngineRequest request, {
     required String indexedFilePath,
   }) async {
-    if (indexedFilePath.isEmpty ||
-        (_engineProvider == null &&
-            !TantivyDataProvider.instance.isEngineReady)) {
-      return null;
-    }
+    if (indexedFilePath.isEmpty) return null;
     final engine = await _engine(request: request);
-    return engine is RustSearchEngineOperations
-        ? engine.preparePdfWordHighlightPattern(
-            request,
-            indexedFilePath: indexedFilePath,
-          )
-        : null;
+    return engine.preparePdfWordHighlightPattern(
+      request,
+      indexedFilePath: indexedFilePath,
+    );
   }
 
   /// מאמת שמקורות החיפוש והאינדקס עדיין תואמים לעמוד שכבר נשלף.
@@ -184,20 +129,7 @@ class SearchRepository {
     final current = await (engine as SearchSnapshotEngineOperations)
         .searchSnapshot();
     if (current == expected) return;
-    if (request != null && !TantivyDataProvider.usesDictionaries(request)) {
-      final unchanged = _withoutDictionaryEpoch(current);
-      if (unchanged != null && unchanged == _withoutDictionaryEpoch(expected)) {
-        return;
-      }
-    }
     throw const SearchSnapshotChanged();
-  }
-
-  // Dictionaries load on first use and bump the snapshot's third field, which
-  // cannot change a request that reads none. Another format compares whole.
-  static String? _withoutDictionaryEpoch(String snapshot) {
-    final fields = snapshot.split(':');
-    return fields.length == 4 ? (fields..removeAt(2)).join(':') : null;
   }
 
   /// חיפוש חכם בסדר הספר, בלי חיתוך לפי דירוג סמנטי.
