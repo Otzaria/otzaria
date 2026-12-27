@@ -191,4 +191,61 @@ Future<void> main() async {
     },
     skip: engineReady ? false : searchEngineSkipReason,
   );
+
+  group('issue #8327 — heading and sub-heading separated by a comma', () {
+    TocEntry book() {
+      final root = _entry(text: 'ספר', index: 0, level: 1);
+      TocEntry chapter(String title, int index, List<String> verses) {
+        final entry = _entry(text: title, index: index, level: 2, parent: root);
+        entry.children = [
+          for (var i = 0; i < verses.length; i++)
+            _entry(
+              text: verses[i],
+              index: index + i + 1,
+              level: 3,
+              parent: entry,
+            ),
+        ];
+        return entry;
+      }
+
+      root.children = [
+        chapter('סימן כא', 1, ['סעיף א', 'סעיף ב', 'סעיף ג']),
+        chapter('סימן כב', 5, ['סעיף א', 'סעיף ב']),
+        chapter('סימן קכא', 8, ['סעיף א', 'סעיף ב']),
+      ];
+      return root;
+    }
+
+    List<String> paths(List<TocEntry> roots) => [
+      for (final entry in flattenToc(roots))
+        if (entry.children.isEmpty && entry.level > 1) entry.fullText,
+    ];
+
+    test(
+      '"כא, ב" finds the sub-heading ב under the heading כא only',
+      () {
+        for (final query in ['כא, ב', 'כא,ב', 'סימן כא, סעיף ב', ' כ״א , ב ']) {
+          expect(
+            paths(filterTocEntriesForSearch([book()], query)),
+            ['סימן כא, סעיף ב'],
+            reason: query,
+          );
+        }
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
+    test(
+      'a query without a comma keeps its former results',
+      () {
+        expect(paths(filterTocEntriesForSearch([book()], 'כא')), [
+          'סימן כא',
+          'סימן קכא',
+        ]);
+        expect(paths(filterTocEntriesForSearch([book()], 'כא ב')), isEmpty);
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+  });
 }
