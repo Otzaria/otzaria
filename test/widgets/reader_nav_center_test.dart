@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
@@ -339,6 +340,54 @@ void main() {
       final groupCenter = (title.right + after.left) / 2;
       final navCenter = (prev.center.dx + next.center.dx) / 2;
       expect(groupCenter, closeTo(navCenter, 1));
+    });
+
+    // #4945 בכותרת של ספר PDF: שם הספר והמיקום בשני Text (#891), ומספר העמוד
+    // עדיין צמוד לכותרת ולא לחיצים.
+    testWidgets('afterTitle צמוד גם לכותרת המפוצלת של ReaderBookTitle', (
+      tester,
+    ) async {
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(settingsBloc.close);
+
+      const afterTitleKey = Key('after-title');
+      await tester.pumpWidget(
+        _buildHarness(
+          settingsBloc: settingsBloc,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: SizedBox(
+              width: 600,
+              child: ReaderNavCenter(
+                title: const ReaderBookTitle(
+                  title: 'ספר, פרק א',
+                  bookTitle: 'ספר',
+                ),
+                afterTitle: const SizedBox(
+                  key: afterTitleKey,
+                  width: 60,
+                  height: 20,
+                ),
+                prevMajorTooltip: 'פרק קודם',
+                prevMinorTooltip: 'קטע קודם',
+                nextMinorTooltip: 'קטע הבא',
+                nextMajorTooltip: 'פרק הבא',
+                onPrevMajor: () {},
+                onPrevMinor: () {},
+                onNextMinor: () {},
+                onNextMajor: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('ספר, '), findsOneWidget, reason: 'הכותרת פוצלה');
+      // ב-RTL המיקום הוא החלק השמאלי של הכותרת, ומספר העמוד משמאלו.
+      final location = tester.getRect(find.text('פרק א'));
+      final after = tester.getRect(find.byKey(afterTitleKey));
+      expect(location.left - after.right, inInclusiveRange(0, 12));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('afterTitle ברוחב שנשאר קטן מהרווח: בלי גלישה', (tester) async {
