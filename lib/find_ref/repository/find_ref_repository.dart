@@ -2421,15 +2421,15 @@ class FindRefRepository {
             hit,
       ];
       if (hits.isEmpty) continue;
-      // כמה ספרים באותו שם: אין ספר אחד שהמיקום שלו.
-      if (hits.length > 1) return null;
+      // כמה ספרים באותו שם: אין ספר אחד שהמיקום שלו. כינוי אינו מוכיח את
+      // הספר: בספרייה הוא שייך לפעמים לכרך אחד מכמה ("תשובות הרשבא" לחלק ד
+      // בלבד), ולכן רק הכותרת המלאה.
+      if (hits.length > 1 || hits.single.matchRank != 0) return null;
       final hit = hits.single;
-      final isAlias = hit.matchRank != 0;
       final tokens = _getRemainingTokens(
         queryTokens,
         hit.titleTokens,
-        stripLeadingTokensCount: isAlias ? k : 0,
-        prefixMatchTokensCount: isAlias ? 0 : k,
+        prefixMatchTokensCount: k,
       );
       if (tokens.isEmpty) return null;
       final place = await _awaitCurrent(
