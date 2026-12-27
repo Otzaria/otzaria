@@ -136,6 +136,57 @@ void main() {
     },
   );
 
+  test(
+    'היסטוריה: מקום אחר באותו עמוד ממקד את הטאב הפתוח (issue #8142)',
+    () async {
+      final open = _pdf(10, slot: 'a');
+      await send(AddTab(open));
+      await send(AddTab(_pdf(1, path: '/b.pdf')));
+      await send(OpenOrFocusTab(_pdf(10, slot: 'b'), matchHistorySlot: true));
+      expect(bloc.state.tabs, hasLength(2));
+      expect(bloc.state.currentTab, same(open));
+      expect(open.historySlot, 'a');
+    },
+  );
+
+  test(
+    'היסטוריה: מקום אחר בשורה שמוצגת בטאב טקסט פתוח ממקד אותו (issue #8142)',
+    () async {
+      final book = TextBook(id: 7, title: 'ספר');
+      final open = TextBookTab(book: book, index: 50)..historySlot = 'a';
+      await send(AddTab(open));
+      await send(AddTab(_pdf(1)));
+      await send(
+        OpenOrFocusTab(
+          TextBookTab(book: book, index: 50)..historySlot = 'b',
+          matchHistorySlot: true,
+        ),
+      );
+      expect(bloc.state.tabs, hasLength(2));
+      expect(bloc.state.currentTab, same(open));
+      // השורה גלויה במסך אף שאינה השורה העליונה.
+      open.lines.reportExternalLine(48, visibleLines: [48, 49, 50, 51, 52]);
+      await send(SetCurrentTab(1));
+      await send(
+        OpenOrFocusTab(
+          TextBookTab(book: book, index: 51)..historySlot = 'c',
+          matchHistorySlot: true,
+        ),
+      );
+      expect(bloc.state.tabs, hasLength(2));
+      expect(bloc.state.currentTab, same(open));
+      expect(open.index, 48);
+      await send(
+        OpenOrFocusTab(
+          TextBookTab(book: book, index: 400)..historySlot = 'd',
+          matchHistorySlot: true,
+        ),
+      );
+      expect(bloc.state.tabs, hasLength(3));
+      expect(open.index, 48);
+    },
+  );
+
   test('אותו slot בספר שונה אינו ממקד ספר אחר', () async {
     final first = _pdf(10, slot: 'a');
     await send(AddTab(first));
