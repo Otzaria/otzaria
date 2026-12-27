@@ -188,6 +188,9 @@ class SemanticQueryOptions extends Equatable {
   /// facets של הספרים והקטגוריות שנבחרו; `['/']` = כל הספרייה.
   final List<String> facets;
 
+  /// חיפוש בתוך ספר פתוח. אינו נשמר: הכרטיסייה קובעת אותו לפי הספר הנעול.
+  final bool insideBook;
+
   /// היברידי (גם התאמה מילולית) או לפי עניין בלבד.
   final bool includeLexical;
   final bool groupIdenticalText;
@@ -196,6 +199,7 @@ class SemanticQueryOptions extends Equatable {
   const SemanticQueryOptions({
     required this.query,
     this.facets = const ['/'],
+    this.insideBook = false,
     this.includeLexical = true,
     this.groupIdenticalText = true,
     this.order = ResultsOrder.relevance,
@@ -206,12 +210,14 @@ class SemanticQueryOptions extends Equatable {
   SemanticQueryOptions copyWith({
     String? query,
     List<String>? facets,
+    bool? insideBook,
     bool? includeLexical,
     bool? groupIdenticalText,
     ResultsOrder? order,
   }) => SemanticQueryOptions(
     query: query ?? this.query,
     facets: facets ?? this.facets,
+    insideBook: insideBook ?? this.insideBook,
     includeLexical: includeLexical ?? this.includeLexical,
     groupIdenticalText: groupIdenticalText ?? this.groupIdenticalText,
     order: order ?? this.order,
@@ -243,6 +249,7 @@ class SemanticQueryOptions extends Equatable {
   List<Object?> get props => [
     query,
     facets,
+    insideBook,
     includeLexical,
     groupIdenticalText,
     order,

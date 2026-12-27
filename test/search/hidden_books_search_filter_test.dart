@@ -103,12 +103,23 @@ void main() {
       }
     });
 
-    test('a request that names the book reads it, unless it is stale', () {
+    test('level 2 stays out of a scope that names it, as a saved one may', () {
       final catalog = unlisted();
-      expect(books(catalog, const ['/shelf/id:3']), [3]);
+      expect(books(catalog, const ['/shelf/id:3']), isEmpty);
+      expect(books(catalog, const ['/shelf/id:1', '/shelf/id:3']), [1]);
+      expect(books(catalog, const ['/shelf/id:2']), [2]);
+    });
+
+    test('a search inside the open book reads it, unless it is stale', () {
+      final catalog = unlisted();
+      List<int> inside(List<String> facets) => catalog
+          .booksFor(facets, hidden: null)!
+          .where((id) => id < noteIdBase)
+          .toList();
+      expect(inside(const ['/shelf/id:3']), [3]);
       expect(catalog.booksFor(const ['/'], hidden: null), isNull);
       catalog.staleBooks = {3};
-      expect(books(catalog, const ['/shelf/id:3']), isEmpty);
+      expect(inside(const ['/shelf/id:3']), isEmpty);
       expect(
         catalog.booksFor(const ['/'], hidden: null),
         isNot(contains(3)),

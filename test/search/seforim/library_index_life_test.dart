@@ -26,8 +26,11 @@ import 'package:otzaria/search/seforim/app_seforim_db.dart';
 import 'package:otzaria/search/seforim/library_index_job.dart';
 import 'package:otzaria/search/seforim/seforim_backend.dart';
 import 'package:otzaria/semantic_search/engine/keyed_semantic_backend.dart';
+import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria_search/otzaria_search.dart' as se;
 import 'package:otzaria_search/seforim_db.dart'
     show IndexBuildCancelled, noteIdBase;
@@ -439,9 +442,30 @@ void main() {
       };
       final (_, catalog) = await backend.library();
       expect(await foundIn('/מדף'), linesOf([1, 2, 4]));
-      expect(await foundIn(catalog.byId[3]!.facets.first), linesOf([3]));
+      // היקף שנשמר לפני שהספר ירד מהחיפוש נוקב בו במפורש
+      final ownFacet = catalog.byId[3]!.facets.first;
+      expect(await foundIn(ownFacet), isEmpty);
 
       // הספר הפתוח עצמו נקרא בחיפוש שבתוכו, גם במצב החכם
+      for (final insideBook in [false, true]) {
+        final tab = SemanticSearchTab(
+          options: SemanticQueryOptions(query: 'שורה', facets: [ownFacet]),
+          lockedBookFacet: insideBook ? ownFacet : null,
+        );
+        addTearDown(tab.dispose);
+        final SemanticQueryOptions(:facets, insideBook: inside) = tab.options;
+        final host = AppKeyedSemanticHost();
+        final books = insideBook ? [3, noteIdBase + 3] : isEmpty;
+        expect(await host.booksFor(facets, insideBook: inside), books);
+        final fullText = await host.fullText(
+          SemanticSearchRequest(
+            query: 'שורה',
+            facets: facets,
+            insideBook: inside,
+          ),
+        );
+        expect(fullText!.books, books);
+      }
       final inBook = SearchEngineRequest(
         query: 'שורה',
         facets: const [],

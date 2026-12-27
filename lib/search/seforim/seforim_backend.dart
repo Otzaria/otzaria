@@ -275,9 +275,9 @@ class BookCatalog {
   /// The engine book filter for the app's facets: null = every book. The
   /// category facets are OR-ed; each dimension (author / era / base) narrows
   /// them: OR inside a dimension, AND between them. Notes books follow their book.
-  /// Hidden library books ([hidden]) are left out, with their notes books, and
-  /// so are [_unsearchableBooks] that [facets] do not name. [hidden] null: a
-  /// search inside the books of the request, which reads both.
+  /// Hidden library books ([hidden]) and [_unsearchableBooks] are left out, with
+  /// their notes books, also when [facets] name them (a saved scope may).
+  /// [hidden] null: a search inside an open book, which reads both.
   List<int>? booksFor(
     List<String> facets, {
     HiddenLibrarySelection? hidden = const HiddenLibrarySelection(),
@@ -288,11 +288,7 @@ class BookCatalog {
     final dimensions = groupBy(dims, (d) => d.split('/')[1]).values;
     final skip = hidden == null
         ? staleBooks
-        : {
-            ...hiddenBookIds(hidden),
-            for (final id in _unsearchableBooks)
-              if (!byId[id]!.facets.any(cats.contains)) id,
-          };
+        : {...hiddenBookIds(hidden), ..._unsearchableBooks};
     final all =
         dims.isEmpty &&
         (cats.isEmpty || cats.any((c) => c == '/' || c.isEmpty));
