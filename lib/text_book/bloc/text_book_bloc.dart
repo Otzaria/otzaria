@@ -1134,7 +1134,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // ספר רשמי בלי אף שורה לא נמצא בספרייה (למשל כותרת שהשתנתה בעדכון):
       // מציגים שגיאה ולא דף לבן שנראה כספר שנטען.
       if (contentLines.isEmpty && !book.source.isUser) {
-        throw StateError(TextBookMessages.bookNotFoundInDatabase);
+        throw const _BookNotFound();
       }
       loadedLineFlags ??= _loadedContentFlags;
       _openAttempt?.phase('toc');
@@ -4407,4 +4407,13 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     );
     emit(current.copyWith(book: updatedBook));
   }
+}
+
+/// ספר שלא נמצא בספרייה. ה-toString הוא ההודעה עצמה, כי מסך השגיאה מציג
+/// אותו כמו שהוא (StateError היה מוסיף "Bad state: " באנגלית).
+class _BookNotFound implements Exception {
+  const _BookNotFound();
+
+  @override
+  String toString() => TextBookMessages.bookNotFoundInDatabase;
 }
