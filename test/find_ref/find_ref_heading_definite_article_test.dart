@@ -4,8 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 
+typedef _Toc = ({int id, int? parent, int level, String text});
+
 /// תוכן העניינים של "בעלי הנפש" כמו בספרייה v44.
-Future<SeforimRepository> _baaleiHanefesh() async {
+Future<SeforimRepository> _baaleiHanefesh() => _book('בעלי הנפש', const [
+  (id: 1, parent: null, level: 0, text: 'בעלי הנפש'),
+  (id: 2, parent: 1, level: 1, text: 'שער הפרישה'),
+  (id: 3, parent: 2, level: 2, text: 'סימן א'),
+  (id: 4, parent: 1, level: 1, text: 'שער תיקון הוסתות'),
+  (id: 5, parent: 4, level: 2, text: 'סימן א'),
+  (id: 6, parent: 4, level: 2, text: 'סימן ב'),
+  (id: 7, parent: 1, level: 1, text: 'שער הכתמים'),
+  (id: 8, parent: 7, level: 2, text: 'סימן א'),
+]);
+
+Future<SeforimRepository> _book(String title, List<_Toc> toc) async {
   final dir = await Directory.systemTemp.createTemp('otzaria_heading_article');
   final database = MyDatabase.withPath('${dir.path}/seforim.db');
   addTearDown(() async {
@@ -17,18 +30,9 @@ Future<SeforimRepository> _baaleiHanefesh() async {
   db.execute("INSERT INTO source(id,name) VALUES(1,'Sefaria')");
   db.execute(
     'INSERT INTO book(id,categoryId,sourceId,title,orderIndex) '
-    "VALUES(1,1,1,'בעלי הנפש',1)",
+    'VALUES(1,1,1,?,1)',
+    [title],
   );
-  final toc = [
-    (id: 1, parent: null, level: 0, text: 'בעלי הנפש'),
-    (id: 2, parent: 1, level: 1, text: 'שער הפרישה'),
-    (id: 3, parent: 2, level: 2, text: 'סימן א'),
-    (id: 4, parent: 1, level: 1, text: 'שער תיקון הוסתות'),
-    (id: 5, parent: 4, level: 2, text: 'סימן א'),
-    (id: 6, parent: 4, level: 2, text: 'סימן ב'),
-    (id: 7, parent: 1, level: 1, text: 'שער הכתמים'),
-    (id: 8, parent: 7, level: 2, text: 'סימן א'),
-  ];
   for (final (i, e) in toc.indexed) {
     db.execute(
       'INSERT INTO line(id,bookId,lineIndex,content) VALUES(?,1,?,?)',
@@ -77,5 +81,19 @@ void main() {
 
   test('הכתיב עם ה\' הידיעה ממשיך להימצא כמו קודם', () async {
     expect(await references(['הוסתות']), ['בעלי הנפש שער תיקון הוסתות']);
+  });
+
+  test('מילה משם הספר בלי ה\' אינה משלימה הפניה לכותרת שם הספר', () async {
+    // v44: "קובץ הערות ערות" הקדים את "קובץ הערות" ל"מילואים לקובץ הערות".
+    final repo = await _book('קובץ הערות', const [
+      (id: 1, parent: null, level: 1, text: 'קובץ הערות'),
+      (id: 2, parent: 1, level: 2, text: 'סימן א'),
+    ]);
+    final toc = await repo.getTocEntriesForReference(
+      1,
+      'קובץ הערות',
+      queryTokens: ['ערות'],
+    );
+    expect(toc.where((e) => e['partialMatch'] != true), isEmpty);
   });
 }
