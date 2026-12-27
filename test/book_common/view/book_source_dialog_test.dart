@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
+import 'package:otzaria/migration/models/category.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/services/book_details_service.dart';
@@ -299,6 +300,82 @@ void main() {
     expect(find.text('אחרונים'), findsOneWidget);
     expect(find.text('דור'), findsNothing);
     expect(find.text('ה׳תרמ״ד (1884)'), findsOneWidget);
+  });
+
+  group('נתיב המדף באודות הספר', () {
+    const shelves = [
+      Category(id: 1, title: 'הלכה', heShortDesc: ' '),
+      Category(
+        id: 2,
+        parentId: 1,
+        title: 'משנה תורה',
+        heShortDesc: 'חיבור מקבץ.',
+        heDesc: 'חיבור מקבץ. לתורה שבעל פה כולה.',
+      ),
+      Category(id: 3, parentId: 2, title: 'ספר אהבה', heDesc: 'הספר השני.'),
+    ];
+
+    Future<void> open(WidgetTester tester, String heCategories) async {
+      final book = TextBook(title: 'הלכות תפילה', heCategories: heCategories);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showBookDetailsDialog(
+                context,
+                book,
+                information: BookInformation(
+                  book: book,
+                  databaseBook: null,
+                  source: 'Sefaria',
+                  generation: null,
+                  shelves: shelves,
+                  fileDetails: const {
+                    'נתיב הקובץ': BookDetailsService.bookNotFoundText,
+                  },
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('צלע שיש לה תיאור פותחת אותו מעל החלון', (tester) async {
+      await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+
+      await tester.tap(find.text('משנה תורה'));
+      await tester.pumpAndSettle();
+      expect(find.text('אודות הקטגוריה'), findsOneWidget);
+      expect(find.text('חיבור מקבץ.'), findsOneWidget);
+      expect(find.text('לתורה שבעל פה כולה.'), findsOneWidget);
+
+      await tester.tap(find.text('סגור').last);
+      await tester.pumpAndSettle();
+      expect(find.text('אודות הספר'), findsOneWidget);
+
+      await tester.tap(find.text('ספר אהבה'));
+      await tester.pumpAndSettle();
+      expect(find.text('הספר השני.'), findsOneWidget);
+    });
+
+    testWidgets('צלע בלי תיאור אינה קישור', (tester) async {
+      await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+
+      await tester.tap(find.text('הלכה'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('אודות הקטגוריה'), findsNothing);
+    });
+
+    testWidgets('נתיב שאינו נתיב הספר במסד מוצג כטקסט', (tester) async {
+      await open(tester, 'מדף אחר');
+
+      expect(find.text('מדף אחר'), findsOneWidget);
+      expect(find.text('משנה תורה'), findsNothing);
+    });
   });
 
   testWidgets('תקופה ריקה במסד נופלת לתקופת הספר', (tester) async {

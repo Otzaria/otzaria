@@ -117,6 +117,7 @@ class DetailsInfoSection extends StatelessWidget {
     this.block = false,
     this.onTap,
     this.tapTooltip,
+    this.valueChild,
   });
 
   /// התווית שמופיעה לפני הערך.
@@ -140,6 +141,9 @@ class DetailsInfoSection extends StatelessWidget {
   /// הסבר קצר למה שההקשה על [onTap] עושה.
   final String? tapTooltip;
 
+  /// מוצג במקום [value], בסגנון הערך, כשהוא מורכב מכמה חלקים, למשל קישורים.
+  final Widget? valueChild;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -161,16 +165,20 @@ class DetailsInfoSection extends StatelessWidget {
         ),
       ],
     );
-    final valueText = AppInlineLink(
-      text: value,
-      textDirection: valueDirection,
-      onTap: onTap,
-      tooltip: tapTooltip,
+    final valueText = DefaultTextStyle.merge(
       style: TextStyle(
         fontSize: AppTokens.fontMD,
         fontWeight: FontWeight.w600,
         color: cs.onSurface,
       ),
+      child:
+          valueChild ??
+          AppInlineLink(
+            text: value,
+            textDirection: valueDirection,
+            onTap: onTap,
+            tooltip: tapTooltip,
+          ),
     );
 
     return Padding(

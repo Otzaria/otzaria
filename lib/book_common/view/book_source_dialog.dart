@@ -8,6 +8,9 @@ import 'package:otzaria/book_common/view/book_author_biographies.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/view/category_details_dialog.dart';
+import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
@@ -361,6 +364,7 @@ Widget _buildBookDetailsContent(
         title: 'מדף:',
         icon: FluentIcons.folder_24_regular,
         value: information.categories!,
+        valueChild: _shelfPath(information),
       ),
     if (book.compDateStringHe != null && book.compDateStringHe!.isNotEmpty)
       DetailsInfoSection(
@@ -725,6 +729,62 @@ class _MergedDescriptionSection extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// נתיב המדף שכל צלע בו פותחת את תיאור המדף שלה; null כשאין מה לפתוח, או
+/// כשהנתיב המוצג אינו נתיב הספר במסד.
+Widget? _shelfPath(BookInformation information) {
+  final shelves = information.shelves;
+  final titles = shelves.map((shelf) => shelf.title);
+  final shown = information.categories;
+  if (shown != titles.join(', ') && shown != titles.join('/')) return null;
+  if (!shelves.any(_hasDescription)) return null;
+  return _ShelfPath(shelves: shelves);
+}
+
+bool _hasDescription(migration_models.Category shelf) =>
+    (shelf.heDesc ?? '').trim().isNotEmpty ||
+    (shelf.heShortDesc ?? '').trim().isNotEmpty;
+
+class _ShelfPath extends StatelessWidget {
+  const _ShelfPath({required this.shelves});
+
+  final List<migration_models.Category> shelves;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      children: [
+        for (final (index, shelf) in shelves.indexed)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: AppInlineLink(
+                  text: shelf.title,
+                  tooltip: 'תיאור המדף',
+                  onTap: _hasDescription(shelf)
+                      ? () => showCategoryDetailsDialog(
+                          context,
+                          Category(
+                            title: shelf.title,
+                            description: shelf.heDesc ?? '',
+                            shortDescription: shelf.heShortDesc ?? '',
+                            order: shelf.orderIndex,
+                            subCategories: [],
+                            books: [],
+                            parent: null,
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+              if (index < shelves.length - 1) const Text(', '),
+            ],
+          ),
+      ],
     );
   }
 }
