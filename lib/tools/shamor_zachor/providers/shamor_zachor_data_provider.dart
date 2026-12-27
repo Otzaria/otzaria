@@ -9,7 +9,6 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import 'dart:convert';
 
-import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
@@ -18,6 +17,7 @@ import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/migration/models/book.dart' as db_models;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:path/path.dart' as p;
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart' show PdfBook;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -261,7 +261,13 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
       final allBooks = await repository.database.bookDao.getAllBooks();
       if (!_isCurrent(generation)) return;
-      final unlistedIds = BooksCache.instance.unlistedIds;
+      // הדגל נקרא מהמסד: הקאש המשותף עלול להיות ריק כאן.
+      final rows = await repository.database.bookDao.selectAllLocalBooksSlim();
+      if (!_isCurrent(generation)) return;
+      final unlistedIds = {
+        for (final row in rows)
+          if (!BookListing.fromDb(row['unlisted']).isListed) row['id'],
+      };
       final relevantBooks = allBooks
           .where(
             (book) =>
