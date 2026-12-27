@@ -116,6 +116,33 @@ void main() {
     expect(readSegments(), [1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
+  testWidgets('גלילה לסוף הרשימה טוענת את הקטעים הבאים בלי לחיצה (#8171)', (
+    tester,
+  ) async {
+    await mount(tester, links(40));
+    final body = find.byType(CommentatorLinksPreview);
+
+    // גלגלת עד סוף מה שנבנה: בכל פעם נוספת מנה אחת בלבד.
+    for (var notch = 0; notch < 8; notch++) {
+      await tester.scrollUntilVisible(
+        find.textContaining('הצג עוד'),
+        200,
+        scrollable: find
+            .descendant(of: body, matching: find.byType(Scrollable))
+            .last,
+      );
+      await settle(tester);
+    }
+
+    expect(built(tester), greaterThan(kCommentatorPreviewInitialCount));
+    expect(
+      (built(tester) - kCommentatorPreviewInitialCount) %
+          kCommentatorPreviewStep,
+      0,
+    );
+    expect(find.text('הצג עוד (${40 - built(tester)})'), findsOneWidget);
+  });
+
   testWidgets('הרשימה גוללת בתוך גובה החלונית ואינה גדלה אחריה', (
     tester,
   ) async {
