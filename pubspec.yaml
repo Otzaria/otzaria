@@ -103,7 +103,7 @@ dependencies:
       ref: v1.4.2
       path: package
   # ed25519 לאימות עדכוני מסדים מצורפים — Dart טהור, בלי תלויות.
-  pinenacl: ^0.6.0
+  pinenacl: ^0.7.0
   path: ^1.9.1
   http: ^1.7.0
   # מ-1.5.1 zstd מקושר סטטית ב-SPM (macOS/iOS) ונשמרים רק ~10 סמלים; libzstd
