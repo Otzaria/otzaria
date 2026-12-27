@@ -103,6 +103,9 @@ class AppTokens {
   /// תפריט, tooltip, חלונית צפה ומשוב גרירה.
   static const double elevation2 = 3;
 
+  /// טשטוש הטקסט שמאחורי חלונית צד שמרחפת מעליו.
+  static const double floatingPaneBlur = 10;
+
   // ── Animation Durations ————————————————————
   static const Duration animFast = Duration(milliseconds: 150);
   static const Duration animNormal = Duration(milliseconds: 250);

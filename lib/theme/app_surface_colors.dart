@@ -176,6 +176,11 @@ class AppSurfaceColors extends ThemeExtension<AppSurfaceColors> {
   /// אחרת: שם "נבחר" מסומן כמו שהיה.
   final Color? selectedBorder;
 
+  /// אותם משטחים בתוך חלונית מרחפת: השורות מונחות ישר על הרקע שלה, וקו דק
+  /// [divider] ביניהן במקום כרטיס.
+  AppSurfaceColors translucent(Color divider) =>
+      copyWith(card: Colors.transparent, cardRowDivider: divider);
+
   @override
   AppSurfaceColors copyWith({
     Color? readerBackground,

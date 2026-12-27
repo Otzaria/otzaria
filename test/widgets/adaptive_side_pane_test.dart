@@ -989,6 +989,34 @@ void main() {
       expect(closed, 1);
     });
 
+    testWidgets('רק חלונית מרחפת שקופה למחצה, והטקסט מטושטש מאחוריה', (
+      tester,
+    ) async {
+      Material shell() => tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('pane')),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      Color card() => AppSurfaces.card(
+        tester.element(inPane('pane', find.text('increment'))),
+      );
+
+      await tester.pumpWidget(pane(float: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(shell().color!.a, lessThan(1));
+      expect(card().a, 0, reason: 'השורות מונחות ישר על החלונית');
+
+      await tester.pumpWidget(pane(float: false));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(shell().color!.a, 1);
+      expect(card().a, 1);
+    });
+
     for (final float in [true, false]) {
       testWidgets('Esc סוגר רק חלונית מרחפת (float=$float)', (tester) async {
         var closed = 0;

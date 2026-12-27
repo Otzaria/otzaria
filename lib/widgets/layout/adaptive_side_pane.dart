@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -290,6 +291,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     required bool paneOnRight,
     bool attached = false,
     bool frameless = false,
+    bool translucent = false,
   }) {
     final paneColor = _effectivePaneColor(context);
     final shadowColor = AppShadows.color(Theme.of(context).colorScheme);
@@ -312,6 +314,10 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
 
     if (frameless) {
       return scrollbarWrapped;
+    }
+
+    if (translucent) {
+      return _buildTranslucentShell(context, scrollbarWrapped, paneOnRight);
     }
 
     if (attached) {
@@ -355,6 +361,50 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
       shape: AppSurfaces.raisedShape(context),
       clipBehavior: Clip.hardEdge,
       child: scrollbarWrapped,
+    );
+  }
+
+  /// חלונית שמרחפת מעל הטקסט: הטקסט נראה מטושטש מאחוריה, וקו דק במקום צל.
+  Widget _buildTranslucentShell(
+    BuildContext context,
+    Widget child,
+    bool paneOnRight,
+  ) {
+    final theme = Theme.of(context);
+    const corner = Radius.circular(AppTokens.radius);
+    // הקצה הפנימי, כמו במעטפת הצמודה: של חלונית בימין הוא השמאלי.
+    final innerIsStart =
+        paneOnRight != (Directionality.of(context) == TextDirection.rtl);
+    final radius = innerIsStart
+        ? const BorderRadiusDirectional.horizontal(start: corner)
+        : const BorderRadiusDirectional.horizontal(end: corner);
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: AppTokens.floatingPaneBlur,
+          sigmaY: AppTokens.floatingPaneBlur,
+        ),
+        child: Theme(
+          data: AppThemeData.translucentPane(
+            theme,
+            divider: AppSurfaces.subtleDivider(theme.colorScheme),
+          ),
+          child: Material(
+            color: AppSurfaces.translucentPane(context),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: radius,
+              side: BorderSide(
+                color:
+                    AppSurfaces.regionBorder(context) ??
+                    theme.colorScheme.outlineVariant,
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 
@@ -772,7 +822,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
             context,
             _paneContent,
             paneOnRight: paneOnRight,
-            attached: widget.attachToTopEdge,
+            translucent: true,
           )
         : const SizedBox.shrink();
 

@@ -49,6 +49,10 @@ class AppSurfaces {
   static Color navPanelBackground(BuildContext context) =>
       _s(context).navPanelBackground;
 
+  /// רקע חלונית צד שמרחפת מעל הטקסט: גוון אחד לחלונית הניווט ולמפרשים.
+  static Color translucentPane(BuildContext context) =>
+      _s(context).panelBackground.withValues(alpha: 0.72);
+
   /// צבע ברירת המחדל לכרטיסי תוכן באפליקציה.
   static Color card(BuildContext context) => _s(context).card;
 

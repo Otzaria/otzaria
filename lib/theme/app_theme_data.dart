@@ -300,6 +300,27 @@ class AppThemeData {
     AppThemeVariant variant = AppThemeVariant.standard,
   }) => light(cs, compactMenuMode: compactMenuMode, variant: variant);
 
+  /// ערכת הנושא בתוך חלונית צד שמרחפת מעל הטקסט: קווים דקים במקום כרטיסים
+  /// ומילוי הלשונית הנבחרת, כדי שהרקע השקוף למחצה יישאר אחיד.
+  static ThemeData translucentPane(ThemeData theme, {required Color divider}) {
+    final cs = theme.colorScheme;
+    final surfaces =
+        theme.extension<AppSurfaceColors>() ?? AppSurfaceColors.fromScheme(cs);
+    return theme.copyWith(
+      extensions: [
+        ...theme.extensions.values.where((e) => e is! AppSurfaceColors),
+        surfaces.translucent(divider),
+      ],
+      tabBarTheme: theme.tabBarTheme.copyWith(
+        dividerColor: divider,
+        dividerHeight: AppTokens.borderThin,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(color: cs.primary, width: 2),
+        ),
+      ),
+    );
+  }
+
   /// ההחשכה מאחורי דיאלוג וחלונית צפה (DD-12). קוראים דרך `AppSurfaces.scrim`.
   static Color scrim(ColorScheme cs) => cs.scrim.withAlpha(0x22);
 

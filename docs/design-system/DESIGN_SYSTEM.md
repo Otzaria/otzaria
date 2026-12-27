@@ -160,6 +160,7 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 | רקע לוח (מסכי עבודה) | `AppSurfaces.panelBackground` | `surface` + `surfaceContainerHighest` בשקיפות 47.5% | `surfaceContainerLow` (DD-05 C) | קיים | הגדרות, ספרייה וכלים, ואזור התוצאות בכרטיסיית החיפוש (DD-18) |
 | סרגל עליון | `AppSurfaces.topBarBackground` | `surfaceContainerHigh` | `surfaceContainerHigh` | קיים | `AppTopBar` |
 | חלונית ניווט | `AppSurfaces.navPanelBackground` | = topBar | = topBar | קיים (שם נרדף מכוון) | `NavSidePanel`, חלוניות לצד הקריאה (DD-18) |
+| חלונית צד מרחפת | `AppSurfaces.translucentPane`, `AppThemeData.translucentPane` | רקע הלוח ב־72% מעל טשטוש (`AppTokens.floatingPaneBlur`), וקווים דקים במקום כרטיסים ומילוי לשונית | כנ"ל | קיים | `AdaptiveSidePane` ב־`floatOverContent`. כשהחלונית נקבעת היא חוזרת לגוון האטום |
 | כרטיס | `AppSurfaces.card` | `surface` | `surfaceContainer` | קיים | `AppCard`, `DetailsCard` |
 | גוף דיאלוג שבנוי מכרטיסים | `AppSurfaces.cardDialogBackground` | = רקע לוח | `surface` | קיים. חריג מתועד לגוון הדיאלוג של DD-07, כדי שהכרטיס יהיה בהיר מהגוף בשתי הערכות | היסטוריה, סימניות |
 | מפריד בתוך כרטיס | `AppSurfaces.cardRowDivider` | רווח שקוף בתוך `AppCard.section` (DD-12) | כנ"ל | קיים | `AppCard.section` |
