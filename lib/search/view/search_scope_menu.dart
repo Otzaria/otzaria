@@ -93,6 +93,9 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
   Future<void>? _baseBookNodesFuture;
   int _baseBookGeneration = 0;
 
+  /// הכותרת שנמצאה ל-chip של ספר בודד, כדי שהמדף לא ייסרק בכל build.
+  ({String facet, String? title})? _chipBook;
+
   ScopeTree _visibleTree(ScopeTree tree) => widget.officialBooksOnly
       ? switch (widget.coveredFilePaths) {
           final covered? => tree.coveredOnly(covered),
@@ -387,6 +390,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
           _baseBookGeneration++;
           _baseBookNodesCache = null;
           _baseBookNodesFuture = null;
+          _chipBook = null;
         }
 
         return OverlayPortal(
@@ -497,13 +501,21 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     );
   }
 
-  /// שם הפריט הנבחר ל-chip, בלי לבנות את העץ: מהעץ אם כבר נבנה, אחרת
-  /// מהמקטע האחרון של ה-facet (מפתח ספר אטום כמו 'id:5' אינו שם).
+  /// שם הפריט הנבחר ל-chip, בלי לבנות את העץ: מהעץ אם כבר נבנה או מהמקטע
+  /// האחרון של ה-facet, ולמפתח ספר אטום ('id:5') מהמדף שלו בספרייה.
   String? _categoryFacetName(String facet) {
     final library = _library;
     final tree =
         _treeCache ?? (library == null ? null : ScopeTree.cachedFor(library));
-    return ScopeTree.facetDisplayName(facet, tree: tree);
+    final name = ScopeTree.facetDisplayName(facet, tree: tree);
+    if (name != null || library == null) return name;
+    if (_chipBook?.facet != facet) {
+      _chipBook = (
+        facet: facet,
+        title: ScopeTree.bookTitleInLibrary(library, facet),
+      );
+    }
+    return _chipBook?.title;
   }
 
   /// הסינונים הפעילים ל-chips. בחירת קטגוריות/ספרים ספציפיים
@@ -524,7 +536,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
         label:
             single ??
             (categories.length == 1
-                ? 'כל הספרים'
+                ? 'ספר'
                 : context.settingsText(
                     '{count} פריטים',
                     args: {'count': categories.length},

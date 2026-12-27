@@ -16,11 +16,15 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
@@ -314,6 +318,90 @@ Future<void> main() async {
 
       expect(find.text(book.title), findsOneWidget);
       expect(find.text('כל הספרים'), findsNothing);
+    });
+
+    group('היקף ששוחזר ובו ספר אחד, לפני שהתפריט נפתח', () {
+      TextBook book(int id, String shelf, [BookListing? listing]) => TextBook(
+        id: id,
+        title: 'כותרת $id',
+        categoryPath: shelf,
+        listing: listing ?? BookListing.listed,
+      );
+
+      Library library() {
+        final top = _mkCat(
+          'ראש',
+          children: [
+            _mkCat(
+              'תת',
+              books: [
+                book(1, '/ראש/תת'),
+                book(2, '/ראש/תת', BookListing.unlisted),
+              ],
+            ),
+            // מדף שכל ספריו אינם מוצגים יורד מהעץ.
+            _mkCat(
+              'הגהות',
+              books: [book(3, '/ראש/הגהות', BookListing.unlisted)],
+            ),
+          ],
+        );
+        final full = Library(categories: [top]);
+        top.parent = full;
+        return filterHiddenFromLibrary(full, const HiddenLibrarySelection());
+      }
+
+      Future<void> pumpRestored(
+        WidgetTester tester,
+        String facet,
+        Library? library,
+      ) async {
+        await SearchScopePreferences.save(
+          searchAllCategories: false,
+          manualFacets: {facet},
+        );
+        final libraryBloc = _MockLibraryBloc();
+        whenListen(
+          libraryBloc,
+          const Stream<LibraryState>.empty(),
+          initialState: LibraryState(library: library),
+        );
+        addTearDown(libraryBloc.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<LibraryBloc>.value(
+              value: libraryBloc,
+              child: Scaffold(
+                body: SearchScopeMenuButton(
+                  selected: SearchScopePreferences.load().manualFacets,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      for (final (description, facet, label) in const [
+        ('ספר רגיל', '/ראש/תת/id:1', 'כותרת 1'),
+        ('ספר לא מוצג', '/ראש/תת/id:2', 'כותרת 2'),
+        ('ספר לא מוצג במדף שירד מהעץ', '/ראש/הגהות/id:3', 'כותרת 3'),
+        ('ספר שאינו בספרייה', '/ראש/תת/id:9', 'ספר'),
+      ]) {
+        testWidgets(description, (tester) async {
+          final restored = library();
+          await pumpRestored(tester, facet, restored);
+          expect(find.widgetWithText(InputChip, label), findsOneWidget);
+          expect(find.text('כל הספרים'), findsNothing);
+          expect(ScopeTree.cachedFor(restored), isNull);
+        });
+      }
+
+      testWidgets('ספרייה שעדיין נטענת', (tester) async {
+        await pumpRestored(tester, '/ראש/תת/id:1', null);
+        expect(find.widgetWithText(InputChip, 'ספר'), findsOneWidget);
+      });
     });
 
     testWidgets('בחירה של כמה פריטים מוצגת כמונה', (tester) async {
