@@ -214,6 +214,8 @@ void main() {
     await pumpPanel(
       tester,
       _FakeRepository([
+        // מסד לא זמין עם אותו מזהה אינו המחזיק במזהה.
+        withId(_library('ישן', status: AttachedLibraryStatus.unreachable)),
         withId(_library('מיר')),
         withId(
           _library('לא רשמי', status: AttachedLibraryStatus.duplicateSlug),

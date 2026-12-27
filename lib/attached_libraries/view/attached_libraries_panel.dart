@@ -383,8 +383,7 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
                           .where(
                             (other) =>
                                 other.slug == libraries[i].slug &&
-                                other.status !=
-                                    AttachedLibraryStatus.duplicateSlug,
+                                other.status == AttachedLibraryStatus.ok,
                           )
                           .firstOrNull
                     : null,
