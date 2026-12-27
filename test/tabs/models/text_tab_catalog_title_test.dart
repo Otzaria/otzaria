@@ -17,7 +17,13 @@ class _Provider implements LibraryProvider {
     int categoryId,
     String fileType, {
     BookSource preferSource = BookSource.official,
-  }) async => title == 'חידושי הר"י מיגאש על שבועות' ? 'טקסט הספר' : null;
+  }) async =>
+      const {
+        'חידושי הר"י מיגאש על שבועות',
+        'חידושי הרמב"ן על בבא בתרא',
+      }.contains(title)
+      ? 'טקסט הספר'
+      : null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -72,6 +78,32 @@ void main() {
       'כותרת אחרת',
     );
   });
+
+  test(
+    'שחזור חידושי רמב"ן על בבא בתרא מ־v42 טוען את הטקסט ב־v44 (#8220)',
+    () async {
+      const oldTitle = 'חידושי רמב"ן על בבא בתרא';
+      const currentTitle = 'חידושי הרמב"ן על בבא בתרא';
+      final provider = _Provider();
+      final key = BookCompositeKey.create(title: currentTitle, categoryId: 314);
+      LibraryProviderManager.instance.seedMappingsForTesting(
+        mapping: {key: provider},
+        providers: [provider],
+        bookIds: {key: 1984},
+      );
+
+      final tab = TextBookTab.fromJson({
+        'book': TextBook(id: 1984, title: oldTitle, categoryId: 314).toJson(),
+        'initalIndex': 416,
+      });
+      addTearDown(tab.dispose);
+
+      expect(tab.book.title, currentTitle);
+      expect(tab.book.id, 1984);
+      expect(tab.toJson()['initalIndex'], 416);
+      expect(await tab.book.text, 'טקסט הספר');
+    },
+  );
 
   test('טאב מספר שנשמר בכותרת בלי גרשיים נבנה בכותרת הקטלוגית (#2766)', () {
     _seedCatalog(BookSource.official);
