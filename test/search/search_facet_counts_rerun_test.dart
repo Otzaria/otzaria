@@ -90,6 +90,23 @@ Future<void> main() async {
       expect(search.replaceCounts, 1);
       expect(search.state.facetCounts['/'], 7);
     });
+
+    test('קטלוג שהוחלף בינתיים בונה את העץ מחדש', () async {
+      final search = await searched();
+      DataRepository.instance.library = Future.value(
+        Library(categories: [])
+          ..books.addAll([
+            TextBook(id: 1, title: 'א', categoryPath: '/מוסר'),
+            TextBook(id: 2, title: 'ב', categoryPath: '/הלכה'),
+          ]),
+      );
+      search.replaceCounts = 0;
+      search.add(UpdateSortOrder(ResultsOrder.relevance));
+      await _settle(search);
+      expect(search.replaceCounts, 1);
+      expect(search.state.facetCounts['/מוסר'], 3);
+      expect(search.state.facetCounts.containsKey('/תנך'), isFalse);
+    });
   }, skip: ready ? false : searchEngineSkipReason);
 }
 

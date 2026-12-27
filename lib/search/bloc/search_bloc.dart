@@ -139,6 +139,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   /// ספירות המנוע לפי ספר שמהן נבנו הספירות שב-state.
   Map<String, int>? _facetBookCounts;
 
+  /// טעינת הקטלוג (DataRepository.libraryCacheIdentity) שממנה נבנו.
+  Object? _facetCatalog;
+
   /// מקור הפרמטרים המתקדמים בחיפוש-מחדש פנימי — הם חיים באירוע בלבד.
   UpdateSearchQuery? _lastUserSearch;
 
@@ -459,7 +462,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               scopeEqualsSearch &&
                   update is! SearchCountProgress &&
                   !(shouldSkipFacetRecount &&
-                      mapEquals(bookCounts, _facetBookCounts))
+                      mapEquals(bookCounts, _facetBookCounts) &&
+                      identical(
+                        DataRepository.instance.libraryCacheIdentity,
+                        _facetCatalog,
+                      ))
               ? bookCounts
               : null;
           if (countsForTree != null) {
@@ -874,7 +881,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     try {
       await firstResultFrame;
       if (stale()) return;
-      final library = await DataRepository.instance.library;
+      final catalog = DataRepository.instance.library;
+      final library = await catalog;
       if (stale()) return;
       final aggregated = FacetHelper.buildFacetCountsFromBookCounts(
         bookCounts,
@@ -886,6 +894,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           requestId: requestId,
           signature: signature,
           bookCounts: bookCounts,
+          catalog: catalog,
         ),
       );
     } catch (error, stack) {
@@ -1436,6 +1445,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // חוזרת לעולם לא יסתמך על ספירות שנזרקו בגלל requestId ישן.
     _facetCountsSignature = event.signature;
     _facetBookCounts = event.bookCounts;
+    _facetCatalog = event.catalog;
     emit(
       state.copyWith(facetCounts: event.facetCounts, facetCountsPending: false),
     );
