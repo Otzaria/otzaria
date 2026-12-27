@@ -1974,6 +1974,7 @@ void main() {
     });
 
     tearDown(() async {
+      await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
       if (await root.exists()) await root.delete(recursive: true);
     });
 
