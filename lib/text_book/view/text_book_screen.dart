@@ -1365,6 +1365,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     return ReaderBookTitle(
       title: hideHolyNames(fullTitle),
       bookTitle: hideHolyNames(state.book.title),
+      fillWidth: true,
       subtitle: versionTitle == null
           ? state.book.author
           : 'נוסח: $versionTitle',

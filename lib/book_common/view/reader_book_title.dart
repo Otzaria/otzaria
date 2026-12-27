@@ -17,12 +17,17 @@ class ReaderBookTitle extends StatelessWidget {
   /// שם הספר והכותרות שמהן מורכבת [title], לקיצור מתחילתה כשאינה נכנסת.
   final List<String>? headings;
 
+  /// "שם, מיקום" ממורכז בכל הרוחב הפנוי, כמו בקורא הטקסט. בלי זה הוא ברוחב
+  /// הטקסט, כדי שמספר העמוד ב-PDF יישאר צמוד לכותרת (#4945).
+  final bool fillWidth;
+
   const ReaderBookTitle({
     super.key,
     required this.title,
     required this.bookTitle,
     this.subtitle,
     this.headings,
+    this.fillWidth = false,
   });
 
   @override
@@ -92,8 +97,7 @@ class ReaderBookTitle extends StatelessWidget {
 
         final titleWidget = hasSeparateLocation
             ? Row(
-                // ברוחב הטקסט, כדי שמספר העמוד ב-PDF יישאר צמוד לכותרת (#4945).
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: fillWidth ? MainAxisSize.max : MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Flexible(
