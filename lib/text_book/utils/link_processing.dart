@@ -32,7 +32,11 @@ List<Link> mergeLinksByIdentity(
     final targetCompare = a.index2.compareTo(b.index2);
     if (targetCompare != 0) return targetCompare;
 
-    return a.connectionType.compareTo(b.connectionType);
+    final typeCompare = a.connectionType.compareTo(b.connectionType);
+    if (typeCompare != 0) return typeCompare;
+
+    // שורה בודדת לפני טווח שמתחיל בה: הסדר לא תלוי בתוכנית השאילתה.
+    return (a.index2End ?? a.index2).compareTo(b.index2End ?? b.index2);
   });
 
   return links;
