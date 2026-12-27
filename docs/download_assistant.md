@@ -206,7 +206,7 @@ ComponentSpec(
 
 | רכיב | `type` | מקור | `installOrder` | `compatibility` |
 |---|---|---|---|---|
-| `semantic-model-<פלטפורמה>` | `semantic-model` | `Otzaria/otzaria-semantic-search`, התג שב-`baseUrl` של הקטלוג (`assets/semantic/catalog.json`): הגרף, `tokenizer.json`, `model.json`, `LICENSE`, `NOTICE.md` — גודל ו-SHA-256 מהקטלוג | 40 | `modelFamilyId` |
+| `semantic-model-<פלטפורמה>` | `semantic-model` | המאגר והתג שב-`baseUrl` של הקטלוג (`assets/semantic/catalog.json`): הגרף, `tokenizer.json`, `model.json`, `LICENSE`, `NOTICE.md` — גודל ו-SHA-256 מהקטלוג | 40 | `modelFamilyId` |
 | `semantic-vectors-<פלטפורמה>` | `semantic-vectors` | `Otzaria/SeforimLibrary`, תג `<vectorReleasePrefix><תג הספרייה>`: הקבצים שהמניפסט מונה, קובצי המפתחות (`keys.olk`, `keys.oka`) והמניפסט עצמו | 41 | `libraryReleaseTag`, `libraryVersion`, `modelFamilyId`, `vectorsManifestSha256` |
 
 * **זוג לכל פלטפורמה נתמכת** (`windows`, `linux`, `macos` — כמו

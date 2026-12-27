@@ -550,7 +550,7 @@
       "assets": [
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "query.int8.onnx",
           "size": 42,
@@ -558,7 +558,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "tokenizer.json",
           "size": 2,
@@ -566,7 +566,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "model.json",
           "size": 1,
@@ -574,7 +574,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "LICENSE",
           "size": 1,
@@ -605,7 +605,7 @@
       "assets": [
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "query.int8.onnx",
           "size": 42,
@@ -613,7 +613,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "tokenizer.json",
           "size": 2,
@@ -621,7 +621,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "model.json",
           "size": 1,
@@ -629,7 +629,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "LICENSE",
           "size": 1,
@@ -660,7 +660,7 @@
       "assets": [
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "query.int8.onnx",
           "size": 42,
@@ -668,7 +668,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "tokenizer.json",
           "size": 2,
@@ -676,7 +676,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "model.json",
           "size": 1,
@@ -684,7 +684,7 @@
         },
         {
           "kind": "single",
-          "repository": "Otzaria/otzaria-semantic-search",
+          "repository": "Otzaria/SeforimSemanticSearch",
           "releaseTag": "model-meivin-qa491-int8-v1",
           "name": "LICENSE",
           "size": 1,

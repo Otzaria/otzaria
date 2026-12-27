@@ -7,6 +7,13 @@ import 'semantic_model_release.dart';
 import 'semantic_paths.dart';
 import 'semantic_vectors_family.dart';
 
+/// Where a model may be downloaded from. The second is archived, and named by
+/// catalogues already cached on users' machines.
+const _modelRepositories = {
+  'Otzaria/SeforimSemanticSearch',
+  'Otzaria/otzaria-semantic-search',
+};
+
 /// Metadata from Otzaria's reviewed catalogue. It never supplies executable code.
 class SemanticCatalogProfile {
   SemanticCatalogProfile({
@@ -82,8 +89,9 @@ class SemanticCatalogProfile {
         uri.hasFragment ||
         uri.userInfo.isNotEmpty ||
         uri.pathSegments.length != 5 ||
-        uri.pathSegments.take(4).join('/') !=
-            'Otzaria/otzaria-semantic-search/releases/download' ||
+        !_modelRepositories.contains(uri.pathSegments.take(2).join('/')) ||
+        uri.pathSegments[2] != 'releases' ||
+        uri.pathSegments[3] != 'download' ||
         !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}$')
             .hasMatch(uri.pathSegments.last) ||
         uri.pathSegments.last.contains('..') ||

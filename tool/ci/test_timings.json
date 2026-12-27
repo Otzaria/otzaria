@@ -1626,7 +1626,6 @@
   "test/semantic_search/semantic_model_catalog_test.dart": 0.9,
   "test/semantic_search/semantic_model_upgrade_test.dart": 0.2,
   "test/semantic_search/semantic_models_test.dart": 0.1,
-  "test/semantic_search/semantic_passage_model_download_test.dart": 1.2,
   "test/semantic_search/semantic_personal_scope_engine_test.dart": 0.1,
   "test/semantic_search/semantic_query_options_test.dart": 0.0,
   "test/semantic_search/semantic_release_locator_shared_listing_test.dart": 0.4,

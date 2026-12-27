@@ -531,10 +531,8 @@ class BookStamps {
           sourceHash == other.sourceHash;
 }
 
-/// One book of [`SearchEngine::add_library_books`]: where its rows are, and everything the
-/// index records about it, exactly as `add_text_book_bytes` takes it.
-///
-/// [`SearchEngine::add_library_books`]: crate::api::search_engine::SearchEngine::add_library_books
+/// One book of `addLibraryBooks`: where its rows are, and everything the
+/// index records about it, exactly as `addTextBookBytes` takes it.
 class LibraryBookInput {
   final LibraryBookSource source;
 

@@ -1915,8 +1915,8 @@ class IndexingRepository {
     void Function()? onActualIndexingStarted,
   }) async {
     onActualIndexingStarted?.call();
-    // FRB מקודד ומפענח את הארגומנטים על ה-UI thread; רשימת עמודים גדולה הקפיאה
-    // אותו (#3443). חוצץ בתים שנארז ב-isolate עובר כהעתקה אחת.
+    // קידוד רשימת עמודים גדולה על ה-UI thread מקפיא אותו (#3443); חוצץ בתים
+    // שנארז ב-isolate עובר כהעתקה אחת.
     final packed = await diagnostics.measure(
       IndexingStage.sourceLoading,
       () => _packPdfPagesOffFrame(pages),

@@ -151,11 +151,12 @@ Map<int, List<TestLine>> booksOf(Map<int, (int, int, String)> lines) {
   return books;
 }
 
-/// The engine's fixture publishes under another repository's name.
+/// The engine's fixture publishes the vectors under [_repository].
 class _FixtureDrive extends http.BaseClient {
-  _FixtureDrive(this._drive);
+  _FixtureDrive(this._drive, this._repository);
 
   final http.Client _drive;
+  final String _repository;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) => _drive.send(
@@ -164,7 +165,7 @@ class _FixtureDrive extends http.BaseClient {
         Uri.parse(
           '${request.url}'.replaceFirst(
             'Otzaria/SeforimLibrary',
-            'Otzaria/otzaria-semantic-search',
+            _repository,
           ),
         ),
       )
@@ -712,8 +713,15 @@ void main() {
       if (skip != null) return;
       final fixture = jsonDecode(File(fixturePath!).readAsStringSync()) as Map;
       target = Directory(p.join(dir.path, 'updated'))..createSync();
-      final mirror = await LibraryMirror.open(fixture['mirror_dir'] as String);
-      drive = _FixtureDrive(LibraryMirrorHttpClient(mirror));
+      final mirrorDir = fixture['mirror_dir'] as String;
+      final mirror = await LibraryMirror.open(mirrorDir);
+      final index = jsonDecode(
+        File(p.join(mirrorDir, 'otzaria-mirror-api.json')).readAsStringSync(),
+      ) as Map;
+      drive = _FixtureDrive(
+        LibraryMirrorHttpClient(mirror),
+        (index['repositories'] as Map).keys.single as String,
+      );
       catalogue = (await drive.get(
         Uri.parse(fixture['catalog_url'] as String),
       )).body;
