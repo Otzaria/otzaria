@@ -2029,9 +2029,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       _loadContentRangeInBackground(currentState.book, event.visibleIndecies);
 
-      // עד שמפרשי הפתיחה ידועים הקריאה נדחית, כמו ב-_onLoadContent; אחרת
-      // החלון נקרא בלי יעדים ושוב איתם.
-      if (_openingCommentatorsReady?.isCompleted != false &&
+      // בלי בחירה מפורשת הקריאה נדחית עד שמפרשי הפתיחה ידועים, כמו
+      // ב-_onLoadContent; אחרת החלון נקרא בלי יעדים ושוב איתם.
+      if ((currentState.hasExplicitCommentators ||
+              _openingCommentatorsReady?.isCompleted != false) &&
           _shouldLoadLinksForVisibleIndicesChange(currentState)) {
         _loadLinksInBackground(
           currentState.book,
