@@ -28,6 +28,9 @@ import 'package:otzaria/utils/file/document_format.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 
+part 'custom_folders_storage_info.dart';
+part 'user_content_import_tile.dart';
+
 /// סיווג הרכב הקבצים בתיקייה מותאמת אישית — קובע אילו אפשרויות אחסון
 /// רלוונטיות ואילו הסברים להציג למשתמש.
 enum _FolderContentKind {
@@ -433,11 +436,8 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
               ),
               children: [
                 ...folders.map(
-                  (folder) => _buildFolderItem(
-                    folder,
-                    isSyncing,
-                    state.activePath,
-                  ),
+                  (folder) =>
+                      _buildFolderItem(folder, isSyncing, state.activePath),
                 ),
               ],
             ),
@@ -656,113 +656,6 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
   }
 }
 
-/// שורה בכרטיס של דיאלוג "הצגה או הוספה של הקבצים": אייקון בתחילת השורה,
-/// כותרת ומתחתיה הסבר, ואם יש — קבצים, כל אחד בשורה משלו. הריפוד כשל
-/// [SettingsActionTile].
-class _StorageInfoItem extends StatelessWidget {
-  const _StorageInfoItem({
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.files = const [],
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final List<Widget> files;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.spaceMD,
-        vertical: AppTokens.spaceSMD,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: AppTokens.iconMD, color: cs.primary),
-          const SizedBox(width: AppTokens.spaceSMD),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppTokens.space2XS,
-              children: [
-                Text(title, style: theme.textTheme.titleSmall),
-                Text(
-                  description,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-                if (files.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      top: AppTokens.spaceXS,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: AppTokens.spaceSM,
-                      children: files,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// קובץ בתוך [_StorageInfoItem]: שם או שמות הקובץ כיחידות LTR, ומתחתם מה
-/// הקובץ עושה.
-class _StorageInfoFile extends StatelessWidget {
-  const _StorageInfoFile({required this.names, required this.description});
-
-  final List<String> names;
-  final String description;
-
-  /// RLI..PDI סביב כל רצף עברית: בלי זה, שם עם כמה מקטעים עבריים
-  /// ("<שם הספר>.כותרות.csv") נקרא בסדר הפוך גם בתוך טקסט LTR.
-  static final RegExp _hebrewRun = RegExp(
-    r'[\u0590-\u05FF]+(?: [\u0590-\u05FF]+)*',
-  );
-
-  static String isolateHebrew(String name) =>
-      name.replaceAllMapped(_hebrewRun, (m) => '\u2067${m[0]}\u2069');
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppTokens.space2XS,
-      children: [
-        for (final name in names)
-          Text(
-            isolateHebrew(name),
-            textDirection: TextDirection.ltr,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontFamily: AppTextStyles.monospaceFamily,
-              color: cs.onSurface,
-            ),
-          ),
-        Text(
-          description,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: cs.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 enum _FolderMenuAction {
   mergeDefault,
   mergeAlways,
@@ -771,102 +664,4 @@ enum _FolderMenuAction {
   openFolder,
   copyPath,
   remove,
-}
-
-/// ייבוא ידני של דורות וקישורים מקבצי CSV/JSON שהמשתמש בוחר, ומחיקת כל
-/// המיובא. הייבוא קבוע (לא תלוי בנוכחות הקבצים) ומצטבר בדריסה.
-class UserContentImportTile extends StatefulWidget {
-  const UserContentImportTile({super.key});
-
-  @override
-  State<UserContentImportTile> createState() => _UserContentImportTileState();
-}
-
-class _UserContentImportTileState extends State<UserContentImportTile> {
-  @override
-  void initState() {
-    super.initState();
-    // כדי ש"נקה הכל" יידע אם יש מה למחוק.
-    context.read<CustomFoldersBloc>().add(const LoadUserImportFiles());
-  }
-
-  Future<void> _import(BuildContext context) async {
-    final bloc = context.read<CustomFoldersBloc>();
-    final files =
-        (await withFilePickerOwner(
-          context,
-          (picker) => picker.pickFiles(
-            type: FileType.custom,
-            allowedExtensions: const ['csv', 'json'],
-            windowsOptions: modalWindowsOptions(context),
-            linuxOptions: kModalLinuxOptions,
-          ),
-          directoryPurpose: 'custom-folders.import',
-        )) ??
-        [];
-    final paths = files.map((f) => f.path).whereType<String>().toList();
-    if (paths.isEmpty) return;
-    bloc.add(ImportUserContentFiles(paths));
-  }
-
-  Future<void> _clear(BuildContext context) async {
-    final bloc = context.read<CustomFoldersBloc>();
-    final confirmed = await showWarningDialog(
-      context: context,
-      title: context.settingsText('למחוק את הנתונים המיובאים?'),
-      content: context.settingsText(
-        'פעולה זו תמחק את כל הדורות, הקישורים, הכותרות והגרסאות שיובאו לתוכנה.',
-      ),
-      subtitle: context.settingsText(
-        'הספרים עצמם לא יימחקו, וגם לא נתונים מקבצים שבתיקיות הספרים.',
-      ),
-      confirmText: context.settingsText('מחק'),
-    );
-    if (confirmed == true) bloc.add(const ClearUserContent());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<CustomFoldersBloc, CustomFoldersState>(
-      buildWhen: (p, c) =>
-          p.isSyncing != c.isSyncing || p.hasUserContent != c.hasUserContent,
-      builder: (context, state) {
-        final isSyncing =
-            state.isSyncing || DatabaseLibraryProvider.operationQueue.isBusy;
-        return SettingsActionTile.text(
-          icon: FluentIcons.arrow_import_24_regular,
-          title: context.settingsText('ייבוא נתונים'),
-          subtitle: context.settingsText(
-            'בחר קובצי "דורות.csv", "כותרות.csv", "גרסאות.csv", '
-            '"<שם הספר>.links.csv" או קובצי קישורים של אוצריא '
-            '("<שם הספר>_links.json") והם יכנסו לספרייה. '
-            'ייבוא חוזר מעדכן ערכים קיימים ומוסיף חדשים. עמודות "כותרות.csv": '
-            'ספר, מבנה, רמה, כותרת, שורה או טקסט; "רמה" 2 ומעלה יוצרת '
-            'כותרות משנה.',
-          ),
-          actions: [
-            ActionButton.warningSoft(
-              text: context.settingsText('נקה הכל'),
-              onPressed: isSyncing || !state.hasUserContent
-                  ? null
-                  : () => _clear(context),
-            ),
-            ActionButton.neutral(
-              text: context.settingsText('ניהול קבצים'),
-              icon: OtzariaIcons.document_bullet_list_24_regular,
-              onPressed: isSyncing
-                  ? null
-                  : () => UserImportFilesDialog.show(context),
-            ),
-            ActionButton.recommended(
-              text: context.settingsText('ייבוא נתונים'),
-              icon: FluentIcons.arrow_import_24_regular,
-              onPressed: isSyncing ? null : () => _import(context),
-              isLoading: isSyncing,
-            ),
-          ],
-        );
-      },
-    );
-  }
 }
