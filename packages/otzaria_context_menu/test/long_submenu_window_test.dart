@@ -29,7 +29,7 @@ class _Harness {
     List<int> lateAt = const [],
   }) : late = {for (final i in lateAt) i: Completer<String>()};
 
-  final int count;
+  int count;
   final bool compact;
   final double textScale;
   final Brightness brightness;
@@ -119,12 +119,8 @@ class _Harness {
     await tester.pumpAndSettle();
   }
 
-  Finder get _submenuScrollable => find
-      .ancestor(
-        of: find.text('חלונית'),
-        matching: find.byType(Scrollable),
-      )
-      .first;
+  // תת־התפריט נפתח אחרי התפריט הראשי; שורת הפתיחה אינה תמיד בנויה.
+  Finder get _submenuScrollable => find.byType(Scrollable).last;
 
   ScrollPosition position(WidgetTester tester) =>
       tester.state<ScrollableState>(_submenuScrollable).position;
@@ -322,4 +318,31 @@ void main() {
     });
     expect(results[1], results[0]);
   });
+  for (final (from, scrolled, to) in [
+    (400, 1.0, 100),
+    (946, 0.5, 300),
+    (400, 1.0, 59),
+  ]) {
+    _test('a refresh that shortens the list from $from to $to rows', (
+      tester,
+    ) async {
+      final results = await _bothPaths(tester, () => _Harness(from), (h) async {
+        final position = h.position(tester);
+        position.jumpTo(position.maxScrollExtent * scrolled);
+        await tester.pumpAndSettle();
+        h.count = to;
+        h.refresh.add(null);
+        await tester.pump();
+        final shots = <Object?>[await h.pixels(tester)];
+        await tester.pumpAndSettle();
+        shots.addAll([
+          h.position(tester).pixels,
+          h.panel(tester),
+          await h.pixels(tester),
+        ]);
+        return shots;
+      });
+      expect(results[1], results[0]);
+    });
+  }
 }
