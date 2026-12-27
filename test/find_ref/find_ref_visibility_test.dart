@@ -701,16 +701,18 @@ void main() {
   group('ספר שהספרייה הגדירה כלא מוצג (book.unlisted)', () {
     setUp(() {
       BooksCache.instance.setBooksForTesting([
-        for (final (id, listing) in [
-          (1, BookListing.unlisted),
-          (2, BookListing.listed),
-          (3, BookListing.unlistedUnsearchable),
+        for (final (id, listing, fileType) in [
+          (1, BookListing.unlisted, 'txt'),
+          (2, BookListing.listed, 'txt'),
+          (3, BookListing.unlistedUnsearchable, 'txt'),
+          (4, BookListing.unlisted, 'pdf'),
+          (5, BookListing.unlisted, 'docx'),
         ])
           BookCacheEntry(
             id: id,
             title: 'בראשית',
             filePath: null,
-            fileType: 'txt',
+            fileType: fileType,
             categoryId: 0,
             orderIndex: 0,
             listing: listing,
@@ -726,9 +728,24 @@ void main() {
       expect(visibility.allowsCandidate(BookSource.official, 2, ''), isTrue);
       expect(visibility.allowsCandidate(BookSource.official, 3, ''), isFalse);
       expect(visibility.allowsCandidate(BookSource.user, 1, ''), isTrue);
-      expect(visibility.hiddenOfficialTextIds, {1, 3});
+      expect(visibility.hiddenOfficialTextIds, {1, 3, 4, 5});
       expect(visibility.allowsCommentator('בראשית', 1), isTrue);
       expect(visibility.allowsBook(hidden), isTrue);
+    });
+
+    test('הסימון חל על השורה שבמסד, ולא על PDF נלווה או קובץ אישי', () {
+      bool allows(int id, String fileType, [BookSource? source]) =>
+          FindRefVisibility.unlistedOnly().allowsCandidate(
+            source ?? BookSource.official,
+            id,
+            '/b/$id.$fileType',
+            fileType: fileType,
+          );
+      expect(allows(4, 'pdf'), isFalse);
+      expect(allows(5, 'docx'), isFalse);
+      expect(allows(1, 'pdf'), isTrue);
+      expect(allows(-1, 'pdf'), isTrue);
+      expect(allows(4, 'pdf', BookSource.user), isTrue);
     });
 
     test('מצטרף להסתרות של המשתמש', () {
@@ -736,7 +753,7 @@ void main() {
         HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(visible)}),
         library,
       );
-      expect(visibility.hiddenOfficialTextIds, {1, 2, 3});
+      expect(visibility.hiddenOfficialTextIds, {1, 2, 3, 4, 5});
       expect(visibility.allowsCommentator('בראשית', 1), isTrue);
       expect(visibility.allowsCommentator('בראשית', 2), isFalse);
     });

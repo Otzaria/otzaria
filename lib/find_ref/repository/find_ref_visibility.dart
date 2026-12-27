@@ -75,14 +75,18 @@ class FindRefVisibility {
     String filePath, {
     String fileType = 'txt',
   }) =>
-      !(source.isOfficial &&
-          fileType == 'txt' &&
-          _unlistedIds.contains(bookId)) &&
+      !(source.isOfficial && _isUnlisted(bookId, fileType)) &&
       (filePath.isEmpty || !_hiddenPaths.contains((source, filePath))) &&
       (bookId <= 0 ||
           (fileType == 'txt'
               ? !_hiddenTextIds.contains((source, bookId))
               : !_hiddenFileIds.contains((source, bookId, fileType))));
+
+  /// קובץ PDF שחולק מזהה עם ספר טקסט במסד הוא ספר נפרד, והסימון אינו חל עליו.
+  bool _isUnlisted(int bookId, String fileType) =>
+      _unlistedIds.contains(bookId) &&
+      (fileType == 'pdf') ==
+          (BooksCache.instance.getBookById(bookId)?.fileType == 'pdf');
 
   bool allowsCommentator(String title, int? bookId) {
     if (bookId != null && bookId > 0) {
