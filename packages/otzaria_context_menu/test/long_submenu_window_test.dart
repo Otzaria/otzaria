@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:ui' show ImageByteFormat;
+import 'dart:math';
+import 'dart:ui' show ImageByteFormat, SemanticsAction;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -345,4 +346,96 @@ void main() {
       expect(results[1], results[0]);
     });
   }
+  group('screen reader', () {
+    testWidgets('the keyboard reaches and activates the last row', (
+      tester,
+    ) async {
+      final h = _Harness(946);
+      await h.mount(tester);
+      for (final key in [
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.arrowLeft,
+        LogicalKeyboardKey.arrowUp, // מהראשונה לאחרונה
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+      expect(find.semantics.byLabel('ק945'), findsAny);
+      expect(h.builtRows(), lessThan(80));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(h.taps, [945]);
+      await h.dispose();
+    });
+
+    testWidgets('showOnScreen on the last built row builds the next rows', (
+      tester,
+    ) async {
+      final h = _Harness(946);
+      await h.mount(tester);
+      var next = 0;
+      while (find.semantics.byLabel('ק945').evaluate().isEmpty) {
+        final labels = [
+          for (final n in find.semantics.byLabel(RegExp(r'^ק\d+$')).evaluate())
+            int.parse(n.label.substring(1)),
+        ];
+        final last = labels.reduce(max);
+        expect(last, greaterThan(next));
+        next = last;
+        tester.semantics.showOnScreen(find.semantics.byLabel('ק$last').first);
+        await tester.pumpAndSettle();
+        expect(h.builtRows(), lessThan(80));
+      }
+      tester.semantics.tap(find.semantics.byLabel('ק945').first);
+      await tester.pumpAndSettle();
+      expect(h.taps, [945]);
+      await h.dispose();
+    });
+
+    testWidgets('a focused row that leaves the window causes no error', (
+      tester,
+    ) async {
+      final h = _Harness(946);
+      await h.mount(tester);
+      final row = find.semantics.byLabel('ק1').first;
+      tester.semantics.performAction(
+        row,
+        SemanticsAction.didGainAccessibilityFocus,
+        checkForAction: false,
+      );
+      tester.semantics.performAction(row, SemanticsAction.focus);
+      await tester.pumpAndSettle();
+      final position = h.position(tester);
+      for (final f in [1.0, 0.5, 0.0, 1.0]) {
+        position.jumpTo(position.maxScrollExtent * f);
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      expect(find.semantics.byLabel('ק945'), findsAny);
+      expect(find.semantics.byLabel('ק1'), findsNothing);
+      position.jumpTo(0);
+      await tester.pumpAndSettle();
+      tester.semantics.tap(find.semantics.byLabel('ק1').first);
+      await tester.pumpAndSettle();
+      expect(h.taps, [1]);
+      await h.dispose();
+    });
+
+    testWidgets('the hidden template row is not in the semantics tree', (
+      tester,
+    ) async {
+      final h = _Harness(946, longAt: 900);
+      await h.mount(tester);
+      final long = h.label(900);
+      expect(find.text(long, skipOffstage: false), findsOneWidget);
+      expect(find.semantics.byLabel(long), findsNothing);
+      final position = h.position(tester);
+      position.jumpTo(position.maxScrollExtent * 900 / 946);
+      await tester.pumpAndSettle();
+      expect(find.semantics.byLabel(long), findsAny);
+      await h.dispose();
+    });
+  });
 }
