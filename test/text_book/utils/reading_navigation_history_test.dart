@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
-import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
+import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
 import 'package:otzaria/widgets/controls/bar_split_button.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
@@ -287,8 +287,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Center(
-          child: ReaderBackButton(
-            lines: lines,
+          child: ReaderBackButton.lines(
+            lines,
             describe: (anchor) => anchor.line == 5 ? 'ביצה ב.' : 'ביצה כג.',
           ),
         ),
@@ -316,7 +316,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Center(
-          child: ReaderBackButton(lines: lines),
+          child: ReaderBackButton.lines(lines),
         ),
       ),
     );
