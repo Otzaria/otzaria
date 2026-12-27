@@ -120,27 +120,26 @@ void main() {
     tester,
   ) async {
     await mount(tester, links(40));
-    final body = find.byType(CommentatorLinksPreview);
+    final position = tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.textContaining('הצג עוד'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    expect(position.extentAfter, greaterThan(position.viewportDimension));
 
-    // גלגלת עד סוף מה שנבנה: בכל פעם נוספת מנה אחת בלבד.
-    for (var notch = 0; notch < 8; notch++) {
-      await tester.scrollUntilVisible(
-        find.textContaining('הצג עוד'),
-        200,
-        scrollable: find
-            .descendant(of: body, matching: find.byType(Scrollable))
-            .last,
-      );
+    // כל הגעה לסוף מוסיפה מנה אחת בלבד, גם כשהגלילה ממשיכה באותו פריים.
+    for (final expected in [8, 13]) {
+      position.jumpTo(position.maxScrollExtent - 1);
+      position.jumpTo(position.maxScrollExtent);
       await settle(tester);
+      expect(built(tester), expected);
+      expect(find.text('הצג עוד (${40 - expected})'), findsOneWidget);
     }
-
-    expect(built(tester), greaterThan(kCommentatorPreviewInitialCount));
-    expect(
-      (built(tester) - kCommentatorPreviewInitialCount) %
-          kCommentatorPreviewStep,
-      0,
-    );
-    expect(find.text('הצג עוד (${40 - built(tester)})'), findsOneWidget);
   });
 
   testWidgets('הרשימה גוללת בתוך גובה החלונית ואינה גדלה אחריה', (
@@ -161,9 +160,10 @@ void main() {
     expect(scrollable.position.maxScrollExtent, greaterThan(0));
 
     await tester.tap(find.text('הצג עוד (37)'), warnIfMissed: false);
+    // גלילה לסוף מוסיפה מנה בעצמה (#8171).
     scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
     await settle(tester);
-    await tester.tap(find.textContaining('הצג עוד'));
+    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
     await settle(tester);
 
     expect(tester.getSize(panel).height, 300);

@@ -152,14 +152,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final more = find.textContaining('הצג עוד');
-      for (
-        var count = kCommentatorPreviewInitialCount;
-        count <= limit;
-        count += kCommentatorPreviewStep
-      ) {
+      // גלילה אל הכפתור בסוף רשימה גוללת טוענת את המנה הבאה בעצמה (#8171),
+      // ואז הכפתור יורד מתחת לחלונית; כשאין גלילה הלחיצה טוענת.
+      for (var i = 0; i < 20 && more.evaluate().isNotEmpty; i++) {
         await tester.ensureVisible(more);
         await tester.pumpAndSettle();
-        await tester.tap(more);
+        if (more.evaluate().isEmpty) break;
+        await tester.tap(more, warnIfMissed: false);
         await tester.pumpAndSettle();
       }
       expect(more, findsNothing);
