@@ -61,6 +61,7 @@ class _WindowedMenuRowsState extends State<_WindowedMenuRows> {
   final _pending = <int>{};
   ScrollableState? _scrollable;
   TextScaler? _textScaler;
+  double? _screenHeight;
 
   int get _count => widget.entries.length;
 
@@ -95,8 +96,13 @@ class _WindowedMenuRowsState extends State<_WindowedMenuRows> {
     final textScaler = MediaQuery.textScalerOf(context);
     if (textScaler != _textScaler) _widths = null;
     _textScaler = textScaler;
-    _end ??= (2 * MediaQuery.sizeOf(context).height / widget.metrics.itemHeight)
-        .ceil();
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    _end ??= (2 * screenHeight / widget.metrics.itemHeight).ceil();
+    // חלון שהוגדל: התצוגה תגדל בפריים הזה, בלי אירוע גלילה.
+    if (screenHeight > (_screenHeight ?? screenHeight)) {
+      _move(view: screenHeight);
+    }
+    _screenHeight = screenHeight;
   }
 
   @override
@@ -200,23 +206,27 @@ class _WindowedMenuRowsState extends State<_WindowedMenuRows> {
   }
 
   /// מזיז את החלון כך שיכלול מסך מעל ומסך מתחת לתצוגה, או את [target].
-  void _move({int? target}) {
+  /// עם [view] (גובה התצוגה שתהיה) - לפני build, ולכן בלי setState.
+  void _move({int? target, double? view}) {
     if (!mounted) return;
     final geometry = _geometry();
     if (geometry == null) return;
-    final (rowHeight, top, view) = geometry;
+    final (rowHeight, top, laidOut) = geometry;
+    final viewHeight = view ?? laidOut;
     final center = target == null
-        ? top + view / 2
+        ? top + viewHeight / 2
         : _offsetOf(target, rowHeight);
     final needed = (
-      _indexAt(center - view, rowHeight),
-      _indexAt(center + view, rowHeight) + 1,
+      _indexAt(center - viewHeight, rowHeight),
+      _indexAt(center + viewHeight, rowHeight) + 1,
     );
     if (needed.$1 >= _start && needed.$2 <= _end!) return;
-    setState(() {
-      _start = _indexAt(center - 1.5 * view, rowHeight);
-      _end = min(_count, _indexAt(center + 1.5 * view, rowHeight) + 1);
-    });
+    void apply() {
+      _start = _indexAt(center - 1.5 * viewHeight, rowHeight);
+      _end = min(_count, _indexAt(center + 1.5 * viewHeight, rowHeight) + 1);
+    }
+
+    view == null ? setState(apply) : apply();
   }
 
   // שורה מוסתרת שנבחרה במקלדת נבנית ונגללת לתצוגה, כמו _KbHighlight.
