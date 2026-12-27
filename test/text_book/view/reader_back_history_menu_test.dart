@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
-import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
+import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/bar_split_button.dart';
 
@@ -77,7 +77,7 @@ Future<ValueNotifier<LineScrollController?>> _mount(
                 valueListenable: current,
                 builder: (context, owner, _) => owner == null
                     ? const SizedBox.shrink()
-                    : ReaderBackButton(lines: owner, describe: describe),
+                    : ReaderBackButton.lines(owner, describe: describe),
               ),
             ),
           ),
