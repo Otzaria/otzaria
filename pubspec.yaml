@@ -119,12 +119,12 @@ dependencies:
   collection: ^1.19.1
   # The full-text and semantic search engine (Otzaria/SeforimSearchEngine,
   # Dart package otzaria/): one native library, seforim_search_native, fetched
-  # by the package's build hook. Pinned to the commit of the engine's v0.3.3.
+  # by the package's build hook. Pinned to the commit of the engine's v0.3.4.
   otzaria_search:
     git:
       url: https://github.com/Otzaria/SeforimSearchEngine
       path: otzaria
-      ref: 02e008fa68730b368606e1e9a1dc541558de84ff
+      ref: 4e36d34a98ea373a23565df86b42e2d0c869e3be
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
