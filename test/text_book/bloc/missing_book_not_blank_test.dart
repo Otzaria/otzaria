@@ -82,9 +82,10 @@ void main() {
         .timeout(const Duration(seconds: 10));
 
     expect(settled, isA<TextBookError>());
+    // המסך מציג את ההודעה כמו שהיא: בלי קידומת באנגלית כמו "Bad state: ".
     expect(
       (settled as TextBookError).message,
-      contains(TextBookMessages.bookNotFoundInDatabase),
+      TextBookMessages.bookNotFoundInDatabase,
     );
   });
 }
