@@ -14,75 +14,62 @@ Library filterHiddenFromLibrary(
   Library library,
   HiddenLibrarySelection hidden,
 ) {
-  if (hidden.isEmpty && library.getAllBooks().every(_isListed)) return library;
+  if (hidden.isEmpty && !_hasUnlisted(library)) return library;
 
+  final filtered = Library(categories: []);
   final unlisted = <Book>[];
-  final filtered = Library(
-    categories: library.subCategories
-        .map((category) => _filterCategory(category, hidden, unlisted))
-        .whereType<Category>()
-        .toList(),
-  );
-  for (final category in filtered.subCategories) {
-    category.parent = filtered;
-  }
-  filtered.books.addAll(_visibleBooks(library, hidden, unlisted));
+  _copyVisible(library, filtered, hidden, unlisted);
   filtered.offTreeBooks = [...library.offTreeBooks, ...unlisted];
   return filtered;
 }
 
-bool _isListed(Book book) => book.listing.isListed;
+bool _hasUnlisted(Category category) =>
+    category.books.any((book) => !book.listing.isListed) ||
+    category.subCategories.any(_hasUnlisted);
 
-/// הספרים של [category] שמוצגים בעץ; אלה שהספרייה הגדירה כלא מוצגים נוספים ל-[unlisted].
-List<Book> _visibleBooks(
-  Category category,
-  HiddenLibrarySelection hidden,
-  List<Book> unlisted,
-) {
-  final visible = <Book>[];
-  for (final book in category.books) {
-    if (hidden.isBookHidden(book)) continue;
-    (_isListed(book) ? visible : unlisted).add(book);
-  }
-  return visible;
-}
-
-/// `null` = הקטגוריה עצמה מוסתרת ויורדת מהעץ עם כל מה שתחתיה.
+/// מעתיק אל [to] את מה שמוצג מתוך [from]; ספרים שהספרייה הגדירה כלא מוצגים
+/// נוספים ל-[unlisted]. מחזיר האם להציג את המדף.
 ///
-/// קטגוריה שהתרוקנה מהסתרת כל ספריה נשארת: הסתרת ספר אינה אמורה להעלים
-/// מדף שלם, והמשתמש יסתיר את הקטגוריה במפורש אם זה מה שהוא רוצה. לעומת זאת
-/// קטגוריה שכל ספריה אינם מוצגים יורדת: אין למשתמש מה למצוא בה.
-Category? _filterCategory(
-  Category category,
+/// מדף שהתרוקן מהסתרות של המשתמש נשאר: הסתרת ספר אינה אמורה להעלים מדף שלם,
+/// ואפשר להסתיר את הקטגוריה במפורש. מדף שכל ספריו אינם מוצגים יורד.
+bool _copyVisible(
+  Category from,
+  Category to,
   HiddenLibrarySelection hidden,
   List<Book> unlisted,
 ) {
-  if (hidden.isCategoryHidden(category)) return null;
-
-  final copy = Category(
-    title: category.title,
-    pathSegment: category.pathSegment,
-    description: category.description,
-    shortDescription: category.shortDescription,
-    order: category.order,
-    subCategories: [],
-    books: _visibleBooks(category, hidden, unlisted),
-    parent: category.parent,
-    isOfficial: category.isOfficial,
-  );
-
-  for (final sub in category.subCategories) {
-    final filteredSub = _filterCategory(sub, hidden, unlisted);
-    if (filteredSub == null) continue;
-    filteredSub.parent = copy;
-    copy.subCategories.add(filteredSub);
+  var hiddenByUser = false;
+  for (final book in from.books) {
+    final listed = book.listing.isListed;
+    if (hidden.isBookHidden(book)) {
+      hiddenByUser |= listed;
+    } else {
+      (listed ? to.books : unlisted).add(book);
+    }
   }
-
-  if (copy.books.isEmpty &&
-      copy.subCategories.isEmpty &&
-      category.hasBooks &&
-      category.getAllBooks().every((book) => !_isListed(book))) {
-    return null;
+  for (final category in from.subCategories) {
+    if (hidden.isCategoryHidden(category)) {
+      hiddenByUser = true;
+      continue;
+    }
+    final copy = Category(
+      title: category.title,
+      pathSegment: category.pathSegment,
+      description: category.description,
+      shortDescription: category.shortDescription,
+      order: category.order,
+      subCategories: [],
+      books: [],
+      parent: to,
+      isOfficial: category.isOfficial,
+    );
+    if (_copyVisible(category, copy, hidden, unlisted)) {
+      to.subCategories.add(copy);
+    }
   }
-  return copy;
+  final wasEmpty = from.books.isEmpty && from.subCategories.isEmpty;
+  return wasEmpty ||
+      hiddenByUser ||
+      to.books.isNotEmpty ||
+      to.subCategories.isNotEmpty;
 }

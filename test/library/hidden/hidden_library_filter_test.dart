@@ -251,6 +251,39 @@ void main() {
       expect(filtered.offTreeBooks.map((book) => book.title), ['א', 'ב']);
     });
 
+    test('בלי הסתרות ובלי ספרים כאלה חוזרת אותה ספרייה', () {
+      final library = _buildLibrary();
+      expect(
+        filterHiddenFromLibrary(library, const HiddenLibrarySelection()),
+        same(library),
+      );
+    });
+
+    test('מדף עם ספר כזה ועם ספר שהמשתמש הסתיר נשאר, כמו בלי הסימון', () {
+      final library = _buildLibrary();
+      final midrash = library.subCategories.last;
+      midrash.books.add(
+        TextBook(title: 'הערות', listing: BookListing.unlisted),
+      );
+      Library hide(Set<String> books, [Set<String> categories = const {}]) =>
+          filterHiddenFromLibrary(
+            library,
+            HiddenLibrarySelection(
+              bookKeys: {
+                for (final book in midrash.books)
+                  if (books.contains(book.title)) PerBookSettings.bookKey(book),
+              },
+              categoryPaths: categories,
+            ),
+          );
+      expect(hide({'תנחומא'}).subCategories.last.title, 'מדרש');
+      expect(hide({'תנחומא'}).offTreeBooks.map((b) => b.title), ['הערות']);
+      // ספר ששתי הסיבות חלות עליו אינו משאיר מדף ריק.
+      midrash.books.removeWhere((book) => book.title == 'תנחומא');
+      expect(hide({'הערות'}).subCategories.map((c) => c.title), ['תנ"ך']);
+      expect(hide({}, {'/מדרש'}).subCategories.map((c) => c.title), ['תנ"ך']);
+    });
+
     test('אינו נחשב מוסתר בידי המשתמש, ולכן נשאר במפרשים', () {
       final library = _buildLibrary();
       library.subCategories.last.books.add(
