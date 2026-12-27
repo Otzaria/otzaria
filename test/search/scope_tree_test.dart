@@ -472,14 +472,45 @@ void main() {
       expect(tree.selectFacet('$a/id:1', {...all}), {'/'});
     });
 
-    test('בלי סימון מוצג במדף הם אינם נשארים בבחירה', () {
+    test('הם נשארים גם כשלא נותר ספר מוצג מסומן בתת-המדף שלהם', () {
       final tree = build();
-      var selection = tree.deselectFacet('$a/id:1', {'/מדף'});
-      selection = tree.deselectFacet('$a/id:2', selection);
-      expect(selection, {b, gone});
-      expect(tree.deselectFacet('$b/id:5', {...selection}), isEmpty);
-      expect(tree.deselectFacet(b, {...selection}), isEmpty);
-      expect(tree.selectFacet('$a/id:1', {}), {'$a/id:1'});
+      for (final (from, rest) in [
+        ('/מדף', <String>{}),
+        ('/', {'/תוספת', '/נעלם/id:9'}),
+      ]) {
+        final single = tree.deselectFacet('$b/id:5', {from});
+        expect(single, {a, '$b/id:6', gone, ...rest});
+        expect(tree.deselectFacets(['$b/id:5'], {from}), single);
+        expect(tree.selectFacet('$b/id:5', {...single}), {from});
+
+        const both = ['$a/id:1', '$a/id:2'];
+        final kept = {b, '$a/id:3', gone, ...rest};
+        expect(tree.deselectFacets(both, {from}), kept);
+        expect(both.fold({from}, (s, f) => tree.deselectFacet(f, s)), kept);
+      }
+    });
+
+    test('ביטול של מדף מבטל אותם איתו, ובלי סימון מוצג לא נשאר דבר', () {
+      final tree = build();
+      expect(tree.deselectFacet(b, {'/מדף'}), {a, gone});
+      expect(tree.deselectFacets([b], {'/מדף'}), {a, gone});
+      expect(tree.deselectFacet('$b/id:5', {a, gone, '$b/id:5'}), {a, gone});
+      expect(tree.deselectFacets([a, '$b/id:5'], {'/מדף'}), isEmpty);
+      expect(
+        [a, '$b/id:5'].fold({'/מדף'}, (s, f) => tree.deselectFacet(f, s)),
+        isEmpty,
+      );
+    });
+
+    test('סימון של ספר אינו מוסיף אותם, וביטולו מחזיר למצב הקודם', () {
+      final tree = build();
+      final picked = tree.selectFacet('$b/id:5', {'/תוספת'});
+      expect(picked, {'/תוספת', '$b/id:5'});
+      expect(tree.deselectFacet('$b/id:5', {...picked}), {'/תוספת'});
+      final shelf = tree.selectFacets(['$a/id:1', '$a/id:2'], {});
+      expect(shelf, {'$a/id:1', '$a/id:2'});
+      expect(tree.categoryCheckState(a, shelf), isNull);
+      expect(tree.selectFacet(a, {...shelf}), {a});
     });
 
     test('אינם מוצגים בעץ ובחיפוש שבו, ועוברים לעצים המצומצמים', () {

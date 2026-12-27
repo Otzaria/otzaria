@@ -28,9 +28,17 @@ class ScopeTree {
       if (!book.listing.isListed && book.listing.isSearchable) _bookNode(book),
   ];
 
-  /// המדף הקרוב שמוצג בעץ מעל כל אחד מ-[_unlisted]; ריק = השורש.
-  late final Map<String, String> _shelfOfUnlisted = {
-    for (final node in _unlisted) node.facet: _nearestShelf(node.facet),
+  /// [_unlisted] לפי המדף הקרוב שמוצג בעץ מעליהם; ריק = השורש.
+  late final Map<String, List<String>> _unlistedByShelf = () {
+    final byShelf = <String, List<String>>{};
+    for (final BookScopeNode(:facet) in _unlisted) {
+      (byShelf[_nearestShelf(facet)] ??= []).add(facet);
+    }
+    return byShelf;
+  }();
+
+  late final Set<String> _unlistedFacets = {
+    for (final node in _unlisted) node.facet,
   };
 
   String _nearestShelf(String facet) {
@@ -39,22 +47,8 @@ class ScopeTree {
     return shown ? shelf : _nearestShelf(shelf);
   }
 
-  Iterable<String> _unlistedUnder(String shelf) => _shelfOfUnlisted.keys.where(
-    (facet) => _shelfOfUnlisted[facet] == (shelf == '/' ? '' : shelf),
-  );
-
-  /// ספר לא מוצג נבחר רק לצד בחירה שמוצגת במדף שלו.
-  void _dropStrayUnlisted(Set<String> selection) {
-    if (_unlisted.isEmpty) return;
-    final shelves = ancestorsOfSelectedFacets({
-      for (final facet in selection)
-        if (!_shelfOfUnlisted.containsKey(facet)) facet,
-    });
-    selection.removeAll([
-      for (final MapEntry(key: facet, value: shelf) in _shelfOfUnlisted.entries)
-        if (!shelves.contains(shelf)) facet,
-    ]);
-  }
+  List<String> _unlistedUnder(String shelf) =>
+      _unlistedByShelf[shelf == '/' ? '' : shelf] ?? const [];
 
   // מפתח חלש מונע מהמטמון להאריך את חיי הספרייה והעץ לאחר רענון.
   static final Expando<ScopeTree> _cache = Expando<ScopeTree>('scopeTree');
@@ -467,17 +461,17 @@ class ScopeTree {
       return {'/'};
     }
 
+    // ספר לא מוצג אינו נראה בתפריט, ולכן אינו נשאר בחירה בפני עצמה.
+    if (selection.every(_unlistedFacets.contains)) return {};
+
     final result = Set<String>.from(selection);
     final allCovered =
         rootNodes.isNotEmpty &&
         rootNodes.every((node) => _consolidateNode(node, result));
 
-    if (allCovered) {
-      return {'/'};
-    }
-
-    _dropStrayUnlisted(result);
-    return result;
+    return allCovered && _unlistedUnder('/').every(result.contains)
+        ? {'/'}
+        : result;
   }
 
   bool _consolidateNode(ScopeNode node, Set<String> selection) {
@@ -500,9 +494,12 @@ class ScopeTree {
     final allChildrenCovered = candidates.every(
       (child) => _consolidateNode(child, selection),
     );
-    if (!allChildrenCovered) {
+    // סימון הספרים המוצגים אחד אחד אינו מוסיף לחיפוש ספר שלא סומן.
+    final unlisted = _unlistedUnder(node.facet);
+    if (!allChildrenCovered || !unlisted.every(selection.contains)) {
       return false;
     }
+    selection.removeAll(unlisted);
 
     for (final child in children) {
       selection.remove(child.facet);
