@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/scheduler.dart';
@@ -1130,6 +1131,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         );
       }
 
+      // ספר רשמי בלי אף שורה לא נמצא בספרייה (למשל כותרת שהשתנתה בעדכון):
+      // מציגים שגיאה ולא דף לבן שנראה כספר שנטען.
+      if (contentLines.isEmpty && !book.source.isUser) {
+        throw StateError(TextBookMessages.bookNotFoundInDatabase);
+      }
       loadedLineFlags ??= _loadedContentFlags;
       _openAttempt?.phase('toc');
 
