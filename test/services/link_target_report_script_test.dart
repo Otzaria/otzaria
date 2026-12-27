@@ -7,6 +7,7 @@ import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 import '../test_helpers/link_target_report_fixture.dart';
+import '../test_helpers/offline_report_script_runner.dart';
 
 void main() {
   final report = buildLinkTargetReport();
@@ -32,7 +33,6 @@ void main() {
     expect(script, contains(r'($ack -is [bool]) -and $ack'));
     expect(script, isNot(contains('ConvertTo-Json')));
     expect(script, contains(jsonEncode(report.toApiPayload())));
-    expect(script, contains(r'if ($failed -gt 0) { exit 1 }'));
   });
 
   for (final (sentReport, body, accepted) in [
@@ -113,18 +113,6 @@ void main() {
     test(
       'PowerShell generated body requires an exact root boolean: $problem $body',
       () async {
-        final command = Platform.isWindows ? 'powershell.exe' : 'pwsh';
-        try {
-          final available = await Process.run(command, [
-            '-NoProfile',
-            '-Command',
-            'exit 0',
-          ]);
-          if (available.exitCode != 0) throw const ProcessException('pwsh', []);
-        } on ProcessException {
-          markTestSkipped('PowerShell is not installed on this test host');
-          return;
-        }
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
         final bodies = <String>[];
@@ -139,7 +127,7 @@ void main() {
           'link-script-powershell-',
         );
         addTearDown(() => directory.delete(recursive: true));
-        final generated = buildOfflineReportScript(
+        final script = buildOfflineReportScript(
           target: OfflineSendScriptTarget.windows,
           batches: [
             service.offlineSendBatch([
@@ -147,38 +135,15 @@ void main() {
             ]),
           ],
         ).content;
-        final script = generated
-            .split('#OTZARIA_REPORTS_PS_BODY')
-            .last
-            .replaceFirst(
-              'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
-              '',
-            )
-            .replaceFirst(
-              'https://otzaria.org/api/reportingerrors',
-              'http://127.0.0.1:${server.port}/',
-            )
-            .replaceFirst(
-              RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-              r'Write-Output $summary',
-            );
-        final file = File('${directory.path}/send.ps1');
-        // PowerShell 5.1 needs the BOM when it reads this UTF-8 test script.
-        await file.writeAsBytes([0xef, 0xbb, 0xbf, ...utf8.encode(script)]);
-        // The generated script sets Console.OutputEncoding to UTF-8.
-        final result = await Process.run(
-          command,
-          [
-            '-NoProfile',
-            '-NonInteractive',
-            '-ExecutionPolicy',
-            'Bypass',
-            '-File',
-            file.path,
-          ],
-          stdoutEncoding: utf8,
-          stderrEncoding: utf8,
+        final file = File('${directory.path}/send.bat');
+        await file.writeAsString(
+          script.replaceAll(
+            'https://otzaria.org/api/reportingerrors',
+            'http://127.0.0.1:${server.port}/',
+          ),
         );
+        final result = await runWindowsReportScript(file);
+        if (result == null) return;
         expect(
           result.exitCode,
           accepted ? 0 : 1,
@@ -237,13 +202,13 @@ void main() {
                     endpoint: 'http://127.0.0.1:${server.port}/app-reports',
                     payloads: const [appBody],
                     ids: const ['app-1'],
-                    idField: 'reportId',
+                    labels: const [(title: 'תקלה', detail: '')],
                   ),
                   OfflineReportBatch(
                     endpoint: 'http://127.0.0.1:${server.port}/plugin-reports',
                     payloads: const [pluginBody],
                     ids: const ['plugin-1'],
-                    idField: 'reportId',
+                    labels: const [(title: 'תוסף', detail: '')],
                   ),
                 ],
               ],

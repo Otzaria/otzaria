@@ -379,7 +379,10 @@ class DirectErrorReportService {
       endpoint: _endpoint,
       payloads: sendable.map((report) => report.toApiPayload()).toList(),
       ids: sendable.map((report) => report.id).toList(),
-      idField: 'report_id',
+      labels: [
+        for (final report in sendable)
+          (title: report.bookTitle, detail: report.currentRef),
+      ],
     );
   }
 
