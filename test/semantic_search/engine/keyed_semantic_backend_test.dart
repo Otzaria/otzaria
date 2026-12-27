@@ -29,9 +29,33 @@ import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
 import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria_search/otzaria_search.dart' hide ResultsOrder;
 import 'package:otzaria_search/seforim_db.dart' show SeforimSqlDb;
+import 'package:otzaria_search/semantic_search.dart' show SemanticUpdateOutcome;
 import 'package:path/path.dart' as p;
 
 import 'vector_set_fixture.dart';
+
+/// Runs in the download isolate, over the fixture's drive.
+Future<SemanticUpdateOutcome> _overFixtureDrive(
+  KeyedVectorsRequest request,
+) async {
+  final fixture = jsonDecode(
+    File(
+      Platform.environment['SEFORIM_SEMANTIC_TEST_LIBRARY']!,
+    ).readAsStringSync(),
+  ) as Map;
+  final mirror = await LibraryMirror.open(fixture['mirror_dir'] as String);
+  return runKeyedVectorsUpdate(
+    KeyedVectorsRequest(
+      vectorsDir: request.vectorsDir,
+      libraryVersion: request.libraryVersion,
+      catalogue: request.catalogue,
+      client: _FixtureDrive(LibraryMirrorHttpClient(mirror)),
+      fromDrive: true,
+      cancel: request.cancel,
+      onProgress: request.onProgress,
+    ),
+  );
+}
 
 class _Host implements KeyedSemanticHost {
   _Host(
@@ -855,6 +879,27 @@ void main() {
         (await runKeyedVectorsUpdate(request(libraryVersion))).updated,
         isTrue,
       );
+    }, skip: skip);
+
+    test('the download isolate installs, and stops on a cancel', () async {
+      Future<SemanticUpdateOutcome> update(KeyedVectorsRequest request) =>
+          runInDownloadIsolate(request, update: _overFixtureDrive);
+      final cancel = SemanticCancelHandle();
+      await expectLater(
+        update(
+          request(
+            libraryVersion,
+            cancel: cancel,
+            onPhase: (phase) {
+              if (phase == 'download') cancel.cancel();
+            },
+          ),
+        ),
+        throwsA(isA<SemanticFailure>()),
+      );
+      expect(await isKeyedVectorsDir(target.path), isFalse);
+      expect((await update(request(libraryVersion))).updated, isTrue);
+      expect(await isKeyedVectorsDir(target.path), isTrue);
     }, skip: skip);
   });
 }
