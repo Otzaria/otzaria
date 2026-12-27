@@ -992,13 +992,21 @@ class AppPaths {
   // נפילה שכבר נרשמה ל-errors.txt; כל פתיחת מסד עוברת בנתיב הזה.
   static final Set<String> _loggedUnwritableDatabases = {};
 
+  // תיקיות שנמצאו כתיבות בריצה הזאת. רק הצלחה נזכרת: תיקייה חסומה נבדקת
+  // שוב, ותיקייה אחרת (אחרי העברת הספרייה) נבדקת מחדש.
+  static final Set<String> _writableDatabaseDirectories = {};
+
   /// תיקיית המסדים הפעילה: המועדפת כשהיא כתיבה, ואחרת זו שבאחסון הפנימי.
   ///
   /// הנפילה דביקה מעצמה — מרגע ש-`<dataRoot>/databases` נוצרה,
   /// [getDatabasesPath] מעדיף אותה, וכל המסדים נשארים יחד.
   static Future<String> _writableDatabasesDirectory() async {
     final preferred = await getDatabasesPath();
-    if (await isDirectoryWritable(preferred)) return preferred;
+    if (_writableDatabaseDirectories.contains(preferred)) return preferred;
+    if (await isDirectoryWritable(preferred)) {
+      _writableDatabaseDirectories.add(preferred);
+      return preferred;
+    }
 
     final internal = p.join(await getDataRootPath(), 'databases');
     if (p.equals(internal, preferred)) return preferred;
