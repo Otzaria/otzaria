@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/attached_libraries/bloc/attached_libraries_bloc.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
@@ -189,6 +190,50 @@ void main() {
       expect(result.problem, AttachedLibraryProblem.duplicateSlug);
       expect(registry.libraries, hasLength(1));
     });
+
+    // issue #8333: שתי ספריות שונות שנבנו באותו כלי קיבלו אותו library_id.
+    // ההודעה אומרת לאיזה מסד יש המזהה ומה לעשות, בקישור ובהעתקה.
+    for (final copy in [false, true]) {
+      test('slug כפול — ההודעה מציינת את המסד הקיים ואיך לתקן '
+          '(${copy ? 'העתקה' : 'קישור'}, issue #8333)', () async {
+        final first = fixture(
+          Directory(p.join(tempDir.path, 'one')),
+          'ספרייה ראשונה',
+          libraryId: 'mylib-1',
+        );
+        final second = fixture(
+          Directory(p.join(tempDir.path, 'two')),
+          'ספרייה שנייה',
+          libraryId: 'mylib-1',
+        );
+        final bloc = AttachedLibrariesBloc(
+          addLibraryEvent: (_) {},
+          repository: build(copy: copy),
+        );
+        addTearDown(bloc.close);
+        Future<AttachedLibrariesNotice> importAndWait(String path) {
+          final previous = bloc.state.notice;
+          final notice = bloc.stream
+              .map((state) => state.notice)
+              .firstWhere((notice) => notice != null && notice != previous);
+          bloc.add(ImportAttachedLibraryFile(path));
+          return notice.then((notice) => notice!);
+        }
+
+        expect((await importAndWait(first)).isError, isFalse);
+        final existing = registry.libraries.single.displayName;
+
+        final notice = await importAndWait(second);
+
+        expect(notice.isError, isTrue);
+        expect(notice.text, contains('"$existing"'));
+        expect(notice.text, contains('mylib-1'));
+        expect(notice.text, contains('מזהה חדש'));
+        // הודעה בשתי שורות נשארת עד שסוגרים אותה (UiSnack.showError).
+        expect(notice.text, contains('\n'));
+        expect(registry.libraries, hasLength(1));
+      });
+    }
 
     test('מסד WAL עם יומן תלוי נדחה במצב קישור, והקובץ לא נגע', () async {
       final path = fixture(Directory(p.join(tempDir.path, 'src')), 'wal');
