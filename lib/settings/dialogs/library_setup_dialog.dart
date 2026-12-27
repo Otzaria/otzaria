@@ -38,6 +38,9 @@ import 'package:otzaria/utils/move_directory.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 
+part 'library_folder_scan.dart';
+part 'library_setup_summary.dart';
+
 /// דיאלוג מאוחד להגדרת/עדכון מיקום הספרייה. יוצר [EmptyLibraryBloc] משלו
 /// ומחזיר `true` אם הספרייה הוגדרה/עודכנה/הועברה בהצלחה.
 /// [currentLibraryPath] ריק → מצב הגדרה ראשונית; אחרת מצב עדכון/רלוקציה.
@@ -118,62 +121,6 @@ OfficialAttachedLibrary? get _downloadableOfficial {
 }
 
 enum _LibraryAction { moveContents, useInPlace, download, chooseFolder }
-
-/// תוצאת סריקת תיקיית מקור. [source] null — התוכנה אינה מורשית לקרוא אותה.
-@visibleForTesting
-class LibraryFolderScan {
-  final LibrarySourceScan? source;
-  const LibraryFolderScan(this.source);
-
-  bool get readable => source != null;
-  Set<LibraryComponent> get found => source?.components ?? const {};
-}
-
-/// בדיקת קריאה בפועל של קובץ שנמצא. ב-Android Scoped Storage `exists()` מחזיר
-/// true גם לקובץ שאין לאפליקציה הרשאה לפתוח (issue #1219).
-@visibleForTesting
-Future<void> Function(File file)? debugLibraryFolderReadProbe;
-
-Future<void> _probeRead(File file) async {
-  final handle = await file.open();
-  await handle.close();
-}
-
-/// סורק תיקיית מקור: חבילת מסייע ההורדה, או קובצי הספרייה עצמם (ראה
-/// [scanLibrarySource]).
-@visibleForTesting
-Future<LibraryFolderScan> scanLibraryFolder(PackageFolder folder) async {
-  final LibrarySourceScan source;
-  try {
-    source = await scanLibrarySource(folder);
-  } on FileSystemException {
-    return const LibraryFolderScan(null);
-  }
-  final probe = _firstLocalFile(source);
-  if (probe != null) {
-    try {
-      await (debugLibraryFolderReadProbe ?? _probeRead)(File(probe));
-    } on PathAccessException {
-      return const LibraryFolderScan(null);
-    }
-  }
-  return LibraryFolderScan(source);
-}
-
-/// קובץ ראשון לבדיקת קריאה — רק בתיקייה רגילה; SAF כבר העניק גישה.
-String? _firstLocalFile(LibrarySourceScan source) {
-  final packages = source.packages.packages;
-  if (packages != null) {
-    return source.folder.localPath(packages.library.parts.first.entry);
-  }
-  for (final asset in source.raw.assets.values) {
-    final path = asset.parts.isEmpty
-        ? null
-        : asset.folder.localPath(asset.parts.first.entry);
-    if (path != null) return path;
-  }
-  return null;
-}
 
 class _LibrarySetupDialogContent extends StatefulWidget {
   final String folderName;
@@ -1142,117 +1089,6 @@ class _ComponentRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// מה נמצא בתיקיית המקור, לפי רכיב.
-class _SourceComponents extends StatelessWidget {
-  const _SourceComponents({required this.found, required this.existing});
-
-  final Map<LibraryComponent, String> found;
-
-  /// רכיבים שכבר קיימים בספרייה ויישמרו בעדכון במקום.
-  final Set<LibraryComponent> existing;
-
-  @override
-  Widget build(BuildContext context) {
-    return SettingsCard(
-      title: context.settingsText('מה נמצא בתיקייה'),
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Column(
-            children: [
-              for (final component in LibraryComponent.values)
-                if (found[component] case final file?)
-                  _ComponentRow(
-                    label: _componentLabel(context, component),
-                    detail: file,
-                    detailLtr: true,
-                    present: true,
-                  )
-                else if (existing.contains(component))
-                  _ComponentRow(
-                    label: _componentLabel(context, component),
-                    detail: context.settingsText(
-                      'לא נמצא בתיקייה — יישמר מהספרייה הנוכחית',
-                    ),
-                    present: true,
-                  )
-                else if (component != LibraryComponent.talmudBavli)
-                  _ComponentRow(
-                    label: _componentLabel(context, component),
-                    detail: _missingConsequence(context, component),
-                    present: false,
-                    required: component == LibraryComponent.libraryDb,
-                    neutral: component == LibraryComponent.searchIndex,
-                  ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// סיכום אחרי התקנה שחסרים בה רכיבים: מה הותקן, ומה לעשות עם החסר.
-class _ImportSummary extends StatelessWidget {
-  const _ImportSummary({required this.report});
-
-  final LibraryImportReport report;
-
-  @override
-  Widget build(BuildContext context) {
-    final imported = [
-      for (final c in LibraryComponent.values)
-        if (report.imported.contains(c)) c,
-    ];
-    final missing = [
-      for (final c in LibraryComponent.values)
-        if (report.missing.contains(c)) c,
-    ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsCard(
-          title: context.settingsText('הותקנו'),
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                children: [
-                  for (final c in imported)
-                    _ComponentRow(
-                      label: _componentLabel(context, c),
-                      detail: context.settingsText('הותקן בהצלחה'),
-                      present: true,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        SettingsCard(
-          title: context.settingsText('חסרים'),
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                children: [
-                  for (final c in missing)
-                    _ComponentRow(
-                      label: _componentLabel(context, c),
-                      detail: _missingRemedy(context, c),
-                      present: false,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }
