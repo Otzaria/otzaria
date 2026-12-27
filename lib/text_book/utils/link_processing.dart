@@ -1,5 +1,6 @@
 import 'dart:isolate';
 import 'dart:collection';
+
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
