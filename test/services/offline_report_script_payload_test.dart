@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -9,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../models/direct_error_report_text_correction_test.dart'
     show buildCorrectionReport;
+import '../test_helpers/offline_report_script_runner.dart';
 
 const _endpoint = 'https://otzaria.org/api/reportingerrors';
 
@@ -60,17 +62,12 @@ void main() {
         target: OfflineSendScriptTarget.windows,
         batches: [service.offlineSendBatch(reports)],
       );
-      final lines = script.content.split('\r\n');
-      final start = lines.indexOf(r"$payloadLines = @'") + 1;
-      final end = lines.indexOf("'@", start);
-      final payloadLines = lines.sublist(start, end);
+      final payloadLines = windowsReportPayloads(script.content);
 
       expect(payloadLines, hasLength(reports.length));
       for (var i = 0; i < reports.length; i++) {
         expect(payloadLines[i], jsonEncode(reports[i].toApiPayload()));
       }
-      // שום שורת נתונים לא תסגור את ה-here-string.
-      expect(payloadLines.where((l) => l.startsWith("'@")), isEmpty);
       expect(script.content, isNot(contains('ConvertTo-Json')));
     });
 
@@ -150,17 +147,13 @@ void main() {
           target: OfflineSendScriptTarget.windows,
           batches: [service.offlineSendBatch(reports)],
         ).content;
-        // ה-bat כפי שהוא, בלי חלון הסיכום החוסם.
-        final script = bat
-            .replaceFirst(_endpoint, 'http://127.0.0.1:${server.port}/')
-            .replaceFirst(
-              RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-              r'Write-Output $summary',
-            );
         final file = File(p.join(dir.path, 'send.bat'));
-        await file.writeAsString(script);
+        await file.writeAsString(
+          bat.replaceAll(_endpoint, 'http://127.0.0.1:${server.port}/'),
+        );
 
-        final result = await Process.run('cmd', ['/c', file.path]);
+        final result = await runWindowsReportScript(file);
+        if (result == null) return;
         expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
         expect(bodies, hasLength(reports.length));
         for (var i = 0; i < reports.length; i++) {
@@ -168,6 +161,136 @@ void main() {
         }
       },
       timeout: const Timeout(Duration(minutes: 2)),
+    );
+  });
+
+  group('הקובץ ל-Windows מתרוקן ככל שהדיווחים נשלחים', () {
+    late Directory directory;
+    late File file;
+    late List<String> requests;
+
+    /// כותב את הקובץ מול שרת מקומי שעונה לפי [status] ומספר הניסיון.
+    Future<List<DirectErrorReport>> prepare(
+      int Function(String id, int attempt) status,
+    ) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        final body = await utf8.decoder.bind(request).join();
+        final id = (jsonDecode(body) as Map)['report_id'] as String;
+        requests.add(id);
+        request.response
+          ..statusCode = status(id, requests.where((r) => r == id).length)
+          ..write('{"success":true}');
+        await request.response.close();
+      });
+      final reports = _reports();
+      await file.writeAsString(
+        buildOfflineReportScript(
+              target: OfflineSendScriptTarget.windows,
+              batches: [service.offlineSendBatch(reports)],
+            ).content
+            .replaceAll(_endpoint, 'http://127.0.0.1:${server.port}/')
+            .replaceFirst('PauseSeconds = 65', 'PauseSeconds = 2'),
+      );
+      return reports;
+    }
+
+    setUp(() async {
+      requests = [];
+      directory = await Directory.systemTemp.createTemp('otz_drain_');
+      // תווים שמשמעותיים ל-cmd בשם התיקייה.
+      final folder = Directory(p.join(directory.path, 'דיווחים & (1)'));
+      await folder.create();
+      file = File(p.join(folder.path, 'send.bat'));
+    });
+    tearDown(() => directory.delete(recursive: true));
+
+    test(
+      'דיווח שנכשל נשאר בקובץ, והרצה חוזרת שולחת רק אותו',
+      () async {
+        final reports = await prepare(
+          (id, attempt) => id == 'corr-del' && attempt == 1 ? 500 : 200,
+        );
+        final before = await file.readAsString();
+
+        final first = await runWindowsReportScript(file);
+        if (first == null) return;
+        expect(first.exitCode, 1, reason: '${first.stdout}${first.stderr}');
+        expect(first.stdout, contains('נכשל: corr-del (השרת החזיר שגיאה 500)'));
+        expect(first.stdout, contains('נותרו בקובץ: 1'));
+        final after = await file.readAsString();
+        expect(windowsReportPayloads(after), [
+          jsonEncode(reports[1].toApiPayload()),
+        ]);
+        const marker = '#OTZARIA_REPORTS_DATA\r\n';
+        expect(after.split(marker).first, before.split(marker).first);
+        expect(after.split(marker).last, isNot(contains('corr-1')));
+        expect(File('${file.path}.tmp').existsSync(), isFalse);
+
+        final second = await runWindowsReportScript(file);
+        expect(second!.exitCode, 0, reason: '${second.stdout}');
+        expect(requests.skip(reports.length), ['corr-del']);
+        expect(windowsReportPayloads(await file.readAsString()), isEmpty);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'מכסת השרת שנוצלה (429): ממתינים ושולחים שוב את אותו דיווח',
+      () async {
+        await prepare(
+          (id, attempt) => id == 'corr-1' && attempt == 1 ? 429 : 200,
+        );
+        final result = await runWindowsReportScript(file);
+        if (result == null) return;
+        expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+        expect(requests, [
+          'corr-1',
+          'corr-1',
+          'corr-del',
+          'corr-none',
+          'legacy',
+        ]);
+        expect(windowsReportPayloads(await file.readAsString()), isEmpty);
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+
+    test(
+      'הפעלה רגילה פותחת חלון, שולחת ממנו ומרוקנת את הקובץ',
+      () async {
+        await prepare((_, _) => 200);
+        // לא Process.run: החלון יורש את הפלט, והקריאה הייתה ממתינה לסגירתו.
+        final launcher = await Process.start(file.path, const []);
+        expect(await launcher.exitCode, 0);
+        final deadline = DateTime.now().add(const Duration(seconds: 90));
+        var left = 4;
+        while (left > 0 && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          try {
+            left = windowsReportPayloads(await file.readAsString()).length;
+          } on FileSystemException {
+            // הקובץ מוחלף ברגע זה.
+          }
+        }
+        expect(left, 0);
+        expect(requests, ['corr-1', 'corr-del', 'corr-none', 'legacy']);
+
+        // מסוף חלופי היה שולח גם הוא; החלון מזוהה לפי הכותרת שלו.
+        final closed = await Process.run('powershell', [
+          '-NoProfile',
+          '-Command',
+          "\$w = @(Get-Process powershell | Where-Object { \$_.MainWindowTitle -eq '${ReportMessages.offlineScriptWindowTitle}' }); "
+              r'if ($w.Count -ne 1) { exit 2 }; '
+              r'[void]$w[0].CloseMainWindow(); '
+              r'if ($w[0].WaitForExit(20000)) { exit 0 }; '
+              r'$w[0].Kill(); exit 3',
+        ]);
+        expect(closed.exitCode, 0, reason: '${closed.stdout}${closed.stderr}');
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+      skip: Platform.isWindows ? false : 'WPF — Windows בלבד',
     );
   });
 }

@@ -10,6 +10,8 @@ import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
+import '../test_helpers/offline_report_script_runner.dart';
+
 final _book = DirectErrorReport(
   id: 'book-1',
   senderEmail: 'a@b.c',
@@ -119,48 +121,12 @@ Future<ProcessResult?> _runScript(
     return Process.run('/bin/bash', [file.path]);
   }
 
-  final command = Platform.isWindows ? 'powershell.exe' : 'pwsh';
-  try {
-    final available = await Process.run(command, [
-      '-NoProfile',
-      '-Command',
-      'exit 0',
-    ]);
-    if (available.exitCode != 0) throw ProcessException(command, []);
-  } on ProcessException {
-    markTestSkipped('PowerShell is not installed on this test host');
-    return null;
-  }
-  final body = script
-      .split('#OTZARIA_REPORTS_PS_BODY')
-      .last
-      .replaceFirst(
-        'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
-        '',
-      )
-      .replaceFirst(
-        RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-        r'Write-Output $summary',
-      )
-      .replaceAll(
-        'Start-Sleep -Seconds 65',
-        r'Write-Host ("QA_PAUSE:" + $index)',
-      );
-  final file = File('${directory.path}/send.ps1');
-  await file.writeAsBytes([0xef, 0xbb, 0xbf, ...utf8.encode(body)]);
-  return Process.run(
-    command,
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-File',
-      file.path,
-    ],
-    stdoutEncoding: utf8,
-    stderrEncoding: utf8,
+  final file = File('${directory.path}/send.bat');
+  // ההמתנה ארוכה דיה כדי ששמונה שליחות מקומיות יסתיימו לפניה.
+  await file.writeAsString(
+    script.replaceFirst('PauseSeconds = 65', 'PauseSeconds = 15'),
   );
+  return runWindowsReportScript(file);
 }
 
 void main() {
@@ -240,7 +206,7 @@ void main() {
               endpoint: endpoint.key,
               payloads: payloads,
               ids: ids,
-              idField: idField,
+              labels: [for (final id in ids) (title: 'ספר $id', detail: '')],
             ),
           );
           expected.addAll(
@@ -259,7 +225,7 @@ void main() {
         expect(result.stdout, contains('נכשלו: 1'));
         expect(result.stdout, contains('נכשל: report-1'));
         expect(
-          RegExp(r'QA_PAUSE:(\d+)')
+          RegExp(r'(?:QA_PAUSE:|ממתינים לפני דיווח )(\d+)')
               .allMatches(result.stdout as String)
               .map((match) => match.group(1)),
           pauses,
