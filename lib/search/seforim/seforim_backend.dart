@@ -92,6 +92,13 @@ class BookCatalog {
       ? _hiddenBookIds(hidden)
       : {..._hiddenBookIds(hidden), ...staleBooks};
 
+  /// The books the library keeps out of the search (`book.unlisted`).
+  List<int> get _unsearchableBooks => _unsearchable ??= [
+    for (final e in byId.entries)
+      if (!e.value.book.listing.isSearchable) e.key,
+  ];
+  List<int>? _unsearchable;
+
   Set<int> _hiddenBookIds(HiddenLibrarySelection hidden) {
     if (hidden.isEmpty) return const {};
     if (hidden == _hiddenFor) return _hiddenIds;
@@ -196,6 +203,7 @@ class BookCatalog {
       ..addAll(others);
     this.library = library;
     _hiddenFor = null;
+    _unsearchable = null;
   }
 
   /// A book of seforim.db. A PDF is a file, and its id may be that of the text
@@ -267,16 +275,24 @@ class BookCatalog {
   /// The engine book filter for the app's facets: null = every book. The
   /// category facets are OR-ed; each dimension (author / era / base) narrows
   /// them: OR inside a dimension, AND between them. Notes books follow their book.
-  /// Hidden library books ([hidden]) are left out, with their notes books.
+  /// Hidden library books ([hidden]) are left out, with their notes books, and
+  /// so are [_unsearchableBooks] that [facets] do not name. [hidden] null: a
+  /// search inside the books of the request, which reads both.
   List<int>? booksFor(
     List<String> facets, {
-    HiddenLibrarySelection hidden = const HiddenLibrarySelection(),
+    HiddenLibrarySelection? hidden = const HiddenLibrarySelection(),
   }) {
     final cats = FacetHelper.categoryFacetsOf(facets);
     final dims = FacetHelper.dimensionFacetsOf(facets);
     // `/era/x` -> era, `/author/x` -> author, `/base` -> base
     final dimensions = groupBy(dims, (d) => d.split('/')[1]).values;
-    final skip = hiddenBookIds(hidden);
+    final skip = hidden == null
+        ? staleBooks
+        : {
+            ...hiddenBookIds(hidden),
+            for (final id in _unsearchableBooks)
+              if (!byId[id]!.facets.any(cats.contains)) id,
+          };
     final all =
         dims.isEmpty &&
         (cats.isEmpty || cats.any((c) => c == '/' || c.isEmpty));
