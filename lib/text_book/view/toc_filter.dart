@@ -16,12 +16,18 @@ List<TocEntry> filterTocEntriesForSearch(
   final dafQueryKey = rawQuery.contains('.') || rawQuery.contains(':')
       ? null
       : _amudQueryKey(query);
+  // פסיק מפריד בין כותרת לתת-כותרת ("כא, ב"), כמו בהפניות של איתור המקורות.
+  final parts = [
+    for (final part in rawQuery.split(','))
+      if (normalizeFindQuery(part) case final p when p.isNotEmpty) ' $p ',
+  ];
 
   return [
     for (final entry in _filterEntries(
       entries,
       query,
       dafQueryKey: dafQueryKey,
+      parts: parts.length > 1 ? parts : const [],
       skipFirst: true,
     ))
       entry.toTocEntry(null),
@@ -33,11 +39,16 @@ final Expando<String> _matchTextCache = Expando<String>();
 final Expando<String> _rankTextCache = Expando<String>();
 final Expando<String> _rankFullTextCache = Expando<String>();
 final Expando<int> _dafKeyCache = Expando<int>();
+final Expando<String> _wordsTextCache = Expando<String>();
 final _amudQueryPattern = RegExp(r'^(?:דף )?([א-ת]{1,4}) (?:ע|עמוד )?([אב])$');
 
 /// הטקסט שלפיו נקבעת ההתאמה.
 String _matchText(TocEntry entry) =>
     _matchTextCache[entry] ??= normalizeFindText(entry.text);
+
+/// האם [part] (מרופד ברווחים) מופיע בכותרת כמילים שלמות: "כא" אינו "קכא".
+bool _hasWords(TocEntry entry, String part) =>
+    (_wordsTextCache[entry] ??= ' ${_matchText(entry)} ').contains(part);
 
 int? _amudQueryKey(String query) {
   final match = _amudQueryPattern.firstMatch(query);
@@ -105,9 +116,14 @@ List<_RetainedEntry> _filterEntries(
   List<TocEntry> entries,
   String query, {
   int? dafQueryKey,
+  List<String> parts = const [],
+  int matchedParts = 0,
   bool skipFirst = false,
 }) {
   List<_RetainedEntry>? kept;
+  // החלקים שלפני האחרון מותאמים לאבות לפי הסדר, והאחרון לכותרת עצמה.
+  final last = parts.length - 1;
+  final childParts = matchedParts < last ? matchedParts : null;
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
     final isTitle = skipFirst && i == 0 && isBookTitleRoot(entry);
@@ -117,13 +133,20 @@ List<_RetainedEntry> _filterEntries(
           normalizedQuery: query,
           normalizedPrimaryText: _matchText(entry),
         );
+    final chainMatches =
+        !isTitle && matchedParts == last && _hasWords(entry, parts[last]);
     final selfMatches =
         literalMatches ||
+        chainMatches ||
         (!isTitle && dafQueryKey != null && _dafTitleKey(entry) == dafQueryKey);
     final children = _filterEntries(
       entry.children,
       query,
       dafQueryKey: dafQueryKey,
+      parts: parts,
+      matchedParts: childParts != null && _hasWords(entry, parts[childParts])
+          ? childParts + 1
+          : matchedParts,
     );
     if (!selfMatches && children.isEmpty) continue;
 
