@@ -157,19 +157,56 @@ void main() {
     expect(lines.captureAnchor()!.line, 20);
   });
 
-  testWidgets('repeated places keep their occurrence', (tester) async {
+  testWidgets(
+    'a repeated place is listed once, at its newest occurrence (issue #8331)',
+    (
+      tester,
+    ) async {
+      final lines = _controller();
+      await _visit(lines, [20, 5, 40]);
+      await _mount(tester, lines);
+      await tester.tap(_arrow());
+      await tester.pumpAndSettle();
+      expect(find.text('מיקום 5'), findsOneWidget);
+      expect(find.text('מיקום 20'), findsOneWidget);
+      await tester.tap(find.text('מיקום 5'));
+      await tester.pumpAndSettle();
+      expect(lines.captureAnchor()!.line, 5);
+      // החזרה צעד אחר צעד לא מאבדת אף נקודה.
+      await lines.goBack();
+      expect(lines.captureAnchor()!.line, 20);
+      await lines.goBack();
+      expect(lines.captureAnchor()!.line, 5);
+      expect(lines.backHistory.anchors, isEmpty);
+    },
+  );
+
+  testWidgets('places that look the same are listed once (issue #8331)', (
+    tester,
+  ) async {
     final lines = _controller();
-    await _visit(lines, [20, 5, 40]);
-    await _mount(tester, lines);
+    // 5, 10 ו-20 בפרק א, 40 בפרק ב: א, ב, א וגם א, א צמודים.
+    await _visit(lines, [10, 40, 20, 50]);
+    await _mount(
+      tester,
+      lines,
+      describe: (anchor) => anchor.line < 30 ? 'פרק א' : 'פרק ב',
+    );
     await tester.tap(_arrow());
     await tester.pumpAndSettle();
-    expect(find.text('מיקום 5'), findsNWidgets(2));
-    await tester.tap(find.text('מיקום 5').last);
+    expect(find.text('פרק א'), findsOneWidget);
+    expect(find.text('פרק ב'), findsOneWidget);
+    await tester.tap(find.text('פרק ב'));
     await tester.pumpAndSettle();
-    expect(lines.captureAnchor()!.line, 5);
-    expect(lines.backHistory.anchors, isEmpty);
-    await lines.goForward();
-    expect(lines.captureAnchor()!.line, 20);
+    expect(lines.captureAnchor()!.line, 40);
+    for (final expected in [10, 5]) {
+      await lines.goBack();
+      expect(lines.captureAnchor()!.line, expected);
+    }
+    for (final expected in [10, 40, 20, 50]) {
+      await lines.goForward();
+      expect(lines.captureAnchor()!.line, expected);
+    }
   });
 
   testWidgets('opening reads the current middle entries', (tester) async {
