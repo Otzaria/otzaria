@@ -19,7 +19,7 @@ void _savedDefaultsTests(bool engineReady) {
     ) async {
       final repository = _RecordingSearchRepository(results: const []);
       var simpleRunnerCalls = 0;
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         simpleSearchRunner: (content, query) async {
@@ -42,7 +42,7 @@ void _savedDefaultsTests(bool engineReady) {
         scope: SearchDefaultsScope.inBook,
       );
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
       );
@@ -64,7 +64,7 @@ void _savedDefaultsTests(bool engineReady) {
         );
         final repository = _RecordingSearchRepository(results: const []);
         final simpleQueries = <String>[];
-        final harness = await pumpSearchView(
+        final harness = await _pumpSearchView(
           tester,
           searchRepository: repository,
           simpleSearchRunner: (content, query) async {
@@ -102,7 +102,7 @@ void _savedDefaultsTests(bool engineReady) {
           ),
         );
         final repository = _RecordingSearchRepository(results: const []);
-        final harness = await pumpSearchView(
+        final harness = await _pumpSearchView(
           tester,
           searchRepository: repository,
           content: const ['ההכנה לשבת'],
@@ -137,7 +137,7 @@ void _savedDefaultsTests(bool engineReady) {
           ),
         );
         final repository = _RecordingSearchRepository(results: const []);
-        final harness = await pumpSearchView(
+        final harness = await _pumpSearchView(
           tester,
           searchRepository: repository,
           simpleSearchRunner: (content, query) async => const [],
@@ -167,7 +167,7 @@ void _savedDefaultsTests(bool engineReady) {
         'קידומות דקדוקיות': true,
       }, scope: SearchDefaultsScope.inBook);
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
       );
@@ -191,7 +191,7 @@ void _savedDefaultsTests(bool engineReady) {
       requestedPolicy: const SearchMatchPolicy(anyOrder: true),
     );
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'ממון',
@@ -224,7 +224,7 @@ void _savedDefaultsTests(bool engineReady) {
     tester,
   ) async {
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'ממון',
@@ -256,7 +256,7 @@ void _savedDefaultsTests(bool engineReady) {
     tester,
   ) async {
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -290,7 +290,7 @@ void _savedDefaultsTests(bool engineReady) {
     tester,
   ) async {
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -329,7 +329,7 @@ void _savedDefaultsTests(bool engineReady) {
     'ניקוד ורווחים משמרים הורשה והד הבלוק אינו מחזיר אותה אחרי עריכה',
     (tester) async {
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'תדע זרעך',
@@ -374,7 +374,7 @@ void _savedDefaultsTests(bool engineReady) {
       scope: SearchDefaultsScope.inBook,
     );
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -396,7 +396,7 @@ void _savedDefaultsTests(bool engineReady) {
     (tester) async {
       final repository = _RecordingSearchRepository(results: const []);
       final simpleQueries = <String>[];
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'היא',
@@ -439,7 +439,7 @@ void _savedDefaultsTests(bool engineReady) {
       results: [_result(title: 'ספר בדיקה', reference: 'קטע ב', segment: 0)],
     );
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       bookId: 1,
@@ -474,7 +474,7 @@ void _savedDefaultsTests(bool engineReady) {
         _result(title: 'ספר בדיקה', reference: 'עוגן בחוץ', segment: 3),
       ],
     );
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       bookId: 1,
@@ -506,7 +506,7 @@ void _savedDefaultsTests(bool engineReady) {
     tester,
   ) async {
     final repository = _HangingSearchRepository();
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -535,7 +535,7 @@ void _savedDefaultsTests(bool engineReady) {
       results: [_result(title: 'ספר בדיקה', reference: 'קטע א', segment: 0)],
     );
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -566,7 +566,7 @@ void _savedDefaultsTests(bool engineReady) {
       ],
     );
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -592,7 +592,7 @@ void _savedDefaultsTests(bool engineReady) {
       ],
     );
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -614,7 +614,7 @@ void _savedDefaultsTests(bool engineReady) {
     (tester) async {
       final repository = _RecordingSearchRepository(results: const []);
 
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'תדע זרעך',

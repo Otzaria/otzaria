@@ -24,7 +24,7 @@ void _sharedModeTests(bool engineReady) {
               ),
             ],
           );
-          final harness = await pumpSearchView(
+          final harness = await _pumpSearchView(
             tester,
             searchRepository: repository,
             initialQuery: 'תדע כי',
@@ -103,7 +103,7 @@ void _sharedModeTests(bool engineReady) {
         ],
       );
 
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'תדע כי',
@@ -123,7 +123,7 @@ void _sharedModeTests(bool engineReady) {
   testWidgets('חיפוש מקומי מוצא ביטוי שנמשך לשורה הבאה ומסמן את שתי השורות', (
     tester,
   ) async {
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: _RecordingSearchRepository(results: const []),
       initialQuery: 'ובין המים ויאמר',
@@ -148,7 +148,7 @@ void _sharedModeTests(bool engineReady) {
         results: [_result(title: 'ספר בדיקה', reference: 'קטע א', segment: 0)],
       );
 
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'תדע זרעך',
@@ -186,7 +186,7 @@ void _sharedModeTests(bool engineReady) {
     final repository = _RecordingSearchRepository(results: const []);
     var simpleRunnerCalls = 0;
 
-    await pumpSearchView(
+    await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: '/מו?שה/',
@@ -215,7 +215,7 @@ void _sharedModeTests(bool engineReady) {
       tester,
     ) async {
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'שמים',
@@ -249,7 +249,7 @@ void _sharedModeTests(bool engineReady) {
         mode: SearchMode.exact,
         scope: SearchDefaultsScope.inBook,
       );
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: _RecordingSearchRepository(results: const []),
         initialQuery: 'שמים',
@@ -282,7 +282,7 @@ void _sharedModeTests(bool engineReady) {
       tester,
     ) async {
       await InBookSearchPreferences.saveWholeWord(true);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: _RecordingSearchRepository(results: const []),
         initialQuery: 'שמים',
@@ -304,7 +304,7 @@ void _sharedModeTests(bool engineReady) {
     testWidgets('שאילתה חיצונית קוראת מחדש את ההעדפה שהשתנתה בטאב אחר', (
       tester,
     ) async {
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: _RecordingSearchRepository(results: const []),
         initialQuery: 'שמים',
@@ -323,7 +323,7 @@ void _sharedModeTests(bool engineReady) {
 
     testWidgets('חיפוש במנוע מדגיש מילים שלמות גם כשהמתג כבוי', (tester) async {
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'תדע זרעך',

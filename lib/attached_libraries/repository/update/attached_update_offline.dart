@@ -146,8 +146,9 @@ extension _AttachedUpdateOffline on AttachedLibraryUpdateService {
           ? OfficialPackageResult.noSpace
           : OfficialPackageResult.failed;
     } finally {
-      if (staged != null)
+      if (staged != null) {
         await AttachedLibraryUpdateService._deleteQuietly(staged);
+      }
       try {
         await Directory(unpacked).delete(recursive: true);
       } catch (e) {

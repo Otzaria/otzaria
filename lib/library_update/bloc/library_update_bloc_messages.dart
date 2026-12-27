@@ -38,10 +38,12 @@ extension _LibraryUpdateMessages on LibraryUpdateBloc {
       return LibraryMessages.updateNetworkInterrupted;
     }
     if (error is LibraryUpdateDiskSpaceException) return error.message;
-    if (LibraryUpdateBloc._isDiskFull(error))
+    if (LibraryUpdateBloc._isDiskFull(error)) {
       return LibraryMessages.updateDiskSpaceError;
-    if (LibraryUpdateBloc._isDatabaseBusy(error))
+    }
+    if (LibraryUpdateBloc._isDatabaseBusy(error)) {
       return LibraryMessages.updateDatabaseBusyDetail;
+    }
     return error.toString();
   }
 

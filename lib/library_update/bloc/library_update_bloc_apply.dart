@@ -38,7 +38,7 @@ extension _LibraryUpdateApply on LibraryUpdateBloc {
             deltaResult.requiresFullIndexRefresh,
         appliedReleaseTags: [
           ...carried.appliedReleaseTags,
-          ...releaseTagsOf(plan.deltaSteps),
+          ...LibraryUpdateBloc.releaseTagsOf(plan.deltaSteps),
         ],
       );
       await _runCompanionAssets(
@@ -79,7 +79,9 @@ extension _LibraryUpdateApply on LibraryUpdateBloc {
           (partial?.requiresFullIndexRefresh ?? false);
       final appliedTags = [
         ...carried.appliedReleaseTags,
-        ...releaseTagsOf(plan.deltaSteps.take(partial?.appliedSteps ?? 0)),
+        ...LibraryUpdateBloc.releaseTagsOf(
+          plan.deltaSteps.take(partial?.appliedSteps ?? 0),
+        ),
       ];
       // כל כשל apply (וגם סטייה שהתגלתה אחרי commit) מנותב להורדה מלאה — אחרת
       // כשל שאינו אי-התאמת תוכן משאיר את המשתמש בלולאת שגיאה עד עדכון אפליקציה.

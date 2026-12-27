@@ -39,7 +39,7 @@ import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.d
 part 'text_book_search_saved_defaults_cases.dart';
 part 'text_book_search_shared_mode_cases.dart';
 
-Future<_Harness> pumpSearchView(
+Future<_Harness> _pumpSearchView(
   WidgetTester tester, {
   required SearchRepository searchRepository,
   String initialQuery = '',
@@ -174,7 +174,7 @@ Future<void> main() async {
     );
     var simpleRunnerCalls = 0;
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       bookId: 1,
@@ -209,7 +209,7 @@ Future<void> main() async {
       // #4135: אינדקס חסר או ישן לספר — המנוע מחזיר 0, אך הספר מדגיש את
       // ההתאמות מהתוכן הטעון, והרשימה נשארה ריקה.
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'דרך ביאה',
@@ -261,7 +261,7 @@ Future<void> main() async {
         'שורה אחרת',
         'ומשום הכי בעירוי בלבד',
       ]);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'עירוי',
@@ -302,7 +302,7 @@ Future<void> main() async {
       fetch: () => pattern.future,
     );
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: query,
@@ -346,7 +346,7 @@ Future<void> main() async {
     testWidgets('המנוע ריק, אפשרויות מילה ומדיניות ${policy.toJson()}: '
         'רק השורה עם הביטוי', (tester) async {
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'אבג דהו זחט',
@@ -366,7 +366,7 @@ Future<void> main() async {
     tester,
   ) async {
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'דרך ביאה',
@@ -384,7 +384,7 @@ Future<void> main() async {
   for (final scope in [SearchScope.sameParagraph, SearchScope.wordDistance]) {
     testWidgets('גיבוי למנוע ריק שומר על גבול הפסקה: $scope', (tester) async {
       final repository = _RecordingSearchRepository(results: const []);
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: 'דרך ביאה',
@@ -409,7 +409,7 @@ Future<void> main() async {
   ) async {
     final repository = _RecordingSearchRepository(results: const []);
     var simpleCalls = 0;
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'דרך ביאה',
@@ -435,7 +435,7 @@ Future<void> main() async {
     tester,
   ) async {
     final repository = _RecordingSearchRepository(results: const []);
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'דרך ביאה',
@@ -472,7 +472,7 @@ Future<void> main() async {
         ],
       );
       var simpleCalls = 0;
-      final harness = await pumpSearchView(
+      final harness = await _pumpSearchView(
         tester,
         searchRepository: repository,
         initialQuery: query,
@@ -520,7 +520,7 @@ Future<void> main() async {
       results: [_result(title: 'ספר בדיקה', reference: 'פרק', segment: 0)],
     );
     final simpleQueries = <String>[];
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע',
@@ -571,7 +571,7 @@ Future<void> main() async {
         'ביטוי רגולרי שומר על הדגשת ההתאמה בתוצאה: ${mode.name}, מרווח $distance',
         (tester) async {
           final repository = _RecordingSearchRepository(results: const []);
-          final harness = await pumpSearchView(
+          final harness = await _pumpSearchView(
             tester,
             searchRepository: repository,
             initialQuery: '/שמים/',
@@ -620,7 +620,7 @@ Future<void> main() async {
       ],
     );
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -659,7 +659,7 @@ Future<void> main() async {
     );
     final filler = List.filled(16, 'מילה אחרת בלי קשר').join(' ');
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע זרעך',
@@ -682,7 +682,7 @@ Future<void> main() async {
     final repository = _RecordingSearchRepository(results: const []);
     var simpleRunnerCalls = 0;
 
-    final harness = await pumpSearchView(
+    final harness = await _pumpSearchView(
       tester,
       searchRepository: repository,
       initialQuery: 'תדע',

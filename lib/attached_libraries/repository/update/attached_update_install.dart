@@ -23,8 +23,9 @@ extension _AttachedUpdateInstall on AttachedLibraryUpdateService {
         .where((l) => p.equals(l.path, path))
         .firstOrNull;
     if (library == null ||
-        !AttachedLibraryUpdateService._sameUpdateOrigin(requested, library))
+        !AttachedLibraryUpdateService._sameUpdateOrigin(requested, library)) {
       return;
+    }
     final blocked = _blockedReason(library);
     if (blocked != null) {
       _set(path, AttachedUpdateFailed(blocked, offer: offer));
@@ -201,8 +202,9 @@ extension _AttachedUpdateInstall on AttachedLibraryUpdateService {
         AttachedUpdateInProgress(offer, phase: AttachedUpdatePhase.install),
       );
 
-      if (official == null)
+      if (official == null) {
         await AttachedLibraryUpdateService._normalizeJournal(staged);
+      }
       bool accept(AttachedLibraryProbeResult result) => official != null
           ? AttachedLibraryUpdateService.acceptsOfficial(
               result,
@@ -279,8 +281,9 @@ extension _AttachedUpdateInstall on AttachedLibraryUpdateService {
       final stillValid =
           error != AttachedUpdateError.notApplicable &&
           error != AttachedUpdateError.badSignature;
-      if (!stillValid && ownsStatus())
+      if (!stillValid && ownsStatus()) {
         await AttachedLibraryUpdateService._savePending(path, null);
+      }
       settle(
         AttachedUpdateFailed(
           error,
@@ -431,10 +434,12 @@ extension _AttachedUpdateInstall on AttachedLibraryUpdateService {
       );
     } finally {
       _cancelTokens.remove(key);
-      if (staged != null)
+      if (staged != null) {
         await AttachedLibraryUpdateService._deleteQuietly(staged);
-      if (combined != null && !keepPartial)
+      }
+      if (combined != null && !keepPartial) {
         await AttachedLibraryUpdateService._deleteQuietly(combined);
+      }
     }
   }
 }
