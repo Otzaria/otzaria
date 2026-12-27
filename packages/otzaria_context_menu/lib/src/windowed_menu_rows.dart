@@ -70,7 +70,14 @@ class _WindowedMenuRowsState extends State<_WindowedMenuRows> {
   @override
   void didUpdateWidget(_WindowedMenuRows oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.entries, widget.entries)) _reset();
+    if (identical(oldWidget.entries, widget.entries)) return;
+    _reset();
+    // רענון שקיצר את הרשימה: אותו מספר שורות בנויות, בתוך הרשימה החדשה.
+    if (_end! > _count) {
+      _start = max(0, _count - (_end! - _start));
+      _end = _count;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) => _move());
   }
 
   @override
