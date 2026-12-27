@@ -1241,6 +1241,28 @@ void main() {
     _expectPhysicalThumb(tester, fixture);
   });
 
+  testWidgets('קפיצה למקום הנוכחי ואחריה שינוי אומדן אינם מזיזים את האגודל', (
+    tester,
+  ) async {
+    final fixture = await _pumpList(tester);
+    fixture.pixels.jumpTo(5000);
+    await tester.pumpAndSettle();
+    final top = tester.getRect(_thumb).top;
+    var update = fixture.item.updateEstimatedExtents({90: 2000});
+    await tester.pumpAndSettle();
+    await update;
+
+    // כמו היישור החוזר אחרי הפתיחה: קפיצה שאינה מזיזה את התוכן.
+    fixture.item.restoreAnchor(fixture.item.anchor!);
+    await tester.pumpAndSettle();
+    update = fixture.item.updateEstimatedExtents({95: 3000});
+    await tester.pumpAndSettle();
+    await update;
+
+    expect(fixture.pixels.offset, closeTo(5000, 0.01));
+    expect(tester.getRect(_thumb).top, closeTo(top, 0.01));
+  });
+
   testWidgets('גלילה רגילה אינה קוראת את מידות השורות מחוץ לפריסה', (
     tester,
   ) async {
