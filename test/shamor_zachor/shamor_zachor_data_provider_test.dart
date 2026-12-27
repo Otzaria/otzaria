@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -24,7 +25,6 @@ import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_pro
 import 'package:otzaria/tools/shamor_zachor/services/pdf_tracking_identity.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
-import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -191,7 +191,7 @@ void main() {
 
   test('מסלול הגיבוי קורא את book.unlisted מהמסד, גם כשהקאש ריק', () async {
     BooksCache.instance.clear();
-    sqlite3.open(dbPath)
+    sqlite3.sqlite3.open(dbPath)
       ..execute(
         'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
       )
