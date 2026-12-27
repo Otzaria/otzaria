@@ -35,7 +35,7 @@ class QueryWordSpan {
 ///
 /// המחלקה מטפלת רק בפעולות UI כגון ניקוי טקסט, פיצול מילים לצורך
 /// מפתחות הגדרות, ונרמול בחירות המשתמש. בניית שאילתות מנוע מתבצעת
-/// בחבילת `search_engine`.
+/// בחבילת `otzaria_search`.
 class SearchQueryBuilder {
   SearchQueryBuilder._();
 

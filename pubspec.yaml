@@ -400,7 +400,7 @@ flutter:
     - assets/Acronyms.json
     - assets/search_acronyms.json
     - assets/support_organizations.json
-    # זהות המודל הסמנטי (model.json מ-otzaria-semantic-search)
+    # זהות המודל הסמנטי (model.json מ-Otzaria/SeforimSemanticSearch)
     - assets/semantic/catalog.json
     - assets/semantic/meivin-qa491-onnx/
     - assets/semantic/meivin-qa491-windows-onnx/

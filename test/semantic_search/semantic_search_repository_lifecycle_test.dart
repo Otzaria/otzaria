@@ -26,6 +26,20 @@ class DelayedOpenBackend extends FakeBackend {
   }
 }
 
+class _GatedDisableBackend extends FakeBackend {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  int disableCalls = 0;
+
+  @override
+  Future<void> disable() async {
+    disableCalls++;
+    if (!started.isCompleted) started.complete();
+    await release.future;
+    await super.disable();
+  }
+}
+
 void main() {
   late Directory root;
   setUp(() => root = Directory.systemTemp.createTempSync('semantic_audit_'));
@@ -59,6 +73,41 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(backend.calls, contains('disable'));
     expect(backend.calls.where((s) => s.startsWith('search:')), isEmpty);
+  });
+  test('a library move waits for an in-flight backend disable', () async {
+    installModelFiles(root);
+    final backend = _GatedDisableBackend()..vectors = installedV30;
+    addTearDown(() {
+      if (!backend.release.isCompleted) backend.release.complete();
+    });
+    final consent = FakeConsentStore();
+    final repo = buildRepository(
+      root: root,
+      backend: backend,
+      consent: consent,
+      settings: FakeSettingsStore()..dataEnabled = true,
+    );
+    await repo.ensureOpen();
+    final consentClosed = repo.availabilityChanges.firstWhere(
+      (availability) => !availability.consentGranted,
+    );
+    consent.set(SearchFeedbackConsent.declined);
+    await backend.started.future;
+
+    var moveCompleted = false;
+    final moving = repo.releaseForLibraryMove().then((_) {
+      moveCompleted = true;
+    });
+    try {
+      await pumpEventQueue(times: 1);
+      expect(moveCompleted, isFalse);
+      expect(backend.disableCalls, 1);
+    } finally {
+      backend.release.complete();
+      await moving;
+      await consentClosed;
+    }
+    expect(backend.calls, contains('disable'));
   });
   test(
     'library update during vector download must trigger next version',

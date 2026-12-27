@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Print the search index format and schema that the search engine pinned by a
-# pubspec.lock writes, as "<INDEX_FORMAT> <INDEX_SCHEMA_VERSION>". The engine is
-# otzaria_search (lib/index_format.dart) or, when the lock pins no
-# otzaria_search, otzaria_search_engine (rust/src/api/search_engine.rs).
+# pubspec.lock writes, as "<indexFormat> <indexSchemaVersion>", from
+# lib/index_format.dart of otzaria_search.
 #
 #   engine_index_schema.sh <pubspec.lock>
 #
@@ -15,13 +14,8 @@ pubspec_lock=${1:?usage: engine_index_schema.sh <pubspec.lock>}
 
 fail() { echo "::error::$*" >&2; exit 1; }
 
-if grep -q '^  otzaria_search:$' "$pubspec_lock"; then
-  package=otzaria_search
-  engine_file=lib/index_format.dart
-else
-  package=otzaria_search_engine
-  engine_file=rust/src/api/search_engine.rs
-fi
+package=otzaria_search
+engine_file=lib/index_format.dart
 
 # key=value for the package entry; description fields are prefixed "description.".
 entry=$(awk -v header="  $package:" '
@@ -43,7 +37,7 @@ source_kind=$(field source)
 version=$(field version)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-source_path="$work/search_engine.rs"
+source_path="$work/index_format.dart"
 
 case "$source_kind" in
   hosted)
@@ -73,18 +67,10 @@ case "$source_kind" in
   *) fail "unsupported $package source '$source_kind' in $pubspec_lock" ;;
 esac
 
-if [ "$package" = otzaria_search ]; then
-  engine_const() { # engine_const <name>: const String <name> = '<value>';
-    sed -nE "s/^const String $1 = '([^']+)';.*/\1/p" "$source_path" | head -n1
-  }
-  format=$(engine_const indexFormat)
-  schema=$(engine_const indexSchemaVersion)
-else
-  engine_const() { # engine_const <NAME>
-    sed -nE "s/^(pub(\([a-z]+\))? )?const $1: [^=]+= \"?([^\";]+)\"?;.*/\3/p" "$source_path" | head -n1
-  }
-  format=$(engine_const INDEX_FORMAT)
-  schema=$(engine_const INDEX_SCHEMA_VERSION)
-fi
+engine_const() { # engine_const <name>: const String <name> = '<value>';
+  sed -nE "s/^const String $1 = '([^']+)';.*/\1/p" "$source_path" | head -n1
+}
+format=$(engine_const indexFormat)
+schema=$(engine_const indexSchemaVersion)
 [ -n "$format" ] && [ -n "$schema" ] || fail "cannot read the index format and schema from $source_path"
 echo "$format $schema"

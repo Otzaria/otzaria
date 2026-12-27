@@ -203,7 +203,7 @@ abstract interface class SearchSnapshotEngineOperations {
   Future<String> searchSnapshot();
 }
 
-/// ממשק קטן וניתן לבדיקה מעל ה-API של `search_engine`.
+/// ממשק קטן וניתן לבדיקה מעל מנוע החיפוש.
 abstract class SearchEngineOperations {
   Future<List<SearchResult>> searchExact(SearchEngineRequest request);
 

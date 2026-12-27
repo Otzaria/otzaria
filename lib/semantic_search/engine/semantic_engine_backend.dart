@@ -349,9 +349,8 @@ class RoutingSemanticBackend implements SemanticEngineBackend {
 
 /// The semantic backend: a vectors folder in the engine's keyed format is
 /// served by the otzaria_search engine ([KeyedSemanticBackend]); any other
-/// (Otzaria's published OXV sets) by [UnavailableSemanticEngineBackend], as
-/// before this change: the engine does not read OXV sets (ROADMAP-OTZARIA.md,
-/// "Semantic vectors: OXV to keyed").
+/// (Otzaria's published OXV sets) by [UnavailableSemanticEngineBackend]: the
+/// engine does not read OXV sets.
 SemanticEngineBackend createSemanticEngineBackend() {
   isSemanticSearchPlatformSupported();
   return RoutingSemanticBackend(
