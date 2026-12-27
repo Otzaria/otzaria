@@ -13,6 +13,7 @@ on:
       - 'test/tool/perf_probe/perf_fixture*_test.dart'
       - 'tool/perf_probe/*android_startup*'
       - 'lib/main.dart'
+      - 'lib/startup/**'
       - 'lib/plugins/view/webview_environment_holder.dart'
       - 'lib/plugins/view/plugin_background_host.dart'
       - 'lib/plugins/view/plugin_tab_page.dart'

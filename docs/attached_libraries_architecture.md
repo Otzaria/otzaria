@@ -54,7 +54,7 @@ lib/migration/database/
 
 ## עלייה
 
-`_runDeferredAttachedLibraries` ב-`main.dart` רץ אחרי חשיפת החלון (שער reveal עם
+`_runDeferredAttachedLibraries` ב-`lib/startup/deferred_startup_tasks.dart` רץ אחרי חשיפת החלון (שער reveal עם
 timeout), פעם אחת לתהליך, ונכשל ללא הפלה
 (`_logNonFatalInitializationError`). שום דבר מהפיצ'ר לא נוסף למסלול לפני הפריים הראשון.
 
@@ -100,7 +100,7 @@ timeout), פעם אחת לתהליך, ונכשל ללא הפלה
 ## עדכונים (שלב U2: בדיקה, הורדה, התקנה)
 
 - **שירות:** `repository/update/attached_library_update_service.dart` — מצב לכל מסד (לפי נתיב) ב-`ValueListenable`, שה-BLoC מעביר ל-`AttachedLibrariesState.updates`. מסד בלי מקור נעוץ או עם `updateSourceMismatch` לא נבדק כלל.
-- **תזמון:** `_runDeferredAttachedLibraryUpdates()` ב-`main.dart` רץ אחרי סריקת המסדים, בחלון הראשי בלבד. אותם שערים כמו בדיקת הספרייה הרשמית: לא במצב לא מקוון, `keySoftwareAndBookUpdatesEnabled`, `keyAutoSync`, ותדירות `keyUpdateCheckFrequency` מול `keyLastAttachedLibraryUpdateCheck` (נרשם רק כשכל המקורות נענו). בדיקה ידנית מכבדת את מצב לא מקוון ואת כיבוי העדכונים.
+- **תזמון:** `_runDeferredAttachedLibraryUpdates()` ב-`lib/startup/deferred_startup_tasks.dart` רץ אחרי סריקת המסדים, בחלון הראשי בלבד. אותם שערים כמו בדיקת הספרייה הרשמית: לא במצב לא מקוון, `keySoftwareAndBookUpdatesEnabled`, `keyAutoSync`, ותדירות `keyUpdateCheckFrequency` מול `keyLastAttachedLibraryUpdateCheck` (נרשם רק כשכל המקורות נענו). בדיקה ידנית מכבדת את מצב לא מקוון ואת כיבוי העדכונים.
 - **הצעה שמורה:** המניפסט והחתימה כפי שהורדו נשמרים ב-`keyAttachedLibraryPendingUpdates` (לא מגובה, חסום לתוספים), ובטעינה מאומתים שוב מול המפתח הנעוץ והגרסה המותקנת. גם לפני ההתקנה החתימה נבדקת שוב.
 - **הורדה:** `AttachedUpdateDownloader` מריץ את ההורדה, ה-sha256 של כל חלק, zstd וה-sha256 הסופי ב-isolate אחד. `SecurityContext.defaultContext` הוא פר-isolate, לכן בתי התעודות של נטפרי נקראים ב-UI isolate (`loadNetfreeCaBytes`) ונטענים ב-isolate. ביטול עובר בפורט בקרה. קובץ ההורדה הדחוס נשמר ב-`<תיקיית העותקים>/.updates` (חידוש אחרי כשל רשת; נמחק בביטול); הקובץ המורכב נכתב ליד קובץ היעד (`.<שם>.update-new`) כדי שההחלפה תהיה rename באותו כונן. ארטיפקט לא דחוס מורד ישר ליד היעד.
 - **לפני ההורדה:** בדיקת כתיבה בתיקיית היעד (תיקייה לקריאה בלבד / כונן מנותק נכשלים כאן) ובדיקת מקום פנוי לכל כונן (`getDiskSpaceInfo`), עם מרווח 32MB.

@@ -15,6 +15,8 @@ on:
       - tool/ci/prepare_sqlite.py
       - tool/release/download_release_asset.sh
       - lib/data/data_providers/db_read_worker.dart
+      - lib/data/data_providers/db_read_worker_isolate.dart
+      - lib/data/data_providers/db_read_worker_queries.dart
       - test/data_providers/db_read_admission_benchmark_test.dart
       - tool/ci/measure_db_read_admission.py
       - tool/ci/test_measure_db_read_admission.py
