@@ -120,6 +120,25 @@ void main() {
     }, before);
   });
 
+  test('כפתור הקורא נשאר נכון אחרי החלפת מסד (עדכון ספרייה)', () async {
+    await SqliteDataProvider.instance.initialize();
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: SqliteDataProvider.instance,
+    );
+    addTearDown(provider.dispose);
+    final id = fixtureBookIds['בראשית']!;
+
+    await provider.ensureCatalogBookIds();
+    expect(provider.containsBook(id), isTrue);
+
+    await SqliteDataProvider.instance.dispose();
+    await SqliteDataProvider.instance.initialize();
+    for (var i = 0; i < 100 && provider.containsBook(id) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(provider.containsBook(id), isTrue);
+  });
+
   test('loadAllData hydrates provider state from loader result', () async {
     final provider = ShamorZachorDataProvider(
       sqliteDataProvider: SqliteDataProvider.instance,
