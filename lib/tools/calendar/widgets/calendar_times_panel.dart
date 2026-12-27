@@ -12,6 +12,7 @@ import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
 import 'package:otzaria/tools/calendar/models/zman_definition.dart';
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
+import 'package:otzaria/tools/calendar/helpers/parasha_navigation.dart';
 import 'package:otzaria/tools/calendar/helpers/molad_helpers.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart'
     as zmanim_helpers;
@@ -532,6 +533,11 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
               padding: const EdgeInsets.only(top: 12),
               child: _buildDafYomiButtons(context),
             ),
+            if (_buildParashaButton(context) case final parasha?)
+              Padding(
+                padding: const EdgeInsets.only(top: AppTokens.spaceSM),
+                child: parasha,
+              ),
           ],
         ),
       ),
@@ -661,6 +667,20 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
               bavliTractate,
               _buildDafNavigationTarget(dafLabel),
             ),
+    );
+  }
+
+  /// פרשת השבוע, כמו הדף היומי: נפתחת בחומש (#8227).
+  Widget? _buildParashaButton(BuildContext context) {
+    final parasha = weeklyParasha(
+      widget.state.selectedGregorianDate,
+      inIsrael: widget.state.inIsrael,
+    );
+    if (parasha == null) return null;
+    return ActionButton.recommended(
+      text: 'פרשת השבוע: ${parasha.label}',
+      icon: OtzariaIcons.book_24_regular,
+      onPressed: () => openWeeklyParasha(context, parasha.first),
     );
   }
 
