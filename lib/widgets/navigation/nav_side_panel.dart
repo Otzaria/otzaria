@@ -7,8 +7,9 @@ import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
-/// פתיחה זמנית של חלונית הניווט בריחוף על [NavPanelToggleButton]: החלונית
-/// מרחפת מעל התוכן בלי הצללה, ונסגרת כשהעכבר יוצא ממנה.
+/// פתיחה זמנית של חלונית צד בריחוף על הכפתור שלה ([NavPanelToggleButton],
+/// [PanelOpenHandle]): החלונית מרחפת מעל התוכן בלי הצללה, ונסגרת כשהעכבר יוצא
+/// ממנה.
 class NavPanelPeekController extends ValueNotifier<bool> {
   NavPanelPeekController() : super(false);
 
@@ -56,6 +57,82 @@ class NavPanelPeekController extends ValueNotifier<bool> {
     _timer?.cancel();
     _leftPaneRecently?.cancel();
     super.dispose();
+  }
+}
+
+/// מצב הפתיחה בריחוף ([NavPanelPeekController]) של מסך שמציג [AdaptiveSidePane].
+mixin SidePanePeekMixin<T extends StatefulWidget> on State<T> {
+  // פריסה צפה נשארת עד סוף אנימציית הסגירה, ונבנית סגורה פריים אחד לפני
+  // הפתיחה — אחרת החלונית קופצת במקום להחליק.
+  bool _floating = false;
+  bool _peekShown = false;
+  Timer? _settleTimer;
+
+  NavPanelPeekController? get panePeek;
+
+  /// החלונית פתוחה בקביעות, לצד התוכן.
+  bool get isPaneOpen;
+
+  /// החלונית בפריסה צפה: בהצצה, או באנימציית הסגירה שאחריה.
+  bool get isPaneFloating => _floating && !isPaneOpen;
+
+  bool get isPanePeeking => isPaneFloating && _peekShown;
+
+  @override
+  void initState() {
+    super.initState();
+    panePeek?.addListener(_onPeekChanged);
+  }
+
+  @override
+  void dispose() {
+    _settleTimer?.cancel();
+    panePeek?.removeListener(_onPeekChanged);
+    super.dispose();
+  }
+
+  void replacePanePeek(NavPanelPeekController? old) {
+    old?.removeListener(_onPeekChanged);
+    panePeek?.addListener(_onPeekChanged);
+  }
+
+  /// החלונית נפתחה בקביעות: ההצצה מסתיימת בלי אנימציית סגירה.
+  void endPeekForOpenPane() {
+    _settleTimer?.cancel();
+    _floating = false;
+    _peekShown = false;
+    final peek = panePeek;
+    if (peek != null && peek.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => peek.dismiss());
+    }
+  }
+
+  void _onPeekChanged() {
+    if (!mounted) return;
+    final peeking = panePeek!.value && !isPaneOpen;
+    _settleTimer?.cancel();
+    if (peeking) {
+      if (_floating) {
+        setState(() => _peekShown = true);
+        return;
+      }
+      setState(() => _floating = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && panePeek!.value && !isPaneOpen) {
+          setState(() => _peekShown = true);
+        }
+      });
+      return;
+    }
+    if (_peekShown) setState(() => _peekShown = false);
+    if (_floating) {
+      _settleTimer = Timer(
+        AppMotion.duration(context, AppTokens.animPanelSlide),
+        () {
+          if (mounted) setState(() => _floating = false);
+        },
+      );
+    }
   }
 }
 
@@ -118,78 +195,27 @@ class NavSidePanel extends StatefulWidget {
   State<NavSidePanel> createState() => _NavSidePanelState();
 }
 
-class _NavSidePanelState extends State<NavSidePanel> {
-  // פריסה צפה נשארת עד סוף אנימציית הסגירה, ונבנית סגורה פריים אחד לפני
-  // הפתיחה — אחרת החלונית קופצת במקום להחליק.
-  bool _floating = false;
-  bool _peekShown = false;
-  Timer? _settleTimer;
+class _NavSidePanelState extends State<NavSidePanel>
+    with SidePanePeekMixin<NavSidePanel> {
+  @override
+  NavPanelPeekController? get panePeek => widget.peek;
 
   @override
-  void initState() {
-    super.initState();
-    widget.peek?.addListener(_onPeekChanged);
-  }
+  bool get isPaneOpen => widget.isOpen;
 
   @override
   void didUpdateWidget(NavSidePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.peek != widget.peek) {
-      oldWidget.peek?.removeListener(_onPeekChanged);
-      widget.peek?.addListener(_onPeekChanged);
-    }
-    if (widget.isOpen && !oldWidget.isOpen) {
-      _settleTimer?.cancel();
-      _floating = false;
-      _peekShown = false;
-      final peek = widget.peek;
-      if (peek != null && peek.value) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => peek.dismiss());
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _settleTimer?.cancel();
-    widget.peek?.removeListener(_onPeekChanged);
-    super.dispose();
-  }
-
-  void _onPeekChanged() {
-    if (!mounted) return;
-    final peeking = widget.peek!.value && !widget.isOpen;
-    _settleTimer?.cancel();
-    if (peeking) {
-      if (_floating) {
-        setState(() => _peekShown = true);
-        return;
-      }
-      setState(() => _floating = true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.peek!.value && !widget.isOpen) {
-          setState(() => _peekShown = true);
-        }
-      });
-      return;
-    }
-    if (_peekShown) setState(() => _peekShown = false);
-    if (_floating) {
-      _settleTimer = Timer(
-        AppMotion.duration(context, AppTokens.animPanelSlide),
-        () {
-          if (mounted) setState(() => _floating = false);
-        },
-      );
-    }
+    if (oldWidget.peek != widget.peek) replacePanePeek(oldWidget.peek);
+    if (widget.isOpen && !oldWidget.isOpen) endPeekForOpenPane();
   }
 
   @override
   Widget build(BuildContext context) {
-    final floating = _floating && !widget.isOpen;
+    final floating = isPaneFloating;
     final peek = widget.peek;
     return AdaptiveSidePane(
-      isOpen: widget.isOpen || (floating && _peekShown),
+      isOpen: widget.isOpen || isPanePeeking,
       maintainState: widget.maintainState,
       alignment: widget.alignment,
       // ההצמדה, הצבע ומרווח פס הגלילה הם העיצוב האחיד — לא פרמטרים של המסך.
