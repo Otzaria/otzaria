@@ -539,6 +539,45 @@ void main() {
       );
     });
 
+    test('בלי סימן עמוד, צד העמוד אינו מספר: "ב" אינו "דף ד:"', () async {
+      // כמו "הגהות הב"ח על רי"ף מכות" ב-v44: רק "דף א." ו"דף ד:".
+      Map<int, (String, _Toc)> shelf(List<String> pages) => {
+        1: (
+          'זבחים',
+          [
+            for (final (i, page) in pages.indexed)
+              (id: i + 1, parent: null, level: 1, text: page),
+          ],
+        ),
+        2: ('זבחים ביאור', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
+      };
+      final pages = shelf(['דף א.', 'דף ד:']);
+      final located = await refsOf(pages, 'זבחים ב');
+      expect(located, await refsOf(pages, 'זבחים ב', locate: false));
+      expect(located, isNot(contains('זבחים דף ד:')));
+      expect(
+        await (await seedDb(
+          pages,
+        )).getSoleTocLocation(1, 'זבחים', const ['ב']),
+        isNull,
+      );
+      // "דף ב עמוד א": גם "עמוד" והצד אינם מספר.
+      final words = shelf(['דף ד עמוד ב']);
+      expect(
+        await (await seedDb(
+          words,
+        )).getSoleTocLocation(1, 'זבחים', const ['ב']),
+        isNull,
+      );
+      // מספר הדף עצמו עדיין מיקום.
+      expect(
+        (await (await seedDb(
+          pages,
+        )).getSoleTocLocation(1, 'זבחים', const ['ד']))?['reference'],
+        'זבחים דף ד:',
+      );
+    });
+
     test('עמוד בספר פרקים אינו "פסוק ב" בתוך הפרק', () async {
       final shelf = <int, (String, _Toc)>{
         1: books[1]!,
