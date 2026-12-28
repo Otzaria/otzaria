@@ -236,6 +236,10 @@ class Link {
     final cached = _contentCache.remove(key);
     if (cached != null) {
       _contentCache[key] = cached;
+      // השורות של אותו תוכן נשארות זמינות יחד איתו.
+      if (_lineContentCache.remove(key) case final lines?) {
+        _lineContentCache[key] = lines;
+      }
       return cached;
     }
 

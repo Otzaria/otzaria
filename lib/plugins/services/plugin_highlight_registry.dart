@@ -154,6 +154,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
         'bookId',
         'bookUid',
         'sectionIndex',
+        'pageNumber',
         'currentRef',
         'range',
         'style',
@@ -163,11 +164,21 @@ class PluginHighlightRegistry extends ChangeNotifier {
     );
     final bookId = _requiredString(payload, 'bookId', maxLength: 500);
     final bookUid = _optionalText(payload['bookUid'], maxLength: 500);
-    final sectionIndex = payload['sectionIndex'];
-    if (sectionIndex is! int || sectionIndex < 0) {
+    final pageNumber = payload['pageNumber'];
+    if (pageNumber != null && (pageNumber is! int || pageNumber < 1)) {
       throw const PluginHighlightException(
         'error.invalid_params',
-        'sectionIndex must be a non-negative integer',
+        'pageNumber must be a positive integer',
+      );
+    }
+    final sectionIndex = payload['sectionIndex'] ?? pageNumber;
+    if (sectionIndex is! int ||
+        sectionIndex < 0 ||
+        (pageNumber != null && sectionIndex != pageNumber)) {
+      throw const PluginHighlightException(
+        'error.invalid_params',
+        'sectionIndex must be a non-negative integer, and the page number '
+            'in a PDF',
       );
     }
     final rangeJson = _requiredObject(payload, 'range');
@@ -204,6 +215,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
       bookId: bookId,
       bookUid: bookUid == null || bookUid.isEmpty ? null : bookUid,
       sectionIndex: sectionIndex,
+      pageNumber: pageNumber as int?,
       currentRef: _optionalText(payload['currentRef'], maxLength: 500),
       range: range,
       style: style,
@@ -360,6 +372,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
       bookId: existing.bookId,
       bookUid: existing.bookUid,
       sectionIndex: existing.sectionIndex,
+      pageNumber: existing.pageNumber,
       currentRef: existing.currentRef,
       range: existing.range,
       savedRange: existing.savedRange,
@@ -408,11 +421,14 @@ class PluginHighlightRegistry extends ChangeNotifier {
   ///
   /// שני מופעים של אותו תוסף טוענים את אותן הדגשות מהאחסון המשותף —
   /// עותקים זהים ב-(pluginId, highlightId) מצוירים פעם אחת, בעדיפות
-  /// לעותק של מופע גלוי.
+  /// לעותק של מופע גלוי. ב-[pdf] הקטע הוא מספר עמוד. [includeStale] — גם מי
+  /// שלא נמצאה בנוסח קודם, למי שממקם בעצמו.
   List<PluginHighlight> getAllHighlights({
     required String bookId,
     required int sectionIndex,
     String? bookUid,
+    bool pdf = false,
+    bool includeStale = false,
   }) {
     // נשאלים שני המפתחות: הכותרת (הדגשות ישנות) והמזהה היציב (הדגשות חדשות).
     // עותק זהה שנרשם תחת שניהם מסונן ב-dedup לפי (ownerPluginId, highlightId).
@@ -420,14 +436,18 @@ class PluginHighlightRegistry extends ChangeNotifier {
     final bookKeys = <String>{bookId, ?uid};
     final records = <_PluginHighlightRecordKey, PluginHighlight>{
       for (final key in bookKeys)
-        ...?_recordsBySection[(bookId: key, sectionIndex: sectionIndex)],
+        ...?_recordsBySection[(
+          bookId: key,
+          sectionIndex: sectionIndex,
+          pdf: pdf,
+        )],
     };
     if (records.isEmpty) return const [];
     final deduped = <(String, String), PluginHighlight>{};
     final fromVisibleOwner = <(String, String)>{};
     for (final entry in records.entries) {
       final record = entry.value;
-      if (record.status != 'active') continue;
+      if (!includeStale && record.status != 'active') continue;
       // מפתח הכותרת משותף לכמה ספרים.
       if (!record.belongsTo(bookId: bookId, uid: uid)) continue;
       final dedupeKey = (record.ownerPluginId, record.highlightId);
@@ -459,7 +479,11 @@ class PluginHighlightRegistry extends ChangeNotifier {
     // עותק ולא תצוגה: _store משנה את מפת הקטעים תוך כדי הלולאה.
     final candidates = <_PluginHighlightRecordKey, PluginHighlight>{
       for (final key in <String>{bookId, ?uid})
-        ...?_recordsBySection[(bookId: key, sectionIndex: sectionIndex)],
+        ...?_recordsBySection[(
+          bookId: key,
+          sectionIndex: sectionIndex,
+          pdf: false,
+        )],
     };
     for (final entry in candidates.entries) {
       final existing = entry.value;
@@ -549,7 +573,10 @@ class PluginHighlightRegistry extends ChangeNotifier {
         .where(
           (record) =>
               (bookId == null || record.bookId == bookId) &&
-              (sectionIndex == null || record.sectionIndex == sectionIndex),
+              // שורה של ספר טקסט אינה עמוד PDF באותו מספר.
+              (sectionIndex == null ||
+                  record.sectionIndex == sectionIndex &&
+                      record.pageNumber == null),
         )
         .map((record) => record.highlightId)
         .toList();
@@ -614,7 +641,11 @@ class PluginHighlightRegistry extends ChangeNotifier {
       highlightId: record.highlightId,
     );
     for (final bookKey in _sectionBookKeys(record)) {
-      final sectionKey = (bookId: bookKey, sectionIndex: record.sectionIndex);
+      final sectionKey = (
+        bookId: bookKey,
+        sectionIndex: record.sectionIndex,
+        pdf: record.pageNumber != null,
+      );
       _changedSections.add(sectionKey);
       _recordsBySection.putIfAbsent(sectionKey, () => {})[recordKey] = record;
     }
@@ -636,7 +667,11 @@ class PluginHighlightRegistry extends ChangeNotifier {
       highlightId: record.highlightId,
     );
     for (final bookKey in _sectionBookKeys(record)) {
-      final sectionKey = (bookId: bookKey, sectionIndex: record.sectionIndex);
+      final sectionKey = (
+        bookId: bookKey,
+        sectionIndex: record.sectionIndex,
+        pdf: record.pageNumber != null,
+      );
       _changedSections.add(sectionKey);
       final records = _recordsBySection[sectionKey];
       records?.remove(recordKey);
@@ -865,7 +900,11 @@ class PluginHighlightRegistry extends ChangeNotifier {
   }
 }
 
-typedef _PluginHighlightSectionKey = ({String bookId, int sectionIndex});
+typedef _PluginHighlightSectionKey = ({
+  String bookId,
+  int sectionIndex,
+  bool pdf,
+});
 
 class _SectionChannel extends ChangeNotifier {
   int _listeners = 0;
@@ -900,8 +939,8 @@ final class _SectionListenable implements Listenable {
   final int _sectionIndex;
 
   Iterable<_PluginHighlightSectionKey> get _keys => [
-    (bookId: _bookId, sectionIndex: _sectionIndex),
-    if (_bookUid case final uid?) (bookId: uid, sectionIndex: _sectionIndex),
+    for (final key in [_bookId, ?_bookUid])
+      (bookId: key, sectionIndex: _sectionIndex, pdf: false),
   ];
 
   @override

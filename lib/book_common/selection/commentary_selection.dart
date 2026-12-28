@@ -124,11 +124,30 @@ bool selectionSpansMultipleItems(Map<String, GlobalKey> itemKeys) {
   for (final entry in itemKeys.entries) {
     final rect = _itemRect(entry.value);
     if (rect == null) continue;
-    if (rect.contains(ends.$1)) k1 = entry.key;
-    if (rect.contains(ends.$2)) k2 = entry.key;
+    if (_holdsEnd(rect, ends.$1)) k1 = entry.key;
+    if (_holdsEnd(rect, ends.$2)) k2 = entry.key;
   }
   return k1 != null && k2 != null && k1 != k2;
 }
+
+/// Whether the whole selection is in the item of [key]: another item may show
+/// the same words. True when the ends cannot be located.
+bool selectionIsWithinItem(GlobalKey key) {
+  final ends = commentarySelectionEndpoints({'': key});
+  final rect = _itemRect(key);
+  if (ends == null || rect == null) return true;
+  return _holdsEnd(rect, ends.$1) && _holdsEnd(rect, ends.$2);
+}
+
+/// Whether a selection end at [point] belongs to the item at [rect]. The point
+/// is on the bottom of its line and may be on the item's very edge, which
+/// [Rect.contains] leaves out.
+bool _holdsEnd(Rect rect, Offset point) => Rect.fromLTRB(
+  rect.left - 1,
+  rect.top,
+  rect.right + 1,
+  rect.bottom,
+).contains(point.translate(0, -1));
 
 /// The keys of the items that lie between the selection ends (inclusive).
 Set<String> selectedItemKeys(Map<String, GlobalKey> itemKeys) {

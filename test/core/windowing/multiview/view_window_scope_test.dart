@@ -468,7 +468,7 @@ void main() {
       selection: const {},
       menuContext: contexts[b.slot]!,
       records: [(pid, item)],
-      resolveSelectedText: () => text.future,
+      resolveSelection: () async => {'text': await text.future},
     );
     aController.events.clear();
     bController.events.clear();

@@ -203,6 +203,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
   List<AppContextMenuEntry> _pluginEntries(
     BuildContext menuContext,
     String? selectedText,
+    Offset tapPosition,
   ) {
     if (!hasPluginContextMenuItems) return const [];
     final state = context.read<TextBookBloc>().state;
@@ -228,6 +229,15 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
             segmentCount: countTextSegments(text),
           ),
       menuContext: menuContext,
+      place: commentaryListPlace(
+        link: link,
+        selectedText: text,
+        itemKeys: widget.itemKeys,
+        linkKey: widget.getLinkKey,
+        displayProfile: widget.displayProfile,
+        fontSize: widget.fontSize,
+        tapPosition: tapPosition,
+      ),
       readerState: state,
     );
   }
@@ -421,7 +431,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                         ) ??
                         true; // לא הוכרע — סלחני
                   },
-                  menuBuilder: (menuCtx, _) {
+                  menuBuilder: (menuCtx, tapPosition) {
                     final savedTextAtBuild = captureSelectedTextForMenu(
                       widget.savedSelectedTextListenable,
                     );
@@ -442,7 +452,9 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                       onCopySelected: () => _copySelection(menuCtx, selection),
                       onCopySelectedWithoutNikud: () =>
                           _copySelection(menuCtx, selection, removeNikud: true),
-                    )..addAll(_pluginEntries(menuCtx, savedTextAtBuild));
+                    )..addAll(
+                      _pluginEntries(menuCtx, savedTextAtBuild, tapPosition),
+                    );
                   },
                   child: CommentaryContent(
                     key: ValueKey(widget.getLinkKey(link)),

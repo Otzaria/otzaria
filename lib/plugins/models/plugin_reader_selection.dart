@@ -160,6 +160,24 @@ class PluginTextRangeAnchor {
     );
   }
 
+  /// אותו עוגן במקום אחר, למשל בטקסט שהקטע מחובר לתוכו; בלי גיבוב, שמתייחס
+  /// לטקסט הקטע לבדו.
+  PluginTextRangeAnchor movedTo(PluginTextOffset start, PluginTextOffset end) =>
+      PluginTextRangeAnchor(
+        layer: layer,
+        start: start,
+        end: end,
+        exactText: exactText,
+        beforeText: beforeText,
+        afterText: afterText,
+        occurrenceIndexInSection: occurrenceIndexInSection,
+        occurrenceCountInSection: occurrenceCountInSection,
+        startWordIndex: startWordIndex,
+        endWordIndex: endWordIndex,
+        normalizationProfile: normalizationProfile,
+        bookUid: bookUid,
+      );
+
   static bool _isSha256(Object value) =>
       value is String && RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(value);
 
