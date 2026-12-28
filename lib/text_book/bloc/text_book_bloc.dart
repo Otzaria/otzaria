@@ -1422,8 +1422,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       }
 
       _initialLinksWaitTimer?.cancel();
+      _openingSelectionResolved =
+          !event.loadCommentators || hasExplicitCommentators;
       if (initialAnchorLines != null) {
-        _openingSelectionResolved = hasExplicitCommentators;
         _initialAnchorLines = initialAnchorLines;
         final remainingWait = _initialLinksWaitLimit - initialLinksWait.elapsed;
         if (_initialAnchorLines.isNotEmpty && remainingWait > Duration.zero) {
@@ -2031,8 +2032,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
       // בלי בחירה מפורשת הקריאה נדחית עד שמפרשי הפתיחה ידועים, כמו
       // ב-_onLoadContent; אחרת החלון נקרא בלי יעדים ושוב איתם.
-      if ((currentState.hasExplicitCommentators ||
-              _openingCommentatorsReady?.isCompleted != false) &&
+      if (_openingSelectionResolved &&
           _shouldLoadLinksForVisibleIndicesChange(currentState)) {
         _loadLinksInBackground(
           currentState.book,

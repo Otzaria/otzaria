@@ -89,6 +89,19 @@ class _Repository extends TextBookRepository {
   }
 }
 
+class _QueuedScrollBloc extends TextBookBloc {
+  _QueuedScrollBloc({required super.repository, required super.initialState});
+
+  @override
+  void onEvent(TextBookEvent event) {
+    if (event is UpdateCommentators && !event.isUserAction) {
+      // onEvent נקרא לפני הכנסת האירוע לתור, ולכן הגלילה תטופל לפני הבחירה.
+      add(const UpdateVisibleIndecies([600, 601, 602]));
+    }
+    super.onEvent(event);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -145,6 +158,43 @@ void main() {
       );
     },
   );
+
+  test('דיווח שכבר בתור לפני בחירת המפרשים אינו קורא בלי יעדים', () async {
+    final repository = _Repository();
+    final bloc = _QueuedScrollBloc(
+      repository: repository,
+      initialState: TextBookInitial.named(
+        TextBook(title: 'ספר בדיקה', source: BookSource.user),
+        10,
+        false,
+        const [],
+      ),
+    );
+    addTearDown(bloc.close);
+
+    final shown = bloc.stream
+        .where(
+          (state) =>
+              state is TextBookLoaded &&
+              !state.linksLoading &&
+              state.visibleIndices.first == 600 &&
+              state.linksByLine.containsKey(601),
+        )
+        .first
+        .timeout(const Duration(seconds: 10));
+    bloc.add(
+      const LoadContent(
+        fontSize: 20,
+        showSplitView: false,
+        removeNikud: false,
+      ),
+    );
+    await shown;
+
+    final read = repository.reads.single;
+    expect(int.parse(read.first), greaterThan(400));
+    expect(read.skip(1), [_commentator]);
+  });
 
   test(
     'טאב עם מפרשים שמורים: גלילה בזמן שרשימת המפרשים נטענת קוראת מיד',
