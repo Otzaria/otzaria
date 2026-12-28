@@ -477,6 +477,21 @@ void main() {
     expect((tabs.sent.single as RestoreClosedTab).tab, same(closed));
   }, variant: desktop);
 
+  testWidgets('היסטוריה: יש רווח בין הלשוניות, וכל אחת נלחצת בכל שטחה', (
+    tester,
+  ) async {
+    await pump(tester, entries: [_entry('ברכות')]);
+    await openHistory(tester);
+    Rect area(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first,
+    );
+    final labels = ['הכול', 'ספרים', 'חיפושים', 'נסגרו לאחרונה'];
+    for (var i = 1; i < labels.length; i++) {
+      expect(area(labels[i - 1]).left - area(labels[i]).right, 4);
+      expect(area(labels[i]).height, area(labels.first).height);
+    }
+  }, variant: desktop);
+
   testWidgets('כרטיסייה שנסגרה: גם פתיחה ברקע עוברת אליה וסוגרת', (
     tester,
   ) async {

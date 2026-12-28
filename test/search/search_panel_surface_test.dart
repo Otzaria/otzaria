@@ -21,7 +21,7 @@ import 'package:otzaria/search/active_lexical_searches.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
-import 'package:otzaria/search/view/search_scope_page.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -30,7 +30,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
-import 'scope_page_harness.dart';
+import 'scope_menu_harness.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -252,7 +252,7 @@ Future<void> main() async {
       final surface = _Surface();
       await surface.pump(tester, request: SearchPanelRequest(editTab: tab));
       expect(find.text('עדכון החיפוש'), findsOneWidget);
-      expect((await readScopePage(tester)).selected, {'/הלכה'});
+      expect((await readScopeMenu(tester)).selected, {'/הלכה'});
 
       await tester.enterText(_query, 'אור עולם');
       await tester.pump();
@@ -291,18 +291,22 @@ Future<void> main() async {
     });
   });
 
-  group('דף בחירת הספרים בתוך החלונית', () {
+  group('רשימת בחירת הספרים', () {
     testWidgets('הבחירה מוצגת בשורה, נשמרת ונשלחת עם החיפוש', (tester) async {
       final surface = _Surface();
       await surface.pump(tester);
       await tester.enterText(_query, 'אור עולם');
-      await openScopePage(tester);
+      await openScopeMenu(tester);
       await openScope(tester, 'כל הספרים');
       await tapScope(tester, 'הלכה');
-      await closeScopePage(tester);
+      // רשימה מתחת לשורה, ושאר החלונית נראית סביבה.
+      final menu = tester.getRect(find.byType(SearchScopeMenu));
+      expect(menu.top, greaterThan(tester.getRect(searchScopeRow).bottom));
+      expect(menu.width, lessThan(tester.getSize(searchScopeRow).width));
+      await closeScopeMenu(tester);
       await tester.pumpAndSettle();
 
-      expect(find.byType(SearchScopePage), findsNothing);
+      expect(find.byType(SearchScopeMenu), findsNothing);
       expect(
         find.descendant(of: searchScopeRow, matching: find.text('הלכה')),
         findsOneWidget,
@@ -315,36 +319,38 @@ Future<void> main() async {
       expect(tab.searchBloc.state.searchScopeFacets, ['/הלכה']);
     }, skip: !engineReady);
 
-    testWidgets('"חזור" סוגר קודם את הדף ורק אחר כך את החלונית', (
+    testWidgets('"חזור" סוגר קודם את הרשימה ורק אחר כך את החלונית', (
       tester,
     ) async {
       final surface = _Surface();
       await surface.pump(tester);
-      await openScopePage(tester);
+      await openScopeMenu(tester);
       surface.controller.back();
       await tester.pumpAndSettle();
-      expect(find.byType(SearchScopePage), findsNothing);
+      expect(find.byType(SearchScopeMenu), findsNothing);
       expect(surface.controller.isOpen, isTrue);
       surface.controller.back();
       expect(surface.controller.isOpen, isFalse);
     });
 
-    testWidgets('Escape סוגר רק את הדף, ו-Enter בו אינו שולח', (tester) async {
+    testWidgets('Escape סוגר רק את הרשימה, ו-Enter בה אינו שולח', (
+      tester,
+    ) async {
       final surface = _Surface();
       await surface.pump(tester);
       await tester.enterText(_query, 'אור עולם');
-      await openScopePage(tester);
+      await openScopeMenu(tester);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(SearchScopePage), findsNothing);
+      expect(find.byType(SearchScopeMenu), findsNothing);
       expect(surface.controller.isOpen, isTrue);
 
-      await openScopePage(tester);
+      await openScopeMenu(tester);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(find.byType(SearchScopePage), findsNothing);
+      expect(find.byType(SearchScopeMenu), findsNothing);
       expect(surface.events, isEmpty);
     });
   });

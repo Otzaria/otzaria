@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
-import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
@@ -1382,7 +1381,19 @@ class _FindRefPanelState extends State<FindRefPanel> {
         extraActions: const PluginSearchFieldExtraActions(
           PluginSearchField.findRef,
         ),
-        onClear: _onFieldCleared,
+        // הניקוי כאן ולא ב-onClear: כך המתג נשאר בקצה ואינו זז כשמקלידים.
+        trailingActions: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OtzariaSearchClearButton(
+                controller: controller,
+                onCleared: _onFieldCleared,
+              ),
+              _buildPersonalBooksToggle(),
+            ],
+          ),
+        ],
         // ה-debounce מבוצע בבלוק, כך שכל הקלדה מבטלת מיד גם חיפוש שכבר רץ.
         onChanged: _dispatchSearch,
         onSubmitted: _onSubmitted,
@@ -1442,16 +1453,16 @@ class _FindRefPanelState extends State<FindRefPanel> {
     _pendingEnter = false;
   }
 
-  /// מתג הספרים האישיים, ככפתור אייקון בכותרת החלונית.
+  /// מתג הספרים האישיים, בקצה שדה החיפוש.
   Widget _buildPersonalBooksToggle() => MergeSemantics(
     child: Semantics(
       toggled: _includePersonalBooks,
-      child: AppIconButton(
-        size: AppIconButtonSize.medium,
-        icon: const Icon(OtzariaIcons.person_24_regular),
-        selectedIcon: const Icon(OtzariaIcons.person_24_filled),
+      child: OtzariaSearchFieldButton(
+        icon: _includePersonalBooks
+            ? OtzariaIcons.person_24_filled
+            : OtzariaIcons.person_24_regular,
         tooltip: context.settingsText('כלול ספרים אישיים'),
-        isSelected: _includePersonalBooks,
+        selected: _includePersonalBooks,
         onPressed: _togglePersonalBooks,
       ),
     ),
@@ -2177,7 +2188,6 @@ class _FindRefPanelState extends State<FindRefPanel> {
             subtitle: isShort
                 ? null
                 : context.settingsText('הקלד מקור מדויק והספר ייפתח במקומו'),
-            trailing: _buildPersonalBooksToggle(),
             footer: isShort || DeviceChrome.isMobile ? null : _buildHint(),
             child: LayoutBuilder(
               builder: (context, body) => Column(

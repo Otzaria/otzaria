@@ -39,7 +39,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
-import '../search/scope_page_harness.dart';
+import '../search/scope_menu_harness.dart';
 import 'semantic_test_support.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
@@ -451,14 +451,14 @@ void main() {
         ...coveredBook,
         'id:9',
       }, inBook: false);
-      final picker = await readScopePage(tester);
+      final picker = await readScopeMenu(tester);
       if (picker.officialBooksOnly == false) {
         await tester.tap(
           find.byKey(const ValueKey('semantic-include-lexical')),
         );
         await tester.pumpAndSettle();
       }
-      final narrowed = await readScopePage(tester);
+      final narrowed = await readScopeMenu(tester);
       expect(narrowed.officialBooksOnly, isTrue);
       expect(narrowed.coveredFilePaths, {...coveredBook, 'id:9'});
       await setSearchScope(tester, scope);

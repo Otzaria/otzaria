@@ -16,19 +16,23 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
-import 'package:otzaria/search/view/search_scope_page.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
-import 'scope_page_harness.dart';
+import 'scope_menu_harness.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -311,6 +315,99 @@ Future<void> main() async {
       expect(find.text('כל הספרים'), findsNothing);
     });
 
+    group('היקף ששוחזר ובו ספרים, לפני שעמוד ההיקף נפתח', () {
+      TextBook book(int id, String shelf, [BookListing? listing]) => TextBook(
+        id: id,
+        title: 'כותרת $id',
+        categoryPath: shelf,
+        listing: listing ?? BookListing.listed,
+      );
+
+      Library library() {
+        final top = _mkCat(
+          'ראש',
+          children: [
+            _mkCat(
+              'תת',
+              books: [
+                book(1, '/ראש/תת'),
+                book(2, '/ראש/תת', BookListing.unlisted),
+              ],
+            ),
+            // מדף שכל ספריו אינם מוצגים יורד מהעץ.
+            _mkCat(
+              'הגהות',
+              books: [book(3, '/ראש/הגהות', BookListing.unlisted)],
+            ),
+          ],
+        );
+        final full = Library(categories: [top]);
+        top.parent = full;
+        return filterHiddenFromLibrary(full, const HiddenLibrarySelection());
+      }
+
+      Future<void> pumpRestored(
+        WidgetTester tester,
+        Set<String> facets,
+        Library? library,
+      ) async {
+        await SearchScopePreferences.save(
+          searchAllCategories: false,
+          manualFacets: facets,
+        );
+        final libraryBloc = _MockLibraryBloc();
+        whenListen(
+          libraryBloc,
+          const Stream<LibraryState>.empty(),
+          initialState: LibraryState(library: library),
+        );
+        addTearDown(libraryBloc.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<LibraryBloc>.value(
+              value: libraryBloc,
+              child: Scaffold(
+                body: _ScopeValue(
+                  selected: SearchScopePreferences.load().manualFacets,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      for (final (description, facets, label) in const [
+        ('ספר רגיל', {'/ראש/תת/id:1'}, 'כותרת 1'),
+        ('ספר לא מוצג', {'/ראש/תת/id:2'}, 'כותרת 2'),
+        ('ספר לא מוצג במדף שירד מהעץ', {'/ראש/הגהות/id:3'}, 'כותרת 3'),
+        ('ספר שאינו בספרייה', {'/ראש/תת/id:9'}, 'ספר אחד'),
+        (
+          'שני ספרים',
+          {'/ראש/תת/id:1', '/ראש/הגהות/id:3'},
+          'כותרת 3, כותרת 1',
+        ),
+        (
+          'שני ספרים שאחד מהם אינו בספרייה',
+          {'/ראש/תת/id:1', '/ראש/תת/id:9'},
+          '2 פריטים',
+        ),
+      ]) {
+        testWidgets(description, (tester) async {
+          final restored = library();
+          await pumpRestored(tester, facets, restored);
+          expect(find.text(label), findsOneWidget);
+          expect(find.text('כל הספרים'), findsNothing);
+          expect(ScopeTree.cachedFor(restored), isNull);
+        });
+      }
+
+      testWidgets('ספרייה שעדיין נטענת', (tester) async {
+        await pumpRestored(tester, {'/ראש/תת/id:1'}, null);
+        expect(find.text('ספר אחד'), findsOneWidget);
+      });
+    });
+
     testWidgets('בחירה של יותר משני פריטים מוצגת כמונה', (tester) async {
       final libraryBloc = _MockLibraryBloc();
       whenListen(
@@ -419,7 +516,7 @@ Future<void> main() async {
       expectScanFree(small, large, 'פתיחה ראשונה, היקף שמור');
     });
 
-    rustTest('פתיחת דף בחירת הספרים אינה בונה או מסווגת את כל הספרייה', (
+    rustTest('פתיחת רשימת בחירת הספרים אינה בונה או מסווגת את כל הספרייה', (
       tester,
     ) async {
       Future<Duration> measurePageOpen(int bookCount) async {
@@ -437,7 +534,7 @@ Future<void> main() async {
             home: BlocProvider<LibraryBloc>.value(
               value: libraryBloc,
               child: Scaffold(
-                body: SearchScopePage(
+                body: SearchScopeMenu(
                   selected: const {'/'},
                   onChanged: (_) {},
                   onClose: () {},
@@ -461,7 +558,7 @@ Future<void> main() async {
       await measurePageOpen(50);
       final small = await measurePageOpen(200);
       final large = await measurePageOpen(20000);
-      expectScanFree(small, large, 'פתיחת דף בחירת הספרים');
+      expectScanFree(small, large, 'פתיחת רשימת בחירת הספרים');
     });
 
     rustTest('הדף והחיפוש בו עובדים על העץ שנבנה בעצלתיים', (
@@ -469,9 +566,9 @@ Future<void> main() async {
     ) async {
       // העץ נבנה רק כשחיפוש או drill באמת דורשים אותו.
       await measureDialogOpen(tester, 200);
-      await openScopePage(tester);
+      await openScopeMenu(tester);
       final scopeField = find.descendant(
-        of: find.byType(SearchScopePage),
+        of: find.byType(SearchScopeMenu),
         matching: find.byType(TextField),
       );
       expect(scopeText('כל הספרים'), findsOneWidget);
@@ -511,7 +608,7 @@ Future<void> main() async {
             home: BlocProvider<LibraryBloc>.value(
               value: libraryBloc,
               child: Scaffold(
-                body: SearchScopePage(
+                body: SearchScopeMenu(
                   selected: const {'/'},
                   onChanged: (_) {},
                   onClose: () {},
@@ -572,7 +669,7 @@ Future<void> main() async {
           home: BlocProvider<LibraryBloc>.value(
             value: libraryBloc,
             child: Scaffold(
-              body: SearchScopePage(
+              body: SearchScopeMenu(
                 selected: const {'/'},
                 onChanged: (_) {},
                 onClose: () {},

@@ -47,7 +47,7 @@ import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/search/models/search_engine_types.dart'
     show SearchResult, TextStatus;
 
-import '../../search/scope_page_harness.dart' show tapScope;
+import '../../search/scope_menu_harness.dart' show scopeCheck, tapScope;
 import '../../semantic_search/semantic_test_support.dart'
     show FakeBackend, FakeConsentStore, FakeSettingsStore;
 import '../../semantic_search/semantic_ui_test_support.dart';
@@ -1361,14 +1361,17 @@ Future<void> main() async {
             await tester.pumpAndSettle();
             await tester.tap(find.byTooltip('פתיחת כל הספרים'));
             await tester.pumpAndSettle();
-            await tapScope(tester, 'הלכה');
+            // הבחירה נשמרת בין הגדלים, ולחיצה נוספת הייתה מבטלת אותה.
+            if (scopeCheck(tester, 'הלכה') != true) {
+              await tapScope(tester, 'הלכה');
+            }
           },
           verify: (tester, run) async {
             expectVisible(
               tester,
               run,
-              find.byKey(const ValueKey('search-scope-done')),
-              name: 'אישור',
+              find.byKey(const ValueKey('search-scope-clear')),
+              name: 'ניקוי',
             );
           },
         );

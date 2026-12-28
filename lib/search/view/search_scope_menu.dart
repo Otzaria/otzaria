@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
@@ -35,7 +36,6 @@ import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
-import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
@@ -57,12 +57,18 @@ String searchScopeSummary(
     for (final facet in FacetHelper.categoryFacetsOf(selection))
       if (facet != '/') facet,
   ];
+  String? nameOf(String facet) {
+    final name = ScopeTree.facetDisplayName(facet, tree: tree);
+    if (name != null || library == null) return name;
+    return ScopeTree.bookTitleInLibrary(library, facet);
+  }
+
   final names = [
-    for (final facet in categories)
-      ?ScopeTree.facetDisplayName(facet, tree: tree),
+    if (categories.length <= 2)
+      for (final facet in categories) ?nameOf(facet),
   ];
   final parts = [
-    if (categories.length <= 2 && names.length == categories.length)
+    if (names.length == categories.length)
       ...names
     else if (categories.length == 1)
       context.settingsText('ספר אחד')
@@ -87,10 +93,10 @@ final List<String> _eraNames = [
       era.hebrewName,
 ];
 
-/// "איפה לחפש": עמוד פנימי בחלונית החיפוש לבחירת ספרים, קטגוריות, תקופות
-/// ומחברים. כל שינוי מדווח מיד ב-[onChanged].
-class SearchScopePage extends StatefulWidget {
-  const SearchScopePage({
+/// "איפה לחפש": תוכן הרשימה הנפתחת לבחירת ספרים, קטגוריות, תקופות ומחברים.
+/// כל שינוי מדווח מיד ב-[onChanged].
+class SearchScopeMenu extends StatefulWidget {
+  const SearchScopeMenu({
     super.key,
     required this.selected,
     required this.onChanged,
@@ -114,7 +120,7 @@ class SearchScopePage extends StatefulWidget {
   final bool excludeUserBooks;
 
   @override
-  State<SearchScopePage> createState() => _SearchScopePageState();
+  State<SearchScopeMenu> createState() => _SearchScopeMenuState();
 }
 
 enum _View { root, categories, base }
@@ -170,13 +176,13 @@ class _ScopeGroup {
   final List<_ScopeRow> rows;
 }
 
-class _SearchScopePageState extends State<SearchScopePage> {
+class _SearchScopeMenuState extends State<SearchScopeMenu> {
   static const int _minSearchQueryLength = 2;
   static const int _authorSuggestionsLimit = 15;
 
   final _searchController = TextEditingController();
   final _fieldFocus = FocusNode();
-  final _pageFocus = FocusScopeNode(debugLabel: 'SearchScopePage');
+  final _menuFocus = FocusScopeNode(debugLabel: 'SearchScopeMenu');
   final _scrollController = ScrollController();
 
   late Set<String> _selection = _normalized(widget.selected);
@@ -238,12 +244,12 @@ class _SearchScopePageState extends State<SearchScopePage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // במכשיר נייד המקלדת הייתה מכסה את הרשימה.
-      (DeviceChrome.isMobile ? _pageFocus : _fieldFocus).requestFocus();
+      (DeviceChrome.isMobile ? _menuFocus : _fieldFocus).requestFocus();
     });
   }
 
   @override
-  void didUpdateWidget(SearchScopePage oldWidget) {
+  void didUpdateWidget(SearchScopeMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
     final incoming = _normalized(widget.selected);
     if (incoming.length != _selection.length ||
@@ -266,7 +272,7 @@ class _SearchScopePageState extends State<SearchScopePage> {
   void dispose() {
     _searchController.dispose();
     _fieldFocus.dispose();
-    _pageFocus.dispose();
+    _menuFocus.dispose();
     _scrollController.dispose();
     _hoveredRow.dispose();
     _touchInput.dispose();
@@ -588,7 +594,7 @@ class _SearchScopePageState extends State<SearchScopePage> {
     _stack.add(node);
   });
 
-  /// מנקה את הסינון, או עולה רמה אחת, או סוגר את העמוד.
+  /// מנקה את הסינון, או עולה רמה אחת, או סוגר את הרשימה.
   void _goBack() {
     if (_searchController.text.isNotEmpty) {
       _searchController.clear();
@@ -937,40 +943,32 @@ class _SearchScopePageState extends State<SearchScopePage> {
       builder: (context, state) {
         _onLibrary(state.library);
         return FocusScope(
-          node: _pageFocus,
+          node: _menuFocus,
           onKeyEvent: _onKey,
-          child: Material(
-            color: AppSurfaces.panelBackground(context),
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              label: context.settingsText('איפה לחפש'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(context),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      AppTokens.spaceMD,
-                      0,
-                      AppTokens.spaceMD,
-                      AppTokens.spaceSM,
-                    ),
-                    child: OtzariaSearchField(
-                      controller: _searchController,
-                      focusNode: _fieldFocus,
-                      hintText: context.settingsText('ספר, מחבר או תקופה'),
-                      icon: OtzariaIcons.search_in_library_24_regular,
-                      selectAllOnFocus: false,
-                      enabled: _library != null,
-                    ),
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: context.settingsText('איפה לחפש'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppTokens.spaceSM),
+                  child: OtzariaSearchField(
+                    controller: _searchController,
+                    focusNode: _fieldFocus,
+                    hintText: context.settingsText('ספר, מחבר או תקופה'),
+                    icon: OtzariaIcons.search_in_library_24_regular,
+                    selectAllOnFocus: false,
+                    enabled: _library != null,
                   ),
-                  if (!_hasActiveSearch && _stack.isNotEmpty)
-                    _buildBreadcrumb(context),
-                  Expanded(child: _buildList(context)),
-                  _buildFooter(context),
-                ],
-              ),
+                ),
+                if (_view != _View.root) _buildHeader(context),
+                if (!_hasActiveSearch && _stack.isNotEmpty)
+                  _buildBreadcrumb(context),
+                Expanded(child: _buildList(context)),
+                _buildFooter(context),
+              ],
             ),
           ),
         );
@@ -983,16 +981,13 @@ class _SearchScopePageState extends State<SearchScopePage> {
     final title = _stack.isNotEmpty
         ? _stack.last.title
         : context.settingsText(switch (_view) {
-            _View.root => 'איפה לחפש',
-            _View.categories => 'כל הספרים',
             _View.base => 'ספרי יסוד',
+            _ => 'כל הספרים',
           });
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AppTokens.spaceXS,
-        AppTokens.spaceSM,
-        AppTokens.spaceSM,
-        AppTokens.spaceXS,
+      padding: const EdgeInsetsDirectional.only(
+        start: AppTokens.spaceXS,
+        end: AppTokens.spaceSM,
       ),
       child: Row(
         children: [
@@ -1009,16 +1004,10 @@ class _SearchScopePageState extends State<SearchScopePage> {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleSmall,
               ),
             ),
           ),
-          if (!_isEverything)
-            ActionButton.ghost(
-              key: const ValueKey('search-scope-clear'),
-              text: context.settingsText('ניקוי'),
-              onPressed: _clear,
-            ),
         ],
       ),
     );
@@ -1076,26 +1065,23 @@ class _SearchScopePageState extends State<SearchScopePage> {
         items.add(
           (_) => Padding(
             padding: const EdgeInsets.only(
-              top: AppTokens.spaceMD,
+              top: AppTokens.spaceSM,
               bottom: AppTokens.spaceXS,
             ),
             child: SearchPanelHeading(title),
           ),
         );
       } else if (groupIndex > 0) {
-        items.add((_) => const SizedBox(height: AppTokens.spaceSM));
-      }
-      for (final (rowIndex, row) in group.rows.indexed) {
-        final itemIndex = index++;
         items.add(
-          (context) => _buildRow(
-            context,
-            row,
-            itemIndex,
-            isFirst: rowIndex == 0,
-            isLast: rowIndex == group.rows.length - 1,
+          (context) => Divider(
+            height: AppTokens.spaceSM,
+            color: AppSurfaces.subtleDivider(Theme.of(context).colorScheme),
           ),
         );
+      }
+      for (final row in group.rows) {
+        final itemIndex = index++;
+        items.add((context) => _buildRow(context, row, itemIndex));
       }
     }
     return Listener(
@@ -1106,11 +1092,11 @@ class _SearchScopePageState extends State<SearchScopePage> {
         child: ExcludeFocus(
           child: SuperListView.builder(
             controller: _scrollController,
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppTokens.spaceMD,
-              AppTokens.spaceXS,
-              AppTokens.spaceMD,
-              AppTokens.spaceMD,
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.spaceSM,
+              0,
+              AppTokens.spaceSM,
+              AppTokens.spaceSM,
             ),
             itemCount: items.length,
             itemBuilder: (context, i) => items[i](context),
@@ -1124,18 +1110,11 @@ class _SearchScopePageState extends State<SearchScopePage> {
       event.kind != PointerDeviceKind.mouse &&
       event.kind != PointerDeviceKind.trackpad;
 
-  Widget _buildRow(
-    BuildContext context,
-    _ScopeRow row,
-    int index, {
-    required bool isFirst,
-    required bool isLast,
-  }) {
+  Widget _buildRow(BuildContext context, _ScopeRow row, int index) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final highlighted = row.isEnabled && index == _highlight;
     final color = row.isEnabled ? cs.onSurface : theme.disabledColor;
-    const radius = Radius.circular(AppTokens.radius);
 
     final label = MergeSemantics(
       child: InkWell(
@@ -1205,79 +1184,71 @@ class _SearchScopePageState extends State<SearchScopePage> {
       ),
     );
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : AppCard.sectionSpacing),
-      child: Builder(
-        builder: (rowContext) {
-          if (highlighted) _highlightContext = rowContext;
-          return Material(
-            color: highlighted
-                ? AppSurfaces.focusedRow(cs)
-                : AppSurfaces.card(context),
-            clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.vertical(
-              top: isFirst ? radius : Radius.zero,
-              bottom: isLast ? radius : Radius.zero,
-            ),
-            child: MouseRegion(
-              onEnter: (_) => _hoveredRow.value = index,
-              onExit: (_) {
-                if (_hoveredRow.value == index) _hoveredRow.value = -1;
-              },
-              child: DecoratedBox(
-                position: DecorationPosition.foreground,
-                decoration: highlighted
-                    ? AppSurfaces.focusRingDecoration(cs)
-                    : const BoxDecoration(),
-                child: Row(
-                  children: [
-                    Expanded(child: label),
-                    if (row.onOnly case final onOnly?)
-                      ListenableBuilder(
-                        listenable: Listenable.merge([
-                          _hoveredRow,
-                          _touchInput,
-                        ]),
-                        builder: (context, button) =>
-                            highlighted ||
-                                _touchInput.value ||
-                                _hoveredRow.value == index
-                            ? button!
-                            : const SizedBox.shrink(),
-                        child: ActionButton.inline(
-                          text: context.settingsText('רק'),
-                          tooltip: context.settingsText('בחירה של זה בלבד'),
-                          onPressed: onOnly,
-                        ),
+    return Builder(
+      builder: (rowContext) {
+        if (highlighted) _highlightContext = rowContext;
+        return Material(
+          color: highlighted ? AppSurfaces.focusedRow(cs) : Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: AppTokens.borderRadiusAll,
+          child: MouseRegion(
+            onEnter: (_) => _hoveredRow.value = index,
+            onExit: (_) {
+              if (_hoveredRow.value == index) _hoveredRow.value = -1;
+            },
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: highlighted
+                  ? AppSurfaces.focusRingDecoration(cs)
+                  : const BoxDecoration(),
+              child: Row(
+                children: [
+                  Expanded(child: label),
+                  if (row.onOnly case final onOnly?)
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        _hoveredRow,
+                        _touchInput,
+                      ]),
+                      builder: (context, button) =>
+                          highlighted ||
+                              _touchInput.value ||
+                              _hoveredRow.value == index
+                          ? button!
+                          : const SizedBox.shrink(),
+                      child: ActionButton.inline(
+                        text: context.settingsText('רק'),
+                        tooltip: context.settingsText('בחירה של זה בלבד'),
+                        onPressed: onOnly,
                       ),
-                    if (row.onUpdate case final onUpdate?)
-                      _rowButton(
-                        FluentIcons.arrow_sync_24_regular,
-                        context.settingsText('עדכן לפי הבחירה הנוכחית'),
-                        onUpdate,
+                    ),
+                  if (row.onUpdate case final onUpdate?)
+                    _rowButton(
+                      FluentIcons.arrow_sync_24_regular,
+                      context.settingsText('עדכן לפי הבחירה הנוכחית'),
+                      onUpdate,
+                    ),
+                  if (row.onDelete case final onDelete?)
+                    _rowButton(
+                      FluentIcons.delete_24_regular,
+                      context.settingsText('מחק היקף שמור'),
+                      onDelete,
+                    ),
+                  if (row.onOpen case final onOpen?)
+                    _rowButton(
+                      FluentIcons.chevron_right_24_regular,
+                      context.settingsText(
+                        'פתיחת {name}',
+                        args: {'name': row.label},
                       ),
-                    if (row.onDelete case final onDelete?)
-                      _rowButton(
-                        FluentIcons.delete_24_regular,
-                        context.settingsText('מחק היקף שמור'),
-                        onDelete,
-                      ),
-                    if (row.onOpen case final onOpen?)
-                      _rowButton(
-                        FluentIcons.chevron_right_24_regular,
-                        context.settingsText(
-                          'פתיחת {name}',
-                          args: {'name': row.label},
-                        ),
-                        onOpen,
-                      ),
-                  ],
-                ),
+                      onOpen,
+                    ),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1304,8 +1275,8 @@ class _SearchScopePageState extends State<SearchScopePage> {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.spaceMD,
-          vertical: AppTokens.spaceSM,
+          horizontal: AppTokens.spaceSMD,
+          vertical: AppTokens.spaceXS,
         ),
         child: Row(
           children: [
@@ -1323,7 +1294,7 @@ class _SearchScopePageState extends State<SearchScopePage> {
                 ),
               ),
             ),
-            const SizedBox(width: AppTokens.spaceSM),
+            const SizedBox(width: AppTokens.spaceXS),
             // בשורש הפעולה היא שורה ברשימה; בסינון ובתוך תיקייה היא כאן.
             if (!_isEverything && (_hasActiveSearch || _view != _View.root))
               AppIconButton(
@@ -1333,14 +1304,76 @@ class _SearchScopePageState extends State<SearchScopePage> {
                 tooltip: context.settingsText('שמור את הבחירה הנוכחית…'),
                 onPressed: () => unawaited(_saveCurrentScope()),
               ),
-            ActionButton.recommended(
-              key: const ValueKey('search-scope-done'),
-              text: context.settingsText('אישור'),
-              onPressed: widget.onClose,
-            ),
+            if (!_isEverything)
+              ActionButton.ghost(
+                key: const ValueKey('search-scope-clear'),
+                text: context.settingsText('ניקוי'),
+                onPressed: _clear,
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+/// מיקום הרשימה בחלונית: מתחת לשורה שפתחה אותה (או מעליה, כשיש שם יותר
+/// מקום), מיושרת לסוף השורה. בחלונית נמוכה היא מכסה חלק מהשורה.
+class SearchScopeMenuLayout extends SingleChildLayoutDelegate {
+  const SearchScopeMenuLayout({required this.row, required this.textDirection});
+
+  static const double _width = 360;
+  static const double _height = 440;
+  static const double _minHeight = 280;
+  static const double _gap = AppTokens.spaceXS;
+  static const double _margin = AppTokens.spaceMD;
+
+  /// השורה, ביחס לחלונית.
+  final Rect row;
+  final TextDirection textDirection;
+
+  double _below(Size size) => size.height - row.bottom - _gap - _margin;
+  double get _above => row.top - _gap - _margin;
+  bool _opensBelow(Size size) {
+    final below = _below(size);
+    return below >= _height || below >= _above;
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = constraints.biggest;
+    final beside = _opensBelow(size) ? _below(size) : _above;
+    return BoxConstraints.tight(
+      Size(
+        math.max(0, math.min(_width, size.width - 2 * _margin)),
+        math.max(
+          0,
+          math.min(
+            size.height - 2 * _margin,
+            beside.clamp(_minHeight, _height),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = _opensBelow(size)
+        ? row.bottom + _gap
+        : row.top - _gap - childSize.height;
+    return Offset(
+      textDirection == TextDirection.rtl
+          ? _margin
+          : size.width - _margin - childSize.width,
+      top.clamp(
+        _margin,
+        math.max(_margin, size.height - _margin - childSize.height),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(SearchScopeMenuLayout oldDelegate) =>
+      row != oldDelegate.row || textDirection != oldDelegate.textDirection;
 }

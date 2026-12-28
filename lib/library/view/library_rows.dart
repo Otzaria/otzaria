@@ -19,6 +19,7 @@ class LibraryRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.isCategory = false,
     this.level = 0,
     this.details = const [],
     this.trailing,
@@ -29,6 +30,9 @@ class LibraryRow extends StatelessWidget {
   final Widget icon;
   final String title;
   final VoidCallback onTap;
+
+  /// תיקייה: רקע הסמל בצבע הערכה, ובשאר השורות באפור.
+  final bool isCategory;
   final int level;
   final List<Widget> details;
   final Widget? trailing;
@@ -77,7 +81,9 @@ class LibraryRow extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isMarked
                         ? AppSurfaces.card(context)
-                        : cs.secondaryContainer,
+                        : isCategory
+                        ? cs.secondaryContainer
+                        : cs.surfaceContainerHighest,
                     borderRadius: AppTokens.borderRadiusAll,
                   ),
                   child: icon,
@@ -152,6 +158,7 @@ class LibraryCategoryRow extends StatelessWidget {
         color: cs.onSecondaryContainer,
       ),
       title: category.title,
+      isCategory: true,
       level: level,
       isExpanded: expanded,
       isMarked: isMarked,
@@ -328,7 +335,7 @@ class LibraryShowMoreRow extends StatelessWidget {
     icon: Icon(
       FluentIcons.more_horizontal_24_regular,
       size: LibraryRow.iconSize,
-      color: Theme.of(context).colorScheme.onSecondaryContainer,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     ),
     title: context.settingsText(
       'הצג עוד {count} ספרים',

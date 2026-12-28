@@ -6,10 +6,12 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
@@ -18,7 +20,7 @@ import 'package:positioned_sliver_list/positioned_sliver_list.dart'
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
-import 'scope_page_harness.dart';
+import 'scope_menu_harness.dart';
 
 const _torahPath = '/תנ״ך/תורה';
 const _halachaPath = '/הלכה';
@@ -66,7 +68,7 @@ Future<void> main() async {
 
   group('כללי הבחירה', () {
     testWidgets('כשהכול מסומן, הסימון הראשון בוחר רק אותו', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       expect(scopeCheck(tester, 'כל הספרים'), isTrue);
       expect(scopeSummary(tester), 'כל הספרים');
 
@@ -81,7 +83,7 @@ Future<void> main() async {
     });
 
     testWidgets('אותו כלל בתיבה עצמה ובספר בודד', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await openScope(tester, 'תנ״ך');
       await tester.tap(scopeCheckbox('שמות'));
@@ -92,7 +94,7 @@ Future<void> main() async {
     testWidgets('"בחירת הכול" ואז ביטול של קטגוריה מוציא רק אותה', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await tapScope(tester, 'בחירת הכול');
       expect(page.selection, {'/'});
@@ -107,7 +109,7 @@ Future<void> main() async {
     });
 
     testWidgets('"בחירת הכול" בתוך תיקייה פועלת עליה בלבד', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await openScope(tester, 'תנ״ך');
       await tapScope(tester, 'בחירת הכול');
@@ -119,7 +121,7 @@ Future<void> main() async {
     });
 
     testWidgets('ביטול הסימון האחרון חוזר לכל הספרים', (tester) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_halachaPath},
@@ -131,7 +133,7 @@ Future<void> main() async {
     });
 
     testWidgets('בחירה חלקית: סימן ביניים בשורש ובתיקייה', (tester) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_bereshitFacet},
@@ -155,7 +157,7 @@ Future<void> main() async {
     testWidgets('תקופה אינה מבטלת את כל הספרים, ואינה מזיזה את השורה', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       final before = tester.getTopLeft(scopeCheckbox('חז"ל'));
       await tester.tap(scopeCheckbox('חז"ל'));
       await tester.pumpAndSettle();
@@ -170,9 +172,45 @@ Future<void> main() async {
       expect(tester.getTopLeft(scopeCheckbox('חז"ל')), before);
     });
 
+    testWidgets('ביטול הספר המוצג היחיד במדף אינו מרחיב לכל הספרייה', (
+      tester,
+    ) async {
+      TextBook book(int id, String title, BookListing listing) => TextBook(
+        id: id,
+        title: title,
+        categoryPath: _torahPath,
+        listing: listing,
+      );
+      final library = scopeLibrary([
+        scopeCategory(
+          'תנ״ך',
+          children: [
+            scopeCategory(
+              'תורה',
+              books: [book(1, 'בראשית', BookListing.listed)],
+            ),
+          ],
+        ),
+        scopeCategory('הלכה', books: [_berura]),
+      ])..offTreeBooks = [book(2, 'הגהות', BookListing.unlisted)];
+      final page = await ScopeMenuHarness.pump(
+        tester,
+        library: library,
+        selected: {_torahPath},
+      );
+      await filterScope(tester, 'בראשית');
+      await tapScope(tester, 'בראשית');
+      expect(page.selection, {'$_torahPath/id:2'});
+      expect(scopeSummary(tester), 'הגהות');
+
+      await tester.tap(find.byKey(const ValueKey('search-scope-clear')));
+      await tester.pumpAndSettle();
+      expect(page.selection, {'/'});
+    }, skip: !engineReady);
+
     testWidgets('"ניקוי" מוצג רק כשיש מה לנקות', (tester) async {
       final clear = find.byKey(const ValueKey('search-scope-clear'));
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       expect(clear, findsNothing);
       page.select({_halachaPath, '/era/אחרונים'});
       await tester.pumpAndSettle();
@@ -183,7 +221,7 @@ Future<void> main() async {
     });
 
     testWidgets('שורה עם כמה פריטים מסוכמת במספר', (tester) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_bereshitFacet, _shemotFacet},
@@ -195,7 +233,7 @@ Future<void> main() async {
     });
 
     testWidgets('כניסה לספרי יסוד מציגה את ספרי היסוד', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'ספרי יסוד');
       await openScope(tester, 'תנ״ך');
       expect(scopeText('בראשית'), findsOneWidget);
@@ -205,8 +243,8 @@ Future<void> main() async {
   });
 
   group('חזרה', () {
-    testWidgets('החץ עולה רמה אחת, ובשורש סוגר', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+    testWidgets('החץ עולה רמה אחת, ובשורש אינו מוצג', (tester) async {
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await openScope(tester, 'תנ״ך');
       expect(scopeText('בראשית'), findsOneWidget);
@@ -218,13 +256,11 @@ Future<void> main() async {
       await tester.pumpAndSettle();
       expect(scopeText('ספרי יסוד'), findsOneWidget);
       expect(page.closes, 0);
-
-      await tester.tap(find.byTooltip('חזרה'));
-      expect(page.closes, 1);
+      expect(find.byTooltip('חזרה'), findsNothing);
     });
 
     testWidgets('שביל הניווט חוזר ישר לכל הספרים', (tester) async {
-      await ScopePageHarness.pump(tester, library: _library());
+      await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await openScope(tester, 'תנ״ך');
       await tester.tap(find.text('כל הספרים').first);
@@ -235,7 +271,7 @@ Future<void> main() async {
     testWidgets('Escape מנקה סינון, עולה רמה, ורק אז סוגר (#2528)', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await filterScope(tester, 'בראשית');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -248,17 +284,6 @@ Future<void> main() async {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       expect(page.closes, 1);
     }, skip: !engineReady);
-
-    testWidgets('"אישור" סוגר ומשאיר את הבחירה', (tester) async {
-      final page = await ScopePageHarness.pump(
-        tester,
-        library: _library(),
-        selected: {_halachaPath},
-      );
-      await tester.tap(find.byKey(const ValueKey('search-scope-done')));
-      expect(page.closes, 1);
-      expect(page.selection, {_halachaPath});
-    });
   });
 
   group('תוצאות הסינון (issues #933, #6944)', () {
@@ -270,7 +295,7 @@ Future<void> main() async {
         3560: ['רבינו בחיי'],
       });
       addTearDown(cache.clear);
-      await ScopePageHarness.pump(
+      await ScopeMenuHarness.pump(
         tester,
         library: _library(
           more: [
@@ -292,7 +317,7 @@ Future<void> main() async {
     ) async {
       final coverage = ValueNotifier<Set<String>?>(null);
       addTearDown(coverage.dispose);
-      await ScopePageHarness.pump(
+      await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         coverage: coverage,
@@ -322,7 +347,7 @@ Future<void> main() async {
     });
 
     testWidgets('שורה אחת מסמנת את כל מה שנמצא ומבטלת אותו', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await filterScope(tester, 'הגר"א');
       expect(scopeText('משנה ברורה'), findsNothing);
 
@@ -338,7 +363,7 @@ Future<void> main() async {
     testWidgets('ביטול מה שנמצא משאיר את מה שסומן מחוץ לתוצאות', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_gra.first, _beruraFacet, '/era/אחרונים'},
@@ -351,7 +376,7 @@ Future<void> main() async {
     testWidgets('אחרי "בחירת הכול", ביטול מה שנמצא מוציא רק אותו', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'כל הספרים');
       await tapScope(tester, 'בחירת הכול');
       await filterScope(tester, 'הגר"א');
@@ -362,7 +387,7 @@ Future<void> main() async {
     testWidgets('"רק" בוחר את השורה בלבד: תמיד במגע, ובעכבר בריחוף', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_halachaPath, '/era/אחרונים'},
@@ -393,7 +418,7 @@ Future<void> main() async {
     });
 
     testWidgets('חיצים, רווח ו-Enter אינם סורקים שוב את העץ', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await filterScope(tester, 'תורה');
       final scans = ScopeTree.debugSearchScans;
 
@@ -413,7 +438,7 @@ Future<void> main() async {
     });
 
     testWidgets('כשאין התאמות מוצג מצב ריק', (tester) async {
-      await ScopePageHarness.pump(tester, library: _library());
+      await ScopeMenuHarness.pump(tester, library: _library());
       await filterScope(tester, 'אין ספר כזה');
       expect(find.text('לא נמצאו ספרים'), findsOneWidget);
     });
@@ -421,7 +446,7 @@ Future<void> main() async {
     testWidgets('קפיצה לסוף אלפי תוצאות בונה רק את שורות היעד (#4766)', (
       tester,
     ) async {
-      await ScopePageHarness.pump(
+      await ScopeMenuHarness.pump(
         tester,
         library: scopeLibrary([
           scopeCategory(
@@ -464,7 +489,7 @@ Future<void> main() async {
 
   group('מקלדת ברשימה', () {
     testWidgets('רווח מסמן, Enter נכנס, ו-Backspace עולה', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
@@ -482,7 +507,7 @@ Future<void> main() async {
     });
 
     testWidgets('Enter בלי שורה מסומנת מאשר', (tester) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(page.closes, 1);
       expect(page.selection, {'/'});
@@ -491,7 +516,7 @@ Future<void> main() async {
     testWidgets('שורת שמירה מושבתת נדלגת, והקפיצה לסוף נשארת בתחום', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       for (var i = 0; i < 30; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       }
@@ -535,7 +560,7 @@ Future<void> main() async {
     }
 
     testWidgets('בלי צמצום השמירה מושבתת ומוסברת', (tester) async {
-      await ScopePageHarness.pump(tester, library: _library());
+      await ScopeMenuHarness.pump(tester, library: _library());
       await reveal(tester, saveLabel);
       expect(
         scopeText('בחרו ספרים או מסנן כדי לשמור קבוצה בשם'),
@@ -547,7 +572,7 @@ Future<void> main() async {
     });
 
     testWidgets('שמירה בשם, והיקף שנשמר מוצג כמסומן', (tester) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_torahPath, '/era/ראשונים'},
@@ -567,7 +592,7 @@ Future<void> main() async {
     testWidgets('השמירה זמינה בתוך תיקייה ובזמן סינון, גם בלי תוצאות', (
       tester,
     ) async {
-      final page = await ScopePageHarness.pump(
+      final page = await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {_torahPath},
@@ -592,7 +617,7 @@ Future<void> main() async {
         '/ראשונים',
         '/קבלה',
       });
-      final page = await ScopePageHarness.pump(tester, library: _library());
+      final page = await ScopeMenuHarness.pump(tester, library: _library());
       addTearDown(UiSnack.hide);
       await reveal(tester, 'מאגר');
       await tapScope(tester, 'מאגר');
@@ -608,7 +633,7 @@ Future<void> main() async {
     testWidgets('עדכון לפי הבחירה הנוכחית שומר שם ומיקום', (tester) async {
       await SearchScopePreferences.addSavedScope('מאגר', {'/ראשונים'});
       await SearchScopePreferences.addSavedScope('אחר', {'/קבלה'});
-      await ScopePageHarness.pump(
+      await ScopeMenuHarness.pump(
         tester,
         library: _library(),
         selected: {'/ראשונים', '/אחרונים'},
@@ -642,7 +667,7 @@ Future<void> main() async {
         await SearchScopePreferences.addSavedScope('ראשון', {'/א'});
         await SearchScopePreferences.addSavedScope('שני', {'/ב'});
         final deletedName = change == 'remove preceding' ? 'שני' : 'ראשון';
-        await ScopePageHarness.pump(tester, library: _library());
+        await ScopeMenuHarness.pump(tester, library: _library());
         addTearDown(UiSnack.hide);
         await reveal(tester, deletedName);
         await tester.tap(
@@ -711,5 +736,37 @@ Future<void> main() async {
         if (change == 'add') expect(scopes.last.facets, {'/ג'});
       });
     }
+  });
+
+  group('מיקום הרשימה בחלונית', () {
+    Rect place(Rect row, Size panel, {TextDirection? direction}) {
+      final layout = SearchScopeMenuLayout(
+        row: row,
+        textDirection: direction ?? TextDirection.rtl,
+      );
+      final size = layout
+          .getConstraintsForChild(BoxConstraints.tight(panel))
+          .biggest;
+      return layout.getPositionForChild(panel, size) & size;
+    }
+
+    const panel = Size(440, 900);
+    const row = Rect.fromLTWH(16, 200, 408, 44);
+
+    test('מתחת לשורה ומיושרת לסופה, צרה מהחלונית', () {
+      expect(place(row, panel), const Rect.fromLTWH(16, 248, 360, 440));
+      expect(place(row, panel, direction: TextDirection.ltr).right, row.right);
+    });
+
+    test('בלי מקום מתחת היא נפתחת מעל, ובחלונית נמוכה נשארת בתוכה', () {
+      final low = row.shift(const Offset(0, 550));
+      expect(place(low, panel).bottom, low.top - 4);
+
+      const short = Size(300, 330);
+      final squeezed = place(row, short);
+      expect(squeezed.width, 268);
+      expect(squeezed.top, greaterThanOrEqualTo(16));
+      expect(squeezed.bottom, lessThanOrEqualTo(short.height - 16));
+    });
   });
 }

@@ -34,7 +34,7 @@ import 'package:otzaria/search/models/search_engine_types.dart'
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
-import 'scope_page_harness.dart';
+import 'scope_menu_harness.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -137,7 +137,7 @@ Future<void> main() async {
   }
 
   Future<Set<String>> currentScope(WidgetTester tester) async =>
-      (await readScopePage(tester)).selected;
+      (await readScopeMenu(tester)).selected;
 
   testWidgets('שחזור מההיסטוריה מאפס חלופות של הטיוטה הקודמת', (tester) async {
     final target = SearchingTab(
