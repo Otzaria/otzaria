@@ -559,7 +559,14 @@ class TextBookRepository {
   /// אותם מפרשים של [getCommentatorsWithRarity], בלי לאבד את המחבר ומספר
   /// הקישורים שהשאילתה כבר מחזירה. ממוין לפי שם.
   Future<({List<CommentatorInfo> commentators, Set<String> rare})>
-  getCommentatorsDetailed(TextBook book) async {
+  getCommentatorsDetailed(TextBook book) =>
+      getVisibleCommentatorsDetailed(book);
+
+  Future<({List<CommentatorInfo> commentators, Set<String> rare})>
+  getVisibleCommentatorsDetailed(
+    TextBook book, {
+    bool Function(String title, BookSource source, int? id)? hidesTarget,
+  }) async {
     // מפרשים מקישורי-משתמש ומקישורים חוצי-מסדים — נוספים לרשימה של כל ספר;
     // מפרש כזה לעולם אינו "נדיר" (נוסף במכוון).
     final userDetails = await loadUserCommentatorDetails(
@@ -567,12 +574,33 @@ class TextBookRepository {
       bookCategoryId: book.categoryId,
       source: book.source,
     );
-    final external = await ExternalLinkRepository.instance.commentatorTargets(
-      title: book.title,
-      categoryId: book.categoryId,
-      source: book.source,
-    );
-    final userCommentators = {...userDetails.keys, ...external.keys};
+    final allExternal = await ExternalLinkRepository.instance
+        .commentatorTargets(
+          title: book.title,
+          categoryId: book.categoryId,
+          source: book.source,
+        );
+    final external =
+        hidesTarget == null
+              ? allExternal
+              : {
+                  for (final entry in allExternal.entries)
+                    entry.key: {
+                      for (final target in entry.value)
+                        if (!hidesTarget(
+                          entry.key,
+                          target.source,
+                          target.bookId,
+                        ))
+                          target,
+                    },
+                }
+          ..removeWhere((_, targets) => targets.isEmpty);
+    final userCommentators = {
+      for (final title in userDetails.keys)
+        if (hidesTarget?.call(title, book.source, null) != true) title,
+      ...external.keys,
+    };
     bool hasResolvedUserOrExternalLinks(String title) =>
         external.containsKey(title) || userDetails[title]?.resolved == true;
     BookSource? uniqueSource(String title, {bool hasCatalogLinks = false}) {
@@ -625,7 +653,9 @@ class TextBookRepository {
     final declaredBaseTitles = <String>{};
     for (final row in commentatorsData) {
       final title = row['targetBookTitle'] as String;
-      if (row['targetBookId'] case final int bookId) {
+      final targetId = row['targetBookId'] as int?;
+      if (hidesTarget?.call(title, book.source, targetId) == true) continue;
+      if (targetId case final int bookId) {
         (catalogTargets[title] ??= {}).add((
           source: book.source,
           bookId: bookId,

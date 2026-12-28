@@ -726,12 +726,12 @@ Set<int> _declaredBaseFamily(
       .toSet();
 }
 
-final _incomingLinkMatchers = Expando<_IncomingLinkMatcher>();
+final _linkRowMatchers = Expando<_LinkRowMatcher>();
 
-class _IncomingLinkMatcher {
-  _IncomingLinkMatcher(sqlite3.Database db) {
+class _LinkRowMatcher {
+  _LinkRowMatcher(sqlite3.Database db) {
     db.createFunction(
-      functionName: 'otzaria_incoming_link_matches',
+      functionName: 'otzaria_link_row_matches',
       argumentCount: const sqlite3.AllowedArgumentCount(3),
       directOnly: true,
       function: (args) =>
@@ -798,12 +798,12 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
   }
   final shouldFilter = hasTitleFilter || hiddenCommentaryBookIds.isNotEmpty;
   final linkFilter = shouldFilter
-      ? 'WHERE otzaria_incoming_link_matches(sb.title, sb.id, ct.name)'
+      ? 'WHERE otzaria_link_row_matches(sb.title, sb.id, ct.name)'
       : '';
   // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה,
   // לפני LIMIT, כדי שמפרשים מוסתרים לא יתפסו מקום במכסת התוצאות.
   final matcher = shouldFilter
-      ? (_incomingLinkMatchers[db] ??= _IncomingLinkMatcher(db))
+      ? (_linkRowMatchers[db] ??= _LinkRowMatcher(db))
       : null;
   if (matcher != null) {
     final prefixMatches = <String, bool>{};
@@ -1091,6 +1091,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInIsolate({
 String bookLinkTargetsForwardSql({
   required bool hasLinkRanges,
   required String suppressedFilter,
+  bool filterHiddenCommentary = false,
 }) {
   // קישור-טווח נספר פעם לכל שורה מכוסה — כמו בטעינת הקישורים המלאה, כדי
   // שסיווג "מפרש נדיר" לפי הספירה יישאר שקול.
@@ -1123,6 +1124,7 @@ String bookLinkTargetsForwardSql({
         FROM counts c
         JOIN book tb ON c.targetBookId = tb.id
         LEFT JOIN connection_type ct ON c.connectionTypeId = ct.id
+        ${filterHiddenCommentary ? 'WHERE otzaria_link_row_matches(tb.title, tb.id, ct.name)' : ''}
         GROUP BY tb.title, ct.name
       ''';
 }
@@ -1135,6 +1137,7 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
   required bool official,
   required String title,
   required int categoryId,
+  Set<int> hiddenCommentaryIds = const {},
 }) {
   sqlite3.Database? db;
   try {
@@ -1158,10 +1161,19 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
       displayedSide: 0,
     );
 
+    final filterHiddenCommentary = hiddenCommentaryIds.isNotEmpty;
+    if (filterHiddenCommentary) {
+      final matcher = _linkRowMatchers[db] ??= _LinkRowMatcher(db);
+      matcher.matches = (_, id, type) =>
+          !hiddenCommentaryIds.contains(id) ||
+          !LinkTypes.isDependentTextLink(type);
+    }
+
     final forwardRows = db.select(
       bookLinkTargetsForwardSql(
         hasLinkRanges: hasLinkRanges,
         suppressedFilter: forwardSuppressed,
+        filterHiddenCommentary: filterHiddenCommentary,
       ),
       [bookId, if (hasLinkRanges) bookId],
     ).toMapList();
@@ -1225,6 +1237,7 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
           AND ct.name IN ($typePlaceholders)
           $inverseBookFilter
           $inverseSuppressed
+          ${filterHiddenCommentary ? 'AND otzaria_link_row_matches(sb.title, sb.id, $inverseTypeExpr)' : ''}
         GROUP BY sb.title, connectionTypeName
       ''',
           [bookId, ...inverseTypes],
@@ -1275,6 +1288,7 @@ _runBookLinkTargetsSummaryInIsolate({
   required bool official,
   required String title,
   required int categoryId,
+  Set<int> hiddenCommentaryIds = const {},
 }) {
   return Isolate.run(
     () => _loadBookLinkTargetsSummaryRowsInIsolate(
@@ -1282,6 +1296,7 @@ _runBookLinkTargetsSummaryInIsolate({
       official: official,
       title: title,
       categoryId: categoryId,
+      hiddenCommentaryIds: hiddenCommentaryIds,
     ),
   );
 }
@@ -5528,6 +5543,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     String title,
     int categoryId, {
     BookSource source = BookSource.official,
+    Map<BookSource, Set<int>> hiddenCommentaryIds = const {},
   }) async {
     // ראה הערה ב-_runBookLoadInIsolate.
     return _readTarget(source, null, 'getBookLinkTargetsSummary "$title"', (
@@ -5538,11 +5554,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         official: source is OfficialBookSource,
         title: title,
         categoryId: categoryId,
+        hiddenCommentaryIds: hiddenCommentaryIds[source] ?? const {},
       );
       final external = await ExternalLinkRepository.instance.targetsSummary(
         title: title,
         categoryId: categoryId,
         source: source,
+        hiddenCommentaryIds: hiddenCommentaryIds,
       );
       final maxSourceLine = (result.maxSourceLineIndex ?? -1) + 1;
       return (

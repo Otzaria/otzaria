@@ -1818,18 +1818,13 @@ class PluginBridgeAdapter {
         // של הספרייה — מחזיר ספר בסיסי/התאמה טובה לפני פירושים, כך שתוסף
         // שלוקח את התוצאה הראשונה יקבל את הספר הנכון (ולא פירוש על
         // "ירושלמי עירובין").
-        final List<dynamic> matched = query.trim().isEmpty
-            ? visibleLibraryForPlugins(library).getAllBooks()
-            : await DataRepository.instance.findBooks(
-                query,
-                visibleLibraryForPlugins(library),
-              );
+        final matched = await findVisibleBooksForPlugins(library, query);
         return matched
             .take(limit)
             // spec: returns [{id, type, bookId, title, author?, topics?}]
             .map(
               (b) => {
-                ...PluginBookIdentity.toJsonWithUid(b as Book),
+                ...PluginBookIdentity.toJsonWithUid(b),
                 'title': b.title,
               },
             )
@@ -2363,7 +2358,12 @@ class PluginBridgeAdapter {
         hidesTarget: visibility.hidesTarget,
       );
     } else {
-      final detailed = await _linksRepository.getCommentatorsDetailed(book);
+      final detailed = visibility.isEmpty
+          ? await _linksRepository.getCommentatorsDetailed(book)
+          : await _linksRepository.getVisibleCommentatorsDetailed(
+              book,
+              hidesTarget: visibility.hidesTarget,
+            );
       commentators = [
         for (final c in detailed.commentators)
           if (!visibility.hidesTargets(c.title, c.targets)) c,
@@ -2770,16 +2770,20 @@ class PluginBridgeAdapter {
       throw Exception('error.not_found: book not found');
     }
     final source = book!.source;
-    final provider =
-        _dependencies.linkTargetsSummaryProvider ??
-        (title, categoryId) => DatabaseLibraryProvider.instance
-            .getBookLinkTargetsSummary(title, categoryId, source: source);
-    final summary = await provider(book.title, book.categoryId!);
+    final visibility = pluginLinkVisibility(library);
+    final provider = _dependencies.linkTargetsSummaryProvider;
+    final summary = await (provider == null
+        ? DatabaseLibraryProvider.instance.getBookLinkTargetsSummary(
+            book.title,
+            book.categoryId!,
+            source: source,
+            hiddenCommentaryIds: visibility.hiddenIdsBySource,
+          )
+        : provider(book.title, book.categoryId!));
     if (summary == null) {
       throw Exception('error.internal: link targets summary unavailable');
     }
     final titlesFilter = targetTitles?.toSet();
-    final visibility = pluginLinkVisibility(library);
     return {
       'targets': [
         for (final target in summary.targets)

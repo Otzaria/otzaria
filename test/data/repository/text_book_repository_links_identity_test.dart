@@ -212,5 +212,40 @@ void main() {
       expect(user.path2, 'מפרש אישי');
       expect(user.targetBookId, isNull);
     }
+
+    db.execute("UPDATE book SET title = 'בסיס ייחודי' WHERE id = 1");
+    db.execute("UPDATE book SET title = 'מפרש משותף' WHERE id IN (3, 4)");
+    db.execute(
+      "INSERT INTO author(id, name) VALUES (1, 'מחבר מוסתר'), (2, 'מחבר גלוי')",
+    );
+    db.execute(
+      "INSERT INTO book_author(bookId, authorId) VALUES (3, 1), (4, 2)",
+    );
+    db.execute(
+      'INSERT INTO link(sourceBookId,sourceLineId,targetBookId,targetLineId,connectionTypeId) VALUES(1,1,4,4,?)',
+      [commentaryType],
+    );
+    final summary = await provider.getBookLinkTargetsSummary(
+      'בסיס ייחודי',
+      category,
+      hiddenCommentaryIds: {
+        BookSource.official: {3},
+      },
+    );
+    final target = summary!.targets.singleWhere(
+      (target) => target.connectionType == 'COMMENTARY',
+    );
+    expect(target.targetBookIds, [4]);
+    expect(target.linkCount, 1);
+    final detailed = await repository.getVisibleCommentatorsDetailed(
+      TextBook(id: 1, title: 'בסיס ייחודי', categoryId: category),
+      hidesTarget: (_, source, id) => source.isOfficial && id == 3,
+    );
+    final commentator = detailed.commentators.singleWhere(
+      (entry) => entry.title == 'מפרש משותף',
+    );
+    expect(commentator.author, 'מחבר גלוי');
+    expect(commentator.linkCount, 1);
+    expect(commentator.targets, {(source: BookSource.official, bookId: 4)});
   });
 }

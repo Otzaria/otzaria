@@ -3422,6 +3422,39 @@ Future<void> main() async {
         expect(await found('findBooks', const {}), expected);
       }
 
+      test('חיפוש כותרת מכבד הסתרת ספרי היברובוקס מקומיים', () async {
+        final data = DataRepository.instance;
+        final previous = data.localHebrewBooks;
+        addTearDown(() => data.localHebrewBooks = previous);
+        final hidden = PdfBook(
+          title: 'חיבור בדיקה א',
+          path: '/tmp/hidden-hb.pdf',
+          topics: 'תורה',
+          externalLibraryId: 'hb:51231',
+        );
+        final visible = PdfBook(
+          title: 'חיבור בדיקה ב',
+          path: '/tmp/visible-hb.pdf',
+          externalLibraryId: 'hb:51232',
+        );
+        data.localHebrewBooks = Future.value([hidden, visible]);
+        const query = {'query': 'חיבור בדיקה'};
+        expect(
+          await found('findBooks', query),
+          unorderedEquals([hidden.title, visible.title]),
+        );
+
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        expect(await found('findBooks', query), [visible.title]);
+
+        await store.save(
+          const HiddenLibrarySelection(categoryPaths: {'/תנך'}),
+        );
+        expect(await found('findBooks', query), [visible.title]);
+      });
+
       test('ספר מוסתר אינו נמסר ברשימות, וביטול ההסתרה מחזיר אותו', () async {
         final library = await DataRepository.instance.library;
         final hidden = library.subCategories.single.books.single;
