@@ -2038,13 +2038,13 @@ void main() {
 
   // btn-readerA3: מה שמבטל את שמירת הפריים בזמן שינוי העוגן.
   group('חלונית עוגן: ביטול השמירה', () {
-    Link anchorLink(int line, String label) => Link(
+    Link anchorLink(int line, String label, {int start = 0}) => Link(
       heRef: 'מפרש א, $line',
       index1: line + 1,
       path2: 'מפרש א',
       index2: line + 1,
       connectionType: 'commentary',
-      anchorStart: 0,
+      anchorStart: start,
       anchorLabel: label,
     );
     Future<(TextBookTab, void Function(double))> mount(
@@ -2052,13 +2052,14 @@ void main() {
     ) async {
       final a = anchorLink(0, 'א');
       final b = anchorLink(3, 'ב');
+      final c = anchorLink(0, 'ג', start: 3);
       final content = [for (var i = 0; i < 8; i++) 'שורה מספר $i'];
       final textBookBloc = _RecordingTextBookBloc(
         _loadedState().copyWith(
           content: content,
-          links: [a, b],
+          links: [a, b, c],
           linksByLine: {
-            1: [a],
+            1: [a, c],
             4: [b],
           },
         ),
@@ -2139,6 +2140,87 @@ void main() {
       for (var i = 0; i < closed.length; i++) {
         expect(identical(closed[i], opened[i]), isFalse, reason: 'line $i');
       }
+    });
+
+    for (final anchorFirst in [false, true]) {
+      testWidgets('פתיחת סשן עריכה והצצת עוגן באותו פריים ($anchorFirst)', (
+        tester,
+      ) async {
+        final db = sqlite3.openInMemory();
+        addTearDown(db.close);
+        final registry = PluginCorrectionSessionService.instance;
+        registry.draftRepository = PluginCorrectionDraftRepository.direct(db);
+        const owner = 'anchor-correction';
+        final (tab, _) = await mount(tester);
+        const url = 'otzaria://anchor?ref=0_0';
+        void openAnchor() =>
+            lines(tester)
+                .firstWhere((w) => w.text.contains(url))
+                .onTouchPreview!(url, const Offset(100, 100));
+
+        if (anchorFirst) openAnchor();
+        final session = (await tester.runAsync(
+          () => registry.begin(
+            owner: owner,
+            tabId: PluginCorrectionSessionService.tabIdFor(tab),
+            bookId: tab.book.title,
+            bookUid: 'id:42',
+            libraryVersion: '1',
+            loadSource: (index) async => 'שורה מספר $index',
+          ),
+        ))!;
+        if (!anchorFirst) openAnchor();
+        await tester.pump();
+        await tester.pump();
+
+        final paragraphs = tester
+            .widgetList<PluginCorrectionParagraph>(
+              find.byType(PluginCorrectionParagraph),
+            )
+            .toList();
+        LinkPreviewOverlay.dismiss();
+        await tester.runAsync(
+          () => registry.end(owner, session['sessionId'] as String, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(paragraphs, isNotEmpty);
+        expect(
+          paragraphs.where((paragraph) => !paragraph.sessionActive),
+          isEmpty,
+        );
+      });
+    }
+
+    testWidgets('מעבר בין שני עוגנים באותה שורה בונה רק אותה', (tester) async {
+      await mount(tester);
+      const first = 'otzaria://anchor?ref=0_0';
+      const second = 'otzaria://anchor?ref=0_1';
+      SmartTextWidget anchorRow() =>
+          lines(tester).firstWhere((widget) => widget.text.contains(first));
+      anchorRow().onTouchPreview!(first, const Offset(100, 100));
+      await tester.pump();
+      await tester.pump();
+      expect(anchorRow().text, contains('link-anchor-active" href="$first"'));
+
+      final before = lines(tester);
+      final previousAnchorRow = anchorRow();
+      previousAnchorRow.onTouchPreview!(second, const Offset(150, 100));
+      await tester.pump();
+      await tester.pump();
+      expect(anchorRow().text, contains('link-anchor-active" href="$second"'));
+      expect(
+        anchorRow().text,
+        isNot(contains('link-anchor-active" href="$first"')),
+      );
+      final after = lines(tester);
+      expect(after, hasLength(before.length));
+      for (var i = 0; i < before.length; i++) {
+        if (!identical(before[i], previousAnchorRow)) {
+          expect(after[i], same(before[i]));
+        }
+      }
+      LinkPreviewOverlay.dismiss();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('מעבר מעוגן לעוגן בתוך פריים אחד', (tester) async {
