@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -83,6 +84,15 @@ Future<_TestWorkspaceBloc> _pumpSwitcherAt(
   );
   return workspaceBloc;
 }
+
+FocusNode searchFocus(WidgetTester tester) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: find.byType(OtzariaSearchField),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .focusNode;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -239,29 +249,36 @@ void main() {
     });
   });
 
-  // issue #6993 — בכניסה לשינוי שם השדה מקבל פוקוס והשם הקיים כולו מסומן,
-  // כך שהקלדה מחליפה אותו מיד, בלי למחוק ידנית.
-  testWidgets('שינוי שם: פוקוס בשדה והשם הקיים מסומן כולו (#6993)', (
-    tester,
-  ) async {
+  // issue #6993 — השם הקיים מסומן כולו, כך שהקלדה מחליפה אותו מיד.
+  testWidgets('"שנה שם" מעביר פוקוס לשדה השם ומסמן אותו', (tester) async {
     await _pumpSwitcherAt(tester, const Size(1200, 1600), ['שולחן לימוד']);
+    final windows = defaultTargetPlatform == TargetPlatform.windows;
+    expect(searchFocus(tester).hasFocus, windows);
 
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w is Icon && w.icon == FluentIcons.edit_24_regular,
-      ),
-    );
+    if (windows) {
+      // בדסקטופ כפתורי השורה מוצגים רק בריחוף.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(CompactListRow)));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byIcon(FluentIcons.edit_24_regular));
     await tester.pumpAndSettle();
 
     final editable = tester.widget<EditableText>(
       find.descendant(of: _renameField, matching: find.byType(EditableText)),
     );
-    expect(editable.focusNode.hasFocus, isTrue);
+    expect(editable.focusNode.hasPrimaryFocus, isTrue);
+    expect(searchFocus(tester).hasFocus, isFalse);
     expect(
       editable.controller.selection,
       const TextSelection(baseOffset: 0, extentOffset: 'שולחן לימוד'.length),
     );
-  });
+  }, variant: const TargetPlatformVariant({
+    TargetPlatform.windows,
+    TargetPlatform.android,
+  }));
 
   // issue #7245 — טקסט שדה העריכה היה בגודל ובמשקל אחרים משם השולחן שמוצג
   // אחרי השמירה, כך שהשם "קפץ" בכניסה לעריכה וביציאה ממנה.
@@ -414,15 +431,6 @@ void main() {
         }
       });
     }
-
-    FocusNode searchFocus(WidgetTester tester) => tester
-        .widget<EditableText>(
-          find.descendant(
-            of: find.byType(OtzariaSearchField),
-            matching: find.byType(EditableText),
-          ),
-        )
-        .focusNode;
 
     desktopTest('שדה החיפוש מקבל פוקוס בפתיחה, וההקלדה נכנסת אליו ישר', (
       tester,
