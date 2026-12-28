@@ -698,7 +698,7 @@ void main() {
       await click(tester, 'app-report-send');
       expect(
         find.text(
-          'Sending did not finish. Your content remains in the draft and can be edited or queued.',
+          'Sending did not finish. Your content remains in the draft and can be edited or saved for later.',
         ),
         findsOneWidget,
       );
@@ -724,11 +724,18 @@ void main() {
       await clearSnack(tester);
       await tester.tap(find.text('open actual report'));
       await waitForAppReportForm(tester);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('app-report-queue')),
+          matching: find.text('Save for later'),
+        ),
+        findsOneWidget,
+      );
       await click(tester, 'app-report-queue');
       expect(find.byType(AppReportDialog), findsNothing);
       expect(
         find.text(
-          'The report was queued. You can manage or export it in Settings.',
+          'The report was saved for later. You can manage or export it in Settings.',
         ),
         findsOneWidget,
       );
