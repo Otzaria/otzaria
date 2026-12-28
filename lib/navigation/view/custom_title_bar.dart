@@ -2153,7 +2153,9 @@ class _WorkspaceSwitchButtonState extends State<_WorkspaceSwitchButton> {
       // רווח קטן לפני הכרטיסיות, שהמשטח לא ייגע בכרטיסיה הראשונה.
       padding: const EdgeInsetsDirectional.only(end: AppTokens.spaceXS),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _kWorkspaceNameMaxWidth),
+        constraints: BoxConstraints(
+          maxWidth: AppDensity.widthOf(context, _kWorkspaceNameMaxWidth),
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // שם שנחתך בשלוש נקודות מוצג במלואו ב-tooltip. שם שנכנס אינו

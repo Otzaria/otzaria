@@ -13,6 +13,9 @@ abstract final class AppMenuVisuals {
   /// גודל האייקון ברירת המחדל של [AppMenuMetrics.create].
   static const double iconSize = 18;
 
+  /// גודל האייקון בתפריט קומפקטי.
+  static const double compactIconSize = 16;
+
   static const double _highlightedRowMarginHorizontal = 6;
   static const double _highlightedRowMarginVertical = 3;
   static const double _highlightedRowPaddingHorizontal = 14;

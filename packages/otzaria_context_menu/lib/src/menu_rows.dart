@@ -105,7 +105,7 @@ Widget buildAppMenuRowContent(
           foregroundColor,
           true,
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: metrics.iconGap),
       ],
       if (hasTrailing)
         Expanded(
@@ -183,7 +183,7 @@ double? calculateAppMenuLabelMaxWidth(
       : 0.0;
   final occupiedWidth =
       metrics.itemPadding.horizontal +
-      (hasLeadingIcon ? metrics.iconSize + 8 : 0) +
+      (hasLeadingIcon ? metrics.iconSize + metrics.iconGap : 0) +
       trailingSlot +
       (hasExtraSlot ? metrics.iconSize + 8 : 0);
   final availableWidth = maxWidth - occupiedWidth;
@@ -268,7 +268,7 @@ Iterable<double> _appMenuPreferredWidths<T>(
   // תמיד משוריין מקום לסימן הבחירה, גם אם הפריט הנבחר ישתנה.
   final occupiedWidth =
       metrics.itemPadding.horizontal +
-      (hasIcon ? metrics.iconSize + 8 : 0) +
+      (hasIcon ? metrics.iconSize + metrics.iconGap : 0) +
       metrics.iconSize +
       _kCheckmarkGap +
       maxTrailingWidth +

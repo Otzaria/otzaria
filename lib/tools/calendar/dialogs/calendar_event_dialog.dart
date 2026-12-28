@@ -736,7 +736,7 @@ class _CalendarEventDialogState extends State<CalendarEventDialog> {
       );
     }
     return _AnchoredMenu(
-      popupWidth: 280,
+      popupWidth: AppDensity.widthOf(context, 280),
       buttonBuilder: (ctx, open) => _pickerButton(
         icon: FluentIcons.color_24_regular,
         label: 'בחר צבע',

@@ -13,6 +13,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -91,13 +92,18 @@ class _ReadingTabsSidePanelState extends State<ReadingTabsSidePanel> {
   /// הרוחב הפנוי לעמודה ולתוכן, מהבנייה האחרונה.
   double _availableWidth = double.infinity;
 
+  /// היחס בין הרוחב המוצג לרוחב השמור, שהוא תמיד ברוחב הרגיל
+  /// ([AppDensity.widthScaleOf]), מהבנייה האחרונה. המזערי אינו מצטמצם: שורת
+  /// הכפתורים של הכותרת צריכה אותו.
+  double _widthScale = 1;
+
   /// תקרת הרוחב: מה שנשאר אחרי [LayoutConstraints.minContentBesideTabsColumn]
   /// לתוכן, אך לא פחות ממזערי העמודה ולא יותר ממקסימום ההגדרה.
   double _widthCeiling() =>
       (_availableWidth - LayoutConstraints.minContentBesideTabsColumn)
           .clamp(
             SettingsRepository.minReadingTabsColumnWidth,
-            SettingsRepository.maxReadingTabsColumnWidth,
+            SettingsRepository.maxReadingTabsColumnWidth * _widthScale,
           )
           .toDouble();
 
@@ -118,7 +124,9 @@ class _ReadingTabsSidePanelState extends State<ReadingTabsSidePanel> {
   void _onDragEnd() {
     final width = _draggingWidth.value;
     if (width == null) return;
-    context.read<SettingsBloc>().add(UpdateReadingTabsColumnWidth(width));
+    context.read<SettingsBloc>().add(
+      UpdateReadingTabsColumnWidth(width / _widthScale),
+    );
     _draggingWidth.value = null;
   }
 
@@ -130,6 +138,8 @@ class _ReadingTabsSidePanelState extends State<ReadingTabsSidePanel> {
     final savedWidth = context.select<SettingsBloc, double>(
       (b) => b.state.readingTabsColumnWidth,
     );
+
+    _widthScale = AppDensity.widthScaleOf(context);
 
     return ValueListenableBuilder<double?>(
       valueListenable: _draggingWidth,
@@ -145,7 +155,7 @@ class _ReadingTabsSidePanelState extends State<ReadingTabsSidePanel> {
             final ceiling = _widthCeiling()
                 .clamp(0.0, constraints.maxWidth)
                 .toDouble();
-            final expandedWidth = (dragging ?? savedWidth).clamp(
+            final expandedWidth = (dragging ?? savedWidth * _widthScale).clamp(
               SettingsRepository.minReadingTabsColumnWidth
                   .clamp(0.0, ceiling)
                   .toDouble(),

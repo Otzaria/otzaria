@@ -29,7 +29,15 @@ class AppMenuMetrics extends ThemeExtension<AppMenuMetrics> {
     required this.itemFontWeight,
   });
 
-  /// במצב קומפקטי: הפרש ה-dense של M3 (גובה פחות 8, ריפוד 8 במקום 12).
+  /// הרווח בין האייקון לתווית.
+  double get iconGap => compactMenus ? 6 : 8;
+
+  /// הצעד שאליו מתעגל רוחב תפריט קופץ. ברגיל הצעד של M3, שמוסיף עד 55 ריקים
+  /// בצד התווית; בקומפקטי הרוחב צמוד לתוכן.
+  double get widthStep => compactMenus ? 4 : 56;
+
+  /// במצב קומפקטי: הפרש ה-dense של M3 (גובה פחות 8, ריפוד 8 במקום 12), רצפת
+  /// רוחב נמוכה יותר ואייקון 16 במקום 18.
   factory AppMenuMetrics.create({required bool compactMenus}) {
     return AppMenuMetrics(
       compactMenus: compactMenus,
@@ -42,8 +50,10 @@ class AppMenuMetrics extends ThemeExtension<AppMenuMetrics> {
       visualDensity: VisualDensity.standard,
       dividerHeight: 8,
       fontSize: 14,
-      iconSize: AppMenuVisuals.iconSize,
-      menuMinWidth: 150,
+      iconSize: compactMenus
+          ? AppMenuVisuals.compactIconSize
+          : AppMenuVisuals.iconSize,
+      menuMinWidth: compactMenus ? 112 : 150,
       itemFontWeight: FontWeight.w400,
     );
   }

@@ -813,7 +813,7 @@ class OrderOfResults extends StatelessWidget {
           );
         }
         return SizedBox(
-          width: 183,
+          width: AppDensity.widthOf(context, 183),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
             child: AppDropdownField<ResultsOrder>(
@@ -873,7 +873,7 @@ class GroupingOfResults extends StatelessWidget {
           );
         }
         return SizedBox(
-          width: 183,
+          width: AppDensity.widthOf(context, 183),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
             child: Tooltip(
