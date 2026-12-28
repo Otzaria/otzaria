@@ -535,9 +535,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       nextFlags[i] = i < flags.length ? flags[i] : content[i].isNotEmpty;
     }
 
-    _loadedContentRanges = const [];
+    _loadedContentRanges = [
+      for (final range in _loadedContentRanges)
+        if (range.startLine <= keepEnd && range.endLine >= keepStart)
+          (
+            startLine: max(range.startLine, keepStart),
+            endLine: min(range.endLine, keepEnd),
+          ),
+    ];
     _setLoadedContentFlags(currentState.book, nextFlags);
-    _markLoadedContentRange(currentState.book, keepStart, keepEnd);
 
     emit(
       currentState.copyWith(

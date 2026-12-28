@@ -16,7 +16,10 @@ const _totalLines = 6000;
 
 /// מסד מדומה שסופר קריאות, ושורות שנקראו כבר קודם.
 class _CountingRepository extends TextBookRepository {
-  _CountingRepository() : super(fileSystem: FileSystemData.instance);
+  _CountingRepository({this.budgetedAheadLines})
+    : super(fileSystem: FileSystemData.instance);
+
+  final int? budgetedAheadLines;
 
   final _served = <int>{};
   int requests = 0;
@@ -32,7 +35,11 @@ class _CountingRepository extends TextBookRepository {
   }) async {
     requests++;
     final start = startLine.clamp(0, _totalLines - 1);
-    final end = endLine.clamp(start, _totalLines - 1);
+    final budget = budgetedAheadLines;
+    var end = endLine.clamp(start, _totalLines - 1);
+    if (maxChars != null && !budgetFromEnd && budget != null) {
+      end = end.clamp(start, start + budget - 1);
+    }
     for (var i = start; i <= end; i++) {
       if (!_served.add(i)) rereadLines++;
     }
@@ -71,8 +78,13 @@ void main() {
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 150));
 
-  Future<(TextBookBloc, _CountingRepository)> open(int line) async {
-    final repository = _CountingRepository();
+  Future<(TextBookBloc, _CountingRepository)> open(
+    int line, {
+    int? budgetedAheadLines,
+  }) async {
+    final repository = _CountingRepository(
+      budgetedAheadLines: budgetedAheadLines,
+    );
     final bloc = TextBookBloc(
       repository: repository,
       initialState: TextBookInitial.named(
@@ -141,5 +153,32 @@ void main() {
     expect(repository.requests, greaterThan(requestsAfterOpen));
     final state = bloc.state as TextBookLoaded;
     expect(state.isContentLineLoaded(3157 + 200), isTrue);
+  });
+
+  test('חזרה לטאב אינה מסמנת שוליים שנקטעו כטעונים', () async {
+    final (bloc, _) = await open(3000, budgetedAheadLines: 20);
+    bloc.add(
+      const ApplyBookContentRange(
+        bookTitle: 'ספר ארוך',
+        startLine: 100,
+        totalLines: _totalLines,
+        lines: ['שורה 100'],
+      ),
+    );
+    await settle();
+
+    bloc.add(const SetTabVisibility(false, allowBackgroundWarming: false));
+    await settle();
+    final hidden = bloc.state as TextBookLoaded;
+    expect(hidden.isContentLineLoaded(100), isFalse);
+    expect(hidden.isContentLineLoaded(3040), isFalse);
+
+    bloc.add(const SetTabVisibility(true, allowBackgroundWarming: false));
+    bloc.add(UpdateVisibleIndecies(_visible(3040)));
+    await settle();
+
+    final visible = bloc.state as TextBookLoaded;
+    expect(visible.isContentLineLoaded(3040), isTrue);
+    expect(visible.content[3040], 'שורה 3040');
   });
 }
