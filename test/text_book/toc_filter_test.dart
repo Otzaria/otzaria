@@ -236,6 +236,62 @@ Future<void> main() async {
       skip: engineReady ? false : searchEngineSkipReason,
     );
 
+    // פרק > הלכה > קטע: "א, ב" הוא הלכה ב, ולא קטע ב של כל הלכה בפרק א.
+    TocEntry commentary() {
+      final root = _entry(text: 'ספר', index: 0, level: 1);
+      final chapter = _entry(text: 'פרק א', index: 1, level: 2, parent: root);
+      root.children = [chapter];
+      chapter.children = [
+        for (final (i, halacha) in ['הלכה א', 'הלכה ב', 'הלכה ג'].indexed)
+          _entry(
+            text: halacha,
+            index: 2 + i * 10,
+            level: 3,
+            parent: chapter,
+          ),
+      ];
+      for (final halacha in chapter.children) {
+        halacha.children = [
+          for (final (i, text) in ['קטע א', 'קטע ב', 'קטע ד'].indexed)
+            _entry(
+              text: text,
+              index: halacha.index + i + 1,
+              level: 4,
+              parent: halacha,
+            ),
+        ];
+      }
+      return root;
+    }
+
+    test(
+      'a direct sub-heading wins over deeper headings with the same number',
+      () {
+        final chapter = filterTocEntriesForSearch(
+          [commentary()],
+          'פרק א, ב',
+        ).single.children.single;
+        expect(chapter.children.map((e) => e.text), ['הלכה ב']);
+        expect(chapter.children.single.children, isEmpty);
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
+    test(
+      'a middle level may be skipped only when nothing matches directly',
+      () {
+        expect(
+          paths(filterTocEntriesForSearch([commentary()], 'פרק א, ד')),
+          [
+            'פרק א, הלכה א, קטע ד',
+            'פרק א, הלכה ב, קטע ד',
+            'פרק א, הלכה ג, קטע ד',
+          ],
+        );
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
     test(
       'a query without a comma keeps its former results',
       () {
