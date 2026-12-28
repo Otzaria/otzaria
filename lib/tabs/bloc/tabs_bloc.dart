@@ -1269,7 +1269,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     if (matchHistorySlot) {
       // מקום אחר באותו ספר ממקד את הטאב רק כשהוא כבר מציג אותו (#8142).
       if (openTab.historySlot != targetTab.historySlot) {
-        return !_isSlotOpen(targetTab) && _showsSamePlace(openTab, targetTab);
+        return _showsSamePlace(openTab, targetTab) && !_isSlotOpen(targetTab);
       }
       // null משותף לרשומות ישנות ללא שיוך מוכח, ולכן גם הכותרת חייבת להתאים.
       if (targetTab.historySlot != null ||
