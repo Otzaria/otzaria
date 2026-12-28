@@ -193,6 +193,52 @@ Future<void> main() async {
   );
 
   group('issue #8327 — heading and sub-heading separated by a comma', () {
+    test(
+      'comma matching preserves a literal comma without substring matches',
+      () {
+        final root = _entry(text: 'ספר', index: 0, level: 0);
+        final chapter = _entry(
+          text: 'פרק כא',
+          index: 1,
+          level: 1,
+          parent: root,
+        );
+        final division = _entry(
+          text: 'פסוקים',
+          index: 2,
+          level: 2,
+          parent: chapter,
+        );
+        final verse = _entry(
+          text: 'פסוק ב',
+          index: 3,
+          level: 3,
+          parent: division,
+        );
+        chapter.children = [division];
+        division.children = [verse];
+        root.children = [
+          chapter,
+          _entry(
+            text: 'חדר קכא בדין תרומת חוצה לארץ',
+            index: 4,
+            level: 1,
+            parent: root,
+          ),
+        ];
+
+        expect(
+          flattenToc(filterTocEntriesForSearch(root.children, 'כא, ב'))
+              .map((entry) => entry.index),
+          [1, 2, 3],
+        );
+
+        final literal = _entry(text: 'כא, ב', index: 5, level: 1, parent: root);
+        expect(filterTocEntriesForSearch([literal], 'כא, ב').single.index, 5);
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
     TocEntry book() {
       final root = _entry(text: 'ספר', index: 0, level: 1);
       TocEntry chapter(String title, int index, List<String> verses) {

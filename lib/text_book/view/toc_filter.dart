@@ -8,33 +8,40 @@ import 'package:otzaria/utils/file/page_map_builder.dart'
 /// אם הטקסט מנורמל לריק (למשל רק ניקוד/רווחים), מוחזר עץ ריק.
 List<TocEntry> filterTocEntriesForSearch(
   List<TocEntry> entries,
-  String rawQuery,
-) {
+  String rawQuery, {
+  Set<int>? headingMatchIndices,
+}) {
   final query = normalizeFindQuery(rawQuery);
   if (query.isEmpty) return [];
   // הנרמול המילולי מסיר גם פיסוק שיכול לציין את צד הדף.
   final dafQueryKey = rawQuery.contains('.') || rawQuery.contains(':')
       ? null
       : _amudQueryKey(query);
-  // פסיק מפריד בין כותרת לתת-כותרת ("כא, ב"), כמו בהפניות של איתור המקורות.
-  final parts = [
-    for (final part in rawQuery.split(','))
-      if (normalizeFindQuery(part) case final p when p.isNotEmpty) ' $p ',
-  ];
+  final parts = rawQuery.contains(',')
+      ? rawQuery
+            .split(',')
+            .map(normalizeFindQuery)
+            .where((part) => part.isNotEmpty)
+            .toList()
+      : const <String>[];
+  final chain = parts.length > 1
+      ? _HeadingChain(parts, headingMatchIndices)
+      : null;
 
-  List<_RetainedEntry> filter({required bool allowGaps}) => _filterEntries(
+  List<_RetainedEntry> filter() => _filterEntries(
     entries,
     query,
     dafQueryKey: dafQueryKey,
-    parts: parts.length > 1 ? parts : const [],
-    allowGaps: allowGaps,
+    chain: chain,
     skipFirst: true,
   );
 
-  // "א, ד" הוא קודם כל ד שישירות תחת א, ולא קטע ד של כל הלכה בפרק א. רק כשאין
-  // כזה מותר לדלג על רמות ביניים ("חלק א, סימן ד" כשביניהם כותרת הלכות).
-  var kept = filter(allowGaps: false);
-  if (kept.isEmpty && parts.length > 1) kept = filter(allowGaps: true);
+  // רק בהיעדר התאמה בין רמות צמודות מחפשים גם דרך רמות ביניים.
+  var kept = filter();
+  if (chain != null && !chain.hasMatch) {
+    chain.allowGaps = true;
+    kept = filter();
+  }
 
   return [for (final entry in kept) entry.toTocEntry(null)];
 }
@@ -45,6 +52,7 @@ final Expando<String> _rankTextCache = Expando<String>();
 final Expando<String> _rankFullTextCache = Expando<String>();
 final Expando<int> _dafKeyCache = Expando<int>();
 final Expando<String> _wordsTextCache = Expando<String>();
+final Expando<String> _commaTextCache = Expando<String>();
 final _amudQueryPattern = RegExp(r'^(?:דף )?([א-ת]{1,4}) (?:ע|עמוד )?([אב])$');
 
 /// הטקסט שלפיו נקבעת ההתאמה.
@@ -55,16 +63,40 @@ String _matchText(TocEntry entry) =>
 bool _hasWords(TocEntry entry, String part) =>
     (_wordsTextCache[entry] ??= ' ${_matchText(entry)} ').contains(part);
 
-/// האם החלקים שלפני האחרון תואמים ל-[parent] ולאבותיו לפי הסדר.
-bool _matchesAncestors(TocEntry? parent, List<String> parts, bool allowGaps) {
-  for (final part in parts.reversed.skip(1)) {
-    while (allowGaps && parent != null && !_hasWords(parent, part)) {
+class _HeadingChain {
+  _HeadingChain(List<String> parts, this.matchIndices)
+    : parts = [for (final part in parts) ' $part '],
+      literal = ' ${parts.join(' , ')} ';
+
+  final List<String> parts;
+  final String literal;
+  final Set<int>? matchIndices;
+  bool allowGaps = false;
+  bool hasMatch = false;
+
+  bool matchesLiteral(TocEntry entry) =>
+      entry.text.contains(',') &&
+      (_commaTextCache[entry] ??=
+              ' ${entry.text.split(',').map(normalizeFindText).join(' , ')} ')
+          .contains(literal);
+
+  bool matchesEntry(TocEntry entry) {
+    final matches = _hasWords(entry, parts.last);
+    if (matches) hasMatch = true;
+    return matches;
+  }
+
+  bool matchesAncestors(TocEntry? parent) {
+    for (var i = parts.length - 2; i >= 0; i--) {
+      while (parent != null && !_hasWords(parent, parts[i])) {
+        if (!allowGaps) return false;
+        parent = parent.parent;
+      }
+      if (parent == null) return false;
       parent = parent.parent;
     }
-    if (parent == null || !_hasWords(parent, part)) return false;
-    parent = parent.parent;
+    return true;
   }
-  return true;
 }
 
 int? _amudQueryKey(String query) {
@@ -133,37 +165,35 @@ List<_RetainedEntry> _filterEntries(
   List<TocEntry> entries,
   String query, {
   int? dafQueryKey,
-  List<String> parts = const [],
-  bool allowGaps = false,
+  _HeadingChain? chain,
   bool skipFirst = false,
 }) {
   List<_RetainedEntry>? kept;
   // לכל האחים אותם אבות, ולכן האבות נבדקים פעם אחת.
-  final ancestorsMatch =
-      parts.isNotEmpty &&
-      entries.isNotEmpty &&
-      _matchesAncestors(entries.first.parent, parts, allowGaps);
+  if (entries.isEmpty) return const [];
+  final ancestorsMatch = chain?.matchesAncestors(entries.first.parent) ?? false;
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
     final isTitle = skipFirst && i == 0 && isBookTitleRoot(entry);
     final literalMatches =
         !isTitle &&
-        findNormalizedTextMatches(
-          normalizedQuery: query,
-          normalizedPrimaryText: _matchText(entry),
-        );
+        (chain?.matchesLiteral(entry) ??
+            findNormalizedTextMatches(
+              normalizedQuery: query,
+              normalizedPrimaryText: _matchText(entry),
+            ));
     final chainMatches =
-        !isTitle && ancestorsMatch && _hasWords(entry, parts.last);
+        !isTitle && ancestorsMatch && chain!.matchesEntry(entry);
     final selfMatches =
         literalMatches ||
         chainMatches ||
         (!isTitle && dafQueryKey != null && _dafTitleKey(entry) == dafQueryKey);
+    if (selfMatches) chain?.matchIndices?.add(entry.index);
     final children = _filterEntries(
       entry.children,
       query,
       dafQueryKey: dafQueryKey,
-      parts: parts,
-      allowGaps: allowGaps,
+      chain: chain,
     );
     if (!selfMatches && children.isEmpty) continue;
 
