@@ -291,9 +291,9 @@ abstract class SettingsMessages {
   static const String attachedLibraryOpenFailed = 'לא ניתן לפתוח את המסד';
   static const String attachedLibraryDuplicate =
       'מסד עם אותו מזהה כבר מצורף לספרייה';
-  static String attachedLibraryDuplicateOf(String name, String id) =>
+  static String attachedLibraryDuplicateOf(String name) =>
       // שתי שורות: UiSnack.showError משאיר הודעה כזאת עד שסוגרים אותה.
-      'למסד הזה יש אותו מזהה ($id) כמו המסד "$name" שכבר מצורף.\n'
+      'למסד הזה יש אותו מזהה כמו המסד "$name" שכבר מצורף.\n'
       'אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי שבנה אותה ובנה '
       'אותה מחדש';
   static const String attachedLibraryCopyFailed =

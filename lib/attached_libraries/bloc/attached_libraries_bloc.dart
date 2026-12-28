@@ -361,10 +361,7 @@ class AttachedLibrariesBloc
     AttachedLibraryProblem.openFailed =>
       SettingsMessages.attachedLibraryOpenFailed,
     AttachedLibraryProblem.duplicateSlug when conflict != null =>
-      SettingsMessages.attachedLibraryDuplicateOf(
-        conflict.displayName,
-        conflict.slug,
-      ),
+      SettingsMessages.attachedLibraryDuplicateOf(conflict.displayName),
     AttachedLibraryProblem.duplicateSlug =>
       SettingsMessages.attachedLibraryDuplicate,
     AttachedLibraryProblem.copyFailed =>

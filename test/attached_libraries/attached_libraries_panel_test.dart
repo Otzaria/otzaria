@@ -227,7 +227,7 @@ void main() {
       find.widgetWithText(MetaChip, 'מזהה כפול'),
     );
     expect(chip.tooltip, contains('"מיר"'));
-    expect(chip.tooltip, contains('mylib-1'));
+    expect(chip.tooltip, isNot(contains('mylib-1')));
     expect(chip.tooltip, contains('מזהה חדש'));
   });
 

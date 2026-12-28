@@ -773,10 +773,10 @@ class _AttachedLibraryTile extends StatelessWidget {
       tooltip: holder == null
           ? null
           : context.settingsText(
-              'יש לו אותו מזהה ({id}) כמו המסד "{name}", ולכן ספריו אינם '
-              'מוצגים. אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי '
-              'שבנה אותה ובנה אותה מחדש',
-              args: {'id': holder.slug, 'name': holder.displayName},
+              'יש לו אותו מזהה כמו המסד "{name}", ולכן ספריו אינם מוצגים. '
+              'אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי שבנה אותה '
+              'ובנה אותה מחדש',
+              args: {'name': holder.displayName},
             ),
     );
   }

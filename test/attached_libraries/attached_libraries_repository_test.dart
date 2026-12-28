@@ -227,7 +227,7 @@ void main() {
 
         expect(notice.isError, isTrue);
         expect(notice.text, contains('"$existing"'));
-        expect(notice.text, contains('mylib-1'));
+        expect(notice.text, isNot(contains('mylib-1')));
         expect(notice.text, contains('מזהה חדש'));
         // הודעה בשתי שורות נשארת עד שסוגרים אותה (UiSnack.showError).
         expect(notice.text, contains('\n'));
