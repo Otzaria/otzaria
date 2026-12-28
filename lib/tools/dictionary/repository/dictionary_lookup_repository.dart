@@ -995,7 +995,12 @@ class DictionaryLookupRepository {
     final links = await _loadLaazLinks();
     final byRashiLine = <String, Map<int, List<LaazDictionaryEntry>>>{};
     for (final link in links) {
-      if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+      // עד ספרייה 31 הקישורים לרש"י היו מסוג מפרש; מספרייה 32 הם מסוג הפניה
+      // (SeforimLibrary 5a1ba0dd: מילון אינו בסיס ואינו מפרש).
+      if (!LinkTypes.isDependentTextLink(link.connectionType) &&
+          LinkTypes.normalize(link.connectionType) != LinkTypes.reference) {
+        continue;
+      }
       final entry = entryBySourceLine[link.index1];
       if (entry == null) continue;
       final rashiTitle = utils.getTitleFromPath(link.path2);
