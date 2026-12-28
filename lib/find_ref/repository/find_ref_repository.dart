@@ -2074,6 +2074,7 @@ class FindRefRepository {
   static DbReferenceResult _bookResult(
     ReferenceBookHit hit, {
     bool isCategoryMatch = false,
+    bool isPartialTocMatch = false,
   }) => DbReferenceResult(
     title: hit.title,
     reference: hit.title,
@@ -2084,6 +2085,7 @@ class FindRefRepository {
     orderIndex: hit.orderIndex,
     bookId: hit.bookId,
     isCategoryMatch: isCategoryMatch,
+    isPartialTocMatch: isPartialTocMatch,
   );
 
   static List<DbReferenceResult> _dibburResults(
@@ -2335,6 +2337,27 @@ class FindRefRepository {
 
     if (volumeRequirements.isNotEmpty) results.removeWhere(wrongVolume);
     await _addSecondaryBookResults(results, search);
+    // ציון דף שלא נמצא, למשל בספר שממוספר בהלכות (פסקי הרא"ש, #8379): כשאין
+    // שום תוצאה והספר שזוהה הכי טוב הוא אחד, הוא מוצע כתוצאה חלקית, כמו פרק
+    // שאינו קיים. כמה ספרים באותה דרגה הם ניחוש, ונשארים בלי תוצאה.
+    if (results.isEmpty) {
+      final dafHits = [
+        for (var i = 0; i < bookHits.length; i++)
+          if (plans.plans[i].requestIndex != null &&
+              !plans.plans[i].isSameSection &&
+              const {
+                'דף',
+                'עמוד',
+              }.contains(remainingByHit[bookHits[i]]!.first) &&
+              parseDafCitation(remainingByHit[bookHits[i]]!) != null)
+            bookHits[i],
+      ];
+      final best = dafHits.map((hit) => hit.matchRank).fold(999, min);
+      final bestHits = dafHits.where((hit) => hit.matchRank == best);
+      if (bestHits.length == 1) {
+        results.add(_bookResult(bestHits.single, isPartialTocMatch: true));
+      }
+    }
 
     final unique = _dedupeRefs(results, queryTokens: queryTokens);
     final pruned = suppressDeeperVariants(unique);
