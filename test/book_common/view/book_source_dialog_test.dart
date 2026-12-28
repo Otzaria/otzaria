@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
 import 'package:otzaria/migration/models/category.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/services/book_details_service.dart';
+import 'package:otzaria/widgets/dialogs/dialog_dismiss_guard.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/dialogs/details_info_section.dart';
 
@@ -315,8 +318,16 @@ void main() {
       Category(id: 3, parentId: 2, title: 'ספר אהבה', heDesc: 'הספר השני.'),
     ];
 
-    Future<void> open(WidgetTester tester, String heCategories) async {
-      final book = TextBook(title: 'הלכות תפילה', heCategories: heCategories);
+    Future<void> open(
+      WidgetTester tester,
+      String heCategories, {
+      int? id,
+    }) async {
+      final book = TextBook(
+        id: id,
+        title: 'הלכות תפילה',
+        heCategories: heCategories,
+      );
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
@@ -344,22 +355,134 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('צלע שיש לה תיאור פותחת אותו מעל החלון', (tester) async {
+    testWidgets('תיאור המדף מחליף את תוכן החלון ולא נפתח בחלון מעליו', (
+      tester,
+    ) async {
       await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+      final width = tester.getSize(find.byType(DetailsHeading)).width;
 
       await tester.tap(find.text('משנה תורה'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('אודות הקטגוריה'), findsOneWidget);
+      expect(find.text('אודות הספר'), findsNothing);
       expect(find.text('חיבור מקבץ.'), findsOneWidget);
       expect(find.text('לתורה שבעל פה כולה.'), findsOneWidget);
+      expect(tester.getSize(find.byType(DetailsHeading)).width, width);
 
-      await tester.tap(find.text('סגור').last);
-      await tester.pumpAndSettle();
+      await tester.tap(find.text('סגור'));
+      await tester.pump();
       expect(find.text('אודות הספר'), findsOneWidget);
 
       await tester.tap(find.text('ספר אהבה'));
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.text('הספר השני.'), findsOneWidget);
+    });
+
+    final waysToClose = <String, Future<void> Function(WidgetTester)>{
+      'X': (tester) => tester.tap(find.byTooltip('סגור')),
+      'סגור': (tester) => tester.tap(find.text('סגור')),
+      'Escape': (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+      'לחיצה בחוץ': (tester) => tester.tapAt(const Offset(5, 5)),
+    };
+    for (final MapEntry(key: name, value: close) in waysToClose.entries) {
+      testWidgets('$name מחזיר מהמדף לספר, ורק אחר כך סוגר', (tester) async {
+        await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+        await tester.tap(find.text('משנה תורה'));
+        await tester.pump();
+
+        await close(tester);
+        await tester.pump();
+        expect(find.text('אודות הספר'), findsOneWidget);
+        expect(find.text('אודות הקטגוריה'), findsNothing);
+
+        await close(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+      });
+    }
+
+    testWidgets('החזרה מהמדף שומרת את מקום הגלילה ואינה טוענת שוב', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(900, 420);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final original = otzarBooksForOtzariaId;
+      addTearDown(() => otzarBooksForOtzariaId = original);
+      var loads = 0;
+      otzarBooksForOtzariaId = (_) async {
+        loads++;
+        return const [];
+      };
+      await open(tester, 'הלכה, משנה תורה, ספר אהבה', id: 7);
+      ScrollPosition position() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      await tester.ensureVisible(find.text('משנה תורה'));
+      await tester.pumpAndSettle();
+      final offset = position().pixels;
+      expect(offset, greaterThan(0));
+
+      await tester.tap(find.text('משנה תורה'));
+      await tester.pumpAndSettle();
+      expect(position().pixels, 0);
+
+      await tester.tap(find.byTooltip('סגור'));
+      await tester.pump();
+      expect(position().pixels, offset);
+      expect(loads, 1);
+    });
+
+    testWidgets('בועית הקישור אינה נשארת מעל תיאור המדף', (tester) async {
+      await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+      final at = tester.getCenter(find.text('משנה תורה'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(at);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text('תיאור המדף'), findsOneWidget);
+
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('אודות הקטגוריה'), findsOneWidget);
+      expect(find.text('תיאור המדף', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('במקלדת: Enter פותח את המדף, והמיקוד חוזר לקישור', (
+      tester,
+    ) async {
+      await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+      final link = Focus.of(tester.element(find.text('משנה תורה')));
+      link.requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(find.text('אודות הקטגוריה'), findsOneWidget);
+      expect(link.hasFocus, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump();
+      expect(link.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('מדף פתוח אינו מעכב את סגירת חלון התוכנה', (tester) async {
+      await open(tester, 'הלכה, משנה תורה, ספר אהבה');
+      await tester.tap(find.text('משנה תורה'));
+      await tester.pump();
+
+      expect(await DialogDismissGuard.confirmWindowClose(), isTrue);
     });
 
     testWidgets('צלע בלי תיאור אינה קישור', (tester) async {
