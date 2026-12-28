@@ -95,7 +95,12 @@ Future<void> openWeeklyParasha(BuildContext context, String parasha) async {
   final torah = library.getAllBooks().whereType<TextBook>().where(
     (book) => !book.isUserBook && _torahBooks.contains(book.title),
   );
-  for (final book in torah) {
+  final candidates = torah.indexed.toList()
+    ..sort((a, b) {
+      final bySource = a.$2.source.rank.compareTo(b.$2.source.rank);
+      return bySource != 0 ? bySource : a.$1.compareTo(b.$1);
+    });
+  for (final (_, book) in candidates) {
     final structures = await provider.getAlternativeStructuresForBook(book);
     for (final structure in structures.where((s) => s.key == 'Parasha')) {
       final entries = await provider.getAltTocEntriesWithLineIndex(
@@ -112,6 +117,7 @@ Future<void> openWeeklyParasha(BuildContext context, String parasha) async {
         '',
         ignoreHistory: true,
         requiresStableLayout: true,
+        navigateToPositionIfReused: true,
       );
       return;
     }
