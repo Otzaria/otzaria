@@ -40,7 +40,7 @@ void main() {
       service.locateRenderedRange(renderedText: text, selectedText: 'גד'),
       isNull,
     );
-    for (final entry in [(null, 0), (-10, 0), (3, 3), (100, 6)]) {
+    for (final entry in [(-10, 0), (3, 3), (100, 6)]) {
       final range = service.locateRenderedRange(
         renderedText: text,
         selectedText: 'אב',
@@ -48,6 +48,11 @@ void main() {
       );
       expect(range, (start: entry.$2, end: entry.$2 + 2));
     }
+    // בלי רמז, ביטוי שחוזר אינו מאותר.
+    expect(
+      service.locateRenderedRange(renderedText: text, selectedText: 'אב'),
+      isNull,
+    );
   });
 
   test('range lookup preserves overlapping matches', () {
@@ -59,13 +64,13 @@ void main() {
     expect(range, (start: 1, end: 3));
   });
 
-  test('equal-distance hints consistently choose the earlier occurrence', () {
+  test('equal-distance hints do not choose an occurrence', () {
     final range = service.locateRenderedRange(
       renderedText: List.filled(80, 'א ').join(),
       selectedText: 'א',
       startHint: 79,
     );
-    expect(range, (start: 78, end: 79));
+    expect(range, isNull);
   });
 
   test('range hints use UTF-16 positions around emoji and nikud', () {
@@ -77,7 +82,7 @@ void main() {
     expect(range, (start: 5, end: 9));
   });
 
-  test('normalized equal-distance hints prefer the earlier source range', () {
+  test('normalized equal-distance hints do not choose an occurrence', () {
     final selection = service.buildFromRenderedSelection(
       bookId: 'book',
       bookTitle: 'ספר',
@@ -90,9 +95,7 @@ void main() {
       selectedText: 'אב גד',
       startHint: 5,
     );
-    expect(selection?.sourceRange.start.utf16, 0);
-    expect(selection?.sourceRange.end.utf16, 6);
-    expect(selection?.sourceSelectedText, 'אב  גד');
+    expect(selection, isNull);
   });
 
   test('normalized selection chooses the nearest original-text occurrence', () {

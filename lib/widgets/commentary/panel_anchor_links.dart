@@ -634,6 +634,7 @@ class _PanelAnchoredTextState extends State<PanelAnchoredText>
               final annotated = buildAnnotatedLineHtml(
                 rawLine: marked,
                 sourceLine: source,
+                sourceLines: [source],
                 notesForLine: notes,
                 lineIndex0: lineIndex,
                 underlineColor: underlineColor,

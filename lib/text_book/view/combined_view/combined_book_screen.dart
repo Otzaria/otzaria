@@ -1123,7 +1123,10 @@ class _CombinedViewState extends State<CombinedView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<PersonalNotesBloc>().add(
-        LoadPersonalNotes(personalNotesBookKey(widget.tab.book)),
+        LoadPersonalNotes(
+          personalNotesBookKey(widget.tab.book),
+          categoryId: widget.tab.book.categoryId,
+        ),
       );
     });
 
@@ -1320,12 +1323,10 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   void _handlePluginHighlightReveal() {
-    final highlight = PluginHighlightRevealService.instance.highlight;
-    if (!mounted ||
-        highlight == null ||
-        highlight.bookId != widget.tab.book.title) {
-      return;
-    }
+    final highlight = PluginHighlightRevealService.instance.highlightIn(
+      widget.tab.book,
+    );
+    if (!mounted || highlight == null) return;
     final tab = widget.tab;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(tab, widget.tab)) return;
@@ -1354,9 +1355,13 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
     if (personalNotesBookKey(oldWidget.tab.book) !=
-        personalNotesBookKey(widget.tab.book)) {
+            personalNotesBookKey(widget.tab.book) ||
+        oldWidget.tab.book.categoryId != widget.tab.book.categoryId) {
       context.read<PersonalNotesBloc>().add(
-        LoadPersonalNotes(personalNotesBookKey(widget.tab.book)),
+        LoadPersonalNotes(
+          personalNotesBookKey(widget.tab.book),
+          categoryId: widget.tab.book.categoryId,
+        ),
       );
     }
     final tabChanged =
@@ -4178,6 +4183,7 @@ class _CombinedViewState extends State<CombinedView> {
     return buildAnnotatedLineHtml(
       rawLine: data,
       sourceLine: rawText,
+      sourceLines: [rawText],
       notesForLine: notesForLine,
       lineIndex0: lineIndex,
       underlineColor: Theme.of(context).colorScheme.primary,

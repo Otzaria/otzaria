@@ -35,6 +35,18 @@ abstract class NotesMessages {
       'אפשר לבחור מילים רק להערה שנמצאת בשורה של ספר טקסט';
   static const String noteLineUnavailable =
       'לא ניתן לקרוא את השורה שההערה עליה';
+  static const String bookTextUnavailable =
+      'לא ניתן לקרוא כעת את טקסט הספר, ולכן מקום ההערה אינו ידוע';
+  static const String notePlaceNotFound = 'המיקום לא נמצא בספר';
+  static const String notePlaceBookUnavailable =
+      'הספר אינו זמין, והמיקום לא נבדק';
+  static const String notePlaceLoadFailed = 'טעינת הספר נכשלה, והמיקום לא נבדק';
+  static const String notePlaceSharedKey =
+      'יש כמה ספרים בשם הזה. לשיוך ההערה לספר הזה יש לקבוע את מיקומה';
+  static const String notePlaceOtherBook =
+      'ההערה נשמרה בספר אחר בשם הזה. לשיוכה לספר הזה יש לקבוע את מיקומה';
+  static const String notePlaceUndecided =
+      'הספר השתנה, ולא ברור אם השורה שנשמרה היא המקור. יש לבחור את המיקום';
   static const String noteAnchorSaveFailed = 'שמירת המילים שההערה עליהן נכשלה';
   static const String libraryNotLoadedYet = 'הספרייה לא נטענה עדיין';
   static const String backupCompleted = 'הגיבוי הושלם בהצלחה';
@@ -56,6 +68,14 @@ abstract class NotesMessages {
   }) =>
       'ייבוא הושלם: נוספו $inserted, עודכנו $updated, '
       'דולגו $skipped, שוכפלו $duplicated';
+
+  static const String notePlaceIsEstimated = 'מיקום משוער';
+
+  static String notePlaceEstimated(int savedLine) =>
+      'מיקום משוער, נשמר בשורה $savedLine: הטקסט זז או כתוב גם במקום אחר';
+
+  static String notePlaceEstimatedLines(int savedLine) =>
+      'מיקום משוער, נשמר בשורה $savedLine: רק תחילת הטווח נשמרה בגרסה קודמת';
 
   static String noteMovedToLine(int line) => 'ההערה הועברה לשורה $line';
 

@@ -892,23 +892,10 @@ DafHighlightSpec dafHighlightSpecFor({
         if (note.pdfAnchor != null) continue;
         (int, int)? span;
         if (note.isWordAnchored && text.isNotEmpty) {
-          final found = locateAnchor(
-            rawLine: text,
-            anchorText: note.anchorText!,
-            prefix: note.anchorPrefix,
-            suffix: note.anchorSuffix,
-            hintStart: note.anchorStart,
-            hintSourceLine: text,
-            requirePunctuationContext:
-                (note.anchorPrefix?.isNotEmpty ?? false) ||
-                (note.anchorSuffix?.isNotEmpty ?? false),
-          );
-          if (found == null && isPunctuationOnlyAnchor(note.anchorText!)) {
-            continue;
-          }
-          if (found != null) {
-            span = DafLineWords.of(text).spanOfRaw(found.start, found.end);
-          }
+          final found = locateNoteWords(note, text);
+          // מילים שאינן עוד בשורה אינן מסומנות.
+          if (found == null) continue;
+          span = DafLineWords.of(text).spanOfRaw(found.start, found.end);
         }
         overlays.add(
           DafSourceMark(
@@ -926,10 +913,7 @@ DafHighlightSpec dafHighlightSpecFor({
     if (plugins.isNotEmpty) {
       final text = raw(line);
       final ordered = [...plugins]
-        ..sort((a, b) {
-          final p = a.style.priority.compareTo(b.style.priority);
-          return p != 0 ? p : b.createdAt.compareTo(a.createdAt);
-        });
+        ..sort((a, b) => PluginHighlight.paintOrder(b, a));
       for (final highlight in ordered) {
         final mark = _pluginMark(
           highlight,
@@ -1095,8 +1079,14 @@ class DafHighlightBinding {
     final notesBloc = notes;
     if (state is TextBookLoaded &&
         notesBloc != null &&
-        notesBloc.state.bookId != personalNotesBookKey(state.book)) {
-      notesBloc.add(LoadPersonalNotes(personalNotesBookKey(state.book)));
+        (notesBloc.state.bookId != personalNotesBookKey(state.book) ||
+            notesBloc.state.categoryId != state.book.categoryId)) {
+      notesBloc.add(
+        LoadPersonalNotes(
+          personalNotesBookKey(state.book),
+          categoryId: state.book.categoryId,
+        ),
+      );
     }
   }
 

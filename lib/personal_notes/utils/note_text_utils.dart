@@ -1,5 +1,8 @@
 import 'package:characters/characters.dart';
 
+/// כמה מילים מתחילת השורה נכנסות לכותרת של הערת שורה.
+const int displayTitleWords = 5;
+
 final RegExp wordCharPattern = RegExp(r'[\p{L}\d]', unicode: true);
 
 List<String> splitBookContentIntoLines(String content) {
@@ -29,7 +32,7 @@ String _stripHtmlTags(String htmlText) {
 /// This is used for showing the user a preview of the line content.
 String extractDisplayTextFromLine(
   String line, {
-  int maxWords = 5,
+  int maxWords = displayTitleWords,
   String? excludeBookTitle,
 }) {
   // Strip HTML tags from the line before extracting text
@@ -91,7 +94,7 @@ String removeHebrewDiacritics(String text) {
 String extractDisplayTextFromLines(
   List<String> lines,
   int lineNumber, {
-  int maxWords = 5,
+  int maxWords = displayTitleWords,
   String? excludeBookTitle,
 }) {
   final index = lineNumber - 1;

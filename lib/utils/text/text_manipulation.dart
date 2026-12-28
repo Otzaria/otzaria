@@ -2856,18 +2856,58 @@ String replaceHolyNames(
   for (final match in matches) {
     out
       ..write(s.substring(copied, match.start))
-      ..write(switch (style) {
-        HolyNameStyle.kufKuf =>
-          'י${match[1]}ק${match[2]}ו${match[3]}ק${match[4]}',
-        HolyNameStyle.hehApostrophe => "ה'",
-        HolyNameStyle.doubleYod => 'י${match[1]}י${match[3]}${match[4]}',
-        HolyNameStyle.daletDalet =>
-          'י${match[1]}ד${match[2]}ו${match[3]}ד${match[4]}',
-      });
+      ..write(_holyNameReplacement(match, style));
     copied = match.end;
   }
   return (out..write(s.substring(copied))).toString();
 }
+
+/// החלפת שם אחת של [replaceHolyNamesMapped]: טווח השם בקלט ([start], [end])
+/// וטווח ההחלפה בפלט.
+typedef HolyNameReplacement = ({
+  int start,
+  int end,
+  int outputStart,
+  int outputEnd,
+});
+
+/// כמו [replaceHolyNames], ומחזיר גם את טווחי ההחלפות (UTF-16) בקלט ובפלט,
+/// כדי שמיפוי מקור לתצוגה לא ינחש אותם מהשוואת טקסטים.
+({String text, List<HolyNameReplacement> replacements}) replaceHolyNamesMapped(
+  String s, {
+  HolyNameStyle style = HolyNameStyle.kufKuf,
+}) {
+  final matches = findReplaceableHolyNames(s);
+  if (matches.isEmpty) return (text: s, replacements: const []);
+
+  final out = StringBuffer();
+  final replacements = <HolyNameReplacement>[];
+  var copied = 0;
+  for (final match in matches) {
+    out.write(s.substring(copied, match.start));
+    final outputStart = out.length;
+    out.write(_holyNameReplacement(match, style));
+    replacements.add((
+      start: match.start,
+      end: match.end,
+      outputStart: outputStart,
+      outputEnd: out.length,
+    ));
+    copied = match.end;
+  }
+  out.write(s.substring(copied));
+  return (text: out.toString(), replacements: replacements);
+}
+
+String _holyNameReplacement(Match match, HolyNameStyle style) =>
+    switch (style) {
+      HolyNameStyle.kufKuf =>
+        'י${match[1]}ק${match[2]}ו${match[3]}ק${match[4]}',
+      HolyNameStyle.hehApostrophe => "ה'",
+      HolyNameStyle.doubleYod => 'י${match[1]}י${match[3]}${match[4]}',
+      HolyNameStyle.daletDalet =>
+        'י${match[1]}ד${match[2]}ו${match[3]}ד${match[4]}',
+    };
 
 /// שמות הקודש ש-[replaceHolyNames] תחליף, בטווחי התווים המקוריים.
 List<Match> findReplaceableHolyNames(String s) {

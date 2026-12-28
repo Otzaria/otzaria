@@ -674,12 +674,12 @@ Otzaria.on('plugin.boot', (payload) => {
 
 | Method | הרשאה | פרמטרים | החזרה |
 |--------|-------|----------|-------|
-| `notes.list` | `notes.read` | `{ bookId }` | `Note[]` |
+| `notes.list` | `notes.read` | `{ bookId / bookUid }` | `Note[]` |
 | `notes.getBookNotesSummary` | `notes.read` | — | `{ bookId, noteCount, lastModified }[]` |
-| `notes.add` | `notes.write` | `{ bookId, lineNumber?, content, scope?, endLineNumber?, range?, text?, occurrence?, returnNote? }` | `boolean` / `Note` |
-| `notes.setLocation` | `notes.write` | `{ bookId, noteId, scope?, lineNumber?, endLineNumber?, range?, text?, occurrence? }` | `Note` |
-| `notes.update` | `notes.write` | `{ bookId, noteId, content }` | `boolean` |
-| `notes.delete` | `notes.write` | `{ bookId, noteId }` | `boolean` |
+| `notes.add` | `notes.write` | `{ bookId / bookUid, lineNumber?, content, scope?, endLineNumber?, range?, text?, occurrence?, returnNote? }` | `boolean` / `Note` |
+| `notes.setLocation` | `notes.write` | `{ bookId / bookUid, noteId, scope?, lineNumber?, endLineNumber?, range?, text?, occurrence? }` | `Note` |
+| `notes.update` | `notes.write` | `{ bookId / bookUid, noteId, content }` | `boolean` |
+| `notes.delete` | `notes.write` | `{ bookId / bookUid, noteId }` | `boolean` |
 
 ### ui.*
 

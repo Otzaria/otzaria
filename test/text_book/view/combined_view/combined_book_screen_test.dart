@@ -17,6 +17,7 @@ import 'package:otzaria/plugins/repository/plugin_correction_draft_repository.da
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/plugins/view/plugin_correction_paragraph.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_content_view.dart';
@@ -1531,6 +1532,53 @@ void main() {
     expect(textBookBloc.activeListeners, 0);
   });
 
+  testWidgets('ההערות נטענות מהתיקייה של הספר האישי הפתוח', (tester) async {
+    TextBook book(int folder) => TextBook(
+      title: 'ספר בדיקה',
+      source: BookSource.user,
+      categoryId: folder,
+    );
+    final textBloc = _RecordingTextBookBloc(_loadedState());
+    final notesBloc = _RecordingNotesBloc();
+    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    addTearDown(notesBloc.close);
+    addTearDown(settingsBloc.close);
+    for (final folder in [10, 20]) {
+      final tab = TextBookTab(
+        book: book(folder),
+        index: 0,
+        blocOverride: textBloc,
+      );
+      addTearDown(tab.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: notesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: CombinedView(
+                data: const ['שורה א'],
+                openBookCallback: (_) {},
+                openLeftPaneTab: (_, {searchText}) {},
+                textSize: 18,
+                showCommentaryAsExpansionTiles: false,
+                tab: tab,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        notesBloc.loads.last,
+        LoadPersonalNotes('ספר בדיקה|user', categoryId: folder),
+      );
+    }
+  });
+
   testWidgets('לחיצה על פסקה לא שולחת event ל-bloc סגור', (tester) async {
     final textBookBloc = _ClosedTextBookBloc(_loadedState());
     final personalNotesBloc = StubPersonalNotesBloc(
@@ -2710,6 +2758,16 @@ TextBookLoaded _loadedState() {
     selectedIndex: null,
     searchText: '',
   );
+}
+
+class _RecordingNotesBloc extends StubPersonalNotesBloc {
+  final loads = <LoadPersonalNotes>[];
+
+  @override
+  void onEvent(PersonalNotesEvent event) {
+    super.onEvent(event);
+    if (event is LoadPersonalNotes) loads.add(event);
+  }
 }
 
 class _ClosedTextBookBloc extends Bloc<TextBookEvent, TextBookState>

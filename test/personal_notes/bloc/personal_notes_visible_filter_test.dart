@@ -292,5 +292,6 @@ class _FakeRepository extends PersonalNotesRepository {
     required String bookId,
     required String noteId,
     int? categoryId,
+    bool requireOwner = false,
   }) async => notes.where((n) => n.id != noteId).toList();
 }

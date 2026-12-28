@@ -157,7 +157,6 @@ void main() {
 
       final saved = await service.persistNote(
         bookId: original.bookId,
-        bookContent: kind == 'text' ? 'לפני מילה אחרי' : '',
         noteId: original.id,
         tags: ['אגדה'],
       );
@@ -178,7 +177,6 @@ void main() {
     final service = PersonalNotesService(database: database);
     Future<PersonalNote> save([List<String>? tags]) => service.persistNote(
       bookId: original.bookId,
-      bookContent: '',
       noteId: original.id,
       tags: tags,
     );
@@ -211,7 +209,6 @@ void main() {
 
     final saved = await service.persistNote(
       bookId: original.bookId,
-      bookContent: 'שורה חדשה\nלפני מילה אחרי',
       noteId: original.id,
       content: original.content,
       contentPlain: original.contentPlain,
@@ -226,7 +223,6 @@ void main() {
 
     final edited = await service.persistNote(
       bookId: original.bookId,
-      bookContent: 'שורה חדשה\nלפני מילה אחרי',
       noteId: original.id,
       content: 'גוף שונה  ',
       contentPlain: 'גוף שונה  ',
@@ -234,7 +230,8 @@ void main() {
       tags: ['הלכה', 'אגדה'],
     );
     expect(edited.content, 'גוף שונה');
-    expect(edited.lineNumber, 2);
+    // הטעינה הבאה ממקמת אותה; העריכה אינה תלויה בטקסט הספר.
+    expect(edited.lineNumber, original.lineNumber);
     expect(edited.anchorText, original.anchorText);
     expect(edited.tags, ['הלכה', 'אגדה']);
   });

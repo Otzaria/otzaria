@@ -111,9 +111,9 @@ void main() {
       final second = _note('second', text: 'בֵּית\u200f־מִדְרָשׁ');
       expect(await database.batchInsertNotes([second]), 1);
       expect(await derived(second.id), 'בית מדרש');
-      await database.batchUpdateNotes([
+      await database.updateNote(
         second.copyWith(contentPlain: 'הַטֶּקְסְט השתנה'),
-      ]);
+      );
       expect(await derived(second.id), 'הטקסט השתנה');
       expect((await database.getNote(second.id))!.content, second.content);
     },
@@ -150,7 +150,6 @@ void main() {
       final updated = await PersonalNotesService(database: database)
           .persistNote(
             bookId: original.bookId,
-            bookContent: '',
             noteId: original.id,
             tags: ['לימוד'],
           );
