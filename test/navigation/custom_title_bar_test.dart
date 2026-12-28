@@ -949,6 +949,53 @@ void main() {
     });
   }
 
+  for (final compact in [false, true]) {
+    testWidgets(
+      '"כרטיסייה חדשה" בקו אחד עם שאר האייקונים '
+      '(${compact ? 'מצומצם' : 'רגיל'})',
+      (tester) async {
+        final registry = PluginNewTabPageRegistry.instance;
+        registry.repositoryForTesting = _NewTabRegistryRepo();
+        final tab = _makeTextTab('ספר א');
+        final tabsBloc = _TestTabsBloc(
+          TabsState(tabs: [tab], currentTabIndex: 0),
+        );
+        final navigationBloc = _TestNavigationBloc(
+          const NavigationState(currentScreen: Screen.reading),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+        addTearDown(() async {
+          registry.repositoryForTesting = null;
+          registry.remove('review.first');
+          tab.dispose();
+          await tabsBloc.close();
+          await navigationBloc.close();
+          await settingsBloc.close();
+        });
+        await _setSurfaceSize(tester, const Size(1200, 800));
+        await _pumpTitleBar(
+          tester,
+          tabsBloc: tabsBloc,
+          navigationBloc: navigationBloc,
+          settingsBloc: settingsBloc,
+          theme: AppThemeData.light(
+            AppThemeData.createColorScheme(
+              AppSeedColors.defaultLight,
+              Brightness.light,
+            ),
+            compactMenuMode: compact,
+          ),
+        );
+        expect(registry.register('review.first'), isTrue);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getCenter(find.byTooltip('כרטיסייה חדשה')).dy,
+          tester.getCenter(find.byType(TabSearchButton)).dy,
+        );
+      },
+    );
+  }
+
   testWidgets('tooltip של TextBookTab כולל את כותרת המיקום בפועל', (
     tester,
   ) async {
