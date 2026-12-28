@@ -9,6 +9,7 @@ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
@@ -27,6 +28,7 @@ Future<void> releaseSqliteMemory({bool Function()? shouldContinue}) async {
         .shrinkMemoryIfOpen(),
     () => shrinkMemoryBestEffort(UserStateDatabase.instance.openDatabase),
     () => shrinkMemoryBestEffort(PersonalNotesDatabase.instance.openDatabase),
+    () => shrinkMemoryBestEffort(MarkerDatabase.instance.openDatabase),
     () => shrinkMemoryBestEffort(PluginSystemDatabase.instance.openDatabase),
   ];
   for (final step in steps) {

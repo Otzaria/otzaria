@@ -29,6 +29,7 @@ import 'package:otzaria/data/data_providers/cache_database_holder.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
+import 'package:otzaria/marker/storage/marker_database.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
@@ -245,6 +246,7 @@ class AppWindowListener extends WindowListener {
     await PersonalNotesDatabase.instance.close();
     // מתחילים לנקז כתיבות לפני הסגירה הסינכרונית של user_state.
     await Future.wait([
+      MarkerDatabase.instance.close(),
       PluginSystemDatabase.instance.close(),
       Future<void>(UserStateDatabase.instance.close),
     ]);

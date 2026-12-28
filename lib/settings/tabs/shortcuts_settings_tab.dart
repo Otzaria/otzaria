@@ -239,6 +239,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['הערה', 'אישית', 'ctrl+n', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.marker',
+      title: 'קיצור לסימון במרקר',
+      subtitle: 'סימון הטקסט שנבחר בצבע ברירת המחדל',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.markerHighlightKey,
+      keywords: ['מרקר', 'סימון', 'הדגשה', 'ctrl+alt+h', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.book.autoscroll',
       title: 'קיצור לגלילה אוטומטית',
       subtitle: 'גלילה אוטומטית בלי גלגלת, גם במשטח מגע',
@@ -490,6 +499,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       cardId: 'shortcuts.open_tools',
       expandSection: 'key-shortcut-open-tool-notes',
       keywords: ['הערות', 'אישיות', 'כלים', 'פתיחה', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
+      id: 'shortcuts.open_tool.marker',
+      title: 'קיצור לפתיחת המרקר',
+      subtitle: 'פתיחה מהירה של רשימת הסימונים',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.open_tools',
+      expandSection: 'key-shortcut-open-tool-marker',
+      keywords: ['מרקר', 'סימונים', 'כלים', 'פתיחה', 'מקלדת'],
     ),
     SettingsSearchEntry(
       id: 'shortcuts.open_tool.gematria',
@@ -750,6 +768,12 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
         settingKey: 'key-shortcut-open-tool-notes',
         label: context.settingsText('פתיחת הערות אישיות'),
         icon: FluentIcons.note_24_regular,
+        allShortcuts: _shortcutsList,
+      ),
+      _ShortcutTile(
+        settingKey: 'key-shortcut-open-tool-marker',
+        label: context.settingsText('פתיחת המרקר'),
+        icon: FluentIcons.highlight_24_regular,
         allShortcuts: _shortcutsList,
       ),
       _ShortcutTile(
@@ -1050,6 +1074,13 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: 'key-shortcut-add-note',
               label: context.settingsText('הוספת הערה'),
               icon: FluentIcons.note_add_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.markerHighlightKey,
+              label: context.settingsText('סימון הטקסט שנבחר במרקר'),
+              subtitle: context.settingsText('בצבע ברירת המחדל של המרקר'),
+              icon: FluentIcons.highlight_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(

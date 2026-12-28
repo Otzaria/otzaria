@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
+import 'package:otzaria/settings/panels/marker_settings_panel.dart';
 import 'package:otzaria/settings/panels/settings_panels_exports.dart';
 import 'package:otzaria/settings/panels/tools_management_panel.dart';
 import 'package:otzaria/widgets/misc/tool_ui_helpers.dart';
@@ -49,6 +50,7 @@ class _ToolsSettingsTabState extends State<ToolsSettingsTab> {
                   const CalendarSettingsTab(),
                   const GematriaSettingsTab(),
                   const TikkunKorimSettingsTab(),
+                  const MarkerSettingsPanel(),
                   const SizedBox(height: AppTokens.spaceMD),
                 ],
               ),
