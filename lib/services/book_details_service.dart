@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
 import 'package:otzaria/migration/models/book.dart' as migration_models;
+import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/models/books.dart';
 
 /// המידע הזמין על ספר להצגה למשתמש.
@@ -21,6 +22,9 @@ class BookInformation {
   /// שם הספק כשהספר נוסף על ידי תוסף; null לכל ספר אחר.
   final String? pluginProviderName;
 
+  /// המדפים של הספר במסד, מהשורש ועד המדף שלו, עם תיאוריהם.
+  final List<migration_models.Category> shelves;
+
   const BookInformation({
     required this.book,
     required this.databaseBook,
@@ -29,6 +33,7 @@ class BookInformation {
     required this.fileDetails,
     this.pluginProviderName,
     this.hasOfficialAuthorRecords = false,
+    this.shelves = const [],
   });
 
   /// פרטי ספר שתוסף הוסיף, מהנתונים שהתוסף שלח בלבד: אין חיפוש בספרייה
@@ -154,9 +159,12 @@ class BookDetailsService {
       categoryPath,
     );
 
+    final shelves = await _tryGetShelves(resolvedBook);
+
     return BookInformation(
       book: book,
       databaseBook: databaseBook,
+      shelves: shelves,
       source: source,
       generation: generation,
       fileDetails: fileDetails,
@@ -292,6 +300,26 @@ class BookDetailsService {
       return built.trim().isEmpty ? null : built;
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<List<migration_models.Category>> _tryGetShelves(
+    ResolvedDbBookRecord? resolvedBook,
+  ) async {
+    if (resolvedBook == null) return const [];
+    try {
+      final shelves = <migration_models.Category>[];
+      final visited = <int>{};
+      int? id = resolvedBook.book.categoryId;
+      while (id != null && visited.add(id)) {
+        final shelf = await resolvedBook.repository.getCategory(id);
+        if (shelf == null) break;
+        shelves.insert(0, shelf);
+        id = shelf.parentId;
+      }
+      return shelves;
+    } catch (_) {
+      return const [];
     }
   }
 

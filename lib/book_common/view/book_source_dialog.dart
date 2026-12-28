@@ -8,6 +8,9 @@ import 'package:otzaria/book_common/view/book_author_biographies.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/view/category_details_dialog.dart';
+import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
@@ -177,27 +180,100 @@ Future<void> showBookDetailsDialog(
   Book book, {
   BookInformation? information,
 }) {
-  return showSingleActionDialog(
+  final direction = Directionality.of(context);
+  return showDialogUntilTornDown<void>(
     context: context,
-    title: 'אודות הספר',
-    icon: OtzariaIcons.book_information_24_regular,
-    size: AppDialogSize.medium,
-    confirmText: 'סגור',
-    customContent: _BookDetailsDialogContent(
-      book: book,
-      information: information,
-      openBiography: (dialogContext, id) {
-        Navigator.of(dialogContext).pop();
-        if (context.mounted) {
-          openToolTabById(
-            context,
-            'builtin.biographies',
-            query: ToolQuery.biography(id),
-          );
-        }
-      },
+    builder: (_) => Directionality(
+      textDirection: direction,
+      child: _BookDetailsDialog(
+        book: book,
+        information: information,
+        openBiography: (dialogContext, id) {
+          Navigator.of(dialogContext).pop();
+          if (context.mounted) {
+            openToolTabById(
+              context,
+              'builtin.biographies',
+              query: ToolQuery.biography(id),
+            );
+          }
+        },
+      ),
     ),
   );
+}
+
+/// "אודות הספר". תיאור מדף מחליף את תוכן החלון במקום להיפתח בחלון מעליו,
+/// וכל דרכי הסגירה מחזירות ממנו לספר. תוכן הספר נשאר בנוי מתחתיו, ולכן החזרה
+/// מיידית ובאותו מקום גלילה.
+class _BookDetailsDialog extends StatefulWidget {
+  const _BookDetailsDialog({
+    required this.book,
+    required this.openBiography,
+    this.information,
+  });
+
+  final Book book;
+  final BookInformation? information;
+  final void Function(BuildContext, String) openBiography;
+
+  @override
+  State<_BookDetailsDialog> createState() => _BookDetailsDialogState();
+}
+
+class _BookDetailsDialogState extends State<_BookDetailsDialog> {
+  Category? _shelf;
+
+  void _openShelf(Category shelf) {
+    final focused = FocusManager.instance.primaryFocus;
+    // רשומת היסטוריה בתוך ה-route: X, "סגור", Escape ולחיצה בחוץ סוגרים אותה
+    // לפני החלון, וסגירת חלון התוכנה אינה נעצרת בה.
+    ModalRoute.of(context)!.addLocalHistoryEntry(
+      LocalHistoryEntry(
+        onRemove: () {
+          if (!mounted) return;
+          setState(() => _shelf = null);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && (focused?.context?.mounted ?? false)) {
+              focused!.requestFocus();
+            }
+          });
+        },
+      ),
+    );
+    setState(() => _shelf = shelf);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shelf = _shelf;
+    return AppDialog.singleAction(
+      title: shelf == null ? 'אודות הספר' : CategoryDetailsContent.dialogTitle,
+      icon: shelf == null
+          ? OtzariaIcons.book_information_24_regular
+          : CategoryDetailsContent.dialogIcon,
+      size: AppDialogSize.medium,
+      confirmText: 'סגור',
+      customContent: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Visibility(
+            visible: shelf == null,
+            maintainState: true,
+            // בלעדיו הבועית של הקישור קופאת באמצע ההיעלמות, מעל המדף.
+            maintainAnimation: true,
+            child: _BookDetailsDialogContent(
+              book: widget.book,
+              information: widget.information,
+              openBiography: widget.openBiography,
+              openShelf: _openShelf,
+            ),
+          ),
+          if (shelf != null) CategoryDetailsContent(category: shelf),
+        ],
+      ),
+    );
+  }
 }
 
 class _BookDetailsDialogContent extends StatefulWidget {
@@ -205,10 +281,12 @@ class _BookDetailsDialogContent extends StatefulWidget {
   final BookInformation? information;
 
   final void Function(BuildContext, String) openBiography;
+  final ValueChanged<Category> openShelf;
 
   const _BookDetailsDialogContent({
     required this.book,
     required this.openBiography,
+    required this.openShelf,
     this.information,
   });
 
@@ -305,6 +383,7 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
                 _otzarBooks,
                 _authorBiographies,
                 (id) => widget.openBiography(context, id),
+                widget.openShelf,
               );
             },
           ),
@@ -321,6 +400,7 @@ Widget _buildBookDetailsContent(
   List<ExternalLibraryBook> otzarBooks,
   List<Biography> authorBiographies,
   ValueChanged<String> openBiography,
+  ValueChanged<Category> openShelf,
 ) {
   final bookDetails = information.fileDetails;
   final bookSource = information.source ?? 'לא נמצא מקור';
@@ -361,6 +441,7 @@ Widget _buildBookDetailsContent(
         title: 'מדף:',
         icon: FluentIcons.folder_24_regular,
         value: information.categories!,
+        valueChild: _shelfPath(information, openShelf),
       ),
     if (book.compDateStringHe != null && book.compDateStringHe!.isNotEmpty)
       DetailsInfoSection(
@@ -725,6 +806,65 @@ class _MergedDescriptionSection extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// נתיב המדף שכל צלע בו פותחת את תיאור המדף שלה; null כשאין מה לפתוח, או
+/// כשהנתיב המוצג אינו נתיב הספר במסד.
+Widget? _shelfPath(
+  BookInformation information,
+  ValueChanged<Category> openShelf,
+) {
+  final shelves = information.shelves;
+  final titles = shelves.map((shelf) => shelf.title);
+  final shown = information.categories;
+  if (shown != titles.join(', ') && shown != titles.join('/')) return null;
+  if (!shelves.any(_hasDescription)) return null;
+  return _ShelfPath(shelves: shelves, openShelf: openShelf);
+}
+
+bool _hasDescription(migration_models.Category shelf) =>
+    (shelf.heDesc ?? '').trim().isNotEmpty ||
+    (shelf.heShortDesc ?? '').trim().isNotEmpty;
+
+class _ShelfPath extends StatelessWidget {
+  const _ShelfPath({required this.shelves, required this.openShelf});
+
+  final List<migration_models.Category> shelves;
+  final ValueChanged<Category> openShelf;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      children: [
+        for (final (index, shelf) in shelves.indexed)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: AppInlineLink(
+                  text: shelf.title,
+                  tooltip: 'תיאור המדף',
+                  onTap: _hasDescription(shelf)
+                      ? () => openShelf(
+                          Category(
+                            title: shelf.title,
+                            description: shelf.heDesc ?? '',
+                            shortDescription: shelf.heShortDesc ?? '',
+                            order: shelf.orderIndex,
+                            subCategories: [],
+                            books: [],
+                            parent: null,
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+              if (index < shelves.length - 1) const Text(', '),
+            ],
+          ),
+      ],
     );
   }
 }

@@ -15,26 +15,28 @@ Future<void> showCategoryDetailsDialog(
 ) async {
   await showSingleActionDialog(
     context: context,
-    title: 'אודות הקטגוריה',
-    icon: FluentIcons.folder_24_regular,
+    title: CategoryDetailsContent.dialogTitle,
+    icon: CategoryDetailsContent.dialogIcon,
     size: AppDialogSize.medium,
     confirmText: 'סגור',
-    customContent: _CategoryDetailsDialogContent(category: category),
+    customContent: CategoryDetailsContent(category: category),
   );
 }
 
-class _CategoryDetailsDialogContent extends StatefulWidget {
-  const _CategoryDetailsDialogContent({required this.category});
+/// גוף "אודות הקטגוריה", גם לתצוגה בתוך דיאלוג שכבר פתוח ("אודות הספר").
+class CategoryDetailsContent extends StatefulWidget {
+  const CategoryDetailsContent({super.key, required this.category});
+
+  static const String dialogTitle = 'אודות הקטגוריה';
+  static const IconData dialogIcon = FluentIcons.folder_24_regular;
 
   final Category category;
 
   @override
-  State<_CategoryDetailsDialogContent> createState() =>
-      _CategoryDetailsDialogContentState();
+  State<CategoryDetailsContent> createState() => _CategoryDetailsContentState();
 }
 
-class _CategoryDetailsDialogContentState
-    extends State<_CategoryDetailsDialogContent> {
+class _CategoryDetailsContentState extends State<CategoryDetailsContent> {
   final _scroll = ScrollController();
 
   @override
