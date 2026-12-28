@@ -195,7 +195,7 @@ A first "delete" button in a list or card is `neutral` or an icon button; the ir
 | Status pill in the title bar | `StatusChip(icon:, label:, onPressed:, tooltip:)` |
 
 - `TextButton`, `FilledButton`, `OutlinedButton`, `ElevatedButton` outside `lib/widgets/controls/` fail UIL-002.
-- Every icon-only button has a `tooltip` (UIL-003 for `IconButton`). A shortcut goes in it as `"הדפסה (Ctrl+P)"`, via `ShortcutHelper.formatShortcutForDisplay`.
+- Every icon-only button has a `tooltip` (UIL-003 for `IconButton`). A shortcut goes in the separate `shortcut` parameter (`AppIconButton`, `BarButton.icon`, `ActionButtonData.simple`), via `ShortcutValidator.displayShortcut` or `ShortcutHelper.formatShortcutForDisplay`, and shows on a second, smaller line (`ShortcutTooltip`).
 
 ## 6. Cards, lists and chips
 

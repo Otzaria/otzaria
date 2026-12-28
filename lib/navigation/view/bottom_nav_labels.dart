@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/widgets/controls/shortcut_tooltip.dart';
 
 /// תוויות סרגל הניווט התחתון בטלפון (review-r3, q-bottom-bar).
 ///
@@ -62,7 +63,7 @@ abstract final class BottomNavLabels {
   static const double _tooltipOffset = 42;
 
   /// יעד בסרגל. כשהתווית גלויה הטולטיפ הוא [shortcut] בלבד, כי השם כבר כתוב;
-  /// כשהיא מוסתרת — "שם (קיצור)" על כל היעד, כדי שאפשר יהיה
+  /// כשהיא מוסתרת — השם והקיצור ([ShortcutTooltip]) על כל היעד, כדי שאפשר יהיה
   /// לגלות את שמו. קורא המסך מקבל תמיד את השם מהתווית ואת הקיצור כטולטיפ, כל
   /// אחד פעם אחת.
   static Widget destination({
@@ -74,10 +75,9 @@ abstract final class BottomNavLabels {
   }) => _BarDestination(
     tooltip: labelVisible
         ? null
-        : (child) => Tooltip(
-            message: shortcut.isEmpty ? label : '$label ($shortcut)',
-            // השם והקיצור נכנסים לסמנטיקה מהיעד עצמו.
-            excludeFromSemantics: true,
+        : (child) => ShortcutTooltip(
+            label: label,
+            shortcut: shortcut,
             preferBelow: false,
             verticalOffset: _tooltipOffset,
             child: child,

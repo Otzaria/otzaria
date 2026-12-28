@@ -367,10 +367,13 @@ void main() {
       duration: Duration.zero,
     );
     await tester.pump();
-    final toPage = find.byTooltip(pdfFitButtonVisual(nextIsPage: true).tooltip);
-    final toWidth = find.byTooltip(
-      pdfFitButtonVisual(nextIsPage: false).tooltip,
-    );
+    Finder fitButton({required bool nextIsPage}) {
+      final visual = pdfFitButtonVisual(nextIsPage: nextIsPage);
+      return find.byTooltip('${visual.tooltip}\n${visual.shortcut}');
+    }
+
+    final toPage = fitButton(nextIsPage: true);
+    final toWidth = fitButton(nextIsPage: false);
     expect(toPage, findsOneWidget);
     await tester.tap(toPage);
     await tester.pump(const Duration(milliseconds: 1));

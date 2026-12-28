@@ -253,7 +253,7 @@ void main() {
     await Settings.setValue<String>('key-shortcut-close-tab', 'ctrl+q');
     bloc.emit(bloc.state.copyWith(forceUpdate: true));
     await tester.pumpAndSettle();
-    expect(find.byTooltip(RegExp(r'^סגור כרטיסייה \(.*Q')), findsOneWidget);
+    expect(find.byTooltip(RegExp(r'^סגור כרטיסייה\n.*Q')), findsOneWidget);
   });
 
   testWidgets('סידור מחדש, סגירה ורוחב החלון מגיעים לכרטיסיות', (

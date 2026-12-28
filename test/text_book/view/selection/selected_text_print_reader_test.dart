@@ -394,7 +394,7 @@ Future<void> _pressPrint(
   WidgetTester tester, {
   bool expectOverflow = false,
 }) async {
-  final button = find.byTooltip(RegExp(r'^הדפסה \(')).hitTestable();
+  final button = find.byTooltip(RegExp(r'^הדפסה\n')).hitTestable();
   if (expectOverflow) expect(button, findsNothing);
   if (button.evaluate().isNotEmpty) {
     await tester.tap(button);

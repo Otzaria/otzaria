@@ -595,8 +595,9 @@ class _MySettingsScreenState extends State<MySettingsScreen> {
                           AppTopBarItem(
                             widget: BarButton.icon(
                               tooltip: context.settingsText(
-                                onBack == null ? 'חזרה לקריאה' : 'חזור (Esc)',
+                                onBack == null ? 'חזרה לקריאה' : 'חזור',
                               ),
+                              shortcut: onBack == null ? '' : 'Esc',
                               icon: FluentIcons.arrow_left_24_regular,
                               onPressed: onBack ?? () => leaveSettings(context),
                             ),

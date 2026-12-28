@@ -132,12 +132,12 @@ void main() {
 
   testWidgets('מצומצם, בלי תוויות: שם וקיצור, גם ליעד הנבחר', (tester) async {
     await _pumpBar(tester, compact: true);
-    expect(_tooltipsOf(tester, 'איתור'), ['איתור ($_findShortcut)']);
+    expect(_tooltipsOf(tester, 'איתור'), ['איתור\n$_findShortcut']);
     // יעד בלי קיצור: השם לבדו.
     expect(_tooltipsOf(tester, 'הרחבות'), ['הרחבות']);
     // היעד הנבחר: גם לו אין תווית.
     await _selectSettings(tester, 'הגדרות');
-    expect(_tooltipsOf(tester, 'הגדרות'), ['הגדרות ($_settingsShortcut)']);
+    expect(_tooltipsOf(tester, 'הגדרות'), ['הגדרות\n$_settingsShortcut']);
   });
 
   testWidgets('מצומצם: לחיצה ארוכה מציגה את שם היעד', (tester) async {
@@ -183,7 +183,7 @@ void main() {
           .labelBehavior,
       NavigationDestinationLabelBehavior.onlyShowSelected,
     );
-    expect(_tooltipsOf(tester, 'Settings'), ['Settings ($_settingsShortcut)']);
+    expect(_tooltipsOf(tester, 'Settings'), ['Settings\n$_settingsShortcut']);
     await _selectSettings(tester, 'Settings');
     expect(_tooltipsOf(tester, 'Settings'), isEmpty);
   });
@@ -210,7 +210,7 @@ void main() {
     // בחירה, ואז חזרה ממנה.
     for (final tooltips in [
       isEmpty,
-      ['Settings ($_settingsShortcut)'],
+      ['Settings\n$_settingsShortcut'],
     ]) {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await _settle(tester);

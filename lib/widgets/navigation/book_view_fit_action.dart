@@ -8,22 +8,19 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 bool bookViewNextFitIsPage({required double zoom, required double widthZoom}) =>
     (zoom - widthZoom).abs() <= widthZoom * 0.01;
 
-({IconData icon, String tooltip}) bookViewFitButtonVisual({
+({IconData icon, String tooltip, String shortcut}) bookViewFitButtonVisual({
   required bool nextIsPage,
   String Function(String)? translate,
 }) {
   final label = nextIsPage ? 'התאם לעמוד שלם' : 'התאם לרוחב';
-  final shortcut = ShortcutValidator.getShortcutValue(
-    ShortcutValidator.fitPdfViewKey,
-  );
-  final translated = translate?.call(label) ?? label;
   return (
     icon: nextIsPage
         ? FluentIcons.arrow_autofit_height_24_regular
         : FluentIcons.arrow_autofit_width_24_regular,
-    tooltip: shortcut == null || shortcut.isEmpty
-        ? translated
-        : '$translated (${ShortcutHelper.formatShortcutForDisplay(shortcut)})',
+    tooltip: translate?.call(label) ?? label,
+    shortcut: ShortcutValidator.displayShortcut(
+      ShortcutValidator.fitPdfViewKey,
+    ),
   );
 }
 
@@ -50,6 +47,7 @@ ActionButtonData buildBookViewFitAction({
   return ActionButtonData.simple(
     icon: visual.icon,
     tooltip: visual.tooltip,
+    shortcut: visual.shortcut,
     onPressed: onPressed,
     compact: compact,
     actionId: ToolbarActionId.fitMode,
