@@ -39,8 +39,15 @@ class NavTreeFocusGroup extends StatelessWidget {
 /// אופקיים לרשימה בכל חלונית בנפרד.
 const double kNavTreeSideInset = 14;
 
-/// שוליים אנכיים בקצות רשימת עץ הניווט.
+/// שוליים אנכיים בקצות רשימת עץ הניווט, בצפיפות רגילה. רשימה שתלויה בצפיפות
+/// קוראת [navTreeListPadding].
 const EdgeInsets kNavTreeListPadding = EdgeInsets.symmetric(vertical: 6);
+
+/// [kNavTreeListPadding] לפי הצפיפות: 6, ובמצומצם 4.
+EdgeInsets navTreeListPadding(BuildContext context) =>
+    AppDensity.of(context).isCompact
+    ? const EdgeInsets.symmetric(vertical: AppTokens.spaceXS)
+    : kNavTreeListPadding;
 
 /// שורת ניווט מרכזית בעיצוב הספרייה: קופסת אייקון עם
 /// [ColorScheme.secondaryContainer], כותרת, מונה ו-[ExpandingChevron].
@@ -475,14 +482,17 @@ class NavTreeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final hasFilter = onClearFilter != null;
+    // עם סינון פעיל הכותרת כולה אזור לחיצה, ולכן היא לא קטנה (§2.5.6).
+    final compact = AppDensity.of(context).isCompact && !hasFilter;
 
     // הכותרת מיושרת לטקסט שבתוך הכרטיסים: שוליי הכרטיס + הזחת השורה.
+    // במצומצם 4 מעל ומתחת במקום 10/8.
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         kNavTreeSideInset + 12,
-        10,
+        compact ? AppTokens.spaceXS : 10,
         kNavTreeSideInset + 12,
-        8,
+        compact ? AppTokens.spaceXS : 8,
       ),
       child: OverflowBar(
         alignment: MainAxisAlignment.spaceBetween,

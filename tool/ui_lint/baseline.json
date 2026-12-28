@@ -650,7 +650,6 @@
       ],
       "lib/widgets/lists/nav_tree_tile.dart": [
         {"scope":"NavTreeContentRow.build","fp":"acbb3b55","n":1},
-        {"scope":"NavTreeHeader.build","fp":"b4b2b7a9","n":1},
         {"scope":"NavTreeTile.build","fp":"f9cd5bdc","n":1},
         {"scope":"kNavTreeListPadding","fp":"e639945e","n":1}
       ],

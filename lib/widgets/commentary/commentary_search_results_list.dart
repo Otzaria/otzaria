@@ -134,7 +134,7 @@ class _CommentarySearchResultsListState
 
     return NavTreeFocusGroup(
       child: ListView.builder(
-        padding: kNavTreeListPadding,
+        padding: navTreeListPadding(context),
         itemCount: items.length,
         itemBuilder: (context, index) {
           final item = items[index];
