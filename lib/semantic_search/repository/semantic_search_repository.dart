@@ -965,7 +965,12 @@ class SemanticSearchRepository {
     if (failure != null) {
       return of(SemanticAvailabilityPhase.failed, failure: failure);
     }
-    if (installedDataUsable) return of(SemanticAvailabilityPhase.ready);
+    if (installedDataUsable) {
+      return of(
+        SemanticAvailabilityPhase.ready,
+        stagedDataFound: await _hasStagedUpdate(),
+      );
+    }
     if (_unpublishedVersion != null) {
       return of(SemanticAvailabilityPhase.vectorsNotPublished);
     }
@@ -2253,6 +2258,59 @@ class SemanticSearchRepository {
       installed.libraryVersion == release.toLibraryVersion &&
       installed.identityDigest.isNotEmpty &&
       installed.identityDigest == release.identityDigest;
+
+  /// נתונים מוכנים שעבודת ההורדה תתקין מעל הסט המותקן: סט לגרסת הספרייה
+  /// שאינו מותקן. שאריות אחרות (סט מותקן, דיוק אחר) אינן נחשבות.
+  Future<bool> _hasStagedUpdate() async {
+    final installed = _vectors;
+    if (installed == null || !await _staged.hasData()) return false;
+    try {
+      final version = await _libraryVersion();
+      final family = await _installedFamily(installed);
+      if (version == null ||
+          (installed.libraryVersion == version && family == _preferredFamily)) {
+        return false;
+      }
+      final release = await _staged.stagedRelease(
+        version,
+        await _vectorsCandidates(family),
+      );
+      if (release == null ||
+          release.releaseTag == _settings.skippedVectorsRelease ||
+          _isInstalledRelease(installed, release)) {
+        return false;
+      }
+      for (final file in release.files) {
+        if (!await _hasStagedFile(file.name, file.size)) return false;
+      }
+      final model = await _missingModelFiles(
+        await _paths(model: modelChoice),
+        quantization,
+      );
+      for (final target in model.missing) {
+        final file = target.file;
+        if (await _hasStagedFile(file.name, file.size)) continue;
+        final zipped = file.zipped;
+        if (zipped == null || !await _hasStagedFile(zipped.name, zipped.size)) {
+          return false;
+        }
+      }
+      return true;
+    } on FileSystemException {
+      return false;
+    } on SemanticFailure catch (failure) {
+      if (failure.kind == SemanticFailureKind.modelSourceNotConfigured) {
+        return false;
+      }
+      rethrow;
+    }
+  }
+
+  /// בדיקת גודל מהירה לתצוגה. ההתקנה מאמתת גם את ה-SHA-256.
+  Future<bool> _hasStagedFile(String name, int size) async {
+    final staged = await _staged.stagedFile(name);
+    return staged != null && await staged.length() == size;
+  }
 
   static SemanticFailure _failureOf(Object error) => switch (error) {
     final SemanticFailure failure => failure,
