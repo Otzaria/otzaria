@@ -73,6 +73,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/view/widgets/book_source_banner.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/marker/view/reader/marker_daf_selection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
@@ -220,6 +221,10 @@ class _TalmudDafBookViewState extends State<TalmudDafBookView> {
         currentSelection: () => _commands.selection,
         verifiedSources: () async =>
             await _commands.verifiedSources?.call() ?? const [],
+        marker: DafMarkerSelection(
+          sourceLines: _sourceLines,
+          openNotes: () => _openSidebarTab(kNotesTabIndex),
+        ),
       );
       _commands.attachSelectionPrint(_printSelection);
       _commands.flushSelection = () async {

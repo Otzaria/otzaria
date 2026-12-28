@@ -4,6 +4,7 @@ import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
 import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/book_common/utils/reader_context_menu.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
@@ -2584,6 +2585,20 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             selectionContext: 'reader-page-shape-selection',
             lineRange: lineRange,
           ),
+        )..insertMarker(
+          buildMarkerMenuEntries(
+            context: context,
+            root: context.findRenderObject(),
+            state: state,
+            lines: widget.content,
+            paragraphIndex: index,
+            selectedText: menuSelection.hasText ? sourceText : null,
+            anchor: selectionAnchor,
+            settings: selectionSettings,
+            tapPosition: tapPosition,
+            lineRange: lineRange,
+            openNotes: _openNotesTab,
+          ),
         ),
       );
     }
@@ -2619,6 +2634,24 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         ),
       );
       entries.add(_copyAsEntry(state, capturedText));
+      if (widget.reportBook case final commentary?) {
+        entries.addAll(
+          buildCommentaryMarkerEntries(
+            context: context,
+            root: context.findRenderObject(),
+            book: commentary,
+            ref: widget.labelForIndex?.call(index),
+            protection: () => _textProtection(state),
+            lines: widget.content,
+            paragraphIndex: index,
+            selectedText: menuSelection.hasText ? sourceText : null,
+            anchor: selectionAnchor,
+            settings: selectionSettings,
+            tapPosition: tapPosition,
+            lineRange: lineRange,
+          ),
+        );
+      }
     }
 
     if (commentatorItems.isNotEmpty) {
@@ -3113,6 +3146,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       lineNumber: lineIndex + 1,
       visibleLineIndices: state.visibleIndices,
     );
+    _openNotesTab();
+  }
+
+  /// פותח את לשונית ההערות בחלונית הצד.
+  void _openNotesTab() {
     if (widget.onOpenSidebarTab != null) {
       widget.onOpenSidebarTab!(kNotesTabIndex);
     } else {

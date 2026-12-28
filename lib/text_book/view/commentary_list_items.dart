@@ -438,21 +438,39 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                       widget.lastSelectedLinkListenable.value ?? link,
                     );
                     return ContextMenuUtils.buildCommentaryContextMenu(
-                      context: menuCtx,
-                      link: link,
-                      linkReportContext: widget.captureReportContext?.call(),
-                      openBookCallback: widget.openBookCallback,
-                      fontSize: widget.fontSize,
-                      displayProfile: widget.displayProfile,
-                      copyDisplayProfile: widget.copyDisplayProfile,
-                      savedSelectedText: savedTextAtBuild,
-                      onNavigateToLink: _navigateToLink,
-                      onCopySelected: () => _copySelection(menuCtx, selection),
-                      onCopySelectedWithoutNikud: () =>
-                          _copySelection(menuCtx, selection, removeNikud: true),
-                    )..addAll(
-                      _pluginEntries(menuCtx, savedTextAtBuild, tapPosition),
-                    );
+                        context: menuCtx,
+                        link: link,
+                        linkReportContext: widget.captureReportContext?.call(),
+                        openBookCallback: widget.openBookCallback,
+                        fontSize: widget.fontSize,
+                        displayProfile: widget.displayProfile,
+                        copyDisplayProfile: widget.copyDisplayProfile,
+                        savedSelectedText: savedTextAtBuild,
+                        onNavigateToLink: _navigateToLink,
+                        onCopySelected: () =>
+                            _copySelection(menuCtx, selection),
+                        onCopySelectedWithoutNikud: () => _copySelection(
+                          menuCtx,
+                          selection,
+                          removeNikud: true,
+                        ),
+                      )
+                      ..insertMarker(
+                        buildCommentaryLinkMarkerEntries(
+                          context: context,
+                          link: link,
+                          selectedText: selection.text,
+                          selectedLink: selection.link,
+                          itemKeys: widget.itemKeys,
+                          linkKey: widget.getLinkKey,
+                          displayProfile: widget.displayProfile,
+                          fontSize: widget.fontSize,
+                          tapPosition: tapPosition,
+                        ),
+                      )
+                      ..addAll(
+                        _pluginEntries(menuCtx, savedTextAtBuild, tapPosition),
+                      );
                   },
                   child: CommentaryContent(
                     key: ValueKey(widget.getLinkKey(link)),

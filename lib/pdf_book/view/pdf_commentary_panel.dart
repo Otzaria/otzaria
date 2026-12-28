@@ -85,6 +85,9 @@ import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/printing/commentary_print_builder.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
+import 'package:otzaria/marker/view/reader/marker_commentary_menu.dart';
+import 'package:otzaria/marker/view/reader/marker_notes_section.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
 
 import 'dart:async';
 
@@ -1223,19 +1226,33 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     required Offset tapPosition,
   }) {
     return ContextMenuUtils.buildCommentaryContextMenu(
-      context: menuCtx,
-      link: link,
-      linkReportContext: reportContext,
-      openBookCallback: widget.openBookCallback,
-      fontSize: widget.fontSize,
-      displayProfile: widget.displayProfile,
-      copyDisplayProfile: widget.copyDisplayProfile,
-      savedSelectedText: _currentSelectedText,
-      onNavigateToLink: _navigateToLink,
-      onCopySelected: () => _copySelection(menuCtx, link),
-      onCopySelectedWithoutNikud: () =>
-          _copySelection(menuCtx, link, removeNikud: true),
-    )..addAll(_pluginEntries(menuCtx, link, tapPosition));
+        context: menuCtx,
+        link: link,
+        linkReportContext: reportContext,
+        openBookCallback: widget.openBookCallback,
+        fontSize: widget.fontSize,
+        displayProfile: widget.displayProfile,
+        copyDisplayProfile: widget.copyDisplayProfile,
+        savedSelectedText: _currentSelectedText,
+        onNavigateToLink: _navigateToLink,
+        onCopySelected: () => _copySelection(menuCtx, link),
+        onCopySelectedWithoutNikud: () =>
+            _copySelection(menuCtx, link, removeNikud: true),
+      )
+      ..insertMarker(
+        buildCommentaryLinkMarkerEntries(
+          context: menuCtx,
+          link: link,
+          selectedText: _restoreLineBreaks(_currentSelectedText),
+          selectedLink: _lastSelectedLink,
+          itemKeys: _itemKeys,
+          linkKey: _getLinkKey,
+          displayProfile: widget.displayProfile,
+          fontSize: widget.fontSize,
+          tapPosition: tapPosition,
+        ),
+      )
+      ..addAll(_pluginEntries(menuCtx, link, tapPosition));
   }
 
   /// פריטי התוספים בהקשרי המפרש, על הספר הנקרא — ה-PDF בעמוד הנוכחי. עם
@@ -2187,6 +2204,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       visiblePdfPages: widget.visiblePdfPages ?? [widget.tab.pageNumber],
       onReanchorNote: widget.onReanchorNote,
       visibleLineIndices: _getVisibleLineIndicesForCurrentPage(),
+      header: MarkerNotesSection.pdf(widget.tab),
       onNavigateToLine: (lineNumber, {note}) {
         final anchor = note?.pdfAnchor;
         if (anchor != null) {

@@ -37,6 +37,7 @@ class ToolQuery {
     'builtin.aramaic_dictionary',
     'builtin.gematria',
     'builtin.measurements',
+    'builtin.marker',
   };
 }
 

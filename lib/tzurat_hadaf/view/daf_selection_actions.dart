@@ -14,6 +14,8 @@ import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/share/shared_selection.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
+import 'package:otzaria/marker/view/reader/marker_daf_selection.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
@@ -104,7 +106,6 @@ abstract interface class DafSelectionHost {
 
 /// המקורות שהבחירה מכסה, מאוחדים על פני העמודים, עם הטקסט שנבחר מכל אחד.
 /// null כשחלק מהטקסט שנבחר אינו מקושר למקור, או כשעמוד בבחירה אינו רשום.
-@visibleForTesting
 List<DafSourceSelection>? dafSelectionSourceTexts(
   DafSelectionController selection,
 ) {
@@ -179,7 +180,6 @@ bool _isBookSource(DafTextSource source, TextBook book) =>
 /// נמצא פעם אחת בדיוק בין מילותיו; השורות רצופות, והבחירה רציפה ביניהן.
 /// בחירה שכוללת מקור מספר אחר (רש"י, תוספות) היא null: לשורותיו אין עמודות
 /// בספר הפתוח, ותוסף או הערה היו מקבלים עוגן לחלק מהבחירה בלבד.
-@visibleForTesting
 DafBookSelection? dafExactBookSelection({
   required List<DafSourceSelection>? sources,
   required TextBook book,
@@ -277,6 +277,7 @@ class DafSelectionActions implements DafSelectionHost {
     this.openLeftPaneTab,
     this.currentSelection,
     this.verifiedSources,
+    this.marker,
   });
 
   final TextBookTab tab;
@@ -298,6 +299,7 @@ class DafSelectionActions implements DafSelectionHost {
   final void Function(int, {String? searchText})? openLeftPaneTab;
   final DafSelectionController? Function()? currentSelection;
   final Future<List<DafTextSource>> Function()? verifiedSources;
+  final DafMarkerSelection? marker;
 
   String? _text;
   DafBookSelection? _exact;
@@ -328,19 +330,20 @@ class DafSelectionActions implements DafSelectionHost {
   RenderSettings _renderSettings(TextBookLoaded state) =>
       RenderSettings.fromProfile(state.bodyDisplayProfile);
 
-  String? Function(int line) _renderedLine(TextBookLoaded state) {
+  /// [rawOf] — שורות של ספר אחר שבעמוד; בלעדיו שורות הספר הראשי.
+  String? Function(int line) _renderedLine(
+    TextBookLoaded state, [
+    String? Function(int line)? rawOf,
+  ]) {
     final settings = _renderSettings(state);
-    String? render(int line, RenderSettings settings) =>
+    rawOf ??= (line) =>
         line < state.content.length && state.isContentLineLoaded(line)
-        ? renderSelectionLine(
-            rawText: readerLineWithDivineNames(
-              state,
-              state.content[line],
-              line,
-            ),
-            settings: settings,
-          )
+        ? readerLineWithDivineNames(state, state.content[line], line)
         : null;
+    String? render(int line, RenderSettings settings) => switch (rawOf!(line)) {
+      final raw? => renderSelectionLine(rawText: raw, settings: settings),
+      null => null,
+    };
     if (!settings.removePunctuation) return (line) => render(line, settings);
     // פיסוק עצמאי שהוסתר מזיז את מספור המילים שבמקורות העמוד.
     final unhidden = settings.copyWith(removePunctuation: false);
@@ -424,13 +427,23 @@ class DafSelectionActions implements DafSelectionHost {
     final DafCoveredText covered;
     try {
       covered = await coveredText(selection);
-    } catch (_) {
+    } catch (error) {
       if (revision == _revision && _isCurrent(selection, key)) {
         _checkedSelection = key;
         _report(null, null);
+        marker?.mark = DafMarkerSelection.refused(error);
       }
       return;
     }
+    if (revision != _revision || !_isCurrent(selection, key)) return;
+    final mark = await marker?.locate(
+      selection: selection,
+      sources: sources,
+      state: _state,
+      covered: covered,
+      exact: exact,
+      rendered: ([rawOf]) => _renderedLine(_state!, rawOf),
+    );
     if (revision != _revision || !_isCurrent(selection, key)) return;
     _checkedSelection = key;
     final text = covered.text;
@@ -442,6 +455,7 @@ class DafSelectionActions implements DafSelectionHost {
           (offset) => exact.line + offset,
         ).every(verifiedLines.contains)) {
       _report(exact.text, exact.line, exact);
+      marker?.mark = mark;
       return;
     }
     final state = _state;
@@ -453,6 +467,7 @@ class DafSelectionActions implements DafSelectionHost {
             state.content.length,
           ).lines.firstOrNull;
     _report(text.trim().isEmpty ? null : text, line);
+    marker?.mark = mark;
   }
 
   DafBookSelection? _exactOf(DafSelectionController selection) {
@@ -492,6 +507,7 @@ class DafSelectionActions implements DafSelectionHost {
 
   void _report(String? text, int? line, [DafBookSelection? exact]) {
     if (_disposed) return;
+    marker?.mark = null;
     if (_reported && text == null && _text == null) return;
     _reported = true;
     _text = text;
@@ -994,6 +1010,16 @@ class DafSelectionActions implements DafSelectionHost {
         menuContext: context,
         tabId: readerBookTabId(tab, state),
       ),
+    )..insertMarker(
+      marker?.entries(
+            context,
+            state,
+            target,
+            position,
+            settings,
+            sources: sources,
+          ) ??
+          const [],
     );
   }
 }

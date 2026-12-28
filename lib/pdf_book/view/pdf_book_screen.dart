@@ -51,6 +51,11 @@ import 'package:otzaria/pdf_book/utils/pdf_links_window.dart';
 import 'package:otzaria/pdf_book/highlights/pdf_page_highlights.dart';
 import 'package:otzaria/pdf_book/utils/pdf_plugin_menu_entries.dart';
 import 'package:otzaria/pdf_book/utils/pdf_personal_note_anchor.dart';
+import 'package:otzaria/marker/models/marker_book_uid.dart';
+import 'package:otzaria/marker/services/marker_reader_layer.dart';
+import 'package:otzaria/marker/view/pdf/marker_pdf.dart';
+import 'package:otzaria/marker/view/reader/marker_reader_menu.dart';
+import 'package:otzaria/marker/view/reader/marker_toolbar_action.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/pdf_book/utils/pdf_scroll_physics_provider.dart';
 import 'package:otzaria/pdf_book/utils/pdf_text_selection_actions.dart';
@@ -650,6 +655,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   @override
   void initState() {
     super.initState();
+    MarkerReaderLayer.ensureRegistered();
     WidgetsBinding.instance.addObserver(this);
     _appLifecycleState = WidgetsBinding.instance.lifecycleState;
     // ה-listener ב-build יורה רק על שינוי; המצב ההתחלתי נקבע כאן, אחרת חלונית
@@ -1284,35 +1290,47 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final noteAnchor = _pdfNoteAnchorAtGlobalPosition(tapPosition);
 
     return buildPdfContextMenuEntries(
-      commentatorChildrenBuilder: buildCommentatorChildren,
-      hasRelevantCommentators: relevantCommentators.isNotEmpty,
-      canSelectCommentators: _hasCompanionTextBook && shouldShowSelectEntry,
-      linksEntry: buildPdfLinksContextMenuEntry(
-        relevantLinks: relevantLinks,
-        showOpenLinksPaneEntry: showOpenLinksPaneEntry,
-        onOpenLinksPane: _openLinksPane,
-        onOpenLink: (link) => _openLinkTarget(menuContext, link),
-      ),
-      hasTextSelection: hasTextSelection,
-      selection: selection,
-      canCopySelection: hasTextSelection && _isPdfCopyAllowed(),
-      onSearchInBook: _ensureSearchTabIsActive,
-      onSearchAllBooks: () => _searchAllBooksFromSelection(selection),
-      onCopySelection: () => unawaited(_copyPdfTextSelection()),
-      onAddBookmark: () => _handleBookmarkPress(menuContext),
-      onAddNote: () => _handleAddNotePress(
-        menuContext,
-        anchor: noteAnchor,
-        selectedText: selectedText,
-      ),
-    )..addAll(
-      _pdfPluginEntries(
-        menuContext,
-        tapPosition,
-        hasSelection: hasTextSelection,
-        loadedText: selectedText,
-      ),
-    );
+        commentatorChildrenBuilder: buildCommentatorChildren,
+        hasRelevantCommentators: relevantCommentators.isNotEmpty,
+        canSelectCommentators: _hasCompanionTextBook && shouldShowSelectEntry,
+        linksEntry: buildPdfLinksContextMenuEntry(
+          relevantLinks: relevantLinks,
+          showOpenLinksPaneEntry: showOpenLinksPaneEntry,
+          onOpenLinksPane: _openLinksPane,
+          onOpenLink: (link) => _openLinkTarget(menuContext, link),
+        ),
+        hasTextSelection: hasTextSelection,
+        selection: selection,
+        canCopySelection: hasTextSelection && _isPdfCopyAllowed(),
+        onSearchInBook: _ensureSearchTabIsActive,
+        onSearchAllBooks: () => _searchAllBooksFromSelection(selection),
+        onCopySelection: () => unawaited(_copyPdfTextSelection()),
+        onAddBookmark: () => _handleBookmarkPress(menuContext),
+        onAddNote: () => _handleAddNotePress(
+          menuContext,
+          anchor: noteAnchor,
+          selectedText: selectedText,
+        ),
+      )
+      ..insertMarker(
+        buildPdfMarkerEntries(
+          context: menuContext,
+          pages: _highlights,
+          tapPosition: tapPosition,
+          hasSelection: hasTextSelection,
+          refOf: (page) => pdfPageRef(widget.tab, page),
+          isNotesPanelOpen: _isPersonalNotesPaneOpen,
+          openNotes: _openPersonalNotesPane,
+        ),
+      )
+      ..addAll(
+        _pdfPluginEntries(
+          menuContext,
+          tapPosition,
+          hasSelection: hasTextSelection,
+          loadedText: selectedText,
+        ),
+      );
   }
 
   List<AppContextMenuEntry> _pdfPluginEntries(
@@ -1337,7 +1355,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       sourceRanges: selection == null
           ? null
           : () => _highlights.sourceRanges(selection),
-      clicked: hasSelection ? null : _highlights.clickedAt(tapPosition),
+      clicked: hasSelection
+          ? null
+          : withoutMarkerPieces(_highlights.clickedAt(tapPosition)),
     );
   }
 
@@ -5959,6 +5979,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       // הוא נתון קבוע. הוא מתחלף רק כשההתאמה הבאה מתחלפת, לא בכל פריים זום.
       listenable: Listenable.merge([
         readerPluginToolbarListenable(context),
+        markerToolbarListenable(widget.tab.book.title),
         _nextFitIsPage,
       ]),
       builder: (context, _) => ResponsiveActionBar(
@@ -6046,6 +6067,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         onPressed: _ensureSearchTabIsActive,
         compact: isCompact,
         actionId: ToolbarActionId.search,
+      ),
+      ?buildMarkerToolbarAction(
+        bookTitle: widget.tab.book.title,
+        bookUid: markerBookUidOf(widget.tab.book),
+        compact: isCompact,
+        pdf: true,
       ),
       if (!Platform.isAndroid && !Platform.isIOS)
         ActionButtonData.simple(
@@ -6547,6 +6574,13 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           library: context.read<LibraryBloc?>()?.state.library,
         );
 
+  bool _isPersonalNotesPaneOpen() {
+    final state = _bloc.state;
+    return state is PdfBookLoaded &&
+        state.showRightPane &&
+        _currentRightPaneTabIndex == _kPersonalNotesTabIndex;
+  }
+
   /// מעבר להדגשה שתוסף ביקש להבליט, כמו בספר טקסט.
   void _revealHighlight() {
     if (!mounted || !_personalNoteViewerReady) return;
@@ -6594,13 +6628,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _pdfViewFocusNode.requestFocus();
       return;
     }
-    final state = _bloc.state;
     await createPersonalNote(
       this.context,
-      isNotesPanelOpen:
-          state is PdfBookLoaded &&
-          state.showRightPane &&
-          _currentRightPaneTabIndex == _kPersonalNotesTabIndex,
+      isNotesPanelOpen: _isPersonalNotesPaneOpen(),
       bookId: personalNotesBookKey(widget.tab.book),
       categoryId: widget.tab.book.categoryId,
       lineNumber: anchor.pageNumber,

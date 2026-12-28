@@ -147,11 +147,10 @@ void main() {
     // ההערות על המפרשים המוצגים: המפרש המשותף פעם אחת.
     sidebarTab.value = kNotesTabIndex;
     await tester.pump();
-    final panel = find.byType(TabbedCommentaryPanel);
-    expect(panel, findsOneWidget);
-    final notesFooter =
-        tester.widget<TabbedCommentaryPanel>(panel).notesFooter!
-            as CommentaryNotesSection;
+    expect(find.byType(TabbedCommentaryPanel), findsOneWidget);
+    final notesFooter = tester.widget<CommentaryNotesSection>(
+      find.byType(CommentaryNotesSection),
+    );
     expect(notesFooter.bookIds, [shared]);
   });
 }
