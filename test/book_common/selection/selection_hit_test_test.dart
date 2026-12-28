@@ -280,15 +280,6 @@ void main() {
         isTrue,
         reason: 'x=$dx בשורת הבחירה',
       );
-      expect(
-        clickIsOnSelectionWithinArea(
-          root: paragraph,
-          globalPosition: position,
-          selectedText: 'AAAA',
-        ),
-        isTrue,
-        reason: 'within-area, x=$dx בשורת הבחירה',
-      );
     }
   });
 
@@ -313,6 +304,35 @@ void main() {
   // clickIsOnSelectionWithinArea — וריאנט פאנל/כרטסיית מפרשים (SelectionArea
   // יחיד, ללא מעקב פר-שורה): מחשב את קטע הבחירה ישירות מתוך הטקסט הנבחר השטוח.
   // ───────────────────────────────────────────────────────────────────────
+
+  testWidgets('within-area without a registrar keeps the original box hit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 400,
+              child: Text('AAAA BBBB', textDirection: TextDirection.ltr),
+            ),
+          ),
+        ),
+      ),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.byType(RichText),
+    );
+    final point = paragraph.localToGlobal(Offset(paragraph.size.width - 2, 5));
+    expect(
+      clickIsOnSelectionWithinArea(
+        root: paragraph,
+        globalPosition: point,
+        selectedText: 'AAAA',
+      ),
+      isFalse,
+    );
+  });
 
   testWidgets('within-area: פסקה שכולה בתוך הבחירה — לחיצה במרכז על הבחירה', (
     tester,

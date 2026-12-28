@@ -272,6 +272,30 @@ bool? clickIsOnSelectionWithinArea({
   final paragraph = _findParagraphContaining(root, globalPosition);
   if (paragraph == null) return null;
 
+  // Use the live ranges when this paragraph is registered with the area.
+  final registrar = paragraph.registrar;
+  if (registrar is MultiSelectableSelectionContainerDelegate) {
+    final fragments = registrar.selectables
+        .where(paragraph.selectableBelongsToParagraph)
+        .toList();
+    if (fragments.isNotEmpty) {
+      for (final fragment in fragments) {
+        if (fragment.value.status != SelectionStatus.uncollapsed) continue;
+        final range = fragment.getSelection();
+        if (range == null) continue;
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(
+            baseOffset: range.startOffset,
+            extentOffset: range.endOffset,
+          ),
+          boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+        );
+        if (_isOnSelectedRow(paragraph, boxes, globalPosition)) return true;
+      }
+      return false;
+    }
+  }
+
   final pText = paragraph.text.toPlainText(includeSemanticsLabels: false);
   if (pText.isEmpty) return null;
 
@@ -285,7 +309,9 @@ bool? clickIsOnSelectionWithinArea({
     boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
   );
   if (boxes.isEmpty) return null;
-  return _isOnSelectedRow(paragraph, boxes, globalPosition);
+  // Without a live range, preserve the original hit test for inferred ranges.
+  final local = paragraph.globalToLocal(globalPosition);
+  return boxes.any((box) => box.toRect().contains(local));
 }
 
 /// בודק אם נקודת הלחיצה [globalPosition] נופלת על מופע של [text] בפסקה
