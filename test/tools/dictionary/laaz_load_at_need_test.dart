@@ -78,7 +78,7 @@ void main() {
       loadLaazEntries: () async {
         throw StateError('entries');
       },
-      loadLaazLinks: () async {
+      loadLaazLinks: () {
         throw StateError('links');
       },
     );

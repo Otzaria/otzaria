@@ -982,7 +982,7 @@ class DictionaryLookupRepository {
     // המפתוח מסתמך על sourceLineIndex של הערכים; שתי הטעינות רצות במקביל.
     final [_, loadedLinks] = await Future.wait<Object?>([
       ensureLaazLoaded(),
-      _loadLaazLinks(),
+      Future<List<Link>>.sync(_loadLaazLinks),
     ]);
     final links = loadedLinks! as List<Link>;
 
