@@ -309,6 +309,7 @@ class _WorkspacesViewState extends State<WorkspacesView> {
       emptyText: 'אין שולחנות עבודה',
       notFoundText: 'לא נמצאו שולחנות עבודה',
       titleBuilder: (item) => (item as Workspace).name,
+      titleTooltipBuilder: (item) => (item as Workspace).name,
       searchKeyBuilder: (item) => (item as Workspace).name,
       subtitleBuilder: (item) =>
           _tabsSummary(state.tabsOf(item as Workspace, liveTabs)),

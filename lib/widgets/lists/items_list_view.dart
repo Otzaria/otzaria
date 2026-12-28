@@ -72,6 +72,9 @@ class ItemsListView extends StatefulWidget {
   final Widget? Function(dynamic item)? leadingIconBuilder;
   final String? Function(dynamic item)? subtitleBuilder;
   final String? Function(dynamic item)? subtitleTooltipBuilder;
+
+  /// טקסט בריחוף על הכותרת, שנחתכת לשורה אחת.
+  final String? Function(dynamic item)? titleTooltipBuilder;
   final String Function(dynamic item)? searchKeyBuilder;
 
   /// כותרת הספר בלבד — כתיב חלופי אינו חל על מיקום פנימי או חיפוש שמור.
@@ -137,6 +140,7 @@ class ItemsListView extends StatefulWidget {
     this.leadingIconBuilder,
     this.subtitleBuilder,
     this.subtitleTooltipBuilder,
+    this.titleTooltipBuilder,
     this.searchKeyBuilder,
     this.searchTitleBuilder,
     this.additionalFilter,
@@ -225,9 +229,13 @@ class _ItemsListViewState extends State<ItemsListView> {
       );
     }
     final titleSpan = widget.titleSpanBuilder?.call(item);
-    final title = titleSpan != null
+    final titleText = titleSpan != null
         ? Text.rich(titleSpan)
         : Text(widget.titleBuilder?.call(item) ?? item.book.title as String);
+    final titleTooltip = widget.titleTooltipBuilder?.call(item);
+    final title = titleTooltip == null
+        ? titleText
+        : Tooltip(message: titleTooltip, child: titleText);
     final icon = widget.leadingIconBuilder?.call(item);
     final subtitle = widget.subtitleBuilder?.call(item);
     final subtitleTooltip = widget.subtitleTooltipBuilder?.call(item);
