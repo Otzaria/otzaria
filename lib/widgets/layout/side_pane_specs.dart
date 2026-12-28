@@ -107,6 +107,13 @@ abstract final class SidePaneSpecs {
     maxPaneWidth: 500,
   );
 
+  /// רשימת הספרים במסך המרקר. כמו [personalNotes] כרגע, אך נקבע בנפרד.
+  static const marker = SidePaneSpec(
+    minMainContentWidth: 320,
+    minPaneWidth: 150,
+    maxPaneWidth: 500,
+  );
+
   /// פילוח תוצאות החיפוש.
   static const searchFacets = SidePaneSpec(
     minMainContentWidth: 300,

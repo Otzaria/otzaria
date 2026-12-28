@@ -16,19 +16,62 @@ typedef ReaderHighlightTarget = ({
   String? bookVersion,
 });
 
+/// מקור הדגשות של התוכנה עצמה (המרקר), שמצויר לצד הדגשות התוספים. הקריאות
+/// סינכרוניות ומהזיכרון, וההדגשות כבר ממוקמות ב-`sourceText` של התצוגה.
+abstract interface class ReaderHighlightLayer {
+  /// קריאות עם אותם ארגומנטים שוות (==), כדי ש-ListenableBuilder לא יירשם
+  /// מחדש בכל בנייה.
+  Listenable sectionListenable(ReaderHighlightTarget target, int sectionIndex);
+
+  /// כל שינוי, לתצוגה שמצוירת כולה יחד.
+  Listenable get changes;
+
+  List<PluginHighlight> forSection(
+    ReaderHighlightTarget target,
+    int sectionIndex, {
+    String Function()? sourceText,
+  });
+
+  List<PluginHighlight> forPdfPage(
+    PdfBook book,
+    int page, {
+    String Function()? sourceText,
+  });
+
+  /// הדגשת תוסף שהשכבה מציירת בעצמה, ולכן לא תצויר ולא תילחץ פעמיים.
+  bool hidesPluginHighlight(PluginHighlight highlight);
+}
+
 /// נקודת הקריאה היחידה של מסלולי הציור, בכל התצוגות.
 abstract final class ReaderHighlights {
   static PluginHighlightRegistry get _registry =>
       PluginHighlightRegistry.instance;
 
+  static ReaderHighlightLayer Function()? _createLayer;
+  static ReaderHighlightLayer? _layer;
+
+  /// [create] רץ רק בבקשה הראשונה של מסלול ציור.
+  static set layer(ReaderHighlightLayer Function()? create) {
+    _createLayer = create;
+    _layer = null;
+  }
+
+  static ReaderHighlightLayer? get _current => _layer ??= _createLayer?.call();
+
   static Listenable sectionListenable(
     ReaderHighlightTarget target,
     int sectionIndex,
-  ) => _registry.sectionListenable(
-    bookId: target.bookTitle,
-    sectionIndex: sectionIndex,
-    bookUid: target.bookUid,
+  ) => _merged(
+    _registry.sectionListenable(
+      bookId: target.bookTitle,
+      sectionIndex: sectionIndex,
+      bookUid: target.bookUid,
+    ),
+    _current?.sectionListenable(target, sectionIndex),
   );
+
+  static Listenable _merged(Listenable plugins, Listenable? layer) =>
+      layer == null ? plugins : _MergedListenable(plugins, layer);
 
   /// לשער הסנכרון של הפסקאות: משתנה בכל שינוי.
   static int get revision => _registry.revision;
@@ -36,6 +79,25 @@ abstract final class ReaderHighlights {
   /// ההדגשות של הקטע. עם [sourceText] הן ממוקמות בו, והדגשה שאינה נמצאת בו
   /// בוודאות נשמטת; הרשומות עצמן אינן משתנות.
   static List<PluginHighlight> forSection(
+    ReaderHighlightTarget target,
+    int sectionIndex, {
+    String Function()? sourceText,
+  }) => _joined(
+    _current?.forSection(target, sectionIndex, sourceText: sourceText),
+    pluginsInSection(target, sectionIndex, sourceText: sourceText),
+  );
+
+  static List<PluginHighlight> _joined(
+    List<PluginHighlight>? layer,
+    List<PluginHighlight> plugins,
+  ) => layer == null || layer.isEmpty
+      ? plugins
+      : plugins.isEmpty
+      ? layer
+      : ([...layer, ...plugins]..sort(PluginHighlight.paintOrder));
+
+  /// כמו [forSection], הדגשות התוספים בלבד: למה שנמסר לתוספים.
+  static List<PluginHighlight> pluginsInSection(
     ReaderHighlightTarget target,
     int sectionIndex, {
     String Function()? sourceText,
@@ -53,6 +115,15 @@ abstract final class ReaderHighlights {
     List<PluginHighlight> highlights,
     String Function()? sourceText,
   ) {
+    final layer = _current;
+    if (highlights.isNotEmpty &&
+        layer != null &&
+        highlights.any(layer.hidesPluginHighlight)) {
+      highlights = [
+        for (final highlight in highlights)
+          if (!layer.hidesPluginHighlight(highlight)) highlight,
+      ];
+    }
     if (highlights.isEmpty || sourceText == null) return highlights;
     final text = sourceText();
     return [
@@ -63,6 +134,16 @@ abstract final class ReaderHighlights {
   /// ההדגשות של עמוד PDF ([page] מ-1), ממוקמות בטקסט שחולץ ממנו כמו
   /// ב-[forSection].
   static List<PluginHighlight> forPdfPage(
+    PdfBook book,
+    int page, {
+    String Function()? sourceText,
+  }) => _joined(
+    _current?.forPdfPage(book, page, sourceText: sourceText),
+    pluginsInPdfPage(book, page, sourceText: sourceText),
+  );
+
+  /// כמו [forPdfPage], הדגשות התוספים בלבד.
+  static List<PluginHighlight> pluginsInPdfPage(
     PdfBook book,
     int page, {
     String Function()? sourceText,
@@ -78,7 +159,9 @@ abstract final class ReaderHighlights {
   );
 
   /// כל שינוי בהדגשות או בהדגשה המובלטת, לתצוגה שמצוירת כולה יחד.
-  static final Listenable changes = Listenable.merge([
+  static Listenable get changes => _merged(_pluginChanges, _current?.changes);
+
+  static final Listenable _pluginChanges = Listenable.merge([
     PluginHighlightRegistry.instance,
     PluginHighlightRevealService.instance,
   ]);
@@ -149,6 +232,32 @@ abstract final class ReaderHighlights {
   }
 
   static final _locations = _HighlightLocations();
+}
+
+/// איחוד ששווה (==) לאיחוד של אותם מקורות, בשונה מ-[Listenable.merge].
+final class _MergedListenable implements Listenable {
+  const _MergedListenable(this._a, this._b);
+
+  final Listenable _a, _b;
+
+  @override
+  void addListener(VoidCallback listener) {
+    _a.addListener(listener);
+    _b.addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    _a.removeListener(listener);
+    _b.removeListener(listener);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _MergedListenable && other._a == _a && other._b == _b;
+
+  @override
+  int get hashCode => Object.hash(_a, _b);
 }
 
 /// מיקום הדגשות בטקסט שתצוגה מציגה, שמור כל עוד הרשומה קיימת: בנייה חוזרת

@@ -160,6 +160,7 @@ class _AppContextMenuColorRow extends StatelessWidget {
                       message: action.label,
                       child: Semantics(
                         button: true,
+                        enabled: action.onTap == null ? false : null,
                         selected: action.selected,
                         label: action.label,
                         child: InkWell(
@@ -176,31 +177,36 @@ class _AppContextMenuColorRow extends StatelessWidget {
                           child: SizedBox.square(
                             dimension: 32,
                             child: Center(
-                              child: AnimatedContainer(
-                                duration: AppMenuVisuals.swatchAnimation,
-                                width: 20,
-                                height: 20,
-                                decoration: BoxDecoration(
-                                  color: action.icon == null
-                                      ? action.color
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(
-                                    AppMenuVisuals.swatchRadius,
+                              child: Opacity(
+                                opacity: action.onTap == null
+                                    ? AppMenuVisuals.disabledSwatchOpacity
+                                    : 1,
+                                child: AnimatedContainer(
+                                  duration: AppMenuVisuals.swatchAnimation,
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    color: action.icon == null
+                                        ? action.color
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(
+                                      AppMenuVisuals.swatchRadius,
+                                    ),
+                                    border: Border.all(
+                                      color: action.selected
+                                          ? colorScheme.primary
+                                          : colorScheme.outlineVariant,
+                                      width: action.selected ? 3 : 1,
+                                    ),
                                   ),
-                                  border: Border.all(
-                                    color: action.selected
-                                        ? colorScheme.primary
-                                        : colorScheme.outlineVariant,
-                                    width: action.selected ? 3 : 1,
-                                  ),
+                                  child: action.icon == null
+                                      ? null
+                                      : Icon(
+                                          action.icon,
+                                          size: metrics.iconSize,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
                                 ),
-                                child: action.icon == null
-                                    ? null
-                                    : Icon(
-                                        action.icon,
-                                        size: metrics.iconSize,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
                               ),
                             ),
                           ),

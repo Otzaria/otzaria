@@ -87,7 +87,7 @@ class CommentaryPassage {
 
   /// ההדגשות שנקודת הלחיצה נופלת עליהן. הן נבדקות בטקסט המחובר שמוצג, כדי
   /// שאותן מילים בשורה אחרת של הקטע לא ייחשבו ללחיצה עליהן. [highlightsAt] —
-  /// ההדגשות של שורה, ממוקמות בה; בלעדיו אלה שהקורא מצייר.
+  /// ההדגשות של שורה, ממוקמות בה; בלעדיו הדגשות התוספים.
   Map<int, List<PluginHighlight>> clickedAt(
     RenderObject root,
     Offset globalPosition, {
@@ -102,7 +102,7 @@ class CommentaryPassage {
       final source = spans.joined.substring(start, end);
       final highlights =
           highlightsAt?.call(section, source) ??
-          ReaderHighlights.forSection(
+          ReaderHighlights.pluginsInSection(
             target,
             section,
             sourceText: () => source,

@@ -859,6 +859,71 @@ void main() {
     expect(xml, isNot(contains('divine-name')));
   });
 
+  testWidgets('בלוקים מוכנים בצבע נשמרים בצבעם ב-Word וב-PDF', (tester) async {
+    const argb = 0xFFFFD54F;
+    final xml = XmlDocument.parse(
+      await _exportWord(
+        tester,
+        const TextDisplayProfile(),
+        blocks: const [
+          PrintBlock(
+            kind: PrintBlockKind.heading,
+            headingLevel: 1,
+            text: 'ספר הסימונים',
+          ),
+          PrintBlock(
+            kind: PrintBlockKind.text,
+            text: 'טקסט מסומן',
+            accent: PrintAccent(argb, PrintAccentStyle.filled),
+          ),
+          PrintBlock(
+            kind: PrintBlockKind.text,
+            text: '<small>פרטי הסימון</small>',
+            accent: PrintAccent(argb, PrintAccentStyle.detail),
+          ),
+          PrintBlock(
+            kind: PrintBlockKind.text,
+            text: 'גוף <b>ההערה</b>',
+            accent: PrintAccent(argb, PrintAccentStyle.body),
+          ),
+        ],
+        verifyPdf: (tester) async {
+          final dynamic state = tester.state(find.byType(PrintingScreen));
+          final text = await _settlePrinting(tester, () async {
+            final bytes =
+                await (state.createPdf(PdfPageFormat.a4) as Future<Uint8List>);
+            final document = await PdfDocument.openData(bytes);
+            try {
+              return (await document.pages.first.loadText())!.fullText;
+            } finally {
+              await document.dispose();
+            }
+          }());
+          expect(text, contains('טקסט מסומן'));
+          expect(text, contains('פרטי הסימון'));
+        },
+      ),
+    );
+    XmlElement paragraph(String text) => xml
+        .findAllElements('w:p')
+        .firstWhere((p) => p.innerText.contains(text));
+
+    final filled = paragraph('טקסט מסומן');
+    expect(filled.findAllElements('w:pBdr'), hasLength(1));
+    expect(
+      filled.findAllElements('w:shd').single.getAttribute('w:fill'),
+      isNotNull,
+    );
+    final detail = paragraph('פרטי הסימון');
+    expect(detail.findAllElements('w:pBdr'), hasLength(1));
+    expect(detail.findAllElements('w:shd'), isEmpty);
+    expect(detail.findAllElements('w:sz'), isNotEmpty);
+    final body = paragraph('ההערה');
+    expect(body.findAllElements('w:pBdr'), hasLength(1));
+    expect(body.findAllElements('w:b'), isNotEmpty);
+    expect(paragraph('ספר הסימונים').findAllElements('w:pBdr'), isEmpty);
+  });
+
   for (final commentaryPunctuation in MarkVisibility.values) {
     testWidgets('ייצוא מפרש מכבד פרופיל נפרד: $commentaryPunctuation', (
       tester,
