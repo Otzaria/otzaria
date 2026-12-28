@@ -254,13 +254,10 @@ class AttachedLibrariesRepository {
 
     final result = await _probe(temp);
     final target = result.isOk ? p.join(directory, '${result.slug}.db') : '';
-    final holder = result.isOk
-        ? _slugHolder(libraries, result.slug) ??
-              libraries.where((l) => p.equals(l.path, target)).firstOrNull
-        : null;
+    final holder = result.isOk ? _slugHolder(libraries, result.slug) : null;
     final problem = !result.isOk
         ? result.problem!
-        : holder != null
+        : holder != null || libraries.any((l) => p.equals(l.path, target))
         ? AttachedLibraryProblem.duplicateSlug
         : null;
     if (problem != null) {

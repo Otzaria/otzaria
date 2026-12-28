@@ -235,6 +235,28 @@ void main() {
       });
     }
 
+    test('התנגשות נתיב בהעתקה אינה התנגשות מזהים', () async {
+      final existing = fixture(copyDir, 'shared', libraryId: 'different');
+      final incoming = fixture(
+        Directory(p.join(tempDir.path, 'src')),
+        'incoming',
+        libraryId: 'shared',
+      );
+      final repository = build(copy: true);
+      final linked = await repository.importFile(
+        existing,
+        mode: AttachedLibraryMode.link,
+      );
+      expect(linked.isOk, isTrue);
+
+      final result = await repository.importFile(incoming);
+
+      expect(result.problem, AttachedLibraryProblem.duplicateSlug);
+      expect(result.conflict, isNull);
+      expect(registry.libraries.single.slug, 'different');
+      expect(File(existing).existsSync(), isTrue);
+    });
+
     test('מסד WAL עם יומן תלוי נדחה במצב קישור, והקובץ לא נגע', () async {
       final path = fixture(Directory(p.join(tempDir.path, 'src')), 'wal');
       final writer = sqlite3.sqlite3.open(path);
