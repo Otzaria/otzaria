@@ -68,6 +68,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/navigation/side_panels/side_panel_frame.dart';
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/widgets/layout/centered_scrollable_state.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/theme/app_motion.dart';
 
 /// מה שהאיתור מבקש מהמסך הראשי — ניתוב קישורים ופתיחת חיפוש טקסט.
@@ -1588,46 +1589,48 @@ class _FindRefPanelState extends State<FindRefPanel> {
   }) {
     final rowInputs = Listenable.merge([_selectedIndex, _typedQuery, _checked]);
     final externalRefs = _externalRefsForDisplay(source);
-    return NotificationListener<ScrollMetricsNotification>(
-      // תופס את החיבור הראשון של ה-ListView וכל שינוי maxScrollExtent; העדכון
-      // נדחה לסוף ה-frame כדי לא לשנות ValueNotifier בזמן build.
-      onNotification: (_) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _updateHasMoreBelow();
-        });
-        return false;
-      },
-      child: ListView.builder(
-        controller: _resultsScrollController,
-        padding: EdgeInsets.fromLTRB(
-          horizontalPadding,
-          0,
-          horizontalPadding,
-          8,
-        ),
-        itemCount: refs.length + externalRefs.length,
-        itemBuilder: (context, index) => ListenableBuilder(
-          key: _getKeyForIndex(index),
-          listenable: rowInputs,
-          builder: (context, _) {
-            final interactive = source != null && _isCurrentSuccess(source);
-            if (index < refs.length) {
-              return _buildResultTileWithFormat(
-                refs[index],
+    return ScrollEdgeShadow(
+      child: NotificationListener<ScrollMetricsNotification>(
+        // תופס את החיבור הראשון של ה-ListView וכל שינוי maxScrollExtent; העדכון
+        // נדחה לסוף ה-frame כדי לא לשנות ValueNotifier בזמן build.
+        onNotification: (_) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _updateHasMoreBelow();
+          });
+          return false;
+        },
+        child: ListView.builder(
+          controller: _resultsScrollController,
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            0,
+            horizontalPadding,
+            8,
+          ),
+          itemCount: refs.length + externalRefs.length,
+          itemBuilder: (context, index) => ListenableBuilder(
+            key: _getKeyForIndex(index),
+            listenable: rowInputs,
+            builder: (context, _) {
+              final interactive = source != null && _isCurrentSuccess(source);
+              if (index < refs.length) {
+                return _buildResultTileWithFormat(
+                  refs[index],
+                  index,
+                  isSelected: index == _selectedIndex.value,
+                  isChecked: _checked.value.contains(index),
+                  interactive: interactive,
+                  refs: refs,
+                );
+              }
+              return _buildExternalTile(
+                externalRefs[index - refs.length],
                 index,
-                isSelected: index == _selectedIndex.value,
-                isChecked: _checked.value.contains(index),
-                interactive: interactive,
-                refs: refs,
+                selected: index == _selectedIndex.value,
+                interactive: interactive && source.externalRefs.isNotEmpty,
               );
-            }
-            return _buildExternalTile(
-              externalRefs[index - refs.length],
-              index,
-              selected: index == _selectedIndex.value,
-              interactive: interactive && source.externalRefs.isNotEmpty,
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -1967,71 +1970,73 @@ class _FindRefPanelState extends State<FindRefPanel> {
   /// דוגמאות מתחלפות.
   Widget _buildIdleState() {
     final colorScheme = Theme.of(context).colorScheme;
-    return CenteredScrollableState(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.spaceLG,
-        vertical: AppTokens.spaceSM,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppTokens.spaceSMD),
-            decoration: BoxDecoration(
-              color: colorScheme.secondaryContainer,
-              borderRadius: AppTokens.borderRadiusAll,
+    return ScrollEdgeShadow(
+      child: CenteredScrollableState(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceLG,
+          vertical: AppTokens.spaceSM,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppTokens.spaceSMD),
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer,
+                borderRadius: AppTokens.borderRadiusAll,
+              ),
+              child: Icon(
+                OtzariaIcons.book_search_24_filled,
+                size: AppTokens.iconLG,
+                color: colorScheme.onSecondaryContainer,
+              ),
             ),
-            child: Icon(
-              OtzariaIcons.book_search_24_filled,
-              size: AppTokens.iconLG,
-              color: colorScheme.onSecondaryContainer,
+            const SizedBox(height: AppTokens.spaceSMD),
+            Text(
+              context.settingsText('איתור מקור מדויק'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colorScheme.onSurface,
+              ),
             ),
-          ),
-          const SizedBox(height: AppTokens.spaceSMD),
-          Text(
-            context.settingsText('איתור מקור מדויק'),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: colorScheme.onSurface,
+            const SizedBox(height: AppTokens.spaceSM),
+            Text(
+              context.settingsText(
+                'הקלד שם ספר ומיקום בתוכו. ראשי תיבות נתמכים, וגם קישור ישיר '
+                'שהודבק לשדה ייפתח מכאן.',
+              ),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
             ),
-          ),
-          const SizedBox(height: AppTokens.spaceSM),
-          Text(
-            context.settingsText(
-              'הקלד שם ספר ומיקום בתוכו. ראשי תיבות נתמכים, וגם קישור ישיר '
-              'שהודבק לשדה ייפתח מכאן.',
+            const SizedBox(height: AppTokens.spaceMD),
+            _buildSuggestionsLabel(colorScheme),
+            const SizedBox(height: AppTokens.spaceSM),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final suggestion in _suggestions)
+                  if (_suggestionsAreRecent)
+                    InputChip(
+                      label: Text(suggestion),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _applySuggestion(suggestion),
+                      deleteIcon: const Icon(FluentIcons.dismiss_12_regular),
+                      deleteButtonTooltipMessage: context.settingsText('הסר'),
+                      onDeleted: () => _forgetRecentSuggestion(suggestion),
+                    )
+                  else
+                    ActionChip(
+                      label: Text(suggestion),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _applySuggestion(suggestion),
+                    ),
+              ],
             ),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppTokens.spaceMD),
-          _buildSuggestionsLabel(colorScheme),
-          const SizedBox(height: AppTokens.spaceSM),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final suggestion in _suggestions)
-                if (_suggestionsAreRecent)
-                  InputChip(
-                    label: Text(suggestion),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _applySuggestion(suggestion),
-                    deleteIcon: const Icon(FluentIcons.dismiss_12_regular),
-                    deleteButtonTooltipMessage: context.settingsText('הסר'),
-                    onDeleted: () => _forgetRecentSuggestion(suggestion),
-                  )
-                else
-                  ActionChip(
-                    label: Text(suggestion),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _applySuggestion(suggestion),
-                  ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -2129,14 +2134,16 @@ class _FindRefPanelState extends State<FindRefPanel> {
     required String message,
     Widget? action,
   }) {
-    return OtzariaEmptyState(
-      customIcon: Icon(icon, size: AppTokens.iconXL, color: iconColor),
-      title: title,
-      message: message,
-      action: action,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.spaceLG,
-        vertical: AppTokens.spaceSM,
+    return ScrollEdgeShadow(
+      child: OtzariaEmptyState(
+        customIcon: Icon(icon, size: AppTokens.iconXL, color: iconColor),
+        title: title,
+        message: message,
+        action: action,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceLG,
+          vertical: AppTokens.spaceSM,
+        ),
       ),
     );
   }

@@ -69,6 +69,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -2822,23 +2823,25 @@ class _SearchDialogState extends State<SearchDialog> {
           children: [
             if (pinned) top,
             Expanded(
-              child: SingleChildScrollView(
-                // מצב אחר מתחיל מראש הרשימה.
-                key: PageStorageKey(
-                  'search-panel-${semanticActive ? 'semantic' : state.configuration.searchMode.name}',
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!pinned) top,
-                    Padding(
-                      padding: bodyPadding,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: body,
+              child: ScrollEdgeShadow(
+                child: SingleChildScrollView(
+                  // מצב אחר מתחיל מראש הרשימה.
+                  key: PageStorageKey(
+                    'search-panel-${semanticActive ? 'semantic' : state.configuration.searchMode.name}',
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!pinned) top,
+                      Padding(
+                        padding: bodyPadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: body,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
