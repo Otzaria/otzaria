@@ -19,6 +19,7 @@ class ReaderBookTitle extends StatelessWidget {
 
   /// "שם, מיקום" ממורכז בכל הרוחב הפנוי, כמו בקורא הטקסט. בלי זה הוא ברוחב
   /// הטקסט, כדי שמספר העמוד ב-PDF יישאר צמוד לכותרת (#4945).
+  /// ברוחב הטקסט מפצלים את המיקום רק כשצריך לקצר את שם הספר.
   final bool fillWidth;
 
   const ReaderBookTitle({
@@ -35,9 +36,13 @@ class ReaderBookTitle extends StatelessWidget {
     child: LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final subtitle = this.subtitle;
+        final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
         // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
         // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
-        final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
+        final barTitleStyle = AppTopBar.titleStyle(context);
+        final titleStyle = fillWidth || hasSubtitle
+            ? barTitleStyle.copyWith(height: 1.1)
+            : barTitleStyle;
         final authorStyle = AppTopBar.subtitleStyle(
           context,
         ).copyWith(height: 1.1);
@@ -54,7 +59,6 @@ class ReaderBookTitle extends StatelessWidget {
         final location = title.startsWith(namePrefix)
             ? title.substring(namePrefix.length)
             : null;
-        final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
         var subtitleFits = true;
         final bool titleOverflows;
         var hasSeparateLocation = false;
@@ -62,8 +66,9 @@ class ReaderBookTitle extends StatelessWidget {
         try {
           measure(title);
           titleOverflows = painter.didExceedMaxLines;
-          // מפצלים את שם הספר רק כשנשאר מקום למיקום ולאליפסה (#891).
-          if (location != null) {
+          // ב-PDF כותרת שנכנסת נשארת פסקה אחת כדי לשמור על סדר bidi טבעי.
+          // פיצול דורש מקום למיקום ולאליפסה (#891).
+          if (location != null && (fillWidth || titleOverflows)) {
             measure(location);
             final locationWidth = painter.width;
             measure('…');

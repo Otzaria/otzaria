@@ -970,7 +970,7 @@ void main() {
       await tester.sendKeyEvent(key);
       await settle(tester, rounds: 20);
       expect(tab.pageNumber, page);
-      // הכותרת המשותפת לקוראים מציגה את שם הספר ואת המיקום בנפרד (#891).
+      // כותרת ארוכה עשויה להציג את שם הספר ואת המיקום בנפרד (#891).
       expect(
         find.descendant(
           of: find.byType(AppTopBar),

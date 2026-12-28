@@ -342,11 +342,51 @@ void main() {
       expect(groupCenter, closeTo(navCenter, 1));
     });
 
+    testWidgets('כותרת PDF באנגלית שנכנסת שומרת על סדר הקריאה ב-RTL', (
+      tester,
+    ) async {
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(settingsBloc.close);
+
+      const name = 'Introduction';
+      const location = 'Chapter One';
+      const title = '$name, $location';
+      await tester.pumpWidget(
+        _buildHarness(
+          settingsBloc: settingsBloc,
+          child: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: ReaderBookTitle(title: title, bookTitle: name),
+            ),
+          ),
+        ),
+      );
+
+      final titleFinder = find.text(title);
+      final paragraph = tester.renderObject<RenderParagraph>(titleFinder);
+      final nameBox = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: name.length),
+          )
+          .single;
+      final locationBox = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: name.length + 2,
+              extentOffset: title.length,
+            ),
+          )
+          .single;
+      expect(nameBox.right, lessThan(locationBox.left));
+    });
+
     // #4945 בכותרת של ספר PDF: שם הספר והמיקום בשני Text (#891), ומספר העמוד
     // עדיין צמוד לכותרת ולא לחיצים.
     testWidgets('afterTitle צמוד גם לכותרת המפוצלת של ReaderBookTitle', (
       tester,
     ) async {
+      const bookTitle = 'שם ספר ארוך במיוחד שחוזר שוב ושוב עד שאינו נכנס לסרגל';
       final settingsBloc = StubSettingsBloc(SettingsState.initial());
       addTearDown(settingsBloc.close);
 
@@ -360,8 +400,8 @@ void main() {
               width: 600,
               child: ReaderNavCenter(
                 title: const ReaderBookTitle(
-                  title: 'ספר, פרק א',
-                  bookTitle: 'ספר',
+                  title: '$bookTitle, פרק א',
+                  bookTitle: bookTitle,
                 ),
                 afterTitle: const SizedBox(
                   key: afterTitleKey,
@@ -382,7 +422,8 @@ void main() {
         ),
       );
 
-      expect(find.text('ספר, '), findsOneWidget, reason: 'הכותרת פוצלה');
+      expect(find.text('$bookTitle, '), findsOneWidget);
+      expect(find.byTooltip('$bookTitle, פרק א'), findsOneWidget);
       // ב-RTL המיקום הוא החלק השמאלי של הכותרת, ומספר העמוד משמאלו.
       final location = tester.getRect(find.text('פרק א'));
       final after = tester.getRect(find.byKey(afterTitleKey));
