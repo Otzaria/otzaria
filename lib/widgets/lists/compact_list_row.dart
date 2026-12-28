@@ -59,8 +59,8 @@ class CompactListRow extends StatefulWidget {
   final String? subtitleTooltip;
   final String? trailingText;
 
-  /// תוכן נוסף מתחת לכותרת ולשורת המשנה, למשל תצוגה מקדימה של הערה. כשיש
-  /// תוכן כזה האייקון והפעולות מתיישרים לראש השורה.
+  /// תוכן נוסף מתחת לשורה, למשל תצוגה מקדימה של הערה. רוחבו קבוע, גם כשהפעולות
+  /// מופיעות בריחוף.
   final Widget? body;
   final List<CompactRowAction> actions;
 
@@ -122,60 +122,58 @@ class _CompactListRowState extends State<CompactListRow> {
                 AppTokens.spaceXS,
                 AppTokens.spaceXS,
               ),
-              child: Row(
-                crossAxisAlignment: widget.body == null
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
-                children: [
-                  if (widget.icon case final icon?) ...[
-                    IconTheme.merge(
-                      data: IconThemeData(
-                        size: AppTokens.iconMD,
-                        color: selected ? foreground : cs.primary,
-                      ),
-                      child: icon,
-                    ),
-                    const SizedBox(width: AppTokens.spaceSMD),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        DefaultTextStyle.merge(
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: foreground,
-                          ),
-                          child: widget.title,
+              child: _withBody(
+                Row(
+                  children: [
+                    if (widget.icon case final icon?) ...[
+                      IconTheme.merge(
+                        data: IconThemeData(
+                          size: AppTokens.iconMD,
+                          color: selected ? foreground : cs.primary,
                         ),
-                        ?_buildSubtitle(secondaryStyle),
-                        ?widget.body,
-                      ],
-                    ),
-                  ),
-                  if (widget.trailingText case final trailing?
-                      when touch || !showActions)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.spaceXS,
+                        child: icon,
                       ),
-                      child: Text(trailing, style: secondaryStyle),
-                    ),
-                  if (showActions)
-                    for (final action in widget.actions)
-                      AppIconButton(
-                        size: AppIconButtonSize.small,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        icon: Icon(action.icon),
-                        tooltip: action.tooltip,
-                        isSelected: action.isSelected ? true : null,
-                        foregroundColor: selected ? foreground : null,
-                        onPressed: action.onPressed,
+                      const SizedBox(width: AppTokens.spaceSMD),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DefaultTextStyle.merge(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: foreground,
+                            ),
+                            child: widget.title,
+                          ),
+                          ?_buildSubtitle(secondaryStyle),
+                        ],
                       ),
-                ],
+                    ),
+                    if (widget.trailingText case final trailing?
+                        when touch || !showActions)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.spaceXS,
+                        ),
+                        child: Text(trailing, style: secondaryStyle),
+                      ),
+                    if (showActions)
+                      for (final action in widget.actions)
+                        AppIconButton(
+                          size: AppIconButtonSize.small,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          icon: Icon(action.icon),
+                          tooltip: action.tooltip,
+                          isSelected: action.isSelected ? true : null,
+                          foregroundColor: selected ? foreground : null,
+                          onPressed: action.onPressed,
+                        ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -199,6 +197,35 @@ class _CompactListRowState extends State<CompactListRow> {
         onFocusChange: (focused) => setState(() => _focused = focused),
         child: row,
       ),
+    );
+  }
+
+  /// [CompactListRow.body] מתחת לכל השורה, מיושר לכותרת, כדי שהפעולות
+  /// שמופיעות בריחוף לא ישנו את רוחבו.
+  Widget _withBody(Widget row) {
+    final body = widget.body;
+    if (body == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // גובה השורה בלי הריפוד, כדי שהתוכן לא יזוז כשהפעולות מופיעות.
+        ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: CompactListRow.minHeight - 2 * AppTokens.spaceXS,
+          ),
+          child: row,
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: widget.icon == null
+                ? 0
+                : AppTokens.iconMD + AppTokens.spaceSMD,
+            end: AppTokens.spaceXS,
+          ),
+          child: body,
+        ),
+      ],
     );
   }
 
