@@ -38,6 +38,27 @@ class HoverPreviewRegion extends StatefulWidget {
   State<HoverPreviewRegion> createState() => _HoverPreviewRegionState();
 }
 
+/// אזור בתוך [HoverPreviewRegion] שיש לו רמז משלו: ריחוף עליו סוגר את
+/// התצוגה, כדי שלא יוצגו שניהם יחד.
+class HoverPreviewExclusion extends StatelessWidget {
+  const HoverPreviewExclusion({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final region = context.findAncestorStateOfType<_HoverPreviewRegionState>();
+    if (region == null) return child;
+    return MouseRegion(
+      onEnter: (_) => region._hideNow(),
+      onExit: (_) {
+        if (region.mounted) region._scheduleShow();
+      },
+      child: child,
+    );
+  }
+}
+
 class _HoverPreviewRegionState extends State<HoverPreviewRegion> {
   static const Duration _showDelay = Duration(milliseconds: 400);
 

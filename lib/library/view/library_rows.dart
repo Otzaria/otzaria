@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_tree_rows.dart';
+import 'package:otzaria/library/view/category_details_dialog.dart';
 import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
@@ -169,6 +170,14 @@ class LibraryCategoryRow extends StatelessWidget {
           ExcludeFocusTraversal(
             child: CategoryActionsMenuButton(category: category),
           ),
+          if (categoryInfoText(category) case final info?)
+            ExcludeFocusTraversal(
+              child: LibraryInfoButton(
+                label: context.settingsText('אודות הקטגוריה'),
+                description: info,
+                onPressed: () => showCategoryDetails(context, category),
+              ),
+            ),
           if (expanded != null)
             ExpandingChevron(
               isExpanded: expanded,
@@ -190,6 +199,7 @@ class LibraryBookRow extends StatelessWidget {
     required this.onTap,
     required this.onShowAuthor,
     required this.onShowCategory,
+    required this.onShowDetails,
     this.onDeleted,
     this.level = 0,
     this.showPath = false,
@@ -200,6 +210,9 @@ class LibraryBookRow extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<String> onShowAuthor;
   final ValueChanged<Category> onShowCategory;
+
+  /// מקבל את ה-context של השורה, שהחלון נפתח בצמוד אליה.
+  final ValueChanged<BuildContext> onShowDetails;
   final VoidCallback? onDeleted;
   final int level;
   final bool showPath;
@@ -271,18 +284,26 @@ class LibraryBookRow extends StatelessWidget {
           ),
       ],
       // מוחרג ממסלול הפוקוס: Tab עוצר רק על השורה.
-      trailing: isExternal
-          ? Icon(
-              FluentIcons.open_24_regular,
-              size: AppTokens.iconXS,
-              color: cs.onSurfaceVariant,
-            )
-          : ExcludeFocusTraversal(
-              child: BookActionsMenuButton(
-                book: book,
-                onBookDeleted: onDeleted,
-              ),
+      trailing: ExcludeFocusTraversal(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isExternal)
+              Icon(
+                FluentIcons.open_24_regular,
+                size: AppTokens.iconXS,
+                color: cs.onSurfaceVariant,
+              )
+            else
+              BookActionsMenuButton(book: book, onBookDeleted: onDeleted),
+            LibraryInfoButton(
+              label: context.settingsText('אודות הספר'),
+              description: bookInfoText(book),
+              onPressed: () => onShowDetails(context),
             ),
+          ],
+        ),
+      ),
     );
   }
 }

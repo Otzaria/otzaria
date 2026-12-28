@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/view/book_hover_preview.dart';
+import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/library/view/library_panel.dart';
 import 'package:otzaria/library/view/library_rows.dart';
 import 'package:otzaria/models/books.dart';
@@ -552,6 +554,131 @@ void main() {
       expect(harness.panels.isOpen, isTrue);
       expect(harness.focus.librarySearchFocusNode.hasFocus, isTrue);
     }, variant: _desktop);
+  });
+
+  group('לחצן המידע', () {
+    const description = 'ביאור על שולחן ערוך אורח חיים';
+    final popover = find.byKey(const ValueKey('anchored-popover'));
+    Finder infoOf(String title) => find.descendant(
+      of: panelRow(title),
+      matching: find.byType(LibraryInfoButton),
+    );
+
+    Future<LibraryPanelHarness> pumpOpenFolder(
+      WidgetTester tester, {
+      Size size = const Size(1200, 900),
+    }) async {
+      final folder = panelCategory(
+        'הלכה',
+        description: 'ספרי הלכה',
+        books: (self) => [
+          TextBook(
+            title: 'משנה ברורה',
+            category: self,
+            heShortDesc: 'ביאור',
+            heDesc: description,
+          ),
+          TextBook(title: 'ערוך השולחן', category: self),
+        ],
+      );
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: panelLibrary([
+          folder,
+          panelCategory(
+            'חסידות',
+            order: 2,
+            books: (self) => [TextBook(title: 'תניא', category: self)],
+          ),
+        ]),
+        options: PanelOptions(size: size),
+      );
+      await tester.tap(panelRow('הלכה'));
+      await harness.settle(tester);
+      return harness;
+    }
+
+    testWidgets('בכל ספר, ובתיקייה רק כשיש לה תיאור', (tester) async {
+      await pumpOpenFolder(tester);
+      expect(infoOf('משנה ברורה'), findsOneWidget);
+      expect(infoOf('ערוך השולחן'), findsOneWidget);
+      expect(infoOf('הלכה'), findsOneWidget);
+      expect(infoOf('חסידות'), findsNothing);
+    });
+
+    testWidgets('בריחוף מוצג התיאור המלא, בלי התצוגה המקדימה', (tester) async {
+      await pumpOpenFolder(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(infoOf('משנה ברורה')));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(description), findsOneWidget);
+      expect(find.byType(BookPreviewContent), findsNothing);
+    });
+
+    testWidgets('הלחיצה פותחת חלון ליד השורה, ולחיצה בחוץ סוגרת רק אותו', (
+      tester,
+    ) async {
+      final harness = await pumpOpenFolder(tester);
+      await tester.tap(infoOf('משנה ברורה'));
+      await harness.settle(tester);
+
+      final row = tester.getRect(panelRow('משנה ברורה'));
+      final box = tester.getRect(popover);
+      expect(box.overlaps(row), isFalse);
+      expect(box.top, row.top);
+      expect(row.left - box.right, inInclusiveRange(0, 16));
+      expect(harness.opened, isEmpty);
+
+      // לחיצה על שורה אחרת סוגרת את החלון ואינה פותחת את הספר.
+      await tester.tapAt(tester.getCenter(panelRow('ערוך השולחן')));
+      await harness.settle(tester);
+      expect(popover, findsNothing);
+      expect(harness.panels.isOpen, isTrue);
+      expect(harness.opened, isEmpty);
+    });
+
+    testWidgets('Esc סוגר רק את החלון', (tester) async {
+      final harness = await pumpOpenFolder(tester);
+      await tester.tap(infoOf('הלכה'));
+      await harness.settle(tester);
+      expect(popover, findsOneWidget);
+
+      await harness.press(tester, LogicalKeyboardKey.escape);
+      expect(popover, findsNothing);
+      expect(harness.panels.isOpen, isTrue);
+    }, variant: _desktop);
+
+    testWidgets('"אודות הספר" בתפריט הימני פותח את אותו חלון', (tester) async {
+      final harness = await pumpOpenFolder(tester);
+      await harness.tapRow(tester, 'משנה ברורה', buttons: kSecondaryButton);
+      await tester.tap(find.text('אודות הספר'));
+      await harness.settle(tester);
+      expect(popover, findsOneWidget);
+      expect(
+        tester
+            .getRect(popover)
+            .overlaps(tester.getRect(panelRow('משנה ברורה'))),
+        isFalse,
+      );
+    });
+
+    testWidgets('בחלון צר החלון מתחת לשורה ובתוך המסך', (tester) async {
+      final harness = await pumpOpenFolder(tester, size: const Size(360, 640));
+      await tester.tap(infoOf('משנה ברורה'));
+      await harness.settle(tester);
+      final box = tester.getRect(popover);
+      expect(
+        box.top,
+        greaterThan(tester.getRect(panelRow('משנה ברורה')).bottom),
+      );
+      expect(
+        (Offset.zero & const Size(360, 640)).expandToInclude(box),
+        Offset.zero & const Size(360, 640),
+      );
+    });
   });
 
   group('הגדרות', () {

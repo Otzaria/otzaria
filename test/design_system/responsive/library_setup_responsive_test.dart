@@ -1025,10 +1025,10 @@ void main() {
   // ── דיאלוגים ולוחות של הספרייה ──────────────────────────────────────────
   testResponsive(
     'פרטי קטגוריה: שם ותיאור ארוכים',
-    build: (_) => Builder(
-      builder: (context) => Center(
-        child: TextButton(
-          onPressed: () => showCategoryDetailsDialog(
+    build: (_) => Center(
+      child: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showCategoryDetails(
             context,
             Category(
               title: _longTitle,
@@ -1049,8 +1049,13 @@ void main() {
       await tester.pumpAndSettle();
     },
     verify: (tester, run) async {
-      expectInsideViewport(tester, run, find.byType(Dialog), name: 'הדיאלוג');
-      expectVisible(tester, run, find.text('סגור'), name: 'כפתור "סגור"');
+      expectInsideViewport(
+        tester,
+        run,
+        find.byKey(const ValueKey('anchored-popover')),
+        name: 'חלון המידע',
+      );
+      expectVisible(tester, run, find.byTooltip('סגור'), name: 'לחצן הסגירה');
     },
   );
 

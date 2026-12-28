@@ -172,31 +172,48 @@ Future<bool> Function(int? bookId, String link) openOtzarBook = (
 ) => OtzarUtils.openBook(bookId, link);
 
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
+/// [anchor] - השורה שהחלון נפתח בצמוד אליה; null = דיאלוג במרכז המסך.
+/// [onOpenBiography] נקרא לפני המעבר לביוגרפיה של המחבר.
 Future<void> showBookDetailsDialog(
   BuildContext context,
   Book book, {
   BookInformation? information,
+  BuildContext? anchor,
+  VoidCallback? onOpenBiography,
 }) {
+  const title = 'אודות הספר';
+  const icon = OtzariaIcons.book_information_24_regular;
+  final content = _BookDetailsDialogContent(
+    book: book,
+    information: information,
+    openBiography: (dialogContext, id) {
+      Navigator.of(dialogContext).pop();
+      if (context.mounted) {
+        openToolTabById(
+          context,
+          'builtin.biographies',
+          query: ToolQuery.biography(id),
+        );
+        onOpenBiography?.call();
+      }
+    },
+  );
+  if (anchor != null) {
+    return showAnchoredPopover(
+      context: context,
+      anchor: anchor,
+      title: title,
+      icon: icon,
+      builder: (_) => content,
+    );
+  }
   return showSingleActionDialog(
     context: context,
-    title: 'אודות הספר',
-    icon: OtzariaIcons.book_information_24_regular,
+    title: title,
+    icon: icon,
     size: AppDialogSize.medium,
     confirmText: 'סגור',
-    customContent: _BookDetailsDialogContent(
-      book: book,
-      information: information,
-      openBiography: (dialogContext, id) {
-        Navigator.of(dialogContext).pop();
-        if (context.mounted) {
-          openToolTabById(
-            context,
-            'builtin.biographies',
-            query: ToolQuery.biography(id),
-          );
-        }
-      },
-    ),
+    customContent: content,
   );
 }
 

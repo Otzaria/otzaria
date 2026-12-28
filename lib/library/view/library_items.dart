@@ -14,7 +14,9 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/external_catalog_mapper.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/hover_preview_region.dart';
 
 import 'dart:math';
 
@@ -126,6 +128,52 @@ class LibraryOverflowTooltipText extends StatelessWidget {
     ),
   );
 }
+
+/// לחצן המידע של שורה: בריחוף התיאור המלא, ובלחיצה כל הפרטים.
+class LibraryInfoButton extends StatelessWidget {
+  const LibraryInfoButton({
+    super.key,
+    required this.label,
+    required this.description,
+    required this.onPressed,
+  });
+
+  final String label;
+
+  /// null כשאין תיאור; אז הרמז הוא [label].
+  final String? description;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => HoverPreviewExclusion(
+    child: TooltipTheme(
+      data: TooltipTheme.of(context).copyWith(
+        textAlign: TextAlign.start,
+        padding: const EdgeInsets.all(AppTokens.spaceMD),
+        margin: const EdgeInsets.all(AppTokens.spaceMD),
+        constraints: const BoxConstraints(maxWidth: 320),
+      ),
+      child: AppIconButton(
+        icon: Icon(FluentIcons.info_24_regular, semanticLabel: label),
+        tooltip: description ?? label,
+        size: AppIconButtonSize.small,
+        extent: 28,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: Theme.of(context).colorScheme.secondary,
+        onPressed: onPressed,
+      ),
+    ),
+  );
+}
+
+String? bookInfoText(Book book) => _firstText([book.heDesc, book.heShortDesc]);
+
+String? categoryInfoText(Category category) =>
+    _firstText([category.description, category.shortDescription]);
+
+String? _firstText(List<String?> texts) => texts
+    .map((text) => text?.trim())
+    .firstWhere((text) => text?.isNotEmpty ?? false, orElse: () => null);
 
 /// תפריט "אפשרויות נוספות" של ספר (גרסאות / מחיקה מהספרייה) בשורת העץ ובתוצאות. מוצג רק כשיש בפועל פעולה זמינה, אחרת נעלם.
 class BookActionsMenuButton extends StatefulWidget {

@@ -77,6 +77,7 @@ void main() {
               isMarked: isMarked,
               onTap: () {},
               onShowAuthor: (_) {},
+              onShowDetails: (_) {},
               onShowCategory: (_) {},
             ),
           ),
