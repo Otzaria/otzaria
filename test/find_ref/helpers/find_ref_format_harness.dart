@@ -21,7 +21,6 @@ import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/find_ref/repository/db_commentator_entry.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -30,6 +29,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -41,6 +41,7 @@ import 'package:provider/provider.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 import '../../support/golden_fonts.dart';
+import '../../support/side_panel_harness.dart';
 
 typedef FormatPair = ({TextBook text, PdfBook pdf, Category category});
 
@@ -367,6 +368,8 @@ Future<FormatTabsBloc> showFormatResults(
     },
     providers: [provider],
   );
+  resetTestSidePanels();
+  addTearDown(resetTestSidePanels);
   final focus = FocusRepository();
   focus.findRefSearchController.clear();
   final findRef = FindRefBloc(findRefRepository: _References(results));
@@ -431,15 +434,10 @@ Future<FormatTabsBloc> showFormatResults(
             child: child!,
           ),
         ),
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const FindRefDialog(),
-              ),
-              child: const Text('פתח איתור'),
-            ),
+        home: SidePanelTestArea(
+          child: TextButton(
+            onPressed: () => testSidePanels.open(SidePanel.findRef),
+            child: const Text('פתח איתור'),
           ),
         ),
       ),

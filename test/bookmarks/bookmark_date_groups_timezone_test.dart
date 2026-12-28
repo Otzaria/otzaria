@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
+import 'package:otzaria/bookmarks/utils/bookmark_date_groups.dart';
 
 // TZ changes only the tester process; restore it before the next test.
 void _setTimezone(String? zone) {

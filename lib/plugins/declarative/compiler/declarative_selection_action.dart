@@ -6,7 +6,7 @@ import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
 /// (`$book`). כל מקור חושף רק את נתוני הלחיצה שלו.
 enum DeclarativeClickSource { selection, libraryBook }
 
-/// תבנית פעולת host על לחיצה: פריט תפריט הקשר, או ספר ספק במסך הספרייה.
+/// תבנית פעולת host על לחיצה: פריט תפריט הקשר, או ספר ספק בספרייה.
 /// נפתרת בזמן הלחיצה, בלי מנוע JS ובלי תכנית. ההפניות הן נתוני הלחיצה
 /// (`$selection` או `$book`, לפי המקור) ו-`$storage` — ערך מאחסון התוסף,
 /// לצד `$literal` ו-`$concat`.

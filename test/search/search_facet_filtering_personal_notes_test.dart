@@ -85,7 +85,6 @@ void main() {
       initialState: LibraryState(
         library: makeLibrary(categoryTitle),
         isLoading: false,
-        currentCategory: null,
       ),
     );
 

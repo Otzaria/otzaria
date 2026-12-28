@@ -41,7 +41,7 @@ class PluginStartupContributions {
   /// PluginExternalEditionsRegistry).
   final List<Map<String, dynamic>> externalEditions;
 
-  /// ספקי ספרים שמתווספים לאיתור הספרים במסך הספרייה (ראו
+  /// ספקי ספרים שמתווספים לאיתור הספרים בספרייה (ראו
   /// PluginLibraryBooksRegistry).
   final List<Map<String, dynamic>> libraryBooks;
 

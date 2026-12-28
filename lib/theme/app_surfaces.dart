@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_input_tokens.dart';
 import 'package:otzaria/theme/app_surface_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -120,6 +121,12 @@ class AppSurfaces {
   /// רקע כפתור סרגל במצב נבחר (BarButton, BarSplitButton).
   static Color barButtonSelected(ColorScheme cs) =>
       cs.onSurface.withValues(alpha: 0.12);
+
+  /// מילוי שדה חיפוש, חד-שורתי ורב-שורתי.
+  static Color searchFieldFill(ColorScheme cs, {bool focused = false}) =>
+      focused
+      ? cs.primary.withValues(alpha: AppInputTokens.focusedAlpha)
+      : cs.onSurface.withValues(alpha: AppInputTokens.unfocusedAlpha);
 
   // ── מצבי שורה (DD-06): מקור אחד ל"נבחר", "בפוקוס", "בריחוף" ו"בחירה מרובה".
 

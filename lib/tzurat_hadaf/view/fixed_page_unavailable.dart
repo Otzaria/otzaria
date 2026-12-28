@@ -1,8 +1,8 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/library/view/library_browser.dart'
-    show libraryUpdateButtonTooltip;
+import 'package:otzaria/library_update/library_update_work_status.dart'
+    show libraryUpdateStatusText;
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -50,7 +50,7 @@ class _FixedPageUnavailableState extends State<FixedPageUnavailable> {
   String? _status(LibraryUpdateState? update) {
     if (update == null) return null;
     if (update.status != LibraryUpdateStatus.idle) {
-      final status = libraryUpdateButtonTooltip(update);
+      final status = libraryUpdateStatusText(update);
       // חוסם בגרסת התוכנה מחזיר את שם הכפתור, שכבר מוצג.
       return status == _updateLabel ? null : context.settingsText(status);
     }

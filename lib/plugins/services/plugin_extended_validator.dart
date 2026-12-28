@@ -99,7 +99,7 @@ const Set<String> _knownEvents = {
   // תעיר מנוע רקע במקום לפתוח את דף התוסף.
   'search.external.requested',
   // אירוע ממוקד מ-PluginLibraryBooksRegistry: המשתמש בחר ספר של הספק
-  // במסך הספרייה, והתוסף הוא שפותח אותו.
+  // בספרייה, והתוסף הוא שפותח אותו.
   'library.providerBook.openRequested',
   'findRef.external.requested',
   'findRef.external.openRequested',

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/library/view/grid_items.dart';
+import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 
 const _long = 'שולחן ערוך אורח חיים עם מפרשים';

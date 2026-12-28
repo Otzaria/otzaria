@@ -7,7 +7,7 @@ import 'package:otzaria/models/book_source.dart';
 
 /// בונה [FindRefRepository] מחווט ל-[FindRefDbIsolate] לכל שאילתות `seforim.db`
 /// הכבדות (TOC/AltToc/מפרשים/דור), כך שלא יקפיאו את ה-UI.
-/// משותף בין דיאלוג "איתור מקורות" לבין פתיחת ספר במיקום מתוך תוספים.
+/// משותף בין חלונית "איתור מקורות" לבין פתיחת ספר במיקום מתוך תוספים.
 FindRefRepository buildFindRefRepository({bool respectHiddenLibrary = true}) {
   final scope = FindRefDbIsolate.allocateSearchScope();
   late final FindRefRepository repository;

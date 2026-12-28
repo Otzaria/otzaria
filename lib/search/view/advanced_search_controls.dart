@@ -14,7 +14,6 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 /// ווידג'ט לניהול אפשרויות חיפוש מתקדמות לכל מילה בנפרד.
 class AdvancedSearchControls extends StatefulWidget {
   /// הסברים לאפשרויות שהמשמעות שלהן אינה מובנת מהשם לבדו.
-  @visibleForTesting
   static const Map<String, String> optionTooltips = {
     SearchQueryBuilder.matchNikudOptionKey: 'חפש מילה בלי ניקוד בשורות מנוקדות למציאת צורותיה. ניקוד שהקלדת חייב להופיע; ניקוד נוסף מותר. הצגתו בתוצאות תלויה בהגדרות תצוגת הטקסט.',
     SearchQueryBuilder.matchTaamimOptionKey: 'התאמת טעמי המקרא: טעם שיוקלד במילה יידרש להופיע בטקסט. החיפוש מוגבל לטקסטים מוטעמים.',
@@ -36,24 +35,10 @@ class AdvancedSearchControls extends StatefulWidget {
   /// אינדקס. חיפוש בתוך ספר פתוח רץ מקומית ואינו תומך בהתאמת ניקוד,
   /// והצגת הפקד שם הייתה בחירה שנבלעת בלי השפעה.
   final bool supportsVocalized;
-  final TextEditingController? queryController;
-  final FocusNode? searchFieldFocusNode;
-  final Map<String, Map<String, bool>>? searchOptions;
-  final Map<String, bool>? globalSearchOptions;
-  final ValueNotifier<bool>? useGlobalSearchOptions;
-  final Map<int, List<String>>? alternativeWords;
-  final Map<String, String>? spacingValues;
-  final ValueNotifier<int>? searchOptionsChanged;
-  final ValueNotifier<int>? alternativeWordsChanged;
-  final ValueNotifier<int>? spacingValuesChanged;
-  final bool enableSavedAlternatives;
 
   /// האם השדה תומך בתחביר `@קטגוריה` — אז חלק הצמצום אינו מילות חיפוש
   /// ואין להציג עבורו אפשרויות פר-מילה.
   final bool supportsCategorySyntax;
-
-  /// אפשרויות מילה שתוסף פעיל סימן כלא תואמות למנוע החיצוני שלו.
-  final Set<String> disabledWordOptionIds;
 
   const AdvancedSearchControls({
     super.key,
@@ -61,19 +46,7 @@ class AdvancedSearchControls extends StatefulWidget {
     this.onEmptySubmit,
     this.inputFocusNotifier,
     this.supportsVocalized = false,
-    this.queryController,
-    this.searchFieldFocusNode,
-    this.searchOptions,
-    this.globalSearchOptions,
-    this.useGlobalSearchOptions,
-    this.alternativeWords,
-    this.spacingValues,
-    this.searchOptionsChanged,
-    this.alternativeWordsChanged,
-    this.spacingValuesChanged,
-    this.enableSavedAlternatives = true,
     this.supportsCategorySyntax = false,
-    this.disabledWordOptionIds = const {},
   });
 
   @override
@@ -104,26 +77,20 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
   // בבחירת טווח — כל מה שהבחירה תופסת. תיבות האפשרויות חלות על כולן.
   List<QueryWordSpan> _selectedSpans = [];
 
-  TextEditingController get _queryController =>
-      widget.queryController ?? widget.tab.queryController;
-  FocusNode get _searchFieldFocusNode =>
-      widget.searchFieldFocusNode ?? widget.tab.searchFieldFocusNode;
-  Map<String, Map<String, bool>> get _searchOptions =>
-      widget.searchOptions ?? widget.tab.searchOptions;
-  Map<String, bool> get _globalSearchOptions =>
-      widget.globalSearchOptions ?? widget.tab.globalSearchOptions;
+  TextEditingController get _queryController => widget.tab.queryController;
+  FocusNode get _searchFieldFocusNode => widget.tab.searchFieldFocusNode;
+  Map<String, Map<String, bool>> get _searchOptions => widget.tab.searchOptions;
+  Map<String, bool> get _globalSearchOptions => widget.tab.globalSearchOptions;
   ValueNotifier<bool> get _useGlobalSearchOptions =>
-      widget.useGlobalSearchOptions ?? widget.tab.useGlobalSearchOptions;
-  Map<int, List<String>> get _alternativeWords =>
-      widget.alternativeWords ?? widget.tab.alternativeWords;
-  Map<String, String> get _spacingValues =>
-      widget.spacingValues ?? widget.tab.spacingValues;
+      widget.tab.useGlobalSearchOptions;
+  Map<int, List<String>> get _alternativeWords => widget.tab.alternativeWords;
+  Map<String, String> get _spacingValues => widget.tab.spacingValues;
   ValueNotifier<int> get _searchOptionsChanged =>
-      widget.searchOptionsChanged ?? widget.tab.searchOptionsChanged;
+      widget.tab.searchOptionsChanged;
   ValueNotifier<int> get _alternativeWordsChanged =>
-      widget.alternativeWordsChanged ?? widget.tab.alternativeWordsChanged;
+      widget.tab.alternativeWordsChanged;
   ValueNotifier<int> get _spacingValuesChanged =>
-      widget.spacingValuesChanged ?? widget.tab.spacingValuesChanged;
+      widget.tab.spacingValuesChanged;
 
   @override
   void initState() {
@@ -255,9 +222,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
       _currentAlternatives.addAll(alts);
     }
     // כשהמתג דלוק — החלופות השמורות של המילה מוצגות ברשימה כרגילות
-    if (widget.enableSavedAlternatives &&
-        widget.tab.useSavedAlternatives &&
-        index < _words.length) {
+    if (widget.tab.useSavedAlternatives && index < _words.length) {
       final word = _words[index];
       for (final alt in SavedAlternativesStore.alternativesFor(word)) {
         if (alt != word && !_currentAlternatives.contains(alt)) {
@@ -377,8 +342,7 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
 
   /// מתג הרחבת החיפוש בחלופות השמורות — כבוי בכל חיפוש חדש.
   Widget _buildSavedAlternativesToggle() {
-    final enabled =
-        widget.enableSavedAlternatives && widget.tab.useSavedAlternatives;
+    final enabled = widget.tab.useSavedAlternatives;
     return AppTogglePill(
       label: 'חלופות שמורות',
       tooltip: enabled
@@ -686,18 +650,13 @@ class _AdvancedSearchControlsState extends State<AdvancedSearchControls> {
         }
       }
 
-      final disabled =
-          !isEnabled ||
-          widget.disabledWordOptionIds.contains(
-            SearchQueryBuilder.pluginOptionIdByWordOptionKey[option],
-          );
       final chip = FilterChip(
         label: Text(option),
         visualDensity: VisualDensity.compact,
         // בלי וי: הוא מרחיב את הצ'יפ ומזיז את השכנים ב-Wrap (#5562).
         showCheckmark: false,
         selected: isChecked,
-        onSelected: !disabled
+        onSelected: isEnabled
             ? (selected) {
                 setState(() {
                   if (useGlobal) {

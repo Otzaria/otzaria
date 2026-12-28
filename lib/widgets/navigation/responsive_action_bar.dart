@@ -184,9 +184,6 @@ class ResponsiveActionBar extends StatefulWidget {
   /// מספר מקסימלי של כפתורים להציג לפני מעבר לתפריט "..."
   final int? maxVisibleButtons;
 
-  /// האם כפתור "..." יהיה בצד ימין (ברירת מחדל: false - שמאל)
-  final bool overflowOnRight;
-
   /// היסט מיקום לתפריט ה-"..." ביחס לכפתור.
   final Offset overflowMenuOffset;
   final GlobalKey? overflowButtonKey;
@@ -206,7 +203,6 @@ class ResponsiveActionBar extends StatefulWidget {
     this.menuHeaderActions,
     this.menuHeaderActionsVisible,
     this.maxVisibleButtons,
-    this.overflowOnRight = false,
     this.overflowMenuOffset = const Offset(0, 4),
     this.overflowButtonKey,
     this.openOverflowMenu = false,
@@ -560,19 +556,10 @@ class _ResponsiveActionBarState extends State<ResponsiveActionBar> {
     final showOverflow =
         allHiddenActions.isNotEmpty || _headerActions.isNotEmpty;
 
-    if (widget.overflowOnRight) {
-      // מסך הספרייה: תפריט בצד ימין. הסדר החזותי R->L דורש היפוך הרשימה.
-      children.addAll(visibleWidgets.reversed);
-      if (showOverflow) {
-        children.add(_buildOverflowButton(allHiddenActions));
-      }
-    } else {
-      // תפריט בצד שמאל
-      if (showOverflow) {
-        children.add(_buildOverflowButton(allHiddenActions));
-      }
-      children.addAll(visibleWidgets);
+    if (showOverflow) {
+      children.add(_buildOverflowButton(allHiddenActions));
     }
+    children.addAll(visibleWidgets);
 
     return Row(
       mainAxisSize: MainAxisSize.min,

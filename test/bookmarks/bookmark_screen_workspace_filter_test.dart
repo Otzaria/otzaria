@@ -12,7 +12,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/widgets/lists/items_list_view.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
@@ -209,14 +209,20 @@ void main() {
     tester,
   ) async {
     final bloc = await pump(tester, activeWorkspaceId: 'a');
-    final list = find.byType(ItemsListView);
-    final view = tester.widget<ItemsListView>(list);
-    view.onEdit!(tester.element(list), bookmarks[1], 1);
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('שלי'),
+          matching: find.byType(CompactListRow),
+        ),
+        matching: find.byTooltip('ערוך תיאור'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     bloc.replaceBookmarks(bookmarks.skip(1).toList());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('שמור'));
+    await tester.tap(find.byTooltip('שמור'));
     await tester.pumpAndSettle();
 
     expect(bloc.editedBookmarks, [bookmarks[1]]);
@@ -255,11 +261,11 @@ void main() {
         tester.element(find.byType(BookmarkView)).read<WorkspaceBloc>()
             as _StubWorkspaceBloc;
 
-    await tester.tap(find.byTooltip('שמור סימניה לכל הספרים הפתוחים'));
+    await tester.tap(find.text('סימנייה לכל הספרים הפתוחים'));
     await tester.pumpAndSettle();
     workspace.removeActiveWorkspace();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('שמור'));
+    await tester.tap(find.byTooltip('שמור'));
     await tester.pumpAndSettle();
 
     expect(bloc.savedGroup?.workspaceId, 'a');

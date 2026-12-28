@@ -17,6 +17,21 @@ const kLibraryCardCollapseAfter = Duration(seconds: 6);
 /// שם העבודה בגלולת שורת הכותרת.
 const _kChipLabel = 'ספרייה';
 
+/// תיאור מצב העדכון במשפט אחד.
+String libraryUpdateStatusText(LibraryUpdateState state) =>
+    switch (state.status) {
+      LibraryUpdateStatus.completed =>
+        state.hasUpdate ? 'העדכון הושלם' : 'הספרייה מעודכנת',
+      LibraryUpdateStatus.error => 'שגיאה בעדכון - לחץ לנסות שוב',
+      LibraryUpdateStatus.disconnected => '${state.message} - לחץ לנסות שוב',
+      LibraryUpdateStatus.needsFullConfirmation => state.message,
+      LibraryUpdateStatus.needsRouteChoice => state.message,
+      LibraryUpdateStatus.blocked when !state.isUnsupportedByAppVersion =>
+        state.message,
+      _ when state.isBusy => state.message,
+      _ => 'עדכון ספרייה',
+    };
+
 /// פריט חיווי העבודה לעדכון הספרייה, או `null` כשאין מה להציג.
 ///
 /// [collapsible] — יש שורת כותרת להציג בה גלולה (דסקטופ). בלעדיו הכרטיס אינו
@@ -25,10 +40,11 @@ const _kChipLabel = 'ספרייה';
 /// [LibraryUpdateStatus.checking] שקט; עבודה ממשית ממופה למצבים הפעילים.
 ///
 /// [LibraryUpdateStatus.disconnected] מחזיר `null` בכוונה: היעדר אינטרנט אינו
-/// כשל לדווח עליו, והסימון היחיד עליו הוא הסמל בכפתור עדכון הספרייה.
+/// כשל לדווח עליו. מי שמבקש עדכון מההגדרות מקבל עליו הודעה שם.
 WorkStatusItem? libraryUpdateWorkStatusItem(
   LibraryUpdateState state, {
   required VoidCallback onRetry,
+  required VoidCallback onCancel,
   required VoidCallback onChooseDelta,
   required VoidCallback onChooseFullDownload,
   bool collapsible = false,
@@ -69,12 +85,19 @@ WorkStatusItem? libraryUpdateWorkStatusItem(
           : 'סגור את החלונית: העדכון ימשיך לפעול',
       chipLabel: chipLabel,
       collapseAfter: collapsible ? kLibraryCardCollapseAfter : null,
+      actions: [
+        WorkStatusAction(
+          label: 'ביטול העדכון',
+          icon: FluentIcons.dismiss_circle_24_regular,
+          onPressed: onCancel,
+        ),
+      ],
     );
   }
 
   if (state.status == LibraryUpdateStatus.error) {
-    // כשל בבדיקה בלבד נסגר מעצמו — סמל הכשל בכפתור עדכון הספרייה נשאר
-    // כעוגן לניסיון חוזר. כשל בהורדה/החלה נשאר עד סגירה ידנית.
+    // כשל בבדיקה בלבד נסגר מעצמו: אפשר לבדוק שוב מההגדרות.
+    // כשל בהורדה/החלה נשאר עד סגירה ידנית.
     return WorkStatusItem(
       id: kLibraryUpdateWorkStatusId,
       title: 'עדכון ספרייה',

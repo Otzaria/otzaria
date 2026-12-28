@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
-import 'package:otzaria/library/view/grid_items.dart';
+import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
 /// שורת המשנה של תוצאת איתור: נתיב הספר, ובתוצאה חלקית גם הודעה שהמיקום

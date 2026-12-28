@@ -509,7 +509,7 @@ void main() {
     });
   }
 
-  testWidgets('"סימניות בספר זה" עם סימניות מציע סימניית ספר בכפתור', (
+  testWidgets('"סימניות בספר זה" עם סימניות מציע סימניית ספר בתחתית', (
     tester,
   ) async {
     await pumpView(
@@ -518,6 +518,6 @@ void main() {
       history: HistoryLoaded(const []),
       bookFilter: textBook,
     );
-    expect(find.byTooltip(kBookBookmarkLabel), findsOneWidget);
+    expect(find.text(kBookBookmarkLabel), findsOneWidget);
   });
 }

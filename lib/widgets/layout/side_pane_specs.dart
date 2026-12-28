@@ -123,15 +123,6 @@ abstract final class SidePaneSpecs {
     dragLeavesForMain: 320,
   );
 
-  /// התצוגה המקדימה בספרייה. התקרה נגזרת מהרוחב הפנוי.
-  static const libraryPreview = SidePaneSpec(
-    minMainContentWidth: 200,
-    minPaneWidth: 280,
-    defaultPaneFraction: 0.35,
-    defaultPaneFractionList: 0.60,
-    dragLeavesForMain: 230,
-  );
-
   /// לוח השנה. `minMainContentWidth` כמו `LayoutConstraints.mainContentMinWidth`.
   static const calendar = SidePaneSpec(
     minMainContentWidth: 500,

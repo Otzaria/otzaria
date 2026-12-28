@@ -4,14 +4,14 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 /// שאילתות האיתור האחרונות שהובילו לפתיחת מקור, מהחדשה לישנה.
 ///
-/// נשמרות בהגדרות כ-JSON כדי שיישרדו בין הפעלות, ומוצגות בדיאלוג האיתור
+/// נשמרות בהגדרות כ-JSON כדי שיישרדו בין הפעלות, ומוצגות בחלונית האיתור
 /// כהצעות בלחיצה אחת.
 class FindRefRecentStore {
   FindRefRecentStore._();
 
   static const String _key = 'key-find-ref-recent-queries';
 
-  /// מספר השאילתות שנשמרות. הדיאלוג מציג רק את הראשונות שבהן.
+  /// מספר השאילתות שנשמרות. החלונית מציגה רק את הראשונות שבהן.
   static const int maxEntries = 12;
 
   /// מחזיר את השאילתות השמורות, מהחדשה לישנה. רשימה ריקה אם אין.
@@ -26,7 +26,7 @@ class FindRefRecentStore {
           if (entry is String && entry.trim().isNotEmpty) entry,
       ];
     } catch (_) {
-      // ערך פגום בהגדרות לא ימנע את פתיחת הדיאלוג.
+      // ערך פגום בהגדרות לא ימנע את פתיחת החלונית.
       return const [];
     }
   }

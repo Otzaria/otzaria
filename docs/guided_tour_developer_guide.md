@@ -10,7 +10,7 @@
 - `lib/tour/bloc/tour_cubit.dart` - התחלה, מעבר שלבים, דילוג, סיום ו-autoplay.
 - `lib/tour/tour_target_keys.dart` - `TourTargetKeys`: מזהי `GlobalKey` פר-חלון לאלמנטים שמסומנים בחלון השקוף.
 - `lib/tour/view/tour_overlay_screen.dart` - ציור ה-overlay, מיקום הכרטיס וחישוב rects.
-- `lib/navigation/view/main_window_screen.dart` - ביצוע פעולות לפני שלב: ניווט, פתיחת דיאלוג, פתיחת תפריט, בחירת טאב.
+- `lib/navigation/view/main_window_screen.dart` - ביצוע פעולות לפני שלב: ניווט, פתיחת חלונית צד, פתיחת תפריט, בחירת טאב.
 
 ## הוספת שלב
 
@@ -84,6 +84,9 @@ const TourStep(
   action: TourStepAction.openLibrary,
 )
 ```
+
+שלב על חלונית צד (ספרייה, איתור, חיפוש, כלים) נקבע לפי הפעולה שלו: `TourStepAction.sidePanel`
+מחזיר את החלונית שצריכה להיות פתוחה בזמן השלב, או `null`. ראו "חלוניות צד" למטה.
 
 ## סימון widget בחלון השקוף
 
@@ -257,7 +260,7 @@ case TourSpotlightArea.myArea:
 
 ## פעולות לפני הצגת שלב
 
-`TourStepAction` מגדיר מה צריך לקרות לפני שהשלב מוצג: מעבר למסך, פתיחת דיאלוג, פתיחת תפריט, בחירת טאב וכו'.
+`TourStepAction` מגדיר מה צריך לקרות לפני שהשלב מוצג: מעבר למסך, פתיחת חלונית צד, פתיחת תפריט, בחירת טאב וכו'.
 
 ```dart
 case TourStepAction.openSettings:
@@ -276,6 +279,16 @@ WidgetsBinding.instance.addPostFrameCallback((_) {
 ```
 
 אם שלב פותח דיאלוג או חלונית זמנית, סגור אותה במעבר לשלב שלא צריך אותה. כך שלבים חדשים לא יוסתרו על ידי UI שנפתח בשלב קודם.
+
+## חלוניות צד
+
+הספרייה, האיתור, החיפוש והכלים נפתחים כחלונית צד דרך `SidePanelsController`. כדי להוסיף שלב
+שמוצג מעל חלונית, הוסף את הפעולה שלו ל-`TourStepAction.sidePanel` ופתח את החלונית ב-`_handleTourStepChanged`.
+במעבר לשלב שאינו צריך אותה היא נסגרת לבד.
+
+מפתחות היעד בחלוניות: `libraryPanel`, `librarySearchField`, `libraryTree`, `findRefPanel`,
+`searchDialog` ו-`toolsLauncherPanel`. תוכן החלונית נבנה פריים אחרי הפתיחה, ולכן יעד בתוכה
+צריך `_scheduleTourTargetRebuilds`.
 
 ## דיאלוגים ו-overlay
 
@@ -356,7 +369,7 @@ if (libraryLoaded) {
 }
 ```
 
-אם מוסיפים שלב שמותר גם בלי ספרייה, הוסף אותו אחרי הבלוק הזה. אם מוסיפים שלב שקשור למסך הספרייה הריקה, הוסף אותו לענף `!libraryLoaded`.
+אם מוסיפים שלב שמותר גם בלי ספרייה, הוסף אותו אחרי הבלוק הזה. אם מוסיפים שלב שקשור להגדרת הספרייה במסך העיון הריק, הוסף אותו לענף `!libraryLoaded`.
 
 ## טיפים חיים
 
@@ -471,7 +484,7 @@ flutter test test\tour\tour_cubit_test.dart
 - נוסף `TourSpotlightArea` עם חישוב `Rect`.
 - משתנה לוגיקת `tour_status`.
 - נוסף behavior כמו autoplay, דילוג, restart או מעבר ידני.
-- נוסף יעד spotlight לפריט ניווט או דיאלוג.
+- נוסף יעד spotlight לפריט ניווט, לחלונית צד או לדיאלוג.
 - נוסף טיפ חי.
 
 ## רשימת בדיקה לפני קומיט

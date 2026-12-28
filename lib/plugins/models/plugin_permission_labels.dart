@@ -98,7 +98,7 @@ List<String> pluginBackgroundActivationReasons(PluginManifest manifest) {
     reasons.add('לחיצה על פריט בתפריט ההקשר');
   }
   if (startup.libraryBooks.isNotEmpty) {
-    reasons.add('בחירת ספר של התוסף במסך הספרייה');
+    reasons.add('בחירת ספר של התוסף בספרייה');
   }
   if (startup.searchFieldActions.isNotEmpty) {
     reasons.add('לחיצה על כפתור התוסף בשדה חיפוש');

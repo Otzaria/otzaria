@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_scope/process_duties.dart';
@@ -28,6 +28,7 @@ import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
@@ -48,6 +49,8 @@ import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
+
+import '../support/side_panel_harness.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -67,7 +70,7 @@ void main() {
   });
   for (final start in [Screen.reading, Screen.settings]) {
     testWidgets(
-      'מעבר מ${start.name} לספרייה ממקד את החיפוש במסך הראשי (issue #1723)',
+      'פתיחת הספרייה מ${start.name} ממקדת את החיפוש במסך הראשי (issue #1723)',
       (tester) async {
         await Settings.init(cacheProvider: MemoryCacheProvider());
         // כמו חלון שאינו בעל התהליך: בלי ניקוז הפעלות חיצוניות.
@@ -137,6 +140,7 @@ void main() {
           initialState: const LibraryUpdateState(),
         );
 
+        addTearDown(resetTestSidePanels);
         addTearDown(() async {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
@@ -227,6 +231,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('שכבה נוספת'), findsNothing);
             expect(find.text('התקנה פעילה'), findsOneWidget);
+            expect(testSidePanels.isOpen, isFalse);
             Navigator.of(rootContext).pop();
             await tester.pumpAndSettle();
           }
@@ -238,11 +243,15 @@ void main() {
           await tester.pump();
         }
 
-        // בכניסה הראשונה השדה עצמו עושה autofocus; הבאג מופיע בחזרה אליו.
-        await navigate(Screen.library);
         await navigate(start);
+        // גם בפתיחה חוזרת, אחרי שהשדה כבר נבנה פעם אחת.
+        testSidePanels.open(SidePanel.library);
+        await tester.pumpAndSettle();
+        testSidePanels.close();
+        await tester.pumpAndSettle();
         expect(focus.librarySearchFocusNode.hasFocus, isFalse);
-        await navigate(Screen.library);
+        testSidePanels.open(SidePanel.library);
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final desktop = defaultTargetPlatform == TargetPlatform.windows;
         expect(focus.librarySearchFocusNode.hasFocus, desktop);
@@ -273,10 +282,7 @@ class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
 
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
-    implements LibraryBloc {
-  @override
-  final navigationHistory = LibraryNavigationHistory();
-}
+    implements LibraryBloc {}
 
 class _TabsBloc extends MockBloc<TabsEvent, TabsState> implements TabsBloc {}
 

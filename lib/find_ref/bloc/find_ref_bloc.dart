@@ -151,7 +151,7 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
     final visibility = findRefRepository.respectHiddenLibrary
         ? const HiddenLibraryStore().load()
         : const HiddenLibrarySelection();
-    // הדיאלוג שנפתח על קישור או סיור שולח שוב את אותה שאילתה ומבטל אותם
+    // החלונית שנפתחת על קישור או סיור שולחת שוב את אותה שאילתה ומבטלת אותם
     // ב-debounce; הבקשה שלו יורשת מהם את הסדר הלא-מותאם.
     final requestKey = (normalized, includePersonalBooks, visibility);
     final personalized =

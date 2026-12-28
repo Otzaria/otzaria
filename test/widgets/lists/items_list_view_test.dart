@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
@@ -21,6 +21,9 @@ class _Item {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // בדסקטופ החיפוש מקבל פוקוס בפתיחה, והחיצים פועלים מיד.
+  final desktop = TargetPlatformVariant.only(TargetPlatform.windows);
+
   const items = [
     _Item('שבת עד:', workspaceName: 'גמרא'),
     _Item('ברכות ב.', workspaceName: 'גמרא'),
@@ -38,12 +41,9 @@ void main() {
     Widget child = ItemsListView(
       items: testItems,
       onItemTap: onItemTap ?? (_, _, _) {},
-      onDelete: (_, _) {},
-      onClearAll: (_) {},
       hintText: 'חיפוש...',
       emptyText: 'ריק',
       notFoundText: 'לא נמצא',
-      clearAllText: 'נקה',
       additionalFilter: additionalFilter,
       searchKeyBuilder: searchKeyBuilder,
       subtitleBuilder: subtitleBuilder,
@@ -58,15 +58,8 @@ void main() {
     );
   }
 
-  /// שורת "תחילת קבוצה" — ClipRRect עם פינות עליונות מעוגלות שעוטף Material
-  /// של שורת כרטיס. שקול לספירת כרטיסי קבוצה במבנה הווירטואלי.
-  Finder groupStarts() => find.byWidgetPredicate(
-    (w) =>
-        w is ClipRRect &&
-        w.borderRadius is BorderRadius &&
-        (w.borderRadius as BorderRadius).topLeft != Radius.zero &&
-        (w.child is Material || w.child is ValueListenableBuilder<int>),
-  );
+  double yOf(WidgetTester tester, String text) =>
+      tester.getTopLeft(find.text(text)).dy;
 
   group('ItemsListView', () {
     testWidgets('מציג את כל הפריטים כשאין additionalFilter', (tester) async {
@@ -117,9 +110,8 @@ void main() {
         expect(find.text('ריק'), findsOneWidget);
         expect(find.text('לא נמצא'), findsNothing);
         expect(find.text('שבת עד:'), findsNothing);
-        // ב-empty state אין שדה חיפוש או כפתור "נקה"
-        expect(find.byType(TextField), findsNothing);
-        expect(find.text('נקה'), findsNothing);
+        // שדה החיפוש נשאר במקומו, כדי שהחלונית לא תקפוץ בין לשוניות.
+        expect(find.byType(TextField), findsOneWidget);
       },
     );
 
@@ -228,12 +220,9 @@ void main() {
             body: ItemsListView(
               items: testItems,
               onItemTap: onItemTap ?? (_, _, _) {},
-              onDelete: (_, _) {},
-              onClearAll: (_) {},
               hintText: 'חיפוש',
               emptyText: 'ריק',
               notFoundText: 'לא נמצא',
-              clearAllText: 'נקה',
               groupKeyBuilder: groupKeyBuilder,
               groupTitleBuilder: groupTitleBuilder,
               itemSortComparator: itemSortComparator,
@@ -242,7 +231,18 @@ void main() {
         );
       }
 
-      testWidgets('groupKeyBuilder מקבץ פריטים בכרטיסים נפרדים לפי מפתח', (
+      const interleaved = [
+        _Item('שבת עד:', workspaceName: 'גמרא'),
+        _Item('הלכות שבת', workspaceName: 'הלכה'),
+        _Item('ברכות ב.', workspaceName: 'גמרא'),
+      ];
+
+      void expectGrouped(WidgetTester tester) {
+        expect(yOf(tester, 'שבת עד:'), lessThan(yOf(tester, 'ברכות ב.')));
+        expect(yOf(tester, 'ברכות ב.'), lessThan(yOf(tester, 'הלכות שבת')));
+      }
+
+      testWidgets('groupKeyBuilder מקבץ פריטים מעורבבים לפי מפתח', (
         tester,
       ) async {
         await tester.binding.setSurfaceSize(const Size(800, 600));
@@ -250,17 +250,13 @@ void main() {
 
         await tester.pumpWidget(
           buildGrouped(
-            testItems: items,
+            testItems: interleaved,
             groupKeyBuilder: (item) => (item as _Item).workspaceName,
           ),
         );
         await tester.pump();
 
-        // גמרא + הלכה = 2 קבוצות → 2 תחילות-כרטיס
-        expect(groupStarts(), findsNWidgets(2));
-        expect(find.text('שבת עד:'), findsOneWidget);
-        expect(find.text('ברכות ב.'), findsOneWidget);
-        expect(find.text('הלכות שבת'), findsOneWidget);
+        expectGrouped(tester);
       });
 
       testWidgets('groupTitleBuilder מציג כותרת מעל כל קבוצה', (tester) async {
@@ -288,23 +284,23 @@ void main() {
 
         await tester.pumpWidget(
           buildGrouped(
-            testItems: items,
+            testItems: interleaved,
             groupKeyBuilder: (item) => (item as _Item).workspaceName,
             groupTitleBuilder: (_) => null,
           ),
         );
         await tester.pump();
 
-        expect(groupStarts(), findsNWidgets(2));
+        expectGrouped(tester);
+        expect(find.byType(CompactListHeader), findsNothing);
         expect(find.text('גמרא'), findsNothing);
         expect(find.text('הלכה'), findsNothing);
       });
 
-      testWidgets('פריטים עם אותו groupKey מקובצים לכרטיס אחד', (tester) async {
+      testWidgets('פריטים עם אותו groupKey תחת כותרת אחת', (tester) async {
         await tester.binding.setSurfaceSize(const Size(800, 600));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        // 3 פריטים לאותה קבוצה → כרטיס אחד
         const allGemara = [
           _Item('שבת עד:', workspaceName: 'גמרא'),
           _Item('ברכות ב.', workspaceName: 'גמרא'),
@@ -315,72 +311,13 @@ void main() {
           buildGrouped(
             testItems: allGemara,
             groupKeyBuilder: (item) => (item as _Item).workspaceName,
+            groupTitleBuilder: (item) => (item as _Item).workspaceName,
           ),
         );
         await tester.pump();
 
-        expect(groupStarts(), findsOneWidget);
+        expect(find.byType(CompactListHeader), findsOneWidget);
       });
-
-      // q12 שאלה 9 C (DD-11): כרטיס בהיר לכל קבוצה, כמו ב-upstream. השורות על
-      // רקע AppSurfaces.card, והרווח ביניהן מראה את המשטח שמתחת (בלי קו).
-      testWidgets('כל שורה על רקע הכרטיס, בלי קו בין השורות', (tester) async {
-        await tester.binding.setSurfaceSize(const Size(800, 600));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
-
-        await tester.pumpWidget(
-          buildGrouped(
-            testItems: items,
-            groupKeyBuilder: (item) => (item as _Item).workspaceName,
-          ),
-        );
-        await tester.pump();
-
-        final card = AppSurfaces.card(
-          tester.element(find.byType(ItemsListView)),
-        );
-        for (final title in ['שבת עד:', 'ברכות ב.', 'הלכות שבת']) {
-          final row = tester.widget<Material>(
-            find
-                .ancestor(of: find.text(title), matching: find.byType(Material))
-                .first,
-          );
-          expect(row.color, card, reason: title);
-        }
-        expect(find.byType(Divider), findsNothing);
-      });
-
-      // הכרטיס בהיר מגוף דיאלוג ההיסטוריה והסימניות בשתי הערכות, כמו ב-upstream
-      // (הערת בעל הפרויקט 4.11).
-      for (final brightness in Brightness.values) {
-        testWidgets('הכרטיס בהיר מגוף הדיאלוג: ${brightness.name}', (
-          tester,
-        ) async {
-          late Color card;
-          late Color body;
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: ThemeData(
-                colorScheme: ColorScheme.fromSeed(
-                  seedColor: Colors.brown,
-                  brightness: brightness,
-                ),
-              ),
-              home: Builder(
-                builder: (context) {
-                  card = AppSurfaces.card(context);
-                  body = AppSurfaces.cardDialogBackground(context);
-                  return const SizedBox();
-                },
-              ),
-            ),
-          );
-          expect(
-            card.computeLuminance(),
-            greaterThan(body.computeLuminance()),
-          );
-        });
-      }
     });
 
     group('itemSortComparator', () {
@@ -400,12 +337,9 @@ void main() {
               body: ItemsListView(
                 items: unsorted,
                 onItemTap: (_, _, _) {},
-                onDelete: (_, _) {},
-                onClearAll: (_) {},
                 hintText: 'חיפוש',
                 emptyText: 'ריק',
                 notFoundText: 'לא נמצא',
-                clearAllText: 'נקה',
                 itemSortComparator: (a, b) =>
                     (a.ref as String).compareTo(b.ref as String),
               ),
@@ -443,12 +377,9 @@ void main() {
               body: ItemsListView(
                 items: unsorted,
                 onItemTap: (_, _, i) => tappedIndex = i,
-                onDelete: (_, _) {},
-                onClearAll: (_) {},
                 hintText: 'חיפוש',
                 emptyText: 'ריק',
                 notFoundText: 'לא נמצא',
-                clearAllText: 'נקה',
                 itemSortComparator: (a, b) =>
                     (a.ref as String).compareTo(b.ref as String),
               ),
@@ -613,12 +544,9 @@ void main() {
           body: ItemsListView(
             items: testItems,
             onItemTap: (_, _, index) => onTap?.call(index),
-            onDelete: (_, _) {},
-            onClearAll: (_) {},
             hintText: 'חיפוש...',
             emptyText: 'ריק',
             notFoundText: 'לא נמצא',
-            clearAllText: 'נקה',
             groupKeyBuilder: grouped
                 ? (item) => (item as _Item).workspaceName
                 : null,
@@ -776,9 +704,7 @@ void main() {
 
       await search(tester, 'ברכות ג');
       tapped = null;
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(tapped, isNull);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      // בלי שורה מסומנת Enter פותח את התוצאה הראשונה של החיפוש.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(tapped, 1);
     });
@@ -804,7 +730,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(tapped, 1);
-    });
+    }, variant: desktop);
 
     testWidgets('הבחירה מתאפסת לאחר שהסינון מרוקן את הרשימה', (tester) async {
       int? tapped;
@@ -820,7 +746,7 @@ void main() {
       await tester.showKeyboard(find.byType(TextField));
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(tapped, isNull);
-    });
+    }, variant: desktop);
 
     testWidgets('Down באחרונה מחזיר אותה לתצוגה גם כשהמסך במנוחה', (
       tester,
@@ -871,7 +797,7 @@ void main() {
       tapped = null;
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(tapped, 19);
-    });
+    }, variant: desktop);
 
     testWidgets('סינון שמסיר את הבחירה מאפס אותה ומאפשר ניווט מחדש', (
       tester,
@@ -899,7 +825,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(tapped, 0);
-    });
+    }, variant: desktop);
 
     testWidgets('חצי מקלדת לא מריצים מחדש סינון ומפתחות חיפוש', (
       tester,

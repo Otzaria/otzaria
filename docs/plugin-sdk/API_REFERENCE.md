@@ -1379,7 +1379,7 @@ const { data } = await Otzaria.call('library.refreshUserBooks');
 
 מחליף את רשימת הספרים של ספק שהתוסף הצהיר עליו ב-
 [`contributes.startup.libraryBooks`](#ספרים-בחיפוש-הספרייה-librarybooks).
-הספרים מופיעים באיתור הספרים של מסך הספרייה, ולחיצה על ספר כזה מבצעת את
+הספרים מופיעים באיתור הספרים של הספרייה, ולחיצה על ספר כזה מבצעת את
 `openAction` של הספק, או — בלעדיה — נמסרת לתוסף באירוע
 [`library.providerBook.openRequested`](#event-libraryproviderbookopenrequested).
 
@@ -1400,16 +1400,16 @@ const { data } = await Otzaria.call('library.setProviderBooks', {
 | `books` | ✓ | הרשימה המלאה — מחליפה את הקודמת. מערך ריק מסיר את כל ספרי הספק. עד 50,000 ספרים. |
 | `books[].id` | ✓ | מספר שלם חיובי, ייחודי בספק. זה המזהה שיחזור באירוע הפתיחה. |
 | `books[].title` | ✓ | שם הספר (עד 300 תווים). |
-| `books[].author` | | המחבר (עד 200 תווים) — מוצג בכרטיס ומשתתף בחיפוש. |
-| `books[].categoryPath` | | נתיב קטגוריות מופרד ב-`/`, בצורה של [`library.getTree`](#librarygettree) (עד 300 תווים). מוצג בכרטיס בתצוגת רשת (`שו"ת, אחרונים`) ומשתתף בחיפוש. |
-| `books[].description` | | מגרסה 0.9.99. תיאור הספר, טקסט רגיל בלי עיצוב (עד 2,000 תווים לספר, ועד 5,000,000 תווים בסך כל התיאורים של הספק). מוצג בריחוף על כפתור המידע שבכרטיס ובקטע "תיאור" בחלון "אודות הספר". אינו משתתף בחיפוש. מארח ישן מתעלם ממנו. |
+| `books[].author` | | המחבר (עד 200 תווים) — מוצג בשורת הספר ומשתתף בחיפוש. |
+| `books[].categoryPath` | | נתיב קטגוריות מופרד ב-`/`, בצורה של [`library.getTree`](#librarygettree) (עד 300 תווים). מוצג בשורת הספר (`שו"ת, אחרונים`) ומשתתף בחיפוש. |
+| `books[].description` | | מגרסה 0.9.99. תיאור הספר, טקסט רגיל בלי עיצוב (עד 2,000 תווים לספר, ועד 5,000,000 תווים בסך כל התיאורים של הספק). מוצג בקטע "תיאור" בחלון "אודות הספר". אינו משתתף בחיפוש. מארח ישן מתעלם ממנו. |
 
 שורות חדשות, טאבים ותווי כיוון (RLM/LRM וכו') בטקסט מוחלפים ברווח אחד. היוצא
 מן הכלל הוא `description`: שבירות שורה נשמרות, ושורות ריקות רצופות מצטמצמות
 לאחת, כך שאפשר להפריד פסקאות.
 
-**כפתור המידע.** בכרטיס ספר של תוסף בתצוגת רשת מוצג כפתור המידע (ⓘ), והוא
-פותח את חלון "אודות הספר" ממה שהתוסף שלח: שם, מחבר, נתיב הקטגוריות, שם הספק
+**אודות הספר.** התפריט הימני של ספר תוסף פותח את חלון "אודות הספר" ממה
+שהתוסף שלח: שם, מחבר, נתיב הקטגוריות, שם הספק
 ו-`description`. אוצריא אינה מחפשת ספר בספרייה לפי השם. ספר בלי `description`
 מציג את שאר השדות.
 
@@ -3803,7 +3803,8 @@ const { data } = await Otzaria.call('workspace.switch', { id: workspaceId });
 ```javascript
 const { data } = await Otzaria.call('navigation.goTo', {
   target: 'library'  // 'library' | 'reading' | 'more' | 'settings'
-  // 'more' נשמר לתאימות אחורה — פותח כיום את פאנל הכלים.
+  // 'library' ו-'more' פותחים חלונית מעל המסך הנוכחי, ולא מחליפים אותו.
+  // 'more' נשמר לתאימות אחורה — פותח את חלונית הכלים.
   // הכלים והתוספים עצמם חיים ככרטיסיות בתוך 'reading'.
 });
 // true
@@ -5890,7 +5891,7 @@ const { data } = await Otzaria.call('settings.getMany', {
 `key-commentators-font-size`, `key-line-height`, `key-selected-city`,
 `key-calendar-type`, `key-settings-language`, `key-show-teamim`,
 `key-default-nikud`, `key-remove-nikud-tanach`, `key-replace-holy-names`,
-`key-library-view-mode`, `key-copy-with-headers`, `key-copy-header-format`.
+`key-copy-with-headers`, `key-copy-header-format`.
 
 ---
 
@@ -6539,7 +6540,7 @@ Otzaria.on('reader.selection_changed', (data) => {
 - `plugin.resumed` - התוסף חזר מהשהיה (ללא הרשאה)
 - `theme.changed` - שינוי בערכת הנושא: הערכה, בהיר/כהה (גם כשהמערכת מחליפה ו"עקוב אחר המערכת" פעיל: מ-0.9.99, קודם לא נשלח), גופן קריאה או "צפיפות ממשק" (מ-0.9.99). ה-payload מלא. הרשאת בסיס (מ-0.9.97): אין צורך להצהיר עליה. [פירוט](DESIGN_GUIDE.md#מתי-נשלח-themechanged)
 - `ui.fullscreenChanged` - מצב המסך המלא של החלון שבו התוסף מוצג השתנה; payload: `{ fullscreen: boolean }`. הרשאת בסיס (מ-0.9.99): אין צורך להצהיר עליה. ראו [`ui.fullscreenChanged`](#event-uifullscreenchanged)
-- `navigation.changed` - מעבר בין מסכים ראשיים בלבד (library ↔ reading ↔ more ↔ settings) (הרשאה: `events.subscribe:navigation.changed`)
+- `navigation.changed` - מעבר בין מסכים ראשיים בלבד (reading ↔ search ↔ settings). פתיחת חלונית הספרייה או הכלים אינה מעבר מסך (הרשאה: `events.subscribe:navigation.changed`)
 - `reader.current_book_changed` - שינוי הספר/טאב הפעיל בלבד (הרשאה: `events.subscribe:reader.current_book_changed`)
 - `reader.current_ref_changed` - שינוי מיקום הקריאה הנוכחי (דף, פרק, סעיף) - **זה האירוע למעקב אחרי מיקום!** (הרשאה: `events.subscribe:reader.current_ref_changed`)
 - `reader.sectionContentChanged` - התוכן של סעיף שכבר נצפה השתנה (הרשאה: `events.subscribe:reader.sectionContentChanged`; ראו [`reader.sectionContentChanged`](#event-readersectioncontentchanged))
@@ -6624,7 +6625,7 @@ Otzaria.on('search.completed', ({ tabId, requestId, query, total, truncated, req
 
 **חשוב להבין את ההבדל:**
 
-- **`navigation.changed`** - נורה רק כאשר המשתמש עובר בין מסכים ראשיים (library → reading, reading → settings וכו'). **לא** נורה כאשר המשתמש מדפדף בתוך ספר.
+- **`navigation.changed`** - נורה רק כאשר המשתמש עובר בין מסכים ראשיים (reading → settings וכו'). **לא** נורה כאשר המשתמש מדפדף בתוך ספר.
 
 - **`reader.current_book_changed`** - נורה כאשר הספר או הטאב הפעיל משתנה (פתיחת ספר חדש, החלפת טאב). **לא** נורה כאשר המשתמש גולל או עובר לדף אחר באותו ספר.
 
@@ -6827,7 +6828,7 @@ async function scheduleReminder(title, body, dateTime) {
 | `searchDialogItems` | שורות checkbox או switch סטטיות בדיאלוג החיפוש | `search.dialog` |
 | `searchFieldActions` | כפתורי פעולה בתוך שדות החיפוש | `search.field_actions` |
 | `externalEditions` | קונפיגורציית מהדורות מקבילות חיצוניות (טבלת מיפוי במקור DB מוכרז) | `database.read` וגם `library.books.read` |
-| `libraryBooks` | ספקי ספרים שמתווספים לאיתור הספרים במסך הספרייה | `library.books.provide` |
+| `libraryBooks` | ספקי ספרים שמתווספים לאיתור הספרים בספרייה | `library.books.provide` |
 | `activationEvents` | שמות אירועים או `app.startup`; אפשר גם `{topic, when}` | הרשאת ה-subscribe של כל נושא |
 | `keepAlive` | `boolean` (ברירת מחדל: `false`) | `app.background_keep_alive` וגם `app.run_on_startup` |
 
@@ -7248,7 +7249,7 @@ async function scheduleReminder(title, body, dateTime) {
 | ערך | השדה |
 |---|---|
 | `fullText` | החיפוש בטקסט המלא של הספרייה |
-| `library` | איתור ספר או מחבר במסך הספרייה |
+| `library` | איתור ספר או מחבר בספרייה |
 | `inBook` | חיפוש בתוך ספר פתוח (טקסט או PDF) |
 | `findRef` | איתור מקור |
 
@@ -7283,7 +7284,7 @@ Otzaria.on('search.fieldAction.ended', ({ sessionId, reason }) => { /* ניקו�
 |---|---|---|
 | `request` | `fullText` | מצב החיפוש בדיאלוג ברגע הלחיצה, באותו חוזר של `search.requested` (`query`, `mode`, `order`, `limit`, `distance`, `facets`, `wordOptions` ועוד), אחרי נרמול המצב והאפשרויות. `query` הוא הטקסט שבשדה. |
 | `pluginSelections` | `fullText` | בחירות השורות של `searchDialogItems` של **התוסף הקורא בלבד**: אובייקט `itemId` ← `true`/`false`, כולל שורות שלא שונו (ערך ברירת המחדל או השמור). |
-| `categoryPath` | `library` | הקטגוריה הפתוחה במסך הספרייה, כרצף שמות מופרד בפסיק ורווח מהשורש (`"שו\"ת, אחרונים"`), באותו פורמט של `categoryPath` ב-`libraryBooks`. מחרוזת ריקה: שורש הספרייה. |
+| `categoryPath` | `library` | מחרוזת ריקה: החיפוש בחלונית הספרייה הוא תמיד בכל הספרייה. גרסאות קודמות מסרו כאן את הקטגוריה הפתוחה. |
 
 הכפתור נשלח לאפליקציית הרקע של התוסף כשיש לו כזו, ובלעדיה נפתח דף התוסף —
 כמו עד כה. התוסף אינו מקבל את `request` או את `pluginSelections` בשום דרך אחרת.
@@ -7383,7 +7384,7 @@ Host — יצרפו את מהדורות הספק לספר הפתוח, אחרי �
 ### ספרים בחיפוש הספרייה (libraryBooks)
 
 מגרסה 0.9.98, `startup.libraryBooks` מצהיר על ספק ספרים משל התוסף. ספרי הספק
-מצטרפים לתוצאות איתור הספר או המחבר במסך הספרייה — לצד הספרים של אוצריא ושל
+מצטרפים לתוצאות איתור הספר או המחבר בספרייה — לצד הספרים של אוצריא ושל
 הקטלוגים החיצוניים — ולחיצה על ספר כזה נמסרת לתוסף, שפותח אותו, או מבצעת את
 `openAction` של הספק בלי להעיר את המנוע. הרשימה עצמה
 נשלחת בזמן ריצה ב-[`library.setProviderBooks`](#librarysetproviderbooks) ונשמרת
@@ -7711,7 +7712,7 @@ UTF-8 תקין, מציגה הודעה כללית; הצלחה בלי `message` ר
 | `contextMenuItems`, `reader.addContextMenuItem` | הספר שעליו לחצו; במפרש — ספר המפרש | כולם |
 | `searchFieldActions`, שדה `inBook` | הספר שבו מחפשים (טקסט או PDF) | כולם |
 | `searchFieldActions`, שדה `fullText` | היקף החיפוש שנבחר | `bookUids`, `bookCategories` |
-| `searchFieldActions`, שדה `library` | הקטגוריה הפתוחה במסך הספרייה | `bookCategories` |
+| `searchFieldActions`, שדה `library` | שורש הספרייה | `bookCategories` |
 | `searchFieldActions`, שדה `findRef` | אין מקום לבדוק מולו | אין |
 | `searchDialogItems` (וגם כפתור `resultsAction`) | היקף החיפוש שנבחר | `bookUids`, `bookCategories` |
 
@@ -8294,8 +8295,7 @@ await Otzaria.call('reader.updateContextMenuItem', {
 ### Event: `library.providerBook.openRequested`
 **מ-0.9.98** — אירוע ממוקד; אינו דורש הרשאת `events.subscribe`.
 
-המשתמש בחר ספר של הספק במסך הספרייה (בכרטיס, בשורת הרשימה או בכפתור
-הפתיחה של התצוגה המקדימה). אוצריא אינה פותחת את הספר בעצמה — התוסף הוא שפותח
+המשתמש בחר ספר של הספק בספרייה (בחלונית הספרייה). אוצריא אינה פותחת את הספר בעצמה — התוסף הוא שפותח
 אותו, למשל בתוכנה חיצונית דרך שירות מקומי.
 
 ```javascript
@@ -8312,7 +8312,7 @@ Otzaria.on('library.providerBook.openRequested', async ({ provider, id, title, a
 | `author` | המחבר, כשנשלח. |
 
 האירוע נמסר עם `preferBackground`: לתוסף שאושרה לו `app.run_on_startup` — למנוע
-הרקע, בלי שהמשתמש יעזוב את מסך הספרייה; בלי ההרשאה — נפתח דף התוסף והאירוע
+הרקע, בלי שהמשתמש יעזוב את הספרייה; בלי ההרשאה — נפתח דף התוסף והאירוע
 נמסר אליו, כך שהלחיצה תמיד עובדת. ספק עם `openAction` אינו מקבל את האירוע:
 הלחיצה מבצעת את הפעולה.
 

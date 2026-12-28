@@ -8,6 +8,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -27,6 +28,7 @@ import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:provider/provider.dart';
 
+import '../support/side_panel_harness.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/reading_toc.dart';
 import '../test_helpers/stub_personal_notes_bloc.dart';
@@ -299,9 +301,9 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
       await tester.pumpAndSettle();
-      expect(harness.navigation.events, [
-        const NavigateToScreen(Screen.library),
-      ]);
+      addTearDown(resetTestSidePanels);
+      expect(testSidePanels.panel, SidePanel.library);
+      expect(harness.navigation.events, isEmpty);
       expect(harness.counts, [0, 1, 0, 0]);
     });
   }

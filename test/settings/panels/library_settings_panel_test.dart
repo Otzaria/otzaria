@@ -102,7 +102,7 @@ void main() {
 
     expect(find.text('אל תציג'), findsOneWidget);
     expect(
-      find.text('ספרים חיצוניים לא יוצגו בתוצאות החיפוש במסך הספרייה'),
+      find.text('ספרים חיצוניים לא יוצגו בתוצאות החיפוש בספרייה'),
       findsOneWidget,
     );
   });
@@ -122,7 +122,7 @@ void main() {
     expect(find.text('הצג הכל'), findsOneWidget);
     expect(
       find.text(
-        'יוצגו ספרים מאוצר החכמה ומהיברובוקס בתוצאות החיפוש במסך הספרייה',
+        'יוצגו ספרים מאוצר החכמה ומהיברובוקס בתוצאות החיפוש בספרייה',
       ),
       findsOneWidget,
     );
@@ -212,13 +212,13 @@ void main() {
     await tester.pumpWidget(_wrap(settingsBloc));
     await tester.pumpAndSettle();
     expect(find.text(localTileTitle), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.byType(Switch), findsOneWidget);
 
     await setHebrewBooksPath(r'C:\HebrewBooks');
     changes.add(SettingsRepository.keyHebrewBooksPath);
     await tester.pumpAndSettle();
     expect(find.text(localTileTitle), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.byType(Switch), findsNWidgets(2));
   });
 
   testWidgets('המתג מוסתר כשהיברובוקס כבר מוצג מהקטלוג', (tester) async {
@@ -234,7 +234,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(localTileTitle), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.byType(Switch), findsOneWidget);
   });
 
   testWidgets('כיבוי המתג משדר UpdateShowLocalHebrewBooks', (tester) async {
@@ -243,7 +243,7 @@ void main() {
     await tester.pumpWidget(_wrap(settingsBloc));
     await tester.pumpAndSettle();
 
-    // מתגי כרטיס התצוגה קודמים; זה של הספרים המקומיים אחרון.
+    // מתג כרטיס התצוגה קודם; זה של הספרים המקומיים אחרון.
     final localBooks = find.byType(Switch).last;
     await tester.ensureVisible(localBooks);
     await tester.pumpAndSettle();
@@ -301,7 +301,7 @@ void main() {
         reason: 'תוצאת חיפוש היברובוקס צריכה להציג את תנאי הזמינות',
       );
       expect(find.text(item.explanation), findsOneWidget);
-      expect(find.byType(Switch), findsNWidgets(2));
+      expect(find.byType(Switch), findsOneWidget);
       expect(settingsBloc.dispatched, isEmpty);
       expect(cache.writes, isEmpty);
       expect(
@@ -339,17 +339,17 @@ void main() {
     addTearDown(settingsBloc.close);
     await tester.pumpWidget(_wrap(settingsBloc));
     await tester.pumpAndSettle();
-    expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.byType(Switch), findsNWidgets(2));
     cache.writes.clear();
     settingsBloc.add(const UpdateShowExternalBooks(true));
     settingsBloc.add(const UpdateShowHebrewBooks(true));
     await tester.pumpAndSettle();
     expect(find.text(localTileTitle), findsOneWidget);
-    expect(find.byType(Switch), findsNWidgets(2));
+    expect(find.byType(Switch), findsOneWidget);
     expect(find.text(unavailableCases.last.explanation), findsOneWidget);
     settingsBloc.add(const UpdateShowHebrewBooks(false));
     await tester.pumpAndSettle();
-    expect(find.byType(Switch), findsNWidgets(3));
+    expect(find.byType(Switch), findsNWidgets(2));
     expect(settingsBloc.state.showLocalHebrewBooks, isFalse);
     expect(cache.writes, isEmpty);
   });

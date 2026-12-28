@@ -106,27 +106,6 @@ class RemoveHebrewBooksPath extends LibraryEvent {
   const RemoveHebrewBooksPath();
 }
 
-class NavigateToCategory extends LibraryEvent {
-  final Category category;
-
-  const NavigateToCategory(this.category);
-
-  @override
-  List<Object?> get props => [category];
-}
-
-/// מעבר בהיסטוריה מחושב בזמן עיבוד האירוע, מול התיקייה שמוצגת אז.
-class TravelLibraryHistory extends LibraryEvent {
-  const TravelLibraryHistory({this.forward = false});
-
-  final bool forward;
-
-  @override
-  List<Object?> get props => [forward];
-}
-
-class NavigateUp extends LibraryEvent {}
-
 class SearchBooks extends LibraryEvent {
   final bool? showOtzarHachochma;
   final bool? showHebrewBooks;
@@ -138,17 +117,12 @@ class SearchBooks extends LibraryEvent {
   /// מחפש רק ב-[extraBooks], בלי ספרי הספרייה והקטלוגים החיצוניים.
   final bool extraBooksOnly;
 
-  /// חיפוש חוזר כשהספרים שמבחוץ השתנו: הספר שבתצוגה המקדימה נשאר, אם הוא
-  /// עדיין בתוצאות.
-  final bool keepPreview;
-
   const SearchBooks({
     this.showOtzarHachochma,
     this.showHebrewBooks,
     this.showLocalHebrewBooks,
     this.extraBooks = const [],
     this.extraBooksOnly = false,
-    this.keepPreview = false,
   });
 
   @override
@@ -158,7 +132,6 @@ class SearchBooks extends LibraryEvent {
     showLocalHebrewBooks,
     extraBooks,
     extraBooksOnly,
-    keepPreview,
   ];
 }
 
@@ -171,7 +144,7 @@ class UpdateSearchQuery extends LibraryEvent {
   List<Object?> get props => [query];
 }
 
-/// כל ספרי המחבר בספרייה, במקום תוצאות החיפוש; null חוזר לתיקייה.
+/// כל ספרי המחבר בספרייה, במקום תוצאות החיפוש; null חוזר לעץ.
 class ShowAuthorBooks extends LibraryEvent {
   final String? author;
 
@@ -217,22 +190,4 @@ class SelectMatchFilters extends LibraryEvent {
 
   @override
   List<Object?> get props => [filters];
-}
-
-class SelectBookForPreview extends LibraryEvent {
-  final Book book;
-
-  const SelectBookForPreview(this.book);
-
-  @override
-  List<Object?> get props => [book];
-}
-
-class SelectCategoryForPreview extends LibraryEvent {
-  final Category category;
-
-  const SelectCategoryForPreview(this.category);
-
-  @override
-  List<Object?> get props => [category];
 }

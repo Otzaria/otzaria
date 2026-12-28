@@ -99,7 +99,7 @@ void main() {
     navigation = _Navigation();
     when(() => history.state).thenReturn(HistoryInitial());
     when(() => navigation.state).thenReturn(
-      const NavigationState(currentScreen: Screen.library),
+      const NavigationState(currentScreen: Screen.settings),
     );
     coordinator = BookOpenCoordinator(
       tabsBloc: tabs,

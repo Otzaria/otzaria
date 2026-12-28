@@ -89,7 +89,7 @@ class SearchCatalogueOrderHelper {
   static int normalizeOrder(int order) =>
       order >= 0 ? order : 1000 + order.abs();
 
-  /// סדר התצוגה של תת-הקטגוריות של [parent], כמו במסך הספרייה: התיקיות
+  /// סדר התצוגה של תת-הקטגוריות של [parent], כמו בספרייה: התיקיות
   /// העליונות לפי [topCategoryOrder], וכל רמה פנימית לפי [normalizeOrder].
   static Comparator<Category> subCategoryOrder(Category parent) =>
       parent is Library ? _compareTopCategories : _compareNestedCategories;

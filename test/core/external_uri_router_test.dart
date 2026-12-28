@@ -42,10 +42,8 @@ void main() {
 
       test('aliases של מסכים עליונים', () {
         expect(
-          (ExternalUriRouter.parseUri(
-            Uri.parse('otzaria://open/library'),
-          ) as OpenScreenAction).screen,
-          Screen.library,
+          ExternalUriRouter.parseUri(Uri.parse('otzaria://open/library')),
+          isA<OpenLibraryAction>(),
         );
         expect(
           ExternalUriRouter.parseUri(Uri.parse('otzaria://open/settings')),
@@ -83,7 +81,7 @@ void main() {
         );
         expect(
           ExternalUriRouter.parseUri(Uri.parse('otzaria://open/Library')),
-          isA<OpenScreenAction>(),
+          isA<OpenLibraryAction>(),
         );
         expect(
           (ExternalUriRouter.parseUri(

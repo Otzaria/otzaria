@@ -32,8 +32,6 @@ abstract class _ST {
   static const double minInputWidthTouchButtons = 116.0;
   static const double heightSlimTouch = 40.0;
 
-  static const double fillAlphaUnfocused = AppInputTokens.unfocusedAlpha;
-  static const double fillAlphaFocused = AppInputTokens.focusedAlpha;
   static const Duration collapseAnim = Duration(milliseconds: 220);
 }
 
@@ -178,7 +176,7 @@ class OtzariaSearchDisplayBar extends StatelessWidget {
     }
 
     return Material(
-      color: cs.onSurface.withValues(alpha: _ST.fillAlphaUnfocused),
+      color: AppSurfaces.searchFieldFill(cs),
       borderRadius: AppTokens.borderRadiusAll,
       clipBehavior: Clip.antiAlias,
       child: bar,
@@ -463,7 +461,7 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
       width: _ST.heightCompact,
       height: _ST.heightCompact,
       decoration: BoxDecoration(
-        color: cs.onSurface.withValues(alpha: _ST.fillAlphaUnfocused),
+        color: AppSurfaces.searchFieldFill(cs),
         shape: BoxShape.circle,
       ),
       child: IconButton(
@@ -580,9 +578,10 @@ class _OtzariaSearchFieldState extends State<OtzariaSearchField> {
     const double prefixIconSize = AppTokens.iconMD;
 
     // Fill
-    final fillColor = _hasFocus && widget.enabled
-        ? cs.primary.withValues(alpha: _ST.fillAlphaFocused)
-        : cs.onSurface.withValues(alpha: _ST.fillAlphaUnfocused);
+    final fillColor = AppSurfaces.searchFieldFill(
+      cs,
+      focused: _hasFocus && widget.enabled,
+    );
     final contentColor = widget.enabled
         ? cs.onSurface
         : cs.onSurfaceVariant.withValues(alpha: 0.5);

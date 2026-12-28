@@ -132,6 +132,7 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_background.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
@@ -5584,8 +5585,10 @@ class PluginBridgeAdapter {
         final Screen screen;
         switch (target) {
           case 'library':
-            screen = Screen.library;
-            break;
+            final panels = SidePanelsController.forWindow(
+              _windowDependencies.windowKeys ?? AppWindowKeys.current,
+            )..open(SidePanel.library);
+            return panels.shows(SidePanel.library);
           case 'reading':
             screen = Screen.reading;
             break;

@@ -164,7 +164,6 @@ Future<SearchBloc> _pumpFiltering(
     initialState: LibraryState(
       library: library,
       isLoading: false,
-      currentCategory: library,
     ),
   );
   final settingsBloc = _MockSettingsBloc();

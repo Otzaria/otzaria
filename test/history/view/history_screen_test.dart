@@ -558,7 +558,7 @@ Future<void> main() async {
           ],
         ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('ישן גמרא'), findsOneWidget);
       expect(find.text('ישן הלכה'), findsNothing);
 
@@ -570,7 +570,7 @@ Future<void> main() async {
           ],
         ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('ישן הלכה'), findsOneWidget);
     });
 
@@ -612,8 +612,11 @@ Future<void> main() async {
       stateController.add(HistoryLoaded(entries));
       await tester.pump();
 
-      await tester.tap(find.text('מחק את כל ההיסטוריה'));
+      await tester.tap(find.byTooltip('נקה את כל ההיסטוריה'));
       await tester.pumpAndSettle();
+      // האישור בתוך החלונית, בלי דיאלוג ובלי מחיקה לפניו.
+      expect(find.byType(Dialog), findsNothing);
+      expect(historyBloc.sent.whereType<ClearHistory>(), isEmpty);
       workspaceBloc.update(
         workspaceBloc.state.copyWith(activeWorkspaceId: 'b'),
       );

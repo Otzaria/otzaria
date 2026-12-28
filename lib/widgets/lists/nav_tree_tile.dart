@@ -42,7 +42,7 @@ const double kNavTreeSideInset = 14;
 /// שוליים אנכיים בקצות רשימת עץ הניווט.
 const EdgeInsets kNavTreeListPadding = EdgeInsets.symmetric(vertical: 6);
 
-/// שורת ניווט מרכזית בעיצוב מסך הספרייה: קופסת אייקון עם
+/// שורת ניווט מרכזית בעיצוב הספרייה: קופסת אייקון עם
 /// [ColorScheme.secondaryContainer], כותרת, מונה ו-[ExpandingChevron].
 /// משמשת בעץ ניווט תוצאות החיפוש, בהערות אישיות ובשמור וזכור.
 class NavTreeTile extends StatelessWidget {
@@ -570,7 +570,7 @@ class NavTreeContentRow extends StatelessWidget {
   }
 }
 
-/// עוטף שורת-ניווט בעיצוב הכרטיס המקובץ של מסך הספרייה: רקע [AppSurfaces.card],
+/// עוטף שורת-ניווט בעיצוב הכרטיס המקובץ של הספרייה: רקע [AppSurfaces.card],
 /// מפריד בין שורות ([AppCard.sectionDivider]) ופינות מעוגלות בקצות הקבוצה — כך
 /// קבוצה עליונה שלמה (תיקייה + צאצאיה) נראית ככרטיס אחד רציף. משותף לחיפוש,
 /// הערות ושמור-וזכור.

@@ -16,25 +16,23 @@ import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 /// מ-`fresh`, לפי הסדר).
 typedef _BuiltBooks = ({List<ExternalLibraryBook> fresh, Int32List reused});
 
-typedef PluginLibraryBooksDispatch =
-    Future<void> Function(
-      String pluginId,
-      String topic,
-      Map<String, dynamic> payload, {
-      int? viewId,
-      AppWindowKeys? windowKeys,
-    });
+typedef PluginLibraryBooksDispatch = Future<void> Function(
+  String pluginId,
+  String topic,
+  Map<String, dynamic> payload, {
+  int? viewId,
+  AppWindowKeys? windowKeys,
+});
 
 /// ביצוע `openAction` של ספק — מסופק ע"י DeclarativePluginHost, בלי להעיר את
 /// מנוע התוסף.
-typedef PluginLibraryBookActionDispatcher =
-    Future<void> Function(
-      String pluginId,
-      Map<String, dynamic> actionTemplate,
-      Map<String, dynamic> bookPayload,
-    );
+typedef PluginLibraryBookActionDispatcher = Future<void> Function(
+  String pluginId,
+  Map<String, dynamic> actionTemplate,
+  Map<String, dynamic> bookPayload,
+);
 
-/// ספרים שתוספים מוסיפים לאיתור הספרים במסך הספרייה. הרשימה נשמרת ב-DB
+/// ספרים שתוספים מוסיפים לאיתור הספרים בספרייה. הרשימה נשמרת ב-DB
 /// ונטענת בסנכרון התוספים, כדי שתופיע גם לפני שמנוע התוסף עולה.
 class PluginLibraryBooksRegistry extends ChangeNotifier {
   PluginLibraryBooksRegistry._()

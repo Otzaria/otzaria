@@ -8,6 +8,7 @@ import 'package:flutter/cupertino.dart' show InheritedCupertinoTheme;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderIgnorePointer;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -81,10 +82,7 @@ bool paneShowsPlugin(
 }
 
 class ReadingScreen extends StatefulWidget {
-  const ReadingScreen({super.key, this.onFindRefRequested});
-
-  /// פותח את חלונית איתור הספר דרך מעטפת החלון הראשי.
-  final VoidCallback? onFindRefRequested;
+  const ReadingScreen({super.key});
 
   /// עקיפה לבדיקות של זיהוי פלטפורמת מגע (physics ו-onPageChanged של מובייל).
   @visibleForTesting
@@ -317,7 +315,7 @@ class ReadingScreenState extends State<ReadingScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tabFocusScheduled = false;
       if (!mounted ||
-          ModalRoute.isCurrentOf(context) == false ||
+          isContentCovered(context) ||
           _viewBlurred ||
           !AppWindowKeys.isActiveWindow(context)) {
         return;
@@ -556,13 +554,13 @@ class ReadingScreenState extends State<ReadingScreen>
         ),
         BlocListener<TabsBloc, TabsState>(
           listener: (context, state) {
-            // בסגירת הטאב האחרון — למסך הספרייה. ה-PageController משוחרר, כי
+            // בסגירת הטאב האחרון — למסך העיון הריק. ה-PageController משוחרר, כי
             // ב-controller הישן _syncPageController נכשל ב-hasClients.
             if (!state.hasOpenTabs) {
               _pageController?.dispose();
               _pageController = null;
               context.read<NavigationBloc>().add(
-                const NavigateToScreen(Screen.library),
+                const NavigateToScreen(Screen.reading),
               );
             }
           },
@@ -597,9 +595,7 @@ class ReadingScreenState extends State<ReadingScreen>
               return ReaderSurfaceScope(
                 child: Scaffold(
                   body: !state.hasOpenTabs
-                      ? RecentBooksEmptyState(
-                          onFindRefRequested: widget.onFindRefRequested,
-                        )
+                      ? const RecentBooksEmptyState()
                       : KeyedSubtree(
                           key: TourTargetKeys.of(context).readingScreen,
                           child: SizedBox.fromSize(

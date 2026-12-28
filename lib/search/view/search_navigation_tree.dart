@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/shelf_order.dart';
-import 'package:otzaria/library/view/grid_items.dart';
+import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/search_catalogue_order_helper.dart';
@@ -21,9 +21,9 @@ import 'package:otzaria/widgets/navigation/nav_tree_collapse_all_button.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 
-/// עץ ניווט תוצאות החיפוש בעיצוב מסך הספרייה ([library_browser.dart]),
+/// עץ ניווט תוצאות החיפוש בעיצוב הספרייה,
 /// בנוי מ-[NavTreeTile]. העץ משוטח לרשימת שורות ומרונדר ב-[SuperSliverList]
-/// (בנייה עצלה) — כמו במסך הספרייה, למניעת קיפאון בגלילה ובסינון.
+/// (בנייה עצלה) — כמו בספרייה, למניעת קיפאון בגלילה ובסינון.
 ///
 /// נשלט (controlled): כל הנתונים והפעולות מוזרקים; הרכיב חסר-state.
 class SearchNavigationTree extends StatelessWidget {
@@ -855,7 +855,7 @@ enum _FlatRowKind { rootHeader, category, book, extraCategory, extraBook }
 
 /// שורה משוטחת אחת ברשימת הניווט (לבנייה עצלה ב-[SuperSliverList]).
 /// [isGroupStart]/[isGroupEnd] מסמנים גבולות קבוצה עליונה — לעיצוב הכרטיס
-/// המקובץ (פינות מעוגלות בקצוות ומפריד בין שורות), כמו במסך הספרייה.
+/// המקובץ (פינות מעוגלות בקצוות ומפריד בין שורות), כמו בספרייה.
 class _FlatRow {
   final _FlatRowKind kind;
   final Category? category;
