@@ -4946,10 +4946,23 @@ class PluginBridgeAdapter {
               tab.index == sectionIndex
           ? await resolveTextReaderRef(tab)
           : null;
+      // שורה שהקורא שחרר או עוד לא טען מוחזקת כמחרוזת ריקה; קוראים אותה
+      // מהספר, ונשארים עם הגדרות התצוגה של הכרטיסייה.
+      final rawLine = state.isContentLineLoaded(sectionIndex)
+          ? state.content[sectionIndex]
+          : (await TextBookRepository(fileSystem: FileSystemData.instance)
+                    .getBookContentRange(
+                      state.book,
+                      startLine: sectionIndex,
+                      endLine: sectionIndex,
+                    ))
+                ?.lines
+                .firstOrNull;
+      if (rawLine == null) continue;
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
         rawText: injectDivineNameMarkers(
-          state.content[sectionIndex],
+          rawLine,
           state.divineNames,
           sectionIndex,
         ),
