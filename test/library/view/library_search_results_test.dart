@@ -188,6 +188,23 @@ void main() {
     expect(panelRowTitles(tester), ['זהר', 'תיקוני זהר']);
   });
 
+  testWidgets('מדף שנמצא רק בהתאמת כתיב מקורבת נשאר אחרי הספרים', (
+    tester,
+  ) async {
+    final shelf = panelCategory('משנתות', isOfficial: true);
+    await LibraryPanelHarness.pump(
+      tester,
+      state: _results(
+        [TextBook(title: 'משניות', author: '')],
+        library: panelLibrary([shelf]),
+        categories: [shelf],
+        query: 'משניות',
+      ),
+      options: const PanelOptions(query: 'משניות'),
+    );
+    expect(panelRowTitles(tester), ['משניות', 'משנתות']);
+  });
+
   // issue #6893: שם המדף לא נחתך בגלל הנתיב: הנתיב בשורה שנייה.
   for (final (width, scale) in [
     (320.0, 1.0),
