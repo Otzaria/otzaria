@@ -75,6 +75,29 @@ Map<String, String>? smartTextElementCss(
   if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor-range')) {
     return {'text-decoration': 'none', 'color': linkColorCss};
   }
+  // תג הסעיף של הטור: רק האות נראית — מודגשת (<b>), מעט גדולה ובכתב מרובע.
+  if (tag == 'b' && classes.contains(kTurSeifClass)) {
+    return const {
+      'font-size': '${kTurSeifLetterScale}em',
+      'font-family': kLinkAnchorSquareFont,
+    };
+  }
+  // הרווח המוסתר שאחרי "סעיף" בתג שפותח שורה אינו נשבר, ולכן אינו נמתח.
+  if (tag == 'span' && classes.contains(kTurSeifHiddenClass)) {
+    return const {
+      'font-size': '${kTurSeifHiddenScale}em',
+      'color': 'transparent',
+      'white-space': 'nowrap',
+    };
+  }
+  // הרווח שאחרי "סעיף" (U+00A0): בגודל הטקסט (לא בגודל האות) ושקוף. הוא
+  // אינו נמתח ביישור לשני הצדדים, אלא מוסיף רוחב רווח טבעי לפני האות.
+  if (tag == 'span' && classes.contains(kTurSeifGapClass)) {
+    return const {
+      'font-size': '${1 / kTurSeifLetterScale}em',
+      'color': 'transparent',
+    };
+  }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.
   // צמוד לכותרת הפרשה שמעליו ("ראשון") ולשורה שמתחתיו.
   if (tag == 'h3' && classes.contains(kAliyahHeadingClass)) {

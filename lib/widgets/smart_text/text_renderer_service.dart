@@ -5,6 +5,8 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
+import 'package:otzaria/text_book/utils/inline_section_markers.dart'
+    show markTurSeifTags;
 import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/line_direction.dart';
@@ -152,6 +154,9 @@ class TextRendererService {
       processed = utils.formatTextWithParentheses(processed);
       processed = utils.formatTextWithSquareBrackets(processed);
     }
+
+    // 6. תג הסעיף של הטור מוצג כאות בלבד (#4394).
+    processed = markTurSeifTags(processed);
 
     return settings.sourceHighlight?.apply(processed) ?? processed;
   }

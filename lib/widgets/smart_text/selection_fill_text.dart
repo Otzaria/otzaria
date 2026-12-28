@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/theme/app_surface_colors.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/widgets/smart_text/tur_seif_gap_fit.dart';
 
 // Flutter 3.50 מצייר מקף רך גם כשהשורה נשברת ברווח שאחריו (#195210).
 const _readerHyphens = ui.Hyphens.hidden;
@@ -271,6 +272,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
 
   @override
   void performLayout() {
+    _fitTurSeifGaps();
     super.performLayout();
     _hardBreakShifts = null;
     _selectionBounds = null;
@@ -279,6 +281,96 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
       _pendingRegistrar = null;
       super.registrar = pending;
     }
+  }
+
+  /// הטקסט שהתקבל מהווידג'ט, כשהטקסט שבפריסה נגזר ממנו לפי הפריסה (רוחב, יישור):
+  /// רווח תג הסעיף של הטור מוקטן כשהאות פותחת שורה (#4394).
+  InlineSpan? _gapSource;
+  Object? _gapLayoutKey;
+  bool _settingGapText = false;
+  TextPainter? _gapPainter;
+
+  /// הטקסט האחרון שנמצא בלי תגי סעיף — כדי לא לסרוק אותו שוב בכל פריסה.
+  InlineSpan? _gapFreeText;
+
+  void _fitTurSeifGaps() {
+    final source = _gapSource ?? _markInput?.text ?? text;
+    if (identical(source, _gapFreeText)) return;
+    final maxWidth = softWrap || overflow == TextOverflow.ellipsis
+        ? constraints.maxWidth
+        : double.infinity;
+    final layoutKey = (
+      maxWidth,
+      constraints.minWidth,
+      textAlign,
+      textDirection,
+      textScaler,
+      strutStyle,
+      maxLines,
+      locale,
+      textWidthBasis,
+      textHeightBehavior,
+    );
+    if (_gapSource != null && _gapLayoutKey == layoutKey) return;
+    // רוב הפסקאות: בלי U+00A0 — בלי לבנות את הטקסט השטוח.
+    if (!mayHaveTurSeifGap(source) || turSeifGapOffsets(_plainText).isEmpty) {
+      _gapFreeText = source;
+      return;
+    }
+    final plainText = _plainText;
+    final painter = _gapPainter ??= TextPainter(textDirection: textDirection);
+    final fitted = shrinkTurSeifGapsAtLineStart(
+      source,
+      plainText,
+      painter,
+      (candidate) => _layoutGapPainter(painter, candidate, maxWidth),
+    );
+    if (!identical(fitted, _markInput?.text ?? text)) {
+      _settingGapText = true;
+      try {
+        text = fitted;
+      } finally {
+        _settingGapText = false;
+      }
+    }
+    _gapSource = source;
+    _gapLayoutKey = layoutKey;
+  }
+
+  // הטקסט המותאם נקבע בתוך performLayout, ומיד אחריו הפסקה נפרסת איתו.
+  @override
+  void markNeedsLayout() {
+    if (_settingGapText) return;
+    super.markNeedsLayout();
+  }
+
+  void _layoutGapPainter(
+    TextPainter painter,
+    InlineSpan candidate,
+    double maxWidth,
+  ) {
+    painter
+      ..text = candidate
+      ..textAlign = textAlign
+      ..textDirection = textDirection
+      ..textScaler = textScaler
+      ..maxLines = maxLines
+      ..locale = locale
+      ..strutStyle = strutStyle
+      ..textWidthBasis = textWidthBasis
+      ..textHeightBehavior = textHeightBehavior
+      ..hyphens = hyphens
+      ..ellipsis = overflow == TextOverflow.ellipsis ? '…' : null;
+    if (firstChild != null) {
+      painter.setPlaceholderDimensions(
+        layoutInlineChildren(
+          constraints.maxWidth,
+          ChildLayoutHelper.layoutChild,
+          ChildLayoutHelper.getBaseline,
+        ),
+      );
+    }
+    painter.layout(minWidth: constraints.minWidth, maxWidth: maxWidth);
   }
 
   _MarkColors? _markColors;
@@ -303,6 +395,12 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   @override
   set text(InlineSpan value) {
     final mark = _markColors?.background;
+    final gapSource = _gapSource;
+    if (!_settingGapText && gapSource != null) {
+      if (identical(value, gapSource) && _markInput?.mark == mark) return;
+      _gapSource = null;
+      _gapLayoutKey = null;
+    }
     final previous = _markInput;
     if (previous != null &&
         identical(previous.text, value) &&
@@ -335,12 +433,15 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
   @override
   void systemFontsDidChange() {
     super.systemFontsDidChange();
+    _gapLayoutKey = null;
+    _gapPainter?.markNeedsLayout();
     _markPainter?.markNeedsLayout();
     _selectionMaskPainter?.markNeedsLayout();
   }
 
   @override
   void dispose() {
+    _gapPainter?.dispose();
     _markPainter?.dispose();
     _selectionMaskPainter?.dispose();
     super.dispose();
