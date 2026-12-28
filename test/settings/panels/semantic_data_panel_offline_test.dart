@@ -162,7 +162,7 @@ void main() {
   });
 
   /// מה שמסייע ההורדה מכין לגרסת ספרייה: segment ומניפסט.
-  void stageVectors(int version) {
+  void stageVectors(int version, {bool missingPart = false}) {
     const segment = 'segment';
     final name = 'otzaria-vectors-0c3f95be-v$version-base.oxv.zst';
     final dir = p.join(
@@ -198,6 +198,8 @@ void main() {
             'sha256': sha256.convert(utf8.encode(segment)).toString(),
             'size': segment.length,
           },
+          if (missingPart)
+            {'file': 'missing.part-001', 'sha256': 'ab' * 32, 'size': 10},
         ],
       }),
     );
@@ -247,6 +249,56 @@ void main() {
       expect(downloads.urls, isEmpty);
     },
   );
+
+  testWidgets('נתונים מוכנים חלקית אינם זמינים להתקנה ללא רשת', (tester) async {
+    installModelFiles(root);
+    stageVectors(31, missingPart: true);
+    final repository = buildRepository(
+      root: root,
+      settings: FakeSettingsStore()
+        ..dataEnabled = true
+        ..isOfflineMode = true,
+      backend: FakeBackend()..vectors = installedV30,
+      libraryVersion: 31,
+    );
+    await pumpPanel(
+      tester,
+      repository,
+      SemanticAvailabilityPhase.ready,
+      offline: true,
+    );
+    expect(repository.availability.stagedDataFound, isFalse);
+    expect(
+      find.byKey(const ValueKey('semantic-data-update-now')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('רכיב מודל חסר מונע התקנה מקומית', (tester) async {
+    installModelFiles(root);
+    final paths = SemanticPaths(p.join(root.path, 'otzaria'));
+    File(paths.licenseFile).deleteSync();
+    stageVectors(31);
+    final repository = buildRepository(
+      root: root,
+      settings: FakeSettingsStore()
+        ..dataEnabled = true
+        ..isOfflineMode = true,
+      backend: FakeBackend()..vectors = installedV30,
+      libraryVersion: 31,
+    );
+    await pumpPanel(
+      tester,
+      repository,
+      SemanticAvailabilityPhase.ready,
+      offline: true,
+    );
+    expect(repository.availability.stagedDataFound, isFalse);
+    expect(
+      find.byKey(const ValueKey('semantic-data-update-now')),
+      findsNothing,
+    );
+  });
 
   for (final leftover in ['same version', 'other quantization']) {
     testWidgets('מותקן, לא מקוון, שארית שאינה מתקינה דבר ($leftover): '

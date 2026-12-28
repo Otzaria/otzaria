@@ -2275,23 +2275,41 @@ class SemanticSearchRepository {
         version,
         await _vectorsCandidates(family),
       );
-      return release != null &&
-          release.releaseTag != _settings.skippedVectorsRelease &&
-          !_isInstalledRelease(installed, release) &&
-          await _hasStagedPayload(release);
+      if (release == null ||
+          release.releaseTag == _settings.skippedVectorsRelease ||
+          _isInstalledRelease(installed, release)) {
+        return false;
+      }
+      for (final file in release.files) {
+        if (!await _hasStagedFile(file.name, file.size)) return false;
+      }
+      final model = await _missingModelFiles(
+        await _paths(model: modelChoice),
+        quantization,
+      );
+      for (final target in model.missing) {
+        final file = target.file;
+        if (await _hasStagedFile(file.name, file.size)) continue;
+        final zipped = file.zipped;
+        if (zipped == null || !await _hasStagedFile(zipped.name, zipped.size)) {
+          return false;
+        }
+      }
+      return true;
     } on FileSystemException {
       return false;
+    } on SemanticFailure catch (failure) {
+      if (failure.kind == SemanticFailureKind.modelSourceNotConfigured) {
+        return false;
+      }
+      rethrow;
     }
   }
 
-  /// לפחות קובץ אחד של [release] נשאר מוכן בגודלו: המניפסט נשאר גם אחרי
-  /// שהקבצים הועברו להתקנה.
-  Future<bool> _hasStagedPayload(SemanticVectorsRelease release) async {
-    for (final file in release.files) {
-      final staged = await _staged.stagedFile(file.name);
-      if (staged != null && await staged.length() == file.size) return true;
-    }
-    return false;
+  /// בדיקת גודל מהירה לתצוגה. ההתקנה מאמתת גם את ה-SHA-256.
+  Future<bool> _hasStagedFile(String name, int size) async {
+    final staged = await _staged.stagedFile(name);
+    return staged != null && await staged.length() == size;
   }
 
   static SemanticFailure _failureOf(Object error) => switch (error) {
