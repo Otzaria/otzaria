@@ -364,6 +364,8 @@ class PanelTabHeader extends StatelessWidget {
     final actionHeight = PanelTabMetrics.baseHeight(context);
     return Row(
       children: [
+        // הלשונית הראשונה לא נוגעת במסגרת של החלונית הצפה.
+        const SizedBox(width: AppTokens.spaceXS),
         Expanded(child: LayoutBuilder(builder: _buildTabBar)),
         for (final action in [
           ...extraActions,

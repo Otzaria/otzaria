@@ -173,9 +173,12 @@ Future<Bookmark?> bookmarkFromReadingTab(
 
 /// הטאב שפותח את [bookmark]. לסימניית מפרשים נבנה טאב מקור בלתי-תלוי
 /// ונגזר ממנו PdfCommentatorsTab/CommentatorsTab; אחרת — טאב הספר עצמו.
-/// [screenWidth] — רוחב החלון הפותח (ראה [readingLayoutWidthOf]).
+/// [screenWidth] — רוחב הקורא בחלון הפותח (ראה [readingLayoutWidthOf]).
 OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
-  final openLeftPane = shouldAutoOpenReadingLeftPane(screenWidth: screenWidth);
+  final openLeftPane = shouldAutoOpenReadingLeftPane(
+    screenWidth: screenWidth,
+    minMainContentWidth: minContentBesideReadingLeftPane(bookmark.book),
+  );
   if (bookmark.targetKind == BookmarkTargetKind.commentators) {
     if (bookmark.book is PdfBook) {
       final sourceTab = PdfBookTab(

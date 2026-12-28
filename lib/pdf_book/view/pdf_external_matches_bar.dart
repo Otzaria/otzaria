@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:collection/collection.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -58,6 +60,23 @@ class _PdfExternalMatchesBarState extends State<PdfExternalMatchesBar> {
   int _page = 1;
   bool _searching = false;
   String? _error;
+
+  static const double _leadingGap = 8;
+  static const double _fieldWidth = 220;
+
+  /// השדה מצטמצם עד הרוחב הזה כדי להישאר בשורה אחת עם הניווט; מתחתיו הניווט
+  /// יורד לשורה שנייה והשדה מקבל את כל הרוחב.
+  static const double _fieldMinWidth = 150;
+
+  /// כמו [_fieldMinWidth], לטקסט השאילתה כשאין שדה.
+  static const double _queryMinWidth = 48;
+
+  /// החצים וכפתור הסגירה, בלי המונה שביניהם.
+  static const double _navigationButtonsWidth =
+      2 * SearchResultNavigator.buttonSize + kMinInteractiveDimension;
+
+  /// הריפוד של המונה משני צדדיו.
+  static const double _statusPadding = 2 * 6;
 
   ExternalBookMatches? get _matches => widget.tab.externalMatches.value;
 
@@ -126,6 +145,21 @@ class _PdfExternalMatchesBarState extends State<PdfExternalMatchesBar> {
     }
   }
 
+  double _textWidth(BuildContext context, String text, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width.ceilToDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ExternalBookMatches?>(
@@ -137,108 +171,182 @@ class _PdfExternalMatchesBarState extends State<PdfExternalMatchesBar> {
         final hasPages = pages.isNotEmpty;
         final cursor = externalMatchCursor(pages, _page);
         final position = cursor.exact == null ? '–' : '${cursor.exact! + 1}';
+        final status = hasPages
+            ? 'עמוד $_page · $position/${pages.length}'
+            : 'אין התאמות';
+        final hasField = widget.onProviderSearch != null;
+        final leadingMinWidth =
+            AppTokens.iconSM +
+            _leadingGap +
+            (hasField
+                ? _fieldMinWidth
+                : matches.query.isEmpty
+                ? 0
+                : _queryMinWidth);
         return Material(
           color: theme.colorScheme.surfaceContainerHighest,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: Row(
-              children: [
-                Icon(
-                  OtzariaIcons.book_search_24_regular,
-                  size: AppTokens.iconSM,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                if (widget.onProviderSearch != null)
-                  SizedBox(
-                    width: AppDensity.widthOf(context, 220),
-                    child: RtlTextField(
-                      controller: _queryController,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _runProviderSearch(),
-                      decoration: InputDecoration(
-                        hintText: 'חיפוש בספר...',
-                        isDense: true,
-                        border: InputBorder.none,
-                        errorText: _error,
-                        suffixIcon: _searching
-                            ? const Padding(
-                                padding: EdgeInsets.all(8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final navigationWidth =
+                    _navigationButtonsWidth +
+                    _statusPadding +
+                    _textWidth(context, status, theme.textTheme.bodySmall);
+                final maxStatusWidth = math.max(
+                  0.0,
+                  width - _navigationButtonsWidth,
+                );
+                final twoRows = width < leadingMinWidth + navigationWidth;
+                // אותו עץ בשורה אחת ובשתיים: מעבר הסף לא מאבד את הפוקוס ואת
+                // הטקסט שבשדה.
+                return Flex(
+                  direction: twoRows ? Axis.vertical : Axis.horizontal,
+                  mainAxisSize: twoRows ? MainAxisSize.min : MainAxisSize.max,
+                  crossAxisAlignment: twoRows
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      flex: twoRows ? 0 : 1,
+                      fit: FlexFit.tight,
+                      child: Row(
+                        children: [
+                          Icon(
+                            OtzariaIcons.book_search_24_regular,
+                            size: AppTokens.iconSM,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: _leadingGap),
+                          if (hasField)
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                heightFactor: 1,
                                 child: SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
+                                  width: twoRows
+                                      ? double.infinity
+                                      : AppDensity.widthOf(
+                                          context,
+                                          _fieldWidth,
+                                        ),
+                                  child: RtlTextField(
+                                    controller: _queryController,
+                                    textInputAction: TextInputAction.search,
+                                    onSubmitted: (_) => _runProviderSearch(),
+                                    decoration: InputDecoration(
+                                      hintText: 'חיפוש בספר...',
+                                      isDense: true,
+                                      border: InputBorder.none,
+                                      errorText: _error,
+                                      suffixIcon: _searching
+                                          ? const Padding(
+                                              padding: EdgeInsets.all(8),
+                                              child: SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              ),
+                                            )
+                                          : IconButton(
+                                              icon: const Icon(
+                                                OtzariaIcons.search_24_regular,
+                                                size: AppTokens.iconSM,
+                                              ),
+                                              tooltip: 'חפש',
+                                              onPressed: _runProviderSearch,
+                                            ),
+                                    ),
                                   ),
                                 ),
-                              )
-                            : IconButton(
-                                icon: const Icon(
-                                  OtzariaIcons.search_24_regular,
-                                  size: AppTokens.iconSM,
-                                ),
-                                tooltip: 'חפש',
-                                onPressed: _runProviderSearch,
                               ),
+                            )
+                          else if (matches.query.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                '"${matches.query}"',
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                          if (!hasField) const Spacer(),
+                        ],
                       ),
                     ),
-                  )
-                else if (matches.query.isNotEmpty)
-                  Flexible(
-                    child: Text(
-                      '"${matches.query}"',
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                const Spacer(),
-                if (hasPages)
-                  SearchResultNavigator(
-                    axis: Axis.horizontal,
-                    previousTooltip: 'המופע הקודם',
-                    nextTooltip: 'המופע הבא',
-                    onPrevious: cursor.previous == null
-                        ? null
-                        : () => _goToIndex(cursor.previous!),
-                    onNext: cursor.next == null
-                        ? null
-                        : () => _goToIndex(cursor.next!),
-                    counter: Tooltip(
-                      message: 'רשימת עמודי ההתאמה',
-                      child: AppPopupMenuButton<int>(
-                        onSelected: _goToIndex,
-                        // The popup reads entries only when it opens.
-                        entries: UnmodifiableListView(
-                          Iterable.generate(
-                            pages.length,
-                            (i) => AppMenuEntry(
-                              value: i,
-                              label: 'עמוד ${pages[i]}',
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hasPages)
+                          SearchResultNavigator(
+                            axis: Axis.horizontal,
+                            previousTooltip: 'המופע הקודם',
+                            nextTooltip: 'המופע הבא',
+                            onPrevious: cursor.previous == null
+                                ? null
+                                : () => _goToIndex(cursor.previous!),
+                            onNext: cursor.next == null
+                                ? null
+                                : () => _goToIndex(cursor.next!),
+                            counter: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: maxStatusWidth,
+                              ),
+                              child: Tooltip(
+                                message: 'רשימת עמודי ההתאמה',
+                                child: AppPopupMenuButton<int>(
+                                  onSelected: _goToIndex,
+                                  // The popup reads entries only when it opens.
+                                  entries: UnmodifiableListView(
+                                    Iterable.generate(
+                                      pages.length,
+                                      (i) => AppMenuEntry(
+                                        value: i,
+                                        label: 'עמוד ${pages[i]}',
+                                      ),
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      status,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: maxStatusWidth,
+                            ),
+                            child: Text(
+                              status,
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
+                        IconButton(
+                          icon: const Icon(FluentIcons.dismiss_24_regular),
+                          iconSize: AppTokens.iconSM,
+                          tooltip: 'סגור את סרגל ההתאמות',
+                          onPressed: () =>
+                              widget.tab.externalMatches.value = null,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            'עמוד $_page · $position/${pages.length}',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ),
+                      ],
                     ),
-                  )
-                else
-                  Text('אין התאמות', style: theme.textTheme.bodySmall),
-                IconButton(
-                  icon: const Icon(FluentIcons.dismiss_24_regular),
-                  iconSize: AppTokens.iconSM,
-                  tooltip: 'סגור את סרגל ההתאמות',
-                  onPressed: () => widget.tab.externalMatches.value = null,
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         );

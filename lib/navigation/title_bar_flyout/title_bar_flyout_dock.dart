@@ -19,18 +19,6 @@ import 'package:otzaria/workspaces/view/workspaces_view.dart';
 class TitleBarFlyoutDock extends StatelessWidget {
   const TitleBarFlyoutDock({super.key});
 
-  /// עד רוחב חלון זה (כולל) אין מקום לעמודה ולטקסט זה לצד זה.
-  static const double _maxUndockableWindow = 760;
-
-  /// מעל רוחב חלון זה העמודה רחבה יותר.
-  static const double _maxNarrowDockWindow = 1200;
-
-  /// רוחב העמודה לפי רוחב החלון. null — החלון צר מכדי לנעוץ.
-  static double? widthFor(double windowWidth) {
-    if (windowWidth <= _maxUndockableWindow) return null;
-    return windowWidth > _maxNarrowDockWindow ? 340 : 290;
-  }
-
   @override
   Widget build(BuildContext context) => _FlyoutHost(
     controller: TitleBarFlyoutController.of(context),
@@ -103,7 +91,7 @@ class _FlyoutHostState extends State<_FlyoutHost> {
   }
 
   double? get _dockWidth => _controller.isPinned
-      ? TitleBarFlyoutDock.widthFor(MediaQuery.sizeOf(context).width)
+      ? TitleBarFlyoutController.dockWidthFor(MediaQuery.sizeOf(context).width)
       : null;
 
   void _onChanged() {
@@ -201,7 +189,9 @@ class _FlyoutHostState extends State<_FlyoutHost> {
           child: TitleBarFlyoutScope(
             isDocked: docked,
             canPin:
-                TitleBarFlyoutDock.widthFor(MediaQuery.sizeOf(context).width) !=
+                TitleBarFlyoutController.dockWidthFor(
+                  MediaQuery.sizeOf(context).width,
+                ) !=
                 null,
             child: _FlyoutSurface(
               docked: docked,

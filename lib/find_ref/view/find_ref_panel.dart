@@ -935,6 +935,9 @@ class _FindRefPanelState extends State<FindRefPanel> {
           if (target != null) {
             final openLeftPane = shouldAutoOpenReadingLeftPane(
               screenWidth: coordinator.layoutWidth?.call(),
+              minMainContentWidth: minContentBesideReadingLeftPane(
+                target.pdfBook,
+              ),
             );
             final resolvingTab = buildTalmudBavliResolvingTab(
               target: target,

@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/cross_line_result.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -60,12 +59,13 @@ Future<OpenedTab?> openSearchResultInReader(
   bool markResultLine = true,
 }) async {
   final tabsBloc = context.read<TabsBloc>();
-  final openLeftPane =
-      (Settings.getValue<bool>('key-default-sidebar-open') ?? false) ||
-      shouldAutoOpenReadingLeftPane(
-        screenWidth: readingLayoutWidthOf(context),
-        hasSearchText: searchText.isNotEmpty,
-      );
+  final layoutWidth = readingLayoutWidthResolverOf(context);
+  // לפי הספר שנפתח ולא לפי סוג התוצאה: תוצאת טקסט של תלמוד עשויה להיפתח ב-PDF.
+  bool opensLeftPane(Book book) => shouldAutoOpenReadingLeftPane(
+    screenWidth: layoutWidth(),
+    hasSearchText: searchText.isNotEmpty,
+    minMainContentWidth: minContentBesideReadingLeftPane(book),
+  );
   // filePath הוא מפתח האינדקס היציב — בלעדיו תוצאה מספר אישי הייתה מתמקדת
   // בטאב פתוח של ספר רשמי באותה כותרת.
   final dedupeKey =
@@ -91,7 +91,7 @@ Future<OpenedTab?> openSearchResultInReader(
       searchMode: inBook.searchMode,
       searchDistance: inBook.distance,
       matchPolicy: inBook.matchPolicy,
-      openLeftPane: openLeftPane,
+      openLeftPane: opensLeftPane(book),
       requiresStableLayout: true,
       centerSearchMatchPage: page,
     );
@@ -136,7 +136,7 @@ Future<OpenedTab?> openSearchResultInReader(
               continuesToNextLine: continuesToNextLine,
             )
           : null,
-      openLeftPane: openLeftPane,
+      openLeftPane: opensLeftPane(textBook),
     );
   }
 

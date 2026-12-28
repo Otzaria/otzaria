@@ -78,6 +78,14 @@ void main() {
         await tester.pumpWidget(_app(compact, _sidePane(), textScale: scale));
         await tester.pumpAndSettle();
         expect(_width(tester, _pane), closeTo(expected, .5));
+        // הרוחב שקורא ה-PDF מעגן לפיו את ראש העמוד בזמן הפתיחה.
+        expect(
+          AdaptiveSidePane.displayedWidth(
+            tester.element(find.byKey(_main)),
+            300,
+          ),
+          closeTo(window - _width(tester, _main), .1),
+        );
       });
     }
 

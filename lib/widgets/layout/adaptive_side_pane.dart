@@ -97,6 +97,10 @@ class AdaptiveSidePane extends StatefulWidget {
     required double minMainContentWidth,
   }) => availableWidth >= occupiedByPane + minMainContentWidth;
 
+  /// הרוחב שבו מוצגת חלונית עם [followsDensity] ש[paneWidth] הוא רוחבה הרגיל.
+  static double displayedWidth(BuildContext context, double paneWidth) =>
+      paneWidth * AppDensity.widthScaleOf(context);
+
   const AdaptiveSidePane({
     super.key,
     required this.isOpen,
@@ -372,7 +376,12 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     }
 
     if (widget.wrapPaneInFloatingPanel) {
-      return FloatingPanel(color: paneColor, child: scrollbarWrapped);
+      return FloatingPanel(
+        color: paneColor,
+        // בלי הרווח הלשונית הראשונה והאייקונים שבה נוגעים במסגרת.
+        padding: const EdgeInsets.only(top: AppTokens.spaceXS),
+        child: scrollbarWrapped,
+      );
     }
 
     // חלונית צפה (לא צמודה, למשל התצוגה המקדימה בספרייה). "לבן": מסגרת

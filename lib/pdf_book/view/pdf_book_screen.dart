@@ -1769,10 +1769,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 SettingsRepository.keySidebarWidth,
                 defaultValue: 300,
               )!;
-              // חלונית הניווט נצמדת לקצוות, לכן הדחיקה שווה לרוחב החלונית.
+              // חלונית הניווט נצמדת לקצוות, לכן הדחיקה שווה לרוחב המוצג שלה.
               _openingNavPaneSizeDelegate.preserveOpeningPage(
                 pageNumber: initialTargetPage,
-                finalWidth: controller.viewSize.width - sidebarWidth,
+                finalWidth:
+                    controller.viewSize.width -
+                    AdaptiveSidePane.displayedWidth(context, sidebarWidth),
                 isOpening: () =>
                     currentSession() &&
                     _leftPaneUsesPushLayout &&

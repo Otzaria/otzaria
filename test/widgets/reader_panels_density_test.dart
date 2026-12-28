@@ -176,6 +176,15 @@ void main() {
         }
       });
     }
+
+    testWidgets('PanelTabHeader: הלשונית הראשונה לא נוגעת בקצה החלונית', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(_panelTabHeader(), compact: true));
+      final header = tester.getRect(find.byType(PanelTabHeader));
+      final tabs = tester.getRect(find.byType(TabBar));
+      expect(header.right - tabs.right, AppTokens.spaceXS);
+    });
   });
 
   group('תמונות ממוזערות של PDF', () {

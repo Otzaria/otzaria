@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria/widgets/layout/floating_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
@@ -922,6 +922,16 @@ void main() {
     expect(containerRect.right - paneRect.right, closeTo(10, 0.5));
     // הרוחב לא צומצם (300 < 500-20)
     expect(paneRect.width, closeTo(300, 0.5));
+  });
+
+  testWidgets('מצב צף: התוכן לא נוגע במסגרת העליונה של הפאנל', (tester) async {
+    await tester.pumpWidget(buildNarrowPane(containerWidth: 500));
+    await tester.pumpAndSettle();
+
+    final paneRect = tester.getRect(find.byType(FloatingPanel));
+    final contentRect = tester.getRect(find.text('pane'));
+
+    expect(contentRect.top - paneRect.top, AppTokens.spaceXS);
   });
 
   testWidgets('מצב צף: בחלון צר מאוד הרוחב מצומצם ונשמרים שוליים משני הצדדים', (
