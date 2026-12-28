@@ -457,17 +457,20 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
                 : LexicalSearchPhase.streamingResults,
             total: update.totalCount,
           );
-          // אותה חתימה ואותן ספירות (מיון אחר, חזרה לשורש): העץ שב-state נכון.
           final countsForTree =
-              scopeEqualsSearch &&
-                  update is! SearchCountProgress &&
-                  !(shouldSkipFacetRecount &&
-                      mapEquals(bookCounts, _facetBookCounts) &&
-                      identical(
-                        DataRepository.instance.libraryCacheIdentity,
-                        _facetCatalog,
-                      ))
+              scopeEqualsSearch && update is! SearchCountProgress
               ? bookCounts
+              : null;
+          final reusableCatalog =
+              countsForTree != null &&
+                  shouldSkipFacetRecount &&
+                  !state.facetCountsPending &&
+                  identical(
+                    DataRepository.instance.libraryCacheIdentity,
+                    _facetCatalog,
+                  ) &&
+                  mapEquals(countsForTree, _facetBookCounts)
+              ? _facetCatalog
               : null;
           if (countsForTree != null) {
             unawaited(
@@ -476,6 +479,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
                 requestId,
                 recountSignature,
                 firstResultFrame.future,
+                reusableCatalog: reusableCatalog,
               ),
             );
           }
@@ -483,7 +487,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             state.copyWith(
               totalResults: update.totalCount,
               isCounting: update is SearchCountProgress,
-              facetCountsPending: countsForTree != null ? true : null,
+              facetCountsPending:
+                  countsForTree != null && reusableCatalog == null
+                  ? true
+                  : null,
               // מספר הקבוצות כשהאיחוד פעיל; null בחיפוש שטוח — ואז הרשימה
               // נמדדת ב-totalResults כרגיל.
               totalGroups: update.groupCount,
@@ -869,8 +876,9 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     Map<String, int> bookCounts,
     int requestId,
     String signature,
-    Future<void> firstResultFrame,
-  ) async {
+    Future<void> firstResultFrame, {
+    Object? reusableCatalog,
+  }) async {
     if (requestId != _searchRequestId) return;
     final version = ++_facetAggregationVersion;
     bool stale() =>
@@ -882,6 +890,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       await firstResultFrame;
       if (stale()) return;
       final catalog = DataRepository.instance.library;
+      // הקטלוג עשוי להתחלף בין קבלת הספירות לציור התוצאות הראשונות.
+      if (identical(catalog, reusableCatalog)) return;
       final library = await catalog;
       if (stale()) return;
       final aggregated = FacetHelper.buildFacetCountsFromBookCounts(

@@ -46,9 +46,12 @@ Future<void> main() async {
       DataRepository.instance.invalidateLibraryCache();
     });
 
-    Future<_CountingBloc> searched() async {
+    Future<_CountingBloc> searched({
+      Future<void> Function()? firstFrame,
+    }) async {
       final search = bloc = _CountingBloc(
         SearchRepository(engineProvider: () async => engine),
+        firstFrame: firstFrame,
       );
       search.add(UpdateSearchQuery('שלום'));
       await _settle(search);
@@ -107,6 +110,26 @@ Future<void> main() async {
       expect(search.state.facetCounts['/מוסר'], 3);
       expect(search.state.facetCounts.containsKey('/תנך'), isFalse);
     });
+    test('רענון קטלוג אחרי הספירות ולפני ציור התוצאות', () async {
+      var frames = 0;
+      final search = await searched(
+        firstFrame: () async {
+          if (++frames != 2) return;
+          DataRepository.instance.library = Future.value(
+            Library(categories: [])
+              ..books.addAll([
+                TextBook(id: 1, title: 'א', categoryPath: '/מוסר'),
+                TextBook(id: 2, title: 'ב', categoryPath: '/הלכה'),
+              ]),
+          );
+        },
+      );
+      search.add(UpdateSortOrder(ResultsOrder.relevance));
+      await _settle(search);
+      expect(frames, 2);
+      expect(search.state.facetCounts['/מוסר'], 3);
+      expect(search.state.facetCounts.containsKey('/תנך'), isFalse);
+    });
   }, skip: ready ? false : searchEngineSkipReason);
 }
 
@@ -120,11 +143,14 @@ Future<void> _settle(SearchBloc bloc) async {
 }
 
 class _CountingBloc extends SearchBloc {
-  _CountingBloc(SearchRepository repository)
-    : super(
-        repository: repository,
-        initialConfiguration: const SearchConfiguration(numResults: 1),
-      );
+  _CountingBloc(
+    SearchRepository repository, {
+    Future<void> Function()? firstFrame,
+  }) : super(
+         repository: repository,
+         waitForFirstResultFrame: firstFrame,
+         initialConfiguration: const SearchConfiguration(numResults: 1),
+       );
 
   int replaceCounts = 0;
 
