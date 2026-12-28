@@ -616,6 +616,10 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
     params = [bookId, if (hasLinkRanges) bookId, ...types];
   }
   final filterBeforeAnchors = official && hasRange && hasLinkAnchor;
+  // ממשק התוספים חותך לפי סדר הרשומות: קישורים שמתחילים בשורה לפני כיסויי טווח.
+  final orderWithinLine = official && hasRange
+      ? ', (a.anchorLineId != l.targetLineId), l.id'
+      : '';
   final inverseFilters =
       '''WHERE ct.name IN ($typePlaceholders)
           $inverseBookFilter
@@ -657,7 +661,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       $rangeEndJoin
       $anchorJoin
       ${filterBeforeAnchors ? '' : inverseFilters}
-      ORDER BY tl.lineIndex
+      ORDER BY tl.lineIndex$orderWithinLine
     ''', params).toMapList();
   _markDeclaredBaseSources(db, capabilities, bookId, rows);
   return rows;

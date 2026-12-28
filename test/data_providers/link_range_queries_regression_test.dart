@@ -436,6 +436,37 @@ void main() {
     }
   });
 
+  test('סדר הקישורים ההפוכים נשמר לפני חיתוך התוצאות בתוסף', () {
+    final db = sqlite3.sqlite3.openInMemory();
+    addTearDown(db.close);
+    _buildFixture(db, _Shape.seforim);
+    db.execute('''
+      DELETE FROM link_coverage;
+      DELETE FROM link_suppressed_side;
+      DELETE FROM link;
+      INSERT INTO link (id, sourceBookId, targetBookId, sourceLineId,
+        targetLineId, connectionTypeId) VALUES
+        (1, 4, 1, 4000, 1004, 3),
+        (2, 4, 1, 4001, 1005, 4),
+        (3, 4, 1, 4002, 1005, 3);
+      INSERT INTO link_coverage VALUES (1005, 1, 1);
+    ''');
+    final rows = (runRangeRequestOnConnection(
+      'linksRange',
+      {
+        'dbPath': 'unused',
+        'title': 'base',
+        'categoryId': 7,
+        'fileType': 'txt',
+        'startLineIndex': 5,
+        'endLineIndex': 5,
+      },
+      (db: db, capabilities: DbCapabilities.probe(db)),
+    ) as List).cast<Map<String, dynamic>>();
+
+    expect(rows.map((row) => row['targetLineIndex']), [1, 2, 0]);
+  });
+
   test('inverse anchors are read only after visibility and type filtering', () {
     final db = sqlite3.sqlite3.openInMemory();
     addTearDown(db.close);
