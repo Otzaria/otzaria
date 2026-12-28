@@ -643,7 +643,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
     AppContextMenuEntry(
       label: context.settingsText('אודות הספר'),
       icon: OtzariaIcons.book_information_24_regular,
-      onTap: () => _showBookDetails(book),
+      onTap: () => _showBookDetails(menuContext, book),
     ),
     // ספר מספק חיצוני אינו מקבל פריטי תוספים (#4466).
     if (book is! ExternalLibraryBook)
@@ -660,7 +660,8 @@ class _LibraryPanelState extends State<LibraryPanel> {
       ),
   ];
 
-  void _showBookDetails(Book book) {
+  void _showBookDetails(BuildContext row, Book book) {
+    if (!row.mounted) return;
     // על ספר של תוסף מוצג רק מה שהתוסף שלח: חיפוש לפי הכותרת היה מוצא
     // בספרייה ספר אחר באותו שם.
     final provider = PluginLibraryBooksRegistry.instance.providerOf(book);
@@ -668,6 +669,8 @@ class _LibraryPanelState extends State<LibraryPanel> {
       showBookDetailsDialog(
         context,
         book,
+        anchor: row,
+        onOpenBiography: () => SidePanelScope.maybeOf(context)?.close(),
         information: provider == null
             ? null
             : BookInformation.pluginProvided(
@@ -1132,11 +1135,11 @@ class _LibraryPanelState extends State<LibraryPanel> {
       return row;
     }
     return AppContextMenuRegion(
-      menuBuilder: (_, _) => [
+      menuBuilder: (row, _) => [
         AppContextMenuEntry(
           label: context.settingsText('אודות הקטגוריה'),
           icon: FluentIcons.info_24_regular,
-          onTap: () => showCategoryDetailsDialog(context, category),
+          onTap: () => showCategoryDetails(row, category),
         ),
       ],
       child: row,
@@ -1166,6 +1169,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
         onTap: () => open(inBackground: _isBackgroundOpenPressed),
         onShowAuthor: _showAuthor,
         onShowCategory: (category) => _showTree(reveal: category),
+        onShowDetails: (row) => _showBookDetails(row, book),
         onDeleted: () => _bloc.add(const RefreshLibrary()),
       ),
     );

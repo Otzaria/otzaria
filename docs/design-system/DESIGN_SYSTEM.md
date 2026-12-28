@@ -31,6 +31,7 @@
 | כפתור טקסט: ראשי / משני וביטול / שקט / בתוך הודעה | `ActionButton.recommended` / `.neutral` / `.ghost` / `.inline` | 3.2 |
 | כפתור הרסני: בדיאלוג / על מסך הגדרות | `ActionButton.warning` / `.warningSoft` | 3.2 |
 | כפתור אייקון / בסרגל | `AppIconButton(size:, tooltip:)` / `BarButton` בתוך `ResponsiveActionBar` | 3.2, 3.6 |
+| מידע על שורה ברשימה, צמוד אליה במקום במרכז המסך | `showAnchoredPopover` | 3.1 |
 | תפריט פעולות או בחירה מתפריט | `AppPopupMenuButton`, או `showAnchoredAppMenu` מעוגן לרכיב | 3.3 |
 | שדה טקסט / חיפוש | `RtlTextField` / `OtzariaSearchField` | 3.3 |
 | 2–4 אפשרויות / רשימה נפתחת / מתג קטן / פילטר | `AppSegmentedControl` (בהגדרות `SettingsSegmentedTile`) / `AppDropdownField` / `AppTogglePill` / `FilterChip` | 3.3 |
@@ -455,6 +456,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | **אישור פשוט** | `showTwoActionsDialog` | שאלת כן/לא שאינה הרסנית | רצועה | כן | לא | `small` (400), לפי התוכן | לא | ביטול (`neutral`) + אישור (ראשי) |
 | **אזהרה** | `showWarningDialog` | פעולה הרסנית או בלתי הפיכה | רצועה, טון שגיאה | כן, אזהרה בטון שגיאה | לא | `small` | לא | ביטול (מוקד) + אישור (`warning`) |
 | **מידע** | `showSingleActionDialog` | הודעה שדורשת קריאה, כשאין די ב־`UiSnack` | רצועה | כן | לא ב־`small`, כן ב־`medium` | `small`/`medium` | אם התוכן ארוך | סגור: `AppDialog.singleAction` מציג כפתור אישור יחיד בולט (`ActionButton.recommended`), גם עם `confirmText: 'סגור'`; הוכרע להשאיר רועש (19.11.2026, q56, כרטיס 212) |
+| **מידע צמוד** | `showAnchoredPopover` | מידע על שורה ברשימה, בלי להסתיר את הרשימה | רצועה | כן | כן | 420 × עד 480, לצד השורה; כשאין מקום, מתחתיה או מעליה | אם התוכן ארוך | — (X, ‏Escape או לחיצה בחוץ) |
 | **קלט** | `showInputDialog` | שדה טקסט אחד | רצועה | כן | לא | `small` | לא | ביטול + אישור. Enter בשדה = אישור |
 | **בחירה** | `showSelectionDialog` | בחירת פריט אחד מרשימה | רצועה | כן | לא | `small` × עד 60% גובה | רשימה | ביטול. Enter על פריט = בחירה |
 | **בחירה בין N אפשרויות** | `showChoiceDialog` | 3+ פעולות שוות, למשל "טקסט / Word / ביטול" | רצועה | כן | לא | `small` | לא | N ראשיות/ניטרליות + ביטול |

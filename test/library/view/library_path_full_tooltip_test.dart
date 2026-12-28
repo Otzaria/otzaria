@@ -66,6 +66,7 @@ void main() {
                   showPath: true,
                   onTap: () {},
                   onShowAuthor: (_) {},
+                  onShowDetails: (_) {},
                   onShowCategory: (_) {},
                 ),
               ),
