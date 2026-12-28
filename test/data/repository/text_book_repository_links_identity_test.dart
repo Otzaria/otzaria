@@ -237,6 +237,20 @@ void main() {
     );
     expect(target.targetBookIds, [4]);
     expect(target.linkCount, 1);
+    final ordinary = await repository.getCommentatorsDetailed(
+      TextBook(id: 1, title: 'בסיס ייחודי', categoryId: category),
+    );
+    expect(
+      ordinary.commentators
+          .singleWhere(
+            (entry) => entry.title == 'מפרש משותף',
+          )
+          .targets,
+      {
+        (source: BookSource.official, bookId: 3),
+        (source: BookSource.official, bookId: 4),
+      },
+    );
     final detailed = await repository.getVisibleCommentatorsDetailed(
       TextBook(id: 1, title: 'בסיס ייחודי', categoryId: category),
       hidesTarget: (_, source, id) => source.isOfficial && id == 3,

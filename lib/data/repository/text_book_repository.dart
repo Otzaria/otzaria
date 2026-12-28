@@ -580,22 +580,20 @@ class TextBookRepository {
           categoryId: book.categoryId,
           source: book.source,
         );
-    final external =
-        hidesTarget == null
-              ? allExternal
-              : {
-                  for (final entry in allExternal.entries)
-                    entry.key: {
-                      for (final target in entry.value)
-                        if (!hidesTarget(
-                          entry.key,
-                          target.source,
-                          target.bookId,
-                        ))
-                          target,
-                    },
-                }
-          ..removeWhere((_, targets) => targets.isEmpty);
+    final external = hidesTarget == null
+        ? allExternal
+        : ({
+            for (final entry in allExternal.entries)
+              entry.key: {
+                for (final target in entry.value)
+                  if (!hidesTarget(
+                    entry.key,
+                    target.source,
+                    target.bookId,
+                  ))
+                    target,
+              },
+          }..removeWhere((_, targets) => targets.isEmpty));
     final userCommentators = {
       for (final title in userDetails.keys)
         if (hidesTarget?.call(title, book.source, null) != true) title,
