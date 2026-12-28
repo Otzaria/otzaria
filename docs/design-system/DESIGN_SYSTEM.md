@@ -361,7 +361,7 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 | `AppTokens.borderThin` | 1 | מסגרת כרטיס, שדה ומפריד, וקו האזורים של "לבן" | קיים, ב־17 מקומות ב־`lib` (ערכת הנושא, קו האזורים של #2850). חלק מהמסגרות עדיין ברירת המחדל של `BorderSide` (1) |
 | `AppTokens.borderThick` | 3 | טבעת בחירה ופוקוס סביב עיגול צבע (`AppColorSwatch`), וסימון קצה של פסקה מתוקנת (הוכרע 18.11) | קיים |
 
-סולם העוביים: 0.5 (`borderHairline`), 1 (`borderThin`), 1.5 (`multiSelectedBorderWidth`), 2 (`focusRingWidth`), 3 (`borderThick`). עוביים ליטרליים בודדים שנשארו מחוץ לסולם (למשל 1.2 ב־`StatusChip` ובעורך ההערות ו־1.5 בחלון הפרסומת) אינם ערך רשמי, ולא מוסיפים כאלה.
+סולם העוביים: 0.5 (`borderHairline`), 1 (`borderThin`), 1.5 (`multiSelectedBorderWidth`), 2 (`focusRingWidth`), 3 (`borderThick`). עוביים ליטרליים בודדים שנשארו מחוץ לסולם (למשל 1.2 בעורך ההערות ו־1.5 בחלון הפרסומת) אינם ערך רשמי, ולא מוסיפים כאלה.
 
 #### 2.5.4 צלליות והגבהה [מחייב] (DD-12 A) · קיים
 **התקן:** מסגרת ולא צל. שלוש רמות בלבד:
@@ -510,7 +510,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | פעולת רשימה / שורה | `AppIconButton(size: small)`. בשורת הגדרה: `SettingsActionTile` actions | אין hover כפול על השורה. גם כפתורי הפעולה בכרטיס הערה, ליד הספר ובמסך הניהול (השלמה 3.11, q10 Q25) |
 | רמות ופתיחה אוטומטית בתוכן העניינים בעיון | תפריט `AppPopupMenuButton` במקום `NavTreeCollapseAllButton` (#3236) | כווץ הכל, הצג N רמות של כותרות (#8088), הרחב הכל, ומתג "פתיחה אוטומטית לפי מיקום הקריאה"; הבחירה נשמרת לכל הספרים. ב"כותרות" `NavTreeCollapseAllButton` חל על המבנה המוצג, ואינו מוצג ב"דיבורי המתחיל". כשהכותרת נגללת החוצה הכפתור צף ליד אייקון החיפוש (`NavPanelCollapsibleSearch.floatingActions`, #4607) |
 | "הרחב הכל / כווץ הכל" בכותרת עץ ניווט | `NavTreeCollapseAllButton(isCollapsed:, onCollapseAll:, onExpandAll:)` על `AppIconButton(small)` (DD-27, q12 Q4, #3103) | **[מחייב]** כלל אחד בתוכן העניינים ובעץ החיפוש: כשהכל מכווץ "הרחב הכל", כשמשהו פתוח "כווץ הכל". "מכווץ" = אין ענף גלוי פתוח מעבר למצב המכווץ, גם כשענף (או השורש) נסגר ביד. אין כפתור כשאין ענף שאפשר לפתוח |
-| גלולת מצב בשורת הכותרת (עדכון זמין, מוריד, מוכן להתקנה) | `StatusChip`. מצב פעיל שאינו פעולה ("מוריד…"): `StatusChip.busy(icon:, label:, tooltip:)` (q10 Q6) | משטח `primaryContainer` עם מסגרת `primary`, אייקון ותווית `labelLarge` w700. `onPressed: null` מושבת. `busy` באותם צבעים כמו הלחיץ, בלי ריחוף, וקורא מסך קורא אותו כטקסט. `tone: StatusChipTone.error` (משטח `errorContainer`, מסגרת `error`) לכשל. כרטיס עבודה ברקע שמצטמצם (`WorkStatusItem.chipLabel` + `collapseAfter`, #2082) מוצג בשורת הכותרת כ־`StatusChip` לחיץ (`WorkStatusTitleChips`) שפותח את הכרטיס מחדש |
+| גלולת מצב בשורת הכותרת (עדכון זמין, מוריד, מוכן להתקנה) | `StatusChip`. מצב פעיל שאינו פעולה ("מוריד…"): `StatusChip.busy(icon:, label:, tooltip:)` (q10 Q6) | משטח `secondaryContainer` בלי מסגרת, אייקון `primary` ותווית `labelLarge` w600 בצבע `onSecondaryContainer`. `onPressed: null` מושבת. `busy` באותם צבעים כמו הלחיץ, בלי ריחוף, וקורא מסך קורא אותו כטקסט. `tone: StatusChipTone.error` (משטח `errorContainer`, מסגרת `error`) לכשל. כרטיס עבודה ברקע שמצטמצם (`WorkStatusItem.chipLabel` + `collapseAfter`, #2082) מוצג בשורת הכותרת כ־`StatusChip` לחיץ (`WorkStatusTitleChips`) שפותח את הכרטיס מחדש |
 | קומפקטי | אותם רכיבים עם `AppDensity` | אין רכיב "קומפקטי" נפרד |
 
 **מצבים [מחייב]:**
