@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show ImageByteFormat, SemanticsAction;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -117,6 +118,13 @@ class _Harness {
     await key.currentState!.openMenuAt(Offset(size.width - 200, 100));
     await tester.pumpAndSettle();
     await tester.tap(find.text('קישורים'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> enterSubmenuByKeyboard(WidgetTester tester) async {
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
   }
 
@@ -285,6 +293,46 @@ void main() {
       return steps;
     });
     expect(results[1], results[0]);
+  });
+
+  testWidgets('End and Home paint the same first frame as eager rows', (
+    tester,
+  ) async {
+    final results = await _bothPaths(
+      tester,
+      () => _Harness(300, textScale: 1.5, size: const Size(360, 600)),
+      (h) async {
+        await h.enterSubmenuByKeyboard(tester);
+        final frames = <Uint8List>[];
+        for (final (key, expected) in [
+          (LogicalKeyboardKey.end, 'ק299'),
+          (LogicalKeyboardKey.home, 'חלונית'),
+        ]) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+          frames.add(await h.pixels(tester));
+          await tester.pumpAndSettle();
+          expect(find.text(expected).hitTestable(), findsOneWidget);
+          if (!debugBuildAllMenuRows) expect(h.builtRows(), lessThan(80));
+        }
+        return frames;
+      },
+    );
+    for (final (i, eagerFrame) in results[0].indexed) {
+      expect(listEquals(results[1][i], eagerFrame), isTrue);
+    }
+  });
+
+  testWidgets('End then Enter before the next frame closes safely', (
+    tester,
+  ) async {
+    await _bothPaths(tester, () => _Harness(300), (h) async {
+      await h.enterSubmenuByKeyboard(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(h.taps, [299]);
+    });
   });
 
   testWidgets('a click after a fast scroll opens the row under the pointer', (

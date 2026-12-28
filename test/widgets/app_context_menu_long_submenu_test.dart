@@ -4,18 +4,41 @@ import 'dart:ui' show ImageByteFormat;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
+import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria_context_menu/otzaria_context_menu.dart'
     show AppContextMenuEntry, debugBuildAllMenuRows;
+
+class _DeferredReferenceLink extends Link {
+  _DeferredReferenceLink(int index)
+    : super(
+        heRef: 'גיבוי $index',
+        index1: 1,
+        path2: 'בראשית.txt',
+        index2: index,
+        connectionType: 'reference',
+      );
+
+  @override
+  String get fallbackDisplayReference => heRef;
+
+  @override
+  Future<String> get displayReference => Future.value('כתובת סופית $index2');
+}
 
 /// תת־תפריט "קישורים" ארוך בערכות הנושא של האפליקציה (כולל עטיפת הריחוף):
 /// החלון של השורות נראה בדיוק כמו בנייתן כולן.
 void main() {
   tearDown(LinkPreviewOverlay.dismiss);
 
-  Future<void> open(WidgetTester tester, ThemeData theme) async {
+  Future<void> open(
+    WidgetTester tester,
+    ThemeData theme, {
+    List<AppContextMenuEntry> Function()? childrenBuilder,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         key: ValueKey(theme),
@@ -27,14 +50,16 @@ void main() {
               menuBuilder: (_, _) => [
                 AppContextMenuEntry(
                   label: 'קישורים',
-                  childrenBuilder: () => [
-                    for (var i = 0; i < 300; i++)
-                      AppContextMenuEntry(
-                        label: 'רש"י על בראשית א, $i',
-                        onTap: () {},
-                        hoverPreviewBuilder: (_) => Text('תצוגה $i'),
-                      ),
-                  ],
+                  childrenBuilder:
+                      childrenBuilder ??
+                      () => [
+                        for (var i = 0; i < 300; i++)
+                          AppContextMenuEntry(
+                            label: 'רש"י על בראשית א, $i',
+                            onTap: () {},
+                            hoverPreviewBuilder: (_) => Text('תצוגה $i'),
+                          ),
+                      ],
                 ),
               ],
               child: const SizedBox.expand(),
@@ -66,6 +91,39 @@ void main() {
     return bytes!.buffer.asUint8List();
   }
 
+  testWidgets('a resolved link label survives leaving the rows window', (
+    tester,
+  ) async {
+    addTearDown(() => debugBuildAllMenuRows = false);
+    for (final all in [true, false]) {
+      debugBuildAllMenuRows = all;
+      await open(
+        tester,
+        ThemeData(),
+        childrenBuilder: () => [
+          for (var i = 0; i < 300; i++)
+            buildLinkContextMenuEntry(
+              link: _DeferredReferenceLink(i),
+              onTap: () {},
+            ),
+        ],
+      );
+      final completeLabel = find.text('כתובת סופית 0');
+      expect(completeLabel, findsOneWidget);
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).last,
+      );
+      final position = scrollable.position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      if (!all) expect(completeLabel, findsNothing);
+      position.jumpTo(0);
+      await tester.pump();
+      expect(completeLabel, findsOneWidget);
+      expect(find.text('גיבוי 0'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
   for (final (name, theme) in [
     (
       'light',

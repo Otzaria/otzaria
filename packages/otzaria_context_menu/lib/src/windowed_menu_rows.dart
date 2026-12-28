@@ -205,17 +205,15 @@ class _WindowedMenuRowsState extends State<_WindowedMenuRows> {
     }
   }
 
-  /// מזיז את החלון כך שיכלול מסך מעל ומסך מתחת לתצוגה, או את [target].
+  /// מזיז את החלון כך שיכלול מסך מעל ומסך מתחת לתצוגה.
   /// עם [view] (גובה התצוגה שתהיה) - לפני build, ולכן בלי setState.
-  void _move({int? target, double? view}) {
+  void _move({double? view}) {
     if (!mounted) return;
     final geometry = _geometry();
     if (geometry == null) return;
     final (rowHeight, top, laidOut) = geometry;
     final viewHeight = view ?? laidOut;
-    final center = target == null
-        ? top + viewHeight / 2
-        : _offsetOf(target, rowHeight);
+    final center = top + viewHeight / 2;
     final needed = (
       _indexAt(center - viewHeight, rowHeight),
       _indexAt(center + viewHeight, rowHeight) + 1,
@@ -236,8 +234,13 @@ class _WindowedMenuRowsState extends State<_WindowedMenuRows> {
     if (id == null || !id.startsWith(prefix)) return;
     final index = int.tryParse(id.substring(prefix.length));
     if (index == null || (index >= _start && index < _end!)) return;
-    _move(target: index);
+    // משאירים את השורות הנראות עד שמיקום הגלילה משתנה בפועל.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          widget.keyboard.highlight.value != id ||
+          index >= _count) {
+        return;
+      }
       final geometry = _geometry();
       if (geometry == null) return;
       final rowHeight = geometry.$1;
