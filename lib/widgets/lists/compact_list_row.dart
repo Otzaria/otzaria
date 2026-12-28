@@ -42,8 +42,6 @@ class CompactListRow extends StatefulWidget {
     this.subtitle,
     this.subtitleTooltip,
     this.trailingText,
-    this.trailingTooltip,
-    this.body,
     this.actions = const [],
     this.isSelected = false,
     this.isMarked = false,
@@ -59,11 +57,6 @@ class CompactListRow extends StatefulWidget {
   final String? subtitle;
   final String? subtitleTooltip;
   final String? trailingText;
-  final String? trailingTooltip;
-
-  /// תוכן נוסף מתחת לכותרת ולשורת המשנה, למשל תצוגה מקדימה של הערה. כשיש
-  /// תוכן כזה האייקון והפעולות מתיישרים לראש השורה.
-  final Widget? body;
   final List<CompactRowAction> actions;
 
   /// הפריט הפעיל, למשל שולחן העבודה הנוכחי.
@@ -125,9 +118,6 @@ class _CompactListRowState extends State<CompactListRow> {
                 AppTokens.spaceXS,
               ),
               child: Row(
-                crossAxisAlignment: widget.body == null
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
                 children: [
                   if (widget.icon case final icon?) ...[
                     IconTheme.merge(
@@ -154,7 +144,6 @@ class _CompactListRowState extends State<CompactListRow> {
                           child: widget.title,
                         ),
                         ?_buildSubtitle(secondaryStyle),
-                        ?widget.body,
                       ],
                     ),
                   ),
@@ -164,10 +153,7 @@ class _CompactListRowState extends State<CompactListRow> {
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppTokens.spaceXS,
                       ),
-                      child: _withTooltip(
-                        Text(trailing, style: secondaryStyle),
-                        widget.trailingTooltip,
-                      ),
+                      child: Text(trailing, style: secondaryStyle),
                     ),
                   if (showActions)
                     for (final action in widget.actions)
@@ -216,13 +202,9 @@ class _CompactListRowState extends State<CompactListRow> {
       overflow: TextOverflow.ellipsis,
       style: style,
     );
-    return _withTooltip(subtitle, widget.subtitleTooltip);
-  }
-
-  static Widget _withTooltip(Widget child, String? message) {
-    final tooltip = message?.trim();
-    if (tooltip == null || tooltip.isEmpty) return child;
-    return Tooltip(message: tooltip, child: child);
+    final tooltip = widget.subtitleTooltip?.trim();
+    if (tooltip == null || tooltip.isEmpty) return subtitle;
+    return Tooltip(message: tooltip, child: subtitle);
   }
 }
 

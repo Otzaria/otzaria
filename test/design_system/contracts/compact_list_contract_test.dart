@@ -51,6 +51,46 @@ void main() {
     );
   }, variant: desktop);
 
+  testWidgets('שורה עם תוכן נוסף: התוכן מתחת לכותרת, האייקון והפעולות בראש', (
+    tester,
+  ) async {
+    await pumpInApp(
+      tester,
+      Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 368,
+          child: CompactListRow(
+            title: const Text('כותרת'),
+            subtitle: 'שורת משנה',
+            icon: const Icon(FluentIcons.note_24_regular),
+            body: const SizedBox(height: 80, child: Text('תוכן')),
+            onTap: () {},
+            actions: [
+              CompactRowAction(
+                icon: FluentIcons.delete_24_regular,
+                tooltip: 'מחק',
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final row = tester.getRect(find.byType(CompactListRow));
+    expect(row.height, greaterThan(80));
+    expect(
+      tester.getTopLeft(find.text('תוכן')).dy,
+      greaterThan(tester.getBottomLeft(find.text('שורת משנה')).dy - 1),
+    );
+    expect(
+      tester.getTopLeft(find.byIcon(FluentIcons.note_24_regular)).dy,
+      lessThan(row.top + 16),
+    );
+    expect(tester.getRect(find.byTooltip('מחק')).top, lessThan(row.top + 16));
+    expect(tester.takeException(), isNull);
+  }, variant: touch);
+
   testWidgets('עכבר: השעה מתחלפת בפעולות בריחוף, והשורה לא זזה', (
     tester,
   ) async {

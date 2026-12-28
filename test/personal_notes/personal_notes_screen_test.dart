@@ -10,7 +10,6 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_import_export_service.dart';
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
@@ -1293,8 +1292,14 @@ void main() {
       for (final c in centers) {
         expect(c.dy, centers.first.dy);
       }
+      final rtl = Directionality.of(tester.element(row)) == TextDirection.rtl;
       for (var i = 1; i < centers.length; i++) {
-        expect(centers[i].dx, lessThan(centers[i - 1].dx));
+        expect(
+          rtl
+              ? centers[i].dx < centers[i - 1].dx
+              : centers[i].dx > centers[i - 1].dx,
+          isTrue,
+        );
       }
       expect(tester.getRect(row), before);
       expect(tester.takeException(), isNull);
