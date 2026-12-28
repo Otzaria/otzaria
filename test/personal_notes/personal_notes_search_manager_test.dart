@@ -461,7 +461,10 @@ void main() {
           final start = paragraph.text.toPlainText().indexOf(match);
           expect(start, greaterThanOrEqualTo(0));
           final visible = tester.getRect(
-            find.ancestor(of: content, matching: find.byType(ClipRect)).first,
+            // התצוגה המקדימה נחתכת בגובה שלוש שורות (#7982).
+            find
+                .ancestor(of: content, matching: find.byType(UnconstrainedBox))
+                .first,
           );
           final boxes = paragraph.getBoxesForSelection(
             TextSelection(
