@@ -96,4 +96,19 @@ void main() {
         : find.textContaining('פרשת השבוע');
     expect(panel.bottom - tester.getRect(last).bottom, lessThan(48));
   });
+
+  testWidgets('חלונית נמוכה מהכפתורים: בלי גלישה, והכול נגלל כמו קודם', (
+    tester,
+  ) async {
+    // לוח בטלפון לרוחב (700x300): החלונית מתחת ללוח בגובה של כ-105 פיקסלים,
+    // נמוך מגובה שני הכפתורים. כפתורים קבועים כאן גלשו מהחלונית ולא השאירו
+    // מקום לזמנים.
+    await _pumpPanel(tester, height: 105);
+    expect(tester.takeException(), isNull);
+    // הזמנים בראש החלונית, והכפתורים מתחתם — מחוץ לתצוגה עד שגוללים.
+    final panel = tester.getRect(find.byKey(_panelKey));
+    expect(tester.getRect(_daf()).top, greaterThan(panel.bottom));
+    await tester.scrollUntilVisible(_parasha(), 50);
+    expect(_parasha().hitTestable(), findsOneWidget);
+  });
 }
