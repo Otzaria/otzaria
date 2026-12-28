@@ -431,7 +431,7 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
     final omerInfo = _buildOmerInfo(widget.state.selectedGregorianDate);
     // פס הגלילה בימין, כמו בשאר האפליקציה — גם כשהחלונית משמאל לתוכן.
     // החלונית הרחבה מרופדת 16px, ולכן הפס לא נופל על ידית הגרירה.
-    final scrollingPart = ScrollConfiguration(
+    Widget scrollingPart({Widget? footer}) => ScrollConfiguration(
       behavior: const EdgeScrollbarBehavior.right(),
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(top: 8),
@@ -529,30 +529,39 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
               ),
             ),
             _buildTimesGrid(context),
+            ?footer,
           ],
         ),
       ),
     );
-    // הדף היומי ופרשת השבוע קבועים בתחתית החלונית, ורק מה שמעליהם נגלל
-    // (PR #8312). בתוך גלילה אחרת (גובה לא מוגבל) הם פשוט אחרונים בעמודה.
-    return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (constraints.hasBoundedHeight)
-            Expanded(child: scrollingPart)
-          else
-            scrollingPart,
-          const SizedBox(height: 12),
-          _buildDafYomiButtons(context),
-          if (_buildParashaButton(context) case final parasha?) ...[
-            const SizedBox(height: AppTokens.spaceSM),
-            parasha,
-          ],
-          const SizedBox(height: 8),
+    final footer = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
+        _buildDafYomiButtons(context),
+        if (_buildParashaButton(context) case final parasha?) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          parasha,
         ],
-      ),
+        const SizedBox(height: 8),
+      ],
+    );
+    // הדף היומי ופרשת השבוע קבועים בתחתית החלונית, ורק מה שמעליהם נגלל
+    // (PR #8312). בתוך גלילה אחרת (גובה לא מוגבל), או כשהחלונית נמוכה מכדי
+    // להשאיר מקום לזמנים מעל הכפתורים (כ-1.5 מגובהם), הם אחרונים בגלילה.
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.hasBoundedHeight &&
+              constraints.maxHeight >=
+                  MediaQuery.textScalerOf(context).scale(180)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: scrollingPart()),
+                footer,
+              ],
+            )
+          : scrollingPart(footer: footer),
     );
   }
 
