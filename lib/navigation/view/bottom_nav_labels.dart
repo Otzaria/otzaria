@@ -69,4 +69,17 @@ abstract final class BottomNavLabels {
       themed?.resolve(const {}) ?? fallback,
     ];
   }
+
+  /// יעד שהתווית שלו תמיד בשורה אחת, ותווית ארוכה נקטעת בשלוש נקודות.
+  ///
+  /// NavigationBar מצייר את התווית ב־Text בלי maxLines: תווית שלא נכנסת
+  /// ברוחב של יעד (הנבחרת ב־onlyShowSelected) נשברה לשתי שורות ויותר, גם
+  /// באמצע מילה, והאייקון שלה עלה מעל השאר (#8387). ה־Material של הסרגל
+  /// מאפס את DefaultTextStyle, ולכן העטיפה היא על כל יעד ולא על הסרגל.
+  static Widget oneLine(Widget destination) => DefaultTextStyle.merge(
+    maxLines: 1,
+    softWrap: false,
+    overflow: TextOverflow.ellipsis,
+    child: destination,
+  );
 }

@@ -4807,7 +4807,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     barWidth: constraints.maxWidth,
                     labels: [for (final d in destinations) d.label],
                   ),
-                  destinations: destinations,
+                  destinations: [
+                    for (final d in destinations) BottomNavLabels.oneLine(d),
+                  ],
                   selectedIndex: _getBarSelectedIndex(
                     state.currentScreen,
                     pinnedItems,
