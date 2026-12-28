@@ -43,13 +43,13 @@ Future<SemanticUpdateOutcome> _overFixtureDrive(
       Platform.environment['SEFORIM_SEMANTIC_TEST_LIBRARY']!,
     ).readAsStringSync(),
   ) as Map;
-  final mirror = await LibraryMirror.open(fixture['mirror_dir'] as String);
+  final drive = await _FixtureDrive.open(fixture['mirror_dir'] as String);
   return runKeyedVectorsUpdate(
     KeyedVectorsRequest(
       vectorsDir: request.vectorsDir,
       libraryVersion: request.libraryVersion,
       catalogue: request.catalogue,
-      client: _FixtureDrive(LibraryMirrorHttpClient(mirror)),
+      client: drive,
       fromDrive: true,
       cancel: request.cancel,
       onProgress: request.onProgress,
@@ -181,6 +181,17 @@ Map<int, List<TestLine>> booksOf(Map<int, (int, int, String)> lines) {
 /// The engine's fixture publishes the vectors under [_repository].
 class _FixtureDrive extends http.BaseClient {
   _FixtureDrive(this._drive, this._repository);
+
+  static Future<_FixtureDrive> open(String mirrorDir) async {
+    final mirror = await LibraryMirror.open(mirrorDir);
+    final index = jsonDecode(
+      await File(p.join(mirrorDir, LibraryMirror.indexFileName)).readAsString(),
+    ) as Map;
+    return _FixtureDrive(
+      LibraryMirrorHttpClient(mirror),
+      (index['repositories'] as Map).keys.single as String,
+    );
+  }
 
   final http.Client _drive;
   final String _repository;
@@ -740,15 +751,7 @@ void main() {
       if (skip != null) return;
       final fixture = jsonDecode(File(fixturePath!).readAsStringSync()) as Map;
       target = Directory(p.join(dir.path, 'updated'))..createSync();
-      final mirrorDir = fixture['mirror_dir'] as String;
-      final mirror = await LibraryMirror.open(mirrorDir);
-      final index = jsonDecode(
-        File(p.join(mirrorDir, 'otzaria-mirror-api.json')).readAsStringSync(),
-      ) as Map;
-      drive = _FixtureDrive(
-        LibraryMirrorHttpClient(mirror),
-        (index['repositories'] as Map).keys.single as String,
-      );
+      drive = await _FixtureDrive.open(fixture['mirror_dir'] as String);
       catalogue = (await drive.get(
         Uri.parse(fixture['catalog_url'] as String),
       )).body;
