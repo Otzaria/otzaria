@@ -24,6 +24,7 @@ import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/misc/scroll_pixel_snap.dart';
 import 'package:otzaria/widgets/smart_text/exact_line_height.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
@@ -501,7 +502,7 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                       return SingleChildScrollView(
                         primary: false,
                         padding: scrollPadding,
-                        child: content,
+                        child: ScrollPixelSnap(child: content),
                       );
                     }
                     final lineHeight = settingsState.lineHeight;
@@ -540,7 +541,7 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
                       child: SingleChildScrollView(
                         primary: false,
                         padding: scrollPadding,
-                        child: content,
+                        child: ScrollPixelSnap(child: content),
                       ),
                     );
                   },
@@ -561,10 +562,12 @@ class _LinkHoverPreviewContentState extends State<LinkHoverPreviewContent> {
           ? child
           : SingleChildScrollView(
               primary: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [child, trailing],
+              child: ScrollPixelSnap(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [child, trailing],
+                ),
               ),
             ),
     );

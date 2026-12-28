@@ -11,6 +11,7 @@ import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
+import 'package:otzaria/widgets/misc/scroll_pixel_snap.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
@@ -335,23 +336,25 @@ class InlineBookNotePreviewContent extends StatelessWidget {
         constraints: const BoxConstraints(maxHeight: 220),
         child: SingleChildScrollView(
           padding: LinkPreviewOverlay.scrollPaddingOf(context),
-          child: SmartTextWidget(
-            text: content,
-            settings: RenderSettings.fromProfile(
-              displayProfile ??
-                  commentaryProfileFromLegacyFlags(
-                    settings,
-                    removeNikud: removeNikud,
-                    removePunctuation: removePunctuation,
-                  ),
-              fontSize: previewFontSize(settings, maxFontSize),
-              fontFamily: settings.commentatorsFontFamily,
-              fontWeight: settings.commentatorsFontBold
-                  ? FontWeight.bold
-                  : null,
-              lineHeight: settings.lineHeight,
+          child: ScrollPixelSnap(
+            child: SmartTextWidget(
+              text: content,
+              settings: RenderSettings.fromProfile(
+                displayProfile ??
+                    commentaryProfileFromLegacyFlags(
+                      settings,
+                      removeNikud: removeNikud,
+                      removePunctuation: removePunctuation,
+                    ),
+                fontSize: previewFontSize(settings, maxFontSize),
+                fontFamily: settings.commentatorsFontFamily,
+                fontWeight: settings.commentatorsFontBold
+                    ? FontWeight.bold
+                    : null,
+                lineHeight: settings.lineHeight,
+              ),
+              onAnchorTap: onAnchorTap,
             ),
-            onAnchorTap: onAnchorTap,
           ),
         ),
       ),
