@@ -103,14 +103,13 @@ void main() {
       expect((await refresh(1)).error, isNull);
     });
 
-    test('ניווט אחרי כשל מנקה את השגיאה', () async {
+    test('חזרה לעץ הספרייה אחרי כשל מנקה את השגיאה', () async {
       files.results.add(() => Future.error(StateError('refresh failed')));
       expect((await refresh(1)).error, isNotNull);
 
-      final library = bloc.state.library!;
-      final navigated = bloc.stream.first;
-      bloc.add(NavigateToCategory(library.subCategories.first));
-      expect((await navigated).error, isNull);
+      final returned = bloc.stream.first;
+      bloc.add(const ShowAuthorBooks(null));
+      expect((await returned).error, isNull);
     });
   });
 

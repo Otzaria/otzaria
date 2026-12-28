@@ -221,7 +221,7 @@ class _AddBooksToTrackingDialogState extends State<AddBooksToTrackingDialog> {
       controller: _searchController,
       autofocus: true,
       // מחפש בספרייה כולה, לא מסנן את הרשימה שעל המסך — ולכן העדשה
-      // הממוקדת, אותה אחת שנושא שדה החיפוש של מסך הספרייה.
+      // הממוקדת, אותה אחת שנושא שדה החיפוש של הספרייה.
       icon: OtzariaIcons.search_in_library_24_regular,
       hintText: 'חיפוש ספר...',
       onChanged: (_) => setState(() {}),

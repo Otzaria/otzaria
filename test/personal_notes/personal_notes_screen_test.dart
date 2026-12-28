@@ -447,7 +447,6 @@ void main() {
     final libraryState = LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     );
 
     whenListen(
@@ -516,7 +515,6 @@ void main() {
     final libraryState = LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     );
 
     whenListen(
@@ -613,7 +611,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -701,7 +698,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -780,7 +776,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -865,7 +860,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -956,7 +950,6 @@ void main() {
       initialState: LibraryState(
         library: library,
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -1108,7 +1101,6 @@ void main() {
         initialState: LibraryState(
           library: Library(categories: [])..books.addAll(books),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(personalNotesBloc.close);
@@ -1203,7 +1195,7 @@ void main() {
     expect(cards, findsNWidgets(6));
   });
 
-  testWidgets('איתור ועיון במסך הספרייה אינם בונים מחדש את עץ ההערות', (
+  testWidgets('חיפוש וסינון בחלונית הספרייה אינם בונים מחדש את עץ ההערות', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 800);
@@ -1236,15 +1228,15 @@ void main() {
       state = state.copyWith(isSearching: false, searchResults: [book]);
       await emit(state);
     }
-    await emit(state.copyWith(previewBook: book));
-    await emit(state.copyWith(currentCategory: initial.library));
+    await emit(state.copyWith(authorFilter: 'מחבר'));
+    await emit(initial);
     expect(identical(tester.widget(find.byType(NavTreeHeader)), tree), isTrue);
 
     await emit(initial.copyWith(isLoading: true));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await emit(initial.copyWith(error: 'שגיאה'));
     expect(find.text(CommonMessages.loadFailed), findsOneWidget);
-    // copyWith מאפס את השגיאה, ולכן ההקשה הבאה במסך הספרייה מחזירה את העץ.
+    // copyWith מאפס את השגיאה, ולכן ההקשה הבאה בחלונית הספרייה מחזירה את העץ.
     await emit(initial.copyWith(searchQuery: 'ב'));
     expect(find.byType(NavTreeHeader), findsOneWidget);
 

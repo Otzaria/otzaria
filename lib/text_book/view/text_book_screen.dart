@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
@@ -662,7 +663,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     // במסך צר מיקוד יזום פותח את מקלדת המערכת על ספר שרק רצו לקרוא.
     if (!NavPanelSearch.isWide(context) ||
         !TickerMode.valuesOf(context).enabled ||
-        ModalRoute.of(context)?.isCurrent == false) {
+        isContentCovered(context)) {
       return;
     }
     final activePane = context.read<TabsBloc>().state.activePane;
@@ -1122,7 +1123,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 // פוקוס כשהמשתמש נמצא בדיאלוג מעל המסך (חיפוש/איתור) או
                 // בשדה קלט כלשהו — חטיפה כזו סוגרת את המקלדת מיד אחרי
                 // שנפתחה (ראה תקדים דומה ב-resolveLeftPaneSearchFocus).
-                if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+                if (isContentCovered(context)) {
                   return;
                 }
                 if (isTextInputFocusNode(FocusManager.instance.primaryFocus)) {

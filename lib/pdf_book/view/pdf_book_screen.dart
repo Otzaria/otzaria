@@ -1,4 +1,5 @@
 import 'package:otzaria/core/external_link_launcher.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/pdf_book/view/book_view_turn_button.dart';
@@ -885,7 +886,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     if (!widget.tab.showLeftPane.value ||
         !TickerMode.valuesOf(context).enabled ||
         !_isActivePane(context.read<TabsBloc>().state) ||
-        ModalRoute.of(context)?.isCurrent == false) {
+        isContentCovered(context)) {
       return;
     }
     final index = _leftPaneTabController!.index;

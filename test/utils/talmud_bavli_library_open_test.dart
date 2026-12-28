@@ -93,7 +93,7 @@ class _RecordingNavigationBloc extends Fake implements NavigationBloc {
   final added = <NavigationEvent>[];
 
   @override
-  NavigationState state = const NavigationState(currentScreen: Screen.library);
+  NavigationState state = const NavigationState(currentScreen: Screen.settings);
 
   @override
   Stream<NavigationState> get stream => const Stream.empty();

@@ -93,7 +93,7 @@ void main() {
             expect(sharedPageImage, isNull);
           }
 
-          nav.add(NavigateToScreen(side ? Screen.settings : Screen.library));
+          nav.add(NavigateToScreen(side ? Screen.settings : Screen.settings));
           ui.Image? image;
           for (var i = 0; i < 100 && image == null; i++) {
             await tester.runAsync(

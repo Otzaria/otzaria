@@ -51,7 +51,7 @@ class ShortcutsSettingsTab extends StatefulWidget {
     SettingsSearchEntry(
       id: 'shortcuts.nav.library',
       title: 'קיצור לספרייה',
-      subtitle: 'פתיחת מסך הספרייה',
+      subtitle: 'פתיחת הספרייה',
       tab: SettingsTab.shortcuts,
       cardId: 'shortcuts.nav',
       expandSection: 'key-shortcut-open-library-browser',
@@ -1065,7 +1065,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: ShortcutValidator.refreshBookKey,
               label: context.settingsText('רענון ספר אישי'),
               subtitle: context.settingsText(
-                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובמסך הספרייה את כל הספרייה',
+                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובספרייה את כל הספרייה',
               ),
               icon: FluentIcons.arrow_sync_24_regular,
               allShortcuts: _shortcutsList,

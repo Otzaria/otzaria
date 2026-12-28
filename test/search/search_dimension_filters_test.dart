@@ -9,7 +9,6 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/view/full_text_facet_filtering.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -60,7 +59,6 @@ Future<void> main() async {
       initialState: LibraryState(
         library: library,
         isLoading: false,
-        currentCategory: library,
       ),
     );
   });
@@ -68,23 +66,6 @@ Future<void> main() async {
   tearDown(() async {
     await libraryBloc.close();
   });
-
-  /// פותח את תפריט ההיקף (מתמקד בשדה) ומקליק על צ׳יפ/שורה לפי טקסט.
-  /// pump מפורש (ולא pumpAndSettle) — טיימר ההבהוב המחזורי של השדה מונע
-  /// התייצבות.
-  Future<void> openMenuAndTap(WidgetTester tester, String label) async {
-    final scopeField = find.descendant(
-      of: find.byType(SearchScopeMenuButton),
-      matching: find.byType(TextField),
-    );
-    await tester.tap(scopeField);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-
-    await tester.tap(find.text(label));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-  }
 
   testWidgets(
     'מונה הסינונים בכפתור הסינון בצבע הנושא ולא באדום (issue #2466)',
@@ -175,42 +156,6 @@ Future<void> main() async {
           isTrue,
           reason: 'בחירת תקופה חייבת להוסיף את /era/ראשונים ל-currentFacets',
         );
-      });
-    },
-    skip: engineReady ? false : searchEngineSkipReason,
-  );
-
-  group(
-    'SearchScopeMenuButton - רכיב נשלט',
-    () {
-      testWidgets('בחירת תקופה מדווחת דרך onChanged', (tester) async {
-        Set<String>? reported;
-        var selected = <String>{};
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: BlocProvider<LibraryBloc>.value(
-                value: libraryBloc,
-                child: StatefulBuilder(
-                  builder: (context, setState) => SearchScopeMenuButton(
-                    selected: selected,
-                    onChanged: (next) {
-                      reported = next;
-                      setState(() => selected = next);
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        await openMenuAndTap(tester, 'אחרונים');
-
-        expect(reported, contains('/era/אחרונים'));
-        expect(tester.takeException(), isNull);
       });
     },
     skip: engineReady ? false : searchEngineSkipReason,

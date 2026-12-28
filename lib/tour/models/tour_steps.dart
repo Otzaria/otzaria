@@ -63,16 +63,16 @@ class TourSteps {
         const TourStep(
           id: 'categories',
           title: 'קטגוריות',
-          body: 'לחץ על קטגוריה כדי לעבור אליה: תנ״ך, משנה, תלמוד, הלכה, קבלה, מחשבה ועוד.',
+          body: 'לחץ על קטגוריה כדי לפתוח אותה: תנ״ך, משנה, תלמוד, הלכה, קבלה, מחשבה ועוד.',
           area: TourSpotlightArea.libraryCategories,
           action: TourStepAction.openLibraryHome,
         ),
         const TourStep(
           id: 'open_book',
           title: 'פתיחת ספר',
-          body: 'לחץ פעמיים על ספר כדי לפתוח אותו לקריאה. לחיצה אחת מציגה תצוגה מקדימה עם פרטי הספר בצד.',
-          area: TourSpotlightArea.bookCard,
-          action: TourStepAction.openLibraryBookPreview,
+          body: 'לחץ על ספר כדי לפתוח אותו לקריאה. ריחוף עם העכבר על ספר מציג את תחילתו.',
+          area: TourSpotlightArea.libraryCategories,
+          action: TourStepAction.openLibrary,
         ),
         const TourStep(
           id: 'find_ref',
@@ -182,7 +182,7 @@ class TourSteps {
             ? 'עכשיו אתה מוכן לחקור את הספרייה. תוכל להפעיל את הסיור שוב בכל עת מ: הגדרות ← מערכת ← הפעל סיור מחדש.'
             : 'לאחר טעינת הספרייה תוכל לחזור לסיור המלא מ: הגדרות ← מערכת ← הפעל סיור מחדש.',
         area: TourSpotlightArea.center,
-        action: TourStepAction.openLibrary,
+        action: TourStepAction.openReading,
         isDialog: true,
       ),
     ]);
@@ -195,7 +195,7 @@ class TourSteps {
           title: 'נתחיל בהגדרת הספרייה',
           body: 'כדי להשתמש באוצריא, צריך ספרייה של ספרים. אפשר להוריד את הספרייה, לבחור תיקייה קיימת או לחלץ מקובץ ZIP.',
           area: TourSpotlightArea.emptyLibrary,
-          action: TourStepAction.openLibrary,
+          action: TourStepAction.openReading,
         ),
         ...steps.skip(1), // navigation, advanced_search, tools, ...
       ];

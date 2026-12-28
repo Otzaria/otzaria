@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
@@ -927,7 +928,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
           !_navPaneOpen ||
           _navTabController.index != 0 ||
           !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.of(context)?.isCurrent == false ||
+          isContentCovered(context) ||
           !NavPanelSearch.isWide(context)) {
         return;
       }

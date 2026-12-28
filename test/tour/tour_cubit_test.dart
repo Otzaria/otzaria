@@ -1181,19 +1181,6 @@ void main() {
     expect(rect.bottom, 758);
   });
 
-  test('Spotlight של פתיחת ספר מוצג על כרטיס ספר בגריד הימני', () {
-    final rect = tourTargetRectFor(
-      TourSpotlightArea.bookCard,
-      const Size(1200, 800),
-      TextDirection.rtl,
-    );
-
-    expect(rect.left, 744);
-    expect(rect.top, 116);
-    expect(rect.right, 1080);
-    expect(rect.bottom, 250);
-  });
-
   test('Spotlight של טאבים יושב על שורת הטאבים ולא על סרגל הספר', () {
     final rect = tourTargetRectFor(
       TourSpotlightArea.tabs,

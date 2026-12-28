@@ -527,7 +527,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         'במידה וקיימים ברשותך ספרים ממאגר זה',
       ),
       description: context.settingsText(
-        'שמות הקבצים צריכים להישאר כפי שהורדו מהיברובוקס (מספר הספר, למשל hebrewbooks_org_12345.pdf). הספרים יופיעו בחיפוש במסך הספרייה; ספרי PDF אחרים יש להוסיף דרך "ספרים אישיים".',
+        'שמות הקבצים צריכים להישאר כפי שהורדו מהיברובוקס (מספר הספר, למשל hebrewbooks_org_12345.pdf). הספרים יופיעו בחיפוש בספרייה; ספרי PDF אחרים יש להוסיף דרך "ספרים אישיים".',
       ),
       onFolderChanged: (path) async {
         if (!context.mounted) return;
@@ -621,7 +621,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
                       cardId: 'library.hidden_books',
                       title: context.settingsText('ספרים וקטגוריות מוסתרים'),
                       subtitle: context.settingsText(
-                        'הסתרת ספרים וקטגוריות מהממשק — מסך הספרייה, האיתור והחיפוש. מסד הספרים אינו משתנה, וספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
+                        'הסתרת ספרים וקטגוריות מהממשק — הספרייה, האיתור והחיפוש. מסד הספרים אינו משתנה, וספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
                       ),
                       children: const [HiddenBooksPanel()],
                     ),

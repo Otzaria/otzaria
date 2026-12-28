@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/widgets/navigation/book_view_fit_action.dart';
 import 'package:flutter/foundation.dart';
 
@@ -788,7 +789,7 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
   }
 
   void _requestFocus() {
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!mounted || isContentCovered(context)) return;
     _focusNode.requestFocus();
   }
 

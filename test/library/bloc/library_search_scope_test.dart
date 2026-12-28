@@ -73,11 +73,9 @@ void main() {
       ..emit(
         LibraryState(
           library: library,
-          currentCategory: library,
           searchQuery: 'בראשית',
           searchResults: books,
           searchCategoryResults: [category, descendant, otherCategory],
-          previewBook: books.first,
         ),
       );
   });
@@ -178,7 +176,6 @@ void main() {
     () async {
       final author = await send(const SelectSearchAuthor('רש"י'));
       expect(visible(author), books.sublist(1));
-      expect(author.previewBook, same(books[1]));
       final combined = await send(SelectSearchCategory(category));
       expect(visible(combined), [books[1], books[2]]);
       expect(combined.searchScope.matchesCategory(category), isFalse);
@@ -194,18 +191,6 @@ void main() {
     },
   );
 
-  test('a matching selected preview stays while an empty scope clears stale previews', () async {
-    await send(SelectBookForPreview(books[3]));
-    final matching = await send(const SelectSearchAuthor('רש"י'));
-    expect(matching.previewBook, same(books[3]));
-    final empty = await send(const SelectSearchAuthor('אינו קיים'));
-    expect(empty.previewBook, isNull);
-    expect(visible(empty), isEmpty);
-    await send(SelectCategoryForPreview(otherCategory));
-    final noFolder = await send(SelectSearchCategory(category));
-    expect(noFolder.previewCategory, isNull);
-  });
-
   test(
     'query edits preserve scope and clearing the query removes it',
     () async {
@@ -217,11 +202,11 @@ void main() {
     },
   );
 
-  test('category navigation leaves search scope behind', () async {
+  test('returning to the tree leaves search scope behind', () async {
     await send(const SelectSearchAuthor('רש"י'));
-    final navigated = await send(NavigateToCategory(otherCategory));
-    expect(navigated.searchScope.isActive, isFalse);
-    expect(navigated.currentCategory, same(otherCategory));
+    final returned = await send(const ShowAuthorBooks(null));
+    expect(returned.searchScope.isActive, isFalse);
+    expect(returned.searchResults, isNull);
   });
 
   test('show all author books keeps its existing separate behavior', () async {
@@ -238,11 +223,10 @@ void main() {
     final searched = bloc.stream.firstWhere(
       (state) => !state.isSearching && state.searchMatchKinds != null,
     );
-    bloc.add(const SearchBooks(keepPreview: true));
+    bloc.add(const SearchBooks());
     final state = await searched.timeout(const Duration(seconds: 10));
     expect(state.searchResults, unorderedEquals(books));
     expect(visible(state), unorderedEquals([books[1], books[2]]));
-    expect(state.previewBook, same(books[1]));
     expect(state.searchQuery, 'בראשית');
   });
 }

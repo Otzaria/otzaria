@@ -1,6 +1,7 @@
 // לתחזוקת הסיור המודרך ראו: docs/guided_tour_developer_guide.md
 
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 
 enum TourSpotlightArea {
   center,
@@ -8,7 +9,6 @@ enum TourSpotlightArea {
   navigation,
   librarySearch,
   libraryCategories,
-  bookCard,
   findRef,
   reading,
   tabs,
@@ -49,13 +49,21 @@ enum TourStepAction {
   none,
   openLibrary,
   openLibraryHome,
-  openLibraryBookPreview,
   openFindRef,
   openReading,
   openSearch,
   openTools,
   openSettings,
-  openDesignSettings,
+  openDesignSettings;
+
+  /// החלונית שהשלב מוצג מעליה, או null כשהוא על המסך עצמו.
+  SidePanel? get sidePanel => switch (this) {
+    openLibrary || openLibraryHome => SidePanel.library,
+    openFindRef => SidePanel.findRef,
+    openSearch => SidePanel.search,
+    openTools => SidePanel.tools,
+    _ => null,
+  };
 }
 
 class TourStep extends Equatable {

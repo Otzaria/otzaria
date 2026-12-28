@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 // Responsive: כלים אישיים (לוח שנה והדפסת לוח, הדפסה, שמור וזכור, הערות
 // אישיות, סימניות, היסטוריה, שולחנות עבודה, סיור, סטטוס עבודה, דיווחים) מול
 // מטריצת החלונות. כל מסך נבנה עם ה-stubs וה-fakes הקיימים.
@@ -32,6 +33,9 @@ import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -66,7 +70,7 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
-import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
+import 'package:otzaria/workspaces/view/workspaces_view.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -96,10 +100,12 @@ void _scene(
   ResponsiveAct? act,
   ResponsiveAct? verify,
   bool settle = true,
+  bool horizontalScroll = false,
 }) {
   if (settle) {
     testResponsive(
       description,
+      horizontalScroll: horizontalScroll,
       build: build,
       wrapApp: wrapApp,
       scaffold: scaffold,
@@ -345,6 +351,31 @@ Widget _opener(Future<Object?> Function(BuildContext context) open) => Builder(
   ),
 );
 
+/// חלונית פס כותרת, כמו בחלון הראשי: המארח תמיד מורכב לצד התוכן.
+Widget _flyout(TitleBarFlyout flyout) => Row(
+  children: [
+    const TitleBarFlyoutDock(),
+    Expanded(
+      child: _opener((context) async {
+        final controller = TitleBarFlyoutController.of(context);
+        addTearDown(controller.close);
+        controller.open(flyout);
+        return null;
+      }),
+    ),
+  ],
+);
+
+/// פעולות השורה גלויות תמיד במגע, ובעכבר רק בריחוף.
+Future<void> _hoverFirstRow(WidgetTester tester) async {
+  if (isTouchListPlatform) return;
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  addTearDown(mouse.removePointer);
+  await mouse.addPointer(location: Offset.zero);
+  await mouse.moveTo(tester.getCenter(find.byType(CompactListRow).first));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.text('פתח'));
   await tester.pumpAndSettle();
@@ -417,21 +448,17 @@ void _bookmarksScenes() {
           create: (_) => _StubBookmarkBloc(BookmarkState(bookmarks: bookmarks)),
         ),
       ]),
-      build: (_) => _opener(
-        (context) => showDialog<void>(
-          context: context,
-          builder: (_) => const BookmarksDialog(),
-        ),
-      ),
+      build: (_) => _flyout(TitleBarFlyout.bookmarks),
       act: (tester, run) => _open(tester),
       verify: (tester, run) async {
         expectInsideViewport(
           tester,
           run,
-          find.byType(BookmarksDialog),
-          name: 'דיאלוג סימניות',
+          find.byType(BookmarkView),
+          name: 'חלונית סימניות',
         );
         if (bookmarks.isNotEmpty) {
+          await _hoverFirstRow(tester);
           await expectReachable(
             tester,
             run,
@@ -444,8 +471,8 @@ void _bookmarksScenes() {
         expectInsideViewport(
           tester,
           run,
-          find.byType(BookmarksDialog),
-          name: 'דיאלוג סימניות אחרי הקטנת החלון',
+          find.byType(BookmarkView),
+          name: 'חלונית סימניות אחרי הקטנת החלון',
         );
       },
     );
@@ -473,23 +500,19 @@ void _historyScenes() {
     _scene(
       'היסטוריה, $name',
       settle: name != 'טעינה',
+      horizontalScroll: true, // הלשוניות נגללות כשהטקסט מוגדל
       wrapApp: _navProviders([
         BlocProvider<HistoryBloc>(create: (_) => _StubHistoryBloc(state)),
       ]),
-      build: (_) => _opener(
-        (context) => showDialog<void>(
-          context: context,
-          builder: (_) => const HistoryDialog(),
-        ),
-      ),
+      build: (_) => _flyout(TitleBarFlyout.history),
       act: (tester, run) =>
           name == 'טעינה' ? _openNoSettle(tester) : _open(tester),
       verify: (tester, run) async {
         expectInsideViewport(
           tester,
           run,
-          find.byType(HistoryDialog),
-          name: 'דיאלוג היסטוריה',
+          find.byType(HistoryView),
+          name: 'חלונית היסטוריה',
         );
       },
     );
@@ -534,27 +557,22 @@ void _workspaceScenes() {
       wrapApp: _navProviders([
         BlocProvider<WorkspaceBloc>(create: (_) => _StubWorkspaceBloc(state)),
       ]),
-      build: (_) => _opener(
-        (context) => showDialog<void>(
-          context: context,
-          builder: (_) => const WorkspaceSwitcherDialog(),
-        ),
-      ),
+      build: (_) => _flyout(TitleBarFlyout.workspaces),
       act: (tester, run) =>
           name == 'טעינה' ? _openNoSettle(tester) : _open(tester),
       verify: (tester, run) async {
         expectInsideViewport(
           tester,
           run,
-          find.byType(WorkspaceSwitcherDialog),
-          name: 'דיאלוג שולחנות עבודה',
+          find.byType(WorkspacesView),
+          name: 'חלונית שולחנות עבודה',
         );
         await _resizeTo(tester, const Size(320, 400));
         expectInsideViewport(
           tester,
           run,
-          find.byType(WorkspaceSwitcherDialog),
-          name: 'דיאלוג שולחנות עבודה אחרי הקטנת החלון',
+          find.byType(WorkspacesView),
+          name: 'חלונית שולחנות עבודה אחרי הקטנת החלון',
         );
       },
     );
@@ -623,7 +641,6 @@ Widget Function(Widget) _notesProviders(
     initialState: LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     ),
   );
   return MultiBlocProvider(
@@ -1041,7 +1058,6 @@ Widget Function(Widget) _szProviders(_SzData Function() makeData) => (app) {
     initialState: LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     ),
   );
   return MultiProvider(

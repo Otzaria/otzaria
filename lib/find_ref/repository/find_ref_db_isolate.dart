@@ -75,7 +75,7 @@ class FindRefDbIsolate {
   static final Map<int, int> _pendingSearchEpochs = {};
   static int _nextSearchScope = 1;
 
-  /// Each dialog/repository owns a scope so one window cannot cancel another.
+  /// Each panel/repository owns a scope so one window cannot cancel another.
   static int allocateSearchScope() => _nextSearchScope++;
 
   /// נתיב reset שהתבקש בזמן ש-spawn עדיין רץ. מוחל כפקודה הראשונה ברגע

@@ -3,12 +3,12 @@ import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_event.dart';
 
 /// קישור otzaria://detection: ממלא את שדה האיתור ומריץ, או מנקה כשהשאילתה
-/// ריקה. דיאלוג שכבר פתוח נשאר פתוח ומציג את השאילתה החדשה.
+/// ריקה. חלונית שכבר פתוחה נשארת פתוחה ומציגה את השאילתה החדשה.
 void runDetectionDeepLink(
   String query, {
   required TextEditingController controller,
   required FindRefBloc bloc,
-  void Function({required bool closeIfOpen})? openDialog,
+  VoidCallback? openPanel,
 }) {
   controller.text = query;
   controller.selection = TextSelection.collapsed(offset: query.length);
@@ -19,5 +19,5 @@ void runDetectionDeepLink(
   } else {
     bloc.add(SearchRefRequested(query));
   }
-  openDialog?.call(closeIfOpen: false);
+  openPanel?.call();
 }

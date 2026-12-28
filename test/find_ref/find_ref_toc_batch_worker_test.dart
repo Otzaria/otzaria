@@ -254,7 +254,7 @@ void main() {
     );
     await Future<void>.delayed(perBook * 2.5);
     final stopwatch = Stopwatch()..start();
-    // סדר הסגירה של הדיאלוג: ביטול ואז שחרור.
+    // סדר הסגירה של החלונית: ביטול ואז שחרור.
     FindRefDbIsolate.cancelSearchScopeIfRunning(scope, 2);
     FindRefDbIsolate.releaseSearchScope(scope);
 

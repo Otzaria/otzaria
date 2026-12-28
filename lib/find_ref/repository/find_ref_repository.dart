@@ -350,7 +350,7 @@ class FindRefRepository {
   searchAltTocFlatEntries;
 
   /// בנייה מוקדמת של קאש ה-AltToc בתוך ה-worker (ראה
-  /// [FindRefDbIsolate.prewarmAltTocFlat]); נקרא ברקע בפתיחת הדיאלוג.
+  /// [FindRefDbIsolate.prewarmAltTocFlat]); נקרא ברקע בפתיחת החלונית.
   final Future<void> Function()? prewarmAltTocFlatEntries;
 
   /// מזהי הספרים בעלי מבנה AltToc — מאפשר לדלג על שאילתת AltToc פר-ספר
@@ -691,7 +691,7 @@ class FindRefRepository {
   }
 
   /// חימום מוקדם (best-effort) של קאש ה-AltToc הגלובלי, כדי שהחיפוש הראשון
-  /// שנופל ל-fallback לא ישלם את מחיר הבנייה. נקרא ברקע בפתיחת הדיאלוג.
+  /// שנופל ל-fallback לא ישלם את מחיר הבנייה. נקרא ברקע בפתיחת החלונית.
   Future<void> prewarmGlobalAltToc() async {
     try {
       final fn = prewarmAltTocFlatEntries;
@@ -763,7 +763,7 @@ class FindRefRepository {
     }
   }
 
-  /// רושם בהעדפות האישיות ספר שנפתח מדיאלוג האיתור. כשל נבלע.
+  /// רושם בהעדפות האישיות ספר שנפתח מחלונית האיתור. כשל נבלע.
   /// [openedFrom] — שורת התוצאה שמתפריט המפרשים שלה נפתח הספר; נרשמת איתו.
   /// [query] — השאילתה שהובילה לפתיחה; חזרה עליה מזכה פחות משאילתה חדשה.
   Future<void> recordFindRefOpen({
@@ -1231,7 +1231,7 @@ class FindRefRepository {
         title,
       ),
       // נתיב בלי תיקיית דור ("כללי הש״ס") אינו קובע דור; אז מכריע book_generation,
-      // כמו במסך הספרייה. תיקיית דור מפורשת גוברת: הטבלה סותרת את עצמה שם.
+      // כמו בספרייה. תיקיית דור מפורשת גוברת: הטבלה סותרת את עצמה שם.
       eraOrder: pathEra == CommentaryEra.other
           ? generationEra ?? pathEra.order
           : pathEra.order,
@@ -1369,7 +1369,7 @@ class FindRefRepository {
     return [for (final order in orders) order!];
   }
 
-  /// [preferences] — העדפות אישיות לדירוג; רק דיאלוג האיתור מעביר אותן.
+  /// [preferences] — העדפות אישיות לדירוג; רק חלונית האיתור מעבירה אותן.
   /// בלעדיהן הסדר דטרמיניסטי ואינו תלוי במשתמש.
   Future<List<DbReferenceResult>> findRefs(
     String ref, {
@@ -5185,7 +5185,7 @@ class _FindRefSearch {
   /// טעינת הספרים האישיים, שהתחילה עם השאילתה.
   final Future<_SecondaryIndex>? userBooks;
 
-  /// הדירוג האישי של השאילתה; `null` לכל קורא שאינו דיאלוג האיתור.
+  /// הדירוג האישי של השאילתה; `null` לכל קורא שאינו חלונית האיתור.
   final _PersonalRanking? personal;
 
   bool get isDibburQuery => dibburPrefix != null;

@@ -9,6 +9,7 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 
 class MockSearchBloc extends MockBloc<SearchEvent, SearchState>
     implements SearchBloc {}
@@ -50,9 +51,9 @@ void main() {
     expect(textField.decoration?.filled, isTrue);
     expect(
       textField.decoration?.fillColor,
-      theme.colorScheme.surfaceContainerHigh,
+      AppSurfaces.searchFieldFill(theme.colorScheme, focused: false),
     );
-    expect(textField.decoration?.labelText, 'חיפוש');
+    expect(textField.decoration?.labelText, isNull);
     expect(
       textField.decoration?.hintText,
       'הקלד מילות חיפוש · לצמצום: מצה@רשי/פסחים',
@@ -84,12 +85,12 @@ void main() {
 
     final narrow = await decorationAt(330);
     expect(narrow?.hintText, 'הקלד מילות חיפוש');
-    expect(narrow?.helperText, 'לצמצום: מצה@רשי/פסחים');
+    expect(find.text('לצמצום: מצה@רשי/פסחים'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final wide = await decorationAt(700);
     expect(wide?.hintText, 'הקלד מילות חיפוש · לצמצום: מצה@רשי/פסחים');
-    expect(wide?.helperText, isNull);
+    expect(find.text('לצמצום: מצה@רשי/פסחים'), findsNothing);
   });
 
   // כפתור אייקון בלי tooltip הוא בלי שם נגיש.

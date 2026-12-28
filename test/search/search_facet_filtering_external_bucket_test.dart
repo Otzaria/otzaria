@@ -93,7 +93,6 @@ void main() {
       initialState: LibraryState(
         library: makeLibrary(),
         isLoading: false,
-        currentCategory: null,
       ),
     );
 

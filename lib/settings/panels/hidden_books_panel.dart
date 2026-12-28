@@ -342,7 +342,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
                   args: {'count': count},
                 ),
           subtitle: context.settingsText(
-            'הסתרה משפיעה על מסך הספרייה, האיתור והחיפוש בלבד — ספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
+            'הסתרה משפיעה על הספרייה, האיתור והחיפוש בלבד — ספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
           ),
           actions: [
             if (count > 0)

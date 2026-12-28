@@ -115,7 +115,6 @@ void main() {
       SettingsRepository.keyDefaultNikud,
       SettingsRepository.keyRemoveNikudFromTanach,
       SettingsRepository.keyReplaceHolyNames,
-      SettingsRepository.keyLibraryViewMode,
       SettingsRepository.keyCopyWithHeaders,
       SettingsRepository.keyCopyHeaderFormat,
     ];

@@ -18,7 +18,7 @@ class _StubBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// LQ-11: כשיש רק סימניה מרוכזת, המצב הריק לא אומר "אין סימניות".
+/// LQ-11: כשיש רק סימניה מרוכזת, החלונית לא אומרת "אין סימניות".
 void main() {
   setUp(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
@@ -38,7 +38,9 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('רק סימניה מרוכזת: "אין סימניות לספר בודד"', (tester) async {
+  testWidgets('רק סימניה מרוכזת: מוצגת תחת הכותרת שלה, בלי "אין סימניות"', (
+    tester,
+  ) async {
     await pump(
       tester,
       BookmarkState(
@@ -59,8 +61,8 @@ void main() {
     );
 
     expect(find.text('סדר יומי'), findsOneWidget);
-    expect(find.text('אין סימניות לספר בודד'), findsOneWidget);
-    expect(find.text('אין סימניות'), findsNothing);
+    expect(find.text('סימניות מרוכזות'), findsOneWidget);
+    expect(find.textContaining('אין סימניות'), findsNothing);
   });
 
   testWidgets('בלי סימניות בכלל: "אין סימניות"', (tester) async {

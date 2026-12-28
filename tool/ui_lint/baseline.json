@@ -5,9 +5,6 @@
       "lib/core/diagnostics/frame_stats_overlay.dart": [
         {"scope":"_FrameStatsPanelState._buildToolbar","fp":"5ba189c4","n":1}
       ],
-      "lib/library/view/grid_items.dart": [
-        {"scope":"_libraryInfoButton","fp":"5ba189c4","n":1}
-      ],
       "lib/tools/calendar/dialogs/zmanim_settings_dialog.dart": [
         {"scope":"_ZmanInfoButton.build","fp":"5ba189c4","n":1}
       ]
@@ -16,21 +13,11 @@
       "lib/book_common/view/book_source_dialog.dart": [
         {"scope":"_BookDetailsDialogContentState.build","fp":"8fde4718","n":1}
       ],
-      "lib/find_ref/view/find_ref_dialog.dart": [
-        {"scope":"_DelayedLoaderState.build","fp":"8fde4718","n":1},
-        {"scope":"_FindRefDialogState._buildQueryCard","fp":"8fde4718","n":1}
-      ],
-      "lib/history/view/history_screen.dart": [
-        {"scope":"_HistoryViewState.build","fp":"8fde4718","n":1}
-      ],
       "lib/library/view/book_preview_panel.dart": [
         {"scope":"_BookPreviewPanelState.build","fp":"8fde4718","n":1}
       ],
       "lib/library/view/book_versions_dialog.dart": [
         {"scope":"_BookVersionsDialogState.build","fp":"8fde4718","n":1}
-      ],
-      "lib/library/view/library_browser.dart": [
-        {"scope":"_SearchingIndicator.build","fp":"8fde4718","n":1}
       ],
       "lib/library_update/changes_notes/library_changes_dialog.dart": [
         {"scope":"_LibraryChangesDialogState.build","fp":"8fde4718","n":1}
@@ -55,9 +42,6 @@
       "lib/search/view/search_navigation_tree.dart": [
         {"scope":"SearchNavigationTree._buildCategoryHeader","fp":"8fde4718","n":1},
         {"scope":"SearchNavigationTree._buildFilteredBookList","fp":"8fde4718","n":1}
-      ],
-      "lib/search/view/search_scope_menu.dart": [
-        {"scope":"_ScopeMenuPanelState.build","fp":"8fde4718","n":1}
       ],
       "lib/search/view/tantivy_full_text_search.dart": [
         {"scope":"_TantivyFullTextSearchState._buildExternalCountLine","fp":"8fde4718","n":1}
@@ -138,10 +122,6 @@
       ],
       "lib/library/view/book_preview_panel.dart": [
         {"scope":"_BookPreviewPanelState.build","fp":"6bea4fa7","n":1}
-      ],
-      "lib/library/view/library_browser.dart": [
-        {"scope":"_LibraryBrowserState._buildLoadingOverlay","fp":"6aca16f2","n":1},
-        {"scope":"_LibraryBrowserState._buildSecondaryRow","fp":"6abc73dc","n":1}
       ],
       "lib/pdf_book/view/pdf_book_screen.dart": [
         {"scope":"_PdfBookScreenState._buildBookViewStackDecoration","fp":"cc860c0d","n":1},
@@ -252,9 +232,6 @@
         {"scope":"_ResizableDragHandleState.build","fp":"6027abd1","n":1},
         {"scope":"_ResizableDragHandleState.build","fp":"cd06c0b0","n":1}
       ],
-      "lib/widgets/lists/items_list_view.dart": [
-        {"scope":"_ItemsListViewState._buildInlineSubtitle","fp":"c1ad859d","n":1}
-      ],
       "lib/widgets/misc/app_popup_menu.dart": [
         {"scope":"_AnchoredSearchMenuContentState.build","fp":"1faf3a9e","n":1}
       ],
@@ -262,12 +239,8 @@
         {"scope":"NavRailItem.build","fp":"6bc6c990","n":1}
       ],
       "lib/widgets/text/otzaria_search_field.dart": [
-        {"scope":"OtzariaSearchDisplayBar.build","fp":"a920ae99","n":1},
-        {"scope":"_OtzariaSearchFieldState._buildCompact","fp":"a920ae99","n":1},
         {"scope":"_OtzariaSearchFieldState._buildField","fp":"27204e50","n":2},
-        {"scope":"_OtzariaSearchFieldState._buildField","fp":"35154553","n":1},
-        {"scope":"_OtzariaSearchFieldState._buildField","fp":"86ad90ac","n":1},
-        {"scope":"_OtzariaSearchFieldState._buildField","fp":"a920ae99","n":1}
+        {"scope":"_OtzariaSearchFieldState._buildField","fp":"35154553","n":1}
       ],
       "lib/work_status/work_status_overlay.dart": [
         {"scope":"WorkStatusOverlay.build","fp":"cf73160c","n":1}
@@ -276,10 +249,6 @@
     "UIL-017": {
       "lib/book_common/view/book_source_dialog.dart": [
         {"scope":"_MergedDescriptionSection.build","fp":"2d3a28a0","n":1}
-      ],
-      "lib/bookmarks/view/bookmark_screen.dart": [
-        {"scope":"_BookmarkViewState._buildGroupsSection","fp":"2d3a28a0","n":1},
-        {"scope":"_BookmarkViewState._buildGroupsSection","fp":"503c9e50","n":1}
       ],
       "lib/core/diagnostics/frame_stats_overlay.dart": [
         {"scope":"_FrameStatsPanelState.build","fp":"a6c1de53","n":1}
@@ -294,23 +263,9 @@
         {"scope":"_MoreToggle.build","fp":"1a491541","n":1},
         {"scope":"_PluginRow.build","fp":"2d3a28a0","n":1}
       ],
-      "lib/find_ref/view/find_ref_dialog.dart": [
-        {"scope":"_FindRefDialogState._buildFooter","fp":"a7c1dfe6","n":1},
-        {"scope":"_FindRefDialogState._buildIdleState","fp":"a8c1e179","n":1},
-        {"scope":"_FindRefDialogState._buildIdleState","fp":"acc1e7c5","n":1},
-        {"scope":"_FindRefDialogState._buildQueryCard","fp":"a7c1dfe6","n":1},
-        {"scope":"_FindRefDialogState._buildResultTile","fp":"aac1e49f","n":1},
-        {"scope":"_FindRefDialogState._buildSuggestionsLabel","fp":"a7c1dfe6","n":1}
-      ],
       "lib/library/view/book_preview_panel.dart": [
         {"scope":"_BookPreviewPanelState.build","fp":"a9c1e30c","n":1},
         {"scope":"_BookPreviewPanelState.build","fp":"adc1e958","n":1}
-      ],
-      "lib/library/view/category_preview_panel.dart": [
-        {"scope":"CategoryPreviewPanel.build","fp":"2d3a28a0","n":1}
-      ],
-      "lib/library/view/library_browser.dart": [
-        {"scope":"_LibraryBrowserState._libraryListTitleStyle","fp":"8d9b7249","n":1}
       ],
       "lib/library_update/changes_notes/library_changes_dialog.dart": [
         {"scope":"_LineView.build","fp":"1b5a5ff5","n":1},
@@ -361,12 +316,6 @@
       ],
       "lib/search/view/search_results_layout.dart": [
         {"scope":"_SearchResultsLayoutState._buildQueryDisplay","fp":"2d3a28a0","n":1}
-      ],
-      "lib/search/view/search_scope_menu.dart": [
-        {"scope":"_ScopeMenuPanelState._buildRow","fp":"a9c1e30c","n":1},
-        {"scope":"_ScopeMenuPanelState._buildSectionHeader","fp":"a7c1dfe6","n":1},
-        {"scope":"_SearchScopeMenuButtonState._buildActiveChips","fp":"a7c1dfe6","n":1},
-        {"scope":"_SearchScopeMenuButtonState._buildField","fp":"a9c1e30c","n":2}
       ],
       "lib/search/view/tantivy_full_text_search.dart": [
         {"scope":"_TantivyFullTextSearchState._buildExternalCountLine","fp":"a7c1dfe6","n":1},
@@ -513,10 +462,6 @@
       "lib/widgets/layout/tool_results_header.dart": [
         {"scope":"ToolResultsHeader.build","fp":"1a491541","n":1}
       ],
-      "lib/widgets/lists/items_list_view.dart": [
-        {"scope":"_ItemsListViewState._buildInlineSubtitle","fp":"2d3a28a0","n":1},
-        {"scope":"_ItemsListViewState._buildItemRow","fp":"503c9e50","n":1}
-      ],
       "lib/widgets/lists/nav_tree_tile.dart": [
         {"scope":"NavTreeHeader.build","fp":"2d3a28a0","n":2},
         {"scope":"NavTreeTile.build","fp":"1a491541","n":1},
@@ -547,34 +492,6 @@
         {"scope":"_AttachedLibraryTile.build","fp":"5e51d5e9","n":2},
         {"scope":"_FolderTileState.build","fp":"02f7fbce","n":1},
         {"scope":"_FolderTileState.build","fp":"5e51d5e9","n":2}
-      ],
-      "lib/find_ref/view/find_ref_dialog.dart": [
-        {"scope":"_FindRefDialogState._buildFooter","fp":"a1dc0748","n":1},
-        {"scope":"_FindRefDialogState._buildIdleState","fp":"06da8626","n":1},
-        {"scope":"_FindRefDialogState._buildIdleState","fp":"12694dc9","n":1},
-        {"scope":"_FindRefDialogState._buildResultTile","fp":"6fc01d77","n":1}
-      ],
-      "lib/library/view/category_preview_panel.dart": [
-        {"scope":"CategoryPreviewPanel.build","fp":"57925901","n":1}
-      ],
-      "lib/library/view/grid_items.dart": [
-        {"scope":"BookGridItem.build","fp":"306405ea","n":1},
-        {"scope":"BookGridItem.build","fp":"ab929327","n":1},
-        {"scope":"CategoryGridItem.build","fp":"306405ea","n":1},
-        {"scope":"CategoryGridItem.build","fp":"8ae211b7","n":1},
-        {"scope":"CategoryGridItem.build","fp":"ab929327","n":1},
-        {"scope":"LibraryOverflowTooltipText.build","fp":"05d6e3d9","n":1},
-        {"scope":"_BookGridTextColumn.build","fp":"8ae211b7","n":1},
-        {"scope":"_libraryInfoButton","fp":"05d6e3d9","n":1}
-      ],
-      "lib/library/view/library_breadcrumb_bar.dart": [
-        {"scope":"LibraryBreadcrumbBar._segment","fp":"23145a65","n":1}
-      ],
-      "lib/library/view/library_browser.dart": [
-        {"scope":"_LibraryBrowserState._buildCategoryHeaderRow","fp":"f9cd5bdc","n":1},
-        {"scope":"_LibraryBrowserState._buildSecondaryRow","fp":"ebe52bba","n":1},
-        {"scope":"_LibraryBrowserState._buildShowMoreRow","fp":"ca4f84c4","n":1},
-        {"scope":"_LibraryBrowserState._buildTopicsSelection","fp":"4dbd7630","n":1}
       ],
       "lib/library/view/otzar_book_dialog.dart": [
         {"scope":"_OtzarBookDialogState._buildInfoRow","fp":"b04fb4b2","n":1}
@@ -618,10 +535,6 @@
       ],
       "lib/search/view/search_dialog.dart": [
         {"scope":"_SearchDialogState._buildFooter","fp":"1509e529","n":1}
-      ],
-      "lib/search/view/search_scope_menu.dart": [
-        {"scope":"_ScopeMenuPanelState._buildRow","fp":"05882f6f","n":1},
-        {"scope":"_SearchScopeMenuButtonState._buildActiveChips","fp":"1d673b69","n":1}
       ],
       "lib/search/view/tantivy_full_text_search.dart": [
         {"scope":"_TantivyFullTextSearchState._buildExternalCountLine","fp":"d1a84c0b","n":1},
@@ -752,9 +665,6 @@
       "lib/widgets/lists/filter_chips_widget.dart": [
         {"scope":"compactFilterChips","fp":"3f1903a7","n":1}
       ],
-      "lib/widgets/lists/items_list_view.dart": [
-        {"scope":"_ItemsListViewState._buildInlineSubtitle","fp":"ab929327","n":1}
-      ],
       "lib/widgets/lists/nav_tree_tile.dart": [
         {"scope":"NavTreeContentRow.build","fp":"acbb3b55","n":1},
         {"scope":"NavTreeHeader.build","fp":"b4b2b7a9","n":1},
@@ -780,9 +690,6 @@
       "lib/work_status/work_status_overlay.dart": [
         {"scope":"WorkStatusOverlay.build","fp":"3b211d88","n":1},
         {"scope":"_WorkItemRowState.build","fp":"06da8626","n":3}
-      ],
-      "lib/workspaces/view/workspace_switcher_dialog.dart": [
-        {"scope":"_WorkspaceNameFieldState.build","fp":"d1a84c0b","n":1}
       ]
     },
     "UIL-021": {
@@ -793,14 +700,6 @@
       "lib/library/view/book_preview_panel.dart": [
         {"scope":"_BookPreviewPanelState.build","fp":"1e8a717e","n":1},
         {"scope":"_BookPreviewPanelState.build","fp":"ad603361","n":1}
-      ],
-      "lib/library/view/grid_items.dart": [
-        {"scope":"_PersonalSourceBadge.build","fp":"bc0a994d","n":1}
-      ],
-      "lib/library/view/library_browser.dart": [
-        {"scope":"_LibraryBrowserState._buildCategoryHeaderRow","fp":"72751e03","n":1},
-        {"scope":"_LibraryBrowserState._buildLibraryListRowBase","fp":"72751e03","n":1},
-        {"scope":"_LibraryBrowserState._buildShowMoreRow","fp":"ca4f84c4","n":1}
       ],
       "lib/navigation/view/reading_tab_strip.dart": [
         {"scope":"_InsertIndicator.build","fp":"5bfd1353","n":1}
@@ -923,17 +822,6 @@
       ]
     },
     "UIL-029": {
-      "lib/find_ref/view/find_ref_dialog.dart": [
-        {"scope":"_FindRefDialogState._buildIdleState","fp":"f9e8a808","n":1},
-        {"scope":"_FindRefDialogState._buildResultIcon","fp":"f1e89b70","n":1},
-        {"scope":"_FindRefDialogState._buildSuggestionsLabel","fp":"87f04357","n":2}
-      ],
-      "lib/library/view/grid_items.dart": [
-        {"scope":"CategoryActionsMenuButton.build","fp":"86f041c4","n":1},
-        {"scope":"_BookActionsMenuButtonState.build","fp":"86f041c4","n":1},
-        {"scope":"_PersonalSourceBadge.build","fp":"335fec9e","n":1},
-        {"scope":"_libraryInfoButton","fp":"86f041c4","n":1}
-      ],
       "lib/navigation/view/custom_title_bar.dart": [
         {"scope":"_CustomTitleBarState._buildTab","fp":"87f04357","n":2}
       ],
@@ -984,13 +872,6 @@
       ],
       "lib/search/view/layout_fix_suggestion_banner.dart": [
         {"scope":"LayoutFixSuggestionBanner.build","fp":"89f0467d","n":1}
-      ],
-      "lib/search/view/search_scope_menu.dart": [
-        {"scope":"_ScopeMenuPanelState._buildBreadcrumb","fp":"87f04357","n":1},
-        {"scope":"_ScopeMenuPanelState._buildBreadcrumb","fp":"f1e89b70","n":1},
-        {"scope":"_SearchScopeMenuButtonState._buildActiveChips","fp":"89f0467d","n":1},
-        {"scope":"_SearchScopeMenuButtonState._buildField","fp":"89f0467d","n":1},
-        {"scope":"_SearchScopeMenuButtonState._buildField","fp":"f1e89b70","n":1}
       ],
       "lib/search/view/tantivy_full_text_search.dart": [
         {"scope":"_TantivyFullTextSearchState._buildFacetFilterBanner","fp":"89f0467d","n":3}
@@ -1078,9 +959,6 @@
         {"scope":"WorkStatusOverlay.build","fp":"89f0467d","n":1},
         {"scope":"_PrimaryItemRow.build","fp":"f9f7b292","n":2},
         {"scope":"_WorkItemRowState.build","fp":"89f0467d","n":1}
-      ],
-      "lib/workspaces/view/workspace_switcher_dialog.dart": [
-        {"scope":"_WorkspaceSwitcherDialogState._buildWorkspacePreview","fp":"f9f7b292","n":1}
       ]
     },
     "UIL-030": {

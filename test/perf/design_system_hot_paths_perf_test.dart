@@ -9,13 +9,8 @@ import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/library/bloc/library_bloc.dart';
-import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/library/models/library_navigation_history.dart';
-import 'package:otzaria/library/view/library_browser.dart';
-import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
@@ -29,7 +24,6 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
-import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -43,13 +37,13 @@ import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/text_book/view/text_book_search_screen.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
-import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
 import 'package:provider/provider.dart';
 
+import '../library/view/library_panel_harness.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/stub_navigation_bloc.dart';
 import '../test_helpers/stub_settings_bloc.dart';
@@ -281,87 +275,31 @@ void main() {
     });
   }
 
-  // ── 3. רשימת הספרייה ───────────────────────────────────────────────────────
-  testWidgets('library_list', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1400, 900);
-    addTearDown(tester.view.reset);
-    final folder = Category(
-      title: 'תיקייה',
-      description: '',
-      shortDescription: '',
-      order: 1,
-      subCategories: [],
-      books: [
+  // ── 3. חלונית הספרייה ──────────────────────────────────────────────────────
+  testWidgets('library_panel', (tester) async {
+    final folder = panelCategory(
+      'תיקייה',
+      books: (self) => [
         for (var i = 0; i < 300; i++)
-          TextBook(title: 'ספר מספר $i', author: 'מחבר $i'),
+          TextBook(title: 'ספר מספר $i', author: 'מחבר $i', category: self),
       ],
-      parent: null,
     );
-    final library = Library(categories: [folder]);
-    folder.parent = library;
-    for (final view in ['list', 'grid']) {
+    final library = panelLibrary([folder]);
+    for (final (view, results) in [('tree', null), ('results', folder.books)]) {
       for (var run = 0; run < _runs; run++) {
-        final libraryBloc = _MockLibraryBloc();
-        final settingsBloc = _MockSettingsBloc();
-        final navigationBloc = _MockNavigationBloc();
-        final libraryUpdateBloc = _MockLibraryUpdateBloc();
-        final calendarCubit = _StubCalendarCubit(CalendarState.initial());
-        whenListen(
-          libraryBloc,
-          const Stream<LibraryState>.empty(),
-          initialState: LibraryState(library: library, currentCategory: folder),
-        );
-        whenListen(
-          settingsBloc,
-          const Stream<SettingsState>.empty(),
-          initialState: SettingsState.initial().copyWith(
-            libraryViewMode: view,
-            libraryShowPreview: false,
-          ),
-        );
-        whenListen(
-          navigationBloc,
-          const Stream<NavigationState>.empty(),
-          initialState: const NavigationState(currentScreen: Screen.library),
-        );
-        whenListen(
-          libraryUpdateBloc,
-          const Stream<LibraryUpdateState>.empty(),
-          initialState: const LibraryUpdateState(),
-        );
-
+        late LibraryPanelHarness panel;
         final open = await _measure(() async {
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: _theme,
-              builder: (context, child) => Directionality(
-                textDirection: TextDirection.rtl,
-                child: child!,
-              ),
-              home: MultiProvider(
-                providers: [
-                  Provider<FocusRepository>.value(value: FocusRepository()),
-                  BlocProvider<LibraryBloc>.value(value: libraryBloc),
-                  BlocProvider<SettingsBloc>.value(value: settingsBloc),
-                  BlocProvider<NavigationBloc>.value(value: navigationBloc),
-                  BlocProvider<LibraryUpdateBloc>.value(
-                    value: libraryUpdateBloc,
-                  ),
-                  BlocProvider<CalendarCubit>.value(value: calendarCubit),
-                  BlocProvider<CustomFoldersBloc>(
-                    create: (_) => CustomFoldersBloc(addLibraryEvent: (_) {}),
-                  ),
-                ],
-                child: const LibraryBrowser(),
-              ),
+          panel = await LibraryPanelHarness.pump(
+            tester,
+            state: LibraryState(
+              library: library,
+              searchResults: results,
+              searchQuery: results == null ? '' : 'ספר',
             ),
+            options: PanelOptions(size: const Size(1400, 900), theme: _theme),
           );
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 300));
+          if (results == null) await panel.tapRow(tester, 'תיקייה');
         });
-        // כפתור הדף היומי גולש עם CalendarState מדומה — לא נושא המדידה.
-        tester.takeException();
         _record('library_${view}_open_300', open);
 
         final list = _largestScrollable(tester);
@@ -372,15 +310,8 @@ void main() {
           }
           await tester.pump(const Duration(milliseconds: 500));
         });
-        tester.takeException();
         _record('library_${view}_scroll_30_drags', scroll);
-
         await tester.pumpWidget(const SizedBox.shrink());
-        await libraryBloc.close();
-        await settingsBloc.close();
-        await navigationBloc.close();
-        await libraryUpdateBloc.close();
-        await calendarCubit.close();
       }
     }
   });
@@ -529,28 +460,11 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
   Future<void> ensureLoaded() async {}
 }
 
-class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
-    implements LibraryBloc {
-  @override
-  final navigationHistory = LibraryNavigationHistory();
-}
-
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
 
 class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
     implements NavigationBloc {}
-
-class _MockLibraryUpdateBloc
-    extends MockBloc<LibraryUpdateEvent, LibraryUpdateState>
-    implements LibraryUpdateBloc {}
-
-class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
-  _StubCalendarCubit(super.initialState);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
 
 class _FakeSettingsRepository extends Fake implements SettingsRepository {
   @override

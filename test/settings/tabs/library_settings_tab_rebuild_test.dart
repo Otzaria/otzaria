@@ -237,7 +237,7 @@ void main() {
             final library = libraryWithBook('תהילים');
             await pumpTab(
               tester,
-              LibraryState(library: library, currentCategory: library),
+              LibraryState(library: library),
               appBuilder: (context, child) => SettingsTextScope(
                 language: language,
                 child: Theme(
@@ -318,15 +318,14 @@ void main() {
     }
   }
 
-  testWidgets('איתור ועיון במסך הספרייה אינם בונים מחדש את הלשונית', (
+  testWidgets('חיפוש וסינון בחלונית הספרייה אינם בונים מחדש את הלשונית', (
     tester,
   ) async {
     final library = libraryWithBook('תהילים');
-    final base = LibraryState(library: library, currentCategory: library);
+    final base = LibraryState(library: library);
     await pumpTab(tester, base);
     final built = panel(tester);
-    final category = library.subCategories.single;
-    final book = category.books.single;
+    final book = library.subCategories.single.books.single;
 
     var state = base;
     for (final query in ['תה', 'תהי', 'תהילים']) {
@@ -335,9 +334,8 @@ void main() {
       state = state.copyWith(isSearching: false, searchResults: [book]);
       await emit(tester, state);
     }
-    await emit(tester, state.copyWith(previewBook: book));
-    await emit(tester, base.copyWith(currentCategory: category));
-    await emit(tester, base.copyWith(previewCategory: category));
+    await emit(tester, state.copyWith(authorFilter: 'מחבר'));
+    await emit(tester, base);
 
     expect(identical(panel(tester), built), isTrue);
     expect(find.text('האינדקס לא מעודכן'), findsOneWidget);
@@ -345,18 +343,18 @@ void main() {
 
   testWidgets('רענון הספרייה עדיין מעדכן את הלשונית', (tester) async {
     final library = libraryWithBook('תהילים');
-    final base = LibraryState(library: library, currentCategory: library);
+    final base = LibraryState(library: library);
     await pumpTab(tester, base);
     final built = panel(tester);
 
     final empty = Library(categories: []);
-    await emit(tester, base.copyWith(library: empty, currentCategory: empty));
+    await emit(tester, base.copyWith(library: empty));
     expect(find.text('הספרייה ריקה – אין ספרים לאינדוקס'), findsOneWidget);
 
     final refreshed = libraryWithBook('משלי');
     await emit(
       tester,
-      base.copyWith(library: refreshed, currentCategory: refreshed),
+      base.copyWith(library: refreshed),
     );
     expect(find.text('האינדקס לא מעודכן'), findsOneWidget);
     expect(identical(panel(tester), built), isFalse);
@@ -372,7 +370,7 @@ void main() {
       oldPath,
     );
     final library = libraryWithBook('תהילים');
-    final base = LibraryState(library: library, currentCategory: library);
+    final base = LibraryState(library: library);
     await pumpTab(tester, base);
     expect(find.textContaining('hebrewbooks-old'), findsOneWidget);
 
@@ -395,7 +393,7 @@ void main() {
       oldPath,
     );
     final library = libraryWithBook('תהילים');
-    final base = LibraryState(library: library, currentCategory: library);
+    final base = LibraryState(library: library);
     await pumpTab(tester, base);
 
     // UpdateHebrewBooksPath מתחיל בזמן רענון שכבר בטעינה, והרענון מסתיים
@@ -404,14 +402,13 @@ void main() {
     final refreshed = libraryWithBook('משלי');
     await emit(
       tester,
-      LibraryState(library: refreshed, currentCategory: refreshed),
+      LibraryState(library: refreshed),
     );
     await saveHebrewBooksPath(tester, newPath);
     await emit(
       tester,
       LibraryState(
         library: refreshed,
-        currentCategory: refreshed,
         error: 'שגיאה',
       ),
     );
@@ -443,7 +440,7 @@ void main() {
 
     await pumpTab(
       tester,
-      LibraryState(library: library, currentCategory: library),
+      LibraryState(library: library),
       indexing: indexing,
     );
     expect(find.text('התקדמות האינדקס: 3/10'), findsOneWidget);
@@ -496,7 +493,7 @@ void main() {
     final library = libraryWithBook('תהילים');
     await pumpTab(
       tester,
-      LibraryState(library: library, currentCategory: library),
+      LibraryState(library: library),
       indexing: mock<_MockIndexingBloc, IndexingState>(
         _MockIndexingBloc(),
         const IndexingInProgress(
