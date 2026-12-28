@@ -269,7 +269,7 @@ void main() {
     }
   });
 
-  test('ציון בסוגריים, ורווח רגיל מהצד שאין בו רווח בטקסט', () {
+  test('ציון בסוגריים, ורווח שאינו נשבר בינו לבין המילה שאחריו', () {
     // סעיף ג באורח חיים א: ציונים צמודים יצרו "מילה חדשה" (היא).
     final links = [
       _link('טורי זהב על שולחן ערוך אורח חיים', 4, 'ה'),
@@ -281,10 +281,11 @@ void main() {
       anchorLinks: links,
       styleIndexByCommentator: anchorStyleIndexByCommentator(links),
     );
-    // העוגן אחרי רווח: רווח רגיל אחרי כל ציון, גם העילי (סבב 4).
-    expect(html, contains('>[ה] </span>'));
-    expect(html, contains('>(י) </span>'));
-    expect(html, contains('>א </span>'));
+    // העוגן אחרי רווח: אחרי כל ציון, גם העילי, רווח שאינו נשבר — קטן מרווח
+    // בין מילים ואינו נמתח (#4394, הערה א של Bshlomecha).
+    expect(html, contains('>[ה]$kLinkAnchorTrailingGap</span>'));
+    expect(html, contains('>(י)$kLinkAnchorTrailingGap</span>'));
+    expect(html, contains('>א$kLinkAnchorTrailingGap</span>'));
     // בחלוניות הציון מוצג בסוגריים שלו, בלי הרווחים.
     expect(anchorMarkerText(links[0]), '[ה]');
     expect(anchorMarkerText(links[2]), 'א');

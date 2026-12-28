@@ -29,7 +29,8 @@ String _visible(String html) => html.replaceAll(RegExp('<[^>]*>'), '');
 
 /// תווי הרווח שבין הציון [glyph] למילה שלפניו ושאחריו בטקסט הגלוי.
 ///
-/// ביישור לשני הצדדים נמתח רק הרווח הרגיל (U+0020); רווח דק אינו נמתח.
+/// ביישור לשני הצדדים נמתח כל רווח שאפשר לשבור בו את השורה (גם רווח דק);
+/// רווח שאינו נשבר (U+00A0) נשאר ברוחבו.
 /// באפליקציה האמיתית (ספריה v43, 1280x800, או"ח א) נמדד לפני התיקון "כי אם
 /// (ב) מלאחריו": 10.5px מימין לציון (רווח נמתח ורווח דק) מול 2.6px משמאלו
 /// (רווח דק בלבד). ציון באמצע — אותם תווי רווח משני צדיו.
@@ -55,18 +56,17 @@ String _codes(String s) =>
     s.codeUnits.map((c) => 'U+${c.toRadixString(16).padLeft(4, '0')}').join();
 
 void main() {
-  group('רווח שווה משני צדי הציון ביישור לשני הצדדים', () {
+  // הערה א של Bshlomecha על PR #7346 (16.12): הציון קרוב מעט יותר למילה
+  // שאחריו. לפניו רווח רגיל (נמתח ביישור), ואחריו רווח שאינו נשבר בגופן
+  // הציון — המדידה עצמה ב-link_anchor_marker_spacing_test.
+  group('רווח רגיל לפני הציון, ורווח שאינו נשבר אחריו', () {
     void expectCentered(String text, String glyph) {
       final spaces = _spacesAround(text, glyph);
-      expect(
-        _codes(spaces.before),
-        _codes(spaces.after),
-        reason:
-            '$glyph: מימין ${_codes(spaces.before)}, '
-            'משמאל ${_codes(spaces.after)}',
-      );
-      // רווח רגיל — נמתח יחד עם הרווחים שבין המילים.
-      expect(spaces.after, ' ', reason: glyph);
+      final reason =
+          '$glyph: מימין ${_codes(spaces.before)}, '
+          'משמאל ${_codes(spaces.after)}';
+      expect(spaces.before, ' ', reason: reason);
+      expect(spaces.after, kLinkAnchorTrailingGap, reason: reason);
     }
 
     test('עוגן בתחילת המילה הבאה (אחרי הרווח) — כמו "כי אם (ב) מלאחריו"', () {
@@ -92,7 +92,7 @@ void main() {
       expectCentered(_visible(html), '(ב)');
     });
 
-    test('כמה ציונים באותו מקום — רווח אחד בין כל שניים', () {
+    test('כמה ציונים באותו מקום — רווח שאינו נשבר בין כל שניים', () {
       const line = 'המשכים לבית הכנסת';
       final at = line.indexOf('לבית');
       final links = [
@@ -105,10 +105,9 @@ void main() {
         anchorLinks: links,
         styleIndexByCommentator: anchorStyleIndexByCommentator(links),
       );
-      final text = _visible(html);
-      for (final glyph in ['(א)', '[ב]', '{ג}']) {
-        expectCentered(text, glyph);
-      }
+      // הקבוצה צמודה, כמו בשו"ע הנדפס, ואינה נשברת בסוף שורה.
+      const gap = kLinkAnchorTrailingGap;
+      expect(_visible(html), 'המשכים (א)$gap[ב]$gap{ג}$gapלבית הכנסת');
     });
 
     test('ציון עילי ואחריו ציון בשורה באותו מקום — "וכו\'. ב [א]"', () {
@@ -124,9 +123,14 @@ void main() {
         styleIndexByCommentator: anchorStyleIndexByCommentator(links),
       );
       final text = _visible(html);
-      // לפני התיקון: "וכו'. ב" + רווח דק בלבד לפני [א] (8.0px מול 2.6px).
-      expectCentered(text, '[א]');
-      expect(text, contains("וכו'. ב [א] כתב"));
+      // לפני סבב 4: "וכו'. ב" + רווח דק בלבד לפני [א] (8.0px מול 2.6px).
+      expect(
+        text,
+        contains(
+          "וכו'. ב$kLinkAnchorTrailingGap[א]$kLinkAnchorTrailingGap"
+          'כתב',
+        ),
+      );
     });
 
     test('בתוך מילה — רווח דק משני הצדדים, כמו קודם', () {
@@ -155,8 +159,12 @@ void main() {
         anchorLinks: links,
         styleIndexByCommentator: anchorStyleIndexByCommentator(links),
       );
-      // לפני התיקון: "המשכים (א)[ב] לבית".
-      expect(_visible(html), 'המשכים (א) [ב] לבית');
+      // לפני סבב 4: "המשכים (א)[ב] לבית". הקבוצה צמודה למילה שאחריה.
+      expect(
+        _visible(html),
+        'המשכים  (א)$kLinkAnchorTrailingGap[ב]$kLinkAnchorTrailingGap'
+        'לבית',
+      );
 
       // וכך גם בסוף שורה שמסתיימת ברווח.
       final atEnd = [

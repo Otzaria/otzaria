@@ -268,10 +268,10 @@ void main() {
         ),
         settings: const RenderSettings(),
       );
-      // העוגן בסוף "רבי", לפני הרווח: הציון מקבל רווח רגיל לפניו (#4394).
-      // הרווח בתחום הציון: מועתק רק כשהציון עצמו מועתק (#7960).
+      // העוגן בסוף "רבי", לפני הרווח: הציון עובר לתחילת "יוחנן", והרווח שלו
+      // אחריו (#4394). הרווח בתחום הציון: מועתק רק כשהציון עצמו מועתק (#7960).
       final (markerStart, markerEnd) = shown.markers.single;
-      expect(shown.text.substring(markerStart, markerEnd), ' $marker');
+      expect(shown.text.substring(markerStart, markerEnd), '$marker ');
       final selected = select(shown.text);
       final copied = await buildSelectedTextCopy(
         plainText: selected,
