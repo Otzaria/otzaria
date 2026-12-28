@@ -106,6 +106,7 @@ class _StubTextBookRepository extends Mock implements TextBookRepository {
     List<String>? targetBookTitles,
     List<String>? targetTitlePrefixes,
     int? limit,
+    Set<int> hiddenCommentaryBookIds = const {},
   }) async {
     incomingCalls++;
     capturedIncomingTypes = connectionTypes;
@@ -128,10 +129,16 @@ class _StubTextBookRepository extends Mock implements TextBookRepository {
     TextBook book, {
     required int startLine,
     required int endLine,
+    bool Function(String title, BookSource source, int? id)? hidesTarget,
   }) async {
     capturedRangeStart = startLine;
     capturedRangeEnd = endLine;
-    return rangeCommentators;
+    return [
+      for (final row in rangeCommentators)
+        if (hidesTarget?.call(row.title, row.source ?? book.source, null) !=
+            true)
+          row,
+    ];
   }
 }
 
@@ -275,6 +282,50 @@ void main() {
       index2: 1,
       connectionType: type,
     );
+
+    test('סינון לפי מסד ומזהה כשעותק אחר באותה כותרת גלוי', () async {
+      const title = 'רש״י';
+      final otherSource = BookSource.attached('other');
+      final library = await DataRepository.instance.library;
+      final hidden = TextBook(title: title, id: 42, categoryId: 8);
+      library.subCategories.single.books.addAll([
+        hidden,
+        TextBook(title: title, id: 42, source: otherSource, categoryId: 8),
+      ]);
+      repository.links = [
+        Link(
+          heRef: title,
+          index1: 1,
+          path2: title,
+          index2: 1,
+          connectionType: 'COMMENTARY',
+          targetBookId: 42,
+        ),
+        Link(
+          heRef: title,
+          index1: 1,
+          path2: title,
+          index2: 2,
+          connectionType: 'COMMENTARY',
+          targetBookId: 42,
+          targetSource: otherSource,
+        ),
+        link(title, 'COMMENTARY'),
+      ];
+      await store.save(
+        HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+      );
+
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+      }) as Map;
+      expect(
+        (result['links'] as List).map((link) => (link as Map)['targetLine']),
+        [1, 0],
+      );
+    });
 
     test('אינו נמסר כמפרש; הפניה רגילה אליו נשארת', () async {
       final library = await DataRepository.instance.library;

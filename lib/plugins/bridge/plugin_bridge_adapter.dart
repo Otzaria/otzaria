@@ -72,8 +72,6 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
-import 'package:otzaria/library/hidden/hidden_library_store.dart';
-import 'package:otzaria/library/hidden/hidden_titles.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
     show isSearchCancelledError, LexicalSearchRequestIds, SearchCountProgress;
@@ -2349,6 +2347,7 @@ class PluginBridgeAdapter {
     final book = _findLinksTextBook(library, args);
     if (book == null) throw Exception('error.not_found: book not found');
 
+    final visibility = pluginLinkVisibility(library);
     List<CommentatorInfo> commentators;
     Set<String> rare = const {};
     if (rawStart != null) {
@@ -2361,18 +2360,15 @@ class PluginBridgeAdapter {
         book,
         startLine: startLine,
         endLine: endLine,
+        hidesTarget: visibility.hidesTarget,
       );
     } else {
       final detailed = await _linksRepository.getCommentatorsDetailed(book);
-      commentators = detailed.commentators;
-      rare = detailed.rare;
-    }
-    final hiddenTitles = _hiddenTitles(library);
-    if (hiddenTitles.isNotEmpty) {
       commentators = [
-        for (final c in commentators)
-          if (!hiddenTitles.contains(c.title)) c,
+        for (final c in detailed.commentators)
+          if (!visibility.hidesTargets(c.title, c.targets)) c,
       ];
+      rare = detailed.rare;
     }
     if (titlePrefixes != null) {
       commentators = [
@@ -2488,13 +2484,14 @@ class PluginBridgeAdapter {
           )
         : PluginDivineNamesDisplay.raw;
 
+    final visibility = pluginLinkVisibility(library);
     final filtered = _filterLinkRecords(
       links,
       targetTitles: targetTitles,
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginLinksMaxRecords,
-      hiddenTitles: _hiddenTitles(library),
+      visibility: visibility,
       // index1/index2 הם 1-based במודל; ה-wire של getLinks 0-based — זו
       // נקודת ההמרה. getRawLinks נשאר 1-based, כמוסכמת links.json.
       toRecord: (link, targetTitle) => {
@@ -2536,12 +2533,13 @@ class PluginBridgeAdapter {
               targetTitlePrefixes: targetTitlePrefixes,
               // הרשומה הנוספת מסמנת truncated.
               limit: remaining + 1,
+              hiddenCommentaryBookIds: visibility.hiddenIds(book.source),
             ),
             targetTitles: targetTitles,
             targetTitlePrefixes: targetTitlePrefixes,
             connectionTypes: connectionTypes,
             maxRecords: remaining,
-            hiddenTitles: _hiddenTitles(library),
+            visibility: visibility,
             pathIsTitle: true,
             toRecord: (link, sourceTitle) => {
               'direction': 'incoming',
@@ -2676,7 +2674,7 @@ class PluginBridgeAdapter {
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginRawLinksMaxRecords,
-      hiddenTitles: _hiddenTitles(library),
+      visibility: pluginLinkVisibility(library),
       toRecord: (link, _) => link.toJson(),
     );
     return {
@@ -2687,20 +2685,6 @@ class PluginBridgeAdapter {
     };
   }
 
-  Set<String> _hiddenTitles(Library library) => hiddenBookTitlesForSelection(
-    library,
-    const HiddenLibraryStore().load(),
-  );
-
-  /// מפרש מוסתר אינו נמסר, כמו בקורא. הפניה רגילה אל ספר מוסתר נשארת.
-  bool _isHiddenCommentary(
-    String title,
-    String connectionType,
-    Set<String> hiddenTitles,
-  ) =>
-      hiddenTitles.contains(title) &&
-      LinkTypes.isDependentTextLink(connectionType);
-
   /// הסינון המשותף ל-`getLinks` ול-`getRawLinks`, כדי ששתיהן יחזירו בדיוק את
   /// אותה קבוצת קישורים ויישארו כאלה. כל קישור שעבר מומר דרך [toRecord].
   ({List<Map<String, dynamic>> records, bool truncated}) _filterLinkRecords(
@@ -2709,7 +2693,7 @@ class PluginBridgeAdapter {
     required List<String>? targetTitlePrefixes,
     required List<String>? connectionTypes,
     required int maxRecords,
-    required Set<String> hiddenTitles,
+    required PluginLinkVisibility visibility,
     bool pathIsTitle = false,
     required Map<String, dynamic> Function(Link link, String targetTitle)
     toRecord,
@@ -2723,7 +2707,12 @@ class PluginBridgeAdapter {
           ? link.path2
           : getTitleFromPath(link.path2);
       if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes) ||
-          _isHiddenCommentary(targetTitle, link.connectionType, hiddenTitles)) {
+          (LinkTypes.isDependentTextLink(link.connectionType) &&
+              visibility.hidesTarget(
+                targetTitle,
+                link.targetSource,
+                link.targetBookId,
+              ))) {
         continue;
       }
       if (typesFilter != null &&
@@ -2790,7 +2779,7 @@ class PluginBridgeAdapter {
       throw Exception('error.internal: link targets summary unavailable');
     }
     final titlesFilter = targetTitles?.toSet();
-    final hiddenTitles = _hiddenTitles(library);
+    final visibility = pluginLinkVisibility(library);
     return {
       'targets': [
         for (final target in summary.targets)
@@ -2799,11 +2788,11 @@ class PluginBridgeAdapter {
                 titlesFilter,
                 targetTitlePrefixes,
               ) &&
-              !_isHiddenCommentary(
-                target.targetTitle,
-                target.connectionType,
-                hiddenTitles,
-              ))
+              !(LinkTypes.isDependentTextLink(target.connectionType) &&
+                  visibility.hidesTargets(target.targetTitle, [
+                    for (final id in target.targetBookIds)
+                      (source: target.targetSource ?? source, bookId: id),
+                  ])))
             {
               'targetTitle': target.targetTitle,
               'connectionType': target.connectionType,

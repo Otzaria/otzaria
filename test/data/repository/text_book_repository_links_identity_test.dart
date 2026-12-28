@@ -134,6 +134,35 @@ void main() {
       );
       expect(incoming.map((link) => link.targetBookId).toSet(), {target});
     }
+    // הספר המוסתר ראשון בסדר השאילתה; עליו להסתנן לפני LIMIT.
+    db.execute(
+      'UPDATE link SET connectionTypeId = ? WHERE sourceBookId = 3 AND targetBookId = 1',
+      [commentaryType],
+    );
+    db.execute(
+      'INSERT INTO link(sourceBookId,sourceLineId,targetBookId,targetLineId,connectionTypeId) VALUES(4,4,1,1,?)',
+      [commentaryType],
+    );
+    final visibleIncoming = await repository.getIncomingLinksInRange(
+      book(1),
+      startIndex: 0,
+      endIndex: 0,
+      hiddenCommentaryBookIds: {3},
+      limit: 1,
+    );
+    expect(visibleIncoming.single.targetBookId, 4);
+    final visibleCommentators = await repository.getCommentatorsInLineRange(
+      book(1),
+      startLine: 0,
+      endLine: 0,
+      hidesTarget: (_, source, id) => source.isOfficial && id == 3,
+    );
+    expect(visibleCommentators, isEmpty);
+    db.execute('DELETE FROM link WHERE sourceBookId = 4 AND targetBookId = 1');
+    db.execute(
+      'UPDATE link SET connectionTypeId = ? WHERE sourceBookId = 3 AND targetBookId = 1',
+      [referenceType],
+    );
     await expectLater(outgoing(book(999)), throwsStateError);
 
     // Before building the provider map, or even before enriching the category,

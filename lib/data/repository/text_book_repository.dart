@@ -339,6 +339,7 @@ class TextBookRepository {
     List<String>? targetBookTitles,
     List<String>? targetTitlePrefixes,
     int? limit,
+    Set<int> hiddenCommentaryBookIds = const {},
   }) async {
     if (book.source.isUser) return const [];
     final categoryId = book.categoryId;
@@ -365,6 +366,7 @@ class TextBookRepository {
       incomingConnectionTypes: connectionTypes,
       incomingTitlePrefixes: targetTitlePrefixes,
       incomingLimit: limit,
+      incomingHiddenCommentaryBookIds: hiddenCommentaryBookIds,
     );
   }
 
@@ -675,6 +677,7 @@ class TextBookRepository {
     TextBook book, {
     required int startLine,
     required int endLine,
+    bool Function(String title, BookSource source, int? id)? hidesTarget,
   }) async {
     final byTitle = <String, CommentatorInfo>{};
     final externalCounts = <String, int>{};
@@ -685,7 +688,11 @@ class TextBookRepository {
       startLineIndex: startLine,
       endLineIndex: endLine,
     )) {
-      if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+      if (!LinkTypes.isDependentTextLink(link.connectionType) ||
+          hidesTarget?.call(link.path2, link.targetSource, link.targetBookId) ==
+              true) {
+        continue;
+      }
       externalCounts[link.path2] = (externalCounts[link.path2] ?? 0) + 1;
     }
     for (final MapEntry(key: title, value: count) in externalCounts.entries) {
@@ -710,6 +717,10 @@ class TextBookRepository {
 
     for (final row in rows) {
       final title = row['targetBookTitle'] as String;
+      if (hidesTarget?.call(title, book.source, row['targetBookId'] as int?) ==
+          true) {
+        continue;
+      }
       final count = (row['linkCount'] as int?) ?? 0;
       final existing = byTitle[title];
       if (existing == null || count > existing.linkCount) {

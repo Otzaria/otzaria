@@ -726,19 +726,27 @@ Set<int> _declaredBaseFamily(
       .toSet();
 }
 
-final _incomingTitleMatchers = Expando<_IncomingTitleMatcher>();
+final _incomingLinkMatchers = Expando<_IncomingLinkMatcher>();
 
-class _IncomingTitleMatcher {
-  _IncomingTitleMatcher(sqlite3.Database db) {
+class _IncomingLinkMatcher {
+  _IncomingLinkMatcher(sqlite3.Database db) {
     db.createFunction(
-      functionName: 'otzaria_incoming_title_matches',
-      argumentCount: const sqlite3.AllowedArgumentCount(1),
+      functionName: 'otzaria_incoming_link_matches',
+      argumentCount: const sqlite3.AllowedArgumentCount(3),
       directOnly: true,
-      function: (args) => matches?.call(args[0] as String) == true ? 1 : 0,
+      function: (args) =>
+          matches?.call(
+                args[0] as String,
+                args[1] as int,
+                args[2] as String?,
+              ) ==
+              true
+          ? 1
+          : 0,
     );
   }
 
-  bool Function(String)? matches;
+  bool Function(String, int, String?)? matches;
 }
 
 // קישורים נכנסים ל-SDK. השאילתה קוראת רק את צד היעד השמור ואת שורות הכיסוי שלו.
@@ -753,6 +761,7 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
   required List<String>? sourceTitles,
   required List<String>? sourceTitlePrefixes,
   required int? limit,
+  required Set<int> hiddenCommentaryBookIds,
 }) {
   List<int>? typeIds;
   var includeReferenceFallback = false;
@@ -787,25 +796,27 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
       prefixes?.isEmpty != false) {
     return const [];
   }
-  final titleFilter = hasTitleFilter
-      ? 'WHERE otzaria_incoming_title_matches(sb.title)'
+  final shouldFilter = hasTitleFilter || hiddenCommentaryBookIds.isNotEmpty;
+  final linkFilter = shouldFilter
+      ? 'WHERE otzaria_incoming_link_matches(sb.title, sb.id, ct.name)'
       : '';
-  // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה.
-  final matcher = hasTitleFilter
-      ? (_incomingTitleMatchers[db] ??= _IncomingTitleMatcher(db))
+  // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה,
+  // לפני LIMIT, כדי שמפרשים מוסתרים לא יתפסו מקום במכסת התוצאות.
+  final matcher = shouldFilter
+      ? (_incomingLinkMatchers[db] ??= _IncomingLinkMatcher(db))
       : null;
   if (matcher != null) {
-    if (prefixes == null || prefixes.isEmpty) {
-      matcher.matches = (title) => titles?.contains(title) == true;
-    } else {
-      final prefixMatches = <String, bool>{};
-      matcher.matches = (title) =>
-          titles?.contains(title) == true ||
-          prefixMatches.putIfAbsent(
-            title,
-            () => prefixes.any(title.startsWith),
-          );
-    }
+    final prefixMatches = <String, bool>{};
+    matcher.matches = (title, id, type) =>
+        (!hiddenCommentaryBookIds.contains(id) ||
+            !LinkTypes.isDependentTextLink(type)) &&
+        (!hasTitleFilter ||
+            titles?.contains(title) == true ||
+            (prefixes?.isNotEmpty == true &&
+                prefixMatches.putIfAbsent(
+                  title,
+                  () => prefixes!.any(title.startsWith),
+                )));
   }
 
   try {
@@ -838,7 +849,7 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
       JOIN book sb ON sb.id = l.sourceBookId
       LEFT JOIN connection_type ct ON ct.id = l.connectionTypeId
       ${_rangeEndJoinClause(hasRanges, panelSide: 0)}
-      $titleFilter
+      $linkFilter
       ORDER BY tl.lineIndex, l.id
       ${limit == null ? '' : 'LIMIT ?'}
     ''',
@@ -1289,6 +1300,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  Set<int> incomingHiddenCommentaryBookIds = const {},
   bool anchorLinesOnly = false,
   ReadOnlyConnection? connection,
 }) {
@@ -1340,6 +1352,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
         sourceTitles: targetBookTitles,
         sourceTitlePrefixes: incomingTitlePrefixes,
         limit: incomingLimit,
+        hiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
       );
     }
 
@@ -2003,6 +2016,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  Set<int> incomingHiddenCommentaryBookIds = const {},
   bool anchorLinesOnly = false,
 }) {
   return Isolate.run(
@@ -2020,6 +2034,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
       anchorLinesOnly: anchorLinesOnly,
     ),
   );
@@ -2215,6 +2230,9 @@ Object? runRangeRequestOnConnection(
       incomingTitlePrefixes: (args['incomingTitlePrefixes'] as List?)
           ?.cast<String>(),
       incomingLimit: args['incomingLimit'] as int?,
+      incomingHiddenCommentaryBookIds:
+          (args['incomingHiddenCommentaryBookIds'] as Set?)?.cast<int>() ??
+          const {},
       anchorLinesOnly: args['anchorLinesOnly'] as bool? ?? false,
       connection: connection,
     ),
@@ -5387,6 +5405,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+    Set<int> incomingHiddenCommentaryBookIds = const {},
   }) async => [
     for (final row in await _getLinkRowsForBookRange(
       title,
@@ -5401,6 +5420,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
     ))
       _linkFromRow(row, source),
   ];
@@ -5439,6 +5459,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+    Set<int> incomingHiddenCommentaryBookIds = const {},
     bool anchorLinesOnly = false,
   }) async {
     final normalizedTargetBookTitles =
@@ -5474,6 +5495,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         'incomingConnectionTypes': ?incomingConnectionTypes,
         'incomingTitlePrefixes': ?incomingTitlePrefixes,
         'incomingLimit': ?incomingLimit,
+        if (incomingHiddenCommentaryBookIds.isNotEmpty)
+          'incomingHiddenCommentaryBookIds': incomingHiddenCommentaryBookIds,
         if (anchorLinesOnly) 'anchorLinesOnly': true,
       },
       () => _runBookLinksInRangeInIsolate(
@@ -5490,6 +5513,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         incomingConnectionTypes: incomingConnectionTypes,
         incomingTitlePrefixes: incomingTitlePrefixes,
         incomingLimit: incomingLimit,
+        incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
         anchorLinesOnly: anchorLinesOnly,
       ),
     );
