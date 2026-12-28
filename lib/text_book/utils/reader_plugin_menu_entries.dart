@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/book_common/selection/selection_source_ranges.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
@@ -20,13 +21,8 @@ import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
-/// Where the reader's current selection sits in the book's lines.
-typedef ReaderSelectionAnchor = ({
-  int? lineStart,
-  int? lineEnd,
-  int? startColumn,
-  int? pointerColumn,
-});
+export 'package:otzaria/book_common/selection/selection_source_ranges.dart'
+    show ReaderSelectionAnchor;
 
 /// The selection payload that plugins receive for a selection in the main
 /// text of a reader view, whose lines are [lines].

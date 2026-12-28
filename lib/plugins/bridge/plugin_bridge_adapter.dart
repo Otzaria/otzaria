@@ -60,6 +60,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/migration/models/alt_toc_structure.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/pdf_book/utils/pdf_plugin_menu_entries.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_text_utils.dart';
@@ -3248,7 +3249,8 @@ class PluginBridgeAdapter {
           ...?_booksByTitle[bookId],
           ...library.offTreeBooks.where((book) => book.title == bookId),
         ])
-          if (book is! PdfBook) PluginBookIdentity.uidOf(book),
+          if ((book is PdfBook) == (args['pageNumber'] != null))
+            PluginBookIdentity.uidOf(book),
       };
       if (uids.length == 1) uid = uids.single;
     }
@@ -4338,6 +4340,9 @@ class PluginBridgeAdapter {
           );
         }
         final rawNames = _rawDivineNamesArg(args);
+        if (currentPane is PdfBookTab) {
+          return buildPdfCurrentSelection(currentPane, rawNames: rawNames);
+        }
         if (paneState is TextBookLoaded && paneState.showFixedPageView) {
           final flush = DafReaderCommands.forTab(currentPane!)?.flushSelection;
           if (flush != null && !await flush()) return null;
@@ -4532,10 +4537,12 @@ class PluginBridgeAdapter {
         final allBooks = (await DataRepository.instance.library).getAllBooks();
         final book = allBooks
             .where(
-              (book) => highlight.belongsTo(
-                bookId: book.title,
-                uid: PluginBookIdentity.uidOf(book),
-              ),
+              (book) =>
+                  (book is PdfBook) == (highlight.pageNumber != null) &&
+                  highlight.belongsTo(
+                    bookId: book.title,
+                    uid: PluginBookIdentity.uidOf(book),
+                  ),
             )
             .firstOrNull;
         if (book == null) return false;
@@ -4580,7 +4587,7 @@ class PluginBridgeAdapter {
           sectionIndex: legacyIndex,
           includeStale: true,
         );
-        for (final match in matches) {
+        for (final match in matches.where((m) => m.pageNumber == null)) {
           _highlightRegistry.clearHighlight(
             ownerPluginId: plugin.pluginId,
             ownerInstanceId: instanceId,
@@ -9488,8 +9495,7 @@ class PluginBridgeAdapter {
         .toList();
   }
 
-  /// מה נתמך **בפועל** בהקשר הקריאה הנוכחי. הדגשות מצוירות רק בטור הטקסט
-  /// הראשי (תצוגה משולבת וצורת הדף), ואין ב-PDF הדגשות ובחירה דרך ה-API.
+  /// מה נתמך **בפועל** בהקשר הקריאה הנוכחי.
   Map<String, dynamic> _getHighlightCapabilities() {
     final pane = _windowDependencies.tabsBloc.state.readingPane;
     if (pane is TextBookTab) {
@@ -9503,6 +9509,7 @@ class PluginBridgeAdapter {
             ? 'pageShape'
             : 'combined',
         'highlights': true,
+        'highlightAreas': const ['mainText', 'commentary'],
         'selection': true,
         'contextMenu': fixedPage
             ? const ['mainText']
@@ -9512,14 +9519,16 @@ class PluginBridgeAdapter {
     if (pane is PdfBookTab) {
       return {
         'surface': 'pdf',
-        'highlights': false,
-        'selection': false,
+        'highlights': true,
+        'highlightAreas': const ['pdf', 'commentary'],
+        'selection': true,
         'contextMenu': const ['pdf', 'commentary'],
       };
     }
     return {
       'surface': null,
       'highlights': false,
+      'highlightAreas': const <String>[],
       'selection': false,
       'contextMenu': const <String>[],
     };

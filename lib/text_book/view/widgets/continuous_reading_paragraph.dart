@@ -226,8 +226,6 @@ class _ContinuousReadingParagraphState
         ),
       );
       for (final range in line.frameRanges) {
-        final mode = range.highlight.style.markerMode;
-        if (mode != 'text-background' && mode != 'box') continue;
         frames.add(
           PluginHighlightRenderedRange(
             start: offset + _lineUtf16Offset(line, range.start, isStart: true),

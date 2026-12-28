@@ -1,13 +1,16 @@
 import 'package:characters/characters.dart';
 import 'package:flutter/rendering.dart';
+import 'package:otzaria/book_common/highlights/reader_highlights.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
-import 'package:otzaria/plugins/services/plugin_highlight_registry.dart';
 import 'package:otzaria/plugins/services/text_source_map_service.dart';
+import 'package:otzaria/plugins/view/plugin_highlight_frame_overlay.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 
 /// מאתר את הדגשות התוספים שנקודת הלחיצה [globalPosition] נופלת עליהן
 /// בפסקה [sectionIndex]. מאפשר להציג "הסר סימון" גם ללא בחירה פעילה.
+/// [highlights] — כשהן כבר ממוקמות ב-[rawText], כמו בקטע של כמה שורות.
 List<PluginHighlight> resolveClickedHighlights({
   required RenderObject root,
   required Offset globalPosition,
@@ -17,13 +20,27 @@ List<PluginHighlight> resolveClickedHighlights({
   required RenderSettings settings,
   String? bookUid,
   TextRange? lineRange,
+  List<PluginHighlight>? highlights,
 }) {
-  final highlights = PluginHighlightRegistry.instance.getAllHighlights(
-    bookId: bookId,
-    sectionIndex: sectionIndex,
-    bookUid: bookUid,
+  highlights ??= ReaderHighlights.forSection(
+    (bookTitle: bookId, bookUid: bookUid, bookVersion: null),
+    sectionIndex,
+    sourceText: () => TextRendererService.stripHtml(rawText),
   );
   if (highlights.isEmpty) return const [];
+  final layers = _layersAt(root, globalPosition);
+  if (layers.isNotEmpty) {
+    final painted = {
+      for (final layer in layers)
+        for (final h in layer.highlightsAt(globalPosition))
+          (h.ownerPluginId, h.highlightId, h.sectionIndex),
+    };
+    return [
+      for (final h in highlights)
+        if (painted.contains((h.ownerPluginId, h.highlightId, h.sectionIndex)))
+          h,
+    ];
+  }
 
   const mapService = TextSourceMapService();
   final map = mapService.build(
@@ -67,6 +84,26 @@ List<PluginHighlight> resolveClickedHighlights({
     if (hit == true) result.add(highlight);
   }
   return result;
+}
+
+/// שכבות ההדגשות שהנקודה בתוכן.
+List<RenderPluginHighlightFrameOverlay> _layersAt(
+  RenderObject root,
+  Offset globalPosition,
+) {
+  final found = <RenderPluginHighlightFrameOverlay>[];
+  void visit(RenderObject object) {
+    if (object is RenderPluginHighlightFrameOverlay && object.hasSize) {
+      if (object.size.contains(object.globalToLocal(globalPosition))) {
+        found.add(object);
+      }
+      return;
+    }
+    object.visitChildren(visit);
+  }
+
+  visit(root);
+  return found;
 }
 
 /// אינדקס המופע של [displayText] במרחב המכווץ של הטקסט המרונדר, עבור

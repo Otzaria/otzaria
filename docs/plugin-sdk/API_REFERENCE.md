@@ -2987,7 +2987,7 @@ copyButton.addEventListener('click', async () => {
 
 **העוגן המורחב זמין מגרסה:** `0.9.95` (השדות הוותיקים זמינים מ־`0.9.89`)
 
-מחזיר את הבחירה הנוכחית בטאב טקסט פעיל. אם אין בחירה פעילה, או שהטאב הפעיל אינו טאב טקסט, הערך יהיה `null`. כאשר ה־Host יכול לאמת את הטווח, מוחזר גם עוגן v1 המבוסס על טקסט המקור. השדות הוותיקים נשמרים לתאימות.
+מחזיר את הבחירה הנוכחית בטאב הקריאה הפעיל. אם אין בחירה פעילה הערך יהיה `null`. כאשר ה־Host יכול לאמת את הטווח, מוחזר גם עוגן v1 המבוסס על טקסט המקור. השדות הוותיקים נשמרים לתאימות.
 
 ```javascript
 const { data } = await Otzaria.call('reader.getSelection');
@@ -3013,6 +3013,12 @@ const { data } = await Otzaria.call('reader.getSelection');
 
 בספר שהמו"ל הגביל, `text` כולל לכל היותר את 40 השורות הראשונות של הבחירה,
 והעוגן המורחב אינו מוחזר כשהבחירה קוצרה.
+
+**ספר PDF (מ-0.9.99).** הבחירה בעמוד מוחזרת עם `text`, `pageNumber` (עמוד
+תחילת הבחירה, מ-1; גם ב-`sectionIndex`), ו-`sourceRange` מול הטקסט שבקובץ.
+בחירה על פני כמה עמודים מוחזרת ב-`sections`, איבר לכל עמוד. `start`/`end` הם
+`null` ואין שכבה `rendered`. במסמך שאוסר העתקה, ובעמוד סרוק בלי שכבת טקסט,
+הערך הוא `null`. בגרסאות קודמות הערך ב-PDF הוא תמיד `null`.
 
 **שמות הקודש (מ-0.9.98.1).** `text`, `renderedSelectedText`, `normalizedSelectedText`
 ו-`renderedRange` מגיעים לפי בחירת המשתמש העדכנית לכרטיסייה — גם אם שינה אותה
@@ -3121,8 +3127,10 @@ await Otzaria.call('reader.scrollToSection', { sectionIndex: 42 });
 **הרשאה:** `reader.open` · **מגרסה:** 0.9.97
 
 מה נתמך **בפועל** בהקשר הקריאה הנוכחי, כדי שתוסף לא ינסה פעולה שאינה
-קיימת במשטח שבו המשתמש נמצא. הדגשות מצוירות רק בטור הטקסט הראשי — לא
-בחלוניות המפרשים — ו-PDF אינו תומך בהדגשות וב-`reader.getSelection`.
+קיימת במשטח שבו המשתמש נמצא. הדגשות מצוירות בטור הטקסט הראשי. מ-0.9.99 הן
+מצוירות גם במפרשים (רשימת המפרשים, טורי המפרשים של תצוגת הטורים, חלונית
+המפרשים של ספר PDF והמפרשים שבעמוד בצורת הדף) ועל עמודי ספר PDF, ו-`highlightAreas`
+מפרט את האזורים; כשהשדה חסר, הגרסה מציירת רק בטקסט הראשי.
 בצורת הדף (`fixedPage`, מ-0.9.99) הדגשות מצוירות על טקסט הספר הראשי שבעמוד, ברמת מילים שלמות (תחילת הטווח וסופו מתרחבים לגבולות המילה). פריטי התפריט מוצגים ב-`mainText`. כשהבחירה ממופה במדויק לשורה אחת של הספר, `reader.getSelection` מחזיר `start`/`end` בשורה; כשהיא ממופה לכמה שורות, היא מתוארת ב-`sections`. בחירה אחרת (למשל ממפרש) מוחזרת בלי `start`/`end`, ורק אחרי בדיקת מגבלות המו"ל של כל ספר שנבחר ממנו. בחירה שחורגת ממגבלה אינה מוחזרת.
 בעמוד שאין בו כתובות שורה, המילים נמצאות לפי מפת הכיסוי: טקסט הקטע ממוקם בשורה השמורה לפי האותיות בלבד (בלי ניקוד ופיסוק), ורק בטקסט הספר הראשי. קטע שאי אפשר למקם בשורה פעם אחת בדיוק מודגש כולו רק כשההדגשה היא של השורה כולה; הדגשה של מילים מסוימות מדלגת עליו. בעמוד בלי כתובות ובלי כיסוי ההדגשה אינה מוצגת, אף ש-`highlights` הוא `true`.
 
@@ -3130,13 +3138,15 @@ await Otzaria.call('reader.scrollToSection', { sectionIndex: 42 });
 |-----|--------|
 | `surface` | `'combined'` \| `'pageShape'` \| `'fixedPage'` \| `'pdf'` \| `null` |
 | `highlights` | האם `reader.setHighlight` ייראה במשטח הזה |
+| `highlightAreas` | האזורים שבהם ההדגשות מצוירות: `mainText`, `commentary`, ו-`pdf` בספר PDF (מ-0.9.99) |
 | `selection` | האם `reader.getSelection` יכול להחזיר בחירה |
 | `contextMenu` | האזורים במשטח הנוכחי שבהם פריטי `reader.addContextMenuItem` מוצגים: `mainText` בספר טקסט, `commentary` (מ-0.9.98.1), ו-`pdf` בספר PDF (מ-0.9.98.1) |
 
 ```javascript
 const { data } = await Otzaria.call('reader.getHighlightCapabilities');
 if (data.highlights) { /* ... */ }
-// { surface: 'combined', highlights: true, selection: true,
+// { surface: 'combined', highlights: true,
+//   highlightAreas: ['mainText', 'commentary'], selection: true,
 //   contextMenu: ['mainText', 'commentary'] }
 ```
 
@@ -8142,8 +8152,8 @@ await Otzaria.call('reader.addContextMenuItem', {
 "מפרש" הוא רשימת המפרשים של התצוגה הרגילה (גם בחלונית הצד), עמודות המפרשים
 של צורת הדף וחלונית המפרשים של ספר PDF — לא לשונית הקישורים. ההקשרים אינם
 נכללים בברירת המחדל: פריט שלא מגדיר `contexts` ממשיך להופיע רק בטקסט הראשי.
-`reader-highlight` אינו פעיל במפרשים וב־PDF, וקיצור מקלדת עם
-`contextMenuItemId` פועל על בחירה בטקסט הראשי בלבד. (`reader-pdf` כאן אינו
+`reader-highlight` פעיל במפרשים וב־PDF מ־`0.9.99`, בלחיצה בלי סימון. קיצור
+מקלדת עם `contextMenuItemId` פועל על בחירה בטקסט הראשי בלבד. (`reader-pdf` כאן אינו
 ההקשר באותו שם של `reader.addToolbarItem`, שמשמעו כל ספר PDF.)
 
 **ב־payload של מפרש, המפרש הוא הספר הנוכחי:** `currentBook`, `bookTitle`,
@@ -8163,7 +8173,15 @@ await Otzaria.call('reader.addContextMenuItem', {
 ב־`pageNumber`, וכמו ב־`reader.getCurrentState` גם ב־`sectionIndex`/`currentIndex`
 (מבוסס־1). `currentRef` הוא כותרת העמוד מתוכן העניינים של ה־PDF, או "עמוד N".
 
-אין `sourceRange` במפרשים וב־PDF. הטקסט כפוף למגבלות ההעתקה: בספר מוגן הוא
+**מקום הבחירה במפרש וב־PDF (מ־`0.9.99`):** ה־`selection` כולל `sourceRange` מול
+הטקסט השמור (ב־PDF — הטקסט שבקובץ), או `sections` כשהבחירה עוברת בכמה שורות של
+המפרש או בכמה עמודים. איבר של `sections` כולל כאן את זהות הספר, `sectionIndex`,
+`currentRef`, `sourceSelectedText`, `sourceRange` וב־PDF גם `pageNumber`, בלי
+שדות השכבה המוצגת. הטווח חסר כשאין ודאות במקומו: בחירה שחוצה כמה מפרשים,
+מילים שמופיעות כמה פעמים בלי רמז למופע, או בחירה שנחתכה במגבלת ההעתקה. בגרסאות
+קודמות אין `sourceRange` במפרשים וב־PDF.
+
+הטקסט כפוף למגבלות ההעתקה: בספר מוגן הוא
 נחתך כמו בטקסט הראשי, ובמסמך PDF שאוסר העתקה — או בבחירה החוצה כמה מפרשים
 מעבר למגבלה — הלחיצה נמסרת עם `selectedText` ריק. ב־PDF שעמודי הסימון שלו
 עוד לא נטענו הטקסט נקרא בזמן הלחיצה, ולכן פריט עם `showWhen` אינו מוצג במצב
@@ -8255,8 +8273,9 @@ Otzaria.on('contextMenu.colorClicked', async (data) => {
     if (!target.sourceRange) continue;
     await Otzaria.call('reader.setHighlight', {
       bookId: target.bookId,
-      bookUid: data.selection.bookUid,
+      bookUid: target.bookUid,
       sectionIndex: target.sectionIndex,
+      pageNumber: target.pageNumber,             // רק ב-PDF; אחרת undefined
       range: target.sourceRange,
       style: { backgroundColor: '#FFEB3B' }
     });
@@ -8270,7 +8289,9 @@ Otzaria.on('contextMenu.colorClicked', async (data) => {
 הלחיצה מקבל `selection.clickedHighlights` — מערך של
 `{ highlightId, pluginId }`. התוסף פועל רק על ההדגשות שבבעלותו
 (`reader.clearHighlight` על מזהה של תוסף אחר מחזיר שגיאה ממילא). שימוש
-אופייני: פריט "הסר סימון" שזמין בלחיצה על ההדגשה עצמה:
+אופייני: פריט "הסר סימון" שזמין בלחיצה על ההדגשה עצמה. מ־`0.9.99` ההקשר פעיל
+גם בהדגשה במפרש (`currentBook` הוא המפרש, והספר הנקרא ב־`mainBook`) ובעמוד PDF
+(עם `pageNumber`):
 
 ```javascript
 await Otzaria.call('reader.addContextMenuItem', {
@@ -8657,6 +8678,27 @@ await Otzaria.call('reader.setHighlight', {
 כותרתו, ולספר אישי או מצורף רק כשהוא ספר הטקסט היחיד בכותרת הזו. ה־Host אינו מנחש
 לפי הבחירה האחרונה, שיכולה לבוא מלשונית או מחלון אחר.
 
+**במפרש ובספר PDF (מ־`0.9.99`).** הדגשה במפרש היא הדגשה בספר המפרש: `bookId`,
+`bookUid` ו־`sectionIndex` מה־`selection` של פריט התפריט במפרש. היא מצוירת בכל
+מקום שהשורה מוצגת בו — כשהספר פתוח בעצמו, ברשימת המפרשים, בטור של תצוגת
+הטורים ובעמוד של צורת הדף. הדגשה בספר PDF מחייבת `pageNumber` (מ־1), ו־`range`
+מול הטקסט שבקובץ, כמו ב־`reader.getSelection`:
+
+```javascript
+await Otzaria.call('reader.setHighlight', {
+  bookId: selection.bookId,
+  bookUid: selection.bookUid,
+  pageNumber: selection.pageNumber,
+  range: selection.sourceRange,
+  style: { backgroundColor: '#FFEB3B', opacity: 0.65 }
+});
+```
+
+ב־PDF האותיות עצמן אינן נצבעות: `foregroundColor` אינו חל, ו־`line-marker` מצויר
+כקו מתחת למילים. החתימה הוותיקה לפי שורה (`index` בלי `range`) אינה מצוירת
+ב־PDF. גרסה קודמת דוחה את `pageNumber` ב־`error.invalid_params`; בדקו קודם את
+`highlightAreas` של `reader.getHighlightCapabilities`.
+
 הצבעים חייבים להיות `#RRGGBB` או `#RRGGBBAA`. ההדגשה ממופה מחדש אל הטקסט המוצג לאחר שינויי ניקוד, טעמים והחלפות תצוגה. ההדגשות אינן נשמרות בדיסק: התוסף אחראי להתמדה ולהקמה מחדש לאחר `plugin.boot`.
 
 **צבע האותיות בהדגשה.** כשההדגשה צובעת רקע (`markerMode: "text-background"`, ברירת המחדל) ואין `foregroundColor`, אוצריא בוחרת לאותיות כהה (`#1F1F1F`) או לבן לפי בהירות `backgroundColor`, כך שהן קריאות בכל ערכה, כולל כהה. רקע שקוף מאוד (`opacity` נמוך) נשאר בצבע הערכה, כי הקריאות תלויה ברקע הקריאה. מומלץ בכל זאת לקבוע `foregroundColor` כשהצבע חשוב לכם; הוא תמיד גובר על החישוב. הדגשה במצב `box`, `underline` ו-`line-marker` לא נוגעת בצבע האותיות (חוץ מהדגשה חשופה, שמצוירת ברקע אטום בכל מצב).
@@ -8689,7 +8731,7 @@ const { data: updated } = await Otzaria.call('reader.updateHighlight', {
 ### `reader.getHighlights`
 **הרשאה:** `reader.highlight`
 
-קבלת ההדגשות שבבעלות התוסף הקורא. אפשר לסנן לפי `bookId` ו־`sectionIndex`; תוסף אינו יכול לקרוא הדגשות של תוסף אחר.
+קבלת ההדגשות שבבעלות התוסף הקורא. אפשר לסנן לפי `bookId` ו־`sectionIndex`; תוסף אינו יכול לקרוא הדגשות של תוסף אחר. הדגשה בספר PDF נושאת `pageNumber`, שהוא גם ה־`sectionIndex` שלה: ספר טקסט ו־PDF באותה כותרת חוזרים יחד, והשדה מבדיל ביניהם.
 
 העוגנים שבהדגשות הם עוגני מקור, עם הטקסט השמור — שמות הקודש אינם מסוננים בהם
 (ראו [מה נשאר כפי שנשמר](#מה-נשאר-כפי-שנשמר)); הציגו למשתמש טקסט מסונן ממקור אחר.
@@ -8711,7 +8753,7 @@ const { data } = await Otzaria.call('reader.getHighlights', {
 
 **זמין מגרסה:** `0.9.96`
 
-פותח את הספר והמקטע של הדגשה השייכת לתוסף, גולל אליה ומבליט אותה זמנית. הפעולה מקבלת `highlightId` בלבד; הבעלות, הספר, המקטע והעוגן נלקחים מהרשומה הסמכותית של ה־Host.
+פותח את הספר והמקטע (בספר PDF, מ־`0.9.99` — העמוד) של הדגשה השייכת לתוסף, גולל אליה ומבליט אותה זמנית. הפעולה מקבלת `highlightId` בלבד; הבעלות, הספר, המקטע והעוגן נלקחים מהרשומה הסמכותית של ה־Host.
 
 ```javascript
 await Otzaria.call('reader.revealHighlight', {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/book_common/selection/selection_source_ranges.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
@@ -43,6 +44,10 @@ PluginSelectionActionDispatcher? pluginSelectionActionDispatcherOf(
 /// שנקראת מהמסד, או בחירת PDF שעמודיה לא נטענו.
 typedef PluginSelectedTextResolver = Future<String> Function();
 
+/// כמו [PluginSelectedTextResolver], כשגם מקום הבחירה תלוי בטקסט שהותר: השדות
+/// שמוחלפים ב-payload, ובהם `text`.
+typedef PluginSelectionResolver = Future<Map<String, dynamic>> Function();
+
 /// האם יש פריטי תוספים כלשהם — לפני חישוב payload שאין מי שיקבל.
 bool get hasPluginContextMenuItems =>
     ContextMenuRegistry.instance.getAll().isNotEmpty;
@@ -67,6 +72,40 @@ Map<String, dynamic> pluginMenuPayload({
   'end': null,
 };
 
+/// שדות המקום של בחירה שמופתה לטקסט המקור: `sourceRange`, או `sections` עם
+/// איבר לכל קטע. [identity] הן שדות הספר, לכל איבר.
+Map<String, dynamic> pluginSelectionRangesPayload(
+  List<SectionTextRange> ranges, {
+  required Map<String, dynamic> identity,
+  required String? Function(int section) refOf,
+  bool pages = false,
+}) {
+  Map<String, dynamic> fields(SectionTextRange target) => {
+    'sectionIndex': target.section,
+    'currentIndex': target.section,
+    if (pages) 'pageNumber': target.section,
+    'sourceSelectedText': target.range.exactText,
+    'sourceRange': {
+      ...target.range.toJson(),
+      'bookUid': ?identity['bookUid'],
+    },
+  };
+  return switch (ranges) {
+    [] => const {},
+    [final only] => fields(only),
+    _ => {
+      'sections': [
+        for (final range in ranges)
+          {
+            ...identity,
+            'currentRef': refOf(range.section),
+            ...fields(range),
+          },
+      ],
+    },
+  };
+}
+
 /// פריטי התוספים של [context] כקבוצה בסוף תפריט: קו מפריד ואחריו הפריטים,
 /// או רשימה ריקה כשאין פריט מתאים.
 List<AppContextMenuEntry> buildPluginContextMenuSection({
@@ -74,7 +113,8 @@ List<AppContextMenuEntry> buildPluginContextMenuSection({
   required Map<String, dynamic> selection,
   required BuildContext menuContext,
   PluginFilterBook? book,
-  PluginSelectedTextResolver? resolveSelectedText,
+  PluginSelectionResolver? resolveSelection,
+  ({String context, Map<String, dynamic> selection})? additionalSection,
   List<(String pluginId, PluginContextMenuItem item)>? records,
   PluginSelectionActionDispatcher? selectionActionDispatcher,
 }) {
@@ -88,7 +128,8 @@ List<AppContextMenuEntry> buildPluginContextMenuSection({
     selectionActionDispatcher:
         selectionActionDispatcher ??
         pluginSelectionActionDispatcherOf(menuContext),
-    resolveSelectedText: resolveSelectedText,
+    resolveSelection: resolveSelection,
+    additionalSection: additionalSection,
   );
   if (entries.isEmpty) return const [];
   return [const AppContextMenuEntry.divider(), ...entries];
@@ -108,15 +149,19 @@ List<AppContextMenuEntry> buildPluginContextMenuEntries({
   AppWindowKeys? windowKeys,
   PluginSelectionActionDispatcher? selectionActionDispatcher,
   PluginSelectedTextResolver? resolveSelectedText,
+  PluginSelectionResolver? resolveSelection,
 }) {
   final runtime = dispatcher ?? PluginRuntimeDispatcher.instance;
+  if (resolveSelection == null && resolveSelectedText != null) {
+    resolveSelection = () async => {'text': await resolveSelectedText()};
+  }
   final entries = <AppContextMenuEntry>[];
   final visiblePlugins = <String>{};
 
   void addSection(
     String context,
     Map<String, dynamic> selection, {
-    PluginSelectedTextResolver? resolveSelectedText,
+    PluginSelectionResolver? resolveSelection,
   }) {
     final selectedText = _selectedTextOf(selection);
     final place = book ?? pluginFilterBookOfPayload(selection);
@@ -148,7 +193,7 @@ List<AppContextMenuEntry> buildPluginContextMenuEntries({
           viewId: viewId,
           windowKeys: windowKeys,
           selectionActionDispatcher: selectionActionDispatcher,
-          resolveSelectedText: resolveSelectedText,
+          resolveSelection: resolveSelection,
         );
         if (entry.isDivider && entries.isNotEmpty && entries.last.isDivider) {
           continue;
@@ -161,7 +206,7 @@ List<AppContextMenuEntry> buildPluginContextMenuEntries({
     }
   }
 
-  addSection(context, selection, resolveSelectedText: resolveSelectedText);
+  addSection(context, selection, resolveSelection: resolveSelection);
   if (additionalSection case final section?) {
     addSection(section.context, section.selection);
   }
@@ -192,17 +237,17 @@ AppContextMenuEntry _buildEntry({
   int? viewId,
   AppWindowKeys? windowKeys,
   PluginSelectionActionDispatcher? selectionActionDispatcher,
-  PluginSelectedTextResolver? resolveSelectedText,
+  PluginSelectionResolver? resolveSelection,
 }) {
   if (item.type == 'separator') return const AppContextMenuEntry.divider();
   void withSelection(void Function(Map<String, dynamic> selection) send) {
-    final resolve = resolveSelectedText;
+    final resolve = resolveSelection;
     if (resolve == null) return send(selection);
     // טקסט שלא נקרא אינו היתר: התוסף מקבל את הלחיצה בלי הטקסט.
     unawaited(
       resolve()
-          .then((text) => text, onError: (_) => '')
-          .then((text) => send({...selection, 'text': text})),
+          .then((fields) => fields, onError: (_) => {'text': ''})
+          .then((fields) => send({...selection, ...fields})),
     );
   }
 
@@ -254,7 +299,7 @@ AppContextMenuEntry _buildEntry({
               viewId: viewId,
               windowKeys: windowKeys,
               selectionActionDispatcher: selectionActionDispatcher,
-              resolveSelectedText: resolveSelectedText,
+              resolveSelection: resolveSelection,
             ),
       ],
     );

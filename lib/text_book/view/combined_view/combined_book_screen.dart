@@ -4201,6 +4201,7 @@ class _CombinedViewState extends State<CombinedView> {
       text: spec.html,
       highlightBookId: state.book.title,
       highlightBookUid: PluginBookIdentity.uidOf(state.book),
+      highlightBookVersion: state.book.versionTitle,
       highlightBookDbId: state.book.id,
       highlightBookType: PluginBookIdentity.typeOf(state.book),
       highlightBookSource: PluginBookIdentity.sourceOf(state.book),
