@@ -1477,10 +1477,6 @@ class _PersonalNotesManagerScreenState
             : note.title,
       ),
       subtitle: locationRef,
-      trailingText: _sortOrder == PersonalNotesSortOrder.bookLocation
-          ? hebrewDate
-          : '$hebrewDate $time',
-      trailingTooltip: '$dateLabel: $hebrewDate $time',
       onTap: isMissing
           ? () => _repositionMissing(note)
           : () => _viewNote(note, locationRef),
@@ -1551,30 +1547,38 @@ class _PersonalNotesManagerScreenState
                       ),
                     ),
             ),
-            if (note.tags.isNotEmpty ||
-                (isMissing && note.lastKnownLineNumber != null))
-              Padding(
-                padding: const EdgeInsets.only(top: AppTokens.spaceXS),
-                child: Wrap(
-                  spacing: AppTokens.spaceSM,
-                  runSpacing: AppTokens.spaceXS,
-                  children: [
-                    if (isMissing && note.lastKnownLineNumber != null)
-                      MetaChip(
-                        icon: FluentIcons.location_24_regular,
-                        label: 'שורה קודמת: ${note.lastKnownLineNumber}',
-                        size: MetaChipSize.small,
-                      ),
-                    if (note.tags.isNotEmpty)
-                      MetaChip(
-                        label: note.tags.join(' · '),
-                        tooltip: note.tags.join(' · '),
-                        icon: FluentIcons.tag_24_regular,
-                        size: MetaChipSize.small,
-                      ),
-                  ],
-                ),
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.spaceXS),
+              child: Wrap(
+                spacing: AppTokens.spaceSM,
+                runSpacing: AppTokens.spaceXS,
+                children: [
+                  Tooltip(
+                    message: '$dateLabel: $hebrewDate $time',
+                    child: MetaChip(
+                      icon: OtzariaIcons.calendar_24_regular,
+                      label: _sortOrder == PersonalNotesSortOrder.bookLocation
+                          ? hebrewDate
+                          : '$hebrewDate $time',
+                      size: MetaChipSize.small,
+                    ),
+                  ),
+                  if (isMissing && note.lastKnownLineNumber != null)
+                    MetaChip(
+                      icon: FluentIcons.location_24_regular,
+                      label: 'שורה קודמת: ${note.lastKnownLineNumber}',
+                      size: MetaChipSize.small,
+                    ),
+                  if (note.tags.isNotEmpty)
+                    MetaChip(
+                      label: note.tags.join(' · '),
+                      tooltip: note.tags.join(' · '),
+                      icon: FluentIcons.tag_24_regular,
+                      size: MetaChipSize.small,
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

@@ -517,9 +517,6 @@
       "lib/pdf_book/view/pdf_zoom_bar.dart": [
         {"scope":"PdfZoomBar.build","fp":"ebe52bba","n":1}
       ],
-      "lib/personal_notes/view/personal_notes_screen.dart": [
-        {"scope":"_PersonalNotesManagerScreenState._buildNoteCard","fp":"06da8626","n":2}
-      ],
       "lib/plugins/view/plugin_settings_screen.dart": [
         {"scope":"PluginDevBadge.build","fp":"49ed4e0e","n":1}
       ],
@@ -838,7 +835,6 @@
         {"scope":"_PdfCommentaryGroupHeader.build","fp":"f1e89b70","n":1}
       ],
       "lib/personal_notes/view/personal_notes_screen.dart": [
-        {"scope":"_PersonalNotesManagerScreenState._buildAllNotesList","fp":"f5e8a1bc","n":1},
         {"scope":"_PersonalNotesManagerScreenState._buildMissingNotesTile","fp":"f1e89b70","n":1}
       ],
       "lib/personal_notes/widgets/inline_note_editor.dart": [

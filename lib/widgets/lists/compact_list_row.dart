@@ -42,6 +42,7 @@ class CompactListRow extends StatefulWidget {
     this.subtitle,
     this.subtitleTooltip,
     this.trailingText,
+    this.body,
     this.actions = const [],
     this.isSelected = false,
     this.isMarked = false,
@@ -57,6 +58,10 @@ class CompactListRow extends StatefulWidget {
   final String? subtitle;
   final String? subtitleTooltip;
   final String? trailingText;
+
+  /// תוכן נוסף מתחת לכותרת ולשורת המשנה, למשל תצוגה מקדימה של הערה. כשיש
+  /// תוכן כזה האייקון והפעולות מתיישרים לראש השורה.
+  final Widget? body;
   final List<CompactRowAction> actions;
 
   /// הפריט הפעיל, למשל שולחן העבודה הנוכחי.
@@ -118,6 +123,9 @@ class _CompactListRowState extends State<CompactListRow> {
                 AppTokens.spaceXS,
               ),
               child: Row(
+                crossAxisAlignment: widget.body == null
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 children: [
                   if (widget.icon case final icon?) ...[
                     IconTheme.merge(
@@ -144,6 +152,7 @@ class _CompactListRowState extends State<CompactListRow> {
                           child: widget.title,
                         ),
                         ?_buildSubtitle(secondaryStyle),
+                        ?widget.body,
                       ],
                     ),
                   ),
