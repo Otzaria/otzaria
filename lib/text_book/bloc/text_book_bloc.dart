@@ -708,13 +708,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       return false;
     }
 
-    final normalizedStart = startLine < 0 ? 0 : startLine;
     for (final range in loadedRanges) {
       // חלון שנטען זה עתה מספיק עד שהגלילה מתקרבת לקצהו; אין מה לטעון לפני
       // תחילת הספר או אחרי סופו.
       final hasStartMargin =
           range.startLine == 0 ||
-          range.startLine <= normalizedStart + reloadThresholdLines;
+          range.startLine <= startLine + reloadThresholdLines;
       final hasEndMargin =
           (totalLines != null && range.endLine >= totalLines - 1) ||
           range.endLine >= endLine - reloadThresholdLines;

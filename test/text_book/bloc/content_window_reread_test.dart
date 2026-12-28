@@ -155,6 +155,19 @@ void main() {
     expect(state.isContentLineLoaded(3157 + 200), isTrue);
   });
 
+  test('קפיצה לתחילת הספר טוענת את השורות הראשונות החסרות', () async {
+    final (bloc, _) = await open(150);
+    final initial = bloc.state as TextBookLoaded;
+    expect(initial.isContentLineLoaded(0), isFalse);
+
+    bloc.add(UpdateVisibleIndecies(_visible(0)));
+    await settle();
+
+    final visible = bloc.state as TextBookLoaded;
+    expect(visible.isContentLineLoaded(0), isTrue);
+    expect(visible.content[0], 'שורה 0');
+  });
+
   test('חזרה לטאב אינה מסמנת שוליים שנקטעו כטעונים', () async {
     final (bloc, _) = await open(3000, budgetedAheadLines: 20);
     bloc.add(
