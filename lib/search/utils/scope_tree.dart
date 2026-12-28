@@ -87,6 +87,35 @@ class ScopeTree {
     return Category.displayNameForPathSegment(segment);
   }
 
+  /// כותרת הספר של [facet] בלי לבנות את העץ: נסרקים רק המדף שבנתיב והספרים
+  /// שמחוץ לעץ. null כשהספר אינו שם.
+  static String? bookTitleInLibrary(Library library, String facet) {
+    final cut = facet.lastIndexOf('/');
+    if (cut < 0) return null;
+    final shelf = facet.substring(0, cut);
+    final key = facet.substring(cut + 1);
+
+    String? titleIn(List<Book> books) {
+      for (final book in books) {
+        if (BookIdentity.keyOf(book) == key && _bookNode(book).facet == facet) {
+          return book.title;
+        }
+      }
+      return null;
+    }
+
+    String? titleUnder(Category category) {
+      final path = FacetHelper.categoryFacet(category);
+      if (path != shelf && !shelf.startsWith('$path/')) return null;
+      final title = path == shelf ? titleIn(category.books) : null;
+      return title ??
+          category.subCategories.map(titleUnder).nonNulls.firstOrNull;
+    }
+
+    return library.subCategories.map(titleUnder).nonNulls.firstOrNull ??
+        titleIn(library.offTreeBooks);
+  }
+
   factory ScopeTree.fromLibrary(Library library) {
     return _cache[library] ??= ScopeTree._build(library);
   }
