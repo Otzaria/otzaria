@@ -139,6 +139,8 @@ List<int> _cutPositions(String text, List<TextSpan> leaves) {
   }
 
   final cuts = <int>[];
+  CharacterRange? graphemes;
+  var graphemeEnd = 0;
   var target = kLongLineChunkChars;
   while (target < text.length - kLongLineChunkChars ~/ 4) {
     final window = math.min(text.length, target + kLongLineChunkChars ~/ 4);
@@ -158,11 +160,20 @@ List<int> _cutPositions(String text, List<TextSpan> leaves) {
       var wordStart = target;
       for (var i = target; i < text.length; i++) {
         final kind = cuttable[i];
-        if (_isSpace(text.codeUnitAt(i - 1))) wordStart = i;
+        final previous = text.codeUnitAt(i - 1);
+        if (_isSpace(previous)) wordStart = i;
         if (kind == 0) continue;
-        if (kind == _insideWord &&
-            (i - wordStart < kLongWordChars || _joinsPrevious(text, i))) {
-          continue;
+        if (kind == _insideWord) {
+          if (i - wordStart < kLongWordChars) continue;
+          final next = text.codeUnitAt(i);
+          if (previous > 0x7E || next < 0x20 || next > 0x7E) {
+            // מעבר יחיד, ורק כשמועמד לחיתוך אינו בין תווי ASCII רגילים.
+            final range = graphemes ??= text.characters.iterator;
+            while (graphemeEnd < i && range.moveNext()) {
+              graphemeEnd += range.current.length;
+            }
+            if (graphemeEnd != i) continue;
+          }
         }
         if (!_startsWithMark(text, i)) {
           cut = i;
@@ -181,14 +192,6 @@ List<int> _cutPositions(String text, List<TextSpan> leaves) {
 const int _insideWord = 3;
 
 bool _isSpace(int c) => c == 0x20 || (c >= 0x09 && c <= 0x0D);
-
-/// חצי שני של זוג surrogate, או חיבור ZWJ.
-bool _joinsPrevious(String text, int at) {
-  final c = text.codeUnitAt(at);
-  return (c & 0xFC00) == 0xDC00 ||
-      c == 0x200D ||
-      text.codeUnitAt(at - 1) == 0x200D;
-}
 
 /// LRE RLE LRO RLO ו-LRI RLI FSI; נסגרים ב-PDF וב-PDI.
 bool _opensDirectional(int c) =>

@@ -246,8 +246,8 @@ void main() {
       }
     });
 
-    test('חיתוך באמצע מילה אינו מפריד ניקוד, זוג surrogate או ZWJ', () {
-      for (final cluster in ['בָּ', '😀', '👨\u200D👩']) {
+    test('חיתוך באמצע מילה שומר על גבולות אשכולות Unicode', () {
+      for (final cluster in ['בָּ', '😀', '👨\u200D👩', '🇮🇱', '👍🏽']) {
         // ההיסט מזיז את נקודת החיתוך לכל מקום בתוך התו.
         for (var shift = 0; shift < cluster.length; shift++) {
           final text = '${'1' * shift}${cluster * 20000}';
