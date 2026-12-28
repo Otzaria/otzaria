@@ -466,6 +466,7 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                         widget.onLinkRendered?.call(link, line),
                     personalNotes: widget.personalNotes,
                     onOpenPersonalNote: widget.onOpenPersonalNote,
+                    headLetterLikeMarker: widget.showAnchorMarker,
                   ),
                 );
               },

@@ -60,6 +60,10 @@ class RaisedMarker {
   /// אות המפרש שחלונית התצוגה שלה פתוחה — מצוירת מודגשת עם רקע.
   final bool active;
 
+  /// הטקסט המצויר, כשהוא שונה מ-[text] שבשורה: אות בראש קטע מפרש מצוירת
+  /// בסוגרי הציון שבגוף הספר (#4394), והתווים שבשורה נשארים כשהיו.
+  final String? paintText;
+
   final String? inlineHtml;
 
   const RaisedMarker({
@@ -71,8 +75,12 @@ class RaisedMarker {
     this.useLinkColor = false,
     this.variantIndex,
     this.active = false,
+    this.paintText,
     this.inlineHtml,
   });
+
+  /// הטקסט שהשכבה מציירת.
+  String get paintedText => paintText ?? text;
 
   @override
   bool operator ==(Object other) =>
@@ -85,6 +93,7 @@ class RaisedMarker {
       useLinkColor == other.useLinkColor &&
       variantIndex == other.variantIndex &&
       active == other.active &&
+      paintText == other.paintText &&
       inlineHtml == other.inlineHtml;
 
   @override
@@ -97,6 +106,7 @@ class RaisedMarker {
     useLinkColor,
     variantIndex,
     active,
+    paintText,
     inlineHtml,
   );
 
@@ -105,7 +115,7 @@ class RaisedMarker {
         ? null
         : SimpleInlineHtml.tryParse(inlineHtml!, style);
     return parsed == null
-        ? TextSpan(text: text, style: style)
+        ? TextSpan(text: paintedText, style: style)
         : TextSpan(style: style, children: [parsed]);
   }
 
@@ -114,7 +124,8 @@ class RaisedMarker {
       'RaisedMarker("$text"#$occurrence scale:$scale italic:$italic'
       '${clickable ? ' clickable' : ''}'
       '${variantIndex != null ? ' variant:$variantIndex' : ''}'
-      '${active ? ' active' : ''})';
+      '${active ? ' active' : ''}'
+      '${paintText != null ? ' paint:"$paintText"' : ''})';
 }
 
 class RaisedMarkers {
@@ -127,7 +138,7 @@ class RaisedMarkers {
     '<span class="($kFootnoteMarkerClass|$kRaisedSupClass)">'
     '([\u2066-\u2068].*?\u2069|.*?)</span>'
     '|<a class="book-note-marker"[^>]*>(.*?)</a>'
-    '|<(a|span) class="link-anchor( [^"]*)?"[^>]*>(.*?)</\\5>'
+    '|<(a|span) class="link-anchor(-head)?( [^"]*)?"([^>]*)>(.*?)</\\5>'
     '|<a class="numbered-note-marker"[^>]*>'
     '<span class="$kRaisedSupClass">(.*?)</span></a>'
     '|(<a class="link-anchor-range"[^>]*>)|</a>',
@@ -135,6 +146,7 @@ class RaisedMarkers {
     dotAll: true,
   );
   static final RegExp _variantIndexRegex = RegExp(r'\blink-anchor-(\d+)\b');
+  static final RegExp _paintFormRegex = RegExp(r'\sdata-marker="([^"]*)"');
   // עיצוב הסוגריים של processText עוטף תוכן כמו "(א)" ב-<small>; הגליף
   // בשורה מוקטן בהתאם, והציור המורם חייב להתלבש עליו באותו גודל בדיוק.
   static final RegExp _smallTagRegex = RegExp(
@@ -205,8 +217,8 @@ class RaisedMarkers {
       }
       index = match.end;
 
-      if (match[9] != null || match[0]!.toLowerCase() == '</a>') {
-        inRangeAnchor = match[9] != null;
+      if (match[11] != null || match[0]!.toLowerCase() == '</a>') {
+        inRangeAnchor = match[11] != null;
         continue;
       }
 
@@ -217,6 +229,7 @@ class RaisedMarkers {
       var useLinkColor = false;
       int? variantIndex;
       var active = false;
+      String? paintText;
 
       if (match[2] != null) {
         // תג סימון של processText — sup שהומר ל-span, עם ה-style שעוטף אותו.
@@ -236,17 +249,24 @@ class RaisedMarkers {
         italic = true;
         clickable = true;
         useLinkColor = true;
-      } else if (match[8] != null) {
+      } else if (match[10] != null) {
         // סמן-אות מועמד; קיום הערה תואמת מתברר רק בריחוף.
-        rawContent = match[8]!;
+        rawContent = match[10]!;
         scale = kHtmlSmallerFontScale;
         clickable = true;
       } else {
         // אות מפרש — צבע קישור, וריאנט טיפוגרפי קבוע למפרש, רקע כשפעילה.
-        rawContent = match[7] ?? '';
-        clickable = true;
+        // אות בראש קטע מפרש (link-anchor-head) — אותו ציור, אבל אינה עוגן,
+        // והצורה של גוף הספר ב-data-marker כשסוגריה שונים מאלה שבטקסט.
+        rawContent = match[9] ?? '';
+        clickable = match[6] == null;
         useLinkColor = true;
-        final extraClasses = match[6] ?? '';
+        if (match[6] != null) {
+          paintText = _paintFormRegex
+              .firstMatch(match[8] ?? '')?[1]
+              ?.replaceAll('&quot;', '"');
+        }
+        final extraClasses = match[7] ?? '';
         final variantMatch = _variantIndexRegex.firstMatch(extraClasses);
         final parsedVariant = variantMatch == null
             ? null
@@ -292,6 +312,8 @@ class RaisedMarkers {
           useLinkColor: useLinkColor,
           variantIndex: variantIndex,
           active: active,
+          // הדגשת חיפוש בתוך האות מצוירת מה-HTML שבשורה.
+          paintText: rawContent.contains('<span style="') ? null : paintText,
           inlineHtml: rawContent.contains('<span style="')
               ? (isPointMarker ? rawContent.trim() : rawContent).replaceAll(
                   _sizeTagRegex,
@@ -568,7 +590,8 @@ class RenderRaisedMarkerOverlay extends RenderProxyBox {
   TextPainter _painterFor(RaisedMarker marker, TextStyle? glyph) {
     final key = (
       '${marker.scale}|${marker.italic}|${marker.useLinkColor}'
-          '|${marker.variantIndex}|${marker.active}|${marker.text}|${marker.inlineHtml}',
+          '|${marker.variantIndex}|${marker.active}|${marker.paintedText}'
+          '|${marker.inlineHtml}',
       glyph,
     );
     return _painters.putIfAbsent(key, () {
@@ -827,7 +850,7 @@ class RenderRaisedMarkerOverlay extends RenderProxyBox {
 
   double _glyphBottomOf(TextPainter painter, RaisedMarker marker) {
     final boxes = painter.getBoxesForSelection(
-      TextSelection(baseOffset: 0, extentOffset: marker.text.length),
+      TextSelection(baseOffset: 0, extentOffset: marker.paintedText.length),
     );
     return boxes.isEmpty ? painter.height : sameLineAnchorRect(boxes)!.bottom;
   }

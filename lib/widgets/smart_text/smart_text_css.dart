@@ -56,8 +56,10 @@ Map<String, String>? smartTextElementCss(
     return {'color': linkColorCss, 'text-decoration': 'none'};
   }
   // סמן-אות של מפרש: הגליף שקוף, והווריאנט נשאר עליו כדי שרוחב המקום יתאים
-  // לציור המורם, שנושא את הצבע והרקע הפעיל.
-  if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor')) {
+  // לציור המורם, שנושא את הצבע והרקע הפעיל. אות בראש קטע מפרש מצוירת כמוהו.
+  if ((tag == 'span' || tag == 'a') &&
+      (classes.contains('link-anchor') ||
+          classes.contains(kLinkAnchorHeadClass))) {
     return {
       'font-size': '${kLinkAnchorMarkerScale}em',
       'font-weight': 'normal',

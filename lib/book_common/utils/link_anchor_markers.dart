@@ -343,6 +343,49 @@ int linkAnchorStyleIndexFor(String title) {
   );
 }
 
+/// אות בראש הקטע: "(א)", "[א]", "{א}" או "א)", ואחריה רווח. בחלונית המפרשים
+/// הציטוט המקושר ([Link.linkedAnchorStart]) הוא לא פעם האות עצמה, ואז היא כבר
+/// עטופה ב-`link-anchor-range`; העטיפה נשארת סביב האות.
+final _headLetterToken = RegExp(
+  r'^(\s*(?:<(?:a|span) class="link-anchor-range"[^>]*>)?)'
+  r'(\((?<p>[א-ת]{1,4})\)|\[(?<b>[א-ת]{1,4})\]|\{(?<c>[א-ת]{1,4})\}'
+  r'|(?<r>[א-ת]{1,4})\))(?=\s|</(?:a|span)>\s)',
+);
+
+/// אות הציון שבראש קטע המפרש [html], שנפתח מהקישור [link], בצורה של ציון אותו
+/// קישור בגוף הספר: הקומה, הגופן, הגוון והסוגריים של המפרש (#4394,
+/// Bshlomecha: "חובה גמורה שהאותיות האלה יהיו מעוצבות בהתאמה מלאה לצורת הציון
+/// שלהם בגוף הספר").
+///
+/// רק כשהקטע פותח באות ששווה לאות הציון של הקישור עצמו. התווים אינם משתנים:
+/// הם נעטפים ב-span שקוף, והשכבה המורמת מציירת עליהם את הציון; כשסוגרי גוף
+/// הספר שונים, הצורה שלו נמסרת ב-`data-marker`. לכן העתקה וחיפוש נשארים כשהיו.
+/// המחלקה אינה `link-anchor`, שהעתקה, חיפוש והערות אישיות מדלגים עליה כעל
+/// ציון מוזרק.
+String markCommentaryHeadLetter(String html, Link link) {
+  final match = _headLetterToken.firstMatch(html);
+  if (match == null) return html;
+  String? letter;
+  for (final span in linkAnchorSpans(link)) {
+    if (span.end == null) letter ??= anchorMarkerLetter(link, span: span);
+  }
+  final headLetter =
+      match.namedGroup('p') ??
+      match.namedGroup('b') ??
+      match.namedGroup('c') ??
+      match.namedGroup('r');
+  if (letter == null || _ordinal(letter) != headLetter) return html;
+  final styleIndex = linkAnchorStyleIndexFor(link.path2);
+  final token = match[2]!;
+  final form = kLinkAnchorVariants[styleIndex].delimiter.wrap(letter);
+  final paint = form == token
+      ? ''
+      : ' data-marker="${form.replaceAll('"', '&quot;')}"';
+  return '${match[1]}<span class="$kLinkAnchorHeadClass '
+      'link-anchor-$styleIndex"$paint>$token</span>'
+      '${html.substring(match.end)}';
+}
+
 bool _titleMatches(String title, String key) =>
     title == key || title.startsWith('$key ') || title.startsWith('$key,');
 
