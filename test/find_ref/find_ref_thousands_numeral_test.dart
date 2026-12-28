@@ -124,6 +124,40 @@ void main() {
     expect(await _complete(repo, title, ['סימן', 'א']), ['$title סימן א']);
   });
 
+  test('טווח א–ב אינו סימן 1002 גם כשהוקלד כתיב מפורש', () async {
+    const title = 'קובץ שיטות קמאי על בבא מציעא';
+    final repo = await _bookWithToc(title, [
+      "ארחות חיים דין השבת אבדה סימן א' ב'",
+      "ראבי\"ה סימן אלף י'",
+    ]);
+    expect(await _complete(repo, title, ['סימן', 'אלף', 'ב']), isEmpty);
+    expect(await _complete(repo, title, ['סימן', 'תתרב']), isEmpty);
+  });
+
+  test('טווח אותיות בודד אינו ראיה לכתיב אלפים', () async {
+    const title = 'שו"ת מהרא"ל צינץ';
+    final repo = await _bookWithToc(title, ['סימן ב ג']);
+    expect(await _complete(repo, title, ['סימן', 'אלפים', 'ג']), isEmpty);
+    expect(await _complete(repo, title, ['סימן', 'תתתתתג']), isEmpty);
+  });
+
+  test('לט וטל נחשבים שווים גם בהחלפת כתיב האלפים', () async {
+    const title = 'תשובות הרדב"ז חלק ג';
+    final repo = await _bookWithToc(title, ['תשובה תתרלט', 'תשובה א טל']);
+    expect(await _complete(repo, title, ['סימן', 'אלף', 'טל']), [
+      '$title תשובה א טל',
+    ]);
+    expect(await _complete(repo, title, ['סימן', 'אלף', 'לט']), [
+      '$title תשובה א טל',
+    ]);
+
+    const otherTitle = 'שו"ת בדיקה';
+    final otherRepo = await _bookWithToc(otherTitle, ['תשובה תתרלט']);
+    expect(await _complete(otherRepo, otherTitle, ['סימן', 'אלף', 'טל']), [
+      '$otherTitle תשובה תתרלט',
+    ]);
+  });
+
   test('ספר שכותב "סימן אלף י" אינו קורא "סימן א י" כ-1010', () async {
     // קובץ שיטות קמאי על בבא מציעא: כותרת מקרית "סימן א' ב'" (סימנים א-ב)
     // אינה הופכת ספר שכותב אלף במילה לספר שכותב אלף באות.

@@ -2334,21 +2334,16 @@ extension BookAcronymRepository on SeforimRepository {
     // "רבית") רק כשהכתיב שבשאילתה לא השלים את ההפניה — "דינים" שקיים נשאר.
     final spelled = _tocSpellingVariants(cache, queryTokens);
     // מספר מעל אלף בכתיב שבכותרות הספר ("אלף כה" ← "תתרכה", #8378).
+    late final hasLetterThousands =
+        cache.all.any((e) => findRefHeadingHasLetterThousands(e.ownTokens)) &&
+        !cache.all.any(
+          (e) => findRefHeadingHasLetterThousands(e.ownTokens, word: true),
+        );
     for (final variantTokens in [
       ?spelled,
-      for (final (:tokens, :number, :typedLetter) in findRefThousandsSpellings(
-        queryTokens,
-      ))
-        if ((!typedLetter ||
-                (cache.all.any(
-                      (e) => findRefHeadingHasLetterThousands(e.ownTokens),
-                    ) &&
-                    !cache.all.any(
-                      (e) => findRefHeadingHasLetterThousands(
-                        e.ownTokens,
-                        word: true,
-                      ),
-                    ))) &&
+      for (final (:tokens, :number, :needsLetterThousands)
+          in findRefThousandsSpellings(queryTokens))
+        if ((!needsLetterThousands || hasLetterThousands) &&
             cache.all.any((e) => findRefHeadingHasNumber(e.ownTokens, number)))
           tokens,
     ]) {

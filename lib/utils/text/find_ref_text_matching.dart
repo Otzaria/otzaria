@@ -269,15 +269,15 @@ const List<String> _thousandsWords = ['', 'אלף', 'אלפים'];
 
 /// מספר מעל אלף אחרי "סימן"/"תשובה" נכתב בכותרות בשלושה כתיבים: "אלף כה",
 /// "א כה" ו"תתרכה" (#8378). מחזיר את [tokens] בשני הכתיבים האחרים, כל אחד
-/// עם המספר בכתיב שלו ([findRefHeadingHasNumber]), או ריק. [typedLetter]:
-/// הוקלד "א כה" — שהוא גם "סימן א סעיף כה" ([findRefHeadingHasLetterThousands]).
-List<({List<String> tokens, List<String> number, bool typedLetter})>
+/// עם המספר בכתיב שלו ([findRefHeadingHasNumber]), או ריק. כתיב באות
+/// בשאילתה או בחלופה דורש אימות, כי "סימן א ב" יכול לציין גם טווח או סעיף.
+List<({List<String> tokens, List<String> number, bool needsLetterThousands})>
 findRefThousandsSpellings(List<String> tokens) {
   for (var i = 1; i < tokens.length; i++) {
     if (!_isNumberedUnit(tokens[i - 1])) continue;
     final token = tokens[i];
     final next = i + 1 < tokens.length ? tokens[i + 1] : '';
-    final nextValue = readsAsHebrewNumber(next) ? gematriaToNumber(next) : 0;
+    final nextValue = _thousandsRemainderValue(next);
     var thousands = math.max(
       _thousandsLetters.indexOf(token),
       _thousandsWords.indexOf(token),
@@ -307,7 +307,10 @@ findRefThousandsSpellings(List<String> tokens) {
               ...tokens.skip(i + length),
             ],
             number: spelling,
-            typedLetter: length == 2 && _thousandsLetters.contains(token),
+            needsLetterThousands:
+                (length == 2 && _thousandsLetters.contains(token)) ||
+                (spelling.length == 2 &&
+                    _thousandsLetters.contains(spelling.first)),
           ),
     ];
   }
@@ -326,7 +329,12 @@ bool findRefHeadingHasNumber(List<String> ownTokens, List<String> number) {
     while (j < number.length && ownTokens[i + j] == number[j]) {
       j++;
     }
-    if (j == number.length) return true;
+    if (j == number.length ||
+        (j == 1 &&
+            number.length == 2 &&
+            hebrewTokenAlternatives(number.last).contains(ownTokens[i + j]))) {
+      return true;
+    }
   }
   return false;
 }
@@ -341,15 +349,25 @@ bool findRefHeadingHasLetterThousands(
 }) {
   final thousands = word ? _thousandsWords : _thousandsLetters;
   for (var i = 1; i + 1 < ownTokens.length; i++) {
-    if (_isNumberedUnit(ownTokens[i - 1]) &&
-        thousands.indexOf(ownTokens[i]) > 0 &&
-        readsAsHebrewNumber(ownTokens[i + 1]) &&
-        gematriaToNumber(ownTokens[i + 1]) < 1000) {
+    if (!_isNumberedUnit(ownTokens[i - 1]) ||
+        thousands.indexOf(ownTokens[i]) <= 0) {
+      continue;
+    }
+    final remainder = _thousandsRemainderValue(ownTokens[i + 1]);
+    // כותרת "סימן ב ג" לבדה עשויה לציין טווח. גם מילה אחרי "סימן ב"
+    // עשויה להיקרא כמספר; לכן מחפשים מספר דו־ספרתי ומעלה בסוף הכותרת.
+    if (remainder < 1000 &&
+        (word ? remainder > 0 : remainder >= 10 && i + 2 == ownTokens.length)) {
       return true;
     }
   }
   return false;
 }
+
+int _thousandsRemainderValue(String token) =>
+    hebrewTokenAlternatives(token).any(readsAsHebrewNumber)
+    ? gematriaToNumber(token)
+    : 0;
 
 /// מספר עברי שמאות מעל ת' שבו נכתבות בתוי"ן ("תתרכה" ל-1025).
 String _hebrewNumeralWithTavs(int n) =>
