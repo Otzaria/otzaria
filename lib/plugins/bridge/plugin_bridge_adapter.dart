@@ -4950,15 +4950,14 @@ class PluginBridgeAdapter {
       // מהספר, ונשארים עם הגדרות התצוגה של הכרטיסייה.
       final rawLine = state.isContentLineLoaded(sectionIndex)
           ? state.content[sectionIndex]
-          : (await TextBookRepository(fileSystem: FileSystemData.instance)
-                    .getBookContentRange(
-                      state.book,
-                      startLine: sectionIndex,
-                      endLine: sectionIndex,
-                    ))
-                ?.lines
-                .firstOrNull;
-      if (rawLine == null) continue;
+          : await TextBookRepository(fileSystem: FileSystemData.instance)
+                .getBookContentLine(state.book, sectionIndex);
+      if (rawLine == null) {
+        throw const PluginTextOccurrenceException(
+          'error.not_found',
+          'section was not found',
+        );
+      }
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
         rawText: injectDivineNameMarkers(
@@ -5002,7 +5001,9 @@ class PluginBridgeAdapter {
           startLine: sectionIndex,
           endLine: sectionIndex + 1,
         );
-    if (range == null || range.lines.isEmpty) {
+    if (range == null ||
+        range.startLine != sectionIndex ||
+        range.lines.isEmpty) {
       throw const PluginTextOccurrenceException(
         'error.not_found',
         'section was not found',
