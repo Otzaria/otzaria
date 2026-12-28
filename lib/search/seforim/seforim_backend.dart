@@ -874,6 +874,7 @@ class SeforimBackend {
     required bool build,
     required bool ofRun,
     void Function(IndexBuildProgress progress)? onProgress,
+    void Function()? onBooksWritten,
     void Function()? onSearchable,
   }) async {
     _updateAsked = false;
@@ -900,6 +901,10 @@ class SeforimBackend {
       build: build,
       economy: economyIndexing,
       onProgress: report,
+      onBooksWritten: () => _sync(open, update: false).then((_) {
+        // a caller's read would open again a library that was closed
+        if (identical(open, _ready)) onBooksWritten?.call();
+      }).ignore(),
       onCommitted: () =>
           committed = _sync(open).then((_) => onSearchable?.call())..ignore(),
     );
@@ -957,11 +962,13 @@ class SeforimBackend {
 
   /// Brings the library index to its end: builds what is missing of it, does
   /// the update that waits ([needsLibraryUpdate]), or waits for the job that
-  /// runs. [onProgress] counts books. [onSearchable]:
-  /// every book is in the searches, and only the merge of the files is left.
+  /// runs. [onProgress] counts books. [onBooksWritten]: more books of a build
+  /// are in the searches. [onSearchable]: every book is in the searches, and
+  /// only the merge of the files is left.
   /// [IndexBuildCancelled] after [cancelLibraryBuild] or [close].
   Future<void> buildLibraryIndex({
     void Function(IndexBuildProgress progress)? onProgress,
+    void Function()? onBooksWritten,
     void Function()? onSearchable,
   }) async {
     // the same library to the end: one that was closed is opened by its next
@@ -975,6 +982,7 @@ class SeforimBackend {
         build: open.needs.build,
         ofRun: true,
         onProgress: onProgress,
+        onBooksWritten: onBooksWritten,
         onSearchable: onSearchable,
       );
       _update = run.catchError((_) {});

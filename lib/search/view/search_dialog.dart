@@ -604,7 +604,7 @@ class _SearchDialogState extends State<SearchDialog> {
           : context.settingsText('אינדקס החיפוש לא קיים'),
       message: isBuilding
           ? context.settingsText(
-              'החיפוש יתאפשר כשבניית האינדקס תסתיים. ניתן להמשיך לעיין בספרים בינתיים.',
+              'החיפוש ייפתח אחרי שהספרים הראשונים ייכנסו לאינדקס, ושאר הספרים יתווספו בהדרגה. ניתן להמשיך לעיין בספרים בינתיים.',
             )
           : resetFailed
           ? LibraryMessages.searchIndexResetFailed
