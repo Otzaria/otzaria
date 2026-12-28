@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/input/input_modality.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
@@ -54,12 +56,26 @@ double _widthScale(Size window) => AppDensity.widthScaleFor(
   textScale: ui.PlatformDispatcher.instance.textScaleFactor,
 );
 
-/// עמודת הניווט והקו שבינה לתוכן.
-double _railWidth(Size window) =>
-    (_isCompact(window)
-        ? LayoutConstraints.navRailWidthCompact
-        : LayoutConstraints.navRailWidth) +
-    1;
+/// עמודת הניווט והקו שבינה לתוכן. אייקונים בלבד רק ב"מצומצם" שהמשתמש בחר.
+double _railWidth(Size window) {
+  const divider = 1;
+  if (!_isCompact(window)) return LayoutConstraints.navRailWidth + divider;
+  if (Settings.getValue<bool>(SettingsRepository.keyCompactMenuMode) == null) {
+    return LayoutConstraints.navRailWidthCompact + divider;
+  }
+  // כמו ThemeData.materialTapTargetSize, שקובע את רוחב הפריט: מגע בנייד, אלא
+  // אם המצביע האחרון שם הוא עכבר ([InputModalityScope]).
+  final touch = switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS => !(InputModality.lastPointerIsMouse ?? false),
+    TargetPlatform.fuchsia => true,
+    _ => false,
+  };
+  return (touch
+          ? kMinInteractiveDimension
+          : LayoutConstraints.navRailWidthIconOnly) +
+      divider;
+}
 
 /// הרוחב ש-`ReadingTabsSidePanel` שומר לעמודת הכרטיסיות מתוך [available].
 double _tabsColumnWidth(double available, double widthScale) {

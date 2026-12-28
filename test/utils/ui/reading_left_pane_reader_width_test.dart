@@ -2,10 +2,13 @@
 // ההשוואה הייתה לרוחב החלון ולא לרוחב הקורא, ולכן בחלון של 820 עד 895 (ועם
 // עמודת כרטיסיות עד 1115) היא נפתחה כשכבה עם הצללה על הספר.
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/core/input/input_modality.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
@@ -33,6 +36,7 @@ Future<bool> _opensPane(
   bool fullscreen = false,
   double sideInsets = 0,
   String searchText = 'ויצא',
+  PointerDeviceKind? pointer,
 }) async {
   tester.view
     ..physicalSize = window
@@ -59,14 +63,22 @@ Future<bool> _opensPane(
           ),
         ),
       ],
-      child: Builder(
-        builder: (value) {
-          context = value;
-          return const SizedBox.shrink();
-        },
+      child: InputModalityScope(
+        adaptTheme: true,
+        child: Builder(
+          builder: (value) {
+            context = value;
+            return const SizedBox.shrink();
+          },
+        ),
       ),
     ),
   );
+  if (pointer != null) {
+    final gesture = await tester.createGesture(kind: pointer);
+    await gesture.down(const Offset(20, 20));
+    await gesture.up();
+  }
   final tab = await openSearchResultInReader(
     context,
     resolvedBook: pdf
@@ -112,8 +124,13 @@ void main() {
     expect(await _opensPane(tester, const Size(797, 412)), isFalse);
     expect(await _opensPane(tester, const Size(798, 412)), isTrue);
     await Settings.setValue(SettingsRepository.keyCompactMenuMode, true);
-    expect(await _opensPane(tester, const Size(797, 800)), isFalse);
-    expect(await _opensPane(tester, const Size(798, 800)), isTrue);
+    // נבחר: עמודת אייקונים, 40 במחשב ו-48 במגע.
+    expect(await _opensPane(tester, const Size(793, 800)), isFalse);
+    expect(await _opensPane(tester, const Size(794, 800)), isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(await _opensPane(tester, const Size(785, 800)), isFalse);
+    expect(await _opensPane(tester, const Size(786, 800)), isTrue);
+    debugDefaultTargetPlatformOverride = null;
     await Settings.setValue(SettingsRepository.keyCompactMenuMode, false);
     expect(await _opensPane(tester, const Size(873, 412)), isFalse);
   });
@@ -159,6 +176,24 @@ void main() {
       expect(fitted, isTrue);
     }
   }, variant: TargetPlatformVariant.desktop());
+
+  testWidgets('נייד עם עכבר: עמודת האייקונים 40, והחלונית נפתחת בהתאם', (
+    tester,
+  ) async {
+    await Settings.setValue(SettingsRepository.keyCompactMenuMode, true);
+    const size = Size(786, 800);
+    expect(await _opensPane(tester, size), isFalse);
+    for (final (pointer, opens) in [
+      (PointerDeviceKind.mouse, true),
+      (PointerDeviceKind.touch, false),
+    ]) {
+      expect(
+        await _opensPane(tester, size, pointer: pointer),
+        opens,
+        reason: '$pointer',
+      );
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('עמודת כרטיסיות בצד נחסרת, ברוחב השמור או מכווצת', (
     tester,
