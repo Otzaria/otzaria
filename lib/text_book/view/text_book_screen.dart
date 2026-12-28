@@ -1980,6 +1980,13 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         state.visibleIndices.firstOrNull ??
         state.selectedIndex ??
         widget.tab.index;
+    if (isFixed != state.showFixedPageView ||
+        (!isFixed && isPage != state.showPageShapeView)) {
+      // הבחירה של התצוגה הקודמת כבר אינה על המסך; הקיצורים לא יפעלו עליה.
+      _selectedTextForSearch = null;
+      _selectedLineForNote = null;
+      _selectedColumnForNote = null;
+    }
     widget.tab.switchFixedPageView(
       state,
       fixed: isFixed,

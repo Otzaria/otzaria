@@ -1618,6 +1618,7 @@ class BackupService {
           anchorSuffix: existing.anchorSuffix,
           anchorStart: existing.anchorStart,
           anchorEnd: existing.anchorEnd,
+          evidence: existing.evidence,
         );
       }
       // אותו כלל כמו בייבוא ממנהל ההערות: שדה חסר אינו מבטל נקודה מקומית,

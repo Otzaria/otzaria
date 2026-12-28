@@ -1381,14 +1381,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   void _handlePluginHighlightReveal() {
-    final highlight = PluginHighlightRevealService.instance.highlight;
     final tab = widget.tab;
-    if (!mounted ||
-        highlight == null ||
-        tab is! TextBookTab ||
-        highlight.bookId != tab.book.title) {
-      return;
-    }
+    if (!mounted || tab is! TextBookTab) return;
+    final highlight = PluginHighlightRevealService.instance.highlightIn(
+      tab.book,
+    );
+    if (highlight == null) return;
     final lines = _lines;
     if (lines == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -4261,6 +4259,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return buildAnnotatedLineHtml(
       rawLine: data,
       sourceLine: rawText,
+      sourceLines: [rawText],
       notesForLine: notesForLine,
       lineIndex0: lineIndex,
       underlineColor: Theme.of(context).colorScheme.primary,

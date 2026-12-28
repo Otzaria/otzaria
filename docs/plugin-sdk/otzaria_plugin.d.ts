@@ -1904,6 +1904,8 @@ export interface TextRangeAnchor {
   startWordIndex?: number;
   endWordIndex?: number;
   normalizationProfile?: 'strict' | 'display' | 'search' | 'lenient';
+  /** The book this range was handed out from. Keep it with the range. */
+  bookUid?: string;
 }
 
 export type NormalizationProfileName =

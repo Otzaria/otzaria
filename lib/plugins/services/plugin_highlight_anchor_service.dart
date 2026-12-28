@@ -1,7 +1,5 @@
-import 'dart:convert';
-
-import 'package:characters/characters.dart';
-import 'package:crypto/crypto.dart';
+import 'package:otzaria/book_common/text_anchor/anchor_matcher.dart';
+import 'package:otzaria/book_common/text_anchor/range_anchor_locator.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/models/plugin_text_normalization.dart';
 import 'package:otzaria/plugins/models/text_source_map.dart';
@@ -28,6 +26,8 @@ class PluginHighlightAnchorService {
     this._normalizationService = const PluginTextNormalizationService(),
   });
 
+  /// המקום של [anchor] ב-[sourceText], לפי אותה הכרעה שמאתרת הערות ומרקר:
+  /// `stale` — הטקסט שם ואין ראיה שזה המקום שסומן; `failed_to_anchor` — אינו שם.
   PluginHighlightAnchorResult resolve({
     required PluginTextRangeAnchor anchor,
     required String sourceText,
@@ -41,184 +41,49 @@ class PluginHighlightAnchorService {
       );
     }
 
-    final source = sourceText.characters.toList(growable: false);
-    final exact = anchor.exactText.characters.toList(growable: false);
-    final sourceHash = _hash(sourceText);
-    final originalStart = anchor.start.grapheme;
-    final originalEnd = originalStart + exact.length;
-    if (_matches(source, exact, originalStart)) {
-      return PluginHighlightAnchorResult(
-        status: 'active',
-        range: _rebuildAnchor(
-          anchor: anchor,
-          source: source,
-          start: originalStart,
-          end: originalEnd,
-          sourceHash: sourceHash,
-        ),
-        strategy: anchor.sourceTextHash == sourceHash
-            ? 'source-hash-offset'
-            : 'exact-offset',
-        confidence: 1,
-      );
+    // פרופיל לא מוכר נדחה לפני האיתור, גם כשההדגשה אינה נמצאת.
+    PluginNormalizationProfile.parse(anchor.normalizationProfile);
+    final location = locateRangeAnchor(anchor, sourceText);
+    final located = location.range;
+    if (located == null) {
+      return location.status == AnchorMatchStatus.uncertain
+          ? const PluginHighlightAnchorResult(
+              status: 'stale',
+              range: null,
+              strategy: 'context-changed',
+              confidence: 0.5,
+            )
+          : const PluginHighlightAnchorResult(
+              status: 'failed_to_anchor',
+              range: null,
+              strategy: 'text-not-found',
+              confidence: 0,
+            );
     }
-
-    final exactCandidates = findGraphemeOccurrences(source, exact);
-    if (exactCandidates.isNotEmpty) {
-      final selected = _selectCandidate(
-        candidates: exactCandidates,
-        source: source,
-        exactLength: exact.length,
-        anchor: anchor,
-      );
-      if (selected != null) {
-        return PluginHighlightAnchorResult(
-          status: 'active',
-          range: _rebuildAnchor(
-            anchor: anchor,
-            source: source,
-            start: selected,
-            end: selected + exact.length,
-            sourceHash: sourceHash,
-            occurrences: exactCandidates,
-          ),
-          strategy: exactCandidates.length == 1
-              ? 'unique-exact-text'
-              : 'context-or-occurrence',
-          confidence: exactCandidates.length == 1 ? 0.95 : 0.85,
-        );
-      }
-      return const PluginHighlightAnchorResult(
-        status: 'stale',
-        range: null,
-        strategy: 'ambiguous-exact-text',
-        confidence: 0.5,
-      );
-    }
-
-    final normalized = _findNormalizedCandidates(anchor, sourceText);
-    if (normalized.length == 1) {
-      final candidate = normalized.single;
-      return PluginHighlightAnchorResult(
-        status: 'active',
-        range: _rebuildAnchor(
-          anchor: anchor,
-          source: source,
-          start: candidate.$1,
-          end: candidate.$2,
-          sourceHash: sourceHash,
-        ),
-        strategy: 'unique-normalized-text',
-        confidence: 0.75,
-      );
-    }
-    if (normalized.length > 1) {
-      return const PluginHighlightAnchorResult(
-        status: 'stale',
-        range: null,
-        strategy: 'ambiguous-normalized-text',
-        confidence: 0.4,
-      );
-    }
-    return const PluginHighlightAnchorResult(
-      status: 'failed_to_anchor',
-      range: null,
-      strategy: 'text-not-found',
-      confidence: 0,
+    final text = RangeAnchorText.of(sourceText);
+    final range = _rebuildAnchor(
+      anchor: anchor,
+      source: text.graphemes,
+      start: located.start.grapheme,
+      end: located.end.grapheme,
+      sourceHash: text.hash,
     );
-  }
-
-  int? _selectCandidate({
-    required List<int> candidates,
-    required List<String> source,
-    required int exactLength,
-    required PluginTextRangeAnchor anchor,
-  }) {
-    final before = anchor.beforeText.raw.characters.toList(growable: false);
-    final after = anchor.afterText.raw.characters.toList(growable: false);
-    var bestScore = 0;
-    int? bestStart;
-    var tied = false;
-    for (final start in candidates) {
-      final score = _contextScore(
-        source,
-        start,
-        start + exactLength,
-        before,
-        after,
-      );
-      if (score > bestScore) {
-        bestScore = score;
-        bestStart = start;
-        tied = false;
-      } else if (score == bestScore) {
-        tied = true;
-      }
-    }
-    if (bestScore > 0 && !tied) {
-      return bestStart;
-    }
-    final occurrence = anchor.occurrenceIndexInSection;
-    if (occurrence >= 0 && occurrence < candidates.length) {
-      return candidates[occurrence];
-    }
-    return null;
-  }
-
-  int _contextScore(
-    List<String> source,
-    int start,
-    int end,
-    List<String> before,
-    List<String> after,
-  ) {
-    var score = 0;
-    for (
-      var offset = 1;
-      offset <= before.length && start - offset >= 0;
-      offset++
-    ) {
-      if (source[start - offset] != before[before.length - offset]) break;
-      score++;
-    }
-    for (
-      var offset = 0;
-      offset < after.length && end + offset < source.length;
-      offset++
-    ) {
-      if (source[end + offset] != after[offset]) break;
-      score++;
-    }
-    return score;
-  }
-
-  List<(int, int)> _findNormalizedCandidates(
-    PluginTextRangeAnchor anchor,
-    String sourceText,
-  ) {
-    final profile = PluginNormalizationProfile.parse(
-      anchor.normalizationProfile,
+    final sameSource = anchor.sourceTextHash == text.hash;
+    final sameText = range.exactText == anchor.exactText;
+    return PluginHighlightAnchorResult(
+      status: 'active',
+      range: range,
+      strategy: sameSource
+          ? 'source-hash-offset'
+          : sameText
+          ? 'exact-text-and-context'
+          : 'letters-and-context',
+      confidence: sameSource
+          ? 1
+          : sameText
+          ? 0.95
+          : 0.85,
     );
-    final options = PluginNormalizeOptions.forProfile(profile);
-    final normalizedSource = _normalizationService.normalize(
-      sourceText,
-      options,
-    );
-    final normalizedExact = _normalizationService
-        .normalize(anchor.exactText, options)
-        .text;
-    if (normalizedExact.isEmpty) return const [];
-    final haystack = normalizedSource.text.characters.toList(growable: false);
-    final needle = normalizedExact.characters.toList(growable: false);
-    return findGraphemeOccurrences(haystack, needle)
-        .map(
-          (start) => (
-            normalizedSource.sourceBoundary(start),
-            normalizedSource.sourceEndBoundary(start + needle.length),
-          ),
-        )
-        .toSet()
-        .toList();
   }
 
   PluginTextRangeAnchor _rebuildAnchor({
@@ -227,10 +92,9 @@ class PluginHighlightAnchorService {
     required int start,
     required int end,
     required String sourceHash,
-    List<int>? occurrences,
   }) {
     final selected = source.sublist(start, end);
-    final matches = occurrences ?? findGraphemeOccurrences(source, selected);
+    final matches = findGraphemeOccurrences(source, selected);
     final offsets = _rangeOffsets(source, start, end);
     return PluginTextRangeAnchor(
       layer: 'source',
@@ -243,6 +107,7 @@ class PluginHighlightAnchorService {
       occurrenceIndexInSection: matches.indexOf(start),
       occurrenceCountInSection: matches.length,
       normalizationProfile: anchor.normalizationProfile,
+      bookUid: anchor.bookUid,
     );
   }
 
@@ -303,14 +168,4 @@ class PluginHighlightAnchorService {
       end: PluginTextOffset(grapheme: end, codePoint: codePoint, utf16: utf16),
     );
   }
-
-  bool _matches(List<String> source, List<String> exact, int start) {
-    if (start < 0 || start + exact.length > source.length) return false;
-    for (var index = 0; index < exact.length; index++) {
-      if (source[start + index] != exact[index]) return false;
-    }
-    return true;
-  }
-
-  String _hash(String text) => sha256.convert(utf8.encode(text)).toString();
 }

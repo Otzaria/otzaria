@@ -265,7 +265,7 @@ void main() {
       for (final (selected, expectedTitle, expectedAnchor) in [
         ('רש"י', 'רש"י', 'רשי'),
         ('רש״י', 'רש״י', 'רשי'),
-        ('ר׳', 'ר׳', 'ר'),
+        ('ר׳', 'ר׳', 'ר׳'),
         ('רַשּׁ״י', 'רש״י', 'רשי'),
       ]) {
         final database = _CapturedNotesDatabase();
@@ -275,6 +275,7 @@ void main() {
           lineNumber: 1,
           selectedText: selected,
           sourceSelectedText: selected,
+          sourceSelectionOffset: 'פירוש '.length,
           content: 'פירוט',
           contentPlain: 'פירוט',
           contentFormat: PersonalNoteContentFormat.plain,

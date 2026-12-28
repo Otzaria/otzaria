@@ -1,4 +1,5 @@
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_anchor_service.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
@@ -42,7 +43,8 @@ Future<PluginNoteAnchor?> parsePluginNoteAnchor(
     return (
       text: text,
       offset: null,
-      occurrence: occurrence as int?,
+      // כמו שמתועד: בלי occurrence — המופע הראשון.
+      occurrence: occurrence as int? ?? 0,
       fromSource: false,
     );
   }
@@ -157,14 +159,18 @@ Future<PluginNoteLocation> parsePluginNoteLocation(
   );
 }
 
-/// הערה כפי שהיא נמסרת לתוספים.
+/// הערה כפי שהיא נמסרת לתוספים. `status` נשאר `located` גם במיקום משוער,
+/// לתאימות; `isPlaceEstimated` הוא שמבדיל ביניהם.
 Map<String, dynamic> pluginNoteJson(PersonalNote note) => {
   'id': note.id,
   'bookId': note.bookId,
   'scope': note.scope.name,
   'status': note.status.name,
   'lineNumber': note.lineNumber,
-  'endLineNumber': note.endLineNumber,
+  'endLineNumber': note.lineSpan > 1 ? note.endLineNumber : null,
+  'isPlaceEstimated': note.isPlaceEstimated,
+  'originalLineNumber': savedNoteLine(note),
+  'withheldReason': note.withheld?.name,
   'anchorText': note.anchorText,
   'content': note.content,
   'contentPlain': note.contentPlain,

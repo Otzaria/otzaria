@@ -362,6 +362,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
       sectionIndex: existing.sectionIndex,
       currentRef: existing.currentRef,
       range: existing.range,
+      savedRange: existing.savedRange,
       style: style,
       metadata: metadata,
       status: existing.status,
@@ -398,8 +399,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
     result.sort((a, b) {
       final section = a.sectionIndex.compareTo(b.sectionIndex);
       if (section != 0) return section;
-      final priority = b.style.priority.compareTo(a.style.priority);
-      return priority != 0 ? priority : a.createdAt.compareTo(b.createdAt);
+      return PluginHighlight.paintOrder(a, b);
     });
     return List.unmodifiable(result);
   }
@@ -428,12 +428,8 @@ class PluginHighlightRegistry extends ChangeNotifier {
     for (final entry in records.entries) {
       final record = entry.value;
       if (record.status != 'active') continue;
-      // כשנמסר bookUid — הדגשה של ספר אחר (uid שונה) שהגיעה דרך מפתח הכותרת
-      // המשותף מסוננת החוצה; הדגשה ישנה ללא uid נשמרת (best-effort, לא ניתן
-      // לפתור את הכותרת הדו-משמעית שלה).
-      if (uid != null && record.bookUid != null && record.bookUid != uid) {
-        continue;
-      }
+      // מפתח הכותרת משותף לכמה ספרים.
+      if (!record.belongsTo(bookId: bookId, uid: uid)) continue;
       final dedupeKey = (record.ownerPluginId, record.highlightId);
       final visible = _isInstanceVisible((
         pluginId: entry.key.ownerPluginId,
@@ -446,11 +442,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
       deduped[dedupeKey] = record;
       if (visible) fromVisibleOwner.add(dedupeKey);
     }
-    final result = deduped.values.toList()
-      ..sort((a, b) {
-        final priority = b.style.priority.compareTo(a.style.priority);
-        return priority != 0 ? priority : a.createdAt.compareTo(b.createdAt);
-      });
+    final result = deduped.values.toList()..sort(PluginHighlight.paintOrder);
     return List.unmodifiable(result);
   }
 
@@ -471,17 +463,17 @@ class PluginHighlightRegistry extends ChangeNotifier {
     };
     for (final entry in candidates.entries) {
       final existing = entry.value;
-      // הדגשה של ספר אחר בעל אותה כותרת נפסלת לפי ה-uid, אחרת היא הייתה
-      // מעוגנת מחדש מול טקסט זר ומסומנת ככושלת.
-      final bookMatches =
-          (existing.bookId == bookId ||
-              (uid != null && existing.bookUid == uid)) &&
-          !(uid != null && existing.bookUid != null && existing.bookUid != uid);
-      if (!bookMatches || existing.range.exactText.isEmpty) continue;
+      // של ספר אחר: מול טקסט זר היא הייתה מסומנת ככושלת.
+      if (!existing.belongsTo(bookId: bookId, uid: uid) ||
+          existing.range.exactText.isEmpty) {
+        continue;
+      }
+      // תמיד מהעוגן שנשמר: מקום שחושב לנוסח קודם אינו ראיה לנוסח הזה.
+      final saved = existing.savedRange ?? existing.range;
       PluginHighlightAnchorResult result;
       try {
         result = _anchorService.resolve(
-          anchor: existing.range,
+          anchor: saved,
           sourceText: sourceText,
         );
       } on FormatException {
@@ -492,7 +484,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
           confidence: 0,
         );
       }
-      final nextRange = result.range ?? existing.range;
+      final nextRange = result.range ?? saved;
       if (existing.status == result.status &&
           jsonEncode(existing.range.toJson()) ==
               jsonEncode(nextRange.toJson())) {
@@ -506,6 +498,7 @@ class PluginHighlightRegistry extends ChangeNotifier {
         sectionIndex: existing.sectionIndex,
         currentRef: existing.currentRef,
         range: nextRange,
+        savedRange: saved,
         style: existing.style,
         metadata: existing.metadata,
         status: result.status,

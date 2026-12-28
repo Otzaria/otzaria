@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 
 /// הערות ממוקמות וחסרות-מיקום, כל קבוצה כבר ממוינת.
@@ -22,6 +23,34 @@ PersonalNotesPartition partitionAndSortPersonalNotes(List<PersonalNote> notes) {
   final missing = notes.where((n) => !n.hasLocation).toList()
     ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   return (located: located, missing: missing);
+}
+
+/// למה הערה חסרת מיקום אינה מוצגת בספר.
+String notePlaceProblem(PersonalNote note) => switch (note.withheld) {
+  null => NotesMessages.notePlaceNotFound,
+  NoteWithheld.sharedBookKey => NotesMessages.notePlaceSharedKey,
+  NoteWithheld.otherBook => NotesMessages.notePlaceOtherBook,
+  NoteWithheld.bookUnavailable => NotesMessages.notePlaceBookUnavailable,
+  NoteWithheld.loadFailed => NotesMessages.notePlaceLoadFailed,
+  NoteWithheld.undecided => NotesMessages.notePlaceUndecided,
+};
+
+/// השורה (1-based) שנשמרה להערה שאין לה מיקום ודאי: מיקומה משוער, או שהיא
+/// חסרת מיקום. null כשהמיקום ודאי.
+int? savedNoteLine(PersonalNote note) {
+  final origin = note.isInText ? note.evidence?.origin : null;
+  if (note.isPlaceEstimated) return origin! + 1;
+  if (note.status != PersonalNoteStatus.missing) return null;
+  return origin == null ? note.lastKnownLineNumber : origin + 1;
+}
+
+/// הסבר למיקום משוער, או null כשהמיקום מאומת.
+String? noteEstimatedPlace(PersonalNote note) {
+  if (!note.isPlaceEstimated) return null;
+  final saved = savedNoteLine(note)!;
+  return note.lineSpan > 1
+      ? NotesMessages.notePlaceEstimatedLines(saved)
+      : NotesMessages.notePlaceEstimated(saved);
 }
 
 /// מטמון לפי זהות הרשימה האחרונה, עבור קורא אחד.

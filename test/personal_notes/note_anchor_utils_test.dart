@@ -182,13 +182,13 @@ void main() {
       expect(anchor!.start, raw.lastIndexOf('משה'));
     });
 
-    test('ללא רמז נבחר המופע הראשון', () {
+    test('ללא רמז, ביטוי שחוזר אינו מעוגן', () {
       const raw = 'משה משה משה';
       final anchor = computeAnchorForSelection(
         rawLine: raw,
         selectedText: 'משה',
       );
-      expect(anchor!.start, 0);
+      expect(anchor, isNull);
     });
   });
 

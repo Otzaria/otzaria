@@ -56,6 +56,7 @@ class _PendingRepository extends PersonalNotesRepository {
     int? sourceOffset,
     int? occurrenceIndex,
     int? categoryId,
+    bool requireOwner = false,
   }) {
     targets.add((bookId: bookId, noteId: noteId, lineNumber: lineNumber));
     return pendingWrite.future;
