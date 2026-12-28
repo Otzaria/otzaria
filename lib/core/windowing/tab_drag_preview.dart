@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
 
 /// גבולות הציור של הכרטיסיות בחלון אחד.
 class TabContentBoundaries {
@@ -188,7 +189,8 @@ Future<ui.Image?> composeTabContentPlaceholder({
       maxWidth: logicalSize.width,
     );
     final titleParagraph = _paragraph(
-      text: title,
+      // שם עברי במוק LTR: הפיסוק בסופו נשאר בצד שלו (issue #8372).
+      text: rtl ? title : isolateHebrewLines(title),
       fontSize: titleSize,
       color: foreground.withValues(alpha: 0.75),
       textDirection: rtl ? ui.TextDirection.rtl : ui.TextDirection.ltr,
