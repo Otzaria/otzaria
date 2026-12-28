@@ -122,11 +122,11 @@ Future<SemanticUpdateOutcome> runInDownloadIsolate(
   final certificates = await loadNetfreeCaBytes();
   final events = ReceivePort();
   SendPort? control;
-  void cancel() => control?.send(null);
+  void cancel() => control?.send(false);
   events.listen((message) {
     if (message is SendPort) {
       control = message;
-      if (request.cancel.isCancelled) cancel();
+      message.send(!request.cancel.isCancelled);
     } else {
       request.onProgress?.call(message as SemanticUpdateProgress);
     }
@@ -168,10 +168,22 @@ typedef _IsolateJob = ({
 Future<SemanticUpdateOutcome> _spawn(_IsolateJob job) => Isolate.run(() async {
   trustCertificates(job.certificates);
   final cancel = SemanticCancelHandle();
-  final control = ReceivePort()..listen((_) => cancel.cancel());
   final client = http.Client();
-  job.events.send(control.sendPort);
+  final start = Completer<bool>();
+  final control = ReceivePort()
+    ..listen((message) {
+      if (start.isCompleted) {
+        cancel.cancel();
+      } else {
+        start.complete(message as bool);
+      }
+    });
   try {
+    // מחכים לאישור מהקורא לפני שהמנוע פותח קבצים או פונה לרשת.
+    job.events.send(control.sendPort);
+    if (!await start.future) {
+      throw const SemanticFailure(SemanticFailureKind.cancelled);
+    }
     return await job.update(
       KeyedVectorsRequest(
         vectorsDir: job.vectorsDir,

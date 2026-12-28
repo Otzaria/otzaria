@@ -150,14 +150,24 @@ void main() {
     );
   });
 
-  test('a cancel before the isolate is up is not lost', () async {
+  test('cancelling before the isolate is ready skips the update', () async {
     final cancel = SemanticCancelHandle();
     final update = runInDownloadIsolate(
       request(cancel: cancel),
-      update: _untilCancelled,
+      update: _describe,
     );
     cancel.cancel();
-    await expectLater(update, throwsA(isA<SemanticFailure>()));
+    await expectLater(
+      update,
+      throwsA(
+        isA<SemanticFailure>().having(
+          (failure) => failure.kind,
+          'kind',
+          SemanticFailureKind.cancelled,
+        ),
+      ),
+    );
+    expect(File(p.join(dir.path, 'request')).existsSync(), isFalse);
   });
 
   test('the whole request crosses, with a network client', () async {
