@@ -22,16 +22,21 @@ List<TocEntry> filterTocEntriesForSearch(
       if (normalizeFindQuery(part) case final p when p.isNotEmpty) ' $p ',
   ];
 
-  return [
-    for (final entry in _filterEntries(
-      entries,
-      query,
-      dafQueryKey: dafQueryKey,
-      parts: parts.length > 1 ? parts : const [],
-      skipFirst: true,
-    ))
-      entry.toTocEntry(null),
-  ];
+  List<_RetainedEntry> filter({required bool allowGaps}) => _filterEntries(
+    entries,
+    query,
+    dafQueryKey: dafQueryKey,
+    parts: parts.length > 1 ? parts : const [],
+    allowGaps: allowGaps,
+    skipFirst: true,
+  );
+
+  // "א, ד" הוא קודם כל ד שישירות תחת א, ולא קטע ד של כל הלכה בפרק א. רק כשאין
+  // כזה מותר לדלג על רמות ביניים ("חלק א, סימן ד" כשביניהם כותרת הלכות).
+  var kept = filter(allowGaps: false);
+  if (kept.isEmpty && parts.length > 1) kept = filter(allowGaps: true);
+
+  return [for (final entry in kept) entry.toTocEntry(null)];
 }
 
 /// הנרמול אינו תלוי בשאילתה, ולכן נשמר בין הקלדה להקלדה.
@@ -49,6 +54,18 @@ String _matchText(TocEntry entry) =>
 /// האם [part] (מרופד ברווחים) מופיע בכותרת כמילים שלמות: "כא" אינו "קכא".
 bool _hasWords(TocEntry entry, String part) =>
     (_wordsTextCache[entry] ??= ' ${_matchText(entry)} ').contains(part);
+
+/// האם החלקים שלפני האחרון תואמים ל-[parent] ולאבותיו לפי הסדר.
+bool _matchesAncestors(TocEntry? parent, List<String> parts, bool allowGaps) {
+  for (final part in parts.reversed.skip(1)) {
+    while (allowGaps && parent != null && !_hasWords(parent, part)) {
+      parent = parent.parent;
+    }
+    if (parent == null || !_hasWords(parent, part)) return false;
+    parent = parent.parent;
+  }
+  return true;
+}
 
 int? _amudQueryKey(String query) {
   final match = _amudQueryPattern.firstMatch(query);
@@ -117,13 +134,15 @@ List<_RetainedEntry> _filterEntries(
   String query, {
   int? dafQueryKey,
   List<String> parts = const [],
-  int matchedParts = 0,
+  bool allowGaps = false,
   bool skipFirst = false,
 }) {
   List<_RetainedEntry>? kept;
-  // החלקים שלפני האחרון מותאמים לאבות לפי הסדר, והאחרון לכותרת עצמה.
-  final last = parts.length - 1;
-  final childParts = matchedParts < last ? matchedParts : null;
+  // לכל האחים אותם אבות, ולכן האבות נבדקים פעם אחת.
+  final ancestorsMatch =
+      parts.isNotEmpty &&
+      entries.isNotEmpty &&
+      _matchesAncestors(entries.first.parent, parts, allowGaps);
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
     final isTitle = skipFirst && i == 0 && isBookTitleRoot(entry);
@@ -134,7 +153,7 @@ List<_RetainedEntry> _filterEntries(
           normalizedPrimaryText: _matchText(entry),
         );
     final chainMatches =
-        !isTitle && matchedParts == last && _hasWords(entry, parts[last]);
+        !isTitle && ancestorsMatch && _hasWords(entry, parts.last);
     final selfMatches =
         literalMatches ||
         chainMatches ||
@@ -144,9 +163,7 @@ List<_RetainedEntry> _filterEntries(
       query,
       dafQueryKey: dafQueryKey,
       parts: parts,
-      matchedParts: childParts != null && _hasWords(entry, parts[childParts])
-          ? childParts + 1
-          : matchedParts,
+      allowGaps: allowGaps,
     );
     if (!selfMatches && children.isEmpty) continue;
 
