@@ -91,6 +91,43 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: touch);
 
+  testWidgets('עכבר: הפעולות בריחוף אינן משנות את התוכן הנוסף', (
+    tester,
+  ) async {
+    await pumpInApp(
+      tester,
+      Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: 368,
+          child: CompactListRow(
+            title: const Text('כותרת'),
+            icon: const Icon(FluentIcons.note_24_regular),
+            body: Text('תוכן ארוך ' * 20),
+            onTap: () {},
+            actions: [
+              for (final tooltip in ['א', 'ב', 'ג', 'ד'])
+                CompactRowAction(
+                  icon: FluentIcons.delete_24_regular,
+                  tooltip: tooltip,
+                  onPressed: () {},
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final body = find.textContaining('תוכן ארוך');
+    final before = tester.getRect(body);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(CompactListRow)));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('ד'), findsOneWidget);
+    expect(tester.getRect(body), before);
+  }, variant: desktop);
+
   testWidgets('עכבר: השעה מתחלפת בפעולות בריחוף, והשורה לא זזה', (
     tester,
   ) async {
