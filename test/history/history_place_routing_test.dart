@@ -205,6 +205,17 @@ void main() {
     expect(bloc.state.currentTab, same(own));
   });
 
+  test('היסטוריה ישנה באותו עמוד ממקדת את הטאב ללא slot', () async {
+    final other = _pdf(10, slot: 'b');
+    final legacy = _pdf(10);
+    await send(AddTab(other));
+    await send(AddTab(legacy));
+    await send(SetCurrentTab(0));
+    await send(OpenOrFocusTab(_pdf(10), matchHistorySlot: true));
+    expect(bloc.state.tabs, [other, legacy]);
+    expect(bloc.state.currentTab, same(legacy));
+  });
+
   test('אותו slot בספר שונה אינו ממקד ספר אחר', () async {
     final first = _pdf(10, slot: 'a');
     await send(AddTab(first));

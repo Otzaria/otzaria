@@ -1272,7 +1272,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         return !_isSlotOpen(targetTab) && _showsSamePlace(openTab, targetTab);
       }
       // null משותף לרשומות ישנות ללא שיוך מוכח, ולכן גם הכותרת חייבת להתאים.
-      if (targetTab.historySlot != null) return true;
+      if (targetTab.historySlot != null ||
+          _showsSamePlace(openTab, targetTab)) {
+        return true;
+      }
     }
 
     // ניווט למיקום בספר פתוח: זהות הספר מספיקה, אין צורך בהתאמת כותרת/מיקום.
@@ -1289,16 +1292,15 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     );
   }
 
-  /// טאב של אותו ספר שייך כבר ל-slot של [targetTab], ולכן הוא ההתאמה.
-  bool _isSlotOpen(OpenedTab targetTab) =>
-      targetTab.historySlot != null &&
-      state.tabs
-          .expand(leafPanes)
-          .any(
-            (open) =>
-                open.historySlot == targetTab.historySlot &&
-                _isSameBook(open, targetTab),
-          );
+  /// ל-slot ישן ללא מזהה נדרשת התאמה גם למקום הקריאה.
+  bool _isSlotOpen(OpenedTab targetTab) => state.tabs
+      .expand(leafPanes)
+      .any(
+        (open) =>
+            open.historySlot == targetTab.historySlot &&
+            _isSameBook(open, targetTab) &&
+            (targetTab.historySlot != null || _showsSamePlace(open, targetTab)),
+      );
 
   /// [openTab] כבר מציג את מקום [targetTab]: אותו עמוד, או שורת היעד גלויה.
   bool _showsSamePlace(OpenedTab openTab, OpenedTab targetTab) =>
