@@ -2977,6 +2977,7 @@ class _SearchDialogState extends State<SearchDialog> {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => _withSemanticAvailability(
         (availability) => _buildSearchButton(
@@ -3147,6 +3148,7 @@ class _IndexMissingGate extends StatelessWidget {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => BlocBuilder<IndexingBloc, IndexingState>(
         buildWhen: IndexingInProgress.bookProgressChanged,

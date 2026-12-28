@@ -772,8 +772,11 @@ class IndexingRepository {
   /// גם באמצע הבנייה ואחרי עצירה: מה שכבר נבנה זמין לחיפוש.
   Future<void> _readIndexedBooks() async {
     try {
+      final generation = _tantivyDataProvider.indexedFilePathsGeneration;
       final keys = await (await _writer()).getIndexedFilePaths();
-      _tantivyDataProvider.indexedFilePaths.addAll(keys);
+      if (generation == _tantivyDataProvider.indexedFilePathsGeneration) {
+        _tantivyDataProvider.addBuiltLibraryKeys(keys);
+      }
     } catch (e) {
       debugPrint('⚠️ רשימת הספרים שבאינדקס לא נקראה: $e');
     }
