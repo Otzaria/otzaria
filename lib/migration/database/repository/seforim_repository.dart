@@ -2336,8 +2336,14 @@ extension BookAcronymRepository on SeforimRepository {
     // מספר מעל אלף בכתיב שבכותרות הספר ("אלף כה" ← "תתרכה", #8378).
     for (final variantTokens in [
       ?spelled,
-      for (final (:tokens, :number) in findRefThousandsSpellings(queryTokens))
-        if (cache.all.any((e) => findRefHeadingHasNumber(e.ownTokens, number)))
+      for (final (:tokens, :number, :typedLetter) in findRefThousandsSpellings(
+        queryTokens,
+      ))
+        if ((!typedLetter ||
+                cache.all.any(
+                  (e) => findRefHeadingHasLetterThousands(e.ownTokens),
+                )) &&
+            cache.all.any((e) => findRefHeadingHasNumber(e.ownTokens, number)))
           tokens,
     ]) {
       final variant = await _getTocEntriesForQuery(

@@ -61,10 +61,12 @@ void main() {
 
   test('"סימן אלף כה" מוצא "תשובה תתרכה"', () async {
     const title = 'תשובות הרדב"ז חלק ג';
+    // ח"ג כותב גם "תשובה א תקעא" — לכן גם "סימן א כה" נקרא כאן 1025.
     final repo = await _bookWithToc(title, [
       'תשובה תתרכד',
       'תשובה תתרכה',
       'תשובה תתרכו',
+      'תשובה א תקעא',
     ]);
     for (final tokens in [
       ['סימן', 'אלף', 'כה'],
@@ -94,21 +96,32 @@ void main() {
     }
   });
 
-  test('"סימן תתרכה" ו"סימן א כה" מוצאים "סימן אלף כה"', () async {
+  test('"סימן תתרכה" מוצא "סימן אלף כה"', () async {
     const title = 'שו"ת הרשב"א חלק א';
     final repo = await _bookWithToc(title, [
       'סימן תתקצט',
       'סימן אלף כד',
       'סימן אלף כה',
     ]);
-    for (final tokens in [
-      ['סימן', 'תתרכה'],
-      ['סימן', 'א', 'כה'],
-    ]) {
-      expect(await _complete(repo, title, tokens), [
-        '$title סימן אלף כה',
-      ], reason: tokens.join(' '));
-    }
+    expect(await _complete(repo, title, ['סימן', 'תתרכה']), [
+      '$title סימן אלף כה',
+    ]);
+  });
+
+  test('ספר חסידים: "סימן א ב" אינו נקרא סימן 1002', () async {
+    // הספר כותב אלפים רק ב"תת", ו"סימן א ב" הוא סימן א סעיף ב.
+    const title = 'ספר חסידים';
+    final repo = await _bookWithToc(title, [
+      'סימן א',
+      'סימן ב',
+      'סימן תתרא',
+      'סימן תתרב',
+    ]);
+    expect(await _complete(repo, title, ['סימן', 'א', 'ב']), isEmpty);
+    expect(await _complete(repo, title, ['סימן', 'אלף', 'ב']), [
+      '$title סימן תתרב',
+    ]);
+    expect(await _complete(repo, title, ['סימן', 'א']), ['$title סימן א']);
   });
 
   test('ספר שכותב "סימן א" ו"סימן כה" אינו מקבל את סימן 1025', () async {

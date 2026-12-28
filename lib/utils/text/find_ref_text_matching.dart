@@ -269,10 +269,10 @@ const List<String> _thousandsWords = ['', 'אלף', 'אלפים'];
 
 /// מספר מעל אלף אחרי "סימן"/"תשובה" נכתב בכותרות בשלושה כתיבים: "אלף כה",
 /// "א כה" ו"תתרכה" (#8378). מחזיר את [tokens] בשני הכתיבים האחרים, כל אחד
-/// עם המספר בכתיב שלו ([findRefHeadingHasNumber]), או ריק.
-List<({List<String> tokens, List<String> number})> findRefThousandsSpellings(
-  List<String> tokens,
-) {
+/// עם המספר בכתיב שלו ([findRefHeadingHasNumber]), או ריק. [typedLetter]:
+/// הוקלד "א כה" — שהוא גם "סימן א סעיף כה" ([findRefHeadingHasLetterThousands]).
+List<({List<String> tokens, List<String> number, bool typedLetter})>
+findRefThousandsSpellings(List<String> tokens) {
   for (var i = 1; i < tokens.length; i++) {
     if (!_isNumberedUnit(tokens[i - 1])) continue;
     final token = tokens[i];
@@ -307,6 +307,7 @@ List<({List<String> tokens, List<String> number})> findRefThousandsSpellings(
               ...tokens.skip(i + length),
             ],
             number: spelling,
+            typedLetter: length == 2 && _thousandsLetters.contains(token),
           ),
     ];
   }
@@ -326,6 +327,21 @@ bool findRefHeadingHasNumber(List<String> ownTokens, List<String> number) {
       j++;
     }
     if (j == number.length) return true;
+  }
+  return false;
+}
+
+/// האם בכותרת [ownTokens] אלף כתוב באות אחרי "סימן"/"תשובה" ("תשובה א רא").
+/// רק בספר כזה "סימן א כה" נקרא 1025: בספר חסידים ובטעמי המנהגים, שכותבים
+/// "סימן תתרב", "סימן א ב" הוא סימן א סעיף ב (#8378).
+bool findRefHeadingHasLetterThousands(List<String> ownTokens) {
+  for (var i = 1; i + 1 < ownTokens.length; i++) {
+    if (_isNumberedUnit(ownTokens[i - 1]) &&
+        _thousandsLetters.indexOf(ownTokens[i]) > 0 &&
+        readsAsHebrewNumber(ownTokens[i + 1]) &&
+        gematriaToNumber(ownTokens[i + 1]) < 1000) {
+      return true;
+    }
   }
   return false;
 }
