@@ -139,6 +139,72 @@ void main() {
     expect(provider.containsBook(id), isTrue);
   });
 
+  test('טעינה ישנה אינה מפרסמת מידע או מנקה טעינה של מסד חדש', () async {
+    final sqlite = SqliteDataProvider.instance;
+    await sqlite.initialize();
+    final loads = <Completer<Set<int>>>[];
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: sqlite,
+      catalogBookIdsLoader: ({required dbPath, required trackedBookIds}) {
+        final load = Completer<Set<int>>();
+        loads.add(load);
+        return load.future;
+      },
+    );
+    addTearDown(provider.dispose);
+    final id = fixtureBookIds['בראשית']!;
+    final obsolete = provider.ensureCatalogBookIds();
+
+    await sqlite.dispose();
+    await sqlite.initialize();
+    final current = provider.ensureCatalogBookIds();
+    expect(loads, hasLength(2));
+
+    loads.first.complete({id});
+    await obsolete;
+    expect(provider.containsBook(id), isNull);
+    expect(provider.ensureCatalogBookIds(), same(current));
+    loads.last.complete({});
+    await current;
+    expect(provider.containsBook(id), isFalse);
+  });
+
+  test('הסרה ממעקב פוסלת טעינה שהתחילה לפני השמירה', () async {
+    final sqlite = SqliteDataProvider.instance;
+    await sqlite.initialize();
+    final ids = Completer<Set<int>>();
+    final tree = Completer<Map<String, dynamic>>();
+    final treeStarted = Completer<void>();
+    final id = fixtureBookIds['ספר אישי']!;
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: sqlite,
+      catalogBookIdsLoader: ({required dbPath, required trackedBookIds}) {
+        expect(trackedBookIds, contains(id));
+        return ids.future;
+      },
+      categoryTreeLoader: ({required dbPath, required trackedBookIds}) {
+        expect(trackedBookIds, isNot(contains(id)));
+        treeStarted.complete();
+        return tree.future;
+      },
+    );
+    addTearDown(provider.dispose);
+    final obsolete = provider.ensureCatalogBookIds();
+    final removal = provider.removeBookFromTracking(id);
+    await treeStarted.future;
+    ids.complete({id});
+    await obsolete;
+    expect(provider.containsBook(id), isNull);
+    tree.complete(
+      await ShamorZachorBootstrapWorker.loadCategoryTree(
+        dbPath: dbPath,
+        trackedBookIds: [],
+      ),
+    );
+    await removal;
+    expect(provider.containsBook(id), isFalse);
+  });
+
   test('loadAllData hydrates provider state from loader result', () async {
     final provider = ShamorZachorDataProvider(
       sqliteDataProvider: SqliteDataProvider.instance,

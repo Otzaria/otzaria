@@ -34,6 +34,10 @@ typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
   required List<int> trackedBookIds,
 });
 
+typedef ShamorZachorCatalogBookIdsLoader = Future<Set<int>> Function({
+  required String dbPath,
+  required List<int> trackedBookIds,
+});
 typedef ShamorZachorPdfInfoLoader =
     Future<({int pageCount, List<PdfOutlineNode> outline})> Function(
       String path,
@@ -46,6 +50,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
   // Dependencies
   final SqliteDataProvider? _sqliteDataProvider;
   final ShamorZachorCategoryTreeLoader _categoryTreeLoader;
+  final ShamorZachorCatalogBookIdsLoader _catalogBookIdsLoader;
   final ShamorZachorPdfInfoLoader _pdfInfoLoader;
 
   // State
@@ -81,6 +86,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
   // שאילתות) נטען כשמשתמשים בשמור וזכור עצמו.
   Set<int>? _catalogBookIds;
   Future<void>? _catalogBookIdsLoad;
+  int _catalogRevision = 0;
   bool _hasRequestedCatalogBookIds = false;
 
   /// האם [bookId] בעץ; null כשעוד לא ידוע.
@@ -91,26 +97,38 @@ class ShamorZachorDataProvider with ChangeNotifier {
   Future<void> ensureCatalogBookIds() {
     _hasRequestedCatalogBookIds = true;
     if (hasData || _catalogBookIds != null) return Future.value();
-    return _catalogBookIdsLoad ??= _loadCatalogBookIds(
-      _generation,
-    ).whenComplete(() => _catalogBookIdsLoad = null);
+    final revision = _catalogRevision;
+    return _catalogBookIdsLoad ??= _loadCatalogBookIds(revision).whenComplete(
+      () {
+        if (_isCurrentCatalog(revision)) _catalogBookIdsLoad = null;
+      },
+    );
   }
 
-  Future<void> _loadCatalogBookIds(int generation) async {
+  bool _isCurrentCatalog(int revision) =>
+      !_disposed && revision == _catalogRevision;
+
+  void _invalidateCatalog() {
+    _catalogRevision++;
+    _catalogBookIds = null;
+    _catalogBookIdsLoad = null;
+  }
+
+  Future<void> _loadCatalogBookIds(int revision) async {
     final sqlite = _sqliteDataProvider;
     if (sqlite == null || !sqlite.isInitialized) return;
     _loadTrackedBooksList();
     try {
-      final ids = await ShamorZachorBootstrapWorker.loadCatalogBookIds(
+      final ids = await _catalogBookIdsLoader(
         dbPath: sqlite.dbPath,
         trackedBookIds: _trackedBookIds.toList(),
       );
-      if (!_isCurrent(generation)) return;
+      if (!_isCurrentCatalog(revision)) return;
       _catalogBookIds = ids;
       notifyListeners();
     } catch (e) {
       // כמו בטעינת העץ: נופלים לטעינה המלאה.
-      if (_isCurrent(generation)) await loadAllData();
+      if (_isCurrentCatalog(revision) && !hasData) await loadAllData();
     }
   }
 
@@ -199,10 +217,14 @@ class ShamorZachorDataProvider with ChangeNotifier {
   ShamorZachorDataProvider({
     SqliteDataProvider? sqliteDataProvider,
     ShamorZachorCategoryTreeLoader? categoryTreeLoader,
+    ShamorZachorCatalogBookIdsLoader? catalogBookIdsLoader,
     ShamorZachorPdfInfoLoader? pdfInfoLoader,
   }) : _sqliteDataProvider = sqliteDataProvider ?? SqliteDataProvider.instance,
        _categoryTreeLoader =
            categoryTreeLoader ?? ShamorZachorBootstrapWorker.loadCategoryTree,
+       _catalogBookIdsLoader =
+           catalogBookIdsLoader ??
+           ShamorZachorBootstrapWorker.loadCatalogBookIds,
        _pdfInfoLoader = pdfInfoLoader ?? _loadPdfInfo {
     _sqliteDataProvider!.repositoryChanges.addListener(_onRepositoryChanged);
   }
@@ -210,12 +232,11 @@ class ShamorZachorDataProvider with ChangeNotifier {
   void _onRepositoryChanged() {
     _generation++;
     _allBookData = {};
-    _catalogBookIds = null;
+    _invalidateCatalog();
     _tocCache.clear();
     _error = null;
     _loadFuture = null;
     _isLoading = false;
-    _catalogBookIdsLoad = null;
     if (_hasRequestedData && _sqliteDataProvider!.repository != null) {
       unawaited(loadAllData());
     } else {
@@ -1112,7 +1133,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
   /// Save tracked books lists to Hive
   Future<void> _saveTrackedBooksList() async {
-    _catalogBookIds = null;
+    _invalidateCatalog();
     try {
       await Future.wait([
         Settings.setValue<String>(
