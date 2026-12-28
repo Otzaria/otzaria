@@ -52,6 +52,25 @@ Future<void> main() async {
     expect(backend.acronyms, isNull);
   }, skip: ready ? false : searchEngineSkipReason);
 
+  test('חיפוש רג׳קס מתקדם מדלג על מילונים גם כשנבחרו', () async {
+    const request = SearchEngineRequest(
+      query: '/מילה/',
+      facets: ['/'],
+      limit: 10,
+      searchMode: SearchMode.advanced,
+      searchOptions: {
+        '/מילה/_0': {'ראשי תיבות': true, 'תרגום ארמי': true},
+      },
+    );
+    final operations = await backend.operations();
+    expect(await operations.countUserRegex(request).then((r) => r.count), 1);
+    expect(backend.translations, isNull);
+    expect(backend.acronyms, isNull);
+    expect(await fixture.repository.searchTexts(request), hasLength(1));
+    expect(backend.translations, isNull);
+    expect(backend.acronyms, isNull);
+  }, skip: ready ? false : searchEngineSkipReason);
+
   test('החיפוש הראשון עם האפשרות טוען רק את המילון שלה', () async {
     expect(await lines('א"א', 'ראשי תיבות'), [1]);
     expect(backend.acronyms, isNotNull);

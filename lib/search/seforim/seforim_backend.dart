@@ -29,6 +29,9 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/book_facet.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
+import 'package:otzaria/search/models/search_configuration.dart'
+    show SearchMode;
+import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
     show SearchEngineRequest;
 import 'package:otzaria/search/models/search_engine_types.dart'
@@ -1290,11 +1293,20 @@ class SeforimBackend {
 
   /// Loads the lexicons of [request]'s advanced word options, and only
   /// them: no other search reads them (1.6 MB of JSON, ~0.4 s of CPU).
-  Future<void> lexiconsFor(SearchEngineRequest request) async {
-    bool asks(String option) => [
-      ...request.searchOptions.values,
-      ...request.negativeSearchOptions.values,
-    ].any((word) => word[option] ?? false);
+  Future<void>? lexiconsFor(SearchEngineRequest request) {
+    if (request.searchMode != SearchMode.advanced ||
+        (translations != null && acronyms != null) ||
+        (request.searchOptions.isEmpty &&
+            request.negativeSearchOptions.isEmpty) ||
+        UserRegexQuery.isValid(request.query)) {
+      return null;
+    }
+    bool asks(String option) =>
+        request.searchOptions.values.any((word) => word[option] == true) ||
+        (request.negativeQuery.isNotEmpty &&
+            request.negativeSearchOptions.values.any(
+              (word) => word[option] == true,
+            ));
 
     // decoding one takes long enough to drop frames
     Future<T?> decode<T>(String asset, T Function(String json) parse) async {
@@ -1307,7 +1319,7 @@ class SeforimBackend {
       }
     }
 
-    await Future.wait([
+    final pending = [
       if (translations == null && asks(OtzariaOption.aramaicTranslation))
         _translations ??=
             decode(
@@ -1321,7 +1333,12 @@ class SeforimBackend {
           'assets/search_acronyms.json',
           AcronymLexicon.parse,
         ).then((v) => acronyms = v).whenComplete(() => _acronyms = null),
-    ]);
+    ];
+    return switch (pending.length) {
+      0 => null,
+      1 => pending.single,
+      _ => Future.wait(pending),
+    };
   }
 
   Future<void>? _translations, _acronyms;
