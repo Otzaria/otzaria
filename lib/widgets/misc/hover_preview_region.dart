@@ -12,6 +12,7 @@ class HoverPreviewRegion extends StatefulWidget {
     required this.previewBuilder,
     required this.child,
     this.minWidth = 0,
+    this.maxSize,
     this.openOnLongPress = true,
     this.hideOnPress = false,
     this.pinScrollAnchor,
@@ -21,6 +22,9 @@ class HoverPreviewRegion extends StatefulWidget {
   final WidgetBuilder previewBuilder;
   final Widget child;
   final double minWidth;
+
+  /// ראו [LinkPreviewOverlay.showBesideMenuItem].
+  final Size? maxSize;
 
   /// כבוי כשלחיצה ארוכה על [child] כבר פותחת תפריט.
   final bool openOnLongPress;
@@ -38,8 +42,8 @@ class HoverPreviewRegion extends StatefulWidget {
   State<HoverPreviewRegion> createState() => _HoverPreviewRegionState();
 }
 
-/// אזור בתוך [HoverPreviewRegion] שיש לו רמז משלו: ריחוף עליו סוגר את
-/// התצוגה, כדי שלא יוצגו שניהם יחד.
+/// אזור בתוך [HoverPreviewRegion] שיש לו רמז משלו: שהייה עליו סוגרת את
+/// התצוגה, כדי שלא יוצגו שניהם יחד. מעבר מעליו בדרך אל התצוגה אינו סוגר.
 class HoverPreviewExclusion extends StatelessWidget {
   const HoverPreviewExclusion({super.key, required this.child});
 
@@ -50,9 +54,9 @@ class HoverPreviewExclusion extends StatelessWidget {
     final region = context.findAncestorStateOfType<_HoverPreviewRegionState>();
     if (region == null) return child;
     return MouseRegion(
-      onEnter: (_) => region._hideNow(),
+      onEnter: (_) => region._enterExclusion(),
       onExit: (_) {
-        if (region.mounted) region._scheduleShow();
+        if (region.mounted) region._exitExclusion();
       },
       child: child,
     );
@@ -62,13 +66,18 @@ class HoverPreviewExclusion extends StatelessWidget {
 class _HoverPreviewRegionState extends State<HoverPreviewRegion> {
   static const Duration _showDelay = Duration(milliseconds: 400);
 
+  /// די למעבר איטי מעל כפתור בדרך מהשורה אל התצוגה שלצידה.
+  static const Duration _exclusionDelay = Duration(milliseconds: 350);
+
   Timer? _showTimer;
+  Timer? _exclusionTimer;
   Object? _panelToken;
   bool _pinned = false;
 
   @override
   void dispose() {
     _showTimer?.cancel();
+    _exclusionTimer?.cancel();
     if (!_pinned && _panelToken != null) {
       LinkPreviewOverlay.dismiss(token: _panelToken);
     }
@@ -92,9 +101,24 @@ class _HoverPreviewRegionState extends State<HoverPreviewRegion> {
     if (_panelToken != null) LinkPreviewOverlay.scheduleHide(_panelToken);
   }
 
+  void _enterExclusion() {
+    _showTimer?.cancel();
+    _showTimer = null;
+    _exclusionTimer?.cancel();
+    _exclusionTimer = Timer(_exclusionDelay, _hideNow);
+  }
+
+  void _exitExclusion() {
+    _exclusionTimer?.cancel();
+    _exclusionTimer = null;
+    _scheduleShow();
+  }
+
   void _hideNow() {
     _showTimer?.cancel();
     _showTimer = null;
+    _exclusionTimer?.cancel();
+    _exclusionTimer = null;
     if (_panelToken != null) LinkPreviewOverlay.dismiss(token: _panelToken);
   }
 
@@ -117,6 +141,7 @@ class _HoverPreviewRegionState extends State<HoverPreviewRegion> {
       contentBuilder: widget.previewBuilder,
       itemGlobalRect: itemRect,
       minWidth: widget.minWidth,
+      maxSize: widget.maxSize,
       touchTriggered: touchTriggered,
       scrollAnchor: widget.pinScrollAnchor?.call(),
       onPinned: () {

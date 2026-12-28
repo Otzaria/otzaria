@@ -75,7 +75,7 @@ Widget? pluginBookIcon(
 Widget libraryBookIcon(Book book, ColorScheme cs, double iconSize) {
   final pluginIcon = pluginBookIcon(
     book,
-    color: cs.onSecondaryContainer,
+    color: cs.onSurfaceVariant,
     size: iconSize,
   );
   if (pluginIcon != null) return pluginIcon;
@@ -90,7 +90,7 @@ Widget libraryBookIcon(Book book, ColorScheme cs, double iconSize) {
   }
   return BookFormatIcon(
     book: book,
-    color: cs.onSecondaryContainer,
+    color: cs.onSurfaceVariant,
     size: iconSize,
   );
 }

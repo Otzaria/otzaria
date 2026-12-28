@@ -8,6 +8,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
+import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
@@ -28,7 +29,7 @@ import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/view/search_panel_rows.dart';
-import 'package:otzaria/search/view/search_scope_page.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/search/view/search_word_options.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
@@ -238,8 +239,12 @@ class _SearchDialogState extends State<SearchDialog> {
     _searchTab,
   );
 
-  /// עמוד בחירת הספרים פתוח מעל שאר החלונית.
-  bool _scopePageOpen = false;
+  /// רשימת בחירת הספרים פתוחה מתחת לשורה שלה.
+  bool _scopeMenuOpen = false;
+  final _panelStackKey = GlobalKey();
+
+  /// מקום שורת "ספרים" בחלונית כשהרשימה שלה נפתחה.
+  Rect _scopeRowRect = Rect.zero;
   final FocusNode _scopeRowFocus = FocusNode(debugLabel: 'search-scope-row');
 
   /// null = פתוח כשיש צורות מילה פעילות בהחרגה; אחרת בחירת המשתמש.
@@ -261,7 +266,7 @@ class _SearchDialogState extends State<SearchDialog> {
   ];
 
   /// בחירת היקף החיפוש המאוחדת — facets קטגוריאליים (עץ/ספרים) וממדיים
-  /// (תקופה/מחבר/ספרי יסוד) יחד. נשלט ע"י [SearchScopePage].
+  /// (תקופה/מחבר/ספרי יסוד) יחד. נשלט ע"י [SearchScopeMenu].
   Set<String> _scopeSelection = {'/'};
   PluginFilterSearchScope _pluginScope = PluginFilterSearchScope(const []);
 
@@ -410,8 +415,8 @@ class _SearchDialogState extends State<SearchDialog> {
     super.initState();
     _focus = FocusRepository.of(context);
     SidePanelScope.maybeOf(context)?.controller.contentBack = () {
-      if (!_scopePageOpen) return false;
-      _closeScopePage();
+      if (!_scopeMenuOpen) return false;
+      _closeScopeMenu();
       return true;
     };
     _pluginSearchDialogRegistry =
@@ -547,7 +552,7 @@ class _SearchDialogState extends State<SearchDialog> {
         },
         canRestore: () =>
             mounted &&
-            !_scopePageOpen &&
+            !_scopeMenuOpen &&
             _searchTab.searchFieldFocusNode.canRequestFocus &&
             SidePanelScope.isSurfaceActive(context),
       );
@@ -2429,23 +2434,27 @@ class _SearchDialogState extends State<SearchDialog> {
                 _scopeSelection,
                 library: context.read<LibraryBloc?>()?.state.loadedLibrary,
               ),
-              icon: FluentIcons.chevron_right_16_regular,
             ),
-            onTap: _openScopePage,
+            onTap: _openScopeMenu,
           ),
         ),
       ),
     ],
   );
 
-  void _openScopePage() {
+  void _openScopeMenu() {
     _historyMenuController.close();
     _defaultsMenuController.close();
-    setState(() => _scopePageOpen = true);
+    final row = _scopeRowFocus.context!.findRenderObject()! as RenderBox;
+    _scopeRowRect = MatrixUtils.transformRect(
+      row.getTransformTo(_panelStackKey.currentContext!.findRenderObject()),
+      Offset.zero & row.size,
+    );
+    setState(() => _scopeMenuOpen = true);
   }
 
-  void _closeScopePage() {
-    setState(() => _scopePageOpen = false);
+  void _closeScopeMenu() {
+    setState(() => _scopeMenuOpen = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!SidePanelScope.isSurfaceActive(context)) return;
       // במכשיר נייד המקלדת הייתה קופצת בלי שביקשו להקליד.
@@ -2708,11 +2717,12 @@ class _SearchDialogState extends State<SearchDialog> {
     return Material(
       type: MaterialType.transparency,
       child: Stack(
+        key: _panelStackKey,
         children: [
           ExcludeFocus(
-            excluding: _scopePageOpen,
+            excluding: _scopeMenuOpen,
             child: ExcludeSemantics(
-              excluding: _scopePageOpen,
+              excluding: _scopeMenuOpen,
               child: SidePanelFrame(
                 surfaceKey: TourTargetKeys.of(context).searchDialog,
                 icon: OtzariaIcons.search_24_regular,
@@ -2730,21 +2740,52 @@ class _SearchDialogState extends State<SearchDialog> {
               ),
             ),
           ),
-          if (_scopePageOpen)
+          if (_scopeMenuOpen) ...[
             Positioned.fill(
-              child: _withSearchState(
-                (state, _) => SearchScopePage(
-                  selected: _scopeSelection,
-                  onChanged: _onScopeChanged,
-                  onClose: _closeScopePage,
-                  officialBooksOnly:
-                      _isSemanticActive && !_semanticIncludeLexical,
-                  coveredFilePaths: _semanticBloc?.state.coveredBookFilePaths,
-                  excludeUserBooks:
-                      !IndexUpdateMode.readStored().indexesPersonalBooks,
+              child: ModalBarrier(
+                key: const ValueKey('search-scope-barrier'),
+                onDismiss: _closeScopeMenu,
+                semanticsLabel: MaterialLocalizations.of(
+                  context,
+                ).menuDismissLabel,
+              ),
+            ),
+            Positioned.fill(
+              child: CustomSingleChildLayout(
+                delegate: SearchScopeMenuLayout(
+                  row: _scopeRowRect,
+                  textDirection: Directionality.of(context),
+                ),
+                child: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  elevation: AppTokens.elevation2,
+                  shadowColor: AppShadows.color(Theme.of(context).colorScheme),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppTokens.borderRadiusAll,
+                    side: BorderSide(
+                      color:
+                          AppSurfaces.regionBorder(context) ??
+                          Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _withSearchState(
+                    (state, _) => SearchScopeMenu(
+                      selected: _scopeSelection,
+                      onChanged: _onScopeChanged,
+                      onClose: _closeScopeMenu,
+                      officialBooksOnly:
+                          _isSemanticActive && !_semanticIncludeLexical,
+                      coveredFilePaths:
+                          _semanticBloc?.state.coveredBookFilePaths,
+                      excludeUserBooks:
+                          !IndexUpdateMode.readStored().indexesPersonalBooks,
+                    ),
+                  ),
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -2977,7 +3018,7 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || _scopePageOpen) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent || _scopeMenuOpen) return KeyEventResult.ignored;
     // Enter מגיש חיפוש רק כשהפוקוס בשדה חד־שורתי או שאין רכיב שמגיב לו;
     // על כפתור ממוקד (נקה, היסטוריה, מתג) הוא מפעיל אותו (DD-08).
     if (event.logicalKey == LogicalKeyboardKey.enter ||

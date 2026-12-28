@@ -164,14 +164,9 @@ class SearchPanelRow extends StatelessWidget {
 
 /// הערך הנוכחי בסוף שורה שפותחת משהו, עם חץ.
 class SearchPanelValue extends StatelessWidget {
-  const SearchPanelValue(
-    this.value, {
-    super.key,
-    this.icon = FluentIcons.chevron_down_16_regular,
-  });
+  const SearchPanelValue(this.value, {super.key});
 
   final String value;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +186,7 @@ class SearchPanelValue extends StatelessWidget {
         ),
         const SizedBox(width: AppTokens.spaceXS),
         Icon(
-          icon,
+          FluentIcons.chevron_down_16_regular,
           size: AppTokens.iconSM,
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -244,8 +239,8 @@ class SearchChoice<T> {
   final String? description;
 }
 
-/// שורה שמציגה את הבחירה הנוכחית ופותחת תפריט קטן.
-class SearchChoiceRow<T> extends StatelessWidget {
+/// שורה שמציגה את הבחירה הנוכחית ופותחת תפריט קטן, צמוד לערך וברוחב תוכנו.
+class SearchChoiceRow<T> extends StatefulWidget {
   const SearchChoiceRow({
     super.key,
     required this.title,
@@ -260,26 +255,47 @@ class SearchChoiceRow<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: AppPopupMenuButton<T>(
-      initialValue: value,
-      entries: [
-        for (final choice in choices)
-          AppMenuEntry(
-            value: choice.value,
-            label: choice.label,
-            labelWidget: choice.description == null
-                ? null
-                : _buildChoice(context, choice),
+  State<SearchChoiceRow<T>> createState() => _SearchChoiceRowState<T>();
+}
+
+class _SearchChoiceRowState<T> extends State<SearchChoiceRow<T>> {
+  final _valueKey = GlobalKey();
+
+  Future<void> _openMenu() async {
+    final selected = await showAnchoredAppMenu<T>(
+      context: context,
+      anchorContext: _valueKey.currentContext!,
+      alignToEnd: true,
+      itemsBuilder: (metrics) => [
+        for (final choice in widget.choices)
+          buildAppPopupMenuItem<T>(
+            context,
+            AppMenuEntry(
+              value: choice.value,
+              label: choice.label,
+              labelWidget: choice.description == null
+                  ? null
+                  : _buildChoice(context, choice),
+            ),
+            metrics,
+            widget.value,
           ),
       ],
-      onSelected: onSelected,
-      child: SearchPanelRow(
-        title: title,
-        trailing: SearchPanelValue(
-          choices.firstWhere((choice) => choice.value == value).label,
-        ),
+    );
+    if (selected != null && mounted) widget.onSelected(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: SearchPanelRow(
+      title: widget.title,
+      onTap: _openMenu,
+      trailing: SearchPanelValue(
+        key: _valueKey,
+        widget.choices
+            .firstWhere((choice) => choice.value == widget.value)
+            .label,
       ),
     ),
   );
@@ -365,7 +381,18 @@ class _SearchStepperRowState extends State<SearchStepperRow> {
   }
 
   void _onFocusChanged() {
-    if (!_focusNode.hasFocus) _show();
+    if (!_focusNode.hasFocus) {
+      _show();
+      return;
+    }
+    // אחרי הפריים: הלחיצה שנתנה את המיקוד מציבה בו סמן.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_focusNode.hasFocus) return;
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    });
   }
 
   void _show() {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -119,11 +120,13 @@ class LinkPreviewOverlay {
   /// שהחלונית המקובעת תזוז איתו בגלילה. מחזירה מזהה חלונית ל[dismiss] ממוקד.
   /// גוף התצוגה גולל, ולכן החלונית לא מרווחת אותו בצד הפס, כמו ב-[show];
   /// [contentBuilder] מחיל את הריווח הזה לפי [scrollPaddingOf] (#7500).
+  /// [maxSize] — חלונית גדולה מהרגיל; היא מצטמצמת לרוחב שפנוי לצד הפריט.
   static Object? showBesideMenuItem(
     BuildContext context, {
     required WidgetBuilder contentBuilder,
     required Rect itemGlobalRect,
     required double minWidth,
+    Size? maxSize,
     bool touchTriggered = false,
     OverlayScrollAnchor? scrollAnchor,
     VoidCallback? onPinned,
@@ -134,7 +137,10 @@ class LinkPreviewOverlay {
       contentBuilder: contentBuilder,
       anchorPosition: itemGlobalRect.topLeft,
       anchorRect: itemGlobalRect,
-      style: _PanelStyle.besideMenuItem(minWidth: minWidth),
+      style: _PanelStyle.besideMenuItem(
+        minWidth: minWidth,
+        maxSize: maxSize ?? _PanelStyle.menuPreviewSize,
+      ),
       onDismissed: onDismissed,
       onPinned: onPinned,
       hoverMode: !touchTriggered,
@@ -263,13 +269,16 @@ class _PanelStyle {
       ),
       _inMenu = false;
 
-  const _PanelStyle.besideMenuItem({required this.minWidth})
-    : maxWidth = 380,
-      maxHeight = 360,
+  _PanelStyle.besideMenuItem({required this.minWidth, required Size maxSize})
+    : maxWidth = maxSize.width,
+      maxHeight = maxSize.height,
       anchorGap = 0,
       padding = const EdgeInsets.all(AppTokens.spaceSMD),
       contentScrolls = true,
       _inMenu = true;
+
+  /// הגודל המרבי של תצוגה לצד פריט בתפריט.
+  static const Size menuPreviewSize = Size(380, 360);
 
   final double maxWidth;
 
@@ -617,12 +626,27 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
     );
   }
 
+  /// חלונית רחבה מהרגיל לא מכסה את הפריט: היא מצטמצמת למקום שלצידו.
+  double _maxStyleWidth(double screenWidth) {
+    final anchor = widget.anchorRect;
+    final width = widget.style.maxWidth;
+    if (anchor == null) return width;
+    final beside =
+        math.max(anchor.left, screenWidth - anchor.right) -
+        widget.style.anchorGap -
+        _screenPadding;
+    return math.min(
+      width,
+      math.max(_PanelStyle.menuPreviewSize.width, beside),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
     final screenSize = MediaQuery.of(context).size;
     final maxWidth = (screenSize.width - _screenPadding * 2)
-        .clamp(0.0, style.maxWidth)
+        .clamp(0.0, _maxStyleWidth(screenSize.width))
         .toDouble();
     final styleMaxHeight = style.maxHeight;
     final maxHeight = styleMaxHeight == null

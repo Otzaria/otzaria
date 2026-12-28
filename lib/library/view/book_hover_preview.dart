@@ -30,6 +30,7 @@ class BookHoverPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final window = AppWindowKeys.of(context);
     return HoverPreviewRegion(
+      maxSize: BookPreviewContent.pageSize,
       openOnLongPress: false,
       hideOnPress: true,
       previewBuilder: (_) => BookPreviewContent(
@@ -49,8 +50,11 @@ class BookHoverPreview extends StatelessWidget {
 class BookPreviewContent extends StatelessWidget {
   const BookPreviewContent({super.key, required this.book, this.onOpen});
 
+  /// עמוד של ספר: גודל קבוע, גם כשהטקסט קצר או עוד נטען.
+  static const Size pageSize = Size(540, 740);
+
   /// כמה שורות מתחילת הספר נטענות; ההמשך בפתיחת הספר.
-  static const int _lineCount = 15;
+  static const int _lineCount = 40;
 
   final Book book;
   final VoidCallback? onOpen;
@@ -58,8 +62,15 @@ class BookPreviewContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = this.book;
-    if (book is PdfBook) return _PdfFirstPage(book: book);
-    return LinkHoverPreviewContent(link: openingLinesOf(book), onOpen: onOpen);
+    return SizedBox.fromSize(
+      size: pageSize,
+      child: book is PdfBook
+          ? _PdfFirstPage(book: book)
+          : LinkHoverPreviewContent(
+              link: openingLinesOf(book),
+              onOpen: onOpen,
+            ),
+    );
   }
 
   /// קישור לשורות הראשונות של [book], לטעינה במסלול של תוכן המפרשים.
@@ -81,32 +92,27 @@ class BookPreviewContent extends StatelessWidget {
 class _PdfFirstPage extends StatelessWidget {
   const _PdfFirstPage({required this.book});
 
-  static const double _height = 330;
-
   final PdfBook book;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: _height,
-    child: PdfDocumentViewBuilder(
-      documentRef: PdfFontFallback.documentRef(book.path),
-      loadingBuilder: (_) => const LoadingIndicator(),
-      errorBuilder: (context, _, _) => Center(
-        child: Text(
-          book.title,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+  Widget build(BuildContext context) => PdfDocumentViewBuilder(
+    documentRef: PdfFontFallback.documentRef(book.path),
+    loadingBuilder: (_) => const LoadingIndicator(),
+    errorBuilder: (context, _, _) => Center(
+      child: Text(
+        book.title,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium,
       ),
-      builder: (context, document) => document == null
-          ? const LoadingIndicator()
-          : PdfPageView(
-              document: document,
-              pageNumber: 1,
-              decoration: BoxDecoration(
-                color: AppSurfaces.card(context),
-              ),
-            ),
     ),
+    builder: (context, document) => document == null
+        ? const LoadingIndicator()
+        : PdfPageView(
+            document: document,
+            pageNumber: 1,
+            decoration: BoxDecoration(
+              color: AppSurfaces.card(context),
+            ),
+          ),
   );
 }

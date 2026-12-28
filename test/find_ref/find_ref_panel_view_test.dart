@@ -44,6 +44,7 @@ import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -1132,21 +1133,39 @@ void main() {
     }
   });
 
-  testWidgets('הכותרת ברצועת החלוניות, ומתג הספרים האישיים בתוכה', (
+  testWidgets('מתג הספרים האישיים בקצה השמאלי של השדה, גם אחרי הקלדה', (
     tester,
   ) async {
     await _pumpPanel(tester, results: [_ref('בראשית פרק א')]);
 
-    final header = find.byType(AppDialogHeader);
+    final field = find.byType(OtzariaSearchField);
     expect(
-      find.descendant(of: header, matching: find.text('איתור מקורות')),
+      find.descendant(
+        of: find.byType(AppDialogHeader),
+        matching: find.text('איתור מקורות'),
+      ),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: header, matching: _personalToggle),
+      find.descendant(of: field, matching: _personalToggle),
       findsOneWidget,
     );
-    expect(find.byType(Switch), findsNothing);
+    final empty = tester.getRect(_personalToggle);
+    expect(empty.left - tester.getRect(field).left, lessThan(8));
+
+    await tester.enterText(find.byType(TextField), 'בראשית');
+    await tester.pump(_pastDebounce);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_personalToggle).left, closeTo(empty.left, 2));
+    expect(find.widgetWithText(ListTile, 'בראשית פרק א'), findsOneWidget);
+    final clear = find.descendant(of: field, matching: find.byTooltip('נקה'));
+    expect(tester.getRect(clear).left, greaterThanOrEqualTo(empty.right - 2));
+
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    // הכיתוב עצמו מופיע גם בדוגמאות שחוזרות עם ניקוי השדה.
+    expect(find.widgetWithText(ListTile, 'בראשית פרק א'), findsNothing);
+    expect(clear, findsNothing);
   });
 
   testWidgets('מתג הספרים האישיים מכריז על מצבו, ומחזיר את הסמן לשדה', (

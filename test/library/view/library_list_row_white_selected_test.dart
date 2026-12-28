@@ -66,4 +66,53 @@ void main() {
       expect(rowMaterial(tester, 'שולחן ערוך').shape, isNull);
     });
   }
+
+  testWidgets('רקע הסמל: תיקייה בצבע הערכה, ספר באפור', (tester) async {
+    final theme = panelTheme(
+      seed: AppSeedColors.defaultLight,
+      brightness: Brightness.light,
+    );
+    await LibraryPanelHarness.pump(
+      tester,
+      state: LibraryState(
+        library: panelLibrary([
+          panelCategory('הלכה', books: (_) => [TextBook(title: 'טור')]),
+        ]),
+        searchQuery: 'ספר',
+        searchResults: [
+          TextBook(title: 'משנה תורה'),
+          TextBook(title: 'שולחן ערוך'),
+        ],
+      ),
+      options: PanelOptions(theme: theme, query: 'ספר'),
+    );
+    Color? badge(bool isCategory) {
+      final container = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byWidgetPredicate(
+                (w) =>
+                    w is LibraryRow &&
+                    w.isCategory == isCategory &&
+                    !w.isMarked,
+              ),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      return (container.decoration! as BoxDecoration).color;
+    }
+
+    expect(badge(false), theme.colorScheme.surfaceContainerHighest);
+    await LibraryPanelHarness.pump(
+      tester,
+      state: LibraryState(
+        library: panelLibrary([
+          panelCategory('הלכה', books: (_) => [TextBook(title: 'טור')]),
+        ]),
+      ),
+      options: PanelOptions(theme: theme),
+    );
+    expect(badge(true), theme.colorScheme.secondaryContainer);
+  });
 }

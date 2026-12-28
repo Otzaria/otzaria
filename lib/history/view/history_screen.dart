@@ -91,19 +91,13 @@ class HistoryView extends StatefulWidget {
   State<HistoryView> createState() => _HistoryViewState();
 }
 
-class _HistoryViewState extends State<HistoryView>
-    with SingleTickerProviderStateMixin {
+class _HistoryViewState extends State<HistoryView> {
   static const _searchDisplayCapacity = 24;
   var _searchDisplayKeys = Expando<Object>();
   final _searchDisplays = <Object, ({String? subtitle, String? tooltip})>{};
   Library? _library;
   Library? _scopeTreeRequestedFor;
   late final HistoryLocationResolver _locations;
-  late final _tabController = TabController(
-    length: _HistoryTab.values.length,
-    vsync: this,
-    animationDuration: Duration.zero,
-  );
   _HistoryTab _tab = _HistoryTab.all;
   final _dateGroups = BookmarkDateGroups(periodCount: 5);
   InlineConfirm? _confirm;
@@ -126,7 +120,6 @@ class _HistoryViewState extends State<HistoryView>
   @override
   void dispose() {
     _locations.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -326,27 +319,60 @@ class _HistoryViewState extends State<HistoryView>
     );
   }
 
-  Widget _buildTabs(BuildContext context) {
-    final theme = Theme.of(context);
-    return TabBar(
-      controller: _tabController,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      indicatorSize: TabBarIndicatorSize.label,
-      labelStyle: theme.textTheme.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
-      unselectedLabelStyle: theme.textTheme.bodyMedium,
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
-      labelPadding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
-      onTap: (index) => setState(() {
-        _tab = _HistoryTab.values[index];
-        _confirm = null;
-      }),
-      tabs: [
-        for (final label in const ['הכול', 'ספרים', 'חיפושים', 'נסגרו לאחרונה'])
-          Tab(text: context.settingsText(label), height: AppTokens.spaceXL),
+  Widget _buildTabs(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    primary: false,
+    padding: const EdgeInsets.fromLTRB(
+      AppTokens.spaceSM,
+      AppTokens.spaceSM,
+      AppTokens.spaceSM,
+      0,
+    ),
+    child: Row(
+      spacing: AppTokens.spaceXS,
+      children: [
+        for (final (index, label) in const [
+          'הכול',
+          'ספרים',
+          'חיפושים',
+          'נסגרו לאחרונה',
+        ].indexed)
+          _buildTab(context, _HistoryTab.values[index], label),
       ],
+    ),
+  );
+
+  Widget _buildTab(BuildContext context, _HistoryTab tab, String label) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isSelected = tab == _tab;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Material(
+        color: isSelected ? cs.secondaryContainer : Colors.transparent,
+        borderRadius: AppTokens.borderRadiusAll,
+        child: InkWell(
+          borderRadius: AppTokens.borderRadiusAll,
+          hoverColor: AppSurfaces.hoverRow(cs),
+          onTap: () => setState(() {
+            _tab = tab;
+            _confirm = null;
+          }),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTokens.spaceXL),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+            child: Text(
+              context.settingsText(label),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: isSelected ? FontWeight.w600 : null,
+                color: isSelected ? cs.onSurface : cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

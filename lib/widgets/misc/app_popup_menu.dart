@@ -275,6 +275,8 @@ void dismissAnchoredAppMenus(ModalRoute<dynamic> owner) {
   }
 }
 
+/// [alignToEnd] — קצה הסיום של התפריט מיושר לקצה הסיום של העוגן, במקום הצד
+/// המרווח בחלון: לערך שבסוף שורה, שהתפריט שלו נפתח לכיוון השורה.
 Future<T?> showAnchoredAppMenu<T>({
   required BuildContext context,
   required BuildContext anchorContext,
@@ -284,6 +286,7 @@ Future<T?> showAnchoredAppMenu<T>({
   Offset offset = const Offset(0, 4),
   T? initialValue,
   double? minWidth,
+  bool alignToEnd = false,
   List<PopupMenuEntry<T>> Function(AppMenuMetrics metrics)? pinnedItemsBuilder,
 }) async {
   final metrics =
@@ -335,6 +338,7 @@ Future<T?> showAnchoredAppMenu<T>({
       overlaySize: overlay.size,
       gap: offset.dy,
       opensBelow: shouldOpenBelow,
+      alignRight: alignToEnd ? textDirection == TextDirection.ltr : null,
       items: items,
       pinnedItems: pinned,
       dividerHeight: metrics.dividerHeight,
@@ -366,6 +370,7 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
     required this.overlaySize,
     required this.gap,
     required this.opensBelow,
+    required this.alignRight,
     required this.transitionDuration,
     required this.items,
     required this.pinnedItems,
@@ -384,6 +389,9 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
   final Size overlaySize;
   final double gap;
   final bool opensBelow;
+
+  /// null: לפי הצד המרווח בחלון.
+  final bool? alignRight;
   final List<PopupMenuEntry<T>> items;
 
   /// מעל הרשימה הנגללת ותמיד גלויים; לעולם אינם הנבחר.
@@ -451,6 +459,7 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
           overlaySize: overlaySize,
           gap: gap,
           opensBelow: opensBelow,
+          alignRight: alignRight,
           textDirection: Directionality.of(context),
           padding: mediaQuery.padding,
           avoidBounds: DisplayFeatureSubScreen.avoidBounds(mediaQuery).toSet(),
@@ -477,6 +486,7 @@ class _AnchoredMenuLayout extends SingleChildLayoutDelegate {
     required this.overlaySize,
     required this.gap,
     required this.opensBelow,
+    required this.alignRight,
     required this.textDirection,
     required this.padding,
     required this.avoidBounds,
@@ -488,6 +498,7 @@ class _AnchoredMenuLayout extends SingleChildLayoutDelegate {
   final Size overlaySize;
   final double gap;
   final bool opensBelow;
+  final bool? alignRight;
   final TextDirection textDirection;
   final EdgeInsets padding;
   final Set<Rect> avoidBounds;
@@ -503,8 +514,9 @@ class _AnchoredMenuLayout extends SingleChildLayoutDelegate {
     final spaceLeft = this.anchorRect.left;
     final spaceRight = overlaySize.width - this.anchorRect.right;
     final alignRight =
-        spaceLeft > spaceRight ||
-        (spaceLeft == spaceRight && textDirection == TextDirection.rtl);
+        this.alignRight ??
+        (spaceLeft > spaceRight ||
+            (spaceLeft == spaceRight && textDirection == TextDirection.rtl));
     final anchorRect = this.anchorRect.shift(
       Offset(
         alignRight ? size.width - overlaySize.width : 0,
@@ -550,6 +562,7 @@ class _AnchoredMenuLayout extends SingleChildLayoutDelegate {
       overlaySize != oldDelegate.overlaySize ||
       gap != oldDelegate.gap ||
       opensBelow != oldDelegate.opensBelow ||
+      alignRight != oldDelegate.alignRight ||
       textDirection != oldDelegate.textDirection ||
       padding != oldDelegate.padding ||
       !setEquals(avoidBounds, oldDelegate.avoidBounds);

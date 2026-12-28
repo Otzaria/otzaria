@@ -8,7 +8,7 @@ import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
-import 'package:otzaria/search/view/search_scope_page.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
     show SuperListView;
 
@@ -43,9 +43,9 @@ Library scopeLibrary(List<Category> categories) {
   return library;
 }
 
-/// דף בחירת הספרים כרכיב נשלט: כל שינוי חוזר אליו, כמו בחלונית.
-class ScopePageHarness {
-  ScopePageHarness(this.selection);
+/// רשימת בחירת הספרים כרכיב נשלט: כל שינוי חוזר אליו, כמו בחלונית.
+class ScopeMenuHarness {
+  ScopeMenuHarness(this.selection);
 
   Set<String> selection;
   int closes = 0;
@@ -53,7 +53,7 @@ class ScopePageHarness {
 
   void select(Set<String> next) => _setState(() => selection = next);
 
-  static Future<ScopePageHarness> pump(
+  static Future<ScopeMenuHarness> pump(
     WidgetTester tester, {
     required Library? library,
     Set<String> selected = const {'/'},
@@ -62,7 +62,7 @@ class ScopePageHarness {
     Stream<LibraryState> libraryStates = const Stream.empty(),
     bool settle = true,
   }) async {
-    final harness = ScopePageHarness(selected);
+    final harness = ScopeMenuHarness(selected);
     final bloc = ScopeLibraryBloc();
     whenListen(
       bloc,
@@ -84,7 +84,7 @@ class ScopePageHarness {
             body: StatefulBuilder(
               builder: (context, setState) {
                 harness._setState = setState;
-                Widget page(Set<String>? covered) => SearchScopePage(
+                Widget page(Set<String>? covered) => SearchScopeMenu(
                   selected: harness.selection,
                   onChanged: harness.select,
                   onClose: () => harness.closes++,
@@ -147,33 +147,34 @@ String scopeSummary(WidgetTester tester) => tester
     .widget<Text>(find.byKey(const ValueKey('search-scope-summary')))
     .data!;
 
-/// שורת "ספרים" בחלונית החיפוש, שפותחת את דף הבחירה.
+/// שורת "ספרים" בחלונית החיפוש, שפותחת את רשימת הבחירה.
 final searchScopeRow = find.byKey(const ValueKey('search-scope-row'));
 
-Future<SearchScopePage> openScopePage(WidgetTester tester) async {
+Future<SearchScopeMenu> openScopeMenu(WidgetTester tester) async {
   await tester.ensureVisible(searchScopeRow);
   await tester.pump();
   await tester.tap(searchScopeRow);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
-  return tester.widget<SearchScopePage>(find.byType(SearchScopePage));
+  return tester.widget<SearchScopeMenu>(find.byType(SearchScopeMenu));
 }
 
-Future<void> closeScopePage(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('search-scope-done')));
+Future<void> closeScopeMenu(WidgetTester tester) async {
+  final barrier = find.byKey(const ValueKey('search-scope-barrier'));
+  await tester.tapAt(tester.getTopLeft(barrier) + const Offset(4, 4));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }
 
-/// מה שחלונית החיפוש מוסרת לדף הבחירה; נפתח ונסגר לשם הקריאה.
-Future<SearchScopePage> readScopePage(WidgetTester tester) async {
-  final page = await openScopePage(tester);
-  await closeScopePage(tester);
+/// מה שחלונית החיפוש מוסרת לרשימת הבחירה; נפתחת ונסגרת לשם הקריאה.
+Future<SearchScopeMenu> readScopeMenu(WidgetTester tester) async {
+  final page = await openScopeMenu(tester);
+  await closeScopeMenu(tester);
   return page;
 }
 
 Future<void> setSearchScope(WidgetTester tester, Set<String> scope) async {
-  (await openScopePage(tester)).onChanged(scope);
+  (await openScopeMenu(tester)).onChanged(scope);
   await tester.pump();
-  await closeScopePage(tester);
+  await closeScopeMenu(tester);
 }

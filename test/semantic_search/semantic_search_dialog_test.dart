@@ -37,7 +37,7 @@ import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_panel_rows.dart';
-import 'package:otzaria/search/view/search_scope_page.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/models/books.dart';
@@ -62,7 +62,7 @@ import 'package:otzaria/search/models/search_engine_types.dart'
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/search_engine_test_init.dart';
-import '../search/scope_page_harness.dart';
+import '../search/scope_menu_harness.dart';
 import 'semantic_test_support.dart';
 import 'semantic_ui_test_support.dart';
 
@@ -1330,7 +1330,7 @@ void main() {
     await tester.tap(_semanticSegment);
     await tester.pumpAndSettle();
     expect(
-      (await readScopePage(tester)).officialBooksOnly,
+      (await readScopeMenu(tester)).officialBooksOnly,
       isFalse,
     );
     final facet = FacetHelper.buildBookFacet(
@@ -1510,9 +1510,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('semantic-include-lexical')));
       await tester.pumpAndSettle();
-      await openScopePage(tester);
+      await openScopeMenu(tester);
       final field = find.descendant(
-        of: find.byType(SearchScopePage),
+        of: find.byType(SearchScopeMenu),
         matching: find.byType(EditableText),
       );
       await tester.enterText(field, 'מחברת');
@@ -1545,7 +1545,7 @@ void main() {
       );
       await tester.tap(_semanticSegment);
       await tester.pumpAndSettle();
-      final picker = await readScopePage(tester);
+      final picker = await readScopeMenu(tester);
       expect(picker.officialBooksOnly, isFalse);
       await setSearchScope(tester, {'/הלכה/uid:2', '/אוסף נוסף/db:lib:3'});
       await tester.enterText(_queryField, 'טקסט לחיפוש');
@@ -1602,7 +1602,7 @@ void main() {
       expect(harness.addedEvents, isEmpty);
       expect(find.text(unsupportedMessage), findsOneWidget);
       expect(
-        (await readScopePage(tester)).selected,
+        (await readScopeMenu(tester)).selected,
         {'/הלכה/uid:2'},
       );
       UiSnack.hide();
@@ -1674,7 +1674,7 @@ void main() {
           rawQuery,
         );
         expect(
-          (await readScopePage(tester)).selected,
+          (await readScopeMenu(tester)).selected,
           {'/הלכה', '/era/ראשונים'},
         );
         UiSnack.hide();
@@ -2138,7 +2138,7 @@ void main() {
       editTab: tab,
     );
     expect(
-      (await readScopePage(tester)).selected,
+      (await readScopeMenu(tester)).selected,
       {'/הלכה'},
     );
     await tester.enterText(_queryField, 'חסד');

@@ -19,7 +19,7 @@ import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
-import 'package:otzaria/search/view/search_scope_page.dart';
+import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
@@ -389,7 +389,7 @@ void main() {
     await settle(tester);
   }, variant: windows);
 
-  testWidgets('מקש החזרה סוגר את עמוד הספרים של החיפוש לפני החלונית', (
+  testWidgets('מקש החזרה סוגר את רשימת הספרים של החיפוש לפני החלונית', (
     tester,
   ) async {
     await pumpWindow(tester);
@@ -397,10 +397,10 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('search-scope-row')));
     await settle(tester);
-    expect(find.byType(SearchScopePage), findsOneWidget);
+    expect(find.byType(SearchScopeMenu), findsOneWidget);
 
     await pressBack(tester);
-    expect(find.byType(SearchScopePage), findsNothing);
+    expect(find.byType(SearchScopeMenu), findsNothing);
     expect(testSidePanels.panel, SidePanel.search);
 
     await pressBack(tester);

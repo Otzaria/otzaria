@@ -1841,10 +1841,13 @@ class _IndependentExtensionsNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppInfoBanner(
-      tone: AppInfoBannerTone.warning,
-      message: context.settingsText(
-        'הרחבות אלה אינן חלק מאוצריא: הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.',
+    return DefaultTextStyle.merge(
+      textAlign: TextAlign.justify,
+      child: AppInfoBanner(
+        tone: AppInfoBannerTone.warning,
+        message: context.settingsText(
+          'הרחבות אלה אינן חלק מאוצריא: הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.',
+        ),
       ),
     );
   }

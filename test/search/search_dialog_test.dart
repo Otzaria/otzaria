@@ -54,7 +54,7 @@ import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import '../support/golden_fonts.dart';
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
-import 'scope_page_harness.dart';
+import 'scope_menu_harness.dart';
 
 class MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
