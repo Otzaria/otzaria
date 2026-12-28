@@ -539,6 +539,37 @@ void main() {
       );
     });
 
+    test('דף מקוצר ב-AltToc שמצביע לשורה אחרת מבטל את המיקום', () async {
+      const shelf = {
+        1: (
+          'זבחים',
+          [
+            (id: 1, parent: null, level: 1, text: 'דף ב.'),
+            (id: 2, parent: null, level: 1, text: 'דף ג.'),
+          ],
+        ),
+        2: ('זבחים ביאור', [(id: 1, parent: null, level: 1, text: 'פרק א')]),
+      };
+      const alt = {
+        1: [(id: 1, parent: null, text: 'ב.', line: 2, number: null)],
+      };
+      final seforim = await seedDb(shelf, alt: alt);
+      expect(
+        await seforim.getSoleTocLocation(
+          1,
+          'זבחים',
+          const ['ב', 'א'],
+          amudTokens: 1,
+        ),
+        isNull,
+      );
+      expect((await refsOf(shelf, 'זבחים ב.')).first, 'זבחים דף ב.');
+      expect(
+        await refsOf(shelf, 'זבחים ב.', alt: alt),
+        await refsOf(shelf, 'זבחים ב.', alt: alt, locate: false),
+      );
+    });
+
     test('בלי סימן עמוד, צד העמוד אינו מספר: "ב" אינו "דף ד:"', () async {
       // כמו "הגהות הב"ח על רי"ף מכות" ב-v44: רק "דף א." ו"דף ד:".
       Map<int, (String, _Toc)> shelf(List<String> pages) => {

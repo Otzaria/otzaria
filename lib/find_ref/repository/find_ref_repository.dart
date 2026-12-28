@@ -4383,12 +4383,8 @@ class FindRefRepository {
   /// 1 כשהשאילתה מסתיימת בציון עמוד ("מגילה ה." / "ה:"): הנרמול הופך את
   /// הסימן לטוקן "א"/"ב", שהוא עמוד הדף ולא מספר הלכה או פסוק — בלעדיו "ה א"
   /// נפתר כשורה "אסתר, ה, א" שקודמת לגמרא.
-  int _amudMarkTokens(String rawQuery) {
-    final ref = rawQuery.trimRight();
-    if (!ref.endsWith('.') && !ref.endsWith(':')) return 0;
-    return _tokenize(_normalizeForMatch(ref)).length -
-        _tokenize(_normalizeForMatch(ref.substring(0, ref.length - 1))).length;
-  }
+  int _amudMarkTokens(String rawQuery) =>
+      hasFindRefTrailingAmudMark(rawQuery) ? 1 : 0;
 
   /// האם [tokens] הם שם-קטע ואחריו ציטוט דף ("בראשית דף לו") — הצורה שבה
   /// מציינים פרשה בזוהר ואת הדף שבתוכה.

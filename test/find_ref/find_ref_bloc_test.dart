@@ -113,6 +113,37 @@ void main() {
     expect(searched, [quoted, unquoted, quoted]);
   });
 
+  test('סימון עמוד ופסוק אינם חולקים תוצאות באיתור', () async {
+    const page = 'דברים טו:';
+    const equivalent = '  דברים   טו: ';
+    const verse = 'דברים טו ב';
+    final searched = <String>[];
+    final bloc = _bloc(
+      fn: (query) async {
+        searched.add(query);
+        return [
+          _result(
+            title: 'דברים',
+            ref: query == page ? 'דברים פרק טו' : 'דברים, טו, ב',
+          ),
+        ];
+      },
+    );
+    addTearDown(bloc.close);
+
+    for (final (query, target) in [
+      (page, 'דברים פרק טו'),
+      (equivalent, 'דברים פרק טו'),
+      (verse, 'דברים, טו, ב'),
+      (page, 'דברים פרק טו'),
+    ]) {
+      bloc.add(SearchRefRequested(query));
+      await Future<void>.delayed(_kPastDebounce);
+      expect((bloc.state as FindRefSuccess).refs.single.reference, target);
+    }
+    expect(searched, [page, verse, page]);
+  });
+
   group('FindRefBloc — התאמה אישית', () {
     const FindRefPreferenceBook book = (key: 'o|1', title: 'בראשית');
 

@@ -2542,9 +2542,14 @@ extension BookAcronymRepository on SeforimRepository {
           alternatives,
         );
     final citeOf = <AltTocIndexEntry, bool>{};
-    bool citeAt(AltTocIndexEntry entry) => citeOf[entry] ??=
-        matchDafCitation(entry.ownTokens, cite!) == true ||
-        (entry.parent != null && citeAt(entry.parent!));
+    bool citeAt(AltTocIndexEntry entry) => citeOf[entry] ??= () {
+      final bareDaf = _bareDafHeadingPattern.hasMatch(entry.text.trim());
+      final heading = bareDaf
+          ? findRefHeadingTokens(entry.text)
+          : entry.ownTokens;
+      return matchDafCitation(heading, cite!, implicitDaf: bareDaf) == true ||
+          (entry.parent != null && citeAt(entry.parent!));
+    }();
     bool covers(AltTocIndexEntry entry) =>
         leftAt(entry).isEmpty && (cite == null || citeAt(entry));
     for (final entry in altToc) {
