@@ -331,13 +331,18 @@ bool findRefHeadingHasNumber(List<String> ownTokens, List<String> number) {
   return false;
 }
 
-/// האם בכותרת [ownTokens] אלף כתוב באות אחרי "סימן"/"תשובה" ("תשובה א רא").
-/// רק בספר כזה "סימן א כה" נקרא 1025: בספר חסידים ובטעמי המנהגים, שכותבים
-/// "סימן תתרב", "סימן א ב" הוא סימן א סעיף ב (#8378).
-bool findRefHeadingHasLetterThousands(List<String> ownTokens) {
+/// האם בכותרת [ownTokens] אלף כתוב באות אחרי "סימן"/"תשובה" ("תשובה א רא"),
+/// או במילה ("סימן אלף א") כש-[word]. רק בספר שכותב אלף באות ולא במילה
+/// "סימן א כה" נקרא 1025: בספר חסידים ובטעמי המנהגים, שכותבים "סימן תתרב",
+/// "סימן א ב" הוא סימן א סעיף ב (#8378).
+bool findRefHeadingHasLetterThousands(
+  List<String> ownTokens, {
+  bool word = false,
+}) {
+  final thousands = word ? _thousandsWords : _thousandsLetters;
   for (var i = 1; i + 1 < ownTokens.length; i++) {
     if (_isNumberedUnit(ownTokens[i - 1]) &&
-        _thousandsLetters.indexOf(ownTokens[i]) > 0 &&
+        thousands.indexOf(ownTokens[i]) > 0 &&
         readsAsHebrewNumber(ownTokens[i + 1]) &&
         gematriaToNumber(ownTokens[i + 1]) < 1000) {
       return true;

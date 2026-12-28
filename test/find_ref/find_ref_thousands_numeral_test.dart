@@ -124,6 +124,25 @@ void main() {
     expect(await _complete(repo, title, ['סימן', 'א']), ['$title סימן א']);
   });
 
+  test('ספר שכותב "סימן אלף י" אינו קורא "סימן א י" כ-1010', () async {
+    // קובץ שיטות קמאי על בבא מציעא: כותרת מקרית "סימן א' ב'" (סימנים א-ב)
+    // אינה הופכת ספר שכותב אלף במילה לספר שכותב אלף באות.
+    const title = 'קובץ שיטות קמאי על בבא מציעא';
+    final repo = await _bookWithToc(title, [
+      "ארחות חיים דין השבת אבדה סימן א' ב'",
+      "ראבי\"ה סימן אלף י'",
+    ]);
+    expect(await _complete(repo, title, ['סימן', 'א', 'י']), isEmpty);
+    for (final tokens in [
+      ['סימן', 'אלף', 'י'],
+      ['סימן', 'תתרי'],
+    ]) {
+      expect(await _complete(repo, title, tokens), [
+        "$title ראבי\"ה סימן אלף י'",
+      ], reason: tokens.join(' '));
+    }
+  });
+
   test('ספר שכותב "סימן א" ו"סימן כה" אינו מקבל את סימן 1025', () async {
     const title = 'שו"ת בדיקה';
     final repo = await _bookWithToc(title, ['סימן א', 'סימן כה']);

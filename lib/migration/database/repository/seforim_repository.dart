@@ -2340,9 +2340,15 @@ extension BookAcronymRepository on SeforimRepository {
         queryTokens,
       ))
         if ((!typedLetter ||
-                cache.all.any(
-                  (e) => findRefHeadingHasLetterThousands(e.ownTokens),
-                )) &&
+                (cache.all.any(
+                      (e) => findRefHeadingHasLetterThousands(e.ownTokens),
+                    ) &&
+                    !cache.all.any(
+                      (e) => findRefHeadingHasLetterThousands(
+                        e.ownTokens,
+                        word: true,
+                      ),
+                    ))) &&
             cache.all.any((e) => findRefHeadingHasNumber(e.ownTokens, number)))
           tokens,
     ]) {
