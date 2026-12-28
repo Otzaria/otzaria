@@ -312,6 +312,27 @@ void main() {
   );
 
   blocTest<TextBookBloc, TextBookState>(
+    'טעינת הגדרה מנסה שוב אחרי כשל גם כשיש חלון ישן לאותה בחירה',
+    build: createBloc,
+    seed: loaded,
+    act: (bloc) async {
+      repository.gate.complete();
+      bloc.add(workspace);
+      await _waitFor(() => (bloc.state as TextBookLoaded).links.isNotEmpty);
+      repository.secondCallGate = Completer<void>();
+      repository.failSecond = true;
+      bloc.add(workspace);
+      await _waitFor(() => repository.calls.length == 2);
+      bloc.add(configLoaded);
+      await _settle();
+      repository.secondCallGate!.complete();
+      await _waitFor(() => !(bloc.state as TextBookLoaded).linksLoading);
+      await _settle();
+    },
+    verify: (_) => expect(repository.calls, hasLength(3)),
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
     'מעבר נוסף לשולחן גלובלי אינו משחזר בקשת workspace ישנה',
     build: createBloc,
     seed: loaded,
