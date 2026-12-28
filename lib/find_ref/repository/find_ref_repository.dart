@@ -2414,13 +2414,15 @@ class FindRefRepository {
         )
         .take(1)
         .toSet();
-    final tractateName = [
-      for (final hit in bookHits)
-        if (tractateInitials.any(
-          (t) => _isTractateInitials(t, hit.titleTokens),
-        ))
-          _tractateOfTitle(hit.titleTokens),
-    ].firstOrNull;
+    // לקיצור אחד עשויים להתאים כמה שמות (תה״ש בהלכות שבת ושבועות).
+    final tractateNames = {
+      if (tractateInitials.isNotEmpty)
+        for (final hit in bookHits)
+          if (tractateInitials.any(
+            (t) => _isTractateInitials(t, hit.titleTokens),
+          ))
+            _tractateOfTitle(hit.titleTokens),
+    };
 
     // רק ~5% מהספרים הם בעלי מבנה AltToc — לשאר לא מבקשים AltToc כלל.
     final altBookIds = await _awaitCurrent(_getAltBookIds());
@@ -2440,14 +2442,16 @@ class FindRefRepository {
               !_namesTractate(queryTokens, hit.titleTokens)) ||
           // ראשי התיבות שנקראו כתחילית של מילה בשם ספר אחר ("ב"ב" ← "בבא" של
           // בבא קמא, "ע"ז" ← "עזרא") אינם מחברים אותו לשאילתה.
-          (tractateName != null &&
+          (tractateNames.isNotEmpty &&
               !remainingTokens.any(tractateInitials.contains) &&
               !hit.titleTokens.any(tractateInitials.contains) &&
               // כינוי הספר עצמו הוא ראשי התיבות ("מש" של משנה שבת).
               !(AcronymsCache.instance.getAcronymsForBook(hit.bookId) ??
                       const [])
                   .any(tractateInitials.contains) &&
-              !' ${hit.titleTokens.join(' ')} '.contains(' $tractateName '))) {
+              !tractateNames.any(
+                (name) => ' ${hit.titleTokens.join(' ')} '.contains(' $name '),
+              ))) {
         continue;
       }
       // טוקן-ספר אחרי השם ("תורה אור") יוצר התאמות חוצות-ספרים — אלא אם הספר נקרא

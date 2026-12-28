@@ -248,4 +248,36 @@ void main() {
       reason: results.map((r) => '${r.title}: ${r.reference}').join(' | '),
     );
   });
+
+  test('שני חיבורים שחולקים אותו קיצור נשארים מועמדים', () async {
+    seedLibrary(const [
+      (
+        id: 4040,
+        title: 'לחם משנה על משנה תורה, הלכות שבועות',
+        acronyms: ['לחם משנה שבועות'],
+      ),
+      (
+        id: 4050,
+        title: 'לחם משנה על משנה תורה, הלכות שבת',
+        acronyms: ['לחם משנה שבת'],
+      ),
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        4040: [
+          {'reference': 'פרק ב', 'segment': 3, 'level': 2},
+        ],
+        4050: [
+          {'reference': 'פרק ב', 'segment': 4, 'level': 2},
+        ],
+      },
+    ).findRefs('לחם משנה תה"ש פרק ב');
+
+    expect(
+      results
+          .where((r) => r.tocLevel > 0 && !r.isPartialTocMatch)
+          .map((r) => r.bookId),
+      containsAll([4040, 4050]),
+    );
+  });
 }
