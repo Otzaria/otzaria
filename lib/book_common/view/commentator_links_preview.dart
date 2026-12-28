@@ -39,8 +39,9 @@ class _ShowMoreButton extends StatefulWidget {
 }
 
 class _ShowMoreButtonState extends State<_ShowMoreButton> {
+  final _buttonFocus = FocusNode();
   ScrollPosition? _position;
-  bool _added = false;
+  bool _loadScheduled = false;
 
   @override
   void didChangeDependencies() {
@@ -53,25 +54,38 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
 
   void _onScroll() {
     final position = _position!;
-    if (_added ||
+    if (_loadScheduled ||
         !position.hasContentDimensions ||
         position.extentAfter >= position.viewportDimension) {
       return;
     }
-    _added = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _added = false);
-    widget.onShowMore();
+    _loadScheduled = true;
+    final alreadyFocused = _buttonFocus.hasFocus;
+    final remaining = widget.remaining;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadScheduled = false;
+      if (!mounted ||
+          !identical(position, _position) ||
+          remaining != widget.remaining) {
+        return;
+      }
+      // Tab גולל אל הכפתור לפני שהפוקוס מוחל. משאירים את הטעינה ל-Enter.
+      if (!alreadyFocused && _buttonFocus.hasFocus) return;
+      widget.onShowMore();
+    });
   }
 
   @override
   void dispose() {
     _position?.removeListener(_onScroll);
+    _buttonFocus.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ActionButton.ghost(
     text: 'הצג עוד (${widget.remaining})',
+    focusNode: _buttonFocus,
     onPressed: widget.onShowMore,
   );
 }
