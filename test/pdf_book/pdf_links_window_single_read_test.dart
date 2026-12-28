@@ -19,6 +19,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
+import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -57,9 +58,9 @@ class _HeldLinksRepository extends TextBookRepository {
     return held.future;
   }
 
-  void releaseAll() {
+  void releaseAll([List<Link> links = const []]) {
     for (final held in _held) {
-      if (!held.isCompleted) held.complete(const []);
+      if (!held.isCompleted) held.complete(List.of(links));
     }
   }
 }
@@ -174,7 +175,7 @@ void main() {
       );
       await pdfrxFlutterInitialize();
       final pdf = pw.Document();
-      for (var page = 0; page < 3; page++) {
+      for (var page = 0; page < 115; page++) {
         pdf.addPage(pw.Page(build: (_) => pw.Text('page ${page + 1}')));
       }
       await file.writeAsBytes(await pdf.save());
@@ -239,7 +240,46 @@ void main() {
     links.releaseAll();
     await pumpWhile(() => tab.linksLoadingNotifier.value);
     expect(tab.linksLoadingNotifier.value, isFalse);
+    expect(tab.linkSourceBook?.title, book.title);
     expect(links.windows, hasLength(1));
+
+    tab.toggleCommentatorsPaneNotifier.value++;
+    final panel = find.byType(PdfCommentaryPanel);
+    await pumpWhile(() => panel.evaluate().isEmpty);
+    expect(tester.widget<PdfCommentaryPanel>(panel).linksCount, 0);
+
+    Future<void> goToPage(int pageNumber) async {
+      unawaited(
+        tab.pdfViewerController.goToPage(
+          pageNumber: pageNumber,
+          duration: Duration.zero,
+        ),
+      );
+      await pumpWhile(() => tab.currentTextLineNumber != pageNumber);
+      expect(tab.currentTextLineNumber, pageNumber);
+    }
+
+    // העמוד הראשון מפעיל טעינה מוקדמת. העמוד הבא מחוץ לחלון
+    // הישן, אבל בתוך החלון שבטעינה.
+    await goToPage(60);
+    expect(links.windows, [(0, 150), (0, 209)]);
+    await goToPage(110);
+    expect(links.windows, [(0, 150), (0, 209)]);
+    expect(tester.widget<PdfCommentaryPanel>(panel).linksCount, 0);
+
+    links.releaseAll([
+      Link(
+        heRef: 'בראשית',
+        index1: 155,
+        path2: 'רש״י על בראשית',
+        index2: 1,
+        connectionType: 'commentary',
+      ),
+    ]);
+    await pumpWhile(() => tab.links.isEmpty);
+    await tester.pump();
+    expect(tab.links, hasLength(1));
+    expect(tester.widget<PdfCommentaryPanel>(panel).linksCount, 1);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await disposePdfDocument(tester, document);

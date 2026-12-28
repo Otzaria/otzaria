@@ -4403,7 +4403,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       loadedEnd: pending?.endLine ?? _linksWindowEnd,
     );
     if (window == null) return pending?.load;
-    final load = _loadLinksWindow(textBook, range, window);
+    final load = _loadLinksWindow(textBook, window);
     _linksWindowPending = (
       startLine: window.startLine,
       endLine: window.endLine,
@@ -4414,17 +4414,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   Future<void> _loadLinksWindow(
     TextBook textBook,
-    ({int startLine, int endLine}) range,
     ({int startLine, int endLine}) window,
   ) async {
-    // טעינה מוקדמת לפני הקצה: החלון הישן עדיין מכסה את הטווח המוצג, ובנייה
-    // נוספת של החלונית הייתה מציגה בדיוק אותם מפרשים.
-    final shownRangeCovered =
-        _linksWindowStart != null &&
-        _linksWindowEnd != null &&
-        range.startLine >= _linksWindowStart! &&
-        range.endLine <= _linksWindowEnd!;
-
     final requestId = ++_linksWindowRequestId;
     late final List<otz_links.Link> loaded;
     try {
@@ -4484,6 +4475,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
     // הצרכנים (פאנל מפרשים, תפריט הקשר) מסתמכים על מיון לפי index1.
     loaded.sort((a, b) => a.index1.compareTo(b.index1));
+    // דפדוף בזמן טעינה מוקדמת עשוי לצאת מהחלון הישן ולהצטרף לטעינה.
+    final shownRange = _getCurrentPdfLinesRange();
+    final shownRangeCovered =
+        shownRange != null &&
+        _linksWindowStart != null &&
+        _linksWindowEnd != null &&
+        shownRange.startLine >= _linksWindowStart! &&
+        shownRange.endLine <= _linksWindowEnd!;
     widget.tab.setLinksForSource(loaded, sourceBook: textBook);
     _linksWindowStart = window.startLine;
     _linksWindowEnd = window.endLine;
