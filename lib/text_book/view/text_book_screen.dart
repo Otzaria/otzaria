@@ -90,6 +90,7 @@ import 'package:otzaria/text_book/view/alt_toc_sidebar_view.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
 import 'package:otzaria/utils/file/page_converter.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart'
     show replaceHolyNames;
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
@@ -1293,10 +1294,10 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           ),
       ],
       center: widget.isInCombinedView
-          ? _buildTitle(state, textAlign: TextAlign.center)
+          ? _buildTitle(state)
           : ReaderNavCenter(
               placement: _navPlacement,
-              title: _buildTitle(state, textAlign: TextAlign.center),
+              title: _buildTitle(state),
               prevMajorTooltip: state.showFixedPageView
                   ? 'הדף הקודם'
                   : 'הדף/פרק הקודם',
@@ -1337,17 +1338,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  /// כותרת הסרגל. גובה הסרגל קבוע, ולכן היא גדלה עם הגדלת הטקסט רק עד
-  /// [AppTopBar.maxTextScale].
-  Widget _buildTitle(
-    TextBookLoaded state, {
-    TextAlign textAlign = TextAlign.end,
-  }) => AppTopBarTitle(child: _buildTitleContent(state, textAlign: textAlign));
-
-  Widget _buildTitleContent(
-    TextBookLoaded state, {
-    required TextAlign textAlign,
-  }) {
+  /// כותרת הסרגל: המיקום הנוכחי, עם שם הספר, ומתחתיה המחבר או שם המהדורה.
+  Widget _buildTitle(TextBookLoaded state) {
     final currentTitle = state.currentTitle;
     if (currentTitle == null) return const SizedBox.shrink();
 
@@ -1366,135 +1358,23 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         : replaceHolyNames(text, style: holyNameStyle);
 
     final fullTitle = addBookTitleToRef(displayReference, state.book.title);
-    final displayText = hideHolyNames(fullTitle);
 
     // בכרטיסייה של נוסח חלופי הכותרת זהה לזו של הנוסח הראשי; שם המהדורה הוא מה
     // שמבחין ביניהן, ולכן הוא מוצג במקום שם המחבר.
     final versionTitle = state.book.versionDisplayTitle;
-    final subtitle = versionTitle == null
-        ? state.book.author
-        : 'נוסח: $versionTitle';
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        // line-height מרוסן כדי ששתי השורות ייכנסו בגובה הסרגל הקומפקטי
-        // (פונטים עבריים בעלי מטריקות גבוהות גרמו לחריגת RenderFlex).
-        final titleStyle = AppTopBar.titleStyle(context).copyWith(height: 1.1);
-        final authorStyle = AppTopBar.subtitleStyle(context)
-            .copyWith(height: 1.1);
-        final painter = TextPainter(
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: 1,
-        );
-        void measure(String text) => painter
-          ..text = TextSpan(text: text, style: titleStyle)
-          ..layout(maxWidth: constraints.maxWidth);
-
-        final namePrefix = hideHolyNames('${state.book.title}, ');
-        final location = displayText.startsWith(namePrefix)
-            ? displayText.substring(namePrefix.length)
-            : null;
-        final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
-        var subtitleFits = true;
-        final bool titleOverflows;
-        var hasSeparateLocation = false;
-        String? elided;
-        try {
-          measure(displayText);
-          titleOverflows = painter.didExceedMaxLines;
-          // מפצלים את שם הספר רק כשנשאר מקום למיקום ולאליפסה (#891).
-          if (location != null) {
-            measure(location);
-            final locationWidth = painter.width;
-            measure('…');
-            hasSeparateLocation =
-                locationWidth + painter.width <= constraints.maxWidth;
-          }
-          if (!hasSeparateLocation &&
-              titleOverflows &&
-              displayHeadings != null) {
-            final titleHeadings = [
+    return ReaderBookTitle(
+      title: hideHolyNames(fullTitle),
+      bookTitle: hideHolyNames(state.book.title),
+      fillWidth: true,
+      subtitle: versionTitle == null
+          ? state.book.author
+          : 'נוסח: $versionTitle',
+      headings: displayHeadings == null
+          ? null
+          : [
               if (fullTitle != displayReference) state.book.title,
               ...displayHeadings,
-            ].map(hideHolyNames).toList();
-            if (titleHeadings.join(', ') == displayText) {
-              elided = startTruncatedTitle(titleHeadings, (text) {
-                measure(text);
-                return !painter.didExceedMaxLines;
-              });
-            }
-          }
-          // המחבר נשאר מתחת לכותרת רק כששתי השורות נכנסות בגובה שהסרגל נותן
-          // (הוא קבוע, והגדלת הטקסט מגדילה את השורות). בלי מקום הוא נשאר ב-tooltip.
-          if (hasSubtitle && constraints.hasBoundedHeight) {
-            measure(displayText);
-            final titleHeight = painter.height;
-            painter
-              ..text = TextSpan(text: subtitle, style: authorStyle)
-              ..layout(maxWidth: constraints.maxWidth);
-            subtitleFits =
-                titleHeight + painter.height <= constraints.maxHeight;
-          }
-        } finally {
-          painter.dispose();
-        }
-        final rowAlignment = switch (textAlign) {
-          TextAlign.center => MainAxisAlignment.center,
-          TextAlign.start => MainAxisAlignment.start,
-          _ => MainAxisAlignment.end,
-        };
-
-        final title = hasSeparateLocation
-            ? Row(
-                mainAxisAlignment: rowAlignment,
-                children: [
-                  Flexible(
-                    child: Text(
-                      namePrefix,
-                      style: titleStyle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(location!, style: titleStyle, maxLines: 1),
-                ],
-              )
-            : Text(
-                elided ?? displayText,
-                semanticsLabel: elided == null ? null : displayText,
-                style: titleStyle,
-                textAlign: textAlign,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              );
-        // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
-        final child = hasSubtitle && subtitleFits
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  title,
-                  Text(
-                    subtitle,
-                    style: authorStyle,
-                    textAlign: textAlign,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              )
-            : title;
-
-        if (titleOverflows || (hasSubtitle && !subtitleFits)) {
-          return Tooltip(
-            message: subtitle != null ? '$displayText\n$subtitle' : displayText,
-            child: child,
-          );
-        }
-
-        return child;
-      },
+            ].map(hideHolyNames).toList(),
     );
   }
 
@@ -3975,23 +3855,4 @@ class _NavPanelTourTargetBuilder extends StatelessWidget {
     isActiveTab: TourTargetsScope.enabledOf(context),
     child: child,
   );
-}
-
-/// מקצרת כותרת לפי [headings] (שם הספר והכותרות, מהעליונה לעמוקה) מתחילתה:
-/// "…, " ואחריו הסיפא הארוכה ביותר של כותרות שלמות שנכנסת לפי [fits]. כשאין
-/// מקום אף ל"…, " ולכותרת העמוקה מוצגת הכותרת העמוקה לבדה (ותיחתך מסופה אם
-/// צריך). פחות משתי כותרות — null.
-@visibleForTesting
-String? startTruncatedTitle(
-  List<String> headings,
-  bool Function(String text) fits,
-) {
-  if (headings.length < 2) return null;
-  final last = headings.length - 1;
-  if (!fits('…, ${headings[last]}')) return headings[last];
-  var first = last;
-  while (first > 1 && fits('…, ${headings.sublist(first - 1).join(', ')}')) {
-    first--;
-  }
-  return '…, ${headings.sublist(first).join(', ')}';
 }

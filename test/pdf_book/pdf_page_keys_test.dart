@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
@@ -969,8 +970,14 @@ void main() {
       await tester.sendKeyEvent(key);
       await settle(tester, rounds: 20);
       expect(tab.pageNumber, page);
+      // כותרת ארוכה עשויה להציג את שם הספר ואת המיקום בנפרד (#891).
       expect(
-        find.descendant(of: find.byType(AppTopBar), matching: find.text(title)),
+        find.descendant(
+          of: find.byType(AppTopBar),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ReaderBookTitle && widget.title == title,
+          ),
+        ),
         findsOneWidget,
       );
     }
