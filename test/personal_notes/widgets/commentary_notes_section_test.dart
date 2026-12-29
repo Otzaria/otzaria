@@ -292,7 +292,9 @@ void main() {
     });
 
     testWidgets('גלילה בקורא מעדכנת את ההערות המוצגות', (tester) async {
-      final scrolls = StreamController<List<int>>();
+      // broadcast: close() לא ממתין למאזין. בלי מאזין (למשל ב-dev) בקר רגיל
+      // היה תוקע את ה-tearDown עשר דקות במקום להיכשל.
+      final scrolls = StreamController<List<int>>.broadcast();
       addTearDown(scrolls.close);
       await pumpInReader(
         tester,
