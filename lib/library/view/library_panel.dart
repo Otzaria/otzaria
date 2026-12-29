@@ -903,7 +903,9 @@ class _LibraryPanelState extends State<LibraryPanel> {
         p.searchCategoryResults != c.searchCategoryResults ||
         p.selectedTopics != c.selectedTopics ||
         p.searchScope != c.searchScope ||
-        p.selectedMatchFilters != c.selectedMatchFilters,
+        // לפי תוכן: קבוצה ריקה חדשה מגיעה בכל חיפוש ובאות שאחריו.
+        p.selectedMatchFilters.length != c.selectedMatchFilters.length ||
+        !p.selectedMatchFilters.containsAll(c.selectedMatchFilters),
     builder: (context, state) {
       _showsTree = false;
       final library = state.library;
