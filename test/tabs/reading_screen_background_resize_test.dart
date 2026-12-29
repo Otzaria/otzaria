@@ -175,6 +175,47 @@ void main() {
     expect(fontSizeAt(2), 18);
   });
 
+  // #8418: בלי בנייה מחדש בסגירת הדיאלוג, ספר שנטען מתחתיו לא קיבל פוקוס.
+  for (final pageShape in [false, true]) {
+    testWidgets(
+      'ספר שנטען מתחת לדיאלוג מקבל פוקוס כשהדיאלוג נסגר${pageShape ? ' (צורת הדף)' : ''}',
+      (tester) async {
+        await pumpReadingScreen(tester, pageShape: pageShape);
+        final bloc = tabs[0].bloc as _TestTextBookBloc;
+        final loaded = bloc.state;
+        bloc.emit(TextBookLoading(tabs[0].book, 0, true, const []));
+        await tester.pump(const Duration(seconds: 1));
+        final field = FocusNode(debugLabel: 'שדה בדיאלוג');
+        addTearDown(field.dispose);
+        showDialog<void>(
+          context: tester.element(find.byType(ReadingScreen)),
+          builder: (_) => AlertDialog(
+            content: TextField(focusNode: field, autofocus: true),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(FocusManager.instance.primaryFocus, same(field));
+
+        bloc.emit(loaded);
+        await tester.pumpAndSettle();
+        expect(
+          FocusManager.instance.primaryFocus,
+          same(field),
+          reason: 'ספר שנטען אינו חוטף את הפוקוס מהדיאלוג',
+        );
+
+        Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+        await tester.pumpAndSettle();
+        final focused = FocusManager.instance.primaryFocus?.context;
+        expect(
+          focused?.findAncestorWidgetOfExactType<TextBookViewerBloc>()?.tab,
+          same(tabs[0]),
+          reason: 'בלי פוקוס בספר המקשים (חיצים, קיצורים) אינם פועלים',
+        );
+      },
+    );
+  }
+
   testWidgets('גרירת גודל החלון אינה בונה מחדש את תוכן טאבי הרקע', (
     tester,
   ) async {
