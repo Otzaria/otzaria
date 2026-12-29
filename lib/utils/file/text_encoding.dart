@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:otzaria/utils/file/legacy_codepages.dart';
+import 'package:otzaria/utils/file/text_plausibility.dart';
 import 'package:otzaria/utils/file/text_encoding_models.dart';
 
 export 'package:otzaria/utils/file/legacy_codepages.dart'
@@ -121,7 +122,7 @@ TextDecodingResult? _decodeValidUtf8(Uint8List bytes) {
   // קובץ שכולו BOM — למסלול הרגיל, שיש לו מדיניות משלו לתוכן ריק.
   if (text.isEmpty) return null;
 
-  final probe = _Plausibility();
+  final probe = TextPlausibility();
   var nuls = 0;
   var runes = 0;
   for (final rune in text.runes) {
@@ -181,7 +182,7 @@ String decodeTextBytesWith(Uint8List bytes, TextEncoding encoding) =>
 /// עולה עם אותיות עבריות, ניקוד, ASCII, רווחים ופיסוק תקין; יורד עם תווי
 /// בקרה, `U+FFFD`, תווים לא מוקצים וסימנים גרפיים שאין להם מה לחפש בספר.
 double scoreDecodedText(String text) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   for (final rune in text.runes) {
     acc.addRune(rune);
   }
@@ -572,7 +573,7 @@ class _Utf8Scan {
 /// ובדרך אוסף את סבירות הטקסט ואת שיעור בתי-האפס.
 _Utf8Scan _scanUtf8(Uint8List bytes, int start) {
   final length = bytes.length;
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var nuls = 0;
   var chars = 0;
   var i = start;
@@ -658,7 +659,7 @@ double _probeNulRatio(int nuls, int chars) {
 
 _Utf8Scan _failedUtf8(
   int failureOffset,
-  _Plausibility acc,
+  TextPlausibility acc,
   int nuls,
   int chars, {
   required bool truncated,
@@ -809,7 +810,7 @@ _UnicodeCandidate _scoreUtf16(
   List<_Window> windows, {
   required bool littleEndian,
 }) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var units = 0;
   var lone = 0;
   var trusted = 0;
@@ -860,7 +861,7 @@ _UnicodeCandidate _scoreUtf32(
   List<_Window> windows, {
   required bool littleEndian,
 }) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var units = 0;
   var invalid = 0;
   var trusted = 0;
@@ -997,7 +998,7 @@ DecodedCandidate _scoreLegacyHistogram(
   TextEncoding encoding,
   int sampleLength,
 ) {
-  final acc = _Plausibility();
+  final acc = TextPlausibility();
   var distinctive = 0;
   var highBytes = 0;
   for (var byte = 0; byte < 256; byte++) {
@@ -1020,20 +1021,20 @@ DecodedCandidate _scoreLegacyHistogram(
 /// בית שרק [encoding] מסביר כטקסט סביר — זו העדות שמפרידה בין Windows-1255,
 /// ISO-8859-8 ו-CP862, שכולם מפרשים את `0xE0`–`0xFA` כאותן אותיות עבריות.
 bool _isDistinctiveByte(int byte, TextEncoding encoding) {
-  if (!_isPlausibleClass(_classifyRune(mapLegacyByte(byte, encoding)))) {
+  if (!_isPlausibleClass(classifyRune(mapLegacyByte(byte, encoding)))) {
     return false;
   }
   for (final other in _legacyEncodings) {
     if (other == encoding) continue;
-    if (_isPlausibleClass(_classifyRune(mapLegacyByte(byte, other)))) {
+    if (_isPlausibleClass(classifyRune(mapLegacyByte(byte, other)))) {
       return false;
     }
   }
   return true;
 }
 
-bool _isPlausibleClass(_RuneClass runeClass) =>
-    runeClass == _RuneClass.hebrewOrAscii || runeClass == _RuneClass.formatMark;
+bool _isPlausibleClass(RuneClass runeClass) =>
+    runeClass == RuneClass.hebrewOrAscii || runeClass == RuneClass.formatMark;
 
 /// האם שני הקידודים מפענחים את הבייטים שבדגימה לאותו טקסט בדיוק.
 bool _mapsAgreeOnSample(Uint32List histogram, TextEncoding a, TextEncoding b) {
@@ -1097,99 +1098,6 @@ int _min(int a, int b) => a < b ? a : b;
 
 double _quality(double score, double floor, double span) =>
     ((score - floor) / span).clamp(0.0, 1.0);
-
-// ===========================================================================
-// סיווג תווים
-// ===========================================================================
-
-enum _RuneClass {
-  /// עברית, ניקוד, ASCII, רווחים ופיסוק תקין.
-  hebrewOrAscii,
-
-  /// תווי כיווניות ורווחים דקים — סבירים, אך אינם עדות לטקסט.
-  formatMark,
-
-  /// תו מוקצה שאינו עברית/ASCII: לטינית מוטעמת, יוונית, CJK, מסגרות DOS.
-  /// סביר בטקסט, אך אינו עדות שזה הקידוד הנכון — ולכן משקל חלקי.
-  otherAssigned,
-
-  control,
-
-  replacement,
-
-  /// surrogate בודד, noncharacter, שימוש פרטי, מעל `U+10FFFF`.
-  invalidScalar,
-}
-
-_RuneClass _classifyRune(int rune) {
-  if (rune == 0x09 || rune == 0x0A || rune == 0x0D) {
-    return _RuneClass.hebrewOrAscii;
-  }
-  if (rune < 0x20 || rune == 0x7F) return _RuneClass.control;
-  if (rune <= 0x7E) return _RuneClass.hebrewOrAscii;
-  if (rune <= 0x9F) return _RuneClass.control;
-  if (rune == 0x00A0 || rune == 0x00AD) return _RuneClass.formatMark;
-  if (rune <= 0x00FF) return _RuneClass.otherAssigned;
-  if (rune >= 0x0591 && rune <= 0x05F4) return _RuneClass.hebrewOrAscii;
-  if (rune >= 0x0590 && rune <= 0x05FF) return _RuneClass.otherAssigned;
-  if (rune >= 0x200B && rune <= 0x200F) return _RuneClass.formatMark;
-  if (rune >= 0x2010 && rune <= 0x2027) return _RuneClass.hebrewOrAscii;
-  if (rune >= 0x202A && rune <= 0x202E) return _RuneClass.formatMark;
-  if (rune == 0x20AA) return _RuneClass.hebrewOrAscii;
-  if (rune >= 0xD800 && rune <= 0xDFFF) return _RuneClass.invalidScalar;
-  if (rune >= 0xE000 && rune <= 0xF8FF) return _RuneClass.invalidScalar;
-  if (rune >= 0xFDD0 && rune <= 0xFDEF) return _RuneClass.invalidScalar;
-  if (rune == 0xFEFF) return _RuneClass.formatMark;
-  if (rune == 0xFFFD) return _RuneClass.replacement;
-  if (rune == 0xFFFE || rune == 0xFFFF) return _RuneClass.invalidScalar;
-  if (rune > 0x10FFFF) return _RuneClass.invalidScalar;
-  return _RuneClass.otherAssigned;
-}
-
-/// אוסף סבירות טקסט. שני מדדים: `score` — עד כמה זה טקסט של ספר עברי,
-/// `plausibility` — עד כמה אלה בכלל תווי טקסט חוקיים.
-class _Plausibility {
-  double _weight = 0;
-  int _total = 0;
-  int _control = 0;
-  int _replacement = 0;
-  int _invalid = 0;
-
-  void addRune(int rune) => addRunes(rune, 1);
-
-  void addRunes(int rune, int count) {
-    final runeClass = _classifyRune(rune);
-    _total += count;
-    _weight +=
-        count *
-        switch (runeClass) {
-          _RuneClass.hebrewOrAscii => 1.0,
-          _RuneClass.formatMark => 0.6,
-          _RuneClass.otherAssigned => 0.5,
-          _ => 0.0,
-        };
-    switch (runeClass) {
-      case _RuneClass.control:
-        _control += count;
-      case _RuneClass.replacement:
-        _replacement += count;
-      case _RuneClass.invalidScalar:
-        _invalid += count;
-      default:
-        break;
-    }
-  }
-
-  double get score => _total == 0
-      ? 0
-      : (_weight / _total -
-                3.0 * (_control + _invalid) / _total -
-                4.0 * _replacement / _total)
-            .clamp(0.0, 1.0);
-
-  double get plausibility =>
-      _total == 0 ? 0 : (_total - _control - _replacement - _invalid) / _total;
-}
 
 // ===========================================================================
 // פענוח
