@@ -170,11 +170,16 @@ class PdfBookScreen extends StatefulWidget {
   /// מספר חלוניות ה-PDF בטאב — קובע את חלקו של ה-viewer בתקציב הזיכרון.
   final int pdfPaneCount;
 
+  /// מקור חלונות הקישורים; בבדיקות — כדי לספור קריאות.
+  @visibleForTesting
+  final TextBookRepository? linksRepository;
+
   const PdfBookScreen({
     super.key,
     required this.tab,
     this.isInCombinedView = false,
     this.pdfPaneCount = 1,
+    this.linksRepository,
   });
 
   /// תצפית נקודתית לכלי מדידה: אינה רושמת מאזין, מרנדרת או שומרת תמונות.
@@ -4377,9 +4382,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   int? _linksWindowStart; // 1-based, כולל
   int? _linksWindowEnd;
   int _linksWindowRequestId = 0;
-  late final TextBookRepository _linksRepository = TextBookRepository(
-    fileSystem: FileSystemData.instance,
-  );
+  // החלון שבטעינה: שני מסלולי הפתיחה ביקשו אותו חלון פעמיים.
+  ({int startLine, int endLine, Future<void> load})? _linksWindowPending;
+  late final TextBookRepository _linksRepository =
+      widget.linksRepository ??
+      TextBookRepository(fileSystem: FileSystemData.instance);
 
   /// טוען חלון קישורים חדש אם הטווח הנוכחי מתקרב לקצה החלון הטעון.
   Future<void> _refreshLinksWindow() async {
@@ -4388,21 +4395,27 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final range = _getCurrentPdfLinesRange();
     if (range == null) return;
 
+    final pending = _linksWindowPending;
     final window = PdfLinksWindowPolicy.nextWindow(
       rangeStart: range.startLine,
       rangeEnd: range.endLine,
-      loadedStart: _linksWindowStart,
-      loadedEnd: _linksWindowEnd,
+      loadedStart: pending?.startLine ?? _linksWindowStart,
+      loadedEnd: pending?.endLine ?? _linksWindowEnd,
     );
-    if (window == null) return;
-    // טעינה מוקדמת לפני הקצה: החלון הישן עדיין מכסה את הטווח המוצג, ובנייה
-    // נוספת של החלונית הייתה מציגה בדיוק אותם מפרשים.
-    final shownRangeCovered =
-        _linksWindowStart != null &&
-        _linksWindowEnd != null &&
-        range.startLine >= _linksWindowStart! &&
-        range.endLine <= _linksWindowEnd!;
+    if (window == null) return pending?.load;
+    final load = _loadLinksWindow(textBook, window);
+    _linksWindowPending = (
+      startLine: window.startLine,
+      endLine: window.endLine,
+      load: load,
+    );
+    return load;
+  }
 
+  Future<void> _loadLinksWindow(
+    TextBook textBook,
+    ({int startLine, int endLine}) window,
+  ) async {
     final requestId = ++_linksWindowRequestId;
     late final List<otz_links.Link> loaded;
     try {
@@ -4457,9 +4470,19 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     } catch (e, stackTrace) {
       debugPrint('Failed to load PDF links window: $e\n$stackTrace');
       return;
+    } finally {
+      if (requestId == _linksWindowRequestId) _linksWindowPending = null;
     }
     // הצרכנים (פאנל מפרשים, תפריט הקשר) מסתמכים על מיון לפי index1.
     loaded.sort((a, b) => a.index1.compareTo(b.index1));
+    // דפדוף בזמן טעינה מוקדמת עשוי לצאת מהחלון הישן ולהצטרף לטעינה.
+    final shownRange = _getCurrentPdfLinesRange();
+    final shownRangeCovered =
+        shownRange != null &&
+        _linksWindowStart != null &&
+        _linksWindowEnd != null &&
+        shownRange.startLine >= _linksWindowStart! &&
+        shownRange.endLine <= _linksWindowEnd!;
     widget.tab.setLinksForSource(loaded, sourceBook: textBook);
     _linksWindowStart = window.startLine;
     _linksWindowEnd = window.endLine;
