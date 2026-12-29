@@ -35,7 +35,7 @@ dependencies:
     sdk: flutter
   otzaria_context_menu:
     path: packages/otzaria_context_menu
-  flutter_bloc: ^9.1.3
+  flutter_bloc: ^9.1.4
   bloc: ^9.2.3
   bloc_concurrency: ^0.3.2
   equatable: ^3.0.0
@@ -47,7 +47,7 @@ dependencies:
   # נסיגת ההגדרות כשפתיחת Hive נכשלת (SharePreferenceCache).
   shared_preferences: ^2.5.6
   hive_ce: ^2.25.0
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   # RAM פיזי לגודל ה-cache של SQLite בעדכון הספרייה ב-mobile.
   device_info_plus: ^13.3.0
   html: ^0.15.7
@@ -74,15 +74,15 @@ dependencies:
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).
   windows_file_picker: ^2.2.0
   provider: ^6.1.5+1
-  image: ^4.13.1
+  image: ^4.15.1
   printing: ^6.0.0
-  pdf: ^3.13.1
+  pdf: ^3.14.0
   # OpenType shaping, so nikud and te'amim reach a PDF as vector text
   # rather than as an image of text.
   opentype_shaper: ^0.3.4
   # The Unicode bidi algorithm, used to order the runs of a mixed line before
   # they are placed. Already in the graph through `pdf`; declared for direct use.
-  bidi: ^3.0.0
+  bidi: ^3.0.1
   kosher_dart: ^2.2.0
   archive: ^4.7.1
   posix: ^6.5.4
@@ -129,7 +129,7 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.12.1
+  tzurat_hadaf: ^0.13.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
@@ -151,16 +151,16 @@ dependencies:
       url: https://github.com/Otzaria/flutter_spinbox
       ref: 3b7813842c7c4f1b7d019dcfe344fc8ddfdf6f7e
   logging: ^1.3.0
-  sqlite3: ^3.9.3
+  sqlite3: ^3.9.4
   super_clipboard: ^0.10.0-dev.2
   # Dragging selected reader text via the already bundled native extension.
   super_native_extensions: ^0.10.0-dev.2
-  flutter_local_notifications: ^23.1.0
+  flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
-  xml: ^7.1.0
+  xml: ^7.4.0
   markdown: ^7.3.1
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
-  flutter_markdown_plus: ^1.1.0
+  flutter_markdown_plus: ^2.0.2
   # TODO: לחזור ל-pub.dev אחרי שחרור singerdmx/flutter-quill#2787 (רוחב סמן)
   # ו-#2797 (קיצורי מקלדת במצב קריאה-בלבד, singerdmx/flutter-quill#1533).
   flutter_quill:
