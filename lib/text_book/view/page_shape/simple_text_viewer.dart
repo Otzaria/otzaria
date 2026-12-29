@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
@@ -1180,8 +1181,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _isFocusInAnotherRoute() {
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null || !focusContext.mounted) return false;
-    final route = ModalRoute.of(focusContext);
-    return route != null && route != ModalRoute.of(context);
+    // בלי ModalRoute.of על הצפייה או על הפוקוס כשאין דבר מעליה: זה רושם
+    // אותם כתלויים במצב ה-Route, וכל דיאלוג היה בונה אותם מחדש גם בטאב רקע
+    // (#8418). כשה-Route שלנו עליון, הפוקוס אינו ב-Route אחר.
+    if (isRouteCurrent(context) != false) return false;
+    final subtree = ModalRoute.of(focusContext)?.subtreeContext;
+    if (subtree == null) return false;
+    var inRoute = false;
+    context.visitAncestorElements((element) => !(inRoute = element == subtree));
+    return !inRoute;
   }
 
   void _requestKeyboardFocus(String reason) {

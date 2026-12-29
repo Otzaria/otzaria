@@ -19,14 +19,18 @@ class RouteStatusAnchor extends InheritedWidget {
   bool updateShouldNotify(RouteStatusAnchor oldWidget) => false;
 }
 
+/// [ModalRoute.isCurrentOf] בלי לרשום את [context] כתלוי: בתוך מסך הקריאה
+/// שואלים דרך [RouteStatusAnchor].
+bool? isRouteCurrent(BuildContext context) => ModalRoute.isCurrentOf(
+  context.getInheritedWidgetOfExactType<RouteStatusAnchor>()?.routeContext ??
+      context,
+);
+
 /// האם משהו פתוח מעל הספר: דיאלוג, חלונית מסרגל הניווט או תפריט כותרת צף.
 /// מיקוד יזום של תוכן הספר היה חוטף ממנו את המקלדת. החלונית והתפריט אינם
 /// Route, ולכן בדיקת `isCurrent` לבדה אינה רואה אותם.
 bool isContentCovered(BuildContext context) {
-  final anchor = context
-      .getInheritedWidgetOfExactType<RouteStatusAnchor>()
-      ?.routeContext;
-  if (ModalRoute.isCurrentOf(anchor ?? context) == false) return true;
+  if (isRouteCurrent(context) == false) return true;
   if (SidePanelsController.of(context).isOpen) return true;
   final flyouts = TitleBarFlyoutController.of(context);
   return flyouts.flyout != null && !flyouts.isDocked;
