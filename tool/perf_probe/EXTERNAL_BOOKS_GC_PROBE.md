@@ -66,7 +66,7 @@ slow-storage reproduction while collecting a VM/native hang trace.
 ## Residual risks, outside this focused follow-up
 
 - HTML linked local images still use `readAsBytesSync` inside
-  `html_to_otzaria.dart`, even when `embedImages: false`. Removing this
+  `html_image_resolver.dart`, even when `embedImages: false`. Removing this
   read outright would change whether the image row exists when an image
   is unreadable and could shift TOC and annotation line indexes. A separate
   parity-preserving async resolver is needed.
