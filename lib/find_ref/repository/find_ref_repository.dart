@@ -2597,10 +2597,18 @@ class FindRefRepository {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
       // רק כשראשי התיבות באים מיד אחרי השם: "מרדכי עירובין עז" ו"פסקי
-      // תוספות ע"ז עז" (כשהראשון כבר נבלע בשם) — עז הוא דף.
-      final first = remainingTokens.firstOrNull;
-      if (first == null ||
-          (blockingInitials.contains(first) &&
+      // תוספות ע"ז עז" (כשהראשון כבר נבלע בשם) — עז הוא דף. מילת השם שהכותרת
+      // לא בלעה ("ראש" מול "לראש השנה") אינה מפרידה ביניהם.
+      final phrase = queryTokens.take(
+        search.detection.secondaryPhraseTokenCount[hit] ??
+            search.detection.phraseTokenCount,
+      );
+      final first = remainingTokens
+          .where((t) => !phrase.contains(t))
+          .firstOrNull;
+      if (remainingTokens.isEmpty ||
+          (first != null &&
+              blockingInitials.contains(first) &&
               !_isExplicitPageToken(queryTokens, first) &&
               !_isTractateInitials(first, hit.titleTokens) &&
               !_namesTractate(queryTokens, hit.titleTokens)) ||
