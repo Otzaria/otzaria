@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:html/dom.dart' as dom;
 import 'package:xml/xml.dart' as xml;
 
 import 'package:otzaria/utils/file/document_format.dart';
@@ -155,4 +156,21 @@ List<String> parseEpubSpine(
     result.add(item.path);
   }
   return result;
+}
+
+/// ערך מאפיין גם כשהמפתח אינו String רגיל (package:html שומר מאפייני
+/// namespace כמו `epub:type` תחת מפתח מסוג AttributeName).
+String? epubAttr(dom.Element e, String name) {
+  final direct = e.attributes[name];
+  if (direct != null) return direct;
+  for (final entry in e.attributes.entries) {
+    if (entry.key.toString() == name) return entry.value;
+  }
+  return null;
+}
+
+bool hasEpubType(dom.Element e, Set<String> types) {
+  final t = epubAttr(e, 'epub:type');
+  if (t == null) return false;
+  return t.split(' ').any(types.contains);
 }

@@ -247,7 +247,7 @@ List<_TocRef> _parseTocEntries(
     final navBase = epubDirOf(item.path);
     dom.Element? toc;
     for (final nav in doc.querySelectorAll('nav')) {
-      if (_hasEpubType(nav, const {'toc'})) {
+      if (hasEpubType(nav, const {'toc'})) {
         toc = nav;
         break;
       }
@@ -388,24 +388,7 @@ class _EpubContext {
   _EpubContext({required this.files, required this.images});
 }
 
-/// ערך מאפיין גם כשהמפתח אינו String רגיל (package:html שומר מאפייני
-/// namespace כמו `epub:type` תחת מפתח מסוג AttributeName).
-String? _attr(dom.Element e, String name) {
-  final direct = e.attributes[name];
-  if (direct != null) return direct;
-  for (final entry in e.attributes.entries) {
-    if (entry.key.toString() == name) return entry.value;
-  }
-  return null;
-}
-
 const _footnoteTypes = {'footnote', 'rearnote', 'endnote'};
-
-bool _hasEpubType(dom.Element e, Set<String> types) {
-  final t = _attr(e, 'epub:type');
-  if (t == null) return false;
-  return t.split(' ').any(types.contains);
-}
 
 /// תקרת אורך (בתווים) ליעד של הערה *היריסטית*. קישור-סַמָּן מספרי עלול
 /// להצביע גם על פרק שלם (עמוד תוכן עניינים ממוספר) — יעד ארוך מכך אינו
@@ -454,7 +437,7 @@ _NoterefResolution? _resolveNoterefUncached(dom.Element a, _EpubContext ctx) {
   try {
     id = Uri.decodeComponent(id);
   } catch (_) {}
-  final isExplicit = _hasEpubType(a, const {'noteref'});
+  final isExplicit = hasEpubType(a, const {'noteref'});
   if (id.isEmpty) return isExplicit ? const _NoterefResolution(null) : null;
 
   final pathPart = hash > 0 ? href.substring(0, hash) : '';
@@ -466,7 +449,7 @@ _NoterefResolution? _resolveNoterefUncached(dom.Element a, _EpubContext ctx) {
   if (target == null) return isExplicit ? const _NoterefResolution(null) : null;
   // קישור-חזרה מגוף הערה אל סַמָּן ההפניה — אינו הפניה בעצמו; בלעדי הבדיקה
   // סַמָּן ההפניה שבטקסט היה נחשב "גוף הערה" ונבלע יחד עם ההערה כולה.
-  final role = _attr(a, 'role');
+  final role = epubAttr(a, 'role');
   if (role != null && role.split(' ').contains('doc-backlink')) return null;
   if (target.localName == 'a' && _isNoteMarkerText(target.text)) return null;
   // עוגן ריק (<a id/>) — גוף ההערה הוא הבלוק העוטף. מטפסים אליו רק כשהוא
@@ -488,7 +471,7 @@ _NoterefResolution? _resolveNoterefUncached(dom.Element a, _EpubContext ctx) {
     target = block;
   }
   if (isExplicit) return _NoterefResolution(target);
-  if (_hasEpubType(target, _footnoteTypes)) return _NoterefResolution(target);
+  if (hasEpubType(target, _footnoteTypes)) return _NoterefResolution(target);
   // כותרות הן יעדי ניווט, לא גופי הערות — בלי הבדיקה קישור-סַמָּן קצר
   // לכותרת קצרה היה מעלים אותה מהספר ומתוכן העניינים.
   if (_headingTags.contains(target.localName)) return null;
@@ -589,7 +572,7 @@ void _processBlockElement(
 ) {
   // גוף הערת שוליים (סמנטי או שסומן בסריקה המקדימה) — תוכנו כבר מוזרק
   // בנקודת ההפניה.
-  if (_hasEpubType(e, _footnoteTypes) || ctx.consumedNotes.contains(e)) {
+  if (hasEpubType(e, _footnoteTypes) || ctx.consumedNotes.contains(e)) {
     return;
   }
 
@@ -810,7 +793,7 @@ String? _buildTableHtml(dom.Element table, _EpubContext ctx) {
 String? _imgHtml(dom.Element e, _EpubContext ctx) {
   // גם `<image>` של SVG (עטיפת הכריכה הנפוצה) — href/xlink:href.
   final src =
-      e.attributes['src'] ?? e.attributes['href'] ?? _attr(e, 'xlink:href');
+      e.attributes['src'] ?? e.attributes['href'] ?? epubAttr(e, 'xlink:href');
   if (src == null || src.isEmpty) return null;
   final resolved = resolveEpubHref(ctx.baseDir, src).toLowerCase();
   final uri = ctx.images.resolve(resolved);
