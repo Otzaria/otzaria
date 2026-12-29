@@ -2341,7 +2341,8 @@ class FindRefRepository {
     // שום תוצאה והספר שזוהה הכי טוב הוא אחד, הוא מוצע כתוצאה חלקית, כמו פרק
     // שאינו קיים. כמה ספרים באותה דרגה הם ניחוש, ונשארים בלי תוצאה, וכך גם
     // כותרת שרק מכילה את השאילתה (דירוג 2): "מסכת שקלים" אינו שמו של "מאירי
-    // על מסכת שקלים".
+    // על מסכת שקלים", ראשי-תיבות שרק מכילים אותה (5) וכתיב מקורב (6): "צל"ח
+    // מעילה" אינו "ציון לנפש חיה על מגילה".
     if (results.isEmpty) {
       final dafHits = [
         for (var i = 0; i < bookHits.length; i++)
@@ -2356,7 +2357,7 @@ class FindRefRepository {
       ];
       final best = dafHits.map((hit) => hit.matchRank).fold(999, min);
       final bestHits = dafHits.where((hit) => hit.matchRank == best);
-      if (best != 2 && bestHits.length == 1) {
+      if (best != 2 && best < 5 && bestHits.length == 1) {
         results.add(_bookResult(bestHits.single, isPartialTocMatch: true));
       }
     }
