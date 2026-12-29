@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/data/cache/books_cache.dart';
+import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
@@ -8,6 +9,8 @@ import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
+import 'package:otzaria/migration/database/daos/database.dart';
+import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -23,6 +26,7 @@ import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/services/commentary_service.dart';
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
@@ -903,6 +907,23 @@ class TextBookRepository {
         'dbPath': dbPath,
         'bookId': bookId,
       }) as List).cast<Map<String, dynamic>>();
+    }
+    // מסד מצורף: אותה סריקה, ב-isolate זמני ולא על חיבור ה-UI (#8402).
+    if (source case AttachedBookSource(:final slug)) {
+      if (AttachedLibraryRegistry.instance.libraryFor(slug)
+          case AttachedLibrary(:final path, :final immutable)) {
+        await QueryLoader.initialize();
+        final queries = QueryLoader.cacheSnapshot;
+        return Isolate.run(() async {
+          QueryLoader.seedCache(queries);
+          final database = MyDatabase.untrusted(path, immutable: immutable);
+          try {
+            return await database.linkDao.selectCommentatorsByBook(bookId);
+          } finally {
+            database.close();
+          }
+        });
+      }
     }
     return repository.database.linkDao.selectCommentatorsByBook(bookId);
   }
