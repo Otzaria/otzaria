@@ -55,3 +55,51 @@ begin
       ' - ' + GetExceptionMessage);
   end;
 end;
+
+// הקבצים שהתוכנה מנהלת בתיקיית הספרייה (DatabaseConstants.libraryManagedEntryNames),
+// וקובצי לוואי וארכיונים של המסדים; כל השאר שייך למשתמש.
+function IsManagedLibraryEntry(const Name: String): Boolean;
+begin
+  Result := Pos('|' + Lowercase(Name) + '|',
+    '|seforim.db|seforim.db-wal|seforim.db-shm|seforim.db-journal|seforim.db.zst' +
+    '|lexical.db|lexical.db.version|lexical.db.next|lexical.db.next.version|lexical.db.zst' +
+    '|otzar-hb_catalog.db|otzar-hb_catalog.db-wal|otzar-hb_catalog.db-shm' +
+    '|otzar-hb_catalog.db-journal|otzar-hb_catalog.db.zst' +
+    '|version.txt|files_manifest.json|תלמוד בבלי|תלמוד בבלי.update-old' +
+    '|meivin-qa491-onnx|') > 0;
+end;
+
+// מוחק את הספרייה שהוחלפה אחרי שקובצי המשתמש שבה עברו לספרייה החדשה.
+// פריט שלא עבר משאיר את הגיבוי כולו: זה העותק היחיד שלו.
+procedure RemoveReplacedLibrary(const BackupPath, BooksPath: String);
+var
+  FindRec: TFindRec;
+  Entries: TStringList;
+  I: Integer;
+  AllMoved: Boolean;
+begin
+  AllMoved := True;
+  Entries := TStringList.Create;
+  try
+    if FindFirst(BackupPath + '\*', FindRec) then
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') and
+          not IsManagedLibraryEntry(FindRec.Name) and
+          not FileOrDirExists(BooksPath + '\' + FindRec.Name) then
+          Entries.Add(FindRec.Name);
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+    for I := 0 to Entries.Count - 1 do
+      if not RenameFile(BackupPath + '\' + Entries[I], BooksPath + '\' + Entries[I]) then
+        AllMoved := False;
+  finally
+    Entries.Free;
+  end;
+  if AllMoved then
+    CleanupLibraryStaging(BackupPath)
+  else
+    Log('User files could not be moved, keeping the library backup: ' + BackupPath);
+end;

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:path/path.dart' as p;
 
@@ -61,6 +62,16 @@ void main() {
             lessThan(swap.indexOf('RenameFile(${variant.oldBooks}')),
           ),
         );
+      });
+
+      test('רשימת הקבצים של התוכנה זהה לרשימה שבאפליקציה', () {
+        final managed = _routine(
+          cleanupHelper,
+          'function IsManagedLibraryEntry(',
+        ).replaceAll(RegExp(r"'\s*\+\s*'"), '');
+        for (final name in DatabaseConstants.libraryManagedEntryNames()) {
+          expect(managed, contains('|${name.toLowerCase()}|'));
+        }
       });
 
       test('מנקה את תיקיות החילוץ ב־finally גם ביציאה בגלל חריגה', () {
