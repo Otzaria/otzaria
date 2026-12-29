@@ -1502,10 +1502,11 @@ class FindRefRepository {
     };
     bool matches(String token) =>
         forms.any((f) => f.length > 1 && token.startsWith(f));
+    // הנרמול הופך נקודה לרווח: הכינוי "ש.ס. מכות" מתחיל ב"ש ס".
     return normalizeForFindRefMatch(r.title).split(' ').any(matches) ||
         AcronymsCache.instance
             .aliasesFor(r.source, r.bookId, r.title)
-            .any((alias) => matches(alias.split(' ').first));
+            .any((alias) => matches(normalizeForFindRefMatch(alias)));
   }
 
   bool _isOtherTalmudLayer(DbReferenceResult r, FindRefTalmudLayer layer) {
