@@ -2564,6 +2564,18 @@ class FindRefRepository {
         )
         .take(1)
         .toSet();
+    // ראשי תיבות שרק כלל ה-section מכיר ("... על אורח חיים", בלי "מסכת")
+    // אינם דף בחיבור על ספר אחר ("פירוש הרא"ש על נדרים"), אבל ספר שאינו
+    // "על" ספר ("בית יוסף") מחפש אותם בתוכן העניינים שלו כמו קודם.
+    final markedInitials = {
+      for (final t in tractateInitials)
+        if (bookHits.any(
+          (hit) =>
+              _tractateNameAt(hit.titleTokens)?.abbreviation == null &&
+              _isTractateInitials(t, hit.titleTokens),
+        ))
+          t,
+    };
     // לקיצור אחד עשויים להתאים כמה שמות (תה״ש בהלכות שבת ושבועות).
     final tractateNames = {
       if (tractateInitials.isNotEmpty)
@@ -2588,6 +2600,8 @@ class FindRefRepository {
       final first = remainingTokens.firstOrNull;
       if (first == null ||
           (tractateInitials.contains(first) &&
+              (markedInitials.contains(first) ||
+                  hit.titleTokens.lastIndexOf('על') > 0) &&
               !_isExplicitPageToken(queryTokens, first) &&
               !_isTractateInitials(first, hit.titleTokens) &&
               !_namesTractate(queryTokens, hit.titleTokens)) ||
@@ -4527,6 +4541,11 @@ class FindRefRepository {
     }
     var titleRunLeft = titleRun - stripped.length;
 
+    // מילה של שם המסכת שבלעה מילה מהשאילתה ("ראש" של "על ראש השנה" מול
+    // "רא"ש") — המסכת כבר נקראה, וראשי התיבות שלה אינם נבלעים שוב (8437).
+    final tractateStart = _tractateNameAt(titleTokens)?.start;
+    var tractateWordMatched = false;
+
     for (var ti = 0; ti < titleTokens.length; ti++) {
       final token = titleTokens[ti];
       // מילת כותרת שהכינוי כבר בלע ("חזוא טהרות") אינה בולעת שוב את הזנב.
@@ -4579,11 +4598,15 @@ class FindRefRepository {
       if (idx != -1) {
         if (idx < titleRunLeft) titleRunLeft--;
         remaining.removeAt(idx);
+        if (tractateStart != null && ti >= tractateStart) {
+          tractateWordMatched = true;
+        }
       }
     }
     // כינוי שכבר בלע את ראשי התיבות ("פסקי תוספות עז") משאיר את השני כדף.
     final initials = remaining.indexWhere(
       (t) =>
+          !tractateWordMatched &&
           _isTractateInitials(t, titleTokens) &&
           !stripped.contains(t) &&
           !_namesTractate(queryTokens, titleTokens) &&
