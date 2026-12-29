@@ -763,7 +763,7 @@ void main() {
         expect(move.pluginId, 'com.test.notes');
         expect(move.groupId, isNull);
         expect(
-          pluginBloc.recorded.whereType<UninstallPluginRequested>(),
+          pluginBloc.recorded.whereType<UninstallPluginsRequested>(),
           isEmpty,
         );
         pluginBloc.publish(

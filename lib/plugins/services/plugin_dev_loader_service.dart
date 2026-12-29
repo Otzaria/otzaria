@@ -9,6 +9,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 
@@ -147,10 +148,7 @@ class PluginDevLoaderService {
       existingPlugin,
       grantedPermissions,
     );
-    await _repository.saveDevelopmentPluginWithPermissions(
-      plugin,
-      permissions,
-    );
+    await _save(plugin, permissions, replacing: existingPlugin);
   }
 
   /// טוען manifest.json מ-localhost ומאמת אותו. לא שומר לDB.
@@ -250,11 +248,21 @@ class PluginDevLoaderService {
       existingPlugin,
       grantedPermissions,
     );
-    await _repository.saveDevelopmentPluginWithPermissions(
-      plugin,
-      permissions,
-    );
+    await _save(plugin, permissions, replacing: existingPlugin);
   }
+
+  /// טעינה חוזרת של תוסף שנותק בינתיים אינה מחזירה אותו.
+  Future<void> _save(
+    InstalledPlugin plugin,
+    Map<String, bool> permissions, {
+    required InstalledPlugin? replacing,
+  }) => PluginInstallationLock.run(plugin.pluginId, () async {
+    if (replacing != null &&
+        await _repository.getPlugin(plugin.pluginId) == null) {
+      return;
+    }
+    await _repository.saveDevelopmentPluginWithPermissions(plugin, permissions);
+  });
 
   Future<Map<String, bool>> _resolvePermissionDecisions(
     PluginManifest manifest,

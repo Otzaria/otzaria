@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_dev_loader_service.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_permission_grant.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+
 import 'dart:io';
 import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:mockito/mockito.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -123,6 +126,24 @@ void main() {
         );
       },
     );
+
+    test('טעינה חוזרת של תוסף שנותק בינתיים אינה מחזירה אותו', () async {
+      await devLoader.loadDevelopmentPlugin(tempDir.path);
+      fakeRepo
+        ..mockExistingPlugin = fakeRepo.savedPlugin
+        ..savedPlugin = null;
+      // הניתוק הסתיים בזמן שהטעינה מחכה לתור.
+      final detached = PluginInstallationLock.run(
+        'test.dev.repo.plugin',
+        () async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          fakeRepo.mockExistingPlugin = null;
+        },
+      );
+      await devLoader.loadDevelopmentPlugin(tempDir.path);
+      await detached;
+      expect(fakeRepo.savedPlugin, isNull);
+    });
 
     test('explicit development grants are saved with the plugin', () async {
       final manifest = await devLoader.fetchDevelopmentManifest(tempDir.path);

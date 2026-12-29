@@ -150,7 +150,6 @@ abstract class SettingsMessages {
       'טעינה אוטומטית בעלייה הופעלה לתוספים הנבחרים';
   static const String runOnStartupDisabled =
       'טעינה אוטומטית בעלייה בוטלה לתוספים הנבחרים';
-  static const String pluginsMarkedForDeletion = 'התוספים סומנו למחיקה';
 
   // ── לוח שנה (calendar_settings_panel) ──────────────────────────────────
 

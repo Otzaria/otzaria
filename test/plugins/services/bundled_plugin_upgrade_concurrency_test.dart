@@ -7,6 +7,7 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/utils/plugin_safe_mode.dart';
@@ -134,6 +135,72 @@ void main() {
     );
   });
 
+  test('שדרוג מצורף שהסתיים אחרי האישור נשאר מותקן עם נתוניו', () async {
+    final approved = (await repository.getPlugin('test.bundled'))!;
+    await repository.setKV('test.bundled', 'default', 'saved', '"data"');
+    final data = File(
+      p.join(await AppPaths.getPluginDataPath('test.bundled'), 'state.txt'),
+    );
+    await data.create(recursive: true);
+    final seeding = service().seedPending();
+    await waitForCommit(seeding);
+    repository.resume.complete();
+    expect(await seeding, isTrue);
+
+    expect(
+      await PluginInstallerService().uninstallPlugin(
+        'test.bundled',
+        approved: approved,
+      ),
+      isFalse,
+    );
+    final current = (await repository.getPlugin('test.bundled'))!;
+    expect(current.version, '2.0.0');
+    expect(await Directory(current.installPath).exists(), isTrue);
+    expect(await data.exists(), isTrue);
+    expect(
+      await repository.getKV('test.bundled', 'default', 'saved'),
+      '"data"',
+    );
+    expect(
+      await repository.getPermission('test.bundled', 'network.access'),
+      isTrue,
+    );
+    expect(
+      await PluginInstallerService().uninstallPlugin(
+        'test.bundled',
+        approved: current,
+      ),
+      isTrue,
+    );
+    expect(await repository.getPlugin('test.bundled'), isNull);
+    expect(await repository.getPluginPermissions('test.bundled'), isEmpty);
+    expect(await repository.getKV('test.bundled', 'default', 'saved'), isNull);
+    expect(await data.exists(), isFalse);
+  });
+
+  test('הרשאת רקע שניתנה בחלון אחר נקראת לפני ההסרה ומונעת אותה', () async {
+    final approved = (await repository.getPlugin('test.bundled'))!;
+    expect(approved.runOnStartupGranted, isFalse);
+    await PluginRegistryRepository().setPermission(
+      'test.bundled',
+      'app.run_on_startup',
+      true,
+    );
+    expect(
+      (await repository.getPlugin('test.bundled'))!.runOnStartupGranted,
+      isTrue,
+    );
+    expect(
+      await PluginInstallerService().uninstallPlugin(
+        'test.bundled',
+        approved: approved,
+      ),
+      isFalse,
+    );
+    expect(await repository.getPlugin('test.bundled'), isNotNull);
+  });
+
   test(
     'שינוי הרשאה והעדפות ממופע אחר מבטל שדרוג ושומר את החלטת המשתמש',
     () async {
@@ -228,16 +295,19 @@ void main() {
     final first = service().seedPending();
     await waitForCommit(first);
     final other = PluginRegistryRepository();
-    final second = await BundledPluginSeedService(
+    final second = BundledPluginSeedService(
       repository: other,
       allowedIds: {'test.bundled'},
       bundleDirPath: root.path,
     ).seedPending();
-    final committed = (await other.getPlugin('test.bundled'))!;
-    expect(second, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    // השני ממתין בתור של אותו תוסף עד שהראשון מתחייב.
+    expect((await other.getPlugin('test.bundled'))!.version, '1.0.0');
     repository.resume.complete();
 
-    expect(await first, isFalse);
+    expect(await first, isTrue);
+    final committed = (await other.getPlugin('test.bundled'))!;
+    expect(await second, isFalse);
     expect(
       (await other.getPlugin('test.bundled'))!.installPath,
       committed.installPath,
@@ -246,6 +316,43 @@ void main() {
       await File(p.join(committed.installPath, 'index.html')).exists(),
       isTrue,
     );
-    expect(await Directory(repository.stagedPath!).exists(), isFalse);
+    expect(committed.installPath, repository.stagedPath);
+  });
+
+  test('שדרוג מצורף ממתין להסרה שהתחילה, ואינו מחזיר את התוסף', () async {
+    final uninstalling = Completer<void>();
+    final removal = PluginInstallationLock.run('test.bundled', () async {
+      await uninstalling.future;
+      return PluginInstallerService().uninstallPlugin('test.bundled');
+    });
+    repository.resume.complete();
+    final seeding = service().seedPending();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(repository.ready.isCompleted, isFalse);
+    uninstalling.complete();
+    expect(await removal, isTrue);
+    expect(await seeding, isFalse);
+    expect(await repository.getPlugin('test.bundled'), isNull);
+  });
+
+  test('הצמדה והסתרה בחלון אחר אינן מבטלות הסרה שאושרה', () async {
+    final approved = (await repository.getPlugin('test.bundled'))!;
+    final changes = <void>[];
+    final subscription = PluginRegistryRepository.inventoryChanges.listen(
+      changes.add,
+    );
+    addTearDown(subscription.cancel);
+    final other = PluginRegistryRepository();
+    await other.updateNavRailPinState('test.bundled', true);
+    await other.updateShowInTools('test.bundled', false);
+    await pumpEventQueue();
+    expect(changes, hasLength(2));
+    expect(
+      await PluginInstallerService().uninstallPlugin(
+        'test.bundled',
+        approved: approved,
+      ),
+      isTrue,
+    );
   });
 }

@@ -913,6 +913,19 @@ void main() {
       }
     });
 
+    test('תזמון של תוסף שהוסר בינתיים מבוטל מיד', () async {
+      pluginIds = _RemovedPluginIds();
+      final o = owner();
+
+      final acks = [
+        await o.execute('pluginSchedule', scheduleArgs('p', 5)),
+        await o.execute('pluginShow', {...scheduleArgs('p', 6)}),
+      ];
+
+      expect(acks.map((a) => a['ok']), [false, false]);
+      expect(notifications.present, isEmpty);
+    });
+
     test('ביטול של מזהה שאינו ברישום התוסף אינו נוגע בו', () async {
       store.values[CalendarAlertsKeys.events] = jsonEncode([
         futureEvent('a').toJson(),
@@ -1202,4 +1215,10 @@ void main() {
       expect(store.ledger.toSet(), {reminderId('a'), reminderId('b')});
     });
   });
+}
+
+/// כמו המסד אחרי הסרה: הרישום של התוסף כבר אינו נשמר.
+class _RemovedPluginIds extends MemoryPluginIds {
+  @override
+  Future<void> write(String pluginId, List<int> ids) async {}
 }
