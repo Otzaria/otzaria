@@ -1226,6 +1226,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     add(searchEvent);
   }
 
+  /// הלחיצה האחרונה על קטגוריה, והלחיצה שעמוד שלה בטעינה (#7625).
+  int _jumpRequest = 0;
+  int? _jumpLoading;
+
   /// מזהה ההרצה של החיפוש הנוכחי. משתנה בכל הרצה חדשה, גם של אותו ביטוי,
   /// בסינון מקומי, באיפוס ובעצירה, ולא בעמוד המשך (#7625).
   int get searchRunId => _searchRequestId;
@@ -1645,11 +1649,14 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.isLoading) {
       return;
     }
+    // לחיצה חדשה מחליפה לחיצה שעוד מחכה למנוע.
+    final jumpId = ++_jumpRequest;
     final results = state.results;
     final start = state.resultsStart;
     bool current() =>
         !isClosed &&
         !emit.isDone &&
+        jumpId == _jumpRequest &&
         event.run == _searchRequestId &&
         identical(state.results, results);
 
@@ -1693,6 +1700,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       return;
     }
 
+    _jumpLoading = jumpId;
     emit(state.copyWith(isLoading: true));
     try {
       final page = await _repository.searchTexts(
@@ -1707,6 +1715,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       );
       // חיפוש חדש החליף את התוצאות ומנהל את isLoading בעצמו.
       if (event.run != _searchRequestId || emit.isDone) return;
+      if (jumpId != _jumpRequest) {
+        // הלחיצה החדשה לא טוענת עמוד משלה (גלילה בחלון, או סינון).
+        if (_jumpLoading == jumpId) emit(state.copyWith(isLoading: false));
+        return;
+      }
       emit(
         state.copyWith(
           results: page,
@@ -1718,7 +1731,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     } catch (e) {
       if (event.run != _searchRequestId || emit.isDone) return;
       if (!isSearchCancelledError(e)) debugPrint('⚠️ Jump to facet: $e');
-      emit(state.copyWith(isLoading: false));
+      if (_jumpLoading == jumpId) emit(state.copyWith(isLoading: false));
     }
   }
 
