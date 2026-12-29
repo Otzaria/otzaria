@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/pdf_book/utils/pdf_book_layout.dart';
 import 'package:otzaria/pdf_book/utils/pdf_font_fallback.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -598,6 +599,88 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(hours: 1));
   }, timeout: const Timeout(Duration(seconds: 16)));
+
+  // הפריים הראשון אחרי ההחלפה מצויר במיקום הישן: פריסה אחרת מקפיצה את העמוד.
+  for (final layoutStrategy in const <PdfPageLayoutStrategy>[
+    ContinuousPagesLayout(),
+    BookViewLayout(hasCover: true),
+  ]) {
+    testWidgets(
+      'החלפת מסמך שטרם נמדד אינה מזיזה עמודים (${layoutStrategy.runtimeType})',
+      (
+        tester,
+      ) async {
+        final path = '${tempDir.path}/stable-layout.pdf';
+        File(path).writeAsBytesSync(
+          nonEmbeddedHebrewPdf(
+            'OtzariaStable${layoutStrategy.runtimeType}',
+            blankLeadingPages: 8,
+            blankTrailingPages: 30,
+            fixedPitch: false,
+            variedBlankPages: true,
+          ),
+        );
+        final ref = PdfFontFallback.documentRef(path);
+        final listenable = ref.resolveListenable();
+        final controller = PdfViewerController();
+        final viewport = PdfFontReloadViewport();
+        final release = listenable.addListener(() {});
+        addTearDown(() {
+          viewport.detach();
+          release();
+        });
+        await tester.runAsync(() async {
+          await listenable.load();
+          await listenable.document!.loadPageMetadata(
+            pageNumbers: [
+              for (var i = 1; i <= 30; i++)
+                if (i != 9) i,
+            ],
+          );
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PdfViewer(
+              ref,
+              controller: controller,
+              initialPageNumber: 25,
+              params: PdfViewerParams(
+                layoutStrategy: layoutStrategy,
+                calculateInitialPageNumber: viewport.initialPage,
+                onViewerReady: viewport.restore,
+                behaviorControlParams: const PdfViewerBehaviorControlParams(
+                  trailingPageLoadingDelay: Duration(hours: 1),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final original = controller.document;
+        final layout = controller.layout.pageLayouts;
+        final matrix = controller.value.clone();
+        await tester.runAsync(() async {
+          unawaited(original.loadPageMetadata(pageNumbers: [9]));
+        });
+        for (var i = 0; i < 100 && listenable.revision == 1; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await tester.pump();
+        expect(controller.document, isNot(same(original)));
+        expect(controller.document.pages.any((page) => !page.isLoaded), isTrue);
+        expect(controller.layout.pageLayouts, layout);
+        final moved =
+            controller.value.getTranslation() - matrix.getTranslation();
+        expect(moved.length, lessThan(0.5));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(hours: 1));
+      },
+      timeout: const Timeout(Duration(seconds: 16)),
+    );
+  }
 
   // #7931: כל גופן שהתגלה בעמוד אחר גרם לפתיחה ולפרסום נוספים — רענון גלוי לכל אחד.
   test('רענון גופן אוסף את גופני העמודים הבאים בסבב אחד', () async {

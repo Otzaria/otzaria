@@ -1507,7 +1507,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       },
       layoutStrategy: layoutMode.isBookView
           ? BookViewLayout(hasCover: layoutMode.hasCoverPage)
-          : const SequentialPagesLayout(),
+          : const ContinuousPagesLayout(),
       calculateCurrentPageNumber: pdfCurrentPageCalculatorFor(layoutMode),
       normalizeMatrix: layoutMode.isBookView
           ? (matrix, viewSize, layout, controller) {
