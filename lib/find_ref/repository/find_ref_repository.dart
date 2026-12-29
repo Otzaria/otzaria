@@ -2596,21 +2596,30 @@ class FindRefRepository {
     for (var i = 0; i < bookHits.length; i++) {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
-      // רק כשראשי התיבות באים מיד אחרי השם: "מרדכי עירובין עז" ו"פסקי
-      // תוספות ע"ז עז" (כשהראשון כבר נבלע בשם) — עז הוא דף. מילת השם שהכותרת
-      // לא בלעה ("ראש" מול "לראש השנה") אינה מפרידה ביניהם.
+      // ראשי התיבות חוסמים כשהם באים מיד אחרי השם, או אחרי מילה שאינה שם של
+      // ספר בספרייה ("רי"ד", "כתב יד" — 8437s). אחרי שם ספר ("מרדכי עירובין
+      // עז"), ובספר שזו המסכת שלו ("פסקי תוספות ע"ז עז"), עז הוא דף. מילת השם
+      // שהכותרת לא בלעה ("ראש" מול "לראש השנה") אינה מפרידה ביניהם.
       final phrase = queryTokens.take(
         search.detection.secondaryPhraseTokenCount[hit] ??
             search.detection.phraseTokenCount,
       );
-      final first = remainingTokens
-          .where((t) => !phrase.contains(t) || tractateInitials.contains(t))
-          .firstOrNull;
+      final rest = [
+        for (final t in remainingTokens)
+          if (!phrase.contains(t) || tractateInitials.contains(t)) t,
+      ];
+      final initialsAt = rest.indexWhere(
+        (t) =>
+            blockingInitials.contains(t) &&
+            !_isExplicitPageToken(queryTokens, t) &&
+            !_isTractateInitials(t, hit.titleTokens),
+      );
       if (remainingTokens.isEmpty ||
-          (first != null &&
-              blockingInitials.contains(first) &&
-              !_isExplicitPageToken(queryTokens, first) &&
-              !_isTractateInitials(first, hit.titleTokens) &&
+          (initialsAt >= 0 &&
+              (initialsAt == 0 ||
+                  search.books
+                      .exactTitleBookIds(rest[initialsAt - 1])
+                      .isEmpty) &&
               !_namesTractate(queryTokens, hit.titleTokens)) ||
           // ראשי התיבות שנקראו כתחילית של מילה בשם ספר אחר ("ב"ב" ← "בבא" של
           // בבא קמא, "ע"ז" ← "עזרא") אינם מחברים אותו לשאילתה.
