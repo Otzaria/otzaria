@@ -110,7 +110,6 @@ void main() {
       nonEmbeddedHebrewPdf(
         'OtzariaProgressFace',
         blankTrailingPages: 40,
-        trailingFontName: 'OtzariaProgressFarFace',
       ),
     );
     var progress = 0;
@@ -128,12 +127,98 @@ void main() {
 
     expect(progress, greaterThan(0));
     expect(listenable.revision, 1);
-    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
     expect(
-      (await document.pages.last.loadStructuredText()).fullText,
+      (await document.pages.first.loadStructuredText()).fullText,
       contains('שלום'),
     );
   });
+
+  // הסריקה לפני הפרסום עיכבה את התצוגה ב-55ms לכל עמוד: שניות רבות במסכת.
+  test('גופן חסר בעמוד הפתיחה אינו מודד את כל הספר לפני ההצגה', () async {
+    await pdfrxFlutterInitialize();
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _ScanBackend(openingFace: 'OtzariaOpeningScanFace');
+    PdfrxEntryFunctions.instance = backend;
+    addTearDown(() => PdfrxEntryFunctions.instance = originalBackend);
+
+    final listenable = PdfFontFallback.documentRef(
+      '${tempDir.path}/opening-scan.pdf',
+    ).resolveListenable();
+    addTearDown(listenable.addListener(() {}));
+    await listenable.load();
+
+    expect(backend.documents, hasLength(2));
+    expect(listenable.document, same(backend.documents.last));
+    expect(backend.documents.map((document) => document.scanCallbacks), [0, 0]);
+  });
+
+  testWidgets('גופנים של עמודים שאינם מוצגים נאספים לרענון אחד', (
+    tester,
+  ) async {
+    final path = '${tempDir.path}/one-refresh.pdf';
+    File(path).writeAsBytesSync(
+      nonEmbeddedHebrewPdf(
+        'OtzariaOneRefreshFace',
+        blankLeadingPages: 8,
+        blankTrailingPages: 30,
+        trailingFontName: 'OtzariaOneRefreshFarFace',
+        fixedPitch: false,
+      ),
+    );
+    final ref = PdfFontFallback.documentRef(path);
+    final listenable = ref.resolveListenable();
+    final viewport = PdfFontReloadViewport();
+    final release = listenable.addListener(() {});
+    addTearDown(() {
+      viewport.detach();
+      release();
+    });
+    await tester.runAsync(listenable.load);
+    final original = listenable.document!;
+    expect(original.pages[8].isLoaded, isFalse);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PdfViewer(
+          ref,
+          params: PdfViewerParams(
+            layoutStrategy: const SequentialPagesLayout(),
+            calculateInitialPageNumber: viewport.initialPage,
+            onViewerReady: viewport.restore,
+            behaviorControlParams: const PdfViewerBehaviorControlParams(
+              trailingPageLoadingDelay: Duration(hours: 1),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.runAsync(() async {
+      unawaited(original.loadPageMetadata(pageNumbers: [9]));
+    });
+    for (var i = 0; i < 100 && listenable.revision == 1; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    final replacement = listenable.document!;
+    expect(replacement, isNot(same(original)));
+    final last = replacement.pages.length;
+    final texts = await tester.runAsync(() async {
+      await replacement.loadPageMetadata(pageNumbers: [9, last]);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      return [
+        for (final number in [9, last])
+          (await replacement.pages[number - 1].loadStructuredText()).fullText,
+      ];
+    });
+    expect(texts, everyElement(contains('שלום')));
+    expect(listenable.document, same(replacement));
+    expect(listenable.revision, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(hours: 1));
+  }, timeout: const Timeout(Duration(seconds: 16)));
 
   testWidgets('גופן שמתגלה בחילוץ מאוחר מרענן את המסמך הרלוונטי', (
     tester,
@@ -854,10 +939,31 @@ void main() {
     final document = listenable.document!;
     expect(document.pages[8].isLoaded, isTrue);
     expect(document.pages.last.isLoaded, isFalse);
-    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
-    final text = await document.pages.last.loadStructuredText();
-    expect(text.fullText, contains('שלום'));
+    expect(
+      (await document.pages[8].loadStructuredText()).fullText,
+      contains('שלום'),
+    );
     expect(listenable.revision, 1);
+
+    final replaced = Completer<PdfDocument>();
+    addTearDown(
+      listenable.addListener(() {
+        final current = listenable.document;
+        if (current != null &&
+            !identical(current, document) &&
+            !replaced.isCompleted) {
+          replaced.complete(current);
+        }
+      }),
+    );
+    await document.loadPageMetadata(pageNumbers: [document.pages.length]);
+    final replacement = await replaced.future.timeout(
+      const Duration(seconds: 5),
+    );
+    await replacement.loadPageMetadata(pageNumbers: [replacement.pages.length]);
+    final text = await replacement.pages.last.loadStructuredText();
+    expect(text.fullText, contains('שלום'));
+    expect(listenable.revision, 2);
   });
 
   test('גופן שנרשם במסמך אחר מרענן גם מסמך שדיווח עליו באיחור', () async {
@@ -1130,6 +1236,10 @@ class _FontEventDocument extends PdfDocument {
 
 /// מסמכים שעמודיהם לא נמדדו, וסריקה מלאה שנמשכת עד שמבקשים לעצור אותה.
 class _ScanBackend extends _HeldFontBackend {
+  _ScanBackend({this.openingFace});
+
+  /// גופן שהפתיחה הראשונה מדווחת כחסר בעמוד הפתיחה.
+  final String? openingFace;
   final documents = <_ScanDocument>[];
   final scanStarted = Completer<void>();
 
@@ -1140,7 +1250,11 @@ class _ScanBackend extends _HeldFontBackend {
     bool firstAttemptByEmptyPassword = true,
     bool useProgressiveLoading = false,
   }) async {
-    final document = _ScanDocument('scan-${documents.length}', scanStarted);
+    final document = _ScanDocument(
+      'scan-${documents.length}',
+      scanStarted,
+      openingFace: documents.isEmpty ? openingFace : null,
+    );
     documents.add(document);
     return document;
   }
@@ -1148,9 +1262,10 @@ class _ScanBackend extends _HeldFontBackend {
 
 class _ScanDocument extends _FontEventDocument
     implements PdfPageMetadataLoader {
-  _ScanDocument(super.source, this._scanStarted);
+  _ScanDocument(super.source, this._scanStarted, {this.openingFace});
 
   static const maxCallbacks = 500;
+  final String? openingFace;
   final Completer<void> _scanStarted;
   int scanCallbacks = 0;
   bool scanStopped = false;
@@ -1159,7 +1274,9 @@ class _ScanDocument extends _FontEventDocument
   late final List<PdfPage> pages = List.filled(40, _UnloadedPage());
 
   @override
-  Future<void> loadPageMetadata({required List<int> pageNumbers}) async {}
+  Future<void> loadPageMetadata({required List<int> pageNumbers}) async {
+    if (openingFace case final face?) reportMissingFont(face);
+  }
 
   @override
   Future<void> loadPagesProgressively<T>({
