@@ -437,6 +437,30 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
   });
 
+  testWidgets('שחרור החץ השני חוזר לחץ שעדיין לחוץ כאן (issue #8401)', (
+    tester,
+  ) async {
+    await pumpProgressiveScroll(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.last, lessThan(0));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.last, greaterThan(0));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    final count = offsetController.offsets.length;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.length, count);
+  });
+
   for (final handleRelease in [false, true]) {
     testWidgets('שחרור חץ בספרון משאיר גלילה (callback: $handleRelease)', (
       tester,
