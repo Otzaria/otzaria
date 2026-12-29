@@ -499,13 +499,10 @@ class DictionaryLookupRepository {
   bool get areAramaicLoaded => _aramaic.isLoaded;
   bool get areLaazLinksLoaded => _laazLinks.isLoaded;
 
-  /// טוען את כל המילונים פעם אחת ומשאיר אותם בזיכרון.
+  /// טוען את מילוני תפריט ההקשר פעם אחת ומשאיר אותם בזיכרון. לעזי רש"י
+  /// נטענים רק כשבלוק הלעז מוצג ([ensureLaazLinksLoaded]).
   Future<void> ensureLoaded() async {
-    await Future.wait<void>([
-      ensureAcronymsLoaded(),
-      ensureAramaicLoaded(),
-      ensureLaazLoaded(),
-    ]);
+    await Future.wait<void>([ensureAcronymsLoaded(), ensureAramaicLoaded()]);
   }
 
   /// טוען את מילון ראשי התיבות בלבד.
@@ -982,8 +979,12 @@ class DictionaryLookupRepository {
   }
 
   Future<void> _loadLaazLinksInternal() async {
-    // חובה שהערכים ייטענו קודם — המפתוח מסתמך על sourceLineIndex שלהם.
-    await ensureLaazLoaded();
+    // המפתוח מסתמך על sourceLineIndex של הערכים; שתי הטעינות רצות במקביל.
+    final [_, loadedLinks] = await Future.wait<Object?>([
+      ensureLaazLoaded(),
+      Future<List<Link>>.sync(_loadLaazLinks),
+    ]);
+    final links = loadedLinks! as List<Link>;
 
     final entryBySourceLine = <int, LaazDictionaryEntry>{};
     for (final entry in _laazEntries) {
@@ -992,7 +993,6 @@ class DictionaryLookupRepository {
       }
     }
 
-    final links = await _loadLaazLinks();
     final byRashiLine = <String, Map<int, List<LaazDictionaryEntry>>>{};
     for (final link in links) {
       // עד ספרייה 31 הקישורים לרש"י היו מסוג מפרש; מספרייה 32 הם מסוג הפניה
