@@ -204,16 +204,22 @@ class UserContentRepository {
 
     for (var position = 0; position < structures.length; position++) {
       final structure = structures[position];
-      final oldKey = structure.key == 'Parasha' ? 'פרשות' : structure.key;
-      // מבנה באותו שם ממקור אחר נדרס יחד עם כותרותיו, גם במפתח הישן.
+      // מבנה באותו שם ממקור אחר נדרס יחד עם כותרותיו, בכל מפתח של השם: הישן
+      // ('פרשות'), ועם עמודת "מבנה" ובלעדיה ('Headings' / 'כותרות').
+      final keys = {
+        structure.key,
+        structure.heTitle,
+        kHebrewAltTocStructureKeys[structure.heTitle] ?? structure.key,
+      }.toList();
+      final inKeys = List.filled(keys.length, '?').join(', ');
       db.execute(
         'DELETE FROM user_alt_toc_entry WHERE structureId IN '
-        '(SELECT id FROM user_alt_toc_structure WHERE bookId = ? AND key IN (?, ?))',
-        [bookId, structure.key, oldKey],
+        '(SELECT id FROM user_alt_toc_structure WHERE bookId = ? AND key IN ($inKeys))',
+        [bookId, ...keys],
       );
       db.execute(
-        'DELETE FROM user_alt_toc_structure WHERE bookId = ? AND key IN (?, ?)',
-        [bookId, structure.key, oldKey],
+        'DELETE FROM user_alt_toc_structure WHERE bookId = ? AND key IN ($inKeys)',
+        [bookId, ...keys],
       );
       db.execute(
         'INSERT INTO user_alt_toc_structure '
