@@ -246,9 +246,7 @@ Future<List<SearchResult>> searchBookWithEngine(
   BookLineRange? bookRange,
   int? cancelRequestId,
 }) async {
-  if (settings.searchMode == SearchMode.fuzzy &&
-      settings.matchPolicy.querySemantics == SearchQuerySemantics.smart &&
-      !UserRegexQuery.isValid(query)) {
+  if (_searchesSmartLexical(settings, query)) {
     if (limit <= 0) return const [];
     return repository.searchSmartLexical(
       SearchEngineRequest(
@@ -271,6 +269,60 @@ Future<List<SearchResult>> searchBookWithEngine(
       settings: settings,
       bookRange: bookRange,
       cancelRequestId: cancelRequestId,
+    ),
+  );
+}
+
+bool _searchesSmartLexical(InBookSearchSettings settings, String query) =>
+    settings.searchMode == SearchMode.fuzzy &&
+    settings.matchPolicy.querySemantics == SearchQuerySemantics.smart &&
+    !UserRegexQuery.isValid(query);
+
+/// The [kInBookResultsShown] hits of [bookRange] around [anchorLine], half of
+/// them before it when the book has enough (issue #8405); null when [first],
+/// the [kInBookEngineFetchLimit] first hits in the book's order, already holds
+/// them. The engine keeps the search, so the count of the whole range and the
+/// page after it read no index again. The smart search has no count: it keeps
+/// the first hits.
+Future<List<SearchResult>?> searchBookAroundLine(
+  SearchRepository repository, {
+  required List<SearchResult> first,
+  required int anchorLine,
+  required String query,
+  required InBookSearchSettings settings,
+  required BookLineRange bookRange,
+  int? cancelRequestId,
+}) async {
+  const half = kInBookResultsShown ~/ 2;
+  if (first.length <= kInBookResultsShown ||
+      first[half].segment.toInt() >= anchorLine ||
+      _searchesSmartLexical(settings, query)) {
+    return null;
+  }
+  final whole = inBookSearchRequest(
+    query: query,
+    limit: 1,
+    settings: settings,
+    bookRange: bookRange,
+    cancelRequestId: cancelRequestId,
+  );
+  final before = await repository.searchTextsAndCount(
+    whole.copyWith(
+      lineRanges: [
+        BookLineRange(
+          filePath: bookRange.filePath,
+          start: bookRange.start,
+          end: anchorLine,
+        ),
+      ],
+    ),
+  );
+  final total = (await repository.searchTextsAndCount(whole)).totalCount;
+  final last = total > kInBookResultsShown ? total - kInBookResultsShown : 0;
+  return repository.searchTexts(
+    whole.copyWith(
+      offset: (before.totalCount - half).clamp(0, last),
+      limit: kInBookResultsShown,
     ),
   );
 }
