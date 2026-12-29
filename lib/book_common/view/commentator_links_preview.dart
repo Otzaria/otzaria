@@ -18,11 +18,77 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
-/// כמה קטעים נבנים בפתיחת ההצצה, וכמה נוספים בכל לחיצה על "הצג עוד".
-/// מפרש יכול להיות מקושר למאות קטעים באותה פסקה; בנייתם יחד בריחוף אחד
-/// תקפיא את הממשק, לכן הרשימה נבנית בהדרגה וגוללת בתוך החלונית.
+/// כמה קטעים נבנים בפתיחת ההצצה, וכמה נוספים בכל לחיצה על "הצג עוד" או
+/// בגלילה אל סוף מה שנבנה (#8171). מפרש יכול להיות מקושר למאות קטעים באותה
+/// פסקה; בנייתם יחד בריחוף אחד תקפיא את הממשק, לכן הרשימה נבנית בהדרגה
+/// וגוללת בתוך החלונית.
 const int kCommentatorPreviewInitialCount = 3;
 const int kCommentatorPreviewStep = 5;
+
+/// כפתור "הצג עוד" של ההצצה. כשהגלילה מגיעה למרחק מסך מסוף התוכן, הוא
+/// מוסיף מנה בעצמו (פעם אחת לפריים); הלחיצה נשארת למקלדת, לקורא מסך ולתוכן
+/// שאינו גולל.
+class _ShowMoreButton extends StatefulWidget {
+  final int remaining;
+  final VoidCallback onShowMore;
+
+  const _ShowMoreButton({required this.remaining, required this.onShowMore});
+
+  @override
+  State<_ShowMoreButton> createState() => _ShowMoreButtonState();
+}
+
+class _ShowMoreButtonState extends State<_ShowMoreButton> {
+  final _buttonFocus = FocusNode();
+  ScrollPosition? _position;
+  bool _loadScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (identical(position, _position)) return;
+    _position?.removeListener(_onScroll);
+    _position = position?..addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final position = _position!;
+    if (_loadScheduled ||
+        !position.hasContentDimensions ||
+        position.extentAfter >= position.viewportDimension) {
+      return;
+    }
+    _loadScheduled = true;
+    final alreadyFocused = _buttonFocus.hasFocus;
+    final remaining = widget.remaining;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadScheduled = false;
+      if (!mounted ||
+          !identical(position, _position) ||
+          remaining != widget.remaining) {
+        return;
+      }
+      // Tab גולל אל הכפתור לפני שהפוקוס מוחל. משאירים את הטעינה ל-Enter.
+      if (!alreadyFocused && _buttonFocus.hasFocus) return;
+      widget.onShowMore();
+    });
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_onScroll);
+    _buttonFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ActionButton.ghost(
+    text: 'הצג עוד (${widget.remaining})',
+    focusNode: _buttonFocus,
+    onPressed: widget.onShowMore,
+  );
+}
 
 /// תצוגה מקדימה של קטעי מפרש אחד בפסקה, בריחוף על שמו בתפריט.
 ///
@@ -155,9 +221,9 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
           // כל קטע מתיישר בעצמו לפי הריווח של החלונית (#7500); הכפתור כמוהם.
           Padding(
             padding: LinkPreviewOverlay.scrollPaddingOf(context),
-            child: ActionButton.ghost(
-              text: 'הצג עוד ($remaining)',
-              onPressed: () => setState(
+            child: _ShowMoreButton(
+              remaining: remaining,
+              onShowMore: () => setState(
                 () => _visibleCount += kCommentatorPreviewStep,
               ),
             ),
@@ -327,9 +393,9 @@ class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
                 ],
                 if (remaining > 0) ...[
                   const SizedBox(height: AppTokens.spaceSM),
-                  ActionButton.ghost(
-                    text: 'הצג עוד ($remaining)',
-                    onPressed: () => setState(
+                  _ShowMoreButton(
+                    remaining: remaining,
+                    onShowMore: () => setState(
                       () => _visibleCount += kCommentatorPreviewStep,
                     ),
                   ),
