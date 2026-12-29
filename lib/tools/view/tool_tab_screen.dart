@@ -12,6 +12,7 @@ import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_update_chip.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -258,10 +259,14 @@ class ToolTabScreenState extends State<ToolTabScreen>
   Widget _buildToolContent(ToolCatalogEntry entry) {
     final plugin = entry.plugin;
     if (plugin != null) {
-      return buildPluginToolPage(
-        plugin,
-        instanceId: widget.tab.instanceId,
-        isPrimary: !widget.tab.allowMultipleInstances,
+      return Listener(
+        onPointerDown: (_) =>
+            PluginUsageTracker.instance.recordUse(plugin.pluginId),
+        child: buildPluginToolPage(
+          plugin,
+          instanceId: widget.tab.instanceId,
+          isPrimary: !widget.tab.allowMultipleInstances,
+        ),
       );
     }
     return buildBuiltInToolPage(
