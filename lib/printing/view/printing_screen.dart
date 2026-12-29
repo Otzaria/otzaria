@@ -33,6 +33,7 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/printing/serial_latest_runner.dart';
 import 'package:otzaria/printing/printing_helpers.dart';
 import 'package:otzaria/printing/pdf_sheet_composer.dart';
+import 'package:otzaria/printing/print_choices.dart';
 import 'package:otzaria/printing/print_pdf_source.dart';
 import 'package:otzaria/printing/pdf_file_stream.dart';
 import 'package:otzaria/printing/pdf_file_cleanup.dart';
@@ -415,6 +416,9 @@ class _PrintingScreenState extends State<PrintingScreen> {
   static const _destinationKey = 'key-print-destination';
   late _PrintDestination _destination;
 
+  // איך המשתמש מדפיס (גופן, גודל, מפרשים, עמוד) — נזכר מההדפסה הקודמת (#8476).
+  PrintChoices _choices = const PrintChoices();
+
   bool get _supportsWord =>
       !_isPdfSource && _exportProtection.allowsEditableExport;
 
@@ -503,6 +507,36 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
   }
 
+  /// מחיל את הבחירות של ההדפסה הקודמת; ערך שאינו תקף עוד (גופן שהוסר, ערך
+  /// מחוץ לטווח) נשאר בברירת המחדל. מתגי הטקסט — רק כשהם מוצגים במסך.
+  void _applyRememberedChoices() {
+    final choices = _choices = PrintChoices.load();
+    final font = choices.font;
+    if (font != null && fontNames.containsKey(font)) fontName = font;
+    final size = choices.fontSize;
+    if (size != null && size >= 10 && size <= 50) fontSize = size;
+    final margin = choices.margin;
+    final minMargin = widget.createPdfOverrideWithMargin != null ? 0 : 10;
+    if (margin != null && margin >= minMargin && margin <= 100) {
+      pageMargin = margin;
+    }
+    for (final entry in formats.entries) {
+      if (entry.value == choices.pageFormat) format = entry.key;
+    }
+    orientation =
+        pw.PageOrientation.values.asNameMap()[choices.orientation] ??
+        orientation;
+    if (const [1, 2, 4].contains(choices.pagesPerSheet)) {
+      _pagesPerSheet = choices.pagesPerSheet!;
+    }
+    if (_isPdfSource || widget.prebuiltBlocks != null) return;
+    // הדפסה מצורת הדף נפתחת עם מפרשים גם כשבהדפסה הרגילה הם כבויים.
+    _includeCommentaries =
+        _includeCommentaries || (choices.includeCommentaries ?? false);
+    _includeCommentaryMarkers = choices.includeCommentaryMarkers ?? false;
+    _includePersonalNotes = choices.includePersonalNotes ?? false;
+  }
+
   void _setDestination(_PrintDestination value) {
     setState(() => _destination = value);
     Settings.setValue<int>(_destinationKey, value.index);
@@ -530,6 +564,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     if (_destination == _PrintDestination.word && !_supportsWord) {
       _destination = _PrintDestination.pdf;
     }
+    _applyRememberedChoices();
     _protectionReady = _loadProtection();
 
     // אתחול הגדרות ניקוד וטעמים לפי תצוגת הספר
@@ -951,6 +986,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   void _setPagesPerSheet(int value) {
     final source = _sourcePageFormat(format);
     setState(() => _pagesPerSheet = value);
+    _choices = _choices.remember(pagesPerSheet: value);
     // עמוד טקסט בכיוון אחר הוא מסמך אחר; אחרת משתנה רק סידור הגיליונות.
     if (!_isPdfSource && _sourcePageFormat(format) != source) {
       _refreshPreview();
@@ -2688,6 +2724,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     onChanged: (value) => setState(() => pageMargin = value),
     onChangeEnd: (value) {
       pageMargin = value;
+      _choices = _choices.remember(margin: value);
       setState(_refreshPreview);
     },
   );
@@ -2864,6 +2901,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               if (value == null) {
                 return;
               }
+              _choices = _choices.remember(pageFormat: formats[value]);
               setState(() {
                 format = value;
                 _refreshPreview();
@@ -2875,6 +2913,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
           value: orientation,
           onChanged: (value) {
             orientation = value;
+            _choices = _choices.remember(orientation: value.name);
             setState(_refreshPreview);
           },
         ),
@@ -2941,6 +2980,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             label: 'כלול מפרשים',
             value: _includeCommentaries,
             onChanged: (value) {
+              _choices = _choices.remember(includeCommentaries: value);
               setState(() {
                 _includeCommentaries = value;
                 _syncDestinationWithProtection();
@@ -2953,6 +2993,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               label: context.settingsText('כלול ציוני מפרשים'),
               value: _includeCommentaryMarkers,
               onChanged: (value) => setState(() {
+                _choices = _choices.remember(includeCommentaryMarkers: value);
                 _includeCommentaryMarkers = value;
                 _refreshPreview();
               }),
@@ -2982,6 +3023,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             label: 'כלול הערות אישיות',
             value: _includePersonalNotes,
             onChanged: (value) {
+              _choices = _choices.remember(includePersonalNotes: value);
               setState(() {
                 _includePersonalNotes = value;
                 if (!value) {
@@ -3016,6 +3058,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             },
             onChangeEnd: (value) {
               fontSize = value;
+              _choices = _choices.remember(fontSize: value);
               setState(_refreshPreview);
             },
           ),
@@ -3037,6 +3080,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
                   .toList(),
               onSelected: (value) {
                 if (value == null) return;
+                _choices = _choices.remember(font: value);
                 setState(() {
                   fontName = value;
                   _refreshPreview();
@@ -3138,6 +3182,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               if (value == null) {
                 return;
               }
+              _choices = _choices.remember(pageFormat: formats[value]);
               setState(() {
                 format = value;
                 _refreshPreview();
@@ -3148,6 +3193,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         PrintingOrientationDropdownRow(
           value: orientation,
           onChanged: (value) {
+            _choices = _choices.remember(orientation: value.name);
             setState(() {
               orientation = value;
               _refreshPreview();
