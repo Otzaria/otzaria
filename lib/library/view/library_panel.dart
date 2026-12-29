@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, setEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1332,14 +1333,11 @@ class _LibraryPanelState extends State<LibraryPanel>
       itemCount: itemCount,
       // המפתחות שומרים את מצב השורות שזזות כשתיקייה מעליהן נפתחת.
       findChildIndexCallback: itemOfKey,
-      itemBuilder: (context, item) => ValueListenableBuilder(
+      itemBuilder: (context, item) => _MarkedRow(
         key: keyOfItem?.call(item),
-        valueListenable: _marked,
-        builder: (context, marked, _) => itemBuilder(
-          context,
-          item,
-          marked >= 0 && marked == _rowOfItem(item),
-        ),
+        marked: _marked,
+        row: _rowOfItem(item),
+        builder: (context, isMarked) => itemBuilder(context, item, isMarked),
       ),
     );
     final content = wrapList?.call(list) ?? list;
@@ -1419,6 +1417,60 @@ class _LibraryPanelState extends State<LibraryPanel>
         child: row,
       ),
     );
+  }
+}
+
+/// שורה שנבנית מחדש רק כשהסימון שלה משתנה, ולא בכל מעבר של הסימון בין
+/// שורות: [row] היא השורה ב-[marked] שהפריט מציג (-1 = אף שורה).
+class _MarkedRow extends StatefulWidget {
+  const _MarkedRow({
+    super.key,
+    required this.marked,
+    required this.row,
+    required this.builder,
+  });
+
+  final ValueListenable<int> marked;
+  final int row;
+  final Widget Function(BuildContext, bool isMarked) builder;
+
+  @override
+  State<_MarkedRow> createState() => _MarkedRowState();
+}
+
+class _MarkedRowState extends State<_MarkedRow> {
+  bool get _isMarked => widget.row >= 0 && widget.marked.value == widget.row;
+  late bool _builtMarked = _isMarked;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.marked.addListener(_onMarked);
+  }
+
+  @override
+  void didUpdateWidget(_MarkedRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.marked != widget.marked) {
+      oldWidget.marked.removeListener(_onMarked);
+      widget.marked.addListener(_onMarked);
+    }
+  }
+
+  void _onMarked() {
+    if (_isMarked != _builtMarked) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.marked.removeListener(_onMarked);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _builtMarked = _isMarked;
+    return widget.builder(context, _builtMarked);
   }
 }
 
