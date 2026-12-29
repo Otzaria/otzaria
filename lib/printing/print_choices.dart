@@ -59,8 +59,9 @@ class PrintChoices {
     );
   }
 
-  /// עותק עם השדות שניתנו, שנשמר מיד כבחירה האחרונה.
-  PrintChoices remember({
+  /// שומר את השדות שניתנו מעל הבחירה השמורה כרגע. נקראת מחדש בכל שמירה:
+  /// חלונות חולקים את אותן [Settings], ושדה שבחרו בחלון אחר נשאר.
+  static void remember({
     String? font,
     double? fontSize,
     double? margin,
@@ -71,17 +72,19 @@ class PrintChoices {
     bool? includeCommentaryMarkers,
     bool? includePersonalNotes,
   }) {
+    final current = PrintChoices.load();
     final next = PrintChoices(
-      font: font ?? this.font,
-      fontSize: fontSize ?? this.fontSize,
-      margin: margin ?? this.margin,
-      pageFormat: pageFormat ?? this.pageFormat,
-      orientation: orientation ?? this.orientation,
-      pagesPerSheet: pagesPerSheet ?? this.pagesPerSheet,
-      includeCommentaries: includeCommentaries ?? this.includeCommentaries,
+      font: font ?? current.font,
+      fontSize: fontSize ?? current.fontSize,
+      margin: margin ?? current.margin,
+      pageFormat: pageFormat ?? current.pageFormat,
+      orientation: orientation ?? current.orientation,
+      pagesPerSheet: pagesPerSheet ?? current.pagesPerSheet,
+      includeCommentaries: includeCommentaries ?? current.includeCommentaries,
       includeCommentaryMarkers:
-          includeCommentaryMarkers ?? this.includeCommentaryMarkers,
-      includePersonalNotes: includePersonalNotes ?? this.includePersonalNotes,
+          includeCommentaryMarkers ?? current.includeCommentaryMarkers,
+      includePersonalNotes:
+          includePersonalNotes ?? current.includePersonalNotes,
     );
     Settings.setValue<String>(
       settingsKey,
@@ -97,6 +100,5 @@ class PrintChoices {
         'includePersonalNotes': ?next.includePersonalNotes,
       }),
     );
-    return next;
   }
 }
