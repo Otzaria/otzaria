@@ -227,12 +227,10 @@ void main() {
       bloc.publish(
         (bloc.state as TextBookLoaded).copyWith(commentatorsLoaded: true),
       );
-      for (var i = 0; i < 15; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await _pumpUntil(
+        tester,
+        () => find.byType(LoadingIndicator).evaluate().isEmpty,
+      );
       expect(find.byType(LoadingIndicator), findsNothing);
       expect(
         PageShapeSettingsManager.loadConfiguration('ספר בלי מפרשים')?['left'],
@@ -314,23 +312,12 @@ void main() {
             available: const ['משנה ברורה'],
             commentatorsLoaded: true,
           );
-          for (var i = 0; i < 25; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
-          openSettings.value++;
-          await _pumpUntil(
-            tester,
-            () => find.byType(PageShapeSettingsPanel).evaluate().isNotEmpty,
+          final commentary = find.byWidgetPredicate(
+            (w) => w is SimpleTextViewer && !w.isMainText,
           );
-          for (var i = 0; i < 25; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
+          // ממתינים לתוצאה ולא למספר סבבים קבוע: ב-CI עמוס ה-worker מאחר.
+          await _pumpUntil(tester, () => commentary.evaluate().isNotEmpty);
+          openSettings.value++;
           AppDropdownField<String> field() =>
               tester.widget<AppDropdownField<String>>(
                 find.descendant(
@@ -349,20 +336,29 @@ void main() {
                   matching: find.byType(AppDropdownField<String>),
                 ),
               );
+          bool offered() =>
+              find.byType(PageShapeSettingsPanel).evaluate().isNotEmpty &&
+              field().entries.any((e) => e.value == 'שער הציון');
+          await _pumpUntil(tester, offered);
           expect(field().entries.map((e) => e.value), contains('שער הציון'));
-          expect(
-            find.byWidgetPredicate(
-              (w) => w is SimpleTextViewer && !w.isMainText,
-            ),
-            findsOneWidget,
-          );
+          expect(commentary, findsOneWidget);
           if (!restoreOnly) field().onSelected!('שער הציון');
-          for (var i = 0; i < 40; i++) {
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 20)),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-          }
+          await _pumpUntil(
+            tester,
+            () =>
+                PageShapeSettingsManager.loadConfiguration(
+                      'שולחן ערוך, אורח חיים',
+                    )?[column] ==
+                    'שער הציון' &&
+                commentary.evaluate().length == 1 &&
+                tester.widget<SimpleTextViewer>(commentary).bookTitle ==
+                    'שער הציון' &&
+                tester
+                        .widget<SimpleTextViewer>(commentary)
+                        .highlightedIndices
+                        ?.contains(1) ==
+                    true,
+          );
           expect(
             PageShapeSettingsManager.loadConfiguration(
               'שולחן ערוך, אורח חיים',
@@ -376,11 +372,7 @@ void main() {
             findsOneWidget,
             reason: 'the offered super-commentary must not disappear when replacing its parent',
           );
-          final viewer = tester.widget<SimpleTextViewer>(
-            find.byWidgetPredicate(
-              (w) => w is SimpleTextViewer && !w.isMainText,
-            ),
-          );
+          final viewer = tester.widget<SimpleTextViewer>(commentary);
           expect(viewer.bookTitle, 'שער הציון');
           expect(viewer.highlightedIndices, contains(1));
           await _finishDbReads(tester);

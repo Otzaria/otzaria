@@ -20,12 +20,44 @@ Future<void> _stuckHasher((SendPort, String) args) async {
   await ReceivePort().first;
 }
 
+/// קריאה חוסמת אמיתית: כתיבה אחת (write של libc) של [_gateBytes] ל-FIFO [_gate]
+/// חוזרת רק כשהבדיקה קוראת את כולם. כל בית שהבדיקה מקבלת יוצא מתוך הקריאה
+/// החוסמת עצמה, ולכן אחרי הבית הראשון ה-isolate כבר בתוכה, וזמן אינו משנה דבר.
+/// דרך FFI ולא writeFromSync, שמחזיק את ה-buffer ועוצר את ה-GC של כל ה-isolates.
 Future<void> _blockingHasher((SendPort, String) args) async {
-  final sleep = DynamicLibrary.process()
-      .lookupFunction<Uint32 Function(Uint32), int Function(int)>('sleep');
-  args.$1.send(0);
-  sleep(2);
+  final libc = DynamicLibrary.process();
+  final malloc = libc
+      .lookupFunction<
+        Pointer<Uint8> Function(IntPtr),
+        Pointer<Uint8> Function(int)
+      >(
+        'malloc',
+      );
+  final open = libc
+      .lookupFunction<
+        Int32 Function(Pointer<Uint8>, Int32),
+        int Function(Pointer<Uint8>, int)
+      >(
+        'open',
+      );
+  final write = libc
+      .lookupFunction<
+        IntPtr Function(Int32, Pointer<Uint8>, IntPtr),
+        int Function(int, Pointer<Uint8>, int)
+      >('write');
+  final name = utf8.encode(_gate(args.$2));
+  final path = malloc(name.length + 1);
+  path.asTypedList(name.length + 1)
+    ..setAll(0, name)
+    ..[name.length] = 0;
+  const writeOnly = 1; // O_WRONLY בלינוקס וב-macOS.
+  write(open(path, writeOnly), malloc(_gateBytes), _gateBytes);
 }
+
+String _gate(String path) => p.join(p.dirname(path), 'gate');
+
+/// הרבה יותר מקיבולת ה-pipe (64KB בלינוקס), כך שהכתיבה נחסמת באמצע.
+const _gateBytes = 4 * 1024 * 1024;
 
 /// ה-isolate מסתיים בלי לדווח כלום.
 Future<void> _silentHasher((SendPort, String) args) async {}
@@ -257,9 +289,9 @@ void main() {
     });
 
     test('ביטול אינו משחרר כונן לפני שקריאה חוסמת באמת חזרה', () async {
+      expect(Process.runSync('mkfifo', [_gate(path())]).exitCode, 0);
       final monitor = MirrorReadMonitor();
       final cancel = SemanticCancelHandle();
-      final running = Completer<void>();
       final result = semanticFileMatches(
         path(),
         size: bytes.length,
@@ -267,15 +299,21 @@ void main() {
         cancel: cancel,
         read: monitor.track,
         hasher: _blockingHasher,
-        onProgress: (_) => running.complete(),
       );
-      await running.future;
+      final gate = await File(_gate(path())).open();
+      var drained = (await gate.read(1)).length;
+      // ה-isolate בתוך הכתיבה החוסמת: מכאן אין חלון שבו ההריגה עוצרת אותו.
       cancel.cancel();
       await expectLater(result, throwsA(isA<PatchDownloadCancelled>()));
       // ראנר עמוס של CI מאחר את ה-isolate הראשי; הקריאה החוסמת עדיין פתוחה.
       await Future<void>.delayed(const Duration(milliseconds: 1600));
       final pendingRead = monitor.pendingSourceReads();
       expect(pendingRead, isNotNull);
+      // הכונן חוזר: הקריאה החוסמת מסתיימת.
+      while (drained < _gateBytes) {
+        drained += (await gate.read(_gateBytes - drained)).length;
+      }
+      await gate.close();
       await pendingRead;
       expect(monitor.pendingSourceReads(), isNull);
     }, skip: Platform.isWindows);
