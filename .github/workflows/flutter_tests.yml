@@ -148,6 +148,12 @@ jobs:
             test/windows/activation_gate_test.cpp -o "$RUNNER_TEMP/activation_gate_test"
           "$RUNNER_TEMP/activation_gate_test"
 
+      - name: Test the hang report wait lines
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -I windows/runner \
+            test/windows/ui_wait_chain_test.cpp -o "$RUNNER_TEMP/ui_wait_chain_test"
+          "$RUNNER_TEMP/ui_wait_chain_test"
+
       # כל הבניות משתמשות באותו SHA של ה-SDK; flutter-version מאמת את גרסת הבסיס.
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
@@ -609,6 +615,23 @@ jobs:
           cmd /c "call `"$vcvars`" >nul && cl /nologo /std:c++17 /W4 /WX /EHsc /I`"$runner`" `"$testSource`" /link user32.lib"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\activation_gate_test.exe
+          exit $LASTEXITCODE
+
+      # #8458: popup בבעלות החלון ב-thread שאינו שולף תוקע את המזעור.
+      - name: Test the hang report wait chain
+        shell: pwsh
+        timeout-minutes: 3
+        working-directory: ${{ runner.temp }}
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC not found' }
+          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
+          $runner = Join-Path $env:GITHUB_WORKSPACE 'windows/runner'
+          $testSource = Join-Path $env:GITHUB_WORKSPACE 'test/windows/ui_wait_chain_test.cpp'
+          cmd /c "call `"$vcvars`" >nul && cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /I`"$runner`" `"$testSource`" /link user32.lib"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\ui_wait_chain_test.exe
           exit $LASTEXITCODE
 
       - name: Test the native Windows clipboard bitmap reader
