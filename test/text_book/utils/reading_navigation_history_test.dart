@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -304,7 +305,12 @@ void main() {
     await lines.jumpToLine(240);
     await tester.pump();
     expect(tooltip(), 'חזרה אל ביצה כג.');
-    await tester.tap(back);
+    await tester.tap(
+      find.descendant(
+        of: back,
+        matching: find.byIcon(FluentIcons.bookmark_24_regular),
+      ),
+    );
     await tester.pump();
     expect(tooltip(), 'חזרה אל ביצה ב.');
     await tester.pumpWidget(const SizedBox());
@@ -338,7 +344,13 @@ void main() {
           .onPressed,
       isNotNull,
     );
-    await tester.tap(find.byKey(const ValueKey('reader-back-location')));
+    // החלק הראשי של הכפתור המפוצל (במרכז שלו, במגע, עובר הקו שבין החלקים).
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('reader-back-location')),
+        matching: find.byIcon(FluentIcons.bookmark_24_regular),
+      ),
+    );
     await tester.pump();
     expect(lines.captureAnchor(), initial);
     expect(
