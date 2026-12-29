@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -221,32 +223,34 @@ void main() {
       WidgetTester tester, {
       required bool showOnlyVisible,
       required List<int> visibleIndices,
+      Stream<List<int>> scrolls = const Stream.empty(),
     }) async {
       final links = [rashi(1, 4), rashi(30, 9)];
       final reader = _MockTextBookBloc();
+      TextBookLoaded loaded(List<int> visibleIndices) => TextBookLoaded(
+        book: TextBook(title: 'בראשית'),
+        showLeftPane: false,
+        content: List.filled(40, 'שורה'),
+        fontSize: 18,
+        showSplitView: false,
+        activeCommentators: const ['רש"י על בראשית'],
+        commentatorGroups: const [],
+        availableCommentators: const ['רש"י על בראשית'],
+        links: links,
+        visibleLinks: const <Link>[],
+        linksByLine: buildLinksByLineMap(links),
+        tableOfContents: const [],
+        removeNikud: false,
+        removePunctuation: false,
+        visibleIndices: visibleIndices,
+        searchText: '',
+        currentTitle: '',
+        searchMode: SearchMode.exact,
+      );
       whenListen(
         reader,
-        const Stream<TextBookState>.empty(),
-        initialState: TextBookLoaded(
-          book: TextBook(title: 'בראשית'),
-          showLeftPane: false,
-          content: List.filled(40, 'שורה'),
-          fontSize: 18,
-          showSplitView: false,
-          activeCommentators: const ['רש"י על בראשית'],
-          commentatorGroups: const [],
-          availableCommentators: const ['רש"י על בראשית'],
-          links: links,
-          visibleLinks: const <Link>[],
-          linksByLine: buildLinksByLineMap(links),
-          tableOfContents: const [],
-          removeNikud: false,
-          removePunctuation: false,
-          visibleIndices: visibleIndices,
-          searchText: '',
-          currentTitle: '',
-          searchMode: SearchMode.exact,
-        ),
+        scrolls.map(loaded),
+        initialState: loaded(visibleIndices),
       );
       final notes = StubPersonalNotesBloc(
         const PersonalNotesState.initial().copyWith(
@@ -285,6 +289,24 @@ void main() {
       await pumpInReader(tester, showOnlyVisible: true, visibleIndices: [10]);
 
       expect(find.text('הערות על המפרשים המוצגים'), findsNothing);
+    });
+
+    testWidgets('גלילה בקורא מעדכנת את ההערות המוצגות', (tester) async {
+      final scrolls = StreamController<List<int>>();
+      addTearDown(scrolls.close);
+      await pumpInReader(
+        tester,
+        showOnlyVisible: true,
+        visibleIndices: [0],
+        scrolls: scrolls.stream,
+      );
+      expect(find.text('על שורה רחוקה'), findsNothing);
+
+      scrolls.add([28, 29, 30]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('על השורה הנראית'), findsNothing);
+      expect(find.text('על שורה רחוקה'), findsOneWidget);
     });
 
     testWidgets('כשהסינון כבוי, מוצגות כל ההערות כמו קודם', (tester) async {
