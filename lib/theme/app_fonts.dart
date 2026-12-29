@@ -19,6 +19,7 @@ import 'package:otzaria/utils/file/ttc_face.dart';
 
 import 'package:otzaria/theme/font_models.dart';
 import 'package:otzaria/theme/sfnt_font_coverage.dart';
+import 'package:otzaria/theme/system_font_family_accumulator.dart';
 
 export 'package:otzaria/theme/font_models.dart';
 
@@ -539,7 +540,7 @@ class AppFonts {
         index,
         skipMissingTables: true,
       );
-      if (face != null) yield MapEntry(_faceKey(path, index), face);
+      if (face != null) yield MapEntry(systemFontFaceKey(path, index), face);
     }
   }
 
@@ -553,8 +554,8 @@ class AppFonts {
   static SystemFontScanResult _buildScan(
     Iterable<MapEntry<String, Uint8List>> faces,
   ) {
-    final builders = <String, _FamilyAccumulator>{};
-    final allBuilders = <String, _FamilyAccumulator>{};
+    final builders = <String, SystemFontFamilyAccumulator>{};
+    final allBuilders = <String, SystemFontFamilyAccumulator>{};
     final aliases = <String, String>{};
     for (final face in faces) {
       final bytes = face.value;
@@ -562,13 +563,13 @@ class AppFonts {
       if (info == null || info.italic) continue;
       // p.windows מפרק גם נתיבי \ וגם / — נתיבי ה-registry של Windows מגיעים
       // עם \ גם כשהקוד (ובדיקותיו) רץ על פלטפורמה אחרת.
-      final sourcePath = _splitFaceKey(face.key).path;
+      final sourcePath = splitSystemFontFaceKey(face.key).path;
       final family = info.family.trim().isNotEmpty
           ? info.family.trim()
           : p.windows.basenameWithoutExtension(sourcePath);
       final allAcc = allBuilders.putIfAbsent(
         family.toLowerCase(),
-        () => _FamilyAccumulator(family),
+        () => SystemFontFamilyAccumulator(family),
       );
       allAcc.addFace(
         path: face.key,
@@ -580,7 +581,7 @@ class AppFonts {
       if (!sfntSupportsHebrew(bytes) || !sfntMapsSpace(bytes)) continue;
       final acc = builders.putIfAbsent(
         family.toLowerCase(),
-        () => _FamilyAccumulator(family),
+        () => SystemFontFamilyAccumulator(family),
       );
       acc.addFace(
         path: face.key,
@@ -873,7 +874,10 @@ class AppFonts {
   }
 
   /// האם [candidate] הוא ה-face הבולד (הלא-נטוי) של אותה משפחה כמו [regular].
-  static bool _isBoldSibling(_FontFaceInfo regular, _FontFaceInfo candidate) {
+  static bool _isBoldSibling(
+    SystemFontFaceStyle regular,
+    SystemFontFaceStyle candidate,
+  ) {
     if (candidate.italic || !candidate.isBoldStyle) return false;
     final rf = regular.family.toLowerCase().trim();
     final cf = candidate.family.toLowerCase().trim();
@@ -883,7 +887,7 @@ class AppFonts {
 
   /// קורא מטבלאות ה-SFNT את שם המשפחה, מחלקת המשקל וסימוני בולד/נטוי/ציר-wght.
   /// מחזיר null אם המבנה פגום. אינו תומך ב-TTC (המאתר מחזיר ttf/otf בלבד).
-  static _FontFaceInfo? _sfntFaceInfo(Uint8List data) {
+  static SystemFontFaceStyle? _sfntFaceInfo(Uint8List data) {
     if (data.length < 12) return null;
     final numTables = data.sfntU16(4);
     if (numTables <= 0) return null;
@@ -949,7 +953,7 @@ class AppFonts {
       }
     }
 
-    return _FontFaceInfo(
+    return SystemFontFaceStyle(
       family: family,
       weightClass: weightClass,
       bold: bold,
@@ -1122,110 +1126,5 @@ class AppFonts {
     final c = _sfntFaceInfo(candidate);
     if (r == null || c == null) return false;
     return _isBoldSibling(r, c);
-  }
-}
-
-/// מפריד בין נתיב אוסף למספר ה-face במפתחות הסריקה. NUL אינו חוקי בנתיב.
-final String _faceKeySeparator = String.fromCharCode(0);
-
-String _faceKey(String path, int index) => '$path$_faceKeySeparator$index';
-
-/// מפתח סריקה ← נתיב הקובץ ומספר ה-face שלו (null בקובץ רגיל).
-({String path, int? index}) _splitFaceKey(String key) {
-  final at = key.lastIndexOf(_faceKeySeparator);
-  if (at < 0) return (path: key, index: null);
-  return (
-    path: key.substring(0, at),
-    index: int.tryParse(key.substring(at + 1)),
-  );
-}
-
-/// מידע סגנוני של face גופן, נקרא מטבלאות ה-SFNT לצורך התאמת בולד.
-class _FontFaceInfo {
-  final String family;
-  final int weightClass;
-  final bool bold;
-  final bool italic;
-  final bool hasWeightAxis;
-  final bool monospace;
-
-  const _FontFaceInfo({
-    required this.family,
-    required this.weightClass,
-    required this.bold,
-    required this.italic,
-    required this.hasWeightAxis,
-    this.monospace = false,
-  });
-
-  /// בולד לפי דגל מפורש (fsSelection/macStyle) או usWeightClass ≥ 600.
-  bool get isBoldStyle => bold || weightClass >= 600;
-}
-
-/// צובר את ה-faces של משפחה במהלך הסריקה ובוחר את הרגיל והבולד המתאימים.
-class _FamilyAccumulator {
-  final String family;
-  bool _supportsTaamim = false;
-  String? _regularPath;
-  int _regularDistance = 1 << 30;
-  int _regularWeight = 0;
-  bool _regularHasWeightAxis = false;
-  String? _boldPath;
-  int _boldDistance = 1 << 30;
-  FontCategory _category = FontCategory.unknown;
-  final Set<String> scripts = {};
-  bool monospace = false;
-
-  _FamilyAccumulator(this.family);
-
-  void addDescription(Set<String> faceScripts, bool faceMonospace) {
-    scripts.addAll(faceScripts);
-    monospace = monospace || faceMonospace;
-  }
-
-  void addFace({
-    required String path,
-    required _FontFaceInfo info,
-    required FontCategory category,
-    required bool supportsTaamim,
-  }) {
-    if (supportsTaamim) _supportsTaamim = true;
-    final weight = info.weightClass > 0 ? info.weightClass : 400;
-    if (info.isBoldStyle) {
-      final distance = (weight - 700).abs();
-      if (distance < _boldDistance) {
-        _boldDistance = distance;
-        _boldPath = path;
-      }
-    } else {
-      final distance = (weight - 400).abs();
-      if (distance < _regularDistance) {
-        _regularDistance = distance;
-        _regularPath = path;
-        _regularWeight = info.weightClass;
-        _regularHasWeightAxis = info.hasWeightAxis;
-      }
-    }
-    if (_category == FontCategory.unknown) _category = category;
-  }
-
-  SystemFontFamilyFaces build() {
-    // משפחה שקיימת רק בבולד (כמו רוב גופני גוטמן בהתקנות מסוימות) עדיין מוצגת.
-    final regular = _splitFaceKey(_regularPath ?? _boldPath!);
-    // בגופן משתנה הבולד מגיע מציר ה-wght, לא מקובץ נפרד.
-    final useBoldFace = _regularPath != null && !_regularHasWeightAxis;
-    final boldKey = useBoldFace ? _boldPath : null;
-    final bold = boldKey == null ? null : _splitFaceKey(boldKey);
-    return SystemFontFamilyFaces(
-      family: family,
-      regularPath: regular.path,
-      regularFaceIndex: regular.index,
-      regularWeight: _regularWeight,
-      boldPath: bold?.path,
-      boldFaceIndex: bold?.index,
-      hasWeightAxis: _regularHasWeightAxis,
-      category: _category,
-      supportsTaamim: _supportsTaamim,
-    );
   }
 }
