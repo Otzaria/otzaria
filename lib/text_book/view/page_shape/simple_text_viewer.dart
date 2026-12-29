@@ -3958,6 +3958,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   TextBookTab(
                     book: TextBook(title: widget.bookTitle!),
                     index: primaryLineIndex,
+                    linkSelectedLine: primaryLineIndex,
                     openLeftPane:
                         (Settings.getValue<bool>('key-default-sidebar-open') ??
                         false),

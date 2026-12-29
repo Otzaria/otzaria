@@ -210,6 +210,8 @@ class _CommentaryContentState extends State<CommentaryContent>
               fileType: widget.link.targetFileType,
             ),
             index: widget.link.index2 - 1,
+            // כמו באיתור: הקטע שנפתח נבחר והמפרשים שלו מוצגים (issue #8412).
+            linkSelectedLine: widget.link.index2 - 1,
             openLeftPane:
                 (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
           ),
