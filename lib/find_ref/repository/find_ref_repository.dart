@@ -1475,16 +1475,28 @@ class FindRefRepository {
         return literal;
       }
     }
+    final all = await search(decided.query);
     final results = [
-      for (final r in await search(decided.query))
+      for (final r in all)
         if (!_isOtherTalmudLayer(r, decided.layer)) r,
     ];
-    // משנה: מה שנשאר מהבבלי רק בהתאמה חלקית של כותרת אינו משנה ("שבת קיג ב
-    // משנה": אין פרק קיג, ו"פסקי תוספות על שבת פירוש קיג" נמצא רק לפי המספר).
     if (decided.layer == FindRefTalmudLayer.mishna &&
-        !results.any(_isSpecificReference) &&
-        results.every((r) => _rootCategory(r.bookId) == 'תלמוד בבלי')) {
-      return const [];
+        !results.any(_isSpecificReference)) {
+      // אין משנה ולא פרק כזה, אבל יש דף כזה: המשנה שבדף, כמו בלי המילה
+      // ("סוטה מט ב משנה", "בבלי שבת ב א משנה").
+      final daf = [
+        for (final r in all)
+          if (_isSpecificReference(r)) r,
+      ];
+      if (daf.isNotEmpty &&
+          !results.any((r) => _rootCategory(r.bookId) == 'משנה')) {
+        return daf;
+      }
+      // מה שנשאר מהבבלי רק בהתאמה חלקית של כותרת אינו משנה ("שבת קיג ב
+      // משנה": "פסקי תוספות על שבת פירוש קיג" נמצא רק לפי המספר).
+      if (results.every((r) => _rootCategory(r.bookId) == 'תלמוד בבלי')) {
+        return const [];
+      }
     }
     return results;
   }
