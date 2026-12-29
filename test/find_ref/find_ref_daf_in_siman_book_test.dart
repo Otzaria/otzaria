@@ -14,18 +14,29 @@ class MockDataRepository extends Mock implements DataRepository {}
 void main() {
   const rosh = 1; // "פסקי הרא"ש על בבא מציעא" — פרק + הלכה, בלי דפים
   const gemara = 2; // "בבא מציעא" — הדפים ב-TOC
+  const mishna = 3; // "משנה שקלים" — "מסכת שקלים" כינוי שלה
+  const meiri = 4; // "מאירי על מסכת שקלים" — רק מכיל את "מסכת שקלים"
 
-  const titles = {rosh: 'פסקי הרא"ש על בבא מציעא', gemara: 'בבא מציעא'};
+  const titles = {
+    rosh: 'פסקי הרא"ש על בבא מציעא',
+    gemara: 'בבא מציעא',
+    mishna: 'משנה שקלים',
+    meiri: 'מאירי על מסכת שקלים',
+  };
 
   /// ראשי-התיבות כפי שהם ב-`book_acronym` של ספרייה 44.
   const acronyms = {
     rosh: ['פסקי ראש בבא מציעא', 'ראש בבא מציעא'],
     gemara: ['בבמ'],
+    mishna: ['מסכת שקלים'],
+    meiri: <String>[],
   };
 
   const tocByBook = {
     rosh: ['פרק א', 'פרק א הלכה א', 'פרק ב', 'פרק ב הלכה כה'],
     gemara: ['דף כה.', 'דף כה:'],
+    mishna: ['פרק א', 'פרק א משנה א'],
+    meiri: ['פרק א', 'פרק א משנה א'],
   };
 
   ReferenceBookHit hit(int bookId, int matchRank, String term) =>
@@ -45,7 +56,10 @@ void main() {
       if (normalizeForFindRefMatch(entry.value) == query)
         hit(entry.key, 0, query)
       else if (acronyms[entry.key]!.contains(query))
-        hit(entry.key, 3, query),
+        hit(entry.key, 3, query)
+      else if (entry.key == meiri &&
+          normalizeForFindRefMatch(entry.value).contains(query))
+        hit(entry.key, 2, query),
   ].take(limit).toList();
 
   /// סינון כמו ב-DB: כל טוקני השאילתה בכותרת.
@@ -114,5 +128,14 @@ void main() {
     expect(results.map((r) => (r.reference, r.isPartialTocMatch)), [
       ('פסקי הרא"ש על בבא מציעא פרק ב הלכה כה', false),
     ]);
+  });
+
+  test('"מסכת שקלים דף יח" — כותרת שרק מכילה את השאילתה אינה מוצעת', () async {
+    // בספרייה 44 אין "שקלים" בבבלי. "מאירי על מסכת שקלים" רק מכיל את
+    // "מסכת שקלים" (דירוג 2), ולא זוהה בשמו, ולכן הוא אינו מוצע כתוצאה חלקית.
+    final results = await buildRepo().findRefs('מסכת שקלים דף יח');
+
+    expect(results.where((r) => r.bookId == meiri), isEmpty);
+    expect(results.where((r) => r.isPartialTocMatch), isEmpty);
   });
 }
