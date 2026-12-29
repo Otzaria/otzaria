@@ -191,4 +191,163 @@ Future<void> main() async {
     },
     skip: engineReady ? false : searchEngineSkipReason,
   );
+
+  group('issue #8327 — heading and sub-heading separated by a comma', () {
+    test(
+      'comma matching preserves a literal comma without substring matches',
+      () {
+        final root = _entry(text: 'ספר', index: 0, level: 0);
+        final chapter = _entry(
+          text: 'פרק כא',
+          index: 1,
+          level: 1,
+          parent: root,
+        );
+        final division = _entry(
+          text: 'פסוקים',
+          index: 2,
+          level: 2,
+          parent: chapter,
+        );
+        final verse = _entry(
+          text: 'פסוק ב',
+          index: 3,
+          level: 3,
+          parent: division,
+        );
+        chapter.children = [division];
+        division.children = [verse];
+        root.children = [
+          chapter,
+          _entry(
+            text: 'חדר קכא בדין תרומת חוצה לארץ',
+            index: 4,
+            level: 1,
+            parent: root,
+          ),
+        ];
+
+        expect(
+          flattenToc(filterTocEntriesForSearch(root.children, 'כא, ב'))
+              .map((entry) => entry.index),
+          [1, 2, 3],
+        );
+
+        final literal = _entry(text: 'כא, ב', index: 5, level: 1, parent: root);
+        expect(filterTocEntriesForSearch([literal], 'כא, ב').single.index, 5);
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
+    TocEntry book() {
+      final root = _entry(text: 'ספר', index: 0, level: 1);
+      TocEntry chapter(String title, int index, List<String> verses) {
+        final entry = _entry(text: title, index: index, level: 2, parent: root);
+        entry.children = [
+          for (var i = 0; i < verses.length; i++)
+            _entry(
+              text: verses[i],
+              index: index + i + 1,
+              level: 3,
+              parent: entry,
+            ),
+        ];
+        return entry;
+      }
+
+      root.children = [
+        chapter('סימן כא', 1, ['סעיף א', 'סעיף ב', 'סעיף ג']),
+        chapter('סימן כב', 5, ['סעיף א', 'סעיף ב']),
+        chapter('סימן קכא', 8, ['סעיף א', 'סעיף ב']),
+      ];
+      return root;
+    }
+
+    List<String> paths(List<TocEntry> roots) => [
+      for (final entry in flattenToc(roots))
+        if (entry.children.isEmpty && entry.level > 1) entry.fullText,
+    ];
+
+    test(
+      '"כא, ב" finds the sub-heading ב under the heading כא only',
+      () {
+        for (final query in ['כא, ב', 'כא,ב', 'סימן כא, סעיף ב', ' כ״א , ב ']) {
+          expect(
+            paths(filterTocEntriesForSearch([book()], query)),
+            ['סימן כא, סעיף ב'],
+            reason: query,
+          );
+        }
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
+    // פרק > הלכה > קטע: "א, ב" הוא הלכה ב, ולא קטע ב של כל הלכה בפרק א.
+    TocEntry commentary() {
+      final root = _entry(text: 'ספר', index: 0, level: 1);
+      final chapter = _entry(text: 'פרק א', index: 1, level: 2, parent: root);
+      root.children = [chapter];
+      chapter.children = [
+        for (final (i, halacha) in ['הלכה א', 'הלכה ב', 'הלכה ג'].indexed)
+          _entry(
+            text: halacha,
+            index: 2 + i * 10,
+            level: 3,
+            parent: chapter,
+          ),
+      ];
+      for (final halacha in chapter.children) {
+        halacha.children = [
+          for (final (i, text) in ['קטע א', 'קטע ב', 'קטע ד'].indexed)
+            _entry(
+              text: text,
+              index: halacha.index + i + 1,
+              level: 4,
+              parent: halacha,
+            ),
+        ];
+      }
+      return root;
+    }
+
+    test(
+      'a direct sub-heading wins over deeper headings with the same number',
+      () {
+        final chapter = filterTocEntriesForSearch(
+          [commentary()],
+          'פרק א, ב',
+        ).single.children.single;
+        expect(chapter.children.map((e) => e.text), ['הלכה ב']);
+        expect(chapter.children.single.children, isEmpty);
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
+    test(
+      'a middle level may be skipped only when nothing matches directly',
+      () {
+        expect(
+          paths(filterTocEntriesForSearch([commentary()], 'פרק א, ד')),
+          [
+            'פרק א, הלכה א, קטע ד',
+            'פרק א, הלכה ב, קטע ד',
+            'פרק א, הלכה ג, קטע ד',
+          ],
+        );
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+
+    test(
+      'a query without a comma keeps its former results',
+      () {
+        expect(paths(filterTocEntriesForSearch([book()], 'כא')), [
+          'סימן כא',
+          'סימן קכא',
+        ]);
+        expect(paths(filterTocEntriesForSearch([book()], 'כא ב')), isEmpty);
+      },
+      skip: engineReady ? false : searchEngineSkipReason,
+    );
+  });
 }
