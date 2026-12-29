@@ -17,18 +17,24 @@ void main() {
   const mishnah = 2;
   const rashi = 3;
   const bartenura = 4;
+  const gilyon = 5;
+  const pesakim = 6;
 
   final titles = {
     bavli: 'שבת',
     mishnah: 'משנה שבת',
     rashi: 'רש"י על שבת',
     bartenura: 'ברטנורא על משנה שבת',
+    gilyon: 'גליון הש"ס על שבת',
+    pesakim: 'פסקי תוספות על שבת',
   };
   final tocByBook = {
     bavli: ['דף כג.', 'דף כג:'],
     mishnah: ['פרק כג', 'פרק כד'],
     rashi: ['דף כג.', 'דף כג:'],
     bartenura: ['פרק כג משנה א', 'פרק כג משנה ב'],
+    gilyon: ['דף כג.', 'דף כג:'],
+    pesakim: [],
   };
 
   ReferenceBookHit hit(int bookId, int matchRank, String term) =>
@@ -48,6 +54,18 @@ void main() {
     String bookTitle,
     List<String>? queryTokens,
   ) {
+    // ה-worker מחזיר כותרת שמכילה רק את המספר כהתאמה חלקית.
+    if (bookId == pesakim) {
+      return [
+        if (queryTokens?.contains('קיג') ?? false)
+          {
+            'reference': '$bookTitle פירוש קיג',
+            'segment': 0,
+            'level': 1,
+            'partialMatch': true,
+          },
+      ];
+    }
     final cite = queryTokens == null ? null : parseDafCitation(queryTokens);
     return [
       for (final (i, heading) in tocByBook[bookId]!.indexed)
@@ -79,7 +97,10 @@ void main() {
         hit(mishnah, 1, query),
         hit(rashi, 2, query),
         hit(bartenura, 2, query),
+        hit(pesakim, 2, query),
       ],
+      // כינוי של גליון הש"ס בספרייה ("הש"ס עירובין" וכו').
+      if (query == 'השס שבת') hit(gilyon, 3, query),
     ],
     getAltStructureBookIds: () async => const [],
     getAllAltTocFlatEntries: () async => const [],
@@ -91,6 +112,8 @@ void main() {
       rashi => 'תלמוד בבלי, ראשונים, רש״י, סדר מועד',
       mishnah => 'משנה, סדר מועד',
       bartenura => 'משנה, ראשונים, ברטנורא, סדר מועד',
+      gilyon => 'תלמוד בבלי, אחרונים, גליון הש״ס, סדר מועד',
+      pesakim => 'תלמוד בבלי, ראשונים, פסקי תוספות, סדר מועד',
       _ => '',
     },
   );
@@ -138,6 +161,16 @@ void main() {
     });
   }
 
+  test('"הש"ס שבת כג ב" הוא גליון הש"ס, לא מילה מכרעת', () async {
+    // QA של #8411: "הש"ס עירובין ב א" ירד כמילת גמרא, וגליון הש"ס נעלם.
+    expect(await refsOf('הש"ס שבת כג ב'), ['גליון הש"ס על שבת דף כג:']);
+  });
+
+  test('"שבת קיג ב משנה": אין משנה כזו, ואין הצעה לפי המספר בלבד', () async {
+    // QA של #8411: נשאר רק "פסקי תוספות על שבת פירוש קיג" בהתאמה חלקית.
+    expect(await refsOf('שבת קיג ב משנה'), isEmpty);
+  });
+
   test('מילה שמכריעה נגד כל התוצאות: אין הצעה מהצד האחר', () async {
     // בבלי שבת אינו מגיע לדף כד בתרחיש, ופרק כד הוא משנה.
     expect(await refsOf('שבת כד בגמרא'), isEmpty);
@@ -166,14 +199,17 @@ void main() {
       expect(findRefTalmudLayerWord("שבת כג ב במתני'"), (
         query: 'שבת כג ב',
         layer: FindRefTalmudLayer.mishna,
+        atStart: false,
       ));
       expect(findRefTalmudLayerWord('גמ\' שבת כג:'), (
         query: 'שבת כג:',
         layer: FindRefTalmudLayer.gemara,
+        atStart: true,
       ));
       expect(findRefTalmudLayerWord('שבת פרק כג ב'), (
         query: 'שבת פרק כג ב',
         layer: FindRefTalmudLayer.mishna,
+        atStart: false,
       ));
     });
   });
