@@ -123,7 +123,7 @@ void main() {
     addTearDown(second.dispose);
     final link = Link(
       heRef: 'מפרש בדיקה, קטע א',
-      index1: 1,
+      index1: 2,
       path2: '/tmp/מפרש בדיקה.txt',
       index2: 1,
       connectionType: 'COMMENTARY',
@@ -626,18 +626,18 @@ void main() {
     await tester.pump();
 
     // הסנכרון משתקף בטווח השורות שמועבר ל-PdfCommentaryPanel:
-    // 'פרק א' מתחיל בשורה 1.
+    // 'פרק א' מתחיל בשורה 1 (מאפס); החלונית מקבלת את מספור Link.index1 — 2.
     PdfCommentaryPanel panel() =>
         tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel));
-    expect(panel().lineStartOverride, 1);
+    expect(panel().lineStartOverride, 2);
 
     sourceTab.currentTitle.value = 'פרק ב';
     sourceTab.currentTextLineNumber = 10;
     sourceTab.currentTextLineNumberEnd = 19;
     await tester.pump();
 
-    // הבחירה התעדכנה ל'פרק ב' (מתחיל בשורה 10)
-    expect(panel().lineStartOverride, 10);
+    // הבחירה התעדכנה ל'פרק ב' (שורה 10 מאפס, 11 במספור Link.index1)
+    expect(panel().lineStartOverride, 11);
   });
 
   testWidgets(
@@ -675,10 +675,11 @@ void main() {
       PdfCommentaryPanel panel() =>
           tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel));
 
-      // לא נופל ל'פרק א' (שורה 1) — נבחר העמוד הראשון בספירייד, 'פרק ב' (שורה 10)
-      expect(panel().lineStartOverride, 10);
+      // לא נופל ל'פרק א' — נבחר העמוד הראשון בספירייד, 'פרק ב' (שורה 10 מאפס,
+      // 11 במספור Link.index1 שהחלונית מקבלת)
+      expect(panel().lineStartOverride, 11);
       // העמוד השני בספירייד ('פרק ג', שורה 20) נכלל דרך extraLineIndices
-      expect(panel().extraLineIndices, contains(20));
+      expect(panel().extraLineIndices, contains(21));
     },
   );
 
@@ -718,7 +719,7 @@ void main() {
         tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel));
 
     // נבחרה הכותרת המלאה (שורה 30), לא 'שער' (שורה 1)
-    expect(panel().lineStartOverride, 30);
+    expect(panel().lineStartOverride, 31);
     // אין הוספת עמוד שני — זו כותרת בודדת
     expect(panel().extraLineIndices, isNull);
   });
@@ -759,9 +760,9 @@ void main() {
         tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel));
 
     // העמוד הראשון נבחר נכון ('שער — מבוא', שורה 10) ולא פוצל ל'שער'
-    expect(panel().lineStartOverride, 10);
+    expect(panel().lineStartOverride, 11);
     // העמוד השני ('פרק א', שורה 20) נכלל
-    expect(panel().extraLineIndices, contains(20));
+    expect(panel().extraLineIndices, contains(21));
   });
 
   testWidgets(
@@ -992,7 +993,7 @@ void main() {
     int? lineStart() => tester
         .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
         .lineStartOverride;
-    expect(lineStart(), 1);
+    expect(lineStart(), 2);
 
     Future<void> press(
       LogicalKeyboardKey modifier,
@@ -1005,9 +1006,9 @@ void main() {
     }
 
     await press(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.pageDown);
-    expect(lineStart(), 10);
+    expect(lineStart(), 11);
     await press(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.pageUp);
-    expect(lineStart(), 1);
+    expect(lineStart(), 2);
 
     final ctrl = ShortcutHelper.usesMacModifiers
         ? LogicalKeyboardKey.metaLeft
@@ -1044,11 +1045,11 @@ void main() {
     expect(ShortcutHelper.isEditingText, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN, character: 'n');
     await tester.pump();
-    expect(lineStart(), 1);
+    expect(lineStart(), 2);
 
     await Settings.setValue<String>('key-shortcut-next-toc', 'alt+pagedown');
     await press(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.pageDown);
-    expect(lineStart(), 1);
+    expect(lineStart(), 2);
   });
 
   testWidgets('חלונית הניווט בעיצוב האחיד: NavSidePanel, כותרת ועץ כרטיסים', (
@@ -1265,7 +1266,7 @@ void main() {
       source.links = [
         Link(
           heRef: 'מפרש בדיקה',
-          index1: 1,
+          index1: 2,
           path2: '/tmp/commentary.txt',
           index2: 0,
           connectionType: 'COMMENTARY',
