@@ -2565,15 +2565,16 @@ class FindRefRepository {
         .take(1)
         .toSet();
     // ראשי תיבות שרק כלל ה-section מכיר ("... על אורח חיים", בלי "מסכת")
-    // אינם דף בחיבור על ספר אחר ("פירוש הרא"ש על נדרים"), אבל ספר שאינו
-    // "על" ספר ("בית יוסף") מחפש אותם בתוכן העניינים שלו כמו קודם.
-    final markedInitials = {
+    // חוסמים רק כשאפשר לקרוא אותם כמספר ("בק" ← קב). "או"ח" אינו מספר, ו"בית
+    // יוסף" מחפש אותו בתוכן העניינים שלו כמו קודם.
+    final blockingInitials = {
       for (final t in tractateInitials)
-        if (bookHits.any(
-          (hit) =>
-              _tractateNameAt(hit.titleTokens)?.abbreviation == null &&
-              _isTractateInitials(t, hit.titleTokens),
-        ))
+        if (hebrewTokenAlternatives(t).any(isHebrewNumeral) ||
+            bookHits.any(
+              (hit) =>
+                  _tractateNameAt(hit.titleTokens)?.abbreviation == null &&
+                  _isTractateInitials(t, hit.titleTokens),
+            ))
           t,
     };
     // לקיצור אחד עשויים להתאים כמה שמות (תה״ש בהלכות שבת ושבועות).
@@ -2599,9 +2600,7 @@ class FindRefRepository {
       // תוספות ע"ז עז" (כשהראשון כבר נבלע בשם) — עז הוא דף.
       final first = remainingTokens.firstOrNull;
       if (first == null ||
-          (tractateInitials.contains(first) &&
-              (markedInitials.contains(first) ||
-                  hit.titleTokens.lastIndexOf('על') > 0) &&
+          (blockingInitials.contains(first) &&
               !_isExplicitPageToken(queryTokens, first) &&
               !_isTractateInitials(first, hit.titleTokens) &&
               !_namesTractate(queryTokens, hit.titleTokens)) ||
