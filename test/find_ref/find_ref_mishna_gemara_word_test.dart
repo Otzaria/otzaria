@@ -1,0 +1,144 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
+import 'package:otzaria/utils/text/find_ref_text_matching.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart';
+
+class MockDataRepository extends Mock implements DataRepository {}
+
+/// "שבת כג ב" הוא גם דף כג עמוד ב וגם פרק כג משנה ב (#6892). מילה בשאילתה
+/// שמכריעה ביניהם ("בגמרא", "במתני'") מציעה רק את מה שהיא מורה עליו
+/// (issue #8411).
+void main() {
+  const bavli = 1;
+  const mishnah = 2;
+  const rashi = 3;
+  const bartenura = 4;
+
+  final titles = {
+    bavli: 'שבת',
+    mishnah: 'משנה שבת',
+    rashi: 'רש"י על שבת',
+    bartenura: 'ברטנורא על משנה שבת',
+  };
+  final tocByBook = {
+    bavli: ['דף כג.', 'דף כג:'],
+    mishnah: ['פרק כג', 'פרק כד'],
+    rashi: ['דף כג.', 'דף כג:'],
+    bartenura: ['פרק כג משנה א', 'פרק כג משנה ב'],
+  };
+
+  ReferenceBookHit hit(int bookId, int matchRank, String term) =>
+      ReferenceBookHit(
+        bookId: bookId,
+        title: titles[bookId]!,
+        normalizedTitle: normalizeForFindRefMatch(titles[bookId]!),
+        filePath: '',
+        fileType: 'txt',
+        matchRank: matchRank,
+        matchedTerm: term,
+        orderIndex: bookId.toDouble(),
+      );
+
+  List<Map<String, dynamic>> tocFor(
+    int bookId,
+    String bookTitle,
+    List<String>? queryTokens,
+  ) {
+    final cite = queryTokens == null ? null : parseDafCitation(queryTokens);
+    return [
+      for (final (i, heading) in tocByBook[bookId]!.indexed)
+        if (queryTokens == null ||
+            ((cite == null
+                    ? null
+                    : matchDafCitation(
+                        normalizeForFindRefMatch(heading).split(' '),
+                        cite,
+                      )) ??
+                queryTokens.every(
+                  normalizeForFindRefMatch(heading).split(' ').contains,
+                )))
+          {'reference': '$bookTitle $heading', 'segment': i * 10, 'level': 1},
+    ];
+  }
+
+  FindRefRepository buildRepo() => FindRefRepository(
+    resolveLineRefs: (bookIds, key) async => {
+      if (bookIds.contains(mishnah) && key == 'כג ב')
+        mishnah: (lineIndex: 10, lineId: 110, heRef: 'משנה שבת כג, ב'),
+    },
+    dataRepository: MockDataRepository(),
+    isReferenceBooksCacheLoaded: () => true,
+    warmUpReferenceBooksCache: () async {},
+    searchReferenceBooks: (query, {int limit = 50}) => [
+      if (query == 'שבת') ...[
+        hit(bavli, 0, query),
+        hit(mishnah, 1, query),
+        hit(rashi, 2, query),
+        hit(bartenura, 2, query),
+      ],
+    ],
+    getAltStructureBookIds: () async => const [],
+    getAllAltTocFlatEntries: () async => const [],
+    getTocEntriesForReference: (bookId, bookTitle, {queryTokens}) async =>
+        tocFor(bookId, bookTitle, queryTokens),
+    getCategoryPath: (bookId) async => '',
+    getCategoryPathSync: (bookId) => switch (bookId) {
+      bavli => 'תלמוד בבלי, סדר מועד',
+      rashi => 'תלמוד בבלי, ראשונים, רש״י, סדר מועד',
+      mishnah => 'משנה, סדר מועד',
+      bartenura => 'משנה, ראשונים, ברטנורא, סדר מועד',
+      _ => '',
+    },
+  );
+
+  Future<List<String>> refsOf(String query) async => [
+    for (final r in await buildRepo().findRefs(query)) r.reference,
+  ];
+
+  test('בלי מילה מכרעת: גם גמרא וגם משנה (#6892)', () async {
+    final refs = await refsOf('שבת כג ב');
+    expect(refs, containsAll(['שבת דף כג:', 'משנה שבת כג, ב']));
+  });
+
+  for (final query in [
+    'שבת כג ב בגמרא',
+    'שבת כג ב גמרא',
+    "שבת כג ב גמ'",
+    'שבת כג ב בסוגיה',
+    'שבת כג ב בש"ס',
+    'גמרא שבת כג ב',
+    'סוגיית שבת כג ב',
+    'ש"ס שבת כג ב',
+  ]) {
+    test('"$query" — גמרא בלבד', () async {
+      final refs = await refsOf(query);
+      expect(refs.first, 'שבת דף כג:');
+      expect(refs, contains('רש"י על שבת דף כג:'));
+      expect(refs.where((r) => r.contains('משנה')), isEmpty);
+    });
+  }
+
+  for (final query in [
+    'שבת כג ב במשנה',
+    'שבת כג ב משנה',
+    "שבת כג ב במתני'",
+    'שבת כג ב מתניתין',
+    "מתני' שבת כג ב",
+    'שבת פרק כג ב',
+  ]) {
+    test('"$query" — משנה בלבד', () async {
+      final refs = await refsOf(query);
+      expect(refs.first, 'משנה שבת כג, ב');
+      expect(refs, contains('ברטנורא על משנה שבת פרק כג משנה ב'));
+      expect(refs.where((r) => r.contains('דף')), isEmpty);
+    });
+  }
+
+  test('מילה שמכריעה נגד כל התוצאות: אין הצעה מהצד האחר', () async {
+    // בבלי שבת אינו מגיע לדף כד בתרחיש, ופרק כד הוא משנה.
+    expect(await refsOf('שבת כד בגמרא'), isEmpty);
+  });
+}
