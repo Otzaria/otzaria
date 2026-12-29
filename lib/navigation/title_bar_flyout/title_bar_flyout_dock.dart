@@ -9,6 +9,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_header.dart';
+import 'package:otzaria/settings/l10n/chrome_directionality.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/escape_layers.dart';
 import 'package:otzaria/workspaces/view/workspaces_view.dart';
@@ -204,14 +205,17 @@ class _FlyoutHostState extends State<_FlyoutHost> {
                 null,
             child: _FlyoutSurface(
               docked: docked,
-              child: switch (_shown!) {
-                TitleBarFlyout.history => const HistoryView(),
-                TitleBarFlyout.bookmarks => BookmarkView(
-                  key: ValueKey(book == null ? null : bookIdentity(book)),
-                  bookFilter: book,
-                ),
-                TitleBarFlyout.workspaces => const WorkspacesView(),
-              },
+              // תוכן עברי, כמו החלוניות שבצד: RTL גם כשהכרום LTR (issue #8372).
+              child: ContentDirectionality(
+                child: switch (_shown!) {
+                  TitleBarFlyout.history => const HistoryView(),
+                  TitleBarFlyout.bookmarks => BookmarkView(
+                    key: ValueKey(book == null ? null : bookIdentity(book)),
+                    bookFilter: book,
+                  ),
+                  TitleBarFlyout.workspaces => const WorkspacesView(),
+                },
+              ),
             ),
           ),
         ),
