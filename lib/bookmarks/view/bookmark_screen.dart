@@ -243,7 +243,6 @@ class _BookmarkViewState extends State<BookmarkView> {
         OpenOrFocusTab(
           // כל ספר מודגש כשהשורה שלו מוצגת בטאב הפעיל.
           _tabHighlightingBookmark(bookmark, screenWidth),
-          targetTitle: bookmark.ref,
           navigateToPositionIfReused: true,
           reuseOnlyAtSameLocation: !seenBooks.add(bookIdentity(bookmark.book)),
           inBackground: inBackground,
@@ -255,10 +254,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (group.items.length > 1) {
       final first = group.items.first;
       tabsBloc.add(
-        OpenOrFocusTab(
-          _tabHighlightingBookmark(first, screenWidth),
-          targetTitle: first.ref,
-        ),
+        OpenOrFocusTab(_tabHighlightingBookmark(first, screenWidth)),
       );
     }
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
