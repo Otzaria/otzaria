@@ -9,13 +9,12 @@ import 'package:xml/xml.dart' as xml;
 import 'package:otzaria/utils/file/document_conversion_exceptions.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:otzaria/utils/file/embedded_media.dart';
+import 'package:otzaria/utils/file/epub_package.dart';
 import 'package:otzaria/utils/file/html_to_otzaria.dart'
     show collapseHtmlWhitespace, stripSelfClosingRawTextTags;
 import 'package:otzaria/utils/file/zip_limits.dart';
 import 'package:otzaria/utils/text/html_escape.dart';
 import 'package:otzaria/utils/text/otzaria_markup.dart';
-import 'package:otzaria/utils/file/text_encoding.dart'
-    show decodeTextBytesSmart;
 import 'package:otzaria/utils/file/toc_parser.dart' show kTocExcludeAttr;
 
 /// גרסת הממיר [epubToText]. יש להעלות אותה בכל שינוי בפלט כדי לפסול מטמון ישן.
@@ -62,9 +61,9 @@ String epubToText(
   }
   assertSafeArchive(archive, format: DocumentFormat.epub);
 
-  final files = _ArchiveFiles(archive);
+  final files = EpubArchiveFiles(archive);
 
-  final opfPath = _findOpfPath(files);
+  final opfPath = findEpubOpfPath(files);
   if (opfPath == null) {
     throw CorruptedDocumentException(
       format: DocumentFormat.epub,
@@ -82,7 +81,7 @@ String epubToText(
 
   final xml.XmlDocument opf;
   try {
-    opf = xml.XmlDocument.parse(_decodeBytes(opfBytes));
+    opf = xml.XmlDocument.parse(decodeEpubBytes(opfBytes));
   } catch (e) {
     throw CorruptedDocumentException(
       format: DocumentFormat.epub,
@@ -90,9 +89,9 @@ String epubToText(
     );
   }
 
-  final opfDir = _dirOf(opfPath);
-  final manifest = _parseManifest(opf, opfDir);
-  final spine = _parseSpine(opf, manifest);
+  final opfDir = epubDirOf(opfPath);
+  final manifest = parseEpubManifest(opf, opfDir);
+  final spine = parseEpubSpine(opf, manifest);
   final coverPath = _findCoverPath(opf, manifest);
 
   final ctx = _EpubContext(
@@ -116,7 +115,7 @@ String epubToText(
     final dom.Document doc;
     try {
       doc = html_parser.parse(
-        stripSelfClosingRawTextTags(_decodeBytes(chapterBytes)),
+        stripSelfClosingRawTextTags(decodeEpubBytes(chapterBytes)),
       );
     } catch (_) {
       continue; // פרק פגום — ממשיכים לפרק הבא במקום לקרוס.
@@ -164,7 +163,7 @@ String epubToText(
   // שלב 2: סריקה מקדימה — סימון יעדי הערות לדיכוי, לפני הרינדור, כדי
   // שגוף הערה לא יופיע פעמיים גם כשהיעד קודם להפניה בסדר הפרקים.
   for (final ch in chapters) {
-    ctx.baseDir = _dirOf(ch.path);
+    ctx.baseDir = epubDirOf(ch.path);
     ctx.chapterPath = ch.path;
     for (final a in ch.body.querySelectorAll('a')) {
       final target = _resolveNoteref(a, ctx)?.target;
@@ -174,7 +173,7 @@ String epubToText(
 
   // שלב 3: רינדור.
   for (final ch in chapters) {
-    ctx.baseDir = _dirOf(ch.path);
+    ctx.baseDir = epubDirOf(ch.path);
     ctx.chapterPath = ch.path;
     ctx.pendingChapterHeading = chapterTocHeading[ch.path.toLowerCase()];
     _processBlockChildren(ch.body.nodes, ctx, output);
@@ -213,8 +212,8 @@ xml.XmlElement? _childByLocal(xml.XmlElement parent, String local) {
 /// אין — `toc.ncx` של EPUB2. משמש לסינתוז כותרות בספרים שפרקיהם בלי
 /// תגיות `<h1>`–`<h6>` (שמהן נבנה תוכן העניינים של אוצריא).
 List<_TocRef> _parseTocEntries(
-  _ArchiveFiles files,
-  Map<String, _ManifestItem> manifest,
+  EpubArchiveFiles files,
+  Map<String, EpubManifestItem> manifest,
 ) {
   final entries = <_TocRef>[];
 
@@ -227,7 +226,7 @@ List<_TocRef> _parseTocEntries(
         fragment = Uri.decodeComponent(fragment);
       } catch (_) {}
     }
-    final path = _resolveHref(baseDir, href);
+    final path = resolveEpubHref(baseDir, href);
     if (path.isEmpty) return;
     entries.add(_TocRef(path.toLowerCase(), fragment, title, depth));
   }
@@ -240,12 +239,12 @@ List<_TocRef> _parseTocEntries(
     final dom.Document doc;
     try {
       doc = html_parser.parse(
-        stripSelfClosingRawTextTags(_decodeBytes(bytes)),
+        stripSelfClosingRawTextTags(decodeEpubBytes(bytes)),
       );
     } catch (_) {
       break;
     }
-    final navBase = _dirOf(item.path);
+    final navBase = epubDirOf(item.path);
     dom.Element? toc;
     for (final nav in doc.querySelectorAll('nav')) {
       if (_hasEpubType(nav, const {'toc'})) {
@@ -293,11 +292,11 @@ List<_TocRef> _parseTocEntries(
     if (bytes == null) break;
     final xml.XmlDocument doc;
     try {
-      doc = xml.XmlDocument.parse(_decodeBytes(bytes));
+      doc = xml.XmlDocument.parse(decodeEpubBytes(bytes));
     } catch (_) {
       break;
     }
-    final ncxBase = _dirOf(item.path);
+    final ncxBase = epubDirOf(item.path);
 
     void walkNavPoints(Iterable<xml.XmlElement> elements, int depth) {
       for (final np in elements.where((e) => e.name.local == 'navPoint')) {
@@ -331,12 +330,12 @@ List<_TocRef> _parseTocEntries(
 /// `properties="cover-image"`; EPUB2 — `<meta name="cover" content="id">`.
 String? _findCoverPath(
   xml.XmlDocument opf,
-  Map<String, _ManifestItem> manifest,
+  Map<String, EpubManifestItem> manifest,
 ) {
   for (final item in manifest.values) {
     if (item.properties.split(' ').contains('cover-image')) return item.path;
   }
-  for (final meta in _elementsByLocal(opf, 'meta')) {
+  for (final meta in epubElementsByLocal(opf, 'meta')) {
     if (meta.getAttribute('name') == 'cover') {
       final item = manifest[meta.getAttribute('content')];
       if (item != null) return item.path;
@@ -345,40 +344,10 @@ String? _findCoverPath(
   return null;
 }
 
-/// גישה לקבצי הארכיון לפי נתיב, עם fallback חסר-רגישות-לרישיות — קבצי EPUB
-/// מהשטח לא תמיד עקביים ברישיות בין ה-OPF לשמות הקבצים בפועל.
-class _ArchiveFiles {
-  final Map<String, ArchiveFile> _byPath = {};
-  final Map<String, ArchiveFile> _byLowerPath = {};
-
-  _ArchiveFiles(Archive archive) {
-    for (final file in archive) {
-      if (!file.isFile) continue;
-      final normalized = _normalizePath(file.name);
-      _byPath[normalized] = file;
-      _byLowerPath[normalized.toLowerCase()] = file;
-    }
-  }
-
-  List<int>? read(String path) {
-    final file = _find(path);
-    return file == null
-        ? null
-        : readArchiveEntry(file, format: DocumentFormat.epub);
-  }
-
-  int? size(String path) => _find(path)?.size;
-
-  ArchiveFile? _find(String path) =>
-      _byPath[path] ?? _byLowerPath[path.toLowerCase()];
-
-  Iterable<String> get paths => _byPath.keys;
-}
-
 /// משאבי הספר המשותפים לעיבוד הפרקים: מפת תמונות, אינדקס עוגנים גלובלי,
 /// יעדי הערות שסומנו לדיכוי, והפרק הנוכחי (לפתרון נתיבים יחסיים).
 class _EpubContext {
-  final _ArchiveFiles files;
+  final EpubArchiveFiles files;
 
   /// פותר משאבי תמונה לפי נתיב מנורמל בארכיון.
   final _EpubImageResolver images;
@@ -419,122 +388,6 @@ class _EpubContext {
   _EpubContext({required this.files, required this.images});
 }
 
-/// פענוח בייטים לטקסט עם זיהוי BOM/UTF-16 — EPUB רשאי להישמר גם ב-UTF-16.
-String _decodeBytes(List<int> bytes) => decodeTextBytesSmart(
-  bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
-);
-
-/// מנרמל נתיב בתוך הארכיון: מפריד `/`, פתרון `.`/`..`, והסרת `/` מוביל.
-String _normalizePath(String path) {
-  final parts = path.replaceAll('\\', '/').split('/');
-  final resolved = <String>[];
-  for (final part in parts) {
-    if (part.isEmpty || part == '.') continue;
-    if (part == '..') {
-      if (resolved.isNotEmpty) resolved.removeLast();
-      continue;
-    }
-    resolved.add(part);
-  }
-  return resolved.join('/');
-}
-
-String _dirOf(String path) {
-  final i = path.lastIndexOf('/');
-  return i < 0 ? '' : path.substring(0, i);
-}
-
-/// href עם scheme (http:, mailto:, data:…) — יעד חיצוני לארכיון.
-final _schemeRegExp = RegExp('^[a-zA-Z][a-zA-Z0-9+.-]*:');
-
-/// פותר href יחסי (כולל percent-encoding) לנתיב מנורמל בארכיון, בלי fragment.
-/// קישור חיצוני (עם scheme) מחזיר '' — אינו קובץ בארכיון.
-String _resolveHref(String baseDir, String href) {
-  var h = href;
-  final hash = h.indexOf('#');
-  if (hash >= 0) h = h.substring(0, hash);
-  final query = h.indexOf('?');
-  if (query >= 0) h = h.substring(0, query);
-  if (_schemeRegExp.hasMatch(h)) return '';
-  try {
-    h = Uri.decodeFull(h);
-  } catch (_) {}
-  if (h.isEmpty) return '';
-  // נתיב שורש-מוחלט ('/x') נפתר משורש הארכיון, לא מתיקיית הפרק.
-  if (h.startsWith('/')) return _normalizePath(h);
-  return _normalizePath(baseDir.isEmpty ? h : '$baseDir/$h');
-}
-
-/// איטרציה על אלמנטים לפי שם מקומי, בלי תלות ב-namespace prefix —
-/// container.xml וה-OPF מגיעים עם default namespaces משתנים בין קבצים.
-Iterable<xml.XmlElement> _elementsByLocal(xml.XmlNode root, String local) =>
-    root.descendantElements.where((e) => e.name.local == local);
-
-/// מאתר את נתיב קובץ ה-OPF דרך `META-INF/container.xml`, עם fallback לחיפוש
-/// ישיר של קובץ `.opf` בארכיון (קבצים שאינם תקניים לגמרי).
-String? _findOpfPath(_ArchiveFiles files) {
-  final containerBytes = files.read('META-INF/container.xml');
-  if (containerBytes != null) {
-    try {
-      final doc = xml.XmlDocument.parse(_decodeBytes(containerBytes));
-      for (final rootfile in _elementsByLocal(doc, 'rootfile')) {
-        final fullPath = rootfile.getAttribute('full-path');
-        if (fullPath != null && fullPath.isNotEmpty) {
-          return _normalizePath(fullPath);
-        }
-      }
-    } catch (_) {}
-  }
-  for (final path in files.paths) {
-    if (path.toLowerCase().endsWith('.opf')) return path;
-  }
-  return null;
-}
-
-class _ManifestItem {
-  final String path;
-  final String mediaType;
-  final String properties;
-  const _ManifestItem(this.path, this.mediaType, this.properties);
-}
-
-/// `id` → פריט manifest עם נתיב פתור (יחסית לתיקיית ה-OPF).
-Map<String, _ManifestItem> _parseManifest(xml.XmlDocument opf, String opfDir) {
-  final items = <String, _ManifestItem>{};
-  for (final item in _elementsByLocal(opf, 'item')) {
-    final id = item.getAttribute('id');
-    final href = item.getAttribute('href');
-    if (id == null || href == null) continue;
-    items[id] = _ManifestItem(
-      _resolveHref(opfDir, href),
-      item.getAttribute('media-type') ?? '',
-      item.getAttribute('properties') ?? '',
-    );
-  }
-  return items;
-}
-
-/// נתיבי פרקי התוכן לפי סדר ה-spine. פריטי `linear="no"` ומסמך הניווט
-/// (`properties="nav"`) מדולגים — הם עמודי עזר, לא תוכן הספר.
-List<String> _parseSpine(
-  xml.XmlDocument opf,
-  Map<String, _ManifestItem> manifest,
-) {
-  final result = <String>[];
-  final seen = <String>{};
-  for (final itemref in _elementsByLocal(opf, 'itemref')) {
-    if (itemref.getAttribute('linear') == 'no') continue;
-    final idref = itemref.getAttribute('idref');
-    final item = idref != null ? manifest[idref] : null;
-    if (item == null) continue;
-    if (item.properties.split(' ').contains('nav')) continue;
-    // spine פגום שמפנה לאותו קובץ פעמיים — בלי הסינון התוכן היה מוכפל.
-    if (!seen.add(item.path)) continue;
-    result.add(item.path);
-  }
-  return result;
-}
-
 const _imageMediaTypes = {
   'image/jpeg': 'image/jpeg',
   'image/png': 'image/png',
@@ -555,7 +408,7 @@ class _EpubImageResource {
 /// פותר תמונות רק כשהן מופיעות בתוכן ושומר תקציב מצטבר. במצב ללא הטמעה
 /// מוחזר URI ריק, כדי שמבנה שורות התוכן יישאר זהה למסלול התצוגה.
 class _EpubImageResolver {
-  final _ArchiveFiles files;
+  final EpubArchiveFiles files;
   final bool embedImages;
   final int maxTotalBytes;
   final Map<String, _EpubImageResource> _resources = {};
@@ -565,7 +418,7 @@ class _EpubImageResolver {
 
   _EpubImageResolver(
     this.files,
-    Map<String, _ManifestItem> manifest, {
+    Map<String, EpubManifestItem> manifest, {
     required String? coverPath,
     required this.embedImages,
     required this.maxTotalBytes,
@@ -687,7 +540,7 @@ _NoterefResolution? _resolveNoterefUncached(dom.Element a, _EpubContext ctx) {
   final pathPart = hash > 0 ? href.substring(0, hash) : '';
   final targetPath = pathPart.isEmpty
       ? ctx.chapterPath
-      : _resolveHref(ctx.baseDir, href);
+      : resolveEpubHref(ctx.baseDir, href);
   var target = ctx.anchors['${targetPath.toLowerCase()}#$id'];
 
   if (target == null) return isExplicit ? const _NoterefResolution(null) : null;
@@ -1039,7 +892,7 @@ String? _imgHtml(dom.Element e, _EpubContext ctx) {
   final src =
       e.attributes['src'] ?? e.attributes['href'] ?? _attr(e, 'xlink:href');
   if (src == null || src.isEmpty) return null;
-  final resolved = _resolveHref(ctx.baseDir, src).toLowerCase();
+  final resolved = resolveEpubHref(ctx.baseDir, src).toLowerCase();
   final uri = ctx.images.resolve(resolved);
   if (uri == null) return null; // תמונה חיצונית/חסרה — אין מה להטמיע.
   return otzariaImage(uri);
