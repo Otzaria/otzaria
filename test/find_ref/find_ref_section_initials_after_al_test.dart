@@ -176,4 +176,114 @@ void main() {
       contains(endsWith('מסכת עירובין דף עז.')),
     );
   });
+
+  // --- 8437: מילות שם המסכת נספרו פעמיים ---
+
+  // "רא"ש" נבלע במילה "ראש" של "על ראש השנה", ו"ר"ה" שוב כראשי התיבות של אותה
+  // מסכת — כך כל פירוש על ראש השנה "התאים" לשאילתה, והרא"ש נדחק מהרשימה.
+  for (final query in ['רא"ש ר"ה', 'רא"ש רה', 'הרא"ש ר"ה']) {
+    test('"$query" — פסקי הרא"ש על ראש השנה בלבד', () async {
+      seedLibrary(const [
+        (
+          id: 2158,
+          title: 'רש"י על ראש השנה',
+          acronyms: ['רש"י ראש השנה', 'רשי'],
+        ),
+        (
+          id: 1904,
+          title: 'תוספות על ראש השנה',
+          acronyms: ['תוס על ראש השנה', 'תוספות ר"ה', 'תוספות ראש השנה'],
+        ),
+        (
+          id: 519,
+          title: 'רמב"ם על משנה ראש השנה',
+          acronyms: ['רמבם על משנה', 'רמבם ראש השנה'],
+        ),
+        (
+          id: 2032,
+          title: 'פסקי הרא"ש על ראש השנה',
+          acronyms: ['הראש', 'פסקי הראש ראש השנה', 'רא"ש על ראש השנה'],
+        ),
+      ]);
+      final results = await buildFindRefRepo().findRefs(query);
+
+      expect(
+        results.map((r) => r.title).toSet(),
+        {'פסקי הרא"ש על ראש השנה'},
+      );
+    });
+  }
+
+  // ראשי התיבות של חלק בשולחן ערוך ("... על אורח חיים") אינם מונעים מספר
+  // שאינו "על" ספר לחפש את החלק בתוכן העניינים שלו, כמו לפני #8138.
+  test('"יוסף או"ח" — בית יוסף אורח חיים נשאר', () async {
+    seedLibrary(const [
+      (id: 3900, title: 'בית יוסף', acronyms: ['ב"י']),
+      (id: 8459, title: 'ברכי יוסף על אורח חיים', acronyms: <String>[]),
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        3900: [
+          {'reference': 'אורח חיים', 'segment': 1, 'level': 1},
+        ],
+      },
+    ).findRefs('יוסף או"ח');
+
+    expect(
+      results.map((r) => '${r.title} ${r.reference}'),
+      contains('בית יוסף אורח חיים'),
+      reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
+
+  test('"יעקב חו"מ" — ברית יעקב חושן משפט נשאר', () async {
+    seedLibrary(const [
+      (id: 6240, title: 'ברית יעקב חלק א', acronyms: ['ברית יעקב א']),
+      (id: 8458, title: 'בית יעקב על חושן משפט', acronyms: <String>[]),
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        6240: [
+          {'reference': 'חושן משפט', 'segment': 1, 'level': 1},
+        ],
+      },
+    ).findRefs('יעקב חו"מ');
+
+    expect(
+      results.map((r) => '${r.title} ${r.reference}'),
+      contains('ברית יעקב חלק א חושן משפט'),
+      reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
+
+  // חיבור על מסכת אחרת עדיין אינו קורא את "ע"ז" כדף עז (#8138).
+  test('"רא"ש ע"ז" — פסקי הרא"ש על עבודה זרה, לא דף עז בנדרים', () async {
+    seedLibrary(const [
+      (
+        id: 2222,
+        title: 'פירוש הרא"ש על נדרים',
+        acronyms: ['רא"ש נדרים', 'רא"ש על נדרים'],
+      ),
+      (
+        id: 2046,
+        title: 'פסקי הרא"ש על עבודה זרה',
+        acronyms: ['פסקי הראש עז', 'רא"ש על עבודה זרה'],
+      ),
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        2222: [
+          {'reference': 'דף עז.', 'segment': 7, 'level': 2},
+        ],
+      },
+    ).findRefs('רא"ש ע"ז');
+
+    expect(results, isNotEmpty);
+    expect(results.first.title, 'פסקי הרא"ש על עבודה זרה');
+    expect(
+      results.where((r) => r.reference.endsWith('דף עז.')),
+      isEmpty,
+      reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
 }
