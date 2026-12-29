@@ -219,15 +219,23 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// האם [label] נכנס ברוחב [available] בלי להיחתך, בסגנון התווית במקטע.
   bool _labelFits(BuildContext context, String label, double available) {
     // הלחצן נותן לתווית DefaultTextStyle חדש מהסגנון הזה, בלי הסגנון שמסביב.
+    // רוחב המילה הארוכה נמדד ברוחב לא חסום: אחרי פריסה צרה minIntrinsicWidth
+    // הוא של חלק המילה שנשבר, ומילה שנשברה באמצעה נחשבה נכנסת (issue #8493).
     final painter = TextPainter(
       text: TextSpan(text: label, style: _labelStyle(context)),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: maxLabelLines,
-    )..layout(maxWidth: available < 0 ? 0 : available);
-    final clipped =
-        painter.didExceedMaxLines ||
-        (maxLabelLines == 1 && painter.maxIntrinsicWidth > available);
+    )..layout();
+    var clipped =
+        (maxLabelLines == 1
+            ? painter.maxIntrinsicWidth
+            : painter.minIntrinsicWidth) >
+        available;
+    if (!clipped && maxLabelLines > 1) {
+      painter.layout(maxWidth: math.max(available, 0));
+      clipped = painter.didExceedMaxLines;
+    }
     painter.dispose();
     return !clipped;
   }
