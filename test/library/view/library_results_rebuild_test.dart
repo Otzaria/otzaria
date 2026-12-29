@@ -1,0 +1,46 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/library/view/library_rows.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+
+import '../../test_helpers/memory_cache_provider.dart';
+import 'library_panel_harness.dart';
+
+void main() {
+  setUp(() => Settings.init(cacheProvider: MemoryCacheProvider()));
+
+  testWidgets('אות נוספת אחרי שהתוצאות הגיעו אינה בונה מחדש את התוצאות', (
+    tester,
+  ) async {
+    final library = panelLibrary([]);
+    library.books.addAll([
+      for (var i = 0; i < 200; i++)
+        TextBook(title: 'ספר $i', order: i, category: library),
+    ]);
+    final harness = await LibraryPanelHarness.live(
+      tester,
+      library: library,
+      search: (_) => panelResults(library.books),
+    );
+    await harness.search(tester, 'ספר');
+    expect(
+      find.byType(LibraryRow, skipOffstage: false).evaluate().length,
+      greaterThan(20),
+    );
+
+    var rebuilt = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is LibraryRow) rebuilt++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    await tester.enterText(panelSearchField, 'ספרי');
+    await tester.pump();
+    debugOnRebuildDirtyWidget = null;
+
+    expect(rebuilt, 0);
+    await tester.pump(const Duration(milliseconds: 300));
+    await harness.settle(tester);
+    expect(harness.repository!.queries, ['ספר', 'ספרי']);
+  });
+}
