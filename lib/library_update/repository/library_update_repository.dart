@@ -48,16 +48,14 @@ import '../services/update_sqlite_setup.dart';
 import 'library_delta_apply_result.dart';
 import 'library_update_exceptions.dart';
 import 'library_update_progress.dart';
+import 'library_update_service.dart';
 
 export 'library_update_pipeline.dart' show LibraryUpdatePipeline;
 export 'library_delta_apply_result.dart';
 export 'library_update_exceptions.dart';
 export 'library_update_plans.dart';
 export 'library_update_progress.dart';
-
-/// נורה סינכרונית ברגע שבו ה-DB המלא החדש כבר החליף את הישן ואין עוד נקודת
-/// ביטול בטוחה. המאזין חייב לבצע עבודה סינכרונית וקלה בלבד.
-typedef FullDbReplacedCallback = void Function();
+export 'library_update_service.dart';
 
 typedef FullDbExtractor = Future<void> Function(
   String archivePath,
@@ -80,27 +78,6 @@ typedef FullDbPartsExtractor = Future<void> Function(
 
 class _FullDbValidationFailure extends StateError {
   _FullDbValidationFailure(super.message);
-}
-
-/// ממשק שירות עדכון הספרייה — מאפשר ל-BLoC להיבדק מול מימוש מזויף.
-abstract interface class LibraryUpdateService {
-  Future<LibraryUpdatePlan> checkForUpdate({required bool allowPrerelease});
-
-  /// מחזיר את השינויים שהוחלו — לריענון הספרייה ואינדקס החיפוש.
-  Future<LibraryDeltaApplyResult> applyDeltaPlan(
-    LibraryUpdatePlan plan, {
-    LibraryUpdateProgressCallback? onProgress,
-    bool Function()? isCancelled,
-  });
-  Future<void> applyFullDownload(
-    LibraryUpdatePlan plan, {
-    LibraryUpdateProgressCallback? onProgress,
-    FullDbReplacedCallback? onDbReplaced,
-    bool Function()? isCancelled,
-  });
-
-  /// האם נשמר קובץ חלקי שהורדה חוזרת של [plan] תמשיך ממנו.
-  Future<bool> hasResumableDownload(LibraryUpdatePlan plan);
 }
 
 /// מתזמר את כל תהליך עדכון הספרייה: התאוששות, בדיקת עדכון, הורדה, החלת
