@@ -286,6 +286,16 @@ class _BiographyCardState extends State<BiographyCard> {
   }
 
   /// A work's title, as a link when it has a book in the library.
+  /// The name of the source site; the page title is added only to tell apart
+  /// several pages of the same site. Without a known site: title, else URL.
+  String _sourceLabel(BiographySource source) {
+    final name = source.creditName;
+    final title = source.title;
+    if (name == null) return title ?? source.url;
+    final pages = _bio.sources.where((s) => s.credit == source.credit).length;
+    return pages > 1 && title != null ? '$name: $title' : name;
+  }
+
   Widget _work(BiographyWork work, ColorScheme cs, TextStyle bodyStyle) {
     final book = widget.onOpenBook == null ? null : widget.bookForWork(work);
     return Text.rich(
@@ -426,14 +436,16 @@ class _BiographyCardState extends State<BiographyCard> {
           values([
             for (final source in _bio.sources)
               AppInlineLink(
-                text: source.title ?? source.url,
+                text: _sourceLabel(source),
                 onTap: () => launchExternalUrl(
                   Uri.parse(source.url),
                   mode: LaunchMode.externalApplication,
                   context: context,
                 ),
                 style: bodyStyle,
-                textDirection: source.title == null ? TextDirection.ltr : null,
+                textDirection: source.creditName == null && source.title == null
+                    ? TextDirection.ltr
+                    : null,
               ),
           ]),
         ),
