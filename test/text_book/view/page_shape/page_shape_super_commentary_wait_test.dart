@@ -386,8 +386,11 @@ void main() {
 void _slowWorkerStart() => sleep(const Duration(seconds: 2));
 
 /// טעינת טור מפרש עוברת דרך Isolate.run, ולכן ממתינים בזמן אמת עד לתנאי.
+/// הגבול הוא זמן אמת נדיב ולא מספר סבבים: 100 סבבים הם כ-3.5 שניות בלבד,
+/// והבדיקה הראשונה (worker איטי של 2 שניות) נכשלה כך 4 פעמים מתוך 50 תחת עומס.
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {
-  for (var i = 0; i < 100 && !done(); i++) {
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 60)) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
