@@ -171,6 +171,12 @@ class ContextMenuUtils {
       onReportLinkTarget: reportTarget,
     );
     final linksService = TargetLineLinksService.instance;
+    AsyncCallback? hostedReport(Link item) => hostedLinkTargetReportAction(
+      context: context,
+      host: link,
+      link: item,
+      fontSize: fontSize,
+    );
     final selection = ReaderMenuSelection(savedSelectedText);
     // קישור עומק דורש מזהה מסד; source=user מבחין בספרי משתמש בעלי ID חופף.
     final targetBookId = link.targetBookId;
@@ -219,12 +225,14 @@ class ContextMenuUtils {
         linksService.buildCommentariesEntry(
           link: link,
           onNavigate: onNavigateToLink,
+          reportActionForLink: hostedReport,
           removeNikud: profile.removeNikud,
           removePunctuation: profile.removePunctuation,
         ),
         linksService.buildLinksEntry(
           link: link,
           onNavigate: onNavigateToLink,
+          reportActionForLink: hostedReport,
           removeNikud: profile.removeNikud,
           removePunctuation: profile.removePunctuation,
         ),
@@ -261,11 +269,36 @@ class ContextMenuUtils {
     required double fontSize,
   }) => linkContext == null || linkContext.sourceBook.isUserBook
       ? null
-      : () => ErrorReportHelper.showLinkTargetReportDialog(
-          context: context,
-          linkContext: linkContext,
-          fontSize: fontSize,
-        );
+      : () async => debugShowLinkTargetReport != null
+            ? debugShowLinkTargetReport!(linkContext)
+            : ErrorReportHelper.showLinkTargetReportDialog(
+                context: context,
+                linkContext: linkContext,
+                fontSize: fontSize,
+              );
+
+  /// מחליף את דיאלוג הדיווח בבדיקות, כדי לבדוק איזה מקור ויעד נלכדו.
+  @visibleForTesting
+  static void Function(LinkTargetReportContext linkContext)?
+  debugShowLinkTargetReport;
+
+  /// דיווח על [link] שיוצא מקטע היעד של [host] — ספר אחר מהספר הפתוח, כמו
+  /// "מפרשים נוספים" על המקור או קישורי קטע של מפרש (#8494).
+  static AsyncCallback? hostedLinkTargetReportAction({
+    required BuildContext context,
+    required Link host,
+    required Link link,
+    required double fontSize,
+  }) => linkTargetReportAction(
+    context: context,
+    linkContext: link.index1 < 1 || link.index2 < 1
+        ? null
+        : LinkTargetReportContext(
+            sourceBook: bookNoteReportBookForLink(host),
+            link: link,
+          ),
+    fontSize: fontSize,
+  );
 
   /// פותח את יעד [link] בכרטיסייה חדשה ברקע (טקסט או PDF, לפי תבנית הפתיחה).
   static Future<void> openLinkTargetInBackground(

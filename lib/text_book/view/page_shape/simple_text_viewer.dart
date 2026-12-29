@@ -2338,6 +2338,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         commentators: [state.book.title, ...commentators],
       ),
       onSourceResolved: (link) => displayedSourceLink = link,
+      // מפרשים נוספים יוצאים מהמקור, לא מהספר הפתוח (#8494).
+      reportActionForLink: (link, host) => host == null
+          ? _reportTargetAction(state, link)
+          : ContextMenuUtils.hostedLinkTargetReportAction(
+              context: context,
+              host: host,
+              link: link,
+              fontSize: widget.fontSize,
+            ),
     );
 
     final source = SourceSelection.resolve(
@@ -2418,6 +2427,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               : null,
           onOpenLink: (link) =>
               openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
+          reportActionForLink: (link) => _reportTargetAction(state, link),
         );
 
     final entries = <AppContextMenuEntry>[];
@@ -2811,6 +2821,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     Future<void> navigate(Link link) =>
         openLinkTarget(link, (tab) => widget.openBookCallback(tab));
 
+    // הקישורים יוצאים משורת ספר המפרש שבטור, לא מהספר הראשי (#8494).
+    VoidCallback? reportFromCommentary(Link link) =>
+        _reportTargetAction(state, link, fromCommentary: true);
+
     final service = TargetLineLinksService.instance;
     // טעינה כבר בפתיחת התפריט, כדי שתת-התפריט לא ייפתח על "טוען…".
     service.prefetch(targetLink);
@@ -2821,6 +2835,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         removeNikud: state.commentaryRemoveNikud,
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.fontSize,
+        reportActionForLink: reportFromCommentary,
       ),
       service.buildLinksEntry(
         link: targetLink,
@@ -2828,6 +2843,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         removeNikud: state.commentaryRemoveNikud,
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.fontSize,
+        reportActionForLink: reportFromCommentary,
       ),
     ];
   }
@@ -2902,6 +2918,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
       linksLoading: state.linksLoading || isLoading,
+      reportActionForLink: (link) => _reportTargetAction(state, link),
       showAllLabel: section == null
           ? 'הצג את כל המפרשים על פסקה זו'
           : 'הצג את כל המפרשים על קטע זה',
