@@ -604,7 +604,7 @@ class _SearchDialogState extends State<SearchDialog> {
           : context.settingsText('אינדקס החיפוש לא קיים'),
       message: isBuilding
           ? context.settingsText(
-              'החיפוש יתאפשר כשבניית האינדקס תסתיים. ניתן להמשיך לעיין בספרים בינתיים.',
+              'החיפוש ייפתח אחרי שהספרים הראשונים ייכנסו לאינדקס, ושאר הספרים יתווספו בהדרגה. ניתן להמשיך לעיין בספרים בינתיים.',
             )
           : resetFailed
           ? LibraryMessages.searchIndexResetFailed
@@ -2977,6 +2977,7 @@ class _SearchDialogState extends State<SearchDialog> {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => _withSemanticAvailability(
         (availability) => _buildSearchButton(
@@ -3147,6 +3148,7 @@ class _IndexMissingGate extends StatelessWidget {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => BlocBuilder<IndexingBloc, IndexingState>(
         buildWhen: IndexingInProgress.bookProgressChanged,
