@@ -134,6 +134,35 @@ void main() {
       );
       expect(incoming.map((link) => link.targetBookId).toSet(), {target});
     }
+    // הספר המוסתר ראשון בסדר השאילתה; עליו להסתנן לפני LIMIT.
+    db.execute(
+      'UPDATE link SET connectionTypeId = ? WHERE sourceBookId = 3 AND targetBookId = 1',
+      [commentaryType],
+    );
+    db.execute(
+      'INSERT INTO link(sourceBookId,sourceLineId,targetBookId,targetLineId,connectionTypeId) VALUES(4,4,1,1,?)',
+      [commentaryType],
+    );
+    final visibleIncoming = await repository.getIncomingLinksInRange(
+      book(1),
+      startIndex: 0,
+      endIndex: 0,
+      hiddenCommentaryBookIds: {3},
+      limit: 1,
+    );
+    expect(visibleIncoming.single.targetBookId, 4);
+    final visibleCommentators = await repository.getCommentatorsInLineRange(
+      book(1),
+      startLine: 0,
+      endLine: 0,
+      hidesTarget: (_, source, id) => source.isOfficial && id == 3,
+    );
+    expect(visibleCommentators, isEmpty);
+    db.execute('DELETE FROM link WHERE sourceBookId = 4 AND targetBookId = 1');
+    db.execute(
+      'UPDATE link SET connectionTypeId = ? WHERE sourceBookId = 3 AND targetBookId = 1',
+      [referenceType],
+    );
     await expectLater(outgoing(book(999)), throwsStateError);
 
     // Before building the provider map, or even before enriching the category,
@@ -183,5 +212,54 @@ void main() {
       expect(user.path2, 'מפרש אישי');
       expect(user.targetBookId, isNull);
     }
+
+    db.execute("UPDATE book SET title = 'בסיס ייחודי' WHERE id = 1");
+    db.execute("UPDATE book SET title = 'מפרש משותף' WHERE id IN (3, 4)");
+    db.execute(
+      "INSERT INTO author(id, name) VALUES (1, 'מחבר מוסתר'), (2, 'מחבר גלוי')",
+    );
+    db.execute(
+      "INSERT INTO book_author(bookId, authorId) VALUES (3, 1), (4, 2)",
+    );
+    db.execute(
+      'INSERT INTO link(sourceBookId,sourceLineId,targetBookId,targetLineId,connectionTypeId) VALUES(1,1,4,4,?)',
+      [commentaryType],
+    );
+    final summary = await provider.getBookLinkTargetsSummary(
+      'בסיס ייחודי',
+      category,
+      hiddenCommentaryIds: {
+        BookSource.official: {3},
+      },
+    );
+    final target = summary!.targets.singleWhere(
+      (target) => target.connectionType == 'COMMENTARY',
+    );
+    expect(target.targetBookIds, [4]);
+    expect(target.linkCount, 1);
+    final ordinary = await repository.getCommentatorsDetailed(
+      TextBook(id: 1, title: 'בסיס ייחודי', categoryId: category),
+    );
+    expect(
+      ordinary.commentators
+          .singleWhere(
+            (entry) => entry.title == 'מפרש משותף',
+          )
+          .targets,
+      {
+        (source: BookSource.official, bookId: 3),
+        (source: BookSource.official, bookId: 4),
+      },
+    );
+    final detailed = await repository.getVisibleCommentatorsDetailed(
+      TextBook(id: 1, title: 'בסיס ייחודי', categoryId: category),
+      hidesTarget: (_, source, id) => source.isOfficial && id == 3,
+    );
+    final commentator = detailed.commentators.singleWhere(
+      (entry) => entry.title == 'מפרש משותף',
+    );
+    expect(commentator.author, 'מחבר גלוי');
+    expect(commentator.linkCount, 1);
+    expect(commentator.targets, {(source: BookSource.official, bookId: 4)});
   });
 }

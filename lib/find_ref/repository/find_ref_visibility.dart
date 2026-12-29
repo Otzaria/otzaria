@@ -6,7 +6,7 @@ import 'package:otzaria/models/books.dart';
 
 /// צילום זהויות הספרים המוסתרים לחיפוש, שנבנה רק כשבחירת ההסתרה משתנה.
 class FindRefVisibility {
-  /// בלי הסתרות כלל, גם לא של ספרים שאינם מוצגים (התוספים).
+  /// בלי הסתרות כלל, גם לא של ספרים שאינם מוצגים (פתיחת ספר מפורש מתוסף).
   FindRefVisibility.empty()
     : selection = const HiddenLibrarySelection(),
       _hidesUnlisted = false;

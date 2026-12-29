@@ -14,6 +14,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -161,6 +162,32 @@ void main() {
     );
     addTearDown(repository.dispose);
     expect((await repository.findRefs('שמות')).map((r) => r.bookId), [4]);
+  });
+
+  test('respectHidden משמיט ספר מוסתר גם במנוע של התוספים', () async {
+    await store.save(
+      HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+    );
+    final repository = FindRefRepository(
+      dataRepository: data,
+      isReferenceBooksCacheLoaded: () => true,
+      searchReferenceBooks: (_, {limit = 50}) => [
+        _hit(1, 'בראשית'),
+        _hit(2, 'בראשית'),
+      ],
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getAllUserBooks: () async => const [],
+    );
+    addTearDown(repository.dispose);
+    final all = buildPluginReferenceResolver(repository);
+    final visible = buildPluginReferenceResolver(
+      repository,
+      respectHidden: true,
+    );
+
+    expect((await visible('בראשית')).map((h) => h.bookId), [2]);
+    expect((await all('בראשית')).map((h) => h.bookId), unorderedEquals([1, 2]));
+    expect((await visible('בראשית')).map((h) => h.bookId), [2]);
   });
 
   test('בחירת ההסתרה נקראת מההגדרות פעם אחת לשאילתה', () async {
@@ -758,7 +785,26 @@ void main() {
       expect(visibility.allowsCommentator('בראשית', 2), isFalse);
     });
 
-    test('חלון האיתור מדלג עליו; האיתור של התוספים מוצא אותו', () async {
+    test('resolveRef של התוספים מדלג עליו', () async {
+      final repository = FindRefRepository(
+        dataRepository: data,
+        isReferenceBooksCacheLoaded: () => true,
+        searchReferenceBooks: (_, {limit = 50}) => [
+          _hit(1, 'בראשית'),
+          _hit(2, 'בראשית'),
+        ],
+        getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+        getAllUserBooks: () async => const [],
+      );
+      addTearDown(repository.dispose);
+      final resolve = buildPluginReferenceResolver(
+        repository,
+        respectHidden: true,
+      );
+      expect((await resolve('בראשית')).map((h) => h.bookId), [2]);
+    });
+
+    test('חלון האיתור מדלג עליו; מנוע בלי סינון מוצא אותו', () async {
       for (final (respect, expected) in [
         (true, [2]),
         (false, [1, 2]),
