@@ -241,4 +241,26 @@ void main() {
       await closeScreen(tester);
     },
   );
+
+  // QA: חלונות של אוצריא חולקים isolate אחד ואת אותן Settings. מסך הדפסה
+  // שפתוח בחלון אחד לא מוחק בחירה שנשמרה בינתיים בחלון אחר.
+  testWidgets('בחירה שנשמרה בחלון אחר בזמן שהמסך פתוח אינה נמחקת', (
+    tester,
+  ) async {
+    final otherFont = AppFonts.fontPaths.keys.elementAt(1);
+    await openScreen(tester);
+    // חלון אחר בוחר גופן בזמן שהמסך הזה פתוח.
+    await Settings.setValue<String>(
+      'key-print-choices',
+      jsonEncode({'font': otherFont}),
+    );
+    slider(tester, 'גודל גופן').onChangeEnd!(22);
+    await settle(tester);
+    await closeScreen(tester);
+
+    await openScreen(tester);
+    expect(slider(tester, 'גודל גופן').value, 22.0);
+    expect(dropdown<String>(tester, 'גופן').value, otherFont);
+    await closeScreen(tester);
+  });
 }
