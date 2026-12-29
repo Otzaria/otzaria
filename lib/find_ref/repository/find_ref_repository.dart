@@ -2604,7 +2604,7 @@ class FindRefRepository {
             search.detection.phraseTokenCount,
       );
       final first = remainingTokens
-          .where((t) => !phrase.contains(t))
+          .where((t) => !phrase.contains(t) || tractateInitials.contains(t))
           .firstOrNull;
       if (remainingTokens.isEmpty ||
           (first != null &&
