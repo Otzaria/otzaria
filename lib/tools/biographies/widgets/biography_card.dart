@@ -285,7 +285,6 @@ class _BiographyCardState extends State<BiographyCard> {
     );
   }
 
-  /// A work's title, as a link when it has a book in the library.
   /// The name of the source site; the page title is added only to tell apart
   /// several pages of the same site. Without a known site: title, else URL.
   String _sourceLabel(BiographySource source) {
@@ -296,6 +295,7 @@ class _BiographyCardState extends State<BiographyCard> {
     return pages > 1 && title != null ? '$name: $title' : name;
   }
 
+  /// A work's title, as a link when it has a book in the library.
   Widget _work(BiographyWork work, ColorScheme cs, TextStyle bodyStyle) {
     final book = widget.onOpenBook == null ? null : widget.bookForWork(work);
     return Text.rich(
