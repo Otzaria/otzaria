@@ -413,7 +413,8 @@ class FileSystemData {
   /// [pdfFilesByLowerName] - מפה משם קובץ (lowercase) לנתיב מלא.
   /// תומך בשתי תבניות שמות: `Hebrewbooks_org_<id>.pdf` ו-`<id>.pdf`, לפי
   /// אותו כלל של [countUnrecognizedHebrewBookFiles] (issue #8429); כשיש את
-  /// שתיהן — הראשונה. ספר ללא [Book.id] או ללא קובץ תואם מוחזר כמות שהוא.
+  /// שתיהן — הראשונה, ושם מדויק קודם לשם עם אפסים מובילים. ספר ללא [Book.id]
+  /// או ללא קובץ תואם מוחזר כמות שהוא.
   static List<Book> mapHebrewBooksToLocal(
     List<Book> books,
     Map<String, String> pdfFilesByLowerName,
@@ -434,7 +435,10 @@ class FileSystemData {
       if (id == null) {
         return book;
       }
-      final localPath = pathById[id];
+      final localPath =
+          pdfFilesByLowerName['hebrewbooks_org_$id.pdf'] ??
+          pdfFilesByLowerName['$id.pdf'] ??
+          pathById[id];
       if (localPath == null) {
         return book;
       }
