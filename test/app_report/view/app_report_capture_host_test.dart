@@ -86,6 +86,50 @@ void main() {
     TargetPlatform.windows,
   });
 
+  // התוכן נרשם במשטח משלו: לחיצה בתוכן מחוץ לתפריט עדיין סוגרת אותו.
+  testWidgets('a tap in the content still closes an open menu and field', (
+    tester,
+  ) async {
+    final keys = AppWindowKeys(id: const AppWindowId('shot-8453-content'));
+    AppWindowKeys.register(keys);
+    addTearDown(() => AppWindowKeys.unregister(keys));
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) =>
+            AppReportCaptureHost(windowKeys: keys, child: child!),
+        home: Scaffold(
+          body: Column(
+            children: [
+              MenuAnchor(
+                menuChildren: [
+                  MenuItemButton(onPressed: () {}, child: const Text('פריט')),
+                ],
+                builder: (context, controller, _) => TextButton(
+                  onPressed: controller.open,
+                  child: const Text('פתח'),
+                ),
+              ),
+              SizedBox(width: 200, child: TextField(focusNode: focus)),
+              const Expanded(child: SizedBox.expand(key: ValueKey('empty'))),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.tap(find.text('פתח'));
+    await tester.pumpAndSettle();
+    expect(find.text('פריט'), findsOneWidget);
+    expect(focus.hasFocus, isTrue);
+
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('empty'))));
+    await tester.pumpAndSettle();
+    expect(find.text('פריט'), findsNothing);
+    expect(focus.hasFocus, isFalse);
+  }, variant: desktop);
+
   testWidgets('an open MenuAnchor menu is in the screenshot', (tester) async {
     await _expectListInScreenshot(
       tester,

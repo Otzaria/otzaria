@@ -33,14 +33,19 @@ class AppReportCaptureHost extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerHover: (event) => _onPointer(event, isDown: false),
-          onPointerMove: (event) => _onPointer(event, isDown: false),
-          onPointerDown: (event) => _onPointer(event, isDown: true),
-          child: RepaintBoundary(
-            key: windowKeys.captureBoundary,
-            child: child,
+        // התפריטים, ההשלמות ותפריטי ההקשר של התוכן נרשמים כאן ולא במשטח של
+        // האפליקציה. לחיצה על פס הלכידה אינה עוברת דרך המשטח הזה, ולכן אינה
+        // "לחיצה בחוץ" שסוגרת אותם לפני הצילום (#8453).
+        TapRegionSurface(
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerHover: (event) => _onPointer(event, isDown: false),
+            onPointerMove: (event) => _onPointer(event, isDown: false),
+            onPointerDown: (event) => _onPointer(event, isDown: true),
+            child: RepaintBoundary(
+              key: windowKeys.captureBoundary,
+              child: child,
+            ),
           ),
         ),
         ValueListenableBuilder<Widget?>(
