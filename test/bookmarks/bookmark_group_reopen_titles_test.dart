@@ -76,9 +76,7 @@ class _MemoryTabsRepository extends TabsRepository {
 }
 
 final _textA = TextBook(title: 'בראשית', filePath: '/fake/בראשית.txt');
-final _textB = TextBook(title: 'שמות', filePath: '/fake/שמות.txt');
 final _pdf = PdfBook(title: 'ברכות', path: '/fake/ברכות.pdf');
-final _pdfOtherFile = PdfBook(title: 'ברכות', path: '/fake/ברכות-2.pdf');
 
 /// לוחץ על הקבוצה במסך הסימניות ומחזיר את בקשות הפתיחה שנשלחו.
 Future<List<TabsEvent>> _tapGroup(
