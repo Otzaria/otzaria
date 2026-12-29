@@ -23,7 +23,7 @@ const
 var
   Root, Scenario, SelectedBooksPath, Failure, LogMessages: String;
   OriginalException, BooksRoot, IndexPath, IndexStaging: String;
-  BooksBackupPath, IndexBackupPath, PreservedBooksPath: String;
+  BooksBackupPath, IndexBackupPath, PreservedBooksPath, UserBooksPath: String;
   PreparedLibraryArchive, PreparedIndexArchive: String;
   WizardForm: TWizard;
   LibrarySwapStarted, CleanupAttempted: Boolean;
@@ -57,8 +57,10 @@ begin
 end;
 function FindFirst(const Pattern: String; var Rec: TFindRec): Boolean;
 begin
-  // An unrelated linked/inaccessible tree must not be inspected by the upgrade.
+  // An unrelated linked/inaccessible tree must not be inspected by the upgrade;
+  // listing the top level of the replaced library does not enter it.
   if (Scenario = 'unrelated-tree-unreadable') and
+     (NativePath(Pattern) <> NativePath(BooksBackupPath + '\*')) and
      (Pos(SemanticModelFolderName, Pattern) = 0) and
      (Pos('תלמוד בבלי', Pattern) = 0) and
      (Pos('*.pdf', Pattern) = 0) then
@@ -96,6 +98,7 @@ begin
   if ((Scenario = 'swap-fails') or (Scenario = 'rollback-fails') or
       (Scenario = 'retry-swap-fails')) and IsStagingPath(Source) then exit(False);
   if (Scenario = 'rollback-fails') and (NativePath(Source) = BooksBackupPath) then exit(False);
+  if (Scenario = 'user-entry-locked') and (Pos('הספרים שלי', Source) > 0) then exit(False);
   if Pos('.otzaria-index-install', Source) > 0 then
   begin
     if Scenario = 'index-target-reappears' then
@@ -273,6 +276,12 @@ begin
   SaveStringToFile(SelectedBooksPath + '/תלמוד בבלי/existing.pdf', 'old-bavli-pdf', False);
   SaveStringToFile(SelectedBooksPath + '/תלמוד בבלי/notes/personal.pdf', 'nested-personal-pdf', False);
   SaveStringToFile(SelectedBooksPath + '/personal.pdf', 'root-personal-pdf', False);
+  ForceDirectories(SelectedBooksPath + '/הספרים שלי/תיקייה');
+  SaveStringToFile(SelectedBooksPath + '/הספרים שלי/תיקייה/ספר.docx', 'user-book', False);
+  ForceDirectories(SelectedBooksPath + '/databases');
+  SaveStringToFile(SelectedBooksPath + '/databases/personal_notes.db', 'user-notes', False);
+  SaveStringToFile(SelectedBooksPath + '/רשימה.txt', 'user-text', False);
+  SaveStringToFile(SelectedBooksPath + '/seforim.db-wal', 'old-journal', False);
   if Scenario = 'orphaned-bavli' then
     Check(RenameFile(SelectedBooksPath + '/תלמוד בבלי',
       SelectedBooksPath + '/תלמוד בבלי.update-old'), 'fixture could not move Bavli to backup');
@@ -326,6 +335,7 @@ begin
     PreservedBooksPath := BooksBackupPath;
     Model := BooksBackupPath + '/' + SemanticModelFolderName;
   end;
+  UserBooksPath := PreservedBooksPath;
   WizardForm := TWizard.Create;
   WizardForm.StatusLabel := TStatusLabel.Create;
   Failed := False;
@@ -361,7 +371,14 @@ begin
     begin
       Check(not Failed, 'successful installation aborted');
       Check(ReadFile(SelectedBooksPath + '/seforim.db') = 'new-library', 'new database missing');
-      Check(not DirExists(BooksRoot + '/.otzaria-books-backup'), 'successful swap retained old library');
+      if Scenario = 'user-entry-locked' then
+      begin
+        Check(Pos(NativePath(BooksBackupPath), NativePath(LogMessages)) > 0, 'kept backup was not logged');
+        UserBooksPath := BooksBackupPath;
+      end
+      else
+        Check(not DirExists(BooksRoot + '/.otzaria-books-backup'), 'successful swap retained old library');
+      Check(not FileExists(SelectedBooksPath + '/seforim.db-wal'), 'journal of the old database joined the new one');
       if PartsVariant and (Scenario <> 'no-index') then
         Check(ReadFile(IndexPath + '/.otzaria_prebuilt_index') = 'new-index', 'new index missing')
       else
@@ -404,6 +421,11 @@ begin
     Check(ReadFile(PreservedBooksPath + '/תלמוד בבלי/existing.pdf') = 'old-bavli-pdf', 'existing Bavli PDF lost');
     Check(ReadFile(PreservedBooksPath + '/תלמוד בבלי/notes/personal.pdf') = 'nested-personal-pdf', 'nested personal PDF lost');
     Check(ReadFile(PreservedBooksPath + '/personal.pdf') = 'root-personal-pdf', 'personal PDF lost');
+    Check(FileExists(UserBooksPath + '/הספרים שלי/תיקייה/ספר.docx'), 'user folder lost');
+    Check(ReadFile(UserBooksPath + '/הספרים שלי/תיקייה/ספר.docx') = 'user-book', 'user book changed');
+    Check(FileExists(PreservedBooksPath + '/databases/personal_notes.db'), 'personal notes lost');
+    Check(ReadFile(PreservedBooksPath + '/databases/personal_notes.db') = 'user-notes', 'personal notes changed');
+    Check(FileExists(PreservedBooksPath + '/רשימה.txt'), 'user file lost');
     Check(ReadFile(Root + '/.otzaria-indexed-install/untouched') = 'legacy-data', 'unowned legacy staging changed');
     Check(ReadFile(Root + '/DownloadAssistant/cache/untouched') = 'download-cache', 'download cache changed');
     if Scenario = 'no-model' then Check(not DirExists(Model), 'fresh install manufactured a model')
