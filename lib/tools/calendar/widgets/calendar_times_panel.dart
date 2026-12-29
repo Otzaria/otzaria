@@ -23,118 +23,9 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-class CalendarTimeEntry {
-  final String id;
-  final String name;
+import 'package:otzaria/tools/calendar/widgets/calendar_time_entry.dart';
 
-  /// תת-כותרת (פירוט השיטה) — מוצגת בשורה שנייה קטנה בכרטיס בודד.
-  final String subtitle;
-  final String time;
-  final bool isHolidaySpecial;
-  final bool displayAfterDayTimes;
-  final bool isComposite;
-  final String? trailingLabel;
-  final String? leadingLabel;
-  final List<CalendarTimeAlertOption> alertOptions;
-
-  /// האם ניתן להפעיל התראה לזמן זה. זמנים המוצגים כתאריך עברי (קידוש
-  /// לבנה) אינם זמני שעון נקודתיים ולכן לא ניתנים לתזמון — עבורם כפתור
-  /// ההתראה אינו מוצג כלל.
-  final bool canAlert;
-
-  /// כרטיס מאוחד: כל הזמנים עם אותה כותרת (למשל כל שיטות "עלות השחר")
-  /// מוצגים בכרטיס אחד, וכל אחד מהם הוא חלק בו. ריק בכרטיס רגיל.
-  final List<CalendarTimeEntry> members;
-
-  const CalendarTimeEntry({
-    required this.id,
-    required this.name,
-    required this.time,
-    required this.isHolidaySpecial,
-    this.displayAfterDayTimes = false,
-    this.subtitle = '',
-    this.isComposite = false,
-    this.trailingLabel,
-    this.leadingLabel,
-    this.alertOptions = const [],
-    this.canAlert = true,
-    this.members = const [],
-  });
-}
-
-class CalendarTimeAlertOption {
-  final String id;
-  final String name;
-  final String time;
-
-  const CalendarTimeAlertOption({
-    required this.id,
-    required this.name,
-    required this.time,
-  });
-}
-
-/// בונה כרטיס בודד מתוך הגדרת זמן, על בסיס הזמן שחושב ל-dailyTimes.
-/// מחזיר null אם הזמן אינו זמין.
-CalendarTimeEntry? entryFromZmanDefinition(
-  ZmanDefinition def,
-  Map<String, String> dailyTimes,
-) {
-  final time = dailyTimes[def.id];
-  if (time == null || time.isEmpty) return null;
-  // זמני תאריך עברי (קידוש לבנה) אינם ניתנים לתזמון התראה.
-  final canAlert = !def.showHebrewDate;
-  return CalendarTimeEntry(
-    id: def.id,
-    name: def.title,
-    subtitle: def.subtitle,
-    time: time,
-    isHolidaySpecial: def.isHolidaySpecial,
-    displayAfterDayTimes: def.displayAfterDayTimes,
-    canAlert: canAlert,
-    alertOptions: canAlert
-        ? [CalendarTimeAlertOption(id: def.id, name: def.fullName, time: time)]
-        : const [],
-  );
-}
-
-/// בונה כרטיס composite מזיווג שתי הגדרות — תצוגת הלוח הראשי בלבד.
-/// בטבלת "זמנים נוספים" כל הגדרה מופיעה בנפרד.
-CalendarTimeEntry? _pairedEntry(
-  ZmanDefinition a,
-  ZmanDefinition b,
-  Map<String, String> dailyTimes,
-) {
-  final rawA = dailyTimes[a.id];
-  final rawB = dailyTimes[b.id];
-  final ta = (rawA != null && rawA.isNotEmpty) ? rawA : null;
-  final tb = (rawB != null && rawB.isNotEmpty) ? rawB : null;
-  if (ta == null && tb == null) return null;
-
-  final String sortTime;
-  if (ta != null && tb != null) {
-    sortTime = ta.compareTo(tb) < 0 ? ta : tb;
-  } else {
-    sortTime = ta ?? tb ?? '';
-  }
-
-  return CalendarTimeEntry(
-    id: a.pairId ?? a.id,
-    name: a.title,
-    time: sortTime,
-    isHolidaySpecial: a.isHolidaySpecial,
-    displayAfterDayTimes: a.displayAfterDayTimes || b.displayAfterDayTimes,
-    isComposite: true,
-    trailingLabel: ta != null ? '${a.pairLabel} $ta' : null,
-    leadingLabel: tb != null ? '${b.pairLabel} $tb' : null,
-    alertOptions: [
-      if (ta != null)
-        CalendarTimeAlertOption(id: a.id, name: a.fullName, time: ta),
-      if (tb != null)
-        CalendarTimeAlertOption(id: b.id, name: b.fullName, time: tb),
-    ],
-  );
-}
+export 'package:otzaria/tools/calendar/widgets/calendar_time_entry.dart';
 
 /// פאנל זמני היום.
 class CalendarTimesPanel extends StatefulWidget {
@@ -183,7 +74,7 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
         final j = visible.indexWhere((d) => d.pairId == def.pairId, i + 1);
         if (j != -1) {
           consumed.add(j);
-          final paired = _pairedEntry(def, visible[j], dailyTimes);
+          final paired = pairedCalendarTimeEntry(def, visible[j], dailyTimes);
           if (paired != null) entries.add(paired);
           continue;
         }
@@ -848,7 +739,7 @@ class _ZmanSegment {
     required this.alertOption,
   });
 
-  /// התווית נבנית כ-"<כותרת> <שעה>" (`_pairedEntry`); מפרקים ברווח האחרון.
+  /// התווית נבנית כ-"<כותרת> <שעה>" (`pairedCalendarTimeEntry`); מפרקים ברווח האחרון.
   factory _ZmanSegment.parse(String text, CalendarTimeAlertOption? option) {
     final lastSpace = text.lastIndexOf(' ');
     return _ZmanSegment(
@@ -935,7 +826,7 @@ class _ZmanCard extends StatelessWidget {
     final options = timeData.canAlert
         ? timeData.alertOptions
         : const <CalendarTimeAlertOption>[];
-    // `_pairedEntry` בונה את alertOptions באותו סדר ובאותה נוכחות כמו
+    // `pairedCalendarTimeEntry` בונה את alertOptions באותו סדר ובאותה נוכחות כמו
     // התוויות, ולכן אפשרות i שייכת לחצי i — גם כשמוצג רק חצי אחד, והפעמון
     // שלו יושב תמיד בשורת הכותרת המשנית ולא ליד שם הזמן.
     return [
