@@ -137,6 +137,40 @@ void main() {
     expect(bloc.state.hasEarlierResults, isTrue);
   });
 
+  test(
+    'שתי לחיצות רצופות: הלחיצה האחרונה קובעת, גם כשהעמוד שלה מגיע ראשון',
+    () async {
+      DataRepository.instance.library = Future.value(
+        Library(categories: [])
+          ..books.addAll([
+            TextBook(id: 1, title: 'ראשון', categoryPath: '/א'),
+            TextBook(id: 2, title: 'שני', categoryPath: '/ב'),
+            TextBook(id: 3, title: 'שלישי', categoryPath: '/ג'),
+          ]),
+      );
+      bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+      bloc.add(JumpToFacet('/ג', run: bloc.searchRunId));
+      await until(() => repository.rows.length == 2);
+      repository.rows[0].row.complete(5);
+      repository.rows[1].row.complete(8);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      await until(() => repository.pages.isNotEmpty);
+      final last = repository.pages.singleWhere((p) => p.request.offset == 8);
+      last.result.complete([_result(3, 8), _result(3, 9)]);
+      for (final page in repository.pages) {
+        if (!page.result.isCompleted) {
+          page.result.complete([_result(2, 5), _result(2, 6)]);
+        }
+      }
+      await until(() => !bloc.state.isLoading);
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state.resultsStart, 8);
+      expect(bloc.state.jump?.row, 8);
+      expect(repository.pages, hasLength(1));
+    },
+  );
+
   test('הרצה חדשה בזמן האיתור: הקפיצה הישנה אינה חלה עליה', () async {
     bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
     await until(() => repository.rows.isNotEmpty);
