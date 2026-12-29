@@ -27,6 +27,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -54,6 +55,7 @@ import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/update/my_update_widget.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
 
@@ -375,10 +377,16 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                     ),
                     child: Row(
                       children: [
-                        // כפתורי פעולה (היסטוריה וכו') - תמיד מוצגים
+                        // כפתורי פעולה (היסטוריה וכו'); בהגדרות כפתור החזרה
+                        // מכסה אותם במקומם, כדי ששום כפתור לא יזוז.
                         SizedBox(
                           height: _topBarHeight,
-                          child: Center(child: _buildActionButtons(context)),
+                          child: _buildActionArea(
+                            context,
+                            showsBackToReading:
+                                navState.currentScreen == Screen.settings &&
+                                WindowClass.usesSideNavigationOf(context),
+                          ),
                         ),
 
                         // תוכן הכותרת (טאבים או כותרת רגילה)
@@ -469,6 +477,42 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       Settings.getValue<String>(key) ??
       ShortcutValidator.defaultShortcuts[key] ??
       '';
+
+  Widget _buildActionArea(
+    BuildContext context, {
+    required bool showsBackToReading,
+  }) => Stack(
+    alignment: AlignmentDirectional.centerStart,
+    children: [
+      // נשאר בעץ גם כשהוא מכוסה: החלוניות הצפות מעוגנות לכפתורים האלה.
+      Visibility(
+        visible: !showsBackToReading,
+        maintainState: true,
+        maintainAnimation: true,
+        maintainSize: true,
+        child: _buildActionButtons(context),
+      ),
+      if (showsBackToReading) _buildBackToReadingButton(context),
+    ],
+  );
+
+  /// "עיון" אינו בסרגל הצד, ולכן זו הדרך הגלויה לחזור מההגדרות לספר.
+  Widget _buildBackToReadingButton(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppTokens.spaceSM,
+      vertical: AppTokens.spaceXS,
+    ),
+    child: ActionButton.neutral(
+      text: context.settingsText('חזרה לקריאה'),
+      icon: FluentIcons.arrow_left_24_regular,
+      tooltip: ShortcutHelper.formatShortcutForDisplay(
+        _shortcutOf('key-shortcut-open-reading-screen'),
+      ),
+      onPressed: () => context.read<NavigationBloc>().add(
+        const NavigateToScreen(Screen.reading),
+      ),
+    ),
+  );
 
   Widget _buildActionButtons(BuildContext context) {
     final historyShortcut = _shortcutOf('key-shortcut-open-history');

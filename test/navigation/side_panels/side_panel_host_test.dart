@@ -1,3 +1,4 @@
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +10,7 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/view/find_ref_panel.dart';
+import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/library/view/library_panel.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -28,6 +30,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/layout/resizable_drag_handle.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
@@ -122,7 +125,7 @@ void main() {
   ) async {
     await pumpWindow(tester);
     expect(contents, findsNothing);
-    expect(selectedItems(tester), {'עיון'});
+    expect(selectedItems(tester), isEmpty);
 
     navItem(tester, 'ספרייה').onTap();
     await settle(tester);
@@ -139,7 +142,7 @@ void main() {
     navItem(tester, 'איתור').onTap();
     await settle(tester);
     expect(contents, findsNothing);
-    expect(selectedItems(tester), {'עיון'});
+    expect(selectedItems(tester), isEmpty);
     expect(tester.takeException(), isNull);
   }, variant: windows);
 
@@ -147,17 +150,63 @@ void main() {
     tester,
   ) async {
     await pumpWindow(tester);
-    for (final (label, screen) in [
-      ('עיון', Screen.reading),
-      ('הגדרות', Screen.settings),
-    ]) {
+    for (final reason in ['מעבר למסך', 'המסך כבר מוצג']) {
       testSidePanels.open(SidePanel.tools);
       await settle(tester);
-      navItem(tester, label).onTap();
+      navItem(tester, 'הגדרות').onTap();
       await settle(tester);
-      expect(testSidePanels.isOpen, isFalse, reason: label);
-      expect(currentScreen(tester), screen);
-      expect(selectedItems(tester), {label});
+      expect(testSidePanels.isOpen, isFalse, reason: reason);
+      expect(currentScreen(tester), Screen.settings);
+      expect(selectedItems(tester), {'הגדרות'});
+    }
+  }, variant: windows);
+
+  testWidgets('כפתור החזרה מוצג בהגדרות בלבד ומחזיר לעיון', (tester) async {
+    await pumpWindow(tester);
+    final back = find.widgetWithText(ActionButton, 'חזרה לקריאה');
+    expect(back, findsNothing);
+    expect(
+      tester
+          .widgetList<NavRailItem>(find.byType(NavRailItem))
+          .map((item) => item.label),
+      isNot(contains('עיון')),
+    );
+
+    // הכפתור מכסה את כפתורי ההיסטוריה והסימניות ואינו דוחף אותם הצידה.
+    final covered = [
+      for (final icon in [
+        FluentIcons.history_24_regular,
+        FluentIcons.bookmark_multiple_24_regular,
+      ])
+        find.descendant(
+          of: find.byType(CustomTitleBar),
+          matching: find.byIcon(icon),
+        ),
+    ];
+    final places = [for (final button in covered) tester.getRect(button)];
+
+    navItem(tester, 'הגדרות').onTap();
+    await settle(tester);
+    expect(back.hitTestable(), findsOneWidget);
+    for (final (i, button) in covered.indexed) {
+      expect(tester.getRect(button), places[i]);
+      expect(button.hitTestable(), findsNothing);
+      expect(tester.getRect(back).overlaps(places[i]), isTrue);
+    }
+
+    // הקיצור של ההיסטוריה פותח אותה גם כשהכפתור שלה מכוסה.
+    TitleBarFlyoutController.current.toggle(TitleBarFlyout.history);
+    await settle(tester);
+    expect(find.byType(HistoryView).hitTestable(), findsOneWidget);
+    TitleBarFlyoutController.current.close();
+    await settle(tester);
+
+    await tester.tap(back);
+    await settle(tester);
+    expect(currentScreen(tester), Screen.reading);
+    expect(back, findsNothing);
+    for (final (i, button) in covered.indexed) {
+      expect(tester.getRect(button.hitTestable()), places[i]);
     }
   }, variant: windows);
 
@@ -328,7 +377,7 @@ void main() {
   }, variant: windows);
 
   testWidgets('מקש החזרה: מסך מלא, חלונית צד, חלונית צפה, הגדרות תצוגה, '
-      'חזרה לעיון ויציאה בלחיצה כפולה', (tester) async {
+      'חזרה לקריאה ויציאה בלחיצה כפולה', (tester) async {
     await pumpWindow(tester);
     var exits = 0;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

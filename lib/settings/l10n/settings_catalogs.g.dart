@@ -976,6 +976,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'חזרה לכרטיסייה האחרונה שנצפתה': 'Return to the Last Viewed Tab',
     'חזרה למיקום הקודם': 'Back to previous location',
     'חזרה למרווח הכללי': 'Return to General Spacing',
+    'חזרה לקריאה': 'Back to Reading',
     'חזרה לשורש הספרייה, ניקוי החיפוש וכיווץ הקטגוריות': 'Back to the library root, clearing the search and collapsing categories',
     'חזרה לתצוגה רגילה': 'Back to the regular view',
     'חיפוש': 'Search',

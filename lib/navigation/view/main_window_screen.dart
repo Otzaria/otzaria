@@ -481,6 +481,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   static final int _toolsNavIndex = _navIndexForPanel(SidePanel.tools);
 
+  // עיון הוא המסך הראשי. שומרים את האינדקס שלו בסרגל התחתון ובקיצורים.
+  static final _topRailIndices = [
+    for (var i = 0; i < _toolsNavIndex; i++)
+      if (_navData[i].screen != Screen.reading) i,
+  ];
+
   /// אינדקס "הרחבות", מיד אחרי "כלים". הוא מוצג תמיד.
   static final int _extensionsNavIndex = _navIndexForPanel(
     SidePanel.extensions,
@@ -4234,7 +4240,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   ? pinnedItems.indexWhere((it) => it.toolId == activeToolId)
                   : -1;
               final topItems = <Widget>[
-                for (int i = 0; i < _toolsNavIndex; i++)
+                for (final i in _topRailIndices)
                   _buildNavRailItem(
                     context,
                     i,
