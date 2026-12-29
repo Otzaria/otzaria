@@ -286,4 +286,34 @@ void main() {
       reason: results.map((r) => r.reference).join(' | '),
     );
   });
+
+  // "ראש" נמצא בתוך "לראש השנה" ולא נבלע בשם; "ב"ק" אחריו אינו פרק במחזור.
+  test('"רא"ש ב"ק" — בלי "מחזור אשכנז לראש השנה"', () async {
+    seedLibrary(const [
+      (
+        id: 2045,
+        title: 'פסקי הרא"ש על בבא קמא',
+        acronyms: ['פסקי הראש על בק', 'רא"ש', 'רא"ש על בבא קמא'],
+      ),
+      (id: 7000, title: 'מחזור אשכנז לראש השנה', acronyms: <String>[]),
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        7000: [
+          {
+            'reference': 'תפילת מנחה לערב ראש השנה',
+            'segment': 1,
+            'level': 2,
+            'partialMatch': true,
+          },
+        ],
+      },
+    ).findRefs('רא"ש ב"ק');
+
+    expect(
+      results.map((r) => r.title).toSet(),
+      {'פסקי הרא"ש על בבא קמא'},
+      reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
 }
