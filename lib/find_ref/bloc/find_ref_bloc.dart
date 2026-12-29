@@ -28,10 +28,12 @@ class FindRefBloc extends Bloc<FindRefEvent, FindRefState> {
   /// הנרמול שקובע אם שתי שאילתות זהות — משותף לבלוק ולמסך.
   static String normalizeQuery(String query) {
     final normalized = normalizeForFindRefMatch(query);
-    // הגרשיים קובעים אם ציון הפרק וההלכה יתפרש כקיצור.
-    return FindRefRepository.namedLawsCitation(query) == null
-        ? normalized
-        : '$normalized|הלכות';
+    // סימון עמוד וגרשיים משנים את פירוש השאילתה גם אחרי נרמול זהה.
+    final amud = hasFindRefTrailingAmudMark(query) ? '|עמוד' : '';
+    final laws = FindRefRepository.namedLawsCitation(query) == null
+        ? ''
+        : '|הלכות';
+    return '$normalized$amud$laws';
   }
 
   /// השאילתה שהניבה את התוצאות המוצגות, יחד עם מצב הטוגל.

@@ -126,6 +126,28 @@ void main() {
     expect(results[2].altToc, isEmpty);
   });
 
+  test('היעד היחיד חוזר מה-worker כערך אחד, ובלי יעד חוזר null', () async {
+    await seedDb(2);
+    final isolate = await FindRefDbIsolate.instance();
+    addTearDown(isolate.disposeForTesting);
+
+    final place = await isolate.getSoleTocLocation(1, 'ספר 1', ['ב']);
+    expect(place?['reference'], 'ספר 1 פרק ב');
+    expect(place?['segment'], 5);
+    expect(place?['locationTokens'], ['ב']);
+    expect(await isolate.getSoleTocLocation(2, 'ספר 2', ['ג']), isNull);
+    // "ב" אחרי סימן עמוד: אין יעד ל"א ב", ובספר אין כותרות עמוד.
+    expect(
+      (await isolate.getSoleTocLocation(
+        2,
+        'ספר 2',
+        ['ב', 'א'],
+        amudTokens: 1,
+      ))?['reference'],
+      'ספר 2 פרק ב',
+    );
+  });
+
   test('נסיגת תוכן העניינים מכבדת את הבקשה לדלג על AltToc', () async {
     await seedDb(1);
     final isolate = await FindRefDbIsolate.instance();
