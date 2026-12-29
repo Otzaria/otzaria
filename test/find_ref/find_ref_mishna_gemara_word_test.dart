@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
@@ -100,7 +101,9 @@ void main() {
         hit(pesakim, 2, query),
       ],
       // כינוי של גליון הש"ס בספרייה ("הש"ס עירובין" וכו').
-      if (query == 'השס שבת') hit(gilyon, 3, query),
+      // "ש.ס. שבת": "ס." הוא גם ס ע"א, ולכן גם "ש ס א שבת".
+      if (query == 'השס שבת' || query == 'ש ס שבת' || query == 'ש ס א שבת')
+        hit(gilyon, 3, query),
     ],
     getAltStructureBookIds: () async => const [],
     getAllAltTocFlatEntries: () async => const [],
@@ -165,6 +168,20 @@ void main() {
     // QA של #8411: "הש"ס עירובין ב א" ירד כמילת גמרא, וגליון הש"ס נעלם.
     expect(await refsOf('הש"ס שבת כג ב'), ['גליון הש"ס על שבת דף כג:']);
   });
+
+  test(
+    '"ש.ס. שבת כג ב": כינוי בנקודות של גליון הש"ס אינו מילה מכרעת',
+    () async {
+      // QA שני של #8411: בספרייה "ש.ס. מכות", "ש.ס תמורה" וכו' הם כינויים של
+      // גליון/גליוני הש"ס, והכינוי לא זוהה כי הנקודות הופכות לרווח בנרמול.
+      AcronymsCache.instance.setAcronymsForTesting({
+        gilyon: ['ש.ס. שבת', 'ש.ס שבת'],
+      });
+      addTearDown(AcronymsCache.instance.clear);
+      expect(await refsOf('ש.ס. שבת כג ב'), ['גליון הש"ס על שבת דף כג:']);
+      expect(await refsOf('ש.ס שבת כג ב'), ['גליון הש"ס על שבת דף כג:']);
+    },
+  );
 
   test('"שבת קיג ב משנה": אין משנה כזו, ואין הצעה לפי המספר בלבד', () async {
     // QA של #8411: נשאר רק "פסקי תוספות על שבת פירוש קיג" בהתאמה חלקית.
