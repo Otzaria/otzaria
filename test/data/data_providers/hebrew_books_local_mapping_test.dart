@@ -57,6 +57,27 @@ void main() {
       expect((result.single as PdfBook).path, r'C:\hb\Hebrewbooks_org_789.pdf');
     });
 
+    test('השם המדויק קודם לשם עם אפסים מובילים, בכל סדר סריקה', () {
+      for (final files in [
+        {'0105.pdf': '/hb/0105.pdf', '105.pdf': '/hb/105.pdf'},
+        {'105.pdf': '/hb/105.pdf', '0105.pdf': '/hb/0105.pdf'},
+        {
+          'hebrewbooks_org_0105.pdf': '/hb/Hebrewbooks_org_0105.pdf',
+          'hebrewbooks_org_105.pdf': '/hb/Hebrewbooks_org_105.pdf',
+        },
+      ]) {
+        final result = FileSystemData.mapHebrewBooksToLocal([
+          catalogBook(105),
+        ], files);
+        expect(
+          (result.single as PdfBook).path,
+          files.length == 2 && files.containsKey('105.pdf')
+              ? '/hb/105.pdf'
+              : '/hb/Hebrewbooks_org_105.pdf',
+        );
+      }
+    });
+
     test('משאיר ExternalLibraryBook כשאין קובץ מקומי תואם', () {
       final books = [catalogBook(111)];
       final result = FileSystemData.mapHebrewBooksToLocal(books, {
