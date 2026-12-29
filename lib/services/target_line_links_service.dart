@@ -291,16 +291,20 @@ class TargetLineLinksService {
   }
 
   /// פריט "מפרשים" — המפרשים על קטע היעד של [link].
+  /// [reportActionForLink] — "דווח על יעד הקישור" בהצצות (#8494): מקור הקישורים
+  /// הוא קטע היעד של [link], לא הספר הפתוח.
   AppContextMenuEntry buildCommentariesEntry({
     required Link link,
     required void Function(Link link) onNavigate,
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
+    VoidCallback? Function(Link link)? reportActionForLink,
   }) {
     return _buildEntry(
       link: link,
       onNavigate: onNavigate,
+      reportActionForLink: reportActionForLink,
       removeNikud: removeNikud,
       removePunctuation: removePunctuation,
       maxFontSize: maxFontSize,
@@ -319,10 +323,12 @@ class TargetLineLinksService {
     bool? removeNikud,
     bool? removePunctuation,
     double? maxFontSize,
+    VoidCallback? Function(Link link)? reportActionForLink,
   }) {
     return _buildEntry(
       link: link,
       onNavigate: onNavigate,
+      reportActionForLink: reportActionForLink,
       removeNikud: removeNikud,
       removePunctuation: removePunctuation,
       maxFontSize: maxFontSize,
@@ -337,6 +343,7 @@ class TargetLineLinksService {
   AppContextMenuEntry _buildEntry({
     required Link link,
     required void Function(Link link) onNavigate,
+    required VoidCallback? Function(Link link)? reportActionForLink,
     required bool? removeNikud,
     required bool? removePunctuation,
     required double? maxFontSize,
@@ -357,6 +364,7 @@ class TargetLineLinksService {
       childrenBuilder: () => _buildChildren(
         link: link,
         onNavigate: onNavigate,
+        reportActionForLink: reportActionForLink,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,
         maxFontSize: maxFontSize,
@@ -371,6 +379,7 @@ class TargetLineLinksService {
   List<AppContextMenuEntry> _buildChildren({
     required Link link,
     required void Function(Link link) onNavigate,
+    required VoidCallback? Function(Link link)? reportActionForLink,
     required bool? removeNikud,
     required bool? removePunctuation,
     required double? maxFontSize,
@@ -421,6 +430,7 @@ class TargetLineLinksService {
           removePunctuation: removePunctuation,
           maxFontSize: maxFontSize,
           onTap: () => onNavigate(item),
+          onReportTarget: reportActionForLink?.call(item),
         ),
       );
     }

@@ -277,6 +277,8 @@ int _paragraphLinkGroup(Link link) {
 /// still loading and none is known yet, a disabled "loading" entry.
 /// [displayedSourceLink] is already reachable through the direct source item;
 /// only that exact target, range and library are omitted from this submenu.
+/// [reportActionForLink] gives each link's "report the link target" action
+/// in its hover preview (#8494); null for a link that cannot be reported.
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
@@ -286,6 +288,7 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,
+  VoidCallback? Function(Link link)? reportActionForLink,
 }) {
   final visibleLinks = paragraphLinksMenuVisibleLinks(
     links,
@@ -313,6 +316,7 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
           removePunctuation: removePunctuation,
           maxFontSize: maxFontSize,
           onTap: () => onOpenLink(link),
+          onReportTarget: reportActionForLink?.call(link),
         ),
     ],
   ];
