@@ -942,43 +942,45 @@ class _LibraryPanelState extends State<LibraryPanel>
           listener: (_, state) => _onScanCompleted(state),
         ),
       ],
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: _onPanelKey,
-        child: SidePanelFrame(
-          surfaceKey: tourKeys.libraryPanel,
-          icon: FluentIcons.library_24_regular,
-          title: context.settingsText('ספרייה'),
-          trailing: isLibraryEmpty
-              ? null
-              : _SettingsButton(
-                  isOpen: _isSettingsOpen,
-                  isReloading: _reloadRequestId,
-                  focusNode: _settingsButtonFocus,
-                  onPressed: _toggleSettings,
-                ),
-          child: isLibraryEmpty
-              ? const LibrarySetupHost()
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ExcludeFocus(
-                      excluding: _isSettingsOpen,
-                      child: ExcludeSemantics(
+      child: LinkPreviewLayer(
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onPanelKey,
+          child: SidePanelFrame(
+            surfaceKey: tourKeys.libraryPanel,
+            icon: FluentIcons.library_24_regular,
+            title: context.settingsText('ספרייה'),
+            trailing: isLibraryEmpty
+                ? null
+                : _SettingsButton(
+                    isOpen: _isSettingsOpen,
+                    isReloading: _reloadRequestId,
+                    focusNode: _settingsButtonFocus,
+                    onPressed: _toggleSettings,
+                  ),
+            child: isLibraryEmpty
+                ? const LibrarySetupHost()
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ExcludeFocus(
                         excluding: _isSettingsOpen,
-                        child: _buildBody(tourKeys),
+                        child: ExcludeSemantics(
+                          excluding: _isSettingsOpen,
+                          child: _buildBody(tourKeys),
+                        ),
                       ),
-                    ),
-                    _LibrarySettingsSheet(
-                      isOpen: _isSettingsOpen,
-                      focusScopeNode: _settingsFocus,
-                      onClose: _closeSettings,
-                      isReloading: _reloadRequestId,
-                      onReload: _reload,
-                    ),
-                  ],
-                ),
+                      _LibrarySettingsSheet(
+                        isOpen: _isSettingsOpen,
+                        focusScopeNode: _settingsFocus,
+                        onClose: _closeSettings,
+                        isReloading: _reloadRequestId,
+                        onReload: _reload,
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
