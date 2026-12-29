@@ -50,7 +50,13 @@ class _TocDisplayData {
   final List<TocEntry> entries;
   final bool isSearching;
 
-  const _TocDisplayData(this.entries, this.isSearching);
+  final Set<int> headingMatchIndices;
+
+  const _TocDisplayData(
+    this.entries,
+    this.isSearching,
+    this.headingMatchIndices,
+  );
 }
 
 class _TocViewerState extends State<TocViewer>
@@ -225,9 +231,13 @@ class _TocViewerState extends State<TocViewer>
     final flat = _flatItemsFor(display);
     if (flat.isEmpty) return;
 
-    final target = _highlightedEntryIndex == null
-        ? flat.first.entry.index
-        : _highlightedEntryIndex!;
+    final firstMatch = display.headingMatchIndices.isEmpty
+        ? flat.first
+        : flat.firstWhere(
+            (item) => display.headingMatchIndices.contains(item.entry.index),
+            orElse: () => flat.first,
+          );
+    final target = _highlightedEntryIndex ?? firstMatch.entry.index;
     _navigateToLine(target);
   }
 
@@ -382,13 +392,22 @@ class _TocViewerState extends State<TocViewer>
           _expandedRevision++;
         }
       }
+      final headingMatchIndices = <int>{};
       final entries = isSearching
-          ? filterTocEntriesForSearch(roots, query)
+          ? filterTocEntriesForSearch(
+              roots,
+              query,
+              headingMatchIndices: headingMatchIndices,
+            )
           : roots;
       _displaySource = tableOfContents;
       _displayQuery = query;
       _searchExpanded.clear();
-      _displayResult = _TocDisplayData(entries, isSearching);
+      _displayResult = _TocDisplayData(
+        entries,
+        isSearching,
+        headingMatchIndices,
+      );
       _flatDisplay = null;
       _flatResult = null;
       _flatEntryIndices = const {};

@@ -13,6 +13,8 @@ class _MockIndexingBloc extends MockBloc<IndexingEvent, IndexingState>
 
 class _PartialIndex extends Fake implements TantivyDataProvider {
   @override
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+  @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(true);
   @override
   final ValueNotifier<bool> isIndexingDeferred = ValueNotifier(false);

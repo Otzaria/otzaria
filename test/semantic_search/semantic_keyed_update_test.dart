@@ -97,7 +97,7 @@ class _Updater {
         throw const SemanticFailure(SemanticFailureKind.cancelled);
       }
     }
-    if (reads case final url?) await request.client.get(url);
+    if (reads case final url?) await request.client!.get(url);
     await onRequest?.call(request);
     if (failure case final failure?) throw failure;
     if (answer case final answer?) return answer;
@@ -610,7 +610,7 @@ void main() {
       final names = <Object?>[];
       updater.onRequest = (request) async {
         Future<Object?> get(String path) async => jsonDecode(
-          (await request.client.get(
+          (await request.client!.get(
             Uri.https(
               'api.github.com',
               '/repos/Otzaria/SeforimLibrary/releases$path',
@@ -624,7 +624,7 @@ void main() {
           '/tags/vectors-daas-p256-keyed-v44-20261218123905',
         ) as Map;
         for (final asset in (release['assets'] as List).cast<Map>()) {
-          final file = await request.client.get(
+          final file = await request.client!.get(
             Uri.parse(asset['browser_download_url'] as String),
           );
           expect(file.bodyBytes, hasLength(asset['size'] as int));

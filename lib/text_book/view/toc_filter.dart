@@ -8,24 +8,42 @@ import 'package:otzaria/utils/file/page_map_builder.dart'
 /// אם הטקסט מנורמל לריק (למשל רק ניקוד/רווחים), מוחזר עץ ריק.
 List<TocEntry> filterTocEntriesForSearch(
   List<TocEntry> entries,
-  String rawQuery,
-) {
+  String rawQuery, {
+  Set<int>? headingMatchIndices,
+}) {
   final query = normalizeFindQuery(rawQuery);
   if (query.isEmpty) return [];
   // הנרמול המילולי מסיר גם פיסוק שיכול לציין את צד הדף.
   final dafQueryKey = rawQuery.contains('.') || rawQuery.contains(':')
       ? null
       : _amudQueryKey(query);
+  final parts = rawQuery.contains(',')
+      ? rawQuery
+            .split(',')
+            .map(normalizeFindQuery)
+            .where((part) => part.isNotEmpty)
+            .toList()
+      : const <String>[];
+  final chain = parts.length > 1
+      ? _HeadingChain(parts, headingMatchIndices)
+      : null;
 
-  return [
-    for (final entry in _filterEntries(
-      entries,
-      query,
-      dafQueryKey: dafQueryKey,
-      skipFirst: true,
-    ))
-      entry.toTocEntry(null),
-  ];
+  List<_RetainedEntry> filter() => _filterEntries(
+    entries,
+    query,
+    dafQueryKey: dafQueryKey,
+    chain: chain,
+    skipFirst: true,
+  );
+
+  // רק בהיעדר התאמה בין רמות צמודות מחפשים גם דרך רמות ביניים.
+  var kept = filter();
+  if (chain != null && !chain.hasMatch) {
+    chain.allowGaps = true;
+    kept = filter();
+  }
+
+  return [for (final entry in kept) entry.toTocEntry(null)];
 }
 
 /// הנרמול אינו תלוי בשאילתה, ולכן נשמר בין הקלדה להקלדה.
@@ -33,11 +51,53 @@ final Expando<String> _matchTextCache = Expando<String>();
 final Expando<String> _rankTextCache = Expando<String>();
 final Expando<String> _rankFullTextCache = Expando<String>();
 final Expando<int> _dafKeyCache = Expando<int>();
+final Expando<String> _wordsTextCache = Expando<String>();
+final Expando<String> _commaTextCache = Expando<String>();
 final _amudQueryPattern = RegExp(r'^(?:דף )?([א-ת]{1,4}) (?:ע|עמוד )?([אב])$');
 
 /// הטקסט שלפיו נקבעת ההתאמה.
 String _matchText(TocEntry entry) =>
     _matchTextCache[entry] ??= normalizeFindText(entry.text);
+
+/// האם [part] (מרופד ברווחים) מופיע בכותרת כמילים שלמות: "כא" אינו "קכא".
+bool _hasWords(TocEntry entry, String part) =>
+    (_wordsTextCache[entry] ??= ' ${_matchText(entry)} ').contains(part);
+
+class _HeadingChain {
+  _HeadingChain(List<String> parts, this.matchIndices)
+    : parts = [for (final part in parts) ' $part '],
+      literal = ' ${parts.join(' , ')} ';
+
+  final List<String> parts;
+  final String literal;
+  final Set<int>? matchIndices;
+  bool allowGaps = false;
+  bool hasMatch = false;
+
+  bool matchesLiteral(TocEntry entry) =>
+      entry.text.contains(',') &&
+      (_commaTextCache[entry] ??=
+              ' ${entry.text.split(',').map(normalizeFindText).join(' , ')} ')
+          .contains(literal);
+
+  bool matchesEntry(TocEntry entry) {
+    final matches = _hasWords(entry, parts.last);
+    if (matches) hasMatch = true;
+    return matches;
+  }
+
+  bool matchesAncestors(TocEntry? parent) {
+    for (var i = parts.length - 2; i >= 0; i--) {
+      while (parent != null && !_hasWords(parent, parts[i])) {
+        if (!allowGaps) return false;
+        parent = parent.parent;
+      }
+      if (parent == null) return false;
+      parent = parent.parent;
+    }
+    return true;
+  }
+}
 
 int? _amudQueryKey(String query) {
   final match = _amudQueryPattern.firstMatch(query);
@@ -105,25 +165,35 @@ List<_RetainedEntry> _filterEntries(
   List<TocEntry> entries,
   String query, {
   int? dafQueryKey,
+  _HeadingChain? chain,
   bool skipFirst = false,
 }) {
   List<_RetainedEntry>? kept;
+  // לכל האחים אותם אבות, ולכן האבות נבדקים פעם אחת.
+  if (entries.isEmpty) return const [];
+  final ancestorsMatch = chain?.matchesAncestors(entries.first.parent) ?? false;
   for (var i = 0; i < entries.length; i++) {
     final entry = entries[i];
     final isTitle = skipFirst && i == 0 && isBookTitleRoot(entry);
     final literalMatches =
         !isTitle &&
-        findNormalizedTextMatches(
-          normalizedQuery: query,
-          normalizedPrimaryText: _matchText(entry),
-        );
+        (chain?.matchesLiteral(entry) ??
+            findNormalizedTextMatches(
+              normalizedQuery: query,
+              normalizedPrimaryText: _matchText(entry),
+            ));
+    final chainMatches =
+        !isTitle && ancestorsMatch && chain!.matchesEntry(entry);
     final selfMatches =
         literalMatches ||
+        chainMatches ||
         (!isTitle && dafQueryKey != null && _dafTitleKey(entry) == dafQueryKey);
+    if (selfMatches) chain?.matchIndices?.add(entry.index);
     final children = _filterEntries(
       entry.children,
       query,
       dafQueryKey: dafQueryKey,
+      chain: chain,
     );
     if (!selfMatches && children.isEmpty) continue;
 

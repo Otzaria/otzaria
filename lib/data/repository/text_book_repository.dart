@@ -149,6 +149,21 @@ class TextBookRepository {
     required int endLine,
     int? maxChars,
     bool budgetFromEnd = false,
+  }) => _getBookContentRange(
+    book,
+    startLine: startLine,
+    endLine: endLine,
+    maxChars: maxChars,
+    budgetFromEnd: budgetFromEnd,
+  );
+
+  Future<BookContentRange?> _getBookContentRange(
+    TextBook book, {
+    required int startLine,
+    required int endLine,
+    int? maxChars,
+    bool budgetFromEnd = false,
+    bool preserveEmptyLine = false,
   }) async {
     final categoryId = book.categoryId;
     final fileType = book.fileType ?? 'txt';
@@ -212,8 +227,9 @@ class TextBookRepository {
       categoryId: book.categoryId,
       fileType: book.fileType ?? 'txt',
       preferSource: book.source,
+      requireLines: preserveEmptyLine,
     );
-    if (range == null || range.text.isEmpty) {
+    if (range == null || (range.text.isEmpty && !preserveEmptyLine)) {
       return null;
     }
 
@@ -339,6 +355,7 @@ class TextBookRepository {
     List<String>? targetBookTitles,
     List<String>? targetTitlePrefixes,
     int? limit,
+    Set<int> hiddenCommentaryBookIds = const {},
   }) async {
     if (book.source.isUser) return const [];
     final categoryId = book.categoryId;
@@ -365,6 +382,7 @@ class TextBookRepository {
       incomingConnectionTypes: connectionTypes,
       incomingTitlePrefixes: targetTitlePrefixes,
       incomingLimit: limit,
+      incomingHiddenCommentaryBookIds: hiddenCommentaryBookIds,
     );
   }
 
@@ -557,7 +575,14 @@ class TextBookRepository {
   /// אותם מפרשים של [getCommentatorsWithRarity], בלי לאבד את המחבר ומספר
   /// הקישורים שהשאילתה כבר מחזירה. ממוין לפי שם.
   Future<({List<CommentatorInfo> commentators, Set<String> rare})>
-  getCommentatorsDetailed(TextBook book) async {
+  getCommentatorsDetailed(TextBook book) =>
+      getVisibleCommentatorsDetailed(book);
+
+  Future<({List<CommentatorInfo> commentators, Set<String> rare})>
+  getVisibleCommentatorsDetailed(
+    TextBook book, {
+    bool Function(String title, BookSource source, int? id)? hidesTarget,
+  }) async {
     // מפרשים מקישורי-משתמש ומקישורים חוצי-מסדים — נוספים לרשימה של כל ספר;
     // מפרש כזה לעולם אינו "נדיר" (נוסף במכוון).
     final userDetails = await loadUserCommentatorDetails(
@@ -565,12 +590,31 @@ class TextBookRepository {
       bookCategoryId: book.categoryId,
       source: book.source,
     );
-    final external = await ExternalLinkRepository.instance.commentatorTargets(
-      title: book.title,
-      categoryId: book.categoryId,
-      source: book.source,
-    );
-    final userCommentators = {...userDetails.keys, ...external.keys};
+    final allExternal = await ExternalLinkRepository.instance
+        .commentatorTargets(
+          title: book.title,
+          categoryId: book.categoryId,
+          source: book.source,
+        );
+    final external = hidesTarget == null
+        ? allExternal
+        : ({
+            for (final entry in allExternal.entries)
+              entry.key: {
+                for (final target in entry.value)
+                  if (!hidesTarget(
+                    entry.key,
+                    target.source,
+                    target.bookId,
+                  ))
+                    target,
+              },
+          }..removeWhere((_, targets) => targets.isEmpty));
+    final userCommentators = {
+      for (final title in userDetails.keys)
+        if (hidesTarget?.call(title, book.source, null) != true) title,
+      ...external.keys,
+    };
     bool hasResolvedUserOrExternalLinks(String title) =>
         external.containsKey(title) || userDetails[title]?.resolved == true;
     BookSource? uniqueSource(String title, {bool hasCatalogLinks = false}) {
@@ -623,7 +667,9 @@ class TextBookRepository {
     final declaredBaseTitles = <String>{};
     for (final row in commentatorsData) {
       final title = row['targetBookTitle'] as String;
-      if (row['targetBookId'] case final int bookId) {
+      final targetId = row['targetBookId'] as int?;
+      if (hidesTarget?.call(title, book.source, targetId) == true) continue;
+      if (targetId case final int bookId) {
         (catalogTargets[title] ??= {}).add((
           source: book.source,
           bookId: bookId,
@@ -675,6 +721,7 @@ class TextBookRepository {
     TextBook book, {
     required int startLine,
     required int endLine,
+    bool Function(String title, BookSource source, int? id)? hidesTarget,
   }) async {
     final byTitle = <String, CommentatorInfo>{};
     final externalCounts = <String, int>{};
@@ -685,7 +732,11 @@ class TextBookRepository {
       startLineIndex: startLine,
       endLineIndex: endLine,
     )) {
-      if (!LinkTypes.isDependentTextLink(link.connectionType)) continue;
+      if (!LinkTypes.isDependentTextLink(link.connectionType) ||
+          hidesTarget?.call(link.path2, link.targetSource, link.targetBookId) ==
+              true) {
+        continue;
+      }
       externalCounts[link.path2] = (externalCounts[link.path2] ?? 0) + 1;
     }
     for (final MapEntry(key: title, value: count) in externalCounts.entries) {
@@ -710,6 +761,10 @@ class TextBookRepository {
 
     for (final row in rows) {
       final title = row['targetBookTitle'] as String;
+      if (hidesTarget?.call(title, book.source, row['targetBookId'] as int?) ==
+          true) {
+        continue;
+      }
       final count = (row['linkCount'] as int?) ?? 0;
       final existing = byTitle[title];
       if (existing == null || count > existing.linkCount) {
@@ -905,5 +960,18 @@ class TextBookRepository {
 
   Future<void> saveBookContent(TextBook book, String content) async {
     await _fileSystem.saveBookText(book.title, content);
+  }
+}
+
+/// קריאת שורה יחידה שומרת שורה ריקה ומבחינה בינה לבין שורה חסרה.
+extension TextBookRepositoryLines on TextBookRepository {
+  Future<String?> getBookContentLine(TextBook book, int index) async {
+    final range = await _getBookContentRange(
+      book,
+      startLine: index,
+      endLine: index,
+      preserveEmptyLine: true,
+    );
+    return range?.startLine == index ? range?.lines.firstOrNull : null;
   }
 }

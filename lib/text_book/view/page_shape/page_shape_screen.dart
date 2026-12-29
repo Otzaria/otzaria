@@ -387,7 +387,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     );
   }
 
-  void _refreshLinksForCurrentConfiguration(String reason) {
+  void _refreshLinksForCurrentConfiguration(
+    String reason, {
+    bool force = true,
+  }) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) {
       return;
@@ -400,6 +403,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
         pageShapeTargets: _replacedCommentators.isEmpty
             ? null
             : (book: state.book, titles: _displayedCommentators(state)),
+        force: force,
       ),
     );
   }
@@ -486,7 +490,11 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       PageShapeTabLayout(commentators: commentators, visibility: visibility),
     );
     if (state.commentatorsLoaded) {
-      _refreshLinksForCurrentConfiguration('page-shape configuration loaded');
+      // ה-bloc כבר טען את החלון לפי אותה הגדרה; שולפים רק אם המפרשים השתנו.
+      _refreshLinksForCurrentConfiguration(
+        'page-shape configuration loaded',
+        force: false,
+      );
       unawaited(_discoverSuperCommentators());
     }
   }

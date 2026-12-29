@@ -29,6 +29,11 @@ import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/book_facet.dart';
 import 'package:otzaria/search/magic_dictionary_downloader.dart';
+import 'package:otzaria/search/models/search_configuration.dart'
+    show SearchMode;
+import 'package:otzaria/search/utils/user_regex_query.dart';
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show SearchEngineRequest;
 import 'package:otzaria/search/models/search_engine_types.dart'
     show BookOrderEntry, ResultsOrder;
 import 'package:otzaria/search/utils/book_fingerprints.dart';
@@ -45,6 +50,7 @@ import 'package:otzaria_search/otzaria_search.dart'
         isEngineBusy;
 
 import 'package:otzaria_search/acronym_lexicon.dart';
+import 'package:otzaria_search/otzaria_query.dart' show OtzariaOption;
 
 import 'app_seforim_db.dart';
 import 'library_index_job.dart';
@@ -868,6 +874,7 @@ class SeforimBackend {
     required bool build,
     required bool ofRun,
     void Function(IndexBuildProgress progress)? onProgress,
+    void Function()? onBooksWritten,
     void Function()? onSearchable,
   }) async {
     _updateAsked = false;
@@ -894,6 +901,10 @@ class SeforimBackend {
       build: build,
       economy: economyIndexing,
       onProgress: report,
+      onBooksWritten: () => _sync(open, update: false).then((_) {
+        // a caller's read would open again a library that was closed
+        if (identical(open, _ready)) onBooksWritten?.call();
+      }).ignore(),
       onCommitted: () =>
           committed = _sync(open).then((_) => onSearchable?.call())..ignore(),
     );
@@ -951,11 +962,13 @@ class SeforimBackend {
 
   /// Brings the library index to its end: builds what is missing of it, does
   /// the update that waits ([needsLibraryUpdate]), or waits for the job that
-  /// runs. [onProgress] counts books. [onSearchable]:
-  /// every book is in the searches, and only the merge of the files is left.
+  /// runs. [onProgress] counts books. [onBooksWritten]: more books of a build
+  /// are in the searches. [onSearchable]: every book is in the searches, and
+  /// only the merge of the files is left.
   /// [IndexBuildCancelled] after [cancelLibraryBuild] or [close].
   Future<void> buildLibraryIndex({
     void Function(IndexBuildProgress progress)? onProgress,
+    void Function()? onBooksWritten,
     void Function()? onSearchable,
   }) async {
     // the same library to the end: one that was closed is opened by its next
@@ -969,6 +982,7 @@ class SeforimBackend {
         build: open.needs.build,
         ofRun: true,
         onProgress: onProgress,
+        onBooksWritten: onBooksWritten,
         onSearchable: onSearchable,
       );
       _update = run.catchError((_) {});
@@ -1155,7 +1169,10 @@ class SeforimBackend {
     final dbPath = DatabaseConstants.getDatabasePath();
     if (!File(dbPath).existsSync()) throw StateError('seforim.db not found');
     final dir = await indexDir();
-    final lexicons = _load.phase('lexicons', () => _loadLexicons(epoch));
+    final lexicons = _load.phase(
+      'lexicons',
+      () => _onDictionaryFile(() => _openMagicDictionary(epoch)),
+    );
     final catalog = await _load.phase('catalogue', BookCatalog.load);
     final order = await _load.phase(
       'bookOrder',
@@ -1282,8 +1299,23 @@ class SeforimBackend {
         await IndexingRepository.buildBookOrder(catalog.library!),
       );
 
-  /// [epoch]: the open they are loaded for.
-  Future<void> _loadLexicons(int epoch) async {
+  /// Loads the lexicons of [request]'s advanced word options, and only
+  /// them: no other search reads them (1.6 MB of JSON, ~0.4 s of CPU).
+  Future<void>? lexiconsFor(SearchEngineRequest request) {
+    if (request.searchMode != SearchMode.advanced ||
+        (translations != null && acronyms != null) ||
+        (request.searchOptions.isEmpty &&
+            request.negativeSearchOptions.isEmpty) ||
+        UserRegexQuery.isValid(request.query)) {
+      return null;
+    }
+    bool asks(String option) =>
+        request.searchOptions.values.any((word) => word[option] == true) ||
+        (request.negativeQuery.isNotEmpty &&
+            request.negativeSearchOptions.values.any(
+              (word) => word[option] == true,
+            ));
+
     // decoding one takes long enough to drop frames
     Future<T?> decode<T>(String asset, T Function(String json) parse) async {
       try {
@@ -1295,20 +1327,29 @@ class SeforimBackend {
       }
     }
 
-    await Future.wait([
-      if (translations == null)
-        decode(
-          'assets/dictionary.json',
-          TranslationLexicon.parse,
-        ).then((v) => translations = v),
-      if (acronyms == null)
-        decode(
+    final pending = [
+      if (translations == null && asks(OtzariaOption.aramaicTranslation))
+        _translations ??=
+            decode(
+                  'assets/dictionary.json',
+                  TranslationLexicon.parse,
+                )
+                .then((v) => translations = v)
+                .whenComplete(() => _translations = null),
+      if (acronyms == null && asks(OtzariaOption.acronyms))
+        _acronyms ??= decode(
           'assets/search_acronyms.json',
           AcronymLexicon.parse,
-        ).then((v) => acronyms = v),
-      _onDictionaryFile(() => _openMagicDictionary(epoch)),
-    ]);
+        ).then((v) => acronyms = v).whenComplete(() => _acronyms = null),
+    ];
+    return switch (pending.length) {
+      0 => null,
+      1 => pending.single,
+      _ => Future.wait(pending),
+    };
   }
+
+  Future<void>? _translations, _acronyms;
 
   /// The end of the last use of the lexical.db file, null when none runs.
   Future<void>? _dictionaryFile;

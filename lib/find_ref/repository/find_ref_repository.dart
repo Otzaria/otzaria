@@ -242,8 +242,12 @@ class FindRefRepository {
   Library? _visibilityLibrary;
   FindRefVisibility? _visibility;
 
-  Future<FindRefVisibility> _currentVisibility() async {
-    if (!respectHiddenLibrary) return FindRefVisibility.empty();
+  Future<FindRefVisibility> _currentVisibility({
+    bool respectHidden = false,
+  }) async {
+    if (!respectHiddenLibrary && !respectHidden) {
+      return FindRefVisibility.empty();
+    }
     // פעם אחת לשאילתה: הקריאה מפענחת JSON מההגדרות.
     final selection = const HiddenLibraryStore().load();
     if (selection.isEmpty) {
@@ -1400,17 +1404,25 @@ class FindRefRepository {
   /// כמו [findRefs] בלי לבטל איתורים קודמים — לקוראים שמריצים כמה במקביל
   /// (תוספים). עדיין מתבטל ב-[cancelPendingSearch], ב-[findRefs] וב-dispose.
   /// לעולם אינו מותאם אישית: תוסף חייב לקבל אותו סדר אצל כל משתמש.
+  /// [respectHidden] מסנן ספרים מוסתרים בקריאה הזו גם כש-[respectHiddenLibrary]
+  /// כבוי.
   Future<List<DbReferenceResult>> findRefsConcurrently(
     String ref, {
     bool includePersonalBooks = false,
+    bool respectHidden = false,
   }) {
     if (_disposed) return Future.error(const FindRefQueryCancelled());
-    return _runSearch(ref, includePersonalBooks: includePersonalBooks);
+    return _runSearch(
+      ref,
+      includePersonalBooks: includePersonalBooks,
+      respectHidden: respectHidden,
+    );
   }
 
   Future<List<DbReferenceResult>> _runSearch(
     String ref, {
     required bool includePersonalBooks,
+    bool respectHidden = false,
     FindRefPreferences? preferences,
   }) {
     final generation = _searchGeneration;
@@ -1418,6 +1430,7 @@ class FindRefRepository {
       () => _findRefs(
         ref,
         includePersonalBooks: includePersonalBooks,
+        respectHidden: respectHidden,
         preferences: preferences,
       ),
       zoneValues: {_searchGenerationZoneKey: generation},
@@ -1442,11 +1455,13 @@ class FindRefRepository {
   Future<List<DbReferenceResult>> _findRefs(
     String rawRef, {
     bool includePersonalBooks = false,
+    bool respectHidden = false,
     FindRefPreferences? preferences,
   }) async {
     Future<List<DbReferenceResult>> search(String query) => _findRefsExpanded(
       query,
       includePersonalBooks: includePersonalBooks,
+      respectHidden: respectHidden,
       preferences: preferences,
     );
     final decided = findRefTalmudLayerWord(rawRef);
@@ -1508,6 +1523,7 @@ class FindRefRepository {
   Future<List<DbReferenceResult>> _findRefsExpanded(
     String rawRef, {
     required bool includePersonalBooks,
+    required bool respectHidden,
     FindRefPreferences? preferences,
   }) async {
     final ref = expandQueryAmudMarks(rawRef);
@@ -1516,6 +1532,7 @@ class FindRefRepository {
     Future<List<DbReferenceResult>> search(String query) => _findRefsForQuery(
       query,
       includePersonalBooks: includePersonalBooks,
+      respectHidden: respectHidden,
       preferences: preferences,
     );
     final literalResults = await search(ref);
@@ -1534,6 +1551,7 @@ class FindRefRepository {
     final namedResults = await _findRefsForQuery(
       ref,
       includePersonalBooks: false,
+      respectHidden: respectHidden,
       preferences: preferences,
       namedLaws: namedLaws,
     );
@@ -1555,6 +1573,7 @@ class FindRefRepository {
   Future<List<DbReferenceResult>> _findRefsForQuery(
     String ref, {
     required bool includePersonalBooks,
+    required bool respectHidden,
     FindRefPreferences? preferences,
     NamedLawsCitation? namedLaws,
   }) async {
@@ -1575,7 +1594,7 @@ class FindRefRepository {
     }
     await _ensureReferenceBooksLoaded();
 
-    final visibility = await _currentVisibility();
+    final visibility = await _currentVisibility(respectHidden: respectHidden);
     final personal = preferences == null || preferences.isEmpty
         ? null
         : _PersonalRanking(

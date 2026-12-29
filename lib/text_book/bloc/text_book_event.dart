@@ -582,14 +582,18 @@ class RefreshLinksForCurrentWindow extends TextBookEvent {
   /// מפרשי הטורים בפועל, כאשר המסך מציג חלופות לבחירה השמורה.
   final ({TextBook book, List<String> titles})? pageShapeTargets;
 
+  /// false: חלון שכבר טעון לאותם מפרשים אינו נשלף שוב.
+  final bool force;
+
   const RefreshLinksForCurrentWindow({
     this.reason = 'manual',
     this.workspaceId,
     this.pageShapeTargets,
+    this.force = true,
   });
 
   @override
-  List<Object?> get props => [reason, workspaceId, pageShapeTargets];
+  List<Object?> get props => [reason, workspaceId, pageShapeTargets, force];
 }
 
 /// טוען את כל הקישורים (ללא סינון מפרשים) עבור טווח שורות נתון.

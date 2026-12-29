@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'numeral_formats.dart';
@@ -262,6 +263,115 @@ String? _conventionalNumeral(String token) {
   final tens = _medialLetterForms[token[1]];
   return tens == null ? null : '$tens${token[0]}';
 }
+
+const List<String> _thousandsLetters = ['', 'א', 'ב'];
+const List<String> _thousandsWords = ['', 'אלף', 'אלפים'];
+
+/// מספר מעל אלף אחרי "סימן"/"תשובה" נכתב בכותרות בשלושה כתיבים: "אלף כה",
+/// "א כה" ו"תתרכה" (#8378). מחזיר את [tokens] בשני הכתיבים האחרים, כל אחד
+/// עם המספר בכתיב שלו ([findRefHeadingHasNumber]), או ריק. כתיב באות
+/// בשאילתה או בחלופה דורש אימות, כי "סימן א ב" יכול לציין גם טווח או סעיף.
+List<({List<String> tokens, List<String> number, bool needsLetterThousands})>
+findRefThousandsSpellings(List<String> tokens) {
+  for (var i = 1; i < tokens.length; i++) {
+    if (!_isNumberedUnit(tokens[i - 1])) continue;
+    final token = tokens[i];
+    final next = i + 1 < tokens.length ? tokens[i + 1] : '';
+    final nextValue = _thousandsRemainderValue(next);
+    var thousands = math.max(
+      _thousandsLetters.indexOf(token),
+      _thousandsWords.indexOf(token),
+    );
+    var rest = next;
+    var length = 2;
+    if (thousands <= 0 || nextValue <= 0 || nextValue >= 1000) {
+      // כתיב "תת" בטוקן אחד.
+      final value = readsAsHebrewNumber(token) ? gematriaToNumber(token) : 0;
+      thousands = value ~/ 1000;
+      rest = _hebrewNumeralWithTavs(value % 1000);
+      length = 1;
+      if (thousands < 1 || thousands > 2 || rest.isEmpty) continue;
+    }
+    final value = thousands * 1000 + gematriaToNumber(rest);
+    return [
+      for (final spelling in [
+        [_thousandsLetters[thousands], rest],
+        [_thousandsWords[thousands], rest],
+        [_hebrewNumeralWithTavs(value)],
+      ])
+        if (spelling.length != length || spelling.first != token)
+          (
+            tokens: [
+              ...tokens.take(i),
+              ...spelling,
+              ...tokens.skip(i + length),
+            ],
+            number: spelling,
+            needsLetterThousands:
+                (length == 2 && _thousandsLetters.contains(token)) ||
+                (spelling.length == 2 &&
+                    _thousandsLetters.contains(spelling.first)),
+          ),
+    ];
+  }
+  return const [];
+}
+
+bool _isNumberedUnit(String token) =>
+    _isSiman(token) || responsaUnitWords.contains(token);
+
+/// האם בכותרת [ownTokens] בא [number] מיד אחרי "סימן"/"תשובה" — כך "א א"
+/// אינו נקרא 1001 בספר שבו "תשובה א" וסעיף "א" הם שתי רמות.
+bool findRefHeadingHasNumber(List<String> ownTokens, List<String> number) {
+  for (var i = 1; i + number.length <= ownTokens.length; i++) {
+    if (!_isNumberedUnit(ownTokens[i - 1])) continue;
+    var j = 0;
+    while (j < number.length && ownTokens[i + j] == number[j]) {
+      j++;
+    }
+    if (j == number.length ||
+        (j == 1 &&
+            number.length == 2 &&
+            hebrewTokenAlternatives(number.last).contains(ownTokens[i + j]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// האם בכותרת [ownTokens] אלף כתוב באות אחרי "סימן"/"תשובה" ("תשובה א רא"),
+/// או במילה ("סימן אלף א") כש-[word]. רק בספר שכותב אלף באות ולא במילה
+/// "סימן א כה" נקרא 1025: בספר חסידים ובטעמי המנהגים, שכותבים "סימן תתרב",
+/// "סימן א ב" הוא סימן א סעיף ב (#8378).
+bool findRefHeadingHasLetterThousands(
+  List<String> ownTokens, {
+  bool word = false,
+}) {
+  final thousands = word ? _thousandsWords : _thousandsLetters;
+  for (var i = 1; i + 1 < ownTokens.length; i++) {
+    if (!_isNumberedUnit(ownTokens[i - 1]) ||
+        thousands.indexOf(ownTokens[i]) <= 0) {
+      continue;
+    }
+    final remainder = _thousandsRemainderValue(ownTokens[i + 1]);
+    // כותרת "סימן ב ג" לבדה עשויה לציין טווח. גם מילה אחרי "סימן ב"
+    // עשויה להיקרא כמספר; לכן מחפשים מספר דו־ספרתי ומעלה בסוף הכותרת.
+    if (remainder < 1000 &&
+        (word ? remainder > 0 : remainder >= 10 && i + 2 == ownTokens.length)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int _thousandsRemainderValue(String token) =>
+    hebrewTokenAlternatives(token).any(readsAsHebrewNumber)
+    ? gematriaToNumber(token)
+    : 0;
+
+/// מספר עברי שמאות מעל ת' שבו נכתבות בתוי"ן ("תתרכה" ל-1025).
+String _hebrewNumeralWithTavs(int n) =>
+    'ת' * (n ~/ 400) + (n % 400 == 0 ? '' : toHebrewNumeral(n % 400));
 
 /// מילות יחידה שמספר סודר אחריהן ("חלק ראשון") שקול לאות-מספר ("חלק א").
 const Set<String> _ordinalUnitWords = {

@@ -493,6 +493,8 @@ Future<void> _settle(WidgetTester tester) async {
 
 class _IdleIndex extends Fake implements TantivyDataProvider {
   @override
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+  @override
   int indexedFilePathsGeneration = 0;
   @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(false);

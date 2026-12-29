@@ -447,7 +447,7 @@ class SqliteDataProvider {
       final startLine = (currentLine - 10).clamp(0, book.totalLines - 1);
       final endLine = (currentLine + 10).clamp(0, book.totalLines - 1);
 
-      return await _linesText(resolvedBook, startLine, endLine);
+      return (await _lineTexts(resolvedBook, startLine, endLine)).join('\n');
     } catch (e, st) {
       debugPrint(
         '[SqliteDataProvider] getBookQuickPreview failed for '
@@ -467,6 +467,7 @@ class SqliteDataProvider {
     String? fileType,
     BookSource preferSource = BookSource.official,
     bool throwReadErrors = false,
+    bool requireLines = false,
   }) async {
     if (!_isInitialized) {
       await initialize();
@@ -492,11 +493,17 @@ class SqliteDataProvider {
 
       final normalizedStart = startLine.clamp(0, book.totalLines - 1);
       final normalizedEnd = endLine.clamp(normalizedStart, book.totalLines - 1);
+      final lines = await _lineTexts(
+        resolvedBook,
+        normalizedStart,
+        normalizedEnd,
+      );
+      if (requireLines && lines.isEmpty) return null;
       return (
         startLine: normalizedStart,
         endLine: normalizedEnd,
         totalLines: book.totalLines,
-        text: await _linesText(resolvedBook, normalizedStart, normalizedEnd),
+        text: lines.join('\n'),
       );
     } on DbReadWorkerBusy {
       rethrow;
@@ -690,7 +697,7 @@ class SqliteDataProvider {
   }
 
   /// השורות [start]..[end] כטקסט אחד; seforim.db מפוענח ב-[DbReadWorker].
-  Future<String> _linesText(
+  Future<List<String>> _lineTexts(
     ResolvedDbBookRecord resolved,
     int start,
     int end,
@@ -701,7 +708,7 @@ class SqliteDataProvider {
         start,
         end,
       );
-      return migrationLinesToText(lines);
+      return [for (final line in lines) line.content];
     }
     final lines = await DbReadWorker.lines(
       _dbPath,
@@ -709,7 +716,7 @@ class SqliteDataProvider {
       start,
       end,
     );
-    return lines.map((line) => line.content).join('\n');
+    return [for (final line in lines) line.content];
   }
 
   Future<ResolvedDbBookRecord?> _resolveBookRecord(

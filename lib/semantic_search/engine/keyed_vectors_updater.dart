@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/netfree_certificates.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria_search/semantic_search.dart';
@@ -14,8 +17,8 @@ class KeyedVectorsRequest {
     required this.vectorsDir,
     required this.libraryVersion,
     required this.catalogue,
-    required this.client,
     required this.cancel,
+    this.client,
     this.libraryTag,
     this.localFiles = const {},
     this.fromDrive = false,
@@ -30,8 +33,8 @@ class KeyedVectorsRequest {
   /// קטלוג המודלים של גרסת האפליקציה; המנוע אינו מוריד קטלוג אחר.
   final String catalogue;
 
-  /// כל בקשה של המנוע נשלחת דרכו: הרשת, או כונן העדכון.
-  final http.Client client;
+  /// כל בקשה של המנוע נשלחת דרכו (כונן העדכון); `null` הוא הרשת.
+  final http.Client? client;
 
   /// קבצים שכבר במחשב ואומתו, לפי הכתובת שהמנוע מבקש; אינם יורדים שוב.
   final Map<String, File> localFiles;
@@ -64,6 +67,8 @@ Future<SemanticUpdateOutcome> runKeyedVectorsUpdate(
   if (request.cancel.isCancelled) {
     throw const SemanticFailure(SemanticFailureKind.cancelled);
   }
+  final client = request.client;
+  if (client == null) return runInDownloadIsolate(request);
   final SemanticUpdate update;
   try {
     update = SemanticUpdate.start(
@@ -95,7 +100,7 @@ Future<SemanticUpdateOutcome> runKeyedVectorsUpdate(
       }
       // המנוע שולח בקשה אחת בכל פעם: בקשה חדשה פירושה שהקודמת ננטשה.
       exchange?.abandon();
-      exchange = _Exchange(update, next)..start(request);
+      exchange = _Exchange(update, next)..start(request, client);
     }
     return update.wait();
   } on SemanticSearchException catch (error) {
@@ -106,6 +111,98 @@ Future<SemanticUpdateOutcome> runKeyedVectorsUpdate(
     update.dispose();
   }
 }
+
+/// מריץ את [update] מול הרשת ב-isolate משלו: ב-isolate של הממשק כל מקטע
+/// ממתין לציור המסך, וציור איטי עוצר את ההורדה.
+@visibleForTesting
+Future<SemanticUpdateOutcome> runInDownloadIsolate(
+  KeyedVectorsRequest request, {
+  KeyedVectorsUpdate update = runKeyedVectorsUpdate,
+}) async {
+  final certificates = await loadNetfreeCaBytes();
+  final events = ReceivePort();
+  SendPort? control;
+  void cancel() => control?.send(false);
+  events.listen((message) {
+    if (message is SendPort) {
+      control = message;
+      message.send(!request.cancel.isCancelled);
+    } else {
+      request.onProgress?.call(message as SemanticUpdateProgress);
+    }
+  });
+  final unlink = request.cancel.onCancel(cancel);
+  try {
+    return await _spawn((
+      update: update,
+      vectorsDir: request.vectorsDir,
+      libraryVersion: request.libraryVersion,
+      libraryTag: request.libraryTag,
+      catalogue: request.catalogue,
+      localFiles: request.localFiles,
+      fromDrive: request.fromDrive,
+      checkOnly: request.checkOnly,
+      certificates: certificates,
+      events: events.sendPort,
+    ));
+  } finally {
+    unlink();
+    events.close();
+  }
+}
+
+typedef _IsolateJob = ({
+  KeyedVectorsUpdate update,
+  String vectorsDir,
+  int libraryVersion,
+  String? libraryTag,
+  String catalogue,
+  Map<String, File> localFiles,
+  bool fromDrive,
+  bool checkOnly,
+  List<Uint8List> certificates,
+  SendPort events,
+});
+
+// פונקציה נפרדת: closure בתוך הקוראת היה לוכד את ה-ReceivePort, שאינו עובר.
+Future<SemanticUpdateOutcome> _spawn(_IsolateJob job) => Isolate.run(() async {
+  trustCertificates(job.certificates);
+  final cancel = SemanticCancelHandle();
+  final client = http.Client();
+  final start = Completer<bool>();
+  final control = ReceivePort()
+    ..listen((message) {
+      if (start.isCompleted) {
+        cancel.cancel();
+      } else {
+        start.complete(message as bool);
+      }
+    });
+  try {
+    // מחכים לאישור מהקורא לפני שהמנוע פותח קבצים או פונה לרשת.
+    job.events.send(control.sendPort);
+    if (!await start.future) {
+      throw const SemanticFailure(SemanticFailureKind.cancelled);
+    }
+    return await job.update(
+      KeyedVectorsRequest(
+        vectorsDir: job.vectorsDir,
+        libraryVersion: job.libraryVersion,
+        libraryTag: job.libraryTag,
+        catalogue: job.catalogue,
+        client: client,
+        localFiles: job.localFiles,
+        fromDrive: job.fromDrive,
+        checkOnly: job.checkOnly,
+        cancel: cancel,
+        onProgress: job.events.send,
+      ),
+    );
+  } finally {
+    client.close();
+    control.close();
+  }
+}, debugName: 'semantic download');
 
 /// הכשל של האפליקציה לכשל של מעדכן המנוע.
 SemanticFailure keyedUpdateFailure(SemanticSearchException error) =>
@@ -135,9 +232,10 @@ class _Exchange {
     if (!_abandoned.isCompleted) _abandoned.complete();
   }
 
-  void start(KeyedVectorsRequest request) => unawaited(_run(request));
+  void start(KeyedVectorsRequest request, http.Client client) =>
+      unawaited(_run(request, client));
 
-  Future<void> _run(KeyedVectorsRequest request) async {
+  Future<void> _run(KeyedVectorsRequest request, http.Client client) async {
     try {
       final local = _request.url == _catalogueUrl
           ? Stream.value(utf8.encode(request.catalogue))
@@ -146,7 +244,7 @@ class _Exchange {
         if (_update.respondHttp(_request.id, 200, const [])) await _pipe(local);
         return;
       }
-      final sent = _answer(request.client);
+      final sent = _answer(client);
       final timeout = _request.timeout;
       await (timeout == null ? sent : sent.timeout(timeout));
     } catch (error) {

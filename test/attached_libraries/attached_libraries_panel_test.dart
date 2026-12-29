@@ -195,6 +195,42 @@ void main() {
     expect(find.text('בנפרד ב׳ספרים אישיים׳'), findsNWidgets(2));
   });
 
+  // issue #8333: הצ׳יפ "מזהה כפול" לבדו לא אמר מה קרה ומה לעשות.
+  testWidgets('מסד כפול: הצ׳יפ מסביר לאיזה מסד יש המזהה ואיך לתקן', (
+    tester,
+  ) async {
+    AttachedLibrary withId(AttachedLibrary library) => AttachedLibrary(
+      slug: 'mylib-1',
+      displayName: library.displayName,
+      path: library.path,
+      mode: library.mode,
+      status: library.status,
+      problem: library.status == AttachedLibraryStatus.duplicateSlug
+          ? AttachedLibraryProblem.duplicateSlug
+          : null,
+      bookCount: library.bookCount,
+      addedAt: library.addedAt,
+    );
+    await pumpPanel(
+      tester,
+      _FakeRepository([
+        // מסד לא זמין עם אותו מזהה אינו המחזיק במזהה.
+        withId(_library('ישן', status: AttachedLibraryStatus.unreachable)),
+        withId(_library('מיר')),
+        withId(
+          _library('לא רשמי', status: AttachedLibraryStatus.duplicateSlug),
+        ),
+      ]),
+    );
+
+    final chip = tester.widget<MetaChip>(
+      find.widgetWithText(MetaChip, 'מזהה כפול'),
+    );
+    expect(chip.tooltip, contains('"מיר"'));
+    expect(chip.tooltip, isNot(contains('mylib-1')));
+    expect(chip.tooltip, contains('מזהה חדש'));
+  });
+
   group('attached DB placement labels explain the result (issue #2387)', () {
     const separate = 'בנפרד ב׳ספרים אישיים׳';
     const merge = 'מיזוג לעץ הספרייה הכללי';

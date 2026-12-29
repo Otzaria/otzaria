@@ -77,6 +77,7 @@ import 'package:otzaria/search/search_engine_gateway.dart'
     show isSearchCancelledError, LexicalSearchRequestIds, SearchCountProgress;
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/plugins/bridge/plugin_visible_library.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/bridge/plugin_icon_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
@@ -475,6 +476,12 @@ class PluginBridgeDependencies {
   final Future<List<PluginReferenceHit>> Function(String reference)?
   resolveReference;
 
+  /// כמו [resolveReference], בלי ספרים שהמשתמש הסתיר — ל-`library.resolveRef`.
+  /// [resolveReference] נשאר מלא: `reader.openBookAtRef` פותח ספר מפורש, וספר
+  /// מוסתר נפתח בו כמו מקישור.
+  final Future<List<PluginReferenceHit>> Function(String reference)?
+  resolveVisibleReference;
+
   /// פותר הפניה לרמת שורה (פסוק/סעיף) דרך ה-heRef הפר-שורתי — מדויק מתחת
   /// לרזולוציית ה-TOC. אופציונלי — אם לא סופק או שאין התאמה, `openBookAtRef`
   /// ממשיך במסלולי ה-TOC הקיימים.
@@ -644,6 +651,7 @@ class PluginBridgeDependencies {
     this.pickFile,
     this.pickSaveLocation,
     this.resolveReference,
+    this.resolveVisibleReference,
     this.resolveRefToLine,
     this.altStructuresProvider,
     this.altTocEntriesProvider,
@@ -1810,15 +1818,13 @@ class PluginBridgeAdapter {
         // של הספרייה — מחזיר ספר בסיסי/התאמה טובה לפני פירושים, כך שתוסף
         // שלוקח את התוצאה הראשונה יקבל את הספר הנכון (ולא פירוש על
         // "ירושלמי עירובין").
-        final List<dynamic> matched = query.trim().isEmpty
-            ? library.getAllBooks()
-            : await DataRepository.instance.findBooks(query, null);
+        final matched = await findVisibleBooksForPlugins(library, query);
         return matched
             .take(limit)
             // spec: returns [{id, type, bookId, title, author?, topics?}]
             .map(
               (b) => {
-                ...PluginBookIdentity.toJsonWithUid(b as Book),
+                ...PluginBookIdentity.toJsonWithUid(b),
                 'title': b.title,
               },
             )
@@ -1836,7 +1842,9 @@ class PluginBridgeAdapter {
           // סף של שני תווים — כמו ב-FindRefBloc; מחרוזת קצרה מזו מתאימה
           // לחצי הספרייה ורק מבזבזת סריקה.
           if (ref.length < 2 || limit <= 0) return <dynamic>[];
-          final resolve = _dependencies.resolveReference;
+          final resolve =
+              _dependencies.resolveVisibleReference ??
+              _dependencies.resolveReference;
           if (resolve == null) return <dynamic>[];
           final hits = await resolve(ref);
           final books = library.getAllBooks();
@@ -2193,7 +2201,7 @@ class PluginBridgeAdapter {
         if (!identical(catalog, DataRepository.instance.libraryCacheIdentity)) {
           throw Exception('error.invalid_params: library catalog changed');
         }
-        return _getBooksPage(library, args);
+        return _getBooksPage(visibleLibraryForPlugins(library), args);
       case 'getTree':
         // spec: getTree({ path?, includeBooks? }) -> מבנה עץ הספרייה המלא
         // path אופציונלי: מצמצם את העץ לתת-קטגוריה לפי הנתיב שלה (כמו '/תנך/ראשונים').
@@ -2207,9 +2215,10 @@ class PluginBridgeAdapter {
           args['types'],
           'types',
         )?.map((t) => t.toLowerCase()).toSet();
+        final visibleLibrary = visibleLibraryForPlugins(library);
         final root = (path == null || path.isEmpty || path == '/')
-            ? library
-            : _findCategoryByPath(library, path);
+            ? visibleLibrary
+            : _findCategoryByPath(visibleLibrary, path);
         if (root == null) return null;
         if (types != null) {
           return _categoryToFilteredTree(
@@ -2333,6 +2342,7 @@ class PluginBridgeAdapter {
     final book = _findLinksTextBook(library, args);
     if (book == null) throw Exception('error.not_found: book not found');
 
+    final visibility = pluginLinkVisibility(library);
     List<CommentatorInfo> commentators;
     Set<String> rare = const {};
     if (rawStart != null) {
@@ -2345,10 +2355,19 @@ class PluginBridgeAdapter {
         book,
         startLine: startLine,
         endLine: endLine,
+        hidesTarget: visibility.hidesTarget,
       );
     } else {
-      final detailed = await _linksRepository.getCommentatorsDetailed(book);
-      commentators = detailed.commentators;
+      final detailed = visibility.isEmpty
+          ? await _linksRepository.getCommentatorsDetailed(book)
+          : await _linksRepository.getVisibleCommentatorsDetailed(
+              book,
+              hidesTarget: visibility.hidesTarget,
+            );
+      commentators = [
+        for (final c in detailed.commentators)
+          if (!visibility.hidesTargets(c.title, c.targets)) c,
+      ];
       rare = detailed.rare;
     }
     if (titlePrefixes != null) {
@@ -2465,12 +2484,14 @@ class PluginBridgeAdapter {
           )
         : PluginDivineNamesDisplay.raw;
 
+    final visibility = pluginLinkVisibility(library);
     final filtered = _filterLinkRecords(
       links,
       targetTitles: targetTitles,
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginLinksMaxRecords,
+      visibility: visibility,
       // index1/index2 הם 1-based במודל; ה-wire של getLinks 0-based — זו
       // נקודת ההמרה. getRawLinks נשאר 1-based, כמוסכמת links.json.
       toRecord: (link, targetTitle) => {
@@ -2512,11 +2533,13 @@ class PluginBridgeAdapter {
               targetTitlePrefixes: targetTitlePrefixes,
               // הרשומה הנוספת מסמנת truncated.
               limit: remaining + 1,
+              hiddenCommentaryBookIds: visibility.hiddenIds(book.source),
             ),
             targetTitles: targetTitles,
             targetTitlePrefixes: targetTitlePrefixes,
             connectionTypes: connectionTypes,
             maxRecords: remaining,
+            visibility: visibility,
             pathIsTitle: true,
             toRecord: (link, sourceTitle) => {
               'direction': 'incoming',
@@ -2651,6 +2674,7 @@ class PluginBridgeAdapter {
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginRawLinksMaxRecords,
+      visibility: pluginLinkVisibility(library),
       toRecord: (link, _) => link.toJson(),
     );
     return {
@@ -2669,6 +2693,7 @@ class PluginBridgeAdapter {
     required List<String>? targetTitlePrefixes,
     required List<String>? connectionTypes,
     required int maxRecords,
+    required PluginLinkVisibility visibility,
     bool pathIsTitle = false,
     required Map<String, dynamic> Function(Link link, String targetTitle)
     toRecord,
@@ -2681,7 +2706,13 @@ class PluginBridgeAdapter {
       final targetTitle = pathIsTitle
           ? link.path2
           : getTitleFromPath(link.path2);
-      if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes)) {
+      if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes) ||
+          (LinkTypes.isDependentTextLink(link.connectionType) &&
+              visibility.hidesTarget(
+                targetTitle,
+                link.targetSource,
+                link.targetBookId,
+              ))) {
         continue;
       }
       if (typesFilter != null &&
@@ -2739,11 +2770,16 @@ class PluginBridgeAdapter {
       throw Exception('error.not_found: book not found');
     }
     final source = book!.source;
-    final provider =
-        _dependencies.linkTargetsSummaryProvider ??
-        (title, categoryId) => DatabaseLibraryProvider.instance
-            .getBookLinkTargetsSummary(title, categoryId, source: source);
-    final summary = await provider(book.title, book.categoryId!);
+    final visibility = pluginLinkVisibility(library);
+    final provider = _dependencies.linkTargetsSummaryProvider;
+    final summary = await (provider == null
+        ? DatabaseLibraryProvider.instance.getBookLinkTargetsSummary(
+            book.title,
+            book.categoryId!,
+            source: source,
+            hiddenCommentaryIds: visibility.hiddenIdsBySource,
+          )
+        : provider(book.title, book.categoryId!));
     if (summary == null) {
       throw Exception('error.internal: link targets summary unavailable');
     }
@@ -2752,10 +2788,15 @@ class PluginBridgeAdapter {
       'targets': [
         for (final target in summary.targets)
           if (_titleAllowed(
-            target.targetTitle,
-            titlesFilter,
-            targetTitlePrefixes,
-          ))
+                target.targetTitle,
+                titlesFilter,
+                targetTitlePrefixes,
+              ) &&
+              !(LinkTypes.isDependentTextLink(target.connectionType) &&
+                  visibility.hidesTargets(target.targetTitle, [
+                    for (final id in target.targetBookIds)
+                      (source: target.targetSource ?? source, bookId: id),
+                  ])))
             {
               'targetTitle': target.targetTitle,
               'connectionType': target.connectionType,
@@ -4905,10 +4946,22 @@ class PluginBridgeAdapter {
               tab.index == sectionIndex
           ? await resolveTextReaderRef(tab)
           : null;
+      // שורה שהקורא שחרר או עוד לא טען מוחזקת כמחרוזת ריקה; קוראים אותה
+      // מהספר, ונשארים עם הגדרות התצוגה של הכרטיסייה.
+      final rawLine = state.isContentLineLoaded(sectionIndex)
+          ? state.content[sectionIndex]
+          : await TextBookRepository(fileSystem: FileSystemData.instance)
+                .getBookContentLine(state.book, sectionIndex);
+      if (rawLine == null) {
+        throw const PluginTextOccurrenceException(
+          'error.not_found',
+          'section was not found',
+        );
+      }
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
         rawText: injectDivineNameMarkers(
-          state.content[sectionIndex],
+          rawLine,
           state.divineNames,
           sectionIndex,
         ),
@@ -4948,7 +5001,9 @@ class PluginBridgeAdapter {
           startLine: sectionIndex,
           endLine: sectionIndex + 1,
         );
-    if (range == null || range.lines.isEmpty) {
+    if (range == null ||
+        range.startLine != sectionIndex ||
+        range.lines.isEmpty) {
       throw const PluginTextOccurrenceException(
         'error.not_found',
         'section was not found',
