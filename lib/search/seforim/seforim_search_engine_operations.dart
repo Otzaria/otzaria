@@ -268,6 +268,9 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   }) async {
     final token = _token(request);
     try {
+      if (SeforimBackend.instance.lexiconsFor(request) case final pending?) {
+        await pending;
+      }
       return await SeforimHighlightPrime.prime(
         request,
         semantics,
@@ -294,6 +297,9 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     }
     final token = _token(indexed);
     try {
+      if (SeforimBackend.instance.lexiconsFor(indexed) case final pending?) {
+        await pending;
+      }
       return await SeforimHighlightPrime.pattern(
         indexed,
         SearchQuerySemantics.regular,
@@ -587,6 +593,11 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     var next = r.offset;
     var restarted = false;
     try {
+      if (!forceExact && !smart) {
+        if (SeforimBackend.instance.lexiconsFor(r) case final pending?) {
+          await pending;
+        }
+      }
       final o = _scoped(r, forceExact: forceExact, smart: smart);
       final regex = o.lineRegex != null || tr.isRegexSearch(o);
       if (r.grouping == ResultGrouping.identicalText && !regex) {
@@ -811,6 +822,9 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   ) async {
     final token = _token(r);
     try {
+      if (SeforimBackend.instance.lexiconsFor(r) case final pending?) {
+        await pending;
+      }
       final o = _scoped(r);
       if (o.lineRegex != null) {
         final c = await _lib.counts(o, cancel: token);
