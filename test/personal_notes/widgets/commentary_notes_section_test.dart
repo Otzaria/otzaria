@@ -1,10 +1,24 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
+import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/commentary_notes_section.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/link_processing.dart';
+
+import '../../test_helpers/stub_personal_notes_bloc.dart';
 
 PersonalNote _note(String bookId, int? line, String text, {String? title}) {
   final now = DateTime(2026);
@@ -193,4 +207,94 @@ void main() {
     await tester.tap(content, kind: PointerDeviceKind.mouse);
     expect(opened, [('רש"י', 4)]);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  group('"הצג רק הערות לטקסט הנראה" (#8488)', () {
+    Link rashi(int index1, int index2) => Link(
+      heRef: 'רש"י על בראשית $index2',
+      index1: index1,
+      path2: 'רש"י על בראשית',
+      index2: index2,
+      connectionType: LinkTypes.commentary,
+    );
+
+    Future<void> pumpInReader(
+      WidgetTester tester, {
+      required bool showOnlyVisible,
+      required List<int> visibleIndices,
+    }) async {
+      final links = [rashi(1, 4), rashi(30, 9)];
+      final reader = _MockTextBookBloc();
+      whenListen(
+        reader,
+        const Stream<TextBookState>.empty(),
+        initialState: TextBookLoaded(
+          book: TextBook(title: 'בראשית'),
+          showLeftPane: false,
+          content: List.filled(40, 'שורה'),
+          fontSize: 18,
+          showSplitView: false,
+          activeCommentators: const ['רש"י על בראשית'],
+          commentatorGroups: const [],
+          availableCommentators: const ['רש"י על בראשית'],
+          links: links,
+          visibleLinks: const <Link>[],
+          linksByLine: buildLinksByLineMap(links),
+          tableOfContents: const [],
+          removeNikud: false,
+          removePunctuation: false,
+          visibleIndices: visibleIndices,
+          searchText: '',
+          currentTitle: '',
+          searchMode: SearchMode.exact,
+        ),
+      );
+      final notes = StubPersonalNotesBloc(
+        const PersonalNotesState.initial().copyWith(
+          showOnlyVisible: showOnlyVisible,
+        ),
+      );
+      addTearDown(reader.close);
+      addTearDown(notes.close);
+      store = {
+        'רש"י על בראשית': [
+          _note('רש"י על בראשית', 4, 'על השורה הנראית'),
+          _note('רש"י על בראשית', 9, 'על שורה רחוקה'),
+        ],
+      };
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: reader),
+            BlocProvider<PersonalNotesBloc>.value(value: notes),
+          ],
+          child: build(['רש"י על בראשית']),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('כשהסינון פעיל, מוצגות רק הערות על שורות המפרש של הטקסט '
+        'הנראה', (tester) async {
+      await pumpInReader(tester, showOnlyVisible: true, visibleIndices: [0]);
+
+      expect(find.text('על השורה הנראית'), findsOneWidget);
+      expect(find.text('על שורה רחוקה'), findsNothing);
+    });
+
+    testWidgets('בלי מפרש לטקסט הנראה האזור לא מוצג', (tester) async {
+      await pumpInReader(tester, showOnlyVisible: true, visibleIndices: [10]);
+
+      expect(find.text('הערות על המפרשים המוצגים'), findsNothing);
+    });
+
+    testWidgets('כשהסינון כבוי, מוצגות כל ההערות כמו קודם', (tester) async {
+      await pumpInReader(tester, showOnlyVisible: false, visibleIndices: [0]);
+
+      expect(find.text('על השורה הנראית'), findsOneWidget);
+      expect(find.text('על שורה רחוקה'), findsOneWidget);
+    });
+  });
 }
+
+class _MockTextBookBloc extends MockBloc<TextBookEvent, TextBookState>
+    implements TextBookBloc {}
