@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/utils/text/find_ref_text_matching.dart';
@@ -140,5 +141,40 @@ void main() {
   test('מילה שמכריעה נגד כל התוצאות: אין הצעה מהצד האחר', () async {
     // בבלי שבת אינו מגיע לדף כד בתרחיש, ופרק כד הוא משנה.
     expect(await refsOf('שבת כד בגמרא'), isEmpty);
+  });
+
+  group('findRefTalmudLayerWord', () {
+    for (final query in [
+      'משנה ברורה א ב',
+      'במשנה ברורה סימן א ב',
+      'משנה תורה שבת א ב',
+      'רמב"ם שבת א ב כסף משנה',
+      'הליכות עולם כללי הגמרא',
+      'שו"ע או"ח סימן ש"ס',
+      'שבת כג ב',
+      'ברכות פרק ב',
+      'שס דף לח',
+      'שבת כג: במשנה',
+      'שבת כג ע"ב במשנה',
+    ]) {
+      test('"$query" — אין מילה מכרעת', () {
+        expect(findRefTalmudLayerWord(query), isNull);
+      });
+    }
+
+    test('המילה יורדת מהשאילתה, "פרק" נשאר', () {
+      expect(findRefTalmudLayerWord("שבת כג ב במתני'"), (
+        query: 'שבת כג ב',
+        layer: FindRefTalmudLayer.mishna,
+      ));
+      expect(findRefTalmudLayerWord('גמ\' שבת כג:'), (
+        query: 'שבת כג:',
+        layer: FindRefTalmudLayer.gemara,
+      ));
+      expect(findRefTalmudLayerWord('שבת פרק כג ב'), (
+        query: 'שבת פרק כג ב',
+        layer: FindRefTalmudLayer.mishna,
+      ));
+    });
   });
 }

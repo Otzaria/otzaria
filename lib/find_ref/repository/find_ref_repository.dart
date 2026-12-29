@@ -1435,9 +1435,41 @@ class FindRefRepository {
     throw const ReferenceLibraryNotReadyException();
   }
 
+  /// מילה שמכריעה בין משנה לגמרא (issue #8411): מחפשים בלעדיה ומשמיטים את
+  /// הצד האחר, גם כשלא נשאר דבר ("רש"י שבת כג ב במשנה").
   Future<List<DbReferenceResult>> _findRefs(
     String rawRef, {
     bool includePersonalBooks = false,
+    FindRefPreferences? preferences,
+  }) async {
+    final decided = findRefTalmudLayerWord(rawRef);
+    final results = await _findRefsExpanded(
+      decided?.query ?? rawRef,
+      includePersonalBooks: includePersonalBooks,
+      preferences: preferences,
+    );
+    if (decided == null) return results;
+    return [
+      for (final r in results)
+        if (!_isOtherTalmudLayer(r, decided.layer)) r,
+    ];
+  }
+
+  bool _isOtherTalmudLayer(DbReferenceResult r, FindRefTalmudLayer layer) {
+    if (r.source != BookSource.official) return false;
+    final root = _rootCategory(r.bookId);
+    return switch (layer) {
+      FindRefTalmudLayer.gemara => root == 'משנה',
+      // מסכתות קטנות ("אבות דרבי נתן") הן בתיקיית הבבלי, בלי דפים.
+      FindRefTalmudLayer.mishna =>
+        (root == 'תלמוד בבלי' || root == 'תלמוד ירושלמי') &&
+            r.reference.contains('דף'),
+    };
+  }
+
+  Future<List<DbReferenceResult>> _findRefsExpanded(
+    String rawRef, {
+    required bool includePersonalBooks,
     FindRefPreferences? preferences,
   }) async {
     final ref = expandQueryAmudMarks(rawRef);
