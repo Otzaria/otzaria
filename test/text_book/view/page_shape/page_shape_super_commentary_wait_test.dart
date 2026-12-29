@@ -67,6 +67,9 @@ void main() {
     });
     await Settings.init(cacheProvider: MemoryCacheProvider());
     LibraryProviderManager.instance.resetForTesting();
+    // כמו ראנר עמוס של CI: ה-worker של ה-DB עולה לאט.
+    DbReadWorker.workerSetUpForTesting = _slowWorkerStart;
+    addTearDown(() => DbReadWorker.workerSetUpForTesting = null);
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
@@ -386,6 +389,9 @@ void main() {
     }
   }
 }
+
+/// רץ בתוך ה-isolate של ה-worker לפני שהוא עונה לבקשה הראשונה.
+void _slowWorkerStart() => sleep(const Duration(seconds: 2));
 
 /// טעינת טור מפרש עוברת דרך Isolate.run, ולכן ממתינים בזמן אמת עד לתנאי.
 Future<void> _pumpUntil(WidgetTester tester, bool Function() done) async {

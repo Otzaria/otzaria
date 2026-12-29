@@ -272,6 +272,8 @@ void main() {
       await running.future;
       cancel.cancel();
       await expectLater(result, throwsA(isA<PatchDownloadCancelled>()));
+      // ראנר עמוס של CI מאחר את ה-isolate הראשי; הקריאה החוסמת עדיין פתוחה.
+      await Future<void>.delayed(const Duration(milliseconds: 1600));
       final pendingRead = monitor.pendingSourceReads();
       expect(pendingRead, isNotNull);
       await pendingRead;
