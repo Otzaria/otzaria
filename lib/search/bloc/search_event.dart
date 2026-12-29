@@ -218,19 +218,60 @@ class ReplaceFacetCounts extends SearchEvent {
 }
 
 // Event לטעינת תוצאות נוספות
-class LoadMoreResults extends SearchEvent {
+/// אירוע שמבקש עמוד של אותו חיפוש: האפשרויות המתקדמות אינן נשמרות ב-state.
+abstract class SearchPageEvent extends SearchEvent {
   final Map<String, String>? customSpacing;
   final Map<int, List<String>>? alternativeWords;
   final Map<String, Map<String, bool>>? searchOptions;
   final Map<String, String>? negativeCustomSpacing;
   final Map<int, List<String>>? negativeAlternativeWords;
   final Map<String, Map<String, bool>>? negativeSearchOptions;
-  LoadMoreResults({
+  SearchPageEvent({
     this.customSpacing,
     this.alternativeWords,
     this.searchOptions,
     this.negativeCustomSpacing,
     this.negativeAlternativeWords,
     this.negativeSearchOptions,
+  });
+}
+
+class LoadMoreResults extends SearchPageEvent {
+  LoadMoreResults({
+    super.customSpacing,
+    super.alternativeWords,
+    super.searchOptions,
+    super.negativeCustomSpacing,
+    super.negativeAlternativeWords,
+    super.negativeSearchOptions,
+  });
+}
+
+/// העמוד שלפני החלון המוצג, אחרי קפיצה לקטגוריה (#7625).
+class LoadEarlierResults extends SearchPageEvent {
+  LoadEarlierResults({
+    super.customSpacing,
+    super.alternativeWords,
+    super.searchOptions,
+    super.negativeCustomSpacing,
+    super.negativeAlternativeWords,
+    super.negativeSearchOptions,
+  });
+}
+
+/// לחיצה על קטגוריה בעץ התוצאות: גלילה לתוצאה הראשונה שלה, בלי לשנות את
+/// הסינון (#7625). [run] היא ההרצה שבה נלחצה.
+class JumpToFacet extends SearchPageEvent {
+  final String facet;
+  final int run;
+  JumpToFacet(
+    this.facet, {
+    required this.run,
+    super.customSpacing,
+    super.alternativeWords,
+    super.searchOptions,
+    super.negativeCustomSpacing,
+    super.negativeAlternativeWords,
+    super.negativeSearchOptions,
   });
 }

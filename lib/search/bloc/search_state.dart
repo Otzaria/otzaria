@@ -52,6 +52,13 @@ class SearchState {
   /// `true` כשהמשתמש עצר את החיפוש הנוכחי, כדי שלא יוצג כ"אין תוצאות".
   final bool searchStopped;
 
+  /// המקום ברשימה המלאה של התוצאה הראשונה ב-[results]: אחרי קפיצה לקטגוריה
+  /// מהעץ מוצג חלון מאמצע הרשימה, בלי העמודים שלפניו (#7625).
+  final int resultsStart;
+
+  /// הקפיצה האחרונה לקטגוריה: התצוגה גוללת אל [SearchJump.row] פעם אחת.
+  final SearchJump? jump;
+
   const SearchState({
     this.results = const [],
     this.isLoading = false,
@@ -69,6 +76,8 @@ class SearchState {
     this.resultsTruncated = false,
     this.isSlowSearch = false,
     this.searchStopped = false,
+    this.resultsStart = 0,
+    this.jump,
   });
 
   SearchState copyWith({
@@ -88,6 +97,8 @@ class SearchState {
     bool? resultsTruncated,
     bool? isSlowSearch,
     bool? searchStopped,
+    int? resultsStart,
+    Object? jump = _unset,
   }) {
     return SearchState(
       results: results ?? this.results,
@@ -112,6 +123,8 @@ class SearchState {
       resultsTruncated: resultsTruncated ?? this.resultsTruncated,
       isSlowSearch: isSlowSearch ?? this.isSlowSearch,
       searchStopped: searchStopped ?? this.searchStopped,
+      resultsStart: resultsStart ?? this.resultsStart,
+      jump: identical(jump, _unset) ? this.jump : jump as SearchJump?,
     );
   }
 
@@ -136,5 +149,17 @@ class SearchState {
   int get displayTotal => totalGroups ?? totalResults;
 
   int get pageableTotal => displayTotal.clamp(0, engineResultWindow);
-  bool get hasMoreEngineResults => results.length < pageableTotal;
+  bool get hasMoreEngineResults =>
+      resultsStart + results.length < pageableTotal;
+
+  /// יש תוצאות לפני החלון המוצג (אחרי קפיצה לקטגוריה).
+  bool get hasEarlierResults => resultsStart > 0;
+}
+
+/// קפיצה לשורה [row] של הרשימה המלאה, בהרצה [run] של החיפוש (#7625).
+class SearchJump {
+  const SearchJump(this.row, this.run);
+
+  final int row;
+  final int run;
 }

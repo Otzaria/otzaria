@@ -490,6 +490,21 @@ class SearchEngineGateway {
         : engine.searchInlineExact(request),
   );
 
+  /// [SearchRowLocatorOperations.firstRowOf] על אותה בקשה ש-[search] שולח,
+  /// כדי שהמנוע יענה מהחיפוש שהוא מחזיק. רגקס של משתמש עובר מסלול אחר.
+  Future<int?> firstRowOf(
+    SearchEngineOperations engine,
+    SearchEngineRequest request,
+    String facet,
+  ) async =>
+      engine is SearchRowLocatorOperations &&
+          !UserRegexQuery.isValid(request.query)
+      ? (engine as SearchRowLocatorOperations).firstRowOf(
+          _withHolyNames(request),
+          facet,
+        )
+      : null;
+
   Future<List<SearchResult>> search(
     SearchEngineOperations engine,
     SearchEngineRequest request,
