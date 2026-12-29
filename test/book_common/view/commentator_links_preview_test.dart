@@ -455,7 +455,7 @@ void main() {
   // והקטעים נגללים מתחתיה.
   testWidgets('כמה קטעים: כותרת הקטע הראשון לא נגללת עם הטקסט', (tester) async {
     var opened = 0;
-    await mount(tester, links(40), onOpen: () => opened++);
+    await mount(tester, links(40), onOpen: (_) => opened++);
 
     final opener = find.byIcon(FluentIcons.open_24_regular);
     final before = tester.getTopLeft(opener);
