@@ -16,7 +16,8 @@ import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 // אטום, ורקע של ספאן מצויר עם הגליפים — מעל הבחירה. הבחירה צריכה להיראות
 // עליו, כמו מעל הסימון מקישור (#6756).
 const _word = 'מודגש';
-const _source = 'טקסט לפני <span style="background-color:yellow">$_word</span> ואחרי';
+const _source =
+    'טקסט לפני <span style="background-color:yellow">$_word</span> ואחרי';
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -92,12 +93,19 @@ void main() {
       final plain = paragraph.text.toPlainText();
       final start = plain.indexOf(_word);
       expect(start, isNonNegative);
-      final probe = glyphBoxesForSelection(
-        paragraph,
-        TextSelection(baseOffset: start, extentOffset: start + _word.length),
-      ).map((box) => box.toRect()).reduce((a, b) => a.expandToInclude(b)).shift(
-        paragraph.localToGlobal(Offset.zero, ancestor: boundary),
-      );
+      final probe =
+          glyphBoxesForSelection(
+                paragraph,
+                TextSelection(
+                  baseOffset: start,
+                  extentOffset: start + _word.length,
+                ),
+              )
+              .map((box) => box.toRect())
+              .reduce((a, b) => a.expandToInclude(b))
+              .shift(
+                paragraph.localToGlobal(Offset.zero, ancestor: boundary),
+              );
 
       Future<int> yellowPixels() async {
         final count = await tester.runAsync(() async {
@@ -107,12 +115,16 @@ void main() {
             format: ui.ImageByteFormat.rawRgba,
           ))!;
           var n = 0;
-          for (var y = (probe.top * scale).ceil();
-              y < (probe.bottom * scale).floor();
-              y++) {
-            for (var x = (probe.left * scale).ceil();
-                x < (probe.right * scale).floor();
-                x++) {
+          for (
+            var y = (probe.top * scale).ceil();
+            y < (probe.bottom * scale).floor();
+            y++
+          ) {
+            for (
+              var x = (probe.left * scale).ceil();
+              x < (probe.right * scale).floor();
+              x++
+            ) {
               final o = (y * image.width + x) * 4;
               if (bytes.getUint8(o) == 255 &&
                   bytes.getUint8(o + 1) == 255 &&
