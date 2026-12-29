@@ -1267,9 +1267,15 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     }
 
     if (matchHistorySlot) {
-      if (openTab.historySlot != targetTab.historySlot) return false;
+      // מקום אחר באותו ספר ממקד את הטאב רק כשהוא כבר מציג אותו (#8142).
+      if (openTab.historySlot != targetTab.historySlot) {
+        return _showsSamePlace(openTab, targetTab) && !_isSlotOpen(targetTab);
+      }
       // null משותף לרשומות ישנות ללא שיוך מוכח, ולכן גם הכותרת חייבת להתאים.
-      if (targetTab.historySlot != null) return true;
+      if (targetTab.historySlot != null ||
+          _showsSamePlace(openTab, targetTab)) {
+        return true;
+      }
     }
 
     // ניווט למיקום בספר פתוח: זהות הספר מספיקה, אין צורך בהתאמת כותרת/מיקום.
@@ -1285,6 +1291,28 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       targetTab: targetTab,
     );
   }
+
+  /// ל-slot ישן ללא מזהה נדרשת התאמה גם למקום הקריאה.
+  bool _isSlotOpen(OpenedTab targetTab) => state.tabs
+      .expand(leafPanes)
+      .any(
+        (open) =>
+            open.historySlot == targetTab.historySlot &&
+            _isSameBook(open, targetTab) &&
+            (targetTab.historySlot != null || _showsSamePlace(open, targetTab)),
+      );
+
+  /// [openTab] כבר מציג את מקום [targetTab]: אותו עמוד, או שורת היעד גלויה.
+  bool _showsSamePlace(OpenedTab openTab, OpenedTab targetTab) =>
+      switch ((openTab, targetTab)) {
+        (PdfBookTab open, PdfBookTab target) =>
+          open.pageNumber == target.pageNumber,
+        (TextBookTab open, TextBookTab target) =>
+          open.index == target.index ||
+              open.lines.position.value?.visibleLines.contains(target.index) ==
+                  true,
+        _ => false,
+      };
 
   /// החלונית המתאימה בתוך [openTab], או `null` כשהטאב עצמו הוא ההתאמה.
   Future<OpenedTab?> _matchingPaneIn(
