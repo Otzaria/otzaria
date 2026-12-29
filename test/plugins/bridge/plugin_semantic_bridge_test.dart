@@ -13,7 +13,6 @@ import 'package:otzaria/plugins/bridge/plugin_semantic_api.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
-import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 
@@ -208,23 +207,6 @@ void main() {
     expect(backend.embedRequests.single.asPassage, isTrue);
     expect(backend.embedRequests.single.texts, ['אמר רבא', 'אמר אביי']);
     expect(events, isEmpty);
-  });
-
-  test('embed passage חסר נדחה בלי הורדה ובלי הפעלת encoder', () async {
-    final downloads = FakeDownloads();
-    repository = buildRepository(
-      root: root,
-      backend: backend,
-      consent: consent,
-      download: downloads.call,
-      modelReleases: kSemanticModelReleases,
-    );
-    await expectLater(
-      embed(bridge(), asPassage: true),
-      _rpcError('error.unavailable'),
-    );
-    expect(downloads.urls, isEmpty);
-    expect(backend.embedRequests, isEmpty);
   });
 
   for (final nextAction in ['embed', 'nearest']) {
@@ -677,31 +659,6 @@ void main() {
       nearest(bridge(), _streamId(1)),
       _rpcError('error.invalid_params'),
     );
-  });
-
-  test('קידוד קטע דורש רכיב מותקן ומותיר את ההורדה בידי האפליקציה', () async {
-    final downloads = FakeDownloads();
-    repository = buildRepository(
-      root: root,
-      backend: backend,
-      consent: consent,
-      download: downloads.call,
-      modelReleases: kSemanticModelReleases,
-    );
-    final status =
-        await bridge().handle('getStatus', const {}, eventSink: null) as Map;
-    expect(status['phase'], 'ready');
-    await expectLater(
-      bridge().handle('nearest', {
-        '__streamId': _streamId(1),
-        'from': [
-          {'text': 'א', 'as': 'passage'},
-        ],
-      }, eventSink: sink),
-      _rpcError('error.unavailable'),
-    );
-    expect(downloads.urls, isEmpty);
-    expect(backend.nearestInputs, isEmpty);
   });
 
   test('countTokens', () async {

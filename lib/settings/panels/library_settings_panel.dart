@@ -2,7 +2,6 @@ import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/external_catalog/view/external_catalog_settings_helper.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
@@ -30,22 +29,6 @@ class LibrarySettingsPanel extends StatefulWidget {
 
   /// פריטי חיפוש בהגדרות. נסרק על-ידי tool/generate_search_index.dart.
   static const List<SettingsSearchEntry> searchEntries = [
-    SettingsSearchEntry(
-      id: 'library.display.view_type',
-      title: 'סוג תצוגה',
-      subtitle: 'תצוגת רשת או רשימה לספרי הקטגוריה',
-      tab: SettingsTab.library,
-      cardId: 'library.display',
-      keywords: ['רשת', 'רשימה', 'תצוגה', 'גריד'],
-    ),
-    SettingsSearchEntry(
-      id: 'library.display.preview',
-      title: 'הצג תצוגה מקדימה',
-      subtitle: 'תצוגה מקדימה של תוכן ספרים',
-      tab: SettingsTab.library,
-      cardId: 'library.display',
-      keywords: ['תצוגה מקדימה', 'preview', 'מופעל', 'לא מופעל'],
-    ),
     SettingsSearchEntry(
       id: 'library.display.book_order',
       title: 'מיון ספרים ומפרשים',
@@ -158,48 +141,6 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
               cardId: 'library.display',
               title: context.settingsText('תצוגת ספרייה'),
               children: [
-                SettingsSegmentedTile<String>(
-                  title: context.settingsText('סוג תצוגה'),
-                  options: [
-                    SegmentOption(
-                      value: 'grid',
-                      label: context.settingsText('רשת'),
-                      icon: FluentIcons.grid_24_regular,
-                      subtitle: context.settingsText(
-                        'התיקיות והספרים יוצגו בתוך כרטיסים ברשת',
-                      ),
-                    ),
-                    SegmentOption(
-                      value: 'list',
-                      label: context.settingsText('רשימה'),
-                      rtlIcon: OtzariaIcons.list_24_regular,
-                      subtitle: context.settingsText(
-                        'התיקיות והספרים יוצגו ברשימה נפתחת (עץ מתרחב)',
-                      ),
-                    ),
-                  ],
-                  currentValue: state.libraryViewMode,
-                  onChanged: (value) {
-                    context.read<SettingsBloc>().add(
-                      UpdateLibraryViewMode(value),
-                    );
-                  },
-                ),
-                SettingsSwitchTile(
-                  icon: FluentIcons.eye_24_regular,
-                  title: context.settingsText('הצג תצוגה מקדימה'),
-                  subtitle: context.settingsText(
-                    state.libraryShowPreview
-                        ? 'תצוגה מקדימה מוצגת'
-                        : 'תצוגה מקדימה מוסתרת',
-                  ),
-                  value: state.libraryShowPreview,
-                  onChanged: (value) {
-                    context.read<SettingsBloc>().add(
-                      UpdateLibraryShowPreview(value),
-                    );
-                  },
-                ),
                 SettingsDropdownTile<BookSortOrder>(
                   title: context.settingsText('מיון ספרים ומפרשים'),
                   subtitle: context.settingsText(
@@ -230,7 +171,7 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
               cardId: 'library.external',
               title: context.settingsText('ספריות חיצוניות'),
               subtitle: context.settingsText(
-                'ניתן לחפש ספר במסך ספרייה או להציג ספרים מתיקיית ספרים של אוצר החכמה והיברובוקס',
+                'ניתן לחפש ספר בספרייה או להציג ספרים מתיקיית ספרים של אוצר החכמה והיברובוקס',
               ),
               children: [
                 // מיקום היברובוקס (יוצג ראשון במידה והועבר לו ווידג'ט - דסקטופ בלבד)
@@ -316,28 +257,28 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
           value: 'none',
           label: context.settingsText('אל תציג'),
           subtitle: context.settingsText(
-            'ספרים חיצוניים לא יוצגו בתוצאות החיפוש במסך הספרייה',
+            'ספרים חיצוניים לא יוצגו בתוצאות החיפוש בספרייה',
           ),
         ),
         AppMenuEntry(
           value: 'all',
           label: context.settingsText('הצג הכל'),
           subtitle: context.settingsText(
-            'יוצגו ספרים מאוצר החכמה ומהיברובוקס בתוצאות החיפוש במסך הספרייה',
+            'יוצגו ספרים מאוצר החכמה ומהיברובוקס בתוצאות החיפוש בספרייה',
           ),
         ),
         AppMenuEntry(
           value: 'otzar',
           label: context.settingsText('אוצר החכמה בלבד'),
           subtitle: context.settingsText(
-            'יוצגו ספרים מאוצר החכמה בתוצאות החיפוש במסך הספרייה',
+            'יוצגו ספרים מאוצר החכמה בתוצאות החיפוש בספרייה',
           ),
         ),
         AppMenuEntry(
           value: 'hebrewbooks',
           label: context.settingsText('היברובוקס בלבד'),
           subtitle: context.settingsText(
-            'יוצגו ספרים מהיברובוקס בתוצאות החיפוש במסך הספרייה',
+            'יוצגו ספרים מהיברובוקס בתוצאות החיפוש בספרייה',
           ),
         ),
       ],

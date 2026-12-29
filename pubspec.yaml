@@ -103,7 +103,7 @@ dependencies:
       ref: v1.4.2
       path: package
   # ed25519 לאימות עדכוני מסדים מצורפים — Dart טהור, בלי תלויות.
-  pinenacl: ^0.6.0
+  pinenacl: ^0.7.0
   path: ^1.9.1
   http: ^1.7.0
   # מ-1.5.1 zstd מקושר סטטית ב-SPM (macOS/iOS) ונשמרים רק ~10 סמלים; libzstd
@@ -119,12 +119,12 @@ dependencies:
   collection: ^1.19.1
   # The full-text and semantic search engine (Otzaria/SeforimSearchEngine,
   # Dart package otzaria/): one native library, seforim_search_native, fetched
-  # by the package's build hook. Pinned to the commit of the engine's v0.3.4.
+  # by the package's build hook. Pinned to the commit of the engine's v0.3.5.
   otzaria_search:
     git:
       url: https://github.com/Otzaria/SeforimSearchEngine
       path: otzaria
-      ref: 4e36d34a98ea373a23565df86b42e2d0c869e3be
+      ref: a4748615cd927e261c3c23639f92ae56e4cb6c85
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
@@ -133,7 +133,7 @@ dependencies:
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 4abff001766417d92aa1956a02de3bae274c46e9
+      ref: e81763be15f0a515f5d5cca3ab15b0ae67760b0d
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
   # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
@@ -400,7 +400,7 @@ flutter:
     - assets/Acronyms.json
     - assets/search_acronyms.json
     - assets/support_organizations.json
-    # זהות המודל הסמנטי (model.json מ-otzaria-semantic-search)
+    # זהות המודל הסמנטי (model.json מ-Otzaria/SeforimSemanticSearch)
     - assets/semantic/catalog.json
     - assets/semantic/meivin-qa491-onnx/
     - assets/semantic/meivin-qa491-windows-onnx/

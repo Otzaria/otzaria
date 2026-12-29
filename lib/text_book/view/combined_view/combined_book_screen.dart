@@ -476,10 +476,27 @@ class _CombinedViewState extends State<CombinedView> {
   void _setActiveAnchor(int? line, int? index) {
     if (_disposed || !mounted) return;
     if (_activeAnchorLine == line && _activeAnchorIndex == index) return;
+    final lines = {_activeAnchorLine, line}.nonNulls;
     setState(() {
       _activeAnchorLine = line;
       _activeAnchorIndex = index;
     });
+    // רק פריטי הסמן הישן והחדש משתנים: השאר נשמרים (ראו build).
+    if (_readerItemsInputs?.state case final state?) {
+      final layout = readingLayoutOf(state);
+      for (final line in lines) {
+        _readerItems.remove(layout.itemForLine(line));
+      }
+      _preserveReaderItems ??= true;
+    }
+  }
+
+  // שינוי אחר באותו פריים גובר על שינוי העוגן, בכל סדר.
+  bool? _preserveReaderItems;
+
+  void _setReaderState(VoidCallback update) {
+    _preserveReaderItems = false;
+    setState(update);
   }
 
   Map<String, int> _anchorStyles(TextBookLoaded state) {
@@ -994,7 +1011,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (!_needsSelectionAreaRefreshOnPointerUp) return;
     _needsSelectionAreaRefreshOnPointerUp = false;
     if (!mounted || _selectionManager.isInSelectionMode) return;
-    setState(() {});
+    _setReaderState(() {});
   }
 
   void _clearSelectionBeforeJump() {
@@ -1023,7 +1040,7 @@ class _CombinedViewState extends State<CombinedView> {
       _needsSelectionAreaRefreshOnPointerUp = true;
       return;
     }
-    setState(() {});
+    _setReaderState(() {});
   }
 
   /// פתיחת חלון הצד של המפרשים רק אם מוסיפים מפרשים ומפרשים מוגדרים בצד הטקסט (לא מתחת)
@@ -1261,6 +1278,7 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _preserveReaderItems = false;
     _updateTextBookBloc();
   }
 
@@ -1324,6 +1342,7 @@ class _CombinedViewState extends State<CombinedView> {
 
   @override
   void didUpdateWidget(covariant CombinedView oldWidget) {
+    _preserveReaderItems = false;
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
@@ -1408,7 +1427,7 @@ class _CombinedViewState extends State<CombinedView> {
         _sectionHeadingsByLine.isEmpty) {
       return;
     }
-    setState(() {
+    _setReaderState(() {
       _sectionMarkersByLine = marks.markers;
       _sectionHeadingsByLine = marks.headings;
     });
@@ -1467,7 +1486,7 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionAreaKey.currentState?.selectableRegion.clearSelection();
 
     _selectionManager.exitSelectionMode();
-    setState(() {
+    _setReaderState(() {
       _savedSelectedText.value = null;
       _savedSelectedIndex.value = null;
       _currentSelectedIndex.value = null;
@@ -4252,7 +4271,8 @@ class _CombinedViewState extends State<CombinedView> {
   @override
   Widget build(BuildContext context) {
     // הפריטים קוראים שדות של ה-State ושל ההקשר; כאן הם אולי השתנו.
-    _readerItems.clear();
+    if (_preserveReaderItems != true) _readerItems.clear();
+    _preserveReaderItems = null;
     // קישורים פנימיים מנווטים דרך ה-scope — גם בתצוגה המקדימה, שאינה בתוך הקורא.
     final bloc = context.select<TextBookBloc, TextBookBloc>((bloc) => bloc);
     final awaitingInitialLinks = context.select<TextBookBloc, bool>(
@@ -4312,7 +4332,7 @@ class _CombinedViewState extends State<CombinedView> {
     final active = _hasLocalCorrections;
     if (active == _localCorrectionActive) return;
     _localCorrectionActive = active;
-    setState(() {});
+    _setReaderState(() {});
     if (!active && _focusNode.hasFocus) _focusNode.requestFocus();
     _sourceSelection = null;
     _savedSelectedIndex.value = null;

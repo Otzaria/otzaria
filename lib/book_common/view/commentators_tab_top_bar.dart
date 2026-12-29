@@ -1,7 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/utils/reading_font_size.dart';
-import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/models/books.dart';
@@ -179,7 +179,8 @@ class CommentatorsTabTopBar extends StatelessWidget {
     final compact = AppDensity.of(context).isCompact;
     void onZoomIn() => onZoom(readingFontSizeStep);
     void onZoomOut() => onZoom(-readingFontSizeStep);
-    void onShowBookmarks() => showBookBookmarksDialog(context, book);
+    void onShowBookmarks() =>
+        TitleBarFlyoutController.of(context).toggleBookBookmarks(book);
     // Per build: the centre writes it at layout, and this build's menu reads
     // it when it opens.
     final navPlacement = ReaderNavPlacement();

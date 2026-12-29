@@ -342,9 +342,6 @@ String? _wordPhrase(String word) {
 /// [wholeWord] `false` מסיר את גבולות המילה, כך ש"שמים" מתאים גם בתוך "השמים";
 /// רווח בקצה השאילתה משאיר את הגבול שבאותו צד (ראו [literalQueryWordEdges]).
 /// שאילתה של תו אחד נשארת במילים שלמות: בתוך מילה היא מתאימה כמעט לכל דבר.
-///
-/// חובה להיקרא ב-isolate הראשי בלבד — קורא למנוע (flutter_rust_bridge)
-/// שקשור אליו. ב-isolate worker יש לקמפל דרך [compileLiteralPattern].
 LiteralSearchPattern? buildLiteralPattern(
   String query, {
   bool wholeWord = true,

@@ -498,7 +498,7 @@ class FindRefPreferenceStore {
     return preferences.isEmpty ? null : preferences;
   }
 
-  /// רושם פתיחה של [book] מדיאלוג האיתור. כשהמתג כבוי אינו רושם.
+  /// רושם פתיחה של [book] מחלונית האיתור. כשהמתג כבוי אינו רושם.
   static Future<void> recordOpen(
     FindRefPreferenceBook book, {
     Iterable<FindRefPreferenceBook> baseBooks = const [],

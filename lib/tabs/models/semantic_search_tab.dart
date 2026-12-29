@@ -87,10 +87,11 @@ class SemanticSearchTab extends SearchingTab {
 
   SemanticQueryOptions _withinBook(SemanticQueryOptions options) {
     final bookFacet = lockedBookFacet;
-    if (bookFacet == null) return options;
+    if (bookFacet == null) return options.copyWith(insideBook: false);
     return options.copyWith(
       facets: [bookFacet, ...FacetHelper.dimensionFacetsOf(options.facets)]
         ..sort(),
+      insideBook: true,
     );
   }
 

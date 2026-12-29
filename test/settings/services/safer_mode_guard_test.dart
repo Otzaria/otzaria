@@ -141,7 +141,7 @@ void main() {
     expect(find.text('count: 1'), findsOneWidget);
 
     // יציאה ממסך ההגדרות — נעילה מחדש בלי דיאלוג (המסך אינו בחזית)
-    navStates.add(const NavigationState(currentScreen: Screen.library));
+    navStates.add(const NavigationState(currentScreen: Screen.reading));
     await tester.pump();
     await tester.pump();
     expect(find.text('הנך במצב סייפר'), findsOneWidget);

@@ -99,7 +99,7 @@ void main() {
   });
 
   test('tear-off של מתודת מופע: ביטול הרישום באמת מסיר את המטפל', () {
-    // כמו LibraryBrowser: רישום ב-initState וביטול ב-dispose, בכל פעם עם
+    // כמו LibraryPanel: רישום ב-initState וביטול ב-dispose, בכל פעם עם
     // tear-off חדש של אותה מתודה (אובייקטים שונים, אבל שווים ב-==).
     final owner = _HomeOwner();
     repo.registerLibraryHomeHandler(owner.onHome);

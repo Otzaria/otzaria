@@ -83,13 +83,14 @@ Future<void> _holdExclusiveWriter(String path, SendPort ready) =>
 
 ExternalLinkFixtureRow _row(
   int sourceLineIndex, {
+  int sourceBookId = SeforimFixtureIds.rashiId,
   String? targetSource = 'official',
   String targetTitle = SeforimFixtureIds.bereshitTitle,
   String? targetRef,
   int? targetLineIndex,
   String? connectionType = 'SOURCE',
 }) => (
-  sourceBookId: SeforimFixtureIds.rashiId,
+  sourceBookId: sourceBookId,
   sourceLineIndex: sourceLineIndex,
   targetSource: targetSource,
   targetTitle: targetTitle,

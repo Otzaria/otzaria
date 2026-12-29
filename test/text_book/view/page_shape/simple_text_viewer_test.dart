@@ -3878,7 +3878,7 @@ Future<_SelectionEmittingTextBookBloc> _pumpMarkedViewer(
           if (tab != null)
             BlocProvider<NavigationBloc>(
               create: (_) => _TestNavigationBloc(
-                const NavigationState(currentScreen: Screen.library),
+                const NavigationState(currentScreen: Screen.settings),
               ),
             ),
           BlocProvider<SettingsBloc>.value(

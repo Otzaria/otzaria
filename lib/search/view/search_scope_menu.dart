@@ -1,17 +1,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' hide Category;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperListView;
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/indexing/utils/book_facet_metadata_cache.dart';
@@ -25,29 +24,92 @@ import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
 import 'package:otzaria/search/utils/foundational_book_classifier.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
+import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
-import 'package:otzaria/core/messages/library_messages.dart';
-import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
-import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
-import 'package:otzaria/widgets/misc/rtl_icon.dart';
-import 'package:otzaria/widgets/text/rtl_text_field.dart';
-import 'package:otzaria/theme/app_shadows.dart';
-import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria/theme/app_motion.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:positioned_sliver_list/positioned_sliver_list.dart'
+    show SuperListView;
 
-/// כפתור-שדה אחד המרכז את כל סינון היקף החיפוש: הקלדה מסננת בזמן אמת, ותפריט
-/// עם ניווט drill-down פנימי (עץ הקטגוריות/ספרים, ספרי יסוד, תקופה, מחבר).
-/// נשלט (controlled): מקבל את הבחירה הנוכחית ([selected], כולל facets
-/// קטגוריאליים וממדיים יחד) ומדווח כל שינוי ב-[onChanged].
-class SearchScopeMenuButton extends StatefulWidget {
+/// האם [selection] אינה מצמצמת דבר: כל הספרים, בלי תקופה, מחבר או ספרי יסוד.
+bool isWholeLibrarySelection(Set<String> selection) =>
+    selection.every((facet) => facet == '/');
+
+/// ההיקף שנבחר בשורה אחת: עד שני שמות של ספרים וקטגוריות (מעבר לזה מספרם),
+/// ואחריהם ספרי יסוד, תקופות ומחברים.
+String searchScopeSummary(
+  BuildContext context,
+  Set<String> selection, {
+  Library? library,
+}) {
+  final tree = library == null ? null : ScopeTree.cachedFor(library);
+  final categories = [
+    for (final facet in FacetHelper.categoryFacetsOf(selection))
+      if (facet != '/') facet,
+  ];
+  String? nameOf(String facet) {
+    final name = ScopeTree.facetDisplayName(facet, tree: tree);
+    if (name != null || library == null) return name;
+    return ScopeTree.bookTitleInLibrary(library, facet);
+  }
+
+  final names = [
+    if (categories.length <= 2)
+      for (final facet in categories) ?nameOf(facet),
+  ];
+  final parts = [
+    if (names.length == categories.length)
+      ...names
+    else if (categories.length == 1)
+      context.settingsText('ספר אחד')
+    else
+      context.settingsText(
+        '{count} פריטים',
+        args: {'count': categories.length},
+      ),
+    for (final facet in FacetHelper.dimensionFacetsOf(selection))
+      facet == FacetHelper.baseDimensionFacet
+          ? context.settingsText('ספרי יסוד')
+          : ScopeTree.facetDisplayName(facet) ?? facet,
+  ];
+  return parts.isEmpty ? context.settingsText('כל הספרים') : parts.join(', ');
+}
+
+/// התקופות המוצגות לסינון. 'שאר מפרשים' לעולם לא מוטבעת, ו'תורה שבכתב'
+/// אינה תקופת פרשנות רלוונטית לסינון.
+final List<String> _eraNames = [
+  for (final era in CommentaryEra.values)
+    if (era != CommentaryEra.other && era != CommentaryEra.torahShebichtav)
+      era.hebrewName,
+];
+
+/// "איפה לחפש": תוכן הרשימה הנפתחת לבחירת ספרים, קטגוריות, תקופות ומחברים.
+/// כל שינוי מדווח מיד ב-[onChanged].
+class SearchScopeMenu extends StatefulWidget {
+  const SearchScopeMenu({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    required this.onClose,
+    this.officialBooksOnly = false,
+    this.coveredFilePaths,
+    this.excludeUserBooks = false,
+  });
+
+  /// ה-facets שנבחרו, קטגוריות וממדים יחד. `/` = כל הספרים.
   final Set<String> selected;
   final ValueChanged<Set<String>> onChanged;
+  final VoidCallback onClose;
 
   /// בחיפוש החכם: רק ספרים עם וקטורים ([coveredFilePaths]), ועד שהם ידועים
   /// רק ספרים מהספרייה הרשמית.
@@ -57,41 +119,167 @@ class SearchScopeMenuButton extends StatefulWidget {
   /// מסתיר ספרים אישיים כשאינם באינדקס ("בלי ספרים אישיים").
   final bool excludeUserBooks;
 
-  const SearchScopeMenuButton({
-    super.key,
-    required this.selected,
-    required this.onChanged,
-    this.officialBooksOnly = false,
-    this.coveredFilePaths,
-    this.excludeUserBooks = false,
-  });
-
   @override
-  State<SearchScopeMenuButton> createState() => _SearchScopeMenuButtonState();
+  State<SearchScopeMenu> createState() => _SearchScopeMenuState();
 }
 
-class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
-  final GlobalKey _anchorKey = GlobalKey();
-  final OverlayPortalController _portal = OverlayPortalController();
+enum _View { root, categories, base }
 
-  int? _fieldPointer;
-  // בשולחן העבודה הפוקוס עשוי לפתוח את התפריט לפני שהלחיצה מסתיימת.
-  bool _openAtPointerDown = false;
-  final TextEditingController _searchController = TextEditingController();
-  final FocusNode _fieldFocus = FocusNode();
-  final GlobalKey<_ScopeMenuPanelState> _panelKey = GlobalKey();
-  final Object _tapGroup = Object();
+/// שורה ברשימה. בלי [onToggle] היא פעולה ([onTap]) ואין לה תיבה.
+class _ScopeRow {
+  const _ScopeRow({
+    required this.label,
+    required this.icon,
+    this.subtitle = '',
+    this.check = false,
+    this.onToggle,
+    this.onTap,
+    this.onOpen,
+    this.onOnly,
+    this.onUpdate,
+    this.onDelete,
+  });
 
-  Set<int> _baseBookIds = const {};
-  Set<int> _baseUserBookIds = const {};
+  final String label;
+  final String subtitle;
+  final IconData icon;
+
+  /// null = חלק מהתוכן מסומן.
+  final bool? check;
+  final ValueChanged<bool>? onToggle;
+  final VoidCallback? onTap;
+
+  /// נכנס לתוך השורה.
+  final VoidCallback? onOpen;
+
+  /// בוחר את השורה הזו בלבד.
+  final VoidCallback? onOnly;
+  final VoidCallback? onUpdate;
+  final VoidCallback? onDelete;
+
+  bool get isEnabled => onTap != null || onToggle != null;
+
+  void activate() {
+    if (onTap case final onTap?) {
+      onTap();
+    } else {
+      onToggle?.call(!(check ?? false));
+    }
+  }
+}
+
+/// קבוצת שורות בכרטיס אחד.
+class _ScopeGroup {
+  const _ScopeGroup(this.rows, {this.title});
+
+  final String? title;
+  final List<_ScopeRow> rows;
+}
+
+class _SearchScopeMenuState extends State<SearchScopeMenu> {
+  static const int _minSearchQueryLength = 2;
+  static const int _authorSuggestionsLimit = 15;
+
+  final _searchController = TextEditingController();
+  final _fieldFocus = FocusNode();
+  final _menuFocus = FocusScopeNode(debugLabel: 'SearchScopeMenu');
+  final _scrollController = ScrollController();
+
+  late Set<String> _selection = _normalized(widget.selected);
+  Set<String>? _ancestorsCache;
+
+  /// "כל הספרים" סומן במפורש, ולכן התיבות מסומנות וביטול של אחת מוציא אותה.
+  /// בלי זה "הכול" הוא ברירת המחדל, והסימון הראשון בוחר רק את מה שסומן.
+  bool _explicitAll = false;
+
+  _View _view = _View.root;
+  final List<ScopeNode> _stack = [];
+
+  /// השורה שהמקלדת עומדת עליה, או ‎-1.
+  int _highlight = -1;
+  BuildContext? _highlightContext;
+
+  // ריחוף משנה רק את כפתור "רק" בשורה, בלי לבנות מחדש את כל הרשימה.
+  final _hoveredRow = ValueNotifier<int>(-1);
+
+  /// מגע (או עט) בלי ריחוף: "רק" מוצג בכל השורות. לפי המצביע האחרון; לפני
+  /// הראשון — מכשיר נייד, או שאין עכבר מחובר.
+  final _touchInput = ValueNotifier<bool>(
+    defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        !RendererBinding.instance.mouseTracker.mouseIsConnected,
+  );
+
   List<SavedSearchScope> _savedScopes = const [];
 
   Library? _library;
-  ScopeTree? _treeCache;
+  ScopeTree? _tree;
   Future<ScopeTree>? _treeFuture;
-  List<BookScopeNode>? _baseBookNodesCache;
-  Future<void>? _baseBookNodesFuture;
-  int _baseBookGeneration = 0;
+
+  Set<int> _baseBookIds = const {};
+  Set<int> _baseUserBookIds = const {};
+  List<BookScopeNode>? _baseBooks;
+  Set<String> _baseFacets = const {};
+  Future<void>? _baseBooksFuture;
+  int _baseBooksGeneration = 0;
+
+  // חיצים, סימון ותוצאות המחברים בונים את הרשימה מחדש עם אותה שאילתה.
+  ({
+    ScopeTree tree,
+    String query,
+    int aliasRevision,
+    List<ScopeSearchResultItem> results,
+  })?
+  _treeSearch;
+  List<String> _authorResults = const [];
+  int _authorRequestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _savedScopes = SearchScopePreferences.loadSavedScopes();
+    _searchController.addListener(_onQueryChanged);
+    unawaited(_loadBaseBookIds());
+    unawaited(_refreshAliases());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // במכשיר נייד המקלדת הייתה מכסה את הרשימה.
+      (DeviceChrome.isMobile ? _menuFocus : _fieldFocus).requestFocus();
+    });
+  }
+
+  @override
+  void didUpdateWidget(SearchScopeMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final incoming = _normalized(widget.selected);
+    if (incoming.length != _selection.length ||
+        !incoming.containsAll(_selection)) {
+      _replaceSelection(incoming);
+      _explicitAll = false;
+    }
+    if (oldWidget.officialBooksOnly != widget.officialBooksOnly ||
+        !identical(oldWidget.coveredFilePaths, widget.coveredFilePaths) ||
+        oldWidget.excludeUserBooks != widget.excludeUserBooks) {
+      final library = _library;
+      final fullTree = library == null ? null : ScopeTree.cachedFor(library);
+      _setTree(fullTree == null ? null : _visibleTree(fullTree));
+      _resetBaseBooks();
+      _requireData();
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _fieldFocus.dispose();
+    _menuFocus.dispose();
+    _scrollController.dispose();
+    _hoveredRow.dispose();
+    _touchInput.dispose();
+    super.dispose();
+  }
+
+  // ── הנתונים: העץ, ספרי היסוד והמחברים ────────────────────────────────
 
   ScopeTree _visibleTree(ScopeTree tree) => widget.officialBooksOnly
       ? switch (widget.coveredFilePaths) {
@@ -102,117 +290,133 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
       ? tree.withoutUserBooks()
       : tree;
 
+  void _onLibrary(Library? library) {
+    if (identical(library, _library)) return;
+    _library = library;
+    _setTree(null);
+    _treeFuture = null;
+    _resetBaseBooks();
+    _baseBooksFuture = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _requireData();
+    });
+  }
+
+  /// מחליף את העץ, והתיקייה הפתוחה נשארת כל עוד היא קיימת בו.
+  void _setTree(ScopeTree? tree) {
+    _tree = tree;
+    if (tree == null) return;
+    for (var i = 0; i < _stack.length; i++) {
+      final node = tree.nodesByFacet[_stack[i].facet];
+      if (node == null) {
+        _stack.removeRange(i, _stack.length);
+        break;
+      }
+      _stack[i] = node;
+    }
+  }
+
+  void _resetBaseBooks() {
+    _baseBooksGeneration++;
+    _baseBooks = null;
+    _baseFacets = const {};
+  }
+
+  /// טוען את מה שהתצוגה הנוכחית צריכה. בשורש אין צורך בעץ, ולכן הוא לא נבנה.
+  void _requireData() {
+    if (_hasActiveSearch || _view == _View.categories) {
+      unawaited(_ensureTree());
+    } else if (_view == _View.base) {
+      unawaited(_ensureBaseBooks());
+    }
+  }
+
   Future<ScopeTree?> _ensureTree() async {
     final library = _library;
     if (library == null) return null;
-    final cached = _treeCache;
-    if (cached != null) return cached;
-
-    final pending = _treeFuture;
-    if (pending != null) {
-      final tree = await pending;
-      return identical(library, _library) ? _visibleTree(tree) : null;
-    }
-
-    final future = ScopeTree.fromLibraryAsync(library);
-    _treeFuture = future;
+    if (_tree case final tree?) return tree;
+    final future = _treeFuture ??= ScopeTree.fromLibraryAsync(library);
     try {
       final fullTree = await future;
       if (!mounted || !identical(library, _library)) return null;
+      if (_tree case final tree?) return tree;
       final tree = _visibleTree(fullTree);
-      setState(() => _treeCache = tree);
+      setState(() => _setTree(tree));
       return tree;
     } finally {
       if (identical(_treeFuture, future)) _treeFuture = null;
     }
   }
 
-  Future<void> _ensureBaseBookNodes() async {
-    if (_baseBookNodesCache != null) return;
-    if (_baseBookNodesFuture != null) return;
-
+  Future<void> _ensureBaseBooks() async {
     final library = _library;
-    if (library == null) return;
-    final generation = _baseBookGeneration;
+    if (_baseBooks != null || _baseBooksFuture != null || library == null) {
+      return;
+    }
+    final generation = _baseBooksGeneration;
     final future = _classifyBaseBooks(library);
-    _baseBookNodesFuture = future;
+    _baseBooksFuture = future;
     try {
       await future;
     } finally {
-      if (identical(_baseBookNodesFuture, future)) {
-        _baseBookNodesFuture = null;
-      }
+      if (identical(_baseBooksFuture, future)) _baseBooksFuture = null;
     }
     if (mounted &&
         identical(library, _library) &&
-        generation != _baseBookGeneration) {
-      await _ensureBaseBookNodes();
+        generation != _baseBooksGeneration) {
+      await _ensureBaseBooks();
     }
   }
 
   Future<void> _classifyBaseBooks(Library library) async {
-    final generation = _baseBookGeneration;
+    final generation = _baseBooksGeneration;
     final tree = await _ensureTree();
-    if (tree == null || !identical(library, _library)) return;
-
+    if (tree == null) return;
     final result = <BookScopeNode>[];
     final books = tree.allBookNodes();
     for (var i = 0; i < books.length; i++) {
-      final node = books[i];
-      if (_isBaseBook(node.book)) result.add(node);
-      if ((i + 1) % 200 == 0) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      if (_isBaseBook(books[i].book)) result.add(books[i]);
+      if ((i + 1) % 200 == 0) await Future<void>.delayed(Duration.zero);
     }
     if (!mounted ||
         !identical(library, _library) ||
-        generation != _baseBookGeneration) {
+        generation != _baseBooksGeneration) {
       return;
     }
-    setState(() => _baseBookNodesCache = result);
+    setState(() {
+      _baseBooks = result;
+      _baseFacets = {for (final node in result) node.facet};
+    });
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _loadBaseBookIds();
-    _savedScopes = SearchScopePreferences.loadSavedScopes();
-    _fieldFocus.addListener(_onFocusChanged);
-    _searchController.addListener(_onTextChanged);
+  Future<void> _loadBaseBookIds() async {
+    // מהמטמון שנקרא ב-isolate: סריקת טבלת book על חיבור ה-UI חוסמת בדיסק איטי.
+    final cache = BookFacetMetadataCache.instance;
+    await cache.warmUp();
+    if (!mounted) return;
+    setState(() {
+      _baseBookIds = cache.baseBookIds;
+      _baseUserBookIds = cache.baseUserBookIds;
+      _resetBaseBooks();
+    });
+    _requireData();
   }
 
-  @override
-  void didUpdateWidget(covariant SearchScopeMenuButton oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.officialBooksOnly == widget.officialBooksOnly &&
-        identical(oldWidget.coveredFilePaths, widget.coveredFilePaths) &&
-        oldWidget.excludeUserBooks == widget.excludeUserBooks) {
-      return;
+  bool _isBaseBook(Book book) {
+    if (FoundationalBookClassifier.classify(
+          FacetHelper.resolveCategoryPath(book),
+          book.title,
+        ) !=
+        null) {
+      return true;
     }
-    final library = _library;
-    final fullTree = library == null ? null : ScopeTree.cachedFor(library);
-    _treeCache = fullTree == null ? null : _visibleTree(fullTree);
-    _baseBookGeneration++;
-    _baseBookNodesCache = null;
-  }
-
-  @override
-  void dispose() {
-    _fieldFocus.removeListener(_onFocusChanged);
-    _fieldFocus.dispose();
-    _searchController.removeListener(_onTextChanged);
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _onFocusChanged() {
-    // פתיחה בלבד בעת קבלת פוקוס. סגירה אינה תלויה בפוקוס — לחיצה על פריט
-    // בתפריט מאבדת את פוקוס השדה (התנהגות EditableText), והסגירה מתבצעת רק
-    // בלחיצה מחוץ לתפריט או ב-Escape.
-    if (_fieldFocus.hasFocus && _library != null && !_portal.isShowing) {
-      _portal.show();
-      unawaited(_refreshAliases());
-    }
+    final id = book.id;
+    if (id == null) return false;
+    return switch (book.source) {
+      OfficialBookSource() => _baseBookIds.contains(id),
+      UserBookSource() => _baseUserBookIds.contains(id),
+      AttachedBookSource() => false,
+    };
   }
 
   Future<void> _refreshAliases() async {
@@ -223,44 +427,105 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     if (mounted && revision != cache.revision) setState(() {});
   }
 
-  void _close() {
-    if (_portal.isShowing) _portal.hide();
-    if (_fieldFocus.hasFocus) _fieldFocus.unfocus();
+  String get _query => normalizeFindQuery(_searchController.text);
+  bool get _hasActiveSearch => _query.length >= _minSearchQueryLength;
+
+  void _onQueryChanged() {
+    setState(() => _highlight = _hasActiveSearch ? 0 : -1);
+    if (_hasActiveSearch) unawaited(_ensureTree());
+    unawaited(_fetchAuthors());
   }
 
-  void _onTextChanged() {
-    // אחרי סגירה בלחיצה השדה נשאר בפוקוס; הקלדה מציגה שוב את תוצאות הסינון.
-    if (_searchController.text.isNotEmpty &&
-        _fieldFocus.hasFocus &&
-        _library != null &&
-        !_portal.isShowing) {
-      _portal.show();
+  Future<void> _fetchAuthors() async {
+    final requestId = ++_authorRequestId;
+    if (!_hasActiveSearch) {
+      if (_authorResults.isNotEmpty) setState(() => _authorResults = const []);
+      return;
     }
-    setState(() {});
-  }
-
-  void _onFieldPointerDown(PointerDownEvent event) {
-    if (_fieldPointer != null || event.buttons != kPrimaryButton) return;
-    _fieldPointer = event.pointer;
-    _openAtPointerDown = _portal.isShowing;
-  }
-
-  void _onFieldPointerEnd(PointerEvent event) {
-    if (event.pointer == _fieldPointer) _fieldPointer = null;
-  }
-
-  void _onFieldTap() {
-    if (_portal.isShowing) {
-      if (_openAtPointerDown && _searchController.text.isEmpty) _portal.hide();
-    } else if (_fieldFocus.hasFocus && _library != null) {
-      _portal.show();
+    final repo = SqliteDataProvider.instance.repository;
+    if (repo == null) return;
+    List<String> names;
+    try {
+      names = await repo.searchAuthorNames(
+        _searchController.text.trim(),
+        limit: _authorSuggestionsLimit,
+      );
+    } catch (_) {
+      names = const [];
     }
+    if (!mounted || requestId != _authorRequestId) return;
+    setState(() => _authorResults = names);
   }
+
+  // ── הבחירה ────────────────────────────────────────────────────────────
+
+  /// בלי קטגוריה פירושו כל הספרים, ולכן `/` נרשם תמיד במפורש.
+  static Set<String> _normalized(Set<String> selection) {
+    final categories = FacetHelper.categoryFacetsOf(selection);
+    return {
+      if (categories.isEmpty || categories.contains('/'))
+        '/'
+      else
+        ...categories,
+      ...FacetHelper.dimensionFacetsOf(selection),
+    };
+  }
+
+  bool get _isEverything => isWholeLibrarySelection(_selection);
+
+  /// הקטגוריות והספרים שהתיבות שלהם מסומנות; עותק, כי [ScopeTree] משנה אותו.
+  Set<String> get _checked => {
+    for (final facet in FacetHelper.categoryFacetsOf(_selection))
+      if (facet != '/' || _explicitAll) facet,
+  };
+
+  Set<String> get _ancestors =>
+      _ancestorsCache ??= ScopeTree.ancestorsOfSelectedFacets(_checked);
+
+  void _replaceSelection(Set<String> next) {
+    _selection = next;
+    _ancestorsCache = null;
+  }
+
+  void _apply(Set<String> next, {bool explicitAll = false}) {
+    setState(() {
+      _explicitAll = explicitAll;
+      _replaceSelection(_normalized(next));
+    });
+    widget.onChanged(Set.of(_selection));
+  }
+
+  void _setCategories(Set<String> categories) => _apply({
+    ...categories,
+    ...FacetHelper.dimensionFacetsOf(_selection),
+  }, explicitAll: categories.contains('/'));
+
+  void _toggleFacet(String facet, bool select) {
+    final tree = _tree;
+    if (tree == null) return;
+    _setCategories(
+      select
+          ? tree.selectFacet(facet, _checked)
+          : tree.deselectFacet(facet, _checked),
+    );
+  }
+
+  void _toggleDimension(String facet, bool select) => _apply(
+    select ? {..._selection, facet} : ({..._selection}..remove(facet)),
+    explicitAll: _explicitAll,
+  );
+
+  void _clear() => _apply(const {'/'});
+
+  bool _isCurrentScope(SavedSearchScope scope) {
+    final saved = _normalized(scope.facets);
+    return saved.length == _selection.length && saved.containsAll(_selection);
+  }
+
+  // ── היקפים שמורים ─────────────────────────────────────────────────────
 
   Future<void> _saveCurrentScope() async {
-    // התפריט נסגר לפני הדיאלוג — לחיצה בדיאלוג נחשבת "מחוץ לתפריט".
-    _close();
-    final facets = Set<String>.from(widget.selected);
+    final facets = Set<String>.of(_selection);
     final name = await showInputDialog(
       context: context,
       title: context.settingsText('שמירת היקף החיפוש'),
@@ -279,7 +544,7 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
   Future<void> _updateSavedScope(String name) async {
     final next = await SearchScopePreferences.addSavedScope(
       name,
-      Set<String>.from(widget.selected),
+      Set<String>.of(_selection),
     );
     if (mounted) setState(() => _savedScopes = next);
   }
@@ -307,958 +572,281 @@ class _SearchScopeMenuButtonState extends State<SearchScopeMenuButton> {
     );
   }
 
-  Future<void> _loadBaseBookIds() async {
-    // מהמטמון שנקרא ב-isolate: סריקת טבלת book על חיבור ה-UI חוסמת בדיסק איטי.
-    final cache = BookFacetMetadataCache.instance;
-    await cache.warmUp();
-    if (mounted) {
-      setState(() {
-        _baseBookIds = cache.baseBookIds;
-        _baseUserBookIds = cache.baseUserBookIds;
-        _baseBookGeneration++;
-        _baseBookNodesCache = null;
+  // ── ניווט ─────────────────────────────────────────────────────────────
+
+  void _navigate(VoidCallback change) {
+    setState(() {
+      change();
+      _highlight = -1;
+    });
+    _searchController.clear();
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    _requireData();
+  }
+
+  void _enter(_View view) => _navigate(() {
+    _view = view;
+    _stack.clear();
+  });
+
+  void _open(ScopeNode node) => _navigate(() {
+    if (_view == _View.root) _view = _View.categories;
+    _stack.add(node);
+  });
+
+  /// מנקה את הסינון, או עולה רמה אחת, או סוגר את הרשימה.
+  void _goBack() {
+    if (_searchController.text.isNotEmpty) {
+      _searchController.clear();
+    } else if (_view == _View.root) {
+      widget.onClose();
+    } else {
+      _navigate(() {
+        if (_stack.isEmpty) {
+          _view = _View.root;
+        } else {
+          _stack.removeLast();
+        }
       });
     }
   }
 
-  bool _isBaseBook(Book book) {
-    if (FoundationalBookClassifier.classify(
-          FacetHelper.resolveCategoryPath(book),
-          book.title,
-        ) !=
-        null) {
-      return true;
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (event is KeyDownEvent) _goBack();
+      return KeyEventResult.handled;
     }
-    final id = book.id;
-    if (id == null) return false;
-    return switch (book.source) {
-      OfficialBookSource() => _baseBookIds.contains(id),
-      UserBookSource() => _baseUserBookIds.contains(id),
-      AttachedBookSource() => false,
-    };
-  }
-
-  KeyEventResult _handleFieldKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    final panel = _panelKey.currentState;
-    if (panel == null) return KeyEventResult.ignored;
-
-    switch (event.logicalKey) {
+    if (!_fieldFocus.hasFocus) return KeyEventResult.ignored;
+    final emptyQuery = _searchController.text.isEmpty;
+    switch (key) {
       case LogicalKeyboardKey.arrowDown:
-        panel.moveHighlight(1);
-        return KeyEventResult.handled;
+        _moveHighlight(1);
       case LogicalKeyboardKey.arrowUp:
-        panel.moveHighlight(-1);
-        return KeyEventResult.handled;
-      case LogicalKeyboardKey.enter:
-      case LogicalKeyboardKey.numpadEnter:
-        panel.activateHighlight();
-        return KeyEventResult.handled;
-      case LogicalKeyboardKey.space:
-        if (_searchController.text.isEmpty) {
-          panel.toggleHighlight();
-          return KeyEventResult.handled;
+        _moveHighlight(-1);
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
+        final row = _highlightedRow;
+        if (row != null) {
+          (row.onOpen ?? row.activate)();
+        } else if (emptyQuery) {
+          widget.onClose();
         }
-        return KeyEventResult.ignored;
-      case LogicalKeyboardKey.escape:
-        if (!panel.goBack()) _close();
-        return KeyEventResult.handled;
-      case LogicalKeyboardKey.backspace:
-        if (_searchController.text.isEmpty && panel.goBack()) {
-          return KeyEventResult.handled;
-        }
+      case LogicalKeyboardKey.space when emptyQuery && _highlightedRow != null:
+        _highlightedRow!.activate();
+      case LogicalKeyboardKey.backspace
+          when emptyQuery && _view != _View.root && event is KeyDownEvent:
+        _goBack();
+      default:
         return KeyEventResult.ignored;
     }
-    return KeyEventResult.ignored;
+    return KeyEventResult.handled;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<LibraryBloc, LibraryState>(
-      builder: (context, libraryState) {
-        final library = libraryState.library;
-        final enabled = library != null;
-        if (!identical(library, _library)) {
-          _library = library;
-          _treeCache = null;
-          _treeFuture = null;
-          _baseBookGeneration++;
-          _baseBookNodesCache = null;
-          _baseBookNodesFuture = null;
-        }
+  List<_ScopeRow> get _rows => [
+    for (final group in _groups()) ...group.rows,
+  ];
 
-        return OverlayPortal(
-          controller: _portal,
-          overlayChildBuilder: _buildOverlay,
-          child: SizedBox(
-            width: 300,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // העוגן הוא השדה בלבד — כך התפריט לא זז כשה-chips משתנים.
-                KeyedSubtree(
-                  key: _anchorKey,
-                  child: _buildField(context, enabled: enabled),
-                ),
-                _buildActiveChips(context),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  _ScopeRow? get _highlightedRow {
+    final rows = _rows;
+    if (_highlight < 0 || _highlight >= rows.length) return null;
+    return rows[_highlight].isEnabled ? rows[_highlight] : null;
   }
 
-  Widget _buildField(BuildContext context, {required bool enabled}) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return TapRegion(
-      groupId: _tapGroup,
-      onTapOutside: (_) => _close(),
-      child: Focus(
-        canRequestFocus: false,
-        onKeyEvent: _handleFieldKey,
-        child: Listener(
-          onPointerDown: _onFieldPointerDown,
-          onPointerUp: _onFieldPointerEnd,
-          onPointerCancel: _onFieldPointerEnd,
-          child: RtlTextField(
-            controller: _searchController,
-            focusNode: _fieldFocus,
-            onTap: _onFieldTap,
-            onTapAlwaysCalled: _searchController.text.isEmpty,
-            enabled: enabled,
-            style: const TextStyle(fontSize: 14),
-            decoration: InputDecoration(
-              isDense: true,
-              filled: true,
-              fillColor: colorScheme.surfaceContainerHigh,
-              hintText: context.settingsText('חפש ספר או מחבר...'),
-              hintStyle: TextStyle(
-                fontSize: 14,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              prefixIcon: Icon(
-                FluentIcons.filter_24_regular,
-                size: 20,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? OtzariaSearchClearButton(controller: _searchController)
-                  : Icon(
-                      FluentIcons.chevron_down_16_regular,
-                      size: 16,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-              border: OutlineInputBorder(
-                borderRadius: AppTokens.borderRadiusAll,
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: AppTokens.borderRadiusAll,
-                borderSide: BorderSide(color: colorScheme.outlineVariant),
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActiveChips(BuildContext context) {
-    final filters = _activeFilters();
-    if (filters.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Wrap(
-        spacing: AppTokens.spaceSM,
-        runSpacing: 4,
-        children: [
-          for (final f in filters)
-            InputChip(
-              avatar: f.partial
-                  ? Icon(
-                      FluentIcons.checkbox_indeterminate_24_regular,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    )
-                  : null,
-              label: Text(f.label, style: const TextStyle(fontSize: 12)),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              onDeleted: f.onRemove,
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// שם הפריט הנבחר ל-chip, בלי לבנות את העץ: מהעץ אם כבר נבנה, אחרת
-  /// מהמקטע האחרון של ה-facet (מפתח ספר אטום כמו 'id:5' אינו שם).
-  String? _categoryFacetName(String facet) {
-    final library = _library;
-    final tree =
-        _treeCache ?? (library == null ? null : ScopeTree.cachedFor(library));
-    return ScopeTree.facetDisplayName(facet, tree: tree);
-  }
-
-  /// הסינונים הפעילים ל-chips. בחירת קטגוריות/ספרים ספציפיים
-  /// מיוצגת בפריט *אחד*: שם הפריט כשהוא יחיד, אחרת מונה. בחירת "ספרי יסוד"
-  /// ככלל אינה מגיעה לכאן — היא facet ממדי (`/base`) ומתויגת בלופ שמתחת.
-  List<({String label, bool partial, VoidCallback onRemove})> _activeFilters() {
-    final result = <({String label, bool partial, VoidCallback onRemove})>[];
-    final categories = FacetHelper.categoryFacetsOf(
-      widget.selected,
-    ).where((f) => f != '/').toList();
-    final dimensions = FacetHelper.dimensionFacetsOf(widget.selected).toList();
-
-    if (categories.isNotEmpty) {
-      final single = categories.length == 1
-          ? _categoryFacetName(categories.first)
-          : null;
-      result.add((
-        label:
-            single ??
-            (categories.length == 1
-                ? 'כל הספרים'
-                : context.settingsText(
-                    '{count} פריטים',
-                    args: {'count': categories.length},
-                  )),
-        partial: true,
-        onRemove: () => widget.onChanged(dimensions.toSet()),
-      ));
+  void _moveHighlight(int delta) {
+    final rows = _rows;
+    var next = _highlight + delta;
+    while (next >= 0 && next < rows.length && !rows[next].isEnabled) {
+      next += delta;
     }
-
-    for (final facet in dimensions) {
-      final String label;
-      if (facet == FacetHelper.baseDimensionFacet) {
-        label = 'ספרי יסוד';
-      } else if (facet.startsWith(FacetHelper.eraDimensionPrefix)) {
-        label = facet.substring(FacetHelper.eraDimensionPrefix.length);
-      } else if (facet.startsWith(FacetHelper.authorDimensionPrefix)) {
-        label = facet.substring(FacetHelper.authorDimensionPrefix.length);
-      } else {
-        label = facet;
-      }
-      result.add((
-        label: label,
-        partial: false,
-        onRemove: () {
-          final next = Set<String>.from(widget.selected)..remove(facet);
-          widget.onChanged(next);
-        },
-      ));
-    }
-    return result;
-  }
-
-  Widget _buildOverlay(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    final anchorBox =
-        _anchorKey.currentContext?.findRenderObject() as RenderBox?;
-    final overlayBox =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-    if (anchorBox == null ||
-        overlayBox == null ||
-        !anchorBox.hasSize ||
-        !overlayBox.hasSize) {
-      return const SizedBox.shrink();
-    }
-    final anchorRect = MatrixUtils.transformRect(
-      anchorBox.getTransformTo(overlayBox),
-      Offset.zero & anchorBox.size,
-    );
-
-    return CustomSingleChildLayout(
-      delegate: _MenuLayoutDelegate(anchorRect: anchorRect),
-      child: TapRegion(
-        groupId: _tapGroup,
-        child: Material(
-          elevation: AppTokens.elevation2,
-          shadowColor: AppShadows.color(colorScheme),
-          color: colorScheme.surfaceContainerHigh,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppTokens.borderRadiusAll,
-            side: BorderSide(
-              color:
-                  AppSurfaces.regionBorder(context) ??
-                  colorScheme.outlineVariant,
-            ),
-          ),
-          // הפוקוס נשמר בשדה לאחר כל פעולה (onKeepFocus) כדי לאפשר הקלדה
-          // וניווט מקלדת רציפים גם אחרי לחיצה בעכבר על פריט בתפריט.
-          child: ExcludeFocus(
-            child: _ScopeMenuPanel(
-              key: _panelKey,
-              tree: _treeCache,
-              baseBookNodes: _baseBookNodesCache,
-              onRequireTree: () => unawaited(_ensureTree()),
-              onRequireBaseBooks: () => unawaited(_ensureBaseBookNodes()),
-              searchController: _searchController,
-              selected: widget.selected,
-              onChanged: widget.onChanged,
-              onKeepFocus: () => _fieldFocus.requestFocus(),
-              savedScopes: _savedScopes,
-              onSaveCurrent: () => unawaited(_saveCurrentScope()),
-              onUpdateSaved: (name) => unawaited(_updateSavedScope(name)),
-              onDeleteSaved: (name) => unawaited(_deleteSavedScope(name)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// ממקם את התפריט מתחת לשדה (או מעליו כשאין מקום), מוצמד לגבולות המסך
-/// כדי שלא יחרוג מהחלון. הרוחב שווה לרוחב השדה (סגנון תפריט סינון M3).
-class _MenuLayoutDelegate extends SingleChildLayoutDelegate {
-  final Rect anchorRect;
-
-  const _MenuLayoutDelegate({required this.anchorRect});
-
-  static const double _gap = 4;
-  static const double _margin = 8;
-
-  @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final spaceBelow =
-        constraints.maxHeight - anchorRect.bottom - _gap - _margin;
-    final spaceAbove = anchorRect.top - _gap - _margin;
-    final maxHeight = math.min(440.0, math.max(spaceBelow, spaceAbove));
-    return BoxConstraints(
-      minWidth: anchorRect.width,
-      maxWidth: anchorRect.width,
-      maxHeight: math.max(0.0, maxHeight),
-    );
-  }
-
-  @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final maxLeft = size.width - childSize.width - _margin;
-    final left = (anchorRect.right - childSize.width)
-        .clamp(_margin, math.max(_margin, maxLeft))
-        .toDouble();
-
-    final below = anchorRect.bottom + _gap;
-    final double top;
-    if (below + childSize.height <= size.height - _margin) {
-      top = below;
-    } else {
-      final above = anchorRect.top - _gap - childSize.height;
-      top = above >= _margin
-          ? above
-          : (size.height - childSize.height - _margin)
-                .clamp(_margin, size.height)
-                .toDouble();
-    }
-    return Offset(left, top);
-  }
-
-  @override
-  bool shouldRelayout(_MenuLayoutDelegate oldDelegate) =>
-      oldDelegate.anchorRect != anchorRect;
-}
-
-/// התקופות המוצגות לסינון. 'שאר מפרשים' לעולם לא מוטבעת, ו'תורה שבכתב'
-/// אינה תקופת פרשנות רלוונטית לסינון.
-final List<String> _eraNames = [
-  for (final era in CommentaryEra.values)
-    if (era != CommentaryEra.other && era != CommentaryEra.torahShebichtav)
-      era.hebrewName,
-];
-
-enum _View { root, categories, base }
-
-/// פריט בתפריט. [isHeader] = כותרת-קבוצה לא-אינטראקטיבית (מדולגת בניווט
-/// המקלדת). [onDrill] — אם קיים, השורה מובילה למעבר מסך פנימי (drill-down).
-class _MenuItem {
-  final String label;
-  final String subtitle;
-  final IconData? icon;
-  final bool useRtlIcon;
-  final bool? check;
-  final ValueChanged<bool>? onToggle;
-  final VoidCallback? onTap;
-  final VoidCallback? onDrill;
-
-  /// פעולת "רק" — בחירת השורה הזו בלבד תוך ניקוי כל שאר הבחירה.
-  final VoidCallback? onOnly;
-  final VoidCallback? onUpdate;
-  final VoidCallback? onDelete;
-  final bool isHeader;
-
-  bool get isDrill => onDrill != null;
-  bool get isEnabled => onTap != null || onToggle != null || onDrill != null;
-
-  const _MenuItem({
-    required this.label,
-    this.subtitle = '',
-    required this.icon,
-    this.useRtlIcon = false,
-    required this.check,
-    this.onToggle,
-    this.onTap,
-    this.onDrill,
-    this.onOnly,
-    this.onUpdate,
-    this.onDelete,
-  }) : isHeader = false;
-
-  const _MenuItem.header(this.label)
-    : subtitle = '',
-      icon = null,
-      useRtlIcon = false,
-      check = null,
-      onToggle = null,
-      onTap = null,
-      onDrill = null,
-      onOnly = null,
-      onUpdate = null,
-      onDelete = null,
-      isHeader = true;
-}
-
-class _ScopeMenuPanel extends StatefulWidget {
-  final ScopeTree? tree;
-  final List<BookScopeNode>? baseBookNodes;
-  final VoidCallback onRequireTree;
-  final VoidCallback onRequireBaseBooks;
-  final TextEditingController searchController;
-  final Set<String> selected;
-  final ValueChanged<Set<String>> onChanged;
-  final VoidCallback onKeepFocus;
-  final List<SavedSearchScope> savedScopes;
-  final VoidCallback onSaveCurrent;
-  final ValueChanged<String> onUpdateSaved;
-  final ValueChanged<String> onDeleteSaved;
-
-  const _ScopeMenuPanel({
-    super.key,
-    required this.tree,
-    required this.baseBookNodes,
-    required this.onRequireTree,
-    required this.onRequireBaseBooks,
-    required this.searchController,
-    required this.selected,
-    required this.onChanged,
-    required this.onKeepFocus,
-    required this.savedScopes,
-    required this.onSaveCurrent,
-    required this.onUpdateSaved,
-    required this.onDeleteSaved,
-  });
-
-  @override
-  State<_ScopeMenuPanel> createState() => _ScopeMenuPanelState();
-}
-
-class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
-  static const int _minSearchQueryLength = 2;
-  static const int _authorSuggestionsLimit = 15;
-  static const double _rowHeight = 44;
-  static const int _saveRowIndex = -2;
-
-  final ScrollController _scrollController = ScrollController();
-
-  /// כמה הרשימה צרה מהתפריט בכל צד (רצועת פס הגלילה, כשיש מה לגלול).
-  /// שורת השמירה שמתחתיה מקבלת אותו ריווח, כדי שתתיישר לשורות שמעליה.
-  EdgeInsetsDirectional _listInset = EdgeInsetsDirectional.zero;
-
-  bool _onListMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth != 0) return false;
-    final panel = context.findRenderObject();
-    final viewport = notification.context.findRenderObject();
-    if (panel is! RenderBox || viewport is! RenderBox) return false;
-    final panelLeft = panel.localToGlobal(Offset.zero).dx;
-    final viewportLeft = viewport.localToGlobal(Offset.zero).dx;
-    final left = math.max(0.0, viewportLeft - panelLeft);
-    final right = math.max(
-      0.0,
-      panelLeft + panel.size.width - viewportLeft - viewport.size.width,
-    );
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final inset = EdgeInsetsDirectional.only(
-      start: rtl ? right : left,
-      end: rtl ? left : right,
-    );
-    if (inset != _listInset) setState(() => _listInset = inset);
-    return false;
-  }
-
-  late Set<String> _selection;
-  Set<String>? _cachedCategoryPart;
-  Set<String>? _cachedCategoryAncestors;
-  _View _view = _View.root;
-  final List<ScopeNode> _stack = [];
-  int _highlight = 0;
-  // ריחוף משנה רק את כפתור "רק" בשורה, בלי לבנות מחדש את כל שורות התפריט.
-  final ValueNotifier<int> _hoveredRow = ValueNotifier<int>(-1);
-
-  /// מגע (או עט) בלי ריחוף: "רק" מוצג בכל השורות. לפי המצביע האחרון בתפריט;
-  /// לפני הראשון — מכשיר נייד, או שאין עכבר מחובר.
-  final ValueNotifier<bool> _touchInput = ValueNotifier<bool>(
-    defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        !RendererBinding.instance.mouseTracker.mouseIsConnected,
-  );
-
-  void _onPointer(PointerEvent event) => _touchInput.value =
-      event.kind != PointerDeviceKind.mouse &&
-      event.kind != PointerDeviceKind.trackpad;
-
-  // חיצים, סימון ותוצאות המחברים בונים את התפריט מחדש עם אותה שאילתה.
-  ({
-    ScopeTree tree,
-    String query,
-    int aliasRevision,
-    List<ScopeSearchResultItem> results,
-  })?
-  _treeSearch;
-
-  List<String> _authorResults = const [];
-  int _authorRequestId = 0;
-  Set<String> _baseFacetSet = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    _selection = Set<String>.from(widget.selected);
-    _syncBaseFacetSet();
-    widget.searchController.addListener(_onQueryChanged);
-    if (_hasActiveSearch) {
-      widget.onRequireTree();
-      unawaited(_fetchAuthors());
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _ScopeMenuPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.baseBookNodes, widget.baseBookNodes)) {
-      _syncBaseFacetSet();
-    }
-    if (oldWidget.tree != null && widget.tree == null) {
-      _view = _View.root;
-      _stack.clear();
-      _highlight = 0;
-    }
-    final tree = widget.tree;
-    if (tree != null && !identical(oldWidget.tree, tree)) {
-      for (var i = 0; i < _stack.length; i++) {
-        final node = tree.nodesByFacet[_stack[i].facet];
-        if (node == null) {
-          _stack.removeRange(i, _stack.length);
-          _highlight = 0;
-          break;
-        }
-        _stack[i] = node;
-      }
-    }
-    final incoming = widget.selected;
-    if (incoming.length != _selection.length ||
-        !incoming.containsAll(_selection)) {
-      _replaceSelection(Set<String>.from(incoming));
-    }
-    if (_hasActiveSearch) {
-      widget.onRequireTree();
-    } else if (_view == _View.base && widget.baseBookNodes == null) {
-      widget.onRequireBaseBooks();
-    } else if (_view == _View.categories && widget.tree == null) {
-      widget.onRequireTree();
-    }
-  }
-
-  void _syncBaseFacetSet() {
-    _baseFacetSet = {
-      for (final node in widget.baseBookNodes ?? const <BookScopeNode>[])
-        node.facet,
-    };
-  }
-
-  @override
-  void dispose() {
-    widget.searchController.removeListener(_onQueryChanged);
-    _scrollController.dispose();
-    _hoveredRow.dispose();
-    _touchInput.dispose();
-    super.dispose();
-  }
-
-  String get _normalizedQuery =>
-      normalizeFindQuery(widget.searchController.text);
-  bool get _hasActiveSearch => _normalizedQuery.length >= _minSearchQueryLength;
-
-  Set<String> get _categoryPart => _cachedCategoryPart ??= _selection
-      .where((facet) => !FacetHelper.isDimensionFacet(facet))
-      .toSet();
-
-  Set<String> get _categoryAncestors => _cachedCategoryAncestors ??=
-      ScopeTree.ancestorsOfSelectedFacets(_categoryPart);
-
-  void _replaceSelection(Set<String> next) {
-    _selection = next;
-    _cachedCategoryPart = null;
-    _cachedCategoryAncestors = null;
-  }
-
-  Set<String> get _dimensionPart =>
-      FacetHelper.dimensionFacetsOf(_selection).toSet();
-
-  void _onQueryChanged() {
-    setState(() => _highlight = 0);
-    if (_hasActiveSearch) widget.onRequireTree();
-    _fetchAuthors();
-  }
-
-  Future<void> _fetchAuthors() async {
-    if (!_hasActiveSearch) {
-      if (_authorResults.isNotEmpty) setState(() => _authorResults = const []);
-      return;
-    }
-    final requestId = ++_authorRequestId;
-    final repo = SqliteDataProvider.instance.repository;
-    if (repo == null) return;
-    try {
-      final names = await repo.searchAuthorNames(
-        widget.searchController.text.trim(),
-        limit: _authorSuggestionsLimit,
+    if (next < 0 || next >= rows.length) return;
+    setState(() => _highlight = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _highlightContext;
+      if (row == null || !row.mounted) return;
+      Scrollable.ensureVisible(
+        row,
+        duration: AppMotion.duration(context, AppTokens.animFast),
+        alignmentPolicy: delta > 0
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+            : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
       );
-      if (!mounted || requestId != _authorRequestId) return;
-      setState(() => _authorResults = names);
-    } catch (_) {
-      if (!mounted || requestId != _authorRequestId) return;
-      setState(() => _authorResults = const []);
-    }
-  }
-
-  void _apply(Set<String> next) {
-    setState(() => _replaceSelection(next));
-    widget.onChanged(Set<String>.from(next));
-    widget.onKeepFocus();
-  }
-
-  void _setCategorySelection(Set<String> nextCategory) {
-    _apply({...nextCategory, ..._dimensionPart});
-  }
-
-  void _toggleCategoryFacet(String facet, bool select) {
-    final tree = widget.tree;
-    if (tree == null) return;
-    final categoryPart = Set<String>.of(_categoryPart);
-    final nextCategory = select
-        ? tree.selectFacet(facet, categoryPart)
-        : tree.deselectFacet(facet, categoryPart);
-    _setCategorySelection(nextCategory);
-  }
-
-  void _toggleDimension(String facet, bool select) {
-    final next = Set<String>.from(_selection);
-    if (select) {
-      next.add(facet);
-    } else {
-      next.remove(facet);
-    }
-    _apply(next);
-  }
-
-  /// מסיר את כל הסימונים (כולל "כל הספרים") — מאפשר לבחור למשל רק ספר יסוד אחד.
-  void _clearAll() => _apply(<String>{});
-
-  /// בחירת "רק" — הבחירה מוחלפת ב-[facet] בלבד.
-  void _selectOnly(String facet) => _apply({facet});
-
-  /// כל ספרי היסוד תחת [folderFacet], בסדר הספרייה.
-  List<BookScopeNode> _baseUnder(String folderFacet) => [
-    for (final n in widget.baseBookNodes ?? const <BookScopeNode>[])
-      if (n.facet.startsWith('$folderFacet/')) n,
-  ];
-
-  // ── ניווט drill-down ─────────────────────────────────────────────────────
-
-  void _drillInto(ScopeNode node) {
-    setState(() {
-      _stack.add(node);
-      _highlight = 0;
     });
   }
 
-  void _enterView(_View view) {
-    if (view == _View.base) {
-      widget.onRequireBaseBooks();
-    } else if (view == _View.categories) {
-      widget.onRequireTree();
-    }
-    setState(() {
-      _view = view;
-      _stack.clear();
-      _highlight = 0;
-    });
-  }
+  // ── תוכן הרשימה ───────────────────────────────────────────────────────
 
-  void _goToDepth(int depth) {
-    setState(() {
-      _stack.removeRange(depth, _stack.length);
-      _highlight = 0;
-    });
-  }
+  bool get _isLoading => _hasActiveSearch || _view == _View.categories
+      ? _tree == null
+      : _view == _View.base && _baseBooks == null;
 
-  /// חזרה רמה אחת. מחזיר false אם כבר בשורש (הכפתור יסגור אז את התפריט).
-  bool goBack() {
-    if (_view == _View.root) return false;
-    setState(() {
-      if (_stack.isNotEmpty) {
-        _stack.removeLast();
-      } else {
-        _view = _View.root;
-      }
-      _highlight = 0;
-    });
-    return true;
-  }
-
-  // ── ניווט מקלדת ──────────────────────────────────────────────────────────
-
-  List<int> _selectableIndices(List<_MenuItem> items) => [
-    for (var i = 0; i < items.length; i++)
-      if (items[i].isEnabled) i,
-    if (_canSaveCurrent) _saveRowIndex,
-  ];
-
-  void moveHighlight(int delta) {
-    final selectable = _selectableIndices(_currentContentItems());
-    if (selectable.isEmpty) return;
-    final pos = selectable.indexOf(_highlight);
-    final nextPos = (pos < 0 ? 0 : pos + delta).clamp(0, selectable.length - 1);
-    setState(() => _highlight = selectable[nextPos]);
-    _scrollToHighlight();
-  }
-
-  _MenuItem? _highlightedItem() {
-    if (_highlight == _saveRowIndex) return _saveItem();
-    final items = _currentContentItems();
-    return _highlight >= 0 && _highlight < items.length
-        ? items[_highlight]
-        : null;
-  }
-
-  void activateHighlight() {
-    final item = _highlightedItem();
-    if (item == null) return;
-    if (item.isDrill) {
-      item.onDrill!();
-    } else if (item.check == null && item.onTap != null) {
-      item.onTap!();
-    } else {
-      item.onToggle?.call(!(item.check ?? false));
-    }
-  }
-
-  void toggleHighlight() {
-    final item = _highlightedItem();
-    if (item == null) return;
-    if (_highlight == _saveRowIndex) {
-      item.onTap?.call();
-    } else {
-      item.onToggle?.call(!(item.check ?? false));
-    }
-  }
-
-  void _scrollToHighlight() {
-    if (!_scrollController.hasClients || _highlight == _saveRowIndex) {
-      return;
-    }
-    final target = _highlight * _rowHeight;
-    final min = _scrollController.position.minScrollExtent;
-    final max = _scrollController.position.maxScrollExtent;
-    AppMotion.scrollPosition(
-      _scrollController.position,
-      (target - _rowHeight).clamp(min, max),
-      AppTokens.animFast,
-      curve: Curves.easeOut,
-    );
-  }
-
-  // ── בניית הפריטים לפי המצב ────────────────────────────────────────────────
-
-  bool get _canSaveCurrent {
-    final categories = _categoryPart;
-    return _selection.length > categories.length ||
-        (categories.isNotEmpty && !categories.contains('/'));
-  }
-
-  _MenuItem _saveItem() {
-    final canSave = _canSaveCurrent;
-    return _MenuItem(
-      label: context.settingsText('שמור את הבחירה הנוכחית…'),
-      subtitle: canSave
-          ? ''
-          : context.settingsText('בחרו ספרים או מסנן כדי לשמור קבוצה בשם'),
-      icon: FluentIcons.save_24_regular,
-      check: null,
-      onTap: canSave ? widget.onSaveCurrent : null,
-    );
-  }
-
-  List<_MenuItem> _currentContentItems() {
-    if (_hasActiveSearch) {
-      return widget.tree == null ? const [] : _searchItems();
-    }
-    switch (_view) {
-      case _View.root:
-        return _rootItems();
-      case _View.categories:
-        return widget.tree == null ? const [] : _categoryLevelItems();
-      case _View.base:
-        return widget.tree == null || widget.baseBookNodes == null
-            ? const []
-            : _baseLevelItems();
-    }
-  }
-
-  _MenuItem _bookItem(BookScopeNode node) {
-    final tree = widget.tree!;
-    return _MenuItem(
-      label: node.title,
-      subtitle: node.subtitle,
-      icon: OtzariaIcons.book_24_regular,
-      useRtlIcon: true,
-      check: tree.isFacetCovered(node.facet, _categoryPart),
-      onToggle: (v) => _toggleCategoryFacet(node.facet, v),
-    );
-  }
-
-  _MenuItem _folderItem(ScopeNode node) {
-    final tree = widget.tree!;
-    return _MenuItem(
-      label: node.title,
-      icon: FluentIcons.folder_24_regular,
-      // סימון תיקיה בוחר את התיקיה כולה; לחיצה על השורה נכנסת פנימה (מעבר מסך).
-      check: tree.categoryCheckState(
-        node.facet,
-        _categoryPart,
-        selectedAncestors: _categoryAncestors,
-      ),
-      onToggle: (v) => _toggleCategoryFacet(node.facet, v),
-      onDrill: () => _drillInto(node),
-    );
-  }
-
-  /// רמת "כל הספרים": ילדי הרמה הנוכחית, עם קיפול שרשרת ילד-יחיד.
-  List<_MenuItem> _categoryLevelItems() {
-    final tree = widget.tree!;
-    final nodes = _stack.isEmpty
-        ? tree.visibleChildren(null)
-        : tree.expandedChildren(_stack.last);
-    final out = <_MenuItem>[];
-    for (final node in nodes) {
-      if (node is BookScopeNode) {
-        out.add(_bookItem(node));
-        continue;
-      }
-      final single = tree.singleBookOf(node);
-      out.add(single != null ? _bookItem(single) : _folderItem(node));
-    }
-    return out;
-  }
-
-  /// רמת "ספרי יסוד": בשורש — תיקיות ראשיות עם ספרי יסוד; בתוך תיקיה — רשימה
-  /// שטוחה של *כל* ספרי היסוד שתחתיה (ללא ירידה לתת-תיקיות).
-  List<_MenuItem> _baseLevelItems() {
-    final tree = widget.tree!;
-    if (_stack.isNotEmpty) {
-      return [
-        for (final book in _baseUnder(_stack.last.facet)) _bookItem(book),
-      ];
-    }
-    final out = <_MenuItem>[];
-    for (final top in tree.visibleChildren(
-      null,
-      onlyBooks: _baseFacetSet,
-    )) {
-      final single = tree.singleBookOf(top, onlyBooks: _baseFacetSet);
-      out.add(single != null ? _bookItem(single) : _folderItem(top));
-    }
-    return out;
-  }
-
-  _MenuItem _savedScopeItem(SavedSearchScope scope, {required bool canUpdate}) {
-    final isCurrent =
-        scope.facets.length == _selection.length &&
-        scope.facets.containsAll(_selection);
-    return _MenuItem(
-      label: scope.name,
-      icon: FluentIcons.bookmark_24_regular,
-      check: isCurrent,
-      onToggle: (v) => v ? _apply(Set.of(scope.facets)) : _clearAll(),
-      onUpdate: canUpdate && !isCurrent
-          ? () => widget.onUpdateSaved(scope.name)
-          : null,
-      onDelete: () => widget.onDeleteSaved(scope.name),
-    );
-  }
-
-  List<_MenuItem> _rootItems() {
-    final categoryPart = _categoryPart;
-    // "נקה הכל" פעיל רק כשיש צמצום כלשהו (קטגוריה או ממד). השורה קיימת
-    // תמיד: הופעתה בסימון הראשון דחפה את כל השורות מתחת לסמן (issue #7117).
-    final isEverything = !_canSaveCurrent;
-    // התיבה משקפת את חלק הקטגוריות בלבד, בעקביות עם התיקיות שבמסך הפנימי:
-    // סט ריק = לא מסומן (אף שחיפוש בלי שום סינון עדיין רץ על הכול).
-    final hasAllCategories = categoryPart.contains('/');
-    final hasPartialCategories = categoryPart.isNotEmpty && !hasAllCategories;
-    final baseSelected = _selection.contains(FacetHelper.baseDimensionFacet);
-
+  List<_ScopeGroup> _groups() {
+    if (_isLoading) return const [];
+    final groups = _hasActiveSearch
+        ? _searchGroups(_tree!)
+        : switch (_view) {
+            _View.root => _rootGroups(),
+            _View.categories => _categoryGroups(_tree!),
+            _View.base => _baseGroups(_tree!),
+          };
     return [
-      _MenuItem(
-        label: 'נקה הכל',
-        icon: FluentIcons.arrow_reset_24_regular,
-        check: null,
-        onTap: isEverything ? null : _clearAll,
-      ),
-      _MenuItem(
-        label: 'כל הספרים',
-        icon: FluentIcons.library_24_regular,
-        check: hasAllCategories ? true : (hasPartialCategories ? null : false),
-        onToggle: (v) => _setCategorySelection(v ? {'/'} : {}),
-        onDrill: () => _enterView(_View.categories),
-      ),
-      _MenuItem(
-        label: 'ספרי יסוד',
-        icon: OtzariaIcons.book_star_24_regular,
-        useRtlIcon: true,
-        check: baseSelected,
-        onToggle: (v) => _toggleDimension(FacetHelper.baseDimensionFacet, v),
-        onDrill: () => _enterView(_View.base),
-      ),
-      const _MenuItem.header('תקופה'),
-      for (final era in _eraNames)
-        _MenuItem(
-          label: era,
-          icon: OtzariaIcons.calendar_24_regular,
-          useRtlIcon: true,
-          check: _selection.contains(FacetHelper.buildEraFacet(era)),
-          onToggle: (v) => _toggleDimension(FacetHelper.buildEraFacet(era), v),
-        ),
-      if (widget.savedScopes.isNotEmpty)
-        _MenuItem.header(context.settingsText('היקפים שמורים')),
-      for (final scope in widget.savedScopes)
-        _savedScopeItem(scope, canUpdate: !isEverything),
+      for (final group in groups)
+        if (group.rows.isNotEmpty) group,
     ];
   }
 
-  List<_MenuItem> _searchItems() {
-    final tree = widget.tree!;
-    final query = _normalizedQuery;
+  List<_ScopeGroup> _rootGroups() {
+    final hasCategories = !_selection.contains('/');
+    return [
+      _ScopeGroup([
+        _ScopeRow(
+          label: context.settingsText('כל הספרים'),
+          icon: FluentIcons.library_24_regular,
+          check: _isEverything ? true : (hasCategories ? null : false),
+          onToggle: (_) => _clear(),
+          onOpen: () => _enter(_View.categories),
+        ),
+        _ScopeRow(
+          label: context.settingsText('ספרי יסוד'),
+          icon: OtzariaIcons.book_star_24_regular,
+          check: _selection.contains(FacetHelper.baseDimensionFacet),
+          onToggle: (v) => _toggleDimension(FacetHelper.baseDimensionFacet, v),
+          onOpen: () => _enter(_View.base),
+        ),
+      ]),
+      _ScopeGroup([
+        for (final facet in FacetHelper.dimensionFacetsOf(_selection))
+          if (facet.startsWith(FacetHelper.authorDimensionPrefix))
+            _ScopeRow(
+              label: facet.substring(FacetHelper.authorDimensionPrefix.length),
+              icon: OtzariaIcons.person_24_regular,
+              check: true,
+              onToggle: (v) => _toggleDimension(facet, v),
+            ),
+      ], title: context.settingsText('מחבר')),
+      _ScopeGroup([
+        for (final era in _eraNames)
+          _ScopeRow(
+            label: era,
+            icon: OtzariaIcons.calendar_24_regular,
+            check: _selection.contains(FacetHelper.buildEraFacet(era)),
+            onToggle: (v) =>
+                _toggleDimension(FacetHelper.buildEraFacet(era), v),
+          ),
+      ], title: context.settingsText('תקופה')),
+      _ScopeGroup([
+        for (final scope in _savedScopes) _savedScopeRow(scope),
+        _ScopeRow(
+          label: context.settingsText('שמור את הבחירה הנוכחית…'),
+          subtitle: _isEverything
+              ? context.settingsText(
+                  'בחרו ספרים או מסנן כדי לשמור קבוצה בשם',
+                )
+              : '',
+          icon: FluentIcons.save_24_regular,
+          onTap: _isEverything ? null : () => unawaited(_saveCurrentScope()),
+        ),
+      ], title: context.settingsText('היקפים שמורים')),
+    ];
+  }
+
+  _ScopeRow _savedScopeRow(SavedSearchScope scope) {
+    final isCurrent = _isCurrentScope(scope);
+    return _ScopeRow(
+      label: scope.name,
+      subtitle: searchScopeSummary(context, scope.facets, library: _library),
+      icon: FluentIcons.bookmark_24_regular,
+      check: isCurrent,
+      onToggle: (v) => v ? _apply(scope.facets) : _clear(),
+      onUpdate: isCurrent || _isEverything
+          ? null
+          : () => unawaited(_updateSavedScope(scope.name)),
+      onDelete: () => unawaited(_deleteSavedScope(scope.name)),
+    );
+  }
+
+  _ScopeRow _bookRow(BookScopeNode node) => _ScopeRow(
+    label: node.title,
+    subtitle: node.subtitle,
+    icon: OtzariaIcons.book_24_regular,
+    check: _tree!.isFacetCovered(node.facet, _checked),
+    onToggle: (v) => _toggleFacet(node.facet, v),
+    onOnly: () => _apply({node.facet}),
+  );
+
+  _ScopeRow _folderRow(ScopeNode node, {String subtitle = ''}) => _ScopeRow(
+    label: node.title,
+    subtitle: subtitle,
+    icon: FluentIcons.folder_24_regular,
+    check: _tree!.categoryCheckState(
+      node.facet,
+      _checked,
+      selectedAncestors: _ancestors,
+    ),
+    onToggle: (v) => _toggleFacet(node.facet, v),
+    onOpen: () => _open(node),
+    onOnly: () => _apply({node.facet}),
+  );
+
+  /// תוכן התיקייה הפתוחה, עם קיפול שרשרת ילד-יחיד.
+  List<_ScopeGroup> _categoryGroups(ScopeTree tree) {
+    final folder = _stack.lastOrNull;
+    final nodes = folder == null
+        ? tree.visibleChildren(null)
+        : tree.expandedChildren(folder);
+    return [
+      _ScopeGroup([
+        _ScopeRow(
+          label: context.settingsText('בחירת הכול'),
+          subtitle: context.settingsText(
+            'ואז אפשר לבטל את הסימון של מה שלא רוצים',
+          ),
+          icon: FluentIcons.select_all_on_24_regular,
+          check: folder == null
+              ? _checked.contains('/')
+                    ? true
+                    : (_checked.isEmpty ? false : null)
+              : _folderRow(folder).check,
+          onToggle: (v) => folder == null
+              ? _setCategories(v ? {'/'} : {})
+              : _toggleFacet(folder.facet, v),
+        ),
+      ]),
+      _ScopeGroup([
+        for (final node in nodes)
+          switch (node is BookScopeNode ? node : tree.singleBookOf(node)) {
+            final book? => _bookRow(book),
+            null => _folderRow(node),
+          },
+      ]),
+    ];
+  }
+
+  /// ספרי היסוד: בשורש התיקיות הראשיות שיש בהן כאלה, ובתוך תיקייה כל ספרי
+  /// היסוד שתחתיה ברשימה אחת.
+  List<_ScopeGroup> _baseGroups(ScopeTree tree) {
+    if (_stack.lastOrNull case final folder?) {
+      return [
+        _ScopeGroup([
+          for (final book in _baseBooks!)
+            if (book.facet.startsWith('${folder.facet}/')) _bookRow(book),
+        ]),
+      ];
+    }
+    return [
+      _ScopeGroup([
+        for (final top in tree.visibleChildren(null, onlyBooks: _baseFacets))
+          switch (tree.singleBookOf(top, onlyBooks: _baseFacets)) {
+            final book? => _bookRow(book),
+            null => _folderRow(top),
+          },
+      ]),
+    ];
+  }
+
+  List<_ScopeGroup> _searchGroups(ScopeTree tree) {
+    final query = _query;
     final aliasRevision = AcronymsCache.instance.revision;
-    final categoryPart = _categoryPart;
     var search = _treeSearch;
     if (search == null ||
         !identical(search.tree, tree) ||
@@ -1271,220 +859,152 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
         results: tree.search(query),
       );
     }
-    final treeResults = search.results;
-    final eraMatches = [
-      for (final era in _eraNames)
-        if (normalizeFindText(era).contains(query)) era,
-    ];
+    _ScopeRow dimension(
+      String name,
+      String kind,
+      IconData icon,
+      String facet,
+    ) => _ScopeRow(
+      label: name,
+      subtitle: context.settingsText(kind),
+      icon: icon,
+      check: _selection.contains(facet),
+      onToggle: (v) => _toggleDimension(facet, v),
+      onOnly: () => _apply({facet}),
+    );
+    final checked = _checked;
     return [
-      // ברירת המחדל ("כל הספרייה") מסמנת את כל התוצאות — בלי שורה זו הדרך
-      // היחידה לצמצם היא הורדת סימון שורה-שורה (issue #933).
-      if (treeResults.isEmpty && _selection.isNotEmpty)
-        _MenuItem(
-          label: 'נקה הכל',
-          icon: FluentIcons.arrow_reset_24_regular,
-          check: null,
-          onTap: _clearAll,
-        ),
-      if (treeResults.isNotEmpty) ?_matchesToggleItem(tree, treeResults),
-      for (final author in _authorResults)
-        _MenuItem(
-          label: author,
-          subtitle: 'מחבר',
-          icon: OtzariaIcons.person_24_regular,
-          check: _selection.contains(FacetHelper.buildAuthorFacet(author)),
-          onToggle: (v) =>
-              _toggleDimension(FacetHelper.buildAuthorFacet(author), v),
-          onOnly: () => _selectOnly(FacetHelper.buildAuthorFacet(author)),
-        ),
-      for (final era in eraMatches)
-        _MenuItem(
-          label: era,
-          subtitle: 'תקופה',
-          icon: OtzariaIcons.calendar_24_regular,
-          useRtlIcon: true,
-          check: _selection.contains(FacetHelper.buildEraFacet(era)),
-          onToggle: (v) => _toggleDimension(FacetHelper.buildEraFacet(era), v),
-          onOnly: () => _selectOnly(FacetHelper.buildEraFacet(era)),
-        ),
-      for (final item in treeResults)
-        _MenuItem(
-          label: item.title,
-          subtitle: item.subtitle,
-          icon: item.isBook
-              ? OtzariaIcons.book_24_regular
-              : FluentIcons.folder_24_regular,
-          useRtlIcon: item.isBook,
-          check: tree.isFacetCovered(item.facet, categoryPart),
-          onToggle: (v) => _toggleCategoryFacet(item.facet, v),
-          onOnly: () => _selectOnly(item.facet),
-        ),
+      if (search.results.length > 1)
+        _ScopeGroup([_allFoundRow(tree, search.results)]),
+      _ScopeGroup([
+        for (final author in _authorResults)
+          dimension(
+            author,
+            'מחבר',
+            OtzariaIcons.person_24_regular,
+            FacetHelper.buildAuthorFacet(author),
+          ),
+        for (final era in _eraNames)
+          if (normalizeFindText(era).contains(query))
+            dimension(
+              era,
+              'תקופה',
+              OtzariaIcons.calendar_24_regular,
+              FacetHelper.buildEraFacet(era),
+            ),
+        for (final item in search.results)
+          if (item.isBook)
+            _ScopeRow(
+              label: item.title,
+              subtitle: item.subtitle,
+              icon: OtzariaIcons.book_24_regular,
+              check: tree.isFacetCovered(item.facet, checked),
+              onToggle: (v) => _toggleFacet(item.facet, v),
+              onOnly: () => _apply({item.facet}),
+            )
+          else
+            _folderRow(tree.nodesByFacet[item.facet]!, subtitle: item.subtitle),
+      ]),
     ];
   }
 
-  /// שורה אחת לכל הספרים והתיקיות שנמצאו (#6944, Nathaniel-260): כשאחד
-  /// מהם מסומן — "נקה הכל", שמנקה רק אותם והשאר נשאר מסומן; כשאף אחד לא —
-  /// "בחר הכל" (רק כשיש יותר מתוצאה אחת: לאחת יש תיבה משלה).
-  _MenuItem? _matchesToggleItem(
+  /// שורה אחת לכל מה שנמצא (#6944): כשמשהו מסומן היא מבטלת רק את מה שנמצא,
+  /// ומה שסומן מחוץ לתוצאות נשאר.
+  _ScopeRow _allFoundRow(
     ScopeTree tree,
-    List<ScopeSearchResultItem> matches,
+    List<ScopeSearchResultItem> results,
   ) {
-    final facets = [for (final item in matches) item.facet];
-    final categoryPart = _categoryPart;
-    final ancestors = _categoryAncestors;
-    final anySelected = facets.any(
-      (facet) =>
-          tree.categoryCheckState(
-            facet,
-            categoryPart,
-            selectedAncestors: ancestors,
-          ) !=
-          false,
-    );
-    if (anySelected) {
-      return _MenuItem(
-        label: 'נקה הכל',
-        icon: FluentIcons.arrow_reset_24_regular,
-        check: null,
-        onTap: () => _setCategorySelection(
-          tree.deselectFacets(facets, Set<String>.of(categoryPart)),
-        ),
-      );
-    }
-    if (facets.length < 2) return null;
-    return _MenuItem(
-      label: 'בחר הכל',
-      icon: FluentIcons.checkbox_checked_24_regular,
-      check: null,
-      onTap: () => _setCategorySelection(
-        tree.selectFacets(facets, Set<String>.of(categoryPart)),
+    final facets = [for (final item in results) item.facet];
+    final checked = _checked;
+    final states = {
+      for (final facet in facets)
+        tree.categoryCheckState(facet, checked, selectedAncestors: _ancestors),
+    };
+    final anySelected = states.contains(true) || states.contains(null);
+    return _ScopeRow(
+      label: context.settingsText(
+        anySelected ? 'ביטול הסימון של מה שנמצא' : 'בחירת כל מה שנמצא',
+      ),
+      icon: FluentIcons.select_all_on_24_regular,
+      check: states.length == 1 ? states.single : null,
+      onToggle: (_) => _setCategories(
+        anySelected
+            ? tree.deselectFacets(facets, checked)
+            : tree.selectFacets(facets, checked),
       ),
     );
   }
 
-  // ── בנייה ──────────────────────────────────────────────────────────────
+  // ── בנייה ─────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final items = _currentContentItems();
-    final waitingForTree =
-        (_hasActiveSearch || _view != _View.root) && widget.tree == null;
-    final waitingForBaseBooks =
-        !_hasActiveSearch &&
-        _view == _View.base &&
-        widget.baseBookNodes == null;
-    final selectable = _selectableIndices(items);
-    if (selectable.isNotEmpty && !selectable.contains(_highlight)) {
-      _highlight = selectable.first;
-    }
-
-    final showBreadcrumb = !_hasActiveSearch && _view != _View.root;
-    final showsList =
-        !waitingForTree && !waitingForBaseBooks && items.isNotEmpty;
-
-    return Listener(
-      onPointerDown: _onPointer,
-      onPointerHover: _onPointer,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showBreadcrumb) _buildBreadcrumb(context),
-          Flexible(
-            child: waitingForTree || waitingForBaseBooks
-                ? const Center(child: CircularProgressIndicator())
-                : items.isEmpty
-                ? _buildEmpty(context)
-                : NotificationListener<ScrollMetricsNotification>(
-                    onNotification: _onListMetrics,
-                    child: SuperListView.builder(
-                      controller: _scrollController,
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) =>
-                          _buildRow(context, items[index], index),
-                    ),
+    return BlocBuilder<LibraryBloc, LibraryState>(
+      builder: (context, state) {
+        _onLibrary(state.library);
+        return FocusScope(
+          node: _menuFocus,
+          onKeyEvent: _onKey,
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: context.settingsText('איפה לחפש'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppTokens.spaceSM),
+                  child: OtzariaSearchField(
+                    controller: _searchController,
+                    focusNode: _fieldFocus,
+                    hintText: context.settingsText('ספר, מחבר או תקופה'),
+                    icon: OtzariaIcons.search_in_library_24_regular,
+                    selectAllOnFocus: false,
+                    enabled: _library != null,
                   ),
-          ),
-          const Divider(height: 1),
-          Padding(
-            padding: showsList ? _listInset : EdgeInsetsDirectional.zero,
-            child: _buildRow(
-              context,
-              _saveItem(),
-              _saveRowIndex,
-              isFooter: true,
+                ),
+                if (_view != _View.root) _buildHeader(context),
+                if (!_hasActiveSearch && _stack.isNotEmpty)
+                  _buildBreadcrumb(context),
+                Expanded(child: _buildList(context)),
+                _buildFooter(context),
+              ],
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildEmpty(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+  Widget _buildHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final title = _stack.isNotEmpty
+        ? _stack.last.title
+        : context.settingsText(switch (_view) {
+            _View.base => 'ספרי יסוד',
+            _ => 'כל הספרים',
+          });
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Text(
-        _hasActiveSearch ? 'לא נמצאו תוצאות' : 'אין פריטים',
-        style: TextStyle(color: colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-
-  Widget _buildBreadcrumb(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final root = _view == _View.base ? 'ספרי יסוד' : 'כל הספרים';
-    final trail = [root, for (final node in _stack) node.title];
-
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colorScheme.outlineVariant)),
+      padding: const EdgeInsetsDirectional.only(
+        start: AppTokens.spaceXS,
+        end: AppTokens.spaceSM,
       ),
       child: Row(
         children: [
-          IconButton(
-            icon: const Icon(FluentIcons.arrow_left_24_regular, size: 20),
-            tooltip: 'חזרה',
-            visualDensity: VisualDensity.compact,
-            onPressed: goBack,
+          AppIconButton(
+            size: AppIconButtonSize.medium,
+            icon: const Icon(FluentIcons.arrow_left_24_regular),
+            tooltip: context.settingsText('חזרה'),
+            onPressed: _goBack,
           ),
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: Row(
-                children: [
-                  for (var i = 0; i < trail.length; i++) ...[
-                    if (i > 0)
-                      Icon(
-                        FluentIcons.chevron_left_16_regular,
-                        size: 14,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    // הקודמים קישורים; המיקום הנוכחי טקסט, לא כפתור.
-                    if (i == trail.length - 1)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppTokens.spaceSM,
-                          vertical: AppTokens.spaceXS,
-                        ),
-                        child: Text(
-                          trail[i],
-                          style: Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: colorScheme.onSurface,
-                              ),
-                        ),
-                      )
-                    else
-                      ActionButton.inline(
-                        text: trail[i],
-                        onPressed: () => _goToDepth(i),
-                      ),
-                  ],
-                ],
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall,
               ),
             ),
           ),
@@ -1493,211 +1013,367 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     );
   }
 
-  Widget _buildSectionHeader(BuildContext context, String text) {
-    final colorScheme = Theme.of(context).colorScheme;
+  /// הדרך אל התיקייה הפתוחה; השם שלה עצמה כבר בכותרת.
+  Widget _buildBreadcrumb(BuildContext context) {
+    final trail = [
+      context.settingsText(_view == _View.base ? 'ספרי יסוד' : 'כל הספרים'),
+      for (final node in _stack.take(_stack.length - 1)) node.title,
+    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Row(
-        children: [
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Divider(height: 1, color: colorScheme.outlineVariant),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRow(
-    BuildContext context,
-    _MenuItem item,
-    int index, {
-    bool isFooter = false,
-  }) {
-    if (item.isHeader) return _buildSectionHeader(context, item.label);
-    final colorScheme = Theme.of(context).colorScheme;
-    final highlighted = item.isEnabled && index == _highlight;
-    final isFolder =
-        item.icon == FluentIcons.folder_24_regular ||
-        item.icon == FluentIcons.library_24_regular ||
-        item.icon == OtzariaIcons.book_star_24_regular;
-    final iconColor = !item.isEnabled
-        ? Theme.of(context).disabledColor
-        : isFolder
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant;
-    final icon = item.icon == null
-        ? null
-        : item.useRtlIcon
-        ? RtlIcon(item.icon!, size: AppTokens.iconSM, color: iconColor)
-        : Icon(item.icon, size: AppTokens.iconSM, color: iconColor);
-
-    void onRowTap() {
-      if (item.isDrill) {
-        item.onDrill!();
-      } else if (item.check == null && item.onTap != null) {
-        item.onTap!();
-      } else {
-        item.onToggle?.call(!(item.check ?? false));
-      }
-    }
-
-    // במגע אין hover — "רק" מוצג תמיד; בעכבר הוא נחשף בריחוף או בניווט מקלדת.
-
-    final row = InkWell(
-      canRequestFocus: false,
-      onTap: item.isEnabled ? onRowTap : null,
-      onHover: (hovering) {
-        if (hovering) {
-          _hoveredRow.value = index;
-        } else if (_hoveredRow.value == index) {
-          _hoveredRow.value = -1;
-        }
-      },
-      child: Container(
-        constraints: BoxConstraints(
-          minHeight: isFooter
-              ? math.max(_rowHeight, AppDensity.minTapTarget(context))
-              : _rowHeight,
-        ),
-        decoration: highlighted
-            ? BoxDecoration(color: AppSurfaces.focusedRow(colorScheme))
-            : null,
-        foregroundDecoration: highlighted
-            ? AppSurfaces.focusRingDecoration(colorScheme)
-            : null,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
         child: Row(
           children: [
-            // check==null עם onToggle = מצב ביניים (tristate); בלי onToggle
-            // זו שורת פעולה (כמו "נקה הכל") שאין לה תיבה.
-            if (item.onToggle != null)
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: Checkbox(
-                  value: item.check,
-                  tristate: true,
-                  onChanged: (_) {
-                    item.onToggle?.call(!(item.check ?? false));
-                    widget.onKeepFocus();
-                  },
+            for (var depth = 0; depth < trail.length; depth++) ...[
+              if (depth > 0)
+                Icon(
+                  FluentIcons.chevron_right_16_regular,
+                  size: AppTokens.iconXS,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              )
-            else if (isFooter)
-              SizedBox(width: 28, child: Center(child: icon))
-            else
-              const SizedBox(width: 28),
-            const SizedBox(width: 2),
-            if (icon != null) ...[
-              isFooter ? const SizedBox(width: AppTokens.iconSM) : icon,
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item.label,
-                    style: isFooter
-                        ? Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: item.isEnabled
-                                ? colorScheme.onSurface
-                                : Theme.of(context).disabledColor,
-                          )
-                        : TextStyle(
-                            fontSize: 14,
-                            color: item.isEnabled
-                                ? colorScheme.onSurface
-                                : Theme.of(context).disabledColor,
-                          ),
-                    maxLines: isFooter ? null : 1,
-                    overflow: isFooter
-                        ? TextOverflow.clip
-                        : TextOverflow.ellipsis,
-                  ),
-                  if (item.subtitle.isNotEmpty)
-                    Text(
-                      item.subtitle,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: isFooter ? null : 1,
-                      overflow: isFooter
-                          ? TextOverflow.clip
-                          : TextOverflow.ellipsis,
-                    ),
-                ],
-              ),
-            ),
-            if (item.onOnly != null)
-              ListenableBuilder(
-                listenable: Listenable.merge([_hoveredRow, _touchInput]),
-                builder: (context, onlyButton) =>
-                    highlighted ||
-                        _touchInput.value ||
-                        _hoveredRow.value == index
-                    ? onlyButton!
-                    : const SizedBox.shrink(),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 4),
-                  child: ActionButton.inline(
-                    text: 'רק',
-                    tooltip: 'בחר רק את זה',
-                    onPressed: () {
-                      item.onOnly!();
-                      widget.onKeepFocus();
-                    },
-                  ),
+              ActionButton.inline(
+                text: trail[depth],
+                onPressed: () => _navigate(
+                  () => _stack.removeRange(depth, _stack.length),
                 ),
-              ),
-            if (item.onUpdate != null)
-              AppIconButton(
-                size: AppIconButtonSize.small,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                icon: const Icon(FluentIcons.arrow_sync_24_regular),
-                tooltip: context.settingsText('עדכן לפי הבחירה הנוכחית'),
-                onPressed: () {
-                  item.onUpdate!();
-                  widget.onKeepFocus();
-                },
-              ),
-            if (item.onDelete != null)
-              AppIconButton(
-                size: AppIconButtonSize.small,
-                // בגובה השורה (_rowHeight), כמו שאר השורות בתפריט.
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                icon: const Icon(FluentIcons.delete_24_regular),
-                tooltip: context.settingsText('מחק היקף שמור'),
-                onPressed: () {
-                  item.onDelete!();
-                  widget.onKeepFocus();
-                },
-              ),
-            if (item.isDrill) ...[
-              const SizedBox(width: 4),
-              // בכיוון RTL מתהפך ומצביע שמאלה — כיוון הכניסה פנימה.
-              Icon(
-                FluentIcons.chevron_right_24_regular,
-                size: AppTokens.iconSM,
-                color: colorScheme.onSurfaceVariant,
               ),
             ],
           ],
         ),
       ),
     );
-    return isFooter
-        ? Semantics(button: true, enabled: item.isEnabled, child: row)
-        : row;
   }
+
+  Widget _buildList(BuildContext context) {
+    if (_library == null || _isLoading) {
+      return const Center(child: LoadingIndicator());
+    }
+    final groups = _groups();
+    if (groups.isEmpty) {
+      return OtzariaEmptyState(
+        isCompact: true,
+        icon: OtzariaIcons.search_in_library_24_regular,
+        title: context.settingsText('לא נמצאו ספרים'),
+      );
+    }
+    final items = <Widget Function(BuildContext)>[];
+    var index = 0;
+    for (final (groupIndex, group) in groups.indexed) {
+      if (group.title case final title?) {
+        items.add(
+          (_) => Padding(
+            padding: const EdgeInsets.only(
+              top: AppTokens.spaceSM,
+              bottom: AppTokens.spaceXS,
+            ),
+            child: SearchPanelHeading(title),
+          ),
+        );
+      } else if (groupIndex > 0) {
+        items.add(
+          (context) => Divider(
+            height: AppTokens.spaceSM,
+            color: AppSurfaces.subtleDivider(Theme.of(context).colorScheme),
+          ),
+        );
+      }
+      for (final row in group.rows) {
+        final itemIndex = index++;
+        items.add((context) => _buildRow(context, row, itemIndex));
+      }
+    }
+    return Listener(
+      onPointerDown: _onPointer,
+      onPointerHover: _onPointer,
+      // לחיצה על שורה לא מוציאה את הפוקוס מהשדה, וההקלדה נמשכת.
+      child: TextFieldTapRegion(
+        child: ExcludeFocus(
+          child: SuperListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.spaceSM,
+              0,
+              AppTokens.spaceSM,
+              AppTokens.spaceSM,
+            ),
+            itemCount: items.length,
+            itemBuilder: (context, i) => items[i](context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _onPointer(PointerEvent event) => _touchInput.value =
+      event.kind != PointerDeviceKind.mouse &&
+      event.kind != PointerDeviceKind.trackpad;
+
+  Widget _buildRow(BuildContext context, _ScopeRow row, int index) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final highlighted = row.isEnabled && index == _highlight;
+    final color = row.isEnabled ? cs.onSurface : theme.disabledColor;
+
+    final label = MergeSemantics(
+      child: InkWell(
+        onTap: row.isEnabled ? row.activate : null,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: SearchPanelRow.tapHeight(context),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppTokens.spaceXS,
+              end: AppTokens.spaceSM,
+            ),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: AppTokens.spaceXL,
+                  child: row.onToggle == null
+                      ? null
+                      : Checkbox(
+                          value: row.check,
+                          tristate: true,
+                          onChanged: (_) => row.activate(),
+                        ),
+                ),
+                Icon(
+                  row.icon,
+                  size: AppTokens.iconMD,
+                  color: !row.isEnabled
+                      ? theme.disabledColor
+                      : row.onOpen != null
+                      ? cs.primary
+                      : cs.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppTokens.spaceSM),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        row.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: color,
+                        ),
+                      ),
+                      if (row.subtitle.isNotEmpty)
+                        Text(
+                          row.subtitle,
+                          maxLines: row.isEnabled ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: row.isEnabled
+                                ? cs.onSurfaceVariant
+                                : theme.disabledColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Builder(
+      builder: (rowContext) {
+        if (highlighted) _highlightContext = rowContext;
+        return Material(
+          color: highlighted ? AppSurfaces.focusedRow(cs) : Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: AppTokens.borderRadiusAll,
+          child: MouseRegion(
+            onEnter: (_) => _hoveredRow.value = index,
+            onExit: (_) {
+              if (_hoveredRow.value == index) _hoveredRow.value = -1;
+            },
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: highlighted
+                  ? AppSurfaces.focusRingDecoration(cs)
+                  : const BoxDecoration(),
+              child: Row(
+                children: [
+                  Expanded(child: label),
+                  if (row.onOnly case final onOnly?)
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        _hoveredRow,
+                        _touchInput,
+                      ]),
+                      builder: (context, button) =>
+                          highlighted ||
+                              _touchInput.value ||
+                              _hoveredRow.value == index
+                          ? button!
+                          : const SizedBox.shrink(),
+                      child: ActionButton.inline(
+                        text: context.settingsText('רק'),
+                        tooltip: context.settingsText('בחירה של זה בלבד'),
+                        onPressed: onOnly,
+                      ),
+                    ),
+                  if (row.onUpdate case final onUpdate?)
+                    _rowButton(
+                      FluentIcons.arrow_sync_24_regular,
+                      context.settingsText('עדכן לפי הבחירה הנוכחית'),
+                      onUpdate,
+                    ),
+                  if (row.onDelete case final onDelete?)
+                    _rowButton(
+                      FluentIcons.delete_24_regular,
+                      context.settingsText('מחק היקף שמור'),
+                      onDelete,
+                    ),
+                  if (row.onOpen case final onOpen?)
+                    _rowButton(
+                      FluentIcons.chevron_right_24_regular,
+                      context.settingsText(
+                        'פתיחת {name}',
+                        args: {'name': row.label},
+                      ),
+                      onOpen,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _rowButton(IconData icon, String tooltip, VoidCallback onPressed) =>
+      AppIconButton(
+        size: AppIconButtonSize.small,
+        extent: SearchPanelRow.tapHeight(context),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        icon: Icon(icon),
+        tooltip: tooltip,
+        onPressed: onPressed,
+      );
+
+  Widget _buildFooter(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: theme.colorScheme.outlineVariant,
+            width: AppTokens.borderThin,
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.spaceSMD,
+          vertical: AppTokens.spaceXS,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  searchScopeSummary(context, _selection, library: _library),
+                  key: const ValueKey('search-scope-summary'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppTokens.spaceXS),
+            // בשורש הפעולה היא שורה ברשימה; בסינון ובתוך תיקייה היא כאן.
+            if (!_isEverything && (_hasActiveSearch || _view != _View.root))
+              AppIconButton(
+                key: const ValueKey('search-scope-save'),
+                size: AppIconButtonSize.medium,
+                icon: const Icon(FluentIcons.save_24_regular),
+                tooltip: context.settingsText('שמור את הבחירה הנוכחית…'),
+                onPressed: () => unawaited(_saveCurrentScope()),
+              ),
+            if (!_isEverything)
+              ActionButton.ghost(
+                key: const ValueKey('search-scope-clear'),
+                text: context.settingsText('ניקוי'),
+                onPressed: _clear,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// מיקום הרשימה בחלונית: מתחת לשורה שפתחה אותה (או מעליה, כשיש שם יותר
+/// מקום), מיושרת לסוף השורה. בחלונית נמוכה היא מכסה חלק מהשורה.
+class SearchScopeMenuLayout extends SingleChildLayoutDelegate {
+  const SearchScopeMenuLayout({required this.row, required this.textDirection});
+
+  static const double _width = 360;
+  static const double _height = 440;
+  static const double _minHeight = 280;
+  static const double _gap = AppTokens.spaceXS;
+  static const double _margin = AppTokens.spaceMD;
+
+  /// השורה, ביחס לחלונית.
+  final Rect row;
+  final TextDirection textDirection;
+
+  double _below(Size size) => size.height - row.bottom - _gap - _margin;
+  double get _above => row.top - _gap - _margin;
+  bool _opensBelow(Size size) {
+    final below = _below(size);
+    return below >= _height || below >= _above;
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = constraints.biggest;
+    final beside = _opensBelow(size) ? _below(size) : _above;
+    return BoxConstraints.tight(
+      Size(
+        math.max(0, math.min(_width, size.width - 2 * _margin)),
+        math.max(
+          0,
+          math.min(
+            size.height - 2 * _margin,
+            beside.clamp(_minHeight, _height),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = _opensBelow(size)
+        ? row.bottom + _gap
+        : row.top - _gap - childSize.height;
+    return Offset(
+      textDirection == TextDirection.rtl
+          ? _margin
+          : size.width - _margin - childSize.width,
+      top.clamp(
+        _margin,
+        math.max(_margin, size.height - _margin - childSize.height),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(SearchScopeMenuLayout oldDelegate) =>
+      row != oldDelegate.row || textDirection != oldDelegate.textDirection;
 }

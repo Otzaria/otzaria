@@ -90,13 +90,7 @@ class SettingsRepository {
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
-  static const String keyLibraryViewMode = 'key-library-view-mode';
   static const String keyBookSortOrder = 'key-book-sort-order';
-  static const String keyLibraryShowPreview = 'key-library-show-preview';
-
-  /// "תצוגה מקדימה" בספרייה בחלון נמוך. בלי ערך: לא נבחר, וסגורה (ss5).
-  static const String keyLibraryShowPreviewShortWindow =
-      'key-library-show-preview-short-window';
   static const String keySearchShowPreview = 'key-search-show-preview';
   static const String keyEnablePerBookSettings = 'key-enable-per-book-settings';
   static const String keyPdfBookViewByDefault = 'key-pdf-book-view-by-default';
@@ -378,10 +372,7 @@ class SettingsRepository {
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
     keyIsFullscreen,
-    keyLibraryViewMode,
     keyBookSortOrder,
-    keyLibraryShowPreview,
-    keyLibraryShowPreviewShortWindow,
     keySearchShowPreview,
     keyEnablePerBookSettings,
     keyPdfBookViewByDefault,
@@ -644,19 +635,6 @@ class SettingsRepository {
       ),
       'bookSortOrder': BookSortOrder.fromName(
         _settings.getValue<String>(keyBookSortOrder, defaultValue: 'catalog'),
-      ),
-      'libraryViewMode': _settings.getValue<String>(
-        keyLibraryViewMode,
-        defaultValue: 'grid',
-      ),
-      'libraryShowPreview': _settings.getValue<bool>(
-        keyLibraryShowPreview,
-        defaultValue: true,
-      ),
-      // null: המשתמש לא בחר בחלון נמוך (SettingsState.libraryShowPreviewFor).
-      'libraryShowPreviewShortWindow': _settings.getValue<bool?>(
-        keyLibraryShowPreviewShortWindow,
-        defaultValue: null,
       ),
       'searchShowPreview': _settings.getValue<bool>(
         keySearchShowPreview,
@@ -1036,18 +1014,6 @@ class SettingsRepository {
 
   Future<void> updateBookSortOrder(BookSortOrder value) async {
     await _settings.setValue(keyBookSortOrder, value.name);
-  }
-
-  Future<void> updateLibraryViewMode(String value) async {
-    await _settings.setValue(keyLibraryViewMode, value);
-  }
-
-  Future<void> updateLibraryShowPreview(bool value) async {
-    await _settings.setValue(keyLibraryShowPreview, value);
-  }
-
-  Future<void> updateLibraryShowPreviewShortWindow(bool value) async {
-    await _settings.setValue(keyLibraryShowPreviewShortWindow, value);
   }
 
   Future<void> updateSearchShowPreview(bool value) async {
@@ -1546,9 +1512,7 @@ class SettingsRepository {
     await _settings.setValue(keyCopyWithHeaders, 'none');
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
-    await _settings.setValue(keyLibraryViewMode, 'grid');
     await _settings.setValue(keyBookSortOrder, BookSortOrder.catalog.name);
-    await _settings.setValue(keyLibraryShowPreview, true);
     await _settings.setValue(keySearchShowPreview, true);
     await _settings.setValue(keyEnablePerBookSettings, false);
     await _settings.setValue(keyPdfBookViewByDefault, false);

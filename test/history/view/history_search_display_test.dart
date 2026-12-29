@@ -304,7 +304,7 @@ void main() {
 
     filter.clear();
     states.add(HistoryLoaded(history));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('הגדרות: מרחק 9  •  ללא ספרים מסומנים'), findsOneWidget);
     list = tester.widget<ItemsListView>(find.byType(ItemsListView));
     expect(_display(list, item).tooltip, isNull);
@@ -312,18 +312,18 @@ void main() {
 
     final scopedHistory = [_search(scope: scope)];
     states.add(HistoryLoaded(scopedHistory));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('בקטגוריות: א, ב...'), findsOneWidget);
     expect(scope.reads, 3);
 
     scope[0] = '/מדף/ה';
     states.add(HistoryLoaded(scopedHistory));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('בקטגוריות: ה, ב...'), findsOneWidget);
     expect(scope.reads, 6);
 
     states.add(HistoryLoaded(List.of(scopedHistory)));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(scope.reads, 9);
   });
 

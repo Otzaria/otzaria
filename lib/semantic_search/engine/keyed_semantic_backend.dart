@@ -89,8 +89,9 @@ abstract interface class KeyedSemanticHost {
   /// The library's foundational books, which relevance prefers slightly.
   Future<Set<int>> foundationalBooks();
 
-  /// The engine books of the app's facets (null: every book).
-  Future<List<int>?> booksFor(List<String> facets);
+  /// The engine books of the app's facets (null: every book). [insideBook]: see
+  /// [SearchEngineRequest.insideBook].
+  Future<List<int>?> booksFor(List<String> facets, {bool insideBook = false});
 
   /// The lines of personal and attached books the words of [request] find,
   /// each with its place among all the lines they find (0 first).
@@ -150,6 +151,7 @@ class AppKeyedSemanticHost implements KeyedSemanticHost {
       SearchEngineRequest(
         query: r.query,
         facets: r.facets,
+        insideBook: r.insideBook,
         searchMode: r.lexicalMode == SemanticLexicalMode.fuzzy
             ? SearchMode.fuzzy
             : SearchMode.exact,
@@ -162,9 +164,15 @@ class AppKeyedSemanticHost implements KeyedSemanticHost {
   }
 
   @override
-  Future<List<int>?> booksFor(List<String> facets) async {
+  Future<List<int>?> booksFor(
+    List<String> facets, {
+    bool insideBook = false,
+  }) async {
     final (_, catalog) = await _b.library();
-    return catalog.booksFor(facets, hidden: const HiddenLibraryStore().load());
+    return catalog.booksFor(
+      facets,
+      hidden: insideBook ? null : const HiddenLibraryStore().load(),
+    );
   }
 
   /// כמה מהשורות שנמצאו במילים משתתפות בדירוג, כמו במנוע.
@@ -812,7 +820,7 @@ class KeyedSemanticBackend implements SemanticEngineBackend {
         query: r.query,
         k: _pageSize(r),
         offset: r.offset,
-        books: await host.booksFor(r.facets),
+        books: await host.booksFor(r.facets, insideBook: r.insideBook),
         mode: _mode(r.retrievalMode),
         grouping: switch (r.grouping) {
           SemanticGroupingMode.sameSection => HybridGrouping.sameSection,

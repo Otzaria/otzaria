@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -35,8 +36,9 @@ import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
-import 'package:otzaria/search/view/search_history_menu.dart';
+import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
+import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_search_bloc.dart';
@@ -52,7 +54,6 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
-import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -61,6 +62,7 @@ import 'package:otzaria/search/models/search_engine_types.dart'
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/search_engine_test_init.dart';
+import '../search/scope_menu_harness.dart';
 import 'semantic_test_support.dart';
 import 'semantic_ui_test_support.dart';
 
@@ -248,7 +250,7 @@ void main() {
     whenListen(
       navigation,
       const Stream<NavigationState>.empty(),
-      initialState: const NavigationState(currentScreen: Screen.library),
+      initialState: const NavigationState(currentScreen: Screen.reading),
     );
     whenListen(
       libraryBloc,
@@ -378,7 +380,7 @@ void main() {
         await tester.tap(find.text('לפי סדר הדורות').last);
         await tester.pumpAndSettle();
         expect(
-          tester.widget<AppDropdownField<ResultsOrder>>(order).value,
+          tester.widget<SearchChoiceRow<ResultsOrder>>(order).value,
           ResultsOrder.generation,
         );
         final bounds = tester.getRect(order);
@@ -463,7 +465,7 @@ void main() {
       );
       final orderField = find.byKey(const ValueKey('semantic-order'));
       ResultsOrder selectedOrder() =>
-          tester.widget<AppDropdownField<ResultsOrder>>(orderField).value!;
+          tester.widget<SearchChoiceRow<ResultsOrder>>(orderField).value;
 
       await chooseHistory(tester, ordered.ref);
       expect(selectedOrder(), ResultsOrder.generation);
@@ -567,8 +569,8 @@ void main() {
           'semantic-include-lexical',
           'semantic-group-identical',
         ]) {
-          final chip = tester.widget<FilterChip>(find.byKey(ValueKey(key)));
-          expect(chip.selected, isFalse);
+          final row = tester.widget<SearchSwitchRow>(find.byKey(ValueKey(key)));
+          expect(row.value, isFalse);
         }
         await chooseHistory(tester, literal.ref);
         expect(_queryField, findsOneWidget);
@@ -589,7 +591,7 @@ void main() {
           'semantic-group-identical',
         ]) {
           expect(
-            tester.widget<FilterChip>(find.byKey(ValueKey(key))).selected,
+            tester.widget<SearchSwitchRow>(find.byKey(ValueKey(key))).value,
             isFalse,
           );
         }
@@ -860,7 +862,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: _queryField,
+          of: find.byType(SemanticQueryField),
           matching: find.byIcon(OtzariaIcons.search_24_regular),
         ),
         findsOneWidget,
@@ -868,7 +870,7 @@ void main() {
       // אייקון המצב החכם רק במקטע (כשיש לו מקום), לא בשדה.
       expect(
         find.descendant(
-          of: _queryField,
+          of: find.byType(SemanticQueryField),
           matching: find.byIcon(OtzariaIcons.search_in_star_24_regular),
         ),
         findsNothing,
@@ -1269,9 +1271,7 @@ void main() {
           find.byKey(const ValueKey('semantic-include-lexical')),
         );
         await tester.pumpAndSettle();
-        tester
-            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-            .onChanged({'/הלכה'});
+        await setSearchScope(tester, {'/הלכה'});
         await tester.enterText(_queryField, 'שאילתה ראשונה');
         await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
         await tester.pump();
@@ -1310,7 +1310,7 @@ void main() {
       editTab: tab,
     );
 
-    expect(find.byType(SearchScopeMenuButton), findsNothing);
+    expect(searchScopeRow, findsNothing);
     expect(find.text('מדויק'), findsNothing);
     await tester.enterText(_queryField, 'בריאת העולם@הלכה');
     await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
@@ -1330,9 +1330,7 @@ void main() {
     await tester.tap(_semanticSegment);
     await tester.pumpAndSettle();
     expect(
-      tester
-          .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-          .officialBooksOnly,
+      (await readScopeMenu(tester)).officialBooksOnly,
       isFalse,
     );
     final facet = FacetHelper.buildBookFacet(
@@ -1341,9 +1339,7 @@ void main() {
     );
     final hint = find.byKey(const ValueKey('semantic-narrow-scope-hint'));
     expect(hint, findsOneWidget);
-    tester
-        .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-        .onChanged({facet, '/author/רש״י', '/uid:4'});
+    await setSearchScope(tester, {facet, '/author/רש״י', '/uid:4'});
     await tester.pumpAndSettle();
     expect(hint, findsNothing);
     expect(submitButton(tester).onPressed, isNotNull);
@@ -1514,8 +1510,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('semantic-include-lexical')));
       await tester.pumpAndSettle();
+      await openScopeMenu(tester);
       final field = find.descendant(
-        of: find.byType(SearchScopeMenuButton),
+        of: find.byType(SearchScopeMenu),
         matching: find.byType(EditableText),
       );
       await tester.enterText(field, 'מחברת');
@@ -1548,11 +1545,9 @@ void main() {
       );
       await tester.tap(_semanticSegment);
       await tester.pumpAndSettle();
-      final picker = tester.widget<SearchScopeMenuButton>(
-        find.byType(SearchScopeMenuButton),
-      );
+      final picker = await readScopeMenu(tester);
       expect(picker.officialBooksOnly, isFalse);
-      picker.onChanged({'/הלכה/uid:2', '/אוסף נוסף/db:lib:3'});
+      await setSearchScope(tester, {'/הלכה/uid:2', '/אוסף נוסף/db:lib:3'});
       await tester.enterText(_queryField, 'טקסט לחיפוש');
       await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
       await tester.pumpAndSettle();
@@ -1596,9 +1591,7 @@ void main() {
       );
       await tester.tap(_semanticSegment);
       await tester.pumpAndSettle();
-      tester
-          .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-          .onChanged({'/הלכה/uid:2'});
+      await setSearchScope(tester, {'/הלכה/uid:2'});
       await tester.tap(find.byKey(const ValueKey('semantic-include-lexical')));
       await tester.enterText(_queryField, 'טקסט לחיפוש');
       await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
@@ -1609,9 +1602,7 @@ void main() {
       expect(harness.addedEvents, isEmpty);
       expect(find.text(unsupportedMessage), findsOneWidget);
       expect(
-        tester
-            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-            .selected,
+        (await readScopeMenu(tester)).selected,
         {'/הלכה/uid:2'},
       );
       UiSnack.hide();
@@ -1650,9 +1641,7 @@ void main() {
           find.byKey(const ValueKey('semantic-include-lexical')),
         );
         await tester.pumpAndSettle();
-        tester
-            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-            .onChanged({'/הלכה', '/era/ראשונים'});
+        await setSearchScope(tester, {'/הלכה', '/era/ראשונים'});
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('semantic-narrow-scope-hint')),
@@ -1685,9 +1674,7 @@ void main() {
           rawQuery,
         );
         expect(
-          tester
-              .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-              .selected,
+          (await readScopeMenu(tester)).selected,
           {'/הלכה', '/era/ראשונים'},
         );
         UiSnack.hide();
@@ -1743,9 +1730,7 @@ void main() {
         );
         await tester.tap(_semanticSegment);
         await tester.pumpAndSettle();
-        tester
-            .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-            .onChanged({'/תנ״ך', '/era/ראשונים'});
+        await setSearchScope(tester, {'/תנ״ך', '/era/ראשונים'});
         await tester.enterText(_queryField, sample.raw);
         await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
         await tester.pumpAndSettle();
@@ -1929,17 +1914,11 @@ void main() {
     await tester.tap(_semanticSegment);
     await tester.pumpAndSettle();
 
-    final help = find.byTooltip('איך לנסח שאלה לחיפוש החכם');
-    expect(help, findsOneWidget);
-    await tester.tap(help);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('במילים שלכם'), findsWidgets);
-    expect(find.textContaining('פרטים רלוונטיים'), findsOneWidget);
-    expect(find.textContaining('15 עד 30 מילים'), findsNothing);
-    expect(find.textContaining('דוגמה:'), findsOneWidget);
-    await tester.tap(find.byType(ActionButton).last);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('דוגמה:'), findsNothing);
+    expect(find.text('איך לנסח'), findsOneWidget);
+    expect(find.textContaining('וציינו את ההקשר'), findsOneWidget);
+    expect(find.textContaining('לדוגמה:'), findsOneWidget);
+    // ההסבר גלוי בחלונית, ולכן אין כפתור עזרה נוסף בשדה.
+    expect(find.byTooltip('איך לנסח שאלה לחיפוש החכם'), findsNothing);
 
     // ההמלצה אינה חוסמת: שאילתה של מילה אחת נשלחת כרגיל.
     await tester.enterText(_queryField, 'צדקה');
@@ -2109,10 +2088,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(queryField(tester).controller.value, edited);
       tester
-          .widget<FilterChip>(
+          .widget<SearchSwitchRow>(
             find.byKey(const ValueKey('semantic-include-lexical')),
           )
-          .onSelected!(false);
+          .onChanged(false);
       await tester.pumpAndSettle();
       expect(queryField(tester).controller.value, edited);
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -2159,9 +2138,7 @@ void main() {
       editTab: tab,
     );
     expect(
-      tester
-          .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-          .selected,
+      (await readScopeMenu(tester)).selected,
       {'/הלכה'},
     );
     await tester.enterText(_queryField, 'חסד');
@@ -2301,7 +2278,7 @@ void main() {
       const ValueKey('semantic-group-identical'),
     );
     bool chipSelected(WidgetTester tester, Finder chip) =>
-        tester.widget<FilterChip>(chip).selected;
+        tester.widget<SearchSwitchRow>(chip).value;
 
     testWidgets('כיבוי שתי האפשרויות נשמר לחיפוש החכם הבא', (tester) async {
       await pumpDialog(tester, _availability(SemanticAvailabilityPhase.ready));

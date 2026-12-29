@@ -229,10 +229,12 @@ class SemanticCatalogStore {
     }
   }
 
-  /// The immutable part of a profile: the model. The release prefix names the
-  /// layout its vectors are published in, which follows the app's engine.
+  /// The immutable part of a profile: the model, whose files are pinned by
+  /// SHA-256. Where it and its vectors are published may change.
   static Map<String, dynamic> _descriptor(Map<String, dynamic> profile) =>
-      {...profile}..remove('vectorReleasePrefix');
+      {...profile}
+        ..remove('vectorReleasePrefix')
+        ..remove('baseUrl');
 
   void _index() {
     _profiles

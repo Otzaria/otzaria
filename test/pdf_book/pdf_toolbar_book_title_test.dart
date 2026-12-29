@@ -172,7 +172,12 @@ void main() {
           ),
           matching: find.byType(Text),
         );
-        final title = tester.widget<Text>(titleFinder);
+        // הכותרת המשותפת לקוראים (ReaderBookTitle) מציגה את שם הספר ואת
+        // המיקום בשני Text כשהמיקום נכנס (#891).
+        final title = tester
+            .widgetList<Text>(titleFinder)
+            .map((text) => text.data)
+            .join();
         // שם הספר בסרגל אינו ניתן לבחירה, כמו בספרי טקסט (issue #8235).
         final selectableTitle = find
             .ancestor(of: titleFinder, matching: find.byType(SelectableRegion))
@@ -190,7 +195,7 @@ void main() {
 
         expect(page, 1);
         expect(outlineLoaded, isTrue, reason: 'הכותרת חושבה מתוכן העניינים');
-        expect(title.data, c.title);
+        expect(title, c.title);
         expect(selectableTitle, 0, reason: 'הכותרת אינה בתוך אזור בחירה');
         if (!c.combined) {
           expect(counters, 1, reason: 'מונה העמודים נשאר לצד הכותרת');

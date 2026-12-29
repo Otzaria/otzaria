@@ -543,6 +543,7 @@ class AppThemeData {
       color: cs.secondaryContainer,
     ),
     indicatorSize: TabBarIndicatorSize.tab,
+    splashBorderRadius: AppTokens.borderRadiusAll,
     labelColor: cs.onSurface,
     unselectedLabelColor: cs.onSurfaceVariant,
     labelStyle: const TextStyle(

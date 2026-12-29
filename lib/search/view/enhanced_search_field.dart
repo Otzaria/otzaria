@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
@@ -9,8 +8,8 @@ import 'package:otzaria/search/view/layout_fix_suggestion_banner.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
-import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 class EnhancedSearchField extends StatefulWidget {
   final SearchingTab tab;
@@ -31,6 +30,9 @@ class EnhancedSearchField extends StatefulWidget {
   /// ראו [PluginSearchFieldActions.place].
   final PluginFilterPlace? pluginPlace;
 
+  /// הריווח סביב השדה.
+  final EdgeInsetsGeometry padding;
+
   const EnhancedSearchField({
     super.key,
     required this.tab,
@@ -39,6 +41,7 @@ class EnhancedSearchField extends StatefulWidget {
     this.trailingAction,
     this.pluginInvocationContext,
     this.pluginPlace,
+    this.padding = const EdgeInsets.all(8.0),
   });
 
   @override
@@ -46,9 +49,6 @@ class EnhancedSearchField extends StatefulWidget {
 }
 
 class _EnhancedSearchFieldState extends State<EnhancedSearchField> {
-  static const double _kSearchFieldMinWidth = 300;
-  static const double _kControlHeight = 48;
-
   /// מתחת לרוחב הזה הרמז המלא ("הקלד מילות חיפוש · לצמצום: ...") נחתך בין
   /// האייקונים, ולכן ברמז רק "הקלד מילות חיפוש", ודרך הצמצום עוברת לשורת עזר
   /// מתחת לשדה (q12 Q8, טלפון).
@@ -99,8 +99,6 @@ class _EnhancedSearchFieldState extends State<EnhancedSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final shortHint = constraints.maxWidth < _kFullHintMinWidth;
@@ -108,79 +106,68 @@ class _EnhancedSearchFieldState extends State<EnhancedSearchField> {
           clipBehavior: Clip.none,
           children: [
             Padding(
-              padding: const EdgeInsets.all(8.0),
+              padding: widget.padding,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
                     width: double.infinity,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: _kSearchFieldMinWidth,
-                        minHeight: _kControlHeight,
+                    child: Tooltip(
+                      message: context.settingsText(
+                        'הקלד מילות חיפוש ולחץ Enter או על סמל החיפוש כדי לבצע חיפוש.',
                       ),
-                      child: Tooltip(
-                        message: context.settingsText(
-                          'הקלד מילות חיפוש ולחץ Enter או על סמל החיפוש כדי לבצע חיפוש.',
+                      child: OtzariaSearchField(
+                        focusNode: widget.tab.searchFieldFocusNode,
+                        controller: widget.tab.queryController,
+                        selectAllOnFocus: false,
+                        onSubmitted: (_) => widget.onSubmit(),
+                        hintText: shortHint
+                            ? context.settingsText('הקלד מילות חיפוש')
+                            : context.settingsText(
+                                'הקלד מילות חיפוש · לצמצום: מצה@רשי/פסחים',
+                              ),
+                        onIconPressed: widget.showInlineSearchButton
+                            ? widget.onSubmit
+                            : null,
+                        iconTooltip: context.settingsText('חיפוש'),
+                        extraActions: PluginSearchFieldExtraActions(
+                          PluginSearchField.fullText,
+                          invocationContext: widget.pluginInvocationContext,
+                          place: widget.pluginPlace,
                         ),
-                        child: RtlTextField(
-                          focusNode: widget.tab.searchFieldFocusNode,
-                          controller: widget.tab.queryController,
-                          onSubmitted: (_) => widget.onSubmit(),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: colorScheme.surfaceContainerHigh,
-                            hintText: shortHint
-                                ? context.settingsText('הקלד מילות חיפוש')
-                                : context.settingsText(
-                                    'הקלד מילות חיפוש · לצמצום: מצה@רשי/פסחים',
-                                  ),
-                            helperText: shortHint
-                                ? context.settingsText('לצמצום: מצה@רשי/פסחים')
-                                : null,
-                            labelText: context.settingsText('חיפוש'),
-                            prefixIcon: widget.showInlineSearchButton
-                                ? IconButton(
-                                    tooltip: context.settingsText('חיפוש'),
-                                    onPressed: widget.onSubmit,
-                                    icon: const Icon(
-                                      OtzariaIcons.search_24_regular,
-                                    ),
-                                  )
-                                : const Icon(OtzariaIcons.search_24_regular),
-                            suffixIcon: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                PluginSearchFieldActions(
-                                  field: PluginSearchField.fullText,
-                                  controller: widget.tab.queryController,
-                                  onSubmitted: (_) => widget.onSubmit(),
-                                  invocationContext:
-                                      widget.pluginInvocationContext,
-                                  place: widget.pluginPlace,
-                                ),
-                                ?widget.trailingAction,
-                                OtzariaSearchClearButton(
-                                  controller: widget.tab.queryController,
-                                  showWhenEmpty: true,
-                                  onCleared: () {
-                                    widget.tab.searchOptions.clear();
-                                    widget.tab.globalSearchOptions.clear();
-                                    context.read<SearchBloc>().add(
-                                      UpdateSearchQuery(''),
-                                    );
-                                    context.read<SearchBloc>().add(
-                                      UpdateFacetCounts({}),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
+                        trailingActions: [
+                          ?widget.trailingAction,
+                          OtzariaSearchClearButton(
+                            controller: widget.tab.queryController,
+                            showWhenEmpty: true,
+                            onCleared: () {
+                              widget.tab.searchOptions.clear();
+                              widget.tab.globalSearchOptions.clear();
+                              context.read<SearchBloc>()
+                                ..add(UpdateSearchQuery(''))
+                                ..add(UpdateFacetCounts({}));
+                            },
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
+                  if (shortHint)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTokens.spaceSMD,
+                        AppTokens.spaceXS,
+                        AppTokens.spaceSMD,
+                        0,
+                      ),
+                      child: Text(
+                        context.settingsText('לצמצום: מצה@רשי/פסחים'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   // הצעת תיקון-מקלדת חיה תוך כדי הקלדה (issue #975):
                   // מוצגת רק כשהטקסט נראה כהקלדה עברית במצב אנגלי,
                   // ולחיצה מחליפה את תוכן השדה בלבד — החיפוש לא רץ מעצמו.

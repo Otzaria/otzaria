@@ -168,8 +168,9 @@ void main() {
   );
 
   test(
-    'applyFullDownload מחבר DB מפוצל ומחליף בו את ה-DB',
+    'applyFullDownload מחלץ DB מפוצל ישירות מחלקיו ומחליף בו את ה-DB',
     () async {
+      List<String>? extractedFrom;
       final lib = _tryOpenSystemLibzstd();
       if (lib == null) {
         markTestSkipped('libzstd אינו זמין במערכת');
@@ -222,15 +223,43 @@ void main() {
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-06-28T00:00:00Z',
         diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
-        fullDbExtractor:
+        fullDbExtractor: (
+          archivePath,
+          outputPath, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => fail('ארכיון מפוצל אינו מחובר לקובץ אחד'),
+        fullDbPartsExtractor:
             (
-              archivePath,
+              archivePaths,
               outputPath, {
+              required expectedSize,
+              required expectedSha256,
               required maxOutputBytes,
               isCancelled,
               onProgress,
             }) async {
-              await decompressForTest(archivePath, outputPath, lib);
+              extractedFrom = archivePaths
+                  .map((path) => p.basename(path))
+                  .toList();
+              // אין עותק מחובר של הארכיון ליד החלקים.
+              expect(
+                File(
+                  p.join(
+                    p.dirname(archivePaths.first),
+                    '${DatabaseConstants.databaseFileName}.zst',
+                  ),
+                ).existsSync(),
+                isFalse,
+              );
+              await decompressPartsForTest(
+                archivePaths,
+                outputPath,
+                lib,
+                expectedSize: expectedSize,
+                expectedSha256: expectedSha256,
+              );
             },
       );
       final manifestAsset = ReleaseAsset(
@@ -249,6 +278,10 @@ void main() {
 
       expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
       expect(_readMarker(dbPath), 'full-download');
+      expect(extractedFrom, [
+        '${DatabaseConstants.databaseFileName}.zst.part-000',
+        '${DatabaseConstants.databaseFileName}.zst.part-001',
+      ]);
       final leftovers = Directory(
         p.join(tmp.path, 'library_update_cache'),
       ).listSync();

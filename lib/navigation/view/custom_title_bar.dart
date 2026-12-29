@@ -30,6 +30,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
@@ -45,16 +46,9 @@ import 'package:otzaria/core/windowing/cross_window_tab_drag.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
-import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
-import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
-import 'package:otzaria/history/bloc/history_bloc.dart';
-import 'package:otzaria/history/bloc/history_event.dart';
-import 'package:otzaria/library/bloc/library_bloc.dart';
-import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -62,7 +56,6 @@ import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/update/my_update_widget.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/navigation/view/tab_background_painter.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// שורת הכותרת בסגנון הקריאה, ברקע הקריאה ובלי קו: בעיון עם כרטיסייה פתוחה
 /// ובחיפוש, כשהכרטיסיות ברצועה שבשורה והפעילה מתמזגת עם הקריאה. במצב
@@ -112,7 +105,7 @@ const double _kWindowCaptionButtonsWidth = 138.0;
 /// רוחב מרבי לטאב בודד: טאב לא נמתח מעבר לזה גם כשיש מעט טאבים ומלא מקום.
 const double _kTabMaxWidth = 140.0;
 
-/// רוחב מרבי לגלולת שולחן העבודה: עד 160 לשם, ועוד האייקון והריפוד.
+/// רוחב מרבי לגלולת שולחן העבודה, כולל האייקון והריפוד.
 const double _kWorkspaceNameMaxWidth = 200.0;
 
 /// מתחת לרוחב הזה כפתור ה-X מוצג בשורת הכרטיסיה רק בטאב הנבחר (כמו כרום).
@@ -482,6 +475,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final bookmarksShortcut = _shortcutOf('key-shortcut-open-bookmarks');
     final workspaceShortcut = _shortcutOf('key-shortcut-switch-workspace');
 
+    final flyouts = TitleBarFlyoutController.of(context);
+
     // רוחב מינימלי ולא קבוע: כפתור שולחן העבודה מתרחב לגלולה עם השם.
     return ConstrainedBox(
       constraints: const BoxConstraints(
@@ -498,41 +493,53 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppIconButton(
-                  key: TourTargetKeys.of(context).titleBarHistoryButton,
-                  size: AppIconButtonSize.small,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.history_24_regular),
-                  tooltip: context.settingsText(
-                    'הצג היסטוריה ({shortcut})',
-                    args: {
-                      'shortcut': ShortcutHelper.formatShortcutForDisplay(
-                        historyShortcut,
-                      ),
-                    },
+                _FlyoutAnchor(
+                  flyout: TitleBarFlyout.history,
+                  builder: (context, isOpen) => AppIconButton(
+                    key: TourTargetKeys.of(context).titleBarHistoryButton,
+                    size: AppIconButtonSize.small,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    icon: const Icon(FluentIcons.history_24_regular),
+                    isSelected: isOpen ? true : null,
+                    tooltip: context.settingsText(
+                      'הצג היסטוריה ({shortcut})',
+                      args: {
+                        'shortcut': ShortcutHelper.formatShortcutForDisplay(
+                          historyShortcut,
+                        ),
+                      },
+                    ),
+                    onPressed: () => flyouts.toggle(TitleBarFlyout.history),
                   ),
-                  onPressed: () => _showHistoryDialog(context),
                 ),
-                AppIconButton(
-                  key: TourTargetKeys.of(context).titleBarBookmarkButton,
-                  size: AppIconButtonSize.small,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
-                  tooltip: context.settingsText(
-                    'הצג סימניות ({shortcut})',
-                    args: {
-                      'shortcut': ShortcutHelper.formatShortcutForDisplay(
-                        bookmarksShortcut,
-                      ),
-                    },
+                _FlyoutAnchor(
+                  flyout: TitleBarFlyout.bookmarks,
+                  builder: (context, isOpen) => AppIconButton(
+                    key: TourTargetKeys.of(context).titleBarBookmarkButton,
+                    size: AppIconButtonSize.small,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    icon: const Icon(FluentIcons.bookmark_multiple_24_regular),
+                    isSelected: isOpen ? true : null,
+                    tooltip: context.settingsText(
+                      'הצג סימניות ({shortcut})',
+                      args: {
+                        'shortcut': ShortcutHelper.formatShortcutForDisplay(
+                          bookmarksShortcut,
+                        ),
+                      },
+                    ),
+                    onPressed: () => flyouts.toggle(TitleBarFlyout.bookmarks),
                   ),
-                  onPressed: () => _showBookmarksDialog(context),
                 ),
-                _WorkspaceSwitchButton(
-                  shortcut: ShortcutHelper.formatShortcutForDisplay(
-                    workspaceShortcut,
+                _FlyoutAnchor(
+                  flyout: TitleBarFlyout.workspaces,
+                  builder: (context, isOpen) => _WorkspaceSwitchButton(
+                    shortcut: ShortcutHelper.formatShortcutForDisplay(
+                      workspaceShortcut,
+                    ),
+                    isOpen: isOpen,
+                    onPressed: () => flyouts.toggle(TitleBarFlyout.workspaces),
                   ),
-                  onPressed: () => _showSaveWorkspaceDialog(context),
                 ),
               ],
             ),
@@ -563,49 +570,21 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
         );
       }
       return _buildReadingTabs(context);
-    } else if (navState.currentScreen == Screen.library) {
-      return _buildLibraryTitle(context);
     } else {
       return _buildStandardTitle(context, navState);
     }
   }
 
-  Widget _buildLibraryTitle(BuildContext context) {
-    return BlocBuilder<LibraryBloc, LibraryState>(
-      buildWhen: (previous, current) =>
-          previous.currentCategory != current.currentCategory,
-      builder: (context, libraryState) {
-        final category = libraryState.currentCategory;
-        // בתקייה הראשית (הספרייה עצמה) מוצג רק "ספריה" ללא שם קטגוריה;
-        // בתקיות פנימיות מתווסף שם הקטגוריה ככותרת משנה.
-        final isRoot =
-            category == null || identical(category, libraryState.library);
-        return _buildPanelTitle(
-          context,
-          // הקשר 'titleBar' — כאן זה שם המסך ("Library" כמו בסרגל), ולא
-          // לשונית ההגדרות שמתורגמת "Seforim Library".
-          context.settingsText('ספרייה', context: 'titleBar'),
-          subtitle: isRoot ? null : category.title,
-        );
-      },
-    );
-  }
-
   Widget _buildStandardTitle(BuildContext context, NavigationState navState) {
     final title = switch (navState.currentScreen) {
       Screen.settings => 'הגדרות',
-      Screen.find => 'איתור',
       Screen.search => 'חיפוש',
       _ => 'אוצריא',
     };
     return _buildPanelTitle(context, context.settingsText(title));
   }
 
-  Widget _buildPanelTitle(
-    BuildContext context,
-    String title, {
-    String? subtitle,
-  }) {
+  Widget _buildPanelTitle(BuildContext context, String title) {
     final color = Theme.of(context).colorScheme.onSurfaceVariant;
     final textStyle = TextStyle(
       color: color,
@@ -621,7 +600,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  subtitle != null ? '$title: $subtitle' : title,
+                  title,
                   style: textStyle,
                 ),
               ),
@@ -1032,40 +1011,44 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final canEnterFullscreen =
         FullscreenHelper.isAllowedInContext(context) &&
         !context.select((WindowFullscreenCubit cubit) => cubit.state);
-    return AppPopupMenuButton<VoidCallback>(
-      // הסיור מצביע על הגדרות התצוגה, שבטלפון נמצאות כאן.
-      key: TourTargetKeys.of(context).readingSettingsButton,
-      iconData: FluentIcons.more_vertical_24_regular,
-      tooltip: context.settingsText('עוד פעולות'),
-      entries: [
-        AppMenuEntry(
-          value: () => _showHistoryDialog(context),
-          label: context.settingsText('היסטוריה'),
-          icon: FluentIcons.history_24_regular,
-        ),
-        AppMenuEntry(
-          value: () => _showBookmarksDialog(context),
-          label: context.settingsText('סימניות'),
-          icon: FluentIcons.bookmark_24_regular,
-        ),
-        AppMenuEntry(
-          value: () => _showSaveWorkspaceDialog(context),
-          label: context.settingsText('החלף שולחן עבודה'),
-          icon: OtzariaIcons.window_overlap_24_regular,
-        ),
-        AppMenuEntry(
-          value: widget.onReadingSettingsPressed ?? showReadingSettingsDialog,
-          label: context.settingsText('הגדרות תצוגת הספרים'),
-          icon: FluentIcons.settings_24_regular,
-        ),
-        if (canEnterFullscreen)
+    final flyouts = TitleBarFlyoutController.of(context);
+    return KeyedSubtree(
+      key: flyouts.moreMenuAnchorKey,
+      child: AppPopupMenuButton<VoidCallback>(
+        // הסיור מצביע על הגדרות התצוגה, שבטלפון נמצאות כאן.
+        key: TourTargetKeys.of(context).readingSettingsButton,
+        iconData: FluentIcons.more_vertical_24_regular,
+        tooltip: context.settingsText('עוד פעולות'),
+        entries: [
           AppMenuEntry(
-            value: () => FullscreenHelper.toggleFullscreen(context, true),
-            label: context.settingsText('מסך מלא'),
-            icon: FluentIcons.full_screen_maximize_24_regular,
+            value: () => flyouts.open(TitleBarFlyout.history),
+            label: context.settingsText('היסטוריה'),
+            icon: FluentIcons.history_24_regular,
           ),
-      ],
-      onSelected: (action) => action(),
+          AppMenuEntry(
+            value: () => flyouts.open(TitleBarFlyout.bookmarks),
+            label: context.settingsText('סימניות'),
+            icon: FluentIcons.bookmark_24_regular,
+          ),
+          AppMenuEntry(
+            value: () => flyouts.open(TitleBarFlyout.workspaces),
+            label: context.settingsText('החלף שולחן עבודה'),
+            icon: OtzariaIcons.window_overlap_24_regular,
+          ),
+          AppMenuEntry(
+            value: widget.onReadingSettingsPressed ?? showReadingSettingsDialog,
+            label: context.settingsText('הגדרות תצוגת הספרים'),
+            icon: FluentIcons.settings_24_regular,
+          ),
+          if (canEnterFullscreen)
+            AppMenuEntry(
+              value: () => FullscreenHelper.toggleFullscreen(context, true),
+              label: context.settingsText('מסך מלא'),
+              icon: FluentIcons.full_screen_maximize_24_regular,
+            ),
+        ],
+        onSelected: (action) => action(),
+      ),
     );
   }
 
@@ -1088,28 +1071,6 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   }
 
   // --- Helper Methods ---
-
-  void _showHistoryDialog(BuildContext context) {
-    showDialogUntilTornDown(
-      context: context,
-      builder: (context) => const HistoryDialog(),
-    );
-  }
-
-  void _showBookmarksDialog(BuildContext context) {
-    showDialogUntilTornDown(
-      context: context,
-      builder: (context) => const BookmarksDialog(),
-    );
-  }
-
-  void _showSaveWorkspaceDialog(BuildContext context) {
-    context.read<HistoryBloc>().add(FlushHistory());
-    showDialogUntilTornDown(
-      context: context,
-      builder: (context) => const WorkspaceSwitcherDialog(),
-    );
-  }
 
   Widget _buildFullscreenCaptionButton(
     BuildContext context,
@@ -2069,27 +2030,48 @@ class _HoverSelectorState extends State<_HoverSelector> {
   }
 }
 
-/// כפתור החלפת שולחן העבודה. כשיש כמה שולחנות ובחלון רחב הוא גלולה אחת עם
+/// הכפתור של [flyout]: עוגן למיקום החלונית, ואזור שלחיצה בו אינה "לחיצה בחוץ" —
+/// אחרת הלחיצה השנייה הייתה סוגרת את החלונית ומיד פותחת אותה מחדש.
+class _FlyoutAnchor extends StatelessWidget {
+  const _FlyoutAnchor({required this.flyout, required this.builder});
+
+  final TitleBarFlyout flyout;
+  final Widget Function(BuildContext context, bool isOpen) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = TitleBarFlyoutController.of(context);
+    return TapRegion(
+      groupId: controller,
+      child: ListenableBuilder(
+        key: controller.anchorKey(flyout),
+        listenable: controller,
+        builder: (context, _) => builder(context, controller.flyout == flyout),
+      ),
+    );
+  }
+}
+
+/// כפתור החלפת שולחן העבודה. בחלון רחב הוא גלולה אחת עם
 /// האייקון ושם השולחן הפעיל — משטח קבוע אחד לריחוף וללחיצה, שהוא גם ההפרדה
 /// מהכרטיסיות. בחלון בינוני הכרטיסיות והגלולות שבשורה צריכות את המקום,
 /// ולכן נשאר כפתור האייקון לבדו, והשם מופיע ב-tooltip שלו.
 class _WorkspaceSwitchButton extends StatelessWidget {
   const _WorkspaceSwitchButton({
     required this.shortcut,
+    required this.isOpen,
     required this.onPressed,
   });
 
   final String shortcut;
+  final bool isOpen;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     // בלי WorkspaceBloc (בדיקות) ה-tooltip נשאר כמקודם.
-    final (name, several) = context.select<WorkspaceBloc?, (String?, bool)>(
-      (bloc) => (
-        bloc?.state.activeWorkspace?.name,
-        (bloc?.state.workspaces.length ?? 0) > 1,
-      ),
+    final name = context.select<WorkspaceBloc?, String?>(
+      (bloc) => bloc?.state.activeWorkspace?.name,
     );
     final plainTooltip = context.settingsText(
       'החלף שולחן עבודה ({shortcut})',
@@ -2097,13 +2079,13 @@ class _WorkspaceSwitchButton extends StatelessWidget {
     );
     final windowClass = WindowClass.of(context);
     if (name == null ||
-        !several ||
         windowClass == WindowClass.compact ||
         windowClass == WindowClass.medium) {
       return AppIconButton(
         size: AppIconButtonSize.small,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         icon: const Icon(OtzariaIcons.window_overlap_24_regular),
+        isSelected: isOpen ? true : null,
         tooltip: name == null
             ? plainTooltip
             : context.settingsText(
@@ -2124,7 +2106,12 @@ class _WorkspaceSwitchButton extends StatelessWidget {
     // (`surfaceContainerHighest`, הנייטרלי של AppIconButton) עושה את ה-+ ואת
     // השם לחתיכה אחת גם בלי ריחוף, והוא שמבדיל את הגלולה מהכרטיסיות.
     final style = TextButton.styleFrom(
-      backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      backgroundColor: isOpen
+          ? AppSurfaces.selectedRow(theme.colorScheme)
+          : theme.colorScheme.surfaceContainerHighest,
+      foregroundColor: isOpen
+          ? AppSurfaces.onSelectedRow(theme.colorScheme)
+          : null,
       minimumSize: Size(height, height),
       fixedSize: Size.fromHeight(height),
       padding: const EdgeInsets.symmetric(horizontal: padding),

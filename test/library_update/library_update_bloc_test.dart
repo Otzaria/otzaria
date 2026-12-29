@@ -482,6 +482,7 @@ class _RaceCompanionService extends CompanionAssetsService {
 String? _visibleText(LibraryUpdateState state) => libraryUpdateWorkStatusItem(
   state,
   onRetry: () {},
+  onCancel: () {},
   onChooseDelta: () {},
   onChooseFullDownload: () {},
 )?.message;

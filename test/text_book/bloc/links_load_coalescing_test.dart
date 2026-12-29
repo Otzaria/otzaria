@@ -114,6 +114,12 @@ void main() {
     reason: 'workspace',
     workspaceId: 'ws',
   );
+  // כך נשלח "page-shape configuration loaded" במעבר לתצוגת טורים.
+  const configLoaded = RefreshLinksForCurrentWindow(
+    reason: 'config loaded',
+    workspaceId: 'ws',
+    force: false,
+  );
 
   setUp(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -182,6 +188,47 @@ void main() {
       await _settle();
     },
     verify: (_) => expect(repository.calls, hasLength(1)),
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
+    'טעינת ההגדרה אחרי טעינה של אותם מפרשים ואותו חלון אינה שולפת שוב',
+    build: createBloc,
+    seed: loaded,
+    act: (bloc) async {
+      repository.gate.complete();
+      bloc.add(workspace);
+      await _waitFor(() => (bloc.state as TextBookLoaded).links.isNotEmpty);
+      await _settle();
+      bloc.add(configLoaded);
+      await _settle();
+      await _waitFor(() => !(bloc.state as TextBookLoaded).linksLoading);
+    },
+    verify: (bloc) {
+      expect(repository.calls.map((call) => call.targets), [
+        [SeforimFixtureIds.rashiTitle],
+      ]);
+      expect((bloc.state as TextBookLoaded).links, isNotEmpty);
+    },
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
+    'טעינת הגדרה עם מפרשים אחרים שולפת שוב',
+    build: createBloc,
+    seed: loaded,
+    act: (bloc) async {
+      repository.gate.complete();
+      bloc.add(global);
+      await _waitFor(() => repository.calls.isNotEmpty);
+      await _waitFor(() => !(bloc.state as TextBookLoaded).linksLoading);
+      await _settle();
+      bloc.add(configLoaded);
+      await _waitFor(() => repository.calls.length == 2);
+      await _waitFor(() => (bloc.state as TextBookLoaded).links.isNotEmpty);
+    },
+    verify: (_) => expect(repository.calls.map((call) => call.targets), [
+      <String>[],
+      [SeforimFixtureIds.rashiTitle],
+    ]),
   );
 
   blocTest<TextBookBloc, TextBookState>(
@@ -259,6 +306,27 @@ void main() {
       await _settle();
       repository.secondCallGate!.complete();
       await _waitFor(() => repository.calls.length == 3);
+      await _settle();
+    },
+    verify: (_) => expect(repository.calls, hasLength(3)),
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
+    'טעינת הגדרה מנסה שוב אחרי כשל גם כשיש חלון ישן לאותה בחירה',
+    build: createBloc,
+    seed: loaded,
+    act: (bloc) async {
+      repository.gate.complete();
+      bloc.add(workspace);
+      await _waitFor(() => (bloc.state as TextBookLoaded).links.isNotEmpty);
+      repository.secondCallGate = Completer<void>();
+      repository.failSecond = true;
+      bloc.add(workspace);
+      await _waitFor(() => repository.calls.length == 2);
+      bloc.add(configLoaded);
+      await _settle();
+      repository.secondCallGate!.complete();
+      await _waitFor(() => !(bloc.state as TextBookLoaded).linksLoading);
       await _settle();
     },
     verify: (_) => expect(repository.calls, hasLength(3)),

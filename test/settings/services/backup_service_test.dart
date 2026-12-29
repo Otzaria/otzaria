@@ -1965,7 +1965,7 @@ void main() {
   group('isPartialSettingsSection', () {
     final declaredOnly = {
       SettingsRepository.keyFontSize: 25.0,
-      SettingsRepository.keyLibraryViewMode: 'grid',
+      SettingsRepository.keyCopyWithHeaders: 'none',
     };
     final scanned = {
       ...declaredOnly,

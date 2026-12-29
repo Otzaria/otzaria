@@ -208,14 +208,14 @@ A first "delete" button in a list or card is `neutral` or an icon button; the ir
 | Expanding card | `ExpandableCard(header:, isExpanded:, children:)`, also in settings | `lib/widgets/layout/expandable_card.dart`, `lib/settings/widgets/expandable_settings_tile.dart` |
 | Expand arrow | `ExpandingChevron(isExpanded:, style: ExpandingChevronStyle.accordion/tree)` | `lib/widgets/misc/expanding_chevron.dart` |
 | Read-only tag or counter | `MetaChip(label:, tone: MetaChipTone.…, size: MetaChipSize.regular/small)` | `lib/widgets/layout/meta_chip.dart` |
-| Icon badge in a row | `ListIconBadge(icon:)` | `lib/widgets/lists/list_icon_badge.dart` |
+| Dense row in a side panel or a title bar menu | `CompactListRow` | `lib/widgets/lists/compact_list_row.dart` |
 | Section heading | `AppSectionLabel('…')` | `lib/widgets/text/app_section_label.dart` |
 
 - An `AppCard` has radius 8, an `outlineVariant` border and no shadow. Do not rebuild it with `Container` + `BoxDecoration`. Raw `Card` fails UIL-012.
 - `MetaChipTone.success` is the neutral brown `secondaryContainer`, not green. `MetaChipTone.tertiary` and `AppInfoBannerTone.tertiary` are `tertiaryContainer` on `onTertiaryContainer` (used by the search result source tag, the plugin DEV badge, the plugin fix-session banner and the layout-fix suggestion).
 - A link inside text: `AppInlineLink(text:, onTap:, tooltip:, style:, textDirection:)` (`lib/widgets/text/app_inline_link.dart`): `primary` text with an underline of the same colour, `InkWell` radius 8, horizontal padding 2, normal keyboard focus. In the middle of a sentence (`Text.rich`) use `TextSpan(style: AppInlineLink.styleOf(context, base), recognizer: ...)`.
 - A colour choice circle: `AppColorSwatch` (`lib/widgets/controls/app_color_swatch.dart`). New colour pickers use it and do not draw their own circle (diameter 40, tap target 48, a check mark and a thick border when selected, `Semantics(selected)`, `color: null` = "no colour").
-- The short description is back in the library book card (up to 3 lines, 1 in a card shorter than 100, 120 characters); a category card (`CategoryGridItem`) shows its short description (`Category.shortDescription`), up to two lines, in the lines left under the title (and under the parent path in search results). When the card height leaves no room (a two-line title in the narrow band) the description is hidden; the full text stays in the info button tooltip.
+- The library shows one row per book or folder (`lib/library/view/library_rows.dart`, DD-34). The short description is in "אודות הספר" / "אודות הקטגוריה" in the context menu, and the hover preview is `LinkPreviewOverlay`, shared with reader links.
 
 ## 7. Settings rows
 
@@ -284,12 +284,13 @@ return switch (state) {
 
 | Pattern | Use |
 |---|---|
-| Panel screen (settings, library, tools) | `AppTopBar(leadingItems:, center:, trailingItems:)` on `AppSurfaces.panelBackground(context)`, content limited to `LayoutConstraints.panelContentMaxWidth` |
+| Panel screen (settings, tools) | `AppTopBar(leadingItems:, center:, trailingItems:)` on `AppSurfaces.panelBackground(context)`, content limited to `LayoutConstraints.panelContentMaxWidth` |
 | Screen title | `Text(title, style: AppTopBar.titleStyle(context))`, subtitle `AppTopBar.subtitleStyle(context)` |
 | Top-bar text size | Wrap the bar's title in `AppTopBarTitle`: it grows with the system text scale only up to `AppTopBar.maxTextScale` (1.3), like the bottom navigation labels, because the bar height is fixed. A search field (or the PDF page-number field) in the bar is wrapped in `AppTopBarField`: it grows up to `AppTopBar.maxFieldTextScale` (1.6), above the title ceiling; every new search field in a bar must use it. Buttons in the bar are not clamped |
 | Tool built around a search field | `ToolScaffold(topBar:, body:, filters:, footer:, loading:, loadError:, onRetry:)` (`lib/widgets/layout/tool_scaffold.dart`) |
 | Action bar that collapses | `ResponsiveActionBar` with `ActionButtonData`, items rendered as `BarButton` |
 | Navigation panel | `NavSidePanel` (§12) |
+| Panel opened from the navigation rail | `SidePanelFrame` inside `SidePanelHost` (`lib/navigation/side_panels/`), opened through `SidePanelsController` (DD-34) |
 | Other side or floating panel | `AdaptiveSidePane` / `ContextOverlayPanel` (`lib/widgets/layout/`) |
 | Scrollable or centered content | `PanelScrollableContent` / `CenteredScrollableState` |
 | Reader screens | `AppSurfaces.readerBackground(context)`, no cards around book text |

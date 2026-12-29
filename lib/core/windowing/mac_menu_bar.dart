@@ -4,21 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/ui_snack.dart';
-import 'package:otzaria/history/view/history_screen.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/shortcuts/key_map.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
-import 'package:otzaria/tools/tools_launcher_controller.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// תפריט המערכת של מק — ה-menu bar שבראש המסך.
 ///
@@ -128,12 +126,12 @@ class MacMenuBar extends StatelessWidget {
           PlatformMenuItem(
             label: t('חיפוש'),
             shortcut: accel('key-shortcut-open-new-search'),
-            onSelected: () => _navigate(Screen.search),
+            onSelected: () => _openPanel(SidePanel.search),
           ),
           PlatformMenuItem(
             label: t('כלים'),
             shortcut: accel('key-shortcut-open-more'),
-            onSelected: _openTools,
+            onSelected: () => _openPanel(SidePanel.tools),
           ),
         ],
       ),
@@ -143,12 +141,12 @@ class MacMenuBar extends StatelessWidget {
           PlatformMenuItem(
             label: t('סימניות'),
             shortcut: accel('key-shortcut-open-bookmarks'),
-            onSelected: () => _showDialog(const BookmarksDialog()),
+            onSelected: () => _openFlyout(TitleBarFlyout.bookmarks),
           ),
           PlatformMenuItem(
             label: t('היסטוריה'),
             shortcut: accel('key-shortcut-open-history'),
-            onSelected: () => _showDialog(const HistoryDialog()),
+            onSelected: () => _openFlyout(TitleBarFlyout.history),
           ),
         ],
       ),
@@ -194,20 +192,22 @@ class MacMenuBar extends StatelessWidget {
   static void _openLibrary() {
     final context = navigatorKey.currentContext;
     if (context == null) return;
-    if (!_navigate(Screen.library)) return;
+    if (!_openPanel(SidePanel.library)) return;
     context.read<FocusRepository>().requestLibrarySearchFocus(selectAll: true);
   }
 
-  static void _openTools() {
+  /// מחזיר אם החלונית פתוחה אחרי הקריאה.
+  static bool _openPanel(SidePanel panel) {
     final context = navigatorKey.currentContext;
-    if (context == null || !_closeOverlayRoutes(context)) return;
-    ToolsLauncherController.instance.open();
+    if (context == null || !_closeOverlayRoutes(context)) return false;
+    final controller = SidePanelsController.current..open(panel);
+    return controller.shows(panel);
   }
 
-  static void _showDialog(Widget dialog) {
+  static void _openFlyout(TitleBarFlyout flyout) {
     final context = navigatorKey.currentContext;
     if (context == null || !_closeOverlayRoutes(context)) return;
-    showDialogUntilTornDown(context: context, builder: (_) => dialog);
+    TitleBarFlyoutController.current.open(flyout);
   }
 
   /// דיאלוג או תפריט פתוח נסגר לפני המעבר — בדיוק כמו במסלול הקיצורים.

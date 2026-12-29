@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kosher_dart/kosher_dart.dart';
@@ -30,7 +31,10 @@ import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -1839,6 +1843,8 @@ Future<void> main() async {
 
     PluginBridgeAdapter buildAdapter({
       Future<List<PluginReferenceHit>> Function(String)? resolveReference,
+      Future<List<PluginReferenceHit>> Function(String)?
+      resolveVisibleReference,
     }) {
       return PluginBridgeAdapter(
         _buildInstalledPlugin(permissions: const ['library.books.read']),
@@ -1861,6 +1867,7 @@ Future<void> main() async {
             required subtitle,
           }) async => true,
           resolveReference: resolveReference,
+          resolveVisibleReference: resolveVisibleReference,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -2007,6 +2014,22 @@ Future<void> main() async {
         await adapter.execute('library', 'resolveRef', {'ref': 'פסחים לד'}),
         isEmpty,
       );
+    });
+
+    test('ספר מוסתר אינו מוחזר: הפתירה עוברת במנוע המסונן', () async {
+      final adapter = buildAdapter(
+        resolveReference: (reference) async => [
+          _refHit(title: 'מוסתר', index: 1),
+          _refHit(title: 'גלוי', index: 2),
+        ],
+        resolveVisibleReference: (reference) async => [
+          _refHit(title: 'גלוי', index: 2),
+        ],
+      );
+      final hits = await adapter.execute('library', 'resolveRef', {
+        'ref': 'פסחים לד',
+      }) as List;
+      expect([for (final hit in hits) (hit as Map)['title']], ['גלוי']);
     });
 
     test('limit חותך את התוצאות', () async {
@@ -3372,6 +3395,135 @@ Future<void> main() async {
       path: '/tmp/$id.pdf',
       source: BookSource.user,
     );
+
+    group('ספרים שהמשתמש הסתיר', () {
+      const store = HiddenLibraryStore();
+      tearDown(() => store.save(const HiddenLibrarySelection()));
+
+      Future<List<Object?>> found(
+        String action,
+        Map<String, dynamic> args,
+      ) async {
+        final result = await adapter.execute('library', action, args);
+        List<Object?> titles(Map node) => [
+          for (final book in node['books'] as List? ?? const [])
+            (book as Map)['title'],
+          for (final child in node['categories'] as List? ?? const [])
+            ...titles(child as Map),
+        ];
+        return result is List
+            ? [for (final book in result) (book as Map)['title']]
+            : titles(result as Map);
+      }
+
+      Future<void> expectBooks(List<String> expected) async {
+        expect(await found('getTree', const {}), expected);
+        expect(await found('getBooksPage', const {}), expected);
+        expect(await found('findBooks', const {}), expected);
+      }
+
+      test('חיפוש כותרת מכבד הסתרת ספרי היברובוקס מקומיים', () async {
+        final data = DataRepository.instance;
+        final previous = data.localHebrewBooks;
+        addTearDown(() => data.localHebrewBooks = previous);
+        final hidden = PdfBook(
+          title: 'חיבור בדיקה א',
+          path: '/tmp/hidden-hb.pdf',
+          topics: 'תורה',
+          externalLibraryId: 'hb:51231',
+        );
+        final visible = PdfBook(
+          title: 'חיבור בדיקה ב',
+          path: '/tmp/visible-hb.pdf',
+          externalLibraryId: 'hb:51232',
+        );
+        data.localHebrewBooks = Future.value([hidden, visible]);
+        const query = {'query': 'חיבור בדיקה'};
+        expect(
+          await found('findBooks', query),
+          unorderedEquals([hidden.title, visible.title]),
+        );
+
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        expect(await found('findBooks', query), [visible.title]);
+
+        await store.save(
+          const HiddenLibrarySelection(categoryPaths: {'/תנך'}),
+        );
+        expect(await found('findBooks', query), [visible.title]);
+      });
+
+      test('ספר מוסתר אינו נמסר ברשימות, וביטול ההסתרה מחזיר אותו', () async {
+        final library = await DataRepository.instance.library;
+        final hidden = library.subCategories.single.books.single;
+        await expectBooks(['בראשית', 'רשי']);
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        await expectBooks(['רשי']);
+        await store.save(const HiddenLibrarySelection());
+        await expectBooks(['בראשית', 'רשי']);
+      });
+
+      test('קטגוריה מוסתרת יורדת עם ספריה, גם בבקשה לפי נתיב', () async {
+        await store.save(
+          const HiddenLibrarySelection(categoryPaths: {'/תנך/ראשונים'}),
+        );
+        await expectBooks(['בראשית']);
+        expect(
+          await adapter.execute('library', 'getTree', const {
+            'path': '/תנך/ראשונים',
+          }),
+          isNull,
+        );
+      });
+
+      test('ספר שהספרייה הגדירה כלא מוצג אינו נמסר ברשימות', () async {
+        final library = await DataRepository.instance.library;
+        library.subCategories.single.books.add(
+          TextBook(title: 'הגהות', listing: BookListing.unlisted),
+        );
+        await expectBooks(['בראשית', 'רשי']);
+        final metadata = await adapter.execute(
+          'library',
+          'getBookMetadata',
+          const {'bookId': 'הגהות'},
+        );
+        expect((metadata as Map)['title'], 'הגהות');
+      });
+
+      test('ספר מוסתר עדיין נמצא לפי זהות מפורשת', () async {
+        final library = await DataRepository.instance.library;
+        final hidden = library.subCategories.single.books.single;
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        final metadata = await adapter.execute(
+          'library',
+          'getBookMetadata',
+          const {'bookId': 'בראשית'},
+        );
+        expect((metadata as Map)['title'], 'בראשית');
+      });
+
+      test('סמן של getBooksPage תקף בין מנות, ופג כשההסתרה משתנה', () async {
+        final library = await DataRepository.instance.library;
+        final parent = library.subCategories.single;
+        parent.books.addAll([personal(1), personal(2)]);
+        await store.save(
+          HiddenLibrarySelection(
+            bookKeys: {PerBookSettings.bookKey(parent.books.first)},
+          ),
+        );
+        final first = await page(const {'limit': 1});
+        final next = {'limit': 1, 'cursor': first['nextCursor']};
+        expect(((await page(next))['books'] as List), hasLength(1));
+        await store.save(const HiddenLibrarySelection());
+        await expectLater(page(next), throwsException);
+      });
+    });
 
     test('סינון לפי מקור בכל מדף, גם כששמות הספרים זהים', () async {
       final library = await DataRepository.instance.library;

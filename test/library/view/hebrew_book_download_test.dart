@@ -611,11 +611,7 @@ void main() {
               ..library = Future.value(library),
           );
           bloc.emit(
-            LibraryState(
-              library: library,
-              currentCategory: library,
-              isLoading: false,
-            ),
+            LibraryState(library: library, isLoading: false),
           );
           final searched = bloc.stream.firstWhere(
             (s) => !s.isSearching && s.searchResults != null,

@@ -49,13 +49,13 @@ void main() {
   late _FakeRepository repository;
   late FindRefBloc bloc;
   late TextEditingController controller;
-  late List<bool> openCalls;
+  late int openCalls;
 
   setUp(() {
     repository = _FakeRepository();
     bloc = FindRefBloc(findRefRepository: repository);
     controller = TextEditingController(text: 'שאילתה קודמת');
-    openCalls = [];
+    openCalls = 0;
   });
 
   tearDown(() async {
@@ -67,14 +67,14 @@ void main() {
     query,
     controller: controller,
     bloc: bloc,
-    openDialog: ({required closeIfOpen}) => openCalls.add(closeIfOpen),
+    openPanel: () => openCalls++,
   );
 
-  test('דיאלוג פתוח אינו נסגר: הפתיחה מתבקשת בלי closeIfOpen', () async {
+  test('השאילתה נכתבת בשדה ורצה, והחלונית נפתחת', () async {
     run('בראשית');
     await Future<void>.delayed(const Duration(milliseconds: 400));
 
-    expect(openCalls, [false]);
+    expect(openCalls, 1);
     expect(controller.text, 'בראשית');
     expect(repository.queries, ['בראשית']);
   });
@@ -92,6 +92,6 @@ void main() {
     expect(controller.text, isEmpty);
     expect(bloc.state, isA<FindRefInitial>());
     expect(repository.queries, isEmpty);
-    expect(openCalls, [false]);
+    expect(openCalls, 1);
   });
 }

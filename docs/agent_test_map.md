@@ -212,6 +212,10 @@
 | Area | Test File |
 |------|-----------|
 | Navigation BLoC | `test/navigation/navigation_bloc_test.dart` |
+| חלוניות הצד: הבקר (session, `beforeOpen`, לכל חלון) | `test/navigation/side_panels/side_panels_controller_test.dart` |
+| חלוניות הצד בחלון הראשי (חלונית אחת, רוחב, סגירה, מקש החזרה, סימון בסרגל) | `test/navigation/side_panels/side_panel_host_test.dart` |
+| מסך העיון הריק (לוגו, כפתורים, ספרים אחרונים, הגדרת ספרייה) | `test/tabs/recent_books_empty_state_test.dart` |
+| עלייה בלי כרטיסיות שמורות (חשיפת החלון, טעינת הספרייה אחריה) | `test/navigation/startup_reveal_without_tabs_test.dart` |
 | כיווניות הכרום בשפת ממשק LTR | `test/navigation/chrome_direction_test.dart` |
 | תפריט ההקשר של כרטיסיה (משותף לרצועה העליונה ולעמודה) | `test/navigation/tab_context_menu_test.dart` |
 | Startup guard / auto-reindex | `test/navigation/startup_work_gate_test.dart`, `…startup_auto_reindex_test.dart`, `…refresh_indexing_dedupe_test.dart` |
@@ -220,15 +224,18 @@
 | Area | Test File |
 |------|-----------|
 | Bookmarks BLoC | `test/bookmarks/bookmark_bloc_test.dart` |
-| דיאלוג איתור מקורות (פריסה, הצעות, ניווט מקלדת, גדלי מסך) | `test/find_ref/find_ref_dialog_view_test.dart` |
+| חלונית איתור מקורות (פריסה, הצעות, ניווט מקלדת, גדלי מסך) | `test/find_ref/find_ref_panel_view_test.dart` |
 | האיתורים האחרונים (שמירה, מכסה, ערך פגום) | `test/find_ref/find_ref_recent_store_test.dart` |
 | סימניה מרוכזת (מודל + bloc) | `test/bookmarks/bookmark_group_test.dart` |
 | Workspaces BLoC | `test/workspaces/bloc/workspace_bloc_test.dart` |
 | מחוות החלקה בין טאבים (סינון התקנים, כיוון) | `test/tabs/reading_screen_move_tab_state_test.dart`, `…tab_swipe_direction_test.dart` |
 | Windows installer scripts (`.iss` invariants) | `test/installer/installer_scripts_test.dart` |
 | App paths / install-mode detection | `test/core/app_paths_test.dart` |
-| Library browser | `test/library/view/library_browser_preview_width_test.dart`, `…grid_items_test.dart`, `…library_browser_flat_tree_test.dart` |
-| שמירת טקסט החיפוש בניווט בספרייה ("חזור"/"בית") | `test/library/bloc/library_navigation_keeps_search_test.dart`, `test/library/view/library_empty_state_navigation_test.dart` |
+| חלונית הספרייה (עץ, פתיחת ספר, מקלדת, חיפוש); הרתמה המשותפת: `library_panel_harness.dart` | `test/library/view/library_panel_test.dart` |
+| עץ הספרייה: שורות, סדר, "הצג עוד", ומה שנזכר בין פתיחות | `test/library/models/library_tree_rows_test.dart`, `…library_panel_memory_test.dart` |
+| תוצאות החיפוש בספרייה: סדר, סינון, צמצום, קישורי מחבר ותיקייה | `test/library/view/library_search_results_test.dart`, `…library_topics_chips_test.dart`, `…library_search_scope_test.dart`, `…library_search_result_links_test.dart` |
+| שורות הספרייה: סמלים, תפריט ⋮, תצוגה בריחוף | `test/library/view/library_items_test.dart`, `…book_hover_preview_test.dart` |
+| טעינה מחדש של הספרייה (F5 והכפתור) | `test/library/view/library_f5_refresh_test.dart`, `…library_reload_loading_test.dart` |
 | Empty library screen | `test/empty_library/empty_library_screen_test.dart` |
 | טקסט מעוצב ב-PDF (גופן Type0 עם גליפים מ-shaper, פריסה ויישור, bidi) | `test/printing/shaped_text/pdf_shaped_font_test.dart`, `…shaped_text_layout_test.dart` |
 | גופן לא מוטמע ב-PDF (עברית נעלמת מתצוגה/חיפוש/אינדוקס — `PdfFontFallback`) | `test/pdf_book/pdf_font_fallback_test.dart` |
@@ -336,13 +343,7 @@
 
 | Area | Test File |
 |------|-----------|
-| פתרון ספר של מפרש בדיאלוג "איתור מקורות" (id → כותרת, אינדקס העץ) | `test/find_ref/find_ref_book_by_id_test.dart` |
-
-### `test/library/`
-
-| Area | Test File |
-|------|-----------|
-| תאריך עברי + דף יומי בסרגל הספרייה (היום הלוחי) | `test/library/view/library_daf_yomi_test.dart` |
+| פתרון ספר של מפרש בחלונית "איתור מקורות" (id → כותרת, אינדקס העץ) | `test/find_ref/find_ref_book_by_id_test.dart` |
 
 ### `test/migration/`
 

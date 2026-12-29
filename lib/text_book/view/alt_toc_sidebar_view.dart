@@ -41,6 +41,7 @@ import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/user_content_import/services/user_import_parser.dart';
 
 /// "הלכות וסימנים" (`SimanNames`) ראשון — המבנה הראשון המתאים למיקום הוא
 /// שנפתח מעצמו; שאר המבנים בסדר המסד.
@@ -1114,9 +1115,13 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                           ],
                         );
                       }
-                      return _usesStructureChips
-                          ? _buildSelectedStructureEntries()
-                          : _buildStructureItem(_structures[index - 1]);
+                      if (_usesStructureChips) {
+                        return _buildStructureEntries(_selectedStructureId);
+                      }
+                      final structure = _structures[index - 1];
+                      return _isUnnamedUserStructure(structure)
+                          ? _buildStructureEntries(structure.id)
+                          : _buildStructureItem(structure);
                     },
                   ),
                 ),
@@ -1200,8 +1205,14 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     );
   }
 
-  Widget _buildSelectedStructureEntries() {
-    final structureId = _selectedStructureId;
+  /// מבנה של ספר אישי שבקובץ הכותרות שלו אין עמודת "מבנה" נקרא 'כותרות', כשם
+  /// הלשונית. כמבנה יחיד צומת בשם הזה רק דוחף את רמה 1 של המשתמש פנימה
+  /// (#8278), ולכן כותרותיו מוצגות ישירות.
+  bool _isUnnamedUserStructure(AltTocStructure structure) =>
+      structure.isUserBook &&
+      structure.key == UserImportParser.defaultHeadingStructure;
+
+  Widget _buildStructureEntries(int? structureId) {
     final roots = _trees[structureId]?.roots ?? const <AltTocEntry>[];
     if (roots.isEmpty && _trees.containsKey(structureId)) {
       return const OtzariaEmptyState(

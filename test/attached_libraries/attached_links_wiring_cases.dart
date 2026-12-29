@@ -147,6 +147,52 @@ void _wiringTests() {
       expect(await read(), hasLength(1));
     });
 
+    test('סיכום קישורים חיצוניים מסנן יעד לפני איגוד כותרת', () async {
+      final path = attachedDb(
+        'ext',
+        rows: [
+          _row(0, targetLineIndex: 1),
+          _row(
+            0,
+            sourceBookId: SeforimFixtureIds.bereshitId,
+            targetLineIndex: 1,
+          ),
+        ],
+      );
+      final db = sqlite3.sqlite3.open(path);
+      db.execute('UPDATE book SET title = ? WHERE id = ?', [
+        _commentaryTitle,
+        SeforimFixtureIds.bereshitId,
+      ]);
+      db.close();
+      final library = await attach(path);
+      await links.sync();
+      final source = BookSource.attached(library.slug);
+
+      Future<LinkTargetSummary> read({
+        Map<BookSource, Set<int>> hidden = const {},
+      }) async {
+        final summary = await links.targetsSummary(
+          title: SeforimFixtureIds.bereshitTitle,
+          categoryId: null,
+          source: BookSource.official,
+          hiddenCommentaryIds: hidden,
+        );
+        return summary.targets.singleWhere(
+          (target) => target.targetTitle == _commentaryTitle,
+        );
+      }
+
+      expect((await read()).linkCount, 2);
+      final summary = await read(
+        hidden: {
+          source: {SeforimFixtureIds.rashiId},
+        },
+      );
+      expect(summary.targetBookIds, [SeforimFixtureIds.bereshitId]);
+      expect(summary.linkCount, 1);
+    });
+
     test('נעילת יעד זמנית אינה נשמרת כסיכום קישורים ריק', () async {
       final library = await attach(
         attachedDb('ext', rows: [_row(0, targetLineIndex: 1)]),

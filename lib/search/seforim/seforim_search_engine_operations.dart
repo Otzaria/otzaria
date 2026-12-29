@@ -139,14 +139,15 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       _negativeSpacing(o, r);
       _multiWordAlternatives(o);
     }
-    // hidden library books stay out of the search (Otzaria drops them from its index)
+    // a search inside an open book reads it also when it is hidden
     o.books = _catalog.booksFor(
       r.facets,
-      hidden: const HiddenLibraryStore().load(),
+      hidden: r.insideBook ? null : const HiddenLibraryStore().load(),
     );
     o.crossLine =
         !forceExact && mode != tr.SearchMode.fuzzy && _crossesLines(o);
-    o.maxExpandedTerms = _maxForms;
+    // the texts decide a regex of a whole line: a capped word would lose lines
+    o.maxExpandedTerms = o.lineRegex == null ? _maxForms : 0;
     o.capInScope = true;
     _orderBy(o, r.order);
     return o;
@@ -267,6 +268,9 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   }) async {
     final token = _token(request);
     try {
+      if (SeforimBackend.instance.lexiconsFor(request) case final pending?) {
+        await pending;
+      }
       return await SeforimHighlightPrime.prime(
         request,
         semantics,
@@ -293,6 +297,9 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     }
     final token = _token(indexed);
     try {
+      if (SeforimBackend.instance.lexiconsFor(indexed) case final pending?) {
+        await pending;
+      }
       return await SeforimHighlightPrime.pattern(
         indexed,
         SearchQuerySemantics.regular,
@@ -482,6 +489,8 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       SearchEngineRequest(
         query: exact ? words.map((w) => w.$1).join(' ') : r.query,
         facets: r.facets,
+        lineRanges: r.lineRanges,
+        insideBook: r.insideBook,
         order: r.order,
         searchMode: exact ? SearchMode.exact : SearchMode.fuzzy,
         distance: exact ? 0 : r.distance,
@@ -584,6 +593,11 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
     var next = r.offset;
     var restarted = false;
     try {
+      if (!forceExact && !smart) {
+        if (SeforimBackend.instance.lexiconsFor(r) case final pending?) {
+          await pending;
+        }
+      }
       final o = _scoped(r, forceExact: forceExact, smart: smart);
       final regex = o.lineRegex != null || tr.isRegexSearch(o);
       if (r.grouping == ResultGrouping.identicalText && !regex) {
@@ -808,6 +822,9 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
   ) async {
     final token = _token(r);
     try {
+      if (SeforimBackend.instance.lexiconsFor(r) case final pending?) {
+        await pending;
+      }
       final o = _scoped(r);
       if (o.lineRegex != null) {
         final c = await _lib.counts(o, cancel: token);

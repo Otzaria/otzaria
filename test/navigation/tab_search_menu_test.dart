@@ -10,6 +10,8 @@ import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/history/view/history_screen.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -94,6 +96,7 @@ void main() {
           home: Scaffold(
             body: Stack(
               children: [
+                const TitleBarFlyoutDock(),
                 if (paneFocusNodes != null) ...[
                   const ReadingScreen(),
                   BlocBuilder<TabsBloc, TabsState>(
@@ -325,6 +328,7 @@ void main() {
   testWidgets('"הצג את כל ההיסטוריה" סוגר את החלונית ופותח את ההיסטוריה', (
     tester,
   ) async {
+    addTearDown(TitleBarFlyoutController.current.close);
     final nodes = <OpenedTab, FocusNode>{};
     final focusRequests = <OpenedTab>[];
     await openMenu(
@@ -339,7 +343,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TabSearchPanel), findsNothing);
-    expect(find.byType(HistoryDialog), findsOneWidget);
+    expect(find.byType(HistoryView), findsOneWidget);
     expect(focusRequests, isEmpty);
     expect(nodes.values.any((node) => node.hasFocus), isFalse);
   });

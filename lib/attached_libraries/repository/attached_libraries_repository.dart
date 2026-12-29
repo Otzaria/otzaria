@@ -40,9 +40,16 @@ class AttachResult {
   final AttachedLibrary? library;
   final AttachedLibraryProblem? problem;
 
-  const AttachResult.success(AttachedLibrary this.library) : problem = null;
-  const AttachResult.failure(AttachedLibraryProblem this.problem)
-    : library = null;
+  /// ב-[AttachedLibraryProblem.duplicateSlug]: המסד שכבר מצורף עם המזהה.
+  final AttachedLibrary? conflict;
+
+  const AttachResult.success(AttachedLibrary this.library)
+    : problem = null,
+      conflict = null;
+  const AttachResult.failure(
+    AttachedLibraryProblem this.problem, {
+    this.conflict,
+  }) : library = null;
 
   bool get isOk => library != null;
 }
@@ -204,8 +211,12 @@ class AttachedLibrariesRepository {
 
     final result = await _probe(sourcePath);
     if (!result.isOk) return AttachResult.failure(result.problem!);
-    if (_slugTaken(libraries, result.slug)) {
-      return const AttachResult.failure(AttachedLibraryProblem.duplicateSlug);
+    final holder = _slugHolder(libraries, result.slug);
+    if (holder != null) {
+      return AttachResult.failure(
+        AttachedLibraryProblem.duplicateSlug,
+        conflict: holder,
+      );
     }
     final library = _fromProbe(
       sourcePath,
@@ -243,15 +254,15 @@ class AttachedLibrariesRepository {
 
     final result = await _probe(temp);
     final target = result.isOk ? p.join(directory, '${result.slug}.db') : '';
+    final holder = result.isOk ? _slugHolder(libraries, result.slug) : null;
     final problem = !result.isOk
         ? result.problem!
-        : _slugTaken(libraries, result.slug) ||
-              libraries.any((l) => p.equals(l.path, target))
+        : holder != null || libraries.any((l) => p.equals(l.path, target))
         ? AttachedLibraryProblem.duplicateSlug
         : null;
     if (problem != null) {
       await _deleteDirectory(tempDirectory);
-      return AttachResult.failure(problem);
+      return AttachResult.failure(problem, conflict: holder);
     }
 
     try {
@@ -832,10 +843,16 @@ class AttachedLibrariesRepository {
       ? library.copyWith(status: AttachedLibraryStatus.ok, clearProblem: true)
       : library;
 
-  /// מזהה של מסד רשמי אינו נדחה: העותק מצורף, ואחד העותקים מסומן כפול.
-  static bool _slugTaken(List<AttachedLibrary> libraries, String slug) =>
-      OfficialAttachedLibraries.byId(slug) == null &&
-      libraries.any((l) => l.slug == slug && (l.isOk || l.official != null));
+  /// המסד שכבר מחזיק ב-[slug], או null כשהמזהה פנוי. מזהה של מסד רשמי אינו
+  /// נדחה: העותק מצורף, ואחד העותקים מסומן כפול.
+  static AttachedLibrary? _slugHolder(
+    List<AttachedLibrary> libraries,
+    String slug,
+  ) => OfficialAttachedLibraries.byId(slug) != null
+      ? null
+      : libraries
+            .where((l) => l.slug == slug && (l.isOk || l.official != null))
+            .firstOrNull;
 
   static bool _inFolder(AttachedLibrary library, String folder) =>
       library.folderPath != null && p.equals(library.folderPath!, folder);

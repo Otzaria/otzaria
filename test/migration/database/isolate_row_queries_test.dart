@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/models/toc_entry.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:path/path.dart' as path;
 
 /// שני ה-accessors האלה הם החוזה של ה-isolate המשותף: הם מחזירים שורות כמפות
@@ -60,11 +61,33 @@ void main() {
       'fileType',
       'categoryId',
       'orderIndex',
+      'unlisted',
     });
     expect(slim.first['title'], 'בראשית'); // ORDER BY orderIndex
     expect(slim.first['fileType'], 'pdf');
     expect(slim.last['orderIndex'], 5);
   });
+
+  test(
+    'selectAllLocalBooksSlim: unlisted מהמסד, ובמסד ישן הכול מוצג',
+    () async {
+      Future<List<BookListing>> listings() async => [
+        for (final row in await database.bookDao.selectAllLocalBooksSlim())
+          BookListing.fromDb(row['unlisted']),
+      ];
+      expect(await listings(), [BookListing.listed, BookListing.listed]);
+
+      (await database.database)
+        ..execute(
+          'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
+        )
+        ..execute('UPDATE book SET unlisted = 2 WHERE id = 2');
+      expect(await listings(), [
+        BookListing.listed,
+        BookListing.unlistedUnsearchable,
+      ]);
+    },
+  );
 
   test(
     'selectByBookId זהה למיפוי השורות הגולמיות דרך TocEntry.fromMap',

@@ -72,14 +72,18 @@ NavigationBloc _makeBloc({
 void main() {
   group('NavigationBloc', () {
     group('initial state', () {
-      test('מתחיל במסך הספרייה כשאין טאבים', () {
+      test('בלי טאבים מתחיל במסך הקריאה הריק', () async {
         final bloc = _makeBloc(hasTabs: false);
-        expect(bloc.state.currentScreen, Screen.library);
+        expect(bloc.state.currentScreen, Screen.reading);
+        expect(bloc.state.startsEmpty, isTrue);
+        await bloc.close();
       });
 
-      test('מתחיל במסך הקריאה כשיש טאבים', () {
+      test('עם טאבים מתחיל במסך הקריאה וממתין לספר', () async {
         final bloc = _makeBloc(hasTabs: true);
         expect(bloc.state.currentScreen, Screen.reading);
+        expect(bloc.state.startsEmpty, isFalse);
+        await bloc.close();
       });
     });
 
@@ -95,7 +99,6 @@ void main() {
       test('מנווט בין מסכים מרובים בסדר', () async {
         final bloc = _makeBloc();
         bloc.add(const NavigateToScreen(Screen.search));
-        bloc.add(const NavigateToScreen(Screen.find));
         bloc.add(const NavigateToScreen(Screen.settings));
         await Future<void>.delayed(Duration.zero);
         expect(bloc.state.currentScreen, Screen.settings);

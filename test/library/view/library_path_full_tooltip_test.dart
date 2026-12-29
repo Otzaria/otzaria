@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
-import 'package:otzaria/library/view/grid_items.dart';
+import 'package:otzaria/library/view/library_items.dart';
+import 'package:otzaria/library/view/library_rows.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
+import 'library_panel_harness.dart';
 
 class _FakeFileSystemData extends FileSystemData {
   @override
@@ -19,7 +21,7 @@ class _FakeFileSystemData extends FileSystemData {
   }) async => false;
 }
 
-/// issue #7312: בכרטיס תוצאת חיפוש צר כל מקטע בנתיב נקטע לכמה אותיות
+/// issue #7312: בתוצאת חיפוש צרה כל מקטע בנתיב נקטע לכמה אותיות
 /// ("תלמ..., רא..."), וריחוף על מקטע חתוך הראה רק את אותו מקטע. הריחוף
 /// צריך להראות את כל הנתיב.
 void main() {
@@ -44,7 +46,12 @@ void main() {
   const fullPath = 'תלמוד בבלי › ראשונים על התלמוד › רבינו חננאל › סדר מועד';
 
   testWidgets('ריחוף על מקטע חתוך בנתיב מציג את הנתיב המלא', (tester) async {
-    final book = TextBook(title: 'פסחים', categoryPath: segments.join(', '));
+    var category = panelCategory(segments.first);
+    panelLibrary([category]);
+    for (final title in segments.skip(1)) {
+      category = panelCategory(title, parent: category);
+    }
+    final book = TextBook(title: 'פסחים', category: category);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -54,12 +61,13 @@ void main() {
             child: Center(
               child: SizedBox(
                 width: 200,
-                height: 120,
-                child: BookGridItem(
+                child: LibraryBookRow(
                   book: book,
-                  showTopics: true,
-                  pathLinks: [for (final s in segments) (s, () {})],
-                  onBookClickCallback: () {},
+                  showPath: true,
+                  onTap: () {},
+                  onShowAuthor: (_) {},
+                  onShowDetails: (_) {},
+                  onShowCategory: (_) {},
                 ),
               ),
             ),
@@ -84,6 +92,9 @@ void main() {
         .map((t) => t.message)
         .toList();
     expect(tooltips, contains(fullPath));
-    expect(tooltips.toSet().difference({fullPath, 'עבור לקטגוריה'}), isEmpty);
+    expect(
+      tooltips.toSet().difference({fullPath, 'הצג את התיקייה בעץ'}),
+      isEmpty,
+    );
   });
 }

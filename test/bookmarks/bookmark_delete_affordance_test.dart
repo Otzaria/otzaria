@@ -121,27 +121,28 @@ void main() {
     expect(bloc.removedIndexes, [0]);
   });
 
-  testWidgets('מחיקת כל הסימניות דורשת אישור בדיאלוג', (tester) async {
+  testWidgets('מחיקת כל הסימניות דורשת אישור בתוך החלונית', (tester) async {
     final bloc = await pumpBookmarks(tester);
 
-    await tester.tap(find.text('מחק את כל הסימניות'));
+    await tester.tap(find.byTooltip('מחק את כל הסימניות'));
     await tester.pumpAndSettle();
 
     expect(find.text('למחוק את כל הסימניות?'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     expect(bloc.clearAllCalls, 0);
 
     await tester.tap(find.text('ביטול'));
     await tester.pumpAndSettle();
     expect(bloc.clearAllCalls, 0);
 
-    await tester.tap(find.text('מחק את כל הסימניות'));
+    await tester.tap(find.byTooltip('מחק את כל הסימניות'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'מחק'));
     await tester.pumpAndSettle();
     expect(bloc.clearAllCalls, 1);
   });
 
-  testWidgets('מחיקת סימניה מרוכזת דורשת אישור בדיאלוג', (tester) async {
+  testWidgets('מחיקת סימניה מרוכזת דורשת אישור בתוך החלונית', (tester) async {
     final group = BookmarkGroup(
       id: 'g1',
       name: 'לימוד הבוקר',
@@ -149,7 +150,7 @@ void main() {
     );
     final bloc = await pumpBookmarks(tester, groups: [group]);
 
-    await tester.tap(find.byTooltip('מחיקה'));
+    await tester.tap(find.byTooltip('מחק').first);
     await tester.pumpAndSettle();
 
     expect(find.text('למחוק את הסימניה המרוכזת?'), findsOneWidget);
@@ -159,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(bloc.removedGroups, isEmpty);
 
-    await tester.tap(find.byTooltip('מחיקה'));
+    await tester.tap(find.byTooltip('מחק').first);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'מחק'));
     await tester.pumpAndSettle();

@@ -338,9 +338,8 @@ class LibraryIndexSource extends SeforimSqlDb {
     (id, v) => MapEntry(id, v.$2),
   );
 
-  /// Footnotes are parts of their lines here, not lines of their own.
   @override
-  Map<int, int> bookLineCounts() =>
+  Map<int, int> ownBookLineCounts() =>
       _lineTable.map((id, v) => MapEntry(id, v.$1));
 
   @override
@@ -352,15 +351,15 @@ class LibraryIndexSource extends SeforimSqlDb {
     if (ours.length == _bookIds.length) return ours.toList();
     return [
       ...ours,
-      for (final id in super.catalogBookOrder())
-        if (!isVirtualId(id) && !ours.contains(id)) id,
+      for (final id in super.ownBookOrder())
+        if (!ours.contains(id)) id,
     ];
   }();
 
   @override
-  List<int> catalogBookOrder() => _order;
+  List<int> ownBookOrder() => _order;
 
-  /// [catalogBookOrder] as the engine stamps it in the payload.
+  /// [ownBookOrder] as the engine stamps it in the payload.
   late final String orderStamp = _fnv(_order).toRadixString(16);
 
   static int _fnv(List<int> values) {

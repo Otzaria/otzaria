@@ -92,14 +92,6 @@ void main() {
         defaultFraction: 0.4,
         dragLeaves: 320,
       );
-      expectSpec(
-        SidePaneSpecs.libraryPreview,
-        minMain: 200,
-        minPane: 280,
-        defaultFraction: 0.35,
-        defaultFractionList: 0.60,
-        dragLeaves: 230,
-      );
     });
 
     test('כלים אישיים', () {

@@ -10,6 +10,7 @@ import 'package:otzaria/find_ref/repository/alt_toc_flat_entry.dart';
 import 'package:otzaria/user_content_import/repository/user_alt_toc_repository.dart';
 
 import '../../../book_protection/utils/banner_title.dart';
+import '../../../utils/text/numeral_formats.dart';
 import '../../../utils/text/ref_key.dart';
 import '../../../utils/text/text_manipulation.dart';
 import '../../models/author.dart';
@@ -2344,11 +2345,234 @@ extension BookAcronymRepository on SeforimRepository {
         : exact;
   }
 
+  /// היעד היחיד ב-[bookId] שכל [locationTokens] בכותרות שבנתיב שלו (#7955),
+  /// או null. ההוכחה לפי המבנה: ערך שבתוך יעד (צאצא לפי `parentId`) הוא אותו
+  /// יעד; יעד שני בתוכן העניינים, או ערך AltToc מתאים (גם לפי מספר הפרק
+  /// שלו) שמצביע על שורה אחרת, הוא יעד מתחרה, והבדיקה נעצרת בו. ה-AltToc
+  /// נבנה רק אחרי שנמצא יעד יחיד בתוכן העניינים.
+  /// [amudTokens] — הטוקן האחרון הוא סימן עמוד ("ה:"). בספר שיש בו כותרות
+  /// דף או עמוד, הדף והעמוד נבדקים לפי הסדר ב-[matchDafCitation]; בספר
+  /// אחר הסימן נשמט.
+  /// מוחזר ערך ה-TOC, ו-`locationTokens` הן המילים שהוכחו.
+  Future<Map<String, dynamic>?> getSoleTocLocation(
+    int bookId,
+    String bookTitle,
+    List<String> locationTokens, {
+    int amudTokens = 0,
+  }) async {
+    if (locationTokens.isEmpty) return null;
+    final cache = await _buildTocCacheForBook(bookId, bookTitle);
+    if (cache.all.isEmpty) return null;
+    var words = locationTokens;
+    DafCitation? cite;
+    final amudInToc = amudTokens > 0 && _hasAmudHeadings(cache);
+    if (amudTokens > 0) {
+      if (locationTokens.length <= amudTokens) return null;
+      final dafAt = locationTokens.length - amudTokens - 1;
+      if (amudInToc) {
+        cite = parseDafCitation(locationTokens.sublist(dafAt));
+        if (cite == null) return null;
+        words = locationTokens.sublist(0, dafAt);
+      } else {
+        words = locationTokens.sublist(0, dafAt + 1);
+      }
+    }
+    final target = _soleTocTarget(cache, words, cite);
+    if (target == null) return null;
+    final altToc = await _buildAltTocCacheForBook(bookId, bookTitle);
+    // סימן העמוד נשמט, אבל ב-AltToc יש כותרות עמוד: אין הוכחה.
+    if (amudTokens > 0 && !amudInToc && _hasAmudAltHeadings(altToc)) {
+      return null;
+    }
+    if (_altTocCompetes(altToc, target, words, cite)) return null;
+    return {
+      ...target.toMap(),
+      'locationTokens': cite == null ? words : locationTokens,
+    };
+  }
+
+  static final _amudMarkPattern = RegExp(
+    r'[א-ת]["״׳'
+    "'"
+    r']?[.:](?=\s|$)',
+  );
+
+  static bool _isAmudHeading(List<String> tokens, String text) =>
+      tokens.contains('דף') ||
+      tokens.contains('עמוד') ||
+      _amudMarkPattern.hasMatch(text);
+
+  /// כותרת של דף או עמוד בתוכן העניינים: בספר כזה סימן העמוד הוא חלק
+  /// מהיעד.
+  static bool _hasAmudHeadings(_TocBookCache cache) =>
+      cache.hasBareDafHeadings ||
+      cache.all.any((e) => _isAmudHeading(e.ownTokens, e.reference));
+
+  static bool _hasAmudAltHeadings(List<AltTocIndexEntry> altToc) =>
+      altToc.any((e) => _isAmudHeading(e.ownTokens, e.text));
+
+  /// מילות כותרת אחת לבדיקת היעד: גם כתיב סודר ("פרק עשירי") ומספר הפרק
+  /// שנשמר לצד הכותרת ב-AltToc. צד העמוד ("דף ד:", "דף ד עמוד ב", ובספר
+  /// דפים גם "ד:") אינו מספר: "ב" אינו "דף ד:". נשמרות לכל רשימת מילים
+  /// (משותפת לכל ערך עם אותו טקסט באותו ספר) או לכל ערך AltToc.
+  static final _locationWordsOf = Expando<List<String>>();
+
+  static List<String> _locationWords(
+    Object key,
+    List<String> heading, {
+    int? chapter,
+    bool implicitDaf = false,
+  }) => _locationWordsOf[key] ??= () {
+    final sideAt = heading.firstOrNull == 'דף' && heading.length > 2
+        ? (heading[2] == 'עמוד' ? 3 : 2)
+        : implicitDaf && heading.length == 2 && heading.first.length <= 3
+        ? 1
+        : -1;
+    final ownTokens =
+        sideAt > 0 &&
+            sideAt < heading.length &&
+            const {'א', 'ב', 'עא', 'עב'}.contains(heading[sideAt])
+        ? [
+            ...heading.take(sideAt == 3 ? 2 : sideAt),
+            ...heading.skip(sideAt + 1),
+          ]
+        : heading;
+    final numerals = findRefOrdinalsAsNumerals(ownTokens);
+    return [
+      ...ownTokens,
+      if (!identical(numerals, ownTokens))
+        for (final (i, word) in numerals.indexed)
+          if (word != ownTokens[i]) word,
+      if (chapter != null && chapter > 0) toHebrewNumeral(chapter),
+    ];
+  }();
+
+  /// [left] בלי המילים שבכותרת אחת; כל מילת כותרת נספרת פעם אחת.
+  /// [alternatives] — החלופות של כל מילה ([hebrewTokenAlternatives]).
+  static List<String> _consumeLocation(
+    List<String> left,
+    List<String> words,
+    Map<String, List<String>> alternatives,
+  ) {
+    List<String>? pool;
+    List<String>? out;
+    for (final (i, token) in left.indexed) {
+      final available = pool ?? words;
+      final word = alternatives[token]!.where(available.contains).firstOrNull;
+      if (word == null) {
+        out?.add(token);
+        continue;
+      }
+      if (pool == null) {
+        pool = words.toList();
+        out = left.sublist(0, i);
+      }
+      pool.remove(word);
+    }
+    return out ?? left;
+  }
+
+  /// היעד היחיד בתוכן העניינים, או null כשאין יעד או כשיש יותר מאחד.
+  /// [cite] — ציון דף ועמוד, שמתאים רק לכותרת הדף עצמה.
+  _CachedTocEntry? _soleTocTarget(
+    _TocBookCache cache,
+    List<String> tokens,
+    DafCitation? cite,
+  ) {
+    final alternatives = {
+      for (final token in tokens) token: hebrewTokenAlternatives(token),
+    };
+    _CachedTocEntry? target;
+    // מעבר על העץ: יעד הוא הערך הראשון בנתיב שמכסה את כל המילים, וצאצאיו
+    // הם אותו יעד ולכן לא נבדקים.
+    bool walk(List<_CachedTocEntry> entries, List<String> left) {
+      for (final entry in entries) {
+        final rest = _consumeLocation(
+          left,
+          _locationWords(
+            entry.ownTokens,
+            entry.ownTokens,
+            implicitDaf: cache.hasBareDafHeadings,
+          ),
+          alternatives,
+        );
+        if (rest.isEmpty &&
+            (cite == null ||
+                matchDafCitation(
+                      entry.ownTokens,
+                      cite,
+                      implicitDaf: cache.hasBareDafHeadings,
+                    ) ==
+                    true)) {
+          // ערך בלי שורה אינו יעד שאפשר לפתוח.
+          if (target != null || entry.dbLineId == 0) return false;
+          target = entry;
+          continue;
+        }
+        final children = cache.childrenByParentId[entry.id];
+        if (children != null && !walk(children, rest)) return false;
+      }
+      return true;
+    }
+
+    final roots = cache.titleHeadingChildren.isNotEmpty
+        ? cache.titleHeadingChildren
+        : cache.rootEntries;
+    return walk(roots, tokens) ? target : null;
+  }
+
+  /// ערך AltToc שמכסה את [tokens] (ואת [cite]) ומצביע על שורה אחרת מ-
+  /// [place]. כותרת בלי שורה אינה יעד, אבל הערכים שבתוכה נבדקים; ערך בתוך
+  /// יעד שיש לו שורה הוא אותו יעד.
+  static bool _altTocCompetes(
+    List<AltTocIndexEntry> altToc,
+    _CachedTocEntry place,
+    List<String> tokens,
+    DafCitation? cite,
+  ) {
+    if (altToc.isEmpty) return false;
+    final alternatives = {
+      for (final token in tokens) token: hebrewTokenAlternatives(token),
+    };
+    final leftOf = <AltTocIndexEntry, List<String>>{};
+    List<String> leftAt(AltTocIndexEntry entry) =>
+        leftOf[entry] ??= _consumeLocation(
+          entry.parent == null ? tokens : leftAt(entry.parent!),
+          _locationWords(entry, entry.ownTokens, chapter: entry.chapter),
+          alternatives,
+        );
+    final citeOf = <AltTocIndexEntry, bool>{};
+    bool citeAt(AltTocIndexEntry entry) => citeOf[entry] ??= () {
+      final bareDaf = _bareDafHeadingPattern.hasMatch(entry.text.trim());
+      final heading = bareDaf
+          ? findRefHeadingTokens(entry.text)
+          : entry.ownTokens;
+      return matchDafCitation(heading, cite!, implicitDaf: bareDaf) == true ||
+          (entry.parent != null && citeAt(entry.parent!));
+    }();
+    bool covers(AltTocIndexEntry entry) =>
+        leftAt(entry).isEmpty && (cite == null || citeAt(entry));
+    for (final entry in altToc) {
+      if (entry.dbLineId == 0 ||
+          entry.dbLineId == place.dbLineId ||
+          !covers(entry)) {
+        continue;
+      }
+      var inTarget = false;
+      for (var p = entry.parent; p != null && !inTarget; p = p.parent) {
+        inTarget = p.dbLineId != 0 && covers(p);
+      }
+      if (!inTarget) return true;
+    }
+    return false;
+  }
+
   /// מילות הכותרות של כל ספר — נבנות פעם אחת לכל קאש TOC.
   static final _tocBookTokens = Expando<Set<String>>();
 
   /// [queryTokens] כשמילה שאינה בכותרות הספר מופיעה בהן בכתיב מלא/חסר אחד
-  /// ([AltTocQueryWord]) — אותה מילה בכתיב שבספר; null אם אין שינוי.
+  /// ([AltTocQueryWord]) או עם ה' הידיעה — אותה מילה בכתיב שבספר; null אם אין
+  /// שינוי.
   static List<String>? _tocSpellingVariants(
     _TocBookCache cache,
     List<String> queryTokens,
@@ -2360,7 +2584,16 @@ extension BookAcronymRepository on SeforimRepository {
     for (final (i, token) in queryTokens.indexed) {
       if (bookTokens.contains(token)) continue;
       final word = AltTocQueryWord(token, variants: true);
-      final variants = bookTokens.where(word.matches).take(2).toList();
+      var variants = bookTokens.where(word.matches).take(2).toList();
+      // ה' הידיעה שלא הוקלדה ("וסתות" ← "הוסתות"), כמו בשם הספר — אבל לא
+      // מילה משם הספר עצמו ("קובץ הערות ערות"), שאינה מוסיפה מיקום.
+      final withArticle = 'ה$token';
+      if (variants.isEmpty &&
+          word.isWord &&
+          bookTokens.contains(withArticle) &&
+          !cache.titleHeadingTokens.contains(withArticle)) {
+        variants = [withArticle];
+      }
       if (variants.length != 1) continue;
       (spelled ??= [...queryTokens])[i] = variants.single;
     }

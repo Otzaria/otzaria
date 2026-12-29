@@ -14,6 +14,9 @@ import 'package:otzaria/search/models/search_engine_types.dart'
 class SemanticSearchRequest {
   final String query;
   final List<String> facets;
+
+  /// ראו [SearchEngineRequest.insideBook].
+  final bool insideBook;
   final int limit;
   final int offset;
   final SemanticLexicalMode lexicalMode;
@@ -30,6 +33,7 @@ class SemanticSearchRequest {
   const SemanticSearchRequest({
     required this.query,
     required this.facets,
+    this.insideBook = false,
     this.limit = 0,
     this.offset = 0,
     this.lexicalMode = SemanticLexicalMode.exact,

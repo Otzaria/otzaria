@@ -17,6 +17,48 @@ import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 
 void main() {
+  testWidgets('גלילה לסוף ההערות טוענת את הבאות בלי לחיצה (#8171)', (
+    tester,
+  ) async {
+    final settings = StubSettingsBloc(SettingsState.initial());
+    addTearDown(settings.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider<SettingsBloc>.value(
+          value: settings,
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 200,
+                child: CommentatorNotesPreview(
+                  notes: [
+                    for (var index = 0; index < 20; index++)
+                      (lineIndex: index, html: 'הערה ${index + 1}. ' * 12),
+                  ],
+                  onOpen: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    int shown() => find.byType(SmartTextWidget).evaluate().length;
+    expect(shown(), kCommentatorPreviewInitialCount);
+
+    await tester.scrollUntilVisible(
+      find.textContaining('הצג עוד'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(shown(), kCommentatorPreviewInitialCount + kCommentatorPreviewStep);
+    expect(find.text('הצג עוד (12)'), findsOneWidget);
+  });
+
   testWidgets('מציג 3 הערות ו"הצג עוד" לשאר; לחיצה על הכותרת פותחת', (
     tester,
   ) async {
@@ -110,14 +152,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final more = find.textContaining('הצג עוד');
-      for (
-        var count = kCommentatorPreviewInitialCount;
-        count <= limit;
-        count += kCommentatorPreviewStep
-      ) {
+      // גלילה אל הכפתור בסוף רשימה גוללת טוענת את המנה הבאה בעצמה (#8171),
+      // ואז הכפתור יורד מתחת לחלונית; כשאין גלילה הלחיצה טוענת.
+      for (var i = 0; i < 20 && more.evaluate().isNotEmpty; i++) {
         await tester.ensureVisible(more);
         await tester.pumpAndSettle();
-        await tester.tap(more);
+        if (more.evaluate().isEmpty) break;
+        await tester.tap(more, warnIfMissed: false);
         await tester.pumpAndSettle();
       }
       expect(more, findsNothing);

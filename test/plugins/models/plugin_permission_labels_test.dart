@@ -253,7 +253,7 @@ void main() {
     );
 
     expect(pluginBackgroundActivationReasons(manifest), [
-      'בחירת ספר של התוסף במסך הספרייה',
+      'בחירת ספר של התוסף בספרייה',
     ]);
   });
 

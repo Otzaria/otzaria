@@ -128,7 +128,7 @@ void main() {
       ..library = Future.value(before)
       ..localHebrewBooks = Future.value(const []);
     bloc = LibraryBloc(repository: repo, hiddenStore: _Store());
-    bloc.emit(LibraryState(library: before, currentCategory: before));
+    bloc.emit(LibraryState(library: before));
     final done = bloc.stream.firstWhere(
       (s) => s.searchResults != null && !s.isSearching,
     );
@@ -145,22 +145,24 @@ void main() {
     repo.bookSearchWorkerForTesting.dispose();
     TantivyDataProvider.instance = previous;
   });
-  Future<void> navigate() async {
+  // הצמד שחלונית הספרייה שולחת בחזרה מהתוצאות לעץ.
+  Future<void> returnToTree() async {
     final done = bloc.stream.firstWhere(
-      (s) => identical(s.currentCategory, before.subCategories.last),
+      (s) => s.searchResults == null && !s.isSearching,
     );
-    bloc.add(NavigateToCategory(before.subCategories.last));
+    bloc
+      ..add(const UpdateSearchQuery(''))
+      ..add(const ShowAuthorBooks(null));
     await done;
-    expect(bloc.state.searchResults, isNull);
   }
 
-  test('רענון אותה שאילתה שומר סינון תיקיות גם בתצוגה המקדימה', () async {
+  test('רענון אותה שאילתה שומר סינון תיקיות', () async {
     final filtered = bloc.stream.firstWhere(
       (state) =>
           state.selectedMatchFilters.contains(LibraryMatchFilter.folders),
     );
     bloc.add(const SelectMatchFilters({LibraryMatchFilter.folders}));
-    expect((await filtered).previewBook, isNull);
+    await filtered;
 
     final done = bloc.stream.firstWhere(
       (state) => state.searchResults != null && !state.isSearching,
@@ -168,7 +170,6 @@ void main() {
     bloc.add(const SearchBooks(showLocalHebrewBooks: false));
     final refreshed = await done;
     expect(refreshed.selectedMatchFilters, {LibraryMatchFilter.folders});
-    expect(refreshed.previewBook, isNull);
   });
 
   test('failure from an older search does not replace newer results', () async {
@@ -205,7 +206,6 @@ void main() {
   test('stale failure after editing query keeps search results', () async {
     final previousResults = bloc.state.searchResults;
     final previousCategories = bloc.state.searchCategoryResults;
-    final previousPreview = bloc.state.previewBook;
     expect(previousResults, isNotNull);
     expect(previousCategories, isNotNull);
 
@@ -236,7 +236,6 @@ void main() {
     expect(state.searchQuery, 'שאילתה חדשה');
     expect(state.searchResults, same(previousResults));
     expect(state.searchCategoryResults, same(previousCategories));
-    expect(state.previewBook, same(previousPreview));
     expect(repo.searches, 2);
   });
 
@@ -287,34 +286,32 @@ void main() {
     expect(last.searchResults!.first.title, 'מבחן ב ספר');
   });
   test(
-    'ניווט בזמן רענון משאיר את תיקיית היעד בלי תוצאות איתור',
+    'חזרה לעץ בזמן רענון אינה מחזירה את תוצאות האיתור',
     () async {
       bloc.add(const RefreshLibrary(source: RefreshSource.customFoldersScan));
       await files.started.future;
-      await navigate();
+      await returnToTree();
       final done = bloc.stream.firstWhere((s) => !s.isLoading);
       files.next.complete(_library());
       await done;
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(bloc.state.currentCategory?.title, 'מבחן ב');
-      expect(bloc.state.searchQuery, 'מבחן');
+      expect(bloc.state.searchQuery, isEmpty);
       expect(bloc.state.searchResults, isNull);
       expect(repo.searches, 1);
     },
   );
   test(
-    'ניווט בזמן שינוי הסתרות משאיר את תיקיית היעד בלי תוצאות איתור',
+    'חזרה לעץ בזמן שינוי הסתרות אינה מחזירה את תוצאות האיתור',
     () async {
       repo.library = files.next.future;
       bloc.add(const HiddenBooksChanged());
       await Future<void>.delayed(Duration.zero);
-      await navigate();
+      await returnToTree();
       final done = bloc.stream.firstWhere((s) => !identical(s.library, before));
       files.next.complete(_library());
       await done;
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(bloc.state.currentCategory?.title, 'מבחן ב');
-      expect(bloc.state.searchQuery, 'מבחן');
+      expect(bloc.state.searchQuery, isEmpty);
       expect(bloc.state.searchResults, isNull);
       expect(repo.searches, 1);
     },
@@ -418,7 +415,6 @@ void main() {
 
       expect(bloc.state.authorFilter, author);
       expect(bloc.state.searchResults, [newBook]);
-      expect(bloc.state.previewBook, same(newBook));
       expect(repo.searches, 1);
     });
 
@@ -464,30 +460,20 @@ void main() {
       expect(repo.searches, 3);
     });
 
-    for (final sameCategory in [false, true]) {
-      test(
-        'ניווט ${sameCategory ? "לאותה תיקייה" : "למעלה"} בזמן איתור ו$change מבטל את האיתור',
-        () async {
-          if (!sameCategory) {
-            await navigate();
-          }
-          repo.searchGate = Completer<void>();
-          final searching = bloc.stream.firstWhere((s) => s.isSearching);
-          bloc.add(const SearchBooks(showLocalHebrewBooks: false));
-          await searching;
-          await startChange();
-          bloc.add(sameCategory ? NavigateToCategory(before) : NavigateUp());
-          await Future<void>.delayed(Duration.zero);
-          expect(bloc.state.isSearching, isFalse);
-          await finishChange();
-          repo.searchGate!.complete();
-          await Future<void>.delayed(const Duration(milliseconds: 150));
-          expect(bloc.state.currentCategory, same(bloc.state.library));
-          expect(bloc.state.searchResults, isNull);
-          expect(bloc.state.isSearching, isFalse);
-          expect(repo.searches, 2);
-        },
-      );
-    }
+    test('חזרה לעץ בזמן איתור ו$change מבטלת את האיתור', () async {
+      repo.searchGate = Completer<void>();
+      final searching = bloc.stream.firstWhere((s) => s.isSearching);
+      bloc.add(const SearchBooks(showLocalHebrewBooks: false));
+      await searching;
+      await startChange();
+      await returnToTree();
+      expect(bloc.state.isSearching, isFalse);
+      await finishChange();
+      repo.searchGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(bloc.state.searchResults, isNull);
+      expect(bloc.state.isSearching, isFalse);
+      expect(repo.searches, 2);
+    });
   }
 }

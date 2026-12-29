@@ -53,7 +53,7 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  Future<BookOpenCoordinator> setUpTabs(Screen screen) async {
+  Future<BookOpenCoordinator> setUpTabs({bool fromLibrary = false}) async {
     final tabsBloc = TabsBloc(
       repository: _MemoryTabsRepository(),
       disposeDelay: Duration.zero,
@@ -68,12 +68,13 @@ void main() {
     whenListen(
       navigationBloc,
       const Stream<NavigationState>.empty(),
-      initialState: NavigationState(currentScreen: screen),
+      initialState: const NavigationState(currentScreen: Screen.reading),
     );
     final coordinator = BookOpenCoordinator(
       tabsBloc: tabsBloc,
       historyBloc: historyBloc,
       navigationBloc: navigationBloc,
+      fromLibrary: fromLibrary,
     );
     addTearDown(tabsBloc.close);
     addTearDown(historyBloc.close);
@@ -92,13 +93,10 @@ void main() {
     await tabs.stream.firstWhere((s) => !s.tabs.contains(tab));
   }
 
-  for (final (screen, expected) in [
-    (Screen.reading, 'א'),
-    (Screen.search, 'א'),
-    (Screen.library, 'ג'),
-  ]) {
-    test('סגירת טאב שנפתח ממסך ${screen.name} עוברת ל־$expected', () async {
-      final coordinator = await setUpTabs(screen);
+  for (final (fromLibrary, expected) in [(false, 'א'), (true, 'ג')]) {
+    test('סגירת טאב שנפתח ${fromLibrary ? 'מהספרייה' : 'מהקורא'} עוברת '
+        'ל־$expected', () async {
+      final coordinator = await setUpTabs(fromLibrary: fromLibrary);
       final tabs = coordinator.tabsBloc;
       final opened = _tab('חדש', 4);
       coordinator.openTab(opened);
@@ -110,7 +108,7 @@ void main() {
   }
 
   test('פתיחה מהספרייה ממקדת טאב קיים וסגירתו עוברת לשכן', () async {
-    final coordinator = await setUpTabs(Screen.library);
+    final coordinator = await setUpTabs(fromLibrary: true);
     final tabs = coordinator.tabsBloc;
     final existing = tabs.state.tabs[1] as TextBookTab;
     coordinator.openBook(existing.book, null, '');
@@ -122,7 +120,7 @@ void main() {
   });
 
   test('פירוק טאב ספרייה שומר את כלל הסגירה בחלונית הפעילה', () async {
-    final coordinator = await setUpTabs(Screen.library);
+    final coordinator = await setUpTabs(fromLibrary: true);
     final tabs = coordinator.tabsBloc;
     final other = _tab('ד', 4);
     final active = _tab('ה', 5);
@@ -141,7 +139,7 @@ void main() {
   });
 
   test('מיזוג טאב ספרייה פעיל שומר את כלל הסגירה', () async {
-    final coordinator = await setUpTabs(Screen.library);
+    final coordinator = await setUpTabs(fromLibrary: true);
     final tabs = coordinator.tabsBloc;
     final opened = _tab('ד', 4);
     coordinator.openTab(opened);
@@ -156,7 +154,7 @@ void main() {
   });
 
   test('קיצור הטאב האחרון ממשיך לנהל את סדר הצפייה', () async {
-    final coordinator = await setUpTabs(Screen.library);
+    final coordinator = await setUpTabs(fromLibrary: true);
     final tabs = coordinator.tabsBloc;
     final opened = _tab('ד', 4);
     coordinator.openTab(opened);
