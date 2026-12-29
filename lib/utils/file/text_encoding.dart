@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:otzaria/utils/file/legacy_codepages.dart';
 import 'package:otzaria/utils/file/text_plausibility.dart';
+import 'package:otzaria/utils/file/utf8_scan.dart';
 import 'package:otzaria/utils/file/text_encoding_models.dart';
 
 export 'package:otzaria/utils/file/legacy_codepages.dart'
@@ -19,11 +20,6 @@ const int kDetectionSampleBytes = 128 * 1024;
 
 /// שיעור בתי-האפס ב-UTF-8 חוקי שמעליו נשקל גם UTF-16/32 בלי BOM.
 const double _maxUtf8NulRatio = 0.05;
-
-/// מספר נקודות הקוד שסבירות הטקסט של UTF-8 נמדדת עליהן. נמדד בנקודות קוד
-/// ולא בבתים, כדי ששני מסלולי ה-UTF-8 (אימות בלבד ופענוח מלא) יחזירו ניקוד
-/// זהה בדיוק.
-const int _utf8ProbeRunes = 8192;
 
 const String _utf8StrictReason = 'UTF-8 עבר אימות קפדני';
 const String _utf8BomReason = 'BOM של UTF-8, והמצע עבר אימות קפדני';
@@ -126,7 +122,7 @@ TextDecodingResult? _decodeValidUtf8(Uint8List bytes) {
   var nuls = 0;
   var runes = 0;
   for (final rune in text.runes) {
-    if (runes >= _utf8ProbeRunes) break;
+    if (runes >= utf8ProbeRunes) break;
     if (rune == 0) nuls++;
     probe.addRune(rune);
     runes++;
@@ -285,7 +281,7 @@ TextEncodingDetection? _detectFromBom(Uint8List bytes, _Bom bom) {
   }
 
   if (bom.encoding == TextEncoding.utf8) {
-    final scan = _scanUtf8(bytes, start);
+    final scan = scanUtf8(bytes, start);
     if (scan.valid) {
       return TextEncodingDetection(
         encoding: TextEncoding.utf8,
@@ -437,7 +433,7 @@ TextEncodingDetection _detectWithoutBom(
   TextEncoding? contradictedBom,
 }) {
   final scores = <TextEncoding, double>{};
-  final scan = _scanUtf8(bytes, offset);
+  final scan = scanUtf8(bytes, offset);
   scores[TextEncoding.utf8] = scan.valid ? scan.score : 0.0;
 
   // UTF-8 קפדני לפני כל היוריסטיקה: קובץ UTF-8 תקין לא ייחטף בידי ניחוש.
@@ -479,7 +475,7 @@ TextEncodingDetection _detectInWindows(
   Uint8List bytes,
   int offset,
   List<_Window> windows,
-  _Utf8Scan scan,
+  Utf8Scan scan,
   Map<TextEncoding, double> scores,
 ) =>
     _detectUnicodeWithoutBom(bytes, offset, windows, scores) ??
@@ -511,7 +507,7 @@ TextEncodingDetection _capped(
 /// מגיע רק אחרי שהיוריסטיקות של UTF-16/32 נכשלו: קובץ UTF-8 עם הרבה בתי-אפס
 /// עדיין עשוי להיות UTF-16 בלי BOM.
 TextEncodingDetection? _detectUtf8Remainder(
-  _Utf8Scan scan,
+  Utf8Scan scan,
   Map<TextEncoding, double> scores,
 ) {
   if (scan.valid) {
@@ -534,142 +530,12 @@ TextEncodingDetection? _detectUtf8Remainder(
   return null;
 }
 
-double _utf8Confidence(_Utf8Scan scan) => _utf8ConfidenceFor(scan.score);
+double _utf8Confidence(Utf8Scan scan) => _utf8ConfidenceFor(scan.score);
 
 /// UTF-8 שנאמת קפדנית הוא ודאי; ה-confidence יורד רק כשהתוכן עצמו אינו נראה
 /// טקסט — קובץ בינארי לא יקבל ודאות גבוהה (§36).
 double _utf8ConfidenceFor(double score) =>
     (0.30 + 0.80 * score).clamp(0.0, 1.0);
-
-// ===========================================================================
-// אימות UTF-8
-// ===========================================================================
-
-class _Utf8Scan {
-  const _Utf8Scan({
-    required this.valid,
-    required this.truncatedTail,
-    required this.validPrefixLength,
-    required this.score,
-    required this.nulRatio,
-  });
-
-  final bool valid;
-
-  /// הכשל היחיד הוא רצף רב-בתי שנקטע בסוף הקובץ.
-  final bool truncatedTail;
-
-  final int validPrefixLength;
-
-  /// 0..1 — סבירות הטקסט של החלק שנקרא.
-  final double score;
-
-  final double nulRatio;
-}
-
-/// אימות UTF-8 קפדני בלי הקצאת מחרוזת, זהה בהחמרתו ל-`utf8.decode`.
-///
-/// דוחה רצפים מקוצרים-יתר (overlong), surrogates ונקודות קוד מעל `U+10FFFF`,
-/// ובדרך אוסף את סבירות הטקסט ואת שיעור בתי-האפס.
-_Utf8Scan _scanUtf8(Uint8List bytes, int start) {
-  final length = bytes.length;
-  final acc = TextPlausibility();
-  var nuls = 0;
-  var chars = 0;
-  var i = start;
-
-  while (i < length) {
-    final lead = bytes[i];
-    if (lead < 0x80) {
-      if (chars < _utf8ProbeRunes) {
-        if (lead == 0) nuls++;
-        acc.addRune(lead);
-      }
-      i++;
-      chars++;
-      continue;
-    }
-
-    final int need;
-    int codePoint;
-    if (lead >= 0xC2 && lead <= 0xDF) {
-      need = 1;
-      codePoint = lead & 0x1F;
-    } else if (lead >= 0xE0 && lead <= 0xEF) {
-      need = 2;
-      codePoint = lead & 0x0F;
-    } else if (lead >= 0xF0 && lead <= 0xF4) {
-      need = 3;
-      codePoint = lead & 0x07;
-    } else {
-      return _failedUtf8(i, acc, nuls, chars, truncated: false);
-    }
-
-    if (i + need >= length) {
-      // "קטוע" רק אם הבתים שכן קיימים הם המשך תקין; אחרת זה רצף פגום, ואסור
-      // לחתוך אותו כאילו נגמר הקובץ — כך נעלמו תווים תקינים שאחריו.
-      for (var k = 1; i + k < length; k++) {
-        if ((bytes[i + k] & 0xC0) != 0x80) {
-          return _failedUtf8(i, acc, nuls, chars, truncated: false);
-        }
-      }
-      return _failedUtf8(i, acc, nuls, chars, truncated: true);
-    }
-    for (var k = 1; k <= need; k++) {
-      final continuation = bytes[i + k];
-      if ((continuation & 0xC0) != 0x80) {
-        return _failedUtf8(i, acc, nuls, chars, truncated: false);
-      }
-      codePoint = (codePoint << 6) | (continuation & 0x3F);
-    }
-    final overlongOrSurrogate =
-        (need == 2 &&
-            (codePoint < 0x800 ||
-                (codePoint >= 0xD800 && codePoint <= 0xDFFF))) ||
-        (need == 3 && (codePoint < 0x10000 || codePoint > 0x10FFFF));
-    if (overlongOrSurrogate) {
-      return _failedUtf8(i, acc, nuls, chars, truncated: false);
-    }
-
-    // `utf8.decode` מפשיט U+FEFF פותח, ולכן גם הניקוד כאן מדלג עליו — אחרת
-    // שני מסלולי ה-UTF-8 היו מנקדים רצף תווים אחר על אותו קובץ.
-    if (chars == 0 && codePoint == 0xFEFF) {
-      i += need + 1;
-      continue;
-    }
-    if (chars < _utf8ProbeRunes) acc.addRune(codePoint);
-    i += need + 1;
-    chars++;
-  }
-
-  return _Utf8Scan(
-    valid: true,
-    truncatedTail: false,
-    validPrefixLength: length,
-    score: acc.score,
-    nulRatio: _probeNulRatio(nuls, chars),
-  );
-}
-
-/// שיעור בתי-האפס בחלון הזיהוי בלבד — אותו חלון שבו נמדד גם הניקוד.
-double _probeNulRatio(int nuls, int chars) {
-  final probed = chars < _utf8ProbeRunes ? chars : _utf8ProbeRunes;
-  return probed == 0 ? 0 : nuls / probed;
-}
-
-_Utf8Scan _failedUtf8(
-  int failureOffset,
-  TextPlausibility acc,
-  int nuls,
-  int chars, {
-  required bool truncated,
-}) => _Utf8Scan(
-  valid: false,
-  truncatedTail: truncated,
-  validPrefixLength: failureOffset,
-  score: acc.score,
-  nulRatio: _probeNulRatio(nuls, chars),
-);
 
 // ===========================================================================
 // היוריסטיקות UTF-16 / UTF-32
