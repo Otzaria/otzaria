@@ -40,9 +40,8 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
   bool isBookTrackedInShamorZachor(Book book) {
     if (!isOfficialSeforimBook(book)) return false;
     try {
-      final dataProvider = context.read<ShamorZachorDataProvider>();
-      if (!dataProvider.hasData) return false;
-      return dataProvider.getBookById(book.id!) != null;
+      return context.read<ShamorZachorDataProvider>().containsBook(book.id!) ??
+          false;
     } catch (e) {
       debugPrint('Error checking if book is tracked: $e');
       return false;
