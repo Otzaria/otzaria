@@ -2333,16 +2333,31 @@ extension BookAcronymRepository on SeforimRepository {
     // כמו ב-AltToc ([altTocFlatMatchesAll], #4895): כתיב מלא/חסר ("ריבית" ←
     // "רבית") רק כשהכתיב שבשאילתה לא השלים את ההפניה — "דינים" שקיים נשאר.
     final spelled = _tocSpellingVariants(cache, queryTokens);
-    if (spelled == null) return exact;
-    final variant = await _getTocEntriesForQuery(
-      bookId,
-      bookTitle,
-      cache,
-      spelled,
-    );
-    return variant.any((entry) => entry['partialMatch'] != true)
-        ? variant
-        : exact;
+    // מספר מעל אלף בכתיב שבכותרות הספר ("אלף כה" ← "תתרכה", #8378).
+    late final hasLetterThousands =
+        cache.all.any((e) => findRefHeadingHasLetterThousands(e.ownTokens)) &&
+        !cache.all.any(
+          (e) => findRefHeadingHasLetterThousands(e.ownTokens, word: true),
+        );
+    for (final variantTokens in [
+      ?spelled,
+      for (final (:tokens, :number, :needsLetterThousands)
+          in findRefThousandsSpellings(queryTokens))
+        if ((!needsLetterThousands || hasLetterThousands) &&
+            cache.all.any((e) => findRefHeadingHasNumber(e.ownTokens, number)))
+          tokens,
+    ]) {
+      final variant = await _getTocEntriesForQuery(
+        bookId,
+        bookTitle,
+        cache,
+        variantTokens,
+      );
+      if (variant.any((entry) => entry['partialMatch'] != true)) {
+        return variant;
+      }
+    }
+    return exact;
   }
 
   /// היעד היחיד ב-[bookId] שכל [locationTokens] בכותרות שבנתיב שלו (#7955),
