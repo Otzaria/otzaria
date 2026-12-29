@@ -6,9 +6,7 @@
 // DefWindowProc של WM_SYSCOMMAND (מזעור/הגדלה) בתוך NtUserMessageCall; ה-stack
 // לבדו אינו מראה למי. WCT מראה: SendMessage אל thread מסוים, ובאיזה תהליך.
 
-#include <algorithm>
 #include <cstdio>
-#include <cstring>
 #include <string>
 #include <vector>
 
