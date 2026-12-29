@@ -78,7 +78,8 @@ final RegExp _quoteOrDafMark = RegExp('["\'״׳.:]');
 /// "משנה" בתחילה היא שם ספר ("משנה ברורה"), ו"ש"ס" בלי אות שימוש בסוף הוא
 /// המספר 360. מילת משנה עם ציון דף מפורש אינה מכריעה. "פרק" עם שני מספרים
 /// ("שבת פרק כג ב") מכריע משנה ונשאר בשאילתה.
-({String query, FindRefTalmudLayer layer})? findRefTalmudLayerWord(
+({String query, FindRefTalmudLayer layer, bool atStart})?
+findRefTalmudLayerWord(
   String query,
 ) {
   final words = query.trim().split(RegExp(r'\s+'));
@@ -97,7 +98,7 @@ final RegExp _quoteOrDafMark = RegExp('["\'״׳.:]');
         !_structureWords.contains(rest.first) &&
         rest.first != 'דף' &&
         !(layer == FindRefTalmudLayer.mishna && _hasDafMark(rest))) {
-      return (query: rest.join(' '), layer: layer);
+      return (query: rest.join(' '), layer: layer, atStart: atStart);
     }
   }
   final tail = words.map(plain).toList();
@@ -106,7 +107,7 @@ final RegExp _quoteOrDafMark = RegExp('["\'״׳.:]');
       tail.length - chapter == 3 &&
       isHebrewNumeral(tail[chapter + 1]) &&
       isHebrewNumeral(tail.last)) {
-    return (query: query, layer: FindRefTalmudLayer.mishna);
+    return (query: query, layer: FindRefTalmudLayer.mishna, atStart: false);
   }
   return null;
 }
