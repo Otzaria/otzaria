@@ -2339,7 +2339,9 @@ class FindRefRepository {
     await _addSecondaryBookResults(results, search);
     // ציון דף שלא נמצא, למשל בספר שממוספר בהלכות (פסקי הרא"ש, #8379): כשאין
     // שום תוצאה והספר שזוהה הכי טוב הוא אחד, הוא מוצע כתוצאה חלקית, כמו פרק
-    // שאינו קיים. כמה ספרים באותה דרגה הם ניחוש, ונשארים בלי תוצאה.
+    // שאינו קיים. כמה ספרים באותה דרגה הם ניחוש, ונשארים בלי תוצאה, וכך גם
+    // כותרת שרק מכילה את השאילתה (דירוג 2): "מסכת שקלים" אינו שמו של "מאירי
+    // על מסכת שקלים".
     if (results.isEmpty) {
       final dafHits = [
         for (var i = 0; i < bookHits.length; i++)
@@ -2354,7 +2356,7 @@ class FindRefRepository {
       ];
       final best = dafHits.map((hit) => hit.matchRank).fold(999, min);
       final bestHits = dafHits.where((hit) => hit.matchRank == best);
-      if (bestHits.length == 1) {
+      if (best != 2 && bestHits.length == 1) {
         results.add(_bookResult(bestHits.single, isPartialTocMatch: true));
       }
     }
