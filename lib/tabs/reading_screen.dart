@@ -437,7 +437,8 @@ class ReadingScreenState extends State<ReadingScreen>
       leafPanes(tab).map((pane) => pane.title).join('\n');
 
   Widget _cachedTabView(OpenedTab tab) => (_tabViewCache[tab] ??= (
-    view: _buildTabView(tab),
+    // ה-context של המסך תלוי במצב ה-Route בכל מקרה (didChangeDependencies).
+    view: RouteStatusAnchor(routeContext: context, child: _buildTabView(tab)),
     titles: _paneTitles(tab),
   )).view;
 
