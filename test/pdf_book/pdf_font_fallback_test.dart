@@ -69,9 +69,9 @@ void main() {
     },
   );
 
-  // #7670: אירוע הגופנים של עמוד הפתיחה נדחק מה-replay בהכנת השכנים, וגרם
+  // #7670: אירוע הגופנים של עמוד הפתיחה נדחק מה-replay בהכנת העמוד השני, וגרם
   // לסבב גילוי נוסף — סריקה מלאה של הספר ופתיחה שלישית.
-  test('הכנת השכנים אינה מאבדת את גופן עמוד הפתיחה', () async {
+  test('הכנת שני עמודי כפולה אינה מאבדת את גופן הראשון', () async {
     await pdfrxFlutterInitialize();
     final path = '${tempDir.path}/opening-and-neighbour.pdf';
     File(path).writeAsBytesSync(
@@ -85,7 +85,10 @@ void main() {
     PdfrxEntryFunctions.instance = backend;
     addTearDown(() => PdfrxEntryFunctions.instance = originalBackend);
 
-    final listenable = PdfFontFallback.documentRef(path).resolveListenable();
+    final listenable = PdfFontFallback.documentRef(
+      path,
+      openingPages: const [1, 2],
+    ).resolveListenable();
     final release = listenable.addListener(() {});
     await listenable.load();
     final document = listenable.document!;
@@ -467,7 +470,7 @@ void main() {
     const pageNumbers = [3, 5];
     final refs = [
       for (final page in pageNumbers)
-        PdfFontFallback.documentRef(path, initialPageNumber: page),
+        PdfFontFallback.documentRef(path, openingPages: [page]),
     ];
     final listenable = refs.first.resolveListenable();
     final controllers = [for (var i = 0; i < 2; i++) PdfViewerController()];
@@ -1051,7 +1054,7 @@ void main() {
     );
     final listenable = PdfFontFallback.documentRef(
       path,
-      initialPageNumber: 9,
+      openingPages: const [9],
     ).resolveListenable();
     addTearDown(listenable.addListener(() {}));
 

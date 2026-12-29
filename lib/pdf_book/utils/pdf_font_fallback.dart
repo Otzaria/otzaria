@@ -4,6 +4,7 @@ import 'dart:ui' show Offset, Size;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:otzaria/pdf_book/utils/pdf_page_sizes.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -85,12 +86,12 @@ class PdfFontFallback {
   }
 
   /// הפניה למסמך עבור [PdfViewer], עם אותו מפתח שמשמש [PdfDocumentRefFile].
-  /// מכין רק את עמוד הפתיחה ושכניו לפני ההצגה: מדידת כל הספר נמשכת שניות רבות,
-  /// וגופני שאר העמודים נאספים ברקע אחרי הפרסום.
+  /// מכין לפני ההצגה רק את [openingPages], העמודים שייראו ראשונים: פענוח כל
+  /// הספר נמשך שניות רבות, וגופני שאר העמודים נאספים ברקע אחרי הפרסום.
   /// [onPreparationProgress] נקרא כשהכנת הגופנים מתקדמת, לפני שהמסמך פורסם.
   static PdfDocumentRef documentRef(
     String filePath, {
-    int initialPageNumber = 1,
+    List<int> openingPages = const [1],
     PdfPasswordProvider? passwordProvider,
     bool useProgressiveLoading = true,
     void Function()? onPreparationProgress,
@@ -100,21 +101,6 @@ class PdfFontFallback {
       passwordProvider: passwordProvider,
       useProgressiveLoading: useProgressiveLoading,
     );
-    Future<void> prepareOpeningPages(
-      PdfDocument document,
-      Iterable<int> centers,
-      Set<int> pages,
-    ) async {
-      final count = document.pages.length;
-      if (count == 0) return;
-      for (final center in centers) {
-        final page = center.clamp(1, count);
-        for (var number = page - 1; number <= page + 1; number++) {
-          if (number >= 1 && number <= count) pages.add(number);
-        }
-      }
-      await document.loadPageMetadata(pageNumbers: pages.toList()..sort());
-    }
 
     late final PdfDocumentRef ref;
     // [previous] הוא המסמך המוצג כשגופן חסר התגלה בו באמצע קריאה.
@@ -122,25 +108,34 @@ class PdfFontFallback {
       PdfDocumentListenable listenable, {
       PdfDocument? previous,
     }) async {
-      // נקרא בכל הכנה, כדי להכין את העמוד שמוצג כעת ולא עמוד הפתיחה.
-      List<int> openingPages() {
+      final prepared = <int>{};
+      Future<void> prepareVisiblePages(PdfDocument document) async {
+        final count = document.pages.length;
+        if (count == 0) return;
+        // נקרא בכל הכנה, כדי להכין את העמודים שמוצגים כעת ולא את עמודי הפתיחה.
         final shown = [
           if (previous != null)
             for (final viewport
                 in _viewports[previous] ?? const <PdfFontReloadViewport>{})
-              ?viewport._shownPage(previous),
+              ...viewport._visiblePages(previous),
         ];
-        return shown.isEmpty ? [initialPageNumber] : shown;
+        prepared
+          ..clear()
+          ..addAll([
+            for (final page in shown.isEmpty ? openingPages : shown)
+              page.clamp(1, count),
+          ]);
+        await document.loadPageMetadata(
+          pageNumbers: prepared.toList()..sort(),
+        );
       }
 
-      final prepared = <int>{};
       final document = await _openWithFallback(
         open,
-        prepare: (document) =>
-            prepareOpeningPages(document, openingPages(), prepared..clear()),
+        prepare: prepareVisiblePages,
         onProgress: onPreparationProgress,
         // בלי צפיין אוספים כאן את גופני שאר העמודים. עם צפיין הם נאספים במסמך
-        // המוצג, ומדידת עמודים נוספים כאן הייתה משנה את הפריסה ומזיזה את העמוד.
+        // המוצג, וסריקה כאן הייתה משאירה עמוד מוצג שבור עד סופה.
         keepScanning: previous == null
             ? null
             : (elapsed) =>
@@ -151,6 +146,12 @@ class PdfFontFallback {
             ? null
             : () => !identical(listenable.document, previous),
       );
+      try {
+        _pageSizes[document] = await readPdfPageSizes(document);
+      } catch (_) {
+        await document.dispose();
+        rethrow;
+      }
       document.events
           .where((event) => event is PdfDocumentMissingFontsEvent)
           .cast<PdfDocumentMissingFontsEvent>()
@@ -181,12 +182,6 @@ class PdfFontFallback {
             for (final viewport in viewports) {
               viewport._capture(replacement);
             }
-            if (viewports.isNotEmpty &&
-                replacement.pages.length == document.pages.length) {
-              _sizesBeforeReload[replacement] = [
-                for (final page in document.pages) layoutSizeOf(page),
-              ];
-            }
             listenable.setDocument(replacement);
           })
           .listen(
@@ -215,15 +210,17 @@ class PdfFontFallback {
 
   static final _viewports = Expando<Set<PdfFontReloadViewport>>();
 
-  static final _sizesBeforeReload = Expando<List<Size>>();
+  static final _pageSizes = Expando<List<Size>>();
 
-  /// גודל העמוד לפריסה. pdfrx מצייר את הפריים הראשון אחרי החלפת מסמך במיקום
-  /// הישן, ולכן עמוד שטרם נמדד מקבל את גודלו מהמסמך שהוחלף, והפריסה אינה זזה.
+  /// גודל העמוד לפריסה. לעמוד שטרם נטען pdfrx מייחס את גודל העמוד הראשון,
+  /// והפריסה הייתה זזה בכל טעינה; לכן נלקח הגודל שנקרא בפתיחה.
   static Size layoutSizeOf(PdfPage page) {
-    final known = _sizesBeforeReload[page.document];
-    return known == null || page.isLoaded
-        ? Size(page.width, page.height)
-        : known[page.pageNumber - 1];
+    final sizes = _pageSizes[page.document];
+    if (sizes != null && !page.isLoaded && page.pageNumber <= sizes.length) {
+      final size = sizes[page.pageNumber - 1];
+      if (!size.isEmpty) return size;
+    }
+    return Size(page.width, page.height);
   }
 
   static Future<PdfDocument> Function() _fileOpener(
@@ -341,22 +338,24 @@ class PdfFontReloadViewport {
     return true;
   }
 
-  int? _shownPage(PdfDocument document) {
+  /// ריק כשהצפיין עוד לא מציג את [document].
+  List<int> _visiblePages(PdfDocument document) {
     final controller = _controller;
     if (controller == null ||
         !controller.isReady ||
         !identical(controller.document, document)) {
-      return null;
+      return const [];
     }
-    return controller.pageNumber;
+    final visible = controller.visibleRect;
+    return [
+      for (final (index, page) in controller.layout.pageLayouts.indexed)
+        if (visible.overlaps(page)) index + 1,
+    ];
   }
 
   bool _showsOnly(PdfDocument document, Set<int> pages) {
-    if (_shownPage(document) == null) return false;
-    final visible = _controller!.visibleRect;
-    return _controller!.layout.pageLayouts.indexed.every(
-      (page) => pages.contains(page.$1 + 1) || !visible.overlaps(page.$2),
-    );
+    final visible = _visiblePages(document);
+    return visible.isNotEmpty && visible.every(pages.contains);
   }
 
   void _capture(PdfDocument replacement) {
