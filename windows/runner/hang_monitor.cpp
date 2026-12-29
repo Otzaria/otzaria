@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@
 #include "crash_record.h"
 #include "native_exception_log.h"
 #include "startup_watchdog.h"
+#include "ui_wait_chain.h"
 
 namespace hang_monitor {
 
@@ -41,10 +43,14 @@ constexpr size_t kProcessThreadBytes = 64 * 1024;
 constexpr DWORD kCpuWindowMs = 250;
 constexpr ULONGLONG kLowUiCpuMs = 25;
 constexpr ULONGLONG kExceptionLeadMs = 10000;
+constexpr DWORD kWaitChainTimeoutMs = 1000;
 
 HWND g_window = nullptr;
 HANDLE g_stop_event = nullptr;
 std::thread g_watcher;
+std::atomic<UINT> g_sys_command{0};
+std::atomic<ULONGLONG> g_sys_command_at{0};
+std::atomic<int> g_sys_command_depth{0};
 
 // זמן ערות בלבד: בניגוד ל-GetTickCount64 אינו מתקדם בשינה של המערכת.
 ULONGLONG AwakeMs() {
@@ -461,6 +467,15 @@ void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
   // לפני לכידת שאר ה-threads, כל עוד ה-thread הראשי עדיין בתוך הקריאה.
   std::string webview_call;
   AppendWebViewCall(g_webview_call_reader, ::GetTickCount64(), &webview_call);
+  std::string ui_wait;
+  const ULONGLONG sys_command_at = g_sys_command_at.load();
+  if (sys_command_at != 0) {
+    ui_wait += ui_wait_chain::FormatSysCommand(
+        g_sys_command.load(), AwakeMs() - sys_command_at,
+        g_sys_command_depth.load() > 0);
+  }
+  ui_wait += ui_wait_chain::Describe(
+      ::GetWindowThreadProcessId(g_window, nullptr), kWaitChainTimeoutMs);
   std::string context;
   crash_record::AppendDiagnosticContext(&context);
   const auto exception = native_exception_log::FindStackMatch(
@@ -496,6 +511,7 @@ void ReportHang(const std::vector<ULONG_PTR>& frames, bool first_report,
     report += cpu;
   }
   report += webview_call;
+  report += ui_wait;
   startup_watchdog::AppendBuildIdentity(all_frames, &report);
   startup_watchdog::AppendStack(frames, &report);
   if (exception) {
@@ -645,6 +661,18 @@ void WatcherLoop() {
 }  // namespace
 
 void SetMainWindow(HWND window) { g_window = window; }
+
+SysCommandScope::SysCommandScope(UINT message, WPARAM command)
+    : active_(message == WM_SYSCOMMAND) {
+  if (!active_) return;
+  g_sys_command = static_cast<UINT>(command);
+  g_sys_command_at = AwakeMs();
+  ++g_sys_command_depth;
+}
+
+SysCommandScope::~SysCommandScope() {
+  if (active_) --g_sys_command_depth;
+}
 
 void Start() {
   if (g_window == nullptr || g_watcher.joinable()) return;

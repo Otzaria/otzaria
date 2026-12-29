@@ -19,6 +19,17 @@ void Start();
 // עוצר וממתין ל-watcher. בטוח לקריאה חוזרת; לפני startup_watchdog::Stop.
 void Stop();
 
+// סביב הטיפול בהודעה בחלון הראשי: רשומת תקיעה בתוך WM_SYSCOMMAND אומרת
+// איזו פקודה רצה ומתי התחילה (#8458).
+class SysCommandScope {
+ public:
+  SysCommandScope(UINT message, WPARAM command);
+  ~SysCommandScope();
+
+ private:
+  bool active_;
+};
+
 }  // namespace hang_monitor
 
 #endif  // RUNNER_HANG_MONITOR_H_
