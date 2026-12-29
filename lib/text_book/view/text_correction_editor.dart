@@ -574,14 +574,16 @@ class _TextCorrectionEditorState extends State<TextCorrectionEditor> {
     _notify();
   }
 
-  TextStyle _textStyle(BuildContext context) =>
-      (Theme.of(context).textTheme.bodyLarge ?? const TextStyle()).copyWith(
-        fontSize: widget.fontSize,
-        fontFamily: AppFonts.renderFontFamily(
-          Settings.getValue<String>(SettingsRepository.keyFontFamily) ??
-              AppFonts.defaultFont,
-        ),
-      );
+  TextStyle _textStyle(BuildContext context) => AppFonts.taamimSafeStyle(
+    (Theme.of(context).textTheme.bodyLarge ?? const TextStyle()).copyWith(
+      fontSize: widget.fontSize,
+      fontFamily: AppFonts.renderFontFamily(
+        Settings.getValue<String>(SettingsRepository.keyFontFamily) ??
+            AppFonts.defaultFont,
+      ),
+    ),
+    widget.original.originalLine,
+  );
 
   @override
   Widget build(BuildContext context) {

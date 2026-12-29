@@ -1,3 +1,4 @@
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -1730,10 +1731,8 @@ class SearchResultTile extends StatelessWidget {
     final html = withHolyNamesSetting(text, settingsState);
 
     if (query.isEmpty) {
-      return Text(
-        utils.stripHtmlIfNeeded(html),
-        style: defaultStyle,
-      );
+      final plain = utils.stripHtmlIfNeeded(html);
+      return Text(plain, style: AppFonts.taamimSafeStyle(defaultStyle, plain));
     }
 
     final highlightStyle = style.highlight;
