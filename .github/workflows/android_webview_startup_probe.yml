@@ -16,6 +16,7 @@ on:
       - 'lib/plugins/view/webview_environment_holder.dart'
       - 'lib/plugins/view/plugin_background_host.dart'
       - 'lib/plugins/view/plugin_tab_page.dart'
+      - 'lib/plugins/view/plugin_tab_webview_config.dart'
       - 'lib/plugins/view/plugin_sdk_scripts.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
