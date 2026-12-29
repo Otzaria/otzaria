@@ -16,12 +16,14 @@ void main() {
   const gemara = 2; // "בבא מציעא" — הדפים ב-TOC
   const mishna = 3; // "משנה שקלים" — "מסכת שקלים" כינוי שלה
   const meiri = 4; // "מאירי על מסכת שקלים" — רק מכיל את "מסכת שקלים"
+  const tzlach = 5; // "ציון לנפש חיה על מגילה" — התאמה מקורבת ל"צלח מעילה"
 
   const titles = {
     rosh: 'פסקי הרא"ש על בבא מציעא',
     gemara: 'בבא מציעא',
     mishna: 'משנה שקלים',
     meiri: 'מאירי על מסכת שקלים',
+    tzlach: 'ציון לנפש חיה על מגילה',
   };
 
   /// ראשי-התיבות כפי שהם ב-`book_acronym` של ספרייה 44.
@@ -30,6 +32,7 @@ void main() {
     gemara: ['בבמ'],
     mishna: ['מסכת שקלים'],
     meiri: <String>[],
+    tzlach: ['צלח מגילה'],
   };
 
   const tocByBook = {
@@ -37,6 +40,7 @@ void main() {
     gemara: ['דף כה.', 'דף כה:'],
     mishna: ['פרק א', 'פרק א משנה א'],
     meiri: ['פרק א', 'פרק א משנה א'],
+    tzlach: ['דף ג.', 'דף ג:'],
   };
 
   ReferenceBookHit hit(int bookId, int matchRank, String term) =>
@@ -51,7 +55,14 @@ void main() {
         orderIndex: bookId.toDouble(),
       );
 
+  /// דירוג ההתאמה ל"צלח מעילה" בבדיקה הנוכחית: 5 (ראשי-תיבות שרק מכילים)
+  /// או [ReferenceBooksCache.fuzzyMatchRank] (כתיב מקורב, "מעילה" ~ "מגילה").
+  var approximateRank = ReferenceBooksCache.fuzzyMatchRank;
+
   List<ReferenceBookHit> searchBooks(String query, {int limit = 50}) => [
+    // דירוג 5 מתקבל רק במילה אחת (ב-n גדול יותר הוא נדחה).
+    if (query == (approximateRank == 5 ? 'צלח' : 'צלח מעילה'))
+      hit(tzlach, approximateRank, query),
     for (final entry in titles.entries)
       if (normalizeForFindRefMatch(entry.value) == query)
         hit(entry.key, 0, query)
@@ -138,4 +149,20 @@ void main() {
     expect(results.where((r) => r.bookId == meiri), isEmpty);
     expect(results.where((r) => r.isPartialTocMatch), isEmpty);
   });
+
+  for (final (rank, query) in [
+    (ReferenceBooksCache.fuzzyMatchRank, 'צל"ח מעילה דף קמח'),
+    (5, 'צל"ח דף קמח'),
+  ]) {
+    test('"$query" — התאמה מקורבת (דירוג $rank) אינה מוצעת', () async {
+      // בספרייה 44 אין צל"ח על מעילה. "ציון לנפש חיה על מגילה" נמצא רק
+      // בכתיב מקורב או בראשי-תיבות שרק מכילים את השאילתה, ולכן הוא אינו
+      // מוצע כתוצאה חלקית.
+      approximateRank = rank;
+      final results = await buildRepo().findRefs(query);
+
+      expect(results.where((r) => r.bookId == tzlach), isEmpty);
+      expect(results.where((r) => r.isPartialTocMatch), isEmpty);
+    });
+  }
 }
