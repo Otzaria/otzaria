@@ -1599,10 +1599,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           // עמוד ריק: ההיטים הנותרים נספרו אך אינם ניתנים לשליפה, ובלי היישור
           // "טען תוצאות נוספות" מסתובב לנצח. במצב איחוד היישור חל על הקבוצות.
           totalResults: exhausted && state.totalGroups == null
-              ? combined.length
+              ? state.resultsStart + combined.length
               : null,
           totalGroups: exhausted && state.totalGroups != null
-              ? combined.length
+              ? state.resultsStart + combined.length
               : state.totalGroups,
           isLoading: false,
           isCounting: false,
@@ -1653,7 +1653,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         event.run == _searchRequestId &&
         identical(state.results, results);
 
-    final loaded = await firstResultIndexIn(event.facet, results);
+    // בחלון מאמצע הרשימה התוצאה הראשונה של הקטגוריה יכולה להיות לפניו.
+    final loaded = start > 0
+        ? -1
+        : await firstResultIndexIn(event.facet, results);
     if (!current()) return;
     if (loaded >= 0) {
       emit(state.copyWith(jump: SearchJump(start + loaded, event.run)));
@@ -1674,6 +1677,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       return;
     }
     if (!current()) return;
+    if (row != null && row >= start && row < start + results.length) {
+      emit(state.copyWith(jump: SearchJump(row, event.run)));
+      return;
+    }
     if (row == null) {
       add(
         SetFacet(
