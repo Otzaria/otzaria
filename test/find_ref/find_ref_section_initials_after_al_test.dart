@@ -162,6 +162,7 @@ void main() {
     seedLibrary(const [
       (id: 6020, title: 'יגיעות מרדכי חלק ב', acronyms: <String>[]),
       (id: 6021, title: 'מרדכי על עבודה זרה', acronyms: <String>[]),
+      (id: 105, title: 'עירובין', acronyms: <String>[]),
     ]);
     final results = await buildFindRefRepo(
       tocEntries: const {
@@ -313,6 +314,64 @@ void main() {
     expect(
       results.map((r) => r.title).toSet(),
       {'פסקי הרא"ש על בבא קמא'},
+      reason: results.map((r) => r.reference).join(' | '),
+    );
+  });
+
+  // 8437s: מילה שהכותרת לא בלעה ("רי"ד", "כתב יד") אינה הופכת את ראשי התיבות
+  // של מסכת אחרת לדף. רק שם של ספר בספרייה ("עירובין") עושה זאת.
+  const tosafotRid = (
+    id: 2113,
+    title: 'תוספות הרי"ד על בבא קמא',
+    acronyms: ['ריד ב"ק', 'תוספות ריד ב"ק', 'תוספות ריד על בק'],
+  );
+  const piskeiTosafotShabbat = (
+    id: 2060,
+    title: 'פסקי תוספות על שבת',
+    acronyms: ['פסקי תוספות שבת'],
+  );
+  for (final (query, toc) in [
+    ('התוספות רי"ד ב"ק', 'פירוש ריד'),
+    ('התוספות ר"י הזקן ב"ק', 'פירוש רי'),
+  ]) {
+    test('"$query" — בלי "$toc" בפסקי תוספות על שבת', () async {
+      seedLibrary(const [tosafotRid, piskeiTosafotShabbat]);
+      final results = await buildFindRefRepo(
+        tocEntries: {
+          2060: [
+            {'reference': toc, 'segment': 428, 'level': 2},
+          ],
+        },
+      ).findRefs(query);
+
+      expect(
+        results.where((r) => r.title == piskeiTosafotShabbat.title),
+        isEmpty,
+        reason: results.map((r) => r.reference).join(' | '),
+      );
+    });
+  }
+
+  test('"רא"ש כתב יד ר"ה" — בלי "ראש דוד, כי תבוא"', () async {
+    seedLibrary(const [
+      (
+        id: 2032,
+        title: 'פסקי הרא"ש על ראש השנה',
+        acronyms: ['פסקי הראש על רה', 'רא"ש על ראש השנה'],
+      ),
+      (id: 3309, title: 'ראש דוד', acronyms: ['רד']),
+    ]);
+    final results = await buildFindRefRepo(
+      tocEntries: const {
+        3309: [
+          {'reference': 'כי תבוא', 'segment': 1664, 'level': 2},
+        ],
+      },
+    ).findRefs('רא"ש כתב יד ר"ה');
+
+    expect(
+      results.where((r) => r.title == 'ראש דוד'),
+      isEmpty,
       reason: results.map((r) => r.reference).join(' | '),
     );
   });
