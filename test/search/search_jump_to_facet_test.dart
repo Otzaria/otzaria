@@ -91,6 +91,52 @@ void main() {
     expect(bloc.state.results.map((r) => r.segment.toInt()), [5, 6, 7, 8, 9]);
   });
 
+  test('אחרי קפיצה: קטגוריה שמתחילה לפני החלון אינה נמצאת בתוכו', () async {
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.isNotEmpty);
+    repository.rows.single.row.complete(7);
+    await until(() => repository.pages.isNotEmpty);
+    // בחלון יש גם תוצאה של '/א', אבל הראשונה שלה בשורה 0
+    repository.pages.single.result.complete([_result(2, 7), _result(1, 8)]);
+    await until(() => !bloc.state.isLoading);
+
+    // שורה שבתוך החלון: גלילה אליה בלי לטעון עמוד
+    final first = bloc.state.jump;
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.length == 2);
+    repository.rows[1].row.complete(7);
+    await until(() => !identical(bloc.state.jump, first));
+    expect(bloc.state.jump?.row, 7);
+    expect(repository.pages, hasLength(1));
+
+    bloc.add(JumpToFacet('/א', run: bloc.searchRunId));
+    await until(() => repository.rows.length == 3);
+    repository.rows[2].row.complete(0);
+    await until(() => repository.pages.length == 2);
+    expect(repository.pages[1].request.offset, 0);
+    repository.pages[1].result.complete([_result(1, 0), _result(1, 1)]);
+    await until(() => !bloc.state.isLoading);
+    expect(bloc.state.resultsStart, 0);
+    expect(bloc.state.jump?.row, 0);
+  });
+
+  test('עמוד ריק אחרי החלון: הסך מיושר לסוף החלון, לא לאורכו', () async {
+    bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
+    await until(() => repository.rows.isNotEmpty);
+    repository.rows.single.row.complete(7);
+    await until(() => repository.pages.isNotEmpty);
+    repository.pages.single.result.complete([_result(2, 7), _result(2, 8)]);
+    await until(() => !bloc.state.isLoading);
+
+    bloc.add(LoadMoreResults());
+    await until(() => repository.pages.length == 2);
+    repository.pages[1].result.complete([]);
+    await until(() => !bloc.state.isLoading);
+    expect(bloc.state.totalResults, 9);
+    expect(bloc.state.hasMoreEngineResults, isFalse);
+    expect(bloc.state.hasEarlierResults, isTrue);
+  });
+
   test('הרצה חדשה בזמן האיתור: הקפיצה הישנה אינה חלה עליה', () async {
     bloc.add(JumpToFacet('/ב', run: bloc.searchRunId));
     await until(() => repository.rows.isNotEmpty);
