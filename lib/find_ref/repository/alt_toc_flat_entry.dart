@@ -49,7 +49,7 @@ class AltTocFlatEntry {
 /// "חדושי") וה"א שלפני ראשי-תיבות ("הרן" = "רן"), אך לא הכפלה ("דיינים" אינו "דינים").
 final class AltTocQueryWord {
   AltTocQueryWord(this.text, {this.variants = false})
-    : canComeFromTitle = text.length >= 3,
+    : canComeFromTitle = text.length >= 3 || text == 'על',
       isWord = text.length >= 3 && !_isHebrewNumeral(text);
 
   final String text;
@@ -172,6 +172,7 @@ bool altTocHostTitleMayComplete({
 
 /// מילות השאילתה ([AltTocQueryWord.canComeFromTitle]) שבנושא הספר המארח — מה שאחרי "על"
 /// האחרון בשמו, או כל השם — ורק כשהשאילתה קוראת לנושא כולו ("בבא" אינו "בבא קמא").
+/// גם ה"על" שבשאילתה מיד לפני הנושא, כמו בשם ("חידושי הר"ן על פסחים", #8424).
 Set<String> altTocHostTitleWords(
   List<String> queryTokens,
   List<String> titleTokens, {
@@ -193,6 +194,14 @@ Set<String> altTocHostTitleWords(
       if (word.canComeFromTitle) named.add(word.text);
     }
     if (!found) return const {};
+  }
+  if (on >= 0 && on + 1 < titleTokens.length) {
+    for (var i = 0; i + 1 < words.length; i++) {
+      if (words[i].text == 'על' && words[i + 1].matches(subject.first)) {
+        named.add('על');
+        break;
+      }
+    }
   }
   return named;
 }
