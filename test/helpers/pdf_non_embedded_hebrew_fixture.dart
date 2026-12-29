@@ -9,6 +9,7 @@ List<int> nonEmbeddedHebrewPdf(
   String? trailingFontName,
   bool fixedPitch = true,
   bool variedBlankPages = false,
+  bool rotatedBlankPages = false,
 }) {
   final letters = [for (var i = 0; i < 27; i++) 0x05D0 + i];
   final diffs = letters
@@ -49,7 +50,7 @@ List<int> nonEmbeddedHebrewPdf(
       pageNumbers.add(objects.length + 1);
       objects.add(
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $width $height] '
-        '/Resources << >> >>',
+        '${rotatedBlankPages && i.isOdd ? '/Rotate 90 ' : ''}/Resources << >> >>',
       );
     }
   }

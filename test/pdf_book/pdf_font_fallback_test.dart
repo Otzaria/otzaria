@@ -153,6 +153,44 @@ void main() {
     expect(backend.documents.map((document) => document.scanCallbacks), [0, 0]);
   });
 
+  // פענוח השכנים האט את הפתיחה, ובלי מידותיהם כל טעינת עמוד הזיזה את הפריסה.
+  test('בפתיחה מפוענח עמוד הפתיחה בלבד, ומידות כל העמודים ידועות', () async {
+    await pdfrxFlutterInitialize();
+    final path = '${tempDir.path}/page-sizes.pdf';
+    File(path).writeAsBytesSync(
+      nonEmbeddedHebrewPdf(
+        'OtzariaPageSizesFace',
+        blankTrailingPages: 30,
+        variedBlankPages: true,
+        rotatedBlankPages: true,
+      ),
+    );
+    final listenable = PdfFontFallback.documentRef(path).resolveListenable();
+    final release = listenable.addListener(() {});
+    await listenable.load();
+    final document = listenable.document!;
+    addTearDown(() async {
+      release();
+      await document.dispose();
+    });
+
+    expect(
+      [
+        for (final page in document.pages)
+          if (page.isLoaded) page.pageNumber,
+      ],
+      [1],
+    );
+    final layoutSizes = document.pages.map(PdfFontFallback.layoutSizeOf);
+    final opened = layoutSizes.toList();
+    await document.loadPagesProgressively();
+    expect(document.pages.every((page) => page.isLoaded), isTrue);
+    expect(opened, [
+      for (final page in document.pages) Size(page.width, page.height),
+    ]);
+    expect(opened.toSet().length, greaterThan(5));
+  });
+
   testWidgets('גופנים של עמודים שאינם מוצגים נאספים לרענון אחד', (
     tester,
   ) async {
