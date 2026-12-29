@@ -72,6 +72,7 @@ class SelectionFillRichText extends RichText {
             background: AppSurfaces.permanentMark(scheme),
             foreground: AppSurfaces.onPermanentMark(scheme),
             reader: AppSurfaceColors.of(context).readerBackground,
+            search: AppSurfaces.searchHitCurrentBackground(scheme),
           );
     super.updateRenderObject(context, renderObject);
   }
@@ -312,7 +313,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     _markInput = (text: value, mark: mark);
     final foreground = mark == null
         ? value
-        : _withoutMarkBackground(value, mark);
+        : _withoutBackgroundsUnderSelection(value, _markColors!.search);
     if (identical(foreground, value)) {
       if (_markPainter != null) {
         _markPainter!.dispose();
@@ -324,7 +325,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
       }
     } else {
       (_markPainter ??= TextPainter(textDirection: textDirection)).text =
-          _markBackgroundOnly(value, mark!);
+          _backgroundsOnly(value, _markColors!);
       markNeedsPaint();
     }
     final previousText = text;
@@ -441,9 +442,9 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     final bounds = rects.reduce((a, b) => a.expandToInclude(b));
     final mask = _selectionMaskPainter ??= TextPainter(
       textDirection: textDirection,
-      text: _markBackgroundOnly(
+      text: _backgroundsOnly(
         _markInput!.text,
-        _markColors!.background,
+        _markColors!,
         mask: Paint()
           ..color = AppSurfaces.markedSelectionMask(_selectionMaskOpacity)
           ..blendMode = BlendMode.dstOut,
@@ -636,7 +637,12 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
       _unshiftLineBoxes(boxes, _shifts);
 }
 
-typedef _MarkColors = ({Color background, Color foreground, Color reader});
+typedef _MarkColors = ({
+  Color background,
+  Color foreground,
+  Color reader,
+  Color search,
+});
 
 double _selectionOpacityToRemove(Color selection, _MarkColors colors) {
   if (selection.a == 0) return 0;
@@ -668,36 +674,53 @@ double _selectionOpacityToRemove(Color selection, _MarkColors colors) {
   return 1 - low / selection.a;
 }
 
-bool _hasMarkBackground(TextStyle? style, Color mark) {
-  final color = style?.backgroundColor ?? style?.background?.color;
-  return color?.toARGB32() == mark.toARGB32();
+Color? _backgroundOf(TextStyle? style) =>
+    style?.backgroundColor ?? style?.background?.color;
+
+bool _hasMarkBackground(TextStyle? style, Color mark) =>
+    _backgroundOf(style)?.toARGB32() == mark.toARGB32();
+
+/// רקע של ספאן שמצויר מתחת לבחירה: הסימון ([_MarkColors.background], #6756)
+/// וכל רקע שמגיע מהספר עצמו, כמו מרקר של Word (#8484), שהוא אטום ומסתיר את
+/// הבחירה לגמרי. רק רקע התוצאה הנוכחית בחיפוש נשאר מעל הבחירה (#2198).
+bool _paintsUnderSelection(TextStyle? style, Color search) {
+  final color = _backgroundOf(style);
+  return color != null && color.toARGB32() != search.toARGB32();
 }
 
-InlineSpan _withoutMarkBackground(InlineSpan span, Color mark) =>
+InlineSpan _withoutBackgroundsUnderSelection(InlineSpan span, Color search) =>
     _mapTextStyles(
       span,
-      (style) => _hasMarkBackground(style, mark)
+      (style) => _paintsUnderSelection(style, search)
           ? style!.copyWith(background: _transparentPaint)
           : style,
     );
 
 final _transparentPaint = Paint()..color = const Color(0x00000000);
 
-InlineSpan _markBackgroundOnly(InlineSpan span, Color mark, {Paint? mask}) =>
-    _mapTextStyles(span, (style) {
-      final hasBackground =
-          style?.background != null || style?.backgroundColor != null;
-      return (style ?? const TextStyle()).copyWith(
-        foreground: _transparentPaint,
-        background: _hasMarkBackground(style, mark)
-            ? mask
-            : hasBackground
-            ? _transparentPaint
-            : null,
-        shadows: const [],
-        decoration: TextDecoration.none,
-      );
-    });
+/// הרקעים שמצוירים מתחת לבחירה, בלי הגליפים. עם [mask] (מסכת הבחירה) רק
+/// הסימון מצויר, ב-[mask].
+InlineSpan _backgroundsOnly(
+  InlineSpan span,
+  _MarkColors colors, {
+  Paint? mask,
+}) => _mapTextStyles(span, (style) {
+  final hasBackground = _backgroundOf(style) != null;
+  return (style ?? const TextStyle()).copyWith(
+    foreground: _transparentPaint,
+    background: !hasBackground
+        ? null
+        : mask != null
+        ? (_hasMarkBackground(style, colors.background)
+              ? mask
+              : _transparentPaint)
+        : _paintsUnderSelection(style, colors.search)
+        ? null
+        : _transparentPaint,
+    shadows: const [],
+    decoration: TextDecoration.none,
+  );
+});
 
 InlineSpan _mapTextStyles(
   InlineSpan span,
