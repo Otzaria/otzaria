@@ -21,6 +21,9 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
+import 'package:otzaria/widgets/lists/compact_row_edit.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -407,12 +410,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('ערוך תיאור'));
     await tester.pumpAndSettle();
-    final dialog = find.byType(Dialog);
     await tester.enterText(
-      find.descendant(of: dialog, matching: find.byType(EditableText)),
+      find.descendant(
+        of: find.byType(CompactRowEditor),
+        matching: find.byType(EditableText),
+      ),
       'חזרה לפני השיעור',
     );
-    await tester.tap(find.descendant(of: dialog, matching: find.text('שמור')));
+    await tester.tap(find.byTooltip('שמור'));
     await tester.pumpAndSettle();
     expect(find.text('חזרה לפני השיעור'), findsOneWidget);
     expect(fixture.tabs.opened, isEmpty);
@@ -433,37 +438,29 @@ void main() {
     expect(find.text('להמשך העיון'), findsOneWidget);
   });
 
-  testWidgets('דיאלוג הסימניות הקיים עדיין נסגר אחרי פתיחת סימניה', (
+  testWidgets('חלונית "סימניות בספר זה" נסגרת אחרי פתיחת סימניה', (
     tester,
   ) async {
     final fixture = await _pumpReader(tester);
-    unawaited(
-      showDialog<void>(
-        context: tester.element(find.byType(TextBookViewerBloc)),
-        builder: (_) => BookmarksDialog(bookFilter: _book),
-      ),
-    );
+    TitleBarFlyoutController.current.toggleBookBookmarks(_book);
     await tester.pumpAndSettle();
-    expect(find.byType(BookmarksDialog), findsOneWidget);
+    expect(find.byType(BookmarkView), findsOneWidget);
     await tester.tap(find.text('תחילת הלימוד'));
     await tester.pumpAndSettle();
-    expect(find.byType(BookmarksDialog), findsNothing);
+    expect(find.byType(BookmarkView), findsNothing);
     expect(find.byType(TextBookViewerBloc), findsOneWidget);
     expect(fixture.navigator.currentState!.canPop(), isTrue);
     expect(fixture.tabs.opened.single.navigateToPositionIfReused, isTrue);
   });
 
-  testWidgets('החיפוש בדיאלוג מוצא תיאור אישי וגם מיקום מקורי', (tester) async {
+  testWidgets('החיפוש בחלונית הצפה מוצא תיאור אישי וגם מיקום מקורי', (
+    tester,
+  ) async {
     await _pumpReader(tester);
-    unawaited(
-      showDialog<void>(
-        context: tester.element(find.byType(TextBookViewerBloc)),
-        builder: (_) => BookmarksDialog(bookFilter: _book),
-      ),
-    );
+    TitleBarFlyoutController.current.toggleBookBookmarks(_book);
     await tester.pumpAndSettle();
     final field = find.descendant(
-      of: find.byType(BookmarksDialog),
+      of: find.byType(BookmarkView),
       matching: find.byType(EditableText),
     );
     await tester.enterText(field, 'להמשך');
@@ -583,6 +580,7 @@ Future<_ReaderFixture> _pumpReader(
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  addTearDown(TitleBarFlyoutController.current.close);
   final currentBook = book ?? _book;
   final currentRepository = repository ?? _BookmarkRepository(_bookmarks);
   final reader = _ReaderBloc(_loaded(currentBook));
@@ -677,7 +675,14 @@ Future<_ReaderFixture> _pumpReader(
   unawaited(
     navigator.currentState!.push(
       MaterialPageRoute<void>(
-        builder: (_) => TextBookViewerBloc(tab: tab, openBookCallback: (_) {}),
+        builder: (_) => Row(
+          children: [
+            const TitleBarFlyoutDock(),
+            Expanded(
+              child: TextBookViewerBloc(tab: tab, openBookCallback: (_) {}),
+            ),
+          ],
+        ),
       ),
     ),
   );

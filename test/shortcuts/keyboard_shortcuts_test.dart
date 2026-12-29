@@ -29,13 +29,14 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
 import 'package:otzaria/plugins/services/plugin_host_shortcuts.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -71,6 +72,7 @@ import 'package:provider/provider.dart';
 import '../app_report/app_report_test_fakes.dart';
 import '../reports/reporting_test_pump.dart';
 import '../helpers/memory_settings_cache.dart';
+import '../support/side_panel_harness.dart';
 
 class MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -164,6 +166,8 @@ void main() {
   tearDown(() {
     ShortcutHelper.isMacForTesting = null;
     ShortcutHelper.isWindowsForTesting = null;
+    resetTestSidePanels();
+    TitleBarFlyoutController.current.close();
   });
 
   group('KeyboardShortcuts', () {
@@ -340,7 +344,7 @@ void main() {
       );
 
       expect(await altS(tester), isTrue);
-      expect(navigation.events.whereType<NavigateToScreen>(), hasLength(1));
+      expect(testSidePanels.panel, SidePanel.library);
       expect(anchor, findsNothing);
       await mouse.removePointer();
     });
@@ -745,7 +749,7 @@ void main() {
       FocusRepository().resetForTesting();
     });
 
-    testWidgets('פותח את דיאלוג החיפוש במצב מתקדם', (tester) async {
+    testWidgets('פותח את חלונית החיפוש במצב מתקדם', (tester) async {
       final tabsBloc = _StubTabsBloc(
         const TabsState(tabs: [], currentTabIndex: 0),
       );
@@ -788,8 +792,11 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
 
-      final dialog = tester.widget<SearchDialog>(find.byType(SearchDialog));
-      expect(dialog.initialSearchMode, SearchMode.advanced);
+      expect(testSidePanels.panel, SidePanel.search);
+      expect(
+        testSidePanels.searchRequest.initialSearchMode,
+        SearchMode.advanced,
+      );
     });
 
     testWidgets('פותח את טופס הדיווח על תקלה בתוכנה', (tester) async {
@@ -911,7 +918,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('הקיצור עובר לספרייה ומפעיל את פעולת הבית', (tester) async {
+    testWidgets('הקיצור פותח את הספרייה ומפעיל את פעולת הבית', (tester) async {
       var homeCalls = 0;
       FocusRepository().registerLibraryHomeHandler(() => homeCalls++);
       await pumpWith(tester, const {
@@ -920,10 +927,8 @@ void main() {
 
       await sendCtrlShift(tester, LogicalKeyboardKey.keyH);
 
-      expect(
-        navigationBloc.events,
-        contains(const NavigateToScreen(Screen.library)),
-      );
+      expect(testSidePanels.panel, SidePanel.library);
+      expect(navigationBloc.events, isEmpty);
       expect(homeCalls, 1);
     });
 
@@ -954,11 +959,106 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
 
-      expect(
-        navigationBloc.events,
-        contains(const NavigateToScreen(Screen.library)),
-      );
+      expect(testSidePanels.panel, SidePanel.library);
+      expect(navigationBloc.events, isEmpty);
       expect(homeCalls, 0);
+    });
+  });
+
+  group('KeyboardShortcuts - חלוניות פס הכותרת ומסך העיון', () {
+    const shortcuts = {
+      'key-shortcut-open-history': 'ctrl+f6',
+      'key-shortcut-open-bookmarks': 'ctrl+f7',
+      'key-shortcut-switch-workspace': 'ctrl+f8',
+      'key-shortcut-save-group-bookmark': 'ctrl+f9',
+      'key-shortcut-open-reading-screen': 'ctrl+f10',
+    };
+
+    Future<_StubNavigationBloc> pumpShortcuts(WidgetTester tester) async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final settings = MockSettingsBloc();
+      final tabs = _StubTabsBloc(const TabsState(tabs: [], currentTabIndex: 0));
+      final history = _StubHistoryBloc();
+      final navigation = _StubNavigationBloc();
+      addTearDown(() async {
+        await settings.close();
+        await tabs.close();
+        await history.close();
+        await navigation.close();
+      });
+      whenListen(
+        settings,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial().copyWith(shortcuts: shortcuts),
+      );
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TabsBloc>.value(value: tabs),
+            BlocProvider<HistoryBloc>.value(value: history),
+            BlocProvider<NavigationBloc>.value(value: navigation),
+            Provider<FocusRepository>.value(value: FocusRepository()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: KeyboardShortcuts(
+                onFindRefRequested: () {},
+                child: const SizedBox(width: 100, height: 100),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return navigation;
+    }
+
+    Future<void> sendCtrl(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    for (final (key, flyout) in [
+      (LogicalKeyboardKey.f6, TitleBarFlyout.history),
+      (LogicalKeyboardKey.f7, TitleBarFlyout.bookmarks),
+      (LogicalKeyboardKey.f8, TitleBarFlyout.workspaces),
+    ]) {
+      testWidgets('הקיצור של ${flyout.name} פותח את החלונית וסוגר אותה', (
+        tester,
+      ) async {
+        await pumpShortcuts(tester);
+
+        await sendCtrl(tester, key);
+        expect(TitleBarFlyoutController.current.flyout, flyout);
+
+        await sendCtrl(tester, key);
+        expect(TitleBarFlyoutController.current.flyout, isNull);
+      });
+    }
+
+    testWidgets('שמירת סימנייה קבוצתית פותחת את הסימניות בעריכה', (
+      tester,
+    ) async {
+      await pumpShortcuts(tester);
+
+      await sendCtrl(tester, LogicalKeyboardKey.f9);
+
+      final flyouts = TitleBarFlyoutController.current;
+      expect(flyouts.flyout, TitleBarFlyout.bookmarks);
+      expect(flyouts.takeNewGroupRequest(), isTrue);
+    });
+
+    testWidgets('קיצור מסך העיון סוגר חלונית צד פתוחה', (tester) async {
+      final navigation = await pumpShortcuts(tester);
+      testSidePanels.open(SidePanel.findRef);
+
+      await sendCtrl(tester, LogicalKeyboardKey.f10);
+
+      expect(testSidePanels.isOpen, isFalse);
+      expect(navigation.events, [const NavigateToScreen(Screen.reading)]);
     });
   });
 
@@ -1278,19 +1378,24 @@ void main() {
       expect(calls.value, 0);
     });
 
-    testWidgets('ללא callback הקיצור פותח את דיאלוג החיפוש', (tester) async {
-      useShortcut('ctrl+shift+d');
-      await pumpShortcuts(tester, withCallback: false);
+    testWidgets(
+      'ללא callback הקיצור פותח את חלונית החיפוש, ובלחיצה חוזרת סוגר',
+      (tester) async {
+        useShortcut('ctrl+shift+d');
+        await pumpShortcuts(tester, withCallback: false);
 
-      await sendKeys(
-        tester,
-        [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
-        LogicalKeyboardKey.keyD,
-      );
-      await tester.pumpAndSettle();
+        Future<void> press() => sendKeys(
+          tester,
+          [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
+          LogicalKeyboardKey.keyD,
+        );
+        await press();
+        expect(testSidePanels.panel, SidePanel.search);
 
-      expect(find.byType(SearchDialog), findsOneWidget);
-    });
+        await press();
+        expect(testSidePanels.isOpen, isFalse);
+      },
+    );
   });
 
   group('KeyboardShortcuts - Ctrl+Shift+T', () {
@@ -1505,7 +1610,7 @@ void main() {
           shortcuts: const {'key-shortcut-last-viewed-tab': 'ctrl+j'},
         ),
       );
-      final tabsBloc = await pumpWithTabs(tester, 3, screen: Screen.library);
+      final tabsBloc = await pumpWithTabs(tester, 3, screen: Screen.settings);
 
       await sendCtrl(tester, LogicalKeyboardKey.keyJ);
 
@@ -2575,11 +2680,27 @@ void main() {
     });
 
     testWidgets('Ctrl+W מחוץ למסך עיון אינו סוגר טאב', (tester) async {
-      final tabsBloc = await pumpOnScreen(tester, Screen.library);
+      final tabsBloc = await pumpOnScreen(tester, Screen.settings);
       expect(tabsBloc.state.tabs, hasLength(2));
 
       await sendCtrlW(tester);
       expect(tabsBloc.state.tabs, hasLength(2));
+    });
+
+    testWidgets('Ctrl+W כשחלונית צד מכסה את הקורא אינו סוגר טאב', (
+      tester,
+    ) async {
+      final tabsBloc = await pumpOnScreen(tester, Screen.reading);
+      testSidePanels.open(SidePanel.library);
+
+      await sendCtrlW(tester);
+      expect(tabsBloc.state.tabs, hasLength(2));
+
+      testSidePanels.close();
+      await sendCtrlW(tester);
+      expect(tabsBloc.state.tabs, hasLength(1));
+
+      await tester.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('Ctrl+W בטאב מפוצל סוגר רק את החלונית הפעילה', (tester) async {
@@ -2673,7 +2794,7 @@ void main() {
               child: Scaffold(
                 body: KeyboardShortcuts(
                   onFindRefRequested: () => navigationBloc.add(
-                    const NavigateToScreen(Screen.find),
+                    const NavigateToScreen(Screen.reading),
                   ),
                   onNewSearchRequested: () => navigationBloc.add(
                     const NavigateToScreen(Screen.search),
@@ -2722,19 +2843,16 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('Ctrl+L פועל גם כשדיאלוג פתוח: סוגר אותו ועובר לספרייה', (
+    testWidgets('Ctrl+L פועל גם כשדיאלוג פתוח: סוגר אותו ופותח את הספרייה', (
       tester,
     ) async {
-      final blocs = await pumpWithDialog(tester);
+      await pumpWithDialog(tester);
 
       await sendCtrl(tester, LogicalKeyboardKey.keyL);
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsNothing);
-      expect(
-        blocs.navigationBloc.events,
-        contains(const NavigateToScreen(Screen.library)),
-      );
+      expect(testSidePanels.panel, SidePanel.library);
 
       await tester.pump(const Duration(milliseconds: 400));
     });
@@ -2755,6 +2873,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('שכבה נוספת'), findsNothing);
         expect(find.text('התקנה פעילה'), findsOneWidget);
+        expect(testSidePanels.isOpen, isFalse);
         expect(blocs.navigationBloc.events, isEmpty);
       });
     }

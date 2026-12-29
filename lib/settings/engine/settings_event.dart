@@ -321,31 +321,6 @@ class UpdateBookSortOrder extends SettingsEvent {
   List<Object?> get props => [order];
 }
 
-class UpdateLibraryViewMode extends SettingsEvent {
-  final String libraryViewMode;
-
-  const UpdateLibraryViewMode(this.libraryViewMode);
-
-  @override
-  List<Object?> get props => [libraryViewMode];
-}
-
-class UpdateLibraryShowPreview extends SettingsEvent {
-  final bool libraryShowPreview;
-
-  /// הבחירה נעשתה בחלון נמוך: נשמרת בנפרד
-  /// (`SettingsState.libraryShowPreviewShortWindow`).
-  final bool shortWindow;
-
-  const UpdateLibraryShowPreview(
-    this.libraryShowPreview, {
-    this.shortWindow = false,
-  });
-
-  @override
-  List<Object?> get props => [libraryShowPreview, shortWindow];
-}
-
 class UpdateSearchShowPreview extends SettingsEvent {
   final bool searchShowPreview;
 

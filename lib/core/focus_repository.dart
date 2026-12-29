@@ -135,6 +135,8 @@ class FocusRepository {
 
   // ── Screen focus requests ──────────────────────────────────────────────────
 
+  /// מחזיר את הסמן לחיפוש של חלונית הספרייה. בחלונית שעוד נבנית הבקשה
+  /// נשמרת על הצומת ומתבצעת כשהשדה מתחבר.
   void requestLibrarySearchFocus({bool selectAll = false}) {
     librarySearchFocusNode.requestFocus();
     if (selectAll) {
@@ -143,14 +145,6 @@ class FocusRepository {
         extentOffset: librarySearchController.text.length,
       );
     }
-    setScreenRestorer(
-      restore: () {
-        if (librarySearchFocusNode.canRequestFocus) {
-          librarySearchFocusNode.requestFocus();
-        }
-      },
-      canRestore: () => librarySearchFocusNode.canRequestFocus,
-    );
   }
 
   // ── בית הספרייה ────────────────────────────────────────────────────────────
@@ -188,24 +182,6 @@ class FocusRepository {
     }
     _libraryHomePending = false;
     handler();
-  }
-
-  void requestFindRefSearchFocus({bool selectAll = false}) {
-    findRefSearchFocusNode.requestFocus();
-    if (selectAll) {
-      findRefSearchController.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: findRefSearchController.text.length,
-      );
-    }
-    setScreenRestorer(
-      restore: () {
-        if (findRefSearchFocusNode.canRequestFocus) {
-          findRefSearchFocusNode.requestFocus();
-        }
-      },
-      canRestore: () => findRefSearchFocusNode.canRequestFocus,
-    );
   }
 
   // ── מיקוד תוכן הטאב הפעיל (per-tab) ────────────────────────────────────────

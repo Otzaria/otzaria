@@ -17,6 +17,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/hidden/hidden_books_import.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -212,7 +213,8 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
     final base = _currentSelection();
     final picked = await showHiddenBooksPickerDialog(
       context: context,
-      library: library,
+      // ספר שאינו מוצג בעץ ממילא אינו מועמד להסתרה.
+      library: filterHiddenFromLibrary(library, const HiddenLibrarySelection()),
       hidden: base,
     );
     if (picked == null || !mounted) return;
@@ -340,7 +342,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
                   args: {'count': count},
                 ),
           subtitle: context.settingsText(
-            'הסתרה משפיעה על מסך הספרייה, האיתור והחיפוש בלבד — ספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
+            'הסתרה משפיעה על הספרייה, האיתור והחיפוש בלבד — ספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
           ),
           actions: [
             if (count > 0)

@@ -20,12 +20,17 @@ import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 
-typedef DeclarativePluginLoader =
-    Future<InstalledPlugin?> Function(String pluginId);
-typedef DeclarativePermissionLoader =
-    Future<Set<String>> Function(String pluginId);
-typedef DeclarativeHostErrorHandler =
-    void Function(String pluginId, Object error, StackTrace stackTrace);
+typedef DeclarativePluginLoader = Future<InstalledPlugin?> Function(
+  String pluginId,
+);
+typedef DeclarativePermissionLoader = Future<Set<String>> Function(
+  String pluginId,
+);
+typedef DeclarativeHostErrorHandler = void Function(
+  String pluginId,
+  Object error,
+  StackTrace stackTrace,
+);
 
 abstract interface class DeclarativePluginHost {
   Future<void> syncPlugins(List<InstalledPlugin> plugins);
@@ -45,7 +50,7 @@ abstract interface class DeclarativePluginHost {
     Map<String, dynamic> selectionPayload,
   );
 
-  /// `libraryBooks[].openAction` — לחיצה על ספר של ספק במסך הספרייה.
+  /// `libraryBooks[].openAction` — לחיצה על ספר של ספק בספרייה.
   Future<void> dispatchLibraryBookAction(
     String pluginId,
     Map<String, dynamic> actionTemplate,

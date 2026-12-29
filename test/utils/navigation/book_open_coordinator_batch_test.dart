@@ -59,7 +59,7 @@ void main() {
     whenListen(
       navigationBloc,
       const Stream<NavigationState>.empty(),
-      initialState: const NavigationState(currentScreen: Screen.library),
+      initialState: const NavigationState(currentScreen: Screen.settings),
     );
     coordinator = BookOpenCoordinator(
       tabsBloc: tabsBloc,

@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
@@ -28,7 +29,6 @@ import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/search_result_opener.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
-import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
 import 'package:otzaria/search/view/selected_result_anchor.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
@@ -60,7 +60,6 @@ import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show MergedSibling, SemanticLexicalMode, TextStatus;
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 /// האם לבנות מחדש את מסגרת המסך (סרגל, מסננים, תצוגה מקדימה). סימון קטע
 /// והצבעה משנים רק כרטיסים, והרשימה הפנימית מאזינה ל-bloc בעצמה.
@@ -191,10 +190,9 @@ class _SemanticSearchResultsScreenState
 
   void _openEditDialog() {
     _narrowRequestId++;
-    showDialogUntilTornDown(
-      context: context,
-      builder: (_) => SearchDialog(editTab: widget.tab),
-    );
+    SidePanelsController.of(
+      context,
+    ).openSearch(SearchPanelRequest(editTab: widget.tab));
   }
 
   List<String> get _currentFacets =>

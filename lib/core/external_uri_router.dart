@@ -26,7 +26,12 @@ sealed class ExternalUriAction {
   const ExternalUriAction();
 }
 
-/// פתיחת מסך עליון (ספרייה, הגדרות, חיפוש וכו').
+/// פתיחת חלונית הספרייה.
+class OpenLibraryAction extends ExternalUriAction {
+  const OpenLibraryAction();
+}
+
+/// פתיחת מסך עליון.
 class OpenScreenAction extends ExternalUriAction {
   final Screen screen;
   const OpenScreenAction(this.screen);
@@ -160,10 +165,10 @@ class RunSearchAction extends ExternalUriAction {
   const RunSearchAction(this.query, {this.mode, this.smart = false});
 }
 
-/// פתיחת דיאלוג איתור מקורות (FindRefDialog) עם טקסט מילוי-מראש.
+/// פתיחת חלונית איתור מקורות (FindRefPanel) עם טקסט מילוי-מראש.
 ///
-/// [query] — הטקסט שייכתב בשדה החיפוש של הדיאלוג ויפעיל חיפוש מיידית.
-/// כאשר [query] ריק (כתובת ללא `q=`), נפתח הדיאלוג ריק.
+/// [query] — הטקסט שייכתב בשדה החיפוש של החלונית ויפעיל חיפוש מיידית.
+/// כאשר [query] ריק (כתובת ללא `q=`), נפתחת החלונית ריקה.
 class RunDetectionAction extends ExternalUriAction {
   final String query;
   const RunDetectionAction(this.query);
@@ -274,8 +279,8 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/tools`                 – פותח את פאנל הכלים
 /// * `otzaria://open/history`               – פותח את דיאלוג ההיסטוריה
 /// * `otzaria://open/bookmarks`             – פותח את דיאלוג הסימניות
-/// * `otzaria://open/detection`             – פותח דיאלוג איתור מקורות ריק
-/// * `otzaria://open/detection?q=<text>`    – פותח דיאלוג איתור מקורות עם טקסט מילוי-מראש
+/// * `otzaria://open/detection`             – פותח חלונית איתור מקורות ריקה
+/// * `otzaria://open/detection?q=<text>`    – פותח חלונית איתור מקורות עם טקסט מילוי-מראש
 /// * `otzaria://open/inspection`            – פותח מסך עיון בספר האחרון שנפתח
 /// * `otzaria://open/sdk`                   – פותח הגדרות ← כלים (ניהול תוספים)
 /// * `otzaria://open/daily_page`            – פותח את הדף היומי (PDF תלמוד בבלי בדף הנכון)
@@ -343,7 +348,6 @@ class ExternalUriRouter {
   };
 
   static const Map<String, Screen> _screenAliases = {
-    'library': Screen.library,
     'search': Screen.search,
   };
 
@@ -741,8 +745,8 @@ class ExternalUriRouter {
         }
       }
 
-      // detection?q=<text> — פותח דיאלוג איתור מקורות עם טקסט מילוי-מראש.
-      // ללא q — פותח דיאלוג איתור ריק.
+      // detection?q=<text> — פותח חלונית איתור מקורות עם טקסט מילוי-מראש.
+      // ללא q — פותח חלונית איתור ריקה.
       if (firstLower == 'detection') {
         final rawQuery = queryParameters['q']?.trim() ?? '';
         return RunDetectionAction(rawQuery);
@@ -799,6 +803,9 @@ class ExternalUriRouter {
       }
       if (firstLower == 'tools') {
         return const OpenToolsLauncherAction();
+      }
+      if (firstLower == 'library') {
+        return const OpenLibraryAction();
       }
       final screen = _screenAliases[firstLower];
       if (screen != null) {

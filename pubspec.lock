@@ -1232,11 +1232,11 @@ packages:
     dependency: "direct main"
     description:
       path: otzaria
-      ref: "4e36d34a98ea373a23565df86b42e2d0c869e3be"
-      resolved-ref: "4e36d34a98ea373a23565df86b42e2d0c869e3be"
+      ref: a4748615cd927e261c3c23639f92ae56e4cb6c85
+      resolved-ref: a4748615cd927e261c3c23639f92ae56e4cb6c85
       url: "https://github.com/Otzaria/SeforimSearchEngine"
     source: git
-    version: "0.3.4"
+    version: "0.3.5"
   package_config:
     dependency: transitive
     description:
@@ -1387,10 +1387,10 @@ packages:
     dependency: "direct main"
     description:
       name: pinenacl
-      sha256: "57e907beaacbc3c024a098910b6240758e899674de07d6949a67b52fd984cbdf"
+      sha256: "75c313c8887b91e993e055740c865a25486db38e701aef9887a752a1ea2a19af"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0"
+    version: "0.7.0"
   pixel_snap:
     dependency: transitive
     description:
@@ -1628,8 +1628,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "4abff001766417d92aa1956a02de3bae274c46e9"
-      resolved-ref: "4abff001766417d92aa1956a02de3bae274c46e9"
+      ref: e81763be15f0a515f5d5cca3ab15b0ae67760b0d
+      resolved-ref: e81763be15f0a515f5d5cca3ab15b0ae67760b0d
       url: "https://github.com/Otzaria/otzaria_library_updater"
     source: git
     version: "0.10.0"

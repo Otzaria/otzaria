@@ -46,8 +46,7 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
     Emitter<NavigationState> emit,
   ) {
     final current = state.currentScreen;
-    // מסכים שאינם עמוד הטאבים (ספרייה/הגדרות) אינם נחטפים בגלל שינוי טאב
-    // ברקע; וכשאין חלונית (נסגרו כל הטאבים) אין למה ליישר.
+    // ההגדרות אינן נחטפות בגלל שינוי טאב ברקע; וכשאין חלונית (נסגרו כל הטאבים) אין למה ליישר.
     if (current != Screen.reading && current != Screen.search) return;
     final pane = event.activePane;
     if (pane == null) return;

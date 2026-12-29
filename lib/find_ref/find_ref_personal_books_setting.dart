@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 
-/// מתג "כלול ספרים אישיים" של האיתור. מקור יחיד לדיאלוג, לקישורים ולסיור —
+/// מתג "כלול ספרים אישיים" של האיתור. מקור יחיד לחלונית, לקישורים ולסיור —
 /// ברירת מחדל נפרדת במסלול אחד מסננת ספרים אישיים בשקט כשהמתג מוצג דלוק.
 class FindRefPersonalBooksSetting {
   FindRefPersonalBooksSetting._();
@@ -12,7 +12,7 @@ class FindRefPersonalBooksSetting {
   static final StreamController<void> _changes =
       StreamController<void>.broadcast(sync: true);
 
-  /// אחרי כל שמירה, כדי שדיאלוג פתוח בחלון אחר יתעדכן.
+  /// אחרי כל שמירה, כדי שחלונית פתוחה בחלון אחר תתעדכן.
   static Stream<void> get changes => _changes.stream;
 
   static bool load() =>

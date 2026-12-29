@@ -61,8 +61,6 @@ void main() {
       'commentaryPaneWidth': 400.0,
       'copyWithHeaders': 'none',
       'copyHeaderFormat': 'same_line_after_brackets',
-      'libraryViewMode': 'grid',
-      'libraryShowPreview': true,
       'searchShowPreview': true,
       'enablePerBookSettings': true,
       'pdfBookViewByDefault': false,
@@ -224,8 +222,6 @@ void main() {
             commentaryPaneWidth: mockSettings['commentaryPaneWidth'] as double,
             copyWithHeaders: mockSettings['copyWithHeaders'] as String,
             copyHeaderFormat: mockSettings['copyHeaderFormat'] as String,
-            libraryViewMode: mockSettings['libraryViewMode'] as String,
-            libraryShowPreview: mockSettings['libraryShowPreview'] as bool,
             searchShowPreview: mockSettings['searchShowPreview'] as bool,
             shortcuts: const {},
             enablePerBookSettings:
@@ -388,52 +384,6 @@ void main() {
             mockRepository.updateFullscreenAutoHideToolbar(false),
           ).called(1);
         },
-      );
-    });
-
-    // q12 Q8, ss5: בחלון נמוך התצוגה המקדימה בספרייה סגורה עד שהמשתמש פותח
-    // אותה שם, והבחירה שם לא משנה את ההעדפה בחלון רגיל.
-    group('תצוגה מקדימה בספרייה בחלון נמוך', () {
-      test('בלי בחירה: סגורה בחלון נמוך, וההעדפה הרגילה בחלון רגיל', () {
-        final s = settingsBloc.state.copyWith(libraryShowPreview: true);
-        expect(s.libraryShowPreviewShortWindow, isNull);
-        expect(s.libraryShowPreviewFor(isShortWindow: true), isFalse);
-        expect(s.libraryShowPreviewFor(isShortWindow: false), isTrue);
-      });
-
-      blocTest<SettingsBloc, SettingsState>(
-        'פתיחה בחלון נמוך נשמרת בנפרד, וההעדפה הרגילה לא משתנה',
-        build: () => settingsBloc,
-        seed: () => settingsBloc.state.copyWith(libraryShowPreview: false),
-        act: (bloc) =>
-            bloc.add(const UpdateLibraryShowPreview(true, shortWindow: true)),
-        verify: (bloc) {
-          expect(bloc.state.libraryShowPreviewFor(isShortWindow: true), isTrue);
-          expect(bloc.state.libraryShowPreview, isFalse);
-          verify(
-            mockRepository.updateLibraryShowPreviewShortWindow(true),
-          ).called(1);
-          verifyNever(mockRepository.updateLibraryShowPreview(any));
-        },
-      );
-
-      blocTest<SettingsBloc, SettingsState>(
-        'בטעינה: ערך שמור לחלון נמוך נקרא',
-        build: () {
-          when(mockRepository.loadSettings()).thenAnswer(
-            (_) async => {
-              ...mockSettings,
-              'libraryShowPreviewShortWindow': true,
-            },
-          );
-          when(mockRepository.hasProtectedModePassword()).thenReturn(false);
-          return settingsBloc;
-        },
-        act: (bloc) => bloc.add(LoadSettings()),
-        verify: (bloc) => expect(
-          bloc.state.libraryShowPreviewFor(isShortWindow: true),
-          isTrue,
-        ),
       );
     });
 

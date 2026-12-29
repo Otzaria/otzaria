@@ -11,13 +11,14 @@ import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
+import 'package:otzaria/history/view/history_time.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/bookmarks/utils/bookmark_date_groups.dart';
 import 'package:otzaria/bookmarks/utils/bookmark_from_tab.dart';
 import 'package:otzaria/bookmarks/utils/bookmark_location.dart';
 import 'package:otzaria/bookmarks/utils/bookmark_search_aliases.dart';
@@ -26,13 +27,20 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_header.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
+import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/lists/compact_list_row.dart';
+import 'package:otzaria/widgets/lists/inline_confirm.dart';
 import 'package:otzaria/widgets/lists/items_list_view.dart';
 import 'package:otzaria/utils/ui/book_format_icon.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
@@ -70,24 +78,9 @@ String? _searchSettingsLabel(Map<String, dynamic>? config) {
   return label.isEmpty ? null : label;
 }
 
-class HistoryDialog extends StatelessWidget {
-  const HistoryDialog({super.key});
+enum _HistoryTab { all, books, searches, closed }
 
-  @override
-  Widget build(BuildContext context) {
-    return AppDialogFrame(
-      size: AppDialogSize.large,
-      fitTitle: true,
-      // הגוף והריפוד כמו ב־upstream (הערת בעל הפרויקט 4.11, DD-11).
-      backgroundColor: AppSurfaces.cardDialogBackground(context),
-      padding: const EdgeInsets.all(AppTokens.spaceMD),
-      title: 'היסטוריה',
-      icon: FluentIcons.history_24_regular,
-      child: HistoryView(),
-    );
-  }
-}
-
+/// תוכן חלונית ההיסטוריה שנפתחת מפס הכותרת.
 class HistoryView extends StatefulWidget {
   const HistoryView({super.key, this.createLocationResolver});
 
@@ -104,8 +97,13 @@ class _HistoryViewState extends State<HistoryView> {
   final _searchDisplays = <Object, ({String? subtitle, String? tooltip})>{};
   Library? _library;
   Library? _scopeTreeRequestedFor;
-  final FocusNode _searchFocusNode = FocusNode();
   late final HistoryLocationResolver _locations;
+  _HistoryTab _tab = _HistoryTab.all;
+  final _dateGroups = BookmarkDateGroups(periodCount: 5);
+  InlineConfirm? _confirm;
+
+  /// החיפוש נשמר במעבר בין הלשוניות.
+  final _listKey = GlobalKey();
 
   @override
   void initState() {
@@ -122,54 +120,151 @@ class _HistoryViewState extends State<HistoryView> {
   @override
   void dispose() {
     _locations.dispose();
-    _searchFocusNode.dispose();
     super.dispose();
   }
 
-  void _openBook(
-    BuildContext context,
-    Bookmark bookmark, {
-    String? targetTitle,
-  }) {
-    final tab = tabFromBookmark(
-      bookmark,
-      screenWidth: readingLayoutWidthOf(context),
-    );
+  void _open(BuildContext context, Object item, {bool inBackground = false}) {
+    final tabs = context.read<TabsBloc>();
+    var screen = Screen.reading;
+    if (item is OpenedTab) {
+      tabs.add(RestoreClosedTab(item));
+    } else {
+      final bookmark = item as Bookmark;
+      if (bookmark.isSearch) {
+        screen = Screen.search;
+        _openSearch(tabs, bookmark, inBackground: inBackground);
+      } else {
+        tabs.add(
+          OpenOrFocusTab(
+            tabFromBookmark(
+              bookmark,
+              screenWidth: readingLayoutWidthOf(context),
+            ),
+            targetTitle: bookmark.ref,
+            matchHistorySlot: bookmark.targetKind == BookmarkTargetKind.book,
+            inBackground: inBackground,
+          ),
+        );
+      }
+    }
+    // שחזור כרטיסייה שנסגרה תמיד עובר אליה.
+    if (inBackground && item is! OpenedTab) return;
+    context.read<NavigationBloc>().add(NavigateToScreen(screen));
+    TitleBarFlyoutController.of(context).closeAfterOpening();
+  }
 
-    context.read<TabsBloc>().add(
-      OpenOrFocusTab(
-        tab,
-        targetTitle: targetTitle,
-        matchHistorySlot:
-            !bookmark.isSearch &&
-            bookmark.targetKind == BookmarkTargetKind.book,
+  void _openSearch(
+    TabsBloc tabs,
+    Bookmark item, {
+    required bool inBackground,
+  }) {
+    final semantic = item.semanticSearch;
+    if (semantic != null) {
+      tabs.add(
+        AddTab(
+          SemanticSearchTab(
+            options: semantic.options,
+            lockedBookFacet: semantic.lockedBookFacet,
+            runOnFirstShow: true,
+          ),
+          inBackground: inBackground,
+        ),
+      );
+      return;
+    }
+    final scopeFacets =
+        (item.searchScopeFacets != null && item.searchScopeFacets!.isNotEmpty)
+        ? List<String>.from(item.searchScopeFacets!)
+        : const ['/'];
+    // ה-configuration מוזרקת בבנייה ולא דרך events אחרי AddTab,
+    // אחרת snapshot השמירה מצלם advanced והמצב אובד בהפעלה הבאה.
+    final searchTab = SearchingTab(
+      'חיפוש',
+      null,
+      initialConfiguration: item.restoredSearchConfiguration.copyWith(
+        currentFacets: item.searchFilterFacets ?? scopeFacets,
+        searchScopeFacets: scopeFacets,
       ),
     );
-    context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
-    // Close the dialog if this view is displayed inside one
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    }
+
+    // Restore search query and options
+    searchTab.queryController.text = item.book.title;
+    searchTab.negativeQueryController.text = item.negativeSearchText ?? '';
+    _restoreSearchOptions(
+      saved: item.searchOptions,
+      perWord: searchTab.searchOptions,
+      global: searchTab.globalSearchOptions,
+      useGlobal: searchTab.useGlobalSearchOptions,
+    );
+    searchTab.alternativeWords.clear();
+    searchTab.alternativeWords.addAll(
+      item.alternativeWords ?? {},
+    );
+    searchTab.spacingValues.clear();
+    searchTab.spacingValues.addAll(item.spacingValues ?? {});
+    _restoreSearchOptions(
+      saved: item.negativeSearchOptions,
+      perWord: searchTab.negativeSearchOptions,
+      global: searchTab.negativeGlobalSearchOptions,
+      useGlobal: searchTab.useGlobalNegativeSearchOptions,
+    );
+    searchTab.negativeAlternativeWords.clear();
+    searchTab.negativeAlternativeWords.addAll(
+      item.negativeAlternativeWords ?? {},
+    );
+    searchTab.negativeSpacingValues.clear();
+    searchTab.negativeSpacingValues.addAll(
+      item.negativeSpacingValues ?? {},
+    );
+    // פריט שנשמר תחת חוקי-פיצול ישנים של המנוע ימופה
+    // למילים הלא-נכונות — עדיף לנקות מאשר לזלוג.
+    searchTab.dropStalePerWordStateIfNeeded();
+
+    searchTab.updateTitleFromAppliedQuery(
+      searchTab.queryController.text,
+    );
+    // AddTab רק אחרי שכל מצב הטאב מולא — saveTabs מצלם אותו כאן
+    tabs.add(AddTab(searchTab, inBackground: inBackground));
+    searchTab.searchBloc.add(
+      UpdateSearchQuery(
+        searchTab.queryController.text,
+        negativeQuery: searchTab.negativeQueryController.text,
+        customSpacing: searchTab.spacingValues,
+        alternativeWords: searchTab.alternativeWords,
+        // האפקטיביות ולא הפר-מיליות: במצב גלובלי משוחזר הן
+        // מורחבות מהמפה הגלובלית לכל מילה.
+        searchOptions: searchTab.effectiveSearchOptions(
+          query: searchTab.queryController.text,
+        ),
+        negativeCustomSpacing: searchTab.negativeSpacingValues,
+        negativeAlternativeWords: searchTab.negativeAlternativeWords,
+        negativeSearchOptions: searchTab.effectiveNegativeSearchOptions(
+          query: searchTab.negativeQueryController.text,
+        ),
+      ),
+    );
   }
 
-  /// מחיקת כל ההיסטוריה. פעולה בלתי הפיכה ולכן מאושרת בדיאלוג אזהרה.
-  Future<void> _clearAllHistory(BuildContext context) async {
-    final bloc = context.read<HistoryBloc>();
+  void _askClearAll(BuildContext context) {
     final scope = WorkspaceScope.of(context);
-    final confirmed = await showWarningDialog(
-      context: context,
-      title: 'למחוק את כל ההיסטוריה?',
-      content: scope.activeId == null
-          ? 'כל רשומות ההיסטוריה יימחקו.'
-          : 'יימחקו רשומות הקריאה של שולחן העבודה הנבחר, '
-                'רשומות הקריאה המשותפות והיסטוריית החיפוש.',
-      subtitle: 'לא ניתן לשחזר היסטוריה שנמחקה.',
-      confirmText: 'מחק',
+    setState(
+      () => _confirm = InlineConfirm(
+        title: 'למחוק את כל ההיסטוריה?',
+        message: scope.activeId == null
+            ? 'כל רשומות ההיסטוריה יימחקו. לא ניתן לשחזר היסטוריה שנמחקה.'
+            : 'יימחקו רשומות הקריאה של שולחן העבודה הנבחר, רשומות הקריאה '
+                  'המשותפות והיסטוריית החיפוש. לא ניתן לשחזר היסטוריה שנמחקה.',
+        onCancel: _closeConfirm,
+        onConfirm: () {
+          context.read<HistoryBloc>().add(ClearHistory(scope: scope));
+          _closeConfirm();
+          UiSnack.show(NotesMessages.allHistoryDeleted);
+        },
+      ),
     );
-    if (confirmed != true) return;
-    bloc.add(ClearHistory(scope: scope));
-    UiSnack.show(NotesMessages.allHistoryDeleted);
   }
+
+  void _closeConfirm() => setState(() => _confirm = null);
 
   Widget? _getLeadingIcon(Book book, bool isSearch) {
     if (isSearch) {
@@ -189,207 +284,225 @@ class _HistoryViewState extends State<HistoryView> {
       _scopeTreeRequestedFor = null;
       _locations.invalidate();
     }
-    return BlocBuilder<HistoryBloc, HistoryState>(
-      builder: (context, state) {
-        // רשימות ומפות בתוך Bookmark ניתנות לשינוי גם בלי להחליף את הרשומה.
-        // כל בנייה מה-state מתחילה snapshot חדש; בניות פנימיות של הרשימה חולקות אותו.
-        _searchDisplayKeys = Expando<Object>();
-        _searchDisplays.clear();
-
-        if (state is HistoryLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (state is HistoryError) {
-          return OtzariaErrorState(
-            title: CommonMessages.loadFailed,
-            details: state.message,
-          );
-        }
-
-        final scope = WorkspaceScope.of(context, listen: true);
-        bool isVisible(Bookmark bookmark) =>
-            bookmark.isSearch ||
-            scope.isVisible(
-              bookmark.workspaceId,
-              legacyName: bookmark.workspaceName,
-            );
-        _locations.prepare(state.history.where(isVisible));
-
-        return Column(
-          children: [
-            Expanded(
-              child: ItemsListView(
-                searchFocusNode: _searchFocusNode,
-                items: state.history,
-                additionalFilter: (item) => isVisible(item as Bookmark),
-                searchAliasesBuilder: bookmarkSearchAliases,
-                searchTitleBuilder: bookmarkSearchTitle,
-                searchKeyBuilder: (item) {
-                  final bookmark = item as Bookmark;
-                  final reference = _locations.referenceFor(bookmark);
-                  return [
-                    bookmark.ref,
-                    if (reference != bookmark.ref) reference,
-                    ?bookmark.semanticSearch?.options.query,
-                    ?bookmark.workspaceName,
-                  ].join(' ');
-                },
-                onItemTap: (ctx, item, originalIndex) {
-                  if (item.isSearch) {
-                    final tabsBloc = ctx.read<TabsBloc>();
-                    final semantic = (item as Bookmark).semanticSearch;
-                    if (semantic != null) {
-                      tabsBloc.add(
-                        AddTab(
-                          SemanticSearchTab(
-                            options: semantic.options,
-                            lockedBookFacet: semantic.lockedBookFacet,
-                            runOnFirstShow: true,
-                          ),
-                        ),
-                      );
-                      ctx.read<NavigationBloc>().add(
-                        const NavigateToScreen(Screen.search),
-                      );
-                      if (Navigator.of(ctx).canPop()) Navigator.of(ctx).pop();
-                      return;
-                    }
-                    final scopeFacets =
-                        (item.searchScopeFacets != null &&
-                            item.searchScopeFacets!.isNotEmpty)
-                        ? List<String>.from(item.searchScopeFacets!)
-                        : const ['/'];
-                    // ה-configuration מוזרקת בבנייה ולא דרך events אחרי AddTab,
-                    // אחרת snapshot השמירה מצלם advanced והמצב אובד בהפעלה הבאה.
-                    final searchTab = SearchingTab(
-                      'חיפוש',
-                      null,
-                      initialConfiguration: item.restoredSearchConfiguration
-                          .copyWith(
-                            currentFacets:
-                                item.searchFilterFacets ?? scopeFacets,
-                            searchScopeFacets: scopeFacets,
-                          ),
-                    );
-
-                    // Restore search query and options
-                    searchTab.queryController.text = item.book.title;
-                    searchTab.negativeQueryController.text =
-                        item.negativeSearchText ?? '';
-                    _restoreSearchOptions(
-                      saved: item.searchOptions,
-                      perWord: searchTab.searchOptions,
-                      global: searchTab.globalSearchOptions,
-                      useGlobal: searchTab.useGlobalSearchOptions,
-                    );
-                    searchTab.alternativeWords.clear();
-                    searchTab.alternativeWords.addAll(
-                      item.alternativeWords ?? {},
-                    );
-                    searchTab.spacingValues.clear();
-                    searchTab.spacingValues.addAll(item.spacingValues ?? {});
-                    _restoreSearchOptions(
-                      saved: item.negativeSearchOptions,
-                      perWord: searchTab.negativeSearchOptions,
-                      global: searchTab.negativeGlobalSearchOptions,
-                      useGlobal: searchTab.useGlobalNegativeSearchOptions,
-                    );
-                    searchTab.negativeAlternativeWords.clear();
-                    searchTab.negativeAlternativeWords.addAll(
-                      item.negativeAlternativeWords ?? {},
-                    );
-                    searchTab.negativeSpacingValues.clear();
-                    searchTab.negativeSpacingValues.addAll(
-                      item.negativeSpacingValues ?? {},
-                    );
-                    // פריט שנשמר תחת חוקי-פיצול ישנים של המנוע ימופה
-                    // למילים הלא-נכונות — עדיף לנקות מאשר לזלוג.
-                    searchTab.dropStalePerWordStateIfNeeded();
-
-                    searchTab.updateTitleFromAppliedQuery(
-                      searchTab.queryController.text,
-                    );
-                    // AddTab רק אחרי שכל מצב הטאב מולא — saveTabs מצלם אותו כאן
-                    tabsBloc.add(AddTab(searchTab));
-                    searchTab.searchBloc.add(
-                      UpdateSearchQuery(
-                        searchTab.queryController.text,
-                        negativeQuery: searchTab.negativeQueryController.text,
-                        customSpacing: searchTab.spacingValues,
-                        alternativeWords: searchTab.alternativeWords,
-                        // האפקטיביות ולא הפר-מיליות: במצב גלובלי משוחזר הן
-                        // מורחבות מהמפה הגלובלית לכל מילה.
-                        searchOptions: searchTab.effectiveSearchOptions(
-                          query: searchTab.queryController.text,
-                        ),
-                        negativeCustomSpacing: searchTab.negativeSpacingValues,
-                        negativeAlternativeWords:
-                            searchTab.negativeAlternativeWords,
-                        negativeSearchOptions: searchTab
-                            .effectiveNegativeSearchOptions(
-                              query: searchTab.negativeQueryController.text,
-                            ),
-                      ),
-                    );
-
-                    // Navigate to search screen
-                    ctx.read<NavigationBloc>().add(
-                      const NavigateToScreen(Screen.search),
-                    );
-                    if (Navigator.of(ctx).canPop()) {
-                      Navigator.of(ctx).pop();
-                    }
-                    return;
-                  }
-                  _openBook(
-                    ctx,
-                    item,
-                    targetTitle: item.ref,
-                  );
-                },
-                onDelete: (ctx, originalIndex) {
-                  ctx.read<HistoryBloc>().add(
-                    RemoveHistory(
-                      originalIndex,
-                      bookmark: state.history[originalIndex],
-                    ),
-                  );
-                  UiSnack.show(NotesMessages.historyEntryDeleted);
-                },
-                onClearAll: _clearAllHistory,
-                hintText: 'חפש בהיסטוריה...',
-                searchIcon: OtzariaIcons.search_in_history_24_regular,
-                emptyText: 'אין היסטוריה',
-                notFoundText: 'לא נמצאו תוצאות',
-                clearAllText: 'מחק את כל ההיסטוריה',
-                leadingIconBuilder: (item) =>
-                    _getLeadingIcon(item.book, item.isSearch),
-                // פריט חיפוש מציג ככותרת את השאילתה המפורמטת (אפשרויות
-                // ומרווחים); ההגדרות הכלליות והקטגוריות יורדות לכותרת המשנה
-                // כדי שלא ייראו כחלק מהשאילתה. פריט קריאה מציג את שם הספר.
-                titleBuilder: (item) => (item.isSearch as bool)
-                    ? item.ref as String
-                    : item.book.title as String,
-                titleSpanBuilder: (item) =>
-                    searchTitleSpan(context, item as Bookmark),
-                subtitleBuilder: (item) {
-                  if (item.isSearch as bool) {
-                    return _searchDisplay(item as Bookmark).subtitle;
-                  }
-                  return bookmarkLocationSubtitle(
-                    item,
-                    reference: _locations.referenceFor(item),
-                  );
-                },
-                subtitleTooltipBuilder: (item) {
-                  if (!(item.isSearch as bool)) return null;
-                  return _searchDisplay(item as Bookmark).tooltip;
-                },
+    final docked = TitleBarFlyoutScope.maybeOf(context)?.isDocked ?? false;
+    final closed = _tab == _HistoryTab.closed;
+    return ListPanelBody(
+      fill: docked,
+      confirm: _confirm,
+      header: TitleBarFlyoutHeader(
+        title: context.settingsText('היסטוריה'),
+        actions: [
+          TitleBarFlyoutButton(
+            icon: FluentIcons.delete_24_regular,
+            tooltip: context.settingsText(
+              closed ? 'נקה את הרשימה' : 'נקה את כל ההיסטוריה',
+            ),
+            onPressed: closed
+                ? () => context.read<TabsBloc>().add(
+                    const ClearRecentlyClosedTabs(),
+                  )
+                : () => _askClearAll(context),
+          ),
+        ],
+      ),
+      child: closed
+          ? BlocBuilder<TabsBloc, TabsState>(
+              builder: (context, _) => _buildClosedTabs(context, docked),
+            )
+          : BlocBuilder<HistoryBloc, HistoryState>(
+              builder: (context, state) => _buildHistory(
+                context,
+                state,
+                docked,
               ),
             ),
-          ],
+    );
+  }
+
+  Widget _buildTabs(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    primary: false,
+    padding: const EdgeInsets.fromLTRB(
+      AppTokens.spaceSM,
+      AppTokens.spaceSM,
+      AppTokens.spaceSM,
+      0,
+    ),
+    child: Row(
+      spacing: AppTokens.spaceXS,
+      children: [
+        for (final (index, label) in const [
+          'הכול',
+          'ספרים',
+          'חיפושים',
+          'נסגרו לאחרונה',
+        ].indexed)
+          _buildTab(context, _HistoryTab.values[index], label),
+      ],
+    ),
+  );
+
+  Widget _buildTab(BuildContext context, _HistoryTab tab, String label) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isSelected = tab == _tab;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Material(
+        color: isSelected ? cs.secondaryContainer : Colors.transparent,
+        borderRadius: AppTokens.borderRadiusAll,
+        child: InkWell(
+          borderRadius: AppTokens.borderRadiusAll,
+          hoverColor: AppSurfaces.hoverRow(cs),
+          onTap: () => setState(() {
+            _tab = tab;
+            _confirm = null;
+          }),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AppTokens.spaceXL),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
+            child: Text(
+              context.settingsText(label),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: isSelected ? FontWeight.w600 : null,
+                color: isSelected ? cs.onSurface : cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// גובה קבוע וקטן, כדי שהחלונית לא תיפתח גדולה ותתכווץ בסוף הטעינה.
+  Widget _buildMessage(bool docked, Widget child) =>
+      docked ? child : SizedBox(height: 200, child: child);
+
+  Widget _buildClosedTabs(BuildContext context, bool docked) => ItemsListView(
+    key: _listKey,
+    items: context.read<TabsBloc>().recentlyClosedTabs,
+    shrinkWrap: !docked,
+    belowSearch: _buildTabs(context),
+    titleBuilder: (item) => (item as OpenedTab).title,
+    searchKeyBuilder: (item) => (item as OpenedTab).title,
+    leadingIconBuilder: (_) => const Icon(FluentIcons.arrow_undo_24_regular),
+    onItemTap: (context, item, _) => _open(context, item as OpenedTab),
+    onItemOpenInBackground: (context, item, _) =>
+        _open(context, item as OpenedTab, inBackground: true),
+    hintText: 'חיפוש בהיסטוריה',
+    searchIcon: OtzariaIcons.search_in_history_24_regular,
+    emptyText: 'לא נסגרו כרטיסיות',
+    notFoundText: 'לא נמצאו תוצאות',
+  );
+
+  Widget _buildHistory(BuildContext context, HistoryState state, bool docked) {
+    // רשימות ומפות בתוך Bookmark ניתנות לשינוי גם בלי להחליף את הרשומה.
+    // כל בנייה מה-state מתחילה snapshot חדש; בניות פנימיות של הרשימה חולקות אותו.
+    _searchDisplayKeys = Expando<Object>();
+    _searchDisplays.clear();
+
+    // רענון של רשימה שכבר נטענה משאיר אותה על המסך.
+    if (state is HistoryLoading && state.history.isEmpty) {
+      return _buildMessage(docked, const LoadingIndicator());
+    }
+    if (state is HistoryError) {
+      return _buildMessage(
+        docked,
+        OtzariaErrorState(
+          isCompact: true,
+          title: CommonMessages.loadFailed,
+          details: state.message,
+        ),
+      );
+    }
+
+    final scope = WorkspaceScope.of(context, listen: true);
+    bool isVisible(Bookmark bookmark) =>
+        bookmark.isSearch ||
+        scope.isVisible(
+          bookmark.workspaceId,
+          legacyName: bookmark.workspaceName,
         );
+    _locations.prepare(state.history.where(isVisible));
+
+    return ItemsListView(
+      key: _listKey,
+      items: state.history,
+      shrinkWrap: !docked,
+      belowSearch: _buildTabs(context),
+      additionalFilter: (item) {
+        final bookmark = item as Bookmark;
+        return switch (_tab) {
+              _HistoryTab.books => !bookmark.isSearch,
+              _HistoryTab.searches => bookmark.isSearch,
+              _ => true,
+            } &&
+            isVisible(bookmark);
+      },
+      groupKeyBuilder: (item) =>
+          _dateGroups.keyFor((item as Bookmark).createdAt),
+      groupTitleBuilder: (item) =>
+          _dateGroups.labelFor((item as Bookmark).createdAt),
+      groupWhileSearching: false,
+      trailingTextBuilder: (item) =>
+          historyTimeLabel((item as Bookmark).createdAt),
+      searchAliasesBuilder: bookmarkSearchAliases,
+      searchTitleBuilder: bookmarkSearchTitle,
+      searchKeyBuilder: (item) {
+        final bookmark = item as Bookmark;
+        final reference = _locations.referenceFor(bookmark);
+        return [
+          bookmark.ref,
+          if (reference != bookmark.ref) reference,
+          ?bookmark.semanticSearch?.options.query,
+          ?bookmark.workspaceName,
+        ].join(' ');
+      },
+      onItemTap: (context, item, _) => _open(context, item as Bookmark),
+      onItemOpenInBackground: (context, item, _) =>
+          _open(context, item as Bookmark, inBackground: true),
+      actionsBuilder: (context, item) => [
+        CompactRowAction(
+          icon: FluentIcons.delete_24_regular,
+          tooltip: context.settingsText('מחק'),
+          isDestructive: true,
+          onPressed: () {
+            context.read<HistoryBloc>().add(
+              RemoveHistory(
+                state.history.indexOf(item as Bookmark),
+                bookmark: item,
+              ),
+            );
+            UiSnack.show(NotesMessages.historyEntryDeleted);
+          },
+        ),
+      ],
+      hintText: 'חיפוש בהיסטוריה',
+      searchIcon: OtzariaIcons.search_in_history_24_regular,
+      emptyText: 'אין היסטוריה',
+      notFoundText: 'לא נמצאו תוצאות',
+      leadingIconBuilder: (item) => _getLeadingIcon(item.book, item.isSearch),
+      // פריט חיפוש מציג ככותרת את השאילתה המפורמטת (אפשרויות
+      // ומרווחים); ההגדרות הכלליות והקטגוריות יורדות לכותרת המשנה
+      // כדי שלא ייראו כחלק מהשאילתה. פריט קריאה מציג את שם הספר.
+      titleBuilder: (item) => (item.isSearch as bool)
+          ? item.ref as String
+          : item.book.title as String,
+      titleSpanBuilder: (item) => searchTitleSpan(context, item as Bookmark),
+      subtitleBuilder: (item) {
+        if (item.isSearch as bool) {
+          return _searchDisplay(item as Bookmark).subtitle;
+        }
+        return bookmarkLocationSubtitle(
+          item,
+          reference: _locations.referenceFor(item),
+        );
+      },
+      subtitleTooltipBuilder: (item) {
+        if (!(item.isSearch as bool)) return null;
+        return _searchDisplay(item as Bookmark).tooltip;
       },
     );
   }

@@ -156,7 +156,7 @@ List<Map<String, Object?>> buildFixtureSemanticComponents() {
   const manifest = '{"kind":"base"}';
   return buildSemanticComponents(
     model: SemanticModelRelease(
-      baseUrl: 'https://github.com/Otzaria/otzaria-semantic-search/releases/download/model-meivin-qa491-int8-v1',
+      baseUrl: 'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/model-meivin-qa491-int8-v1',
       graph: _fakeModelFile('query.int8.onnx', 42),
       tokenizer: _fakeModelFile('tokenizer.json', 2),
       identity: _fakeModelFile('model.json', 1),

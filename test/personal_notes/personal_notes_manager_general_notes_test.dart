@@ -107,7 +107,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     await tester.pumpWidget(

@@ -30,7 +30,6 @@ import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -40,6 +39,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../search/scope_menu_harness.dart';
 import 'semantic_test_support.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
@@ -404,7 +404,7 @@ void main() {
 
     await tester.tap(_semanticSegment);
     await tester.pumpAndSettle();
-    expect(find.byType(SearchScopeMenuButton), findsNothing);
+    expect(searchScopeRow, findsNothing);
     await tester.enterText(_queryField, 'בריאת העולם');
     await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
     await tester.pumpAndSettle();
@@ -451,21 +451,17 @@ void main() {
         ...coveredBook,
         'id:9',
       }, inBook: false);
-      final picker = tester.widget<SearchScopeMenuButton>(
-        find.byType(SearchScopeMenuButton),
-      );
+      final picker = await readScopeMenu(tester);
       if (picker.officialBooksOnly == false) {
         await tester.tap(
           find.byKey(const ValueKey('semantic-include-lexical')),
         );
         await tester.pumpAndSettle();
       }
-      final narrowed = tester.widget<SearchScopeMenuButton>(
-        find.byType(SearchScopeMenuButton),
-      );
+      final narrowed = await readScopeMenu(tester);
       expect(narrowed.officialBooksOnly, isTrue);
       expect(narrowed.coveredFilePaths, {...coveredBook, 'id:9'});
-      narrowed.onChanged(scope);
+      await setSearchScope(tester, scope);
       await tester.pumpAndSettle();
       await tester.enterText(_queryField, 'שאלה');
       await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));

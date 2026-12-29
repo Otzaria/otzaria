@@ -14,6 +14,7 @@ Link makeLink({
   int? index1End,
   String path2 = 'תנ"ך/ספר.txt',
   int index2 = 1,
+  int? index2End,
   String connectionType = 'reference',
   int? start,
   int? end,
@@ -28,6 +29,7 @@ Link makeLink({
     index1End: index1End,
     path2: path2,
     index2: index2,
+    index2End: index2End,
     connectionType: connectionType,
     start: start,
     end: end,
@@ -200,6 +202,21 @@ void main() {
         makeLink(targetCategoryId: 7),
       ];
       expect(mergeLinksByIdentity([], links), hasLength(links.length));
+    });
+
+    test('שורה בודדת לפני טווח שמתחיל בה, בלי תלות בסדר הקלט', () {
+      final single = makeLink(index1: 5, index2: 4);
+      final range = makeLink(index1: 5, index2: 4, index2End: 5);
+
+      for (final input in [
+        [single, range],
+        [range, single],
+      ]) {
+        expect(mergeLinksByIdentity([], input).map((l) => l.index2End), [
+          null,
+          5,
+        ]);
+      }
     });
 
     test('ממזג קישורים ללא כפילויות לפי זהות', () {

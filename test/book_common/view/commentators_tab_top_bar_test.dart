@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -213,6 +215,7 @@ void main() {
     );
     final bookmarks = _BookmarksBloc();
     addTearDown(bookmarks.close);
+    addTearDown(TitleBarFlyoutController.current.close);
     await tester.binding.setSurfaceSize(const Size(360, 640));
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -224,7 +227,12 @@ void main() {
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(
-              body: Align(alignment: Alignment.topCenter, child: bar),
+              body: Stack(
+                children: [
+                  const TitleBarFlyoutDock(),
+                  Align(alignment: Alignment.topCenter, child: bar),
+                ],
+              ),
             ),
           ),
         ),
@@ -237,10 +245,6 @@ void main() {
     expect(find.text('סימניות בספר זה'), findsOneWidget);
     await tester.tap(find.text('סימניות בספר זה'));
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<BookmarksDialog>(find.byType(BookmarksDialog)).bookFilter,
-      same(bar.book),
-    );
     expect(
       tester.widget<BookmarkView>(find.byType(BookmarkView)).bookFilter,
       same(bar.book),

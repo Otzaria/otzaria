@@ -244,6 +244,7 @@ class ExternalLinkRepository {
     required String title,
     required int? categoryId,
     required BookSource source,
+    Map<BookSource, Set<int>> hiddenCommentaryIds = const {},
   }) async {
     const empty = (targets: <LinkTargetSummary>[], maxSourceLine: 0);
     if (source.isUser) return empty;
@@ -260,12 +261,16 @@ class ExternalLinkRepository {
         int bookId,
         int line,
       ) {
+        if (line > maxLine) maxLine = line;
+        if (hiddenCommentaryIds[targetSource]?.contains(bookId) == true &&
+            LinkTypes.isDependentTextLink(type)) {
+          return;
+        }
         final key = (target, type, targetSource);
         final previous = counts[key];
         final ids = previous?.ids ?? <int>{};
         ids.add(bookId);
         counts[key] = (count: (previous?.count ?? 0) + 1, ids: ids);
-        if (line > maxLine) maxLine = line;
       }
 
       for (final row in await _forwardBookRows(title, categoryId, source)) {

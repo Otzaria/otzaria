@@ -3,6 +3,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/repository/book_toc_loader.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/utils/file/document_format.dart';
@@ -70,6 +71,9 @@ abstract class Book {
 
   /// מוצג לפני תתי-התיקיות של המדף שלו (`book.leadsShelf` במסד, #6232).
   final bool leadsShelf;
+
+  /// האם הספר מוצג בעץ ובאיתור ונכלל בחיפוש (`book.unlisted` במסד).
+  final BookListing listing;
 
   String topics;
 
@@ -168,6 +172,7 @@ abstract class Book {
     this.pubPlace,
     this.order = 999,
     this.leadsShelf = false,
+    this.listing = BookListing.listed,
     this.topics = '',
     this.filePath,
     this.fileType,
@@ -213,6 +218,7 @@ class TextBook extends Book {
     super.pubPlace,
     super.order = 999,
     super.leadsShelf,
+    super.listing,
     super.topics,
     super.filePath,
     super.fileType = 'txt',
@@ -311,6 +317,7 @@ class TextBook extends Book {
       pubPlace: pubPlace,
       order: order,
       leadsShelf: leadsShelf,
+      listing: listing,
       topics: topics,
       filePath: filePath,
       fileType: fileType,
@@ -477,6 +484,7 @@ abstract class FileBook extends Book {
     super.fileType,
     super.order = 999,
     super.leadsShelf,
+    super.listing,
     super.source,
     super.externalLibraryId,
   });
@@ -509,6 +517,7 @@ class PdfBook extends FileBook {
     super.fileType = 'pdf',
     super.order = 999,
     super.leadsShelf,
+    super.listing,
     super.source,
     super.externalLibraryId,
   });
@@ -566,6 +575,7 @@ abstract class ConvertibleDocumentBook extends FileBook {
     super.fileType,
     super.order,
     super.leadsShelf,
+    super.listing,
     super.source,
     super.externalLibraryId,
   });
@@ -598,6 +608,7 @@ abstract class ConvertibleDocumentBook extends FileBook {
       pubPlace: pubPlace,
       order: order,
       leadsShelf: leadsShelf,
+      listing: listing,
       topics: topics,
       filePath: filePath ?? path,
       fileType: fileType ?? fallbackFileType,
@@ -636,6 +647,7 @@ class DocxBook extends ConvertibleDocumentBook {
     super.fileType = 'docx',
     super.order = 999,
     super.leadsShelf,
+    super.listing,
     super.source,
     super.externalLibraryId,
   });
@@ -705,6 +717,7 @@ class EpubBook extends ConvertibleDocumentBook {
     super.fileType = 'epub',
     super.order = 999,
     super.leadsShelf,
+    super.listing,
     super.source,
     super.externalLibraryId,
   });
@@ -765,6 +778,7 @@ class DocumentBook extends ConvertibleDocumentBook {
     required String super.fileType,
     super.order = 999,
     super.leadsShelf,
+    super.listing,
     super.source,
     super.externalLibraryId,
   });
@@ -869,6 +883,7 @@ Book buildBookForFileType({
   String? pubPlace,
   int order = 999,
   bool leadsShelf = false,
+  BookListing listing = BookListing.listed,
   String topics = '',
   String? categoryPath,
   int? categoryId,
@@ -907,6 +922,7 @@ Book buildBookForFileType({
       pubPlace: pubPlace,
       order: order,
       leadsShelf: leadsShelf,
+      listing: listing,
       topics: topics,
       filePath: filePath,
       fileType: resolvedType,
@@ -934,6 +950,7 @@ Book buildBookForFileType({
     pubPlace: pubPlace,
     order: order,
     leadsShelf: leadsShelf,
+    listing: listing,
     topics: topics,
     fileType: resolvedType,
     categoryPath: categoryPath,

@@ -36,7 +36,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Dart (arm64)
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           architecture: arm64
 
@@ -45,7 +45,7 @@ jobs:
         run: echo "DART_ARM64=$DART_HOME/bin/dart" >> "$GITHUB_ENV"
 
       - name: Set up Dart (x64, runs under Rosetta)
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           architecture: x64
 

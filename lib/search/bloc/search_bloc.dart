@@ -139,6 +139,12 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
   /// מפעילה חיפוש חוזר עם אותה שאילתה ואותן אפשרויות — התוצאה זהה ממילא.
   String? _facetCountsSignature;
 
+  /// ספירות המנוע לפי ספר שמהן נבנו הספירות שב-state.
+  Map<String, int>? _facetBookCounts;
+
+  /// טעינת הקטלוג (DataRepository.libraryCacheIdentity) שממנה נבנו.
+  Object? _facetCatalog;
+
   /// מקור הפרמטרים המתקדמים בחיפוש-מחדש פנימי — הם חיים באירוע בלבד.
   UpdateSearchQuery? _lastUserSearch;
 
@@ -458,6 +464,17 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
               scopeEqualsSearch && update is! SearchCountProgress
               ? bookCounts
               : null;
+          final reusableCatalog =
+              countsForTree != null &&
+                  shouldSkipFacetRecount &&
+                  !state.facetCountsPending &&
+                  identical(
+                    DataRepository.instance.libraryCacheIdentity,
+                    _facetCatalog,
+                  ) &&
+                  mapEquals(countsForTree, _facetBookCounts)
+              ? _facetCatalog
+              : null;
           if (countsForTree != null) {
             unawaited(
               _publishBookCounts(
@@ -465,6 +482,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
                 requestId,
                 recountSignature,
                 firstResultFrame.future,
+                reusableCatalog: reusableCatalog,
               ),
             );
           }
@@ -472,7 +490,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
             state.copyWith(
               totalResults: update.totalCount,
               isCounting: update is SearchCountProgress,
-              facetCountsPending: countsForTree != null ? true : null,
+              facetCountsPending:
+                  countsForTree != null && reusableCatalog == null
+                  ? true
+                  : null,
               // מספר הקבוצות כשהאיחוד פעיל; null בחיפוש שטוח — ואז הרשימה
               // נמדדת ב-totalResults כרגיל.
               totalGroups: update.groupCount,
@@ -853,6 +874,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     // החתימה נשמרת רק כשהספירות באמת נכנסות ל-state, כדי שהדילוג על ספירה
     // חוזרת לעולם לא יסתמך על ספירות שנזרקו בגלל requestId ישן.
     _facetCountsSignature = event.signature;
+    _facetBookCounts = event.bookCounts;
+    _facetCatalog = event.catalog;
     emit(
       state.copyWith(facetCounts: event.facetCounts, facetCountsPending: false),
     );

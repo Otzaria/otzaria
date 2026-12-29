@@ -23,7 +23,6 @@ import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
-import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/models/library_search_scope.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -40,16 +39,13 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   /// חנות ההסתרות. ניתנת להחלפה בבדיקות.
   final HiddenLibraryStore hiddenStore;
 
-  /// היסטוריית התיקיות של החלון; מתעדכנת יחד עם מצב הספרייה.
-  final navigationHistory = LibraryNavigationHistory();
-
   int _searchGeneration = 0;
   SearchBooks? _lastSearch;
 
   /// העץ שהממשק מציג — בלי מה שהמשתמש הסתיר (issue #1448).
   ///
   /// ⚠️ הסינון כאן ולא ב-[DataRepository]: העץ שם משותף עם גשר התוספים ועם
-  /// קוד התחזוקה, וההסתרה היא של הממשק בלבד.
+  /// קוד התחזוקה, שצריכים גם ספר מוסתר.
   Future<Library> _visibleLibrary() async {
     var pending = _repository.library;
     var base = await pending;
@@ -119,7 +115,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     return _filterVisibleTree(library);
   }
 
-  /// טוען את העץ הגלוי ומציג את שורש הספרייה במקום התצוגה הקודמת.
+  /// טוען את העץ הגלוי ומציג אותו במקום תוצאות החיפוש.
   Future<void> _emitLibraryRoot(
     Emitter<LibraryState> emit, {
     String? changedHebrewBooksPath,
@@ -131,7 +127,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     emit(
       state.copyWith(
         library: library,
-        currentCategory: library,
         isLoading: false,
         searchResults: null,
         searchQuery: null,
@@ -158,7 +153,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     DataRepository? repository,
   }) : _repository = repository ?? DataRepository.instance,
        super(LibraryState.initial()) {
-    // בעלייה נשלחים שני LoadLibrary סמוכים (reveal + LibraryBrowser.initState):
+    // בעלייה נשלחים שני LoadLibrary סמוכים (reveal + LibraryPanel.initState):
     // droppable זורק את השני בזמן הטעינה, וה-guard ב-_onLoadLibrary את הבאים.
     on<LoadLibrary>(_onLoadLibrary, transformer: droppable());
     on<RefreshLibrary>(_onRefreshLibrary);
@@ -174,9 +169,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     on<UpdateLibraryPath>(_onUpdateLibraryPath);
     on<UpdateHebrewBooksPath>(_onUpdateHebrewBooksPath);
     on<RemoveHebrewBooksPath>(_onRemoveHebrewBooksPath);
-    on<NavigateToCategory>(_onNavigateToCategory);
-    on<NavigateUp>(_onNavigateUp);
-    on<TravelLibraryHistory>(_onTravelLibraryHistory);
     on<SearchBooks>(_onSearchBooks);
     on<SelectTopics>(_onSelectTopics);
     on<SelectMatchFilters>(_onSelectMatchFilters);
@@ -184,8 +176,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     on<SelectSearchAuthor>(_onSelectSearchAuthor);
     on<SelectSearchCategory>(_onSelectSearchCategory);
     on<UpdateSearchQuery>(_onUpdateSearchQuery);
-    on<SelectBookForPreview>(_onSelectBookForPreview);
-    on<SelectCategoryForPreview>(_onSelectCategoryForPreview);
     _hebrewBooksVisibilitySub = Settings.changes
         .where((key) => key == SettingsRepository.keyShowLocalHebrewBooks)
         .listen((_) {
@@ -217,24 +207,11 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   void notifyHebrewBooksChanged() => _repository.notifyHebrewBooksChanged();
 
   @override
-  void onChange(Change<LibraryState> change) {
-    final next = change.nextState;
-    final path = next.currentCategory?.path;
-    if (path != null) {
-      navigationHistory.visit(
-        libraryPlaceKey(path, author: next.activeAuthorFilter),
-      );
-    }
-    super.onChange(change);
-  }
-
-  @override
   Future<void> close() async {
     await _catalogChangedSub.cancel();
     await _hebrewBooksChangedSub.cancel();
     await _hebrewBooksVisibilitySub.cancel();
     await super.close();
-    navigationHistory.dispose();
   }
 
   Future<void> _onLoadLibrary(
@@ -304,33 +281,10 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     if (state.library == null) return false;
     final library = await _visibleLibrary();
     final hadResults = _showsSearch;
-    // כל קטגוריה מיוצגת באובייקט אחר בעץ החדש. מי שמחזיק הפניה לישן ימשיך
-    // להציג את הספירה הישנה — לכן גם הקטגוריה הנוכחית וגם זו שבתצוגה
-    // המקדימה נפתרות מחדש לפי הנתיב.
-    final current =
-        _categoryByPath(library, state.currentCategory?.path) ?? library;
-    final preview = state.previewCategory == null
-        ? null
-        : _categoryByPath(library, state.previewCategory!.path);
-    final authorResults = _activeAuthorResults(library);
-    final previewBook = state.previewBook;
-    final previewId = previewBook?.externalLibraryId;
-    final hiddenHebrewPreview =
-        previewBook is PdfBook &&
-        previewId != null &&
-        previewId.startsWith('hb:') &&
-        (!_showLocalHebrewBooks || _hiddenHebrewBookIds.contains(previewId));
     emit(
       state.copyWith(
         library: library,
-        currentCategory: current,
-        searchResults: authorResults,
-        previewBook: authorResults?.firstOrNull,
-        previewCategory: authorResults == null ? preview : null,
-        clearPreviewBook:
-            authorResults?.isEmpty == true ||
-            hiddenHebrewPreview ||
-            (preview == null && state.previewCategory != null),
+        searchResults: _activeAuthorResults(library),
       ),
     );
     _repeatSearch(hadResults);
@@ -350,15 +304,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   void _repeatSearch(bool hadResults) {
     final last = _lastSearch;
     if (hadResults && last != null && _activeAuthorFilter == null) add(last);
-  }
-
-  /// מאתר בעץ [library] את הקטגוריה שנתיבה [path]. `null` כשהיא הוסתרה.
-  Category? _categoryByPath(Library library, String? path) {
-    if (path == null || path == '/') return library;
-    for (final category in library.getAllCategories()) {
-      if (category.path == path) return category;
-    }
-    return null;
   }
 
   Future<void> _onRefreshLibrary(
@@ -523,20 +468,11 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
 
       final library = await _visibleLibrary();
       final hadResults = _showsSearch;
-      final targetCategory = _findCategoryByPath(
-        library,
-        _getCurrentCategoryPath(state.currentCategory),
-      );
-
-      final authorResults = _activeAuthorResults(library);
       emit(
         state.copyWith(
           library: library,
-          currentCategory: targetCategory ?? library,
           isLoading: false,
-          searchResults: authorResults,
-          previewBook: authorResults?.firstOrNull,
-          clearPreviewBook: authorResults?.isEmpty == true,
+          searchResults: _activeAuthorResults(library),
           newBooksToIndex: newBooksToIndex.isNotEmpty ? newBooksToIndex : null,
           changedBooksToIndex: changedBooksToIndex.isNotEmpty
               ? changedBooksToIndex
@@ -607,49 +543,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     }
 
     await syncService.refreshSourcesAndPruneRemovedCustomFolders(customFolders);
-  }
-
-  /// מחזיר את הנתיב של התיקייה הנוכחית
-  List<String> _getCurrentCategoryPath(Category? category) {
-    if (category == null) return [];
-
-    final path = <String>[];
-    Category? current = category;
-    final visited = <Category>{}; // למניעת לולאות אינסופיות
-
-    while (current != null &&
-        current.parent != null &&
-        current.parent != current) {
-      // בדיקה שלא ביקרנו כבר בקטגוריה הזו (למניעת לולאה אינסופית)
-      if (visited.contains(current)) {
-        break;
-      }
-      visited.add(current);
-
-      path.insert(0, current.pathSegment ?? current.title);
-      current = current.parent;
-    }
-
-    return path;
-  }
-
-  /// מוצא תיקייה לפי נתיב
-  Category? _findCategoryByPath(Category rootCategory, List<String> path) {
-    if (path.isEmpty) return rootCategory;
-
-    Category current = rootCategory;
-
-    for (final segment in path) {
-      final child = current.subCategories
-          .where(
-            (category) => (category.pathSegment ?? category.title) == segment,
-          )
-          .firstOrNull;
-      if (child == null) break;
-      current = child;
-    }
-
-    return current;
   }
 
   /// בדיקה וחילוץ קובץ ZIP אם קיים; false כשהחילוץ נכשל (השגיאה כבר במצב).
@@ -797,94 +690,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     }
   }
 
-  void _onNavigateToCategory(
-    NavigateToCategory event,
-    Emitter<LibraryState> emit,
-  ) {
-    final library = state.library;
-    if (library == null) return;
-    final category = _categoryByPath(library, event.category.path);
-    if (category == null) return;
-
-    _searchGeneration++;
-    // גם "בית" בתיקייה שכבר פתוחה מחזיר את התצוגה המקדימה אליה (#4626).
-    emit(
-      state.copyWith(
-        currentCategory: category,
-        searchQuery: null,
-        searchResults: null,
-        clearAuthorFilter: true,
-        searchScope: const LibrarySearchScope(),
-        isSearching: false,
-        selectedTopics: null,
-        previewCategory: category,
-      ),
-    );
-  }
-
-  void _onTravelLibraryHistory(
-    TravelLibraryHistory event,
-    Emitter<LibraryState> emit,
-  ) {
-    final library = state.library;
-    if (library == null || state.currentCategory == null) return;
-    Category? category;
-    String? author;
-    bool exists(String key) {
-      final place = parseLibraryPlaceKey(key);
-      category = _historyCategoryAtPath(library, place.path);
-      author = place.author;
-      return category != null &&
-          (author == null || _booksByAuthor(library, author!).isNotEmpty);
-    }
-
-    final key = event.forward
-        ? navigationHistory.forward(isAvailable: exists)
-        : navigationHistory.back(isAvailable: exists);
-    if (key == null) return;
-    if (author == null) {
-      _onNavigateToCategory(NavigateToCategory(category!), emit);
-      return;
-    }
-    _searchGeneration++;
-    emit(_authorBooksState(library, author!, category: category));
-  }
-
-  Category? _historyCategoryAtPath(Library library, String path) {
-    Category category = library;
-    for (final segment in path.split('/').where((part) => part.isNotEmpty)) {
-      final child = category.subCategories
-          .where((sub) => (sub.pathSegment ?? sub.title) == segment)
-          .firstOrNull;
-      if (child == null) return null;
-      category = child;
-    }
-    return category;
-  }
-
-  void _onNavigateUp(
-    NavigateUp event,
-    Emitter<LibraryState> emit,
-  ) {
-    final currentCategory = state.currentCategory;
-    final parent = currentCategory?.parent;
-    if (parent == null || identical(parent, currentCategory)) return;
-    _searchGeneration++;
-
-    emit(
-      state.copyWith(
-        currentCategory: parent,
-        searchQuery: null,
-        searchResults: null,
-        clearAuthorFilter: true,
-        searchScope: const LibrarySearchScope(),
-        isSearching: false,
-        selectedTopics: null,
-        previewCategory: parent,
-      ),
-    );
-  }
-
   void _onUpdateSearchQuery(
     UpdateSearchQuery event,
     Emitter<LibraryState> emit,
@@ -922,16 +727,12 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
               ? const LibrarySearchScope()
               : null,
           isSearching: false,
-          previewCategory: state.searchResults == null
-              ? null
-              : state.currentCategory,
         ),
       );
       return;
     }
 
     final query = state.searchQuery!;
-    final category = state.currentCategory;
     try {
       final includeOtzar = event.showOtzarHachochma ?? false;
       final includeHebrewBooks = event.showHebrewBooks ?? false;
@@ -950,7 +751,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       // החיפוש מחזיר את כל ההתאמות; סינון הקטגוריות נעשה מקומית בתצוגה בלבד.
       final found = await _repository.findBooksAndCategories(
         query,
-        category,
+        state.library,
         includeOtzar: includeOtzar,
         includeHebrewBooks: includeHebrewBooks,
         includeLocalHebrewBooks: includeLocalHebrewBooks,
@@ -962,11 +763,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       );
       final results = found.books;
 
-      if (searchGeneration != _searchGeneration ||
-          state.searchQuery != query ||
-          state.currentCategory != category) {
+      if (searchGeneration != _searchGeneration || state.searchQuery != query) {
         // אם אין חיפוש חדש שעקף (אותה גנרציה), נאפס את דגל הטעינה
-        // כדי שלא יישאר תקוע (למשל אחרי NavigateToCategory מבלי SearchBooks).
+        // כדי שלא יישאר תקוע (למשל כשהשאילתה התחלפה ו-SearchBooks עוד לא נשלח).
         if (searchGeneration == _searchGeneration) {
           emit(
             state.copyWith(
@@ -979,27 +778,26 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         return;
       }
 
-      final next = state.copyWith(
-        searchResults: results,
-        searchCategoryResults: found.categories,
-        searchMatchKinds: found.bookMatchKinds,
-        selectedMatchFilters: state.selectedMatchFilters.intersection(
-          LibraryMatchFilter.present(
-            found.bookMatchKinds.values,
-            hasFolders: found.categories.isNotEmpty,
+      emit(
+        state.copyWith(
+          searchResults: results,
+          searchCategoryResults: found.categories,
+          searchMatchKinds: found.bookMatchKinds,
+          selectedMatchFilters: state.selectedMatchFilters.intersection(
+            LibraryMatchFilter.present(
+              found.bookMatchKinds.values,
+              hasFolders: found.categories.isNotEmpty,
+            ),
           ),
+          isSearching: false,
         ),
-        isSearching: false,
       );
-      _emitSearchPreview(emit, next, keepPreview: event.keepPreview);
     } on BookSearchSupersededException {
       // החיפוש החדש שהחליף אותו הוא שיעדכן את המצב.
     } catch (e, stackTrace) {
       // An outdated request must not clear a newer search, nor record a
       // misleading failure for a query the user is no longer viewing.
-      if (searchGeneration != _searchGeneration ||
-          state.searchQuery != query ||
-          state.currentCategory != category) {
+      if (searchGeneration != _searchGeneration || state.searchQuery != query) {
         if (searchGeneration == _searchGeneration) {
           emit(
             state.copyWith(
@@ -1053,12 +851,10 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
 
   LibraryState _authorBooksState(
     Library library,
-    String author, {
-    Category? category,
-  }) {
+    String author,
+  ) {
     final books = _booksByAuthor(library, author);
     return state.copyWith(
-      currentCategory: category,
       searchQuery: '',
       searchResults: books,
       searchCategoryResults: const [],
@@ -1067,8 +863,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       selectedTopics: const [],
       selectedMatchFilters: const {},
       isSearching: false,
-      previewBook: books.firstOrNull,
-      clearPreviewBook: books.isEmpty,
     );
   }
 
@@ -1094,20 +888,18 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   void _emitSearchScope(
     Emitter<LibraryState> emit,
     LibrarySearchScope scope,
-  ) => _emitSearchPreview(
-    emit,
+  ) => emit(
     state.copyWith(
       searchScope: scope,
       searchResults: state.searchResults,
       searchCategoryResults: state.searchCategoryResults,
     ),
-    keepPreview: true,
   );
 
   void _onSelectTopics(
     SelectTopics event,
     Emitter<LibraryState> emit,
-  ) => _emitFilteredPreview(
+  ) => _emitFilters(
     emit,
     topics: event.topics,
     filters: state.selectedMatchFilters,
@@ -1116,18 +908,17 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
   void _onSelectMatchFilters(
     SelectMatchFilters event,
     Emitter<LibraryState> emit,
-  ) => _emitFilteredPreview(
+  ) => _emitFilters(
     emit,
     topics: state.selectedTopics ?? const [],
     filters: event.filters,
   );
 
-  void _emitFilteredPreview(
+  void _emitFilters(
     Emitter<LibraryState> emit, {
     required List<String> topics,
     required Set<LibraryMatchFilter> filters,
-  }) => _emitSearchPreview(
-    emit,
+  }) => emit(
     state.copyWith(
       selectedTopics: topics,
       selectedMatchFilters: filters,
@@ -1135,75 +926,6 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
       searchCategoryResults: state.searchCategoryResults,
     ),
   );
-
-  void _emitSearchPreview(
-    Emitter<LibraryState> emit,
-    LibraryState next, {
-    bool keepPreview = false,
-  }) {
-    final results = next.searchResults;
-    final previous = next.previewBook;
-    if (keepPreview &&
-        previous != null &&
-        next.matchesSearchBook(previous) &&
-        (results?.contains(previous) ?? false)) {
-      emit(next);
-      return;
-    }
-
-    Book? preview;
-    for (final book in results ?? const <Book>[]) {
-      if (!next.matchesSearchBook(book)) continue;
-      preview ??= book;
-      if (book is TextBook) {
-        preview = book;
-        break;
-      }
-    }
-    emit(
-      next.copyWith(
-        searchResults: results,
-        searchCategoryResults: next.searchCategoryResults,
-        previewBook: preview,
-        clearPreviewBook:
-            (results != null &&
-                previous != null &&
-                preview == null &&
-                (next.searchScope.isActive ||
-                    next.selectedMatchFilters.isNotEmpty ||
-                    (next.selectedTopics?.isNotEmpty ?? false))) ||
-            (preview == null &&
-                next.previewCategory != null &&
-                !next.searchScope.matchesCategory(next.previewCategory!)),
-      ),
-    );
-  }
-
-  void _onSelectBookForPreview(
-    SelectBookForPreview event,
-    Emitter<LibraryState> emit,
-  ) {
-    emit(
-      state.copyWith(
-        previewBook: event.book,
-        searchResults: state.searchResults,
-        searchCategoryResults: state.searchCategoryResults,
-      ),
-    );
-  }
-
-  void _onSelectCategoryForPreview(
-    SelectCategoryForPreview event,
-    Emitter<LibraryState> emit,
-  ) {
-    emit(
-      state.copyWith(
-        previewCategory: event.category,
-        searchResults: state.searchResults,
-        searchCategoryResults: state.searchCategoryResults,
-      ),
-    );
-  }
 }
 
 @visibleForTesting

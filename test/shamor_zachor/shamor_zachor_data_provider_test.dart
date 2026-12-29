@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -19,10 +21,12 @@ import 'package:otzaria/settings/services/backup/backup_merge.dart';
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
 import 'package:otzaria/tools/shamor_zachor/models/progress_model.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
+import 'package:otzaria/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/services/pdf_tracking_identity.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
+
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -82,6 +86,123 @@ void main() {
 
     expect(sections, isNotEmpty, reason: 'הכשל נצרב בקאש במקום להתאפשר שוב');
     expect(sections.first.title, 'פרק א');
+  });
+
+  test('כפתור הקורא יודע אם הספר בעץ בלי לטעון את העץ', () async {
+    await SqliteDataProvider.instance.initialize();
+    var treeLoads = 0;
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: SqliteDataProvider.instance,
+      categoryTreeLoader: ({required dbPath, required trackedBookIds}) {
+        treeLoads++;
+        return ShamorZachorBootstrapWorker.loadCategoryTree(
+          dbPath: dbPath,
+          trackedBookIds: trackedBookIds,
+        );
+      },
+    );
+    addTearDown(provider.dispose);
+
+    await provider.ensureCatalogBookIds();
+    expect(treeLoads, 0);
+    final before = {
+      for (final id in fixtureBookIds.values) id: provider.containsBook(id),
+    };
+    expect(before[fixtureBookIds['בראשית']], isTrue);
+    expect(before[fixtureBookIds['ספר אישי']], isTrue);
+    expect(before[fixtureBookIds['לא במעקב']], isFalse);
+
+    // העץ המלא נותן אותה תשובה לכל ספר.
+    await provider.ensureLoaded();
+    expect(treeLoads, 1);
+    expect({
+      for (final id in fixtureBookIds.values) id: provider.containsBook(id),
+    }, before);
+  });
+
+  test('כפתור הקורא נשאר נכון אחרי החלפת מסד (עדכון ספרייה)', () async {
+    await SqliteDataProvider.instance.initialize();
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: SqliteDataProvider.instance,
+    );
+    addTearDown(provider.dispose);
+    final id = fixtureBookIds['בראשית']!;
+
+    await provider.ensureCatalogBookIds();
+    expect(provider.containsBook(id), isTrue);
+
+    await SqliteDataProvider.instance.dispose();
+    await SqliteDataProvider.instance.initialize();
+    for (var i = 0; i < 100 && provider.containsBook(id) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(provider.containsBook(id), isTrue);
+  });
+
+  test('טעינה ישנה אינה מפרסמת מידע או מנקה טעינה של מסד חדש', () async {
+    final sqlite = SqliteDataProvider.instance;
+    await sqlite.initialize();
+    final loads = <Completer<Set<int>>>[];
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: sqlite,
+      catalogBookIdsLoader: ({required dbPath, required trackedBookIds}) {
+        final load = Completer<Set<int>>();
+        loads.add(load);
+        return load.future;
+      },
+    );
+    addTearDown(provider.dispose);
+    final id = fixtureBookIds['בראשית']!;
+    final obsolete = provider.ensureCatalogBookIds();
+
+    await sqlite.dispose();
+    await sqlite.initialize();
+    final current = provider.ensureCatalogBookIds();
+    expect(loads, hasLength(2));
+
+    loads.first.complete({id});
+    await obsolete;
+    expect(provider.containsBook(id), isNull);
+    expect(provider.ensureCatalogBookIds(), same(current));
+    loads.last.complete({});
+    await current;
+    expect(provider.containsBook(id), isFalse);
+  });
+
+  test('הסרה ממעקב פוסלת טעינה שהתחילה לפני השמירה', () async {
+    final sqlite = SqliteDataProvider.instance;
+    await sqlite.initialize();
+    final ids = Completer<Set<int>>();
+    final tree = Completer<Map<String, dynamic>>();
+    final treeStarted = Completer<void>();
+    final id = fixtureBookIds['ספר אישי']!;
+    final provider = ShamorZachorDataProvider(
+      sqliteDataProvider: sqlite,
+      catalogBookIdsLoader: ({required dbPath, required trackedBookIds}) {
+        expect(trackedBookIds, contains(id));
+        return ids.future;
+      },
+      categoryTreeLoader: ({required dbPath, required trackedBookIds}) {
+        expect(trackedBookIds, isNot(contains(id)));
+        treeStarted.complete();
+        return tree.future;
+      },
+    );
+    addTearDown(provider.dispose);
+    final obsolete = provider.ensureCatalogBookIds();
+    final removal = provider.removeBookFromTracking(id);
+    await treeStarted.future;
+    ids.complete({id});
+    await obsolete;
+    expect(provider.containsBook(id), isNull);
+    tree.complete(
+      await ShamorZachorBootstrapWorker.loadCategoryTree(
+        dbPath: dbPath,
+        trackedBookIds: [],
+      ),
+    );
+    await removal;
+    expect(provider.containsBook(id), isFalse);
   });
 
   test('loadAllData hydrates provider state from loader result', () async {
@@ -186,6 +307,36 @@ void main() {
     },
   );
 
+  test('מסלול הגיבוי קורא את book.unlisted מהמסד, גם כשהקאש ריק', () async {
+    BooksCache.instance.clear();
+    sqlite3.sqlite3.open(dbPath)
+      ..execute(
+        'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
+      )
+      ..execute('UPDATE book SET unlisted = 1')
+      ..close();
+    await SqliteDataProvider.instance.initialize();
+    final ids = [fixtureBookIds['ספר אישי'], fixtureBookIds['בראשית']];
+    for (final (tracked, baseBook) in [
+      (ids.sublist(0, 1), isNull),
+      (ids, isNotNull),
+    ]) {
+      await Settings.setValue<String>('sz:tracked_books', '$tracked');
+      final provider = ShamorZachorDataProvider(
+        sqliteDataProvider: SqliteDataProvider.instance,
+        categoryTreeLoader: ({
+          required String dbPath,
+          required List<int> trackedBookIds,
+        }) async => throw Exception('worker failed'),
+      );
+      addTearDown(provider.dispose);
+      await provider.loadAllData();
+      expect(provider.error, isNull);
+      expect(provider.getBookDetails('תנ"ך', 'ספר אישי'), isNotNull);
+      expect(provider.getBookDetails('תנ"ך', 'בראשית'), baseBook);
+    }
+  });
+
   group('addCustomBooks', () {
     ShamorZachorDataProvider buildProvider() => ShamorZachorDataProvider(
       sqliteDataProvider: SqliteDataProvider.instance,
@@ -286,11 +437,9 @@ void main() {
         const {};
 
     List<Map<String, dynamic>> persistedPdfBooks() => [
-      for (final e
-          in jsonDecode(
-                Settings.getValue<String>('sz:tracked_pdf_books') ?? '[]',
-              )
-              as List)
+      for (final e in jsonDecode(
+        Settings.getValue<String>('sz:tracked_pdf_books') ?? '[]',
+      ) as List)
         (e as Map).cast<String, dynamic>(),
     ];
 

@@ -12,10 +12,11 @@ import 'package:otzaria_search/note_layout.dart' show LineNote;
 import '../../support/search_engine_test_init.dart';
 import '../../support/small_seforim_library.dart';
 
-const _books = 3, _lines = 900, _sectionLines = 30;
+const _books = 3, _lines = 900, _sectionLines = 30, _tocLines = 10;
 
 /// Every line has the word "חכמה"; one in ten says so before "ובינה", and
-/// one in fifty has a footnote.
+/// one in fifty has a footnote. A section (heading) has several entries in the
+/// table of contents.
 void _fill(SmallSeforimLibrary library) => library.edit((db) {
   db.execute('''
 CREATE TABLE line_note (lineId INTEGER NOT NULL, noteIndex INTEGER NOT NULL,
@@ -31,11 +32,15 @@ CREATE TABLE line_toc (lineId INTEGER PRIMARY KEY, tocEntryId INTEGER NOT NULL);
   for (var book = 1; book <= _books; book++) {
     SmallSeforimLibrary.writeBook(db, book, [
       for (var i = 0; i < _lines; i++)
-        i % 10 == 0 ? 'חכמה $i ובינה' : 'חכמה בשורה $i',
+        i % _sectionLines == 0
+            ? '<h2>חכמה $i ובינה</h2>'
+            : i % 10 == 0
+            ? 'חכמה $i ובינה'
+            : 'חכמה בשורה $i',
     ]);
     for (var i = 0; i < _lines; i++) {
-      final section = book * 100 + i ~/ _sectionLines;
-      if (i % _sectionLines == 0) {
+      final section = book * 100 + i ~/ _tocLines;
+      if (i % _tocLines == 0) {
         db
           ..execute('INSERT INTO tocText VALUES (?, ?)', [
             section,
@@ -94,17 +99,15 @@ void main() {
     ];
     final page = ids.sublist(0, 50);
 
-    for (final (read, here) in <(Function, Function)>[
-      (db.lineTexts, db.sql.lineTexts),
-      (db.sectionsOf, db.sql.sectionsOf),
-    ]) {
-      final many = read(ids);
-      expect(many, isA<Future<Object?>>());
-      expect(await many, here(ids));
-      // what the engine asks for at once
-      expect(await (read(ids.sublist(0, 1024)) as Future), hasLength(1024));
-      expect(read(page), here(page));
-    }
+    final many = db.lineTexts(ids);
+    expect(many, isA<Future<Object?>>());
+    expect(await many, db.sql.lineTexts(ids));
+    // what the engine asks for at once
+    expect(
+      await (db.lineTexts(ids.sublist(0, 1024)) as Future),
+      hasLength(1024),
+    );
+    expect(db.lineTexts(page), db.sql.lineTexts(page));
     final notes = db.lineNoteRows(ids);
     expect(notes, isA<Future<Object?>>());
     Map<int, List<String>> bodies(Map<int, List<LineNote>> notes) => {
@@ -148,7 +151,7 @@ void main() {
     expect(page.totalCount, _books * _lines);
     expect(page.results, hasLength(_books * _lines ~/ _sectionLines));
     expect(page.results.map((r) => r.mergedCount).toSet(), {_sectionLines});
-    expect(page.results[1].reference, 'סי 101');
+    expect(page.results[1].reference, 'סי 103');
   });
 
   test('a regex across words finds every line that has it', () async {

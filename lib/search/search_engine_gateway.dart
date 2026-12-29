@@ -21,6 +21,9 @@ class SearchEngineRequest {
   final String query;
   final List<String> facets;
   final List<BookLineRange>? lineRanges;
+
+  /// חיפוש בתוך ספר פתוח: קורא אותו גם כשהוא מוסתר מהחיפוש בספרייה.
+  final bool insideBook;
   final int limit;
   final int offset;
   final ResultsOrder order;
@@ -78,6 +81,7 @@ class SearchEngineRequest {
     required this.query,
     required this.facets,
     this.lineRanges,
+    bool insideBook = false,
     this.limit = 0,
     this.offset = 0,
     this.order = ResultsOrder.relevance,
@@ -101,12 +105,13 @@ class SearchEngineRequest {
     this.anyOrder = false,
     this.cancelRequestId,
     this.expectedSnapshot,
-  });
+  }) : insideBook = insideBook || lineRanges != null;
 
   SearchEngineRequest copyWith({
     String? query,
     List<String>? facets,
     Object? lineRanges = _unset,
+    bool? insideBook,
     int? limit,
     int? offset,
     ResultsOrder? order,
@@ -143,6 +148,7 @@ class SearchEngineRequest {
       lineRanges: identical(lineRanges, _unset)
           ? this.lineRanges
           : lineRanges as List<BookLineRange>?,
+      insideBook: insideBook ?? this.insideBook,
       limit: limit ?? this.limit,
       offset: offset ?? this.offset,
       order: order ?? this.order,
@@ -203,7 +209,7 @@ abstract interface class SearchSnapshotEngineOperations {
   Future<String> searchSnapshot();
 }
 
-/// ממשק קטן וניתן לבדיקה מעל ה-API של `search_engine`.
+/// ממשק קטן וניתן לבדיקה מעל מנוע החיפוש.
 abstract class SearchEngineOperations {
   Future<List<SearchResult>> searchExact(SearchEngineRequest request);
 

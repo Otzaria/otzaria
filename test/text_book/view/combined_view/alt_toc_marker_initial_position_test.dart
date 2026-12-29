@@ -285,6 +285,7 @@ Future<(TextBookTab, _TestTextBookBloc)> _pump(
               tabsRepository: _TabsRepository(),
             ),
           ),
+          BlocProvider<TabsBloc>.value(value: tabs ?? _tabs()),
           BlocProvider<PersonalNotesBloc>.value(value: notes),
           BlocProvider<SettingsBloc>.value(value: settings),
         ],

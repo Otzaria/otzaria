@@ -497,12 +497,12 @@ void main() {
         expect(_dialogs(), findsNothing);
         final tabState = tester.state(find.byType(ShortcutsSettingsTab));
         if (leaveSettings) {
-          navigation.go(Screen.library);
+          navigation.go(Screen.reading);
           await tester.pump();
         }
         expect(
           navigation.state.currentScreen,
-          leaveSettings ? Screen.library : Screen.settings,
+          leaveSettings ? Screen.reading : Screen.settings,
         );
         expect(
           tester.state(find.byType(ShortcutsSettingsTab, skipOffstage: false)),
@@ -606,15 +606,15 @@ void main() {
     await _cancelDialog(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('יציאה מההגדרות בזמן גלילה אינה פותחת דיאלוג מעל הספרייה', (
+  testWidgets('יציאה מההגדרות בזמן גלילה אינה פותחת דיאלוג מעל מסך העיון', (
     tester,
   ) async {
     await mount(tester);
     await startScroll(tester);
     cache.writes.clear();
-    navigation.go(Screen.library);
+    navigation.go(Screen.reading);
     await tester.pump();
-    expect(navigation.state.currentScreen, Screen.library);
+    expect(navigation.state.currentScreen, Screen.reading);
     expect(
       find.byType(ShortcutsSettingsTab, skipOffstage: false),
       findsOneWidget,
@@ -633,9 +633,9 @@ void main() {
     await startScroll(tester);
     final tabState = tester.state(find.byType(ShortcutsSettingsTab));
     cache.writes.clear();
-    navigation.go(Screen.library);
+    navigation.go(Screen.reading);
     await tester.pump();
-    expect(navigation.state.currentScreen, Screen.library);
+    expect(navigation.state.currentScreen, Screen.reading);
     expect(
       tester.state(find.byType(ShortcutsSettingsTab, skipOffstage: false)),
       same(tabState),

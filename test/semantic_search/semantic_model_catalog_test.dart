@@ -88,12 +88,39 @@ void main() {
     'https://github.com/foreign/model/releases/download/a',
     'https://github.com/Otzaria/otzaria-semantic-search/releases/download/%2fescape',
     'https://github.com/Otzaria/otzaria-semantic-search/releases/download/latest',
+    'http://github.com/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com:444/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com.example.com/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://user@github.com/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/latest',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/latest/download',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/m/',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/m?x=1',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/m#x',
+    'https://github.com/Otzaria/SeforimSemanticSearch/raw/download/m',
+    'https://github.com/Otzaria/SeforimSemanticSearch2/releases/download/m',
+    'https://github.com/Otzaria/seforimsemanticsearch/releases/download/m',
+    'https://github.com/Otzaria/SeforimSearchEngine/releases/download/m',
+    'https://github.com/Otzaria-/SeforimSemanticSearch/releases/download/m',
+    'https://github.com/0tzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com/Otzaria%2FSeforimSemanticSearch/releases/download/x/m',
   ]) {
     test('rejects untrusted or mutable origin $origin', () {
       expect(
         () => SemanticCatalogProfile.parse(profile()..['baseUrl'] = origin),
         throwsFormatException,
       );
+    });
+  }
+  for (final repository in [
+    'SeforimSemanticSearch',
+    'otzaria-semantic-search',
+  ]) {
+    test('accepts a model release of Otzaria/$repository', () {
+      final base =
+          'https://github.com/Otzaria/$repository/releases/download/m-v2';
+      final entry = SemanticCatalogProfile.parse(profile()..['baseUrl'] = base);
+      expect(entry.release.urlOf(entry.release.graph), '$base/model.onnx');
     });
   }
   test('rejects altered identity, tokenizer or graph file path', () {
@@ -371,6 +398,54 @@ void main() {
       expect(store.current!.preferred!.label, 'דעת');
     },
   );
+
+  test('the model may move to the new repository; its files may not', () async {
+    const moved =
+        'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/model-daas-p256-e4l8-v2';
+    final file = File('${root.path}/catalog.json');
+    final client = CatalogClient();
+    final store = SemanticCatalogStore(file, client);
+    await store.refresh();
+    final before = store.preferred!.release;
+
+    String changed(int revision, void Function(Map<String, dynamic>) change) {
+      final json = jsonDecode(catalogue(revision: revision)) as Map;
+      final entry = (json['profiles'] as List).single as Map<String, dynamic>;
+      change(entry..['baseUrl'] = moved);
+      return jsonEncode(json);
+    }
+
+    for (final (name, change)
+        in <(String, void Function(Map<String, dynamic>))>[
+          ('license hash', (p) => (p['license'] as Map)['sha256'] = '00' * 32),
+          ('license size', (p) => (p['license'] as Map)['size'] = 1),
+          (
+            'license name',
+            (p) => (p['license'] as Map)['name'] = 'LICENSE.txt',
+          ),
+          ('no notice', (p) => p['notice'] = null),
+          ('label', (p) => p['label'] = 'other'),
+          ('graph hash', (p) => (p['graph'] as Map)['sha256'] = '00' * 32),
+          ('identity', (p) => p['identityJson'] = '${p['identityJson']} '),
+          ('id', (p) => p['id'] = 'other-id'),
+        ]) {
+      client.value = changed(2, change);
+      await expectLater(store.refresh(), throwsFormatException, reason: name);
+    }
+
+    client.value = changed(1, (_) {});
+    await expectLater(store.refresh(), throwsFormatException);
+
+    client.value = changed(2, (_) {});
+    await store.refresh();
+    final reopened = SemanticCatalogStore(file, CatalogClient());
+    await reopened.load();
+    final after = reopened.preferred!.release;
+    expect(after.baseUrl, moved);
+    expect(after.graph, before.graph);
+    expect(after.tokenizer, before.tokenizer);
+    expect(after.license, before.license);
+  });
 
   SemanticSearchRepository repository(
     FakeBackend backend,

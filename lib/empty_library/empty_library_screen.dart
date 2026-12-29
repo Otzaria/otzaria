@@ -9,9 +9,9 @@ import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
-/// תוכן שמוצג באזור התוכן של LibraryBrowser כשאין ספרייה מוגדרת.
+/// תוכן שמוצג במסך העיון ובחלונית הספרייה כשאין ספרייה מוגדרת.
 ///
-/// אינו Scaffold — הוא נכנס לתוך המסך הקיים (עם הסרגל העליון). מציג כפתור יחיד
+/// אינו Scaffold — הוא נכנס לתוך האזור הקיים. מציג כפתור יחיד
 /// שפותח את דיאלוג הגדרת המיקום ([showLibrarySetupDialog], המנהל bloc משלו).
 /// [onLibraryLoaded] נקרא לאחר שהספרייה נבחרה/הורדה/יובאה בהצלחה.
 class LibrarySetupView extends StatefulWidget {

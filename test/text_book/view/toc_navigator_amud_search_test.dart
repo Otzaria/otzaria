@@ -14,13 +14,20 @@ import '../../support/search_engine_test_init.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
-TextBookLoaded _state() {
+TextBookLoaded _state({bool headings = false}) {
   final book = TextBook(title: 'ריטב״א על עירובין');
   final root = TocEntry(text: book.title, index: 0, level: 1);
-  root.children = [
-    TocEntry(text: 'דף לה.', index: 34, level: 2, parent: root),
-    TocEntry(text: 'דף לה:', index: 35, level: 2, parent: root),
+  final chapter = TocEntry(text: 'פרק כא', index: 30, level: 2, parent: root);
+  chapter.children = [
+    TocEntry(text: 'פסוק בראשית', index: 31, level: 3, parent: chapter),
+    TocEntry(text: 'פסוק ב', index: 32, level: 3, parent: chapter),
   ];
+  root.children = headings
+      ? [chapter]
+      : [
+          TocEntry(text: 'דף לה.', index: 34, level: 2, parent: root),
+          TocEntry(text: 'דף לה:', index: 35, level: 2, parent: root),
+        ];
   return TextBookLoaded(
     book: book,
     showLeftPane: true,
@@ -42,11 +49,12 @@ TextBookLoaded _state() {
 
 Future<void> _withViewer(
   WidgetTester tester,
-  Future<void> Function(List<int> navigations, TextBookLoaded source) body,
-) async {
+  Future<void> Function(List<int> navigations, TextBookLoaded source) body, {
+  bool headings = false,
+}) async {
   await Settings.init(cacheProvider: MemoryCacheProvider());
   TocExpansionSettings.reload();
-  final source = _state();
+  final source = _state(headings: headings);
   final bloc = StubTextBookBloc(source);
   final focus = FocusNode();
   final navigations = <int>[];
@@ -127,6 +135,20 @@ Future<void> _search(WidgetTester tester, String query) async {
 Future<void> main() async {
   final engineReady = await tryInitSearchEngine();
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'issue #8327 Enter opens the matching verse instead of its chapter',
+    (tester) async {
+      await _withViewer(tester, (navigations, source) async {
+        await _search(tester, 'כא, ב');
+        expect(_visibleTitles(tester), ['פרק כא', 'פרק כא, פסוק ב']);
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(navigations, [32]);
+      }, headings: true);
+    },
+    skip: !engineReady,
+  );
 
   testWidgets(
     'issue #6457 navigation finds amud bet and opens its original line',

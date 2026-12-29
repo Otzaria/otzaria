@@ -3513,7 +3513,7 @@ export interface OtzariaGlobal {
     payload?: LibraryTreeArgs
   ): Promise<OtzariaResponse<LibraryTreeNode | null>>;
 
-  /** מחליף את כל ספרי הספק באיתור הספרים של מסך הספרייה. */
+  /** מחליף את כל ספרי הספק באיתור הספרים של הספרייה. */
   call(
     method: 'library.setProviderBooks',
     payload: SetProviderBooksArgs

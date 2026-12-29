@@ -66,6 +66,14 @@ String normalizeForFindRefMatch(String input) {
   return String.fromCharCodes(out, 0, m);
 }
 
+/// האם נקודה או נקודתיים בסוף השאילתה יצרו טוקן של עמוד בנרמול.
+bool hasFindRefTrailingAmudMark(String query) {
+  final ref = query.trimRight();
+  if (!ref.endsWith('.') && !ref.endsWith(':')) return false;
+  return normalizeForFindRefMatch(ref) !=
+      normalizeForFindRefMatch(ref.substring(0, ref.length - 1));
+}
+
 bool _isHebrewLetter(int c) => c >= 0x05D0 && c <= 0x05EA;
 
 bool _isFindRefQuote(int c) =>

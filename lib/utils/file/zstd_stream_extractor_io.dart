@@ -27,6 +27,35 @@ Future<void> extractToFile(
   );
 }
 
+Future<void> extractPartsToFile(
+  List<String> archivePaths,
+  String outputPath, {
+  required int expectedSize,
+  required String expectedSha256,
+  void Function(double progress)? onProgress,
+  int? maxOutputBytes,
+  bool Function()? isCancelled,
+}) async {
+  await _runWithProgress(
+    onProgress: onProgress,
+    isCancelled: isCancelled,
+    cleanupCompleted: () => File(outputPath).delete(),
+    runInIsolate: (port) => Isolate.run(
+      () => _workerOutcome(
+        port,
+        () => _decompressWithLib(
+          archivePaths,
+          outputPath,
+          openZstandardLib(),
+          progressPort: port,
+          maxOutputBytes: maxOutputBytes,
+          expectedSource: (size: expectedSize, sha256: expectedSha256),
+        ),
+      ),
+    ),
+  );
+}
+
 Future<FileExtractionResult> extractVerifiedToFile(
   String archivePath,
   String outputPath, {
@@ -71,7 +100,7 @@ Future<_WorkerOutcome<SourceVerifiedExtraction>> _sourceVerifiedInIsolate(
   () => _workerOutcome(
     progress,
     () async => await _decompressWithLib(
-      archivePath,
+      [archivePath],
       outputPath,
       openZstandardLib(),
       progressPort: progress,
@@ -94,7 +123,7 @@ Future<_WorkerOutcome<FileExtractionResult>> _fileInIsolate(
   () => _workerOutcome(
     progress,
     () => _decompressWithLib(
-      archivePath,
+      [archivePath],
       outputPath,
       openZstandardLib(),
       progressPort: progress,
@@ -252,7 +281,7 @@ Future<FileExtractionResult> decompressForTest(
   bool hashOutput = false,
   int? maxWindowLog,
 }) => _decompressWithLib(
-  archivePath,
+  [archivePath],
   outputPath,
   lib,
   maxOutputBytes: maxOutputBytes,
@@ -260,6 +289,23 @@ Future<FileExtractionResult> decompressForTest(
   onBytesWritten: onBytesWritten,
   hashOutput: hashOutput,
   maxWindowLog: maxWindowLog,
+);
+
+Future<FileExtractionResult> decompressPartsForTest(
+  List<String> archivePaths,
+  String outputPath,
+  DynamicLibrary lib, {
+  required int expectedSize,
+  required String expectedSha256,
+  int? maxOutputBytes,
+  bool Function()? isCancelled,
+}) => _decompressWithLib(
+  archivePaths,
+  outputPath,
+  lib,
+  maxOutputBytes: maxOutputBytes,
+  isCancelled: isCancelled,
+  expectedSource: (size: expectedSize, sha256: expectedSha256),
 );
 
 Future<SourceVerifiedExtraction> decompressSourceVerifiedForTest(
@@ -270,7 +316,7 @@ Future<SourceVerifiedExtraction> decompressSourceVerifiedForTest(
   bool Function()? isCancelled,
   void Function(int)? onBytesWritten,
 }) async => await _decompressWithLib(
-  archivePath,
+  [archivePath],
   outputPath,
   lib,
   maxOutputBytes: maxOutputBytes,
@@ -294,8 +340,11 @@ Future<void> extractTarForTest(
   isCancelled: isCancelled,
 );
 
+/// [archivePaths] נקראים לפי הסדר כזרם דחוס אחד (חלקי ארכיון מפוצל).
+/// [expectedSource] — גודל ו-sha256 של הזרם כולו, שנבדקים על הבתים שנקראו
+/// באותה קריאה; אי-התאמה מוחקת את הפלט וזורקת [PatchDownloadException].
 Future<FileExtractionResult> _decompressWithLib(
-  String archivePath,
+  List<String> archivePaths,
   String outputPath,
   DynamicLibrary dylib, {
   SendPort? progressPort,
@@ -305,19 +354,22 @@ Future<FileExtractionResult> _decompressWithLib(
   bool hashOutput = false,
   int? maxWindowLog,
   bool hashSource = false,
+  ({int size, String sha256})? expectedSource,
 }) async {
   if (maxOutputBytes != null && maxOutputBytes < 0) {
     throw ArgumentError.value(maxOutputBytes, 'maxOutputBytes');
   }
   _throwIfCancelled(isCancelled);
   final outFile = File(outputPath);
-  if (p.equals(p.absolute(archivePath), p.absolute(outputPath)) ||
-      (await outFile.exists() &&
-          await FileSystemEntity.identical(
-            await File(archivePath).resolveSymbolicLinks(),
-            await outFile.resolveSymbolicLinks(),
-          ))) {
-    throw ArgumentError('מקור החילוץ ויעד החילוץ חייבים להיות קבצים שונים');
+  for (final archivePath in archivePaths) {
+    if (p.equals(p.absolute(archivePath), p.absolute(outputPath)) ||
+        (await outFile.exists() &&
+            await FileSystemEntity.identical(
+              await File(archivePath).resolveSymbolicLinks(),
+              await outFile.resolveSymbolicLinks(),
+            ))) {
+      throw ArgumentError('מקור החילוץ ויעד החילוץ חייבים להיות קבצים שונים');
+    }
   }
   final cancellation = _WorkerCancellation(progressPort, isCancelled);
   Sha256Stream? hasher;
@@ -325,7 +377,7 @@ Future<FileExtractionResult> _decompressWithLib(
   var ownsOutput = false;
   try {
     hasher = hashOutput ? Sha256Stream() : null;
-    sourceHasher = hashSource ? Sha256Stream() : null;
+    sourceHasher = hashSource || expectedSource != null ? Sha256Stream() : null;
     cancellation.check();
     final outputRaf = await outFile.open(mode: FileMode.writeOnly);
     ownsOutput = true;
@@ -334,7 +386,7 @@ Future<FileExtractionResult> _decompressWithLib(
       progressPort?.send(0);
       onBytesWritten?.call(0);
       final sourceBytes = await _decodeFile(
-        archivePath,
+        archivePaths,
         dylib,
         progressPort,
         (output) async {
@@ -358,7 +410,21 @@ Future<FileExtractionResult> _decompressWithLib(
       cancellation.check();
       final outputSha256 = hasher?.close() ?? '';
       final source = sourceHasher;
-      if (source == null) {
+      if (expectedSource != null) {
+        final messages = LibraryUpdaterMessages.current;
+        if (sourceBytes != expectedSource.size) {
+          throw PatchDownloadException(
+            messages.joinedArchiveSizeMismatch(
+              sourceBytes,
+              expectedSource.size,
+            ),
+          );
+        }
+        if (source!.close() != expectedSource.sha256.toLowerCase()) {
+          throw PatchDownloadException(messages.joinedArchiveHashMismatch);
+        }
+      }
+      if (source == null || !hashSource) {
         return FileExtractionResult(
           bytesWritten: totalWritten,
           sha256: outputSha256,
@@ -409,7 +475,7 @@ Future<void> _extractTarWithLib(
   );
   var totalWritten = 0;
   try {
-    await _decodeFile(archivePath, dylib, progressPort, (output) async {
+    await _decodeFile([archivePath], dylib, progressPort, (output) async {
       cancellation.check();
       if (maxOutputBytes != null &&
           output.length > maxOutputBytes - totalWritten) {
@@ -453,7 +519,7 @@ void _throwIfCancelled(bool Function()? isCancelled) {
 
 /// מחזיר את מספר בתי הקלט שנקראו; [sourceHasher] מקבל אותם בדיוק.
 Future<int> _decodeFile(
-  String archivePath,
+  List<String> archivePaths,
   DynamicLibrary dylib,
   SendPort? progressPort,
   Future<void> Function(Uint8List output) onOutput, {
@@ -465,26 +531,39 @@ Future<int> _decodeFile(
   final decoder = ZstdStreamDecoder(dylib, maxWindowLog: maxWindowLog);
   RandomAccessFile? inputRaf;
   try {
-    inputRaf = await File(archivePath).open();
-    final totalBytes = await inputRaf.length();
+    var totalBytes = 0;
+    for (final archivePath in archivePaths) {
+      totalBytes += await File(archivePath).length();
+    }
     final buffer = Uint8List(zstdInputChunkBytes);
     var totalRead = 0;
     var lastReported = 0.0;
-    while (true) {
+    for (final archivePath in archivePaths) {
       checkCancelled();
-      final bytesRead = await inputRaf.readInto(buffer);
-      checkCancelled();
-      if (bytesRead == 0) break;
-      totalRead += bytesRead;
-      sourceHasher?.addSlice(buffer, 0, bytesRead);
-      await decoder.add(Uint8List.sublistView(buffer, 0, bytesRead), onOutput);
-      if (progressPort != null && totalBytes > 0) {
-        final progress = totalRead / totalBytes;
-        if (progress - lastReported >= 0.01) {
-          lastReported = progress;
-          progressPort.send(progress);
+      inputRaf = await File(archivePath).open();
+      while (true) {
+        checkCancelled();
+        final bytesRead = await inputRaf.readInto(buffer);
+        checkCancelled();
+        if (bytesRead == 0) break;
+        totalRead += bytesRead;
+        sourceHasher?.addSlice(buffer, 0, bytesRead);
+        await decoder.add(
+          Uint8List.sublistView(buffer, 0, bytesRead),
+          onOutput,
+        );
+        if (progressPort != null && totalBytes > 0) {
+          final progress = totalRead / totalBytes;
+          if (progress - lastReported >= 0.01) {
+            lastReported = progress;
+            progressPort.send(progress);
+          }
         }
       }
+      // סגירה לפני פתיחת החלק הבא: ב-Windows אין למחוק קובץ שעדיין פתוח.
+      final done = inputRaf;
+      inputRaf = null;
+      await done.close();
     }
     decoder.close();
     checkCancelled();

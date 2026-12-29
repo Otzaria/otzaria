@@ -1,11 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/navigation/view/main_window_screen.dart';
+import 'package:otzaria/library/view/library_panel.dart';
 
-/// מיקוד אוטומטי של שדה החיפוש בכניסה למסך הספרייה — שולחני בלבד.
-///
-/// המסך עצמו כבד מדי לבנייה בטסט, ולכן נבדק כאן התנאי שדרכו עוברות שתי
-/// הכניסות לספרייה ב-MainWindowScreen (מעבר מסך, ולחיצה על פריט הניווט).
+/// מיקוד אוטומטי של שדה החיפוש בפתיחת חלונית הספרייה — שולחני בלבד.
 void main() {
   group('shouldAutofocusLibrarySearch', () {
     test('במובייל השדה אינו ממוקד — המקלדת לא נפתחת בכל כניסה', () {

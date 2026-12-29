@@ -167,9 +167,10 @@ int? renderedTextOffsetAtPosition({
 /// בודק אם נקודת הלחיצה [globalPosition] נופלת על הטקסט המסומן בפועל.
 ///
 /// מאתר בתת-העץ של [root] את ה-RenderParagraph שמכיל את הנקודה, מחשב את טווח
-/// התווים הנבחר בתוכו לפי [selectedSegment] ו-[edge], ובודק אם הנקודה בתוך תיבות
-/// הבחירה. נעשה שימוש ב-`BoxHeightStyle.includeLineSpacingMiddle` כך שהרווח האנכי
-/// שבין שורות-תצוגה של אותה שורת-מקור שנשברה (wrap) נחשב חלק מהבחירה.
+/// התווים הנבחר בתוכו לפי [selectedSegment] ו-[edge], ובודק אם הנקודה בשורת-תצוגה
+/// שיש בה טקסט מסומן, לכל רוחב הפסקה (issue #8269). נעשה שימוש
+/// ב-`BoxHeightStyle.includeLineSpacingMiddle` כך שהרווח האנכי שבין שורות-תצוגה
+/// של אותה שורת-מקור שנשברה (wrap) נחשב חלק מהבחירה.
 ///
 /// [segmentStartHint] הוא רמז למיקום ההתחלה של הקטע המסומן בתוך טקסט הפסקה
 /// (אופציונלי), ומשמש בעיקר במקרה [SelectionSegmentEdge.substring] כדי לבחור את
@@ -177,8 +178,8 @@ int? renderedTextOffsetAtPosition({
 /// ביותר לרמז. ללא רמז, מופע כפול נחשב דו-משמעי.
 ///
 /// מחזיר:
-/// - `true`  — הלחיצה על הטקסט המסומן.
-/// - `false` — הלחיצה בתוך הפסקה אך מחוץ לטקסט המסומן (למשל חלק לא-מסומן בשורה).
+/// - `true`  — הלחיצה בשורת-תצוגה של הטקסט המסומן.
+/// - `false` — הלחיצה בתוך הפסקה אך בשורת-תצוגה בלי טקסט מסומן.
 /// - `null`  — לא ניתן להכריע (לא נמצאה פסקה מתאימה, הטקסט לא תאם וכו'). על
 ///   המתקשר לחזור לברירת מחדל סלחנית (לא לבטל את הבחירה).
 bool? clickIsOnRenderedSelection({
@@ -247,12 +248,7 @@ bool? clickIsOnRenderedSelection({
     boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
   );
   if (boxes.isEmpty) return null;
-
-  final local = paragraph.globalToLocal(globalPosition);
-  for (final box in boxes) {
-    if (box.toRect().contains(local)) return true;
-  }
-  return false;
+  return _isOnSelectedRow(paragraph, boxes, globalPosition);
 }
 
 /// בודק אם נקודת הלחיצה [globalPosition] נופלת על הטקסט המסומן, עבור תצוגות
@@ -263,8 +259,8 @@ bool? clickIsOnRenderedSelection({
 /// הטקסט המרונדר של הפסקה שעליה לחצו.
 ///
 /// מחזיר:
-/// - `true`  — הלחיצה על הטקסט המסומן.
-/// - `false` — הלחיצה בתוך פסקה אך מחוץ לטקסט המסומן (או שאין בחירה).
+/// - `true`  — הלחיצה בשורת-תצוגה של הטקסט המסומן, לכל רוחב הפסקה.
+/// - `false` — הלחיצה בתוך פסקה אך בשורת-תצוגה בלי טקסט מסומן (או שאין בחירה).
 /// - `null`  — לא ניתן להכריע (לא נמצאה פסקה / לא ניתן למפות חד-משמעית). על
 ///   המתקשר לחזור לברירת מחדל סלחנית (לא לבטל את הבחירה).
 bool? clickIsOnSelectionWithinArea({
@@ -275,6 +271,30 @@ bool? clickIsOnSelectionWithinArea({
   if (selectedText.isEmpty) return false;
   final paragraph = _findParagraphContaining(root, globalPosition);
   if (paragraph == null) return null;
+
+  // Use the live ranges when this paragraph is registered with the area.
+  final registrar = paragraph.registrar;
+  if (registrar is MultiSelectableSelectionContainerDelegate) {
+    final fragments = registrar.selectables
+        .where(paragraph.selectableBelongsToParagraph)
+        .toList();
+    if (fragments.isNotEmpty) {
+      for (final fragment in fragments) {
+        if (fragment.value.status != SelectionStatus.uncollapsed) continue;
+        final range = fragment.getSelection();
+        if (range == null) continue;
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(
+            baseOffset: range.startOffset,
+            extentOffset: range.endOffset,
+          ),
+          boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
+        );
+        if (_isOnSelectedRow(paragraph, boxes, globalPosition)) return true;
+      }
+      return false;
+    }
+  }
 
   final pText = paragraph.text.toPlainText(includeSemanticsLabels: false);
   if (pText.isEmpty) return null;
@@ -289,12 +309,9 @@ bool? clickIsOnSelectionWithinArea({
     boxHeightStyle: ui.BoxHeightStyle.includeLineSpacingMiddle,
   );
   if (boxes.isEmpty) return null;
-
+  // Without a live range, preserve the original hit test for inferred ranges.
   final local = paragraph.globalToLocal(globalPosition);
-  for (final box in boxes) {
-    if (box.toRect().contains(local)) return true;
-  }
-  return false;
+  return boxes.any((box) => box.toRect().contains(local));
 }
 
 /// בודק אם נקודת הלחיצה [globalPosition] נופלת על מופע של [text] בפסקה
@@ -429,6 +446,17 @@ TextSelection _selectionInParagraph(
     baseOffset: (base + start).clamp(0, length).toInt(),
     extentOffset: (base + end).clamp(0, length).toInt(),
   );
+}
+
+/// הלחיצה בשורת-תצוגה שיש בה טקסט מסומן — לכל רוחב הפסקה, ולא רק על
+/// התיבות המסומנות עצמן (issue #8269). הנקודה כבר בתוך [paragraph].
+bool _isOnSelectedRow(
+  RenderParagraph paragraph,
+  List<TextBox> boxes,
+  Offset globalPosition,
+) {
+  final y = paragraph.globalToLocal(globalPosition).dy;
+  return boxes.any((box) => y >= box.top && y < box.bottom);
 }
 
 /// מאתר את ה-RenderParagraph העמוק ביותר בתת-העץ של [root] שתיבתו מכילה את

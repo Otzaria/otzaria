@@ -31,7 +31,8 @@ void main() {
                 child: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('פסקה ראשונה'),
+                    // שתי שורות-תצוגה: "פסקה" ומתחתיה "ראשונה".
+                    Text('פסקה\nראשונה'),
                     SizedBox(height: 60),
                     Text('פסקה שנייה'),
                   ],
@@ -98,7 +99,8 @@ void main() {
       expect(selected, isNotNull);
       expect(selected!.trim(), 'ראשונה');
 
-      // באותה פסקה, על המילה שלא נבחרה: SelectableRegion מבטל את הבחירה.
+      // באותה פסקה, על המילה שלא נבחרה בשורת-התצוגה האחרת: SelectableRegion
+      // מבטל את הבחירה. באותה שורת-תצוגה הלחיצה נחשבת עליה (issue #8269).
       await rightClick(tester, wordCenter(tester, 'פסקה'));
 
       expect(find.text('חיפוש'), findsOneWidget, reason: 'התפריט נפתח');

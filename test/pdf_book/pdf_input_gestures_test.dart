@@ -548,6 +548,51 @@ void main() {
     await finish(tester);
   });
 
+  // DirectManipulation ב-Windows שולח scale מרוצד גם בגלילה רגילה (#7887).
+  for (final jitter in [1e-6, 1e-3, 5e-3]) {
+    testWidgets('גלילת trackpad עם scale מרוצד ($jitter) נשארת גלילה (#7887)', (
+      tester,
+    ) async {
+      await pumpScreen(tester);
+      final controller = tab.pdfViewerController;
+      await controller.setZoom(
+        controller.centerPosition,
+        controller.currentZoom * 2,
+        duration: Duration.zero,
+      );
+      await tester.pump();
+      final zoom = controller.currentZoom;
+      final left = controller.visibleRect.left;
+      final center = tester.getCenter(find.byType(PdfViewer));
+      final gesture = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      await gesture.panZoomStart(center, timeStamp: Duration.zero);
+      for (var step = 1; step <= 8; step++) {
+        await gesture.panZoomUpdate(
+          center,
+          pan: Offset(-0.6 * step, -12.0 * step),
+          scale: step.isOdd ? 1 + jitter : 1 - jitter,
+          timeStamp: Duration(milliseconds: 16 * step),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.panZoomEnd(timeStamp: const Duration(milliseconds: 136));
+      final liftTop = controller.visibleRect.top;
+      for (var frame = 0; frame < 30; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      expect(controller.currentZoom, zoom);
+      expect(controller.visibleRect.left, left, reason: 'נעילת הציר');
+      expect(
+        controller.visibleRect.top,
+        greaterThan(liftTop + 20),
+        reason: 'החלקה אחרי הרמת האצבעות',
+      );
+    });
+  }
+
   for (final interruptedScale in [1.0, 1.2]) {
     testWidgets(
       'מחוות trackpad חדשה אחרי resume אינה יורשת נעילת ציר ישנה: scale=$interruptedScale',

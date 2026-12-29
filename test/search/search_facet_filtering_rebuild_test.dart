@@ -113,7 +113,7 @@ void main() {
     await tester.pump();
   }
 
-  /// איתור "בראשית" במסך הספרייה, תצוגה מקדימה ומעבר לתיקייה.
+  /// איתור "בראשית" בחלונית הספרייה וסינון של מה שנמצא.
   Future<void> useLibraryScreen(WidgetTester tester) async {
     final tanach = libraryState.library!.subCategories.first;
     final book = tanach.books.first;
@@ -124,8 +124,7 @@ void main() {
       state = state.copyWith(isSearching: false, searchResults: [book]);
       await emitLibrary(tester, state);
     }
-    await emitLibrary(tester, state.copyWith(previewBook: book));
-    await emitLibrary(tester, state.copyWith(currentCategory: tanach));
+    await emitLibrary(tester, state.copyWith(selectedTopics: [tanach.title]));
   }
 
   /// טעינה, שגיאה ויציאה מהשגיאה עדיין מגיעות לעץ, כל אחת לבדה.

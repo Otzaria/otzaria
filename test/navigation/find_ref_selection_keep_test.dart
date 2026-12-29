@@ -7,11 +7,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
+import 'package:otzaria/find_ref/view/find_ref_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
@@ -24,9 +25,10 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/side_panel_harness.dart';
 import 'small_screens/small_screens_fixture.dart';
 
-/// issue #7786: פתיחת האיתור (דיאלוג שמקבל פוקוס לשדה החיפוש) ביטלה את
+/// issue #7786: פתיחת האיתור (חלונית שמקבלת פוקוס לשדה החיפוש) ביטלה את
 /// הטקסט שנבחר בספר, וגם אחרי סגירת האיתור הבחירה כבר לא הייתה.
 void main() {
   testWidgets('פתיחת האיתור וסגירתו שומרות את הבחירה בספר (issue #7786)', (
@@ -34,6 +36,7 @@ void main() {
   ) async {
     final otherFocus = FocusNode();
     addTearDown(otherFocus.dispose);
+    addTearDown(resetTestSidePanels);
     final copied = <({String plainText, String htmlText})>[];
     debugSelectedTextCopyHandler = copied.add;
     addTearDown(() => debugSelectedTextCopyHandler = null);
@@ -166,12 +169,12 @@ void main() {
 
     await tester.tap(navButton('איתור'));
     await settle();
-    expect(find.byType(FindRefDialog), findsOneWidget);
+    expect(find.byType(FindRefPanel), findsOneWidget);
     expect(selected(), before, reason: 'כשהאיתור פתוח');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle();
-    expect(find.byType(FindRefDialog), findsNothing);
+    expect(find.byType(FindRefPanel), findsNothing);
     expect(selected(), before, reason: 'אחרי סגירת האיתור');
     expect(owner.hasFocus, isTrue);
     await shortcut(LogicalKeyboardKey.keyC);
@@ -179,7 +182,6 @@ void main() {
     expect(copied.last, copied.first);
 
     final window = find.byType(MainWindowScreen);
-    final mainScreen = tester.state<MainWindowScreenState>(window);
     final tabs = tester.element(window).read<TabsBloc>();
     final original = tabs.state.currentTab! as TextBookTab;
     final result = TextBookTab(
@@ -187,14 +189,13 @@ void main() {
       index: 0,
       blocOverride: original.bloc,
     );
-    final dialog = find.byType(FindRefDialog);
+    final panel = find.byType(FindRefPanel);
     for (final switchWhileOpen in [false, true]) {
       await tester.tap(navButton('איתור'));
       await settle();
-      expect(dialog, findsOneWidget);
+      expect(panel, findsOneWidget);
       expect(selected(), before, reason: 'באיתור שנפתח שוב');
-      final navigator = Navigator.of(tester.element(dialog));
-      if (!switchWhileOpen) navigator.pop();
+      if (!switchWhileOpen) testSidePanels.close();
       // ה-fixture מקבל את מצב הטאבים ישירות במקום לטפל ב-AddTab.
       // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
       tabs.emit(
@@ -202,12 +203,12 @@ void main() {
       );
       await settle();
       if (switchWhileOpen) {
-        expect(dialog, findsOneWidget);
+        expect(panel, findsOneWidget);
         expect(selected(), before, reason: 'הטאב השתנה כשהאיתור פתוח');
-        navigator.pop();
+        testSidePanels.close();
         await settle();
       }
-      expect(dialog, findsNothing);
+      expect(panel, findsNothing);
       expect(tabs.state.currentTabIndex, 1);
       expect(selected(), before, reason: 'אחרי סגירת האיתור בטאב אחר');
       expect(owner.hasFocus, isFalse);
@@ -221,47 +222,58 @@ void main() {
 
     await tester.tap(navButton('איתור'));
     await settle();
-    mainScreen.openSearchDialog(SearchingTab.newSearch('חיפוש', 'בראשית'));
+    testSidePanels.openSearch(
+      SearchPanelRequest(
+        existingTab: SearchingTab.newSearch('חיפוש', 'בראשית'),
+      ),
+    );
     await settle();
     final search = find.byType(SearchDialog);
     expect(search, findsOneWidget);
-    expect(dialog, findsNothing);
+    expect(panel, findsNothing);
     expect(selected(), before, reason: 'כשהחיפוש החליף את האיתור');
     expect(owner.hasFocus, isFalse);
-    Navigator.of(tester.element(search)).pop();
+    testSidePanels.close();
     await settle();
     expect(selected(), before, reason: 'אחרי סגירת החיפוש');
     expect(owner.hasFocus, isTrue);
 
+    await tester.tap(navButton('ספרייה'));
+    await settle();
+    expect(testSidePanels.panel, SidePanel.library);
+    expect(selected(), before, reason: 'כשהספרייה פתוחה');
+    await tester.tap(navButton('איתור'));
+    await settle();
+    expect(panel, findsOneWidget);
+    expect(selected(), before, reason: 'במעבר מהספרייה לאיתור');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    expect(selected(), before, reason: 'אחרי סגירת שתי החלוניות');
+    expect(owner.hasFocus, isTrue);
+
     for (final navigateWhileOpen in [false, true]) {
       if (!navigateWhileOpen) {
-        await tester.tap(navButton('ספרייה'));
+        await tester.tap(navButton('הגדרות'));
         await settle();
       }
       await tester.tap(navButton('איתור'));
       await settle();
+      expect(panel, findsOneWidget);
       if (navigateWhileOpen) {
         tester
             .element(window)
             .read<NavigationBloc>()
-            .add(
-              const NavigateToScreen(Screen.library),
-            );
-        await settle();
-      }
-      expect(dialog, findsOneWidget);
-      if (navigateWhileOpen) {
-        Navigator.of(tester.element(dialog)).pop();
+            .add(const NavigateToScreen(Screen.settings));
       } else {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       }
       await settle();
-      expect(dialog, findsNothing);
-      expect(selected(), before, reason: 'בספרייה אחרי סגירת האיתור');
+      expect(panel, findsNothing);
+      expect(selected(), before, reason: 'בהגדרות אחרי סגירת האיתור');
       expect(owner.hasFocus, isFalse);
       await tester.tap(navButton('עיון'));
       await settle();
-      expect(selected(), before, reason: 'בחזרה מהספרייה לעיון');
+      expect(selected(), before, reason: 'בחזרה מההגדרות לעיון');
       expect(owner.hasFocus, isTrue);
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

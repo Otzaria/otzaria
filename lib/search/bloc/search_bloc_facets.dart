@@ -122,8 +122,9 @@ extension _SearchBlocFacets on SearchBloc {
     Map<String, int> bookCounts,
     int requestId,
     String signature,
-    Future<void> firstResultFrame,
-  ) async {
+    Future<void> firstResultFrame, {
+    Object? reusableCatalog,
+  }) async {
     if (requestId != _searchRequestId) return;
     final version = ++_facetAggregationVersion;
     bool stale() =>
@@ -134,7 +135,10 @@ extension _SearchBlocFacets on SearchBloc {
     try {
       await firstResultFrame;
       if (stale()) return;
-      final library = await DataRepository.instance.library;
+      final catalog = DataRepository.instance.library;
+      // הקטלוג עשוי להתחלף בין קבלת הספירות לציור התוצאות הראשונות.
+      if (identical(catalog, reusableCatalog)) return;
+      final library = await catalog;
       if (stale()) return;
       final aggregated = FacetHelper.buildFacetCountsFromBookCounts(
         bookCounts,
@@ -145,6 +149,8 @@ extension _SearchBlocFacets on SearchBloc {
           aggregated,
           requestId: requestId,
           signature: signature,
+          bookCounts: bookCounts,
+          catalog: catalog,
         ),
       );
     } catch (error, stack) {

@@ -2,6 +2,7 @@ import 'dart:isolate';
 
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/migration/database/db_capabilities.dart';
+import 'package:otzaria/models/book_listing.dart';
 
 import '../models/book_model.dart';
 import 'mishnah_tracking_catalog.dart';
@@ -24,6 +25,37 @@ class ShamorZachorBootstrapWorker {
       }),
     );
   }
+
+  /// מזהי הספרים שבעץ, בלי פרקי הספרים: מספיק לכפתור של הקורא.
+  static Future<Set<int>> loadCatalogBookIds({
+    required String dbPath,
+    required List<int> trackedBookIds,
+  }) {
+    return Isolate.run(() {
+      final tree = _loadCategoryTreeInWorker({
+        'dbPath': dbPath,
+        'trackedBookIds': trackedBookIds,
+        'withSections': false,
+      });
+      // כמו בבניית העץ בספק: קטגוריית-על בשם כפול דורסת את הקודמת.
+      final roots = {
+        for (final category in tree['categories'] as List)
+          (category as Map)['name']: category,
+      };
+      final ids = <int>{};
+      void collect(Map category) {
+        for (final book in (category['books'] as Map).values) {
+          ids.add((book as Map)['id'] as int);
+        }
+        for (final sub in category['subcategories'] as List? ?? const []) {
+          collect(sub as Map);
+        }
+      }
+
+      roots.values.forEach(collect);
+      return ids;
+    });
+  }
 }
 
 Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
@@ -31,6 +63,7 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
   final trackedBookIds = (request['trackedBookIds'] as List)
       .cast<int>()
       .toSet();
+  final withSections = request['withSections'] as bool? ?? true;
 
   final db = sqlite3.sqlite3.open(dbPath, mode: sqlite3.OpenMode.readOnly);
   try {
@@ -41,6 +74,7 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
       'heRef',
       'sourceId',
       'isPersonal',
+      'unlisted',
     ].map((column) => capabilities.column('book', column)).join(', ');
     final allBooks = _selectMaps(db, '''
       SELECT id, categoryId, title, orderIndex, totalLines, isBaseBook,
@@ -50,7 +84,9 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
     ''');
     final relevantBooks = allBooks.where((book) {
       final id = book['id'] as int;
-      final isBaseBook = (book['isBaseBook'] as int? ?? 0) == 1;
+      final isBaseBook =
+          (book['isBaseBook'] as int? ?? 0) == 1 &&
+          BookListing.fromDb(book['unlisted']).isListed;
       return isBaseBook || trackedBookIds.contains(id);
     }).toList();
 
@@ -92,6 +128,7 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
         booksByCatId: booksByCatId,
         inheritedContentType: null,
         parentPath: const [],
+        withSections: withSections,
       );
       if (builtCat != null) {
         topCategories.add(builtCat);
@@ -117,6 +154,7 @@ Map<String, dynamic>? _buildRecursiveCategory({
   required Map<int, List<Map<String, dynamic>>> booksByCatId,
   required String? inheritedContentType,
   required List<String> parentPath,
+  required bool withSections,
 }) {
   final title = currentCat['title'] as String;
   var contentType = inheritedContentType ?? 'text';
@@ -139,6 +177,7 @@ Map<String, dynamic>? _buildRecursiveCategory({
       dbBook: dbBook,
       contentType: contentType,
       categoryPath: currentPath,
+      withSections: withSections,
     );
   }
 
@@ -152,6 +191,7 @@ Map<String, dynamic>? _buildRecursiveCategory({
       booksByCatId: booksByCatId,
       inheritedContentType: contentType,
       parentPath: currentPath,
+      withSections: withSections,
     );
     if (subcategory != null) {
       validSubcategories.add(subcategory);
@@ -183,20 +223,25 @@ Map<String, dynamic> _convertBookToDetails({
   required Map<String, dynamic> dbBook,
   required String contentType,
   required List<String> categoryPath,
+  required bool withSections,
 }) {
   final totalLines = dbBook['totalLines'] as int? ?? 0;
   final endPage = totalLines > 0 ? totalLines : 1;
-  final sections = _loadTocForBook(
-    db,
-    dbBook['id'] as int,
-    totalLines > 0 ? totalLines : 100,
-  );
-  final mishnah = loadMishnahTrackingCatalog(
-    db,
-    dbBook,
-    sections.map(BookSection.fromJson).toList(),
-    capabilities: capabilities,
-  );
+  final sections = withSections
+      ? _loadTocForBook(
+          db,
+          dbBook['id'] as int,
+          totalLines > 0 ? totalLines : 100,
+        )
+      : const <Map<String, dynamic>>[];
+  final mishnah = withSections
+      ? loadMishnahTrackingCatalog(
+          db,
+          dbBook,
+          sections.map(BookSection.fromJson).toList(),
+          capabilities: capabilities,
+        )
+      : null;
 
   return {
     'contentType': contentType,

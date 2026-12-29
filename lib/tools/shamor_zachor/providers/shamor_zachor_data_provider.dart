@@ -17,6 +17,7 @@ import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/migration/models/book.dart' as db_models;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:path/path.dart' as p;
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart' show PdfBook;
 import 'package:pdfrx/pdfrx.dart';
 
@@ -33,6 +34,10 @@ typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
   required List<int> trackedBookIds,
 });
 
+typedef ShamorZachorCatalogBookIdsLoader = Future<Set<int>> Function({
+  required String dbPath,
+  required List<int> trackedBookIds,
+});
 typedef ShamorZachorPdfInfoLoader =
     Future<({int pageCount, List<PdfOutlineNode> outline})> Function(
       String path,
@@ -45,6 +50,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
   // Dependencies
   final SqliteDataProvider? _sqliteDataProvider;
   final ShamorZachorCategoryTreeLoader _categoryTreeLoader;
+  final ShamorZachorCatalogBookIdsLoader _catalogBookIdsLoader;
   final ShamorZachorPdfInfoLoader _pdfInfoLoader;
 
   // State
@@ -75,6 +81,56 @@ class ShamorZachorDataProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   ShamorZachorError? get error => _error;
   bool get hasData => _allBookData.isNotEmpty;
+
+  // לכפתור בקורא מספיק לדעת אם הספר בעץ; העץ המלא (פרקי כל ספרי הבסיס, מאות
+  // שאילתות) נטען כשמשתמשים בשמור וזכור עצמו.
+  Set<int>? _catalogBookIds;
+  Future<void>? _catalogBookIdsLoad;
+  int _catalogRevision = 0;
+  bool _hasRequestedCatalogBookIds = false;
+
+  /// האם [bookId] בעץ; null כשעוד לא ידוע.
+  bool? containsBook(int bookId) =>
+      hasData ? getBookById(bookId) != null : _catalogBookIds?.contains(bookId);
+
+  /// טוען את מזהי הספרים שבעץ, כשהעץ עצמו עוד לא נטען.
+  Future<void> ensureCatalogBookIds() {
+    _hasRequestedCatalogBookIds = true;
+    if (hasData || _catalogBookIds != null) return Future.value();
+    final revision = _catalogRevision;
+    return _catalogBookIdsLoad ??= _loadCatalogBookIds(revision).whenComplete(
+      () {
+        if (_isCurrentCatalog(revision)) _catalogBookIdsLoad = null;
+      },
+    );
+  }
+
+  bool _isCurrentCatalog(int revision) =>
+      !_disposed && revision == _catalogRevision;
+
+  void _invalidateCatalog() {
+    _catalogRevision++;
+    _catalogBookIds = null;
+    _catalogBookIdsLoad = null;
+  }
+
+  Future<void> _loadCatalogBookIds(int revision) async {
+    final sqlite = _sqliteDataProvider;
+    if (sqlite == null || !sqlite.isInitialized) return;
+    _loadTrackedBooksList();
+    try {
+      final ids = await _catalogBookIdsLoader(
+        dbPath: sqlite.dbPath,
+        trackedBookIds: _trackedBookIds.toList(),
+      );
+      if (!_isCurrentCatalog(revision)) return;
+      _catalogBookIds = ids;
+      notifyListeners();
+    } catch (e) {
+      // כמו בטעינת העץ: נופלים לטעינה המלאה.
+      if (_isCurrentCatalog(revision) && !hasData) await loadAllData();
+    }
+  }
 
   /// הקטגוריה הווירטואלית "כל הספרים": קטגוריות העל של [allBookData], בסדרן.
   BookCategory get allBooksCategory => BookCategory(
@@ -161,10 +217,14 @@ class ShamorZachorDataProvider with ChangeNotifier {
   ShamorZachorDataProvider({
     SqliteDataProvider? sqliteDataProvider,
     ShamorZachorCategoryTreeLoader? categoryTreeLoader,
+    ShamorZachorCatalogBookIdsLoader? catalogBookIdsLoader,
     ShamorZachorPdfInfoLoader? pdfInfoLoader,
   }) : _sqliteDataProvider = sqliteDataProvider ?? SqliteDataProvider.instance,
        _categoryTreeLoader =
            categoryTreeLoader ?? ShamorZachorBootstrapWorker.loadCategoryTree,
+       _catalogBookIdsLoader =
+           catalogBookIdsLoader ??
+           ShamorZachorBootstrapWorker.loadCatalogBookIds,
        _pdfInfoLoader = pdfInfoLoader ?? _loadPdfInfo {
     _sqliteDataProvider!.repositoryChanges.addListener(_onRepositoryChanged);
   }
@@ -172,6 +232,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
   void _onRepositoryChanged() {
     _generation++;
     _allBookData = {};
+    _invalidateCatalog();
     _tocCache.clear();
     _error = null;
     _loadFuture = null;
@@ -180,6 +241,11 @@ class ShamorZachorDataProvider with ChangeNotifier {
       unawaited(loadAllData());
     } else {
       notifyListeners();
+      // קורא פתוח צריך לדעת שוב אם הספר במעקב, גם אחרי עדכון ספרייה.
+      if (_hasRequestedCatalogBookIds &&
+          _sqliteDataProvider!.repository != null) {
+        unawaited(ensureCatalogBookIds());
+      }
     }
   }
 
@@ -260,8 +326,19 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
       final allBooks = await repository.database.bookDao.getAllBooks();
       if (!_isCurrent(generation)) return;
+      // הדגל נקרא מהמסד: הקאש המשותף עלול להיות ריק כאן.
+      final rows = await repository.database.bookDao.selectAllLocalBooksSlim();
+      if (!_isCurrent(generation)) return;
+      final unlistedIds = {
+        for (final row in rows)
+          if (!BookListing.fromDb(row['unlisted']).isListed) row['id'],
+      };
       final relevantBooks = allBooks
-          .where((book) => book.isBaseBook || _trackedBookIds.contains(book.id))
+          .where(
+            (book) =>
+                (book.isBaseBook && !unlistedIds.contains(book.id)) ||
+                _trackedBookIds.contains(book.id),
+          )
           .toList();
 
       final allCategories = await repository.database.categoryDao
@@ -1056,6 +1133,7 @@ class ShamorZachorDataProvider with ChangeNotifier {
 
   /// Save tracked books lists to Hive
   Future<void> _saveTrackedBooksList() async {
+    _invalidateCatalog();
     try {
       await Future.wait([
         Settings.setValue<String>(

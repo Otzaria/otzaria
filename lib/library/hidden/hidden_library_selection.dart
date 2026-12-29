@@ -27,7 +27,7 @@ class HiddenLibrarySelection {
   bool get isEmpty => bookKeys.isEmpty && categoryPaths.isEmpty;
 
   bool isBookHidden(Book book) =>
-      bookKeys.contains(PerBookSettings.bookKey(book));
+      bookKeys.isNotEmpty && bookKeys.contains(PerBookSettings.bookKey(book));
 
   /// בודק גם קטגוריות אב בלי להסתמך על categoryPath, שעשוי להיות חסר.
   /// [categoryMemo] שומר בין קריאות בלולאה אחת את תוצאת שרשרת ההורים לכל
@@ -81,7 +81,7 @@ class HiddenLibrarySelection {
   }
 
   bool isCategoryHidden(Category category) =>
-      categoryPaths.contains(category.path);
+      categoryPaths.isNotEmpty && categoryPaths.contains(category.path);
 
   HiddenLibrarySelection copyWith({
     Set<String>? bookKeys,

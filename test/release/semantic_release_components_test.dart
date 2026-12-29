@@ -87,7 +87,7 @@ class _GitHub {
       return http.Response.bytes(utf8.encode(manifest), 200);
     }
     if (url ==
-        '$_api/Otzaria/otzaria-semantic-search/releases/tags/'
+        '$_api/Otzaria/SeforimSemanticSearch/releases/tags/'
             'model-meivin-qa491-int8-v1') {
       return _json({
         'assets': [
@@ -137,7 +137,7 @@ void main() {
       expect(model['outputFolder'], 'semantic-import/meivin-qa491-onnx');
       expect(
         (model['assets'] as List).map((a) => (a as Map)['repository']).toSet(),
-        {'Otzaria/otzaria-semantic-search'},
+        {'Otzaria/SeforimSemanticSearch'},
       );
       expect(
         (model['assets'] as List).first,
