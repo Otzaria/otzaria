@@ -190,6 +190,34 @@ void main() {
       expect(built.structures.map((s) => s.heTitle), ['סימנים', 'נושאים']);
     });
 
+    test('שם "כותרות" שנכתב בעמודת מבנה נבדל משם ברירת המחדל', () {
+      List<UserAltTocStructureData> build(String csv) {
+        final parsed = UserImportParser.parseHeadings(csv, requireBook: false);
+        expect(parsed.errors, isEmpty);
+        return UserHeadingsBuilder.build(
+          parsed.rows,
+          List.generate(5, (i) => 'שורה $i'),
+        ).structures;
+      }
+
+      final unnamed = build('כותרת,שורה\nפרק א,1\n').single;
+      final emptyCells = build('מבנה,כותרת,שורה\n,פרק א,1\n').single;
+      final named = build('מבנה,כותרת,שורה\nכותרות,פרק א,1\n').single;
+      // שורה עם שם ושורה בלי שם הן מבנה אחד, כמו קודם — ויש לו שם.
+      final mixed = build(
+        'מבנה,כותרת,שורה\nכותרות,פרק א,1\n,פרק ב,3\n',
+      ).single;
+
+      expect(unnamed.key, UserImportParser.defaultHeadingStructure);
+      expect(emptyCells.key, UserImportParser.defaultHeadingStructure);
+      expect(named.key, isNot(UserImportParser.defaultHeadingStructure));
+      expect(mixed.key, named.key);
+      expect(mixed.entries, hasLength(2));
+      for (final structure in [unnamed, emptyCells, named, mixed]) {
+        expect(structure.heTitle, 'כותרות');
+      }
+    });
+
     test('פרשות מקבלות את מפתח המבנה הרשמי Parasha', () {
       final built = UserHeadingsBuilder.build(
         [heading('פרשת ויצא', line: 2, structure: 'פרשות')],

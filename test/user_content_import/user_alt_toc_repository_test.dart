@@ -7,6 +7,7 @@ import 'package:otzaria/text_book/utils/inline_section_markers.dart';
 import 'package:otzaria/user_content_import/repository/user_alt_toc_repository.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_headings_builder.dart';
+import 'package:otzaria/user_content_import/services/user_import_parser.dart';
 import 'package:path/path.dart' as p;
 
 const _section = InlineSectionHeadingKind.section;
@@ -283,6 +284,37 @@ void main() {
       rows.headings,
       isNot(contains((lineIndex: 6, label: 'פרשת ויצא', kind: _section))),
     );
+  });
+
+  // המשך ל-#8305: 'כותרות' בלי עמודת מבנה ו-'כותרות' שנכתב בעמודה נשמרים
+  // במפתחות שונים, אבל שמם בלשונית אחד — ולכן ממקור אחר הם עדיין דורסים זה את זה.
+  test('"כותרות" עם שם ובלי שם ממקורות שונים הם מבנה אחד', () async {
+    final writer = UserContentRepository(db);
+    final parsed = {
+      for (final csv in [
+        'כותרת,שורה\nבלי שם,1\n',
+        'מבנה,כותרת,שורה\nכותרות,עם שם,3\n',
+      ])
+        csv: UserHeadingsBuilder.build(
+          UserImportParser.parseHeadings(csv, requireBook: false).rows,
+          List.generate(5, (i) => 'שורה $i'),
+        ).structures.single,
+    }.values.toList();
+
+    for (final order in [parsed, parsed.reversed.toList()]) {
+      await writer.replaceBookHeadings(bookId, [order[0]], source: 'a.csv');
+      await writer.replaceBookHeadings(bookId, [order[1]], source: 'b.csv');
+
+      final structures = (await reader.structures(
+        bookId,
+      )).where((structure) => structure.heTitle == 'כותרות').toList();
+      expect(structures, hasLength(1));
+      expect(structures.single.key, order[1].key);
+      expect(
+        (await reader.entries(structures.single.id)).map((e) => e.text),
+        [order[1].entries.single.text],
+      );
+    }
   });
 
   test('מזהה מפורש מאמת כותרת ולא נופל לנתיב או לספר אחר באותו שם', () async {
