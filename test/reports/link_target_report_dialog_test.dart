@@ -372,6 +372,10 @@ class _Harness {
         // PDF link previews can still have a real worker request in flight.
         // Finish closing it before testWidgets checks for pending timers.
         await finishPreviewReads();
+        // דיווח שנפתח מהתצוגה המקדימה אינו ב-pendingReports, וכתיבת הטיוטה
+        // שלו ממשיכה באזור השעון המדומה: בלי קידום כאן flushWrites ב-tearDown
+        // היה ממתין לה לנצח.
+        await reportIo<void>(tester, UserStateDatabase.instance.flushWrites);
         await reportIo<void>(tester, SqliteDataProvider.instance.dispose);
       } finally {
         await reportIo(
