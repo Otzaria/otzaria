@@ -454,10 +454,12 @@ void main() {
   // issue #8169: כמו בהצצה של קטע בודד, הכותרת עם כפתור המעבר נשארת קבועה,
   // והקטעים נגללים מתחתיה.
   testWidgets('כמה קטעים: כותרת הקטע הראשון לא נגללת עם הטקסט', (tester) async {
-    var opened = 0;
-    await mount(tester, links(40), onOpen: (_) => opened++);
+    final opened = <Link>[];
+    final shown = links(40);
+    await mount(tester, shown, onOpen: opened.add);
 
-    final opener = find.byIcon(FluentIcons.open_24_regular);
+    // כל כותרת של מקום חדש פותחת את הקטע שלה (#8054); הקבועה היא של הראשון.
+    final opener = find.byIcon(FluentIcons.open_24_regular).first;
     final before = tester.getTopLeft(opener);
     final scrollable = tester.state<ScrollableState>(
       find
@@ -475,7 +477,7 @@ void main() {
     expect(tester.getTopLeft(opener), before);
     await tester.tap(opener);
     await tester.pump();
-    expect(opened, 1);
+    expect(opened, [shown.first]);
   });
 
   testWidgets('קטע בודד: כותרת עם כפתור מעבר, כמו קודם', (tester) async {
