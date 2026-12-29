@@ -232,6 +232,43 @@ Future<void> main() async {
       expect(scopeSummary(tester), '3 פריטים, ספרי יסוד');
     });
 
+    // #8451: "תנ"ך" ברשימת ספרי היסוד בחר את התיקייה כולה, עם המפרשים.
+    testWidgets('תיקייה בספרי יסוד בוחרת רק את ספרי היסוד שבה', (tester) async {
+      final rashi = TextBook(
+        title: 'רש"י על התורה',
+        categoryPath: '/תנ״ך/ראשונים',
+      );
+      final page = await ScopeMenuHarness.pump(
+        tester,
+        library: scopeLibrary([
+          scopeCategory(
+            'תנ״ך',
+            children: [
+              scopeCategory('תורה', books: [_bereshit, _shemot]),
+              scopeCategory('ראשונים', books: [rashi]),
+            ],
+          ),
+          scopeCategory('הלכה', books: [_berura]),
+        ]),
+      );
+      await openScope(tester, 'ספרי יסוד');
+      await tapScope(tester, 'תנ״ך');
+
+      expect(page.selection, isNotEmpty);
+      expect(
+        page.selection.every((facet) => facet.startsWith(_torahPath)),
+        isTrue,
+        reason: '${page.selection}',
+      );
+      expect(scopeCheck(tester, 'תנ״ך'), isTrue);
+
+      await tapScope(tester, 'תנ״ך');
+      expect(
+        page.selection.where((facet) => facet.startsWith('/תנ״ך')),
+        isEmpty,
+      );
+    });
+
     testWidgets('כניסה לספרי יסוד מציגה את ספרי היסוד', (tester) async {
       final page = await ScopeMenuHarness.pump(tester, library: _library());
       await openScope(tester, 'ספרי יסוד');
