@@ -248,8 +248,8 @@ void main() {
 
   test('קישורים שנטענו לפני שבחירת המפרשים הסופית ידועה אינם מסיימים את '
       'ההמתנה (issue #6610)', () async {
-    // רשימת המפרשים איטית; בינתיים הקורא מדווח שורות נראות, וזה מפעיל טעינת
-    // קישורים בלי יעדים — תשובה מוקדמת, בלי הציון.
+    // רשימת המפרשים איטית; בינתיים נפתחת החלונית, וזה מפעיל טעינת קישורים
+    // בלי יעדים — תשובה מוקדמת, בלי הציון.
     final repository = _Repository(
       anchoredLine: 10,
       commentatorsDelay: const Duration(milliseconds: 300),
@@ -264,7 +264,7 @@ void main() {
       if (state is! TextBookLoaded) return;
       if (!reported) {
         reported = true;
-        bloc.add(const UpdateVisibleIndecies([10, 11, 12]));
+        bloc.add(const ToggleLeftPane(true));
       }
       if (!state.awaitingInitialLinks) shownStates.add(state);
       if (!done.isCompleted && _hasAnchorMarker(state, 10)) done.complete();
@@ -460,7 +460,7 @@ void main() {
         .where((state) => state is TextBookLoaded)
         .cast<TextBookLoaded>()
         .first;
-    bloc.add(const UpdateVisibleIndecies([10, 11]));
+    bloc.add(const ToggleLeftPane(true));
     await queryStarted.future;
     final selected = bloc.stream
         .where((state) => state is TextBookLoaded)
