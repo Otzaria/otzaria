@@ -47,6 +47,35 @@ void main() {
     return tester.renderObject<RenderParagraph>(find.byType(RichText));
   }
 
+  // "AAAA BBBB" שבור לשתי שורות-תצוגה: "AAAA" למעלה ו-"BBBB" למטה. בגופן
+  // הבדיקות כל תו ברוחב 20, כך ששתי המילים אינן נכנסות ברוחב 100.
+  Future<({RenderParagraph paragraph, Offset aaaa, Offset bbbb})>
+  pumpWrappedRichText(WidgetTester tester, {String text = 'AAAA BBBB'}) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 100,
+              child: Text(
+                text,
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(fontSize: 20),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final topLeft = tester.getTopLeft(find.byType(RichText));
+    final size = tester.getSize(find.byType(RichText));
+    return (
+      paragraph: tester.renderObject<RenderParagraph>(find.byType(RichText)),
+      aaaa: Offset(topLeft.dx + 40, topLeft.dy + size.height * 0.25),
+      bbbb: Offset(topLeft.dx + 40, topLeft.dy + size.height * 0.75),
+    );
+  }
+
   testWidgets('edge.full: לחיצה במרכז הטקסט נחשבת על הבחירה', (tester) async {
     final paragraph = await pumpRichText(tester);
 
@@ -61,15 +90,12 @@ void main() {
   });
 
   testWidgets('edge.substring: לחיצה על הקטע המסומן בלבד', (tester) async {
-    final paragraph = await pumpRichText(tester);
-    final topLeft = tester.getTopLeft(find.byType(RichText));
-    final size = tester.getSize(find.byType(RichText));
-    final centerY = topLeft.dy + size.height / 2;
+    final (:paragraph, :aaaa, :bbbb) = await pumpWrappedRichText(tester);
 
-    // "AAAA" נמצא ברבע השמאלי — לחיצה שם על הבחירה.
+    // "AAAA" בשורת-התצוגה העליונה — לחיצה שם על הבחירה.
     final onSelection = clickIsOnRenderedSelection(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.1, centerY),
+      globalPosition: aaaa,
       selectedSegment: 'AAAA',
       edge: SelectionSegmentEdge.substring,
     );
@@ -79,10 +105,10 @@ void main() {
       reason: 'לחיצה על "AAAA" המסומן צריכה להיחשב על הבחירה',
     );
 
-    // "BBBB" ברבע הימני — לחיצה שם מחוץ לבחירה ("AAAA" בלבד מסומן).
+    // "BBBB" בשורת-התצוגה התחתונה — מחוץ לבחירה ("AAAA" בלבד מסומן).
     final offSelection = clickIsOnRenderedSelection(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.9, centerY),
+      globalPosition: bbbb,
       selectedSegment: 'AAAA',
       edge: SelectionSegmentEdge.substring,
     );
@@ -180,16 +206,57 @@ void main() {
   testWidgets('edge.substring: רמז מיקום בוחר את המופע הנכון בטקסט חוזר', (
     tester,
   ) async {
-    // "BB BB" — שני מופעים. הרמז מצביע על המופע השני (אינדקס 3), והלחיצה על
-    // המופע השני (ימני) צריכה להיחשב על הבחירה; על הראשון (שמאלי) — מחוצה לה.
+    // "BB BB" — שני מופעים, כל אחד בשורת-תצוגה משלו. הרמז מצביע על המופע
+    // השני (אינדקס 3), והלחיצה עליו נחשבת על הבחירה; על הראשון — מחוצה לה.
+    final (:paragraph, aaaa: first, bbbb: second) = await pumpWrappedRichText(
+      tester,
+      text: 'BBBB BBBB',
+    );
+
+    // לחיצה על המופע השני (התחתון) — תואם לרמז 5 → על הבחירה.
+    final onSecond = clickIsOnRenderedSelection(
+      root: paragraph,
+      globalPosition: second,
+      selectedSegment: 'BBBB',
+      edge: SelectionSegmentEdge.substring,
+      segmentStartHint: 5,
+    );
+    expect(
+      onSecond,
+      isTrue,
+      reason: 'הרמז מצביע על המופע השני — לחיצה עליו על הבחירה',
+    );
+
+    // לחיצה על המופע הראשון (העליון) — מחוץ למופע הנבחר (השני) → מבטל.
+    final onFirst = clickIsOnRenderedSelection(
+      root: paragraph,
+      globalPosition: first,
+      selectedSegment: 'BBBB',
+      edge: SelectionSegmentEdge.substring,
+      segmentStartHint: 5,
+    );
+    expect(
+      onFirst,
+      isFalse,
+      reason: 'לחיצה על המופע הלא-נבחר (הראשון) צריכה להיחשב מחוץ לבחירה',
+    );
+  });
+
+  // issue #8269: כל שטח שורת-התצוגה של הבחירה נחשב עליה, לא רק התיבות של
+  // הטקסט המסומן — גם מילה לא-מסומנת לצדה והרווח הריק עד קצה הפסקה.
+  testWidgets('לחיצה בשורת-התצוגה של הבחירה מחוץ לטקסט המסומן נחשבת עליה '
+      '(issue #8269)', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           body: Center(
-            child: Text(
-              'BB BB',
-              textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 20),
+            child: SizedBox(
+              width: 400,
+              child: Text(
+                'AAAA BBBB',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 20),
+              ),
             ),
           ),
         ),
@@ -199,36 +266,21 @@ void main() {
       find.byType(RichText),
     );
     final topLeft = tester.getTopLeft(find.byType(RichText));
-    final size = tester.getSize(find.byType(RichText));
-    final centerY = topLeft.dy + size.height / 2;
-
-    // לחיצה על המופע השני (ימני) — תואם לרמז 3 → על הבחירה.
-    final onSecond = clickIsOnRenderedSelection(
-      root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.9, centerY),
-      selectedSegment: 'BB',
-      edge: SelectionSegmentEdge.substring,
-      segmentStartHint: 3,
-    );
-    expect(
-      onSecond,
-      isTrue,
-      reason: 'הרמז מצביע על המופע השני — לחיצה עליו על הבחירה',
-    );
-
-    // לחיצה על המופע הראשון (שמאלי) — מחוץ למופע הנבחר (השני) → מבטל.
-    final onFirst = clickIsOnRenderedSelection(
-      root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.1, centerY),
-      selectedSegment: 'BB',
-      edge: SelectionSegmentEdge.substring,
-      segmentStartHint: 3,
-    );
-    expect(
-      onFirst,
-      isFalse,
-      reason: 'לחיצה על המופע הלא-נבחר (הראשון) צריכה להיחשב מחוץ לבחירה',
-    );
+    final centerY = tester.getCenter(find.byType(RichText)).dy;
+    // "BBBB" (x 100..180) ואחריו רווח ריק עד x 400.
+    for (final dx in [140.0, 350.0]) {
+      final position = Offset(topLeft.dx + dx, centerY);
+      expect(
+        clickIsOnRenderedSelection(
+          root: paragraph,
+          globalPosition: position,
+          selectedSegment: 'AAAA',
+          edge: SelectionSegmentEdge.substring,
+        ),
+        isTrue,
+        reason: 'x=$dx בשורת הבחירה',
+      );
+    }
   });
 
   testWidgets('edge.substring: קטע שלא קיים בטקסט מחזיר null', (tester) async {
@@ -253,6 +305,35 @@ void main() {
   // יחיד, ללא מעקב פר-שורה): מחשב את קטע הבחירה ישירות מתוך הטקסט הנבחר השטוח.
   // ───────────────────────────────────────────────────────────────────────
 
+  testWidgets('within-area without a registrar keeps the original box hit', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 400,
+              child: Text('AAAA BBBB', textDirection: TextDirection.ltr),
+            ),
+          ),
+        ),
+      ),
+    );
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.byType(RichText),
+    );
+    final point = paragraph.localToGlobal(Offset(paragraph.size.width - 2, 5));
+    expect(
+      clickIsOnSelectionWithinArea(
+        root: paragraph,
+        globalPosition: point,
+        selectedText: 'AAAA',
+      ),
+      isFalse,
+    );
+  });
+
   testWidgets('within-area: פסקה שכולה בתוך הבחירה — לחיצה במרכז על הבחירה', (
     tester,
   ) async {
@@ -271,21 +352,18 @@ void main() {
   testWidgets('within-area: בחירת קטע בודד — על הקטע true, מחוצה לו false', (
     tester,
   ) async {
-    final paragraph = await pumpRichText(tester);
-    final topLeft = tester.getTopLeft(find.byType(RichText));
-    final size = tester.getSize(find.byType(RichText));
-    final centerY = topLeft.dy + size.height / 2;
+    final (:paragraph, :aaaa, :bbbb) = await pumpWrappedRichText(tester);
 
     final onSelection = clickIsOnSelectionWithinArea(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.1, centerY),
+      globalPosition: aaaa,
       selectedText: 'AAAA',
     );
     expect(onSelection, isTrue, reason: 'לחיצה על "AAAA" המסומן');
 
     final offSelection = clickIsOnSelectionWithinArea(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.9, centerY),
+      globalPosition: bbbb,
       selectedText: 'AAAA',
     );
     expect(offSelection, isFalse, reason: 'לחיצה על "BBBB" הלא-מסומן');
@@ -294,22 +372,19 @@ void main() {
   testWidgets('within-area: הבחירה מתחילה בפסקה (סיומת) — סיומת מסומנת', (
     tester,
   ) async {
-    final paragraph = await pumpRichText(tester);
-    final topLeft = tester.getTopLeft(find.byType(RichText));
-    final size = tester.getSize(find.byType(RichText));
-    final centerY = topLeft.dy + size.height / 2;
+    final (:paragraph, :aaaa, :bbbb) = await pumpWrappedRichText(tester);
 
     // הבחירה מתחילה ב-"BBBB" בפסקה זו וממשיכה לפסקה הבאה ("CCCC").
     final onSuffix = clickIsOnSelectionWithinArea(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.9, centerY),
+      globalPosition: bbbb,
       selectedText: 'BBBB CCCC',
     );
     expect(onSuffix, isTrue, reason: 'הסיומת "BBBB" מסומנת');
 
     final offPrefix = clickIsOnSelectionWithinArea(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.1, centerY),
+      globalPosition: aaaa,
       selectedText: 'BBBB CCCC',
     );
     expect(offPrefix, isFalse, reason: '"AAAA" שלפני תחילת הבחירה לא מסומן');
@@ -318,22 +393,19 @@ void main() {
   testWidgets('within-area: הבחירה מסתיימת בפסקה (תחילית) — תחילית מסומנת', (
     tester,
   ) async {
-    final paragraph = await pumpRichText(tester);
-    final topLeft = tester.getTopLeft(find.byType(RichText));
-    final size = tester.getSize(find.byType(RichText));
-    final centerY = topLeft.dy + size.height / 2;
+    final (:paragraph, :aaaa, :bbbb) = await pumpWrappedRichText(tester);
 
     // הבחירה מסתיימת ב-"AAAA" בפסקה זו (התחילה בפסקה קודמת — "ZZZZ").
     final onPrefix = clickIsOnSelectionWithinArea(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.1, centerY),
+      globalPosition: aaaa,
       selectedText: 'ZZZZ AAAA',
     );
     expect(onPrefix, isTrue, reason: 'התחילית "AAAA" מסומנת');
 
     final offSuffix = clickIsOnSelectionWithinArea(
       root: paragraph,
-      globalPosition: Offset(topLeft.dx + size.width * 0.9, centerY),
+      globalPosition: bbbb,
       selectedText: 'ZZZZ AAAA',
     );
     expect(offSuffix, isFalse, reason: '"BBBB" שאחרי סוף הבחירה לא מסומן');

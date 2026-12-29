@@ -25,7 +25,12 @@ import '../../../test_helpers/stub_text_book_bloc.dart';
 
 /// issue #7928 בצורת הדף (כמו הטור): לחיצה ימנית מחוץ לבחירה מבטלת אותה, ולכן
 /// התפריט שנפתח באותה לחיצה לא יציע חיפוש על הטקסט שכבר אינו מסומן.
-const lines = ['שורה ראשונה ועוד ראשונה בספר', 'שורה שנייה בספר'];
+/// המופע השני של "ראשונה" בשורת-תצוגה אחרת של אותה שורה: לחיצה באותה
+/// שורת-תצוגה של הבחירה נחשבת עליה (issue #8269).
+final lines = [
+  'שורה ראשונה ועוד ${List.filled(60, 'מילה').join(' ')} ראשונה בספר',
+  'שורה שנייה בספר',
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -144,6 +149,11 @@ void main() {
 
       await selectFirstWord();
       await rightClick(first);
+      expect(selectedSearch, findsOneWidget);
+      await closeMenu();
+
+      // issue #8269: מילה לא-מסומנת באותה שורת-תצוגה — הבחירה נשמרת.
+      await rightClick(wordCenter('ועוד'));
       expect(selectedSearch, findsOneWidget);
       await closeMenu();
 
