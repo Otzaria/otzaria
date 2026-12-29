@@ -1,10 +1,7 @@
 import 'dart:io';
-import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,9 +24,6 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/user_content_import/repository/user_content_repository.dart';
 import 'package:otzaria/user_content_import/services/user_headings_builder.dart';
-import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
-import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
-import 'package:otzaria/widgets/misc/app_context_menu.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
