@@ -142,6 +142,12 @@ class BookCatalog {
     return [for (final e in _order) ?_libraryId(e.filePath)];
   }
 
+  /// The library's book ids in the app's catalogue order: the order the
+  /// index is built in (empty before [setOrder]).
+  List<int> get catalogueIds => [
+    for (final e in _order) ?_libraryId(e.filePath),
+  ];
+
   static int _byCatalogue(BookOrderEntry a, BookOrderEntry b) =>
       a.catalogueOrder.compareTo(b.catalogueOrder);
 

@@ -209,6 +209,14 @@ abstract interface class SearchSnapshotEngineOperations {
   Future<String> searchSnapshot();
 }
 
+/// מאתר בתוצאות המוחזקות של בקשה את השורה הראשונה של קטגוריה, כדי להציג
+/// חלון תוצאות ממנה בלי לטעון את כל העמודים שלפניה (#7625).
+abstract interface class SearchRowLocatorOperations {
+  /// השורה (offset) של התוצאה הראשונה תחת [facet] ברשימה של [request] כולה;
+  /// null כשאי אפשר לדעת אותה במדויק (רלוונטיות, איחוד, או סדר שאינו תואם).
+  Future<int?> firstRowOf(SearchEngineRequest request, String facet);
+}
+
 /// ממשק קטן וניתן לבדיקה מעל מנוע החיפוש.
 abstract class SearchEngineOperations {
   Future<List<SearchResult>> searchExact(SearchEngineRequest request);
