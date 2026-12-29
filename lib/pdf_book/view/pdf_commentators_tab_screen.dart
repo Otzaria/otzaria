@@ -1073,6 +1073,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
         tooltip: textDisplayBarTooltip(_commentaryProfile.removeNikud),
         actionId: ToolbarActionId.textDisplay,
         toolbarWidth: BarSplitButton.toolbarWidth(isCompact),
+        touchToolbarWidth: BarSplitButton.toolbarWidth(isCompact, touch: true),
         onPressed: _toggleRemoveNikud,
       ),
       onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),

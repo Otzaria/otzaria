@@ -1,9 +1,12 @@
 // lib/widgets/controls/bar_split_button.dart
 // לחצן סרגל מפוצל (split button) — פעולה ראשית וחץ שפותח תפריט לצידה.
 
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/contained_tooltip.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/menu_badge_icons.dart';
@@ -27,11 +30,16 @@ class BarSplitButton<T> extends StatefulWidget {
   static const double dividerWidth = 1.0;
   static const double outerHorizontalPadding = 2.0;
 
-  static double toolbarWidth(bool compact) =>
-      (compact ? compactActionWidth : regularActionWidth) +
+  /// [touch] — כמו ב-[BarButton.toolbarWidth]: במגע ([BarButton.isTouch])
+  /// כל חלק תופס שטח מגע של 48×48.
+  static double toolbarWidth(bool compact, {bool touch = false}) =>
+      _touchSize(compact ? compactActionWidth : regularActionWidth, touch) +
       dividerWidth +
-      (compact ? compactArrowWidth : regularArrowWidth) +
+      _touchSize(compact ? compactArrowWidth : regularArrowWidth, touch) +
       outerHorizontalPadding * 2;
+
+  static double _touchSize(double size, bool touch) =>
+      touch ? math.max(size, kMinInteractiveDimension) : size;
 
   final IconData icon;
 
@@ -127,17 +135,27 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
         ? theme.disabledColor
         : (widget.selected ? cs.onSecondaryContainer : cs.onSurfaceVariant);
 
-    final double height = widget.compact
+    final double visualHeight = widget.compact
         ? BarSplitButton.compactHeight
         : BarSplitButton.regularHeight;
 
-    final double actionWidth = widget.compact
-        ? BarSplitButton.compactActionWidth
-        : BarSplitButton.regularActionWidth;
+    // במגע כל חלק תופס 48×48, כמו כפתור אייקון של [BarButton] (PR #8307).
+    final touch = BarButton.isTouch(context);
+    final double height = BarSplitButton._touchSize(visualHeight, touch);
 
-    final double arrowWidth = widget.compact
-        ? BarSplitButton.compactArrowWidth
-        : BarSplitButton.regularArrowWidth;
+    final double actionWidth = BarSplitButton._touchSize(
+      widget.compact
+          ? BarSplitButton.compactActionWidth
+          : BarSplitButton.regularActionWidth,
+      touch,
+    );
+
+    final double arrowWidth = BarSplitButton._touchSize(
+      widget.compact
+          ? BarSplitButton.compactArrowWidth
+          : BarSplitButton.regularArrowWidth,
+      touch,
+    );
     // פינות מעוגלות קלות (רדיוס התוכנה) בצד החיצוני בלבד — לא חצי עיגול.
     // שני החצאים יחד = מלבן אחד עם פינות מעוגלות.
     const radius = Radius.circular(AppTokens.radius);
@@ -221,7 +239,7 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
               ),
               Container(
                 width: BarSplitButton.dividerWidth,
-                height: height - 16,
+                height: visualHeight - 16,
                 color: cs.outlineVariant,
               ),
               half(

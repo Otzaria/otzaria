@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/widgets/controls/bar_split_button.dart';
+import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 
 /// PR #8307 נסגר: במגע (Android, RTL) כל חלק של "חזרה" המפוצל קיבל לחיצות
 /// רק ב-38×40 ו-24×40 (בצפוף 34×36 ו-22×36), וכפתור "חזרה" של dev — 48×48.
@@ -97,6 +98,12 @@ void main() {
           }
           expect(counts.primary(), edgesAround(action).length);
           await tester.pumpAndSettle();
+
+          // רוחב הסרגל שמחשבים מראש ל"עוד" — הרוחב האמיתי.
+          expect(
+            tester.getSize(find.byKey(const ValueKey('split'))).width,
+            BarSplitButton.toolbarWidth(compact, touch: true),
+          );
         });
       }
 
@@ -128,4 +135,32 @@ void main() {
       }
     }
   }
+
+  test('במגע "עוד" מחשב כפתור מפוצל ברוחב המגע שלו', () {
+    for (final compact in const [false, true]) {
+      final split = ActionButtonData.split(
+        icon: FluentIcons.bookmark_24_regular,
+        tooltip: 'חזרה',
+        onPressed: () {},
+        menuItems: const [],
+        compact: compact,
+        actionId: ToolbarActionId.zoomIn,
+      );
+      final touchWidth = BarSplitButton.toolbarWidth(compact, touch: true);
+      expect(split.touchToolbarWidth, touchWidth);
+      ({List<ActionButtonData> visible, List<ActionButtonData> hidden}) fit(
+        double maxWidth,
+      ) => partitionToolbarActionsForWidth(
+        actions: [split],
+        maxWidth: maxWidth,
+        standardButtonWidth: 52,
+        overflowButtonWidth: 52,
+        overflowAlreadyRequired: false,
+        minButtonWidth: 52,
+        touch: true,
+      );
+      expect(fit(touchWidth).visible, [split]);
+      expect(fit(touchWidth - 1).visible, isEmpty);
+    }
+  });
 }
