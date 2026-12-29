@@ -1352,4 +1352,65 @@ void main() {
     final panel = tester.widget<NavSidePanel>(find.byType(NavSidePanel));
     expect(panel.isOpen, isFalse);
   });
+
+  // issue #8403: כותרות ה-PDF הן אינדקסי שורות מאפס, ו-Link.index1 מאחת.
+  // הטווח שהכרטיסייה מעבירה לחלונית צריך לכלול את כל שורות העמוד, כמו
+  // בחלונית שבתוך הספר (pdfTextLineRangeForPageRange).
+  testWidgets(
+    'כרטיסיית מפרשי PDF מציגה את מפרשי כל שורות העמוד ולא את השורה האחרונה של העמוד הקודם',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final sourceTab = PdfBookTab(
+        book: PdfBook(title: 'סוכה', path: '/tmp/sukkah.pdf'),
+        pageNumber: 3,
+      );
+      addTearDown(sourceTab.dispose);
+      // כמו סוכה ב-v44: כותרת "דף ב." בשורה 1, טקסט העמוד בשורות 2–15,
+      // כותרת "דף ב:" בשורה 16, טקסט בשורות 17–35, "דף ג." בשורה 36.
+      sourceTab.pdfHeadings = PdfHeadings(
+        bookTitle: 'סוכה',
+        headingsMap: {'דף ב.': 1, 'דף ב:': 16, 'דף ג.': 36},
+      );
+      sourceTab.currentTitle.value = 'דף ב:';
+
+      // קישור לפי שורת המקור כפי שהמסד טוען אותו: index1 = lineIndex + 1.
+      Link linkOnLine(int lineIndex, String commentator) => Link(
+        heRef: '$commentator, $lineIndex',
+        index1: lineIndex + 1,
+        path2: '/tmp/$commentator.txt',
+        index2: lineIndex,
+        connectionType: 'COMMENTARY',
+      );
+      final lastLineOfPreviousAmud = linkOnLine(15, 'רשי');
+      final firstLineOfAmud = linkOnLine(17, 'רשי');
+      final lastLineOfAmud = linkOnLine(35, 'תוספות');
+
+      await tester.pumpWidget(
+        _wrap(
+          PdfCommentatorsTabScreen(
+            tab: PdfCommentatorsTab(sourceTab: sourceTab),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final panel = tester.widget<PdfCommentaryPanel>(
+        find.byType(PdfCommentaryPanel),
+      );
+      final shown = pdfScopedCommentaryLinks(
+        links: [lastLineOfPreviousAmud, firstLineOfAmud, lastLineOfAmud],
+        startLine: panel.lineStartOverride!,
+        endLine: panel.lineEndOverride!,
+        extraLineIndices: panel.extraLineIndices,
+        activeCommentators: const {},
+        showAllWhenEmpty: true,
+      );
+
+      expect(shown, containsAll([firstLineOfAmud, lastLineOfAmud]));
+      expect(shown, isNot(contains(lastLineOfPreviousAmud)));
+    },
+  );
 }
