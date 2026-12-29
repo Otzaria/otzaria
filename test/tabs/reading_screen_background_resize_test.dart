@@ -12,6 +12,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -186,6 +187,47 @@ void main() {
       backgroundRebuilds,
       0,
       reason: 'טאב רקע אינו מוצג; בנייה ופריסה שלו בכל פריים מכפילות את עלות הגרירה',
+    );
+  });
+
+  // #8418: דיאלוג שנפתח ונסגר מעל הקורא בנה מחדש כל ספר פתוח, גם בטאבי הרקע,
+  // כי בדיקת "האם משהו מכסה את הספר" רשמה כל קורא כתלוי במצב ה-Route.
+  testWidgets('פתיחת דיאלוג וסגירתו אינן בונות מחדש את תוכן טאבי הרקע', (
+    tester,
+  ) async {
+    await pumpReadingScreen(tester, tabCount: 4);
+    final reader = tester.state(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextBookViewerBloc && identical(widget.tab, tabs[1]),
+        skipOffstage: false,
+      ),
+    );
+    expect(isContentCovered(reader.context), isFalse);
+
+    var backgroundRebuilds = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      // TapRegion של Flutter עצמו תלוי ב-ModalRoute.isCurrentOf; עדכונו זול.
+      if (element.widget is TapRegion) return;
+      if (_isInsideBackgroundBook(element)) backgroundRebuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    showDialog<void>(
+      context: tester.element(find.byType(ReadingScreen)),
+      builder: (_) => const AlertDialog(content: Text('דיאלוג')),
+    );
+    await tester.pumpAndSettle();
+    expect(isContentCovered(reader.context), isTrue);
+    Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+    await tester.pumpAndSettle();
+    debugOnRebuildDirtyWidget = null;
+
+    expect(isContentCovered(reader.context), isFalse);
+    expect(
+      backgroundRebuilds,
+      0,
+      reason: 'טאב רקע אינו מוצג; דיאלוג אינו משנה בו דבר',
     );
   });
 
