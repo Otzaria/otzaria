@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/theme/system_motion.dart';
 
 /// משכי התנועה של הממשק, בכפוף להעדפת "הפחתת אנימציות" של המערכת.
 ///
@@ -18,12 +19,15 @@ class AppMotion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
   /// הפחתת אנימציות לפי המערכת, לקוד שרץ ב-initState לפני שאפשר לקרוא
-  /// MediaQuery (המקור של `MediaQueryData.disableAnimations`).
-  static bool get reducedByPlatform => WidgetsBinding
-      .instance
-      .platformDispatcher
-      .accessibilityFeatures
-      .disableAnimations;
+  /// MediaQuery (המקור של `MediaQueryData.disableAnimations`, יחד עם
+  /// [SystemMotionScope]).
+  static bool get reducedByPlatform =>
+      WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .disableAnimations ||
+      SystemMotion.animationsOff.value;
 
   /// משך של `AnimationController` שנבנה ב-initState: [duration], או אפס
   /// בהפחתת אנימציות, ואז `forward`/`reverse` מגיעים מיד למצב הסיום.

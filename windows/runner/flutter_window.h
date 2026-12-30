@@ -87,6 +87,15 @@ class FlutterWindow : public Win32Window {
   // בעת חשיפת החלון הראשי.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       splash_channel_;
+  // "אפקטי הנפשה" ו"משך הצגת הודעות" של Windows (otzaria/system_motion):
+  // המנוע לא מעביר אותם. נשלחים שוב כשהם משתנים (WM_SETTINGCHANGE).
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      system_motion_channel_;
+  bool system_animations_ = true;
+  int32_t system_message_ms_ = 5000;
+  // קורא את שני הערכים; true כשמשהו השתנה מהקריאה הקודמת.
+  bool ReadSystemMotion();
+  flutter::EncodableValue SystemMotionValues() const;
   // ערוץ ה-Jump List של שורת המשימות (otzaria/jumplist): הכרטיסיות של
   // החלונות הגלויים, בכל שינוי.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
