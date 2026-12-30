@@ -10,6 +10,7 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/note_delta_preview.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
@@ -558,6 +559,16 @@ class PersonalNotesListView extends StatelessWidget {
                   ),
                 ),
               PersonalNoteContentView(note: notes[i], onLinkTap: onLinkTap),
+              if (noteEstimatedPlace(notes[i]) case final text?)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppTokens.spaceXS),
+                  child: Text(
+                    text,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
             ],
           ],
         ),

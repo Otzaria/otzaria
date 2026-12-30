@@ -67,7 +67,7 @@ String _applySourceTextHighlight(String html, SourceTextHighlight range) {
   }
   final characters = renderedText.characters;
   final start = characters
-      .take(mapper.sourceBoundaryToRendered(map, range.start))
+      .take(mapper.sourceBoundaryToRendered(map, range.start, rangeStart: true))
       .string
       .length;
   final end = characters

@@ -245,6 +245,7 @@ void main() {
       contentPlain: 'הערה',
       contentFormat: PersonalNoteContentFormat.plain,
       selectedText: 'יהי אור',
+      occurrenceIndex: 0,
       categoryId: categoryId,
     );
     await notesRepository.loadNotes(title, categoryId: categoryId);
@@ -328,5 +329,142 @@ void main() {
       42,
       reason: 'ל-PDF אין שורות, ומספר העמוד נשמר כפי שהוא',
     );
+  });
+
+  group('ספרים אישיים באותו שם', () {
+    const title = 'ספר אישי';
+    const key = '$title|user';
+    late SeforimRepository userRepo;
+    late int sourceId, rootId;
+
+    setUp(() async {
+      userRepo = await UserBooksDatabaseHolder.instance.repository;
+      rootId = await userRepo.insertCategory(
+        const migration_models.Category(title: 'ספרים אישיים'),
+      );
+      sourceId = await userRepo.insertSource('personal', -1);
+    });
+
+    Future<({int category, File file})> addBook(String folder) async {
+      final category = await userRepo.insertCategory(
+        migration_models.Category(title: folder, parentId: rootId, level: 1),
+      );
+      final file = File(p.join(tempDir.path, folder, '$title.txt'));
+      await file.create(recursive: true);
+      await file.writeAsString(bookLines.join('\n'));
+      await userRepo.insertBook(
+        migration_models.Book(
+          categoryId: category,
+          sourceId: sourceId,
+          title: title,
+          isPersonal: true,
+          isContentExternal: true,
+          filePath: file.path,
+          fileType: 'txt',
+        ),
+      );
+      return (category: category, file: file);
+    }
+
+    Future<PersonalNote> noteIn(int category) => notesRepository.createNote(
+      bookId: key,
+      categoryId: category,
+      lineNumber: 2,
+      content: 'הערה',
+      contentPlain: 'הערה',
+      contentFormat: PersonalNoteContentFormat.plain,
+      selectedText: 'תהו ובהו',
+      requireWordAnchor: true,
+    );
+
+    test('ההערה מוצגת בספר שלה בלבד, גם כשהטקסט זהה', () async {
+      final a = await addBook('א');
+      final note = await noteIn(a.category);
+      expect(note.evidence!.source, startsWith('uid:'));
+      final b = await addBook('ב');
+      await PersonalNotesDatabase.instance.close();
+      final inB = (await notesRepository.loadNotes(
+        key,
+        categoryId: b.category,
+      )).single;
+      expect(inB.withheld, NoteWithheld.sharedBookKey);
+      final inA = (await notesRepository.loadNotes(
+        key,
+        categoryId: a.category,
+      )).single;
+      expect(inA, note);
+
+      // עריכת התוכן מהספר האחר אינה משייכת אליו.
+      await notesRepository.persistNote(
+        bookId: key,
+        categoryId: b.category,
+        noteId: note.id,
+        content: 'נערך',
+        contentPlain: 'נערך',
+        contentFormat: PersonalNoteContentFormat.plain,
+      );
+      final stored = (await PersonalNotesDatabase.instance.getNote(note.id))!;
+      expect(stored.content, 'נערך');
+      expect(stored.lineNumber, 2);
+      expect(stored.evidence, note.evidence);
+
+      // קביעת מיקום בספר האחר משייכת.
+      await notesRepository.setNoteLocation(
+        bookId: key,
+        categoryId: b.category,
+        noteId: note.id,
+        scope: PersonalNoteScope.lines,
+        lineNumber: 1,
+      );
+      expect(
+        (await notesRepository.loadNotes(
+          key,
+          categoryId: b.category,
+        )).single.lineNumber,
+        1,
+      );
+      expect(
+        (await notesRepository.loadNotes(
+          key,
+          categoryId: a.category,
+        )).single.hasLocation,
+        isFalse,
+      );
+    });
+
+    test('קובץ שנעלם וחזר: המיקום נשמר ואינו מוצג בינתיים', () async {
+      final a = await addBook('א');
+      final note = await noteIn(a.category);
+      final away = await a.file.rename('${a.file.path}.bak');
+      final gone = (await notesRepository.loadNotes(
+        key,
+        categoryId: a.category,
+      )).single;
+      expect(gone.withheld, NoteWithheld.bookUnavailable);
+      expect(await PersonalNotesDatabase.instance.getNote(note.id), note);
+      await away.rename(a.file.path);
+      await a.file.writeAsString(['חדש', ...bookLines].join('\n'));
+      final back = (await notesRepository.loadNotes(
+        key,
+        categoryId: a.category,
+      )).single;
+      expect(back.lineNumber, 3);
+    });
+
+    test('קובץ שהוחלף בזמן הקריאה מחושב שוב', () async {
+      final a = await addBook('א');
+      await noteIn(a.category);
+      final revision = PersonalNotesDatabase.instance.revision.value;
+      final loading = notesRepository.loadNotes(key, categoryId: a.category);
+      await a.file.writeAsString(['א', 'ב', ...bookLines].join('\n'));
+      final loaded = (await loading).single;
+      final now = (await notesRepository.loadNotes(
+        key,
+        categoryId: a.category,
+      )).single;
+      expect(loaded, now);
+      expect(now.lineNumber, 4);
+      expect(PersonalNotesDatabase.instance.revision.value, revision);
+    });
   });
 }

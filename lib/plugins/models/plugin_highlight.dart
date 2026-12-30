@@ -1,3 +1,4 @@
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 
 class PluginHighlightStyle {
@@ -57,7 +58,12 @@ class PluginHighlight {
   final String? bookUid;
   final int sectionIndex;
   final String? currentRef;
+
+  /// המקום בטקסט הנוכחי.
   final PluginTextRangeAnchor range;
+
+  /// העוגן שהתוסף שמר, כשהמקום הנוכחי חושב ממנו לטקסט אחר.
+  final PluginTextRangeAnchor? savedRange;
   final PluginHighlightStyle style;
   final PluginHighlightMetadata metadata;
   final String status;
@@ -73,6 +79,7 @@ class PluginHighlight {
     required this.sectionIndex,
     this.currentRef,
     required this.range,
+    this.savedRange,
     required this.style,
     this.metadata = const PluginHighlightMetadata(),
     this.status = 'active',
@@ -81,7 +88,30 @@ class PluginHighlight {
     required this.updatedAt,
   });
 
+  /// ההדגשה היא של הספר [bookId] שמזהו [uid]. כשאחד מהם נושא כותרת בלבד, היא
+  /// מזהה ספר של הספרייה: ספר אישי או מצורף באותה כותרת הוא ספר אחר.
+  bool belongsTo({required String bookId, String? uid}) {
+    final asked = uid == null || uid.isEmpty ? null : uid;
+    if (asked != null && bookUid != null) return asked == bookUid;
+    final known = asked ?? bookUid;
+    return this.bookId == bookId &&
+        (known == null || BookIdentity.isLibraryKey(known));
+  }
+
   String get etag => '"$highlightId-v$version"';
+
+  /// הראשונה בסדר היא העליונה בציור. בין תוספים קובע מזהה התוסף ולא הזמן: הם
+  /// טוענים את הדגשותיהם מחדש בכל הפעלה, ובסדר אחר.
+  static int paintOrder(PluginHighlight a, PluginHighlight b) {
+    for (final order in [
+      b.style.priority.compareTo(a.style.priority),
+      a.ownerPluginId.compareTo(b.ownerPluginId),
+      a.createdAt.compareTo(b.createdAt),
+    ]) {
+      if (order != 0) return order;
+    }
+    return a.highlightId.compareTo(b.highlightId);
+  }
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': 1,

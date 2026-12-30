@@ -438,13 +438,7 @@ double bracketMarkerFractionForReference(String rawLine, String reference) {
 /// במרחב הנקי של [matchFractionInLine]. 0 להערת שורה שלמה או לעוגן שלא נמצא.
 double noteAnchorFractionInLine(String rawLine, PersonalNote? note) {
   if (note == null || !note.isWordAnchored) return 0;
-  final range = locateAnchor(
-    rawLine: rawLine,
-    anchorText: note.anchorText!,
-    prefix: note.anchorPrefix,
-    suffix: note.anchorSuffix,
-    hintStart: note.anchorStart,
-  );
+  final range = locateNoteWords(note, rawLine);
   final clean = cleanLineForSearch(rawLine);
   if (range == null || range.start <= 0 || clean.isEmpty) return 0;
   final before = cleanLineForSearch(rawLine.substring(0, range.start));

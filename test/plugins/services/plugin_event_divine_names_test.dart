@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -136,6 +137,10 @@ void main() {
       expect(
         () => jsonEncode(payload),
         throwsA(isA<JsonUnsupportedObjectError>()),
+      );
+      expect(
+        (payload['sourceRange'] as Map)['bookUid'],
+        PluginBookIdentity.uidOf(state.book),
       );
 
       final filtered = PluginDivineNamesPayload.select(payload);

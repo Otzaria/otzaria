@@ -35,6 +35,45 @@ void main() {
     expect(TextRendererService.stripHtml(result), 'אב גד הו');
   });
 
+  test('חפיפה של שני תוספים נראית זהה בכל סדר שבו נטענו', () {
+    // מלאה, חלקית, מקוננת וצמודה: (התחלה, סוף) של השני מול 1..5 של הראשון.
+    for (final (start, end) in [(1, 5), (3, 7), (2, 4), (5, 7)]) {
+      const raw = 'אבגדהוזח';
+      List<(String, int, int)> painted(List<String> loaded) {
+        final highlights = [
+          for (final (i, owner) in loaded.indexed)
+            _highlight(
+              id: 'mark',
+              owner: owner,
+              start: owner == 'a' ? 1 : start,
+              end: owner == 'a' ? 5 : end,
+              exactText: owner == 'a'
+                  ? raw.substring(1, 5)
+                  : raw.substring(start, end),
+              createdAt: DateTime.utc(2026, 7, 14, i),
+            ),
+        ]..sort(PluginHighlight.paintOrder);
+        return [
+          for (final range
+              in renderer
+                  .renderWithRanges(
+                    bookId: 'book',
+                    sectionIndex: 0,
+                    rawText: raw,
+                    processedHtml: raw,
+                    highlights: highlights,
+                  )
+                  .ranges)
+            (range.highlight.ownerPluginId, range.start, range.end),
+        ];
+      }
+
+      final first = painted(['a', 'b']);
+      expect(painted(['b', 'a']), first, reason: '$start-$end');
+      expect(first.first, ('a', 1, 5));
+    }
+  });
+
   test('priority גבוה מנצח באזור חפיפה', () {
     const raw = 'אבגדה';
     final result = renderer.apply(
@@ -305,6 +344,76 @@ void main() {
     expect(result.ranges.single.start, 1);
     expect(result.ranges.single.end, 3);
   });
+
+  test('הדגשות שוות בעדיפות ובזמן: אותה הדגשה למעלה בכל סדר טעינה', () {
+    final marks = [
+      for (var i = 0; i < 40; i++)
+        _highlight(
+          id: 'h${100 + i}',
+          start: 0,
+          end: 3,
+          exactText: 'אמר',
+          color: '#0000${(16 + i).toRadixString(16)}',
+        ),
+    ];
+    String render(List<PluginHighlight> highlights) => renderer.apply(
+      bookId: 'book',
+      sectionIndex: 0,
+      rawText: 'אמר רבא',
+      processedHtml: 'אמר רבא',
+      highlights: highlights,
+    );
+    final html = render(marks);
+    expect(html, contains('h100'));
+    expect(render(marks.reversed.toList()), html);
+  });
+
+  test('רווח קשיח אחרי הסימון אינו חלק ממנו', () {
+    const raw = 'אמר אביי&nbsp;הלכה כן';
+    final result = renderer.renderWithRanges(
+      bookId: 'book',
+      sectionIndex: 0,
+      rawText: raw,
+      processedHtml: raw,
+      highlights: [
+        _highlight(id: 'a', start: 4, end: 8, exactText: 'אביי'),
+        _highlight(id: 'b', start: 9, end: 13, exactText: 'הלכה'),
+      ],
+    );
+    expect(
+      [for (final r in result.ranges) result.text.substring(r.start, r.end)],
+      ['אביי', 'הלכה'],
+    );
+  });
+
+  test('ranges and spans after <br> follow the text nodes, not stripHtml', () {
+    const raw = 'אב<br>גד';
+    final result = renderer.renderWithRanges(
+      bookId: 'book',
+      sectionIndex: 0,
+      rawText: raw,
+      processedHtml: raw,
+      highlights: [
+        _highlight(
+          id: 'u',
+          start: 3,
+          end: 5,
+          exactText: 'גד',
+          markerMode: 'underline',
+        ),
+      ],
+    );
+    expect(result.text, 'אבגד');
+    expect(result.ranges.single.start, 2);
+    expect(result.ranges.single.end, 4);
+    expect(
+      html_parser
+          .parseFragment(result.html)
+          .querySelector('[data-highlight-id="u"]')!
+          .text,
+      'גד',
+    );
+  });
 }
 
 PluginHighlight _highlight({
@@ -316,6 +425,8 @@ PluginHighlight _highlight({
   int priority = 0,
   String markerMode = 'text-background',
   double borderRadius = 0,
+  String owner = 'plugin',
+  DateTime? createdAt,
 }) {
   const context = PluginAnchorContext(
     raw: '',
@@ -326,7 +437,7 @@ PluginHighlight _highlight({
   );
   return PluginHighlight(
     highlightId: id,
-    ownerPluginId: 'plugin',
+    ownerPluginId: owner,
     bookId: 'book',
     sectionIndex: 0,
     range: PluginTextRangeAnchor(
@@ -349,7 +460,7 @@ PluginHighlight _highlight({
       markerMode: markerMode,
       borderRadius: borderRadius,
     ),
-    createdAt: DateTime.utc(2026, 7, 14),
-    updatedAt: DateTime.utc(2026, 7, 14),
+    createdAt: createdAt ?? DateTime.utc(2026, 7, 14),
+    updatedAt: createdAt ?? DateTime.utc(2026, 7, 14),
   );
 }

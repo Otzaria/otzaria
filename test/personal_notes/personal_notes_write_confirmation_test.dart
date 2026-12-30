@@ -43,6 +43,14 @@ class _ControlledDatabase extends Fake implements PersonalNotesDatabase {
   }
 
   @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
   Future<void> updateNote(PersonalNote note) async {
     updates++;
     if (failUpdate) throw StateError('update failed');
@@ -51,17 +59,20 @@ class _ControlledDatabase extends Fake implements PersonalNotesDatabase {
   }
 
   @override
-  Future<void> deleteNote(String noteId) async {
+  Future<void> deleteNote(String noteId, {NoteOwnership? owns}) async {
     deletes++;
     if (failDelete) throw StateError('delete failed');
     notes.remove(noteId);
   }
 
   @override
-  Future<void> batchUpdateNotes(List<PersonalNote> changed) async {
-    for (final note in changed) {
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> changed,
+  ) async {
+    for (final note in changed.map((c) => c.now)) {
       await updateNote(note);
     }
+    return const {};
   }
 }
 
@@ -73,6 +84,14 @@ class _DeleteBeforeUpdateDatabase extends Fake
 
   @override
   Future<PersonalNote?> getNote(String id) => delegate.getNote(id);
+
+  @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
 
   @override
   Future<void> updateNote(PersonalNote note) async {
@@ -149,7 +168,7 @@ void main() {
   );
 
   test(
-    'persist confirms and reconciles the edited note before the write',
+    'persist writes the edited content and leaves the location as stored',
     () async {
       final database = _ControlledDatabase();
       final service = PersonalNotesService(
@@ -162,7 +181,6 @@ void main() {
 
       final updated = await service.persistNote(
         bookId: _bookId,
-        bookContent: 'כותרת נוספת\n$_bookContent',
         noteId: created.id,
         content: 'תוכן ערוך\n',
         contentPlain: 'תוכן ערוך\n',
@@ -174,7 +192,8 @@ void main() {
       expect(updated.id, created.id);
       expect(updated.createdAt, created.createdAt);
       expect(updated.contentPlain, 'תוכן ערוך');
-      expect(updated.lineNumber, 3);
+      expect(updated.lineNumber, created.lineNumber);
+      expect(updated.evidence, created.evidence);
       expect(updated.status, PersonalNoteStatus.located);
       expect(database.notes[updated.id], updated);
       expect(database.notes[unrelated.id], unrelated);
@@ -190,7 +209,6 @@ void main() {
       await expectLater(
         service.persistNote(
           bookId: _bookId,
-          bookContent: _bookContent,
           noteId: 'deleted-note',
           content: 'תוכן ערוך',
         ),
@@ -212,7 +230,6 @@ void main() {
     await expectLater(
       service.persistNote(
         bookId: _bookId,
-        bookContent: _bookContent,
         noteId: original.id,
         content: 'תוכן ערוך',
       ),
@@ -247,12 +264,15 @@ void main() {
       expect(added.map((note) => note.id), contains(existing.id));
       final created = added.singleWhere((note) => note.id != existing.id);
 
-      final updated = await service.updateNote(
+      await service.persistNote(
         bookId: _bookId,
-        bookContent: _bookContent,
         noteId: created.id,
         content: 'הערה נוספת מעודכנת',
         contentPlain: 'הערה נוספת מעודכנת',
+      );
+      final updated = await service.loadNotes(
+        bookId: _bookId,
+        bookContent: _bookContent,
       );
       expect(updated, hasLength(2));
       expect(
@@ -461,7 +481,6 @@ void main() {
         await expectLater(
           service.persistNote(
             bookId: note.bookId,
-            bookContent: _bookContent,
             noteId: note.id,
             content: 'תוכן ערוך',
             contentPlain: 'תוכן ערוך',

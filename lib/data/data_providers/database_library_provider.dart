@@ -2862,6 +2862,15 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     required BookSource preferSource,
   }) {
     if (!preferSource.isOfficial) return preferSource;
+    // שני המסדים מונים קטגוריות מ-1, ולכן מזהה קטגוריה לבדו אינו מכריע:
+    // ספר שמוכר ל-seforim באותה קטגוריה נשאר רשמי, גם כשיש ספר אישי באותה
+    // כותרת ובאותו מזהה קטגוריה — כמו ב-[hasBook].
+    final seforimKey = BookCompositeKey.create(
+      title: title,
+      categoryId: categoryId,
+      fileType: fileType,
+    );
+    if (_cachedKeys.contains(seforimKey)) return BookSource.official;
     final key = BookCompositeKey.create(
       title: title,
       categoryId: categoryId,
@@ -2869,14 +2878,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       source: BookSource.user,
     );
     if (_userBooksCachedKeys.contains(key)) return BookSource.user;
-    // שני המסדים מונים קטגוריות מ-1, ולכן מזהה קטגוריה לבדו אינו מכריע:
-    // ספר שמוכר ל-seforim באותה קטגוריה נשאר רשמי.
-    final seforimKey = BookCompositeKey.create(
-      title: title,
-      categoryId: categoryId,
-      fileType: fileType,
-    );
-    if (_cachedKeys.contains(seforimKey)) return BookSource.official;
     final attachedKey = _attachedKeyFor(title, categoryId, fileType);
     if (attachedKey != null) return attachedKey.source;
     return _isUserBooksCategoryId(categoryId)
@@ -3495,20 +3496,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   /// משמש את מסך הספרייה כדי לאפשר מחיקה **רק** לספרי "עותק עצמאי": ספר
   /// "קריאה מהקבצים" נמחק רק ע"י מחיקת הקובץ מהדיסק.
   ///
-  /// fail-closed: מחזיר `false` אם הספר אינו ספר משתמש, אם לא נמצא, או אם
-  /// ה-lookup נכשל — כדי שלא תיחשף מחיקה לספר שאינו ודאי "עותק עצמאי".
+  /// הקורא אחראי שזה ספר משתמש. fail-closed: מחזיר `false` אם הספר לא נמצא
+  /// במסד האישי או אם ה-lookup נכשל, כדי שלא תיחשף מחיקה בלי ודאות.
   Future<bool> isUserBookContentInDb(
     String title,
     int categoryId,
     String fileType,
   ) async {
-    final source = _resolveSource(
-      title: title,
-      categoryId: categoryId,
-      fileType: fileType,
-      preferSource: BookSource.official,
-    );
-    if (!source.isUser) return false;
     try {
       final repo = await UserBooksDatabaseHolder.instance.repository;
       final book = await repo.getBookByTitleCategoryAndFileType(

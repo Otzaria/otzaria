@@ -32,7 +32,9 @@ import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart'
 import 'package:otzaria/personal_notes/widgets/personal_notes_export_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_notes_sidebar.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
+import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/personal_notes/utils/note_location_ref.dart';
+import 'package:otzaria/personal_notes/utils/open_personal_notes_target.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/personal_notes/utils/personal_note_source_link.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -1632,6 +1634,12 @@ class _PersonalNotesManagerScreenState
                               icon: FluentIcons.location_24_regular,
                               label: 'שורה קודמת: ${note.lastKnownLineNumber}',
                             ),
+                          if (noteEstimatedPlace(note) case final text?)
+                            MetaChip(
+                              icon: FluentIcons.location_24_regular,
+                              label: NotesMessages.notePlaceIsEstimated,
+                              tooltip: text,
+                            ),
                         ],
                       ),
                     ),
@@ -1798,6 +1806,7 @@ class _PersonalNotesManagerScreenState
           : [
               personalNotesBookDisplayTitle(shown.bookId),
               if (shown.id == note.id && locationRef != null) locationRef,
+              ?noteEstimatedPlace(shown),
             ].join(' · '),
       onEdit: _editNote,
       onOpenInBook: _openNoteInBook,
@@ -1944,6 +1953,7 @@ class _PersonalNotesManagerScreenState
       return;
     }
 
+    if (linkedLine == null) showEstimatedPlace(note);
     final lineIndex = ((linkedLine ?? note.lineNumber!) - 1).clamp(0, 1 << 30);
     final coordinator = bookOpenCoordinatorOf(context);
     final tab = coordinator.buildTab(

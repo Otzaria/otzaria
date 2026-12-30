@@ -21,6 +21,11 @@ typedef PersonalNoteSaveCallback = FutureOr<void> Function(
   PersonalNoteEditorResult result,
 );
 
+/// המשתמש ויתר על השמירה: זה אינו כשל, והעורך נשאר פתוח עם מה שנכתב.
+class NoteSaveCancelled implements Exception {
+  const NoteSaveCancelled();
+}
+
 /// בקשת מעבר חד-פעמית. רק העורך שנבנה לבקשה הזו יכול לאשר אותה.
 class PersonalNoteEditTransfer {
   final PersonalNoteEditorResult edit;

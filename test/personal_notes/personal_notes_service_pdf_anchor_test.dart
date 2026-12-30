@@ -17,20 +17,32 @@ class _InMemoryNotesDb implements PersonalNotesDatabase {
   Future<void> insertNote(PersonalNote note) async => _notes[note.id] = note;
 
   @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
   Future<void> updateNote(PersonalNote note) async => _notes[note.id] = note;
 
   @override
   Future<PersonalNote?> getNote(String noteId) async => _notes[noteId];
 
   @override
-  Future<void> batchUpdateNotes(List<PersonalNote> notes) async {
-    for (final note in notes) {
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> notes,
+  ) async {
+    for (final note in notes.map((c) => c.now)) {
       _notes[note.id] = note;
     }
+    return const {};
   }
 
   @override
-  Future<void> deleteNote(String noteId) async => _notes.remove(noteId);
+  Future<void> deleteNote(String noteId, {NoteOwnership? owns}) async =>
+      _notes.remove(noteId);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

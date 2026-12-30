@@ -345,6 +345,10 @@ ContinuousReadingParagraphLine readerParagraphLine(
         processedHtml: processed,
         highlights: highlights,
         revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
+        holyNames: PluginHighlightRenderer.holyNamesFor(
+          spec.html,
+          spec.settings,
+        ),
       );
       html = rendering.html;
       ranges = rendering.ranges;
