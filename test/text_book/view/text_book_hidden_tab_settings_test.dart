@@ -207,6 +207,48 @@ void main() {
     verify(() => h.bloc.add(const UpdateFontSize(30))).called(1);
   });
 
+  testWidgets('גודל גופן המפרשים בטאב רקע מוחל בהצגה, יחד עם גודל הגוף', (
+    tester,
+  ) async {
+    final h = await pumpHiddenTab(tester);
+    final initial = SettingsState.initial();
+
+    h.settingsBloc.emitStateForTest(
+      initial.copyWith(commentatorsFontSize: 31),
+    );
+    await tester.pump();
+    h.settingsBloc.emitStateForTest(
+      initial.copyWith(commentatorsFontSize: 33, fontSize: 29),
+    );
+    await tester.pump();
+    verifyNever(() => h.bloc.add(any(that: isA<UpdateBookReadingMetrics>())));
+
+    h.shown.value = true;
+    await tester.pump();
+    verify(
+      () =>
+          h.bloc.add(const UpdateBookReadingMetrics(commentatorsFontSize: 33)),
+    ).called(1);
+    verify(() => h.bloc.add(const UpdateFontSize(29))).called(1);
+  });
+
+  testWidgets('הטאב הנוכחי מתחת למסך מכסה (TickerMode כבוי) מחיל מיד', (
+    tester,
+  ) async {
+    final h = await pumpHiddenTab(tester);
+    // הטאב נבחר אבל מכוסה (הגדרות פתוחות מעליו): TickerMode עדיין כבוי.
+    h.tabsBloc.emitForTest(
+      TabsState(tabs: [h.other, h.tab], currentTabIndex: 1),
+    );
+    await tester.pump();
+
+    h.settingsBloc.emitStateForTest(
+      SettingsState.initial().copyWith(fontSize: 27),
+    );
+    await tester.pump();
+    verify(() => h.bloc.add(const UpdateFontSize(27))).called(1);
+  });
+
   testWidgets('שינוי גודל הגופן הכללי בלבד לא בונה מחדש את הקורא', (
     tester,
   ) async {
