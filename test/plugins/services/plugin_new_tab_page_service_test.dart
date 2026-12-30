@@ -18,6 +18,7 @@ import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_service.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/view/plugin_new_tab_page_choice.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -146,6 +147,9 @@ class _PluginSystemBloc extends Fake implements PluginSystemBloc {
 
   @override
   final PluginSystemState state;
+
+  @override
+  PluginTabClosureKind? closureSincePluginListRead(String pluginId) => null;
 }
 
 class _RecordingController extends Fake implements InAppWebViewController {
