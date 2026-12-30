@@ -86,7 +86,7 @@ class PluginBridgeHandler {
     );
     controller.addJavaScriptHandler(
       handlerName: 'otzaria_rpc',
-      callback: (args) async {
+      callback: (List<dynamic> args) async {
         final downloadPage = adapter.downloadPageGeneration;
         final reply = await _handleRpc(
           args,
