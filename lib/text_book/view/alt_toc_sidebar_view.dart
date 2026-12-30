@@ -181,6 +181,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   // Active entry and scroll state are scoped to a structure: a line may belong
   // to several alternative structures at once.
   final Map<int, int> _activeEntryIds = {};
+  // נקרא בכל שינוי של [_activeEntryIds], גם כשהרשימה אינה נבנית מחדש.
+  final ValueNotifier<int> _activeChanged = ValueNotifier(0);
   final Map<int, ({int entryId, int lineIndex})> _selectedEntries = {};
   int _navigationRequest = 0;
   final Map<int, int> _lastScrolledEntryIds = {};
@@ -252,6 +254,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       ticks.dispose();
     }
     _sidebarScrollController.dispose();
+    _activeChanged.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -620,6 +623,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       for (final match in changed) {
         _activeEntryIds[match.structureId] = match.entryId;
       }
+      _activeChanged.value++;
 
       if (opensDatabaseMatch) {
         if (_usesStructureChips) {
@@ -679,6 +683,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     _selectionTicks[previous]?.value++;
     _selectionTicks[entryId]?.value++;
     _activeEntryIds[structureId] = entryId;
+    _activeChanged.value++;
   }
 
   void _scrollToActiveItem(int structureId, int entryId, {int attempt = 0}) {
@@ -1256,7 +1261,14 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       for (final root in roots) {
         _rootRows[root.id] = rows.length + 1;
         rows.add(
-          () => _buildEntryItem(structureId, root, isGroupStart: true),
+          () => _KeptRoot(
+            activeChanged: _activeChanged,
+            holdsActive: () {
+              final active = _activeEntryIds[structureId];
+              return active != null && _rootOf(structureId, active) == root.id;
+            },
+            child: _buildEntryItem(structureId, root, isGroupStart: true),
+          ),
         );
       }
     }
@@ -1384,6 +1396,70 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
             ),
           ),
       ],
+    );
+  }
+}
+
+/// כותרת ראשית ברשימה העצלה. הענף של הכותרת המסומנת ושל השורה שבפוקוס נשאר
+/// בנוי גם כשגוללים ממנו, כמו כשכל העץ היה פריט אחד: כניסה לרשימה בחיצים
+/// מגיעה לכותרת המסומנת, והפוקוס אינו אובד בגלילה (#3247). ענף שמחוץ לחלון
+/// אינו נכנס לעץ הנגישות.
+class _KeptRoot extends StatefulWidget {
+  const _KeptRoot({
+    required this.activeChanged,
+    required this.holdsActive,
+    required this.child,
+  });
+
+  final Listenable activeChanged;
+  final bool Function() holdsActive;
+  final Widget child;
+
+  @override
+  State<_KeptRoot> createState() => _KeptRootState();
+}
+
+class _KeptRootState extends State<_KeptRoot>
+    with AutomaticKeepAliveClientMixin {
+  bool _holdsFocus = false;
+
+  @override
+  bool get wantKeepAlive => widget.holdsActive() || _holdsFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.activeChanged.addListener(updateKeepAlive);
+  }
+
+  @override
+  void didUpdateWidget(_KeptRoot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.activeChanged, widget.activeChanged)) {
+      oldWidget.activeChanged.removeListener(updateKeepAlive);
+      widget.activeChanged.addListener(updateKeepAlive);
+    }
+    updateKeepAlive();
+  }
+
+  @override
+  void dispose() {
+    widget.activeChanged.removeListener(updateKeepAlive);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onFocusChange: (focused) {
+        _holdsFocus = focused;
+        updateKeepAlive();
+      },
+      child: widget.child,
     );
   }
 }
