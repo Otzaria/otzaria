@@ -156,6 +156,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   // הערך הוא מיקום ברשימת התוצאות; מתאפס בכל שינוי שאילתה.
   int? _highlightedMatchPos;
   final ItemScrollController _searchScrollController = ItemScrollController();
+  // הרשימה עצמה מגיעה לכותרת ראשית לפי מיקומה ([_rootRows]), גם כשהיא רחוקה.
+  final ItemScrollController _treeScrollController = ItemScrollController();
   final ItemPositionsListener _searchPositionsListener =
       ItemPositionsListener.create();
 
@@ -690,9 +692,12 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         final key = _itemKeys[entryId];
         final itemContext = key?.currentContext;
         if (itemContext == null) {
-          // הרשימה עצלה: שורה רחוקה עוד לא נבנתה. קופצים להערכה לפי השורות
-          // הבנויות, ובפריים הבא ממרכזים אותה.
-          if (attempt < 4 && _jumpTowardEntry(structureId, entryId)) {
+          // הרשימה עצלה: שורה רחוקה עוד לא נבנתה. קופצים לכותרת הראשית שלה
+          // לפי מיקומה ברשימה (היא נבנית עם כל כותרות המשנה שלה), ובפריים
+          // הבא ממרכזים את השורה עצמה.
+          final row = _rootRows[_rootOf(structureId, entryId)];
+          if (attempt < 2 && row != null && _treeScrollController.isAttached) {
+            _treeScrollController.jumpTo(index: row);
             _scrollToActiveItem(structureId, entryId, attempt: attempt + 1);
           }
           return;
@@ -733,40 +738,15 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
-  /// קופץ למיקום המוערך של הכותרת הראשית של [entryId], לפי הכותרות הראשיות
-  /// שכבר בנויות. מחזיר false כשאין לאן לקפוץ.
-  bool _jumpTowardEntry(int structureId, int entryId) {
+  /// הכותרת הראשית שבענף שלה נמצא [entryId].
+  int _rootOf(int structureId, int entryId) {
     final tree = _trees[structureId];
-    if (tree == null) return false;
     var rootId = entryId;
-    for (int? parent = tree.parentOf(rootId); parent != null;) {
+    for (int? parent = tree?.parentOf(rootId); parent != null;) {
       rootId = parent;
-      parent = tree.parentOf(rootId);
+      parent = tree!.parentOf(rootId);
     }
-    final targetRow = _rootRows[rootId];
-    if (targetRow == null) return false;
-    final position = _sidebarScrollController.position;
-    final scrollableBox =
-        position.context.storageContext.findRenderObject() as RenderBox;
-    // (שורה, ראש השורה ברשימה) של הכותרות הראשיות הבנויות.
-    final built = <(int, double)>[];
-    for (final MapEntry(key: id, value: row) in _rootRows.entries) {
-      final box = _itemKeys[id]?.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.attached) continue;
-      final top = box.localToGlobal(Offset.zero, ancestor: scrollableBox).dy;
-      built.add((row, position.pixels + top));
-    }
-    if (built.isEmpty) return false;
-    built.sort((a, b) => a.$1.compareTo(b.$1));
-    final (firstRow, firstTop) = built.first;
-    final (lastRow, lastTop) = built.last;
-    final rowExtent = lastRow > firstRow
-        ? (lastTop - firstTop) / (lastRow - firstRow)
-        : kMinInteractiveDimension;
-    final (nearRow, nearTop) = targetRow < firstRow ? built.first : built.last;
-    final target = nearTop + (targetRow - nearRow) * rowExtent;
-    position.jumpTo(target.clamp(0.0, position.maxScrollExtent));
-    return true;
+    return rootId;
   }
 
   /// הערך כבר גלוי בעץ, ולכן ההרחבה שב-[_findAndHighlightEntry] לא תשנה דבר.
@@ -1139,8 +1119,9 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                   return false;
                 },
                 child: NavTreeFocusGroup(
-                  child: ListView.builder(
-                    controller: _sidebarScrollController,
+                  child: ScrollablePositionedList.builder(
+                    scrollController: _sidebarScrollController,
+                    itemScrollController: _treeScrollController,
                     padding: kNavTreeListPadding,
                     // +1 עבור הכותרת הראשית, שנגללת עם הרשימה.
                     itemCount: rows.length + 1,
