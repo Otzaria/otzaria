@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 
 import 'support/seeded_reference_library.dart';
@@ -279,5 +280,101 @@ void main() {
 
     expect(results, hasLength(101));
     expect(results, contains('1|ספר ראשון כרך 100 תשובה יב|100|2|false'));
+  });
+
+  // #8486: שורות "סימן" של ספר שהשאילתה קוראת בכינויו המדויק ("שות" = שו"ת
+  // רב פעלים) אינן משנות את סדר שאר השורות ואת החיתוך ("שות תשובה יב": ב-v44
+  // "התעוררות תשובה" ירדה מהמקום הראשון לאחרון ושתי שורות "תשובה שלמה" נחתכו).
+  test('שורות "סימן" אינן משנות את דירוג שאר השורות', () async {
+    seedLibrary(
+      const [
+        (id: 1, title: 'שות הרשבא חלק ד', acronyms: []),
+        (id: 3, title: 'שות רב פעלים', acronyms: ['שות']),
+        (id: 4, title: 'שותא דרבנן', acronyms: []),
+      ],
+      orderIndexes: const {4: -1},
+    );
+    Future<List<String>> rows({required bool withAlias}) async {
+      final repo = repoWith(
+        batch: (batch) async => [
+          for (final r in batch)
+            (
+              toc: [
+                if (r.bookId == 1)
+                  {
+                    'reference': 'שות הרשבא חלק ד תשובה יב',
+                    'segment': 43,
+                    'level': 2,
+                    'dbLineId': 143,
+                  },
+                if (r.bookId == 4)
+                  {
+                    'reference': 'שותא דרבנן תשובה יב',
+                    'segment': 12,
+                    'level': 2,
+                    'dbLineId': 412,
+                  },
+                if (r.bookId == 3 && withAlias && r.responsaUnitAlias)
+                  {
+                    'reference': 'שות רב פעלים סימן יב',
+                    'segment': 829,
+                    'level': 2,
+                    'dbLineId': 329,
+                    'unitAlias': true,
+                  },
+              ],
+              altToc: const <Map<String, dynamic>>[],
+            ),
+        ],
+      );
+      return describe(await repo.findRefs('שות תשובה יב'));
+    }
+
+    final without = await rows(withAlias: false);
+    final withAlias = await rows(withAlias: true);
+
+    expect(withAlias, contains('3|שות רב פעלים סימן יב|829|2|false'));
+    expect([
+      for (final r in withAlias)
+        if (!r.startsWith('3|')) r,
+    ], without);
+  });
+
+  // #8486: גם כשרוב השורות הן "סימן" (ב-v44 "ראש תשובה א" החזירה 108 שורות
+  // "כלל N סימן א"), הרשימה נעצרת בתקרה העליונה, וכל שורות ה"תשובה" נשארות.
+  test('שורות "סימן" אינן מאריכות את הרשימה מעבר לתקרה העליונה', () async {
+    seedLibrary(const [(id: 1, title: 'ספר ראשון', acronyms: [])]);
+    final repo = repoWith(
+      batch: (batch) async => [
+        for (final _ in batch)
+          (
+            toc: [
+              for (var i = 1; i <= 30; i++)
+                {
+                  'reference': 'ספר ראשון כרך $i תשובה יב',
+                  'segment': i,
+                  'level': 2,
+                  'dbLineId': 100 + i,
+                },
+              for (var i = 1; i <= 120; i++)
+                {
+                  'reference': 'ספר ראשון כלל $i סימן יב',
+                  'segment': 1000 + i,
+                  'level': 2,
+                  'dbLineId': 1000 + i,
+                  'unitAlias': true,
+                },
+            ],
+            altToc: const <Map<String, dynamic>>[],
+          ),
+      ],
+    );
+
+    final results = describe(await repo.findRefs('ספר תשובה יב'));
+
+    expect(results, hasLength(findRefMaxResultCap));
+    for (var i = 1; i <= 30; i++) {
+      expect(results, contains('1|ספר ראשון כרך $i תשובה יב|$i|2|false'));
+    }
   });
 }
