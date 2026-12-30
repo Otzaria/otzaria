@@ -56,6 +56,8 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -381,6 +383,53 @@ void main() {
       await tester.pumpAndSettle();
       // גם כשנשאר שולחן אחד השם מוצג: הגלולה היא הכניסה לחלונית השולחנות.
       expect(shownName(tester), 'שיעור ערב');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+    testWidgets('English UI: the final geresh of a Hebrew name stays after '
+        'its letter (issue #8372)', (tester) async {
+      final seder = study.copyWith(name: "סדר א'");
+      final tabsBloc = _TestTabsBloc(
+        TabsState(tabs: const [], currentTabIndex: 0),
+      );
+      final navigationBloc = _TestNavigationBloc(
+        const NavigationState(currentScreen: Screen.reading),
+      );
+      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+      addTearDown(() async {
+        await tabsBloc.close();
+        await navigationBloc.close();
+        await settingsBloc.close();
+      });
+      await _setSurfaceSize(tester, const Size(1200, 800));
+      await _pumpTitleBar(
+        tester,
+        tabsBloc: tabsBloc,
+        navigationBloc: navigationBloc,
+        settingsBloc: settingsBloc,
+        workspaceBloc: blocOf([seder, lesson]),
+        language: SettingsLanguage.english,
+      );
+      final name = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(
+            of: find.byKey(nameKey),
+            matching: find.byType(Text),
+          ),
+          matching: find.byType(RichText),
+        ),
+      );
+      final text = name.text.toPlainText();
+      double leftOf(int index) => name
+          .getBoxesForSelection(
+            TextSelection(baseOffset: index, extentOffset: index + 1),
+          )
+          .single
+          .left;
+      final geresh = leftOf(text.indexOf("'"));
+      // בכיוון עברי הגרש (סוף השם) הוא הקצה השמאלי של השם.
+      for (final letter in 'סדרא'.split('')) {
+        expect(geresh, lessThan(leftOf(text.indexOf(letter))));
+      }
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('the name is quieter than the tabs: secondary text colour and '
@@ -5600,6 +5649,7 @@ Future<void> _pumpTitleBar(
   TextDirection? textDirection,
   WorkStatusCubit? workStatusCubit,
   VoidCallback? onReadingSettingsPressed,
+  SettingsLanguage language = SettingsLanguage.source,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -5641,10 +5691,13 @@ Future<void> _pumpTitleBar(
           home: Scaffold(
             body: SizedBox(
               width: 900,
-              child: Directionality(
-                textDirection: textDirection ?? TextDirection.ltr,
-                child: CustomTitleBar(
-                  onReadingSettingsPressed: onReadingSettingsPressed ?? () {},
+              child: SettingsTextScope(
+                language: language,
+                child: Directionality(
+                  textDirection: textDirection ?? TextDirection.ltr,
+                  child: CustomTitleBar(
+                    onReadingSettingsPressed: onReadingSettingsPressed ?? () {},
+                  ),
                 ),
               ),
             ),
