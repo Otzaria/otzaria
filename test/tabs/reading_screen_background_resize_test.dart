@@ -12,10 +12,13 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_event.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
-import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -52,6 +55,7 @@ void main() {
     WidgetTester tester, {
     int tabCount = 3,
     TextDirection direction = TextDirection.rtl,
+    bool pageShape = false,
   }) async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     DataRepository.instance.library = Future.value(
@@ -62,7 +66,7 @@ void main() {
     final personalNotesBloc = PersonalNotesBloc();
     final tourCubit = TourCubit();
     final historyBloc = _FakeHistoryBloc();
-    final settingsBloc = StubSettingsBloc(SettingsState.initial());
+    final settingsBloc = _ReaderSettingsBloc();
     tabs = [
       for (var i = 0; i < tabCount; i++)
         () {
@@ -70,7 +74,9 @@ void main() {
           return TextBookTab(
             book: book,
             index: 0,
-            blocOverride: _TestTextBookBloc(_loadedState(book)),
+            blocOverride: _TestTextBookBloc(
+              _loadedState(book, pageShape: pageShape),
+            ),
           );
         }(),
     ];
@@ -110,6 +116,9 @@ void main() {
         child: MultiBlocProvider(
           providers: [
             BlocProvider<TabsBloc>.value(value: tabsBloc),
+            BlocProvider<NavigationBloc>(
+              create: (_) => _ReadingNavigationBloc(),
+            ),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<BookmarkBloc>.value(value: bookmarkBloc),
             BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
@@ -138,6 +147,75 @@ void main() {
     }
   }
 
+  testWidgets('טאב נכנס מקבל את הגופן לפני בחירתו בהחלקה', (
+    tester,
+  ) async {
+    await pumpReadingScreen(tester);
+    final settings =
+        tester.element(find.byType(ReadingScreen)).read<SettingsBloc>()
+            as _ReaderSettingsBloc;
+    settings.setFontSize(27);
+    await tester.pump();
+
+    double fontSizeAt(int index) =>
+        (tabs[index].bloc.state as TextBookLoaded).fontSize;
+    expect(fontSizeAt(0), 27);
+    expect(fontSizeAt(1), 18);
+    expect(fontSizeAt(2), 18);
+
+    final controller = tester
+        .widget<PageView>(find.byKey(const ValueKey('normal_tab_view')))
+        .controller!;
+    controller.position.jumpTo(400);
+    await tester.idle();
+
+    expect(controller.page, closeTo(0.25, 0.001));
+    expect(tabsBloc.state.currentTabIndex, 0);
+    expect(fontSizeAt(1), 27);
+    expect(fontSizeAt(2), 18);
+  });
+
+  // #8418: בלי בנייה מחדש בסגירת הדיאלוג, ספר שנטען מתחתיו לא קיבל פוקוס.
+  for (final pageShape in [false, true]) {
+    testWidgets(
+      'ספר שנטען מתחת לדיאלוג מקבל פוקוס כשהדיאלוג נסגר${pageShape ? ' (צורת הדף)' : ''}',
+      (tester) async {
+        await pumpReadingScreen(tester, pageShape: pageShape);
+        final bloc = tabs[0].bloc as _TestTextBookBloc;
+        final loaded = bloc.state;
+        bloc.emit(TextBookLoading(tabs[0].book, 0, true, const []));
+        await tester.pump(const Duration(seconds: 1));
+        final field = FocusNode(debugLabel: 'שדה בדיאלוג');
+        addTearDown(field.dispose);
+        showDialog<void>(
+          context: tester.element(find.byType(ReadingScreen)),
+          builder: (_) => AlertDialog(
+            content: TextField(focusNode: field, autofocus: true),
+          ),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(FocusManager.instance.primaryFocus, same(field));
+
+        bloc.emit(loaded);
+        await tester.pumpAndSettle();
+        expect(
+          FocusManager.instance.primaryFocus,
+          same(field),
+          reason: 'ספר שנטען אינו חוטף את הפוקוס מהדיאלוג',
+        );
+
+        Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+        await tester.pumpAndSettle();
+        final focused = FocusManager.instance.primaryFocus?.context;
+        expect(
+          focused?.findAncestorWidgetOfExactType<TextBookViewerBloc>()?.tab,
+          same(tabs[0]),
+          reason: 'בלי פוקוס בספר המקשים (חיצים, קיצורים) אינם פועלים',
+        );
+      },
+    );
+  }
+
   testWidgets('גרירת גודל החלון אינה בונה מחדש את תוכן טאבי הרקע', (
     tester,
   ) async {
@@ -158,10 +236,55 @@ void main() {
     expect(
       backgroundRebuilds,
       0,
-      reason:
-          'טאב רקע אינו מוצג; בנייה ופריסה שלו בכל פריים מכפילות את עלות הגרירה',
+      reason: 'טאב רקע אינו מוצג; בנייה ופריסה שלו בכל פריים מכפילות את עלות הגרירה',
     );
   });
+
+  // #8418: דיאלוג שנפתח ונסגר מעל הקורא בנה מחדש כל ספר פתוח, גם בטאבי הרקע,
+  // כי בדיקת "האם משהו מכסה את הספר" רשמה כל קורא כתלוי במצב ה-Route.
+  for (final pageShape in [false, true]) {
+    testWidgets(
+      'פתיחת דיאלוג וסגירתו אינן בונות מחדש את תוכן טאבי הרקע${pageShape ? ' (צורת הדף)' : ''}',
+      (
+        tester,
+      ) async {
+        await pumpReadingScreen(tester, tabCount: 4, pageShape: pageShape);
+        final reader = tester.state(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is TextBookViewerBloc && identical(widget.tab, tabs[1]),
+            skipOffstage: false,
+          ),
+        );
+        expect(isContentCovered(reader.context), isFalse);
+
+        var backgroundRebuilds = 0;
+        debugOnRebuildDirtyWidget = (element, _) {
+          // TapRegion של Flutter עצמו תלוי ב-ModalRoute.isCurrentOf; עדכונו זול.
+          if (element.widget is TapRegion) return;
+          if (_isInsideBackgroundBook(element)) backgroundRebuilds++;
+        };
+        addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+        showDialog<void>(
+          context: tester.element(find.byType(ReadingScreen)),
+          builder: (_) => const AlertDialog(content: Text('דיאלוג')),
+        );
+        await tester.pumpAndSettle();
+        expect(isContentCovered(reader.context), isTrue);
+        Navigator.of(tester.element(find.byType(AlertDialog))).pop();
+        await tester.pumpAndSettle();
+        debugOnRebuildDirtyWidget = null;
+
+        expect(isContentCovered(reader.context), isFalse);
+        expect(
+          backgroundRebuilds,
+          0,
+          reason: 'טאב רקע אינו מוצג; דיאלוג אינו משנה בו דבר',
+        );
+      },
+    );
+  }
 
   testWidgets('מעבר למצב כהה אינו בונה מחדש את תוכן טאבי הרקע', (
     tester,
@@ -469,6 +592,10 @@ bool _isInsideBackgroundBook(Element element) {
   return insideBook && background;
 }
 
+class _ReaderSettingsBloc extends StubSettingsBloc {
+  void setFontSize(double size) => emit(state.copyWith(fontSize: size));
+}
+
 class _FakeHistoryBloc extends Bloc<HistoryEvent, HistoryState>
     implements HistoryBloc {
   _FakeHistoryBloc() : super(HistoryInitial()) {
@@ -479,10 +606,11 @@ class _FakeHistoryBloc extends Bloc<HistoryEvent, HistoryState>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-TextBookLoaded _loadedState(TextBook book) {
+TextBookLoaded _loadedState(TextBook book, {bool pageShape = false}) {
   return TextBookLoaded(
     book: book,
     showLeftPane: true,
+    showPageShapeView: pageShape,
     content: [for (var i = 0; i < 100; i++) 'שורה $i'],
     fontSize: 18,
     showSplitView: false,
@@ -506,7 +634,11 @@ TextBookLoaded _loadedState(TextBook book) {
 class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
     implements TextBookBloc {
   _TestTextBookBloc(super.initialState) {
-    on<TextBookEvent>((event, emit) {});
+    on<TextBookEvent>((event, emit) {
+      if (event is UpdateFontSize && state is TextBookLoaded) {
+        emit((state as TextBookLoaded).copyWith(fontSize: event.fontSize));
+      }
+    });
   }
 
   @override
@@ -555,4 +687,15 @@ class _FakeShamorZachorDataProvider extends ShamorZachorDataProvider {
 class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
   @override
   Future<void> ensureLoaded() async {}
+}
+
+class _ReadingNavigationBloc extends Bloc<NavigationEvent, NavigationState>
+    implements NavigationBloc {
+  _ReadingNavigationBloc()
+    : super(const NavigationState(currentScreen: Screen.reading)) {
+    on<NavigationEvent>((event, _) {});
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

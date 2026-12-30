@@ -20,6 +20,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/utils/edit_personal_note_location.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
+import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/utils/note_location_ref.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
@@ -290,13 +291,12 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     if (lineNumber == null || bookId == null) {
       throw StateError('מיקום ההערה אינו זמין');
     }
-    await _notesRepository.createNote(
+    await saveNewPersonalNote(
+      context,
+      result,
+      repository: _notesRepository,
       bookId: bookId,
       lineNumber: lineNumber,
-      content: result.content,
-      contentPlain: result.contentPlain,
-      contentFormat: result.contentFormat,
-      tags: result.tags,
       selectedText: request.newNoteSelectedText?.trim(),
       selectionColumn: request.newNoteSelectionColumn,
       sourceSelectedText: request.newNoteSourceSelectedText,
@@ -467,14 +467,16 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
       tableOfContents: tableOfContents,
       pdfOutline: pdfOutline,
     );
-    if (ref == null) return null;
+    // הסבר למיקום משוער, עם השורה שנשמרה: כפתור המיקום מאשר אותו או מחזיר אליה.
+    final text = [?ref, ?noteEstimatedPlace(note)].join(' · ');
+    if (text.isEmpty) return null;
 
     return Text(
-      ref,
+      text,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
-      maxLines: 2,
+      maxLines: note.isPlaceEstimated ? 4 : 2,
       overflow: TextOverflow.ellipsis,
     );
   }
@@ -653,14 +655,16 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
             categoryId: widget.categoryId,
             linkableNotes: linkableNotes,
             backgroundColor: cardColor,
-            subtitle: note.lastKnownLineNumber != null
-                ? Text(
-                    'שורה קודמת: ${note.lastKnownLineNumber}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                : null,
+            subtitle: Text(
+              [
+                notePlaceProblem(note),
+                if (note.lastKnownLineNumber case final line?)
+                  'שורה קודמת: $line',
+              ].join(' · '),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             extraAction: AppIconButton(
               size: AppIconButtonSize.small,
               tooltip: 'מיקום מחדש',

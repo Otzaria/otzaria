@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/book_common/text_anchor/paragraph_evidence.dart';
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 
@@ -14,6 +15,9 @@ import 'package:otzaria/personal_notes/search/personal_notes_sql_read.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
 import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/migration/database/sqlite3_utils.dart';
+
+/// האם ההערה היא של הספר שהפעולה התבקשה בו.
+typedef NoteOwnership = bool Function(PersonalNote note);
 
 /// מסד SQLite להערות אישיות, עם אינדקסים לפי ספר ושורה.
 class PersonalNotesDatabase {
@@ -32,6 +36,7 @@ class PersonalNotesDatabase {
   static const _columnAnchorSuffix = 'anchor_suffix';
   static const _columnAnchorStart = 'anchor_start';
   static const _columnAnchorEnd = 'anchor_end';
+  static const _columnAnchorEvidence = 'anchor_evidence';
   static const _columnPdfPage = 'pdf_page';
   static const _columnPdfX = 'pdf_x';
   static const _columnPdfY = 'pdf_y';
@@ -253,6 +258,7 @@ class PersonalNotesDatabase {
         $_columnAnchorSuffix TEXT,
         $_columnAnchorStart INTEGER,
         $_columnAnchorEnd INTEGER,
+        $_columnAnchorEvidence TEXT,
         $_columnPdfPage INTEGER,
         $_columnPdfX REAL,
         $_columnPdfY REAL,
@@ -289,6 +295,7 @@ class PersonalNotesDatabase {
       'anchor_suffix': 'TEXT',
       'anchor_start': 'INTEGER',
       'anchor_end': 'INTEGER',
+      _columnAnchorEvidence: 'TEXT',
       'pdf_page': 'INTEGER',
       'pdf_x': 'REAL',
       'pdf_y': 'REAL',
@@ -345,28 +352,103 @@ class PersonalNotesDatabase {
     PersonalNote note, {
     Set<String>? notificationBatch,
   }) async {
+    await _updateColumns(
+      note,
+      _noteToMap(note).keys,
+      notificationBatch: notificationBatch,
+    );
+  }
+
+  Future<void> _updateColumns(
+    PersonalNote note,
+    Iterable<String> columns, {
+    Set<String>? notificationBatch,
+    NoteOwnership? owns,
+  }) async {
     final db = await database;
     final m = _noteToMap(note);
-    final setClause = m.keys.map((k) => '$k = ?').join(', ');
-    db.execute('UPDATE $_tableNotes SET $setClause WHERE $_columnId = ?', [
-      ...m.values,
-      note.id,
-    ]);
-    if (db.updatedRows == 0) {
-      throw StateError(NotesMessages.noteNoLongerExists);
-    }
+    final setClause = columns.map((k) => '$k = ?').join(', ');
+    _whileOwned(db, note.id, owns, () {
+      db.execute('UPDATE $_tableNotes SET $setClause WHERE $_columnId = ?', [
+        for (final column in columns) m[column],
+        note.id,
+      ]);
+      if (db.updatedRows == 0) {
+        throw StateError(NotesMessages.noteNoLongerExists);
+      }
+    });
     _notifyChanges([note.bookId], notificationBatch: notificationBatch);
   }
 
+  /// מבצע את [write] רק אם [owns] מאשר את ההערה כפי שהיא עכשיו במסד. הבדיקה
+  /// והכתיבה הן טרנזקציה אחת, גם מול חלון אחר.
+  void _whileOwned(
+    Database db,
+    String noteId,
+    NoteOwnership? owns,
+    void Function() write,
+  ) {
+    if (owns == null) return write();
+    withTransaction(db, () {
+      final rows = db.select(
+        'SELECT * FROM $_tableNotes WHERE $_columnId = ?',
+        [noteId],
+      );
+      if (rows.isNotEmpty && !owns(decodeNote(rows.first))) {
+        throw StateError(NotesMessages.noteMovedToDifferentBook);
+      }
+      write();
+    }, immediate: true);
+  }
+
+  /// עריכת תוכן בלבד: המיקום נשאר כפי שהוא עכשיו במסד, גם אם נקבע מאז שההערה
+  /// נקראה.
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      _updateColumns(note, const [
+        _columnContent,
+        _columnContentPlain,
+        _columnContentSearch,
+        _columnContentFormat,
+        _columnTags,
+        _columnUpdatedAt,
+      ], owns: owns);
+
+  /// קביעת מיקום בלבד: תוכן שנערך מאז שההערה נקראה נשאר.
+  Future<void> updateNotePlace(
+    PersonalNote note, {
+    NoteOwnership? owns,
+  }) => _updateColumns(note, const [
+    ..._locationColumns,
+    _columnScope,
+    _columnDisplayTitle,
+    _columnAnchorText,
+    _columnAnchorPrefix,
+    _columnAnchorSuffix,
+    _columnAnchorStart,
+    _columnAnchorEnd,
+    _columnPdfPage,
+    _columnPdfX,
+    _columnPdfY,
+    _columnPdfDocumentId,
+    _columnUpdatedAt,
+  ], owns: owns);
+
   /// Delete a note
-  Future<void> deleteNote(String noteId) async {
+  Future<void> deleteNote(String noteId, {NoteOwnership? owns}) async {
     final db = await database;
-    final rows = db.select(
-      'SELECT $_columnBookId FROM $_tableNotes WHERE $_columnId = ?',
-      [noteId],
-    ).toMapList();
-    db.execute('DELETE FROM $_tableNotes WHERE $_columnId = ?', [noteId]);
-    _notifyChanges(rows.map((row) => row[_columnBookId] as String));
+    final books = <String>[];
+    _whileOwned(db, noteId, owns, () {
+      books.addAll(
+        db
+            .select(
+              'SELECT $_columnBookId FROM $_tableNotes WHERE $_columnId = ?',
+              [noteId],
+            )
+            .map((row) => row[_columnBookId] as String),
+      );
+      db.execute('DELETE FROM $_tableNotes WHERE $_columnId = ?', [noteId]);
+    });
+    _notifyChanges(books);
   }
 
   /// Get a single note by ID
@@ -411,20 +493,43 @@ class PersonalNotesDatabase {
         .toList();
   }
 
-  /// יישוב מיקומים בזמן טעינה אינו מודיע למאזינים, כדי למנוע לולאת טעינות.
-  Future<void> batchUpdateNotes(List<PersonalNote> notes) async {
+  /// שומר מיקומים שחושבו מול הספר: רק את שדות המיקום, ורק להערה שלא השתנתה
+  /// מאז שנקראה ([was]). מחזיר את מזהי ההערות שהשתנו או נמחקו בינתיים, שיש
+  /// לחשב מחדש. אינו מודיע למאזינים, כדי למנוע לולאת טעינות.
+  Future<Set<String>> updateNoteLocations(
+    List<({PersonalNote was, PersonalNote now})> located,
+  ) async {
     final db = await database;
+    final skipped = <String>{};
     withTransaction(db, () {
-      for (final note in notes) {
-        final m = _noteToMap(note);
-        final setClause = m.keys.map((k) => '$k = ?').join(', ');
-        db.execute('UPDATE $_tableNotes SET $setClause WHERE $_columnId = ?', [
-          ...m.values,
-          note.id,
-        ]);
+      for (final (:was, :now) in located) {
+        final rows = db.select(
+          'SELECT * FROM $_tableNotes WHERE $_columnId = ?',
+          [was.id],
+        );
+        if (rows.isEmpty || decodeNote(rows.first) != was) {
+          skipped.add(was.id);
+          continue;
+        }
+        final m = _noteToMap(now);
+        db.execute(
+          'UPDATE $_tableNotes SET '
+          '${_locationColumns.map((k) => '$k = ?').join(', ')} '
+          'WHERE $_columnId = ?',
+          [for (final column in _locationColumns) m[column], was.id],
+        );
       }
-    });
+    }, immediate: true);
+    return skipped;
   }
+
+  static const _locationColumns = [
+    _columnLineNumber,
+    _columnEndLineNumber,
+    _columnAnchorEvidence,
+    _columnLastKnownLine,
+    _columnStatus,
+  ];
 
   /// האם הערות תחת כותרת בלבד עדיין ממתינות לשיוך לספר אישי.
   Future<bool> userBookKeysPending() async {
@@ -593,6 +698,7 @@ class PersonalNotesDatabase {
       _columnAnchorSuffix: note.anchorSuffix,
       _columnAnchorStart: note.anchorStart,
       _columnAnchorEnd: note.anchorEnd,
+      _columnAnchorEvidence: note.evidence?.encode(),
       _columnPdfPage: note.pdfAnchor?.pageNumber,
       _columnPdfX: note.pdfAnchor?.x,
       _columnPdfY: note.pdfAnchor?.y,
@@ -622,6 +728,7 @@ class PersonalNotesDatabase {
       anchorSuffix: map[_columnAnchorSuffix] as String?,
       anchorStart: map[_columnAnchorStart] as int?,
       anchorEnd: map[_columnAnchorEnd] as int?,
+      evidence: ParagraphEvidence.decode(map[_columnAnchorEvidence]),
       pdfAnchor: map[_columnPdfPage] == null
           ? null
           : PdfNoteAnchor.fromJson({

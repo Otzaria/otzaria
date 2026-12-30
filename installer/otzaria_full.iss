@@ -1425,7 +1425,8 @@ begin
       Abort;
     end;
     StagingBooks := '';
-    CleanupLibraryStaging(BooksBackup);
+    if BooksBackedUp then
+      RemoveReplacedLibrary(BooksBackup, SelectedBooksPath);
   finally
     CleanupLibraryStaging(StagingBooks);
   end;

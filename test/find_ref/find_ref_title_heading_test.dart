@@ -80,11 +80,14 @@ void main() {
     'חידושי הרן על נדה פרק ראשון',
     'מטה יהונתן (פסח)',
     'חלק ראשון',
+    'גנזי יוסף על תלמוד בבלי',
   ]) {
     final title = h1 == 'מטה יהונתן (פסח)'
         ? 'מטה יהונתן על שולחן ערוך אורח חיים'
         : h1 == 'חלק ראשון'
         ? 'ימי מוהרנת חלק ראשון'
+        : h1 == 'גנזי יוסף על תלמוד בבלי'
+        ? 'גנזי יוסף'
         : 'חידושי הרן על נדה';
     test('כותרת תוכן נשמרת גם כשיש חפיפה בשם: $h1', () async {
       final repo = await _repoWithTitleHeading(h1, title: title);
@@ -111,6 +114,11 @@ void main() {
     ('שו"ת איתן האזרחי', 'איתן האזרחי'),
     ('זכרון אהרן', 'ספר זכרון אהרן'),
     ('My Book', 'MY BOOK'),
+    // #8423: שורש שכל מילותיו בשם הספר, לפי הסדר, הוא שם הספר בקיצור.
+    ('בית מאיר על שולחן ערוך יורה דעה', 'בית מאיר יורה דעה'),
+    ('רוב דגן חלק א', 'רוב דגן'),
+    ('מדרש תדשא (ילקוט מדרשים)', 'מדרש תדשא'),
+    ('שו״ת דברי מלכיאל חלק ד', 'דברי מלכיאל ד'),
   ]) {
     for (final personal in [false, true]) {
       test('שם ודאי מקוצר במסד רשמי ואישי: $h1/$personal', () async {
@@ -265,6 +273,34 @@ void main() {
       expect(rows.single.tocLevel, 3);
       expect(rows.single.sourceLineId, 103);
       expect(rows.single.isPartialTocMatch, false);
+    }
+  });
+
+  test('שם הספר אינו נכפל כשהשורש הוא שמו בקיצור (#8423)', () async {
+    const title = 'בית מאיר על שולחן ערוך יורה דעה';
+    final seforim = await _repoWithTitleHeading(
+      'בית מאיר יורה דעה',
+      title: title,
+    );
+    seedLibrary(const [(id: 1, title: title, acronyms: <String>[])]);
+    addTearDown(resetSeededLibrary);
+    final repo = FindRefRepository(
+      isReferenceBooksCacheLoaded: () => true,
+      getTocEntriesForReference: (id, title, {queryTokens}) => seforim
+          .getTocEntriesForReference(id, title, queryTokens: queryTokens),
+      getAltTocEntriesForReference: (id, title, {queryTokens}) async => [],
+      getAltStructureBookIds: () async => [],
+      getAllAltTocFlatEntries: () async => [],
+      getCategoryPath: (_) async => 'ספרייה',
+    );
+    addTearDown(repo.dispose);
+    for (final (query, expected) in [
+      ('$title יב', '$title פרק א - שמאי דף יב.'),
+      ('בית מאיר יורה דעה יב', '$title פרק א - שמאי דף יב.'),
+      ('בית מאיר יורה דעה שמאי', '$title פרק א - שמאי'),
+    ]) {
+      final rows = await repo.findRefs(query);
+      expect(rows.map((r) => r.reference), [expected], reason: query);
     }
   });
 

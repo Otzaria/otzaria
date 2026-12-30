@@ -440,13 +440,13 @@ void main() {
     release.send(null);
     await loading;
     await database.deleteNote('warmup');
-    expect(contentReads, 1);
+    expect(contentReads, 2, reason: 'מה שחושב מול הגרסה הישנה אינו מתפרסם');
     DbReadWorker.sentMessageCount = 0;
     final notes = await addOfficial(repository);
 
     expect(notes.single.displayTitle, 'שורה ב');
-    expect(contentReads, 2, reason: 'התוצאה הישנה לא מילאה את המטמון החדש');
-    expect(DbReadWorker.sentMessageCount, 3, reason: 'שני איתורים וקריאת תוכן');
+    expect(contentReads, 2, reason: 'במטמון נמצאת הקריאה החדשה');
+    expect(DbReadWorker.sentMessageCount, 1, reason: 'איתור ספר בלבד');
   });
 
   test('טקסט ממערכת הקבצים משתנה בין טעינה לעריכה', () async {
@@ -458,9 +458,10 @@ void main() {
     expect(notes.single.displayTitle, 'שורה חדשה');
   });
 
-  test('הערה חדשה מקבלת את שורת הספר ומיקום מכווץ לגבולותיו', () async {
+  test('הערה חדשה מקבלת את שורת הספר, ושורה שאינה בו נדחית', () async {
     await warmContent(repository, _bookId);
-    final notes = await add(9);
+    await expectLater(add(9), throwsArgumentError);
+    final notes = await add(2);
 
     expect(notes.single.lineNumber, 2);
     expect(notes.single.displayTitle, 'שורה שנייה');

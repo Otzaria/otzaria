@@ -240,6 +240,33 @@ void _rpcTests() {
     }
   });
 
+  // args מגיע ל-callback כ-dynamic: הרחבה עליו נכשלת רק בזמן ריצה (#8537).
+  test('ה-callback הרשום של otzaria_rpc מחזיר לדף את התשובה', () async {
+    final controller = _HandlersController();
+    final handler = PluginBridgeHandler(
+      _buildInstalledPlugin(permissions: const ['plugin.storage.read']),
+      adapter: _FakeAdapter(result: 'ערך'),
+      registry: _StubRegistry(true),
+    )..register(controller);
+    final callback = controller.handlers['otzaria_rpc']!;
+
+    // flutter_inappwebview מעביר רשימת ארגומנטים רק ל-callback כזה.
+    expect(callback, isA<JavaScriptHandlerCallback>());
+    final reply = await callback([
+      {
+        'nonce': handler.bridgeNonce,
+        'method': 'storage.get',
+        'payload': const {'key': 'k'},
+      },
+    ]);
+
+    expect(
+      JavaScriptHandlerJsonResult.encode(reply),
+      jsonEncode(PluginRpcResponse.success('ערך').toJson()),
+    );
+    expect(await callback(<dynamic>[]), isA<JavaScriptHandlerJsonResult>());
+  });
+
   group('network.fetch הוסר', () {
     test('הקריאה נדחית ב-error.unknown_method ואינה מגיעה לאדפטר', () async {
       final adapter = _FakeAdapter();

@@ -71,6 +71,10 @@ class PluginTextRangeAnchor {
   final int? endWordIndex;
   final String normalizationProfile;
 
+  /// הספר שהטווח נמסר ממנו. נוסע עם הטווח עצמו, ולכן תשובה מאוחרת, חלון אחר או
+  /// בחירה נוספת באותו טקסט אינם מחליפים אותו.
+  final String? bookUid;
+
   const PluginTextRangeAnchor({
     required this.layer,
     this.sourceTextHash,
@@ -85,6 +89,7 @@ class PluginTextRangeAnchor {
     this.startWordIndex,
     this.endWordIndex,
     this.normalizationProfile = 'strict',
+    this.bookUid,
   });
 
   factory PluginTextRangeAnchor.fromJson(Map<String, dynamic> json) {
@@ -103,6 +108,7 @@ class PluginTextRangeAnchor {
     final startWordIndex = json['startWordIndex'];
     final endWordIndex = json['endWordIndex'];
     final normalizationProfile = json['normalizationProfile'];
+    final bookUid = json['bookUid'];
     if (json['type'] != 'text-range-v1' ||
         json['schemaVersion'] != 1 ||
         (layer != 'source' && layer != 'rendered') ||
@@ -123,7 +129,8 @@ class PluginTextRangeAnchor {
         (startWordIndex is int &&
             endWordIndex is int &&
             endWordIndex < startWordIndex) ||
-        (normalizationProfile != null && normalizationProfile is! String)) {
+        (normalizationProfile != null && normalizationProfile is! String) ||
+        (bookUid != null && bookUid is! String)) {
       throw const FormatException('invalid text range anchor');
     }
     final start = PluginTextOffset.fromJson(object('start'));
@@ -149,6 +156,7 @@ class PluginTextRangeAnchor {
       startWordIndex: startWordIndex as int?,
       endWordIndex: endWordIndex as int?,
       normalizationProfile: normalizationProfile as String? ?? 'strict',
+      bookUid: bookUid as String?,
     );
   }
 
@@ -171,6 +179,7 @@ class PluginTextRangeAnchor {
     if (startWordIndex != null) 'startWordIndex': startWordIndex,
     if (endWordIndex != null) 'endWordIndex': endWordIndex,
     'normalizationProfile': normalizationProfile,
+    'bookUid': ?bookUid,
   };
 }
 

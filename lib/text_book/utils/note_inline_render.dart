@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
+import 'package:otzaria/personal_notes/utils/note_lost_words.dart';
+import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
 String _colorToHex(Color color) {
@@ -45,12 +47,15 @@ String injectInlineLinks(String rawLine, List<Link> inlineLinks) {
 ///
 /// [rawLine] - HTML השורה אחרי שאר ההזרקות (כולל [injectInlineLinks]).
 /// [sourceLine] - שורת המקור שבה נמדד [PersonalNote.anchorStart].
+/// [sourceLines] - שורות הספר שמהן [rawLine] מחובר ב-`<br>`, החל מ-[lineIndex0]:
+/// כל הערה מסומנת רק בשורה שלה. בלעדיהן כל `<br>` מפריד שורות.
 /// [notesForLine] - ההערות השייכות לשורה זו.
 /// [lineIndex0] - אינדקס השורה (0-based), מוטמע ב-URL לטיפול בלחיצה.
 /// [underlineColor] - צבע הקו התחתון של ההערה (בד"כ primary של ה-theme).
 String buildAnnotatedLineHtml({
   required String rawLine,
   String? sourceLine,
+  List<String>? sourceLines,
   required List<PersonalNote> notesForLine,
   required int lineIndex0,
   required Color underlineColor,
@@ -61,12 +66,22 @@ String buildAnnotatedLineHtml({
   if (rawLine.contains('otzaria://note?')) return rawLine;
 
   // ההערה מדלגת על כל <a> קיים — למניעת <a> מקונן.
-  final linkSpans = _anchorElementSpans(rawLine);
+  // גוף הערה מוטמעת אינו מוצג בשורה, ולכן גם אינו מסומן.
+  final skippedSpans = _mergedSpans([
+    ..._anchorElementSpans(rawLine),
+    for (final body in inlineNoteBodyRanges(rawLine)) [body.start, body.end],
+  ]);
   final hex = _colorToHex(underlineColor);
+  // קו מקווקו במקום מנוקד: המיקום משוער, והחלונית מסבירה.
+  final estimatedIds = {
+    for (final note in notesForLine)
+      if (note.isPlaceEstimated) note.id,
+  };
   final boundaries = <({int offset, String id, bool opening})>[];
+  final segments = _lineSegments(rawLine, sourceLine, sourceLines, lineIndex0);
 
   void addNoteSpan(int start, int end, String id) {
-    for (final gap in _subtractSpans(start, end, linkSpans)) {
+    for (final gap in _subtractSpans(start, end, skippedSpans)) {
       boundaries.add((offset: gap[0], id: id, opening: true));
       boundaries.add((offset: gap[1], id: id, opening: false));
     }
@@ -75,32 +90,28 @@ String buildAnnotatedLineHtml({
   for (final note in notesForLine) {
     if (note.pdfAnchor != null) continue;
     if (note.isWordAnchored) {
-      final range = locateAnchor(
-        rawLine: rawLine,
-        anchorText: note.anchorText!,
-        prefix: note.anchorPrefix,
-        suffix: note.anchorSuffix,
-        hintStart: note.anchorStart,
-        hintSourceLine: sourceLine,
-        // בשורת המקור, סימן זהה בלי ההקשר השמור יכול להיות מופע אחר.
-        requirePunctuationContext:
-            (sourceLine == null || sourceLine == rawLine) &&
-            ((note.anchorPrefix?.isNotEmpty ?? false) ||
-                (note.anchorSuffix?.isNotEmpty ?? false)),
+      // ביטוי שאינו עוד בשורה אינו מסומן; ההערה עצמה נשארת ברשימה.
+      final range = _wordsRange(
+        note,
+        rawLine,
+        sourceLine,
+        segments,
+        wholeLine: sourceLines == null,
       );
-      if (range != null) {
-        final expanded = replaceHolyNames
-            ? _expandToHolyName(rawLine, range)
-            : range;
-        addNoteSpan(expanded.start, expanded.end, note.id);
-        continue;
-      }
-      // פיסוק שלא נמצא (למשל כשהפיסוק מוסתר) אינו מסמן את כל השורה.
-      if (isPunctuationOnlyAnchor(note.anchorText!)) continue;
-      // לא נמצא הביטוי — נופלים לסימון כל השורה.
+      if (range == null) continue;
+      final expanded = replaceHolyNames
+          ? _expandToHolyName(rawLine, range)
+          : range;
+      addNoteSpan(expanded.start, expanded.end, note.id);
+      continue;
     }
-    // הערת-שורה-שלמה (או נפילה מאיתור כושל): סימון כל השורה.
-    addNoteSpan(0, rawLine.length, note.id);
+    // כשלא ידוע איזה חלק מהקטע הוא השורה, ההערה נשארת ברשימה בלבד.
+    for (final segment in segments) {
+      if ((segments.length == 1 || note.coversLine(segment.line + 1)) &&
+          !isNoteOnWordsWithin(note, segment.source)) {
+        addNoteSpan(segment.start, segment.end, note.id);
+      }
+    }
   }
 
   boundaries.sort((a, b) {
@@ -108,6 +119,8 @@ String buildAnnotatedLineHtml({
     if (offsetOrder != 0) return offsetOrder;
     return (a.opening ? 1 : 0).compareTo(b.opening ? 1 : 0);
   });
+  int lineAt(int offset) =>
+      segments.where((s) => s.start <= offset).lastOrNull?.line ?? lineIndex0;
   final ranges = <HtmlWrapRange>[];
   final activeIds = <String>{};
   var cursor = 0;
@@ -116,14 +129,15 @@ String buildAnnotatedLineHtml({
       final ids = activeIds
           .map((id) => '&id=${Uri.encodeComponent(id)}')
           .join();
+      final style = activeIds.any(estimatedIds.contains) ? 'dashed' : 'dotted';
       ranges.add(
         HtmlWrapRange(
           start: cursor,
           end: boundary.offset,
           // currentcolor שומר את צבע הטקסט; inherit אינו נתמך ברינדור ה-HTML.
           openTag:
-              '<a href="otzaria://note?line=$lineIndex0$ids" '
-              'style="text-decoration: underline; text-decoration-style: dotted; '
+              '<a href="otzaria://note?line=${lineAt(cursor)}$ids" '
+              'style="text-decoration: underline; text-decoration-style: $style; '
               'text-decoration-color: $hex; color: currentcolor;">',
           closeTag: '</a>',
         ),
@@ -137,6 +151,104 @@ String buildAnnotatedLineHtml({
     cursor = boundary.offset;
   }
   return wrapHtmlRanges(rawLine, ranges);
+}
+
+/// שורת ספר ומקומה ב-HTML שמוצג; [line] 0-based.
+typedef _LineSegment = ({int line, String source, int start, int end});
+
+final RegExp _lineBreak = RegExp(r'<br\s*/?>', caseSensitive: false);
+
+/// שורות הספר שבתוך [rawLine]. ההזרקות אינן מוסיפות `<br>`, ולכן ה-`<br>` של
+/// המקור ושל [rawLine] תואמים לפי הסדר; כשאינם, אין דרך לדעת מה מקומה של כל
+/// שורה, והרשימה ריקה.
+List<_LineSegment> _lineSegments(
+  String rawLine,
+  String? sourceLine,
+  List<String>? sourceLines,
+  int lineIndex0,
+) {
+  final lines = sourceLines ?? (sourceLine ?? rawLine).split(_lineBreak);
+  if (lines.length < 2) {
+    return [
+      (
+        line: lineIndex0,
+        source: sourceLine ?? lines.firstOrNull ?? rawLine,
+        start: 0,
+        end: rawLine.length,
+      ),
+    ];
+  }
+  final breaks = _lineBreak.allMatches(rawLine).toList();
+  final segments = <_LineSegment>[];
+  var start = 0, passed = 0;
+  for (final (i, line) in lines.indexed) {
+    passed += _lineBreak.allMatches(line).length;
+    final last = i == lines.length - 1;
+    if (last ? passed != breaks.length : passed >= breaks.length) {
+      return const [];
+    }
+    final end = last ? rawLine.length : breaks[passed].start;
+    segments.add((line: lineIndex0 + i, source: line, start: start, end: end));
+    if (!last) start = breaks[passed++].end;
+  }
+  return segments;
+}
+
+/// המילים של [note] ב-[rawLine]: בשורה שלה, ועם [wholeLine] (כשלא ידוע אם
+/// `<br>` מפריד שורות) גם ברצף כולו.
+NoteAnchorRange? _wordsRange(
+  PersonalNote note,
+  String rawLine,
+  String? sourceLine,
+  List<_LineSegment> segments, {
+  required bool wholeLine,
+}) {
+  NoteAnchorRange? locate(String line, String? source) => locateAnchor(
+    rawLine: line,
+    anchorText: note.anchorText!,
+    prefix: note.anchorPrefix,
+    suffix: note.anchorSuffix,
+    hintStart: note.anchorStart,
+    evidence: note.evidence,
+    hintSourceLine: source,
+    // בשורת המקור, סימן זהה בלי ההקשר השמור יכול להיות מופע אחר.
+    requirePunctuationContext:
+        (source == null || source == line) &&
+        ((note.anchorPrefix?.isNotEmpty ?? false) ||
+            (note.anchorSuffix?.isNotEmpty ?? false)),
+  );
+
+  if (segments.length == 1) return locate(rawLine, sourceLine);
+  final segment = segments
+      .where((s) => note.coversLine(s.line + 1))
+      .firstOrNull;
+  if (segment != null) {
+    final found = locate(
+      rawLine.substring(segment.start, segment.end),
+      segment.source,
+    );
+    if (found != null) {
+      return NoteAnchorRange(
+        segment.start + found.start,
+        segment.start + found.end,
+      );
+    }
+  }
+  return wholeLine ? locate(rawLine, sourceLine) : null;
+}
+
+/// [spans] ממוינים ומאוחדים כשהם חופפים.
+List<List<int>> _mergedSpans(List<List<int>> spans) {
+  spans.sort((a, b) => a[0].compareTo(b[0]));
+  final merged = <List<int>>[];
+  for (final span in spans) {
+    if (merged.isNotEmpty && span[0] <= merged.last[1]) {
+      if (span[1] > merged.last[1]) merged.last[1] = span[1];
+    } else {
+      merged.add([...span]);
+    }
+  }
+  return merged;
 }
 
 /// מחזיר רק הערות של העוגן; קישור ישן בלי מזהים ממשיך להציג את הערות השורה.

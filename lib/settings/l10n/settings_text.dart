@@ -65,6 +65,11 @@ String _isolateBidi(String text, bool isSourceLanguage) =>
     ? text
     : '$_fsi$text$_pdi';
 
+/// כל שורה עם עברית מבודדת לחוד (בידוד אינו חוצה סוף פסקה), כדי שהפיסוק
+/// בקצה שם עברי שמוצג בהקשר LTR יישאר בצד שלו (issue #8372).
+String isolateHebrewLines(String text) =>
+    text.split('\n').map((line) => _isolateBidi(line, false)).join('\n');
+
 String _applyArgs(
   String text,
   Map<String, Object?>? args,
@@ -94,4 +99,12 @@ extension SettingsTextExtension on BuildContext {
     context: context,
     args: args,
   );
+
+  /// תוכן עברי שאינו מתורגם (שם ספר, כרטיסיה, שולחן עבודה) בתוך הכרום.
+  /// בשפה אחרת הכרום LTR (`ChromeDirectionality`), והפיסוק בקצה השם היה
+  /// עובר לתחילתו (issue #8372). המיקום נשאר כמו היום; רק הכיוון הפנימי.
+  String contentText(String text) =>
+      SettingsTextScope.languageOf(this) == SettingsLanguage.source
+      ? text
+      : isolateHebrewLines(text);
 }

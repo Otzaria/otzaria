@@ -213,6 +213,7 @@ class SmartTextWidget extends StatelessWidget {
       );
     }
     var frameRanges = const <PluginHighlightRenderedRange>[];
+    String? frameText;
     if (highlights.isNotEmpty) {
       const highlightRenderer = PluginHighlightRenderer();
       final rendering = highlightRenderer.renderWithRanges(
@@ -222,9 +223,11 @@ class SmartTextWidget extends StatelessWidget {
         processedHtml: processedHtml,
         highlights: highlights,
         revealedHighlightId: PluginHighlightRevealService.instance.highlightId,
+        holyNames: PluginHighlightRenderer.holyNamesFor(text, settings),
       );
       processedHtml = rendering.html;
       frameRanges = rendering.ranges;
+      frameText = rendering.text;
     }
     // צבעי ההדגשה נפתרים לפני חילוץ הסימונים המורמים, כדי שהדגשה בתוך
     // sup תצויר גם בשכבה המורמת.
@@ -282,6 +285,7 @@ class SmartTextWidget extends StatelessWidget {
         // ב-Center (הגבלת רוחב קריאה) ימרכזו שורות קצרות בטעות.
         return _withPluginFrames(
           frameRanges,
+          frameText,
           _withRaisedMarkers(
             context,
             raisedMarkers,
@@ -338,6 +342,7 @@ class SmartTextWidget extends StatelessWidget {
 
     return _withPluginFrames(
       frameRanges,
+      frameText,
       _withRaisedMarkers(
         context,
         raisedMarkers,
@@ -494,8 +499,10 @@ class SmartTextWidget extends StatelessWidget {
     );
   }
 
+  /// [rangeText] — הטקסט שבו [ranges] נמדדים (צמתי הטקסט של ה-HTML).
   Widget _withPluginFrames(
     List<PluginHighlightRenderedRange> ranges,
+    String? rangeText,
     Widget child,
   ) {
     if (!ranges.any(
@@ -506,7 +513,11 @@ class SmartTextWidget extends StatelessWidget {
     )) {
       return child;
     }
-    return PluginHighlightFrameOverlay(ranges: ranges, child: child);
+    return PluginHighlightFrameOverlay(
+      ranges: ranges,
+      rangeText: rangeText,
+      child: child,
+    );
   }
 }
 
@@ -658,6 +669,18 @@ class _SmartTextWidgetFactory extends OtzariaWidgetFactory {
     final widget = state != null && state.mounted ? state.widget : null;
     final callback = widget is HtmlWidget ? widget.onTapUrl : null;
     return callback != null && await callback(url);
+  }
+
+  /// מספור הרשימה נוסף בתצוגה בלבד, ולכן אינו נספר בהדגשות.
+  @override
+  Widget? buildListMarker(
+    BuildTree tree,
+    InheritedProperties resolved,
+    String listStyleType,
+    int index,
+  ) {
+    final marker = super.buildListMarker(tree, resolved, listStyleType, index);
+    return marker == null ? null : PluginHighlightSkipped(child: marker);
   }
 
   @override

@@ -142,6 +142,12 @@ class BookCatalog {
     return [for (final e in _order) ?_libraryId(e.filePath)];
   }
 
+  /// The library's book ids in the app's catalogue order: the order the
+  /// index is built in (empty before [setOrder]).
+  List<int> get catalogueIds => [
+    for (final e in _order) ?_libraryId(e.filePath),
+  ];
+
   static int _byCatalogue(BookOrderEntry a, BookOrderEntry b) =>
       a.catalogueOrder.compareTo(b.catalogueOrder);
 
@@ -442,6 +448,11 @@ class SeforimBackend {
   static const userIndexFolder = 'user';
 
   static const _foreignIndexMarks = {'meta.json', '.managed.json'};
+  static const _foreignBookOrderFiles = [
+    'otzaria_book_order.json',
+    'otzaria_book_numbers.json',
+    'otzaria_book_order.lock',
+  ];
 
   /// The files of original Otzaria's index in the index folder [root]:
   /// otzaria_search_engine kept its Tantivy index at the folder's root, and an
@@ -510,6 +521,11 @@ class SeforimBackend {
     }
     // a file that is left (held open) is known as that index only by its marks
     if (removed) await Future.wait(files.where(isMark).map(remove));
+    // only the old engine wrote them, and they may outlive its index
+    for (final name in _foreignBookOrderFiles) {
+      final file = File(p.join(root, name));
+      if (file.existsSync()) await remove(file);
+    }
     for (final folder in await _quarantinedIndexes(root)) {
       await remove(folder);
     }

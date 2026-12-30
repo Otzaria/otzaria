@@ -22,6 +22,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_panel_memory.dart';
 import 'package:otzaria/library/view/library_panel.dart';
 import 'package:otzaria/library/view/library_rows.dart';
+import 'package:otzaria/library/view/library_sticky_headers.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -412,24 +413,37 @@ Finder panelRow(String title) =>
 LibraryRow panelRowWidget(WidgetTester tester, String title) =>
     tester.widget<LibraryRow>(panelRow(title));
 
-/// שמות השורות המוצגות, מלמעלה למטה.
+/// עותק של כותרת דבוקה, שמוכן מעל הרשימה גם כשאינו מצויר.
+bool isStickyCopy(Element row) {
+  var isCopy = false;
+  row.visitAncestorElements((ancestor) {
+    isCopy = ancestor.widget is LibraryStickyTree;
+    return !isCopy && ancestor.widget is! Scrollable;
+  });
+  return isCopy;
+}
+
+/// שמות השורות שברשימה, מלמעלה למטה.
 List<String> panelRowTitles(WidgetTester tester) {
   final rows = [
     for (final element in find.byType(LibraryRow).evaluate())
-      (
-        (element.widget as LibraryRow).title,
-        (element.renderObject! as RenderBox).localToGlobal(Offset.zero).dy,
-      ),
+      if (!isStickyCopy(element))
+        (
+          (element.widget as LibraryRow).title,
+          (element.renderObject! as RenderBox).localToGlobal(Offset.zero).dy,
+        ),
   ]..sort((a, b) => a.$2.compareTo(b.$2));
   return [for (final row in rows) row.$1];
 }
 
 /// שם השורה שהמקלדת עומדת עליה, או null.
 String? panelMarkedRow(WidgetTester tester) {
-  final marked = tester
-      .widgetList<LibraryRow>(find.byType(LibraryRow))
-      .where((row) => row.isMarked);
-  return marked.isEmpty ? null : marked.single.title;
+  // תיקייה מסומנת מופיעה גם בעותק הדבוק שלה.
+  final marked = {
+    for (final row in tester.widgetList<LibraryRow>(find.byType(LibraryRow)))
+      if (row.isMarked) row.title,
+  };
+  return marked.isEmpty ? null : marked.single;
 }
 
 /// התפריט שנפתח בלחיצה ימנית על השורה [title].

@@ -135,6 +135,50 @@ void main() {
       },
     );
 
+    test('דגלי המגירה: מי פותחת, מי ראשונה בה, וכמה מסתיימות בשורה', () {
+      final inner = _category('פנימית', books: [_book('עמוק')]);
+      final top = _category(
+        'עליונה',
+        subCategories: [inner],
+        books: [_book('אחרון')],
+      );
+      final next = _category('שכנה', books: [_book('ספר')]);
+      final root = _library([top, next]);
+      final rows = _rows(
+        root,
+        expanded: {top.path, inner.path, next.path},
+      );
+
+      expect(
+        [
+          for (final row in rows)
+            (
+              row.category?.title ?? row.book!.title,
+              row.level,
+              opens: row.opensBranch,
+              starts: row.isBranchStart,
+              closes: row.closedBranches,
+            ),
+        ],
+        [
+          ('עליונה', 0, opens: true, starts: false, closes: 0),
+          ('פנימית', 1, opens: true, starts: true, closes: 0),
+          ('עמוק', 2, opens: false, starts: true, closes: 1),
+          ('אחרון', 1, opens: false, starts: false, closes: 1),
+          ('שכנה', 0, opens: true, starts: false, closes: 0),
+          ('ספר', 1, opens: false, starts: true, closes: 1),
+        ],
+      );
+    });
+
+    test('שורה אחת סוגרת כמה מגירות מקוננות', () {
+      final deep = _category('ב', books: [_book('אחרון')]);
+      final top = _category('א', subCategories: [deep]);
+      final rows = _rows(_library([top]), expanded: {top.path, deep.path});
+      expect(rows.map((row) => row.closedBranches), [0, 0, 2]);
+      expect(rows.last.isGroupEnd, isTrue);
+    });
+
     test('רמות: ספר בשורש ברמה 0 ובכרטיס משלו, ספר בקטגוריה ברמה 1', () {
       final sub = _category('תת', books: [_book('פנימי')]);
       final root = _library([

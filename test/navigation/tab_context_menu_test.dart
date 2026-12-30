@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/window_messages.dart';
@@ -30,6 +31,9 @@ import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
+import 'package:otzaria/settings/l10n/settings_text_scope.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -294,6 +298,7 @@ void main() {
       int slot,
       String title, {
       bool accepts = true,
+      int tabCount = 2,
     }) => InProcessTabDropTarget(
       dragState: ExternalTabDragState(),
       devicePixelRatio: () => 1,
@@ -302,7 +307,8 @@ void main() {
         received.add((slot, tab));
         return accepts;
       },
-      describe: () => (title: title, tabCount: 2, activeWorkspaceId: null),
+      describe: () =>
+          (title: title, tabCount: tabCount, activeWorkspaceId: null),
     );
 
     setUp(() {
@@ -345,6 +351,48 @@ void main() {
       expect(received.single.$1, b.slot);
       expect(received.single.$2, isNot(same(tab)));
       expect(tabsBloc.addedEvents.whereType<RemoveTab>().single.tab, same(tab));
+    });
+
+    testWidgets('באנגלית הגרש בשם כרטיסיית היעד מוצג בסוף השם', (tester) async {
+      windows = FakeViewWindows(tester);
+      final targetWindow = windows.registry.open(size: const Size(800, 600))!;
+      drops = InProcessTabDrops(registry: windows.registry);
+      InProcessTabDrops.debugOverride = drops;
+      drops.register(
+        targetWindow.id,
+        target(targetWindow.slot, "דרך ה'", tabCount: 1),
+      );
+
+      final tab = _StubTab('המקור');
+      final entries = await buildEntries(
+        tester,
+        tab: tab,
+        state: TabsState(tabs: [tab], currentTabIndex: 0),
+        wrap: (child) =>
+            SettingsTextScope(language: SettingsLanguage.english, child: child),
+      );
+      final submenuLabel = resolveSettingsText(
+        'העבר לחלון קיים',
+        language: SettingsLanguage.english,
+      );
+      final label = entryOf(entries, submenuLabel).children!.single.label!;
+      await tester.pumpWidget(
+        Directionality(textDirection: TextDirection.ltr, child: Text(label)),
+      );
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byType(RichText),
+      );
+      double leftOf(String character) {
+        final index = label.indexOf(character);
+        return paragraph
+            .getBoxesForSelection(
+              TextSelection(baseOffset: index, extentOffset: index + 1),
+            )
+            .single
+            .left;
+      }
+
+      expect(leftOf("'"), lessThan(leftOf('ה')));
     });
 
     testWidgets('סירוב היעד משאיר את הכרטיסיה האחרונה במקור', (tester) async {

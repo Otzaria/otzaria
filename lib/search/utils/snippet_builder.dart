@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 
 class _AnnotationBoundary {
   int noteStarts = 0;
@@ -23,6 +24,14 @@ class _AnnotationBoundary {
 ///    שהיא, תוך סובלנות לניקוד וטעמים, באמצעות [highlightLiteral].
 class SnippetBuilder {
   SnippetBuilder._();
+
+  /// הגופן שבו יוצג [text], כמו בספר (#1028): גזיר עם טעמים בגופן שאינו
+  /// ממפה אותם עובר לגופן ברירת המחדל, וההדגשה עוברת איתו — גם כשאין לה
+  /// גופן משלה. null כשהגופן שנבחר נשאר.
+  static String? _taamimFallbackFamily(TextStyle defaultStyle, String text) {
+    final safe = AppFonts.taamimSafeStyle(defaultStyle, text);
+    return identical(safe, defaultStyle) ? null : safe.fontFamily;
+  }
 
   /// תגי HTML שהמנוע עוטף בהם התאמות חיפוש.
   ///
@@ -78,6 +87,14 @@ class SnippetBuilder {
     final body = html_parser.parse(_withLineBreakMarks(html)).body;
     if (body == null) {
       return [TextSpan(text: '', style: defaultStyle)];
+    }
+    if (!AppFonts.familySupportsTaamim(defaultStyle.fontFamily)) {
+      final fallback = _taamimFallbackFamily(defaultStyle, body.text);
+      if (fallback != null) {
+        defaultStyle = defaultStyle.copyWith(fontFamily: fallback);
+        highlightStyle = highlightStyle.copyWith(fontFamily: fallback);
+        markStyle = markStyle?.copyWith(fontFamily: fallback);
+      }
     }
 
     final spans = <InlineSpan>[];
@@ -270,6 +287,11 @@ class SnippetBuilder {
     required TextStyle highlightStyle,
     String? sourceHtml,
   }) {
+    final fallback = _taamimFallbackFamily(defaultStyle, plainText);
+    if (fallback != null) {
+      defaultStyle = defaultStyle.copyWith(fontFamily: fallback);
+      highlightStyle = highlightStyle.copyWith(fontFamily: fallback);
+    }
     if (plainText.isEmpty) {
       return [TextSpan(text: plainText, style: defaultStyle)];
     }
@@ -437,6 +459,11 @@ class SnippetBuilder {
     required TextStyle highlightStyle,
     bool wholeWord = true,
   }) {
+    final fallback = _taamimFallbackFamily(defaultStyle, plainText);
+    if (fallback != null) {
+      defaultStyle = defaultStyle.copyWith(fontFamily: fallback);
+      highlightStyle = highlightStyle.copyWith(fontFamily: fallback);
+    }
     final pattern = buildLiteralPattern(query, wholeWord: wholeWord)?.regExp;
     if (plainText.isEmpty || pattern == null) {
       return [TextSpan(text: plainText, style: defaultStyle)];

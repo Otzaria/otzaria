@@ -245,7 +245,11 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
       (LibraryBloc? bloc) => bloc?.state.loadedLibrary,
     );
     // אותו child מונע מפעימות ההורה לעקוף את buildWhen של עץ הסינון.
-    final facetPane = SearchFacetFiltering(tab: widget.tab);
+    final facetPane = SearchFacetFiltering(
+      tab: widget.tab,
+      onScrollToFacet: (facet) =>
+          _resultsKey.currentState?.scrollToFacet(facet),
+    );
     return MultiBlocListener(
       listeners: [
         BlocListener<NavigationBloc, NavigationState>(

@@ -9,8 +9,8 @@
 //   3. it was created after the PR last changed its base, or the base branch was rewritten. A rerun
 //      keeps the merge ref of its first attempt, so it does not help; a push or reopening does.
 // Whatever is missing or in doubt does not count.
-// The base may move on after the run. automerge merges only a head that contains the current base,
-// and for such a head the merge that was tested has the head's own content.
+// The base may move on after the run. automerge rebases such a head and merges it without waiting
+// for CI: the combination is first tested by the CI run of the push to dev.
 
 const BASE_CHANGES = new Set(['base_ref_changed', 'automatic_base_change_succeeded', 'base_ref_force_pushed']);
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);

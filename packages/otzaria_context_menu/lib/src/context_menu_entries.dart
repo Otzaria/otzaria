@@ -235,6 +235,53 @@ extension _ContextMenuEntries on ContextMenuRegionState {
   ) {
     final submenuContentMaxWidth = maxWidth - metrics.itemPadding.horizontal;
     _keyboard.beginLevel(kbLevel, entries.length);
+    if (_canWindowRows(entries)) {
+      for (final (index, entry) in entries.indexed) {
+        final press = _leafPress(entry, rebuildSubmenu);
+        _keyboard.register(
+          '$kbLevel/$index',
+          press == null ? null : _KbNode.action(press),
+        );
+      }
+      return [
+        _WindowedMenuRows(
+          entries: entries,
+          metrics: metrics,
+          keyboard: _keyboard,
+          kbLevel: kbLevel,
+          buildRow: (index) => entries[index].isDivider
+              ? _submenuDivider
+              : _kbWrap(
+                  '$kbLevel/$index',
+                  _buildLeafEntry(
+                    context,
+                    entries[index],
+                    metrics,
+                    key: entries[index].key,
+                    contentMaxWidth: submenuContentMaxWidth,
+                    kbId: '$kbLevel/$index',
+                    rebuildSubmenu: rebuildSubmenu,
+                  ),
+                ),
+          buildTemplate: (entry, label) => MenuItemButton(
+            overflowAxis: Axis.vertical,
+            style: buildAppSubmenuItemStyle(
+              context,
+              metrics,
+              presentation: presentation,
+            ),
+            child: buildAppMenuRowContent(
+              context,
+              metrics,
+              presentation: presentation,
+              maxWidth: submenuContentMaxWidth,
+              label: label,
+              icon: entry.icon,
+            ),
+          ),
+        ),
+      ];
+    }
 
     return entries.indexed.map((indexed) {
       final (index, entry) = indexed;
@@ -242,12 +289,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
       if (entry.colorRowActions != null) {
         return _buildColorRow(entry.colorRowActions!, metrics, maxWidth, id);
       }
-      if (entry.isDivider) {
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 4),
-          child: Divider(height: 1),
-        );
-      }
+      if (entry.isDivider) return _submenuDivider;
 
       final submenu = _buildSubmenuEntry(
         context,
@@ -394,17 +436,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     VoidCallback? rebuildSubmenu,
   }) {
     final keepOpen = entry.keepOpen && rebuildSubmenu != null;
-    final VoidCallback? press = !entry.enabled
-        ? null
-        : keepOpen
-        ? () {
-            entry.onTap?.call();
-            rebuildSubmenu();
-          }
-        : () {
-            _closeContextMenu();
-            entry.onTap?.call();
-          };
+    final press = _leafPress(entry, rebuildSubmenu);
     _keyboard.register(kbId, press == null ? null : _KbNode.action(press));
     return _wrapWithHoverPreview(
       entry,
@@ -435,6 +467,21 @@ extension _ContextMenuEntries on ContextMenuRegionState {
       ),
     );
   }
+
+  VoidCallback? _leafPress(
+    AppContextMenuEntry entry,
+    VoidCallback? rebuildSubmenu,
+  ) => !entry.enabled
+      ? null
+      : entry.keepOpen && rebuildSubmenu != null
+      ? () {
+          entry.onTap?.call();
+          rebuildSubmenu();
+        }
+      : () {
+          _closeContextMenu();
+          entry.onTap?.call();
+        };
 
   Widget _wrapWithHoverPreview(AppContextMenuEntry entry, Widget child) {
     final previewBuilder = entry.hoverPreviewBuilder;

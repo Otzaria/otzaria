@@ -8,6 +8,8 @@ List<int> nonEmbeddedHebrewPdf(
   int blankTrailingPages = 0,
   String? trailingFontName,
   bool fixedPitch = true,
+  bool variedBlankPages = false,
+  bool rotatedBlankPages = false,
 }) {
   final letters = [for (var i = 0; i < 27; i++) 0x05D0 + i];
   final diffs = letters
@@ -43,10 +45,12 @@ List<int> nonEmbeddedHebrewPdf(
   final pageNumbers = <int>[];
   void addBlankPages(int count) {
     for (var i = 0; i < count; i++) {
+      final width = variedBlankPages ? 595 + i % 3 * 10 : 595;
+      final height = variedBlankPages ? 842 - i % 5 * 30 : 842;
       pageNumbers.add(objects.length + 1);
       objects.add(
-        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
-        '/Resources << >> >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $width $height] '
+        '${rotatedBlankPages && i.isOdd ? '/Rotate 90 ' : ''}/Resources << >> >>',
       );
     }
   }

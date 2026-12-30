@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/external_uri_router.dart';
 import 'package:otzaria/settings/dialogs/list_dialog_frame.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
@@ -17,6 +18,9 @@ class PersonalNoteLinkTarget {
 
   const PersonalNoteLinkTarget({required this.label, required this.url});
 }
+
+/// קיצור ההוספה, כמו בעורך ההערות ובדיווח על תקלה.
+const String _submitShortcut = 'ctrl+enter';
 
 class PersonalNoteLinkDialog extends StatefulWidget {
   final String? bookId;
@@ -140,6 +144,24 @@ class _PersonalNoteLinkDialogState extends State<PersonalNoteLinkDialog> {
 
   @override
   Widget build(BuildContext context) {
+    // Ctrl+Enter (במק Cmd+Enter) עושה מה שכפתור "הוסף" עושה, מכל שדה ולשונית
+    // (#8478). ה-FocusScope שומר את הפוקוס בתוך הדיאלוג גם כשהשדה שבפוקוס
+    // נעלם במעבר לשונית, כדי שהקיצור יגיע לכאן.
+    return CallbackShortcuts(
+      bindings: {
+        for (final activator in ShortcutHelper.activatorsFromShortcut(
+          _submitShortcut,
+        ))
+          activator: _submit,
+      },
+      child: FocusScope(
+        autofocus: true,
+        child: _buildDialog(context),
+      ),
+    );
+  }
+
+  Widget _buildDialog(BuildContext context) {
     final filteredNotes = widget.notes.where((note) {
       final query = _searchController.text.trim().toLowerCase();
       if (query.isEmpty) return true;

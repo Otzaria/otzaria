@@ -33,8 +33,14 @@ CommentaryNotesByLine indexCommentaryNotesByLine(List<PersonalNote> notes) =>
 @visibleForTesting
 List<PersonalNote> commentaryNotesForLine(
   CommentaryNotesByLine notesByLine,
-  int lineNumber,
-) => notesByLine[lineNumber] ?? const <PersonalNote>[];
+  int lineNumber, [
+  int? lastLineNumber,
+]) => lastLineNumber == null || lastLineNumber <= lineNumber
+    ? notesByLine[lineNumber] ?? const <PersonalNote>[]
+    : {
+        for (var line = lineNumber; line <= lastLineNumber; line++)
+          ...?notesByLine[line],
+      }.toList();
 
 @visibleForTesting
 ValueChanged<int>? commentaryNoteTapHandler(
@@ -182,6 +188,15 @@ class _CommentaryContentState extends State<CommentaryContent>
     );
   }
 
+  /// שורות הספר שמהן [data] חובר; null לקטע של כמה שורות שעוד לא ידועות.
+  List<String>? _sourceLines(String data) {
+    if (widget.link.index2End == null) return [data];
+    final lines = widget.link.loadedContentLines;
+    if (lines == null || lines.isEmpty) return null;
+    final contents = [for (final line in lines) line.content];
+    return contents.join('<br>') == data ? contents : null;
+  }
+
   Widget _buildContent(BuildContext context) {
     return GestureDetector(
       onDoubleTap: () {
@@ -195,6 +210,8 @@ class _CommentaryContentState extends State<CommentaryContent>
               fileType: widget.link.targetFileType,
             ),
             index: widget.link.index2 - 1,
+            // כמו באיתור: הקטע שנפתח נבחר והמפרשים שלו מוצגים (issue #8412).
+            linkSelectedLine: widget.link.index2 - 1,
             openLeftPane:
                 (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
           ),
@@ -261,10 +278,12 @@ class _CommentaryContentState extends State<CommentaryContent>
                   final notesForLine = commentaryNotesForLine(
                     snapshot.data ?? const <int, List<PersonalNote>>{},
                     widget.link.index2,
+                    widget.link.index2End,
                   );
                   final displayData = buildAnnotatedLineHtml(
                     rawLine: injectAnchorLinks(data),
                     sourceLine: data,
+                    sourceLines: _sourceLines(data),
                     notesForLine: notesForLine,
                     lineIndex0: widget.link.index2 - 1,
                     underlineColor: Theme.of(context).colorScheme.primary,

@@ -122,6 +122,10 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
+
+  /// הקפיצה לקטגוריה שכבר בוצעה, ותחילת החלון המוצג (#7625).
+  SearchJump? _handledJump;
+  int _shownStart = 0;
   late SearchResultParashaResolver _parashaResolver;
   StreamSubscription<LibraryState>? _parashaCatalogSubscription;
   List<SearchResult>? _pendingParashaResults;
@@ -349,6 +353,78 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
     }
 
     _maybeLoadMore();
+  }
+
+  /// לחיצה על קטגוריה בעץ: גלילה לתוצאה הראשונה שלה בלי לשנות את הסינון
+  /// (#7625). הבקשה שייכת להרצה שבה נלחצה.
+  void scrollToFacet(String facet) {
+    final bloc = context.read<SearchBloc>();
+    bloc.add(
+      JumpToFacet(
+        facet,
+        run: bloc.searchRunId,
+        customSpacing: widget.tab.spacingValues,
+        alternativeWords: widget.tab.alternativeWords,
+        searchOptions: widget.tab.effectiveSearchOptions(
+          query: bloc.state.searchQuery,
+        ),
+        negativeCustomSpacing: widget.tab.negativeSpacingValues,
+        negativeAlternativeWords: widget.tab.negativeAlternativeWords,
+        negativeSearchOptions: widget.tab.effectiveNegativeSearchOptions(
+          query: bloc.state.negativeQuery,
+        ),
+      ),
+    );
+  }
+
+  void _loadEarlier() {
+    final bloc = context.read<SearchBloc>();
+    bloc.add(
+      LoadEarlierResults(
+        customSpacing: widget.tab.spacingValues,
+        alternativeWords: widget.tab.alternativeWords,
+        searchOptions: widget.tab.effectiveSearchOptions(
+          query: bloc.state.searchQuery,
+        ),
+        negativeCustomSpacing: widget.tab.negativeSpacingValues,
+        negativeAlternativeWords: widget.tab.negativeAlternativeWords,
+        negativeSearchOptions: widget.tab.effectiveNegativeSearchOptions(
+          query: bloc.state.negativeQuery,
+        ),
+      ),
+    );
+  }
+
+  /// גלילה לשורה [row] של הרשימה המלאה אחרי הבנייה הבאה, רק אם היא עדיין
+  /// שייכת לאותה הרצה ולאותו חלון, והבקר מחובר לרשימה.
+  void _scrollToRow(
+    int row,
+    int run,
+    bool Function(SearchState state) stillValid,
+  ) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted ||
+            !_scrollController.hasClients ||
+            !_engineListController.isAttached) {
+          return;
+        }
+        final bloc = context.read<SearchBloc>();
+        final state = bloc.state;
+        final index = row - state.resultsStart;
+        if (bloc.searchRunId != run ||
+            !stillValid(state) ||
+            index < 0 ||
+            index >= state.results.length) {
+          return;
+        }
+        _engineListController.jumpToItem(
+          index: index,
+          scrollController: _scrollController,
+          alignment: 0,
+        );
+      })
+      ..ensureVisualUpdate();
   }
 
   void _maybeLoadMore() {
@@ -1089,6 +1165,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
               previous.isLoading != current.isLoading ||
               previous.isCounting != current.isCounting ||
               !identical(previous.results, current.results) ||
+              !identical(previous.jump, current.jump) ||
               previous.totalResults != current.totalResults ||
               previous.totalGroups != current.totalGroups ||
               previous.searchQuery != current.searchQuery ||
@@ -1125,6 +1202,26 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             _syncFilteredOutPreview(state);
+
+            final run = context.read<SearchBloc>().searchRunId;
+            final jump = state.jump;
+            if (jump != null && !identical(jump, _handledJump)) {
+              _handledJump = jump;
+              _scrollToRow(
+                jump.row,
+                jump.run,
+                (s) => identical(s.jump, jump),
+              );
+            } else if (state.resultsStart < _shownStart) {
+              // עמוד קודם נוסף מעל: התוצאה שהייתה ראשונה נשארת במקומה.
+              final results = state.results;
+              _scrollToRow(
+                _shownStart,
+                run,
+                (s) => identical(s.results, results),
+              );
+            }
+            _shownStart = state.resultsStart;
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
@@ -1342,6 +1439,27 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
       ];
     }
     return [
+      if (state.hasEarlierResults)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 260),
+                child: ActionButton.neutral(
+                  text: state.isLoading
+                      ? 'טוען...'
+                      : 'טען תוצאות קודמות (${state.resultsStart})',
+                  onPressed: _loadEarlier,
+                  isLoading: state.isLoading,
+                  icon: state.isLoading
+                      ? null
+                      : FluentIcons.arrow_upload_24_regular,
+                ),
+              ),
+            ),
+          ),
+        ),
       _buildEngineListSliver(state),
       // אחרי התוצאות האחרונות: המשך החיפוש בתוסף שהצהיר resultsAction.
       if (!state.hasMoreEngineResults)
@@ -1408,7 +1526,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
             }
 
             final remainingText =
-                'טען תוצאות נוספות (${state.pageableTotal - state.results.length})';
+                'טען תוצאות נוספות (${state.pageableTotal - state.resultsStart - state.results.length})';
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Center(
@@ -1582,7 +1700,7 @@ class TantivySearchResultsState extends State<TantivySearchResults> {
                       child: EngineResultCard(
                         key: _resultCardKeys.putIfAbsent(index, GlobalKey.new),
                         result: result,
-                        rank: index + 1,
+                        rank: state.resultsStart + index + 1,
                         titleText: titleText,
                         wrappedTitleText: wrappedTitleText,
                         snippetSpans: snippet.spans,

@@ -4,6 +4,7 @@ import 'package:otzaria/search/models/search_engine_types.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math' show max;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
@@ -239,6 +240,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<UpdateFacetCounts>(_onUpdateFacetCounts);
     on<ReplaceFacetCounts>(_onReplaceFacetCounts);
     on<LoadMoreResults>(_onLoadMoreResults);
+    on<LoadEarlierResults>(_onLoadEarlierResults);
+    on<JumpToFacet>(_onJumpToFacet);
   }
 
   SearchQuerySnapshot? _snapshotFor(
@@ -281,6 +284,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           negativeQuery: negativeQuery,
           executedQuery: executedQuery,
           results: [],
+          resultsStart: 0,
+          jump: null,
           totalResults: 0,
           totalGroups: null,
           isLoading: false,
@@ -332,6 +337,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         negativeQuery: negativeQuery,
         executedQuery: executedQuery,
         results: [],
+        resultsStart: 0,
+        jump: null,
         totalResults: 0,
         totalGroups: null,
         isLoading: true,
@@ -601,6 +608,8 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       emit(
         state.copyWith(
           results: [],
+          resultsStart: 0,
+          jump: null,
           totalResults: 0,
           totalGroups: null,
           isLoading: false,
@@ -1131,7 +1140,11 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     final newFacets = List<String>.from(state.currentFacets);
     if (!newFacets.contains(event.facet)) {
       debugPrint('➕ AddFacet: ${event.facet} (before=$newFacets)');
-      newFacets.add(event.facet);
+      // קטגוריה שמכילה את החדשה (השורש, או ההורה שלה) תשאיר ב-OR את כולה,
+      // ולכן החדשה מחליפה אותה (#7625).
+      newFacets
+        ..removeWhere((facet) => facetContains(facet, event.facet))
+        ..add(event.facet);
       final newConfig = state.configuration.copyWith(currentFacets: newFacets);
       final searchEvent = _rerunEvent();
       if (await _applyClientSideFacetNarrow(
@@ -1213,6 +1226,44 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     add(searchEvent);
   }
 
+  /// הלחיצה האחרונה על קטגוריה, והלחיצה שעמוד שלה בטעינה (#7625).
+  int _jumpRequest = 0;
+  ({int run, int id})? _jumpLoading;
+
+  /// מזהה ההרצה של החיפוש הנוכחי. משתנה בכל הרצה חדשה, גם של אותו ביטוי,
+  /// בסינון מקומי, באיפוס ובעצירה, ולא בעמוד המשך (#7625).
+  int get searchRunId => _searchRequestId;
+
+  /// אינדקס התוצאה הראשונה ב-[results] מ-[start] שספרה, או הספר של אחד
+  /// המופעים המאוחדים בה, בתוך [facet]; -1 כשאין (#7625).
+  Future<int> firstResultIndexIn(
+    String facet,
+    List<SearchResult> results, {
+    int start = 0,
+  }) async {
+    final books = _booksByIndexedFilePathFor(
+      await DataRepository.instance.library,
+    );
+    bool inFacet(String filePath) {
+      final book = books[filePath];
+      return book != null &&
+          facetContains(
+            facet,
+            FacetHelper.buildBookFacet(
+              FacetHelper.resolveCategoryPath(book),
+              book,
+            ),
+          );
+    }
+
+    return results.indexWhere(
+      (result) =>
+          inFacet(result.filePath) ||
+          result.merged.any((sibling) => inFacet(sibling.filePath)),
+      start,
+    );
+  }
+
   /// האם [child] נמצא בתוך היקף ה-facet של [parent] (או שווה לו).
   static bool facetContains(String parent, String child) =>
       parent == '/' || child == parent || child.startsWith('$parent/');
@@ -1262,6 +1313,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         state.searchStopped ||
         state.errorMessage != null ||
         state.currentFacets.isEmpty ||
+        state.resultsStart > 0 ||
         state.results.length >= state.numResults ||
         state.configuration.resultGrouping != ResultGroupingMode.none) {
       return false;
@@ -1461,6 +1513,47 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     );
   }
 
+  /// עמוד של החיפוש הנוכחי מ-[offset]: אותה בקשה כמו החיפוש עצמו, כדי
+  /// שהמנוע יקרא אותו מהחיפוש שהוא מחזיק.
+  SearchEngineRequest _pageRequest(
+    SearchPageEvent event, {
+    required int offset,
+    required int limit,
+  }) =>
+      _appliedSearch?.request.copyWith(
+        offset: offset,
+        limit: limit,
+        expectedSnapshot: _searchSnapshot,
+      ) ??
+      SearchEngineRequest(
+        query: SearchQueryBuilder.engineQuery(state.searchQuery),
+        facets: state.currentFacets,
+        limit: limit,
+        offset: offset,
+        distance: state.distance,
+        negativeQuery: SearchQueryBuilder.sanitizeQuery(state.negativeQuery),
+        negativeDistance: state.distance,
+        scope: state.proximityScope,
+        negativeScope: state.proximityScope,
+        searchMode: state.configuration.searchMode,
+        order: state.sortBy,
+        customSpacing: event.customSpacing ?? const {},
+        alternativeWords: event.alternativeWords ?? const {},
+        searchOptions: event.searchOptions ?? const {},
+        negativeCustomSpacing: event.negativeCustomSpacing ?? const {},
+        negativeAlternativeWords: event.negativeAlternativeWords ?? const {},
+        negativeSearchOptions: event.negativeSearchOptions ?? const {},
+        grouping: state.configuration.resultGrouping.engineGrouping,
+        wordMatchMode: state.wordMatchMode,
+        wordMatchCount: state.wordMatchCount,
+        anyOrder: state.configuration.appliesAnyOrder(
+          customSpacing: event.customSpacing ?? const {},
+          query: state.searchQuery,
+        ),
+        cancelRequestId: _engineRequestId,
+        expectedSnapshot: _searchSnapshot,
+      );
+
   Future<void> _onLoadMoreResults(
     LoadMoreResults event,
     Emitter<SearchState> emit,
@@ -1494,37 +1587,15 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
 
     try {
       // מבקשים רק את העמוד הבא מאותו דור אינדקס.
+      final loaded = state.resultsStart + state.results.length;
       final nextResults = await _repository.searchTexts(
-        SearchEngineRequest(
-          query: SearchQueryBuilder.engineQuery(state.searchQuery),
-          facets: state.currentFacets,
+        _pageRequest(
+          event,
+          offset: loaded,
           limit: state.numResults.clamp(
             1,
-            SearchState.engineResultWindow - state.results.length,
+            SearchState.engineResultWindow - loaded,
           ),
-          offset: state.results.length,
-          distance: state.distance,
-          negativeQuery: SearchQueryBuilder.sanitizeQuery(state.negativeQuery),
-          negativeDistance: state.distance,
-          scope: state.proximityScope,
-          negativeScope: state.proximityScope,
-          searchMode: state.configuration.searchMode,
-          order: state.sortBy,
-          customSpacing: event.customSpacing ?? const {},
-          alternativeWords: event.alternativeWords ?? const {},
-          searchOptions: event.searchOptions ?? const {},
-          negativeCustomSpacing: event.negativeCustomSpacing ?? const {},
-          negativeAlternativeWords: event.negativeAlternativeWords ?? const {},
-          negativeSearchOptions: event.negativeSearchOptions ?? const {},
-          grouping: state.configuration.resultGrouping.engineGrouping,
-          wordMatchMode: state.wordMatchMode,
-          wordMatchCount: state.wordMatchCount,
-          anyOrder: state.configuration.appliesAnyOrder(
-            customSpacing: event.customSpacing ?? const {},
-            query: state.searchQuery,
-          ),
-          cancelRequestId: _engineRequestId,
-          expectedSnapshot: _searchSnapshot,
         ),
       );
       // חיפוש חדש החליף את התוצאות ומנהל את isLoading בעצמו.
@@ -1538,10 +1609,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           // עמוד ריק: ההיטים הנותרים נספרו אך אינם ניתנים לשליפה, ובלי היישור
           // "טען תוצאות נוספות" מסתובב לנצח. במצב איחוד היישור חל על הקבוצות.
           totalResults: exhausted && state.totalGroups == null
-              ? combined.length
+              ? state.resultsStart + combined.length
               : null,
           totalGroups: exhausted && state.totalGroups != null
-              ? combined.length
+              ? state.resultsStart + combined.length
               : state.totalGroups,
           isLoading: false,
           isCounting: false,
@@ -1567,6 +1638,176 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       emit(state.copyWith(isLoading: false, isCounting: false));
     } finally {
       tracked.finish('loadMoreEnded');
+    }
+  }
+
+  /// לחיצה על קטגוריה בעץ (#7625). קודם בתוצאות שכבר מוצגות, כולל מופע
+  /// מאוחד בקבוצה. אחרת המנוע מוצא את השורה מספירת הספרים של החיפוש שהוא
+  /// מחזיק, ומוצג חלון שמתחיל בה, בלי העמודים שלפניה. אחרי כל המתנה נבדק
+  /// שזו עדיין ההרצה והרשימה של הלחיצה. כשאין שורה מדויקת (רלוונטיות, איחוד)
+  /// הלחיצה מסננת, כמו לפני השינוי.
+  Future<void> _onJumpToFacet(
+    JumpToFacet event,
+    Emitter<SearchState> emit,
+  ) async {
+    bool canJump() => !state.isLoading || _jumpLoading?.run == event.run;
+    if (event.run != _searchRequestId ||
+        state.searchQuery.isEmpty ||
+        !canJump()) {
+      return;
+    }
+    // לחיצה חדשה מחליפה לחיצה שעוד מחכה למנוע.
+    final jumpId = ++_jumpRequest;
+    final results = state.results;
+    final start = state.resultsStart;
+    bool current() =>
+        !isClosed &&
+        !emit.isDone &&
+        jumpId == _jumpRequest &&
+        event.run == _searchRequestId &&
+        identical(state.results, results);
+
+    void jumpWithinWindow(int row) {
+      _jumpLoading = null;
+      emit(state.copyWith(jump: SearchJump(row, event.run), isLoading: false));
+    }
+
+    // בחלון מאמצע הרשימה התוצאה הראשונה של הקטגוריה יכולה להיות לפניו.
+    final loaded = start > 0
+        ? -1
+        : await firstResultIndexIn(event.facet, results);
+    if (!current() || !canJump()) return;
+    if (loaded >= 0) {
+      jumpWithinWindow(start + loaded);
+      return;
+    }
+    if (start == 0 && !state.hasMoreEngineResults) return;
+
+    int? row;
+    try {
+      row = await _repository.firstRowOf(
+        _pageRequest(event, offset: 0, limit: state.numResults),
+        event.facet,
+      );
+    } catch (e) {
+      if (!isSearchCancelledError(e) && e is! SearchSnapshotChanged) {
+        debugPrint('⚠️ Jump to facet failed: $e');
+      }
+      return;
+    }
+    if (!current() || !canJump()) return;
+    if (row != null && row >= start && row < start + results.length) {
+      jumpWithinWindow(row);
+      return;
+    }
+    if (row == null || row >= state.pageableTotal) {
+      final dimensions = FacetHelper.dimensionFacetsOf(state.currentFacets);
+      if (dimensions.isNotEmpty) {
+        final categories = intersectFacetWithScope(
+          event.facet,
+          FacetHelper.categoryFacetsOf(state.searchScopeFacets),
+        );
+        add(
+          SetFacetsWithoutSearch(
+            [
+              ...(categories.isEmpty ? const ['/'] : categories),
+              ...dimensions,
+            ],
+            keepScope: true,
+          ),
+        );
+        add(const RerunSearch());
+        return;
+      }
+      final parameters = SearchQueryBuilder.normalizeParametersForMode(
+        state.configuration.searchMode,
+        customSpacing: event.customSpacing,
+        alternativeWords: event.alternativeWords,
+        searchOptions: event.searchOptions,
+      );
+      add(
+        SetFacet(
+          event.facet,
+          customSpacing: parameters.customSpacing,
+          alternativeWords: parameters.alternativeWords,
+          searchOptions: parameters.searchOptions,
+        ),
+      );
+      return;
+    }
+
+    final loading = (run: event.run, id: jumpId);
+    _jumpLoading = loading;
+    emit(state.copyWith(isLoading: true));
+    try {
+      final page = await _repository.searchTexts(
+        _pageRequest(
+          event,
+          offset: row,
+          limit: state.numResults.clamp(
+            1,
+            SearchState.engineResultWindow - row,
+          ),
+        ),
+      );
+      // חיפוש חדש החליף את התוצאות ומנהל את isLoading בעצמו.
+      if (event.run != _searchRequestId || emit.isDone) return;
+      if (jumpId != _jumpRequest) {
+        // הלחיצה החדשה לא טוענת עמוד משלה (גלילה בחלון, או סינון).
+        if (_jumpLoading == loading) emit(state.copyWith(isLoading: false));
+        return;
+      }
+      if (page.isEmpty) {
+        emit(state.copyWith(isLoading: false));
+        return;
+      }
+      emit(
+        state.copyWith(
+          results: page,
+          resultsStart: row,
+          jump: SearchJump(row, event.run),
+          isLoading: false,
+        ),
+      );
+    } catch (e) {
+      if (event.run != _searchRequestId || emit.isDone) return;
+      if (!isSearchCancelledError(e)) debugPrint('⚠️ Jump to facet: $e');
+      if (_jumpLoading == loading) emit(state.copyWith(isLoading: false));
+    } finally {
+      if (_jumpLoading == loading) _jumpLoading = null;
+    }
+  }
+
+  /// העמוד שלפני החלון המוצג (#7625), באותה הרצה.
+  Future<void> _onLoadEarlierResults(
+    LoadEarlierResults event,
+    Emitter<SearchState> emit,
+  ) async {
+    final start = state.resultsStart;
+    if (start == 0 || state.isLoading || state.searchQuery.isEmpty) return;
+    final requestId = _searchRequestId;
+    final from = max(0, start - state.numResults);
+    emit(state.copyWith(isLoading: true));
+    try {
+      final page = await _repository.searchTexts(
+        _pageRequest(event, offset: from, limit: start - from),
+      );
+      if (requestId != _searchRequestId || emit.isDone) return;
+      if (page.length != start - from) {
+        emit(state.copyWith(isLoading: false));
+        return;
+      }
+      emit(
+        state.copyWith(
+          results: SearchResultPages.append(page, state.results),
+          resultsStart: from,
+          isLoading: false,
+        ),
+      );
+    } catch (e) {
+      if (requestId != _searchRequestId || emit.isDone) return;
+      if (!isSearchCancelledError(e)) debugPrint('⚠️ Load earlier: $e');
+      emit(state.copyWith(isLoading: false));
     }
   }
 

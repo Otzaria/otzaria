@@ -6,6 +6,7 @@ import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/inline_section_markers.dart';
+import 'package:otzaria/book_common/text_anchor/anchor_paragraphs.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/text_book/utils/note_inline_render.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
@@ -102,6 +103,21 @@ void main() {
       underlineColor: color,
     );
   }
+
+  test('מיקום משוער מסומן בקו מקווקו, ומיקום ודאי במנוקד', () {
+    const line = 'ראשית הדברים כאן';
+    final sure = _note(id: 'sure').copyWith(lineNumber: 4);
+    final estimated = _note(id: 'maybe').copyWith(
+      lineNumber: 4,
+      evidence: AnchorParagraphs(
+        const [line],
+      ).evidence(0, 0).learned(origin: 1, estimated: true),
+    );
+    expect(estimated.isPlaceEstimated, isTrue);
+    expect(render(line, notes: [sure]), contains('style: dotted'));
+    expect(render(line, notes: [estimated]), contains('style: dashed'));
+    expect(render(line, notes: [sure, estimated]), contains('style: dashed'));
+  });
 
   test('קישור טווח מציג את הערותיו בכל שורה מכוסה, לפי המזהים', () {
     final range = _note(id: 'range').copyWith(lineNumber: 2, endLineNumber: 4);
@@ -331,7 +347,7 @@ void main() {
     expect(_maxAnchorDepthOfWellFormed(html), 1);
   });
 
-  test('ביטוי שלא נמצא נופל לסימון כל השורה', () {
+  test('ביטוי שאינו עוד בשורה אינו מסומן', () {
     const raw = 'אבג דהו זחט';
     final html = buildAnnotatedLineHtml(
       rawLine: raw,
@@ -339,8 +355,7 @@ void main() {
       lineIndex0: 2,
       underlineColor: color,
     );
-    expect(html.startsWith('<a href="otzaria://note?line=2&id=n1"'), isTrue);
-    expect(html.endsWith('</a>'), isTrue);
+    expect(html, raw);
   });
 
   test('טווח שחוצה גבול תגית מפוצל ולא יוצר HTML מוצלב (תרחיש שו"ע)', () {

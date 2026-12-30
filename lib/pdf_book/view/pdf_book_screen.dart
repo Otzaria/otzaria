@@ -1507,7 +1507,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       },
       layoutStrategy: layoutMode.isBookView
           ? BookViewLayout(hasCover: layoutMode.hasCoverPage)
-          : const SequentialPagesLayout(),
+          : const ContinuousPagesLayout(),
       calculateCurrentPageNumber: pdfCurrentPageCalculatorFor(layoutMode),
       normalizeMatrix: layoutMode.isBookView
           ? (matrix, viewSize, layout, controller) {
@@ -1889,9 +1889,20 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   PdfDocumentRef _createDocumentRef(String path) {
+    final layoutMode = switch (_bloc.state) {
+      PdfBookLoading s => s.layoutMode,
+      _ => _layoutModeBehindErrorOverlay,
+    };
+    final opening = pdfSpreadPageRange(
+      widget.tab.pageNumber,
+      bookView: layoutMode.isBookView,
+      coverPage: layoutMode.hasCoverPage,
+    );
     return PdfFontFallback.documentRef(
       path,
-      initialPageNumber: widget.tab.pageNumber,
+      openingPages: [
+        for (var p = opening.startPage; p < opening.endPageExclusive; p++) p,
+      ],
       // תמיד progressive: pdfrx מציג את העמוד הראשון מיד במקום
       // להמתין למטא-דאטה של כל העמודים.
       useProgressiveLoading: true,

@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/misc/ui_label_nudge.dart';
 
 /// הטון של [AppInfoBanner] (DD-24).
 enum AppInfoBannerTone {
@@ -39,7 +42,7 @@ class AppInfoBanner extends StatelessWidget {
     this.centerText = false,
   });
 
-  static const double _iconSize = 18;
+  static const double _iconSize = AppTokens.iconMD;
 
   /// רקע, טקסט ואייקון של כל טון.
   static ({Color background, Color foreground, Color icon}) colorsOf(
@@ -82,6 +85,14 @@ class AppInfoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = colorsOf(context, tone);
     final textTheme = Theme.of(context).textTheme;
+    final titleStyle = textTheme.titleSmall!.copyWith(color: colors.foreground);
+    final messageStyle = textTheme.bodyMedium!.copyWith(
+      color: colors.foreground,
+    );
+    final firstLineStyle = title != null ? titleStyle : messageStyle;
+    final firstLineHeight =
+        MediaQuery.textScalerOf(context).scale(firstLineStyle.fontSize!) *
+        firstLineStyle.height!;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.background,
@@ -95,36 +106,44 @@ class AppInfoBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              icon ?? _defaultIcon(tone),
-              size: _iconSize,
-              color: colors.icon,
+            // ממורכז מול השורה הראשונה, גם בטקסט מוגדל וגם בהודעה ארוכה.
+            SizedBox(
+              height: math.max(_iconSize, firstLineHeight),
+              child: Center(
+                widthFactor: 1,
+                child: Icon(
+                  icon ?? _defaultIcon(tone),
+                  size: _iconSize,
+                  color: colors.icon,
+                ),
+              ),
             ),
             const SizedBox(width: AppTokens.spaceSM),
             Expanded(
-              child: Column(
-                crossAxisAlignment: centerText
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
-                children: [
-                  if (title != null) ...[
-                    Text(
-                      title!,
-                      textAlign: centerText ? TextAlign.center : null,
-                      style: textTheme.titleSmall?.copyWith(
-                        color: colors.foreground,
+              child: UiLabelNudge(
+                child: Column(
+                  crossAxisAlignment: centerText
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    if (title != null) ...[
+                      Text(
+                        title!,
+                        // כותרת שנשברת אינה נמתחת גם כשההודעה מיושרת לשני הצדדים.
+                        textAlign: centerText
+                            ? TextAlign.center
+                            : TextAlign.start,
+                        style: titleStyle,
                       ),
+                      const SizedBox(height: AppTokens.spaceXS),
+                    ],
+                    Text(
+                      message,
+                      textAlign: centerText ? TextAlign.center : null,
+                      style: messageStyle,
                     ),
-                    const SizedBox(height: AppTokens.spaceXS),
                   ],
-                  Text(
-                    message,
-                    textAlign: centerText ? TextAlign.center : null,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.foreground,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ],

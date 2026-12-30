@@ -1,3 +1,4 @@
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
@@ -1024,20 +1025,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         context.read<PersonalNotesBloc>().state.locatedNotes,
       );
       if (notes.isEmpty) return;
-      LinkPreviewOverlay.showContent(
+      showPersonalNotesPreview(
         context,
+        notes: notes,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
-        contentScrolls: true,
-        contentBuilder: (_) => PersonalNotesListView(
-          notes: notes,
-          maxHeight: 220,
-          onLinkTap: (url) => openNoteLink(
-            context,
-            url,
-            notes.first.bookId,
-            (line, {note}) => _lines?.scrollToLine(line - 1),
-          ),
+        onLinkTap: (url) => openNoteLink(
+          context,
+          url,
+          notes.first.bookId,
+          (line, {note}) => _lines?.scrollToLine(line - 1),
         ),
       );
       return;
@@ -1184,8 +1181,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _isFocusInAnotherRoute() {
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null || !focusContext.mounted) return false;
-    final route = ModalRoute.of(focusContext);
-    return route != null && route != ModalRoute.of(context);
+    // לכל חלון יש Route עליון משלו, והפוקוס משותף לחלונות.
+    if (!identical(AppWindowKeys.of(focusContext), AppWindowKeys.of(context))) {
+      return true;
+    }
+    // בלי ModalRoute.of על הצפייה או על הפוקוס כשאין דבר מעליה: זה רושם
+    // אותם כתלויים במצב ה-Route, וכל דיאלוג היה בונה אותם מחדש גם בטאב רקע
+    // (#8418). באותו חלון, כשה-Route שלנו עליון, הפוקוס אינו ב-Route אחר.
+    if (isRouteCurrent(context) != false) return false;
+    final subtree = ModalRoute.of(focusContext)?.subtreeContext;
+    if (subtree == null) return false;
+    var inRoute = false;
+    context.visitAncestorElements((element) => !(inRoute = element == subtree));
+    return !inRoute;
   }
 
   void _requestKeyboardFocus(String reason) {
@@ -1381,14 +1389,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   }
 
   void _handlePluginHighlightReveal() {
-    final highlight = PluginHighlightRevealService.instance.highlight;
     final tab = widget.tab;
-    if (!mounted ||
-        highlight == null ||
-        tab is! TextBookTab ||
-        highlight.bookId != tab.book.title) {
-      return;
-    }
+    if (!mounted || tab is! TextBookTab) return;
+    final highlight = PluginHighlightRevealService.instance.highlightIn(
+      tab.book,
+    );
+    if (highlight == null) return;
     final lines = _lines;
     if (lines == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3964,6 +3970,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   TextBookTab(
                     book: TextBook(title: widget.bookTitle!),
                     index: primaryLineIndex,
+                    linkSelectedLine: primaryLineIndex,
                     openLeftPane:
                         (Settings.getValue<bool>('key-default-sidebar-open') ??
                         false),
@@ -4263,6 +4270,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     return buildAnnotatedLineHtml(
       rawLine: data,
       sourceLine: rawText,
+      sourceLines: [rawText],
       notesForLine: notesForLine,
       lineIndex0: lineIndex,
       underlineColor: Theme.of(context).colorScheme.primary,

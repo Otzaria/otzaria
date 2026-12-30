@@ -113,6 +113,7 @@ _anchorReaderSelection({
       bookDbId: book.id,
       bookType: PluginBookIdentity.typeOf(book),
       bookSource: PluginBookIdentity.sourceOf(book),
+      bookUid: PluginBookIdentity.uidOf(book),
     );
     return (payload, (sectionIndex) => rawTexts[sectionIndex - lineStart]);
   }

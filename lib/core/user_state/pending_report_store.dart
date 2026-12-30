@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:otzaria/core/user_state/user_state_database.dart';
@@ -32,17 +33,25 @@ class PendingReportStore {
 
   UserStateDatabase get database => _database;
 
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// אחרי כל כתיבה לתורים ולהיסטוריית הנשלחים, כדי שמונה הדיווחים בהגדרות
+  /// יתעדכן גם כשהדיווח נשלח מתוך ספר (issue #8421).
+  Stream<void> get changes => _changes.stream;
+
   static String _kindPredicate(String? additionalKind) =>
       additionalKind == null ? 'kind = ?' : 'kind IN (?, ?)';
 
   /// שומר תמונת מצב של מפה לפני הכניסה לתור הכתיבה. רשומה שלא משתנה עם
   /// `toJson` מקודדת בחיבור הכתיבה ב-isolate, בלי לקודד מצורפים ב-UI.
-  Future<int> add(String kind, Object payload) {
+  Future<int> add(String kind, Object payload) async {
     final encode = _encodeForWrite(payload);
     final now = DateTime.now().millisecondsSinceEpoch;
-    return _database.runInWriteQueue(
+    final id = await _database.runInWriteQueue(
       (_) => _database.runOnWriteConnection(_inserter(kind, encode, now)),
     );
+    _changes.add(null);
+    return id;
   }
 
   static String Function() _encodeForWrite(Object payload) => payload is Map
@@ -76,6 +85,7 @@ class PendingReportStore {
         _insertIfAbsent(kind, payload['id'], encoded, now),
       ),
     );
+    if (stored == null) _changes.add(null);
     return stored == null
         ? payload
         : jsonDecode(stored) as Map<String, dynamic>;
@@ -401,9 +411,14 @@ class PendingReportStore {
     String sql,
     List<Object?> args, {
     String Function()? encodePayload,
-  }) => _database.runInWriteQueue(
-    (_) => _database.runOnWriteConnection(_executor(sql, args, encodePayload)),
-  );
+  }) async {
+    final rows = await _database.runInWriteQueue(
+      (_) =>
+          _database.runOnWriteConnection(_executor(sql, args, encodePayload)),
+    );
+    if (rows > 0) _changes.add(null);
+    return rows;
+  }
 
   static int Function(Database) _executor(
     String sql,

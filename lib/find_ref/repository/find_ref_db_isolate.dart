@@ -31,12 +31,14 @@ class FindRefQueryCancelled implements Exception {
 
 /// ספר אחד בבקשת תוכן-העניינים המאוגדת ([FindRefDbIsolate.getTocForBooks]).
 /// [fallbackTokens] — חיפוש חוזר כשה-TOC ריק; [altTocTokens] `null` = בלי AltToc.
+/// [responsaUnitAlias] — ראו `getTocEntriesForReference` של המאגר.
 typedef TocBatchRequest = ({
   int bookId,
   String bookTitle,
   List<String> queryTokens,
   List<String>? fallbackTokens,
   List<String>? altTocTokens,
+  bool responsaUnitAlias,
 });
 
 /// שם מקבץ מפורש ומזהי מחבריו בקטלוג הרשמי.
@@ -273,6 +275,7 @@ class FindRefDbIsolate {
               'queryTokens': b.queryTokens,
               'fallbackTokens': b.fallbackTokens,
               'altTocTokens': b.altTocTokens,
+              'responsaUnitAlias': b.responsaUnitAlias,
             },
         ],
       },
@@ -1544,6 +1547,7 @@ void _workerMain(_Bootstrap bootstrap) {
         bookId,
         title,
         queryTokens: (book['queryTokens'] as List).cast<String>(),
+        responsaUnitAlias: book['responsaUnitAlias'] == true,
       );
       final tocFellBack = toc.isEmpty && fallback != null;
       if (tocFellBack) {

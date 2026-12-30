@@ -33,6 +33,10 @@ class _FakeAdapter implements PluginBridgeAdapter {
   /// אם מוגדר — execute יזרוק את החריגה הזו במקום להחזיר [result].
   final Object? errorToThrow;
   int executeCalls = 0;
+
+  @override
+  int get downloadPageGeneration => 0;
+
   String? lastDomain;
   String? lastAction;
 
@@ -58,6 +62,17 @@ class _FakeAdapter implements PluginBridgeAdapter {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// controller ששומר את ה-handlers, כמו flutter_inappwebview.
+class _HandlersController extends Fake implements InAppWebViewController {
+  final handlers = <String, Function>{};
+
+  @override
+  void addJavaScriptHandler({
+    required String handlerName,
+    required Function callback,
+  }) => handlers[handlerName] = callback;
 }
 
 /// registry שמחזיר ערך הרשאה קבוע ל-getPermission, בלי גישה ל-DB.

@@ -238,41 +238,43 @@ class _BookActionsMenuButtonState extends State<BookActionsMenuButton> {
           return const SizedBox.shrink();
         }
 
-        return SizedBox(
-          width: 28,
-          height: 28,
-          child: AppPopupMenuButton<String>(
-            icon: Icon(
-              FluentIcons.more_vertical_24_regular,
-              size: AppTokens.iconSM,
-              color: theme.colorScheme.secondary,
+        return HoverPreviewExclusion(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: AppPopupMenuButton<String>(
+              icon: Icon(
+                FluentIcons.more_vertical_24_regular,
+                size: AppTokens.iconSM,
+                color: theme.colorScheme.secondary,
+              ),
+              tooltip: 'אפשרויות נוספות',
+              position: PopupMenuPosition.under,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onSelected: (value) {
+                if (value == 'delete') {
+                  _showDeleteBookDialog(context, book, onBookDeleted);
+                } else if (value == 'versions') {
+                  showBookVersionsDialog(context, book);
+                }
+              },
+              entries: [
+                if (showVersions)
+                  const AppMenuEntry<String>(
+                    value: 'versions',
+                    label: 'גרסאות',
+                    icon: OtzariaIcons.books_stacked_high_24_regular,
+                  ),
+                if (canDelete)
+                  const AppMenuEntry<String>(
+                    value: 'delete',
+                    label: 'מחק מהספרייה',
+                    icon: FluentIcons.delete_24_regular,
+                    isDestructive: true,
+                  ),
+              ],
             ),
-            tooltip: 'אפשרויות נוספות',
-            position: PopupMenuPosition.under,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onSelected: (value) {
-              if (value == 'delete') {
-                _showDeleteBookDialog(context, book, onBookDeleted);
-              } else if (value == 'versions') {
-                showBookVersionsDialog(context, book);
-              }
-            },
-            entries: [
-              if (showVersions)
-                const AppMenuEntry<String>(
-                  value: 'versions',
-                  label: 'גרסאות',
-                  icon: OtzariaIcons.books_stacked_high_24_regular,
-                ),
-              if (canDelete)
-                const AppMenuEntry<String>(
-                  value: 'delete',
-                  label: 'מחק מהספרייה',
-                  icon: FluentIcons.delete_24_regular,
-                  isDestructive: true,
-                ),
-            ],
           ),
         );
       },

@@ -15,6 +15,7 @@ import 'package:otzaria/attached_libraries/repository/attached_libraries_reposit
 import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/book_common/text_anchor/paragraph_evidence.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/user_state/pending_report_store.dart';
 import 'package:otzaria/core/user_state/user_state_database.dart';
@@ -1872,6 +1873,35 @@ void main() {
       expect(result.notesWithoutAnchor, 1);
       final restored = await PersonalNotesDatabase.instance.getNote('note-1');
       expect(restored!.isWordAnchored, isFalse);
+    });
+
+    test('גיבוי ישן ששינה תוכן משמר את ראיות העוגן', () async {
+      final evidence = ParagraphEvidence(
+        lines: ['line'],
+        words: [ParagraphWords.decode('1.1')],
+        before: [bookEdge],
+        after: [bookEdge],
+        line: 4,
+        book: 'version',
+        source: '31@folder',
+      );
+      final database = PersonalNotesDatabase.instance;
+      final local = anchoredNote().copyWith(evidence: evidence);
+      await database.updateNote(local);
+      final note = local.copyWith(content: 'תוכן מהגיבוי').toJson()
+        ..remove('anchorEvidence');
+      final path = await writeNotesBackup(withAnchorKeys: true);
+      final file = File(path);
+      final json =
+          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      json['notes'][0]['notes'][0] = note;
+      await file.writeAsString(jsonEncode(json));
+
+      await BackupService.restoreFromBackup(path);
+
+      final restored = (await database.getNote(local.id))!;
+      expect(restored.content, 'תוכן מהגיבוי');
+      expect(restored.evidence?.source, evidence.source);
     });
 
     test('עוגן null מפורש הוא בחירת משתמש ומכובד', () async {

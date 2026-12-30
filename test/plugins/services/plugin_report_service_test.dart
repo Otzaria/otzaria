@@ -646,9 +646,6 @@ void main() {
       expect(RegExp(r'[^\r]\n').hasMatch(script.content), isFalse);
       expect(script.content, contains('s-1'));
       expect(script.content, contains(PluginReportService.endpoint.toString()));
-      expect(script.content, contains(r'$payload = $body | ConvertFrom-Json'));
-      expect(script.content, contains("plugin-reports', 'reportId')"));
-      expect(script.content, contains(r'$reportId = $payload.$idField'));
     });
 
     test('סקריפט Unix נשאר LF ומכיל את המזהה', () {

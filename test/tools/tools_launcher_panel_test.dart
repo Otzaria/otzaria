@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,12 +28,14 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
+import 'package:otzaria/tools/plugin_group_entries.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
 import 'package:otzaria/tools/view/tool_tile_metrics.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -616,8 +619,20 @@ void main() {
       expect(toolGridColumns(kToolTileTargetWidth * 4), 4);
     });
 
-    test('רוחב גדול נעצר על מקסימום 5 עמודות', () {
-      expect(toolGridColumns(kToolTileTargetWidth * 20), 5);
+    test('ברשת רחבה העמודות ממשיכות להתווסף, בקובייה גדולה יותר', () {
+      expect(toolGridColumns(kToolTileWideTargetWidth * 7), 7);
+      expect(toolGridColumns(kToolTileWideTargetWidth * 14), 14);
+    });
+
+    test('עמודה אינה יורדת כשהרשת מתרחבת, והקובייה נשארת בטווח', () {
+      var previous = 0;
+      for (var width = 254.0; width <= 1874; width++) {
+        final columns = toolGridColumns(width);
+        final tile = (width - AppTokens.spaceSM * (columns - 1)) / columns;
+        expect(columns, greaterThanOrEqualTo(previous), reason: '$width');
+        expect(tile, inInclusiveRange(80, 134), reason: '$width');
+        previous = columns;
+      }
     });
 
     test('רוחב חלקי מעגל כלפי מטה', () {
@@ -824,6 +839,50 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    // האייקון מפנה מקום לשתי שורות מלאות גם בטקסט מוגדל.
+    for (final textScale in [1.0, 1.5, 2.0]) {
+      testWidgets('שתי שורות תווית נכנסות בקובייה, טקסט ×$textScale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const label = 'שם ארוך מאוד של קובייה שנשבר לשורות';
+        final members = [
+          for (var i = 0; i < 5; i++) _entry('builtin.m$i', 'כלי $i'),
+        ];
+        final entries = [
+          _entry('builtin.x', label),
+          PluginGroupCatalogEntry(
+            group: PluginGroup(
+              id: 'g',
+              name: label,
+              pluginIds: [for (final member in members) member.toolId],
+            ),
+            members: members,
+          ),
+        ];
+        for (var size = 82.0; size <= 130; size += 6) {
+          for (final entry in entries) {
+            await tester.pumpWidget(
+              _tileHost(buildTile(entry: entry), size: size),
+            );
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: find.text(label),
+                matching: find.byType(RichText),
+              ),
+            );
+            final lineHeight = paragraph.getMaxIntrinsicHeight(10000);
+            expect(
+              paragraph.size.height,
+              greaterThanOrEqualTo(lineHeight * 2 - 0.5),
+              reason: '$size ${entry.runtimeType}',
+            );
+          }
+        }
+      });
+    }
 
     testWidgets('imageIcon מוצג כ-ImageIcon במקום Icon', (tester) async {
       await tester.pumpWidget(
@@ -1494,8 +1553,9 @@ void main() {
     }
 
     group('כלים והרחבות', () {
+      const noticeTitle = 'הרחבות אלה אינן חלק מאוצריא';
       const notice =
-          'הרחבות אלה אינן חלק מאוצריא: הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.';
+          'הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקן רק את מה שאתה צריך.';
       const verifiedLabel =
           'התוסף פותח על ידי מפתחים עצמאיים ללא קשר לאוצריא, אבל עבר בדיקה ואישור על ידי צוות אוצריא.';
       const aiLabel = 'תוכן תורני שנכתב בבינה מלאכותית ולא אומת';
@@ -1541,6 +1601,7 @@ void main() {
         expect(find.text('תוסף א'), findsOneWidget);
         expect(find.text('תוסף ב'), findsNothing);
         expect(find.byTooltip(verifiedLabel), findsOneWidget);
+        expect(find.text(noticeTitle), findsNothing);
         expect(find.text(notice), findsNothing);
         expect(
           find.text('התוספים אינם מפותחים ע"י אוצריא, ואין לפנות אליהם בנושא'),
@@ -1553,6 +1614,7 @@ void main() {
       ) async {
         await pumpSection(tester, ToolsLauncherSection.extensions);
         expect(find.text('הרחבות'), findsWidgets);
+        expect(find.text(noticeTitle), findsOneWidget);
         expect(find.text(notice), findsOneWidget);
         expect(find.text('תוסף ב'), findsOneWidget);
         expect(find.byTooltip(aiLabel), findsOneWidget);
@@ -1580,6 +1642,27 @@ void main() {
         expect(find.text('לא הותקנו הרחבות'), findsOneWidget);
         expect(find.text('לחנות התוספים'), findsOneWidget);
         expect(find.text(notice), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text(notice),
+            matching: find.byType(ScrollEdgeShadow),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('ההבהרה: הגוף מיושר לשני הצדדים, הכותרת לא', (tester) async {
+        await pumpSection(tester, ToolsLauncherSection.extensions);
+        TextAlign alignOf(String text) => tester
+            .widget<RichText>(
+              find.descendant(
+                of: find.text(text),
+                matching: find.byType(RichText),
+              ),
+            )
+            .textAlign;
+        expect(alignOf(notice), TextAlign.justify);
+        expect(alignOf(noticeTitle), TextAlign.start);
       });
 
       testWidgets('חיפוש בהרחבות אינו מחזיר כלים מובנים או תוסף מאומת', (
@@ -2036,6 +2119,85 @@ void main() {
         lessThan(tileHeight - AppTokens.spaceXS * 2),
       );
     });
+
+    // כל עמודה שנוספת מקטינה את הקובייה; האייקון והתווית אינם קטנים איתה.
+    for (final textScale in [1.0, 1.5]) {
+      testWidgets(
+        'הרחבת הפאנל 300–1920 אינה מקטינה אייקון ותווית, טקסט ×$textScale',
+        (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          tester.view.devicePixelRatio = 1;
+          // גבוה מספיק כדי שגם הקבוצה שבסוף הרשת תיבנה.
+          tester.view.physicalSize = const Size(300, 3000);
+          addTearDown(tester.view.reset);
+          await pumpPanel(
+            tester,
+            width: 4000,
+            height: 3000,
+            pluginState: PluginSystemLoaded(
+              plugins(),
+              groups: [
+                PluginGroup(
+                  id: 'g',
+                  name: 'קבוצה',
+                  pluginIds: const ['com.example.a', 'com.example.b'],
+                ),
+              ],
+              groupsLoaded: true,
+            ),
+          );
+          final icon = find.byIcon(OtzariaIcons.calendar_24_regular);
+          final label = find.descendant(
+            of: find.ancestor(of: icon, matching: find.byType(ToolTile)),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Text && widget.maxLines == 2,
+            ),
+          );
+          final groupSquare = find
+              .ancestor(
+                of: find
+                    .descendant(
+                      of: find.ancestor(
+                        of: find.text('קבוצה'),
+                        matching: find.byType(ToolTile),
+                      ),
+                      matching: find.byType(Icon),
+                    )
+                    .first,
+                matching: find.byType(DecoratedBox),
+              )
+              .first;
+
+          var previous = (icon: 0.0, group: 0.0, label: 0.0);
+          for (var width = 300.0; width <= 1920; width += 3) {
+            tester.view.physicalSize = Size(width, 3000);
+            await tester.pump();
+            final sizes = (
+              icon: tester.widget<Icon>(icon).size!,
+              group: tester.getSize(groupSquare).height,
+              label: tester.widget<Text>(label).style!.fontSize!,
+            );
+            for (final (now, before) in [
+              (sizes.icon, previous.icon),
+              (sizes.group, previous.group),
+              (sizes.label, previous.label),
+            ]) {
+              expect(now, greaterThanOrEqualTo(before), reason: 'רוחב $width');
+              if (before > 0) {
+                expect(now - before, lessThanOrEqualTo(2), reason: '$width');
+              }
+            }
+            expect(tester.takeException(), isNull, reason: '$width');
+            if (width == 441 && textScale == 1) {
+              expect(sizes.icon, inInclusiveRange(36, 40));
+            }
+            previous = sizes;
+          }
+          expect(previous.icon, AppTokens.iconXL);
+        },
+      );
+    }
 
     testWidgets('רשת ארוכה בונה רק קוביות באזור הנראה', (tester) async {
       const pluginCount = 120;
@@ -2512,6 +2674,39 @@ void main() {
         final first = tester.getRect(highlighted);
         expect(first.top, greaterThanOrEqualTo(grid.top));
         expect(first.bottom, lessThanOrEqualTo(grid.bottom));
+      });
+    });
+
+    testWidgets('חץ למעלה משאיר את הקובייה המסומנת מתחת לצל הגלילה', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(tester, height: 420);
+        final position = gridPosition(tester);
+        for (var i = 0; i < 12; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+        }
+        final shadow = find.descendant(
+          of: find.byType(ScrollEdgeShadow),
+          matching: find.byType(AnimatedOpacity),
+        );
+        final shadowBottom = tester.getRect(shadow.last).bottom;
+        var checked = 0;
+        for (var i = 0; i < 12; i++) {
+          final before = position.pixels;
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pumpAndSettle();
+          if (position.pixels == before || position.pixels == 0) continue;
+          final tile = tester.getRect(
+            find.byWidgetPredicate(
+              (widget) => widget is ToolTile && widget.isHighlighted,
+            ),
+          );
+          expect(tile.top, greaterThanOrEqualTo(shadowBottom - 0.01));
+          checked++;
+        }
+        expect(checked, greaterThan(0));
       });
     });
 

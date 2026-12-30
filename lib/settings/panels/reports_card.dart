@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/reports/view/report_drafts_section.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
@@ -29,6 +31,12 @@ class ReportsCard extends StatefulWidget {
 
 class _ReportsCardState extends State<ReportsCard> {
   ReportCounts? _counts;
+  bool _loading = false;
+  bool _dirty = false;
+
+  /// The settings page stays alive, and book and plugin reports are made
+  /// elsewhere, so the counts follow the stores and not only this card.
+  late final List<StreamSubscription<Object?>> _countChanges;
 
   @override
   void initState() {
@@ -37,11 +45,15 @@ class _ReportsCardState extends State<ReportsCard> {
       ReportsCard.cardId,
       _openSection,
     );
+    _countChanges = ReportCounts.watch(_loadCounts);
     _loadCounts();
   }
 
   @override
   void dispose() {
+    for (final subscription in _countChanges) {
+      unawaited(subscription.cancel());
+    }
     SettingsSearchRegistry.instance.unregisterSectionOpener(
       ReportsCard.cardId,
       _openSection,
@@ -51,8 +63,31 @@ class _ReportsCardState extends State<ReportsCard> {
 
   Future<void> _loadCounts() async {
     if (!mounted) return;
-    final counts = await widget.loadCounts();
-    if (mounted) setState(() => _counts = counts);
+    // A burst of writes needs at most one additional load while one is active.
+    if (_loading) {
+      _dirty = true;
+      return;
+    }
+    _loading = true;
+    try {
+      do {
+        _dirty = false;
+        try {
+          final counts = await widget.loadCounts();
+          if (mounted && !_dirty) setState(() => _counts = counts);
+        } catch (error, stack) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stack,
+              library: 'reports card',
+            ),
+          );
+        }
+      } while (mounted && _dirty);
+    } finally {
+      _loading = false;
+    }
   }
 
   /// A [ReportsTab] name opens that tab; any other section opens the default.
@@ -61,15 +96,11 @@ class _ReportsCardState extends State<ReportsCard> {
     _openDialog(ReportsTab.values.asNameMap()[section]);
   }
 
-  Future<void> _openDialog([ReportsTab? tab]) async {
-    await widget.openManagement(context, initialTab: tab);
-    await _loadCounts();
-  }
+  Future<void> _openDialog([ReportsTab? tab]) =>
+      widget.openManagement(context, initialTab: tab);
 
-  Future<void> _openReportForm() async {
-    await showAppReportDialog(context, dialogBuilder: settingsDialogBuilder);
-    await _loadCounts();
-  }
+  Future<void> _openReportForm() =>
+      showAppReportDialog(context, dialogBuilder: settingsDialogBuilder);
 
   String _summary(BuildContext context) {
     final counts = _counts;
