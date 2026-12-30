@@ -52,6 +52,7 @@ import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -171,8 +172,7 @@ const double kToolGridScrollbarGutter = 14;
 /// מספר העמודות ברשת לרוחב נתון. הרוחב שמועבר הוא זה שנשאר לקוביות — כלומר
 /// לאחר הפחתת [kToolGridScrollbarGutter].
 @visibleForTesting
-int toolGridColumns(double width) =>
-    (width / kToolTileTargetWidth).floor().clamp(2, 5);
+int toolGridColumns(double width) => ToolTileMetrics.columnsFor(width);
 
 /// האינדקס המסומן הבא בניווט מקלדת. `-1` = אין סימון, והחץ הראשון מסמן את
 /// הקובייה הראשונה.
@@ -464,9 +464,10 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       final constraints = renderGrid.constraints;
       final layout = grid.gridDelegate.getLayout(constraints);
       final tile = layout.getGeometryForChildIndex(indexInSection);
-      final leading = constraints.precedingScrollExtent + tile.scrollOffset;
+      final top = constraints.precedingScrollExtent + tile.scrollOffset;
+      final leading = top - AppShadows.scrollEdgeExtent;
       final trailing =
-          leading +
+          top +
           tile.mainAxisExtent +
           _gridBottomInset -
           position.viewportDimension;
@@ -1220,21 +1221,23 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                                         ToolsLauncherSection.extensions
                                 // ההבהרה גוללת עם התוכן, כדי שבמסך נמוך לא תדחק
                                 // את החיפוש מחוץ לחלון.
-                                ? SingleChildScrollView(
-                                    padding: EdgeInsets.only(
-                                      bottom: _gridBottomInset,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        const _IndependentExtensionsNotice(),
-                                        _buildEmptyState(
-                                          settingsState.isOfflineMode,
-                                          scrollable: false,
-                                        ),
-                                        pluginsFooter,
-                                      ],
+                                ? ScrollEdgeShadow(
+                                    child: SingleChildScrollView(
+                                      padding: EdgeInsets.only(
+                                        bottom: _gridBottomInset,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          const _IndependentExtensionsNotice(),
+                                          _buildEmptyState(
+                                            settingsState.isOfflineMode,
+                                            scrollable: false,
+                                          ),
+                                          pluginsFooter,
+                                        ],
+                                      ),
                                     ),
                                   )
                                 : entries.isEmpty
@@ -1550,9 +1553,8 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = toolGridColumns(
-          constraints.maxWidth - kToolGridScrollbarGutter,
-        );
+        final gridWidth = constraints.maxWidth - kToolGridScrollbarGutter;
+        final columns = toolGridColumns(gridWidth);
         _keyboardColumns = columns;
         final groups = groupToolEntries(entries, section: widget.section);
         final theme = Theme.of(context);
@@ -1570,15 +1572,18 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             // הרשת שומרת לפס רצועה קבועה משלה (kToolGridScrollbarGutter).
             builder: (context, _, _) => ScrollConfiguration(
               behavior: const EdgeScrollbarBehavior.right(reserveGutter: false),
-              child: CustomScrollView(
-                controller: _gridScrollController,
-                slivers: _buildGridSlivers(
-                  groups: groups,
-                  columns: columns,
-                  openToolIds: openToolIds,
-                  bottomInset: bottomInset,
-                  theme: theme,
-                  footer: footer,
+              child: ScrollEdgeShadow(
+                child: CustomScrollView(
+                  controller: _gridScrollController,
+                  slivers: _buildGridSlivers(
+                    groups: groups,
+                    columns: columns,
+                    gridWidth: gridWidth,
+                    openToolIds: openToolIds,
+                    bottomInset: bottomInset,
+                    theme: theme,
+                    footer: footer,
+                  ),
                 ),
               ),
             ),
@@ -1591,6 +1596,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   List<Widget> _buildGridSlivers({
     required List<ToolGroup> groups,
     required int columns,
+    required double gridWidth,
     required Set<String> openToolIds,
     required double bottomInset,
     required ThemeData theme,
@@ -1705,6 +1711,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                 reorderIndex: reorderIndices[group.entries[index].toolId] ?? -1,
                 indexInGroup: index,
                 flatIndex: groupStartIndex + index,
+                gridWidth: gridWidth,
                 openToolIds: openToolIds,
               ),
               childCount: group.entries.length,
@@ -1740,6 +1747,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     required int reorderIndex,
     required int indexInGroup,
     required int flatIndex,
+    required double gridWidth,
     required Set<String> openToolIds,
   }) {
     final entry = group[indexInGroup];
@@ -1779,6 +1787,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
             ? entry.members.any((member) => openToolIds.contains(member.toolId))
             : openToolIds.contains(entry.toolId),
         isHighlighted: flatIndex == _highlightedIndex,
+        gridWidth: gridWidth,
         movePulse: entry.toolId == _movedToolId ? _moveNonce : 0,
         // בלי זה הפוקוס נשאר על מסלול התפריט שנסגר, ומקשי הפאנל (Escape,
         // חצים, Enter) מפסיקים לעבוד עד לחיצה על שדה החיפוש.
@@ -1845,8 +1854,9 @@ class _IndependentExtensionsNotice extends StatelessWidget {
       textAlign: TextAlign.justify,
       child: AppInfoBanner(
         tone: AppInfoBannerTone.warning,
+        title: context.settingsText('הרחבות אלה אינן חלק מאוצריא'),
         message: context.settingsText(
-          'הרחבות אלה אינן חלק מאוצריא: הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקינו רק את מה שאתם צריכים.',
+          'הן פותחו בידי מפתחים עצמאיים, והאחריות עליהן מוטלת על מפתחיהן. התקנת הרחבות רבות עלולה לפגוע בנוחות השימוש — התקן רק את מה שאתה צריך.',
         ),
       ),
     );
@@ -2335,12 +2345,16 @@ class ToolTile extends StatelessWidget {
   static const double menuIconSize = 13;
 
   /// ריבוע הקבוצה גדול מאייקון רגיל, כדי שארבעת האייקונים שבו יהיו קריאים.
+  /// זה הגודל בחלונית הרגילה; בחלונית רחבה הוא גדל באותו יחס כמו האייקון.
   static const double maxGroupIconSize = AppTokens.iconXL;
 
   final ToolCatalogEntry entry;
   final bool isOpen;
   final bool isHighlighted;
   final VoidCallback onTap;
+
+  /// רוחב הרשת, שממנו נגזרות מידות האייקון והתווית. null = קובייה מחוץ לרשת.
+  final double? gridWidth;
 
   /// פעולות תפריט ⋯. ריק = הקובייה מוצגת בלי כפתור פעולות.
   final List<ToolTileAction> actions;
@@ -2357,6 +2371,7 @@ class ToolTile extends StatelessWidget {
     required this.isOpen,
     required this.isHighlighted,
     required this.onTap,
+    this.gridWidth,
     this.actions = const [],
     this.movePulse = 0,
     this.onMenuClosed,
@@ -2396,40 +2411,66 @@ class ToolTile extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(AppTokens.spaceXS),
                           child: LayoutBuilder(
-                            builder: (context, constraints) => Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                _buildIcon(
-                                  cs,
-                                  theme.textTheme,
-                                  ToolTileMetrics.iconSizeFor(
-                                    constraints.maxHeight,
-                                    max: folder != null
-                                        ? maxGroupIconSize
-                                        : ToolTileMetrics.maxIconSize,
-                                  ),
-                                ),
-                                const SizedBox(height: AppTokens.spaceXS),
-                                Flexible(
-                                  child: Text(
-                                    _toolLabel(
-                                      entry,
-                                      SettingsTextScope.languageOf(context),
+                            builder: (context, constraints) {
+                              final gridWidth = this.gridWidth;
+                              final ownExtent =
+                                  constraints.maxHeight + AppTokens.spaceXS * 2;
+                              final tileExtent = gridWidth == null
+                                  ? ownExtent
+                                  : math.min(
+                                      ownExtent,
+                                      ToolTileMetrics.steadyTileExtentFor(
+                                        gridWidth,
+                                      ),
+                                    );
+                              final maxIconSize = gridWidth == null
+                                  ? ToolTileMetrics.maxIconSize
+                                  : ToolTileMetrics.maxIconSizeFor(gridWidth);
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  _buildIcon(
+                                    cs,
+                                    theme.textTheme,
+                                    ToolTileMetrics.tileIconSizeFor(
+                                      tileExtent,
+                                      max: folder != null
+                                          ? maxGroupIconSize *
+                                                maxIconSize /
+                                                ToolTileMetrics.maxIconSize
+                                          : maxIconSize,
+                                      textTheme: theme.textTheme,
+                                      textScaler: MediaQuery.textScalerOf(
+                                        context,
+                                      ),
                                     ),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontSize: ToolTileMetrics.labelFontSize,
-                                      height: ToolTileMetrics.labelLineHeight,
-                                      fontWeight: FontWeight.w600,
-                                      color: cs.onSurface,
+                                  ),
+                                  const SizedBox(height: AppTokens.spaceXS),
+                                  Flexible(
+                                    child: Text(
+                                      _toolLabel(
+                                        entry,
+                                        SettingsTextScope.languageOf(context),
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          ToolTileMetrics.labelStyleFor(
+                                            theme.textTheme,
+                                            tileExtent,
+                                          ).copyWith(
+                                            height:
+                                                ToolTileMetrics.labelLineHeight,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurface,
+                                          ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ),

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/feedback/scrollbar_target_label.dart';
@@ -37,7 +38,11 @@ class ScrollablePositionedListScrollbar extends StatefulWidget {
   /// נקרא פעם אחת בתחילת ניווט דרך המסילה, לפני שינוי מיקום התוכן.
   final VoidCallback? onNavigationStart;
 
+  /// מסתיר את האגודל בלי לפנות את הרצועה, למשל כשגיליון מכסה את הרשימה.
+  final bool hideThumb;
+
   const ScrollablePositionedListScrollbar({
+    this.hideThumb = false,
     super.key,
     required this.scrollController,
     required this.itemCount,
@@ -398,14 +403,21 @@ class _ScrollablePositionedListScrollbarState
                           start: _edgeGap,
                           end: _contentGap,
                           height: height * _thumbHeight,
-                          child: Container(
-                            key: ScrollablePositionedListScrollbar.thumbKey,
-                            decoration: BoxDecoration(
-                              color: AppSurfaces.scrollbarThumb(
-                                Theme.of(context).colorScheme,
-                                isDragging: _isDragging,
+                          child: AnimatedOpacity(
+                            opacity: widget.hideThumb ? 0 : 1,
+                            duration: AppMotion.duration(
+                              context,
+                              AppTokens.animFast,
+                            ),
+                            child: Container(
+                              key: ScrollablePositionedListScrollbar.thumbKey,
+                              decoration: BoxDecoration(
+                                color: AppSurfaces.scrollbarThumb(
+                                  Theme.of(context).colorScheme,
+                                  isDragging: _isDragging,
+                                ),
+                                borderRadius: AppTokens.borderRadiusAll,
                               ),
-                              borderRadius: AppTokens.borderRadiusAll,
                             ),
                           ),
                         ),

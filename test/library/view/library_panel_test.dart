@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
@@ -16,8 +17,10 @@ import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/panels/library_settings_panel.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 import 'library_panel_harness.dart';
@@ -501,6 +504,29 @@ void main() {
       expect(row.bottom, lessThanOrEqualTo(list.bottom + 0.5));
     });
 
+    testWidgets('חץ למעלה בתוצאות משאיר את השורה מתחת לצל', (tester) async {
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: panelLibrary([]),
+        search: (_) => panelResults([
+          for (var i = 0; i < 40; i++) TextBook(title: 'ספר $i'),
+        ]),
+        options: const PanelOptions(size: Size(1200, 480)),
+      );
+      await harness.search(tester, 'ספר');
+      for (var i = 0; i < 2; i++) {
+        await harness.press(tester, LogicalKeyboardKey.pageDown);
+      }
+      for (var i = 0; i < 9; i++) {
+        await harness.press(tester, LogicalKeyboardKey.arrowUp);
+        final row = tester.getRect(panelRow(panelMarkedRow(tester)!));
+        expect(
+          row.top - tester.getRect(panelResultsList).top,
+          greaterThanOrEqualTo(AppShadows.scrollEdgeExtent - 1),
+        );
+      }
+    });
+
     testWidgets('Backspace בשדה מוחק תו אחד בלבד (#1061)', (tester) async {
       final tree = _tree();
       final harness = await LibraryPanelHarness.live(
@@ -524,7 +550,8 @@ void main() {
       await harness.settle(tester);
       expect(find.byType(LibrarySettingsPanel), findsOneWidget);
 
-      await harness.press(tester, LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
       expect(find.byType(LibrarySettingsPanel), findsNothing);
       expect(harness.panels.isOpen, isTrue);
 
@@ -606,6 +633,59 @@ void main() {
       expect(infoOf('חסידות'), findsNothing);
     });
 
+    testWidgets(
+      'בלי ריחוף הלחצן פעיל לקורא מסך, ונגיעה במקומו פותחת את השורה',
+      (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final harness = await pumpOpenFolder(tester);
+        final node = tester.getSemantics(
+          find.descendant(
+            of: infoOf('משנה ברורה'),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        semantics.dispose();
+
+        await tester.tapAt(tester.getCenter(infoOf('משנה ברורה')));
+        await harness.settle(tester);
+        expect(popover, findsNothing);
+        expect(harness.openedTitles, ['משנה ברורה']);
+      },
+      variant: _desktop,
+    );
+
+    testWidgets('בלי תפריט: בעץ נשמר מקומו מתחת לחץ, ובתוצאות אין רווח', (
+      tester,
+    ) async {
+      final tree = _tree();
+      final harness = await LibraryPanelHarness.live(
+        tester,
+        library: tree.library,
+        search: (_) => panelResults(tree.halacha.books),
+      );
+      // הקצה הוא שמאל: החלונית מימין לשמאל.
+      double edgeGap(String title) =>
+          tester.getRect(infoOf(title)).left -
+          tester.getRect(panelRow(title)).left;
+      await harness.tapRow(tester, 'הלכה');
+      final chevron = tester.getRect(
+        find.descendant(
+          of: panelRow('שולחן ערוך'),
+          matching: find.byType(ExpandingChevron),
+        ),
+      );
+      expect(
+        tester.getRect(infoOf('משנה ברורה')).left,
+        greaterThanOrEqualTo(chevron.right),
+      );
+
+      await harness.search(tester, 'ברורה');
+      expect(edgeGap('משנה ברורה'), AppTokens.spaceSM);
+    });
+
     testWidgets('בריחוף מוצג התיאור המלא, בלי התצוגה המקדימה', (tester) async {
       await pumpOpenFolder(tester);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -642,6 +722,10 @@ void main() {
 
     testWidgets('Esc סוגר רק את החלון', (tester) async {
       final harness = await pumpOpenFolder(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(infoOf('הלכה')));
+      addTearDown(mouse.removePointer);
+      await tester.pumpAndSettle();
       await tester.tap(infoOf('הלכה'));
       await harness.settle(tester);
       expect(popover, findsOneWidget);
@@ -695,7 +779,7 @@ void main() {
       expect(find.text('טעינת הספרייה מחדש'), findsOneWidget);
       expect(panelTree, findsOneWidget);
       await tester.tap(button);
-      await harness.settle(tester);
+      await tester.pumpAndSettle();
       expect(find.byType(LibrarySettingsPanel), findsNothing);
     });
   });

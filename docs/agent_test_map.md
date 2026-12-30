@@ -233,6 +233,7 @@
 | App paths / install-mode detection | `test/core/app_paths_test.dart` |
 | חלונית הספרייה (עץ, פתיחת ספר, מקלדת, חיפוש); הרתמה המשותפת: `library_panel_harness.dart` | `test/library/view/library_panel_test.dart` |
 | עץ הספרייה: שורות, סדר, "הצג עוד", ומה שנזכר בין פתיחות | `test/library/models/library_tree_rows_test.dart`, `…library_panel_memory_test.dart` |
+| כותרות נדבקות, פתיחה וסגירה של תיקיות, רמזים בזמן גלילה וגיליון ההגדרות בספרייה; העזר המשותף: `library_tree_probe.dart` | `test/library/view/library_sticky_headers_test.dart`, `…library_drawer_motion_test.dart`, `…library_scroll_hints_test.dart`, `…library_settings_sheet_test.dart` |
 | תוצאות החיפוש בספרייה: סדר, סינון, צמצום, קישורי מחבר ותיקייה | `test/library/view/library_search_results_test.dart`, `…library_topics_chips_test.dart`, `…library_search_scope_test.dart`, `…library_search_result_links_test.dart` |
 | שורות הספרייה: סמלים, תפריט ⋮, תצוגה בריחוף | `test/library/view/library_items_test.dart`, `…book_hover_preview_test.dart` |
 | טעינה מחדש של הספרייה (F5 והכפתור) | `test/library/view/library_f5_refresh_test.dart`, `…library_reload_loading_test.dart` |

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_tree_rows.dart';
 import 'package:otzaria/library/view/category_details_dialog.dart';
@@ -7,13 +10,80 @@ import 'package:otzaria/library/view/library_items.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 
-/// ההזחה של כל רמה בעץ.
-const double _kLevelIndent = 18;
+/// הגובה המזערי של שורה בתוך תיקייה פתוחה: מעט צפוף מהתיקייה העליונה.
+const double kLibraryInnerRowHeight = 38;
+
+/// הגובה של שורת תיקייה עליונה בגודל הטקסט הרגיל.
+const double kLibraryTopFolderHeight = _kIconBox + 2 * AppTokens.spaceSM;
+
+const double _kIconBox = 26;
+const double _kInnerIconBox = 24;
+
+/// סביב רשימת שורות: בזמן גלילה הרמזים של השורה שתחת הסמן כבויים, כדי שלא
+/// ינועו איתה ולא ייפתחו בכל שורה שעוברת תחתיו.
+class LibraryScrollActivity extends StatefulWidget {
+  const LibraryScrollActivity({super.key, required this.child});
+
+  final Widget child;
+
+  /// האם הרשימה שמסביב נגללת כרגע.
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_ScrollActivityScope>()
+          ?.notifier
+          ?.value ??
+      false;
+
+  @override
+  State<LibraryScrollActivity> createState() => _LibraryScrollActivityState();
+}
+
+class _LibraryScrollActivityState extends State<LibraryScrollActivity> {
+  final _isScrolling = ValueNotifier(false);
+  Timer? _end;
+
+  @override
+  void dispose() {
+    _end?.cancel();
+    _isScrolling.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification) {
+      _end?.cancel();
+      _isScrolling.value = true;
+    } else if (notification is ScrollEndNotification) {
+      // קפיצה מתחילה ומסתיימת מיד, ובין נקישות של הגלגלת יש הפסקות קצרות.
+      _end?.cancel();
+      _end = Timer(AppTokens.animFast, () => _isScrolling.value = false);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: _ScrollActivityScope(
+          notifier: _isScrolling,
+          child: widget.child,
+        ),
+      );
+}
+
+class _ScrollActivityScope extends InheritedNotifier<ValueNotifier<bool>> {
+  const _ScrollActivityScope({required super.notifier, required super.child});
+}
 
 /// שורה בחלונית הספרייה: סמל, שם, שורות פירוט ופקדים בקצה.
-class LibraryRow extends StatelessWidget {
+///
+/// ההזחה והרקע של [level] מגיעים מ-`LibraryBranchSurface`.
+class LibraryRow extends StatefulWidget {
   const LibraryRow({
     super.key,
     required this.icon,
@@ -22,9 +92,11 @@ class LibraryRow extends StatelessWidget {
     this.isCategory = false,
     this.level = 0,
     this.details = const [],
-    this.trailing,
+    this.actions,
+    this.info,
     this.isMarked = false,
     this.isExpanded,
+    this.keepsEdgeSlot = false,
   });
 
   final Widget icon;
@@ -35,7 +107,13 @@ class LibraryRow extends StatelessWidget {
   final bool isCategory;
   final int level;
   final List<Widget> details;
-  final Widget? trailing;
+
+  /// פקדים שמוצגים תמיד בקצה השורה.
+  final Widget? actions;
+
+  /// לחצן המידע. במחשב הוא מוצג בריחוף, במיקוד מקלדת ובשורה מסומנת, ומקומו
+  /// שמור תמיד.
+  final Widget? info;
 
   /// השורה שהמקלדת עומדת עליה; Enter בשדה החיפוש מפעיל אותה.
   final bool isMarked;
@@ -43,13 +121,39 @@ class LibraryRow extends StatelessWidget {
   /// null בשורה שאינה תיקייה.
   final bool? isExpanded;
 
+  /// שומר את מקום הפקדים גם כשאין כאלה, מתחת לחצים של התיקיות בעץ.
+  final bool keepsEdgeSlot;
+
+  static const double iconSize = 14;
+
+  static TextStyle? detailStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
+
+  @override
+  State<LibraryRow> createState() => _LibraryRowState();
+}
+
+class _LibraryRowState extends State<LibraryRow> {
+  bool _isHovered = false;
+  bool _isFocused = false;
+
+  /// העמודה שבקצה השורה, לחץ או לשלוש הנקודות, כדי שיעמדו זה מתחת לזה.
+  static const double _edgeSlot = 28;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isTopCategory = isExpanded != null && level == 0;
+    final isMarked = widget.isMarked;
+    final isExpanded = widget.isExpanded;
+    final isInner = widget.level > 0;
+    final isTouch = BarButton.isTouch(context);
+    final isTopCategory = isExpanded != null && !isInner;
     final markedBorder = isMarked ? AppSurfaces.selectedBorder(context) : null;
-    return Semantics(
+    final iconBox = isInner ? _kInnerIconBox : _kIconBox;
+    final row = Semantics(
       selected: isMarked,
       expanded: isExpanded,
       child: Material(
@@ -64,67 +168,155 @@ class LibraryRow extends StatelessWidget {
               ),
         child: InkWell(
           mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              AppTokens.spaceMD + level * _kLevelIndent,
-              AppTokens.spaceSM,
-              AppTokens.spaceSM,
-              AppTokens.spaceSM,
+          onTap: widget.onTap,
+          onHover: (value) => setState(() => _isHovered = value),
+          onFocusChange: (value) => setState(() => _isFocused = value),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: isTouch && (isInner || isExpanded != null)
+                  ? kMinInteractiveDimension
+                  : isInner
+                  ? kLibraryInnerRowHeight
+                  : 0,
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 26,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isMarked
-                        ? AppSurfaces.card(context)
-                        : isCategory
-                        ? cs.secondaryContainer
-                        : cs.surfaceContainerHighest,
-                    borderRadius: AppTokens.borderRadiusAll,
+            child: Padding(
+              padding: isInner
+                  ? const EdgeInsetsDirectional.fromSTEB(
+                      AppTokens.spaceSM,
+                      AppTokens.spaceXS,
+                      AppTokens.space2XS,
+                      AppTokens.spaceXS,
+                    )
+                  : const EdgeInsetsDirectional.fromSTEB(
+                      AppTokens.spaceMD,
+                      AppTokens.spaceSM,
+                      AppTokens.spaceSM,
+                      AppTokens.spaceSM,
+                    ),
+              child: Row(
+                children: [
+                  Container(
+                    width: iconBox,
+                    height: iconBox,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isMarked
+                          ? AppSurfaces.card(context)
+                          : widget.isCategory
+                          ? cs.secondaryContainer
+                          : cs.surfaceContainerHighest,
+                      borderRadius: AppTokens.borderRadiusAll,
+                    ),
+                    child: widget.icon,
                   ),
-                  child: icon,
-                ),
-                const SizedBox(width: AppTokens.spaceSM),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LibraryOverflowTooltipText(
-                        text: title,
-                        maxLines: 1,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: isTopCategory
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: cs.onSurface,
+                  const SizedBox(width: AppTokens.spaceSM),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        LibraryOverflowTooltipText(
+                          text: widget.title,
+                          maxLines: 1,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: isTopCategory
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: cs.onSurface,
+                          ),
                         ),
-                      ),
-                      ...details,
-                    ],
+                        ...widget.details,
+                      ],
+                    ),
                   ),
-                ),
-                if (trailing case final trailing?) ...[
                   const SizedBox(width: AppTokens.spaceXS),
-                  trailing,
+                  // מוחרג ממסלול הפוקוס: Tab עוצר רק על השורה.
+                  ExcludeFocusTraversal(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.info case final info?)
+                          _RevealedInfo(
+                            isVisible:
+                                isTouch || isMarked || _isHovered || _isFocused,
+                            child: info,
+                          ),
+                        // בקצה, אחרי המידע שמוסתר: אחרת נשאר לידן חור ריק.
+                        if (widget.keepsEdgeSlot)
+                          SizedBox(
+                            width: _edgeSlot,
+                            child: Center(child: widget.actions),
+                          )
+                        else
+                          ?widget.actions,
+                      ],
+                    ),
+                  ),
+                  if (isExpanded != null)
+                    SizedBox(
+                      width: isInner ? _edgeSlot : null,
+                      child: ExpandingChevron(
+                        isExpanded: isExpanded,
+                        style: ExpandingChevronStyle.tree,
+                        color: cs.onSurfaceVariant,
+                        size: AppTokens.iconSM,
+                      ),
+                    ),
                 ],
-              ],
+              ),
             ),
           ),
         ),
       ),
     );
+    return TooltipVisibility(
+      visible: !(_isHovered && LibraryScrollActivity.of(context)),
+      child: row,
+    );
   }
+}
 
-  static const double iconSize = 14;
+/// כשהלחצן מוסתר, נגיעה באצבע במקומו מפעילה את השורה. לקורא מסך הוא פעיל תמיד.
+class _RevealedInfo extends StatelessWidget {
+  const _RevealedInfo({required this.isVisible, required this.child});
 
-  static TextStyle? detailStyle(BuildContext context) =>
-      Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      );
+  final bool isVisible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _PointerGate(
+    isOpen: isVisible,
+    child: AnimatedOpacity(
+      opacity: isVisible ? 1 : 0,
+      alwaysIncludeSemantics: true,
+      duration: AppMotion.duration(context, AppTokens.animFast),
+      child: child,
+    ),
+  );
+}
+
+/// [IgnorePointer] שאינו חוסם גם את הפעולות של קורא המסך.
+class _PointerGate extends SingleChildRenderObjectWidget {
+  const _PointerGate({required this.isOpen, required super.child});
+
+  final bool isOpen;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPointerGate(isOpen);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderPointerGate).isOpen = isOpen;
+}
+
+class _RenderPointerGate extends RenderProxyBox {
+  _RenderPointerGate(this.isOpen);
+
+  bool isOpen;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      isOpen && super.hitTest(result, position: position);
 }
 
 /// תיקייה: בעץ נפתחת ונסגרת במקומה, ובתוצאות ([isExpanded] ריק) מוצג נתיבה.
@@ -171,29 +363,15 @@ class LibraryCategoryRow extends StatelessWidget {
             style: LibraryRow.detailStyle(context),
           ),
       ],
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExcludeFocusTraversal(
-            child: CategoryActionsMenuButton(category: category),
-          ),
-          if (categoryInfoText(category) case final info?)
-            ExcludeFocusTraversal(
-              child: LibraryInfoButton(
-                label: context.settingsText('אודות הקטגוריה'),
-                description: info,
-                onPressed: () => showCategoryDetails(context, category),
-              ),
-            ),
-          if (expanded != null)
-            ExpandingChevron(
-              isExpanded: expanded,
-              style: ExpandingChevronStyle.tree,
-              color: cs.onSurfaceVariant,
-              size: AppTokens.iconSM,
-            ),
-        ],
-      ),
+      actions: CategoryActionsMenuButton(category: category),
+      info: switch (categoryInfoText(category)) {
+        final info? => LibraryInfoButton(
+          label: context.settingsText('אודות הקטגוריה'),
+          description: info,
+          onPressed: () => showCategoryDetails(context, category),
+        ),
+        null => null,
+      },
     );
   }
 }
@@ -249,6 +427,7 @@ class LibraryBookRow extends StatelessWidget {
       icon: libraryBookIcon(book, cs, LibraryRow.iconSize),
       title: book.title,
       level: level,
+      keepsEdgeSlot: !showPath,
       isMarked: isMarked,
       onTap: onTap,
       details: [
@@ -290,26 +469,17 @@ class LibraryBookRow extends StatelessWidget {
             style: detailStyle?.copyWith(color: cs.secondary),
           ),
       ],
-      // מוחרג ממסלול הפוקוס: Tab עוצר רק על השורה.
-      trailing: ExcludeFocusTraversal(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isExternal)
-              Icon(
-                FluentIcons.open_24_regular,
-                size: AppTokens.iconXS,
-                color: cs.onSurfaceVariant,
-              )
-            else
-              BookActionsMenuButton(book: book, onBookDeleted: onDeleted),
-            LibraryInfoButton(
-              label: context.settingsText('אודות הספר'),
-              description: bookInfoText(book),
-              onPressed: () => onShowDetails(context),
-            ),
-          ],
-        ),
+      actions: isExternal
+          ? Icon(
+              FluentIcons.open_24_regular,
+              size: AppTokens.iconXS,
+              color: cs.onSurfaceVariant,
+            )
+          : BookActionsMenuButton(book: book, onBookDeleted: onDeleted),
+      info: LibraryInfoButton(
+        label: context.settingsText('אודות הספר'),
+        description: bookInfoText(book),
+        onPressed: () => onShowDetails(context),
       ),
     );
   }
