@@ -837,6 +837,43 @@ void main() {
     });
   }
 
+  test('רענון אוסף גם גופן שמתגלה בזמן רישום הגופן הראשון', () async {
+    await pdfrxFlutterInitialize();
+    final originalBackend = PdfrxEntryFunctions.instance;
+    final backend = _HeldRegistrationBackend();
+    PdfrxEntryFunctions.instance = backend;
+    final listenable = PdfFontFallback.documentRef(
+      '${tempDir.path}/overlapping-fonts.pdf',
+    ).resolveListenable();
+    final release = listenable.addListener(() {});
+    addTearDown(() async {
+      release();
+      if (!backend.finishRegistration.isCompleted) {
+        backend.finishRegistration.complete();
+      }
+      if (!backend.finishReopen.isCompleted) {
+        backend.finishReopen.complete(true);
+      }
+      if (backend.reopening.isCompleted) {
+        await backend.replacement.disposed.future.timeout(
+          const Duration(seconds: 3),
+        );
+      }
+      PdfrxEntryFunctions.instance = originalBackend;
+    });
+
+    await listenable.load();
+    final document = listenable.document! as _FontEventDocument;
+    const first = 'OtzariaFirstOverlappingRegistration';
+    const second = 'OtzariaSecondOverlappingRegistration';
+    document.reportMissingFont(first);
+    await backend.registrationStarted.future;
+    document.reportMissingFont(second);
+    backend.finishRegistration.complete();
+    await backend.reopening.future;
+    expect(backend.registeredFaces, [first, second]);
+  }, timeout: const Timeout(Duration(seconds: 8)));
+
   for (final closeWhileLoading in [false, true]) {
     test('late PDF font replacement after close=$closeWhileLoading', () async {
       await pdfrxFlutterInitialize();
@@ -1319,6 +1356,25 @@ class _HeldFontBackend implements PdfrxEntryFunctions {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _HeldRegistrationBackend extends _HeldFontBackend {
+  final registrationStarted = Completer<void>();
+  final finishRegistration = Completer<void>();
+  final registeredFaces = <String>[];
+
+  @override
+  Future<void> addFontData({
+    required String face,
+    required Uint8List data,
+    String? resolvedFace,
+  }) async {
+    if (!registrationStarted.isCompleted) {
+      registrationStarted.complete();
+      await finishRegistration.future;
+    }
+    registeredFaces.add(face);
+  }
 }
 
 class _FontEventDocument extends PdfDocument {

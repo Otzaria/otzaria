@@ -158,19 +158,25 @@ class PdfFontFallback {
           .asyncMap((event) async {
             bool isShown() => identical(listenable.document, document);
             if (!isShown()) return;
-            final result = await _manager.loadMissingFonts(event.missingFonts);
-            if (!result.hasLoadedFonts || !isShown()) return;
+            final firstLoad = _manager.loadMissingFonts(event.missingFonts);
+            var loadedFirstFonts = false;
 
             // כל עוד נראים רק עמודים שהוכנו, משלימים את גילוי הגופנים במסמך המוצג
             // ומרעננים פעם אחת, ולא פעם לכל גופן.
             final viewports = _viewports[document] ??= {};
             final missing = await _collectMissingFonts(
               document,
+              // האיסוף כבר מאזין בזמן רישום הגופן הראשון.
+              prepare: (_) async {
+                loadedFirstFonts = (await firstLoad).hasLoadedFonts;
+              },
               keepScanning: (_) =>
+                  loadedFirstFonts &&
                   isShown() &&
                   viewports.isNotEmpty &&
                   viewports.every((v) => v._showsOnly(document, prepared)),
             );
+            if (!loadedFirstFonts || !isShown()) return;
             await _manager.loadMissingFonts(missing.values);
             if (!isShown()) return;
 
