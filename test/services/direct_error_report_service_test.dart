@@ -145,7 +145,7 @@ void main() {
       createdAt: DateTime.parse('2026-03-16T10:15:00Z'),
     );
 
-    test('windows target builds a readable bat with MessageBox output', () {
+    test('windows target builds a readable bat with a progress window', () {
       final service = DirectErrorReportService();
 
       final script = buildOfflineReportScript(
@@ -164,18 +164,17 @@ void main() {
       expect(script.content, contains('Invoke-WebRequest'));
       // מונע את פרומפט "Script Execution Risk" של PowerShell 5.1.
       expect(script.content, contains('-UseBasicParsing'));
-      expect(
-        script.content,
-        contains('[System.Windows.Forms.MessageBox]::Show'),
-      );
+      expect(script.content, contains('<ProgressBar'));
+      // שם הספר מוצג ליד הדיווח, ולא רק המזהה.
+      expect(script.content, contains('"title":"${report.bookTitle}"'));
       // קריא: ה-JSON מוטמע כפי שהוא, ללא Base64.
       expect(script.content, isNot(contains('FromBase64String')));
       expect(script.content, contains('report-42'));
       // הסמן המלא לא מופיע בשורת הפקודה (נבנה שם מ-[char]35).
       expect(script.content, contains('[char]35'));
       // עמידה במגבלת הקצב בשרת (8 לדקה): המתנה בין אצוות + הסבר בפלט.
-      expect(script.content, contains('Start-Sleep -Seconds 65'));
-      expect(script.content, contains('% 8'));
+      expect(script.content, contains('PauseSeconds = 65'));
+      expect(script.content, contains('Limit = 8'));
       expect(script.content, contains('עד 8 דיווחים בדקה'));
       expect(script.content, contains('להריץ קובץ זה שוב בבטחה'));
     });

@@ -46,9 +46,10 @@ class _DownloadsProvider extends PathProviderPlatform {
 }
 
 class _ScriptFilePicker extends FilePickerPlatform {
-  _ScriptFilePicker(this.file);
+  _ScriptFilePicker(this.file, {this.inUse = false});
 
   final File file;
+  final bool inUse;
 
   @override
   Future<Uri?> saveFile({
@@ -64,6 +65,9 @@ class _ScriptFilePicker extends FilePickerPlatform {
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
   }) async {
+    if (inUse) {
+      throw PathAccessException(file.path, const OSError('in use', 32));
+    }
     file.writeAsBytesSync(bytes);
     return file.uri;
   }
@@ -272,9 +276,14 @@ void main() {
     expect(find.byType(ErrorReportsPanel), findsOneWidget);
   });
 
-  for (final withOtherReports in [false, true]) {
+  for (final (withOtherReports, inUse) in [
+    (false, false),
+    (true, false),
+    if (!Platform.isMacOS) (true, true),
+  ]) {
     _reportWidgets(
-      'export with an unreadable queue (other types: $withOtherReports)',
+      'export with an unreadable queue (other types: $withOtherReports, '
+      'target in use: $inUse)',
       (
         tester,
       ) async {
@@ -287,7 +296,7 @@ void main() {
         const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        FilePickerPlatform.instance = _ScriptFilePicker(file);
+        FilePickerPlatform.instance = _ScriptFilePicker(file, inUse: inUse);
         PathProviderPlatform.instance = _DownloadsProvider();
         DialogOwner.mainWindowHwnd = 1;
         if (Platform.isMacOS) {
@@ -337,20 +346,26 @@ void main() {
             }
             final warning = find.text(
               UiSnack.normalizeFinalPeriod(
-                ReportMessages.partialOfflineScriptSaved(
-                  ReportMessages.scriptSavedWindows,
-                ),
+                inUse
+                    ? ReportMessages.scriptTargetInUse
+                    : ReportMessages.partialOfflineScriptSaved(
+                        ReportMessages.scriptSavedWindows,
+                      ),
               ),
             );
             await pumpUntilReport(
               tester,
               () => warning.evaluate().isNotEmpty,
-              reason: 'The exporter must report a partial save.',
+              reason: 'The exporter must report the outcome of the save.',
             );
-            final script = file.readAsStringSync();
-            expect(script, contains('"report_id":"book-1"'));
-            expect(script, contains('"reportId":"plugin-1"'));
-            expect(script, isNot(contains('/api/app-reports')));
+            if (inUse) {
+              expect(file.existsSync(), isFalse);
+            } else {
+              final script = file.readAsStringSync();
+              expect(script, contains('"report_id":"book-1"'));
+              expect(script, contains('"reportId":"plugin-1"'));
+              expect(script, isNot(contains('/api/app-reports')));
+            }
           } else {
             final failure = find.text(
               UiSnack.normalizeFinalPeriod(

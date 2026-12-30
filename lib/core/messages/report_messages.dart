@@ -105,6 +105,8 @@ abstract class ReportMessages {
   /// כותרת חלון הסיכום של סקריפט השליחה האופליין (bat/sh).
   static const String offlineScriptWindowTitle =
       'שליחת דיווחים שמורים - אוצריא';
+  static const String offlineScriptAppReport = 'דיווח על התוכנה';
+  static const String offlineScriptPluginReport = 'דיווח על תוסף';
 
   // ── דיאלוג הדיווח (error_report_dialog) ────────────────────────────────
 
@@ -191,6 +193,10 @@ abstract class ReportMessages {
 
   static String partialOfflineScriptSaved(String savedMessage) =>
       'חלק מהדיווחים השמורים לא נקראו ולא נכללו בסקריפט. $savedMessage';
+
+  static const String scriptTargetInUse =
+      'לא ניתן לשמור את הסקריפט בקובץ שנבחר. אם חלון השליחה של קובץ קודם '
+      'פתוח, סגרו אותו ונסו שוב, או שמרו בשם אחר.';
 
   static String scriptSaveError(Object error) => 'שגיאה בשמירת הסקריפט: $error';
 

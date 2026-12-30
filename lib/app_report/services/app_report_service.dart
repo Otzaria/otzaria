@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/reports/report_operation_lock.dart';
 import 'package:otzaria/reports/report_queue_flush.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
@@ -619,7 +620,10 @@ class AppReportService {
           .map((r) => r.forCompatibleTransport().toApiPayload())
           .toList(),
       ids: reports.map((r) => r.reportId).toList(),
-      idField: 'reportId',
+      labels: [
+        for (final r in reports)
+          (title: r.title, detail: ReportMessages.offlineScriptAppReport),
+      ],
     );
   }
 

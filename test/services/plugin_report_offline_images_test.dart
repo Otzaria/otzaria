@@ -14,6 +14,8 @@ import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 
+import '../test_helpers/offline_report_script_runner.dart';
+
 /// תשובת השרת לדיווח עם שתי תמונות, והאם היא אישור.
 const _acks = <String, (String, bool)>{
   'full': ('{"success":true,"images":2}', true),
@@ -85,10 +87,6 @@ Future<ProcessResult?> _run(
         'http://127.0.0.1:${server.port}/',
       )
       .replaceFirst(
-        RegExp(r'\[System\.Windows\.Forms\.MessageBox\]::Show[^\r\n]*'),
-        r'Write-Output $summary',
-      )
-      .replaceFirst(
         RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
         'cat "\$tmp"\n',
       );
@@ -105,35 +103,9 @@ Future<ProcessResult?> _run(
     await file.writeAsString(script);
     return Process.run('/bin/bash', [file.path]);
   }
-  if (Platform.isWindows) {
-    final file = File(p.join(directory.path, 'send.bat'));
-    await file.writeAsString(script);
-    return Process.run(
-      'cmd',
-      ['/c', file.path],
-      stdoutEncoding: utf8,
-      stderrEncoding: utf8,
-    );
-  }
-  if (!await _runs('pwsh', ['-NoProfile', '-Command', 'exit 0'])) {
-    markTestSkipped('PowerShell is not installed on this test host');
-    return null;
-  }
-  final body = script
-      .split('#OTZARIA_REPORTS_PS_BODY')
-      .last
-      .replaceFirst(
-        'Add-Type -AssemblyName System.Windows.Forms | Out-Null',
-        '',
-      );
-  final file = File(p.join(directory.path, 'send.ps1'));
-  await file.writeAsString(body);
-  return Process.run(
-    'pwsh',
-    ['-NoProfile', '-NonInteractive', '-File', file.path],
-    stdoutEncoding: utf8,
-    stderrEncoding: utf8,
-  );
+  final file = File(p.join(directory.path, 'send.bat'));
+  await file.writeAsString(script);
+  return runWindowsReportScript(file);
 }
 
 void main() {
