@@ -527,7 +527,7 @@ test('automerge needs CI result and the CI required status, merges only a head t
   assert.match(text, /any\(\.statuses\[\]\?; \.context == "CI required" and \.state == "success"/);
   assert.ok(text.indexOf('"CI required" and .state == "success"') < text.indexOf('gh pr merge'));
   assert.match(text, /--match-head-commit "\$head"/);
-  assert.ok(text.indexOf('head=$rebased_head') < text.indexOf('gh pr merge'));
+  assert.ok(text.indexOf('Rebased and pushed') < text.indexOf('gh pr merge'));
   // The bot's own push keeps run-ci and the other labels.
   assert.match(workflowText('pr_labels.yml'), /github\.event\.sender\.login != 'otzaria-bot\[bot\]'/);
   // A finished CI required run wakes automerge up, and it checks every labelled PR (its SHA is dev's).
