@@ -448,6 +448,11 @@ class SeforimBackend {
   static const userIndexFolder = 'user';
 
   static const _foreignIndexMarks = {'meta.json', '.managed.json'};
+  static const _foreignBookOrderFiles = [
+    'otzaria_book_order.json',
+    'otzaria_book_numbers.json',
+    'otzaria_book_order.lock',
+  ];
 
   /// The files of original Otzaria's index in the index folder [root]:
   /// otzaria_search_engine kept its Tantivy index at the folder's root, and an
@@ -516,6 +521,11 @@ class SeforimBackend {
     }
     // a file that is left (held open) is known as that index only by its marks
     if (removed) await Future.wait(files.where(isMark).map(remove));
+    // only the old engine wrote them, and they may outlive its index
+    for (final name in _foreignBookOrderFiles) {
+      final file = File(p.join(root, name));
+      if (file.existsSync()) await remove(file);
+    }
     for (final folder in await _quarantinedIndexes(root)) {
       await remove(folder);
     }
