@@ -343,10 +343,19 @@ class _BiographyCardState extends State<BiographyCard> {
       color: cs.onSurfaceVariant,
     );
 
-    Widget row(String label, IconData icon, Widget value) => Padding(
+    // baseline: ערך שאינו טקסט פשוט (כפתור) מיושר לקו התווית.
+    Widget row(
+      String label,
+      IconData icon,
+      Widget value, {
+      bool baseline = false,
+    }) => Padding(
       padding: const EdgeInsets.only(top: AppTokens.spaceSM),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: baseline
+            ? CrossAxisAlignment.baseline
+            : CrossAxisAlignment.start,
+        textBaseline: TextBaseline.alphabetic,
         children: [
           SizedBox(
             width: _labelWidth,
@@ -465,6 +474,7 @@ class _BiographyCardState extends State<BiographyCard> {
                 ]),
             ],
           ),
+          baseline: true,
         ),
       if (_bio.remember != null)
         Padding(
