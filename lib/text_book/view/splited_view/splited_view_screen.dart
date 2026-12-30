@@ -271,29 +271,6 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     }
   }
 
-  ({double paneWidth, double minPaneWidth, double maxPaneWidth})
-  _calculatePaneWidths(double availableWidth) {
-    const spec = SidePaneSpecs.splitView;
-    final minPaneWidth = spec.minPaneWidth;
-    final minTextWidth = spec.dragLeavesForMain!;
-    final maxPaneWidth = (availableWidth * spec.maxPaneFraction!).clamp(
-      minPaneWidth,
-      double.infinity,
-    );
-    // נדחס אם אין מספיק מקום לטקסט, אבל לא עולה על 75%
-    final effectiveMax = ((availableWidth - minTextWidth).clamp(
-      minPaneWidth,
-      maxPaneWidth,
-    ));
-    final paneWidth = _leftPaneWidth.clamp(minPaneWidth, effectiveMax);
-
-    return (
-      paneWidth: paneWidth,
-      minPaneWidth: minPaneWidth,
-      maxPaneWidth: maxPaneWidth,
-    );
-  }
-
   void _closePane() {
     _didAutoOpenCommentary = true;
     final state = context.read<TextBookBloc>().state;
@@ -546,7 +523,10 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           return LayoutBuilder(
             builder: (context, constraints) {
               final availableWidth = constraints.maxWidth;
-              final paneWidths = _calculatePaneWidths(availableWidth);
+              final paneWidths = SidePaneSpecs.splitView.widthsFor(
+                availableWidth,
+                _leftPaneWidth,
+              );
 
               return AdaptiveSidePane(
                 isOpen: _paneOpen,

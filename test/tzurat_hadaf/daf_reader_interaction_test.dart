@@ -107,7 +107,9 @@ void main() {
       await t.tap(find.byTooltip(RegExp(r'^התאם לרוחב')).first);
       await settle(t);
       expect(state(t).transformationController.value.getMaxScaleOnAxis(), 1);
-      await t.tap(find.byTooltip('תצוגת ספר').first);
+      await t.tap(find.byTooltip('בחר מצב תצוגה').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('תצוגת ספר').last);
       await settle(t);
       final views = t
           .widgetList<DafPageView>(find.byType(DafPageView))
