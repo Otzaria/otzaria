@@ -63,7 +63,8 @@ readme_size=0
 while IFS=$'\t' read -r size file; do
   place "$size" "$file"
 done < <(
-  find "$bundle" -type f ! -path "$readme" -printf '%s\t%p\n' \
+  find "$bundle" -type f ! -path "$readme" -print0 \
+    | while IFS= read -r -d '' file; do printf '%s\t%s\n' "$(file_size "$file")" "$file"; done \
     | awk -F'\t' '{ print ($2 ~ /\.apk$/ ? 1 : 0) "\t" $0 }' \
     | sort -t$'\t' -s -k1,1nr -k2,2nr \
     | cut -f2-

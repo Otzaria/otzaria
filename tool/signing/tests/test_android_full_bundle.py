@@ -132,8 +132,8 @@ class UploadedRecordTest(Base):
 
 
 @unittest.skipUnless(
-    platform.system() == "Linux" and shutil.which("bash") and shutil.which("zip") and PACK.exists(),
-    "needs Linux, bash and zip (pack_android_full.sh uses GNU find -printf)",
+    platform.system() in ("Linux", "Darwin") and shutil.which("bash") and shutil.which("zip") and PACK.exists(),
+    "needs Linux or macOS, bash and zip",
 )
 class RealPackingTest(Base):
     def pack(self, threshold, files):
