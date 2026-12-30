@@ -933,6 +933,7 @@ class TextBookRepository {
     QueryLoader.seedCache(queries);
     final database = MyDatabase.untrusted(path, immutable: immutable);
     try {
+      await SeforimRepository(database).configureConnection();
       return await database.linkDao.selectCommentatorsByBook(bookId);
     } finally {
       database.close();
