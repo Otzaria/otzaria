@@ -33,6 +33,7 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/printing/serial_latest_runner.dart';
 import 'package:otzaria/printing/printing_helpers.dart';
 import 'package:otzaria/printing/pdf_sheet_composer.dart';
+import 'package:otzaria/printing/print_choices.dart';
 import 'package:otzaria/printing/print_pdf_source.dart';
 import 'package:otzaria/printing/pdf_file_stream.dart';
 import 'package:otzaria/printing/pdf_file_cleanup.dart';
@@ -284,6 +285,9 @@ class PrintingScreen extends StatefulWidget {
   @visibleForTesting
   static void Function(List<Map<String, String>> blocks)? debugOnPrintBlocks;
 
+  @visibleForTesting
+  static PersonalNotesLoader? debugLoadPersonalNotes;
+
   /// Completes after currently queued native printing work, including disposal.
   /// Widget tests must unmount their screens before awaiting this barrier.
   @visibleForTesting
@@ -323,6 +327,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   double fontSize = 15.0;
   String fontName =
       AppFonts.fontPaths.keys.first; // ברירת מחדל - הגופן הראשון ברשימה
+  Future<void>? _rememberedFontReady;
   late int startLine;
   late int endLine;
   late final _preview = PrintPreviewController(
@@ -376,7 +381,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   final Map<String, String> _commentaryContentCache = {};
   List<PersonalNote>? _personalNotesCache;
-  bool _isLoadingNotes = false;
+  Future<List<PersonalNote>>? _pendingPersonalNotes;
 
   /// עבודת הדפסה בתהליך: ציור והעברה למדפסת יכולים לקחת דקות.
   String? _printProgress;
@@ -503,6 +508,50 @@ class _PrintingScreenState extends State<PrintingScreen> {
     }
   }
 
+  /// מחיל את הבחירות של ההדפסה הקודמת; ערך שאינו תקף עוד (גופן שהוסר, ערך
+  /// מחוץ לטווח) נשאר בברירת המחדל. מתגי הטקסט — רק כשהם מוצגים במסך.
+  void _applyRememberedChoices() {
+    final choices = PrintChoices.load();
+    final font = choices.font;
+    if (font != null && !_isPdfSource) {
+      if (fontNames.containsKey(font)) {
+        fontName = font;
+      } else if (!AppFonts.systemFontsReady) {
+        // גופן מותקן עשוי עדיין להיעדר מהרשימה בזמן הסריקה ברקע.
+        _rememberedFontReady = _restoreRememberedFont(font);
+      }
+    }
+    final size = choices.fontSize;
+    if (size != null && size >= 10 && size <= 50) fontSize = size;
+    final margin = choices.margin;
+    final minMargin = widget.createPdfOverrideWithMargin != null ? 0 : 10;
+    if (margin != null && margin >= minMargin && margin <= 100) {
+      pageMargin = margin;
+    }
+    for (final entry in formats.entries) {
+      if (entry.value == choices.pageFormat) format = entry.key;
+    }
+    orientation =
+        pw.PageOrientation.values.asNameMap()[choices.orientation] ??
+        orientation;
+    if (const [1, 2, 4].contains(choices.pagesPerSheet)) {
+      _pagesPerSheet = choices.pagesPerSheet!;
+    }
+    if (_isPdfSource || widget.prebuiltBlocks != null) return;
+    // הדפסה מצורת הדף נפתחת עם מפרשים גם כשבהדפסה הרגילה הם כבויים.
+    _includeCommentaries =
+        _includeCommentaries || (choices.includeCommentaries ?? false);
+    _includeCommentaryMarkers = choices.includeCommentaryMarkers ?? false;
+    _includePersonalNotes = choices.includePersonalNotes ?? false;
+  }
+
+  Future<void> _restoreRememberedFont(String font) async {
+    await AppFonts.warmUpSystemFontsCache();
+    if (!mounted || _rememberedFontReady == null) return;
+    _rememberedFontReady = null;
+    if (fontNames.containsKey(font)) setState(() => fontName = font);
+  }
+
   void _setDestination(_PrintDestination value) {
     setState(() => _destination = value);
     Settings.setValue<int>(_destinationKey, value.index);
@@ -530,6 +579,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     if (_destination == _PrintDestination.word && !_supportsWord) {
       _destination = _PrintDestination.pdf;
     }
+    _applyRememberedChoices();
     _protectionReady = _loadProtection();
 
     // אתחול הגדרות ניקוד וטעמים לפי תצוגת הספר
@@ -951,6 +1001,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   void _setPagesPerSheet(int value) {
     final source = _sourcePageFormat(format);
     setState(() => _pagesPerSheet = value);
+    PrintChoices.remember(pagesPerSheet: value);
     // עמוד טקסט בכיוון אחר הוא מסמך אחר; אחרת משתנה רק סידור הגיליונות.
     if (!_isPdfSource && _sourcePageFormat(format) != source) {
       _refreshPreview();
@@ -1177,6 +1228,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     if (path != null) return _PrintBaseLease(PrintPdfSource.file(path));
     // כיוון עמוד המקור חייב להתאים למשימה גם כשההגדרות משתנות בזמן הטעינה.
     final sourceFormat = _sourcePageFormat(format);
+    final rememberedFontReady = _rememberedFontReady;
+    if (rememberedFontReady != null) await rememberedFontReady;
     await _divineNamesReady;
     final key = _baseCacheKey(format, sourceFormat: sourceFormat);
     final override = _pdfOverride(isCancelled ?? _isLayoutCancelled);
@@ -2342,6 +2395,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
       final String successMessage;
       if (selectedFormat == _ExportFormat.word) {
         final prepared = await _prepareWordDocument();
+        final rememberedFontReady = _rememberedFontReady;
+        if (rememberedFontReady != null) await rememberedFontReady;
         bytes = await _renderWordDocument(
           prepared,
           extractBookNotes: widget.prebuiltBlocks == null,
@@ -2518,13 +2573,20 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   Future<List<PersonalNote>> _getPersonalNotesForBook(String bookId) async {
     if (_personalNotesCache != null) return _personalNotesCache!;
-    if (_isLoadingNotes) return const <PersonalNote>[];
-    _isLoadingNotes = true;
+    // התצוגה המקדימה וייצוא Word עשויים לבקש את אותן הערות במקביל.
+    return _pendingPersonalNotes ??= _loadPersonalNotes(bookId)
+        .whenComplete(() {
+          _pendingPersonalNotes = null;
+        });
+  }
 
+  Future<List<PersonalNote>> _loadPersonalNotes(String bookId) async {
     try {
-      final repo = PersonalNotesRepository();
+      final loadNotes =
+          PrintingScreen.debugLoadPersonalNotes ??
+          PersonalNotesRepository().loadNotes;
       final book = widget.book;
-      final all = await repo.loadNotes(
+      final all = await loadNotes(
         book != null ? personalNotesBookKey(book) : bookId,
         categoryId: widget.book?.categoryId,
       );
@@ -2535,8 +2597,6 @@ class _PrintingScreenState extends State<PrintingScreen> {
       // לא שומרים בקאש — כשל חולף לא ישמיט את ההערות מכל ההדפסות בדיאלוג
       debugPrint('[Print] personal notes load failed for "$bookId": $e');
       return const <PersonalNote>[];
-    } finally {
-      _isLoadingNotes = false;
     }
   }
 
@@ -2688,6 +2748,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
     onChanged: (value) => setState(() => pageMargin = value),
     onChangeEnd: (value) {
       pageMargin = value;
+      PrintChoices.remember(margin: value);
       setState(_refreshPreview);
     },
   );
@@ -2864,6 +2925,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               if (value == null) {
                 return;
               }
+              PrintChoices.remember(pageFormat: formats[value]);
               setState(() {
                 format = value;
                 _refreshPreview();
@@ -2875,6 +2937,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
           value: orientation,
           onChanged: (value) {
             orientation = value;
+            PrintChoices.remember(orientation: value.name);
             setState(_refreshPreview);
           },
         ),
@@ -2941,6 +3004,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             label: 'כלול מפרשים',
             value: _includeCommentaries,
             onChanged: (value) {
+              PrintChoices.remember(includeCommentaries: value);
               setState(() {
                 _includeCommentaries = value;
                 _syncDestinationWithProtection();
@@ -2953,6 +3017,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               label: context.settingsText('כלול ציוני מפרשים'),
               value: _includeCommentaryMarkers,
               onChanged: (value) => setState(() {
+                PrintChoices.remember(includeCommentaryMarkers: value);
                 _includeCommentaryMarkers = value;
                 _refreshPreview();
               }),
@@ -2982,6 +3047,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             label: 'כלול הערות אישיות',
             value: _includePersonalNotes,
             onChanged: (value) {
+              PrintChoices.remember(includePersonalNotes: value);
               setState(() {
                 _includePersonalNotes = value;
                 if (!value) {
@@ -3000,8 +3066,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות טקסט',
       icon: FluentIcons.text_font_24_regular,
       children: [
-        // גופן/גודל גופן לא משפיעים על ייצוא
-        // Word — מוסתרים כשהיעד Word.
+        // בוררי הגופן והגודל מוסתרים כשהיעד Word.
         if (_destination != _PrintDestination.word) ...[
           PrintingSliderRow(
             label: 'גודל גופן',
@@ -3016,6 +3081,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
             },
             onChangeEnd: (value) {
               fontSize = value;
+              PrintChoices.remember(fontSize: value);
               setState(_refreshPreview);
             },
           ),
@@ -3037,6 +3103,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
                   .toList(),
               onSelected: (value) {
                 if (value == null) return;
+                PrintChoices.remember(font: value);
+                _rememberedFontReady = null;
                 setState(() {
                   fontName = value;
                   _refreshPreview();
@@ -3138,6 +3206,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               if (value == null) {
                 return;
               }
+              PrintChoices.remember(pageFormat: formats[value]);
               setState(() {
                 format = value;
                 _refreshPreview();
@@ -3148,6 +3217,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
         PrintingOrientationDropdownRow(
           value: orientation,
           onChanged: (value) {
+            PrintChoices.remember(orientation: value.name);
             setState(() {
               orientation = value;
               _refreshPreview();
