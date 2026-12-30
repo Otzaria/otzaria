@@ -105,6 +105,7 @@ class SmallWindowBuilder extends StatefulWidget {
 class _SmallWindowBuilderState extends State<SmallWindowBuilder> {
   bool? _isSmall;
   Widget? _built;
+  MediaQueryData? _shown;
 
   @override
   void didUpdateWidget(SmallWindowBuilder oldWidget) {
@@ -114,12 +115,29 @@ class _SmallWindowBuilderState extends State<SmallWindowBuilder> {
 
   @override
   Widget build(BuildContext context) {
-    final isSmall = AppDensity.isSmallWindow(MediaQuery.sizeOf(context));
+    final live = MediaQuery.of(context);
+    // חלון ממוזער מקבל 0×0 (ב-Windows): בלי זה האפליקציה עברה לצפיפות
+    // קומפקטית ולניווט צדדי, פירקה את התוכן הגלוי ובנתה הכול שוב בשחזור
+    // (issue #5994). בזמן המזעור העץ נשאר בגודל האחרון שהוצג.
+    if (_shown == null || !live.size.isEmpty) _shown = live;
+    final shown = _shown!;
+    final isSmall = AppDensity.isSmallWindow(shown.size);
     if (_built == null || isSmall != _isSmall) {
       _isSmall = isSmall;
       _built = widget.builder(isSmall);
     }
-    return _built!;
+    return MediaQuery(
+      data: shown,
+      child: OverflowBox(
+        alignment: Alignment.topLeft,
+        minWidth: shown.size.width,
+        maxWidth: shown.size.width,
+        minHeight: shown.size.height,
+        maxHeight: shown.size.height,
+        // מחוץ לחלון בגודל אפס אין מה להקריא.
+        child: ExcludeSemantics(excluding: live.size.isEmpty, child: _built),
+      ),
+    );
   }
 }
 
