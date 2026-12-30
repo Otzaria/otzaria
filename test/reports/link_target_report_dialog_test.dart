@@ -1513,6 +1513,8 @@ void main() {
         path.join(directory.path, 'user_state.db'),
       );
       var draftId = '';
+      Timer? unlock;
+      var locked = false;
       try {
         await harness.mount();
         // כמו כפתור הדיווח שבתצוגה המקדימה: הדיווח אינו ב-pendingReports.
@@ -1545,12 +1547,16 @@ void main() {
         final before = revision();
         // הכתיבה שהסגירה מתחילה ממתינה לנעילה הזו בזמן אמת, כמו דיסק איטי.
         userState.execute('BEGIN EXCLUSIVE');
-        Zone.root.createTimer(const Duration(seconds: 1), () {
+        locked = true;
+        unlock = Zone.root.createTimer(const Duration(seconds: 1), () {
           userState.execute('ROLLBACK');
+          locked = false;
         });
         await harness.close();
         expect(revision(), before + 1);
       } finally {
+        unlock?.cancel();
+        if (locked) userState.execute('ROLLBACK');
         // גם כשהבדיקה נכשלת, הכתיבה נגמרת כאן ולא תוקעת את ה-tearDown.
         await reportIo(tester, UserStateDatabase.instance.flushWrites);
         userState.dispose();
