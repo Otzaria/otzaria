@@ -33,6 +33,7 @@ import 'package:otzaria/library/view/library_sticky_headers.dart';
 import 'package:otzaria/library/view/otzar_book_dialog.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
+import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/side_panels/side_panel_frame.dart';
 import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
@@ -896,6 +897,13 @@ class _LibraryPanelState extends State<LibraryPanel>
     );
     return MultiBlocListener(
       listeners: [
+        BlocListener<NavigationBloc, NavigationState>(
+          listenWhen: (previous, current) =>
+              !previous.isLibraryEmpty && current.isLibraryEmpty,
+          listener: (_, _) {
+            if (_isSettingsOpen) setState(() => _isSettingsOpen = false);
+          },
+        ),
         BlocListener<LibraryBloc, LibraryState>(
           listenWhen: (previous, current) =>
               !identical(previous.library, current.library),

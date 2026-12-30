@@ -123,4 +123,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.panels.isOpen, isFalse);
   }, variant: _desktop);
+
+  testWidgets('מעבר לספרייה ריקה מבטל גם את מצב הגיליון', (tester) async {
+    final harness = await pump(tester);
+    await open(tester);
+    harness.navigation.show(
+      harness.navigation.state.copyWith(isLibraryEmpty: true),
+    );
+    await tester.pumpAndSettle();
+    expect(content, findsNothing);
+    expect(harness.panels.isOpen, isTrue);
+
+    harness.navigation.show(
+      harness.navigation.state.copyWith(isLibraryEmpty: false),
+    );
+    await tester.pumpAndSettle();
+    expect(content, findsNothing);
+  }, variant: _desktop);
 }
