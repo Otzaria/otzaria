@@ -8,15 +8,21 @@ import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/diagnostics/native_incident_context.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/update/app_release_version.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 import 'package:otzaria/plugins/utils/plugin_version_utils.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
+import 'package:otzaria/plugins/services/plugin_trust_token.dart';
 
 import 'dart:isolate';
 
@@ -60,38 +66,77 @@ class PreparedInstall {
   /// החלטות ההרשאה השמורות של הגרסה המותקנת. הרשאה שאינה במפה היא חדשה.
   final Map<String, bool> previousGrantedPermissions;
 
+  /// SHA-256 (hex קטן) של בתי הארכיון; נרשם רק כשההתקנה מסתיימת בהצלחה.
+  final String? archiveSha256;
+
   PreparedInstall(
     this.manifest,
     this.tempDirPath,
     this.isOverwrite, {
     this.previousVersion,
     this.previousGrantedPermissions = const {},
+    this.archiveSha256,
   });
+}
+
+/// מה שנדרש לרישום הארכיון בסיום ההתקנה, לפי תיקיית החילוץ.
+typedef _PendingArtifact = ({
+  String sha256,
+  String? sidecarToken,
+  String? storeToken,
+});
+
+/// התוסף הוסר, אבל שלב בניקוי שאחרי ההסרה נכשל ויושלם בהפעלה הבאה.
+class PluginRemovalUnfinished implements Exception {
+  const PluginRemovalUnfinished(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => '$cause';
 }
 
 class PluginInstallerService {
   final PluginRegistryRepository _repository;
+  final PluginTrustStore _trustStore;
+  final CalendarAlertsClient? _alertsOverride;
+  late final CalendarAlertsClient _alerts =
+      _alertsOverride ?? CalendarAlertsClient.forCurrentWindow();
+  final Map<String, _PendingArtifact> _pendingArtifacts = {};
 
-  PluginInstallerService({PluginRegistryRepository? repository})
-    : _repository = repository ?? PluginRegistryRepository();
+  PluginInstallerService({
+    PluginRegistryRepository? repository,
+    PluginTrustStore? trustStore,
+    CalendarAlertsClient? alertsClient,
+  }) : _repository = repository ?? PluginRegistryRepository(),
+       _trustStore = trustStore ?? PluginTrustStore.instance,
+       _alertsOverride = alertsClient;
 
+  /// [storeTrustToken] הוא אסימון החנות לגרסה שהורדה (עדכון מהחנות); הוא
+  /// נשמר רק אם יעיד על הארכיון שהותקן בפועל.
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+    String? storeTrustToken,
   }) => NativeIncidentContext.track(
     IncidentActivity.pluginInstall,
-    () => _prepareInstall(archivePath, forceOverwrite: forceOverwrite),
+    () => _prepareInstall(
+      archivePath,
+      forceOverwrite: forceOverwrite,
+      storeTrustToken: storeTrustToken,
+    ),
   );
 
   Future<PreparedInstall> _prepareInstall(
     String archivePath, {
     required bool forceOverwrite,
+    String? storeTrustToken,
   }) async {
     final tempDir = await Directory.systemTemp.createTemp('otz_plugin_');
     try {
       // 1. Extract zip to temp on a worker isolate to avoid blocking the UI.
-      await Isolate.run(
-        () => extractPluginArchive(archivePath, tempDir.path),
+      final archiveSha256 = await Isolate.run(
+        () => extractPluginArchiveSnapshot(archivePath, tempDir.path),
       );
 
       // 2. Read manifest
@@ -155,12 +200,20 @@ class PluginInstallerService {
           ? const <String, bool>{}
           : await _grantsFor(existingPlugin);
 
+      // כל התקנה מקומית עוברת כאן (קישור install-local, בורר, גרירה, תוספים
+      // מצורפים); האסימון נבדק ונשמר רק בסיום התקנה מוצלחת.
+      _pendingArtifacts[tempDir.path] = (
+        sha256: archiveSha256,
+        sidecarToken: await PluginTrustToken.readSidecar(archivePath),
+        storeToken: storeTrustToken,
+      );
       return PreparedInstall(
         manifest,
         tempDir.path,
         isOverwrite,
         previousVersion: existingPlugin?.version,
         previousGrantedPermissions: previousGrants,
+        archiveSha256: archiveSha256,
       );
     } catch (e) {
       if (await tempDir.exists()) {
@@ -176,12 +229,15 @@ class PluginInstallerService {
     required Map<String, bool> grantedPermissions,
     InstalledPlugin? expectedPlugin,
     Map<String, bool> expectedPermissions = const {},
-  }) => _finalizeInstall(
-    tempDirPath,
-    manifest,
-    grantedPermissions: grantedPermissions,
-    expectedPlugin: expectedPlugin,
-    expectedPermissions: expectedPermissions,
+  }) => PluginInstallationLock.run(
+    manifest.id,
+    () => _finalizeInstall(
+      tempDirPath,
+      manifest,
+      grantedPermissions: grantedPermissions,
+      expectedPlugin: expectedPlugin,
+      expectedPermissions: expectedPermissions,
+    ),
   );
 
   /// מתקין חבילה רק כאשר המזהה פנוי ואין עבורו נתונים שמורים.
@@ -189,11 +245,14 @@ class PluginInstallerService {
     String tempDirPath,
     PluginManifest manifest, {
     required Map<String, bool> grantedPermissions,
-  }) => _finalizeInstall(
-    tempDirPath,
-    manifest,
-    grantedPermissions: grantedPermissions,
-    requireNewInstallation: true,
+  }) => PluginInstallationLock.run(
+    manifest.id,
+    () => _finalizeInstall(
+      tempDirPath,
+      manifest,
+      grantedPermissions: grantedPermissions,
+      requireNewInstallation: true,
+    ),
   );
 
   Future<void> _finalizeInstall(
@@ -205,6 +264,7 @@ class PluginInstallerService {
     bool requireNewInstallation = false,
   }) => NativeIncidentContext.track(IncidentActivity.pluginInstall, () async {
     final tempDir = Directory(tempDirPath);
+    final pending = _pendingArtifacts.remove(tempDirPath);
     Directory? stagedInstallDir;
     var installCommitted = false;
     try {
@@ -223,14 +283,16 @@ class PluginInstallerService {
           'Permission decisions must exactly match manifest permissions',
         );
       }
-      final existingPlugin =
-          expectedPlugin ?? await _repository.getPlugin(manifest.id);
+      await resumeRemovalOf(manifest.id);
 
       final canonicalPath = await AppPaths.getPluginInstallPath(manifest.id);
       final installParent = Directory(p.dirname(canonicalPath));
       await installParent.create(recursive: true);
       stagedInstallDir = await installParent.createTemp('.release-');
       await _copyDirectory(tempDir, stagedInstallDir);
+      // אחרי ההעתקה, כדי שהשבתה או הצמדה בזמנה לא יידרסו.
+      final existingPlugin =
+          expectedPlugin ?? await _repository.getPlugin(manifest.id);
 
       // עדכון שומר את הסדר הידני; תוסף חדש מצטרף לסוף הסדר הידני, אחרת היה
       // נכנס לפני הבלוק המסודר (raw 900 < 1000+).
@@ -288,6 +350,17 @@ class PluginInstallerService {
         );
       }
       installCommitted = true;
+      if (pending == null) {
+        await _trustStore.forget(manifest.id);
+      } else {
+        await _trustStore.recordInstall(
+          manifest.id,
+          PluginArtifact(version: manifest.version, sha256: pending.sha256),
+          installPath: plugin.installPath,
+          sidecarToken: pending.sidecarToken,
+          storeToken: pending.storeToken,
+        );
+      }
 
       final pluginInstallRoot = p.dirname(canonicalPath);
       final oldInstallDir =
@@ -331,6 +404,7 @@ class PluginInstallerService {
   }
 
   Future<void> cancelInstall(String tempDirPath) async {
+    _pendingArtifacts.remove(tempDirPath);
     final tempDir = Directory(tempDirPath);
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
@@ -351,13 +425,82 @@ class PluginInstallerService {
     }
   }
 
-  Future<void> uninstallPlugin(String pluginId) async {
-    final plugin = await _repository.getPlugin(pluginId);
-    if (plugin != null) {
-      await _repository.deletePlugin(pluginId);
-      await _deletePluginDataDirs(pluginId);
-      await _deleteDirIfExists(plugin.installPath);
+  /// מסיר את התוסף. `false`, ודבר לא נמחק או בוטל, אם אינו מותקן, אם ההתקנה,
+  /// ההפעלה או הרשאת הרקע השתנו מאז ש-[approved] נקרא, או אם [isStillApproved]
+  /// חזר בו ברגע המחיקה.
+  ///
+  /// כל מה שאי אפשר להחזיר נעשה רק אחרי שהרשומה נמחקה: [onRemoved], ואז
+  /// ההתראות, הנתונים והקבצים. [PluginRemovalUnfinished] אומר שהתוסף הוסר,
+  /// ומה שנכשל אחר כך יושלם ב-[resumeRemovals].
+  Future<bool> uninstallPlugin(
+    String pluginId, {
+    InstalledPlugin? approved,
+    bool Function()? isStillApproved,
+    bool deleteCorrectionDrafts = false,
+    void Function()? onRemoved,
+  }) async {
+    final plugin = approved ?? await _repository.getPlugin(pluginId);
+    if (plugin == null ||
+        !await _repository.deletePlugin(
+          plugin,
+          isStillApproved: isStillApproved,
+          deleteCorrectionDrafts: deleteCorrectionDrafts,
+        )) {
+      return false;
     }
+    onRemoved?.call();
+    await finishRemoval((
+      pluginId: pluginId,
+      installPath: plugin.installPath,
+      deleteCorrectionDrafts: deleteCorrectionDrafts,
+    ));
+    return true;
+  }
+
+  /// משלים הסרות שהתוכנה נסגרה, או ששלב בהן נכשל, לפני סופן.
+  Future<void> resumeRemovals() async {
+    for (final removal in await _repository.getPendingRemovals()) {
+      try {
+        await PluginInstallationLock.run(
+          removal.pluginId,
+          () => resumeRemovalOf(removal.pluginId),
+        );
+      } catch (error) {
+        debugPrint('Removal of ${removal.pluginId} is still pending: $error');
+      }
+    }
+  }
+
+  /// לפני התקנה או שחזור של אותו מזהה, ומתוך [PluginInstallationLock].
+  Future<void> resumeRemovalOf(String pluginId) async {
+    for (final removal in await _repository.getPendingRemovals()) {
+      if (removal.pluginId == pluginId) await finishRemoval(removal);
+    }
+  }
+
+  /// שלב שנכשל, כמו קובץ נעול, אינו עוצר את האחרים.
+  @visibleForTesting
+  Future<void> finishRemoval(PluginRemoval removal) async {
+    final pluginId = removal.pluginId;
+    Object? failure;
+    for (final step in <Future<void> Function()>[
+      () => _alerts.cancelPluginNotifications(pluginId),
+      if (removal.deleteCorrectionDrafts)
+        () => PluginCorrectionSessionService.instance.purgeOwner(pluginId),
+      () => _repository.deleteRemovedPluginData(pluginId),
+      () => _trustStore.forget(pluginId),
+      () => _deletePluginDataDirs(pluginId),
+      () => _deleteDirIfExists(removal.installPath),
+    ]) {
+      try {
+        await step();
+      } catch (error, stackTrace) {
+        debugPrint('Removal step of $pluginId failed: $error\n$stackTrace');
+        failure ??= error;
+      }
+    }
+    if (failure != null) throw PluginRemovalUnfinished(failure);
+    await _repository.finishRemoval(pluginId);
   }
 
   /// מאפס את התוסף למצב שלאחר התקנה: מוחק את הנתונים שאגר במסד ואת תיקיות
@@ -371,25 +514,42 @@ class PluginInstallerService {
     final dataPath = await AppPaths.getPluginDataPath(pluginId);
     final cachePath = await AppPaths.getPluginCachePath(pluginId);
     final obsoleteDirs = <Directory>[];
+    final prefix = '.delete-$pluginId-';
+    // תיקייה שנותקה, והתוכנה נסגרה לפני שמחיקתה הסתיימה.
+    for (final path in [dataPath, cachePath]) {
+      final parent = Directory(p.dirname(path));
+      if (!await parent.exists()) continue;
+      await for (final entry in parent.list()) {
+        if (p.basename(entry.path).startsWith(prefix)) {
+          await _deleteDirIfExists(entry.path);
+        }
+      }
+    }
     try {
       // מנתקים בלי await כדי שכתיבות חדשות לא ייכנסו למחיקה המתמשכת.
       for (final path in [dataPath, cachePath]) {
         final dir = Directory(path);
         if (!dir.existsSync()) continue;
-        final obsolete = dir.parent.createTempSync('.delete-');
+        final obsolete = dir.parent.createTempSync(prefix);
         obsoleteDirs.add(obsolete);
         dir.renameSync(p.join(obsolete.path, 'contents'));
       }
     } finally {
-      await Future.wait(
-        obsoleteDirs.map((dir) => dir.delete(recursive: true)),
-      );
+      await Future.wait(obsoleteDirs.map(_deleteDir));
     }
   }
 
   // מחיקה סינכרונית של אלפי קבצים תוקעת את ה-UI; האסינכרונית רצה ב-IO pool.
   Future<void> _deleteDirIfExists(String path) async {
     final dir = Directory(path);
-    if (await dir.exists()) await dir.delete(recursive: true);
+    if (await dir.exists()) await _deleteDir(dir);
+  }
+
+  Future<void> _deleteDir(Directory dir) async {
+    try {
+      await dir.delete(recursive: true);
+    } on PathNotFoundException {
+      // כבר נמחקה, למשל בהשלמה של אותה הסרה.
+    }
   }
 }

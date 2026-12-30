@@ -83,7 +83,7 @@ void main() {
     addTearDown(workspaceBloc.close);
     await workspaceBloc.stream.firstWhere((s) => !s.isLoading);
 
-    // בדיוק החיווט שב-workspace_switcher_dialog.
+    // בדיוק החיווט שב-WorkspacesView.
     final emptiedTabs = tabsBloc.stream.firstWhere((s) => s.tabs.isEmpty);
     workspaceBloc.add(
       SwitchToWorkspace(

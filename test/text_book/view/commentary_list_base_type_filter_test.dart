@@ -22,6 +22,7 @@ import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 import 'package:otzaria/widgets/misc/commentators_filter_button.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -73,15 +74,6 @@ void main() {
         LinkTypes.midrash,
         LinkTypes.diburHamatchil,
       ]);
-    });
-
-    test('COMMENTARY אינו מקבל צ׳יפ', () {
-      final keys = buildCommentaryTypeChipKeys([
-        _link(path2: 'רש"י.txt', type: LinkTypes.commentary),
-        _link(path2: 'אונקלוס.txt', type: LinkTypes.targum),
-      ]);
-
-      expect(keys, isNot(contains(LinkTypes.commentary)));
     });
 
     // הוראה מפורשת של מתחזק הפרויקט: אין לגעת ב"סופר מפרש" בשלב זה.
@@ -701,9 +693,6 @@ class _FakeLibraryProvider implements LibraryProvider {
 
   @override
   String get providerId => 'fake';
-
-  @override
-  String get sourceIndicator => 'T';
 
   @override
   Future<Library> buildLibraryCatalog(

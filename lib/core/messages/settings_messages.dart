@@ -99,6 +99,18 @@ abstract class SettingsMessages {
   static String customFolderScanErrors(List<String> errors) =>
       'שגיאות בסריקת התיקיות האישיות:\n${errorLines(errors)}';
 
+  /// שורה אחת לכל ספר שחסר בקובץ כותרות, ולא שורה לכל כותרת שלו (#7923).
+  static String headingsBookNotFound(
+    String fileName,
+    String title,
+    int headings, {
+    int? categoryId,
+  }) =>
+      '$fileName: הספר "$title"'
+      '${categoryId == null ? '' : ' בקטגוריה $categoryId'} '
+      'לא נמצא בספרייה האישית — '
+      '${headings == 1 ? 'כותרת אחת לא נקלטה' : '$headings כותרות לא נקלטו'}';
+
   static String customFolderFileScanFailed(String fileName) =>
       '$fileName: לא ניתן לסרוק את הקובץ';
 
@@ -112,6 +124,9 @@ abstract class SettingsMessages {
 
   static String customFolderBookReadFailed(String source, String title) =>
       '$source: קריאת הספר "$title" נכשלה';
+
+  static String headingsBookAmbiguous(String fileName, String title) =>
+      '$fileName: יותר מעותק עצמאי אחד בשם "$title" בתיקייה';
 
   static String folderAdded(String folderName) =>
       'התיקייה "$folderName" נוספה בהצלחה';
@@ -135,7 +150,6 @@ abstract class SettingsMessages {
       'טעינה אוטומטית בעלייה הופעלה לתוספים הנבחרים';
   static const String runOnStartupDisabled =
       'טעינה אוטומטית בעלייה בוטלה לתוספים הנבחרים';
-  static const String pluginsMarkedForDeletion = 'התוספים סומנו למחיקה';
 
   // ── לוח שנה (calendar_settings_panel) ──────────────────────────────────
 
@@ -276,6 +290,11 @@ abstract class SettingsMessages {
   static const String attachedLibraryOpenFailed = 'לא ניתן לפתוח את המסד';
   static const String attachedLibraryDuplicate =
       'מסד עם אותו מזהה כבר מצורף לספרייה';
+  static String attachedLibraryDuplicateOf(String name) =>
+      // שתי שורות: UiSnack.showError משאיר הודעה כזאת עד שסוגרים אותה.
+      'למסד הזה יש אותו מזהה כמו המסד "$name" שכבר מצורף.\n'
+      'אם אלה שתי ספריות שונות, צור לשנייה מזהה חדש בכלי שבנה אותה ובנה '
+      'אותה מחדש';
   static const String attachedLibraryCopyFailed =
       'העתקת המסד נכשלה — בדוק שיש די מקום פנוי';
   static const String attachedLibraryAlreadyAttached = 'המסד כבר מצורף לספרייה';

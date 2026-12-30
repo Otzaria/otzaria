@@ -4,11 +4,10 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:otzaria_context_menu/otzaria_context_menu.dart' as menu;
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_presentation.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/escape_layers.dart';
-import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/misc/hover_preview_region.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
 
 export 'package:otzaria_context_menu/otzaria_context_menu.dart'
@@ -139,116 +138,14 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
       // Release the retained RenderBox and ScrollPosition when the menu closes.
       onMenuClosed: () => _menuOpenScrollAnchor = null,
       previewWrapper: (context, previewBuilder, onPinned, child) =>
-          _MenuItemHoverPreview(
+          HoverPreviewRegion(
             previewBuilder: previewBuilder,
-            metrics: presentation.metrics,
+            minWidth: presentation.metrics.menuMinWidth,
             pinScrollAnchor: () => _menuOpenScrollAnchor,
             onPinned: onPinned,
             child: child,
           ),
       child: widget.child,
-    );
-  }
-}
-
-class _MenuItemHoverPreview extends StatefulWidget {
-  final WidgetBuilder previewBuilder;
-  final AppMenuMetrics metrics;
-  final Widget child;
-  final OverlayScrollAnchor? Function()? pinScrollAnchor;
-  final VoidCallback? onPinned;
-
-  const _MenuItemHoverPreview({
-    required this.previewBuilder,
-    required this.metrics,
-    required this.child,
-    this.pinScrollAnchor,
-    this.onPinned,
-  });
-
-  @override
-  State<_MenuItemHoverPreview> createState() => _MenuItemHoverPreviewState();
-}
-
-class _MenuItemHoverPreviewState extends State<_MenuItemHoverPreview> {
-  static const Duration _showDelay = Duration(milliseconds: 400);
-
-  Timer? _showTimer;
-  Object? _panelToken;
-  bool _pinned = false;
-
-  @override
-  void dispose() {
-    _showTimer?.cancel();
-    if (!_pinned && _panelToken != null) {
-      LinkPreviewOverlay.dismiss(token: _panelToken);
-    }
-    super.dispose();
-  }
-
-  void _scheduleShow() {
-    if (_panelToken != null) {
-      LinkPreviewOverlay.cancelScheduledHide(_panelToken);
-      return;
-    }
-    _showTimer?.cancel();
-    _showTimer = Timer(_showDelay, () {
-      if (mounted) _showPreview();
-    });
-  }
-
-  void _scheduleHide() {
-    _showTimer?.cancel();
-    _showTimer = null;
-    if (_panelToken != null) LinkPreviewOverlay.scheduleHide(_panelToken);
-  }
-
-  Rect? _itemGlobalRect() {
-    final itemRenderObject = context.findRenderObject();
-    if (itemRenderObject is! RenderBox || !itemRenderObject.hasSize) {
-      return null;
-    }
-    return MatrixUtils.transformRect(
-      itemRenderObject.getTransformTo(null),
-      Offset.zero & itemRenderObject.size,
-    );
-  }
-
-  void _showPreview({bool touchTriggered = false}) {
-    final itemRect = _itemGlobalRect();
-    if (itemRect == null) return;
-    _panelToken = LinkPreviewOverlay.showBesideMenuItem(
-      context,
-      contentBuilder: widget.previewBuilder,
-      itemGlobalRect: itemRect,
-      minWidth: widget.metrics.menuMinWidth,
-      touchTriggered: touchTriggered,
-      scrollAnchor: widget.pinScrollAnchor?.call(),
-      onPinned: () {
-        _pinned = true;
-        widget.onPinned?.call();
-      },
-      onDismissed: () => _panelToken = null,
-    );
-  }
-
-  void _handleLongPress() {
-    if (_panelToken != null) return;
-    _showTimer?.cancel();
-    _showTimer = null;
-    _showPreview(touchTriggered: true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onLongPress: _handleLongPress,
-      child: MouseRegion(
-        onEnter: (_) => _scheduleShow(),
-        onExit: (_) => _scheduleHide(),
-        child: widget.child,
-      ),
     );
   }
 }

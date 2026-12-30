@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/empty_library/empty_library_screen.dart';
-import 'package:otzaria/library/view/library_empty_state_widget.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 
 // מסכי מצב (ריק/שגיאה/הגדרה) נחתכים בחלון נמוך — טלפון לרוחב, מסך מפוצל,
 // מקלדת פתוחה או חלון דסקטופ נמוך — ואז כפתור הפעולה יוצא מחוץ למסך.
 // הגדלים לכל מסך נבחרו מתחת לגובה שהוא צורך: 438px למסך הגדרת הספרייה,
-// 304px למצב הריק של הספרייה, 244px למצב הריק של הכלים.
+// 244px למצב הריק של הכלים.
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -69,15 +68,6 @@ void _notScrollableWhenRoomy(String label, Widget Function() build) {
   });
 }
 
-LibraryEmptyStateWidget _libraryEmpty({VoidCallback? onOpenLink}) =>
-    LibraryEmptyStateWidget(
-      message: 'לא נמצאו תוצאות',
-      onBack: () {},
-      onHome: () {},
-      onOpenSearch: () {},
-      onOpenLink: onOpenLink,
-    );
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -104,49 +94,6 @@ void main() {
       );
       expect(find.text('לא נמצאה ספריית ספרים'), findsOneWidget);
       expect(find.textContaining('ניתן להוריד את הספרייה'), findsOneWidget);
-    });
-  });
-
-  group('LibraryEmptyStateWidget', () {
-    const sizes = [Size(640, 260), Size(800, 240), Size(360, 300)];
-    _reachableIn(
-      'כפתור פתיחת חיפוש',
-      sizes,
-      _libraryEmpty,
-      () => find.text('פתח חיפוש טקסט'),
-    );
-    _reachableIn(
-      'כפתור "בית"',
-      sizes,
-      _libraryEmpty,
-      () => find.text('בית'),
-    );
-    _reachableIn(
-      'כפתור פתיחת קישור ישיר',
-      sizes,
-      () => _libraryEmpty(onOpenLink: () {}),
-      () => find.text('פתיחת קישור'),
-    );
-    _notScrollableWhenRoomy('LibraryEmptyStateWidget', _libraryEmpty);
-
-    testWidgets('לחיצה על הכפתור אחרי גלילה מפעילה את ה-callback', (
-      tester,
-    ) async {
-      var opened = false;
-      await _pumpAt(
-        tester,
-        const Size(640, 260),
-        LibraryEmptyStateWidget(
-          message: 'לא נמצאו תוצאות',
-          onBack: () {},
-          onHome: () {},
-          onOpenSearch: () => opened = true,
-        ),
-      );
-      await tester.ensureVisible(find.text('פתח חיפוש טקסט'));
-      await tester.tap(find.text('פתח חיפוש טקסט'));
-      await tester.pump();
-      expect(opened, isTrue);
     });
   });
 

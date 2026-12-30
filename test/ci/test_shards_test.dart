@@ -38,6 +38,12 @@ void main() {
     ]);
   });
 
+  test('files that finish below timing precision still have a cost', () {
+    final files = [for (var i = 0; i < 10; i++) 'test/f${i}_test.dart'];
+    final shards = split(files, {for (final file in files) file: 0}, 5);
+    expect(shards.map((shard) => shard.length), everyElement(2));
+  });
+
   test('goldens are not sharded: they run in goldens_windows', () {
     expect(isShardedTestFile('test/widgets/foo_test.dart'), isTrue);
     expect(

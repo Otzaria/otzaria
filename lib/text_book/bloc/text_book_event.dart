@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
@@ -86,6 +87,19 @@ class ApplyDisplayPatch extends TextBookEvent {
   List<Object?> get props => [target, patch, persistToBook];
 }
 
+/// ציוני המפרשים השמורים לספר, כשהקריאה שלהם הסתיימה אחרי הטעינה (#7663).
+/// [generation] — תוקף הקריאה מול טעינה חוזרת או איפוס.
+class ApplySavedAnchorMarkers extends TextBookEvent {
+  final TextBook book;
+  final TextDisplayLayer layer;
+  final int generation;
+
+  const ApplySavedAnchorMarkers(this.book, this.layer, this.generation);
+
+  @override
+  List<Object?> get props => [book, layer, generation];
+}
+
 /// מנקה את כל העקיפות הזמניות של הכרטיסייה (גוף ומפרשים, כל התצוגות),
 /// וכשההתאמות פר-ספר פעילות — גם את טלאי התצוגה של הספר.
 class ClearDisplayOverrides extends TextBookEvent {
@@ -140,28 +154,37 @@ class ToggleLeftPane extends TextBookEvent {
 class ToggleSplitView extends TextBookEvent {
   final bool show;
 
-  const ToggleSplitView(this.show);
+  /// false: שינוי שאינו בחירת תצוגה (הגדרת הספר, פתיחת הערות) ואינו נשמר.
+  final bool remember;
+
+  const ToggleSplitView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 class TogglePageShapeView extends TextBookEvent {
   final bool show;
 
-  const TogglePageShapeView(this.show);
+  /// false: מעבר שאינו בחירת המשתמש (למשל מתוסף) ואינו נשמר.
+  final bool remember;
+
+  const TogglePageShapeView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 class ToggleFixedPageView extends TextBookEvent {
   final bool show;
 
-  const ToggleFixedPageView(this.show);
+  /// false: מעבר בלי לשמור העדפה, למשל כשנתוני צורת הדף חסרים זמנית.
+  final bool remember;
+
+  const ToggleFixedPageView(this.show, {this.remember = true});
 
   @override
-  List<Object?> get props => [show];
+  List<Object?> get props => [show, remember];
 }
 
 /// חזרה זמנית לקורא הטקסט בעקבות כשל אימות של צורת הדף.
@@ -526,6 +549,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
   final Set<String> rareCommentators;
   final List<String>? restoredSelection;
   final Set<String> unresolvedCommentators;
+  final bool loadSucceeded;
 
   const UpdateAvailableCommentators(
     this.availableCommentators,
@@ -533,6 +557,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
     this.rareCommentators = const {},
     this.restoredSelection,
     this.unresolvedCommentators = const {},
+    this.loadSucceeded = true,
   });
 
   @override
@@ -542,6 +567,7 @@ class UpdateAvailableCommentators extends TextBookEvent {
     rareCommentators,
     restoredSelection,
     unresolvedCommentators,
+    loadSucceeded,
   ];
 }
 
@@ -553,13 +579,21 @@ class RefreshLinksForCurrentWindow extends TextBookEvent {
   final String reason;
   final String? workspaceId;
 
+  /// מפרשי הטורים בפועל, כאשר המסך מציג חלופות לבחירה השמורה.
+  final ({TextBook book, List<String> titles})? pageShapeTargets;
+
+  /// false: חלון שכבר טעון לאותם מפרשים אינו נשלף שוב.
+  final bool force;
+
   const RefreshLinksForCurrentWindow({
     this.reason = 'manual',
     this.workspaceId,
+    this.pageShapeTargets,
+    this.force = true,
   });
 
   @override
-  List<Object?> get props => [reason, workspaceId];
+  List<Object?> get props => [reason, workspaceId, pageShapeTargets, force];
 }
 
 /// טוען את כל הקישורים (ללא סינון מפרשים) עבור טווח שורות נתון.

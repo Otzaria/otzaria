@@ -3,11 +3,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:kosher_dart/kosher_dart.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/book_common/view/book_author_biographies.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/external_catalog/repository/external_catalog_repository.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
     show formatHebrewYear;
@@ -172,40 +174,49 @@ Future<bool> Function(int? bookId, String link) openOtzarBook = (
   link,
 ) => OtzarUtils.openBook(bookId, link);
 
-/// רוחב החלון שממנו תרשים המחבר מוצג בטור לצד הפרטים, ולא מתחת להם.
-const double _kLineageSideBreakpoint = 900;
-
-/// רוחב טור התרשים, כולל הרווח שבינו לבין הפרטים.
-const double _kLineageSideWidth = 290;
-
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
+/// [anchor] - השורה שהחלון נפתח בצמוד אליה; null = דיאלוג במרכז המסך.
+/// [onOpenBiography] נקרא לפני המעבר לביוגרפיה של המחבר.
 Future<void> showBookDetailsDialog(
   BuildContext context,
   Book book, {
   BookInformation? information,
+  BuildContext? anchor,
+  VoidCallback? onOpenBiography,
 }) {
-  final size = ValueNotifier(AppDialogSize.medium);
+  const title = 'אודות הספר';
+  const icon = OtzariaIcons.book_information_24_regular;
+  final content = _BookDetailsDialogContent(
+    book: book,
+    information: information,
+    openBiography: (dialogContext, id) {
+      Navigator.of(dialogContext).pop();
+      if (context.mounted) {
+        openToolTabById(
+          context,
+          'builtin.biographies',
+          query: ToolQuery.biography(id),
+        );
+        onOpenBiography?.call();
+      }
+    },
+  );
+  if (anchor != null) {
+    return showAnchoredPopover(
+      context: context,
+      anchor: anchor,
+      title: title,
+      icon: icon,
+      builder: (_) => content,
+    );
+  }
   return showSingleActionDialog(
     context: context,
-    title: 'אודות הספר',
-    icon: OtzariaIcons.book_information_24_regular,
-    sizeListenable: size,
+    title: title,
+    icon: icon,
+    size: AppDialogSize.medium,
     confirmText: 'סגור',
-    customContent: _BookDetailsDialogContent(
-      book: book,
-      information: information,
-      size: size,
-      openBiography: (dialogContext, id) {
-        Navigator.of(dialogContext).pop();
-        if (context.mounted) {
-          openToolTabById(
-            context,
-            'builtin.biographies',
-            query: ToolQuery.biography(id),
-          );
-        }
-      },
-    ),
+    customContent: content,
   );
 }
 
@@ -214,12 +225,10 @@ class _BookDetailsDialogContent extends StatefulWidget {
   final BookInformation? information;
 
   final void Function(BuildContext, String) openBiography;
-  final ValueNotifier<AppDialogSize> size;
 
   const _BookDetailsDialogContent({
     required this.book,
     required this.openBiography,
-    required this.size,
     this.information,
   });
 
@@ -301,20 +310,11 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
   @override
   Widget build(BuildContext context) {
     final lineage = _lineage;
-    final beside =
-        lineage != null &&
-        MediaQuery.sizeOf(context).width >= _kLineageSideBreakpoint;
-    final wanted = beside ? AppDialogSize.large : AppDialogSize.medium;
-    if (widget.size.value != wanted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.size.value = wanted;
-      });
-    }
     // פס הגלילה והגלילה קיימים מהפריים הראשון והתוכן נטען בתוכם: פס גלילה
     // שנבנה רק אחרי שהמידע הגיע לא צויר בכלל. פס קבוע, כי תיאור מורחב ארוך
     // חותך את הכרטיסים שמתחתיו ובלי פס אין סימן לכך שיש המשך.
     return SizedBox(
-      width: beside ? 500 + _kLineageSideWidth : 500,
+      width: 500,
       child: AppScrollbar(
         controller: _scroll,
         thumbVisibility: true,
@@ -340,7 +340,6 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
                 _authorBiographies,
                 (id) => widget.openBiography(context, id),
                 lineage,
-                beside,
               );
             },
           ),
@@ -358,7 +357,6 @@ Widget _buildBookDetailsContent(
   List<Biography> authorBiographies,
   ValueChanged<String> openBiography,
   AuthorLineage? lineage,
-  bool lineageBeside,
 ) {
   final bookDetails = information.fileDetails;
   final bookSource = information.source ?? 'לא נמצא מקור';
@@ -445,99 +443,79 @@ Widget _buildBookDetailsContent(
   ];
 
   const gap = SizedBox(height: AppTokens.spaceMD);
-  final lineagePanel = lineage == null
-      ? null
-      : AuthorLineagePanel(lineage: lineage, openBiography: openBiography);
-  Widget withLineageBeside(Widget details) =>
-      lineagePanel == null || !lineageBeside
-      ? details
-      : Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: details),
-            SizedBox(
-              width: _kLineageSideWidth,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppTokens.spaceMD,
-                ),
-                child: lineagePanel,
-              ),
-            ),
-          ],
-        );
   return AppSelectionArea(
-    child: withLineageBeside(
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DetailsHeading(
-            title: book.title,
-            subtitle: information.authors.join(', '),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DetailsHeading(
+          title: book.title,
+          subtitle: information.authors.join(', '),
+        ),
+        gap,
+        if (authorBiographies.isNotEmpty) ...[
+          BookAuthorBiographies(
+            biographies: authorBiographies,
+            openBiography: openBiography,
           ),
           gap,
-          if (authorBiographies.isNotEmpty) ...[
-            BookAuthorBiographies(
-              biographies: authorBiographies,
-              openBiography: openBiography,
-            ),
-            gap,
-          ],
-          if (lineagePanel != null && !lineageBeside) ...[lineagePanel, gap],
-          if (facts.isNotEmpty) ...[
-            DetailsCard(
-              title: 'פרטי הספר',
-              icon: OtzariaIcons.book_information_24_regular,
-              children: facts,
-            ),
-            gap,
-          ],
-          if (mergedDescription != null) ...[
-            DetailsCard(
-              title: 'תיאור',
-              icon: FluentIcons.document_text_24_regular,
-              children: [
-                _MergedDescriptionSection(
-                  lead: mergedDescription.lead,
-                  rest: mergedDescription.rest,
-                ),
-              ],
-            ),
-            gap,
-          ] else if (information.shortDescription != null ||
-              information.fullDescription != null) ...[
-            DetailsCard(
-              title: 'תיאור',
-              icon: FluentIcons.document_text_24_regular,
-              children: [
-                if (information.shortDescription != null)
-                  DetailsText(information.shortDescription!, bold: true),
-                if (information.fullDescription != null)
-                  DetailsText(information.fullDescription!),
-              ],
-            ),
-            gap,
-          ],
+        ],
+        if (lineage != null) ...[
+          _LineageExpander(lineage: lineage, openBiography: openBiography),
+          gap,
+        ],
+        if (facts.isNotEmpty) ...[
           DetailsCard(
-            title: 'מקור הספר',
-            icon: OtzariaIcons.book_information_24_filled,
+            title: 'פרטי הספר',
+            icon: OtzariaIcons.book_information_24_regular,
+            children: facts,
+          ),
+          gap,
+        ],
+        if (mergedDescription != null) ...[
+          DetailsCard(
+            title: 'תיאור',
+            icon: FluentIcons.document_text_24_regular,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppTokens.spaceSMD,
-                ),
-                child: pluginProviderName != null
-                    ? Text('ספר מתוסף: $pluginProviderName')
-                    : isTashma
-                    ? const _TashmaCopyrightNotice()
-                    : _SourceCredit(info: sourceInfo),
+              _MergedDescriptionSection(
+                lead: mergedDescription.lead,
+                rest: mergedDescription.rest,
               ),
-              if (hasPath) _buildFilePathSection(bookDetails['נתיב הקובץ']!),
             ],
           ),
+          gap,
+        ] else if (information.shortDescription != null ||
+            information.fullDescription != null) ...[
+          DetailsCard(
+            title: 'תיאור',
+            icon: FluentIcons.document_text_24_regular,
+            children: [
+              if (information.shortDescription != null)
+                DetailsText(information.shortDescription!, bold: true),
+              if (information.fullDescription != null)
+                DetailsText(information.fullDescription!),
+            ],
+          ),
+          gap,
         ],
-      ),
+        DetailsCard(
+          title: 'מקור הספר',
+          icon: OtzariaIcons.book_information_24_filled,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppTokens.spaceSMD,
+              ),
+              child: pluginProviderName != null
+                  ? Text('ספר מתוסף: $pluginProviderName')
+                  : isTashma
+                  ? const _TashmaCopyrightNotice()
+                  : _SourceCredit(info: sourceInfo),
+            ),
+            if (hasPath) _buildFilePathSection(bookDetails['נתיב הקובץ']!),
+          ],
+        ),
+      ],
     ),
   );
 }
@@ -570,6 +548,48 @@ Future<void> _openInOtzar(ExternalLibraryBook book) async {
 }
 
 /// שם המקור כפי שמוצג למשתמש: לוגו, שם המאגר, והכל לחיץ כקישור לאתר המקור כשקיים.
+/// מקום המחבר בין הדורות, סגור בפתיחת החלון ונפתח כלפי מטה.
+class _LineageExpander extends StatefulWidget {
+  final AuthorLineage lineage;
+  final ValueChanged<String> openBiography;
+
+  const _LineageExpander({required this.lineage, required this.openBiography});
+
+  @override
+  State<_LineageExpander> createState() => _LineageExpanderState();
+}
+
+class _LineageExpanderState extends State<_LineageExpander> {
+  bool _isExpanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ActionButton.ghost(
+            key: const ValueKey('book-details-toggle-lineage'),
+            onPressed: () => setState(() => _isExpanded = !_isExpanded),
+            icon: _isExpanded
+                ? FluentIcons.chevron_up_24_regular
+                : FluentIcons.chevron_down_24_regular,
+            text: 'מקום המחבר בין הדורות',
+          ),
+        ),
+        if (_isExpanded) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          AuthorLineagePanel(
+            lineage: widget.lineage,
+            openBiography: widget.openBiography,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _SourceCredit extends StatelessWidget {
   const _SourceCredit({required this.info});
 
@@ -578,7 +598,7 @@ class _SourceCredit extends StatelessWidget {
   Future<void> _openSource() async {
     final uri = Uri.parse(info.url);
     if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+      await launchExternalUrl(uri);
     }
   }
 
@@ -821,7 +841,7 @@ class _TashmaCopyrightNoticeState extends State<_TashmaCopyrightNotice> {
       ..onTap = () async {
         final uri = Uri.parse(_tashmaUrl);
         if (await canLaunchUrl(uri)) {
-          await launchUrl(uri);
+          await launchExternalUrl(uri);
         }
       };
   }

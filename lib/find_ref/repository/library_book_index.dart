@@ -29,6 +29,7 @@ class LibraryBookIndex {
   final Map<int, TextBook> _anyOfficialTextBookById = {};
   final Map<(BookSource, int), Book> _bookBySourceAndId = {};
   final Map<String, PdfBook> _pdfBookByPath = {};
+  final Map<(String, BookSource), PdfBook> _otherPdfBooksByPath = {};
   final Map<String, Book> _visibleOfficialByTitle = {};
   final Map<String, TextBook> _visibleOfficialTextByTitle = {};
 
@@ -42,7 +43,13 @@ class LibraryBookIndex {
         _bookBySourceAndId.putIfAbsent((book.source, id), () => book);
       }
       if (book is PdfBook && book.path.isNotEmpty) {
-        _pdfBookByPath.putIfAbsent(book.path, () => book);
+        final first = _pdfBookByPath.putIfAbsent(book.path, () => book);
+        if (first.source != book.source) {
+          _otherPdfBooksByPath.putIfAbsent((
+            book.path,
+            book.source,
+          ), () => book);
+        }
       }
       if (!visibility.allowsBook(book)) continue;
       if (book.source.isOfficial) {
@@ -82,7 +89,12 @@ class LibraryBookIndex {
       _anyOfficialTextBookById[bookId];
 
   /// ה-PdfBook שבעץ לקובץ [path] — עם המזהה והמקור שלו, לזהות טאב והיסטוריה.
-  PdfBook? pdfBookByPath(String path) => _pdfBookByPath[path];
+  /// [source] מזהה את עותק הקטלוג כששני מסדים מפנים לאותו קובץ.
+  PdfBook? pdfBookByPath(String path, {BookSource? source}) {
+    final first = _pdfBookByPath[path];
+    if (source == null || first?.source == source) return first;
+    return _otherPdfBooksByPath[(path, source)];
+  }
 
   /// כמו [resolveFindRefBookInLibrary] על [library], בלי סריקה. [visibility]
   /// של האינדקס חייב להיות זה שהסריקה הייתה מקבלת.

@@ -121,6 +121,23 @@ void main() {
     expect(result.firstWhere((b) => b.index == 1).label, 'שלי');
   });
 
+  test('העברת סימניית ספר בשולחן נפרדת מסימניה קבועה באותו אינדקס', () async {
+    final fixed = _bm(0, workspaceId: 'keep');
+    final last = Bookmark(
+      ref: fixed.ref,
+      book: fixed.book,
+      index: fixed.index,
+      followsLastPosition: true,
+      workspaceId: 'del',
+    );
+    await bookmarks.mutateBookmarks((_) => [fixed, last]);
+    await cleanup.run(deletedId: 'del', targetId: 'keep');
+    final moved = await bookmarks.loadBookmarks();
+    expect(moved, hasLength(2));
+    expect(moved.every((b) => b.workspaceId == 'keep'), isTrue);
+    expect(moved.map((b) => b.followsLastPosition), [false, true]);
+  });
+
   test('היסטוריה של השולחן שנמחק נמחקת, וכל השאר נשאר', () async {
     await history.mutateHistory(
       (_) => [
@@ -247,10 +264,7 @@ void main() {
     await firstRepository.replaceWorkspaces([first, second], first.id);
     await secondRepository.saveActiveWorkspaceId(second.id);
     await bookmarks.mutateBookmarks(
-      (_) => [
-        _bm(1, workspaceId: first.id),
-        _bm(2, workspaceId: second.id),
-      ],
+      (_) => [_bm(1, workspaceId: first.id), _bm(2, workspaceId: second.id)],
     );
     await history.mutateHistory((_) => [_bm(3, workspaceId: first.id)]);
     final firstBloc = await workspaceBloc(firstRepository);

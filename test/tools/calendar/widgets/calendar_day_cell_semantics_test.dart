@@ -43,11 +43,12 @@ void main() {
     required VoidCallback onTap,
   }) async {
     final jewish = JewishDate.fromDateTime(date);
-    final state = CalendarState.initial().copyWith(
-      selectedJewishDate: selected
-          ? jewish
-          : JewishDate.fromDateTime(DateTime(2020)),
-    );
+    // התא קורא את הבחירה מה-cubit.
+    final other = DateTime(2020);
+    selected
+        ? cubit.selectDate(jewish, date)
+        : cubit.selectDate(JewishDate.fromDateTime(other), other);
+    final state = cubit.state;
     await tester.pumpWidget(
       MaterialApp(
         home: BlocProvider.value(

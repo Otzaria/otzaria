@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:otzaria/utils/file/text_encoding.dart'
     show decodeTextBytesSmart;
 import 'package:path/path.dart' as p;
+import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/info/info_topic.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -16,6 +17,7 @@ import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
 import 'package:otzaria/search/models/search_configuration.dart'
     show SearchMode;
 import 'package:otzaria/settings/view/settings_screen.dart' show SettingsTab;
+import 'package:otzaria/tools/measurement_converter/measurement_link.dart';
 import 'package:otzaria/tools/tool_query.dart' show ToolQuery;
 import 'package:otzaria/utils/book_link_builder.dart';
 
@@ -24,7 +26,12 @@ sealed class ExternalUriAction {
   const ExternalUriAction();
 }
 
-/// פתיחת מסך עליון (ספרייה, הגדרות, חיפוש וכו').
+/// פתיחת חלונית הספרייה.
+class OpenLibraryAction extends ExternalUriAction {
+  const OpenLibraryAction();
+}
+
+/// פתיחת מסך עליון.
 class OpenScreenAction extends ExternalUriAction {
   final Screen screen;
   const OpenScreenAction(this.screen);
@@ -113,12 +120,17 @@ class InstallLocalPluginAction extends ExternalUriAction {
   const InstallLocalPluginAction(this.archivePath);
 }
 
-/// מעבר לטאב פתוח לפי מיקומו ברשימה (0-based). משמש את ה-Jump List של
-/// שורת המשימות ב-Windows, שבונה פריט לכל טאב פתוח. אינו פותח טאב חדש —
-/// אם המיקום לא קיים, מתעלמים.
+/// מעבר לכרטיסיה פתוחה לפי מיקומה (0-based) או לפי זהותה בזמן הריצה.
+/// פריטי ה-Jump List משתמשים בזהות הכרטיסיה ובחלון שבו היא מופיעה.
 class SwitchToTabAction extends ExternalUriAction {
-  final int index;
-  const SwitchToTabAction(this.index);
+  final int? index;
+
+  /// החלון שהטאב שייך לו; `null` — החלון הפעיל.
+  final AppWindowId? window;
+
+  /// מזהה הכרטיסיה החיה; `null` — לפי מיקום בלבד.
+  final String? key;
+  const SwitchToTabAction(this.index, {this.window, this.key});
 }
 
 /// פתיחת דיאלוג ההיסטוריה.
@@ -153,10 +165,10 @@ class RunSearchAction extends ExternalUriAction {
   const RunSearchAction(this.query, {this.mode, this.smart = false});
 }
 
-/// פתיחת דיאלוג איתור מקורות (FindRefDialog) עם טקסט מילוי-מראש.
+/// פתיחת חלונית איתור מקורות (FindRefPanel) עם טקסט מילוי-מראש.
 ///
-/// [query] — הטקסט שייכתב בשדה החיפוש של הדיאלוג ויפעיל חיפוש מיידית.
-/// כאשר [query] ריק (כתובת ללא `q=`), נפתח הדיאלוג ריק.
+/// [query] — הטקסט שייכתב בשדה החיפוש של החלונית ויפעיל חיפוש מיידית.
+/// כאשר [query] ריק (כתובת ללא `q=`), נפתחת החלונית ריקה.
 class RunDetectionAction extends ExternalUriAction {
   final String query;
   const RunDetectionAction(this.query);
@@ -242,6 +254,8 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/notes`                 – הערות אישיות
 /// * `otzaria://open/shamor_zachor`         – שמור וזכור
 /// * `otzaria://open/measurements`          – מדות ושיעורים
+///   - `?category=<קטגוריה>&value=<n>&from=<יחידה>&to=<יחידה>&opinion=<שיטה>`
+///     שחזור חישוב (opinion אופציונלי)
 /// * `otzaria://open/aramaic_dictionary`    – מילון ארמי-עברי
 /// * `otzaria://open/acronyms_dictionary`   – ראשי תיבות
 /// * `otzaria://open/tikkun_korim`          – תיקון קוראים
@@ -265,8 +279,8 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/tools`                 – פותח את פאנל הכלים
 /// * `otzaria://open/history`               – פותח את דיאלוג ההיסטוריה
 /// * `otzaria://open/bookmarks`             – פותח את דיאלוג הסימניות
-/// * `otzaria://open/detection`             – פותח דיאלוג איתור מקורות ריק
-/// * `otzaria://open/detection?q=<text>`    – פותח דיאלוג איתור מקורות עם טקסט מילוי-מראש
+/// * `otzaria://open/detection`             – פותח חלונית איתור מקורות ריקה
+/// * `otzaria://open/detection?q=<text>`    – פותח חלונית איתור מקורות עם טקסט מילוי-מראש
 /// * `otzaria://open/inspection`            – פותח מסך עיון בספר האחרון שנפתח
 /// * `otzaria://open/sdk`                   – פותח הגדרות ← כלים (ניהול תוספים)
 /// * `otzaria://open/daily_page`            – פותח את הדף היומי (PDF תלמוד בבלי בדף הנכון)
@@ -275,7 +289,9 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/donate`                – פותח את חלונית התרומה בנדרים+ (גם `nedarim`)
 /// * `otzaria://open/tool/<tool-id>`        – כרטיסיית כלי בעיון לפי מזהה מלא
 /// * `otzaria://open/plugin/<plugin-id>`    – פתיחת תוסף ישירות לפי מזהה (גם לא-מוצמד)
-/// * `otzaria://open/tab/<index>`           – מעבר לטאב פתוח לפי מיקומו (0-based; Jump List)
+/// * `otzaria://open/tab/<index>`           – מעבר לטאב פתוח לפי מיקומו (0-based)
+///   - `?window=<id>` החלון שהטאב שייך לו (ברירת מחדל: החלון הפעיל)
+/// * `otzaria://open/tab?window=<id>&key=<id>` – מעבר לכרטיסיה חיה ב-Jump List
 /// * `otzaria://open/book/<id>`             – פתיחת ספר טקסט בעיון לפי מזהה DB
 ///   - `?index=<n>` קפיצה לסעיף התחלתי (n >= 0)
 ///   - `?q=<text>`  מחרוזת חיפוש להדגשה
@@ -332,7 +348,6 @@ class ExternalUriRouter {
   };
 
   static const Map<String, Screen> _screenAliases = {
-    'library': Screen.library,
     'search': Screen.search,
   };
 
@@ -354,22 +369,16 @@ class ExternalUriRouter {
     'about': SettingsTab.about,
   };
 
-  static const String _zayitScheme = 'zayit';
   static const String _kitveiHaKodeshScheme = 'kitveihakodeshapp';
-
-  /// סכמות של אפליקציות אחרות שמומרות לקישור ספר של אוצריא.
-  static const List<String> _foreignBookSchemes = [
-    _zayitScheme,
-    _kitveiHaKodeshScheme,
-  ];
 
   /// האם [text] (כפי שהודבק בשדה חיפוש) הוא קישור נתמך וניתן לפענוח:
   /// `otzaria://`, או קישור ספר של אפליקציה אחרת שמומר בעזרת [normalizeUri].
+  /// קישורי `zayit://` אינם נתמכים: מזהי הספרים של זית שונים ממזהי אוצריא (#7316).
   static bool isDeepLinkText(String text) {
     final trimmed = text.trim();
     final lower = trimmed.toLowerCase();
     if (!lower.startsWith('otzaria://') &&
-        !_foreignBookSchemes.any((scheme) => lower.startsWith('$scheme://'))) {
+        !lower.startsWith('$_kitveiHaKodeshScheme://')) {
       return false;
     }
     final uri = Uri.tryParse(trimmed);
@@ -380,8 +389,6 @@ class ExternalUriRouter {
   /// מחזיר את ה-Uri המקורי אם הוא כבר `otzaria://`, ו-null אם הסכמה לא מוכרת.
   ///
   /// נתמך:
-  ///   `zayit://book/{id}`                    → `otzaria://open/book/{id}`
-  ///   `zayit://book/{id}/line/{index}`       → `otzaria://open/book/{id}?index={index}`
   ///   `kitveihakodeshapp://book/{id}`        → `otzaria://open/book/{id}`
   ///   `kitveihakodeshapp://book/{id}?index=` → `otzaria://open/book/{id}?index={index}`
   ///
@@ -390,7 +397,7 @@ class ExternalUriRouter {
   static Uri? normalizeUri(Uri uri) {
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'otzaria') return uri;
-    if (scheme != _zayitScheme && scheme != _kitveiHaKodeshScheme) return null;
+    if (scheme != _kitveiHaKodeshScheme) return null;
     if (uri.host.toLowerCase() != 'book') return null;
 
     final List<String> segments;
@@ -403,14 +410,7 @@ class ExternalUriRouter {
     final bookId = int.tryParse(segments[0]);
     if (bookId == null || bookId <= 0) return null;
 
-    final int? index;
-    if (scheme == _kitveiHaKodeshScheme) {
-      index = int.tryParse(_queryParametersOf(uri)['index'] ?? '');
-    } else if (segments.length >= 3 && segments[1].toLowerCase() == 'line') {
-      index = int.tryParse(segments[2]);
-    } else {
-      index = null;
-    }
+    final index = int.tryParse(_queryParametersOf(uri)['index'] ?? '');
 
     return Uri(
       scheme: 'otzaria',
@@ -547,8 +547,27 @@ class ExternalUriRouter {
   static ToolQuery? _toolQueryOf(
     String toolId,
     Map<String, String> parameters,
+    Uri uri,
   ) {
     if (!ToolQuery.supportedToolIds.contains(toolId)) return null;
+    if (toolId == 'builtin.measurements') {
+      final seen = <String>{};
+      for (final pair in uri.query.split('&')) {
+        final key = _decodeLegacyComponent(pair.split('=').first);
+        if (const {
+              'category',
+              'value',
+              'from',
+              'to',
+              'opinion',
+            }.contains(key) &&
+            !seen.add(key)) {
+          return null;
+        }
+      }
+      final link = MeasurementLink.fromParameters(parameters);
+      return link == null ? null : ToolQuery.measurement(link);
+    }
     final id = parameters['id']?.trim();
     if (toolId == 'builtin.biographies' && id != null && id.isNotEmpty) {
       return ToolQuery.biography(id);
@@ -694,6 +713,24 @@ class ExternalUriRouter {
 
     final firstLower = segments.first.toLowerCase();
 
+    if (firstLower == 'tab' && segments.length <= 2) {
+      final window = queryParameters['window']?.trim();
+      final rawKey = queryParameters['key']?.trim();
+      final key = rawKey == null || rawKey.isEmpty ? null : rawKey;
+      final windowId = window == null || window.isEmpty
+          ? null
+          : AppWindowId(window);
+      if (segments.length == 1) {
+        return windowId == null || key == null
+            ? null
+            : SwitchToTabAction(null, window: windowId, key: key);
+      }
+      final index = int.tryParse(segments[1].trim());
+      return index == null || index < 0
+          ? null
+          : SwitchToTabAction(index, window: windowId, key: key);
+    }
+
     if (segments.length == 1) {
       // search?q=<text> מקבל טיפול מיוחד — יוצר לשונית ומפעיל חיפוש.
       if (firstLower == 'search') {
@@ -708,8 +745,8 @@ class ExternalUriRouter {
         }
       }
 
-      // detection?q=<text> — פותח דיאלוג איתור מקורות עם טקסט מילוי-מראש.
-      // ללא q — פותח דיאלוג איתור ריק.
+      // detection?q=<text> — פותח חלונית איתור מקורות עם טקסט מילוי-מראש.
+      // ללא q — פותח חלונית איתור ריקה.
       if (firstLower == 'detection') {
         final rawQuery = queryParameters['q']?.trim() ?? '';
         return RunDetectionAction(rawQuery);
@@ -761,11 +798,14 @@ class ExternalUriRouter {
       if (toolId != null) {
         return OpenToolAction(
           toolId,
-          query: _toolQueryOf(toolId, queryParameters),
+          query: _toolQueryOf(toolId, queryParameters, uri),
         );
       }
       if (firstLower == 'tools') {
         return const OpenToolsLauncherAction();
+      }
+      if (firstLower == 'library') {
+        return const OpenLibraryAction();
       }
       final screen = _screenAliases[firstLower];
       if (screen != null) {
@@ -798,7 +838,10 @@ class ExternalUriRouter {
       if (rawId.isEmpty) {
         return null;
       }
-      return OpenToolAction(rawId, query: _toolQueryOf(rawId, queryParameters));
+      return OpenToolAction(
+        rawId,
+        query: _toolQueryOf(rawId, queryParameters, uri),
+      );
     }
 
     if (segments.length == 2 && firstLower == 'plugin') {
@@ -807,15 +850,6 @@ class ExternalUriRouter {
         return null;
       }
       return OpenPluginAction(rawId);
-    }
-
-    // tab/<index> — מעבר לטאב פתוח לפי מיקומו (0-based). נבנה ע"י ה-Jump List.
-    if (segments.length == 2 && firstLower == 'tab') {
-      final index = int.tryParse(segments[1].trim());
-      if (index == null || index < 0) {
-        return null;
-      }
-      return SwitchToTabAction(index);
     }
 
     if (segments.length == 2 && firstLower == 'book') {
@@ -887,11 +921,7 @@ class ExternalUriRouter {
           ? parsedIndex
           : null;
 
-      return OpenPdfBookAction(
-        bookId,
-        source: source,
-        page: page,
-      );
+      return OpenPdfBookAction(bookId, source: source, page: page);
     }
 
     return null;

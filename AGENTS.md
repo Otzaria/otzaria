@@ -250,6 +250,8 @@ which floods starve) and writes `=== App hang` / `=== App hang recovered`; Dart 
 under the crash-report setting (`lib/app_report/services/app_hang_report.dart`).
 `native_exception_log.cpp` records only the UI thread’s exception code, address and time in a fixed buffer.
 The hang report includes the metadata when the captured stack contains that address.
+`WebView call:` (from the fork export `OtzariaInAppWebViewCurrentCall`) names the inappwebview plugin call in flight; by itself it does not prove the hang is inside WebView2.
+The shared module-PDB lines add `WebView2 runtime:` whenever WebView2 is on a stack, so it also appears in `Native crash` and startup records.
 A `Native crash` record for `0xc0000006` (EXCEPTION_IN_PAGE_ERROR) adds `In-page error:` with the NTSTATUS of the failed page read, and `Mapped file:` with the file's device path.
 A device, network, or cloud-file status points to the affected I/O layer. 0xc000009a (STATUS_INSUFFICIENT_RESOURCES) indicates an allocation or resource failure. Use the status, mapped path, and crash context together to investigate the cause.
 
@@ -289,12 +291,12 @@ not the patch, so `flutter --version` cannot tell them apart. Debug and Profile 
 design (`nativeModeScope`).
 
 - **Use the pinned SDK.** Download `flutter-otzaria-3.50.1-windows-<arch>-native-test-candidate.zip` from the
-  `palmoni5/flutter` release `otzaria-3.50.1-sdk.1`, check its SHA-256 against `architectures.<arch>.sdkArchive`
+  `palmoni5/flutter` release `otzaria-3.50.1-sdk.2`, check its SHA-256 against `architectures.<arch>.sdkArchive`
   in `releases.json`, extract it outside the repo and put its `bin` first on `PATH` for Otzaria builds. CI installs
   the same SDK with `tool/ci/setup_flutter_sdk.py` and verifies it with `.github/actions/patched-flutter-engine`.
 - **Engine only.** On an existing stock 3.50.1 SDK, replace the four `flutter_windows.dll*` files in
   `<flutter>/bin/cache/artifacts/engine/windows-<arch>-release/` with those in
-  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.1` (archive SHA-256 under
+  `flutter_windows-windows-<arch>-release.zip` from release `otzaria-3.50.1-native.2` (archive SHA-256 under
   `architectures.<arch>.engineArchive`). Keep the originals to switch back.
 - **The build checks it.** The Release install step (`tool/ci/check_flutter_engine.cmake`) hashes the bundled DLL
   and prints `otzaria: warning OTZENGINE: flutter_windows.dll is not the pinned patched engine` when it differs. It
@@ -392,6 +394,7 @@ A widget that only fits one feature's content or geometry may stay in `lib/<feat
 - Run `dart tool/ui_lint_cli.dart` for the report. After you fix existing debt, run `dart tool/ui_lint_cli.dart --update-baseline` so the fixed entries leave `tool/ui_lint/baseline.json`.
 - Never add your own violations to the baseline to pass the test. Fix them, or justify them as exceptions (below). Growth in the baseline (`--allow-growth`) needs the `ui-baseline` label from a maintainer (`ui_baseline_guard.yml`).
 - A changed golden PNG needs the `goldens-approved` label (`goldens_guard.yml`), and the reviewer checks the GitHub image diff. The threshold stays 0.05% (DD-22).
+- With `run-ci`, a pull request that touches UI paths gets a sticky comment when golden images change against its base (`ui_before_after.yml` renders them on Windows, `ui_before_after_comment.yml` posts the comment; the images are in the `ui-before-after-images-<attempt>` artifact). It covers only components that have a golden.
 
 ### Processes
 - **Adding a token.** Use an existing role or scale value first (`DESIGN_SYSTEM.md` §8.1). A value off the scale rounds up. A theme-dependent surface or state goes into `AppSurfaceColors` (`lib/theme/app_surface_colors.dart`) and is read through `AppSurfaces`; a state colour derived directly from a `ColorScheme` role can be an `AppSurfaces` function. Either way, with a one-line comment, in the same PR that uses it. A new scale value or semantic colour needs a DD in `DESIGN_DECISIONS.md` approved by a maintainer, plus `test/theme/` contrast coverage for all seeds.
@@ -563,6 +566,11 @@ Future<List<Book>> getBooksByCategory(String category) async {
 
 **אם נתקלת בהערה קיימת שמפרה את ההנחיה משמעותית** (ארוכה מדי, מתעדת היסטוריה, מיותרת) - **תקן/מחק אותה** כחלק מהעבודה על אותו קובץ.
 
+## Plugin SDK
+
+- Writing or changing an Otzaria plugin: follow `docs/plugin-sdk/AGENTS.md`, first of all its rule that a component is shown in the narrowest scope it needs.
+- A new place in the UI where plugins can add components checks `PluginBookFilter.allows` against its own local place (`PluginFilterPlace`: that pane's book, the open category or the search scope), never against the active tab, and is added to the table in `docs/plugin-sdk/API_REFERENCE.md` ("מסנני ספר").
+
 ## Testing Strategy
 
 ### Before Every Commit (MANDATORY)
@@ -615,9 +623,11 @@ blocTest<SearchBloc, SearchState>(
 
 A pull request runs only Analyze and the guards (Lockfile, Goldens, UI Baseline, CI Automation Tests) by default. Every other job, in Flutter Tests and in the path-filtered workflows, runs while the PR carries the `run-ci` label (a new PR workflow must call `ci_gate.yml` the same way); adding the label reruns the skipped workflows. A regular push keeps the label. A force push, including a rebase, removes it, so add it again afterwards.
 
+The commit status `CI required` (`ci_required.yml`) is the check a merge into `dev` depends on: `CI result` is skipped without `run-ci`, and GitHub counts a skipped check as passing. The PR's changes decide what is required (`.github/scripts/ci-required-policy.cjs`): Analyze, the guards and the private-key scan of Signing Guard always (only the guards and the scan for Markdown under `docs/` that no test reads), an ungated path-filtered workflow such as CI Automation Tests when its paths change, the unit tests (the `Test (shard)` jobs, which need `run-ci`) for any change that can affect them (not for documentation, localization strings, icons, CI definitions, or signing and release tooling that has its own workflow), a gated workflow whose own `paths` list a changed file outside `lib/` and `test/` (all of Signing Guard's jobs for signing files), and the extended suite (`CI result` and the gated workflows whose paths match) when the PR changes dependencies, native code, `packages/`, goldens, integration tests or the CI definition, or carries `run-ci`. Success needs every job and matrix leg of every required check to have passed in the latest run on the current head; one that is missing, skipped, neutral, cancelled (also after an earlier success) or still running keeps it pending, and so does a list of changed files that could not be read in full. A job that failed on that head fails it until the same job passes there again, so removing `run-ci` does not hide a failure. Only runs of this PR against its current base count (`ci-required-runs.cjs`): after a base change, push or close and reopen the PR, because a rerun tests the old base again. A new push or rebase starts without the status and is evaluated again. The status belongs to the commit, so one job at a time writes it, for every open PR with that head, and its description names them (`[#17 dev]`). That job is cancelled whenever a newer run for the commit starts, so `ci_required.yml` must not listen to the PR itself (a cancelled check would stay red on it): PR events reach it through `ci_required_request.yml`. An hourly sweep, and a manual run of `CI required` (optional input `pr`), report again on every open PR whose status does not match its checks. A job of a PR workflow whose `if` depends on another job, or whose matrix is built by one, must be added to `ci-required-workflows.test.cjs`. A commit pushed straight to `dev` has no PR and no status, so a Ruleset that requires `CI required` rejects it: the version bump of `build-and-announce.yml` (`new_version`) is the only workflow step that does this, and no workflow has a bypass.
+
 A failed run is retried once (except Analyze and the guards); a job that then passes is logged in the open `flaky-ci` issue, and a repeated failure moves the PR to draft. Flutter Tests also runs on every push to `dev`: a commit that fails twice there, after a green one, gets a revert PR from Otzaria Bot. A merge commit reverts its whole PR; a single-parent commit (including squash or rebase) reverts only that commit, never an inferred range based on the original PR's commit count.
 
-The `automerge` label (added by someone with write access) merges the PR with a merge commit as Otzaria Bot once every check passed, including `CI result`. Merges share one queue; after a merge, the same job goes on to every other labelled PR that is ready, so a batch does not wait for a runner per PR. Merges normally require a successful completed CI run on an ancestor of the current `dev` SHA; a newer retry still blocks merging. If the latest completed `dev` CI failed, timed out or was cancelled, an approved PR targeting `dev` may recover it only when its fully tested head contains the current `dev` SHA, with no automatic rebase. Checks from different workflows remain distinct; only superseded runs of the same workflow and event are replaced. The bot first rebases a branch that is behind, then merges it in the same run without waiting for CI on the rebased head (CI already passed on the PR's own head). Any push by a person removes `automerge`.
+The `automerge` label (added by someone with write access) merges the PR with a merge commit as Otzaria Bot once every check passed, including `CI result` and the `CI required` status. One job merges at a time, and every run checks every labelled PR, so one waiting run is enough and a newer one replaces it. `automerge.yml` listens to `CI required` (which runs after every PR check and label) and to Flutter Tests on `dev`, not to the PR: a replaced run would stay on it as cancelled. Merges normally require a successful completed CI run on an ancestor of the current `dev` SHA; a newer retry still blocks merging. If the latest completed `dev` CI failed, timed out or was cancelled, an approved PR targeting `dev` may recover it only when its fully tested head contains the current `dev` SHA, with no automatic rebase. Checks from different workflows remain distinct; only superseded runs of the same workflow and event are replaced. The bot first rebases a branch that is behind and merges it in a later run, once CI passed on the rebased head (its push keeps `run-ci`). Merging one PR leaves the others behind again, so only one PR per base is rebased at a time: the lowest-numbered ready PR, and only when no other labelled PR that contains the current base is still being tested. Any push by a person removes `automerge`.
 
 ## Keeping a Branch Up to Date
 
@@ -639,9 +649,11 @@ flutter clean && flutter pub get  # Nuclear option for build issues
 
 ### Native libraries (search engine, OpenType shaper)
 
-Both packages ship their Rust library through a Dart build hook (`hook/build.dart`), not a platform plugin: it downloads the signed binary published for the crate hash, or compiles it with cargo (needs [rustup](https://rustup.rs)) when none is published, as for a Git-pinned engine. `flutter build` and `flutter test` both run it; the library lands in `build/native_assets/<os>/` and next to the app. To force the source build, set `hooks: user_defines: otzaria_search_engine: build_from_source: true` in `pubspec.yaml`. With a Git- or path-pinned engine whose hash has no published binary, every `flutter test` needs Rust installed: the hook fails instead of the engine tests skipping. The Search Engine Binaries check fails such a pin; pin a released version, or publish the binaries first (the engine's `precompiled-binaries.yml` on a branch at that commit).
+Both packages ship their Rust library through a Dart build hook (`hook/build.dart`), not a platform plugin. `flutter build`, `flutter test` and `dart run` all run it; the library lands in `build/native_assets/<os>/` and next to the app. A tool that needs no native library runs without the hooks as `dart tool/<name>.dart`. The shaper's hook downloads the signed binary published for its crate hash, or compiles it with cargo when none is published.
 
-If copying `search_engine.dll` fails, a process may hold the destination open (often an orphaned `flutter_tester.exe`). Identify the holder before stopping it; a running app's DLL under `runner/Debug` is unrelated. Tests load a separate copy from `build/test_engine/` via `test/support/search_engine_test_init.dart`; do not point them back to the build output.
+The search engine (`otzaria_search`, library `seforim_search_native`) is pinned to a commit of its repository. Its hook downloads the library of the engine release `v<package version>` and verifies its SHA-256, unless `pubspec.yaml` sets `hooks: user_defines: otzaria_search: source: cargo`; then it compiles the pinned commit, which needs [rustup](https://rustup.rs) and the engine's submodules (in CI: `.github/actions/seforim-engine-from-source`, in every job that runs the hooks, after `flutter pub get`). For local work on the engine, use an untracked `pubspec_overrides.yaml` that points `otzaria_search` to the `otzaria` folder of an engine checkout. The Search Engine Binaries check (`tool/ci/check_search_engine_pin.py`) fails a pin whose Rust sources are not those of the release it downloads: pin the release commit, or set `source: cargo`.
+
+If copying `seforim_search_native.dll` fails, a process may hold the destination open (often an orphaned `flutter_tester.exe`). Identify the holder before stopping it; a running app's DLL under `runner/Debug` is unrelated.
 
 ## Platform Support
 **Supported:** Windows, Linux, Android, iOS, macOS

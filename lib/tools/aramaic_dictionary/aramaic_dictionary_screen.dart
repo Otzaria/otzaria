@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:positioned_sliver_list/positioned_sliver_list.dart'
@@ -138,6 +140,9 @@ Map<String, String> _mergeGroup(List<Map<String, String>> group) => {
   'hebrewPlain': group.map((e) => e['hebrewPlain'] ?? '').join(' '),
 };
 
+/// כמה ערכים מוצגים בעיון בלי חיפוש, וכמה נוספים בכל "הצג עוד" (#7872).
+const int kAramaicBrowseStep = 20;
+
 class AramaicDictionaryScreen extends StatefulWidget {
   const AramaicDictionaryScreen({super.key, this.repository, this.queryInbox});
 
@@ -157,6 +162,9 @@ class _AramaicDictionaryScreenState extends State<AramaicDictionaryScreen>
       widget.repository ?? DictionaryLookupRepository.instance;
   List<Map<String, String>> _dictionaryData = [];
   List<Map<String, String>> _filteredResults = [];
+  // כל הערכים, ערך אחד לכל מפתח, לפי האלף-בית; נבנה רק בעיון הראשון.
+  List<Map<String, String>>? _browseEntries;
+  int _browseCount = kAramaicBrowseStep;
   bool _isLoading = true;
   bool _loadFailed = false;
   bool _isHebrewToAramaic = false;
@@ -208,6 +216,7 @@ class _AramaicDictionaryScreenState extends State<AramaicDictionaryScreen>
 
       setState(() {
         _dictionaryData = buildAramaicRows(entries, normalizedKeys);
+        _browseEntries = null;
         _hebrewPlainReady = false;
         _isLoading = false;
       });
@@ -324,13 +333,43 @@ class _AramaicDictionaryScreenState extends State<AramaicDictionaryScreen>
     );
   }
 
-  Widget _buildResultsList() {
-    if (_searchController.text.isEmpty) {
+  /// בלי מילת חיפוש: כל הערכים כמו במילון רגיל, [kAramaicBrowseStep] בכל פעם.
+  Widget _buildBrowseList() {
+    final entries = _browseEntries ??= mergeAramaicMatches(_dictionaryData)
+      ..sort((a, b) => a['aramaicPlain']!.compareTo(b['aramaicPlain']!));
+    if (entries.isEmpty) {
       return const OtzariaEmptyState(
         icon: OtzariaIcons.alef_near_alef_stam_24_filled,
         title: 'הזן מילה לחיפוש במילון',
       );
     }
+    final shown = math.min(_browseCount, entries.length);
+    final remaining = entries.length - shown;
+    return SuperListView.builder(
+      padding: const EdgeInsets.all(AppTokens.spaceMD),
+      itemCount: shown + (remaining > 0 ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (index == shown) {
+          return Center(
+            child: ActionButton.ghost(
+              text: 'הצג עוד ($remaining)',
+              onPressed: () =>
+                  setState(() => _browseCount += kAramaicBrowseStep),
+            ),
+          );
+        }
+        final entry = entries[index];
+        return AramaicResultCard(
+          aramaic: entry['aramaic']!,
+          hebrew: entry['hebrew']!,
+          onSearch: _searchFor,
+        );
+      },
+    );
+  }
+
+  Widget _buildResultsList() {
+    if (_searchController.text.trim().isEmpty) return _buildBrowseList();
 
     if (_filteredResults.isEmpty) {
       // הצעה בלבד, בכיוון ארמי-עברי: המילה עם קידומת נפוצה. אינה מוצגת כפירוש.

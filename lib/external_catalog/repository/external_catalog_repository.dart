@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/update/latest_release_redirect.dart';
 import 'package:path/path.dart' as path;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
@@ -330,6 +331,10 @@ class ExternalCatalogRepository {
     final int latestVersion;
     final watch = CancelWatch(isCancelled);
     try {
+      if (currentVersion != null) {
+        final published = await _latestVersionViaRedirect(watch.triggered);
+        if (published != null && published <= currentVersion) return false;
+      }
       release = await _fetchLatestReleaseInfo(watch.triggered);
       latestVersion = await _fetchReleaseVersion(release, watch.triggered);
     } finally {
@@ -997,6 +1002,34 @@ class ExternalCatalogRepository {
       );
     }
     return utf8.decode(response.bodyBytes);
+  }
+
+  /// גרסת הקטלוג שב-release האחרון, בלי api.github.com: התג מההפניה של
+  /// github.com, וקובץ הגרסה מכתובת ההורדה הקבועה שלו. `null` בכל כשל, וגם
+  /// ממקור מקומי (כונן) — אז נשאלת ה-API כרגיל.
+  Future<int?> _latestVersionViaRedirect(Future<void> abortTrigger) async {
+    final tag = await tryLatestStableTagViaRedirect(
+      owner: 'Otzaria',
+      repository: 'otzar-HB_catalog',
+      client: _httpClient,
+      timeout: callerTimeout(_httpClient, apiTimeout),
+      abortTrigger: abortTrigger,
+    );
+    if (tag == null) return null;
+    try {
+      return parseVersionText(
+        await _downloadTextAsset(
+          'https://github.com/Otzaria/otzar-HB_catalog/releases/download/'
+          '${Uri.encodeComponent(tag)}/'
+          '${DatabaseConstants.externalCatalogVersionFileName}',
+          abortTrigger,
+        ),
+      );
+    } on http.RequestAbortedException {
+      rethrow;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<int> _fetchReleaseVersion(

@@ -21,11 +21,11 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import '../support/search_engine_test_init.dart';
+import 'scope_menu_harness.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -116,11 +116,8 @@ Future<void> main() async {
     await tester.pump();
   }
 
-  Set<String> currentScope(WidgetTester tester) => tester
-      .widget<SearchScopeMenuButton>(
-        find.byType(SearchScopeMenuButton),
-      )
-      .selected;
+  Future<Set<String>> currentScope(WidgetTester tester) async =>
+      (await readScopeMenu(tester)).selected;
 
   group('שחזור היקף החיפוש בדיאלוג חדש', () {
     testWidgets('בחירת ספרים שמורה עולה מסומנת בדיאלוג חיפוש חדש', (
@@ -134,8 +131,8 @@ Future<void> main() async {
 
       await pumpDialog(tester);
 
-      expect(currentScope(tester), contains('/תנ״ך/בראשית'));
-      expect(currentScope(tester), isNot(contains('/')));
+      expect(await currentScope(tester), contains('/תנ״ך/בראשית'));
+      expect(await currentScope(tester), isNot(contains('/')));
     });
 
     testWidgets('בחירת מחבר שמורה (facet ממדי) משוחזרת בדיאלוג חדש', (
@@ -150,7 +147,7 @@ Future<void> main() async {
 
       await pumpDialog(tester);
 
-      expect(currentScope(tester), contains(authorFacet));
+      expect(await currentScope(tester), contains(authorFacet));
     });
 
     testWidgets('"חפש בהכל" שמור עולה כברירת מחדל', (tester) async {
@@ -162,7 +159,7 @@ Future<void> main() async {
 
       await pumpDialog(tester);
 
-      expect(currentScope(tester), {'/'});
+      expect(await currentScope(tester), {'/'});
     });
 
     testWidgets('טאב בעריכה גובר על ההעדפה השמורה', (tester) async {
@@ -187,8 +184,8 @@ Future<void> main() async {
 
       await pumpDialog(tester, editTab: editTab);
 
-      expect(currentScope(tester), contains('/מדרש'));
-      expect(currentScope(tester), isNot(contains('/תנ״ך/בראשית')));
+      expect(await currentScope(tester), contains('/מדרש'));
+      expect(await currentScope(tester), isNot(contains('/תנ״ך/בראשית')));
     });
 
     // issue #7069: ממד שנבחר בחיפוש אחר (קודם) נשמר כהעדפה לדיאלוג חדש,
@@ -221,7 +218,7 @@ Future<void> main() async {
 
       await pumpDialog(tester, editTab: editTab);
 
-      expect(currentScope(tester), {'/'});
+      expect(await currentScope(tester), {'/'});
     });
   });
 }

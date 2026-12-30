@@ -5,11 +5,13 @@ import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/library_update/library_update_work_status.dart';
 import 'package:otzaria/work_status/work_status_item.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 void main() {
   WorkStatusItem? item(
     LibraryUpdateState state, {
     VoidCallback? onRetry,
+    VoidCallback? onCancel,
     VoidCallback? onChooseDelta,
     VoidCallback? onChooseFullDownload,
     bool collapsible = false,
@@ -17,6 +19,7 @@ void main() {
     state,
     collapsible: collapsible,
     onRetry: onRetry ?? () {},
+    onCancel: onCancel ?? () {},
     onChooseDelta: onChooseDelta ?? () {},
     onChooseFullDownload: onChooseFullDownload ?? () {},
   );
@@ -162,6 +165,24 @@ void main() {
 
         expect(result.kind, WorkStatusKind.running, reason: '$status');
         expect(result.id, kLibraryUpdateWorkStatusId);
+      }
+    });
+
+    test('כל עבודה רצה ניתנת לביטול מהחיווי', () {
+      for (final status in [
+        LibraryUpdateStatus.downloading,
+        LibraryUpdateStatus.applying,
+        LibraryUpdateStatus.refreshing,
+      ]) {
+        var cancels = 0;
+        final result = item(
+          LibraryUpdateState(status: status),
+          onCancel: () => cancels++,
+        )!;
+
+        expect(result.actions.single.label, 'ביטול העדכון', reason: '$status');
+        result.actions.single.onPressed();
+        expect(cancels, 1, reason: '$status');
       }
     });
 
@@ -325,6 +346,99 @@ void main() {
         expect(result.chipLabel, 'ספרייה');
         expect(result.collapseAfter, isNull);
       }
+    });
+  });
+
+  group('libraryUpdateStatusText', () {
+    test('עדכון שאינו נתמך בגרסת התוכנה אינו מוצג', () {
+      final state = LibraryUpdateState(
+        status: LibraryUpdateStatus.blocked,
+        message: 'נדרש עדכון תוכנה',
+        plan: LibraryUpdatePlan.blocked(
+          localVersion: 1,
+          reason: 'נדרש עדכון תוכנה',
+          blockReason: LibraryUpdateBlockReason.appUpdateRequired,
+        ),
+      );
+
+      expect(libraryUpdateStatusText(state), 'עדכון ספרייה');
+    });
+
+    test('חסימה אחרת ממשיכה להסביר את הסיבה', () {
+      final state = LibraryUpdateState(
+        status: LibraryUpdateStatus.blocked,
+        message: 'אין מסלול דלתא',
+        plan: LibraryUpdatePlan.blocked(localVersion: 1, reason: 'אין מסלול'),
+      );
+
+      expect(libraryUpdateStatusText(state), 'אין מסלול דלתא');
+    });
+
+    test('מנותק מסביר את המצב ומזמין ניסיון חוזר', () {
+      const state = LibraryUpdateState(
+        status: LibraryUpdateStatus.disconnected,
+        message: 'אין חיבור לאינטרנט',
+      );
+
+      expect(
+        libraryUpdateStatusText(state),
+        'אין חיבור לאינטרנט - לחץ לנסות שוב',
+      );
+    });
+
+    // ברשת מסוננת יש אינטרנט אך שרת העדכונים חסום — התיאור חייב לשקף זאת
+    // ולא לטעון שאין חיבור (issue #1027).
+    test('שרת עדכונים חסום — התיאור מציג את הסיבה שנקבעה ב-state', () {
+      const state = LibraryUpdateState(
+        status: LibraryUpdateStatus.disconnected,
+        message: LibraryMessages.updateSourceUnreachable,
+      );
+
+      expect(
+        libraryUpdateStatusText(state),
+        '${LibraryMessages.updateSourceUnreachable} - לחץ לנסות שוב',
+      );
+    });
+
+    test('מנותק אינו מוצג כשגיאה', () {
+      const offline = LibraryUpdateState(
+        status: LibraryUpdateStatus.disconnected,
+      );
+      const error = LibraryUpdateState(status: LibraryUpdateStatus.error);
+
+      expect(libraryUpdateStatusText(offline), isNot(contains('שגיאה')));
+      expect(libraryUpdateStatusText(error), contains('שגיאה'));
+    });
+
+    test('מצבי הסיום והעבודה לא השתנו', () {
+      expect(
+        libraryUpdateStatusText(
+          const LibraryUpdateState(
+            status: LibraryUpdateStatus.completed,
+            hasUpdate: true,
+          ),
+        ),
+        'העדכון הושלם',
+      );
+      expect(
+        libraryUpdateStatusText(
+          const LibraryUpdateState(status: LibraryUpdateStatus.completed),
+        ),
+        'הספרייה מעודכנת',
+      );
+      expect(
+        libraryUpdateStatusText(
+          const LibraryUpdateState(
+            status: LibraryUpdateStatus.downloading,
+            message: 'מוריד ספרייה מלאה',
+          ),
+        ),
+        'מוריד ספרייה מלאה',
+      );
+      expect(
+        libraryUpdateStatusText(const LibraryUpdateState()),
+        'עדכון ספרייה',
+      );
     });
   });
 }

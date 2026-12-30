@@ -36,12 +36,8 @@ void main() {
         home: Scaffold(
           body: BlocProvider<CalendarCubit>.value(
             value: cubit,
-            child: BlocBuilder<CalendarCubit, CalendarState>(
-              bloc: cubit,
-              builder: (context, state) => CalendarMainPanel(
-                state: state,
-                onCreateEvent: ({existingEvent, specificDate}) {},
-              ),
+            child: CalendarMainPanel(
+              onCreateEvent: ({existingEvent, specificDate}) {},
             ),
           ),
         ),

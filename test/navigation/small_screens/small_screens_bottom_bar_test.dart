@@ -67,10 +67,7 @@ Future<NavigationBar> _pumpBar(
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-  final error = tester.takeException();
-  // בטקסט גדול (1.3) פס התאריך שבראש מסך הבית גולש בכמה פיקסלים, גם לפני
-  // השינוי. זה לא הסרגל התחתון, וכאן בודקים רק את התוויות.
-  if (textScale == 1) expect(error, isNull);
+  expect(tester.takeException(), isNull);
   return tester.widget<NavigationBar>(find.byType(NavigationBar));
 }
 

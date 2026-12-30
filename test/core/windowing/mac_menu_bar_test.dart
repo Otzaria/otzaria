@@ -8,13 +8,16 @@ import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
-import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/mac_menu_bar.dart';
+
+import '../../support/side_panel_harness.dart';
 
 class _SettingsBloc extends Cubit<SettingsState> implements SettingsBloc {
   _SettingsBloc()
@@ -57,8 +60,7 @@ void main() {
         focus.librarySearchController.selection = const TextSelection.collapsed(
           offset: 2,
         );
-        final tools = ToolsLauncherController.instance;
-        final initialTools = tools.openCount;
+        addTearDown(resetTestSidePanels);
         addTearDown(() async {
           await settings.close();
           await navigation.close();
@@ -118,7 +120,8 @@ void main() {
           expect(find.text('התקנה פעילה'), findsOneWidget);
           expect(find.text('שכבה נוספת'), findsNothing);
           expect(navigation.events, isEmpty);
-          expect(tools.openCount, initialTools);
+          expect(testSidePanels.isOpen, isFalse);
+          expect(TitleBarFlyoutController.current.flyout, isNull);
           expect(focus.librarySearchController.selection.baseOffset, 2);
         }
         dismissible.value = true;
@@ -126,7 +129,8 @@ void main() {
         selectMenu('ספרייה');
         await tester.pumpAndSettle();
         expect(find.text('התקנה פעילה'), findsNothing);
-        expect(navigation.events, [const NavigateToScreen(Screen.library)]);
+        expect(testSidePanels.panel, SidePanel.library);
+        expect(navigation.events, isEmpty);
         expect(focus.librarySearchController.selection.baseOffset, 0);
       },
       skip: !Platform.isMacOS,

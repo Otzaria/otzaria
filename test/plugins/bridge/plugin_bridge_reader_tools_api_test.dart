@@ -400,9 +400,7 @@ void main() {
         commentator: 'ביאור הלכה',
         visible: false,
       ),
-      right: [
-        PageShapeCommentatorState(commentator: 'רש"י', visible: true),
-      ],
+      right: [PageShapeCommentatorState(commentator: 'רש"י', visible: true)],
       bottom: null,
       bottomRight: null,
     );
@@ -655,12 +653,37 @@ void main() {
       expect(bookmarkBloc.state.bookmarks.single.index, 3);
     });
 
+    test('סימניית ספר אינה מוצגת או נמחקת דרך API של מיקום קבוע', () async {
+      final last = Bookmark(
+        ref: 'בראשית',
+        book: TextBook(title: 'בראשית'),
+        index: 0,
+        followsLastPosition: true,
+      );
+      final fixed = bookmark('בראשית', 0);
+      seedBookmarks([last, fixed]);
+      final adapter = buildAdapter();
+      final data = await adapter.execute('bookmarks', 'list', {}) as List;
+      expect(data, hasLength(1));
+      expect((data.single as Map)['ref'], fixed.ref);
+      expect(
+        await adapter.execute('bookmarks', 'remove', {
+          'bookId': 'בראשית',
+          'index': 0,
+        }),
+        isTrue,
+      );
+      expect(bookmarkBloc.state.bookmarks.single.followsLastPosition, isTrue);
+      expect(
+        await adapter.execute('bookmarks', 'remove', {'bookId': 'בראשית'}),
+        isFalse,
+      );
+    });
+
     test('remove ללא התאמה מחזיר false', () async {
       seedBookmarks([bookmark('בראשית', 3)]);
       expect(
-        await buildAdapter().execute('bookmarks', 'remove', {
-          'bookId': 'שמות',
-        }),
+        await buildAdapter().execute('bookmarks', 'remove', {'bookId': 'שמות'}),
         isFalse,
       );
       expect(bookmarkBloc.state.bookmarks, hasLength(1));
@@ -714,10 +737,7 @@ void main() {
 
     test('list עם allWorkspaces מחזיר את כל הסימניות', () async {
       activateWorkspaces('a');
-      seedBookmarks([
-        wsBookmark('בראשית', 1, 'a'),
-        wsBookmark('שמות', 2, 'b'),
-      ]);
+      seedBookmarks([wsBookmark('בראשית', 1, 'a'), wsBookmark('שמות', 2, 'b')]);
 
       final data = await buildAdapter().execute('bookmarks', 'list', {
         'allWorkspaces': true,
@@ -730,10 +750,7 @@ void main() {
       activateWorkspaces('a');
       final activeWindow = _StubWorkspaceBloc()
         ..currentState = workspaceBloc.state.copyWith(activeWorkspaceId: 'b');
-      seedBookmarks([
-        wsBookmark('בראשית', 1, 'a'),
-        wsBookmark('שמות', 2, 'b'),
-      ]);
+      seedBookmarks([wsBookmark('בראשית', 1, 'a'), wsBookmark('שמות', 2, 'b')]);
 
       final data = await buildAdapter(
         rpcWorkspaceBloc: activeWindow,
@@ -867,9 +884,8 @@ void main() {
         _codedError('error.invalid_params'),
       );
       expect(
-        () => buildAdapter().execute('tools', 'dictionary', {
-          'term': 'א' * 201,
-        }),
+        () =>
+            buildAdapter().execute('tools', 'dictionary', {'term': 'א' * 201}),
         _codedError('error.invalid_params'),
       );
     });
@@ -998,11 +1014,7 @@ void main() {
       expect(removed, isTrue);
       expect(
         historyBloc.lastEvent,
-        isA<RemoveHistory>().having(
-          (event) => event.index,
-          'index',
-          1,
-        ),
+        isA<RemoveHistory>().having((event) => event.index, 'index', 1),
       );
 
       final repository = _InMemoryHistoryRepository([visible, hidden]);
@@ -1019,11 +1031,7 @@ void main() {
       final removedAcrossWorkspaces = await buildAdapter().execute(
         'history',
         'remove',
-        {
-          'bookId': 'בראשית',
-          'index': 0,
-          'allWorkspaces': true,
-        },
+        {'bookId': 'בראשית', 'index': 0, 'allWorkspaces': true},
       );
 
       expect(removedAcrossWorkspaces, isTrue);

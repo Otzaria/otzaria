@@ -1,7 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
+import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
@@ -14,29 +14,103 @@ import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder;
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
-/// גוף דיאלוג החיפוש כשנבחר המצב הסמנטי: הסכמה, מצב הנתונים או טופס החיפוש.
-class SemanticModePanel extends StatelessWidget {
-  const SemanticModePanel({
+/// שדה השאלה של החיפוש החכם. [lines] מעל 1 = שדה גבוה לתיאור ארוך, שגם בו
+/// Enter מגיש.
+class SemanticQueryField extends StatelessWidget {
+  const SemanticQueryField({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    required this.onSubmit,
+    this.trailingAction,
+    this.lines = 1,
+    this.showsHelp = true,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onSubmit;
+
+  /// פעולה בסוף השדה (היסטוריית החיפושים).
+  final Widget? trailingAction;
+  final int lines;
+
+  /// כפתור "איך לנסח"; מיותר כשההסבר מוצג ליד השדה.
+  final bool showsHelp;
+
+  // הכפתורים מחוץ ל-decoration: שדה רב-שורתי ממזג את הסמנטיקה שלו, ואייקונים
+  // בתוכו שוברים את עץ הנגישות.
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: focusNode,
+    builder: (context, child) => Material(
+      color: AppSurfaces.searchFieldFill(
+        Theme.of(context).colorScheme,
+        focused: focusNode.hasFocus,
+      ),
+      borderRadius: AppTokens.borderRadiusAll,
+      child: child,
+    ),
+    child: Row(
+      children: [
+        IconButton(
+          key: const ValueKey('semantic-query-search'),
+          tooltip: context.settingsText('חיפוש'),
+          onPressed: onSubmit,
+          icon: const Icon(OtzariaIcons.search_24_regular),
+        ),
+        Expanded(
+          child: RtlTextField(
+            key: const ValueKey('semantic-query-field'),
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: true,
+            minLines: lines == 1 ? null : lines,
+            maxLines: lines == 1 ? 1 : lines + 2,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: AppTokens.spaceSMD,
+              ),
+              hintText: context.settingsText(
+                'תארו במילים שלכם את העניין שאתם מחפשים',
+              ),
+              hintMaxLines: lines,
+            ),
+            onSubmitted: (_) => onSubmit(),
+          ),
+        ),
+        OtzariaSearchClearButton(
+          buttonKey: const ValueKey('semantic-query-clear'),
+          controller: controller,
+        ),
+        if (showsHelp)
+          OtzariaSearchAction.icon(
+            iconData: FluentIcons.info_24_regular,
+            tooltip: context.settingsText('איך לנסח שאלה לחיפוש החכם'),
+            onPressed: () => _showQueryHelp(context),
+          ),
+        ?trailingAction,
+      ],
+    ),
+  );
+}
+
+/// מה שמוצג מעל טופס החיפוש החכם או במקומו: בקשת הסכמה, מצב הנתונים וההורדה,
+/// ובפיתוח באנר התצוגה המקדימה. [canSearch] אומר אם יש להציג את הטופס.
+class SemanticModeNotices extends StatelessWidget {
+  const SemanticModeNotices({
     super.key,
     required this.availability,
-    required this.queryController,
-    required this.queryFocusNode,
-    this.queryTrailingAction,
-    required this.scopeSelection,
-    required this.onScopeChanged,
-    this.coveredBookFilePaths,
-    required this.includeLexical,
-    required this.onIncludeLexicalChanged,
-    required this.groupIdenticalText,
-    required this.onGroupIdenticalTextChanged,
-    required this.order,
-    required this.onOrderChanged,
-    required this.onSubmit,
     required this.onGrantConsent,
     required this.onDeclineConsent,
     required this.onDownload,
@@ -45,23 +119,6 @@ class SemanticModePanel extends StatelessWidget {
   });
 
   final SemanticAvailability availability;
-  final TextEditingController queryController;
-  final FocusNode queryFocusNode;
-
-  /// פעולה בסוף שדה השאילתה (היסטוריית החיפושים).
-  final Widget? queryTrailingAction;
-  final Set<String> scopeSelection;
-
-  /// `null` בחיפוש בתוך ספר, שבו ההיקף הוא הספר ואין בורר.
-  final ValueChanged<Set<String>>? onScopeChanged;
-  final Set<String>? coveredBookFilePaths;
-  final bool includeLexical;
-  final ValueChanged<bool> onIncludeLexicalChanged;
-  final bool groupIdenticalText;
-  final ValueChanged<bool> onGroupIdenticalTextChanged;
-  final ResultsOrder order;
-  final ValueChanged<ResultsOrder> onOrderChanged;
-  final VoidCallback onSubmit;
   final VoidCallback onGrantConsent;
   final VoidCallback onDeclineConsent;
   final VoidCallback onDownload;
@@ -78,25 +135,32 @@ class SemanticModePanel extends StatelessWidget {
     SemanticAvailabilityPhase.failed,
   };
 
+  static bool canSearch(
+    SemanticAvailability availability, {
+    required bool debug,
+  }) =>
+      isSemanticModeVisible(availability, debug: debug) &&
+      availability.consentGranted &&
+      (availability.isUsable ||
+          isSemanticDebugPreview(availability, debug: debug));
+
   @override
   Widget build(BuildContext context) {
     if (!isSemanticModeVisible(availability, debug: debug)) {
       return const SizedBox.shrink();
     }
     if (!availability.consentGranted) return _buildConsentCard(context);
-    final preview = isSemanticDebugPreview(availability, debug: debug);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_statusPhases.contains(availability.phase)) ...[
           _buildStatusCard(context),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTokens.spaceSMD),
         ],
-        if (preview) ...[
+        if (isSemanticDebugPreview(availability, debug: debug)) ...[
           const SemanticDebugPreviewBanner(),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppTokens.spaceSMD),
         ],
-        if (availability.isUsable || preview) _buildSearchForm(context),
       ],
     );
   }
@@ -186,7 +250,7 @@ class SemanticModePanel extends StatelessWidget {
           args: name,
         ),
       SemanticAvailabilityPhase.needsDownload => context.settingsText(
-        'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-1.8GB).',
+        'כדי להשתמש ב{name} יש להוריד תחילה את הנתונים שלו (כ-3GB).',
         args: name,
       ),
       SemanticAvailabilityPhase.vectorsNotPublished => context.settingsText(
@@ -293,69 +357,53 @@ class SemanticModePanel extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildSearchForm(BuildContext context) {
-    final theme = Theme.of(context);
+String _orderLabel(BuildContext context, ResultsOrder order) =>
+    context.settingsText(switch (order) {
+      ResultsOrder.relevance => 'לפי רלוונטיות',
+      ResultsOrder.catalogue => 'לפי סדר קטלוגי',
+      ResultsOrder.generation => 'לפי סדר הדורות',
+    });
+
+/// טופס החיפוש החכם בתוך ספר: השאלה והאפשרויות בשורות נעטפות.
+class SemanticInBookForm extends StatelessWidget {
+  const SemanticInBookForm({
+    super.key,
+    required this.queryField,
+    required this.includeLexical,
+    required this.onIncludeLexicalChanged,
+    required this.groupIdenticalText,
+    required this.onGroupIdenticalTextChanged,
+    required this.order,
+    required this.onOrderChanged,
+  });
+
+  final Widget queryField;
+  final bool includeLexical;
+  final ValueChanged<bool> onIncludeLexicalChanged;
+  final bool groupIdenticalText;
+  final ValueChanged<bool> onGroupIdenticalTextChanged;
+  final ResultsOrder order;
+  final ValueChanged<ResultsOrder> onOrderChanged;
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       key: const ValueKey('semantic-search-form'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RtlTextField(
-          key: const ValueKey('semantic-query-field'),
-          controller: queryController,
-          focusNode: queryFocusNode,
-          autofocus: true,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: theme.colorScheme.surfaceContainerHigh,
-            labelText: context.settingsText(kSemanticSearchModeLabel),
-            hintText: context.settingsText(
-              'תארו במילים שלכם את העניין שאתם מחפשים',
-            ),
-            prefixIcon: IconButton(
-              key: const ValueKey('semantic-query-search'),
-              tooltip: context.settingsText('חיפוש'),
-              onPressed: onSubmit,
-              icon: const Icon(OtzariaIcons.search_24_regular),
-            ),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OtzariaSearchClearButton(
-                  buttonKey: const ValueKey('semantic-query-clear'),
-                  controller: queryController,
-                ),
-                OtzariaSearchAction.icon(
-                  iconData: FluentIcons.info_24_regular,
-                  tooltip: context.settingsText('איך לנסח שאלה לחיפוש החכם'),
-                  onPressed: () => _showQueryHelp(context),
-                ),
-                ?queryTrailingAction,
-              ],
-            ),
-          ),
-          onSubmitted: (_) => onSubmit(),
-        ),
+        queryField,
         const SizedBox(height: 8),
         Align(
-          alignment: AlignmentDirectional.centerStart,
           child: Wrap(
+            alignment: WrapAlignment.center,
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (onScopeChanged case final onScopeChanged?)
-                SearchScopeMenuButton(
-                  key: ValueKey(includeLexical),
-                  selected: scopeSelection,
-                  officialBooksOnly: !includeLexical,
-                  coveredFilePaths: coveredBookFilePaths,
-                  onChanged: onScopeChanged,
-                ),
               Tooltip(
-                message: context.settingsText(
-                  'כבוי: רק קטעים שנמצאו לפי המשמעות. פעיל: גם קטעים שמכילים את מילות החיפוש או צורות שלהן.',
-                ),
+                message: context.settingsText(_includeLexicalTooltip),
                 child: FilterChip(
                   key: const ValueKey('semantic-include-lexical'),
                   label: Text(context.settingsText('שלב גם התאמה מילולית')),
@@ -380,11 +428,7 @@ class SemanticModePanel extends StatelessWidget {
                   for (final value in ResultsOrder.values)
                     AppMenuEntry(
                       value: value,
-                      label: context.settingsText(switch (value) {
-                        ResultsOrder.relevance => 'לפי רלוונטיות',
-                        ResultsOrder.catalogue => 'לפי סדר קטלוגי',
-                        ResultsOrder.generation => 'לפי סדר הדורות',
-                      }),
+                      label: _orderLabel(context, value),
                     ),
                 ],
                 onSelected: (value) {
@@ -394,14 +438,106 @@ class SemanticModePanel extends StatelessWidget {
             ],
           ),
         ),
-        if (isWholeLibraryScope(scopeSelection)) ...[
-          const SizedBox(height: 8),
-          SemanticNarrowScopeHint(
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+      ],
+    );
+  }
+}
+
+const String _includeLexicalTooltip =
+    'כבוי: רק קטעים שנמצאו לפי המשמעות. פעיל: גם קטעים שמכילים את מילות החיפוש או צורות שלהן.';
+
+/// האפשרויות של החיפוש החכם כמקטעים בחלונית החיפוש.
+class SemanticPanelOptions extends StatelessWidget {
+  const SemanticPanelOptions({
+    super.key,
+    required this.includeLexical,
+    required this.onIncludeLexicalChanged,
+    required this.groupIdenticalText,
+    required this.onGroupIdenticalTextChanged,
+    required this.order,
+    required this.onOrderChanged,
+    required this.suggestsNarrowing,
+  });
+
+  final bool includeLexical;
+  final ValueChanged<bool> onIncludeLexicalChanged;
+  final bool groupIdenticalText;
+  final ValueChanged<bool> onGroupIdenticalTextChanged;
+  final ResultsOrder order;
+  final ValueChanged<ResultsOrder> onOrderChanged;
+
+  /// ההיקף הוא כל הספרייה, ולכן מומלץ לצמצם אותו.
+  final bool suggestsNarrowing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hintStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      key: const ValueKey('semantic-search-form'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SearchPanelSection(
+          title: context.settingsText('איך לחפש'),
+          children: [
+            Tooltip(
+              message: context.settingsText(_includeLexicalTooltip),
+              child: SearchSwitchRow(
+                key: const ValueKey('semantic-include-lexical'),
+                title: context.settingsText('שילוב התאמה מילולית'),
+                subtitle: context.settingsText(
+                  'גם קטעים שמכילים את המילים עצמן',
+                ),
+                value: includeLexical,
+                onChanged: onIncludeLexicalChanged,
+              ),
             ),
-          ),
-        ],
+            SearchSwitchRow(
+              key: const ValueKey('semantic-group-identical'),
+              title: context.settingsText('איחוד טקסטים זהים'),
+              value: groupIdenticalText,
+              onChanged: onGroupIdenticalTextChanged,
+            ),
+            SearchChoiceRow<ResultsOrder>(
+              key: const ValueKey('semantic-order'),
+              title: context.settingsText('סדר התוצאות'),
+              value: order,
+              choices: [
+                for (final value in ResultsOrder.values)
+                  SearchChoice(value, _orderLabel(context, value)),
+              ],
+              onSelected: onOrderChanged,
+            ),
+          ],
+        ),
+        SearchPanelSection(
+          title: context.settingsText('איך לנסח'),
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: AppTokens.cardPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.settingsText(
+                        'תארו את העניין במילים שלכם, וציינו את ההקשר: מי, מתי, באיזה מצב. לדוגמה: "אדם ששכח לברך ברכת המזון ונזכר רק אחרי שיצא מהבית".',
+                      ),
+                      style: hintStyle,
+                    ),
+                    if (suggestsNarrowing) ...[
+                      const SizedBox(height: AppTokens.spaceSM),
+                      SemanticNarrowScopeHint(style: hintStyle),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }

@@ -51,7 +51,7 @@ class ShortcutsSettingsTab extends StatefulWidget {
     SettingsSearchEntry(
       id: 'shortcuts.nav.library',
       title: 'קיצור לספרייה',
-      subtitle: 'פתיחת מסך הספרייה',
+      subtitle: 'פתיחת הספרייה',
       tab: SettingsTab.shortcuts,
       cardId: 'shortcuts.nav',
       expandSection: 'key-shortcut-open-library-browser',
@@ -65,6 +65,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       cardId: 'shortcuts.nav',
       expandSection: ShortcutValidator.openLibraryHomeKey,
       keywords: ['בית', 'ספרייה', 'שורש', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
+      id: 'shortcuts.book.go_to_pdf_page',
+      title: 'קיצור לעבור לעמוד (PDF)',
+      subtitle: 'פתיחת שדה הקלדת מספר עמוד',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.goToPdfPageKey,
+      keywords: ['עמוד', 'דף', 'מספר', 'pdf', 'מקלדת'],
     ),
     SettingsSearchEntry(
       id: 'shortcuts.nav.find_ref',
@@ -1056,7 +1065,7 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: ShortcutValidator.refreshBookKey,
               label: context.settingsText('רענון ספר אישי'),
               subtitle: context.settingsText(
-                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובמסך הספרייה את כל הספרייה',
+                'טוען מחדש ספר אישי פתוח אחרי שינוי בקובץ שלו, ובספרייה את כל הספרייה',
               ),
               icon: FluentIcons.arrow_sync_24_regular,
               allShortcuts: _shortcutsList,
@@ -1146,14 +1155,20 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
+              settingKey: ShortcutValidator.goToPdfPageKey,
+              label: context.settingsText('עבור לעמוד (PDF)'),
+              icon: FluentIcons.document_page_number_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
               settingKey: ShortcutValidator.previousPdfLocationKey,
-              label: context.settingsText('חזרה למיקום הקודם (PDF)'),
+              label: context.settingsText('חזרה למיקום הקודם'),
               icon: FluentIcons.arrow_left_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.nextPdfLocationKey,
-              label: context.settingsText('מעבר קדימה למיקום הבא (PDF)'),
+              label: context.settingsText('מעבר קדימה למיקום הבא'),
               icon: FluentIcons.arrow_right_24_regular,
               allShortcuts: _shortcutsList,
             ),

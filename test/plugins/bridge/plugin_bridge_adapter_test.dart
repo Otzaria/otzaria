@@ -1,5 +1,9 @@
 import 'dart:async';
+
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:io';
 // קידומת ל-Link של dart:io כי models/links.dart מגדיר Link משלו שמסתיר אותו.
 import 'dart:io' as io show Link;
@@ -10,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kosher_dart/kosher_dart.dart';
@@ -26,7 +31,10 @@ import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
@@ -42,6 +50,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
+import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -73,17 +82,6 @@ import 'package:otzaria/search/search_engine_gateway.dart'
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show
-        MergedSibling,
-        ResultGrouping,
-        ResultsOrder,
-        SearchPageResult,
-        SearchResult,
-        SearchScope,
-        SearchStreamUpdate,
-        WordMatchMode,
-        TextStatus;
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -273,6 +271,7 @@ class _RecordingReaderCoordinator extends BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    bool applyNewTabPreference = true,
     OpenedTab? targetPane,
   }) {
     opened = tab;
@@ -1844,6 +1843,8 @@ Future<void> main() async {
 
     PluginBridgeAdapter buildAdapter({
       Future<List<PluginReferenceHit>> Function(String)? resolveReference,
+      Future<List<PluginReferenceHit>> Function(String)?
+      resolveVisibleReference,
     }) {
       return PluginBridgeAdapter(
         _buildInstalledPlugin(permissions: const ['library.books.read']),
@@ -1866,6 +1867,7 @@ Future<void> main() async {
             required subtitle,
           }) async => true,
           resolveReference: resolveReference,
+          resolveVisibleReference: resolveVisibleReference,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
       );
@@ -2012,6 +2014,22 @@ Future<void> main() async {
         await adapter.execute('library', 'resolveRef', {'ref': 'פסחים לד'}),
         isEmpty,
       );
+    });
+
+    test('ספר מוסתר אינו מוחזר: הפתירה עוברת במנוע המסונן', () async {
+      final adapter = buildAdapter(
+        resolveReference: (reference) async => [
+          _refHit(title: 'מוסתר', index: 1),
+          _refHit(title: 'גלוי', index: 2),
+        ],
+        resolveVisibleReference: (reference) async => [
+          _refHit(title: 'גלוי', index: 2),
+        ],
+      );
+      final hits = await adapter.execute('library', 'resolveRef', {
+        'ref': 'פסחים לד',
+      }) as List;
+      expect([for (final hit in hits) (hit as Map)['title']], ['גלוי']);
     });
 
     test('limit חותך את התוצאות', () async {
@@ -3238,7 +3256,7 @@ Future<void> main() async {
     });
   });
 
-  group('PluginBridgeAdapter.library.getTree', () {
+  group('PluginBridgeAdapter.library.getTree / getBooksPage', () {
     late PluginBridgeAdapter adapter;
 
     setUp(() {
@@ -3365,6 +3383,293 @@ Future<void> main() async {
           (result['categories'] as List<dynamic>).first as Map<String, dynamic>;
       expect(tanach.containsKey('books'), isFalse);
       expect(tanach['title'], 'תנך');
+    });
+
+    Future<Map<String, dynamic>> page(Map<String, dynamic> args) async =>
+        await adapter.execute('library', 'getBooksPage', args)
+            as Map<String, dynamic>;
+
+    PdfBook personal(int id) => PdfBook(
+      id: id,
+      title: 'רשי',
+      path: '/tmp/$id.pdf',
+      source: BookSource.user,
+    );
+
+    group('ספרים שהמשתמש הסתיר', () {
+      const store = HiddenLibraryStore();
+      tearDown(() => store.save(const HiddenLibrarySelection()));
+
+      Future<List<Object?>> found(
+        String action,
+        Map<String, dynamic> args,
+      ) async {
+        final result = await adapter.execute('library', action, args);
+        List<Object?> titles(Map node) => [
+          for (final book in node['books'] as List? ?? const [])
+            (book as Map)['title'],
+          for (final child in node['categories'] as List? ?? const [])
+            ...titles(child as Map),
+        ];
+        return result is List
+            ? [for (final book in result) (book as Map)['title']]
+            : titles(result as Map);
+      }
+
+      Future<void> expectBooks(List<String> expected) async {
+        expect(await found('getTree', const {}), expected);
+        expect(await found('getBooksPage', const {}), expected);
+        expect(await found('findBooks', const {}), expected);
+      }
+
+      test('חיפוש כותרת מכבד הסתרת ספרי היברובוקס מקומיים', () async {
+        final data = DataRepository.instance;
+        final previous = data.localHebrewBooks;
+        addTearDown(() => data.localHebrewBooks = previous);
+        final hidden = PdfBook(
+          title: 'חיבור בדיקה א',
+          path: '/tmp/hidden-hb.pdf',
+          topics: 'תורה',
+          externalLibraryId: 'hb:51231',
+        );
+        final visible = PdfBook(
+          title: 'חיבור בדיקה ב',
+          path: '/tmp/visible-hb.pdf',
+          externalLibraryId: 'hb:51232',
+        );
+        data.localHebrewBooks = Future.value([hidden, visible]);
+        const query = {'query': 'חיבור בדיקה'};
+        expect(
+          await found('findBooks', query),
+          unorderedEquals([hidden.title, visible.title]),
+        );
+
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        expect(await found('findBooks', query), [visible.title]);
+
+        await store.save(
+          const HiddenLibrarySelection(categoryPaths: {'/תנך'}),
+        );
+        expect(await found('findBooks', query), [visible.title]);
+      });
+
+      test('ספר מוסתר אינו נמסר ברשימות, וביטול ההסתרה מחזיר אותו', () async {
+        final library = await DataRepository.instance.library;
+        final hidden = library.subCategories.single.books.single;
+        await expectBooks(['בראשית', 'רשי']);
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        await expectBooks(['רשי']);
+        await store.save(const HiddenLibrarySelection());
+        await expectBooks(['בראשית', 'רשי']);
+      });
+
+      test('קטגוריה מוסתרת יורדת עם ספריה, גם בבקשה לפי נתיב', () async {
+        await store.save(
+          const HiddenLibrarySelection(categoryPaths: {'/תנך/ראשונים'}),
+        );
+        await expectBooks(['בראשית']);
+        expect(
+          await adapter.execute('library', 'getTree', const {
+            'path': '/תנך/ראשונים',
+          }),
+          isNull,
+        );
+      });
+
+      test('ספר שהספרייה הגדירה כלא מוצג אינו נמסר ברשימות', () async {
+        final library = await DataRepository.instance.library;
+        library.subCategories.single.books.add(
+          TextBook(title: 'הגהות', listing: BookListing.unlisted),
+        );
+        await expectBooks(['בראשית', 'רשי']);
+        final metadata = await adapter.execute(
+          'library',
+          'getBookMetadata',
+          const {'bookId': 'הגהות'},
+        );
+        expect((metadata as Map)['title'], 'הגהות');
+      });
+
+      test('ספר מוסתר עדיין נמצא לפי זהות מפורשת', () async {
+        final library = await DataRepository.instance.library;
+        final hidden = library.subCategories.single.books.single;
+        await store.save(
+          HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+        );
+        final metadata = await adapter.execute(
+          'library',
+          'getBookMetadata',
+          const {'bookId': 'בראשית'},
+        );
+        expect((metadata as Map)['title'], 'בראשית');
+      });
+
+      test('סמן של getBooksPage תקף בין מנות, ופג כשההסתרה משתנה', () async {
+        final library = await DataRepository.instance.library;
+        final parent = library.subCategories.single;
+        parent.books.addAll([personal(1), personal(2)]);
+        await store.save(
+          HiddenLibrarySelection(
+            bookKeys: {PerBookSettings.bookKey(parent.books.first)},
+          ),
+        );
+        final first = await page(const {'limit': 1});
+        final next = {'limit': 1, 'cursor': first['nextCursor']};
+        expect(((await page(next))['books'] as List), hasLength(1));
+        await store.save(const HiddenLibrarySelection());
+        await expectLater(page(next), throwsException);
+      });
+    });
+
+    test('סינון לפי מקור בכל מדף, גם כששמות הספרים זהים', () async {
+      final library = await DataRepository.instance.library;
+      final parent = library.subCategories.single;
+      parent.books.add(personal(1));
+      parent.subCategories.single.books
+        ..add(TextBook(title: 'רשי', source: BookSource.attached('other')))
+        ..add(personal(2));
+
+      const args = {'source': 'user', 'limit': 1};
+      final first = await page(args);
+      final book = (first['books'] as List).single as Map;
+      expect(book['source'], 'user');
+      expect(book['type'], 'pdf');
+      expect(book['bookUid'], 'uid:1');
+      expect(book['categoryPath'], '/תנך');
+      expect(first['nextCursor'], isA<String>());
+
+      final next = {...args, 'cursor': first['nextCursor']};
+      final last = await page(next);
+      expect(await page(next), last);
+      final other = (last['books'] as List).single as Map;
+      expect(other['bookUid'], 'uid:2');
+      expect(other['categoryPath'], '/תנך/ראשונים');
+      expect(last['nextCursor'], isNull);
+    });
+
+    test('19,296 ספרי PDF אישיים בתיקייה אחת, בלי דילוג או כפילות', () async {
+      final library = await DataRepository.instance.library;
+      library.subCategories.single.books
+        ..clear()
+        ..addAll(List.generate(19296, personal));
+      String? cursor;
+      var count = 0;
+      var pages = 0;
+      do {
+        final result = await page({
+          'source': 'user',
+          'limit': 500,
+          'cursor': cursor,
+        });
+        final books = result['books'] as List;
+        expect(books.length, inInclusiveRange(1, 500));
+        for (final book in books.cast<Map>()) {
+          expect(book['id'], count++);
+        }
+        cursor = result['nextCursor'] as String?;
+        expect(++pages, lessThanOrEqualTo(39));
+      } while (cursor != null);
+      expect(count, 19296);
+      expect(pages, 39);
+    });
+
+    test('מגבלת הבתים שומרת את הספר הבא למנה הבאה', () async {
+      final library = await DataRepository.instance.library;
+      final author = List.filled(70000, 'א').join();
+      library.books.addAll([
+        personal(1)..author = author,
+        personal(2)..author = author,
+      ]);
+      final first = await page({'source': 'user'});
+      expect(utf8.encode(jsonEncode(first)).length, lessThan(256 * 1024));
+      expect(((first['books'] as List).single as Map)['id'], 1);
+      final last = await page({
+        'source': 'user',
+        'cursor': first['nextCursor'],
+      });
+      expect(((last['books'] as List).single as Map)['id'], 2);
+      expect(last['nextCursor'], isNull);
+
+      library.books.first.author = '$author$author';
+      await expectLater(
+        page({'source': 'user'}),
+        throwsA(
+          predicate((e) => e.toString().contains('error.payload_too_large')),
+        ),
+      );
+    });
+
+    test('מקור ריק, פרמטרים שגויים וסמן מקטלוג או ממקור אחר', () async {
+      expect(await page({'source': 'user'}), {'books': [], 'nextCursor': null});
+      final first = await page({'limit': 1});
+      final book = (first['books'] as List).single as Map;
+      expect(book['author'], 'משה רבנו');
+      expect(book['topics'], 'תורה');
+      final cursor = first['nextCursor'] as String;
+      final invalid = throwsA(
+        predicate((e) => e.toString().contains('error.invalid_params')),
+      );
+      for (final args in <Map<String, dynamic>>[
+        for (final value in [0, -1, 501, 1.5, '2']) {'limit': value},
+        {'source': 'personal'},
+        {'cursor': 1},
+        {'cursor': 'bad'},
+        {'cursor': '${cursor}0'},
+        {'cursor': cursor, 'source': 'user'},
+      ]) {
+        await expectLater(page(args), invalid);
+      }
+      final old = await DataRepository.instance.library;
+      DataRepository.instance.library = Future.value(
+        Library(categories: old.subCategories),
+      );
+      await expectLater(page({'cursor': cursor}), invalid);
+    });
+
+    test('החלפת הקטלוג בזמן הטעינה פוסלת את המנה הישנה', () async {
+      final repository = DataRepository.instance;
+      final oldLibrary = await repository.library;
+      final oldLoad = Completer<Library>();
+      repository.library = oldLoad.future;
+      final pending = page({});
+
+      repository.library = Future.value(Library(categories: []));
+      oldLoad.complete(oldLibrary);
+
+      await expectLater(
+        pending,
+        throwsA(
+          predicate((e) => e.toString().contains('error.invalid_params')),
+        ),
+      );
+      expect(await page({}), {'books': [], 'nextCursor': null});
+    });
+
+    test('ביטול הרשאה בזמן ההמתנה מונע מסירה של המנה', () async {
+      final gate = Completer<void>();
+      final registry = _StubPluginRegistryRepository()
+        ..permissionGrant = true
+        ..permissionGate = gate;
+      final handler = PluginBridgeHandler(
+        adapter.plugin,
+        adapter: adapter,
+        registry: registry,
+      );
+      final pending = handler.handleRpcForTesting([
+        {
+          'method': 'library.getBooksPage',
+          'payload': {'source': 'user'},
+        },
+      ]);
+      PluginRegistryRepository.revokePendingFileAccess(adapter.plugin.pluginId);
+      gate.complete();
+      final response = await pending as Map;
+      expect(response['success'], isFalse);
+      expect(response['error']['code'], 'error.permission_denied');
     });
   });
 
@@ -3932,6 +4237,211 @@ Future<void> main() async {
       );
       await responseBody.close();
       adapter.dispose();
+    });
+
+    test('fetchStream אינו סופר ל-timeout מסירה איטית לדף מושהה', () async {
+      final fetchService = PluginNetworkFetchService(
+        client: MockClient((request) async => http.Response('catalog', 200)),
+      );
+      final adapter = buildAdapter(fetchService);
+      final bodies = <String>[];
+
+      final result = await adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          'url': 'https://nakdan.dicta.org.il/api',
+          'timeoutMs': 50,
+          '__streamId': 'network_slow_page_1',
+        },
+        eventSink: (topic, event) async {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          final chunk = event['chunk'] as Map<String, dynamic>;
+          if (chunk['type'] == 'data') bodies.add(chunk['body'] as String);
+        },
+      ) as Map<String, dynamic>;
+
+      expect(result['completed'], isTrue);
+      expect(bodies.join(), 'catalog');
+      adapter.dispose();
+    });
+
+    // מסירה שאינה מסתיימת, מול שרת TCP אמיתי: החיבור חייב להשתחרר.
+    for (final (name, contentLength, body) in [
+      ('גוף שלא הסתיים נותק ב-timeout', 1000, 'partial'),
+      ('גוף גדול מהחוצץ נותק ב-timeout', 64 << 20, 'x' * (64 << 20)),
+    ]) {
+      test('fetchStream עם מסירה תקועה: $name', () async {
+        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final disconnected = Completer<void>();
+        void closed([Object? _, StackTrace? _]) {
+          if (!disconnected.isCompleted) disconnected.complete();
+        }
+
+        server.listen((socket) {
+          unawaited(socket.done.then<void>((_) {}, onError: closed));
+          var answered = false;
+          socket.listen(
+            (_) {
+              if (answered) return;
+              answered = true;
+              socket.write(
+                'HTTP/1.1 200 OK\r\ncontent-length: $contentLength\r\n\r\n',
+              );
+              socket.write(body);
+            },
+            onError: closed,
+            onDone: closed,
+          );
+        });
+        final client = _LoopbackClient(server.port);
+        final adapter = buildAdapter(PluginNetworkFetchService(client: client));
+        final delivery = Completer<void>();
+        addTearDown(() async {
+          if (!delivery.isCompleted) delivery.complete();
+          adapter.dispose();
+          client.close();
+          await server.close();
+        });
+
+        final execution = adapter.execute(
+          'network',
+          'fetchStream',
+          const {
+            'url': 'https://nakdan.dicta.org.il/api',
+            'timeoutMs': 300,
+            '__streamId': 'network_stuck_1',
+          },
+          eventSink: (_, _) => delivery.future,
+        );
+        final failure = expectLater(
+          execution,
+          throwsA(isA<TimeoutException>()),
+        );
+
+        await disconnected.future.timeout(const Duration(seconds: 5));
+        delivery.complete();
+        await failure;
+      });
+    }
+
+    test('fetchStream ממשיך לקרוא אחרי שהחוצץ התמלא והדף חזר', () async {
+      final part = 'x' * (1 << 20);
+      final adapter = buildAdapter(
+        PluginNetworkFetchService(
+          client: MockClient.streaming(
+            (request, _) async => http.StreamedResponse(
+              Stream.fromIterable([
+                for (var i = 0; i < 10; i++) utf8.encode(part),
+              ]),
+              200,
+            ),
+          ),
+        ),
+      );
+      var received = 0;
+      var first = true;
+      final result = await adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          'url': 'https://nakdan.dicta.org.il/api',
+          '__streamId': 'network_large_1',
+        },
+        eventSink: (_, event) async {
+          if (first) {
+            first = false;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          final chunk = event['chunk'] as Map<String, dynamic>;
+          if (chunk['type'] == 'data') {
+            received += (chunk['body'] as String).length;
+          }
+        },
+      ) as Map<String, dynamic>;
+
+      expect(result['completed'], isTrue);
+      expect(received, 10 << 20);
+      adapter.dispose();
+    });
+
+    test('fetchStream מפסיק לקרוא ב-UTF-8 פגום גם בזמן מסירה', () async {
+      final stoppedReading = Completer<void>();
+      final responseBody = StreamController<List<int>>(
+        onCancel: stoppedReading.complete,
+      );
+      final deliveryStarted = Completer<void>();
+      final delivery = Completer<void>();
+      final adapter = buildAdapter(
+        PluginNetworkFetchService(
+          client: MockClient.streaming(
+            (_, _) async => http.StreamedResponse(responseBody.stream, 200),
+          ),
+        ),
+      );
+      addTearDown(() {
+        adapter.dispose();
+        unawaited(responseBody.close());
+      });
+
+      final execution = adapter.execute(
+        'network',
+        'fetchStream',
+        const {
+          'url': 'https://nakdan.dicta.org.il/api',
+          '__streamId': 'network_bad_utf8',
+        },
+        eventSink: (_, _) {
+          if (!deliveryStarted.isCompleted) deliveryStarted.complete();
+          return delivery.future;
+        },
+      );
+      final failure = expectLater(execution, throwsFormatException);
+      await deliveryStarted.future;
+      responseBody.add(utf8.encode('valid'));
+      responseBody.add([0xFF]);
+
+      try {
+        await stoppedReading.future.timeout(const Duration(seconds: 1));
+      } finally {
+        delivery.complete();
+        await failure;
+      }
+    });
+
+    test('fetchStream מגביל לארבעה זרמים אחרי בדיקות הרשאה מקבילות', () async {
+      final permission = Completer<void>();
+      pluginRegistryRepository.permissionGate = permission;
+      final response = Completer<http.Response>();
+      var requests = 0;
+      final adapter = buildAdapter(
+        PluginNetworkFetchService(
+          client: MockClient((_) {
+            requests++;
+            return response.future;
+          }),
+        ),
+      );
+      addTearDown(adapter.dispose);
+
+      final executions = [
+        for (var i = 0; i < 5; i++)
+          adapter.execute('network', 'fetchStream', {
+            'url': 'https://nakdan.dicta.org.il/api',
+            '__streamId': 'network_concurrent_$i',
+          }, eventSink: (_, _) async {}),
+      ];
+      final rejection = expectLater(
+        executions.last,
+        throwsA(predicate((error) => '$error'.contains('error.rate_limited'))),
+      );
+      permission.complete();
+      await Future<void>.delayed(Duration.zero);
+      response.complete(http.Response('catalog', 200));
+
+      await Future.wait(executions.take(4));
+      await rejection;
+      expect(requests, 4);
     });
 
     test('fetchStream דורש תעבורת stream פנימית', () async {
@@ -7251,6 +7761,8 @@ Future<void> main() async {
     PluginBridgeDependencies buildDeps({
       required Future<bool> Function(String title, String content) onConfirm,
       Future<String?> Function(String initialEmail)? onSenderConfirm,
+      Future<({String email, List<AppReportImage> images})?> Function()?
+      onImagesConfirm,
     }) {
       return PluginBridgeDependencies(
         historyBloc: _MockHistoryBloc(),
@@ -7266,6 +7778,14 @@ Future<void> main() async {
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) =>
             onConfirm(title, content),
+        showReportSenderWithImagesDialog: onImagesConfirm == null
+            ? null
+            : ({
+                required title,
+                required content,
+                required initialEmail,
+                required emailRequired,
+              }) => onImagesConfirm(),
         showReportSenderDialog: onSenderConfirm == null
             ? null
             : ({
@@ -7287,12 +7807,15 @@ Future<void> main() async {
       required http.Client client,
       _InMemoryPluginReportQueue? queue,
       Future<String?> Function(String initialEmail)? onSenderConfirm,
+      Future<({String email, List<AppReportImage> images})?> Function()?
+      onImagesConfirm,
     }) {
       return PluginBridgeAdapter(
         _buildInstalledPlugin(),
         dependencies: buildDeps(
           onConfirm: onConfirm,
           onSenderConfirm: onSenderConfirm,
+          onImagesConfirm: onImagesConfirm,
         ),
         pluginRepository: _StubPluginRegistryRepository(),
         reportService: PluginReportService(
@@ -7516,6 +8039,52 @@ Future<void> main() async {
         Settings.getValue<String>(SettingsRepository.keyErrorReportSenderEmail),
         '',
       );
+    });
+
+    test('תמונות מהדיאלוג נשלחות כ-attachments.images', () async {
+      late Map<String, dynamic> body;
+      final adapter = buildAdapter(
+        onConfirm: (_, _) async => true,
+        onImagesConfirm: () async => (
+          email: '',
+          images: [
+            AppReportImage(
+              bytes: Uint8List.fromList([1, 2, 3]),
+              fileName: 'a.png',
+              mimeType: 'image/png',
+            ),
+          ],
+        ),
+        client: MockClient((request) async {
+          body = jsonDecode(request.body) as Map<String, dynamic>;
+          return http.Response('{"success":true,"images":1}', 200);
+        }),
+      );
+
+      final result = await adapter.execute('feedback', 'report', {
+        'details': 'משהו',
+      });
+
+      expect(result, 'sent');
+      expect(((body['attachments'] as Map)['images'] as List), hasLength(1));
+    });
+
+    test('ביטול בדיאלוג עם תמונות: cancelled ובלי שליחה', () async {
+      var posted = false;
+      final adapter = buildAdapter(
+        onConfirm: (_, _) async => true,
+        onImagesConfirm: () async => null,
+        client: MockClient((_) async {
+          posted = true;
+          return http.Response('{}', 200);
+        }),
+      );
+
+      expect(
+        await adapter.execute('feedback', 'report', {'details': 'משהו'}),
+        'cancelled',
+      );
+      expect(posted, isFalse);
     });
 
     test('כתובת לא תקינה מהחלון אינה נשלחת', () async {
@@ -9233,9 +9802,6 @@ class _FakeBookProvider implements LibraryProvider {
   String get displayName => 'Fake';
 
   @override
-  String get sourceIndicator => 'F';
-
-  @override
   int get priority => 1;
 
   @override
@@ -9395,4 +9961,29 @@ class _EditionTextBookRepository extends Fake implements TextBookRepository {
 
   @override
   Future<String> getBookContent(TextBook book) async => contents[book]!;
+}
+
+class _RealHttpOverrides extends HttpOverrides {}
+
+/// מפנה כל בקשה לשרת מקומי, דרך HttpClient אמיתי ועם אותו abortTrigger.
+class _LoopbackClient extends http.BaseClient {
+  _LoopbackClient(this.port);
+
+  final int port;
+  final _inner = HttpOverrides.runWithHttpOverrides(
+    http.Client.new,
+    _RealHttpOverrides(),
+  );
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) => _inner.send(
+    http.AbortableRequest(
+      request.method,
+      Uri.parse('http://127.0.0.1:$port/'),
+      abortTrigger: (request as http.AbortableRequest).abortTrigger,
+    ),
+  );
+
+  @override
+  void close() => _inner.close();
 }

@@ -13,6 +13,7 @@ import '../providers/shamor_zachor_data_provider.dart';
 import '../providers/shamor_zachor_progress_provider.dart';
 import '../models/book_model.dart';
 import 'book_card_widget.dart'; // Using the rich card
+import 'category_progress.dart';
 
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 
@@ -41,6 +42,9 @@ class CategoryBooksGrid extends StatefulWidget {
 class _CategoryBooksGridState extends State<CategoryBooksGrid> {
   static final Logger _logger = Logger('CategoryBooksGrid');
   final Set<String> _locallyRemovedBookKeys = <String>{};
+
+  /// תת-קטגוריות פתוחות. כולן מתחילות מקופלות, כדי שהמסך ייפתח בסיכום.
+  final Set<String> _expandedSections = <String>{};
 
   String _bookLocalKey(String category, String bookName, BookDetails details) {
     if (details.id != null) {
@@ -125,20 +129,35 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                 if (widget.category!.subcategories != null &&
                     widget.category!.subcategories!.isNotEmpty) {
                   // אם כל הספרים סוננו (אין תוצאות בפילטר) - הצג חיווי במקום עץ ריק
+                  final allBooks = _getAllBooksRecursive(
+                    widget.category!,
+                    effectiveTopLevelName,
+                  );
                   final allFiltered = _filterBooks(
-                    _getAllBooksRecursive(
-                      widget.category!,
-                      effectiveTopLevelName,
-                    ),
+                    allBooks,
                     progressProvider,
                     dataProvider,
                   );
                   if (allFiltered.isEmpty) {
                     return _buildEmptyState();
                   }
+                  // Reuse each book's counts across the total and its section.
+                  final counts = <BookDetails, ({int learned, int total})>{};
                   return ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
+                      // ב"כל הספרים" אין סיכום: היחידות שונות (דפים, פרקים).
+                      if (!isAllBooksVirtual) ...[
+                        CategoryProgressCard(
+                          title: 'סה"כ ${widget.category!.name}',
+                          progress: _progressOf(
+                            allBooks,
+                            progressProvider,
+                            counts,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
                       // 1. Direct books in this category (only if NOT "All Books")
                       if (!isAllBooksVirtual)
                         Builder(
@@ -166,20 +185,20 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
                               return const SizedBox.shrink();
                             }
 
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildSectionHeader(
-                                  'ספרים ב${widget.category!.name}',
-                                ),
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              child: _buildSection(
+                                'ספרים ב${widget.category!.name}',
+                                directBooks,
                                 _buildBooksGrid(
                                   filtered,
                                   progressProvider,
                                   dataProvider,
                                   shrinkWrap: true,
                                 ),
-                                const SizedBox(height: 24),
-                              ],
+                                progressProvider,
+                                counts,
+                              ),
                             );
                           },
                         ),
@@ -202,16 +221,26 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
 
                         if (filtered.isEmpty) return const SizedBox.shrink();
 
+                        final grid = _buildBooksGrid(
+                          filtered,
+                          progressProvider,
+                          dataProvider,
+                          shrinkWrap: true,
+                        );
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildSectionHeader(sub.name),
-                            _buildBooksGrid(
-                              filtered,
-                              progressProvider,
-                              dataProvider,
-                              shrinkWrap: true,
-                            ),
+                            if (isAllBooksVirtual) ...[
+                              _buildSectionHeader(sub.name),
+                              grid,
+                            ] else
+                              _buildSection(
+                                sub.name,
+                                subBooks,
+                                grid,
+                                progressProvider,
+                                counts,
+                              ),
                             const SizedBox(height: 32),
                           ],
                         );
@@ -273,6 +302,39 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
     }
   }
 
+  /// הסכום נספר מכל ספרי הקטגוריה, גם אלה שהסינון מסתיר.
+  CategoryProgress _progressOf(
+    List<Map<String, dynamic>> books,
+    ShamorZachorProgressProvider progressProvider,
+    Map<BookDetails, ({int learned, int total})> counts,
+  ) => CategoryProgress.of(
+    books.map((book) => book['details'] as BookDetails),
+    progressProvider,
+    counts,
+  );
+
+  Widget _buildSection(
+    String title,
+    List<Map<String, dynamic>> books,
+    Widget grid,
+    ShamorZachorProgressProvider progressProvider,
+    Map<BookDetails, ({int learned, int total})> counts,
+  ) {
+    final key = '${widget.category!.name}/$title';
+    final expanded = _expandedSections.contains(key);
+    return CategoryProgressSection(
+      title: title,
+      progress: _progressOf(books, progressProvider, counts),
+      expanded: expanded,
+      onToggle: () => setState(
+        () => expanded
+            ? _expandedSections.remove(key)
+            : _expandedSections.add(key),
+      ),
+      child: grid,
+    );
+  }
+
   Widget _buildSectionHeader(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -286,9 +348,8 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
           const SizedBox(width: 8),
           Text(
             title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const Expanded(child: Divider(indent: 16)),
         ],
@@ -311,29 +372,21 @@ class _CategoryBooksGridState extends State<CategoryBooksGrid> {
       }
 
       final bookId = details.id;
-      final bool isCompleted;
-      final bool isInProgress;
-      final bool isTracked;
-
-      if (bookId != null) {
-        isCompleted = progressProvider.isBookCompletedById(bookId, details);
-        isInProgress = progressProvider.isBookConsideredInProgressById(
-          bookId,
-          details,
-        );
-        isTracked = dataProvider.isBookTrackedById(bookId);
-      } else {
-        isCompleted = false;
-        isInProgress = false;
-        isTracked = false;
-      }
-
-      if (widget.selectedFilter == 'in_progress') {
-        // ספר שנוסף ידנית למעקב נחשב "בתהליך" עד שמושלם, גם ללא התקדמות בפועל
-        return (isTracked || isInProgress) && !isCompleted;
-      }
-      if (widget.selectedFilter == 'completed') {
-        return isCompleted;
+      switch (widget.selectedFilter) {
+        case 'in_progress':
+          // ספר שנוסף ידנית למעקב מופיע גם אם טרם סומנה התקדמות.
+          if (bookId == null) return false;
+          if (dataProvider.isBookTrackedById(bookId)) {
+            return !progressProvider.isBookCompletedById(bookId, details);
+          }
+          return progressProvider.isBookConsideredInProgressById(
+                bookId,
+                details,
+              ) &&
+              !progressProvider.isBookCompletedById(bookId, details);
+        case 'completed':
+          return bookId != null &&
+              progressProvider.isBookCompletedById(bookId, details);
       }
       return true;
     }).toList();

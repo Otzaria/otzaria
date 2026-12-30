@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:ui' show Size;
+
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart' show FlutterError;
@@ -33,14 +36,42 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope, WordMatchMode;
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
 import 'package:path/path.dart' as p;
+import 'package:pdfrx/pdfrx.dart';
 
 import '../../support/search_engine_test_init.dart';
 import '../../plugins/services/plugin_text_reader_registry_test.dart' as reader;
+
+/// מדמה את pdfrx: `isReady` נכון לפני הפריסה, ואז `layout` ו-`goToPage` זורקים.
+class _JumpController extends PdfViewerController {
+  _JumpController({required this.hasLayout});
+
+  final bool hasLayout;
+  final jumps = <int>[];
+
+  @override
+  bool get isReady => true;
+
+  @override
+  int? get pageNumber => hasLayout ? 3 : null;
+
+  @override
+  PdfPageLayout get layout => hasLayout
+      ? PdfPageLayout(pageLayouts: const [], documentSize: Size.zero)
+      : throw TypeError();
+
+  @override
+  Future<void> goToPage({
+    required int pageNumber,
+    PdfPageAnchor? anchor,
+    Duration duration = const Duration(milliseconds: 200),
+  }) async {
+    if (!hasLayout) throw TypeError();
+    jumps.add(pageNumber);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1200,6 +1231,37 @@ void main() {
         if (!split) other.dispose();
         await _closeBlocAndAllowDeferredDispose(bloc);
       });
+
+      for (final hasLayout in [false, true]) {
+        test('קפיצה ל-PDF קיים (layout=$hasLayout, split=$split)', () async {
+          final bloc = _newBloc(_FakeTabsRepository());
+          final controller = _JumpController(hasLayout: hasLayout);
+          final existing = PdfBookTab(
+            book: PdfBook(id: 42, title: 'מסמך PDF', path: 'jump.pdf'),
+            pageNumber: 3,
+          )..pdfViewerController = controller;
+          final OpenedTab top = split
+              ? CombinedTab(
+                  rightTab: existing,
+                  leftTab: _createTextTab('ספר נוסף', categoryId: 2),
+                )
+              : existing;
+          bloc.add(AddTab(top));
+          await bloc.stream.firstWhere((s) => s.tabs.length == 1);
+          final incoming = PdfBookTab(
+            book: PdfBook(id: 42, title: 'מסמך PDF', path: 'jump.pdf'),
+            pageNumber: 12,
+          );
+          bloc.add(OpenOrFocusTab(incoming, navigateToPositionIfReused: true));
+          await pumpEventQueue();
+
+          expect(existing.pageNumber, 12);
+          expect(controller.jumps, hasLayout ? [12] : isEmpty);
+          expect(existing.takePendingPageJump(), hasLayout ? isNull : 12);
+          expect(existing.takePendingPageJump(), isNull);
+          await _closeBlocAndAllowDeferredDispose(bloc);
+        });
+      }
 
       test('נקודת הערה ממתינה בקורא PDF קיים (split=$split)', () async {
         final bloc = _newBloc(_FakeTabsRepository());
@@ -3706,6 +3768,75 @@ void main() {
     });
   });
 
+  group('Jump List focus queued during an earlier tab switch', () {
+    setUp(() => Settings.init(cacheProvider: _MemoryCacheProvider()));
+
+    test(
+      'keeps the identity through replacement but not closed-tab restore',
+      () async {
+        final bloc = _newBloc(_FakeTabsRepository());
+        addTearDown(() => _closeBlocAndAllowDeferredDispose(bloc));
+        final original = _createTextTab('א', categoryId: 1);
+        bloc.add(AddTab(original));
+        await bloc.stream.firstWhere((s) => s.tabs.isNotEmpty);
+
+        final oldId = original.runtimeId;
+        final replacement = original.clone();
+        bloc.add(ReplaceTab(oldTab: original, newTab: replacement));
+        await bloc.stream.firstWhere(
+          (s) => identical(s.tabs.single, replacement),
+        );
+        expect(replacement.runtimeId, oldId);
+
+        bloc.add(RemoveTab(replacement));
+        await bloc.stream.firstWhere((s) => s.tabs.isEmpty);
+        bloc.add(RestoreLastClosedTab());
+        await bloc.stream.firstWhere((s) => s.tabs.isNotEmpty);
+        expect(bloc.state.tabs.single.runtimeId, isNot(oldId));
+      },
+    );
+
+    for (final closeTarget in [false, true]) {
+      test(
+        closeTarget ? 'ignores a closed target' : 'finds a moved target',
+        () async {
+          final repository = _BlockedIndexSaveRepository();
+          final bloc = _newBloc(repository);
+          addTearDown(() async {
+            if (!repository.release.isCompleted) repository.release.complete();
+            await _closeBlocAndAllowDeferredDispose(bloc);
+          });
+          final first = _createTextTab('א', categoryId: 1);
+          final target = _createTextTab('ב', categoryId: 2);
+          final last = _createTextTab('ג', categoryId: 3);
+          bloc
+            ..add(AddTab(first))
+            ..add(AddTab(target))
+            ..add(AddTab(last));
+          await bloc.stream.firstWhere((s) => s.tabs.length == 3);
+          bloc.add(const SetCurrentTab(0));
+          await repository.started.future;
+
+          bloc.add(SetCurrentTab(1, targetTabId: target.runtimeId));
+          if (closeTarget) {
+            bloc.add(RemoveTab(target));
+            await bloc.stream.firstWhere((s) => s.tabs.length == 2);
+          } else {
+            bloc.add(MoveTab(first, 2));
+            await bloc.stream.firstWhere(
+              (s) => identical(s.tabs.first, target),
+            );
+          }
+          repository.release.complete();
+          await pumpEventQueue();
+
+          expect(bloc.state.currentTab, same(closeTarget ? first : target));
+          expect(repository.loadCurrentTabIndex(), bloc.state.currentTabIndex);
+        },
+      );
+    }
+  });
+
   group('MoveTab', () {
     setUp(() async {
       await Settings.init(cacheProvider: _MemoryCacheProvider());
@@ -4051,6 +4182,23 @@ class _BlockedFirstSaveRepository extends _FakeTabsRepository {
       await releaseFirstSave.future;
     }
     await super.saveTabs(tabs, currentTabIndex);
+  }
+}
+
+class _BlockedIndexSaveRepository extends _FakeTabsRepository {
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {
+    await super.saveCurrentTabIndex(tabs, currentTabIndex);
+    if (!started.isCompleted) {
+      started.complete();
+      await release.future;
+    }
   }
 }
 

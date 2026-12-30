@@ -97,6 +97,7 @@ class ReaderSelectionCopySnapshot {
           channel: TextChannel.copy,
         ),
       ),
+      copyTarget: TextTarget.body,
       source: source,
     );
     _requireCurrent();

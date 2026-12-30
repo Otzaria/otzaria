@@ -12,6 +12,12 @@ bool get codecTestsRequired =>
 /// libzstd לבדיקות: `OTZARIA_ZSTD_LIB`, ה-DLL של בניית Windows, או libzstd
 /// של המערכת (ה-API זהה ל-bindings). null — אין, והבדיקה מדלגת (ב-CI נכשלת).
 DynamicLibrary? openZstdForTests() {
+  final path = zstdLibraryPathForTests();
+  return path == null ? null : DynamicLibrary.open(path);
+}
+
+/// הנתיב ש-[openZstdForTests] פותח, למי שטוען את libzstd ב-isolate אחר.
+String? zstdLibraryPathForTests() {
   final candidates = [
     ?Platform.environment['OTZARIA_ZSTD_LIB'],
     'build/windows/x64/runner/Release/zstandard_windows.dll',
@@ -24,7 +30,8 @@ DynamicLibrary? openZstdForTests() {
   final errors = <String>[];
   for (final candidate in candidates) {
     try {
-      return DynamicLibrary.open(candidate);
+      DynamicLibrary.open(candidate);
+      return candidate;
     } catch (error) {
       errors.add('$candidate: $error');
     }

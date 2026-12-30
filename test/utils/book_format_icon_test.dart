@@ -31,30 +31,6 @@ void main() {
       );
     });
 
-    test('ספר אישי: הפורמט קובע את האייקון', () {
-      final expected = {
-        'txt': OtzariaIcons.document_alef_24_regular,
-        'docx': OtzariaIcons.document_word_24_regular,
-        'html': OtzariaIcons.document_html_24_regular,
-        'md': OtzariaIcons.document_md_24_regular,
-        'pdf': OtzariaIcons.book_pdf_24_regular,
-      };
-      expected.forEach((type, icon) {
-        expect(
-          bookFormatIconFor(fileType: type, isPersonal: true),
-          icon,
-          reason: type,
-        );
-      });
-    });
-
-    test('Markdown בספר רשמי נשאר המסמך הגנרי', () {
-      expect(
-        bookFormatIconFor(fileType: 'md', isPersonal: false),
-        FluentIcons.document_text_24_regular,
-      );
-    });
-
     test('הסיומת קודמת ל-fileType: ספר מסמך שנשמר כ-PdfBook אינו PDF', () {
       expect(
         bookFormatIconFor(

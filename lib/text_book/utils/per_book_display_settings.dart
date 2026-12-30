@@ -71,7 +71,6 @@ Future<void> savePerBookDisplaySettings(
   double? fontSize,
   double? commentatorsFontSize,
   double? lineHeight,
-  bool? showSplitView,
   bool? removeNikud,
   bool? removePunctuation,
   bool? continuousReadingMode,
@@ -101,14 +100,11 @@ Future<void> savePerBookDisplaySettings(
   if (fontSize == null &&
       commentatorsFontSize == null &&
       lineHeight == null &&
-      showSplitView == null &&
       continuousReadingMode == null) {
     return;
   }
 
   final defaultFontSize = settings.fontSize;
-  final defaultShowSplitView =
-      Settings.getValue<bool>('key-splited-view') ?? true;
   final defaultContinuousReading = settings.defaultContinuousReadingMode;
 
   // עדכון אטומי: ה-load וה-merge מבוצעים בתוך תור הכתיבה כדי למנוע דריסה
@@ -131,12 +127,6 @@ Future<void> savePerBookDisplaySettings(
     }
     if (lineHeight != null) {
       newLineHeight = lineHeight == settings.lineHeight ? null : lineHeight;
-    }
-
-    if (showSplitView != null) {
-      newCommentatorsBelow = (showSplitView == defaultShowSplitView)
-          ? null
-          : !showSplitView;
     }
 
     if (continuousReadingMode != null) {
@@ -184,7 +174,8 @@ Future<void> savePerBookDisplayPatch(
 }
 
 /// גרסה ללא BuildContext של [savePerBookDisplayPatch] — לבלוק ולקיצורים.
-/// כש-[checkEnabled] פעיל בודקת בעצמה את "שמירת התאמות לכל ספר".
+/// כש-[checkEnabled] פעיל ו"שמירת התאמות לכל ספר" כבויה, נשמרים רק ציוני
+/// המפרשים (#7663).
 Future<void> persistPerBookDisplayPatch({
   required Book book,
   required bool isTanach,
@@ -193,10 +184,13 @@ Future<void> persistPerBookDisplayPatch({
   required TextDisplayPatch patch,
   bool checkEnabled = true,
 }) async {
-  if (checkEnabled &&
+  final anchorMarkersOnly =
+      checkEnabled &&
       !(Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
-          false)) {
-    return;
+          false);
+  if (anchorMarkersOnly) {
+    patch = TextDisplayPatch(anchorMarkers: patch.anchorMarkers);
+    if (patch.isEmpty) return;
   }
 
   await TextBookPerBookSettings.mutate(book, (existingSettings) {
@@ -212,7 +206,16 @@ Future<void> persistPerBookDisplayPatch({
         ...policy.layersFor(isTanach: isTanach),
       ],
     );
-    final pruned = merged.patchFor(slot).pruneAgainst(base);
+    var pruned = merged.patchFor(slot).pruneAgainst(base);
+    // בלי הגדרות לפי ספר נכתבים רק הציונים — שאר השדות בחריץ נשארים כמו שהם.
+    if (anchorMarkersOnly) {
+      pruned = existingLayer
+          .patchFor(slot)
+          .copyWith(
+            anchorMarkers: pruned.anchorMarkers,
+            clearAnchorMarkers: pruned.anchorMarkers == null,
+          );
+    }
     final layer = pruned.isEmpty
         ? merged.without(slot)
         : merged.withSlot(slot, pruned);
@@ -259,6 +262,26 @@ TextBookPerBookSettings _withDisplayFields(
   );
 }
 
+/// מיקום המפרשים נשמר לקבוצת הספר; ערך ישן בקובץ הספר היה גובר עליה, ולכן
+/// הוא נמחק כשהמשתמש בוחר מיקום.
+Future<void> clearPerBookCommentaryPosition(Book book) async {
+  if ((await TextBookPerBookSettings.load(book))?.commentatorsBelow == null) {
+    return;
+  }
+  await TextBookPerBookSettings.mutate(book, (existing) {
+    if (existing == null) return null;
+    return _withDisplayFields(
+      existing,
+      fontSize: existing.fontSize,
+      commentatorsFontSize: existing.commentatorsFontSize,
+      lineHeight: existing.lineHeight,
+      commentatorsBelow: null,
+      continuousReadingMode: existing.continuousReadingMode,
+      displayLayer: existing.effectiveDisplayLayer,
+    );
+  });
+}
+
 /// מוחק את שכבת התצוגה של הספר (כל החריצים). שאר ההגדרות הפר-ספריות נשמרות.
 Future<void> clearPerBookDisplayLayer(Book book) async {
   final enabled =
@@ -275,6 +298,33 @@ Future<void> clearPerBookDisplayLayer(Book book) async {
       commentatorsBelow: existing.commentatorsBelow,
       continuousReadingMode: existing.continuousReadingMode,
       displayLayer: null,
+    );
+  });
+}
+
+/// ציוני המפרשים השמורים לספר — חלים בפתיחה גם כש"שמירת התאמות לכל ספר"
+/// כבויה (#7663).
+Future<TextDisplayLayer> loadPerBookAnchorMarkers(Book book) async {
+  final saved = await TextBookPerBookSettings.load(book);
+  return (saved?.effectiveDisplayLayer ?? TextDisplayLayer.empty).mapPatches(
+    (_, patch) => TextDisplayPatch(anchorMarkers: patch.anchorMarkers),
+  );
+}
+
+/// מוחק את ציוני המפרשים השמורים לספר ("איפוס" בפאנל, #7663).
+Future<void> clearPerBookAnchorMarkers(Book book) async {
+  await TextBookPerBookSettings.mutate(book, (existing) {
+    if (existing == null) return null;
+    return _withDisplayFields(
+      existing,
+      fontSize: existing.fontSize,
+      commentatorsFontSize: existing.commentatorsFontSize,
+      lineHeight: existing.lineHeight,
+      commentatorsBelow: existing.commentatorsBelow,
+      continuousReadingMode: existing.continuousReadingMode,
+      displayLayer: existing.effectiveDisplayLayer.mapPatches(
+        (_, patch) => patch.copyWith(clearAnchorMarkers: true),
+      ),
     );
   });
 }

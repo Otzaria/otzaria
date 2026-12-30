@@ -119,6 +119,7 @@ class AttachedLibraryUpdateService {
   final _statuses = ValueNotifier<Map<String, AttachedUpdateStatus>>(const {});
   final _statusOrigins = <String, AttachedLibrary>{};
   final _cancelTokens = <String, AttachedUpdateCancelToken>{};
+  final _observedOfficialPublications = <String>{};
   bool _pendingRestored = false;
   Future<void> _installQueue = Future.value();
 
@@ -600,6 +601,9 @@ class AttachedLibraryUpdateService {
     }
     _clearStatus(path);
     await _savePending(path, null);
+    if (library.official case final official? when official.verified) {
+      unawaited(_rememberOfficialPublication(official.libraryId));
+    }
   }
 
   /// מוחק הורדות עבודה של גרסאות קודמות כשהן אינן בשימוש.
@@ -648,12 +652,17 @@ class AttachedLibraryUpdateService {
         entry,
   ];
 
-  /// מביא את המניפסט החתום של כל מסד רשמי שאינו מותקן ולא נדחה, כדי להציג
-  /// את גודלו. רץ רק כשכרטיס ההגדרות נפתח.
+  /// בודק זמינות וגודל הורדה בפתיחת כרטיס המסדים או דיאלוג ההגדרה.
+  /// סירוב ישן למסד שטרם פורסם מסתיר את ההצעה, והבדיקה מגלה מתי להציג
+  /// אותה בשורה המצומצמת.
   Future<void> checkOfficialOffers() async {
     final declined = _store.loadDeclinedOfficial();
+    final published = publishedOfficial();
     for (final entry in notInstalledOfficial(_repository.libraries)) {
-      if (declined.contains(entry.libraryId)) continue;
+      if (declined.contains(entry.libraryId) &&
+          published.contains(entry.libraryId)) {
+        continue;
+      }
       final key = officialKey(entry.libraryId);
       final current = officialStatusOf(entry.libraryId);
       if (current.isRunning || current is AttachedUpdateAvailable) continue;
@@ -670,6 +679,7 @@ class AttachedLibraryUpdateService {
         if (offer.manifest.libraryId != entry.libraryId) {
           throw const _UpdateFailure(AttachedUpdateError.notApplicable);
         }
+        await _rememberOfficialPublication(entry.libraryId);
         _set(key, AttachedUpdateAvailable(offer));
       } catch (e, st) {
         _log('official offer ${entry.libraryId}', e, st);
@@ -823,9 +833,8 @@ class AttachedLibraryUpdateService {
     String path,
     AttachedUpdateOffer offer,
   ) async {
-    final source = OfficialAttachedLibraries.byId(
-      offer.manifest.libraryId,
-    )?.source;
+    final source = OfficialAttachedLibraries.byId(offer.manifest.libraryId)
+        ?.source;
     if (source == null) return null;
     try {
       final manifest = (await _verify(
@@ -834,6 +843,7 @@ class AttachedLibraryUpdateService {
         source,
       )).manifest;
       if (manifest.libraryId != source.libraryId) return null;
+      await _rememberOfficialPublication(manifest.libraryId);
       bool accept(AttachedLibraryProbeResult result) => acceptsOfficial(
         result,
         libraryId: manifest.libraryId,
@@ -1079,9 +1089,7 @@ class AttachedLibraryUpdateService {
     String? selectedName,
     void Function(List<PackageFileEntry>)? onExtracted,
   }) async {
-    final officialDirectory = p.dirname(
-      await _repository.officialPathFor('_'),
-    );
+    final officialDirectory = p.dirname(await _repository.officialPathFor('_'));
     await _deleteLeftoverUnpacked(officialDirectory);
     final unpacked = p.join(
       officialDirectory,
@@ -1122,6 +1130,7 @@ class AttachedLibraryUpdateService {
       );
       if (match == null) return OfficialPackageResult.badSignature;
       final (entry, manifest) = match;
+      await _rememberOfficialPublication(entry.libraryId);
       final database = p.join(unpacked, entry.offlineDatabaseName!);
       final expected = manifest.full;
       if (await File(database).length() != expected.size ||
@@ -1268,6 +1277,20 @@ class AttachedLibraryUpdateService {
       _cancelTokens[officialKey(libraryId)]?.cancel();
 
   Set<String> declinedOfficial() => _store.loadDeclinedOfficial();
+
+  Set<String> publishedOfficial() => {
+    ..._store.loadPublishedOfficial(),
+    ..._observedOfficialPublications,
+  };
+
+  Future<void> _rememberOfficialPublication(String libraryId) async {
+    _observedOfficialPublications.add(libraryId);
+    try {
+      await _store.markOfficialPublished(libraryId);
+    } catch (e, st) {
+      _log('remember official publication $libraryId', e, st);
+    }
+  }
 
   /// סירוב או הסרה: ההצעה אינה מוצגת עוד מעצמה, ונשארת זמינה בהגדרות.
   Future<void> setOfficialDeclined(

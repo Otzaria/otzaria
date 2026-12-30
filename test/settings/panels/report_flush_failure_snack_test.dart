@@ -46,7 +46,10 @@ void main() {
   testWidgets('שליחה שהצליחה: הודעת הצלחה, בלי אייקון שגיאה', (tester) async {
     await flush(tester, sent: 2);
 
-    expect(find.text(ReportMessages.pendingFlushed(2)), findsOneWidget);
+    expect(
+      find.text(UiSnack.normalizeFinalPeriod(ReportMessages.pendingFlushed(2))),
+      findsOneWidget,
+    );
     expect(find.byIcon(FluentIcons.error_circle_24_regular), findsNothing);
     await tester.pump(const Duration(seconds: 10));
   });

@@ -362,7 +362,6 @@ class _MiddleClickAutoScrollState extends State<MiddleClickAutoScroll>
       },
       // סמן מחוץ לחלון אינו עוגן: כניסה רחוקה ממנו הייתה גוללת מיד במהירות.
       child: MouseRegion(
-        opaque: false,
         onExit: (_) => _hoverPosition = null,
         // passthrough מעביר לילד את האילוצים המקוריים, כך שהעטיפה אינה משנה
         // את הפריסה של האפליקציה שמתחתיה.

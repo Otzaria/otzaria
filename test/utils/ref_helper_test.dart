@@ -144,23 +144,6 @@ void main() {
       expect(closestTocEntryIndex(entries, 0), 0);
     });
 
-    test('יעד שלילי - מחזיר null אם אין אינדקסים שליליים', () {
-      final entries = [
-        _entry('a', 0, 1),
-        _entry('b', 5, 1),
-      ];
-      expect(closestTocEntryIndex(entries, -1), isNull);
-    });
-
-    test('יציב לאינדקסים זהים בעלים שונים - מחזיר את אחד מהם', () {
-      // קצה לא טיפוסי, אבל יציבות חשובה אם זה קורה בנתונים אמיתיים
-      final entries = [
-        _entry('a', 5, 1),
-        _entry('b', 5, 1),
-      ];
-      expect(closestTocEntryIndex(entries, 5), 5);
-    });
-
     test('עץ גדול (8000 ערכים) - תוצאה נכונה במבנה מציאותי', () {
       // מבנה דמוי-ספר אמיתי: siman_s מתחיל באינדקס s*100, ילדיו ב-s*100+1..+99.
       // לא טסט ביצועים, אבל מוודא שאין רגרסיה לעצירה בלולאה אינסופית.

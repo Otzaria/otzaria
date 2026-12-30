@@ -55,7 +55,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +70,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - name: Free disk space for NDK and native engine
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          # Java stays (links only, no space): otherwise setup-java downloads it on every run.
+          sudo find "$AGENT_TOOLSDIRECTORY" -mindepth 1 -maxdepth 1 ! -name 'Java_*' -exec rm -rf {} +
           df -h
       - uses: actions/setup-java@v6.3.0
         with:
@@ -91,6 +93,13 @@ jobs:
             'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+
       - name: Generate settings catalogs
         run: |
           dart run tool/generate_search_index.dart

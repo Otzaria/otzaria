@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +21,7 @@ import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_http_client.dart';
 import 'package:otzaria/library_update/mirror/library_mirror_patch_downloader.dart';
@@ -27,6 +29,7 @@ import 'package:otzaria/library_update/repository/library_update_repository.dart
 import 'package:otzaria/library_update/services/library_access_gate.dart';
 import 'package:otzaria/library_update/services/library_db_locks.dart';
 import 'package:otzaria/library_update/services/library_runtime_refresh_service.dart';
+import 'package:otzaria/library_update/services/startup_recovery_check.dart';
 import 'package:otzaria/library_update/services/streaming_patch_downloader.dart';
 import 'package:otzaria/library_update/services/update_sqlite_setup.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart'
@@ -165,8 +168,9 @@ void main() {
   );
 
   test(
-    'applyFullDownload מחבר DB מפוצל ומחליף בו את ה-DB',
+    'applyFullDownload מחלץ DB מפוצל ישירות מחלקיו ומחליף בו את ה-DB',
     () async {
+      List<String>? extractedFrom;
       final lib = _tryOpenSystemLibzstd();
       if (lib == null) {
         markTestSkipped('libzstd אינו זמין במערכת');
@@ -219,15 +223,43 @@ void main() {
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-06-28T00:00:00Z',
         diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
-        fullDbExtractor:
+        fullDbExtractor: (
+          archivePath,
+          outputPath, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => fail('ארכיון מפוצל אינו מחובר לקובץ אחד'),
+        fullDbPartsExtractor:
             (
-              archivePath,
+              archivePaths,
               outputPath, {
+              required expectedSize,
+              required expectedSha256,
               required maxOutputBytes,
               isCancelled,
               onProgress,
             }) async {
-              await decompressForTest(archivePath, outputPath, lib);
+              extractedFrom = archivePaths
+                  .map((path) => p.basename(path))
+                  .toList();
+              // אין עותק מחובר של הארכיון ליד החלקים.
+              expect(
+                File(
+                  p.join(
+                    p.dirname(archivePaths.first),
+                    '${DatabaseConstants.databaseFileName}.zst',
+                  ),
+                ).existsSync(),
+                isFalse,
+              );
+              await decompressPartsForTest(
+                archivePaths,
+                outputPath,
+                lib,
+                expectedSize: expectedSize,
+                expectedSha256: expectedSha256,
+              );
             },
       );
       final manifestAsset = ReleaseAsset(
@@ -246,6 +278,10 @@ void main() {
 
       expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
       expect(_readMarker(dbPath), 'full-download');
+      expect(extractedFrom, [
+        '${DatabaseConstants.databaseFileName}.zst.part-000',
+        '${DatabaseConstants.databaseFileName}.zst.part-001',
+      ]);
       final leftovers = Directory(
         p.join(tmp.path, 'library_update_cache'),
       ).listSync();
@@ -988,6 +1024,75 @@ void main() {
       );
     });
 
+    group('כונן FAT32 (מגבלת 4GiB-1 לקובץ)', () {
+      const fat32 = DiskSpaceInfo(
+        volumeId: 'E:',
+        freeBytes: 100 * oneGb,
+        supportsLargeFiles: false,
+      );
+      const ntfs = DiskSpaceInfo(volumeId: 'E:', freeBytes: 100 * oneGb);
+      final reachesDownload = throwsA(
+        isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('download-started'),
+        ),
+      );
+
+      test('מסד יעד מעל 4GiB נחסם לפני ההורדה, עם הודעה ברורה', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => fat32,
+          dbPath,
+          frameSize: 4878761984,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          throwsA(
+            isA<LibraryUpdateFileSizeLimitException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('FAT32'), contains('NTFS')),
+            ),
+          ),
+        );
+      });
+
+      test('אותו מסד בכונן שתומך בקבצים גדולים ממשיך להורדה', () async {
+        final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+        _writeDb(dbPath, version: 1, marker: 'old');
+        final repository = repo(
+          (_) async => ntfs,
+          dbPath,
+          frameSize: 4878761984,
+        );
+
+        await expectLater(
+          repository.applyFullDownload(plan()),
+          reachesDownload,
+        );
+      });
+
+      for (final frameSize in [4 * oneGb - 1, null]) {
+        test('גודל frame של $frameSize מאפשר הורדה ב-FAT32', () async {
+          final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+          _writeDb(dbPath, version: 1, marker: 'old');
+          final repository = repo(
+            (_) async => fat32,
+            dbPath,
+            frameSize: frameSize,
+          );
+
+          await expectLater(
+            repository.applyFullDownload(plan()),
+            reachesDownload,
+          );
+        });
+      }
+    });
+
     test(
       'volumes נפרדים: כונן החילוץ מלא נתפס גם כשכונן ההורדה פנוי',
       () async {
@@ -1257,6 +1362,35 @@ void main() {
             contains('אין מספיק מקום פנוי'),
           ),
         ),
+      );
+    });
+
+    test('FAT32: נפח ה-patch לבדו אינו חוסם עדכון דלתא', () async {
+      final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      _writeDb(dbPath, version: 1, marker: 'old');
+      final downloadStarted = StateError('download-started');
+      final repository = repo(
+        (path) async => path.contains('library_update_cache')
+            ? const DiskSpaceInfo(volumeId: 'D:', freeBytes: 100 * oneGb)
+            : const DiskSpaceInfo(
+                volumeId: 'E:',
+                freeBytes: 100 * oneGb,
+                supportsLargeFiles: false,
+              ),
+        dbPath,
+        downloader: _StagingDownloader(
+          {},
+          onFetch: (_, _) async => throw downloadStarted,
+        ),
+      );
+      // קובץ ה-patch עצמו קטן מהמגבלה, אך סכומו עם גודל המסד חורג ממנה.
+      const patchBytes = 4 * oneGb - 4096;
+      expect(await File(dbPath).length() + patchBytes, greaterThan(4 * oneGb));
+      await expectLater(
+        repository.applyDeltaPlan(
+          _deltaPlan(size: oneGb, uncompressedSize: patchBytes),
+        ),
+        throwsA(same(downloadStarted)),
       );
     });
 
@@ -2298,8 +2432,8 @@ void main() {
     }, timeout: const Timeout(Duration(seconds: 30)));
 
     test(
-      'שני צעדים והשני נעול: הראשון נשמר, ה-patch של השני נשמר והחזרה '
-      'ממשיכה ממנו',
+      'שני צעדים והמסד נעול: המקטע כולו נדחה, ה-patches נשמרים והחזרה '
+      'ממשיכה מהם',
       () async {
         final expected3 = p.join(tmp.path, 'expected3.db');
         final patch23 = p.join(tmp.path, 'patch-2-3.db');
@@ -2314,6 +2448,7 @@ void main() {
           fromVersion: 2,
           toVersion: 3,
           patchName: 'patch-2-3.db',
+          fromHash: plan.deltaSteps.single.manifest.toContentHash,
           toHash: _logicalHash(expected3),
         );
         final twoSteps = _schema4DeltaPlan([plan.deltaSteps.single, edge23]);
@@ -2325,23 +2460,19 @@ void main() {
             patches: {'patch-1-2.db': patchPath, 'patch-2-3.db': patch23},
             refreshService: refresh,
           ).applyDeltaPlan(twoSteps),
-          throwsA(
-            isA<PartiallyAppliedLibraryDeltaException>()
-                .having((e) => e.appliedResult.appliedSteps, 'applied', 1)
-                .having((e) => e.cause, 'cause', busyException('apply')),
-          ),
+          throwsA(busyException('apply')),
         );
-        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
-        expect(_readSourceName(dbPath), 'new');
-        expect(refresh.called, isTrue);
-        expect(File(patchPath).existsSync(), isFalse);
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+        expect(_readSourceName(dbPath), 'old');
+        expect(refresh.called, isFalse);
+        expect(File(patchPath).existsSync(), isTrue);
         expect(File(patch23).existsSync(), isTrue);
 
         final resumed = await buildRepository(
-          patches: {'patch-2-3.db': patch23},
-        ).applyDeltaPlan(_schema4DeltaPlan([edge23]));
+          patches: {'patch-1-2.db': patchPath, 'patch-2-3.db': patch23},
+        ).applyDeltaPlan(twoSteps);
 
-        expect(resumed.appliedSteps, 1);
+        expect(resumed.appliedSteps, 2);
         expect(const LocalDbVersionReader().read(dbPath).dbVersion, 3);
         expect(_readSourceName(dbPath), 'newer');
       },
@@ -2392,6 +2523,7 @@ void main() {
           fromVersion: 2,
           toVersion: 3,
           patchName: 'patch-2-3.db',
+          fromHash: _logicalHash(expected2),
           toHash: _logicalHash(expected3),
         ),
       ]);
@@ -2420,12 +2552,15 @@ void main() {
       LibraryDbRecoveryService recovery = const LibraryDbRecoveryService(),
       PatchApplier? applier,
       Future<DiskSpaceInfo> Function(String)? diskSpace,
+      LibraryAccessGate? accessGate,
+      int? freshDbBytes,
     }) => LibraryUpdateRepository(
-      fullDbSizeProbe: (_) async => null,
+      fullDbSizeProbe: (_) async => freshDbBytes,
       plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
       downloader: downloader,
       refreshService: _NoopRefreshService(),
       recovery: recovery,
+      accessGate: accessGate,
       dbPathProvider: () => dbPath,
       dataRootProvider: () async => tmp.path,
       nowTimestamp: () => '2026-11-28T00:00:00Z',
@@ -2440,6 +2575,261 @@ void main() {
       await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
       final file = ErrorLogFile.resolveFile();
       return file.existsSync() ? file.readAsStringSync() : '';
+    }
+
+    group('ספרייה שה-patches ניפחו', () {
+      late int swollenSize;
+      late int freshSize;
+      late LibraryUpdatePlan plan;
+
+      setUp(() {
+        // טבלה שנמחקה משאירה דפים פנויים, כמו migration.
+        final db = sqlite3.sqlite3.open(dbPath);
+        db.execute('CREATE TABLE junk (value BLOB)');
+        db.execute('INSERT INTO junk VALUES (zeroblob(2000000))');
+        db.execute('DROP TABLE junk');
+        db.close();
+        swollenSize = File(dbPath).lengthSync();
+        freshSize = File(p.join(tmp.path, 'expected3.db')).lengthSync();
+        plan = _schema4DeltaPlan(
+          twoSteps.deltaSteps,
+          fullDbAsset: const ReleaseAsset(
+            name: DatabaseConstants.databaseArchiveFileName,
+            downloadUrl: 'https://x/seforim.db.zst',
+            size: 1,
+          ),
+        );
+      });
+
+      /// השער האמיתי, עם [onSuspend] לפני שהספרייה נסגרת.
+      LibraryAccessGate gate(void Function() onSuspend) => LibraryAccessGate(
+        selfAccess: LibraryAccessRoutine(
+          suspend: () async {
+            onSuspend();
+            await SqliteDataProvider.instance.closeForExternalWrite();
+          },
+          resume: (_) => SqliteDataProvider.instance.reopenAfterExternalWrite(),
+        ),
+      );
+
+      test('מוחלפת אחרי העדכון בעותק קטן, זהה בתוכנו', () async {
+        final stages = <String?>[];
+        await build(
+          downloader(),
+          freshDbBytes: freshSize,
+        ).applyDeltaPlan(plan, onProgress: (e) => stages.add(e.stage));
+
+        expect(stages, contains('compact'));
+        expect(File(dbPath).lengthSync(), lessThan(swollenSize ~/ 10));
+        expect(
+          _logicalHash(dbPath),
+          _logicalHash(p.join(tmp.path, 'expected3.db')),
+        );
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
+      test('כתיבה של תוכנה אחרת בזמן ההעתקה מבטלת את ההחלפה', () async {
+        var wrote = false;
+        final result = await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() {
+            if (!File('$dbPath.new').existsSync()) return;
+            wrote = true;
+            final db = sqlite3.sqlite3.open(dbPath);
+            db.execute("UPDATE source SET name = 'other program'");
+            db.close();
+            File(dbPath).setLastModifiedSync(DateTime(2030));
+          }),
+        ).applyDeltaPlan(plan);
+
+        expect(wrote, isTrue);
+        expect(result.appliedSteps, 2);
+        expect(_readSourceName(dbPath), 'other program');
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
+      test('כתיבה באותו גודל ובאותה חותמת זמן אינה נדרסת', () async {
+        var wrote = false;
+        await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() {
+            if (!File('$dbPath.new').existsSync()) return;
+            final before = File(dbPath).statSync();
+            final db = sqlite3.sqlite3.open(dbPath);
+            db.execute("UPDATE source SET name = 'other program'");
+            db.close();
+            // מדמה מערכת קבצים שבה שתי כתיבות מקבלות אותה חותמת זמן.
+            File(dbPath).setLastModifiedSync(before.modified);
+            expect(File(dbPath).lengthSync(), before.size);
+            wrote = true;
+          }),
+        ).applyDeltaPlan(plan);
+
+        expect(wrote, isTrue);
+        expect(_readSourceName(dbPath), 'other program');
+        expect(File('$dbPath.new').existsSync(), isFalse);
+      });
+
+      test('קובץ תפוס נשאר כמו שהוא, והעדכון מצליח', () async {
+        final result = await build(
+          downloader(),
+          freshDbBytes: freshSize,
+          accessGate: gate(() => throw StateError('held')),
+        ).applyDeltaPlan(plan);
+
+        expect(result.appliedSteps, 2);
+        expect(File(dbPath).lengthSync(), swollenSize);
+        expect(await readLog(), contains('compaction skipped'));
+      });
+
+      for (final (name, fresh, freeBytes) in [
+        ('הבזבוז קטן', () => swollenSize ~/ 1.05, 1 << 40),
+        ('גודל ההורדה המלאה אינו ידוע', () => null, 1 << 40),
+        ('המקום הפנוי אינו ידוע', () => freshSize, -1),
+      ]) {
+        test('הקוראים אינם נסגרים כש$name', () async {
+          var closed = false;
+          await build(
+            downloader(),
+            freshDbBytes: fresh(),
+            diskSpace: (_) async =>
+                DiskSpaceInfo(volumeId: 'V:', freeBytes: freeBytes),
+            accessGate: gate(() => closed = true),
+          ).applyDeltaPlan(plan);
+
+          expect(closed, isFalse);
+          expect(File(dbPath).lengthSync(), swollenSize);
+        });
+      }
+    });
+
+    for (final pipeline in LibraryUpdatePipeline.values) {
+      for (final scenario in [
+        (
+          name: 'מסד ב-FAT32 ומטמון בכונן אחר',
+          db: const DiskSpaceInfo(
+            volumeId: 'DB',
+            freeBytes: 1 << 40,
+            supportsLargeFiles: false,
+          ),
+          cache: const DiskSpaceInfo(volumeId: 'CACHE', freeBytes: 1 << 40),
+          limit: 0xFFFFFFFF,
+        ),
+        (
+          name: 'רק המטמון ב-FAT32',
+          db: const DiskSpaceInfo(volumeId: 'DB', freeBytes: 1 << 40),
+          cache: const DiskSpaceInfo(
+            volumeId: 'CACHE',
+            freeBytes: 1 << 40,
+            supportsLargeFiles: false,
+          ),
+          limit: null,
+        ),
+        (
+          name: 'סוג כונן המסד אינו ידוע',
+          db: DiskSpaceInfo.unknown,
+          cache: const DiskSpaceInfo(
+            volumeId: 'CACHE',
+            freeBytes: 1 << 40,
+            supportsLargeFiles: false,
+          ),
+          limit: null,
+        ),
+        (
+          name: 'FAT32 מזוהה גם כשהמקום הפנוי אינו ידוע',
+          db: const DiskSpaceInfo(
+            volumeId: 'DB',
+            freeBytes: -1,
+            supportsLargeFiles: false,
+          ),
+          cache: const DiskSpaceInfo(volumeId: 'CACHE', freeBytes: 1 << 40),
+          limit: 0xFFFFFFFF,
+        ),
+      ]) {
+        test('תקרת FAT32: ${pipeline.name}, ${scenario.name}', () async {
+          final applyLog = p.join(tmp.path, 'fat32-apply-log.txt');
+          final result = await build(
+            downloader(),
+            pipeline: pipeline,
+            applier: _RecordingApplier(applyLog),
+            diskSpace: (dir) async =>
+                p.equals(dir, p.dirname(dbPath)) ? scenario.db : scenario.cache,
+          ).applyDeltaPlan(twoSteps);
+
+          final suffix = scenario.limit == null
+              ? ''
+              : ' maxDatabaseBytes=${scenario.limit}';
+          expect(File(applyLog).readAsLinesSync(), switch (pipeline) {
+            LibraryUpdatePipeline.sequential => [
+              '3 from=false to=true partial=true$suffix',
+            ],
+            LibraryUpdatePipeline.overlapped => [
+              '2 from=false to=false partial=false$suffix',
+              '3 from=false to=true partial=false$suffix',
+            ],
+          });
+          expect(result.appliedSteps, 2);
+          expect(_readSourceName(dbPath), 'newer');
+        });
+      }
+
+      test(
+        'חריגה מתקרת FAT32 מחזירה את המסד לקדמותו: ${pipeline.name}',
+        () async {
+          final beforeSize = File(dbPath).lengthSync();
+          final beforeHash = _logicalHash(dbPath);
+          final largeName = 'x' * (2 * beforeSize);
+          final expected = p.join(tmp.path, 'grown.db');
+          _writeSchema4SourceDb(expected, version: 2, sourceName: largeName);
+          File(patch12).deleteSync();
+          _writeSourcePatch(
+            patch12,
+            fromVersion: 1,
+            toVersion: 2,
+            sourceName: largeName,
+          );
+          final plan = _schema4DeltaPlan([
+            _schema4Edge(
+              fromVersion: 1,
+              toVersion: 2,
+              patchName: 'patch-1-2.db',
+              toHash: _logicalHash(expected),
+            ),
+          ]);
+
+          await expectLater(
+            build(
+              downloader(),
+              pipeline: pipeline,
+              applier: _RecordingApplier(
+                p.join(tmp.path, 'fat32-apply-log.txt'),
+                testDatabaseSizeLimit: beforeSize,
+              ),
+              diskSpace: (_) async => const DiskSpaceInfo(
+                volumeId: 'V:',
+                freeBytes: 1 << 40,
+                supportsLargeFiles: false,
+              ),
+            ).applyDeltaPlan(plan),
+            throwsA(
+              isA<LibraryUpdateFat32SpaceException>()
+                  .having(
+                    (error) => error.message,
+                    'message',
+                    contains('FAT32'),
+                  )
+                  .having((error) => error.cause.resultCode, 'resultCode', 13),
+            ),
+          );
+          expect(_logicalHash(dbPath), beforeHash);
+          expect(File(dbPath).lengthSync(), beforeSize);
+          expect(_journalMode(dbPath), 'delete');
+          expect(File('$dbPath-wal').existsSync(), isFalse);
+          expect(File('$dbPath-journal').existsSync(), isFalse);
+        },
+      );
     }
 
     test(
@@ -2476,9 +2866,9 @@ void main() {
     );
 
     test(
-      'במסלול הרגיל ה-patch הבא מובא רק אחרי שהנוכחי הוחל ואין סימון שחרור',
+      'במסלול הרגיל כל ה-patches של המקטע מובאים לפני ההחלה ואין סימון שחרור',
       () async {
-        final gate = _StepGateRecovery(2);
+        final gate = _StepGateRecovery(3);
         final fetcher = downloader();
         final update = build(
           fetcher,
@@ -2494,8 +2884,8 @@ void main() {
         expect(result.appliedSteps, 2);
         expect(order, [
           'fetch patch-1-2.db',
-          'release',
           'fetch patch-2-3.db',
+          'release',
         ]);
         expect(events.every((e) => !e.sourceReleased), isTrue);
         // עדכון מהרשת אינו כותב ל-errors.txt.
@@ -2635,19 +3025,17 @@ void main() {
     test(
       'מקום שלא הוכח לשני ה-patches: אין הבאה מוקדמת והצעד מובא אחר כך',
       () async {
-        var calls = 0;
         final gate = _StepGateRecovery(2);
+        final fetcher = downloader();
         final update = build(
-          downloader(),
+          fetcher,
           recovery: gate,
-          // שתי הקריאות הראשונות לצעד הראשון, השלישית והרביעית להבאה המוקדמת.
-          diskSpace: (_) async {
-            final call = ++calls;
-            return DiskSpaceInfo(
-              volumeId: 'V:',
-              freeBytes: call == 3 || call == 4 ? 1 : 1 << 40,
-            );
-          },
+          diskSpace: (_) async => DiskSpaceInfo(
+            volumeId: 'V:',
+            freeBytes: fetcher.started.isNotEmpty && !gate.release.isCompleted
+                ? 1
+                : 1 << 40,
+          ),
         ).applyDeltaPlan(twoSteps);
 
         await gate.reached.future.timeout(const Duration(seconds: 10));
@@ -2816,6 +3204,365 @@ void main() {
         final log = await readLog();
         expect(log, contains('Exception: cancelled'));
         expect(log, isNot(contains('failed: PatchDownloadCancelled')));
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+  });
+
+  group('החלה בטרנזקציה אחת בעדכון מהרשת (#6854)', () {
+    late String dbPath;
+    late String applyLog;
+    late String probeLog;
+    late List<String> snapshots;
+    late _NoopRefreshService refresh;
+    const markers = OfflineLibraryDbRecoveryService();
+    final events = <LibraryUpdateProgress>[];
+
+    String markerPath() => markers.unverifiedMarkerPathFor(dbPath);
+
+    setUp(() {
+      events.clear();
+      refresh = _NoopRefreshService();
+      AppPaths.debugOverrideDataRootPath(tmp.path);
+      dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      applyLog = p.join(tmp.path, 'apply-log.txt');
+      probeLog = p.join(tmp.path, 'probe-log.txt');
+      snapshots = [
+        for (var v = 1; v <= 11; v++) p.join(tmp.path, 'expected$v.db'),
+      ];
+      for (var v = 1; v <= 11; v++) {
+        _writeSchema4SourceDb(snapshots[v - 1], version: v, sourceName: 'v$v');
+      }
+      _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'v1');
+      for (var v = 1; v <= 10; v++) {
+        _writeSourcePatch(
+          p.join(tmp.path, 'patch-$v-${v + 1}.db'),
+          fromVersion: v,
+          toVersion: v + 1,
+          sourceName: 'v${v + 1}',
+        );
+      }
+    });
+
+    tearDown(() async {
+      await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+      AppPaths.debugOverrideDataRootPath(null);
+    });
+
+    LibraryUpdatePlan plan({
+      int steps = 2,
+      String? lastToHash,
+      int size = 1,
+    }) => _schema4DeltaPlan([
+      for (var v = 1; v <= steps; v++)
+        _schema4Edge(
+          fromVersion: v,
+          toVersion: v + 1,
+          patchName: 'patch-$v-${v + 1}.db',
+          fromHash: _logicalHash(snapshots[v - 1]),
+          toHash: v == steps && lastToHash != null
+              ? lastToHash
+              : _logicalHash(snapshots[v]),
+          patchSize: size,
+          uncompressedSize: size,
+        ),
+    ]);
+
+    _StagingDownloader downloader({
+      Future<void> Function(String file, bool Function()? isCancelled)? onFetch,
+    }) => _StagingDownloader({
+      for (var v = 1; v <= 10; v++)
+        'patch-$v-${v + 1}.db': p.join(tmp.path, 'patch-$v-${v + 1}.db'),
+    }, onFetch: onFetch);
+
+    LibraryUpdateRepository build(
+      PatchDownloader downloader, {
+      PatchApplier? applier,
+      int freeBytes = 1 << 40,
+    }) => LibraryUpdateRepository(
+      fullDbSizeProbe: (_) async => null,
+      plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
+      downloader: downloader,
+      refreshService: refresh,
+      dbPathProvider: () => dbPath,
+      dataRootProvider: () async => tmp.path,
+      nowTimestamp: () => '2026-12-14T00:00:00Z',
+      diskSpaceProvider: (_) async =>
+          DiskSpaceInfo(volumeId: 'V:', freeBytes: freeBytes),
+      applierProvider: () async => applier ?? _RecordingApplier(applyLog),
+    );
+
+    String patchPath(int v) => p.join(tmp.path, 'patch-$v-${v + 1}.db');
+
+    List<String> appliedChains() => File(applyLog).existsSync()
+        ? File(applyLog).readAsLinesSync()
+        : const [];
+
+    /// הגרסה שקורא חיבור חדש, כפי שקורא רואה אותה.
+    int freshReaderVersion(String path) {
+      final db = sqlite3.sqlite3.open(path, mode: sqlite3.OpenMode.readOnly);
+      try {
+        return int.parse(
+          db
+                  .select(
+                    "SELECT value FROM schema_meta WHERE key='db_version'",
+                  )
+                  .first['value']
+              as String,
+        );
+      } finally {
+        db.close();
+      }
+    }
+
+    void expectUntouched() {
+      expect(freshReaderVersion(dbPath), 1);
+      expect(_readSourceName(dbPath), 'v1');
+      expect(File(markerPath()).existsSync(), isFalse);
+      expect(refresh.called, isFalse);
+    }
+
+    test(
+      'כשל הורדה באמצע המקטע: המסד נשאר בגרסה 1 וריצה חוזרת מגיעה ל-3',
+      () async {
+        var failing = true;
+        final fetcher = downloader(
+          onFetch: (file, _) async {
+            if (failing && file == 'patch-2-3.db') throw StateError('offline');
+          },
+        );
+
+        await expectLater(
+          build(fetcher).applyDeltaPlan(plan()),
+          throwsA(isA<StateError>()),
+        );
+
+        expectUntouched();
+        expect(appliedChains(), isEmpty);
+        expect(File(patchPath(1)).existsSync(), isTrue);
+
+        failing = false;
+        final result = await build(fetcher).applyDeltaPlan(plan());
+
+        expect(result.appliedSteps, 2);
+        expect(freshReaderVersion(dbPath), 3);
+        expect(_readSourceName(dbPath), 'v3');
+        expect(appliedChains(), ['3 from=false to=true partial=true']);
+        expect(File(patchPath(1)).existsSync(), isFalse);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    for (final cancelAfter in ['patch-1-2.db', 'patch-2-3.db']) {
+      test(
+        'ביטול אחרי הבאת $cancelAfter: אין שינוי במסד וה-patches נשמרים',
+        () async {
+          var cancelled = false;
+          final fetcher = downloader(
+            onFetch: (file, _) async {
+              if (file == cancelAfter) cancelled = true;
+            },
+          );
+
+          await expectLater(
+            build(fetcher).applyDeltaPlan(plan(), isCancelled: () => cancelled),
+            throwsA(isA<PatchDownloadCancelled>()),
+          );
+
+          expectUntouched();
+          expect(appliedChains(), isEmpty);
+          expect(File(patchPath(1)).existsSync(), isTrue);
+        },
+        timeout: const Timeout(Duration(seconds: 60)),
+      );
+    }
+
+    test(
+      'קורא רואה את הגרסה שלפני העדכון עד ה-COMMIT, ואז את היעד',
+      () async {
+        final result = await build(
+          downloader(),
+          applier: _ProbeApplier(applyLog, probeLog),
+        ).applyDeltaPlan(plan());
+
+        expect(result.appliedSteps, 2);
+        expect(File(probeLog).readAsLinesSync(), [
+          'step 0 reader=1 marker=false',
+          'step 1 reader=1 marker=false',
+        ]);
+        expect(freshReaderVersion(dbPath), 3);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'אי-התאמת toContentHash בסוף המקטע מגלגלת את כל המקטע אחורה',
+      () async {
+        await expectLater(
+          build(downloader()).applyDeltaPlan(plan(lastToHash: 'republished')),
+          throwsA(isA<PatchApplyException>()),
+        );
+
+        expectUntouched();
+        expect(appliedChains(), ['3 from=false to=true partial=true']);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'קריסה באמצע ההחלה משאירה גרסה 1 ו-StartupRecoveryCheck שקט',
+      () async {
+        final crashDir = Directory(p.join(tmp.path, 'crash'))..createSync();
+        final crashDb = p.join(
+          crashDir.path,
+          DatabaseConstants.databaseFileName,
+        );
+        const recovery = LibraryDbRecoveryService();
+        await build(
+          downloader(),
+          applier: _ProbeApplier(applyLog, probeLog, crashDbPath: crashDb),
+        ).applyDeltaPlan(plan());
+
+        expect(File(recovery.markerPathFor(crashDb)).existsSync(), isTrue);
+        expect(freshReaderVersion(crashDb), 1);
+        expect(_readSourceName(crashDb), 'v1');
+
+        final printed = <String>[];
+        final errors = <String>[];
+        final previousPrint = debugPrint;
+        debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+        addTearDown(() => debugPrint = previousPrint);
+        final check = StartupRecoveryCheck(
+          readPref: (_) => null,
+          writePref: (_, _) async {},
+          logError: (title, _) => errors.add(title),
+        );
+        await check.run(crashDb);
+        await check.verifyPending();
+
+        expect(errors, isEmpty);
+        expect(printed.where((m) => m.contains('unverified')), isEmpty);
+        expect(
+          File(markers.unverifiedMarkerPathFor(crashDb)).existsSync(),
+          isFalse,
+        );
+        expect(freshReaderVersion(crashDb), 1);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'שרשרת של 10 צעדים: שני מקטעים, אימות אחד לכל מקטע',
+      () async {
+        final result = await build(
+          downloader(),
+        ).applyDeltaPlan(plan(steps: 10), onProgress: events.add);
+
+        expect(result.appliedSteps, 10);
+        expect(freshReaderVersion(dbPath), 11);
+        expect(appliedChains(), [
+          '9 from=false to=true partial=true',
+          '11 from=false to=true partial=true',
+        ]);
+        expect(File(markerPath()).existsSync(), isFalse);
+        expect(
+          events
+              .where((e) => e.phase == LibraryUpdatePhase.applying)
+              .map(
+                (e) => e.stepIndex,
+              ),
+          containsAll([0, 7, 8, 9]),
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'כשל במקטע השני משאיר את הראשון מאומת ומדווח עליו כמאומת',
+      () async {
+        await expectLater(
+          build(
+            downloader(),
+          ).applyDeltaPlan(plan(steps: 10, lastToHash: 'republished')),
+          throwsA(
+            isA<PartiallyAppliedLibraryDeltaException>()
+                .having((e) => e.appliedResult.appliedSteps, 'applied', 8)
+                .having((e) => e.appliedStepsUnverified, 'unverified', isFalse)
+                .having((e) => e.cause, 'cause', isA<PatchApplyException>()),
+          ),
+        );
+
+        expect(freshReaderVersion(dbPath), 9);
+        expect(_readSourceName(dbPath), 'v9');
+        expect(File(markerPath()).existsSync(), isFalse);
+        expect(refresh.called, isTrue);
+        expect(appliedChains(), [
+          '9 from=false to=true partial=true',
+          '11 from=false to=true partial=true',
+        ]);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'מסד שסומן כלא-מאומת: המקטע הראשון מאמת את ההתחלה והסימון נמחק אחרי COMMIT',
+      () async {
+        File(markerPath()).writeAsStringSync(jsonEncode({'version': 1}));
+
+        final result = await build(
+          downloader(),
+          applier: _ProbeApplier(applyLog, probeLog, markerPath: markerPath()),
+        ).applyDeltaPlan(plan(steps: 10));
+
+        expect(result.appliedSteps, 10);
+        expect(appliedChains(), [
+          '9 from=true to=true partial=true',
+          '11 from=false to=true partial=true',
+        ]);
+        expect(File(probeLog).readAsLinesSync().map((l) => l.split(' ').last), [
+          for (var i = 0; i < 8; i++) 'marker=true',
+          'marker=false',
+          'marker=false',
+        ]);
+        expect(File(markerPath()).existsSync(), isFalse);
+        expect(freshReaderVersion(dbPath), 11);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'מעט מקום פנוי מקצר את המקטע והעדכון מצליח',
+      () async {
+        // פנוי 450: צעד בודד דורש 300, שניים 500, שלושה 700.
+        final result = await build(
+          downloader(),
+          freeBytes: 450,
+        ).applyDeltaPlan(plan(steps: 3, size: 100));
+
+        expect(result.appliedSteps, 3);
+        expect(freshReaderVersion(dbPath), 4);
+        expect(appliedChains(), [
+          '2 from=false to=true partial=true',
+          '3 from=false to=true partial=true',
+          '4 from=false to=true partial=true',
+        ]);
+      },
+      timeout: const Timeout(Duration(seconds: 60)),
+    );
+
+    test(
+      'מקום שמספיק לשני צעדים בלבד נותן מקטע של שניים',
+      () async {
+        final result = await build(
+          downloader(),
+          freeBytes: 650,
+        ).applyDeltaPlan(plan(steps: 3, size: 100));
+
+        expect(result.appliedSteps, 3);
+        expect(appliedChains(), [
+          '3 from=false to=true partial=true',
+          '4 from=false to=true partial=true',
+        ]);
       },
       timeout: const Timeout(Duration(seconds: 60)),
     );
@@ -3186,7 +3933,7 @@ void main() {
     );
 
     test(
-      'עדכון מהרשת: כל צעד מאמת, ואין סימון',
+      'עדכון מהרשת: מקטע אחד מאמת פעם אחת, ואין סימון',
       () async {
         final gate = _StepGateRecovery(3);
         final update = build(
@@ -3200,17 +3947,14 @@ void main() {
         gate.release.complete();
         await update;
 
-        expect(appliedSteps(), [
-          '2 from=false to=true partial=true',
-          '3 from=false to=true partial=true',
-        ]);
+        expect(appliedSteps(), ['3 from=false to=true partial=true']);
         expect(File(markerPath()).existsSync(), isFalse);
       },
       timeout: const Timeout(Duration(seconds: 60)),
     );
 
     test(
-      'עדכון מהרשת עם סימון: הצעד הראשון מאמת התחלה ומוחק את הסימון',
+      'עדכון מהרשת עם סימון: המקטע מאמת התחלה והסימון נמחק רק אחרי ה-COMMIT',
       () async {
         markers.markUnverified(dbPath, 7);
         final gate = _StepGateRecovery(3);
@@ -3221,14 +3965,12 @@ void main() {
         ).applyDeltaPlan(plan(steps: 2));
 
         await gate.reached.future.timeout(const Duration(seconds: 10));
-        expect(File(markerPath()).existsSync(), isFalse);
+        expect(File(markerPath()).existsSync(), isTrue);
         gate.release.complete();
         await update;
 
-        expect(appliedSteps(), [
-          '2 from=true to=true partial=true',
-          '3 from=false to=true partial=true',
-        ]);
+        expect(appliedSteps(), ['3 from=true to=true partial=true']);
+        expect(File(markerPath()).existsSync(), isFalse);
       },
       timeout: const Timeout(Duration(seconds: 60)),
     );
@@ -3342,21 +4084,18 @@ void main() {
     );
 
     test(
-      'כשל באימות האחרון ברשת: אין סימון, והחריגה אינה מסומנת כלא מאומתת',
+      'כשל באימות המקטע ברשת: אין סימון, והמסד נשאר בגרסת ההתחלה',
       () async {
         await expectLater(
           build(
             downloader(),
             pipeline: LibraryUpdatePipeline.sequential,
           ).applyDeltaPlan(plan(steps: 2, lastToHash: 'bad')),
-          throwsA(
-            isA<PartiallyAppliedLibraryDeltaException>()
-                .having((e) => e.appliedResult.appliedSteps, 'applied', 1)
-                .having((e) => e.appliedStepsUnverified, 'unverified', false),
-          ),
+          throwsA(isA<PatchApplyException>()),
         );
 
         expect(File(markerPath()).existsSync(), isFalse);
+        expect(_readSourceName(dbPath), 'v1');
       },
       timeout: const Timeout(Duration(seconds: 60)),
     );
@@ -3686,6 +4425,58 @@ void main() {
   );
 
   test(
+    'איתור מקורות שלא משחרר את המסד אחרי patch שנשמר ב-WAL אינו מכשיל את העדכון (#7876)',
+    () async {
+      final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'old');
+      final expectedPath = p.join(tmp.path, 'expected.db');
+      _writeSchema4SourceDb(expectedPath, version: 2, sourceName: 'new');
+      final patchPath = p.join(tmp.path, 'patch-1-2.db');
+      _writeSourcePatch(
+        patchPath,
+        fromVersion: 1,
+        toVersion: 2,
+        sourceName: 'new',
+      );
+      final refresh = _NoopRefreshService();
+      final repository = LibraryUpdateRepository(
+        fullDbSizeProbe: (_) async => null,
+        plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
+        downloader: _PatchMapDownloader({'patch-1-2.db': patchPath}),
+        refreshService: refresh,
+        dbPathProvider: () => dbPath,
+        dataRootProvider: () async => tmp.path,
+        nowTimestamp: () => '2026-12-23T00:00:00Z',
+      );
+      // worker איתור חי שלא מאשר את השחרור בזמן (כמו בדיווח: שאילתה ארוכה).
+      final findRef = await FindRefDbIsolate.instance();
+      FindRefDbIsolate.lifecycleCommandTimeout = Duration.zero;
+      try {
+        final result = await repository.applyDeltaPlan(
+          _schema4DeltaPlan([
+            _schema4Edge(
+              fromVersion: 1,
+              toVersion: 2,
+              patchName: 'patch-1-2.db',
+              toHash: _logicalHash(expectedPath),
+            ),
+          ]),
+        );
+
+        expect(result.appliedSteps, 1);
+        expect(refresh.called, isTrue);
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
+        expect(_journalMode(dbPath), 'delete');
+      } finally {
+        FindRefDbIsolate.lifecycleCommandTimeout = const Duration(seconds: 10);
+        await FindRefDbIsolate.resumeAfterExternalWrite();
+        findRef.disposeForTesting();
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  test(
     'applyDeltaPlan מדווח התקדמות שורות בשלב ה-upserts',
     () async {
       final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
@@ -3923,6 +4714,7 @@ void main() {
         dbPathProvider: () => dbPath,
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-09-01T00:00:00Z',
+        pipeline: LibraryUpdatePipeline.overlapped,
       );
       final plan = _schema4DeltaPlan([
         _schema4Edge(
@@ -4252,6 +5044,7 @@ void main() {
             fromVersion: 2,
             toVersion: 3,
             patchName: 'patch-2-3.db',
+            fromHash: _logicalHash(expected2),
             toHash: _logicalHash(expected3),
           ),
         ]),
@@ -4270,51 +5063,43 @@ void main() {
   );
 
   test(
-    'כשל בצעד מאוחר עדיין מדווח סטייה בטבלה שנדחתה בצעד שהושלם',
+    'כשל במקטע מאוחר עדיין מדווח סטייה בטבלה שנדחתה במקטע שהושלם',
     () async {
       final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
-      final pristinePath = p.join(tmp.path, 'pristine.db');
-      final expectedPath = p.join(tmp.path, 'expected.db');
-      _writeSchema4SourceDb(
-        pristinePath,
-        version: 1,
-        sourceName: 'old',
-        authorName: 'תקין',
-      );
-      _writeSchema4SourceDb(
-        expectedPath,
-        version: 2,
-        sourceName: 'new',
-        authorName: 'תקין',
-      );
+      final snapshots = [
+        for (var v = 1; v <= 9; v++) p.join(tmp.path, 'expected$v.db'),
+      ];
+      for (var v = 1; v <= 9; v++) {
+        _writeSchema4SourceDb(
+          snapshots[v - 1],
+          version: v,
+          sourceName: 'v$v',
+          authorName: 'תקין',
+        );
+      }
       _writeSchema4SourceDb(
         dbPath,
         version: 1,
-        sourceName: 'old',
+        sourceName: 'v1',
         authorName: 'סוטה',
       );
-      final firstPatch = p.join(tmp.path, 'patch-1-2.db');
-      final invalidPatch = p.join(tmp.path, 'patch-2-3.db');
-      _writeSourcePatch(
-        firstPatch,
-        fromVersion: 1,
-        toVersion: 2,
-        sourceName: 'new',
-      );
-      _writeSourcePatch(
-        invalidPatch,
-        fromVersion: 2,
-        toVersion: 3,
-        sourceName: 'newer',
-        patchFormatVersion: 99,
-      );
+      final patches = <String, String>{};
+      for (var v = 1; v <= 9; v++) {
+        final path = p.join(tmp.path, 'patch-$v-${v + 1}.db');
+        _writeSourcePatch(
+          path,
+          fromVersion: v,
+          toVersion: v + 1,
+          sourceName: 'v${v + 1}',
+          // המקטע הראשון הוא 8 צעדים; הצעד התשיעי נכשל במקטע השני.
+          patchFormatVersion: v == 9 ? 99 : 4,
+        );
+        patches['patch-$v-${v + 1}.db'] = path;
+      }
       final repository = LibraryUpdateRepository(
         fullDbSizeProbe: (_) async => null,
         plans: NetworkLibraryUpdatePlans(_unusedDiscovery()),
-        downloader: _PatchMapDownloader({
-          'patch-1-2.db': firstPatch,
-          'patch-2-3.db': invalidPatch,
-        }),
+        downloader: _PatchMapDownloader(patches),
         refreshService: _NoopRefreshService(),
         dbPathProvider: () => dbPath,
         dataRootProvider: () async => tmp.path,
@@ -4324,20 +5109,16 @@ void main() {
       await expectLater(
         repository.applyDeltaPlan(
           _schema4DeltaPlan([
-            _schema4Edge(
-              fromVersion: 1,
-              toVersion: 2,
-              patchName: 'patch-1-2.db',
-              toHash: _logicalHash(expectedPath),
-              fromTableHashes: _tableHashes(pristinePath),
-              toTableHashes: _tableHashes(expectedPath),
-            ),
-            _schema4Edge(
-              fromVersion: 2,
-              toVersion: 3,
-              patchName: 'patch-2-3.db',
-              toHash: 'unused',
-            ),
+            for (var v = 1; v <= 9; v++)
+              _schema4Edge(
+                fromVersion: v,
+                toVersion: v + 1,
+                patchName: 'patch-$v-${v + 1}.db',
+                fromHash: _logicalHash(snapshots[v - 1]),
+                toHash: v == 9 ? 'unused' : _logicalHash(snapshots[v]),
+                fromTableHashes: v == 9 ? null : _tableHashes(snapshots[v - 1]),
+                toTableHashes: v == 9 ? null : _tableHashes(snapshots[v]),
+              ),
           ]),
         ),
         throwsA(
@@ -4347,11 +5128,11 @@ void main() {
                 'driftedTables',
                 contains('author'),
               )
-              .having((e) => e.appliedResult.appliedSteps, 'appliedSteps', 1),
+              .having((e) => e.appliedResult.appliedSteps, 'appliedSteps', 8),
         ),
       );
-      expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
-      expect(_readSourceName(dbPath), 'new');
+      expect(const LocalDbVersionReader().read(dbPath).dbVersion, 9);
+      expect(_readSourceName(dbPath), 'v9');
     },
     timeout: const Timeout(Duration(seconds: 60)),
   );
@@ -4719,34 +5500,37 @@ class _BusyApplier extends PatchApplier {
   final int? busyToVersion;
 
   @override
-  PatchApplyResult apply({
+  PatchApplyResult applyChain({
     required String dbPath,
-    required String patchPath,
-    required DeltaManifest manifest,
+    required List<({String patchPath, DeltaManifest manifest})> steps,
     bool verifyFromHash = true,
     bool checkForeignKeys = true,
     bool verifyToHash = true,
     void Function(String stage)? onStage,
     void Function(int hashedBytes, int totalBytes)? onVerifyProgress,
     void Function(int rowsDone, int rowsTotal)? onApplyProgress,
+    void Function(int stepIndex)? onStepStart,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     bool enablePartialTableVerification = false,
+    int? maxDatabaseBytes,
   }) {
-    if (busyToVersion != null && manifest.toVersion != busyToVersion) {
-      return super.apply(
+    if (busyToVersion != null &&
+        steps.last.manifest.toVersion != busyToVersion) {
+      return super.applyChain(
         dbPath: dbPath,
-        patchPath: patchPath,
-        manifest: manifest,
+        steps: steps,
         verifyFromHash: verifyFromHash,
         checkForeignKeys: checkForeignKeys,
         verifyToHash: verifyToHash,
         onStage: onStage,
         onVerifyProgress: onVerifyProgress,
         onApplyProgress: onApplyProgress,
+        onStepStart: onStepStart,
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         enablePartialTableVerification: enablePartialTableVerification,
+        maxDatabaseBytes: maxDatabaseBytes,
       );
     }
     onStage?.call('upserts');
@@ -4770,44 +5554,131 @@ class _BusyApplier extends PatchApplier {
 
 /// מתעד כל קריאת apply בקובץ: ה-apply רץ ב-isolate, וזיכרון אינו חוזר ממנו.
 class _RecordingApplier extends PatchApplier {
-  const _RecordingApplier(this.logPath);
+  const _RecordingApplier(this.logPath, {this.testDatabaseSizeLimit});
 
   final String logPath;
+  final int? testDatabaseSizeLimit;
 
   @override
-  PatchApplyResult apply({
+  PatchApplyResult applyChain({
     required String dbPath,
-    required String patchPath,
-    required DeltaManifest manifest,
+    required List<({String patchPath, DeltaManifest manifest})> steps,
     bool verifyFromHash = true,
     bool checkForeignKeys = true,
     bool verifyToHash = true,
     void Function(String stage)? onStage,
     void Function(int hashedBytes, int totalBytes)? onVerifyProgress,
     void Function(int rowsDone, int rowsTotal)? onApplyProgress,
+    void Function(int stepIndex)? onStepStart,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     bool enablePartialTableVerification = false,
+    int? maxDatabaseBytes,
   }) {
     File(logPath).writeAsStringSync(
-      '${manifest.toVersion} from=$verifyFromHash to=$verifyToHash '
-      'partial=$enablePartialTableVerification\n',
+      '${steps.last.manifest.toVersion} from=$verifyFromHash '
+      'to=$verifyToHash partial=$enablePartialTableVerification'
+      '${maxDatabaseBytes == null ? '' : ' maxDatabaseBytes=$maxDatabaseBytes'}\n',
       mode: FileMode.append,
     );
-    return super.apply(
+    return super.applyChain(
       dbPath: dbPath,
-      patchPath: patchPath,
-      manifest: manifest,
+      steps: steps,
       verifyFromHash: verifyFromHash,
       checkForeignKeys: checkForeignKeys,
       verifyToHash: verifyToHash,
       onStage: onStage,
       onVerifyProgress: onVerifyProgress,
       onApplyProgress: onApplyProgress,
+      onStepStart: onStepStart,
       verifyTotalBytesHint: verifyTotalBytesHint,
       verifyTableBytesHint: verifyTableBytesHint,
       enablePartialTableVerification: enablePartialTableVerification,
+      maxDatabaseBytes: maxDatabaseBytes == null
+          ? null
+          : testDatabaseSizeLimit ?? maxDatabaseBytes,
     );
+  }
+}
+
+/// כמו [_RecordingApplier], ובתחילת כל צעד בשרשרת (בתוך הטרנזקציה) רושם ל-
+/// [probePath] מה חיבור חדש קורא. עם [crashDbPath] מצלם בצעד השני "תמונת קריסה".
+class _ProbeApplier extends _RecordingApplier {
+  const _ProbeApplier(
+    super.logPath,
+    this.probePath, {
+    this.markerPath,
+    this.crashDbPath,
+  });
+
+  final String probePath;
+  final String? markerPath;
+  final String? crashDbPath;
+
+  @override
+  PatchApplyResult applyChain({
+    required String dbPath,
+    required List<({String patchPath, DeltaManifest manifest})> steps,
+    bool verifyFromHash = true,
+    bool checkForeignKeys = true,
+    bool verifyToHash = true,
+    void Function(String stage)? onStage,
+    void Function(int hashedBytes, int totalBytes)? onVerifyProgress,
+    void Function(int rowsDone, int rowsTotal)? onApplyProgress,
+    void Function(int stepIndex)? onStepStart,
+    int? verifyTotalBytesHint,
+    Map<String, int>? verifyTableBytesHint,
+    bool enablePartialTableVerification = false,
+    int? maxDatabaseBytes,
+  }) => super.applyChain(
+    dbPath: dbPath,
+    steps: steps,
+    verifyFromHash: verifyFromHash,
+    checkForeignKeys: checkForeignKeys,
+    verifyToHash: verifyToHash,
+    onStage: onStage,
+    onVerifyProgress: onVerifyProgress,
+    onApplyProgress: onApplyProgress,
+    onStepStart: (index) {
+      final reader = sqlite3.sqlite3.open(
+        dbPath,
+        mode: sqlite3.OpenMode.readOnly,
+      );
+      final String version;
+      try {
+        version =
+            reader
+                    .select(
+                      "SELECT value FROM schema_meta WHERE key='db_version'",
+                    )
+                    .first['value']
+                as String;
+      } finally {
+        reader.close();
+      }
+      final marker = markerPath;
+      File(probePath).writeAsStringSync(
+        'step $index reader=$version '
+        'marker=${marker != null && File(marker).existsSync()}\n',
+        mode: FileMode.append,
+      );
+      if (index == 1 && crashDbPath != null) _copyCrashImage(dbPath);
+      onStepStart?.call(index);
+    },
+    verifyTotalBytesHint: verifyTotalBytesHint,
+    verifyTableBytesHint: verifyTableBytesHint,
+    enablePartialTableVerification: enablePartialTableVerification,
+    maxDatabaseBytes: maxDatabaseBytes,
+  );
+
+  void _copyCrashImage(String dbPath) {
+    const recovery = LibraryDbRecoveryService();
+    final crash = crashDbPath!;
+    File(dbPath).copySync(crash);
+    final wal = File('$dbPath-wal');
+    if (wal.existsSync()) wal.copySync('$crash-wal');
+    File(recovery.markerPathFor(dbPath))
+        .copySync(recovery.markerPathFor(crash));
   }
 }
 
@@ -4971,6 +5842,8 @@ PatchEdge _schema4Edge({
   String fromHash = 'unused',
   Map<String, String>? fromTableHashes,
   Map<String, String>? toTableHashes,
+  int patchSize = 1,
+  int uncompressedSize = 1,
 }) {
   final manifest = DeltaManifest.fromJson({
     'fromVersion': fromVersion,
@@ -4987,9 +5860,9 @@ PatchEdge _schema4Edge({
         'file': patchName,
         'compression': 'zstd',
         'sha256': 'aa',
-        'size': 1,
+        'size': patchSize,
         'uncompressedSha256': 'bb',
-        'uncompressedSize': 1,
+        'uncompressedSize': uncompressedSize,
       },
     ],
   });
@@ -5000,12 +5873,15 @@ PatchEdge _schema4Edge({
   );
 }
 
-LibraryUpdatePlan _schema4DeltaPlan(List<PatchEdge> steps) =>
-    LibraryUpdatePlan.delta(
-      localVersion: steps.first.fromVersion,
-      targetVersion: steps.last.toVersion,
-      steps: steps,
-    );
+LibraryUpdatePlan _schema4DeltaPlan(
+  List<PatchEdge> steps, {
+  ReleaseAsset? fullDbAsset,
+}) => LibraryUpdatePlan.delta(
+  localVersion: steps.first.fromVersion,
+  targetVersion: steps.last.toVersion,
+  steps: steps,
+  fullDbAsset: fullDbAsset,
+);
 
 String? _readSourceName(String dbPath) {
   final db = sqlite3.sqlite3.open(dbPath, mode: sqlite3.OpenMode.readOnly);

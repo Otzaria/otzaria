@@ -689,7 +689,15 @@ void main() {
     const shemot = (id: 2, title: 'שמות', acronyms: <String>[]);
 
     Future<List<String>> referencesFor(String query) async {
-      seedLibrary(const [zohar, azharot, shemot]);
+      // נתיבי הקטגוריה האמיתיים: "אזהרות" ו"שמות" במדורים שונים בספרייה.
+      seedLibrary(
+        const [zohar, azharot, shemot],
+        categoryPaths: const {
+          3025: 'קבלה, זהר',
+          1343: 'סדר התפילה, פיוטים',
+          2: 'תנ״ך, תורה',
+        },
+      );
       final repo = buildFindRefRepo(
         tocEntries: {
           for (final book in [zohar, azharot])

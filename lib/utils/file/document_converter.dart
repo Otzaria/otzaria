@@ -1,8 +1,10 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import 'package:otzaria/utils/file/cfb_reader.dart';
@@ -77,16 +79,9 @@ String convertDocumentBytesSync(
     DocumentFormat.markdown => markdownBytesToHtml(bytes, title),
     DocumentFormat.odt => odtToText(bytes, title, embedImages: embedImages),
     DocumentFormat.rtf => rtfToText(bytes, title, embedImages: embedImages),
-    DocumentFormat.xml => wordXmlToText(
-      bytes,
-      title,
-      embedImages: embedImages,
-    ),
+    DocumentFormat.xml => wordXmlToText(bytes, title, embedImages: embedImages),
     // PDF, ו-WBK שתוכנו אינו Word: אין להם מנוע ואין לנחש.
-    _ => throw UnsupportedDocumentFormatException(
-      path: path,
-      format: resolved,
-    ),
+    _ => throw UnsupportedDocumentFormatException(path: path, format: resolved),
   };
 }
 
@@ -108,10 +103,7 @@ Future<String> convertDocumentFile(
       ? resolveDocumentFormat(declared, bytes)
       : declared;
   if (resolved == null) {
-    throw UnsupportedDocumentFormatException(
-      path: filePath,
-      format: declared,
-    );
+    throw UnsupportedDocumentFormatException(path: filePath, format: declared);
   }
   final title = _titleFromPath(filePath);
   return convertDocumentBytesSync(
@@ -132,6 +124,7 @@ Future<String> convertDocumentWithCache(
   String title,
   DocumentFormat format, {
   bool embedImages = true,
+  bool background = false,
 }) async {
   // WBK הוא גיבוי של Word ויכול להיות OOXML או בינארי ישן — רק התוכן מכריע.
   // אותו יישוב בדיוק כמו ב-[convertDocumentFile]: בלעדיו שני מסלולי
@@ -168,7 +161,10 @@ Future<String> convertDocumentWithCache(
     );
   }
   return switch (resolved) {
-    DocumentFormat.txt || DocumentFormat.text => _readPlainTextFile(file),
+    DocumentFormat.txt || DocumentFormat.text => _readPlainTextFile(
+      file,
+      background: background,
+    ),
     DocumentFormat.epub =>
       embedImages
           ? convertEpubWithCache(file, title)
@@ -235,11 +231,14 @@ Future<bool> isSupportedBookFileByContent(String filePath) async {
 /// כששם הקובץ אינו מזהה פורמט, ההכרעה נעשית לפי תוכנו ולא בקריאה עיוורת
 /// כטקסט: מכולה בינארית (ZIP/OLE) שנקראת כטקסט מייצרת ג'יבריש שנראה
 /// כספר תקין.
+///
+/// [background] מכניס פענוח txt לתור הקישורים, שקוראי הספרים עוקפים.
 Future<String?> readFileBackedBookText(
   File file,
   String? fileType,
   String title, {
   bool embedImages = true,
+  bool background = false,
 }) async {
   final format =
       documentFormatOf(fileType: fileType, path: file.path) ??
@@ -253,6 +252,7 @@ Future<String?> readFileBackedBookText(
     title,
     format,
     embedImages: embedImages,
+    background: background,
   );
 }
 
@@ -269,34 +269,100 @@ Future<DocumentFormat?> _sniffFormat(File file) async {
 
 /// קריאות txt פעילות לפי נתיב וחותמת הקובץ: כל קישור קורא את הקובץ כולו,
 /// ולכן קישורים לאותה גרסה חולקים קריאה ופענוח.
-final Map<(String, int, DateTime, DateTime), Future<String>>
+final Map<(String, int, DateTime, DateTime), (Future<String>, _DecodeTicket)>
 _plainTextReadsInFlight = {};
 
-Future<String> _readPlainTextFile(File file) async {
+Future<String> _readPlainTextFile(File file, {bool background = false}) async {
   final path = await file.resolveSymbolicLinks();
   final resolvedFile = File(path);
   final stat = await resolvedFile.stat();
   final key = (path, stat.size, stat.modified, stat.changed);
-  // גוף בלוק: remove מחזיר את ה-Future עצמו, ו-whenComplete היה ממתין לו.
-  return _plainTextReadsInFlight[key] ??=
-      _readPlainTextFileOnce(
-        resolvedFile,
-      ).whenComplete(() {
-        _plainTextReadsInFlight.remove(key);
-      });
+  final shared = _plainTextReadsInFlight[key];
+  if (shared != null) {
+    if (!background) _promotePlainTextDecode(shared.$2);
+    return shared.$1;
+  }
+  final ticket = _DecodeTicket(background: background);
+  final read = _readPlainTextFileOnce(resolvedFile, ticket).whenComplete(() {
+    _plainTextReadsInFlight.remove(key);
+  });
+  _plainTextReadsInFlight[key] = (read, ticket);
+  return read;
 }
 
 /// קורא קובץ טקסט, אחרי שאימת שאינו מכולה בינארית. נקראים 8 בתים בלבד,
 /// כדי לא לטעון קובץ שלם רק לצורך הבדיקה.
-Future<String> _readPlainTextFileOnce(File file) async {
+Future<String> _readPlainTextFileOnce(File file, _DecodeTicket ticket) async {
   _assertNotBinaryContainer(await _readFileHead(file, 8), file.path);
   final path = file.path;
   // קריאה אסינכרונית ב-worker מאפשרת safepoint בלי להעתיק את הקובץ מה-UI (#6137).
-  final result = await Isolate.run(() async {
-    final bytes = await File(path).readAsBytes();
-    return decodeTextBytesSmartDetailed(bytes);
-  });
+  final result = await _withPlainTextDecodeSlot(
+    ticket,
+    () => Isolate.run(() async {
+      final bytes = await File(path).readAsBytes();
+      return decodeTextBytesSmartDetailed(bytes);
+    }),
+  );
   return _textOf(result, path);
+}
+
+/// כל פענוח מחזיק את הקובץ ואת הטקסט. פענוחי קישורים מקבילים ניפחו את
+/// ה-heap ותקעו את ה-UI (#7971). קריאות ספרים יכולות להתקדם גם אם קישור
+/// ממתין לקובץ איטי או תקוע.
+const int kMaxConcurrentBackgroundPlainTextDecodes = 2;
+
+int _backgroundPlainTextDecodesRunning = 0;
+final Queue<_DecodeTicket> _backgroundDecodeWaiters = Queue();
+
+class _DecodeTicket {
+  _DecodeTicket({required this.background});
+
+  bool background;
+  final Completer<bool> backgroundSlotGranted = Completer<bool>();
+}
+
+/// קריאה שעדיין בתור מתחילה מיד אם קורא מצטרף אליה.
+void _promotePlainTextDecode(_DecodeTicket ticket) {
+  if (!ticket.background) return;
+  ticket.background = false;
+  if (_backgroundDecodeWaiters.remove(ticket)) {
+    ticket.backgroundSlotGranted.complete(false);
+  }
+}
+
+@visibleForTesting
+Future<void> Function()? debugBeforeBackgroundPlainTextDecode;
+
+@visibleForTesting
+int get debugBackgroundPlainTextDecodesWaiting =>
+    _backgroundDecodeWaiters.length;
+
+Future<T> _withPlainTextDecodeSlot<T>(
+  _DecodeTicket ticket,
+  Future<T> Function() run,
+) async {
+  if (!ticket.background) return run();
+  if (_backgroundPlainTextDecodesRunning <
+      kMaxConcurrentBackgroundPlainTextDecodes) {
+    _backgroundPlainTextDecodesRunning++;
+  } else {
+    _backgroundDecodeWaiters.add(ticket);
+    if (!await ticket.backgroundSlotGranted.future) return run();
+  }
+  try {
+    final beforeDecode = debugBeforeBackgroundPlainTextDecode;
+    if (beforeDecode != null) await beforeDecode();
+    return await run();
+  } finally {
+    if (_backgroundDecodeWaiters.isNotEmpty) {
+      // המקום עובר ישירות מהמשחרר, בלי שהמונה יורד ביניהם.
+      _backgroundDecodeWaiters.removeFirst().backgroundSlotGranted.complete(
+        true,
+      );
+    } else {
+      _backgroundPlainTextDecodesRunning--;
+    }
+  }
 }
 
 String _decodeTextBytes(Uint8List bytes, String? path) {

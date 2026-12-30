@@ -76,6 +76,12 @@ class LoadSlow extends PdfBookEvent {
   const LoadSlow();
 }
 
+/// Work before the document opens (font preparation) is still advancing:
+/// do not fail the load, but keep the slow notice.
+class LoadPreparationProgressed extends PdfBookEvent {
+  const LoadPreparationProgressed();
+}
+
 /// The load waits on the user (password dialog): stop the watchdog until
 /// [LoadProgressed].
 class LoadWatchdogPaused extends PdfBookEvent {
@@ -86,11 +92,14 @@ class LoadWatchdogPaused extends PdfBookEvent {
 
 /// שומר את העוגן שנלכד לפני תחילת קפיצה מפורשת.
 class RememberPdfLocation extends PdfBookEvent {
-  const RememberPdfLocation(this.location);
+  const RememberPdfLocation(this.location, {this.keepForward = false});
   final PdfReadingLocation location;
 
+  /// ראו [PdfLocationHistory.remember].
+  final bool keepForward;
+
   @override
-  List<Object> get props => [location];
+  List<Object> get props => [location, keepForward];
 }
 
 /// חוזר לעוגן הקודם; [current] נשמר כיעד של [GoForwardPdfLocation].

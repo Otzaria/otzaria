@@ -373,6 +373,10 @@ class DbReadWorker {
   static int _generation = 0;
   static bool _suspendedForExternalWrite = false;
   static bool _closedUntilReopen = false;
+
+  /// המסד משוחרר לכתיבה חיצונית או סגור; קריאה חדשה תיכשל.
+  static bool get isReleased =>
+      _suspendedForExternalWrite || _closedUntilReopen;
   static final Set<Future<void>> _oneShotReads = {};
   static Completer<bool>? _oneShotWaiter;
   static Timer? _oneShotWaitTimer;

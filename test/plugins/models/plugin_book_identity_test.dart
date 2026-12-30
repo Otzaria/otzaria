@@ -17,7 +17,10 @@ void main() {
 
     expect(PluginBookIdentity.sourceOf(libraryBook), 'library');
     expect(PluginBookIdentity.sourceOf(userBook), 'user');
-    expect(PluginBookIdentity.keyOf(libraryBook), isNot(userBook));
+    expect(
+      PluginBookIdentity.keyOf(libraryBook),
+      isNot(PluginBookIdentity.keyOf(userBook)),
+    );
   });
 
   test('ספר ממסד מצורף: source "attached" ו-bookUid db:<slug>:<id>', () {

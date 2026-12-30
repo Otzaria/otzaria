@@ -106,6 +106,17 @@ OfficialAttachedLibrary? get _companionOfficial => OfficialAttachedLibraries
     .where((entry) => entry.isActive && entry.offlinePackageName != null)
     .firstOrNull;
 
+/// המסד הרשמי שמותר להציע להורדה: רק אחרי שנצפה לו מניפסט חתום.
+OfficialAttachedLibrary? get _downloadableOfficial {
+  final entry = _companionOfficial;
+  if (entry == null) return null;
+  return AttachedLibraryUpdateService.instance.publishedOfficial().contains(
+        entry.libraryId,
+      )
+      ? entry
+      : null;
+}
+
 enum _LibraryAction { moveContents, useInPlace, download, chooseFolder }
 
 /// תוצאת סריקת תיקיית מקור. [source] null — התוכנה אינה מורשית לקרוא אותה.
@@ -243,6 +254,15 @@ class _LibrarySetupDialogContentState
           })
           .catchError((_) {});
     }
+    if (!_hasLibrary && _companionOfficial != null) {
+      _officialUpdates = AttachedLibraryUpdateService.instance
+        ..statuses.addListener(_onOfficialStatus);
+      unawaited(
+        _officialUpdates!.checkOfficialOffers().catchError((Object e) {
+          debugPrint('[LibrarySetup] official offer check failed: $e');
+        }),
+      );
+    }
     if (_hasLibrary) {
       // best-effort: הנתיב נחוץ רק למחיקת האינדקס הישן ברלוקציה.
       AppPaths.getIndexPath()
@@ -257,6 +277,18 @@ class _LibrarySetupDialogContentState
           })
           .catchError((_) {});
     }
+  }
+
+  AttachedLibraryUpdateService? _officialUpdates;
+
+  void _onOfficialStatus() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _officialUpdates?.statuses.removeListener(_onOfficialStatus);
+    super.dispose();
   }
 
   bool get _isAtDefaultRoot => _targetRoot == widget.defaultTargetPath;
@@ -329,9 +361,8 @@ class _LibrarySetupDialogContentState
       directoryPurpose: 'library.setup-existing',
     );
     if (folder == null || !mounted) return;
-    final hasDb = await File(
-      p.join(folder, DatabaseConstants.databaseFileName),
-    ).exists();
+    final hasDb = await File(p.join(folder, DatabaseConstants.databaseFileName))
+        .exists();
     if (!mounted) return;
     setState(() {
       _inPlaceFolder = folder;
@@ -921,7 +952,7 @@ class _LibrarySetupDialogContentState
                   chooseFolderOption,
                 ],
         ),
-        if (downloadSelected && !_hasLibrary && _companionOfficial != null)
+        if (downloadSelected && !_hasLibrary && _downloadableOfficial != null)
           CheckboxListTile(
             value: _alsoDownloadOfficial,
             onChanged: (value) =>
@@ -930,7 +961,7 @@ class _LibrarySetupDialogContentState
             title: Text(
               context.settingsText(
                 'הורד גם את {name}',
-                args: {'name': _companionOfficial!.displayName},
+                args: {'name': _downloadableOfficial!.displayName},
               ),
             ),
             subtitle: Text(

@@ -39,7 +39,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/search/models/search_engine_types.dart'
     show SearchStreamUpdate;
 import 'package:path/path.dart' as p;
 
@@ -62,6 +62,8 @@ class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
 
 class _EmptyBookIndex extends Fake implements TantivyDataProvider {
   @override
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+  @override
   final ValueNotifier<bool> isInitialized = ValueNotifier(true);
   @override
   final ValueNotifier<bool> indexResetFailed = ValueNotifier(false);
@@ -83,6 +85,7 @@ class _EmptyBookIndex extends Fake implements TantivyDataProvider {
     isInitialized.dispose();
     indexResetFailed.dispose();
     isIndexingDeferred.dispose();
+    indexedBooksAvailabilityChanges.dispose();
   }
 }
 

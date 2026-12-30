@@ -9,7 +9,9 @@ add_library(otzaria_crash_wer SHARED
   "../runner/crash_wer.cpp"
   "../runner/crash_wer.def"
   "../runner/image_identity.cpp"
+  "crash_wer.rc"
 )
 apply_standard_settings(otzaria_crash_wer)
+otzaria_apply_version_info(otzaria_crash_wer)
 target_compile_definitions(otzaria_crash_wer PRIVATE "NOMINMAX")
 target_link_libraries(otzaria_crash_wer PRIVATE "dbghelp.lib" "psapi.lib")

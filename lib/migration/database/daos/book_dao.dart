@@ -103,6 +103,9 @@ class BookDao {
     final categoryColumn = capabilities.hasBookCategories
         ? 'categoryId'
         : '0 AS categoryId';
+    // ספר שמוצג לפני תתי-התיקיות של המדף (#6232); במסד ישן — 0.
+    final leadsShelf = col('leadsShelf', fallback: '0');
+    final unlisted = col('unlisted', fallback: '0');
     final order = capabilities.hasColumn('book', 'orderIndex')
         ? 'orderIndex, title, id'
         : 'title, id';
@@ -110,7 +113,7 @@ class BookDao {
     if (withFileColumns) {
       return db.select('''
         SELECT id, title, $categoryColumn, ${col('orderIndex')},
-               ${col('fileType')}, ${col('filePath')},
+               $leadsShelf, $unlisted, ${col('fileType')}, ${col('filePath')},
                ${col('heShortDesc')}, ${col('heDesc')}
         FROM book
         ${capabilities.hasColumn('book', 'fileType') ? "WHERE COALESCE(fileType, '') NOT IN ('link', 'url')" : ''}
@@ -124,8 +127,8 @@ class BookDao {
               '${stored('filePath', storedFilePathKey)}'
         : '';
     return db.select('''
-      SELECT id, title, $categoryColumn, ${col('orderIndex')},
-             ${col('heShortDesc')}, ${col('heDesc')}$storedFileColumns
+      SELECT id, title, $categoryColumn, ${col('orderIndex')}, $leadsShelf,
+             $unlisted, ${col('heShortDesc')}, ${col('heDesc')}$storedFileColumns
       FROM book
       ORDER BY $order
     ''').toMapList();
@@ -179,6 +182,7 @@ class BookDao {
             'fileType': row['fileType'],
             'categoryId': row['categoryId'],
             'orderIndex': row['orderIndex'],
+            'unlisted': row['unlisted'],
           },
         )
         .toList();

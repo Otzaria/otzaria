@@ -61,6 +61,8 @@ void showBookPrintingScreen(
       links: state.links,
       activeCommentators: activeCommentators ?? state.activeCommentators,
       initialIncludeCommentaries: initialIncludeCommentaries,
+      supportsContinuousText: state.supportsContinuousReadingMode,
+      initialContinuousText: state.continuousReadingMode,
       startLine: startLine,
       displayProfile: readerExportProfile(state),
       commentaryDisplayProfile: state.displayProfile(

@@ -26,6 +26,8 @@ import 'package:otzaria/book_common/selection/selected_text_restore.dart'
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/utils/commentary_search_results.dart';
 import 'package:otzaria/book_common/utils/commentary_flat_items.dart';
+import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
+import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/gestures.dart';
@@ -109,6 +111,7 @@ import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/shortcuts/find_result_shortcuts.dart';
 
 part 'commentary_list_items.dart';
 
@@ -347,9 +350,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   // הרשימה השטוחה: פריט נפרד לכל כותרת מפרש ולכל קטע — כך הרשימה נבנית
   // בעצלנות ולא כל מפרשי הקטע בבת אחת (מקור האיטיות ב-issue #844).
   Map<String, int> _groupHeaderFlatIndex = const {};
-  final ValueNotifier<String?> _nextCommentator = ValueNotifier(null);
-  String? _navigatedCommentator;
-  bool _nextCommentatorUpdateScheduled = false;
   Map<String, int> _linkFlatIndex = const {};
   final ListController _listController = ListController();
   final Map<String, GlobalKey> _headerKeys = {};
@@ -592,7 +592,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
         )) {
       return snapshot.items;
     }
-    if (!identical(snapshot?.groups, groups)) _navigatedCommentator = null;
     final headerIdx = <String, int>{};
     final linkIdx = <String, int>{};
     final items = buildCommentaryFlatItems(
@@ -604,7 +603,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       isLinkVisible: _itemKeys.containsKey,
     );
     _groupHeaderFlatIndex = headerIdx;
-    _scheduleNextCommentatorUpdate();
     _linkFlatIndex = linkIdx;
     _flatIndexByKey = {
       for (var i = 0; i < items.length; i++) _flatItemKey(items[i]): i,
@@ -676,8 +674,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   }
 
   void _cancelPendingNavigation() {
-    _navigatedCommentator = null;
-    _scheduleNextCommentatorUpdate();
     _cancelSearchNavigation();
     _commentatorScrollGeneration++;
     _pendingScrollTarget = null;
@@ -913,20 +909,14 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   }
 
   Widget _buildButtonsRow(List<String> selectedCommentators) {
-    return ValueListenableBuilder<String?>(
-      valueListenable: _nextCommentator,
-      builder: (context, next, _) => CommentaryPanelToolbar(
-        onOpenFilter: _openCommentatorsFilter,
-        allExpanded: _allExpanded,
-        onToggleAllExpanded: selectedCommentators.isNotEmpty
-            ? toggleAllExpanded
-            : null,
-        onOpenInNewTab: widget.onOpenInNewTab,
-        onOpenSearch: _openInlineSearch,
-        onNextCommentator: next == null
-            ? null
-            : () => scrollToCommentator(next),
-      ),
+    return CommentaryPanelToolbar(
+      onOpenFilter: _openCommentatorsFilter,
+      allExpanded: _allExpanded,
+      onToggleAllExpanded: selectedCommentators.isNotEmpty
+          ? toggleAllExpanded
+          : null,
+      onOpenInNewTab: widget.onOpenInNewTab,
+      onOpenSearch: _openInlineSearch,
     );
   }
 
@@ -1016,7 +1006,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                 focusNode: _searchFocusNode,
                 controller: _searchController,
                 hintText: 'חפש בתוך המפרשים המוצגים...',
-                icon: OtzariaIcons.search_in_library_24_regular,
+                icon: OtzariaIcons.search_in_book_24_regular,
                 selectAllOnFocus: false,
                 trailingActions: [
                   if (query.isNotEmpty)
@@ -1064,6 +1054,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   @override
   void initState() {
     super.initState();
+    // כינויי הספר הנלמד, לשמות הקבוצות, עשויים להיטען אחרי שהחלונית נבנתה.
+    AcronymsCache.instance.revisionChanges.addListener(_onBookAliasesChanged);
     _searchSubscription = _searchBloc.stream.listen(_applySearchState);
     _updateInlineStorage();
     if (widget.shrinkWrap && _inlineStorageIdentifier != null) {
@@ -1353,10 +1345,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       }
       final index = _resolveCommentatorScrollIndex(target);
       if (index != null) {
-        _navigatedCommentator = target.title;
-        _scheduleNextCommentatorUpdate();
-      }
-      if (index != null) {
         await _itemScrollController.jumpToAsync(index: index);
       }
       if (!mounted || generation != _commentatorScrollGeneration) return;
@@ -1422,22 +1410,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     });
   }
 
-  void _scheduleNextCommentatorUpdate() {
-    if (_nextCommentatorUpdateScheduled) return;
-    _nextCommentatorUpdateScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _nextCommentatorUpdateScheduled = false;
-      if (!mounted) return;
-      _nextCommentator.value = _groupsReady && _itemScrollController.isAttached
-          ? nextCommentaryGroupTitle(
-              _groupHeaderFlatIndex,
-              _groupHeaderFlatIndex[_navigatedCommentator] ?? _lastScrollIndex,
-            )
-          : null;
-    });
-    WidgetsBinding.instance.ensureVisualUpdate();
-  }
-
   void _updateLastScrollIndex() {
     // הרשימה מדווחת גם פריטים שנבנו מחוץ למסך (cache) — מסננים לנראים בלבד.
     final positions = _itemPositionsListener.itemPositions.value;
@@ -1451,7 +1423,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     if (firstVisible != null) {
       _lastScrollIndex = firstVisible.index;
     }
-    _scheduleNextCommentatorUpdate();
   }
 
   /// גולל כדי שתוכן קבוצה שזה עתה נפתחה ייכנס לתצוגה. ברשימה השטוחה הכותרת
@@ -1537,6 +1508,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
 
   @override
   void dispose() {
+    AcronymsCache.instance.revisionChanges.removeListener(
+      _onBookAliasesChanged,
+    );
     _selectionAreaFocusNode.dispose();
     unawaited(_searchSubscription?.cancel());
     unawaited(_searchBloc.close());
@@ -1569,7 +1543,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     _totalSearchResultsNotifier.dispose();
     _searchStateNotifier.dispose();
     _allExpandedNotifier.dispose();
-    _nextCommentator.dispose();
     _focusNode.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -1592,7 +1565,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
   }
 
   Future<void> _scrollToSearchResult() async {
-    _navigatedCommentator = null;
     _cancelHeaderAnchor();
     _listController.cancelPositioning();
     final generation = ++_searchScrollGeneration;
@@ -1814,10 +1786,37 @@ class CommentaryListBaseState extends State<CommentaryListBase>
     // אם יש מצב מעורב, לא משנים את _allExpanded
   }
 
+  void _onBookAliasesChanged() {
+    if (mounted) setState(() {});
+  }
+
+  (List<CommentaryGroup>, BookSource, int?, String, int)? _displayTitleInputs;
+  Map<String, String> _groupDisplayTitles = const {};
+
+  void _updateGroupDisplayTitles(
+    List<CommentaryGroup> groups,
+    TextBookLoaded state,
+  ) {
+    final title = _bookTitle(state);
+    final book = state.book;
+    final acronyms = AcronymsCache.instance;
+    final inputs = (groups, book.source, book.id, title, acronyms.revision);
+    if (_displayTitleInputs == inputs) return;
+    _groupDisplayTitles = commentaryGroupDisplayTitles(
+      groups.map((group) => group.bookTitle),
+      commentedBookTitle: title,
+      commentedBookAliases: acronyms.aliasesFor(book.source, book.id, title),
+    );
+    _displayTitleInputs = inputs;
+  }
+
+  String _groupDisplayTitle(String bookTitle) =>
+      _groupDisplayTitles[bookTitle] ?? bookTitle;
+
   Widget _buildGroupHeader(CommentaryGroup group) {
     return _CommentaryGroupHeader(
       key: _headerKeys.putIfAbsent(group.bookTitle, GlobalKey.new),
-      bookTitle: group.bookTitle,
+      title: _groupDisplayTitle(group.bookTitle),
       fontSize: widget.fontSize,
       isExpanded: _expansionStates[group.bookTitle] ?? _allExpanded,
       onTap: () => _toggleGroupExpansion(group),
@@ -1966,7 +1965,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
         if (_headerKeys[title]?.currentContext != null) {
           lines.add(
             plainCommentarySelectionLine(
-              _commentaryGroupHeaderTitle(title, settings),
+              _commentaryGroupHeaderTitle(_groupDisplayTitle(title), settings),
             ),
           );
         }
@@ -2099,7 +2098,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       loadingWidget: const Center(),
       builder: _skipWhilePaneClosed((context, state) {
         _groupsReady = false;
-        _scheduleNextCommentatorUpdate();
         final selectedCommentators = _selectedCommentators(state);
         _syncSectionScroll(_currentIndexes(state));
         // איפוס ה-latch: ברגע שיש בחירה לא-ריקה, ריקון עתידי שלה צריך
@@ -2334,7 +2332,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                     _searchLinks = thisLinksSnapshot.data ?? const [];
                     _scheduleSearchCompute();
                   }
-                  _scheduleNextCommentatorUpdate();
                   if (!thisLinksSnapshot.hasData) {
                     // רק אם יש קישורים רלוונטיים, מציג אנימציית טעינה
                     return _buildSkeletonLoading();
@@ -2423,7 +2420,6 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               ? snapshot.data
                               : null;
                           _groupsReady = linksReady && resolved != null;
-                          _scheduleNextCommentatorUpdate();
                           final groups =
                               resolved ??
                               (_lastResolvedGroupBook == bookScope &&
@@ -2446,6 +2442,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               () => _allExpanded,
                             );
                           }
+                          _updateGroupDisplayTitles(groups, state);
                           final flatItems = _buildFlatItems(groups);
                           // מפת היעדים מתעדכנת רק אחרי שהקבוצות מוכנות.
                           if (_pendingScrollTarget != null) {
@@ -2532,7 +2529,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                               child: SelectedTextDragRegion(
                                 selectedText: () => _savedSelectedText.value,
                                 captureContent: _captureSelectedTextDrag,
-                                child: SelectionArea(
+                                child: DragPreservingSelectionArea(
                                   key: _selectionAreaKey,
                                   focusNode: _selectionAreaFocusNode,
                                   contextMenuBuilder: (context, _) =>
@@ -2659,7 +2656,11 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                   AppDensity.of(context).spacing(AppTokens.spaceSM),
                 ),
                 child: _showSearchField
-                    ? _buildSearchFieldRow()
+                    ? FindResultShortcuts(
+                        onNext: navigateSearchNext,
+                        onPrevious: navigateSearchPrev,
+                        child: _buildSearchFieldRow(),
+                      )
                     : _buildButtonsRow(selectedCommentators),
               ),
               Flexible(fit: FlexFit.loose, child: buildList()),

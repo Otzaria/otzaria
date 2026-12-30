@@ -3,6 +3,7 @@ import 'package:otzaria/plugins/services/plugin_correction_text.dart';
 import 'package:otzaria/plugins/view/plugin_correction_edit.dart';
 import 'package:otzaria/plugins/view/plugin_correction_projection.dart';
 import 'package:otzaria/theme/app_fonts.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
@@ -46,6 +47,10 @@ class PluginCorrectionController extends TextEditingController {
   List<_Highlight> _highlightRanges = const [];
   ColorScheme? _highlightScheme;
   final _highlightStyles = <String, TextStyle>{};
+
+  /// `h1`–`h6` כשכל הפסקה היא כותרת: הסגנון שהשדה מעביר כבר סגנון הכותרת,
+  /// ולכן אין מחילים אותו שוב על הרצפים.
+  String? lineHeading;
 
   /// כמו בקריאה: טקסט שבין סוגריים מוצג מוקטן (`RenderSettings.formatParentheses`).
   bool formatParentheses = true;
@@ -470,7 +475,7 @@ class PluginCorrectionController extends TextEditingController {
           style: _resolve(
             format,
             base,
-            scheme.primary,
+            scheme,
             inComposing,
             small,
             highlighted ? _highlightStyle(next.css, scheme) : null,
@@ -482,10 +487,10 @@ class PluginCorrectionController extends TextEditingController {
     return TextSpan(style: style, children: children);
   }
 
-  static TextStyle? _resolve(
+  TextStyle? _resolve(
     CorrectionFormat format,
     TextStyle base,
-    Color linkColor,
+    ColorScheme scheme,
     bool composing,
     bool parenthesized,
     TextStyle? highlight,
@@ -502,9 +507,9 @@ class PluginCorrectionController extends TextEditingController {
         fontSize: (style.fontSize ?? 14) * kHtmlSmallerFontScale,
       );
     }
-    if (format.heading != null) {
-      style =
-          SimpleInlineHtml.headingStyleForTag(format.heading!, style) ?? style;
+    final heading = format.heading;
+    if (heading != null && heading != lineHeading) {
+      style = headingStyle(heading, style, scheme);
     }
     if (format.scale != 1) {
       style = style.copyWith(fontSize: (style.fontSize ?? 14) * format.scale);
@@ -516,7 +521,7 @@ class PluginCorrectionController extends TextEditingController {
       );
     }
     if (format.italic) style = style.copyWith(fontStyle: FontStyle.italic);
-    if (format.link) style = style.copyWith(color: linkColor);
+    if (format.link) style = style.copyWith(color: scheme.primary);
     final decorations = [
       if (format.underline || format.link || composing)
         TextDecoration.underline,
@@ -531,6 +536,15 @@ class PluginCorrectionController extends TextEditingController {
     }
     return highlight == null ? style : style.merge(highlight);
   }
+
+  /// סגנון כותרת כמו בקורא: גודל, משקל וגוון לפי הרמה.
+  static TextStyle headingStyle(
+    String tag,
+    TextStyle base,
+    ColorScheme scheme,
+  ) => (SimpleInlineHtml.headingStyleForTag(tag, base) ?? base).copyWith(
+    color: AppSurfaces.headingTone(scheme, tag),
+  );
 
   /// תווים בתוך זוג סוגריים סמוך, באותו כלל של `formatTextWithParentheses`;
   /// null כשאין כאלה.

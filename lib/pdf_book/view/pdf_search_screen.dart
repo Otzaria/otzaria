@@ -1,5 +1,8 @@
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 
 import 'dart:async';
@@ -47,7 +50,6 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/navigation/search_pane_base.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class PdfBookSearchView extends StatefulWidget {
   const PdfBookSearchView({
@@ -1484,6 +1486,7 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
     final List<Object> items;
     if (identical(_searchResults, _simpleResults)) {
       items = _simpleResults.groupedItems;
@@ -1509,8 +1512,14 @@ class PdfBookSearchViewState extends State<PdfBookSearchView>
 
     return SearchPaneBase(
       searchController: widget.searchController,
-      searchFieldExtraActions: const PluginSearchFieldExtraActions(
+      searchFieldExtraActions: PluginSearchFieldExtraActions(
         PluginSearchField.inBook,
+        place: switch (context.read<PdfBookBloc>().state) {
+          PdfBookInitial(:final book) ||
+          PdfBookLoading(:final book) ||
+          PdfBookError(:final book) ||
+          PdfBookLoaded(:final book) => pluginFilterBookOf(book),
+        },
       ),
       focusNode: widget.focusNode,
       onSubmitted: _submitSearch,

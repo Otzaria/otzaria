@@ -1,0 +1,32 @@
+#pragma code_page(65001)
+#include "winres.h"
+#include "../product_identity.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION OTZ_VERSION_NUMERIC
+ PRODUCTVERSION OTZ_VERSION_NUMERIC
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0x0L
+ FILEOS VOS__WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", OTZ_COMPANY_NAME "\0"
+            VALUE "FileDescription", OTZ_OTZARIA_CRASH_WER_DESCRIPTION "\0"
+            VALUE "FileVersion", OTZ_VERSION_TEXT "\0"
+            VALUE "InternalName", OTZ_OTZARIA_CRASH_WER_INTERNAL_NAME "\0"
+            VALUE "LegalCopyright", OTZ_LEGAL_COPYRIGHT "\0"
+            VALUE "OriginalFilename", OTZ_OTZARIA_CRASH_WER_ORIGINAL_FILENAME "\0"
+            VALUE "ProductName", OTZ_PRODUCT_NAME "\0"
+            VALUE "ProductVersion", OTZ_VERSION_TEXT "\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

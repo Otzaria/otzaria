@@ -11,6 +11,11 @@ const int kReportsQueueFormat = 1;
 /// קורא אופליין ישן אינו בוחר סוג זה, גם אם קובץ היכולות חסר או נדרס.
 const String kAppReportsPendingKindV2 = 'app_reports_queue/pending_reports_v2';
 
+/// דיווחי תוסף עם תמונות. קורא אופליין ישן מכיר רק את `pending_reports`, ולכן
+/// לא יאסוף אותם ולא יסמן אותם כנשלחו בלי התמונות.
+const String kPluginReportsPendingKindV2 =
+    'plugin_reports_queue/pending_reports_v2';
+
 /// Old book collectors decode unknown kinds as free text. Keep structured link
 /// proposals outside their query, even when the capability marker is absent.
 const String kLinkTargetsPendingKind =

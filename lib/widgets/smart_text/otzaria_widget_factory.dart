@@ -3,13 +3,37 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:fwfh_svg/fwfh_svg.dart';
-import 'package:fwfh_url_launcher/fwfh_url_launcher.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/smart_text/display_sized_memory_image.dart';
 
 /// WidgetFactory לכל HtmlWidget באפליקציה: SVG (מ-EPUB/Markdown), פתיחת
 /// קישור חיצוני כש-onTapUrl לא טיפל בו, ותמונות data: בגודל התצוגה.
-class OtzariaWidgetFactory extends WidgetFactory
-    with SvgFactory, UrlLauncherFactory {
+class OtzariaWidgetFactory extends WidgetFactory with SvgFactory {
+  State? _htmlState;
+
+  @override
+  void reset(State state) {
+    _htmlState = state;
+    super.reset(state);
+  }
+
+  @override
+  Future<bool> onTapUrl(String url) async {
+    if (await super.onTapUrl(url)) return true;
+    final state = _htmlState;
+    if (state == null || !state.mounted) return false;
+    final context = state.context;
+    try {
+      final uri = Uri.parse(url);
+      if (!await canLaunchUrl(uri) || !context.mounted) return false;
+      return await launchExternalUrl(uri, context: context);
+    } catch (error) {
+      debugPrint('Could not launch "$url": $error');
+      return false;
+    }
+  }
+
   static final _sizedDataImage = RegExp(r'^data:image/(png|jpe?g);');
 
   /// הבתים שכבר פוענחו מ-[_decodedUri], כדי ש-fwfh לא יפענח את ה-base64 שוב.

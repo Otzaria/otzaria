@@ -10,6 +10,58 @@ import 'package:otzaria/core/windowing/app_window_scope.dart';
 void main() {
   tearDown(AppWindowKeys.resetForTest);
 
+  testWidgets('סגירת דיאלוג בחלון רקע שומרת את ההקלדה בחלון הפעיל', (
+    tester,
+  ) async {
+    final reader = AppWindowKeys.current;
+    final otherWindow = AppWindowKeys(id: const AppWindowId('other-view'));
+    final repo = FocusRepository.forWindow(reader)..resetForTesting();
+    final readerNode = FocusNode();
+    final inputNode = FocusNode();
+    final controller = TextEditingController();
+    addTearDown(repo.resetForTesting);
+    addTearDown(readerNode.dispose);
+    addTearDown(inputNode.dispose);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              Focus(focusNode: readerNode, child: const SizedBox()),
+              TextField(focusNode: inputNode, controller: controller),
+            ],
+          ),
+        ),
+      ),
+    );
+    final tab = Object();
+    repo.registerTabContentFocusRequester(tab, readerNode.requestFocus);
+    final dialog = repo.registerActiveRestorer(
+      restore: () {},
+      canRestore: () => true,
+    );
+    repo.requestTabContentFocus(tab);
+
+    AppWindowKeys.activate(otherWindow);
+    inputNode.requestFocus();
+    await tester.pump();
+    const editing = TextEditingValue(
+      text: 'שלום עולם',
+      selection: TextSelection.collapsed(offset: 3),
+      composing: TextRange(start: 0, end: 4),
+    );
+    tester.testTextInput.updateEditingValue(editing);
+    await tester.pump();
+    expect(controller.value, editing);
+
+    repo.unregisterActiveRestorer(dialog);
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    expect(inputNode.hasPrimaryFocus, isTrue);
+    expect(controller.value, editing);
+  });
+
   testWidgets(
     'דיאלוג נשאר במאגר החלון שלו בעת יצירה וסגירה כשהפוקוס בחלון אחר',
     (tester) async {
@@ -43,8 +95,7 @@ void main() {
       expect(
         screenRestores,
         0,
-        reason:
-            'The mounted dialog must receive restore instead of its underlying screen',
+        reason: 'The mounted dialog must receive restore instead of its underlying screen',
       );
       await tester.pumpWidget(const SizedBox.shrink());
       repoA.restoreNowForTesting();

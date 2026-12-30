@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:otzaria/update/latest_release_redirect.dart';
+
 import '../models/android_update.dart';
 
 const maxAndroidApkBytes = 512 * 1024 * 1024;
@@ -21,6 +23,7 @@ class AndroidReleaseRepository {
     }
     final client = _clientFactory();
     try {
+      if (await _latestIsNotNewer(client, environment)) return null;
       final release = await _getJson(
         client,
         Uri.https('api.github.com', '/repos/Otzaria/otzaria/releases/latest'),
@@ -131,6 +134,24 @@ class AndroidReleaseRepository {
     } finally {
       client.close();
     }
+  }
+
+  /// ההפניה של `github.com/Otzaria/otzaria/releases/latest` אינה נספרת במכסת
+  /// ה-API (60 בקשות לשעה לכל IP). כשהתג שבה אינו חדש מהמותקן אין עדכון;
+  /// כשל בהפניה או תג חדש — ה-API כמו קודם. ה-versionCode של הבנייה הוא קוד
+  /// התג (pubspec `0.9.98+99803` ↔ התג `0.9.98.3`).
+  static Future<bool> _latestIsNotNewer(
+    http.Client client,
+    AndroidUpdateEnvironment environment,
+  ) async {
+    final tag = await tryLatestStableTagViaRedirect(
+      owner: 'Otzaria',
+      repository: 'otzaria',
+      client: client,
+      timeout: const Duration(seconds: 20),
+    );
+    final latest = tag == null ? null : _versionCodeFromTag(tag);
+    return latest != null && latest <= environment.versionCode;
   }
 
   static int? _versionCodeFromTag(String tag) {

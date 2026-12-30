@@ -44,12 +44,6 @@ void main() {
       expect(ReaderMenuSelection(null).hasText, isFalse);
       expect(ReaderMenuSelection('  ').hasText, isFalse);
     });
-
-    test('quotes up to the given number of characters', () {
-      final selection = ReaderMenuSelection('בראשית ברא אלהים');
-      expect(selection.quote(6), 'בראשית...');
-      expect(selection.quote(40), 'בראשית ברא אלהים');
-    });
   });
 
   group('חיפוש מבחירה עם סמני הערות', () {
@@ -507,7 +501,15 @@ void main() {
     });
 
     test('without an open pane entry lists only the links', () {
-      expect(children(links: [link], isLoading: true), hasLength(1));
+      final opened = <Link>[];
+      final entries = children(
+        links: [link],
+        isLoading: true,
+        onOpenLink: opened.add,
+      );
+      expect(entries.single.enabled, isTrue);
+      entries.single.onTap!();
+      expect(opened, [link]);
     });
 
     test(

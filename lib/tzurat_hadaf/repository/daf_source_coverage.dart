@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:otzaria/models/books.dart';
 
@@ -8,11 +9,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/tzurat_hadaf/utils/daf_page_text_profile.dart';
-import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
 import 'package:tzurat_hadaf/tzurat_hadaf.dart';
-
-/// מניפסטים מאושרים בביקורת קוד בלבד; אין נכס מאושר בשלב הכנת התשתית.
-const approvedDafCoverage = <String, DafSourceCoverage>{};
 
 /// זהות שורות בספר הרשמי, כולל חתימת התוכן למניעת התאמה לקטלוג אחר.
 class DafCoveredSource {
@@ -44,22 +41,60 @@ class DafCoveredRun {
   final bool reviewedUnrestricted;
 }
 
-/// המפתח הוא JSON של [tract,page]; כל ריצה שאינה ריקה חייבת רשומה.
-/// [anchored]: עמודים שריצותיהם מעוגנות בעמוד עצמו, עם טווחי המקורות של כל עמוד.
+/// מפתח: JSON של [tract,page]. [anchored]: עמודים מעוגנים ומקורותיהם;
+/// [sources]: מקורות עמודי פורמט 1 שריצותיהם עוד לא נטענו.
 class DafSourceCoverage {
-  const DafSourceCoverage(this.pages, {this.anchored = const {}});
+  const DafSourceCoverage(
+    this.pages, {
+    this.anchored = const {},
+    this.sources = const {},
+  });
   final Map<String, List<DafCoveredRun>> pages;
   final Map<String, List<DafCoveredSource>> anchored;
+  final Map<String, List<DafCoveredSource>> sources;
   static String pageKey(String tract, String page) => jsonEncode([tract, page]);
   static String textHash(String text) =>
       sha256.convert(utf8.encode(text)).toString();
 
+  static final _verified = Expando<(DafSourceCoverage, List<DafCoveredRun>)>();
+  static final _displayed = Expando<(DafSourceCoverage, List<DafCoveredRun>)>();
+
+  /// רשומות ש-[page] כבר אומת מולן (ב-isolate הקריאה), כדי לא לחשב שוב את חתימות הריצות.
+  void remember(DafPage page, List<DafCoveredRun> records) =>
+      _verified[page] = (this, List.unmodifiable(records));
+
+  /// משמר את מיפוי הריצות להדגשות אחרי החלת פרופיל התצוגה.
+  void rememberDisplay(DafPage raw, DafPage displayed) {
+    final verified = _verified[raw];
+    if (!identical(raw, displayed) && identical(verified?.$1, this)) {
+      _displayed[displayed] = verified;
+    }
+  }
+
+  List<DafCoveredRun>? highlightRecords(DafPage page) {
+    final key = pageKey(page.tract, page.page);
+    if (anchored.containsKey(key)) return null;
+    final cached = _displayed[page] ?? _verified[page];
+    return identical(cached?.$1, this) ? cached!.$2 : pages[key];
+  }
+
   /// המקורות של עמוד [key] בלי לטעון אותו; אינם מאומתים עד [verify].
   Iterable<DafCoveredSource> sourcesOf(String key) =>
       anchored[key] ??
+      sources[key] ??
       [for (final run in pages[key] ?? const <DafCoveredRun>[]) ?run.source];
 
   List<DafCoveredRun> verify(DafPage page) {
+    if (_verified[page] case (final coverage, final records)
+        when identical(coverage, this)) {
+      return records;
+    }
+    final records = _verify(page);
+    _verified[page] = (this, records);
+    return records;
+  }
+
+  List<DafCoveredRun> _verify(DafPage page) {
     final key = pageKey(page.tract, page.page);
     final records = pages[key];
     if (records == null) {
@@ -246,7 +281,7 @@ Future<BookProtection> resolveDafSourceProtection(
   if (repository == null) throw StateError('Official library unavailable');
   final assertDataVersion = await repository.captureDataVersion();
   await _verifyDafSource(source, repository);
-  final tables = await repository.readFreshBookProtectionTables();
+  final tables = await _protectionTables(repository);
   if (officialRepository == null &&
       !identical(repository, SqliteDataProvider.instance.repository)) {
     throw StateError('Official library changed during output verification');
@@ -261,7 +296,108 @@ BookProtection _bookProtection(int bookId, BookProtectionTables tables) =>
       bannerText: tables.banners[bookId],
     );
 
+typedef _SourceKey = (int, String, int, int, String);
+
+/// אימותי מקורות וטבלאות ההגנה של חיבור ספרייה אחד, כל עוד גרסת הנתונים שלו לא השתנתה.
+class _LibraryVerification {
+  _LibraryVerification(this.repository, this.assertVersion);
+  final SeforimRepository repository;
+  final void Function() assertVersion;
+  Future<BookProtectionTables>? tables;
+  final sources = <_SourceKey, Future<void>>{};
+
+  bool get isCurrent {
+    try {
+      assertVersion();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+}
+
+_LibraryVerification? _verification;
+
+Future<_LibraryVerification> _verificationOf(
+  SeforimRepository repository,
+) async {
+  final current = _verification;
+  if (current != null &&
+      identical(current.repository, repository) &&
+      current.isCurrent) {
+    return current;
+  }
+  final next = _LibraryVerification(
+    repository,
+    await repository.captureDataVersion(),
+  );
+  final latest = _verification;
+  if (latest != null &&
+      identical(latest.repository, repository) &&
+      latest.isCurrent) {
+    return latest;
+  }
+  return _verification = next;
+}
+
+Future<T> _remembered<K, T>(
+  Map<K, Future<T>> cache,
+  K key,
+  Future<T> Function() compute,
+) {
+  final cached = cache[key];
+  if (cached != null) return cached;
+  final future = compute();
+  cache[key] = future;
+  future.ignore();
+  future.then<void>(
+    (_) {},
+    onError: (Object _) {
+      if (identical(cache[key], future)) cache.remove(key);
+    },
+  );
+  return future;
+}
+
+/// טבלאות ההגנה נקראות פעם אחת לכל גרסת נתונים של הספרייה.
+Future<BookProtectionTables> _protectionTables(
+  SeforimRepository repository,
+) async {
+  final verification = await _verificationOf(repository);
+  final pending = verification.tables;
+  if (pending != null) return pending;
+  final future = repository.readFreshBookProtectionTables();
+  verification.tables = future;
+  try {
+    return await future;
+  } catch (_) {
+    if (identical(verification.tables, future)) verification.tables = null;
+    rethrow;
+  }
+}
+
 Future<void> _verifyDafSource(
+  DafCoveredSource source,
+  SeforimRepository repository,
+) async {
+  final verification = await _verificationOf(repository);
+  await _remembered(
+    verification.sources,
+    (
+      source.bookId,
+      source.title,
+      source.firstLine,
+      source.lastLine,
+      source.contentSha256,
+    ),
+    () => _verifyDafSourceContent(source, repository),
+  );
+}
+
+/// טווח גדול נחתם מחוץ ל-UI isolate; בטווח קטן המעבר יקר מהחישוב.
+const _isolateHashChars = 64 * 1024;
+
+Future<void> _verifyDafSourceContent(
   DafCoveredSource source,
   SeforimRepository repository,
 ) async {
@@ -275,13 +411,16 @@ Future<void> _verifyDafSource(
     source.firstLine,
     source.lastLine,
   );
-  if (lines.length != source.lastLine - source.firstLine + 1 ||
-      DafSourceCoverage.textHash(
-            jsonEncode([
-              for (final line in lines) [line.lineIndex, line.content],
-            ]),
-          ) !=
-          source.contentSha256) {
+  if (lines.length != source.lastLine - source.firstLine + 1) {
+    throw StateError('Covered source content changed');
+  }
+  final pairs = [
+    for (final line in lines) [line.lineIndex, line.content],
+  ];
+  final chars = lines.fold(0, (sum, line) => sum + line.content.length);
+  String hash() => DafSourceCoverage.textHash(jsonEncode(pairs));
+  final digest = chars < _isolateHashChars ? hash() : await Isolate.run(hash);
+  if (digest != source.contentSha256) {
     throw StateError('Covered source content changed');
   }
 }
@@ -335,7 +474,7 @@ class DafOutputPolicy {
   Future<BookProtectionTables> _readTables(SeforimRepository repository) async {
     _assertDataVersion = await repository.captureDataVersion();
     assertCurrentLibrary();
-    return repository.readFreshBookProtectionTables();
+    return _protectionTables(repository);
   }
 
   Future<BookProtection> verifySource(DafCoveredSource source) async {
@@ -360,30 +499,6 @@ class DafOutputPolicy {
   Future<void> includeSelectedBook(TextBook book) async {
     selectedProtection = await _officialBookProtection(book);
     protection = combineDafOutputProtection(protection, selectedProtection);
-  }
-
-  /// הגנת ספר המסכת [tract] שבטווח ההדפסה, כמו [includeSelectedBook], מתוך
-  /// [library] באותו זיהוי כמו `talmudDafTractFor`; כמה ספרים — ההגנה המחמירה.
-  Future<BookProtection> includeTractBook(
-    Iterable<Book> library,
-    String tract,
-  ) async {
-    final books = [
-      for (final book in library.whereType<TextBook>())
-        if (book.versionTitle == null &&
-            talmudDafTractFor(book, [tract]) != null)
-          book,
-    ];
-    if (books.isEmpty) throw StateError('Tract book unavailable');
-    var result = BookProtection.none;
-    for (final book in books) {
-      result = combineDafOutputProtection(
-        result,
-        await _officialBookProtection(book),
-      );
-    }
-    protection = combineDafOutputProtection(protection, result);
-    return result;
   }
 
   Future<BookProtection> _officialBookProtection(TextBook book) async {
@@ -623,8 +738,12 @@ Future<DafCoveredText> coveredDafSelection(
         selectedBookSegments: baseLines,
       );
     }
-    final plain = withoutMaskedMarks(await unmarked.selectedText());
-    final text = plain.isEmpty ? await snapshot.selectedText() : plain;
+    final plain = withoutMaskedMarks(
+      await unmarked.selectedText(includeMarks: true),
+    );
+    final text = plain.isEmpty
+        ? await snapshot.selectedText(includeMarks: true)
+        : plain;
     policy.assertCurrentLibrary();
     return (
       text: text,

@@ -384,6 +384,7 @@ class ShamorZachorProgressProvider with ChangeNotifier {
     }
     if (_progressService.hasVersionedProgress(bookId)) return {};
     final source = _progressById[bookId] ?? const <String, PageProgress>{};
+    if (source.isEmpty) return source;
     return {
       for (final item in details.learnableItems)
         item.absoluteIndex.toString(): ?source[item.absoluteIndex.toString()],

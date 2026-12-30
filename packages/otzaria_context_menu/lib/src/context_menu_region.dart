@@ -686,6 +686,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
                   localPosition: event.localPosition,
                 ),
               );
+              _clearSelectionOutsideClick(event.position);
               _openContextMenu(event.position, trigger: original);
             }
           },
@@ -693,6 +694,15 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
         ),
       ),
     );
+  }
+
+  /// לחיצה ימנית מחוץ לבחירה מבטלת אותה (SelectableRegion), אבל רק בזירת
+  /// המחוות, אחרי שהתפריט כבר נבנה כאן מהבחירה הישנה (issue #7928). הניקוי
+  /// מוקדם לנקודת ההחלטה, כדי שהתפריט ייבנה כמו בלי בחירה.
+  void _clearSelectionOutsideClick(Offset globalPosition) {
+    final shouldPreserve = widget.shouldPreserveSelectionOnSecondaryTap;
+    if (shouldPreserve == null || shouldPreserve(globalPosition)) return;
+    context.findAncestorStateOfType<SelectableRegionState>()?.clearSelection();
   }
 
   ({Drag drag, Axis axis})? _startPreservedSelectionScroll(

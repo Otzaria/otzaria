@@ -331,18 +331,6 @@ void main() {
         isNull,
       );
     });
-
-    test('הלוך-ושוב סימטרי: הבא ואז קודם חוזר לאותו מיקום', () {
-      final fwd = computeVerseStep(book, 0, 2, forward: true);
-      expect(fwd, equals(const CommentatorsVerseStep(1, 0)));
-      final back = computeVerseStep(
-        book,
-        fwd!.chapterIndex,
-        fwd.verseIdx,
-        forward: false,
-      );
-      expect(back, equals(const CommentatorsVerseStep(0, 2)));
-    });
   });
 
   group('computeVerseStep — חוזה חישוב עצל (רק הנוכחי והשכן מלאים)', () {

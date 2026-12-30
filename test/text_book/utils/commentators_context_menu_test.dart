@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
+import 'package:otzaria/book_common/view/commentator_links_preview.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -113,6 +115,36 @@ void main() {
       entryNamed(entries, 'רש"י').onTap!();
 
       expect(active, unorderedEquals(['מלבי"ם', 'רש"י']));
+    });
+
+    // issue #8054: כמו בהצצת קישור, הכותרת פותחת את ספר המפרש בקטע שבהצצה.
+    // לחיצה על שם המפרש עצמו ממשיכה לפתוח את החלונית (הבדיקה הקודמת).
+    testWidgets('כותרת ההצצה פותחת את ספר המפרש, ולא את החלונית (#8054)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final link = previewLink(1);
+      final opened = <Link>[];
+      var paneChanges = 0;
+      final entries = buildCommentatorsContextMenuChildren(
+        getActiveCommentators: () => const [],
+        availableCommentators: available,
+        commentatorGroups: groups,
+        onCommentatorsChanged: (_, {required isAdding}) => paneChanges++,
+        previewLinksByCommentator: {
+          'רש"י': [link],
+        },
+        onOpenLink: opened.add,
+      );
+
+      final preview = entryNamed(entries, 'רש"י').hoverPreviewBuilder!(
+        context,
+      ) as CommentatorLinksPreview;
+      preview.onOpen!(link);
+
+      expect(opened, [link]);
+      expect(paneChanges, 0);
     });
   });
 
@@ -466,7 +498,7 @@ void main() {
           ],
         },
       );
-      expect(result, ['רמב"ן', 'מלבי"ם']);
+      expect(result.commentators, ['רמב"ן', 'מלבי"ם']);
     });
 
     test('שאילת הטווח מציגה גם מפרש שאינו פעיל בתפריט', () {
@@ -481,7 +513,7 @@ void main() {
       );
       final entries = build(
         active: const ['רש"י'],
-        availableCommentators: onParagraph,
+        availableCommentators: onParagraph.commentators,
       );
 
       expect(entryNamed(entries, 'רש"י').isSelected, isTrue);
@@ -500,18 +532,17 @@ void main() {
           content: content,
           paragraphIndex: 0,
           linksByLine: const {},
-        ),
+        ).commentators,
         isEmpty,
       );
-      expect(
-        paragraphCommentators(
-          availableCommentators: available,
-          content: content,
-          paragraphIndex: 1,
-          linksByLine: const {},
-        ),
-        [kNotesCommentatorTitle],
+      final result = paragraphCommentators(
+        availableCommentators: available,
+        content: content,
+        paragraphIndex: 1,
+        linksByLine: const {},
       );
+      expect(result.commentators, [kNotesCommentatorTitle]);
+      expect(result.notes, [(lineIndex: 1, html: '<sup>1</sup> הערה')]);
     });
   });
 

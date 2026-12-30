@@ -4,13 +4,13 @@
 
 import 'dart:io';
 
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchScope, WordMatchMode;
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/view/advanced_search_controls.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
@@ -110,8 +110,8 @@ void main() {
   });
 
   group('מסכי הספרייה, החיפוש והכלים (issue #1101)', () {
-    // התיאור של כפתור עדכון הספרייה נבנה ב-libraryUpdateButtonTooltip ונמסר
-    // ל-settingsText דרך משתנה; ענפים דינמיים (state.message) נשארים עברית.
+    // תיאור מצב העדכון נבנה ב-libraryUpdateStatusText ונמסר ל-settingsText
+    // דרך משתנה; ענפים דינמיים (state.message) נשארים עברית.
     // historyTooltip מוסר את הנוסח ל-settingsText דרך משתנה.
     test('תיאורי כפתורי חזרה וקדימה בקורא ובספרייה', () {
       for (final tooltip in [
@@ -125,7 +125,7 @@ void main() {
       }
     });
 
-    test('תיאורי כפתור עדכון הספרייה', () {
+    test('תיאורי מצב עדכון הספרייה', () {
       for (final tooltip in [
         'העדכון הושלם',
         'הספרייה מעודכנת',
@@ -212,6 +212,7 @@ void main() {
       'עיון',
       'חיפוש',
       'כלים',
+      'הרחבות',
       'הגדרות',
     ];
 

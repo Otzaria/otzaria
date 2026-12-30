@@ -35,6 +35,9 @@ import 'package:otzaria/widgets/smart_text/smart_text_css.dart';
 
 /// צבע שנקבע בזמן הבנייה מערכת הנושא.
 enum InlineColorRole {
+  /// צבע הטקסט של השורה לפני צבעי ה-HTML.
+  root,
+
   /// צבע קישורי הספר (`AppSurfaces.readerLink`), אטום כמו ב-CSS.
   readerLink,
 
@@ -77,14 +80,18 @@ class InlineHtmlLine {
   InlineHtmlLine(
     this.style,
     this.document, {
-    required this.isHeading,
+    this.headingTag,
     this.isLtr = false,
   });
 
   final TextStyle style;
   final InlineHtmlDocument document;
-  final bool isHeading;
+
+  /// `h1`–`h6` כשכל השורה היא כותרת אחת.
+  final String? headingTag;
   final bool isLtr;
+
+  bool get isHeading => headingTag != null;
 
   /// קיבוע גובה השורה; נקבע לפי גדלי הגופן בלבד, ולא לפי צבעים וקישורים.
   late final StrutStyle? strutStyle = exactLineHeightStrut(
@@ -192,14 +199,13 @@ class InlineHtmlDocument {
         rootFontSize: baseStyle.fontSize,
       ).build(heading.nodes);
       if (document == null || document.plainText.isEmpty) return null;
-      return InlineHtmlLine(style, document, isHeading: true);
+      return InlineHtmlLine(style, document, headingTag: heading.localName);
     }
     final document = _InlineBuilder(baseStyle).build(nodes);
     if (document == null) return null;
     return InlineHtmlLine(
       baseStyle,
       document,
-      isHeading: false,
       isLtr: isLtrDominantLine(html, nodes: nodes),
     );
   }
@@ -303,7 +309,7 @@ class _Props {
       decorationStyle = parent.decorationStyle,
       decorationThickness = parent.decorationThickness,
       color = parent.color,
-      decorationColor = parent.decorationColor,
+      decorationColor = null,
       background = parent.background,
       nowrap = parent.nowrap,
       link = parent.link,
@@ -322,6 +328,11 @@ class _Props {
   /// null — הצבע של שורש השורה (DefaultTextStyle).
   _CssColor? color;
   _CssColor? decorationColor;
+  TextDecoration? ownDecoration;
+  late final _CssColor? resolvedDecorationColor =
+      ownDecoration == null && decorationColor == null && parent != null
+      ? parent!.resolvedDecorationColor
+      : _InlineBuilder._resolveDecorationColor(this);
   _CssColor? background;
   bool nowrap;
   int link;
@@ -900,6 +911,37 @@ class _InlineBuilder {
         TextDecoration.underline,
     ];
     props.decoration = TextDecoration.combine(list);
+    props.ownDecoration = TextDecoration.combine([
+      if (over == true) TextDecoration.overline,
+      if (strike == true) TextDecoration.lineThrough,
+      if (under == true) TextDecoration.underline,
+    ]);
+  }
+
+  static _CssColor? _resolveDecorationColor(_Props props) {
+    var lines = TextDecoration.none;
+    _CssColor? lineColor;
+    for (_Props? p = props; p != null; p = p.parent) {
+      final color = p.decorationColor;
+      if (lines == TextDecoration.none) {
+        if (color != null) {
+          return color.isCurrent
+              ? p.color ?? const _CssColor.role(InlineColorRole.root)
+              : color;
+        }
+      } else if (color != null || p.parent == null) {
+        final covered = lines.contains(p.decoration ?? TextDecoration.none);
+        return covered
+            ? lineColor
+            : (color?.isCurrent == false ? color : lineColor);
+      }
+      final line = p.ownDecoration;
+      if (line != null && line != TextDecoration.none) {
+        lineColor ??= p.color ?? const _CssColor.role(InlineColorRole.root);
+        lines = TextDecoration.combine([lines, line]);
+      }
+    }
+    return lineColor;
   }
 
   /// `tryParseColor` של fwfh, ושני הסימנים של צבעי ערכת הנושא.
@@ -1218,19 +1260,13 @@ class _InlineBuilder {
         break;
     }
 
-    // currentcolor נפתר לצבע הטקסט של הספאן; צבע השורש — כמו בלי צבע.
-    InlineColorRole? decorationColorRole;
-    Color? decorationColor;
-    final decoration = props.decorationColor;
-    if (decoration != null) {
-      if (decoration.isCurrent) {
-        decorationColorRole = colorRole;
-        decorationColor = color;
-      } else {
-        decorationColorRole = decoration.role;
-        decorationColor = decoration.color;
-      }
-    }
+    // צבע הקו נקבע באלמנט שמצהיר עליו, לפני צבעי הצאצאים.
+    final decoration = props.resolvedDecorationColor;
+    final usesRootColor = decoration?.role == InlineColorRole.root;
+    final decorationColorRole = usesRootColor && base.color != null
+        ? null
+        : decoration?.role;
+    final decorationColor = usesRootColor ? base.color : decoration?.color;
     Color? backgroundColor;
     final background = props.background;
     if (background != null) {
@@ -1242,19 +1278,19 @@ class _InlineBuilder {
 
     final fontFamily = props.fontFamily;
     final fontWeight = props.fontWeight;
-    // הבולד האמיתי של ה-WidgetFactory: רק כשהספאן לא ירש fontVariations.
-    final variations =
-        inheritedVariations ??
-        AppFonts.boldFontVariations(
-          fontFamily,
-          fontWeight ?? FontWeight.normal,
-        );
+    final familyChanged = fontFamily != base.fontFamily;
+    // כמו ב-WidgetFactory. צירים של גופן אחר (ציון מפרש בגופן משלו, #4394)
+    // אינם עוברים בירושה.
+    final variations = AppFonts.spanFontVariations(
+      fontFamily,
+      fontWeight ?? FontWeight.normal,
+      familyChanged ? null : inheritedVariations,
+    );
     final fontVariations = listEquals(variations, base.fontVariations)
         ? null
         : (variations ?? const <FontVariation>[]);
 
     T? diff<T>(T? value, T? baseValue) => value == baseValue ? null : value;
-    final familyChanged = fontFamily != base.fontFamily;
     final fallbackChanged = !listEquals(
       props.fontFamilyFallback,
       base.fontFamilyFallback,

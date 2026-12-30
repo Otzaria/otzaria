@@ -560,7 +560,8 @@ Future<void> main() async {
     'גלילה לתוצאה הראשונה מהמיקום הנוכחי והלאה',
     (tester) async {
       // visibleIndices = [6] — באמצע. התוצאה ב-index 10 היא הראשונה
-      // מהשורה הנוכחית והלאה. כלומר _selectedSearchResultIndex == 2.
+      // מהשורה הנוכחית והלאה, ויש אחריה עוד תוצאה — כלומר
+      // _selectedSearchResultIndex == 2 ולא התוצאה האחרונה.
       await pumpSearchWithResults(
         tester: tester,
         visibleIndices: const [6],
@@ -568,20 +569,22 @@ Future<void> main() async {
           TextSearchResult(snippet: 'a', index: 0, query: 'xa', address: 'א'),
           TextSearchResult(snippet: 'b', index: 5, query: 'xa', address: 'ב'),
           TextSearchResult(snippet: 'c', index: 10, query: 'xa', address: 'ג'),
+          TextSearchResult(snippet: 'd', index: 15, query: 'xa', address: 'ד'),
         ],
       );
 
+      expect(
+        find.text('3/4'),
+        findsOneWidget,
+        reason: 'התוצאה הנבחרת היא index 10, הראשונה שאינה לפני שורה 6',
+      );
       final nextInkWell = tester.widget<InkWell>(
         find.descendant(
           of: find.byTooltip('התוצאה הבאה'),
           matching: find.byType(InkWell),
         ),
       );
-      expect(
-        nextInkWell.onTap,
-        isNull,
-        reason: 'התוצאה הנבחרת היא האחרונה (index 10 >= currentLine 6)',
-      );
+      expect(nextInkWell.onTap, isNotNull);
     },
     skip: !engineReady,
   );
@@ -979,9 +982,10 @@ Future<void> main() async {
   testWidgets(
     'נפילה ל-closestIndex כשהשורה הנבחרת לא קיימת בתוצאות החדשות',
     (tester) async {
-      // line=50 נבחר. שאילתה חדשה לא מכילה line=50 — נפילה ל-closestIndex.
+      // line=50 נבחר. שאילתה חדשה לא מכילה line=50 — נפילה ל-closestIndex,
+      // התוצאה הראשונה מהשורה הנוכחית בספר (5) והלאה.
       final textBookBloc = _TestTextBookBloc(
-        _loadedState(visibleIndices: const [1000]),
+        _loadedState(visibleIndices: const [5]),
       );
       final settingsBloc = StubSettingsBloc(SettingsState.initial());
       final focusNode = FocusNode();
@@ -1012,20 +1016,21 @@ Future<void> main() async {
           ];
         }
         if (query == 'xy') {
-          // אין line=50. visibleIndices=[1000] → fallback לאחרון.
+          // אין line=50. visibleIndices=[5] → התוצאה בשורה 5 (אינדקס 0), לא
+          // האינדקס הסידורי הקודם (1) ולא האחרונה.
           return [
-            TextSearchResult(
-              snippet: 'p',
-              index: 20,
-              query: 'xy',
-              address: 'א',
-            ),
-            TextSearchResult(
-              snippet: 'q',
-              index: 80,
-              query: 'xy',
-              address: 'ב',
-            ),
+            for (final (line, address) in const [
+              (5, 'א'),
+              (20, 'ב'),
+              (60, 'ג'),
+              (80, 'ד'),
+            ])
+              TextSearchResult(
+                snippet: 'p$line',
+                index: line,
+                query: 'xy',
+                address: address,
+              ),
           ];
         }
         return const [];
@@ -1070,18 +1075,12 @@ Future<void> main() async {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      // line=50 לא קיים בתוצאות xy. visibleIndices=[1000] → fallback
-      // לאחרון (אינדקס 1, line=80). "הבא" מנוטרל, "הקודם" מאופשר.
-      final nextInkWell = tester.widget<InkWell>(
-        find.descendant(
-          of: find.byTooltip('התוצאה הבאה'),
-          matching: find.byType(InkWell),
-        ),
-      );
+      // line=50 לא קיים בתוצאות xy → הבחירה עוברת לתוצאה הראשונה מהשורה
+      // הנוכחית (5) והלאה.
       expect(
-        nextInkWell.onTap,
-        isNull,
-        reason: 'הבחירה נפלה ל-closestIndex (אחרון) כי line=50 לא קיים',
+        find.text('1/4'),
+        findsOneWidget,
+        reason: 'הבחירה נפלה ל-closestIndex כי line=50 לא קיים',
       );
     },
     skip: !engineReady,

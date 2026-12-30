@@ -293,9 +293,27 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
         context.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  /// רכיב ממוקד שמופעל ברווח (כותרת סדר, כפתור). מקש הרווח שייך לו ולא
+  /// לגלילת החלון.
+  bool _isActivatableFocused() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    return Actions.maybeFind<ActivateIntent>(context)?.isEnabled(
+          const ActivateIntent(),
+        ) ??
+        false;
+  }
+
   KeyEventResult _handleWindowKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (_isTextFieldFocused()) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.space &&
+        _isActivatableFocused()) {
+      // הלחיצה עצמה מפעילה את הרכיב; חזרות של מקש מוחזק לא מפעילות שוב.
+      return event is KeyRepeatEvent
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     if (event.logicalKey == LogicalKeyboardKey.escape ||
         event.logicalKey == LogicalKeyboardKey.backspace) {
@@ -374,13 +392,14 @@ class _ShamorZachorMainScreenState extends State<ShamorZachorMainScreen>
       UiSnack.showError(ToolsMessages.libraryStillLoading);
       return;
     }
-    // מפתח שלילי הוא ספר PDF שבמעקב, ו-[line] הוא מספר העמוד.
+    // מפתח שלילי הוא ספר PDF שבמעקב, ו-[line] הוא מספר העמוד. ספר שבמעקב נפתח
+    // גם כשהספרייה הוציאה אותו מהעץ, ולכן getIndexableBooks.
     final Book? book = bookId < 0
         ? await context.read<ShamorZachorDataProvider>().findTrackedPdf(
             bookId,
-            library.getAllBooks().whereType<PdfBook>(),
+            library.getIndexableBooks().whereType<PdfBook>(),
           )
-        : library.getAllBooks().whereType<TextBook>().firstWhereOrNull(
+        : library.getIndexableBooks().whereType<TextBook>().firstWhereOrNull(
             (b) => b.source.isOfficial && b.id == bookId,
           );
     if (!mounted) return;

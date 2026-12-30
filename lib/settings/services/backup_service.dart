@@ -6,6 +6,7 @@ import 'dart:math' show min;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive_ce/hive.dart';
 import 'package:path/path.dart' as p;
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:logging/logging.dart';
@@ -31,9 +32,12 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_user_folder_grants.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
@@ -337,6 +341,8 @@ class BackupService {
         'הרשימה עצמה נשמרת בהגדרות',
     'index': 'אינדקס החיפוש, נבנה מחדש מהספרים',
     'library_update_cache': 'קאש הורדות זמני',
+    'library_release_cache':
+        'מטמון רשימות ה-releases והמניפסטים של עדכון הספרייה; נבנה מחדש מהרשת',
     'pending_library_changes':
         '"מה חדש בספרים" שהורד או נמסר מהמעדכן הלא-מקוון וטרם הוצג; '
         'שייך לעדכון הספרייה במכשיר זה',
@@ -374,7 +380,6 @@ class BackupService {
   static const Set<String> nonPortableSettingsKeys = {
     // מצב ממשק רגעי — לא בחירה של המשתמש.
     SettingsRepository.keyIsFullscreen,
-    'key-splited-view',
     'key-sidebar-tab-index-combined',
     'key-sidebar-tab-index-pending',
     'key-last-search-typing',
@@ -385,14 +390,21 @@ class BackupService {
     SettingsRepository.keyOfficialAdoptionAttempts,
     SettingsRepository.keyRejectedOfficialPackages,
     // חותמות זמן ומזהים תפעוליים: שחזור ערך ישן מבלבל את התזמון.
+    SettingsRepository.keyCalendarGoogleOutbox,
     'key-last-auto-backup',
     _kLastPartialAutoBackupKey,
     SettingsRepository.keyCalendarEventNotificationIds,
     SettingsRepository.keyCalendarEventDuplicatesCleaned,
     SettingsRepository.keyGoogleCalendarLastSync,
+    // מטמון מהחנות; גיבוי אינו רשאי לסמן תוסף כמאומת.
+    SettingsRepository.keyPluginStoreTrust,
+    // השימוש בתוספים נמדד במכשיר הזה, ולא במכשיר שממנו נלקח הגיבוי.
+    SettingsRepository.keyPluginUsage,
     // אסימון גישה חי ליומן Google — אין להטמיע אותו בקובץ גיבוי נייד.
     // ההתחברות נדרשת מחדש ביעד, ושאר הגדרות היומן משוחזרות.
     SettingsRepository.keyGoogleCalendarCredentialsJson,
+    // מיפוי ספרים לקבוצות מהדורות, נגזר ממסד הספרים ונבנה מחדש.
+    TalmudDafAvailability.groupsSettingsKey,
     HiddenLibraryStore.pendingIndexReconciliationSetting,
     HiddenLibraryStore.pendingVisibilityIndexSetting,
     // הסכמה לשליחת נתוני שימוש ניתנת לכל התקנה בנפרד, לא משוחזרת מגיבוי.
@@ -515,6 +527,7 @@ class BackupService {
   @visibleForTesting
   static bool isNonSettingKey(String key) =>
       key == SettingsRepository.keyAttachedLibraryPortableMigration ||
+      key == SettingsRepository.keyPublishedOfficialLibraries ||
       key == FindRefPreferenceStore.scoresKey ||
       key == FindRefPreferenceStore.queriesKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);
@@ -939,6 +952,7 @@ class BackupService {
 
   static String? _additionalPendingKind(String section) => switch (section) {
     AppReportService.queueBoxName => AppReportService.currentPendingKind,
+    PluginReportService.queueBoxName => PluginReportService.pendingKindV2,
     DirectErrorReportService.queueBoxName =>
       DirectErrorReportService.linkTargetsPendingKind,
     _ => null,
@@ -1060,6 +1074,7 @@ class BackupService {
       // בייבוא ממזג ההגדרות אינן נכנסות כלל: נתיב הספרייה, נתיב מסד הנתונים
       // והתיקיות המותאמות מתארים את המכשיר שממנו הגיע הקובץ, לא את זה.
       if (!isMerge) {
+        settings.remove(SettingsRepository.keyCalendarGoogleOutbox);
         await _restoreSettings(settings);
         if (settings.containsKey(HiddenLibraryStore.bookKeysSetting) ||
             settings.containsKey(HiddenLibraryStore.categoryPathsSetting)) {
@@ -1317,6 +1332,10 @@ class BackupService {
                     ...BackupReportQueue.reportList(
                       backedUp[appReportsBackupPendingV2],
                     ),
+                  if (queue.section == PluginReportService.queueBoxName)
+                    ...BackupReportQueue.reportList(
+                      backedUp[pluginReportsBackupPendingV2],
+                    ),
                 ],
               )
               .where(
@@ -1357,7 +1376,10 @@ class BackupService {
     for (final report in oldestFirst) {
       final destination = kind == DirectErrorReportService.pendingKind
           ? DirectErrorReportService.pendingKindForPayload(report)
-          : additionalKind != null && (report['schema'] ?? 1) != 1
+          : additionalKind != null &&
+                (kind == PluginReportService.pendingKind
+                    ? pluginReportHasImages(report)
+                    : (report['schema'] ?? 1) != 1)
           ? additionalKind
           : kind;
       await store.add(destination, report);
@@ -1414,17 +1436,11 @@ class BackupService {
   /// Restore settings
   static Future<void> _restoreSettings(Map<String, dynamic> settings) async {
     for (final entry in settings.entries) {
-      // גיבויים ישנים עשויים להכיל נתונים שאינם הגדרות בסעיף הזה.
-      if (isNonSettingKey(entry.key) ||
+      // קובץ גיבוי ישן או ערוך עשוי להכיל מפתחות שהגיבוי אינו מייצא, כמו אמון
+      // החנות בתוספים או נתיב ה-DB של מכשיר אחר; הם אינם משוחזרים לעולם.
+      if (!isPortableSettingKey(entry.key) ||
           entry.key == SettingsRepository.keyAttachedLibraries ||
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
-        continue;
-      }
-      // keyDbEffectivePath הוא setting פנימי ל-Android בלבד.
-      // אם backup נוצר ב-Android ומשוחזר על macOS/Windows — מדלגים,
-      // כדי למנוע נתיב /data/user/0/... להחליף את ה-DB path הנכון.
-      if (entry.key == SettingsRepository.keyDbEffectivePath &&
-          !Platform.isAndroid) {
         continue;
       }
       await Settings.setValue(entry.key, entry.value);
@@ -1653,21 +1669,11 @@ class BackupService {
     var restored = 0;
     final restoredIds = <String>{};
 
-    // בייבוא ממזג תוסף שכבר מותקן כאן אינו נדרס: ההתקנה המקומית עשויה להיות
-    // חדשה יותר, והנתונים שלה (kvStore) הם של המשתמש הזה.
-    final installedIds = counts == null
-        ? const <String>{}
-        : (await db.getAllInstalledPlugins()).map((p) => p.pluginId).toSet();
-
     for (final entry in pluginsData) {
       try {
         final installation = (entry['installation'] as Map)
             .cast<String, dynamic>();
         final pluginId = installation['plugin_id'] as String;
-        if (installedIds.contains(pluginId)) {
-          restoredIds.add(pluginId);
-          continue;
-        }
         // המזהה מגיע מקובץ הגיבוי ומרכיב נתיב שנמחק ב-recursive; מזהה כמו `..`
         // היה מוחק תיקייה שרירותית.
         if (!PluginManifestValidator.isValidPluginId(pluginId)) {
@@ -1679,6 +1685,7 @@ class BackupService {
         // packaged install, and runs only once the user enables it.
         installation
           ..['install_path'] = installPath
+          ..['updated_at'] = DateTime.now().toIso8601String()
           ..['enabled'] = 0
           ..['source_type'] = 'packaged'
           ..['dev_root_path'] = null;
@@ -1690,47 +1697,60 @@ class BackupService {
           skipFileValidation: true,
         );
 
-        // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
-        await _restoreDirFromBackup(
-          installPath,
-          (entry['files'] as Map?)?.cast<String, dynamic>() ?? const {},
-          stores,
-        );
+        // באותו תור של התקנות והסרות: הסרה שכבר התחילה לא תמחק את המשוחזר,
+        // והסרה שממתינה תזהה לפי זמן העדכון שזו כבר לא ההתקנה שאושרה.
+        final didRestore = await PluginInstallationLock.run(pluginId, () async {
+          // בייבוא ממזג שומרים גם על התקנה שהושלמה בזמן ההמתנה לנעילה.
+          if (counts != null && await db.getInstalledPlugin(pluginId) != null) {
+            return false;
+          }
+          await PluginInstallerService().resumeRemovalOf(pluginId);
+          // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
+          await PluginTrustStore.instance.forget(pluginId);
+          // כתיבת קבצי התוסף (דריסת התקנה קיימת אם יש).
+          await _restoreDirFromBackup(
+            installPath,
+            (entry['files'] as Map?)?.cast<String, dynamic>() ?? const {},
+            stores,
+          );
 
-        // כתיבת נתוני התוסף.
-        final dataPath = await AppPaths.getPluginDataPath(pluginId);
-        await _restoreDirFromBackup(
-          dataPath,
-          (entry['data'] as Map?)?.cast<String, dynamic>() ?? const {},
-          stores,
-        );
+          // כתיבת נתוני התוסף.
+          final dataPath = await AppPaths.getPluginDataPath(pluginId);
+          await _restoreDirFromBackup(
+            dataPath,
+            (entry['data'] as Map?)?.cast<String, dynamic>() ?? const {},
+            stores,
+          );
 
-        // רשומת ההתקנה.
-        await db.insertOrUpdatePlugin(plugin);
+          // רשומת ההתקנה.
+          await db.insertOrUpdatePlugin(plugin);
 
-        // הרשאות רשת והפעלה ברקע דורשות אישור מקומי אחרי שחזור.
-        // הרשאות נתיבים ב-_internal שייכות למכשיר שממנו נוצר הגיבוי.
-        final declared = plugin.manifest.permissions.toSet()
-          ..remove(pluginNetworkAccessPermission)
-          ..remove('network.localhost')
-          ..remove(pluginRunOnStartupPermission);
-        await db.importPluginAuxData(pluginId, {
-          'permissions': [
-            for (final row in entry['permissions'] as List? ?? const [])
-              if (declared.contains((row as Map)['permission'])) row,
-          ],
-          'kvStore': [
-            for (final row in entry['kvStore'] as List? ?? const [])
-              if ((row as Map)['namespace'] !=
-                      PluginUserFolderGrants.namespace &&
-                  _isRestorableKV(row))
-                row,
-          ],
-          'publishedRecords': entry['publishedRecords'],
+          // הרשאות רשת והפעלה ברקע דורשות אישור מקומי אחרי שחזור.
+          // הרשאות נתיבים ב-_internal שייכות למכשיר שממנו נוצר הגיבוי.
+          final declared = plugin.manifest.permissions.toSet()
+            ..remove(pluginNetworkAccessPermission)
+            ..remove('network.localhost')
+            ..remove(pluginRunOnStartupPermission);
+          await db.importPluginAuxData(pluginId, {
+            'permissions': [
+              for (final row in entry['permissions'] as List? ?? const [])
+                if (declared.contains((row as Map)['permission'])) row,
+            ],
+            'kvStore': [
+              for (final row in entry['kvStore'] as List? ?? const [])
+                if ((row as Map)['namespace'] !=
+                        PluginUserFolderGrants.namespace &&
+                    _isRestorableKV(row))
+                  row,
+            ],
+            'publishedRecords': entry['publishedRecords'],
+          });
+          return true;
         });
-
-        restored++;
         restoredIds.add(pluginId);
+        if (!didRestore) continue;
+        PluginRegistryRepository.notifyInventoryChanged();
+        restored++;
         counts?.plugins++;
       } catch (e) {
         _logger.warning('Failed to restore plugin entry: $e');

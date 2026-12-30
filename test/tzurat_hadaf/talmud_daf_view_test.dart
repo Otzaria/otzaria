@@ -1284,6 +1284,46 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('Home/End open the edges; space advances a screen or spread', (
+    tester,
+  ) async {
+    final commands = DafReaderCommands();
+    addTearDown(commands.dispose);
+    await tester.pumpWidget(app(commands: commands, reducedMotion: true));
+    await settle(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await settle(tester);
+    expect(shownStem(tester), 'ד-ב');
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await settle(tester);
+    expect(shownStem(tester), 'ב-א');
+
+    // גלילה רציפה: רווח מתקדם מסך, ולכן אחרי כמה מסכים העמוד מתחלף.
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await settle(tester);
+    }
+    expect(shownStem(tester), isNot('ב-א'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await settle(tester);
+
+    commands.setLayout(DafBookLayout.pairs);
+    await settle(tester);
+    expect(shownStem(tester), 'ב-א');
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(shownStem(tester), 'ג-א');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await settle(tester);
+    // הכפולה הראשונה, כמו חץ ימינה: העמוד הנוכחי הוא האחרון שבה.
+    expect(shownStem(tester), 'ב-ב');
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
+  });
+
   testWidgets('horizontal flings turn only explicit book pairs at fit scale', (
     tester,
   ) async {

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
-import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -137,10 +136,10 @@ Future<Book?> pickDafYomiBook(Iterable<Book> books, String tractate) async {
 
 Future<bool> _opensAsFixedPage(Book book) async {
   if (!TalmudDafAvailability.isCandidate(book)) return false;
-  final fixed = FixedPagePreferences.get(book);
+  await TalmudDafAvailability.loadGroupsForReader(book);
+  final fixed = ViewModePreferences.fixedPageOf(book);
   if (fixed == false ||
-      (fixed == null &&
-          PageShapeSettingsManager.getViewModePreference(book.title) != null)) {
+      (fixed == null && ViewModePreferences.columnsOf(book) != null)) {
     return false;
   }
   await TalmudDafAvailability.ensureLoaded();

@@ -8,20 +8,15 @@ import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
 
-/// מציג את כל פרטי הקטגוריה הזמינים.
-Future<void> showCategoryDetailsDialog(
-  BuildContext context,
-  Category category,
-) async {
-  await showSingleActionDialog(
-    context: context,
-    title: 'אודות הקטגוריה',
-    icon: FluentIcons.folder_24_regular,
-    size: AppDialogSize.medium,
-    confirmText: 'סגור',
-    customContent: _CategoryDetailsDialogContent(category: category),
-  );
-}
+/// מציג את כל פרטי הקטגוריה הזמינים, בחלון צמוד לשורה [anchor].
+Future<void> showCategoryDetails(BuildContext anchor, Category category) =>
+    showAnchoredPopover(
+      context: anchor,
+      anchor: anchor,
+      title: 'אודות הקטגוריה',
+      icon: FluentIcons.folder_24_regular,
+      builder: (_) => _CategoryDetailsDialogContent(category: category),
+    );
 
 class _CategoryDetailsDialogContent extends StatefulWidget {
   const _CategoryDetailsDialogContent({required this.category});

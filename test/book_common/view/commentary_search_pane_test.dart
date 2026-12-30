@@ -1,5 +1,6 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,6 +129,53 @@ Future<void> main() async {
     await tester.showKeyboard(find.byType(EditableText));
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
+    expect(next, 1);
+    expect(focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('F3 and Shift+F3 move between results from the field (#7440)', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'שלום');
+    final focusNode = FocusNode();
+    final total = ValueNotifier(3);
+    final current = ValueNotifier(1);
+    final snippets = ValueNotifier<List<CommentarySearchSnippet>>(const []);
+    addTearDown(() {
+      controller.dispose();
+      focusNode.dispose();
+      total.dispose();
+      current.dispose();
+      snippets.dispose();
+    });
+    var previous = 0;
+    var next = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CommentarySearchPane(
+            controller: controller,
+            focusNode: focusNode,
+            hintText: 'חיפוש במפרשים...',
+            totalResults: total,
+            currentResult: current,
+            snippets: snippets,
+            onPrevious: () => previous++,
+            onNext: () => next++,
+            onSnippetTap: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.showKeyboard(find.byType(EditableText));
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    expect(next, 1);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(previous, 1);
     expect(next, 1);
     expect(focusNode.hasFocus, isTrue);
   });

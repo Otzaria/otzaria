@@ -29,6 +29,8 @@ class _GatedCompanions extends CompanionAssetsService {
     this.proceed, {
     this.error,
     this.sourceUnreadable = false,
+    this.itemFailures = const [],
+    this.itemUpdates = const [],
     this.changed = false,
     this.phase = CompanionAssetPhase.checking,
   });
@@ -42,6 +44,12 @@ class _GatedCompanions extends CompanionAssetsService {
   /// התוצאה: `true` כשהקטלוג הותקן.
   final bool changed;
   bool sourceUnreadable;
+
+  /// ההודעות ש-[verifyAndUpdate] מדווח כפריטים שנכשלו.
+  List<String> itemFailures;
+
+  /// ההודעות ש-[verifyAndUpdate] מדווח כפריטים שעודכנו בלי שינוי בספרייה.
+  List<String> itemUpdates;
   final started = Completer<void>();
   bool? releasedWhileReading;
 
@@ -52,6 +60,8 @@ class _GatedCompanions extends CompanionAssetsService {
     bool Function()? isCancelled,
     String? libraryReleaseTag,
     void Function()? onSourceUnreadable,
+    void Function(String message)? onItemFailed,
+    void Function(String message)? onItemUpdated,
   }) async {
     started.complete();
     onStatus?.call('בודק מילון חיפוש', phase);
@@ -61,6 +71,8 @@ class _GatedCompanions extends CompanionAssetsService {
     await proceed.future;
     if (error != null) throw error!;
     if (sourceUnreadable) onSourceUnreadable?.call();
+    itemFailures.forEach(onItemFailed ?? (_) {});
+    itemUpdates.forEach(onItemUpdated ?? (_) {});
     return changed;
   }
 }
@@ -522,6 +534,130 @@ void main() {
     expect(completed.sourceReleased, isTrue);
   });
 
+  group('פריט נלווה שנכשל', () {
+    Future<(LibraryUpdateBloc, _GatedCompanions)> started({
+      List<String> failures = const [],
+      List<String> updates = const [],
+      bool unreadable = false,
+      LibraryUpdatePlan? plan,
+    }) async {
+      late LibraryUpdateBloc bloc;
+      final companions = _GatedCompanions(
+        () => bloc.state,
+        Completer<void>()..complete(),
+        sourceUnreadable: unreadable,
+        itemFailures: failures,
+        itemUpdates: updates,
+      );
+      bloc = build(
+        LibraryUpdateSource(
+          library: _ReleasingService(plan ?? nonePlan),
+          companions: companions,
+          fromNetwork: false,
+        ),
+      );
+      addTearDown(bloc.close);
+      return (bloc, companions);
+    }
+
+    Future<LibraryUpdateState> run(LibraryUpdateBloc bloc) async {
+      final done = until(bloc, LibraryUpdateStatus.completed);
+      await startMirror(bloc);
+      return done;
+    }
+
+    test('ההודעה של הפריט מצורפת לסיכום, והכונן משתחרר', () async {
+      final (bloc, _) = await started(failures: ['אין מקום']);
+
+      final completed = await run(bloc);
+
+      expect(
+        completed.message,
+        LibraryMessages.withCompanionFailure('הספרייה מעודכנת', 'אין מקום'),
+      );
+      expect(completed.sourceReleased, isTrue);
+    });
+
+    test('כמה כשלים ביחד עם כונן שלא נקרא: כולם בסיכום, לפי הסדר', () async {
+      final (bloc, _) = await started(
+        failures: ['ראשון', 'שני'],
+        unreadable: true,
+      );
+
+      final completed = await run(bloc);
+
+      expect(
+        completed.message,
+        LibraryMessages.withCompanionFailure(
+          LibraryMessages.withCompanionFailure(
+            LibraryMessages.mirrorCompanionsUnreadable('הספרייה מעודכנת'),
+            'ראשון',
+          ),
+          'שני',
+        ),
+      );
+    });
+
+    test('דלתא: כשל פריט מצורף ל-completed שנשמר עד סוף הנלווים', () async {
+      final (bloc, _) = await started(failures: ['אין מקום'], plan: deltaPlan);
+
+      final completed = await run(bloc);
+
+      expect(
+        completed.message,
+        LibraryMessages.withCompanionFailure(
+          'הספרייה עודכנה לגרסה 3',
+          'אין מקום',
+        ),
+      );
+    });
+
+    test(
+      'דלתא: עדכון וקטורים מצורף ל-completed שנשמר עד סוף הנלווים',
+      () async {
+        final (bloc, _) = await started(updates: ['עודכן'], plan: deltaPlan);
+
+        final completed = await run(bloc);
+
+        expect(
+          completed.message,
+          LibraryMessages.withCompanionFailure(
+            'הספרייה עודכנה לגרסה 3',
+            'עודכן',
+          ),
+        );
+      },
+    );
+
+    test('ללא שינוי בספרייה: עדכון נלווה מוצג לפני כשלים', () async {
+      final (bloc, _) = await started(updates: ['עודכן'], failures: ['נכשל']);
+
+      final completed = await run(bloc);
+
+      expect(
+        completed.message,
+        LibraryMessages.withCompanionFailure(
+          LibraryMessages.withCompanionFailure('הספרייה מעודכנת', 'עודכן'),
+          'נכשל',
+        ),
+      );
+    });
+
+    test('כשל מריצה קודמת אינו נשאר בריצה הבאה', () async {
+      final (bloc, companions) = await started(failures: ['ישן']);
+      await run(bloc);
+      companions
+        ..itemFailures = []
+        ..itemUpdates = []
+        ..sourceUnreadable = false;
+      bloc.add(const ResetLibraryUpdate());
+
+      final completed = await run(bloc);
+
+      expect(completed.message, 'הספרייה מעודכנת');
+    });
+  });
+
   test('כשל בהחלה בריצת מראה: אין שחרור, והתוצאה היא הכשל', () async {
     final proceed = Completer<void>()..complete();
     late LibraryUpdateBloc bloc;
@@ -792,6 +928,8 @@ class _ExclusiveCompanions extends CompanionAssetsService {
     bool Function()? isCancelled,
     String? libraryReleaseTag,
     void Function()? onSourceUnreadable,
+    void Function(String message)? onItemFailed,
+    void Function(String message)? onItemUpdated,
   }) async {
     activity[0]++;
     if (activity[0] > activity[1]) activity[1] = activity[0];

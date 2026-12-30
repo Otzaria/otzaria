@@ -167,7 +167,13 @@ void main() {
 
       expect(
         () => PluginSystemDatabase.applyUserOrderUpdates(db, {'a': 0, 'b': 1}),
-        throwsA(anything),
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.message,
+            'message',
+            contains('forced-fail'),
+          ),
+        ),
       );
 
       // ה-rollback צריך להחזיר את 'a' לערך המקורי 100, לא לערך שנכתב באמצע.

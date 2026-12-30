@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -54,5 +57,28 @@ void main() {
       ),
       null,
     );
+  });
+
+  test('גוף תשובת HEAD תקוע מפנה לבדיקה הרגילה בתום הזמן', () {
+    fakeAsync((time) {
+      final body = StreamController<List<int>>();
+      final client = MockClient.streaming(
+        (_, _) async => http.StreamedResponse(body.stream, 502),
+      );
+      var usedFallback = false;
+      unawaited(
+        tryLatestStableTagViaRedirect(
+          owner: 'Otzaria',
+          repository: 'otzaria',
+          client: client,
+          timeout: const Duration(seconds: 1),
+        ).then<void>((tag) => usedFallback = tag == null),
+      );
+
+      time.elapse(const Duration(seconds: 1));
+      expect(usedFallback, isTrue);
+      unawaited(body.close());
+      time.flushMicrotasks();
+    });
   });
 }

@@ -31,6 +31,7 @@
 | `otzaria://open/notes` | פותח הערות אישיות |
 | `otzaria://open/shamor_zachor` | פותח שמור וזכור |
 | `otzaria://open/measurements` | פותח מדות ושיעורים |
+| `otzaria://open/measurements?category=<קטגוריה>&value=<n>&from=<יחידה>&to=<יחידה>&opinion=<שיטה>` | פותח מדות ושיעורים עם החישוב. השמות כפי שהם מוצגים בכלי; `opinion` אופציונלי (אם נדרשת שיטה והיא חסרה, נבחרת שיטת ברירת המחדל). חישוב עם ערכים שגויים אינו מוחל. כפתור "העתק קישור לחישוב" בכלי יוצר את הקישור הזה |
 | `otzaria://open/aramaic_dictionary` | פותח מילון ארמי-עברי |
 | `otzaria://open/aramaic_dictionary?q=<text>` | פותח את המילון ומחפש את `text` מארמית לעברית |
 | `otzaria://open/aramaic_dictionary?q=<text>&from=hebrew` | כנ"ל, מעברית לארמית. `from=aramaic`, ערך לא מוכר או בלי `from` — מארמית לעברית |
@@ -40,7 +41,7 @@
 | `otzaria://open/biographies` | פותח ביוגרפיות |
 | `otzaria://open/biographies?q=<text>` | פותח ביוגרפיות ומחפש רב לפי שם או כינוי |
 | `otzaria://open/biographies?id=<id>` | פותח ערך לפי המזהה בחבילת הביוגרפיות. אם נמסר גם `q`, המזהה קודם |
-| `otzaria://open/library` | פותח את מסך הספרייה |
+| `otzaria://open/library` | פותח את חלונית הספרייה |
 | `otzaria://open/search` | פותח את מסך החיפוש (ללא הפעלת חיפוש) |
 | `otzaria://open/search?q=<text>` | פותח לשונית חיפוש חדשה ומפעיל חיפוש מיידית בכל הספרים, עם ברירות המחדל (מצב מתקדם, scope `/`) |
 | `otzaria://open/search?q=<text>&mode=<mode>` | כנ"ל, עם קביעת מצב החיפוש ללשונית: `advanced` (מתקדם), `exact` (מדויק), `fuzzy` (מקורב) או `smart` (חיפוש חכם, בכרטיסייה חכמה). ערך לא מוכר מתעלם — מצב מתקדם |
@@ -54,10 +55,10 @@
 | `otzaria://open/settings/system` | פותח הגדרות › מערכת |
 | `otzaria://open/settings/about` | פותח הגדרות › אודות |
 | `otzaria://open/tools` | פותח את פאנל הכלים (רשת הקוביות עם חיפוש) |
-| `otzaria://open/history` | פותח את דיאלוג ההיסטוריה |
-| `otzaria://open/bookmarks` | פותח את דיאלוג הסימניות |
-| `otzaria://open/detection?q=<text>` | פותח את דיאלוג איתור מקורות עם טקסט מילוי-מראש ומפעיל חיפוש מיידית |
-| `otzaria://open/detection` | פותח את דיאלוג איתור מקורות ריק |
+| `otzaria://open/history` | פותח את חלונית ההיסטוריה בפס הכותרת |
+| `otzaria://open/bookmarks` | פותח את חלונית הסימניות בפס הכותרת |
+| `otzaria://open/detection?q=<text>` | פותח את חלונית איתור מקורות עם טקסט מילוי-מראש ומפעיל חיפוש מיידית |
+| `otzaria://open/detection` | פותח את חלונית איתור מקורות ריקה |
 | `otzaria://open/inspection` | פותח את מסך העיון (הספר האחרון שנפתח) |
 | `otzaria://open/sdk` | פותח את הגדרות › כלים (ניהול תוספים) |
 | `otzaria://open/daily_page` | פותח את הדף היומי (PDF תלמוד בבלי בדף הנכון ליום) |
@@ -66,7 +67,9 @@
 | `otzaria://open/donate` | פותח את חלונית התרומה בנדרים+ (שם הקופה, מספר הקופה וכתובת הדף, עם העתקה). כינוי: `otzaria://open/nedarim`. הקישור פותח את החלונית עצמה תמיד, בלי בדיקת חיבור ובלי לפתוח דפדפן |
 | `otzaria://open/tool/<tool-id>` | פותח כרטיסיית כלי בעיון לפי מזהה מלא — תומך גם בתוספים |
 | `otzaria://open/plugin/<plugin-id>` | פותח כרטיסיית תוסף בעיון לפי מזהה התוסף |
-| `otzaria://open/tab/<index>` | מעבר לטאב פתוח לפי מיקומו (0-based). אינו פותח טאב חדש; אם המיקום לא קיים — מתעלם. נתמך לשימוש חיצוני; המיקום נפתר מול החלון הראשי |
+| `otzaria://open/tab/<index>` | מעבר לטאב פתוח לפי מיקומו (0-based). אינו פותח טאב חדש; אם המיקום לא קיים — מתעלם. המיקום נפתר מול החלון הפעיל האחרון |
+| `otzaria://open/tab/<index>?window=<id>` | כמו הקודם, בחלון [`AppWindowId`](../lib/core/windowing/app_window_id.dart) הנתון, אם הוא גלוי |
+| `otzaria://open/tab?window=<id>&key=<id>` | מעבר לכרטיסיה חיה בחלון גלוי, גם אם היא שינתה את שמה או את מיקומה. נבנה אוטומטית ב-Jump List של שורת המשימות (Windows), קטגוריה לכל חלון גלוי. הקישור מפסיק לפעול אחרי סגירת הכרטיסיה או יציאה מהתוכנה |
 | `otzaria://open/book/<id>` | פותח ספר טקסט רשמי לפי מזהה מסד הנתונים. |
 | `otzaria://open/book/<id>?source=user` | פותח ספר טקסט אישי לפי מזהה מסד הנתונים. |
 | `otzaria://open/book/<id>?source=db:<slug>` | פותח ספר ממסד ספרים מצורף (`<id>` = `book.id` באותו מסד, `<slug>` = מזהה המסד). ראו [personal_databases.md](personal_databases.md). |
@@ -86,6 +89,7 @@
 otzaria://open/calendar
 otzaria://open/shamor_zachor
 otzaria://open/measurements
+otzaria://open/measurements?category=%D7%90%D7%95%D7%A8%D7%9A&value=5&from=%D7%90%D7%A6%D7%91%D7%A2%D7%95%D7%AA&to=%D7%98%D7%A4%D7%97%D7%99%D7%9D
 otzaria://open/aramaic_dictionary
 otzaria://open/acronyms_dictionary
 otzaria://open/acronyms_dictionary?q=%D7%A8%D7%A9%22%D7%99
@@ -185,7 +189,7 @@ otzaria://library/reindex
 
 בשונה מכל שאר הכתובות, קישור `info` **אינו יעד ניווט** — הוא שאילתה. אוצריא אוספת דוח JSON ומציגה אותו בפופאפ קטן ומעוצב, בלי לפתוח טאב, בלי לעבור מסך ובלי לשנות שום מצב באפליקציה.
 
-השימוש העיקרי: הדבקת הכתובת **בתוך התוכנה** — בשדה "איתור ספר" בספרייה או בדיאלוג "איתור מקורות" — ואז הפופאפ נפתח מיד. הכתובת עובדת גם מבחוץ (דפדפן, שורת פקודה); אז החלון מוצף לחזית והפופאפ מוצג בו.
+השימוש העיקרי: הדבקת הכתובת **בתוך התוכנה** — בשדה החיפוש של חלונית הספרייה או בחלונית "איתור מקורות" — ואז הפופאפ נפתח מיד. הכתובת עובדת גם מבחוץ (דפדפן, שורת פקודה); אז החלון מוצף לחזית והפופאפ מוצג בו.
 
 > **הפעלת URI אינה מחזירה ערך — לעולם.** סכמת `otzaria://` היא חד-כיוונית: הדפדפן/ה-OS מפעילים את ה-exe ואין ערוץ חזרה — לא stdout, לא קוד יציאה, לא גוף תגובה. לכן תוכנה שרוצה **לשאוב** את הדוח לא יכולה לעשות זאת דרך הקישור; היא משתמשת בפקודת ה-CLI שלהלן. (מאותה סיבה `plugin/install` מדווח דרך `callback=` ולא בערך מוחזר.)
 
@@ -463,16 +467,17 @@ _watchSub = _watchDirectory(queueFile.parent).listen((event) {
 
 | variant | מאיפה | תוכן |
 |---------|--------|------|
-| `OpenScreenAction(Screen)` | `otzaria://open/library`, ... | מסך עליון |
+| `OpenLibraryAction()` | `otzaria://open/library` | חלונית הספרייה |
+| `OpenScreenAction(Screen)` | `otzaria://open/search` | מסך עליון |
 | `OpenToolAction(String toolId, {ToolQuery? query})` | `otzaria://open/calendar`, `/shamor_zachor`, `/measurements`, `/tikkun_korim`, `/biographies`, `/aramaic_dictionary`, `/acronyms_dictionary`, `/gematria`, `/notes`, `/tool/<id>`, ... | לשונית כלי; `query` מ-`q=`/`from=` לכלים שתומכים בו |
 | `OpenPluginAction(String pluginId)` | `otzaria://open/plugin/<plugin-id>` | פתיחת תוסף ישירות (גם לא-מוצמד) |
-| `SwitchToTabAction(int index)` | `otzaria://open/tab/<index>` | מעבר לטאב פתוח קיים לפי מיקומו |
+| `SwitchToTabAction(int? index, {AppWindowId? window, String? key})` | `otzaria://open/tab/<index>`, `otzaria://open/tab?window=<id>&key=<id>` | מעבר לטאב פתוח לפי מיקום או מזהה חי (Jump List של Windows) |
 | `OpenBookAction(int bookId, {bool isUserBook, int? index, String? searchQuery, bool markSection, String? markText, bool selectLine})` | `otzaria://open/book/<id>?source=user&index=<n>&q=<text>&mark&m=<text>` | ספר בעיון; `source=user` נדרש לספר אישי, וקישור ללא `source` נשאר רשמי לתאימות לאחור |
 | `OpenSettingsTabAction({SettingsTab? tab, String? cardId})` | `otzaria://open/settings`, `/settings/design`, `/settings/library/attached-databases`, ... | פתיחת הגדרות, עם יעד אופציונלי ללשונית או לכרטיס קבוע |
-| `OpenHistoryAction()` | `otzaria://open/history` | דיאלוג היסטוריה |
-| `OpenBookmarksAction()` | `otzaria://open/bookmarks` | דיאלוג סימניות |
+| `OpenHistoryAction()` | `otzaria://open/history` | חלונית ההיסטוריה בפס הכותרת |
+| `OpenBookmarksAction()` | `otzaria://open/bookmarks` | חלונית הסימניות בפס הכותרת |
 | `RunSearchAction(String query, {SearchMode? mode, bool smart})` | `otzaria://open/search?q=<text>&mode=<advanced\|exact\|fuzzy\|smart>` | חיפוש מלא בלשונית חדשה, אופציונלית עם מצב חיפוש; `smart` פותח כרטיסיית חיפוש חכם |
-| `RunDetectionAction(String query)` | `otzaria://open/detection?q=<text>`, `otzaria://open/detection` | פתיחת דיאלוג איתור מקורות (ריק או עם טקסט) |
+| `RunDetectionAction(String query)` | `otzaria://open/detection?q=<text>`, `otzaria://open/detection` | פתיחת חלונית איתור מקורות (ריקה או עם טקסט) |
 | `OpenInspectionAction()` | `otzaria://open/inspection` | מסך העיון (ספר אחרון) |
 | `OpenSdkAction()` | `otzaria://open/sdk` | פתיחת דיאלוג ניהול תוספים |
 | `OpenDailyPageAction()` | `otzaria://open/daily_page` | פתיחת ה-PDF של תלמוד בבלי בדף הנכון ליום |
@@ -493,20 +498,21 @@ _watchSub = _watchDirectory(queueFile.parent).listen((event) {
 1. מנסה לפענח דרך `ExternalUriRouter.parseUri`. אם `null` — מתעלמת בשקט.
 2. מציפה את החלון לפני־כל (`_bringWindowToFront`) ב‑Windows/Linux/macOS.
 3. `_dispatchExternalUriAction` עם `switch` יחיד על ה‑sealed class:
+   - **`OpenLibraryAction`** — `SidePanelsController.open(SidePanel.library)` של החלון, בלי להחליף מסך.
    - **`OpenScreenAction`** — שולח `NavigateToScreen` ל‑NavigationBloc.
    - **`OpenToolAction`** — קורא ל‑[`openToolTabById`](../lib/tools/open_tool_tab.dart), שפותח `ToolTab` דרך `OpenOrFocusTab` ומנווט ל‑`Screen.reading`. ה‑`dedupeKey` (`tool:<id>`) ממקד כרטיסיה קיימת במקום להכפיל. אין תור pending ואין retry — כשמערכת התוספים עדיין נטענת הכרטיסיה נפתחת אופטימיסטית ו‑`ToolTabScreen` מציג טעינה.
      `query` מופקד ב‑`ToolTab.queryInbox` ([`ToolQueryInbox`](../lib/tools/tool_query.dart)). כשהכלי כבר פתוח, `TabsBloc` מעביר את הבקשה מהטאב הנכנס לטאב (או לחלונית) הקיים לפני שהנכנס נזרק. מסך הכלי (`ToolQueryConsumer`) לוקח את הבקשה אחרי הפריים הראשון, או בסוף טעינת הנתונים, ובכל בקשה חדשה. הבקשה נלקחת פעם אחת ואינה נשמרת עם הטאב, כך שבנייה מחדש של המסך אינה מריצה אותה שוב.
    - **`OpenPluginAction`** — זהה ל‑`OpenToolAction`: `openToolTabById(pluginId)`. תוסף שלא נמצא, מושבת, מוסתר מהממשק או חסום במצב מנותק — מציג `UiSnack.showError` עם הסיבה המדויקת ([`lookupTool`](../lib/tools/tool_catalog_entry.dart)).
    - **`OpenToolsLauncherAction`** — פותח את פאנל הכלים דרך `ToolsLauncherController.instance.open()`, בלי לנווט.
    - **`OpenSettingsTabAction`** — שולח `NavigateToScreen(Screen.settings)`. אם `tab != null` — קורא ל‑`_settingsScreenController.openTab(tab)` לניווט לטאב הרצוי.
-   - **`OpenHistoryAction`** — פותח `HistoryDialog` דרך `showDialog`.
-   - **`OpenBookmarksAction`** — פותח `BookmarksDialog` דרך `showDialog`.
+   - **`OpenHistoryAction`** / **`OpenBookmarksAction`** — `TitleBarFlyoutController.open` של החלון, עם `TitleBarFlyout.history` או `TitleBarFlyout.bookmarks`.
+   - **`RunDetectionAction`** — [`runDetectionDeepLink`](../lib/find_ref/find_ref_deep_link.dart) ממלא את שדה האיתור, מפעיל חיפוש ופותח את `SidePanel.findRef`.
    - **`OpenBookAction`** — `await DataRepository.instance.library`, מחפש לפי `b.id`. אם נמצא — `openBook(context, book, index ?? 0, searchQuery ?? '', markSection: markSection, markText: markText)`. אם לא — `UiSnack.showError`.
    - **`RunSearchAction`** — יוצר `SearchingTab` חדש עם הקוורי, מוסיף ל‑`HistoryBloc` ול‑`TabsBloc`, ומנווט ל‑`Screen.search`. ה‑`UpdateSearchQuery` מופעל אוטומטית מ‑`TantivyFullTextSearch.initState` ברגע שהלשונית מוצגת.
    - **`OpenAppReportAction`** — `showAppReportDialog`, נדחה לפוסט‑פריים מאותה סיבה כמו `ShowInfoAction`. כל עוד טופס פתוח, קישור נוסף מתעלם.
    - **`OpenReportsManagementAction`** — `showReportsManagementDialog` (בלשונית הראשונה שיש בה דיווחים שמורים), נדחה לפוסט‑פריים כמו `OpenAppReportAction`; קישור נוסף בזמן שהחלון פתוח מתעלם.
    - **`OpenDonationAction`** — `showOfflineDonationDialog`, נדחה לפוסט‑פריים; קישור נוסף בזמן שהחלונית פתוחה מתעלם.
-   - **`ShowInfoAction`** — `AppInfoService.collect` ואז `showAppInfoDialog`. אין ניווט ואין שינוי מצב. הדיאלוג נדחה לפוסט‑פריים ואינו מומתן, משתי סיבות: המתנה לסגירתו הייתה חוסמת את `ExternalActivationService.processPending` (שמתנקז רק בעקבות אירוע קובץ, כך ש‑URI שנכנס בזמן שהפופאפ פתוח לא היה מטופל), וה‑`Navigator.pop` של דיאלוג איתור מקורות היה סוגר את הפופאפ הזה במקום את עצמו.
+   - **`ShowInfoAction`** — `AppInfoService.collect` ואז `showAppInfoDialog`. אין ניווט ואין שינוי מצב. הדיאלוג נדחה לפוסט‑פריים ואינו מומתן: המתנה לסגירתו הייתה חוסמת את `ExternalActivationService.processPending` (שמתנקז רק בעקבות אירוע קובץ), ו‑URI שנכנס בזמן שהפופאפ פתוח לא היה מטופל.
    - **`InstallPluginAction`** — `InstallRemotePluginRequested` ל‑PluginSystemBloc (ללא ניווט).
    - **`InstallLocalPluginAction`** — `InstallPluginRequested(archivePath)` ל‑PluginSystemBloc. הדיאלוג נפתח אוטומטית דרך `BlocListener` כשמתקבל `PluginSystemInstallRequiresPermissions`.
 
@@ -562,6 +568,7 @@ case OpenMyFeatureAction():
 
 - **אין התקנה אוטומטית של תוספים ללא אישור משתמש.** גם עם `overwrite=true`, המשתמש רואה את שמות הקבצים והרשאות התוסף לפני ההתקנה בפועל.
 - **`plugin/install` (הורדה מרשת)** מקבל רק `url=` בסכמת `http`/`https` — `file://` וכל סכמה אחרת נדחות בכוונה.
+- **`plugin/install-local` ואסימון אמון:** אם ליד הארכיון יש `<archive>.otztrust` (אסימון חתום של החנות, ראו `PluginTrustToken`), ההתקנה קוראת אותו, ובסיום התקנה מוצלחת מסמנת לפיו את התוסף כמאומת או כבעל תוכן תורני מבינה מלאכותית. האסימון חייב להעיד על אותו מזהה, אותה גרסה ואותו SHA-256 של הארכיון שהותקן, כך ש-ZIP אחר באותו מזהה אינו מסומן. כלי העדכון הלא-מקוון כותב את הקובץ רק ליד ארכיון שהאסימון מעיד עליו. אסימון חסר, פגום, ישן או של ארכיון אחר נבלע בשקט, וההתקנה ממשיכה.
 - **`plugin/install-local` (קובץ מקומי)** מקבל `path=` שחייב להיות **נתיב מוחלט**, להסתיים ב‑`.otzplugin`, ואינו נתיב UNC/התקן (`\\server\share`, `\\.\`, `\\?\`, `//host`). מאחר שקישור `otzaria://` ניתן להפעלה מדף אינטרנט, החסימה מונעת קריאת קובץ שרירותי מהדיסק, שימוש בנתיב יחסי בלתי-צפוי (הנפתר מול תיקיית העבודה), ודליפת אישורי SMB בעצם הגישה לנתיב.
 - **`otzaria://info` אינו ערוץ יציאה.** הדוח נאסף ומוצג בפופאפ מקומי בלבד — הוא אינו נשלח לשום מקום, ו-`_parseInfo` קורא רק `limit=` ו-`files=` (בשונה מ-`plugin/install`, אין כאן `callback=`/`token=`). דף אינטרנט יכול לפתוח את הפופאפ אבל לא לקרוא את תוכנו; ההוצאה היחידה היא העתקה שהמשתמש יוזם בעצמו. הפעולה היא קריאה בלבד ואינה משנה שום מצב באפליקציה.
 - **מקטע `folders` סורק את הדיסק, ולכן הוא היחיד ש-URI חיצוני יכול לגרום לו לעבוד קשה.** התיקיות הן אלו שהמשתמש הגדיר בלבד — אין כאן פרמטר נתיב שדף אינטרנט יכול לכוון לתיקייה שרירותית — והסריקה עצמה מוגבלת: עומק (`maxDepth`) חוסם לולאות junction, ותקרת רשומות לתיקייה (`maxEntriesPerFolder`) חוסמת תיקייה חריגה ומסמנת `scanTruncated`. `files=` נחסם ב-500 כדי שדף לא יבנה פופאפ ענק. הפעולה נשארת קריאה בלבד: אין כאן `stat`+פתיחה של תוכן קובץ, למעט חלון הכותרת של ‎.xml‎/‎.wbk‎ שנדרש כדי לא לספור קובצי הגדרות כספרים. **`--out=` של ה-CLI כן כותב לקובץ — אבל הוא אינו נגיש מכתובת `otzaria://`:** שני הפרסרים בודקים רק את הארגומנט הראשון, ובהפעלת URI הוא תמיד מתחיל ב-`otzaria:`, כך שאין כאן primitive של כתיבת קובץ שרירותי מהרשת.
@@ -573,7 +580,7 @@ case OpenMyFeatureAction():
 
 | קובץ | תפקיד |
 |--------|--------|
-| [`lib/core/external_uri_router.dart`](../lib/core/external_uri_router.dart) | ראוטר אחיד + sealed `ExternalUriAction` (כולל `OpenTool`/`OpenScreen`/`OpenSettingsTab`/`OpenHistory`/`OpenBookmarks`/`OpenBook`/`InstallPlugin`) |
+| [`lib/core/external_uri_router.dart`](../lib/core/external_uri_router.dart) | ראוטר אחיד + sealed `ExternalUriAction` (כולל `OpenTool`/`OpenLibrary`/`OpenScreen`/`OpenSettingsTab`/`OpenHistory`/`OpenBookmarks`/`OpenBook`/`InstallPlugin`) |
 | [`lib/plugins/services/plugin_store_link_parser.dart`](../lib/plugins/services/plugin_store_link_parser.dart) | פענוח פנימי של `plugin/install` (משמש את הראוטר) |
 | [`lib/core/info/info_topic.dart`](../lib/core/info/info_topic.dart) | `InfoTopic` — נושאי `otzaria://info/<topic>`, ה‑aliases והפריסה של `all` |
 | [`lib/core/info/app_info_service.dart`](../lib/core/info/app_info_service.dart) | `AppInfoService` — איסוף דוח המידע (`AppInfoReport`), מקטע‑מקטע ועמיד לכשלים |
@@ -591,8 +598,8 @@ case OpenMyFeatureAction():
 | [`lib/core/external_activation_channel.dart`](../lib/core/external_activation_channel.dart) | ערוץ פלטפורמה ל‑URIs שמגיעים בזמן ריצה (Android/iOS) |
 | [`lib/navigation/view/main_window_screen.dart`](../lib/navigation/view/main_window_screen.dart) | מאזין, פענוח ודיספצ׳ר (ראה `_handleExternalActivationUriString` ו‑`_dispatchExternalUriAction`) |
 | [`lib/settings/view/settings_screen.dart`](../lib/settings/view/settings_screen.dart) | מגדיר `SettingsTab` enum ו‑`SettingsScreenController` לניווט לטאב |
-| [`lib/history/view/history_screen.dart`](../lib/history/view/history_screen.dart) | `HistoryDialog` — נפתח דרך `showDialog` |
-| [`lib/bookmarks/view/bookmark_screen.dart`](../lib/bookmarks/view/bookmark_screen.dart) | `BookmarksDialog` — נפתח דרך `showDialog` |
+| [`lib/navigation/side_panels/side_panels_controller.dart`](../lib/navigation/side_panels/side_panels_controller.dart) | `SidePanelsController` — חלוניות הצד של החלון (ספרייה, איתור, חיפוש, כלים, הרחבות) |
+| [`lib/navigation/title_bar_flyout/title_bar_flyout_controller.dart`](../lib/navigation/title_bar_flyout/title_bar_flyout_controller.dart) | `TitleBarFlyoutController` — ההיסטוריה, הסימניות ושולחנות העבודה בפס הכותרת |
 | [`lib/tools/open_tool_tab.dart`](../lib/tools/open_tool_tab.dart) | `openToolTab` / `openToolTabById` — פתיחת כרטיסיית כלי בעיון |
 | [`lib/tools/tool_catalog_entry.dart`](../lib/tools/tool_catalog_entry.dart) | `buildToolCatalog` / `lookupTool` — קטלוג הכלים וסיבות אי-זמינות |
 | [`lib/tools/tool_query.dart`](../lib/tools/tool_query.dart) | `ToolQuery` / `ToolQueryInbox` / `ToolQueryConsumer` — העברת `q=` למסך הכלי |

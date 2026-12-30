@@ -40,6 +40,10 @@ class AdaptiveSidePane extends StatefulWidget {
   /// API נפרד, למשל צד מפורש שמאל/ימין (q10 Q17 A).
   final AlignmentDirectional alignment;
   final bool wrapPaneInFloatingPanel;
+
+  /// במצב רחב (דחיקת תוכן): החלונית ללא מסגרת, צל ורקע משלה, כמו סרגל הצד של
+  /// ההגדרות. בשכבה (מסך צר) היא נשארת חלונית צפה כדי שתיראה מעל התוכן.
+  final bool framelessInWideLayout;
   final bool isResizable;
   final double minPaneWidth;
   final double? maxPaneWidth;
@@ -99,6 +103,7 @@ class AdaptiveSidePane extends StatefulWidget {
     this.paneColor,
     this.alignment = AlignmentDirectional.centerEnd,
     this.wrapPaneInFloatingPanel = true,
+    this.framelessInWideLayout = false,
     this.isResizable = false,
     this.minPaneWidth = 220,
     this.maxPaneWidth,
@@ -284,6 +289,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
     Widget child, {
     required bool paneOnRight,
     bool attached = false,
+    bool frameless = false,
   }) {
     final paneColor = _effectivePaneColor(context);
     final shadowColor = AppShadows.color(Theme.of(context).colorScheme);
@@ -303,6 +309,10 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
         child: child,
       ),
     );
+
+    if (frameless) {
+      return scrollbarWrapped;
+    }
 
     if (attached) {
       // מעטפת ריבועית צמודה לכל הקצוות; העיגול הקעור בפינה הפנימית-עליונה
@@ -557,6 +567,7 @@ class _AdaptiveSidePaneState extends State<AdaptiveSidePane> {
                   widePaneContent,
                   paneOnRight: paneOnRight,
                   attached: widget.attachToTopEdge,
+                  frameless: widget.framelessInWideLayout,
                 ),
               ),
             ),

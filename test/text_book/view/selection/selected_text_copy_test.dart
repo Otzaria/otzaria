@@ -7,10 +7,13 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/utils/file/toc_parser.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show stripHtmlIfNeeded;
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
@@ -265,6 +268,10 @@ void main() {
         ),
         settings: const RenderSettings(),
       );
+      // העוגן בסוף "רבי", לפני הרווח: הציון מקבל רווח רגיל לפניו (#4394).
+      // הרווח בתחום הציון: מועתק רק כשהציון עצמו מועתק (#7960).
+      final (markerStart, markerEnd) = shown.markers.single;
+      expect(shown.text.substring(markerStart, markerEnd), ' $marker');
       final selected = select(shown.text);
       final copied = await buildSelectedTextCopy(
         plainText: selected,
@@ -302,7 +309,7 @@ void main() {
           line: 'אמר רבי יוחנן הלכה',
           select: rabbiYochanan,
         ),
-        'רבי$marker יוחנן',
+        'רבי $marker יוחנן',
       );
     });
 
@@ -361,8 +368,10 @@ void main() {
           'טקסט',
         ];
         const partial = ['', '', '', '<h3>הלכה א</h3><h4>סעיף א</h4>', 'טקסט'];
+        final toc = TocParser.parseEntriesFromContent(full.join('\n'));
         final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
-          book: _TocBook(TocParser.parseEntriesFromContent(full.join('\n'))),
+          book: _TocBook(toc),
+          tableOfContents: toc,
           content: partial,
           continuousReadingMode: continuous,
           loadedLineFlags: const [false, false, false, true, true],
@@ -383,6 +392,40 @@ void main() {
         expect(state.isContentLineLoaded(3), isTrue);
       });
     }
+
+    test(
+      'Ctrl+C: הכותרת מעץ הכותרות שבקורא, בלי לקרוא אותו שוב מהספרייה',
+      () async {
+        const full = [
+          '<h1>ספר</h1>',
+          '<h2>פרק א</h2>',
+          '',
+          '<h3>הלכה א</h3>',
+          'טקסט',
+        ];
+        const partial = ['', '', '', '<h3>הלכה א</h3>', 'טקסט'];
+        // הספרייה סגורה (עדכון ספרייה): קריאת עץ הכותרות נכשלת.
+        final book = _ClosedLibraryBook();
+        final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
+          book: book,
+          tableOfContents: TocParser.parseEntriesFromContent(full.join('\n')),
+          content: partial,
+          loadedLineFlags: const [false, false, false, true, true],
+        );
+        final copied = await buildSelectedTextCopy(
+          plainText: 'טקסט',
+          selectedIndex: 4,
+          sourceContent: state.content,
+          textBookState: state,
+          settingsState: SettingsState.initial().copyWith(
+            copyWithHeaders: 'book_and_path',
+            copyHeaderFormat: 'separate_line_before',
+          ),
+        );
+        expect(copied!.plainText, 'ספר, פרק א, הלכה א\nטקסט');
+        expect(book.tocReads, 0);
+      },
+    );
 
     test('metadata אינו נלקח מתוכן או מספר אחר בכותרת override', () async {
       final content = ['<h2>פרק א</h2>', '', '<h3>הלכה א</h3>', 'טקסט'];
@@ -418,8 +461,10 @@ void main() {
         'טקסט',
       ];
       const partial = ['', '', '', '<h3>הלכה א</h3>', 'טקסט'];
+      final toc = TocParser.parseEntriesFromContent(full.join('\n'));
       final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
-        book: _TocBook(TocParser.parseEntriesFromContent(full.join('\n'))),
+        book: _TocBook(toc),
+        tableOfContents: toc,
         content: partial,
         loadedLineFlags: const [false, false, false, true, true],
       );
@@ -520,7 +565,8 @@ void main() {
         source: SourceSelection.strip(
           shownText: marker,
           lines: [shown],
-          startColumn: shown.text.indexOf(marker),
+          // הציון יושב בעוגן (7); האות לבדה מופיעה גם קודם בשורה.
+          startColumn: link.anchorStart!,
         ),
       );
       expect(copied, isNull);
@@ -1106,6 +1152,294 @@ void main() {
       expect(copied.htmlText, plain);
     });
   });
+
+  group('ציוני המפרשים בהעתקה — Ctrl+C ו"העתק את כל הפסקה" (#7960)', () {
+    // שו"ע או"ח רלה ג: הציון יושב לפני "לכתחלה", ואחרי רווח שבספר.
+    const line = '(ג) לכתחלה צריך לקרות ק"ש';
+    final link = Link(
+      heRef: 'מפרש בדיקה רלה, ח',
+      index1: 1,
+      path2: 'מפרש בדיקה',
+      index2: 1,
+      connectionType: 'commentary',
+      anchorStart: line.indexOf('לכתחלה'),
+      anchorLabel: 'ח',
+    );
+    final marker = anchorMarkerText(link)!;
+    final styles = anchorStyleIndexByCommentator([link]);
+
+    Future<String?> ctrlC(TextDisplayPatch copy) async {
+      final shown = renderSelectionLineWithMarkers(
+        rawText: injectLinkAnchorMarkers(
+          rawLine: line,
+          anchorLinks: [link],
+          styleIndexByCommentator: styles,
+          lineIndex: 0,
+        ),
+        settings: const RenderSettings(),
+      );
+      final copied = await buildSelectedTextCopy(
+        plainText: shown.text,
+        selectedIndex: 0,
+        sourceContent: const [line],
+        textBookState: _state(line, link, copy),
+        settingsState: SettingsState.initial(),
+        copyTarget: TextTarget.body,
+        source: SourceSelection.strip(
+          shownText: shown.text,
+          lines: [shown],
+          startColumn: 0,
+        ),
+      );
+      return copied?.plainText;
+    }
+
+    Future<({String plainText, String htmlText})> wholeParagraph(
+      TextDisplayPatch copy, {
+      String source = line,
+      List<Link>? anchorLinks,
+    }) async {
+      final links = anchorLinks ?? [link];
+      final state = _state(source, links.first, copy).copyWith(
+        links: links,
+        linksByLine: {1: links},
+      );
+      final profile = state.displayProfile(
+        target: TextTarget.body,
+        channel: TextChannel.copy,
+      );
+      return buildParagraphCopyText(
+        processedText: applyTextDisplayProfile(
+          withLinkAnchorMarkersForCopy(
+            text: source,
+            index: 0,
+            state: state,
+            copyProfile: profile,
+            styleIndexByCommentator: anchorStyleIndexByCommentator(links),
+          ),
+          profile,
+        ),
+        index: 0,
+        copyWithHeaders: 'none',
+        copyHeaderFormat: '',
+      );
+    }
+
+    test('Ctrl+C: אות הציון מופרדת ברווח מהמילה שאחריה', () async {
+      expect(
+        await ctrlC(const TextDisplayPatch()),
+        '(ג) $marker לכתחלה צריך לקרות ק"ש',
+      );
+    });
+
+    test('העתק את כל הפסקה: הציון מועתק כמו ב-Ctrl+C', () async {
+      expect(
+        (await wholeParagraph(const TextDisplayPatch())).plainText,
+        '(ג) $marker לכתחלה צריך לקרות ק"ש',
+      );
+    });
+
+    test('המתג "ציוני המפרשים" כבוי — שתי הדרכים משמיטות את הציון', () async {
+      const hide = TextDisplayPatch(anchorMarkers: MarkVisibility.hide);
+      expect(await ctrlC(hide), line);
+      expect((await wholeParagraph(hide)).plainText, line);
+    });
+
+    for (final (source, offset, labels, plain, html) in [
+      ('<b>אָב</b> xyz', 2, ['ח', 'ט'], 'אָ (ח) (ט) ב xyz', '<b>אָ'),
+      ('<b>אָב</b><br>xyz', 3, ['ח'], 'אָב (ח) xyz', '<br>xyz'),
+      ('<b>אָב</b>  xyz', 5, ['ח'], 'אָב  (ח) xyz', '<b>אָב</b>  '),
+    ]) {
+      test('העתק את כל הפסקה שומר על רווחי המקור והעיצוב: $source', () async {
+        final copied = await wholeParagraph(
+          const TextDisplayPatch(),
+          source: source,
+          anchorLinks: [
+            for (final label in labels)
+              Link(
+                heRef: 'מפרש בדיקה רלה, $label',
+                index1: 1,
+                path2: link.path2,
+                index2: 1,
+                connectionType: 'commentary',
+                anchorStart: offset,
+                anchorLabel: label,
+              ),
+          ],
+        );
+        expect(copied.plainText, plain);
+        expect(copied.htmlText, contains(html));
+      });
+    }
+  });
+
+  group(
+    'הגה (<small>) נשמר ב-HTML של Ctrl+C כשציוני המפרשים מוצגים (#7945)',
+    () {
+      // שו"ע או"ח ג, ב (ספרייה 44): דברי הרמ"א בתוך <small>, כמו שהקורא מציג.
+      const title = 'שולחן ערוך, אורח חיים';
+      const line =
+          '(ב) יהא צנוע בבית הכסא ולא יגלה עצמו עד שישב: <small>הגה ולא '
+          'ילכו שני אנשים ביחד גם לא ידבר שם ויסגור הדלת בעדו משום צניעות. '
+          '(אור זרוע):</small>';
+      final visible = line.replaceAll(RegExp('<[^>]*>'), '');
+      Link anchor(String commentator, String before, String label) => Link(
+        heRef: '$commentator ג, $label',
+        index1: 1,
+        path2: commentator,
+        index2: 1,
+        connectionType: 'commentary',
+        anchorStart: visible.indexOf(before),
+        anchorLabel: label,
+      );
+      final links = [
+        anchor('משנה ברורה', 'עד שישב', 'ב'),
+        anchor('מגן אברהם', 'ולא ילכו', 'א'),
+        // פרי מגדים אינו מוצג בתוך השו"ע (#4394) — ולכן גם לא בעותק.
+        anchor('פרי מגדים', 'שני אנשים', 'ג'),
+      ];
+
+      Future<({String plainText, String htmlText})> ctrlC({
+        bool fromRema = false,
+        List<Link> loaded = const [],
+        Set<String>? shownCommentators,
+      }) async {
+        final state = TextBookLoaded(
+          book: TextBook(title: title),
+          showLeftPane: false,
+          content: const [line],
+          fontSize: 18,
+          showSplitView: false,
+          showPageShapeView: false,
+          activeCommentators: const [],
+          commentatorGroups: const [],
+          availableCommentators: const [],
+          links: [...links, ...loaded],
+          linksByLine: {
+            1: [...links, ...loaded],
+          },
+          shownCommentators: shownCommentators,
+          tableOfContents: const [],
+          removeNikud: false,
+          visibleIndices: const [0],
+          selectedIndex: 0,
+          searchText: '',
+        );
+        // הקורא מזריק את אותיות המפרשים המוצגים בלבד (#6994).
+        final shown = renderSelectionLineWithMarkers(
+          rawText: injectLinkAnchorMarkers(
+            rawLine: line,
+            anchorLinks: state.bodyAnchorLinksAt(0),
+            styleIndexByCommentator: anchorStyleIndexByCommentator(state.links),
+            lineIndex: 0,
+            baseTitle: title,
+          ),
+          settings: const RenderSettings(),
+        );
+        final start = fromRema ? shown.text.indexOf('הגה') : 0;
+        return (await buildSelectedTextCopy(
+          plainText: shown.text.substring(start),
+          selectedIndex: 0,
+          sourceContent: const [line],
+          textBookState: state,
+          settingsState: SettingsState.initial(),
+          copyTarget: TextTarget.body,
+          source: SourceSelection.strip(
+            shownText: shown.text,
+            lines: [shown],
+            startColumn: start,
+          ),
+        ))!;
+      }
+
+      for (final fromRema in [false, true]) {
+        test('בחירה ${fromRema ? 'מתוך ההגה' : 'של כל הסעיף'}', () async {
+          final copied = await ctrlC(fromRema: fromRema);
+          final ma = anchorMarkerText(links[1])!.trim();
+          expect(copied.plainText, contains(ma));
+          expect(copied.htmlText, contains('<small>הגה'));
+          expect(copied.htmlText, contains(ma));
+          expect(
+            copied.htmlText,
+            isNot(contains(anchorMarkerText(links[2])!.trim())),
+          );
+          if (!fromRema) {
+            expect(copied.htmlText, startsWith('(ב) יהא צנוע'));
+            expect(copied.htmlText, contains('עד שישב: <small>הגה'));
+          }
+          expect(
+            stripHtmlIfNeeded(copied.htmlText).replaceAll(RegExp(r'\s+'), ' '),
+            copied.plainText.replaceAll(RegExp(r'\s+'), ' '),
+          );
+        });
+      }
+
+      test('מפרש שנטען (קטע מלא) ואינו מוצג בגוף — בלי האות שלו', () async {
+        // בחירת כותרת טוענת קישורים של כל המפרשים; הקורא מציג רק את אלה
+        // שב-shownCommentators, ולכן גם שורת המקור של העותק.
+        final hidden = anchor('באר היטב', 'ביחד', 'ד');
+        final copied = await ctrlC(
+          loaded: [hidden],
+          shownCommentators: {'משנה ברורה', 'מגן אברהם', 'פרי מגדים'},
+        );
+        expect(copied.htmlText, contains('עד שישב: <small>הגה'));
+        expect(copied.htmlText, contains(anchorMarkerText(links[1])!.trim()));
+        expect(
+          copied.htmlText,
+          isNot(contains(anchorMarkerText(hidden)!.trim())),
+        );
+      });
+
+      test('הרחבת שם מוצג אינה מזיזה ציון מפרש מן המילה שלו', () async {
+        const sourceLine = '<small>אדני אמר רבי</small>';
+        final link = Link(
+          heRef: 'משנה ברורה א',
+          index1: 1,
+          path2: 'משנה ברורה',
+          index2: 1,
+          connectionType: 'commentary',
+          anchorStart: 'אדני '.length,
+          anchorLabel: 'א',
+        );
+        final state = _state(sourceLine, link, TextDisplayPatch.empty).copyWith(
+          divineNames:
+              (DivineNameSpansBuilder()
+                    ..add(0, 0, 'אדני'.length, DivineNameKind.adnut))
+                  .build(),
+          displayOverrides: TextDisplayLayer({
+            TextDisplaySlot.root: const TextDisplayPatch(
+              divineNames: DivineNamesDisplay.substitute,
+            ),
+          }),
+        );
+        final shown = renderSelectionLineWithMarkers(
+          rawText: injectLinkAnchorMarkers(
+            rawLine: injectDivineNameMarkers(sourceLine, state.divineNames, 0),
+            anchorLinks: [link],
+            styleIndexByCommentator: anchorStyleIndexByCommentator([link]),
+            lineIndex: 0,
+          ),
+          settings: RenderSettings.fromProfile(state.bodyDisplayProfile),
+        );
+        final copied = await buildSelectedTextCopy(
+          plainText: shown.text,
+          selectedIndex: 0,
+          sourceContent: state.content,
+          textBookState: state,
+          settingsState: SettingsState.initial(),
+          copyTarget: TextTarget.body,
+          source: SourceSelection.strip(
+            shownText: shown.text,
+            lines: [shown],
+            startColumn: 0,
+          ),
+        );
+        expect(copied!.plainText, 'אד-\u2060ני {א} אמר רבי');
+        expect(copied.htmlText, contains('<small>אד-\u2060ני'));
+        expect(copied.htmlText, contains('{א}'));
+      });
+    },
+  );
 }
 
 TextBookLoaded _state(String line, Link link, TextDisplayPatch copy) {
@@ -1145,4 +1479,15 @@ class _TocBook extends TextBook {
   final List<TocEntry> toc;
   @override
   Future<List<TocEntry>> get tableOfContents async => toc;
+}
+
+/// ספר שקריאת עץ הכותרות שלו מהספרייה נכשלת, וסופר את הניסיונות.
+class _ClosedLibraryBook extends TextBook {
+  _ClosedLibraryBook() : super(title: 'ספר');
+  int tocReads = 0;
+  @override
+  Future<List<TocEntry>> get tableOfContents async {
+    tocReads++;
+    throw StateError('seforim.db סגור');
+  }
 }

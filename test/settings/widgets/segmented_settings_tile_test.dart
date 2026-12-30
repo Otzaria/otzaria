@@ -99,6 +99,73 @@ void main() {
     },
   );
 
+  for (final (width, split) in [(168.0, true), (620.0, false)]) {
+    testWidgets('SettingsSegmentedTile moves and activates keyboard focus '
+        'at width $width', (tester) async {
+      const book = 'ספר זה';
+      const workspace = 'שולחן עבודה זה';
+      const global = 'גלובלי';
+      final changes = <String>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: width,
+                  child: SettingsSegmentedTile<String>(
+                    title: 'תחום',
+                    options: const [
+                      SegmentOption(value: book, label: book),
+                      SegmentOption(value: workspace, label: workspace),
+                      SegmentOption(value: global, label: global),
+                    ],
+                    currentValue: book,
+                    onChanged: changes.add,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.byType(SegmentedButton<String>),
+        findsNWidgets(split ? 2 : 1),
+      );
+
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      bool isFocused(String label) =>
+          Focus.of(tester.element(find.text(label))).hasPrimaryFocus;
+
+      await press(LogicalKeyboardKey.tab);
+      if (!isFocused(book)) await press(LogicalKeyboardKey.tab);
+      expect(isFocused(book), isTrue);
+
+      await press(
+        split ? LogicalKeyboardKey.arrowDown : LogicalKeyboardKey.arrowLeft,
+      );
+      final focused = split ? global : workspace;
+      expect(isFocused(focused), isTrue);
+      expect(changes, isEmpty);
+      await press(LogicalKeyboardKey.space);
+      expect(changes, [focused]);
+
+      if (!split) await press(LogicalKeyboardKey.tab);
+      expect(isFocused(global), isTrue);
+      await press(LogicalKeyboardKey.enter);
+      expect(changes, [focused, global]);
+    });
+  }
+
   testWidgets('AppSegmentedControl can hide the selected check icon', (
     tester,
   ) async {

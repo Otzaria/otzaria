@@ -1,8 +1,10 @@
 import json
 import tempfile
 import unittest
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from signing.common import key_expiry, secret_guard
 
@@ -50,6 +52,59 @@ class SecretGuardTest(unittest.TestCase):
 
     def test_missing_file_is_ignored(self):
         self.assertEqual(secret_guard.scan(self.root, ["gone.txt"]), [])
+
+    def test_a_small_file_is_read_without_a_scan_limit_sized_buffer(self):
+        name = self.write("small.txt", b"hello")
+        reads = []
+        real_open = Path.open
+
+        @contextmanager
+        def record_reads(path, *args, **kwargs):
+            with real_open(path, *args, **kwargs) as handle:
+                with patch.object(handle, "read", wraps=handle.read) as read:
+                    reads.append(read)
+                    yield handle
+
+        with patch.object(Path, "open", record_reads):
+            self.assertEqual(secret_guard.scan(self.root, [name]), [])
+        self.assertEqual(len(reads), 1)
+        reads[0].assert_called_once_with(6)
+
+    def test_a_file_over_the_limit_is_still_reported(self):
+        name = self.write("large.bin", b"\0" * 101)
+        with patch.object(secret_guard, "MAX_SCAN_BYTES", 100):
+            findings = secret_guard.scan(self.root, [name])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("scan limit", findings[0])
+
+    def test_a_file_that_grows_during_the_scan_is_read_up_to_the_limit(self):
+        initial = b"hello\n"
+        tail = f"{BEGIN}PRIVATE KEY-----\n".encode()
+        limit = len(initial) + len(tail)
+        real_open = Path.open
+
+        for extra, expected in ((b"", "private key block"), (b"\0", "scan limit")):
+            with self.subTest(extra=extra):
+                name = self.write("growing.txt", initial)
+
+                @contextmanager
+                def open_growing_file(path, *args, **kwargs):
+                    with real_open(path, *args, **kwargs) as handle:
+                        read = handle.read
+
+                        def grow_and_read(size):
+                            if handle.tell() == 0:
+                                with real_open(path, "ab") as writer:
+                                    writer.write(tail + extra)
+                            return read(size)
+
+                        with patch.object(handle, "read", side_effect=grow_and_read):
+                            yield handle
+
+                with patch.object(Path, "open", open_growing_file), patch.object(secret_guard, "MAX_SCAN_BYTES", limit):
+                    findings = secret_guard.scan(self.root, [name])
+                self.assertEqual(len(findings), 1)
+                self.assertIn(expected, findings[0])
 
     def test_repository_has_no_tracked_private_keys(self):
         repo = Path(__file__).resolve().parents[3]

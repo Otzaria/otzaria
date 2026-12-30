@@ -508,7 +508,6 @@ void main() {
         LibraryState(
           library: Library(categories: [])..books.addAll(books),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(bloc.close);
@@ -648,7 +647,6 @@ void main() {
         LibraryState(
           library: Library(categories: []),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(emptyLibrary.close);

@@ -16,14 +16,14 @@ void main() {
           ),
           allowlist,
         ),
-        isNotNull,
+        equals(allowlist[0]),
       );
       expect(
         matchingNetworkAllowlistPrefix(
           Uri.parse('https://nakdan.dicta.org.il/api?text=שלום'),
           allowlist,
         ),
-        isNotNull,
+        equals(allowlist[1]),
       );
     });
 
@@ -97,14 +97,14 @@ void main() {
           Uri.parse('http://127.0.0.1:11434/api/tags'),
           allowlist,
         ),
-        isNotNull,
+        '127.0.0.1',
       );
       expect(
         matchingLoopbackPrefix(
           Uri.parse('http://localhost:1234/v1/models'),
           allowlist,
         ),
-        isNotNull,
+        'localhost',
       );
     });
 
@@ -115,7 +115,7 @@ void main() {
           Uri.parse('http://127.0.0.1:11434/api/tags'),
           allowlist,
         ),
-        isNotNull,
+        'http://127.0.0.1:11434',
       );
       expect(
         matchingLoopbackPrefix(
@@ -189,12 +189,12 @@ void main() {
 
     test('matchingLoopbackPrefix: host חשוף נועל לכתובת המדויקת', () {
       final uri = Uri.parse('http://127.0.0.9:8080/api');
-      expect(matchingLoopbackPrefix(uri, const ['127.0.0.9']), isNotNull);
+      expect(matchingLoopbackPrefix(uri, const ['127.0.0.9']), '127.0.0.9');
       expect(matchingLoopbackPrefix(uri, const ['127.0.0.1']), isNull);
       expect(matchingLoopbackPrefix(uri, const ['127.0.0.8']), isNull);
       expect(
         matchingLoopbackPrefix(uri, const ['http://127.0.0.9:8080']),
-        isNotNull,
+        'http://127.0.0.9:8080',
       );
       expect(
         matchingLoopbackPrefix(uri, const ['http://127.0.0.9:9090']),

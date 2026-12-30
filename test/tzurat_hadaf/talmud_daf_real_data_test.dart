@@ -1,6 +1,5 @@
-// מול הנתונים האמיתיים במחשב המפתח; מדלג כשהקבצים אינם.
-// TZURAT_HADAF_DB - מסד צורת הדף; OTZARIA_SEFORIM_DB - seforim.db של אוצריא.
-// פענוח העמודים (zstd דרך תוסף) נבדק ברתמת המדידה, לא כאן.
+// בדיקות מול seforim.db אמיתי עם מהדורות משולבות, דרך OTZARIA_SEFORIM_DB.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,13 +8,26 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_index_map.dart';
-import 'package:otzaria/tzurat_hadaf/utils/talmud_daf_locator.dart';
 import 'package:sqlite3/sqlite3.dart' as sq;
 
-final _dafDb = Platform.environment['TZURAT_HADAF_DB'] ?? '';
 final _seforimDb =
     Platform.environment['OTZARIA_SEFORIM_DB'] ??
     '${Platform.environment['APPDATA'] ?? ''}/otzaria/books/seforim.db';
+
+bool _hasFixedPages() {
+  if (!File(_seforimDb).existsSync()) return false;
+  final db = sq.sqlite3.open(_seforimDb, mode: sq.OpenMode.readOnly);
+  try {
+    return db
+            .select(
+              "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fixed_page_page'",
+            )
+            .isNotEmpty &&
+        db.select('SELECT 1 FROM fixed_page_page LIMIT 1').isNotEmpty;
+  } finally {
+    db.close();
+  }
+}
 
 /// תוכן העניינים של מסכת מ-seforim.db, כעץ [TocEntry] כמו ב-`loadBookToc`.
 List<TocEntry>? _seforimToc(sq.Database db, String title) {
@@ -48,110 +60,92 @@ List<TocEntry>? _seforimToc(sq.Database db, String title) {
 }
 
 void main() {
-  final haveDaf = File(_dafDb).existsSync();
-  final haveSeforim = File(_seforimDb).existsSync();
-
-  group('real tzurat_hadaf.db', () {
+  final hasFixedPages = _hasFixedPages();
+  test(
+    'a real library without fixed-page data falls back to text',
+    () async {
+      await expectLater(
+        TalmudDafRepository.open(_seforimDb),
+        throwsA(isA<TalmudDafMissingDataException>()),
+      );
+    },
+    skip: !File(_seforimDb).existsSync() || hasFixedPages,
+  );
+  group('real integrated editions', () {
     late TalmudDafRepository repository;
+    late sq.Database db;
 
     setUpAll(() async {
-      if (haveDaf) repository = await TalmudDafRepository.open(_dafDb);
+      repository = await TalmudDafRepository.open(_seforimDb);
+      db = sq.sqlite3.open(_seforimDb, mode: sq.OpenMode.readOnly);
     });
-    tearDownAll(() {
-      if (haveDaf) repository.close();
+    tearDownAll(() async {
+      await repository.close();
+      db.close();
     });
 
-    test('37 tracts, 5,352 pages, every stem is a daf and amud', () {
-      expect(repository.tracts, hasLength(37));
-      expect(repository.pageCount, 5352);
-      for (final t in repository.tracts) {
-        final pages = repository.pages(t.name);
-        expect(pages, hasLength(t.pages));
-        TalmudDafPosition? previous;
-        for (final p in pages) {
-          final pos = TalmudDafPosition.fromStem(p.page);
-          expect(pos, isNotNull, reason: 'tract ${t.ord} page ${p.ord}');
-          if (previous != null) expect(pos!.compareTo(previous), 1);
-          previous = pos;
+    test('each indexed volume has its own page identities and order', () {
+      expect(repository.tracts, isNotEmpty);
+      var total = 0;
+      for (final tract in repository.tracts) {
+        final pages = repository.pages(tract.name);
+        expect(pages, hasLength(tract.pages));
+        for (final (ordinal, page) in pages.indexed) {
+          expect(page.tract, tract.name);
+          expect(page.ord, ordinal);
         }
+        total += pages.length;
       }
+      expect(repository.pageCount, total);
     });
 
-    test('every page round trips through its TOC label', () {
-      var pages = 0;
-      for (final t in repository.tracts) {
-        final stems = [for (final p in repository.pages(t.name)) p.page];
-        final toc = [
-          TocEntry(text: t.name, index: 0, level: 0)
+    test('Bavli page names and their text TOC round trip', () {
+      var volumes = 0;
+      for (final tract in repository.tracts) {
+        final [_, String title] = jsonDecode(tract.name) as List;
+        final toc = _seforimToc(db, title);
+        if (toc == null) continue;
+        volumes++;
+        final stems = [
+          for (final page in repository.pages(tract.name)) page.page,
+        ];
+        final positions = stems.map(TalmudDafPosition.fromStem).toList();
+        expect(positions, everyElement(isNotNull), reason: title);
+        for (var i = 1; i < positions.length; i++) {
+          expect(positions[i]!.compareTo(positions[i - 1]!), 1, reason: title);
+        }
+
+        final syntheticToc = [
+          TocEntry(text: title, index: 0, level: 0)
             ..children = [
-              for (final (i, s) in stems.indexed)
-                TocEntry(
-                  text: TalmudDafPosition.fromStem(s)!.tocLabel,
-                  index: 1 + i * 7,
-                ),
+              for (final (i, position) in positions.indexed)
+                TocEntry(text: position!.tocLabel, index: 1 + i * 7, level: 1),
             ],
         ];
-        final map = TalmudDafIndexMap.fromToc(stems, toc);
-        expect(map.anchorCount, stems.length);
-        for (var page = 0; page < stems.length; page++) {
-          final target = map.textIndexOf(page)!;
-          expect(target.exact, isTrue);
-          expect(map.pageAt(target.index), page);
-          expect(map.pageAt(target.index + 6), page);
-          pages++;
+        final synthetic = TalmudDafIndexMap.fromToc(stems, syntheticToc);
+        expect(synthetic.anchorCount, stems.length, reason: title);
+        final real = TalmudDafIndexMap.fromToc(stems, toc);
+        expect(real.anchorCount, greaterThan(0), reason: title);
+        final realTargets = [
+          for (final (page, _) in stems.indexed) real.textIndexOf(page)!,
+        ];
+        final anchors = [
+          for (final (page, target) in realTargets.indexed)
+            if (target.exact) page,
+        ];
+        for (final (page, _) in stems.indexed) {
+          final target = synthetic.textIndexOf(page)!;
+          expect(target.exact, isTrue, reason: title);
+          expect(synthetic.pageAt(target.index), page, reason: title);
+          expect(synthetic.pageAt(target.index + 6), page, reason: title);
+          final expected = anchors.lastWhere(
+            (anchor) => anchor <= page,
+            orElse: () => anchors.first,
+          );
+          expect(real.pageAt(realTargets[page].index), expected, reason: title);
         }
       }
-      expect(pages, 5352);
+      if (volumes == 0) markTestSkipped('no Bavli fixed-page volumes');
     });
-  }, skip: haveDaf ? false : 'no TZURAT_HADAF_DB');
-
-  group('real Otzaria TOC against the real db', () {
-    late TalmudDafRepository repository;
-    late sq.Database seforim;
-
-    setUpAll(() async {
-      if (!haveDaf || !haveSeforim) return;
-      repository = await TalmudDafRepository.open(_dafDb);
-      seforim = sq.sqlite3.open(_seforimDb, mode: sq.OpenMode.readOnly);
-    });
-    tearDownAll(() {
-      if (!haveDaf || !haveSeforim) return;
-      repository.close();
-      seforim.close();
-    });
-
-    test(
-      'all 37 tracts: every page reachable from the text and back',
-      () async {
-        var exact = 0;
-        final inexact = <String>[];
-        for (final t in repository.tracts) {
-          final toc = _seforimToc(seforim, t.name);
-          expect(toc, isNotNull, reason: 'tract ${t.ord} has a text book');
-          final book = TextBook(
-            title: t.name,
-            categoryPath: '${DatabaseConstants.talmudBavliFolderName}/סדר מועד',
-          );
-          final located = await locateTalmudDaf(book, 0, repository, toc: toc);
-          expect(located, isNotNull, reason: 'tract ${t.ord}');
-          final map = located!.map;
-          expect(located.page, 0, reason: 'line 0 is the first page');
-          for (var page = 0; page < map.stems.length; page++) {
-            final target = map.textIndexOf(page)!;
-            final back = map.pageAt(target.index)!;
-            if (target.exact) {
-              expect(back, page, reason: 'tract ${t.ord} page $page');
-              exact++;
-            } else {
-              expect(back, page - 1, reason: 'tract ${t.ord} page $page');
-              inexact.add('${t.ord}:$page');
-            }
-          }
-        }
-        // שלושה עמודים בלי כותרת באוצריא: יומא פח:, נזיר לג:, הוריות יד:.
-        expect(inexact, ['4:173', '15:63', '26:25']);
-        expect(exact, 5352 - 3);
-      },
-    );
-  }, skip: haveDaf && haveSeforim ? false : 'no real data');
+  }, skip: hasFixedPages ? false : 'no seforim.db with fixed-page data');
 }

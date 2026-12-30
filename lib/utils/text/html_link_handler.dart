@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -170,6 +171,7 @@ class HtmlLinkHandler {
     String url,
     Function(TextBookTab) openBookCallback,
   ) async {
+    Uri? externalUri;
     try {
       // בדיקה אם זה קישור מבוסס תווים (inline-link)
       if (url.startsWith('otzaria://inline-link')) {
@@ -214,13 +216,17 @@ class HtmlLinkHandler {
             false;
       }
 
-      final externalUri = externalUriFor(url);
-      if (externalUri != null) {
-        final launched = await launchUrl(
-          externalUri,
+      final uri = externalUri = externalUriFor(url);
+      if (uri != null) {
+        final launched = await withExternalUrlLauncher(
+          (launch) => launch(uri),
           mode: LaunchMode.externalApplication,
+          context: context,
         );
-        if (!launched) throw Exception('מערכת ההפעלה לא פתחה את הקישור');
+        if (launched == false) {
+          throw Exception('מערכת ההפעלה לא פתחה את הקישור');
+        }
+        // ביטול האימות מטופל כאן, כדי שהרינדור לא ינסה לפתוח שוב.
         return true;
       }
 
@@ -235,7 +241,7 @@ class HtmlLinkHandler {
         UiSnack.show(CommonMessages.linkOpenError(e));
       }
 
-      return false;
+      return externalUri != null;
     }
   }
 

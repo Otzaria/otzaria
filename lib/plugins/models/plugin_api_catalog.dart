@@ -53,6 +53,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.98.1',
     hasPermissionHint: true,
   ),
+  'icons.resolve': PluginApiMethod(
+    'app.info.read',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'fonts.resolveFamilies': PluginApiMethod(
     'app.info.read',
     '0.9.97',
@@ -135,6 +140,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
   'library.getTree': PluginApiMethod(
     'library.books.read',
     '0.9.93',
+    hasPermissionHint: true,
+  ),
+  'library.getBooksPage': PluginApiMethod(
+    'library.books.read',
+    '0.9.99',
     hasPermissionHint: true,
   ),
   'library.getBookContent': PluginApiMethod(

@@ -1,4 +1,4 @@
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 /// מוצג במקום טקסט תוצאה שהמנוע לא הצליח לקרוא ממסד הספרייה (למשל בזמן
 /// עדכון ספרייה) — שורה ריקה נראית כמו תקלה.

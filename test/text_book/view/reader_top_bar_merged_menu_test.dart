@@ -8,7 +8,7 @@ import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/find_ref_recent_store.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
+import 'package:otzaria/find_ref/view/find_ref_panel.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
@@ -94,7 +94,7 @@ Future<void> main() async {
     );
     await text_utils.splitByEra(const []);
     FindRefRecentStore.clear();
-    FindRefDialog.resetExamplesRotationForTesting();
+    FindRefPanel.resetExamplesRotationForTesting();
     LibraryProviderManager.instance.resetForTesting();
     final p = FakeCommentaryLibraryProvider();
     LibraryProviderManager.instance.seedMappingsForTesting(

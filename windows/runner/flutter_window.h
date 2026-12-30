@@ -87,6 +87,10 @@ class FlutterWindow : public Win32Window {
   // בעת חשיפת החלון הראשי.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       splash_channel_;
+  // ערוץ ה-Jump List של שורת המשימות (otzaria/jumplist): הכרטיסיות של
+  // החלונות הגלויים, בכל שינוי.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      jumplist_channel_;
   std::atomic_bool force_exit_watchdog_armed_ = false;
 
   // Win32 Job Object that contains this process plus any child processes

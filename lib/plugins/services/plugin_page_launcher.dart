@@ -19,6 +19,7 @@ class PluginPageLauncher {
       _navigators[keys] = navigator;
 
   final _instanceOpeners = Expando<String? Function(String pluginId)>();
+  final _endOpeners = Expando<String? Function(String pluginId)>();
   final _titledInstanceOpeners =
       Expando<String? Function(String pluginId, String? title)>();
 
@@ -27,6 +28,7 @@ class PluginPageLauncher {
   ///
   /// [titledOpener] כמו [opener], וגם מקבל כותרת מותאמת לכרטיסיה החדשה. בלעדיו
   /// [openNewInstance] עם `title` פותח את המופע עם הכותרת הרגילה.
+  /// [endOpener] פותח מופע מכפתור הפלוס בקצה השורה בחלון שלחץ עליו.
   ///
   /// [hasOpenTab] אומר אם לתוסף יש כרטיסיה פתוחה בחלון. [openInNewTab] משתמש בו:
   /// בלי כרטיסיה פתוחה אין "עוד מופע", והבקשה נפתחת כפתיחה רגילה.
@@ -34,11 +36,13 @@ class PluginPageLauncher {
     AppWindowKeys keys,
     String? Function(String pluginId) opener, {
     String? Function(String pluginId, String? title)? titledOpener,
+    String? Function(String pluginId)? endOpener,
     bool Function(String pluginId)? hasOpenTab,
     bool Function(PluginInstanceKey)? hasOpenInstance,
   }) {
     _instanceOpeners[keys] = opener;
     _titledInstanceOpeners[keys] = titledOpener;
+    _endOpeners[keys] = endOpener;
     _openTabProbes[keys] = hasOpenTab;
     _openInstanceProbes.remove(keys);
     if (hasOpenInstance != null) _openInstanceProbes[keys] = hasOpenInstance;
@@ -55,6 +59,7 @@ class PluginPageLauncher {
     if (_instanceOpeners[keys] != opener) return;
     _instanceOpeners[keys] = null;
     _titledInstanceOpeners[keys] = null;
+    _endOpeners[keys] = null;
     _openTabProbes[keys] = null;
     _openInstanceProbes.remove(keys);
   }
@@ -194,12 +199,13 @@ class PluginPageLauncher {
     int? viewId,
     AppWindowKeys? windowKeys,
     String? title,
+    bool atEnd = false,
   }) {
     final keys = windowKeys ?? AppWindowKeys.current;
-    final opener = _instanceOpeners[keys];
+    final opener = atEnd ? _endOpeners[keys] : _instanceOpeners[keys];
     if (opener == null) return null;
     final titledOpener = _titledInstanceOpeners[keys];
-    final instanceId = title != null && titledOpener != null
+    final instanceId = !atEnd && title != null && titledOpener != null
         ? titledOpener(pluginId, title)
         : opener(pluginId);
     if (instanceId == null) return null;
@@ -223,6 +229,7 @@ class PluginPageLauncher {
   bool openInNewTab(
     String pluginId, {
     required List<({String topic, Map<String, dynamic> payload})> events,
+    bool atEnd = false,
     int? viewId,
     AppWindowKeys? windowKeys,
   }) {
@@ -239,6 +246,7 @@ class PluginPageLauncher {
     }
     final instanceId = openNewInstance(
       pluginId,
+      atEnd: atEnd,
       topic: events.isEmpty ? null : events.first.topic,
       payload: events.isEmpty ? const {} : events.first.payload,
       viewId: viewId,

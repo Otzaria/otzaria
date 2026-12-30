@@ -21,13 +21,18 @@ class DafLoadToken {
   void cancel() => _cancelled = true;
 }
 
-/// [page] לפי [profile]. מופעי שאר שמות הקודש נטענים מ-[names] רק כשההגדרה
-/// פעילה; כשל בטעינתם מציג את השמות ככתבם.
+/// [page] לפי [profile]; שמות הקודש מ-[names] רק כשההגדרה פעילה (כשל: ככתבם).
+/// [apply] מעבד עמוד גדול ב-isolate של קורא המסד, במקום isolate חדש.
 Future<DafPage> prepareDafPageText(
   DafPage page,
   TextDisplayProfile profile, {
   DafDivineNamesRepository? names,
   DafLoadToken? token,
+  Future<DafPage> Function(
+    TextDisplayProfile profile,
+    Map<int, List<DafDivineWord>> divineNames,
+  )?
+  apply,
 }) async {
   if (!dafTextProfileChangesText(profile)) return page;
   var divine = const <int, List<DafDivineWord>>{};
@@ -43,6 +48,7 @@ Future<DafPage> prepareDafPageText(
   if (page.elements.length < _isolateElements) {
     return applyDafTextProfile(page, profile, divineNames: divine);
   }
+  if (apply != null) return apply(profile, divine);
   return Isolate.run(
     () => applyDafTextProfile(page, profile, divineNames: divine),
   );

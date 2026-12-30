@@ -46,7 +46,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     # Timing/RSS measurements are diagnostic and have no thresholds. Codec
     # tests and output/hash/cancellation verification must fail this job.
     env:
@@ -62,6 +62,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Resolve pinned dependencies
         run: flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Make the real system codec available to the production loader
         run: |
           mkdir -p "$RUNNER_TEMP/zstd-library" streaming-probe-results

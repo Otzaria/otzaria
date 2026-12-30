@@ -57,7 +57,12 @@ void main() {
   });
 
   test('מפת הרמזים נשארת חלקית ולא כוללת API קריאה רגילים', () {
-    expect(pluginApiPermissionHints.length, 122);
+    expect(pluginApiPermissionHints.length, 124);
+    expect(
+      pluginApiPermissionHints['library.getBooksPage'],
+      'library.books.read',
+    );
+    expect(pluginApiPermissionHints['icons.resolve'], 'app.info.read');
     expect(pluginApiPermissionHints['reader.copySelection'], 'reader.open');
     for (final method in const [
       'reader.openBook',

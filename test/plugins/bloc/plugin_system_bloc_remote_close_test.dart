@@ -69,14 +69,17 @@ class _ControlledInstaller extends PluginInstallerService {
   final started = Completer<void>();
   final result = Completer<PreparedInstall>();
   final cancelled = <String>[];
+  final trustTokens = <String?>[];
   int prepares = 0;
 
   @override
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+    String? storeTrustToken,
   }) {
     prepares++;
+    trustTokens.add(storeTrustToken);
     started.complete();
     return result.future;
   }
@@ -176,6 +179,24 @@ void main() {
     await file.writeAsString('archive');
     return file.path;
   }
+
+  test('אסימון היעד של העדכון עובר להכנת ההתקנה', () async {
+    final download = _ControlledDownload();
+    final bloc = create(download);
+    bloc.add(
+      const InstallRemotePluginRequested(
+        'https://example.com/plugin.otzplugin',
+        trustToken: 'target.token',
+      ),
+    );
+    await download.started.future;
+    download.result.complete(await archive());
+    await installer.started.future;
+    installer.result.complete(_prepared(directory));
+    await bloc.handled.future;
+
+    expect(installer.trustTokens, ['target.token']);
+  });
 
   test('close cancels the download without a stale error or reload', () async {
     final download = _ControlledDownload(abortOnDispose: true);

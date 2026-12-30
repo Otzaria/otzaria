@@ -1,3 +1,4 @@
+import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -83,6 +84,7 @@ class SelectedLineLinksView extends StatelessWidget {
           links: links,
           sectionLinks: priorities.sections,
           preferredLinks: priorities.preferred,
+          personalNotesLoader: loadStoredPersonalNotes,
           reportActionForLink: (menuContext, link) =>
               ContextMenuUtils.linkTargetReportAction(
                 context: menuContext,

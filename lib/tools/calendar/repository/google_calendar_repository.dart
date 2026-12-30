@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:googleapis/calendar/v3.dart' as cal;
 import 'package:kosher_dart/kosher_dart.dart';
@@ -16,6 +19,31 @@ class GoogleCalendarSyncException implements Exception {
   String toString() => '$cause';
 }
 
+/// Thrown when an event could not be written to Google Calendar.
+class GoogleCalendarWriteException implements Exception {
+  GoogleCalendarWriteException(this.cause, {this.notConnected = false});
+
+  final Object cause;
+
+  /// אין טוקן שמור; הכתיבה לא נוסתה כלל.
+  final bool notConnected;
+
+  bool get isNotFound =>
+      cause is cal.DetailedApiRequestError &&
+      (cause as cal.DetailedApiRequestError).status == 404;
+
+  @override
+  String toString() => '$cause';
+}
+
+/// Result of [GoogleCalendarRepository.exportEvents], keyed by Otzaria id.
+class GoogleCalendarExportResult {
+  const GoogleCalendarExportResult({required this.ids, required this.failures});
+
+  final Map<String, String> ids;
+  final Map<String, Object> failures;
+}
+
 /// Google Calendar access for the calendar: the API calls, and the conversion
 /// between Google events and [CustomEvent].
 class GoogleCalendarRepository {
@@ -29,6 +57,8 @@ class GoogleCalendarRepository {
   static const Duration _apiTimeout = Duration(seconds: 20);
 
   Future<bool> isSignedIn() => _service.isSignedIn();
+
+  bool get replacesStoredAuthorization => _service.replacesStoredAuthorization;
 
   Future<void> signOut() => _service.signOut();
 
@@ -132,6 +162,40 @@ class GoogleCalendarRepository {
       // עותק פעיל עשוי להיות בלוח או בדף שנכשל; דוחים רק את המחיקות.
       if (!allCalendarsLoaded) return merger.events;
       for (final MapEntry(key: series, value: calendarId)
+          in merger.seriesToLoad.entries) {
+        try {
+          String? pageToken;
+          do {
+            if (!canContinue()) return null;
+            final page = await apiClient.api.events
+                .list(
+                  calendarId,
+                  singleEvents: false,
+                  privateExtendedProperty: [
+                    'otzaria_event_id=${merger.seriesLocalIds[series]}',
+                  ],
+                  maxResults: 2500,
+                  pageToken: pageToken,
+                )
+                .timeout(_apiTimeout);
+            merger.mergePage(
+              [
+                for (final master in page.items ?? <cal.Event>[])
+                  if (master.id == series &&
+                      master.recurringEventId == null &&
+                      master.status != 'cancelled')
+                    master,
+              ],
+              calendarId: calendarId,
+              inheritedColorIndex: calendarColorIndices[calendarId],
+            );
+            pageToken = page.nextPageToken;
+          } while (pageToken != null);
+        } catch (error) {
+          debugPrint('Failed to load Google series $series: $error');
+        }
+      }
+      for (final MapEntry(key: series, value: calendarId)
           in merger.seriesToCheck.entries) {
         if (!canContinue()) return null;
         try {
@@ -139,8 +203,8 @@ class GoogleCalendarRepository {
               .get(calendarId, series)
               .timeout(_apiTimeout);
           if (master.status == 'cancelled') merger.deletedSeries.add(series);
-        } catch (e) {
-          debugPrint('Failed to check Google series $series: $e');
+        } catch (error) {
+          debugPrint('Failed to check Google series $series: $error');
         }
       }
       return merger.merged;
@@ -152,49 +216,156 @@ class GoogleCalendarRepository {
   }
 
   /// Creates or updates [event] in the primary calendar and returns its
-  /// Google id, or null when it could not be written.
-  Future<String?> upsertEvent(CustomEvent event, String timeZoneId) async {
-    final apiClient = await _service.getApiClient(interactive: false);
-    if (apiClient == null) return null;
-
+  /// Google id. Throws [GoogleCalendarWriteException] when it was not written.
+  Future<String> upsertEvent(CustomEvent event, String timeZoneId) async {
+    final apiClient = await _writeClient();
     try {
       final googleEvent = toGoogleEvent(event, timeZoneId);
-
-      if (event.googleEventId == null || event.googleEventId!.isEmpty) {
-        // timeout לא מבטל יצירה בשרת; איבוד המזהה גורם ליצירה כפולה בעריכה.
-        final created = await apiClient.api.events.insert(
-          googleEvent,
-          _primaryGoogleCalendarId,
-        );
-        return created.id;
-      } else {
-        final updated = await apiClient.api.events
-            .update(googleEvent, _primaryGoogleCalendarId, event.googleEventId!)
-            .timeout(_apiTimeout);
-        return updated.id ?? event.googleEventId;
+      final known = event.googleEventId;
+      if (known != null && known.isNotEmpty) {
+        try {
+          final updated = await apiClient.api.events
+              .patch(
+                _GoogleEventPatch(googleEvent),
+                _primaryGoogleCalendarId,
+                known,
+              )
+              .timeout(_apiTimeout);
+          return updated.id ?? known;
+        } on cal.DetailedApiRequestError catch (e) {
+          // עותק שנמחק ב-Google או שייך לחשבון קודם: אירוע אוצריא נכתב מחדש.
+          if (e.status != 404 || known == event.id) rethrow;
+        }
       }
+      return await _writeCopy(apiClient.api, googleEvent, event.id);
     } catch (e) {
-      debugPrint('Failed to upsert Google event: $e');
-      // Return null to indicate failure, but don't crash the app
-      return null;
+      throw GoogleCalendarWriteException(e);
     } finally {
       apiClient.close();
     }
   }
 
-  Future<void> deleteEvent(CustomEvent event) async {
-    if (event.googleEventId == null || event.googleEventId!.isEmpty) return;
-
-    final apiClient = await _service.getApiClient(interactive: false);
-    if (apiClient == null) return;
-
+  /// Writes events that have no Google id yet to the primary calendar.
+  Future<GoogleCalendarExportResult> exportEvents(
+    List<CustomEvent> events,
+    String timeZoneId, {
+    bool Function()? canContinue,
+  }) async {
+    final apiClient = await _writeClient();
+    final ids = <String, String>{};
+    final failures = <String, Object>{};
     try {
-      await apiClient.api.events
-          .delete(_primaryGoogleCalendarId, event.googleEventId!)
+      for (final event in events) {
+        if (canContinue != null && !canContinue()) break;
+        try {
+          ids[event.id] = await _writeCopy(
+            apiClient.api,
+            toGoogleEvent(event, timeZoneId),
+            event.id,
+          );
+        } catch (e) {
+          failures[event.id] = e;
+        }
+      }
+    } finally {
+      apiClient.close();
+    }
+    return GoogleCalendarExportResult(ids: ids, failures: failures);
+  }
+
+  /// מזהה קבוע מונע כפילות גם כשהחיפוש ריק בשתי כתיבות מקבילות.
+  Future<String> _writeCopy(
+    cal.CalendarApi api,
+    cal.Event googleEvent,
+    String otzariaId,
+  ) async {
+    final earlierId = await _findCopy(api, otzariaId);
+    if (earlierId != null) {
+      final updated = await api.events
+          .patch(
+            _GoogleEventPatch(googleEvent),
+            _primaryGoogleCalendarId,
+            earlierId,
+          )
           .timeout(_apiTimeout);
+      return updated.id ?? earlierId;
+    }
+    final id = _stableGoogleId(otzariaId);
+    googleEvent.id = id;
+    try {
+      final inserted = await api.events
+          .insert(googleEvent, _primaryGoogleCalendarId)
+          .timeout(_apiTimeout);
+      return inserted.id ?? id;
+    } on cal.DetailedApiRequestError catch (error) {
+      if (error.status != 409) rethrow;
+      final existing = await api.events
+          .get(_primaryGoogleCalendarId, id)
+          .timeout(_apiTimeout);
+      if (existing.status == 'cancelled' ||
+          existing.extendedProperties?.private?['otzaria_event_id'] !=
+              otzariaId) {
+        rethrow;
+      }
+      final updated = await api.events
+          .patch(_GoogleEventPatch(googleEvent), _primaryGoogleCalendarId, id)
+          .timeout(_apiTimeout);
+      return updated.id ?? id;
+    }
+  }
+
+  static String _stableGoogleId(String id) =>
+      'a${sha256.convert(utf8.encode(id))}';
+
+  /// עותק שניסיון קודם (או חלון אחר) כבר יצר ביומן הראשי, לפי מזהה אוצריא.
+  Future<String?> _findCopy(cal.CalendarApi api, String otzariaId) async {
+    final found = await api.events
+        .list(
+          _primaryGoogleCalendarId,
+          privateExtendedProperty: ['otzaria_event_id=$otzariaId'],
+          maxResults: 1,
+        )
+        .timeout(_apiTimeout);
+    return found.items?.firstOrNull?.id;
+  }
+
+  Future<GoogleCalendarApiClient> _writeClient() async {
+    final GoogleCalendarApiClient? apiClient;
+    try {
+      apiClient = await _service.getApiClient(interactive: false);
     } catch (e) {
-      debugPrint('Failed to delete Google event: $e');
-      // Ignore delete failures to avoid blocking local delete
+      throw GoogleCalendarWriteException(e);
+    }
+    if (apiClient == null) {
+      throw GoogleCalendarWriteException(
+        'אין חיבור פעיל לחשבון Google',
+        notConnected: true,
+      );
+    }
+    return apiClient;
+  }
+
+  /// Returns whether the Google copy is gone; failures never block a local
+  /// delete.
+  Future<bool> deleteEvent(CustomEvent event) async {
+    final apiClient = await _writeClient();
+    try {
+      final known = event.googleEventId;
+      final id = known != null && known.isNotEmpty
+          ? known
+          : await _findCopy(apiClient.api, event.id) ??
+                _stableGoogleId(event.id);
+      await apiClient.api.events
+          .delete(_primaryGoogleCalendarId, id)
+          .timeout(_apiTimeout);
+      return true;
+    } on cal.DetailedApiRequestError catch (error) {
+      if (error.status == 404 || error.status == 410) return true;
+      debugPrint('Failed to delete Google event: $error');
+      return false;
+    } catch (error) {
+      debugPrint('Failed to delete Google event: $error');
+      return false;
     } finally {
       apiClient.close();
     }
@@ -307,7 +478,10 @@ class GoogleCalendarRepository {
         : null;
 
     return CustomEvent(
-      id: otzariaId ?? gEvent.id ?? generateCalendarEventId(),
+      id:
+          (gEvent.recurringEventId == null ? otzariaId : null) ??
+          gEvent.id ??
+          generateCalendarEventId(),
       title: gEvent.summary ?? 'אירוע ללא כותרת',
       description: gEvent.description ?? '',
       createdAt: gEvent.created ?? DateTime.now(),
@@ -514,8 +688,39 @@ class GoogleCalendarRepository {
   }
 }
 
-typedef _GoogleEventMapper =
-    CustomEvent? Function(cal.Event event, {int? inheritedColorIndex});
+/// הלקוח שנוצר מה-API משמיט null, הדרוש כדי לאפס שדות שאוצריא מנהלת.
+class _GoogleEventPatch extends cal.Event {
+  _GoogleEventPatch(this.event);
+
+  final cal.Event event;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'summary': event.summary,
+    'description': event.description,
+    'start': _datePatch(event.start!),
+    'end': _datePatch(event.end!),
+    'colorId': event.colorId,
+    'recurrence': event.recurrence,
+    'extendedProperties': {
+      'private': {
+        'recurring_years': null,
+        ...?event.extendedProperties?.private,
+      },
+    },
+  };
+
+  static Map<String, dynamic> _datePatch(cal.EventDateTime date) => {
+    'date': null,
+    'dateTime': null,
+    ...date.toJson(),
+  };
+}
+
+typedef _GoogleEventMapper = CustomEvent? Function(
+  cal.Event event, {
+  int? inheritedColorIndex,
+});
 
 class _GoogleEventsMerger {
   _GoogleEventsMerger({
@@ -541,6 +746,8 @@ class _GoogleEventsMerger {
   final Map<String, String> _seriesOfCancelled = {};
   final Map<String, String> _calendarOfCancelledSeries = {};
   final Set<String> _activeSeries = {};
+  final Map<String, String> seriesToLoad = {};
+  final Map<String, String> seriesLocalIds = {};
 
   /// סדרות שאירוע האב שלהן מבוטל בגוגל.
   final Set<String> deletedSeries = {};
@@ -592,17 +799,25 @@ class _GoogleEventsMerger {
       _activeGoogleIds.add(googleId);
       if (series != null) _activeSeries.add(series);
 
+      final localId =
+          googleEvent.extendedProperties?.private?['otzaria_event_id'];
+      final seriesIndex = series == null
+          ? null
+          : _byGoogleId[series] ?? _byLocalId[localId];
+      if (seriesIndex != null && events[seriesIndex].recurring) {
+        seriesToLoad[series!] = calendarId;
+        seriesLocalIds[series] = events[seriesIndex].id;
+        continue;
+      }
       final mapped = mapper(
         googleEvent,
         inheritedColorIndex: inheritedColorIndex,
       );
       if (mapped == null) continue;
 
-      final localId =
-          googleEvent.extendedProperties?.private?['otzaria_event_id'];
       final matchedIndex =
           (googleId.isNotEmpty ? _byGoogleId[googleId] : null) ??
-          _byLocalId[localId];
+          (series == null ? _byLocalId[localId] : null);
 
       if (matchedIndex != null) {
         final existing = events[matchedIndex];

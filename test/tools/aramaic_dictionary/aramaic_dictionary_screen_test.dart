@@ -323,4 +323,79 @@ void main() {
     expect(position.maxScrollExtent, greaterThan(50000));
     expect(cardBuilds, lessThan(200));
   });
+
+  testWidgets('בלי מילת חיפוש מוצגים הערכים לפי סדר האלף-בית, 20 בכל פעם '
+      'עם "הצג עוד" (issue #7872)', (tester) async {
+    const letters = 'אבגדהוזחטיכלמנסעפצקרשת';
+    final bloc = StubSettingsBloc();
+    addTearDown(bloc.close);
+    await tester.pumpWidget(
+      _wrap(
+        AramaicDictionaryScreen(
+          repository: DictionaryLookupRepository(
+            loadAramaicEntries: () async => [
+              // סדר הקובץ הפוך לאלף-בית; הערך האחרון חוזר במילון שני.
+              for (var i = 21; i >= 0; i--)
+                AramaicDictionaryEntry(
+                  aramaic: '${letters[i]}א',
+                  hebrew: 'פירוש $i',
+                ),
+              const AramaicDictionaryEntry(
+                aramaic: 'אא',
+                hebrew: 'פירוש נוסף',
+                dictionary: 'מילון שיח ישראל',
+              ),
+            ],
+          ),
+        ),
+        bloc,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('הזן מילה לחיפוש במילון'), findsNothing);
+    final cards = tester
+        .widgetList<AramaicResultCard>(find.byType(AramaicResultCard))
+        .toList();
+    expect(cards.first.aramaic, 'אא');
+    expect(cards.first.hebrew, contains('פירוש נוסף'));
+    expect(cards[1].aramaic, 'בא');
+
+    final more = find.text('הצג עוד (2)');
+    await tester.scrollUntilVisible(
+      more,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    // 20 הראשונים בלבד: הערך ה-20 ('רא') מוצג, ה-21 ('שא') עוד לא.
+    expect(find.text('רא'), findsOneWidget);
+    expect(find.text('שא', skipOffstage: false), findsNothing);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('הצג עוד'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('תא'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('תא'), findsOneWidget);
+
+    // חיפוש מתנהג כמו קודם; ניקוי השדה מחזיר את הרשימה.
+    await tester.enterText(find.byType(TextField), 'גא');
+    await tester.pumpAndSettle();
+    expect(find.byType(AramaicResultCard), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    expect(find.byType(AramaicResultCard), findsWidgets);
+  });
+
+  testWidgets('שאילתה שמנורמלת לריקה מציגה את מצב העיון', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pumpAndSettle();
+
+    expect(find.text('לא נמצאו תוצאות'), findsNothing);
+    expect(find.byType(AramaicResultCard), findsWidgets);
+  });
 }

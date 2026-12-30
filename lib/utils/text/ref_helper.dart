@@ -18,6 +18,14 @@ Future<String> refFromIndex(
   return refFromTocList(index, await tableOfContents);
 }
 
+/// עץ הכותרות שבקורא ([loaded]), כשיש: טעינתו מחדש מהמסד מעכבת את הפעולה,
+/// ונכשלת בזמן עדכון ספרייה. עץ ריק עשוי להיות קריאה שנכשלה בפתיחת הספר,
+/// ולכן נקרא שוב מהספרייה.
+Future<List<TocEntry>> readerTocOrReload(
+  List<TocEntry>? loaded,
+  TextBook book,
+) async => loaded?.isNotEmpty == true ? loaded! : await book.tableOfContents;
+
 /// הכתובת ההיררכית של שורה [index] ב-[book], בשאילתה אחת על ה-DB במקום
 /// טעינת עץ הכותרות כולו — ההפרש מורגש בספרים עם עשרות אלפי כותרות.
 ///
@@ -87,6 +95,11 @@ String refFromTocList(int index, List<TocEntry> toc) =>
 /// [refFromTocList] לפני החיבור בפסיקים, כך שפסיק שבתוך כותרת אינו גבול.
 Iterable<String> headingPathFromTocList(int index, List<TocEntry> toc) =>
     (_tocRefLookups[toc] ??= _TocRefLookup(toc)).pathAt(index);
+
+/// הכותרת העמוקה שממנה [refFromTocList] בונה את כתובת שורה [index];
+/// null לפני הכותרת הראשונה.
+TocEntry? headingEntryFromTocList(int index, List<TocEntry> toc) =>
+    (_tocRefLookups[toc] ??= _TocRefLookup(toc)).entryAt(index);
 
 final _tocRefLookups = Expando<_TocRefLookup>();
 
@@ -185,6 +198,13 @@ class _TocRefLookup {
       _lastBelow(_left[node], lo, mid, bound),
       _lastBelow(_right[node], mid, hi, bound),
     );
+  }
+
+  TocEntry? entryAt(int index) {
+    final lo = _countAtMost(_sortedKeys, index);
+    if (lo == 0) return null;
+    final pos = _lastPos[_roots[lo - 1]];
+    return pos < 0 ? null : _entries[pos];
   }
 
   Iterable<String> pathAt(int index) {

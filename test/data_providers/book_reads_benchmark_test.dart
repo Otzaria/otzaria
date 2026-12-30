@@ -9,13 +9,11 @@ import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/migration/models/book.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 const _bookRows = 400000;
@@ -293,7 +291,6 @@ void main() {
       await Settings.setValue(SettingsRepository.keyLibraryPath, temp.path);
       await Settings.setValue(SettingsRepository.keyLibraryFolderName, '');
       await Settings.setValue(SettingsRepository.keyDbEffectivePath, '');
-      LibraryLineSource.debugReset(engine: FakeLineSourceEngine());
       try {
         final databaseBytes = await _seedDatabase(dbPath);
         for (final indexed in [true, false]) {
@@ -354,7 +351,6 @@ void main() {
         provider.keepWalJournal = false;
         await provider.dispose();
         DbReadWorker.disposeForTesting();
-        LibraryLineSource.debugReset();
         await temp.delete(recursive: true);
       }
     },

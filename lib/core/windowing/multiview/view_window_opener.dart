@@ -20,6 +20,7 @@ import 'package:otzaria/core/windowing/new_window_placement.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// מסגרת מסך: macOS בנקודות גלובליות; Windows/Linux בפיקסלים פיזיים.
@@ -491,6 +492,7 @@ class ViewWindowOpener implements WindowOpener {
       if (hwnd == null) throw StateError('View window has no native handle');
       await _native.reveal(hwnd);
       if (!live()) return false;
+      WindowsJumpListService.instance.windowRevealed(entry.id);
       ViewFocusSync.viewWindowRevealed(entry.handle.view.viewId);
       log.add('revealed', {'slot': slot, 'ms': watch.elapsedMilliseconds});
       return true;

@@ -243,26 +243,6 @@ void main() {
       expect(reference.single.targetLineIndex, 7);
     });
 
-    test('כתובת טקסטואלית נפתרת לשורה דרך resolveRef', () async {
-      final f = writeCsv(
-        'ביאורי יוסף.links.csv',
-        'מקור,ספר_יעד,מיקום_יעד,סוג\n12,שולחן ערוך אורח חיים,רטו א,הפניה\n',
-      );
-      final result = await UserContentImporter.importFiles(
-        [f],
-        db,
-        resolveRef: fakeResolver,
-      );
-      expect(result.errors, isEmpty);
-      expect(result.linksApplied, 1);
-      final links = await repo.forwardUserLinks(
-        'ביאורי יוסף',
-        sourceIsUserBook: true,
-      );
-      expect(links.single.targetLineIndex, 41);
-      expect(links.single.targetRef, 'רטו א');
-    });
-
     test('כתובת טקסטואלית שלא נפתרה → שגיאה, אין כתיבה', () async {
       final f = writeCsv(
         'ביאורי יוסף.links.csv',
@@ -373,10 +353,10 @@ void main() {
       expect(inverse.single.sourceIsUserBook, isFalse);
       expect(inverse.single.connectionType, 'COMMENTARY');
       // מפרשי-המשתמש של הבסיס נגזרים מהקישורים היוצאים ממנו.
-      final commentators = await repo.userCommentatorTitles(
+      final commentators = (await repo.userCommentatorAvailability(
         'ברכות',
         sourceIsUserBook: false,
-      );
+      )).keys.toList();
       expect(commentators, ['ביאורי יוסף']);
     });
 
@@ -477,11 +457,11 @@ void main() {
         ]),
       );
       expect(
-        await repo.userCommentatorTitles(
+        (await repo.userCommentatorAvailability(
           'ברכות',
           sourceIsUserBook: false,
           sourceCategoryId: 4,
-        ),
+        )).keys.toList(),
         ['ביאור', 'ללא יעד פתור', 'פירוש מצורף'],
       );
       expect(
@@ -727,7 +707,10 @@ void main() {
         expect(flipped.single.connectionType, LinkTypes.midrash);
         expect(flipped.single.targetTitle, 'הכי גרסינן מגילה');
         expect(
-          await repo.userCommentatorTitles('מגילה', sourceIsUserBook: false),
+          (await repo.userCommentatorAvailability(
+            'מגילה',
+            sourceIsUserBook: false,
+          )).keys.toList(),
           ['הכי גרסינן מגילה'],
         );
 

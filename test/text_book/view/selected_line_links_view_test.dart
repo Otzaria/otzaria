@@ -550,16 +550,6 @@ void main() {
         'ALT_TOC',
       ]);
     });
-
-    test('סוגים מובחנים נשארים צ׳יפים נפרדים', () {
-      final keys = buildLinkChipKeys([
-        _link(title: 'ראשונים א', type: 'ALLUSION'),
-        _link(title: 'ראשונים ב', type: 'LAW'),
-        _link(title: 'ראשונים ג', type: 'FOOTNOTES'),
-      ]);
-
-      expect(keys.length, 3);
-    });
   });
 
   group('effectiveSelectedLinkTypes', () {
@@ -856,25 +846,6 @@ void main() {
         {'ERA:ACHARONIM'},
       );
     });
-
-    testWidgets('פאנל צר — הצ׳יפים נשברים לשורות ואין overflow', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(180, 600));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-
-      await _pumpView(
-        tester,
-        links: [
-          _link(title: 'ראשונים א', type: 'EIN_MISHPAT'),
-          _link(title: 'ראשונים ב', type: 'MESORAT_HASHAS'),
-          _link(title: 'אחרונים א', type: 'REFERENCE'),
-        ],
-      );
-
-      expect(tester.takeException(), isNull);
-      expect(_chipRowCount(tester), 2);
-    });
   });
 
   // עובי המפריד בין פריטי הרשימה — כעובי ה-Divider בפאנל המפרשים
@@ -1113,18 +1084,6 @@ void main() {
       expect(find.widgetWithText(Chip, 'אחרונים'), findsOneWidget);
       expect(find.widgetWithText(Chip, 'עיון'), findsNothing);
       expect(find.widgetWithText(Chip, 'לא מסווג'), findsNothing);
-    });
-
-    testWidgets('צ׳יפ יחיד - שורת הצ׳יפים לא מוצגת', (tester) async {
-      await _pumpView(
-        tester,
-        links: [
-          _link(title: 'ראשונים א', type: 'REFERENCE'),
-          _link(title: 'ראשונים ב', type: 'OTHER'),
-        ],
-      );
-
-      expect(find.byType(Chip), findsNothing);
     });
 
     testWidgets('case מעורב מקובץ לצ׳יפ אחד ולא כפול', (tester) async {
@@ -1434,23 +1393,6 @@ void main() {
       expect(find.text('לא נמצאו קישורים לקטע הנבחר'), findsNothing);
     });
 
-    testWidgets('מפתח מיושן מהגדרות שמורות אינו מרוקן את הרשימה', (
-      tester,
-    ) async {
-      await _pumpView(
-        tester,
-        links: [
-          _link(title: 'ראשונים א', type: 'REFERENCE'),
-          _link(title: 'ראשונים ב', type: 'QUOTATION'),
-        ],
-        // מפתחות שהיו קיימים בגרסאות קודמות ואינם מפתח צ׳יפ כיום.
-        selectedLinkTypes: const {'REFERENCE', 'QUOTATION_AUTO'},
-      );
-
-      expect(find.text('ראשונים א'), findsOneWidget);
-      expect(find.text('ראשונים ב'), findsOneWidget);
-    });
-
     testWidgets('בחירה מיושנת אינה מציגה צ׳יפ כמסומן', (tester) async {
       await _pumpView(
         tester,
@@ -1669,15 +1611,13 @@ void main() {
     });
 
     test('קישור חופף מופיע גם בצ׳יפ הדור וגם בצ׳יפ "על הספר"', () {
+      // קישור יחיד: שני הצ׳יפים מגיעים ממנו בלבד.
       final keys = buildLinkChipKeys(
-        [
-          _link(title: 'רש"י על בבא בתרא', type: 'REFERENCE'),
-          _link(title: 'ראשונים א', type: 'REFERENCE'),
-        ],
+        [_link(title: 'רש"י על בבא בתרא', type: 'REFERENCE')],
         openBookTitle: 'בבא בתרא',
       );
 
-      expect(keys, containsAll(['ERA:RISHONIM', LinkTypes.onBookKey]));
+      expect(keys, [LinkTypes.onBookKey, 'ERA:RISHONIM']);
     });
 
     test('הצ׳יפ אחרון שבסוגים הייעודיים ולפני צ׳יפי הדורות', () {

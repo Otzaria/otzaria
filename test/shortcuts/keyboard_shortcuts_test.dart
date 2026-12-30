@@ -29,13 +29,14 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
 import 'package:otzaria/plugins/services/plugin_host_shortcuts.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -59,6 +60,7 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
@@ -70,6 +72,7 @@ import 'package:provider/provider.dart';
 import '../app_report/app_report_test_fakes.dart';
 import '../reports/reporting_test_pump.dart';
 import '../helpers/memory_settings_cache.dart';
+import '../support/side_panel_harness.dart';
 
 class MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
     implements SettingsBloc {}
@@ -163,6 +166,8 @@ void main() {
   tearDown(() {
     ShortcutHelper.isMacForTesting = null;
     ShortcutHelper.isWindowsForTesting = null;
+    resetTestSidePanels();
+    TitleBarFlyoutController.current.close();
   });
 
   group('KeyboardShortcuts', () {
@@ -339,7 +344,7 @@ void main() {
       );
 
       expect(await altS(tester), isTrue);
-      expect(navigation.events.whereType<NavigateToScreen>(), hasLength(1));
+      expect(testSidePanels.panel, SidePanel.library);
       expect(anchor, findsNothing);
       await mouse.removePointer();
     });
@@ -744,7 +749,7 @@ void main() {
       FocusRepository().resetForTesting();
     });
 
-    testWidgets('פותח את דיאלוג החיפוש במצב מתקדם', (tester) async {
+    testWidgets('פותח את חלונית החיפוש במצב מתקדם', (tester) async {
       final tabsBloc = _StubTabsBloc(
         const TabsState(tabs: [], currentTabIndex: 0),
       );
@@ -787,8 +792,11 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
 
-      final dialog = tester.widget<SearchDialog>(find.byType(SearchDialog));
-      expect(dialog.initialSearchMode, SearchMode.advanced);
+      expect(testSidePanels.panel, SidePanel.search);
+      expect(
+        testSidePanels.searchRequest.initialSearchMode,
+        SearchMode.advanced,
+      );
     });
 
     testWidgets('פותח את טופס הדיווח על תקלה בתוכנה', (tester) async {
@@ -910,7 +918,7 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('הקיצור עובר לספרייה ומפעיל את פעולת הבית', (tester) async {
+    testWidgets('הקיצור פותח את הספרייה ומפעיל את פעולת הבית', (tester) async {
       var homeCalls = 0;
       FocusRepository().registerLibraryHomeHandler(() => homeCalls++);
       await pumpWith(tester, const {
@@ -919,10 +927,8 @@ void main() {
 
       await sendCtrlShift(tester, LogicalKeyboardKey.keyH);
 
-      expect(
-        navigationBloc.events,
-        contains(const NavigateToScreen(Screen.library)),
-      );
+      expect(testSidePanels.panel, SidePanel.library);
+      expect(navigationBloc.events, isEmpty);
       expect(homeCalls, 1);
     });
 
@@ -953,11 +959,106 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
 
-      expect(
-        navigationBloc.events,
-        contains(const NavigateToScreen(Screen.library)),
-      );
+      expect(testSidePanels.panel, SidePanel.library);
+      expect(navigationBloc.events, isEmpty);
       expect(homeCalls, 0);
+    });
+  });
+
+  group('KeyboardShortcuts - חלוניות פס הכותרת ומסך העיון', () {
+    const shortcuts = {
+      'key-shortcut-open-history': 'ctrl+f6',
+      'key-shortcut-open-bookmarks': 'ctrl+f7',
+      'key-shortcut-switch-workspace': 'ctrl+f8',
+      'key-shortcut-save-group-bookmark': 'ctrl+f9',
+      'key-shortcut-open-reading-screen': 'ctrl+f10',
+    };
+
+    Future<_StubNavigationBloc> pumpShortcuts(WidgetTester tester) async {
+      await Settings.init(cacheProvider: MemorySettingsCache());
+      final settings = MockSettingsBloc();
+      final tabs = _StubTabsBloc(const TabsState(tabs: [], currentTabIndex: 0));
+      final history = _StubHistoryBloc();
+      final navigation = _StubNavigationBloc();
+      addTearDown(() async {
+        await settings.close();
+        await tabs.close();
+        await history.close();
+        await navigation.close();
+      });
+      whenListen(
+        settings,
+        const Stream<SettingsState>.empty(),
+        initialState: SettingsState.initial().copyWith(shortcuts: shortcuts),
+      );
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<TabsBloc>.value(value: tabs),
+            BlocProvider<HistoryBloc>.value(value: history),
+            BlocProvider<NavigationBloc>.value(value: navigation),
+            Provider<FocusRepository>.value(value: FocusRepository()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: KeyboardShortcuts(
+                onFindRefRequested: () {},
+                child: const SizedBox(width: 100, height: 100),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return navigation;
+    }
+
+    Future<void> sendCtrl(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    for (final (key, flyout) in [
+      (LogicalKeyboardKey.f6, TitleBarFlyout.history),
+      (LogicalKeyboardKey.f7, TitleBarFlyout.bookmarks),
+      (LogicalKeyboardKey.f8, TitleBarFlyout.workspaces),
+    ]) {
+      testWidgets('הקיצור של ${flyout.name} פותח את החלונית וסוגר אותה', (
+        tester,
+      ) async {
+        await pumpShortcuts(tester);
+
+        await sendCtrl(tester, key);
+        expect(TitleBarFlyoutController.current.flyout, flyout);
+
+        await sendCtrl(tester, key);
+        expect(TitleBarFlyoutController.current.flyout, isNull);
+      });
+    }
+
+    testWidgets('שמירת סימנייה קבוצתית פותחת את הסימניות בעריכה', (
+      tester,
+    ) async {
+      await pumpShortcuts(tester);
+
+      await sendCtrl(tester, LogicalKeyboardKey.f9);
+
+      final flyouts = TitleBarFlyoutController.current;
+      expect(flyouts.flyout, TitleBarFlyout.bookmarks);
+      expect(flyouts.takeNewGroupRequest(), isTrue);
+    });
+
+    testWidgets('קיצור מסך העיון סוגר חלונית צד פתוחה', (tester) async {
+      final navigation = await pumpShortcuts(tester);
+      testSidePanels.open(SidePanel.findRef);
+
+      await sendCtrl(tester, LogicalKeyboardKey.f10);
+
+      expect(testSidePanels.isOpen, isFalse);
+      expect(navigation.events, [const NavigateToScreen(Screen.reading)]);
     });
   });
 
@@ -1277,19 +1378,24 @@ void main() {
       expect(calls.value, 0);
     });
 
-    testWidgets('ללא callback הקיצור פותח את דיאלוג החיפוש', (tester) async {
-      useShortcut('ctrl+shift+d');
-      await pumpShortcuts(tester, withCallback: false);
+    testWidgets(
+      'ללא callback הקיצור פותח את חלונית החיפוש, ובלחיצה חוזרת סוגר',
+      (tester) async {
+        useShortcut('ctrl+shift+d');
+        await pumpShortcuts(tester, withCallback: false);
 
-      await sendKeys(
-        tester,
-        [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
-        LogicalKeyboardKey.keyD,
-      );
-      await tester.pumpAndSettle();
+        Future<void> press() => sendKeys(
+          tester,
+          [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
+          LogicalKeyboardKey.keyD,
+        );
+        await press();
+        expect(testSidePanels.panel, SidePanel.search);
 
-      expect(find.byType(SearchDialog), findsOneWidget);
-    });
+        await press();
+        expect(testSidePanels.isOpen, isFalse);
+      },
+    );
   });
 
   group('KeyboardShortcuts - Ctrl+Shift+T', () {
@@ -1504,7 +1610,7 @@ void main() {
           shortcuts: const {'key-shortcut-last-viewed-tab': 'ctrl+j'},
         ),
       );
-      final tabsBloc = await pumpWithTabs(tester, 3, screen: Screen.library);
+      final tabsBloc = await pumpWithTabs(tester, 3, screen: Screen.settings);
 
       await sendCtrl(tester, LogicalKeyboardKey.keyJ);
 
@@ -1917,6 +2023,9 @@ void main() {
             'key-shortcut-next-segment': 'alt+arrowdown',
             'key-shortcut-prev-toc': 'alt+pageup',
             'key-shortcut-next-toc': 'alt+pagedown',
+            // "חזרה" נשאר בברירת המחדל (alt+arrowleft); ל"קדימה" אין ברירת
+            // מחדל, ולכן הוא מוגדר כאן כמו שמשתמש מגדיר בהגדרות הקיצורים.
+            ShortcutValidator.nextPdfLocationKey: 'alt+arrowright',
           },
         ),
       );
@@ -1930,10 +2039,11 @@ void main() {
     Future<void> pumpWithTab(
       WidgetTester tester,
       OpenedTab tab, {
+      OpenedTab? activePane,
       Widget child = const SizedBox(width: 100, height: 100),
     }) async {
       final tabsBloc = _StubTabsBloc(
-        TabsState(tabs: [tab], currentTabIndex: 0),
+        TabsState(tabs: [tab], currentTabIndex: 0, rawActivePane: activePane),
       );
       final historyBloc = _StubHistoryBloc();
       final navigationBloc = _StubNavigationBloc();
@@ -2082,6 +2192,227 @@ void main() {
       await sendCtrlAlt(tester, LogicalKeyboardKey.arrowUp);
 
       expect(tab.navPreviousSegmentNotifier.value, 0);
+    });
+
+    testWidgets(
+      'Alt+חץ שמאלה / ימינה חוזר ומתקדם בהיסטוריית המיקומים של ספר טקסט '
+      '(issue #7987)',
+      (tester) async {
+        final tab = TextBookTab(
+          book: TextBook(title: 'ספר בדיקה'),
+          index: 0,
+          blocOverride: _StubTextBookBloc(),
+        );
+        addTearDown(tab.dispose);
+        tab.lines.restoreHistory({
+          'back': [const ReadingAnchor(line: 2).toJson()],
+          'forward': [const ReadingAnchor(line: 7).toJson()],
+        });
+
+        await pumpWithTab(tester, tab);
+        expect(tab.lines.history.value.back, const ReadingAnchor(line: 2));
+        expect(tab.lines.history.value.forward, const ReadingAnchor(line: 7));
+
+        // ברירת המחדל של "חזרה למיקום הקודם" — alt+arrowleft.
+        await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+        expect(tab.lines.history.value.back, isNull);
+
+        await sendAlt(tester, LogicalKeyboardKey.arrowRight);
+        expect(tab.lines.history.value.forward, isNull);
+        expect(tester.takeException(), isNull);
+        // קיצורי הניווט בקטעים לא הופעלו בדרך.
+        expect(tab.navPreviousSegmentNotifier.value, 0);
+        expect(tab.navNextSegmentNotifier.value, 0);
+      },
+    );
+
+    testWidgets('היסטוריית מיקומים בטאב מפוצל פועלת רק בחלונית הפעילה', (
+      tester,
+    ) async {
+      final right = TextBookTab(
+        book: TextBook(title: 'ימין'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final left = TextBookTab(
+        book: TextBook(title: 'שמאל'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      addTearDown(right.dispose);
+      addTearDown(left.dispose);
+      right.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 3).toJson()],
+      });
+      left.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 8).toJson()],
+      });
+      final combined = CombinedTab(rightTab: right, leftTab: left);
+      await pumpWithTab(tester, combined, activePane: left);
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+
+      expect(left.lines.history.value.back, isNull);
+      expect(right.lines.history.value.back, const ReadingAnchor(line: 3));
+    });
+
+    testWidgets('אזור בחירה מכבד מיפוי מחדש וביטול של קיצור היסטוריה', (
+      tester,
+    ) async {
+      ShortcutHelper.isMacForTesting = false;
+      final tab = TextBookTab(
+        book: TextBook(title: 'ספר בדיקה'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final focus = FocusNode();
+      addTearDown(tab.dispose);
+      addTearDown(focus.dispose);
+      const anchor = ReadingAnchor(line: 4);
+      final initial = settingsBlocLocal.state;
+
+      void configure(String shortcut) {
+        whenListen(
+          settingsBlocLocal,
+          const Stream<SettingsState>.empty(),
+          initialState: initial.copyWith(
+            shortcuts: {
+              ...initial.shortcuts,
+              ShortcutValidator.previousPdfLocationKey: shortcut,
+            },
+          ),
+        );
+        tab.lines.restoreHistory({
+          'back': [anchor.toJson()],
+        });
+      }
+
+      Future<void> pressCtrlArrowLeft() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await pumpWithTab(
+        tester,
+        tab,
+        child: SelectionArea(focusNode: focus, child: const Text('טקסט הספר')),
+      );
+      focus.requestFocus();
+      configure('ctrl+arrowleft');
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, same(focus));
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+      expect(tab.lines.history.value.back, anchor);
+      await pressCtrlArrowLeft();
+      expect(tab.lines.history.value.back, isNull);
+
+      configure('');
+      await tester.pump();
+      await pressCtrlArrowLeft();
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+      expect(tab.lines.history.value.back, anchor);
+    }, variant: TargetPlatformVariant({TargetPlatform.linux}));
+
+    testWidgets('החזקת חץ שהוקצה להיסטוריה משאירה את הפוקוס במקומו', (
+      tester,
+    ) async {
+      final tab = TextBookTab(
+        book: TextBook(title: 'ספר בדיקה'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final focus = FocusNode();
+      addTearDown(tab.dispose);
+      addTearDown(focus.dispose);
+      const earlier = ReadingAnchor(line: 2);
+      tab.lines.restoreHistory({
+        'back': [earlier.toJson(), const ReadingAnchor(line: 4).toJson()],
+      });
+      whenListen(
+        settingsBlocLocal,
+        const Stream<SettingsState>.empty(),
+        initialState: settingsBlocLocal.state.copyWith(
+          shortcuts: const {
+            ShortcutValidator.previousPdfLocationKey: 'arrowdown',
+          },
+        ),
+      );
+      await pumpWithTab(
+        tester,
+        tab,
+        child: Column(
+          children: [
+            Focus(
+              focusNode: focus,
+              child: const SizedBox(width: 40, height: 40),
+            ),
+            const Focus(child: SizedBox(width: 40, height: 40)),
+          ],
+        ),
+      );
+      focus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+
+      expect(tab.lines.history.value.back, earlier);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+    });
+
+    testWidgets('קיצור היסטוריה לא גונב חץ משדה טקסט', (tester) async {
+      final tab = TextBookTab(
+        book: TextBook(title: 'ספר בדיקה'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      addTearDown(tab.dispose);
+      tab.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 4).toJson()],
+      });
+      final focus = FocusNode();
+      addTearDown(focus.dispose);
+      await pumpWithTab(
+        tester,
+        tab,
+        child: RtlTextField(focusNode: focus, autofocus: true),
+      );
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+
+      expect(tab.lines.history.value.back, const ReadingAnchor(line: 4));
+    });
+
+    testWidgets('חלונית PDF פעילה במפוצל לא מפעילה היסטוריית טקסט ברקע', (
+      tester,
+    ) async {
+      final text = TextBookTab(
+        book: TextBook(title: 'טקסט'),
+        index: 0,
+        blocOverride: _StubTextBookBloc(),
+      );
+      final pdf = PdfBookTab(
+        book: PdfBook(title: 'PDF', path: '/x.pdf'),
+        pageNumber: 1,
+      );
+      addTearDown(text.dispose);
+      addTearDown(pdf.dispose);
+      text.lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 5).toJson()],
+      });
+      await pumpWithTab(
+        tester,
+        CombinedTab(rightTab: text, leftTab: pdf),
+        activePane: pdf,
+      );
+
+      await sendAlt(tester, LogicalKeyboardKey.arrowLeft);
+
+      expect(text.lines.history.value.back, const ReadingAnchor(line: 5));
     });
 
     testWidgets(
@@ -2349,11 +2680,27 @@ void main() {
     });
 
     testWidgets('Ctrl+W מחוץ למסך עיון אינו סוגר טאב', (tester) async {
-      final tabsBloc = await pumpOnScreen(tester, Screen.library);
+      final tabsBloc = await pumpOnScreen(tester, Screen.settings);
       expect(tabsBloc.state.tabs, hasLength(2));
 
       await sendCtrlW(tester);
       expect(tabsBloc.state.tabs, hasLength(2));
+    });
+
+    testWidgets('Ctrl+W כשחלונית צד מכסה את הקורא אינו סוגר טאב', (
+      tester,
+    ) async {
+      final tabsBloc = await pumpOnScreen(tester, Screen.reading);
+      testSidePanels.open(SidePanel.library);
+
+      await sendCtrlW(tester);
+      expect(tabsBloc.state.tabs, hasLength(2));
+
+      testSidePanels.close();
+      await sendCtrlW(tester);
+      expect(tabsBloc.state.tabs, hasLength(1));
+
+      await tester.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('Ctrl+W בטאב מפוצל סוגר רק את החלונית הפעילה', (tester) async {
@@ -2447,7 +2794,7 @@ void main() {
               child: Scaffold(
                 body: KeyboardShortcuts(
                   onFindRefRequested: () => navigationBloc.add(
-                    const NavigateToScreen(Screen.find),
+                    const NavigateToScreen(Screen.reading),
                   ),
                   onNewSearchRequested: () => navigationBloc.add(
                     const NavigateToScreen(Screen.search),
@@ -2496,19 +2843,16 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('Ctrl+L פועל גם כשדיאלוג פתוח: סוגר אותו ועובר לספרייה', (
+    testWidgets('Ctrl+L פועל גם כשדיאלוג פתוח: סוגר אותו ופותח את הספרייה', (
       tester,
     ) async {
-      final blocs = await pumpWithDialog(tester);
+      await pumpWithDialog(tester);
 
       await sendCtrl(tester, LogicalKeyboardKey.keyL);
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsNothing);
-      expect(
-        blocs.navigationBloc.events,
-        contains(const NavigateToScreen(Screen.library)),
-      );
+      expect(testSidePanels.panel, SidePanel.library);
 
       await tester.pump(const Duration(milliseconds: 400));
     });
@@ -2529,6 +2873,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('שכבה נוספת'), findsNothing);
         expect(find.text('התקנה פעילה'), findsOneWidget);
+        expect(testSidePanels.isOpen, isFalse);
         expect(blocs.navigationBloc.events, isEmpty);
       });
     }

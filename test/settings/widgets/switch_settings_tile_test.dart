@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
@@ -186,4 +187,104 @@ void main() {
     expect(AppFocusRing.isKeyboardFocusVisible, isFalse);
     expect(ring, findsNothing);
   });
+
+  // בחלונית צרה (issue #7664) המתג נשאר לצד הטקסט — שורה אחת להגדרה אחת —
+  // והשורה מוותרת על האייקון כדי שהטקסט יישבר לפי מילים; מושבתת נשארת
+  // אפורה כמו ListTile.
+  for (final width in [220.0, 250.0, 400.0]) {
+    testWidgets('שורת מתג ברוחב $width: מתג לצד הטקסט', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: SettingsSwitchTile(
+                  icon: Icons.sync,
+                  title: 'הדגש פרשנים קשורים',
+                  subtitle: 'הדגשת קטעים בפרשנים הקשורים לשורה שנבחרה',
+                  value: true,
+                  enabled: false,
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final row = find.byType(ListTile);
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.byType(Switch)),
+        findsOneWidget,
+      );
+      expect(tester.widget<ListTile>(row).enabled, isFalse);
+      expect(
+        find.byIcon(Icons.sync),
+        width < 276 ? findsNothing : findsOneWidget,
+      );
+      final title = tester.widget<Text>(find.text('הדגש פרשנים קשורים'));
+      expect(title.maxLines, width < 276 ? 3 : isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // ברוחב 200 ומטה אין לטקסט מקום לצד המתג גם בלי האייקון: המתג יורד לשורה
+  // משלו בהזחה של הטקסט, האייקון נשאר, ושורה מושבתת אפורה כמו ListTile
+  // (Nathaniel-260 ב-#7709).
+  for (final enabled in [true, false]) {
+    testWidgets('שורת מתג ברוחב 168 (enabled: $enabled): '
+        'המתג מתחת לטקסט ובהזחה שלו', (tester) async {
+      var value = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 168,
+                  child: StatefulBuilder(
+                    builder: (context, setState) => SettingsSwitchTile(
+                      icon: Icons.sync,
+                      title: 'הדגש פרשנים קשורים',
+                      subtitle: 'הדגשת קטעים בפרשנים הקשורים לשורה שנבחרה',
+                      value: value,
+                      enabled: enabled,
+                      onChanged: (v) => setState(() => value = v),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.sync), findsOneWidget);
+      final title = find.text('הדגש פרשנים קשורים');
+      final titleRect = tester.getRect(title);
+      final switchRect = tester.getRect(find.byType(Switch));
+      expect(switchRect.top, greaterThanOrEqualTo(titleRect.bottom));
+      expect(switchRect.right, moreOrLessEquals(titleRect.right, epsilon: 1));
+      expect(
+        tester.getRect(find.byIcon(Icons.sync)).left,
+        greaterThan(titleRect.right),
+      );
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: title, matching: find.byType(RichText)),
+      );
+      final disabledColor = Theme.of(tester.element(title)).disabledColor;
+      if (enabled) {
+        expect(paragraph.text.style?.color, isNot(disabledColor));
+        await tester.tap(title);
+        await tester.pump();
+        expect(value, isFalse);
+      } else {
+        expect(paragraph.text.style?.color, disabledColor);
+        expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+      }
+    });
+  }
 }

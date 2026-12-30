@@ -170,7 +170,7 @@ Map<String, Object?> _textReaderContext(TextBookState state) {
     'commentators': state.activeCommentators.length,
     'lines': state.content.length,
     'maxLineChars': _maxLineChars(state.content),
-    'partiallyLoaded': state.loadedLineFlags != null,
+    'partiallyLoaded': state.loadedLineFlags?.contains(false) ?? false,
     'removeNikud': state.removeNikud,
     ..._highlightContext(state.highlightText, state.permanentHighlightLine),
     'pinpointHighlight': state.pinpointHighlightText?.isNotEmpty ?? false,

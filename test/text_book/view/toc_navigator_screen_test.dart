@@ -127,85 +127,6 @@ Future<void> main() async {
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // ── הגנה על ה-buildWhen: שלא יתאפשר rebuild בכל emit ──────────────────
-  testWidgets(
-    'buildWhen מסנן emits שלא משנים visibleIndices.first/selectedIndex/TOC',
-    (tester) async {
-      // עץ קטן (מתחת לסף 500) — מסלול רקורסיבי.
-      final toc = [
-        TocEntry(text: 'a', index: 0, level: 1),
-        TocEntry(text: 'b', index: 5, level: 1),
-      ];
-
-      final initialState = _loadedState(
-        toc: toc,
-        visibleIndices: const [0],
-        selectedIndex: null,
-      );
-
-      final bloc = _TestTextBookBloc(initialState);
-      addTearDown(bloc.close);
-      final focusNode = FocusNode();
-      addTearDown(focusNode.dispose);
-
-      var blocBuilderCount = 0;
-      Widget testHarness = _wrap(
-        BlocBuilder<TextBookBloc, TextBookState>(
-          bloc: bloc,
-          // אנו רק רוצים להפעיל את ה-tree, אבל ה-TocViewer הוא זה שיש לו
-          // את ה-buildWhen האמיתי שאנו בוחנים.
-          builder: (context, state) {
-            return Builder(
-              builder: (innerContext) {
-                // עוטף את ה-TocViewer ב-Builder שסופר rebuilds דרך InheritedWidget
-                // לא רלוונטי — נכליל ספירה דרך paneContent של TocViewer בעקיפין.
-                return TocViewer(
-                  lines: LineScrollController(),
-                  closeLeftPaneCallback: () {},
-                  focusNode: focusNode,
-                );
-              },
-            );
-          },
-        ),
-        bloc,
-      );
-
-      await tester.pumpWidget(testHarness);
-      await tester.pump();
-
-      // סופרים TocEntry שמופיע ב-DOM (וידג'ט אמיתי) - כל ערך מופיע פעם אחת.
-      expect(find.text('a'), findsOneWidget);
-      expect(find.text('b'), findsOneWidget);
-
-      blocBuilderCount = 0;
-      // עוטפים שכבת מנייה: נשתמש ב-runtime-spy לפי textBaseline. במקום זאת,
-      // נשתמש בטכניקת stop-watch: כמות שינויי content (ספירה דרך paneContent).
-      // במקום זה — נסתפק באימות התנהגותי: emit עם שינוי בשדה שאינו תלוי
-      // (לדוגמה fontSize) לא צריך לגרום ל-DOM-thrash.
-      final stateOnlyFontSize = initialState.copyWith(fontSize: 24);
-      bloc.emitState(stateOnlyFontSize);
-      await tester.pump();
-
-      // הערכים נשארים במקומם וזהים — אין שינוי משמעותי לרשימה.
-      expect(find.text('a'), findsOneWidget);
-      expect(find.text('b'), findsOneWidget);
-
-      // emit עם שינוי ב-visibleIndices.first → buildWhen מחזיר true → rebuild.
-      final stateNewVisible = stateOnlyFontSize.copyWith(visibleIndices: [5]);
-      bloc.emitState(stateNewVisible);
-      await tester.pump();
-
-      // אין שינוי במבנה התצוגה, אבל ה-build רץ. הבדיקה האמיתית כאן:
-      // לא הייתה התרסקות, ו-b הוא ה-active (selected highlight).
-      expect(find.text('a'), findsOneWidget);
-      expect(find.text('b'), findsOneWidget);
-      // השאיפה היא שלא תיווצר רגרסיה לפיה כל emit מבצע rebuild ארוך —
-      // הפעלה זו לא יכולה להיכשל בלי תיקוד שטחי, אבל עומדת כעמוד שמירה.
-      expect(blocBuilderCount, lessThanOrEqualTo(10));
-    },
-  );
-
   // ── הגנה על מסלול הוירטואליזציה לספרים גדולים ──────────────────────────
   testWidgets('ספר עם TOC > סף → משתמש במסלול ScrollablePositionedList', (
     tester,
@@ -809,21 +730,25 @@ Future<void> main() async {
           .map((t) => t.title)
           .toList();
 
-      // דפדוף: חץ למטה מסמן את התוצאה הראשונה, ועוד אחד את הבאה.
+      // הסדר נלקח מהתצוגה, כדי שהבדיקה לא תיקשר לדירוג התוצאות.
+      final shown = tester
+          .widgetList<NavTreeTile>(find.byType(NavTreeTile))
+          .map((t) => t.title)
+          .toList();
+      expect(shown, hasLength(greaterThanOrEqualTo(2)));
+
+      // חץ למטה מסמן את השורה הראשונה, ועוד אחד את הבאה.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      final first = selectedTitles();
-      expect(first, hasLength(1));
+      expect(selectedTitles(), [shown[0]]);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      final second = selectedTitles();
-      expect(second, hasLength(1));
-      expect(second, isNot(equals(first)));
+      expect(selectedTitles(), [shown[1]]);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pump();
-      expect(selectedTitles(), equals(first));
+      expect(selectedTitles(), [shown[0]]);
 
       // הפוקוס נשאר בשדה — אפשר לעדכן את השאילתה תוך כדי דפדוף.
       expect(
@@ -996,18 +921,28 @@ Future<void> main() async {
       ),
     );
     await tester.pump();
+    String? selectedTitle() => tester
+        .widgetList<NavTreeTile>(find.byType(NavTreeTile))
+        .where((tile) => tile.isSelected)
+        .map((tile) => tile.title)
+        .singleOrNull;
+    expect(selectedTitle(), 'first');
 
     // שינוי ה-visibleIndices → activeIndex משתנה ל-second (אינדקס 5).
     bloc.emitState(
       (bloc.state as TextBookLoaded).copyWith(visibleIndices: [7]),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selectedTitle(), 'second');
 
     // שינוי ל-third
     bloc.emitState(
       (bloc.state as TextBookLoaded).copyWith(visibleIndices: [15]),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(selectedTitle(), 'third');
 
     // הוידג'ט לא קרס — כל הערכים עדיין נראים.
     expect(find.text('first'), findsOneWidget);
@@ -1671,18 +1606,22 @@ Future<void> main() async {
       expect(closeRequests, 2);
     });
 
-    testWidgets('לחיצה על שורה פתוחה שאינה פעילה מנווטת בלי לכווץ', (
-      tester,
-    ) async {
-      await pumpToc(tester, active: 4);
-      final epoch = lines.navigationEpoch.value;
+    // "לחיצה פותחת ועוברת; לחיצה על פתוח סוגרת ועוברת" (Nathaniel-260, #7282).
+    testWidgets(
+      'לחיצה על שורה פתוחה שאינה פעילה מכווצת ומנווטת (issue #7282)',
+      (
+        tester,
+      ) async {
+        await pumpToc(tester, active: 4);
+        final epoch = lines.navigationEpoch.value;
 
-      await tester.tap(find.text('siman 2'));
-      await tester.pumpAndSettle();
-      expect(find.text('seif 0'), findsNWidgets(3));
-      expect(lines.navigationEpoch.value, epoch + 1);
-      expect(closeRequests, 1);
-    });
+        await tester.tap(find.text('siman 2'));
+        await tester.pumpAndSettle();
+        expect(find.text('seif 0'), findsNWidgets(2));
+        expect(lines.navigationEpoch.value, epoch + 1);
+        expect(closeRequests, 1);
+      },
+    );
 
     testWidgets('לחיצה על חץ הכיווץ מכווצת בלי לנווט', (tester) async {
       await pumpToc(tester, active: 4);

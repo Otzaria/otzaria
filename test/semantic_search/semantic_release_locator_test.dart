@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/core/local_source_client.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
@@ -72,6 +73,22 @@ String _shaOf(String text) => sha256.convert(utf8.encode(text)).toString();
 
 String get _manifestSha => _shaOf(_manifest);
 
+class _LocalClient extends http.BaseClient implements LocalSourceClient {
+  _LocalClient(this.inner);
+
+  final http.Client inner;
+
+  @override
+  bool get isLocalSource => true;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      inner.send(request);
+
+  @override
+  void close() => inner.close();
+}
+
 class _Server {
   final List<String> requested = [];
   bool vectorsPublished = true;
@@ -79,6 +96,9 @@ class _Server {
   String? assetDigest;
   bool noAssetDigest = false;
   String manifest = _manifest;
+
+  /// שם נכס ה-segment ב-release; בדרך כלל זה שבמניפסט.
+  String segmentAsset = _segmentName;
 
   /// מניפסט `vectors-qa491-windows-<תג>`; `null` = לא פורסם.
   String? windowsManifest;
@@ -123,7 +143,7 @@ class _Server {
           },
           {
             'id': 8,
-            'name': _segmentName,
+            'name': segmentAsset,
             'browser_download_url': _segmentUrl,
           },
           {'id': 9, 'name': 'gates.json', 'browser_download_url': 'x'},
@@ -166,6 +186,26 @@ class _Server {
 }
 
 void main() {
+  test(
+    'מקור מקומי בוחר את התג מהכונן גם כשבמטמון יש תג אחר לאותה גרסה',
+    () async {
+      final server = _Server();
+      final locator = SemanticVectorsReleaseLocator(
+        clientFactory: () => _LocalClient(server.client()),
+        apiBase: _api,
+        cachedReleases: () async => [
+          {'tag_name': 'v30-cache'},
+        ],
+      );
+      final found = await locator.findForLibraryVersion(
+        30,
+        candidates: _anchorOnly,
+      );
+      expect(found?.libraryTag, 'v30-20260930165019');
+      expect(server.requested, contains('$_api/releases?per_page=100&page=1'));
+    },
+  );
+
   test('מוצא את vectors-qa491-<תג> לפי התג ולא דרך releases/latest', () async {
     final server = _Server();
     final locator = SemanticVectorsReleaseLocator(
@@ -261,6 +301,23 @@ void main() {
       candidates: _anchorOnly,
     );
     expect(release!.publishedManifestSha256, _manifestSha);
+  });
+
+  test('digest הנכס מתקבל גם בקידומת SHA256: באותיות גדולות', () async {
+    final server = _Server()
+      ..body = 'no digest in the notes'
+      ..assetDigest = 'SHA256:${_manifestSha.toUpperCase()}';
+    final locator = SemanticVectorsReleaseLocator(
+      clientFactory: server.client,
+      apiBase: _api,
+    );
+
+    final release = await locator.findForLibraryVersion(
+      30,
+      candidates: _anchorOnly,
+    );
+
+    expect(release?.publishedManifestSha256, _manifestSha);
   });
 
   test('בלי שום digest שפורסם — מסרבים (releaseUnverified)', () async {
@@ -518,14 +575,12 @@ void main() {
       test(
         'מבנה segment שגוי בחלונות מאפשר נפילה לסט הישן ($segment)',
         () async {
-          final manifest =
-              jsonDecode(
-                    _manifestFor(
-                      chunking: _windowsChunking,
-                      segmentName: _windowsSegmentName,
-                    ),
-                  )
-                  as Map<String, dynamic>;
+          final manifest = jsonDecode(
+            _manifestFor(
+              chunking: _windowsChunking,
+              segmentName: _windowsSegmentName,
+            ),
+          ) as Map<String, dynamic>;
           manifest['segment'] = segment;
           final server = _Server()..windowsManifest = jsonEncode(manifest);
 
@@ -664,6 +719,97 @@ void main() {
       'v30-20260930165019',
     );
     expect(SemanticVectorsReleaseLocator.libraryTagFor(releases, 29), isNull);
+  });
+
+  group('שם קובץ במניפסט נכנס לנתיב הורדה', () {
+    for (final name in [
+      '',
+      '.',
+      '..',
+      '../evil.oxv.zst',
+      'a/b',
+      'a/b.zst',
+      r'a\b',
+      r'dir\evil.oxv.zst',
+      'C:x',
+      'x:y',
+      'a\u0000b',
+      ' x.zst',
+      'x.zst ',
+      'x.zst.',
+    ]) {
+      test('${jsonEncode(name)} נדחה לפני ההורדה', () async {
+        final server = _Server()
+          ..manifest = _manifestFor(segmentName: name)
+          ..segmentAsset = name;
+        final locator = SemanticVectorsReleaseLocator(
+          clientFactory: server.client,
+          apiBase: _api,
+        );
+
+        await expectLater(
+          locator.findForLibraryVersion(30, candidates: _anchorOnly),
+          throwsA(
+            isA<SemanticFailure>().having(
+              (f) => f.kind,
+              'kind',
+              SemanticFailureKind.releaseMalformed,
+            ),
+          ),
+        );
+      });
+    }
+  });
+
+  group('findUnrecognizedVectorsTag', () {
+    const known = ['vectors-qa491-', 'vectors-qa491-windows-'];
+
+    SemanticVectorsReleaseLocator locatorOf(List<String> tags) =>
+        SemanticVectorsReleaseLocator(
+          clientFactory: () => MockClient((request) async {
+            final page = request.url.queryParameters['page'];
+            return http.Response(
+              jsonEncode(
+                page == '1'
+                    ? [
+                        for (final t in tags) {'tag_name': t},
+                      ]
+                    : [],
+              ),
+              200,
+            );
+          }),
+          apiBase: _api,
+        );
+
+    test('תחילית לא מוכרת של אותה ספרייה מוחזרת', () async {
+      final locator = locatorOf([
+        'vectors-other-v30-20260930165019',
+        'v30-20260930165019',
+      ]);
+
+      expect(
+        await locator.findUnrecognizedVectorsTag(30, known),
+        'vectors-other-v30-20260930165019',
+      );
+    });
+
+    test('תחילית מוכרת, או ספרייה אחרת, אינה מוחזרת', () async {
+      final locator = locatorOf([
+        'vectors-qa491-v30-20260930165019',
+        'vectors-other-v29-20260927072953',
+        'v30-20260930165019',
+        'v29-20260927072953',
+      ]);
+
+      expect(await locator.findUnrecognizedVectorsTag(30, known), isNull);
+    });
+
+    test('בלי תג ספרייה לגרסה אין מה לבדוק', () async {
+      final locator = locatorOf(['vectors-other-v30-20260930165019']);
+
+      expect(await locator.findUnrecognizedVectorsTag(30, known), isNull);
+    });
   });
 
   group('שרשרת deltas', _deltaChainTests);

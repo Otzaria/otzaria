@@ -43,6 +43,24 @@ void main() {
       expect(details['id'], 10);
       expect(details['categoryPath'], 'תנ"ך');
       expect(details['sections'], isNotNull);
+
+      // ספר בסיס שהספרייה הוציאה מהעץ אינו מוצע, אלא אם הוא במעקב.
+      final edit = sqlite3.sqlite3.open(dbPath);
+      edit.execute(
+        'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
+      );
+      edit.execute('UPDATE book SET unlisted = 1 WHERE id = 10');
+      edit.close();
+      for (final (tracked, count) in [
+        (const [11], 1),
+        (const [10, 11], 2),
+      ]) {
+        final unlisted = await ShamorZachorBootstrapWorker.loadCategoryTree(
+          dbPath: dbPath,
+          trackedBookIds: tracked,
+        );
+        expect(unlisted['relevantBookCount'], count);
+      }
     } finally {
       await tempDir.delete(recursive: true);
     }

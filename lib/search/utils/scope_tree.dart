@@ -3,6 +3,7 @@ import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/library/models/catalog_order.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/library/models/shelf_order.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
@@ -16,7 +17,38 @@ class ScopeTree {
   final List<ScopeNode> rootNodes;
   final Map<String, ScopeNode> nodesByFacet;
 
-  ScopeTree._(this.rootNodes, this.nodesByFacet);
+  /// ספרים שהספרייה הגדירה כלא מוצגים ונשארו בחיפוש: אינם בעץ, אבל בחירת
+  /// מדף כוללת אותם, ולכן גם פירוק שלו ("הכול חוץ מספר אחד").
+  final List<BookScopeNode> _unlisted;
+
+  ScopeTree._(this.rootNodes, this.nodesByFacet, this._unlisted);
+
+  static List<BookScopeNode> _unlistedOf(Library library) => [
+    for (final book in library.offTreeBooks)
+      if (!book.listing.isListed && book.listing.isSearchable) _bookNode(book),
+  ];
+
+  /// [_unlisted] לפי המדף הקרוב שמוצג בעץ מעליהם; ריק = השורש.
+  late final Map<String, List<String>> _unlistedByShelf = () {
+    final byShelf = <String, List<String>>{};
+    for (final BookScopeNode(:facet) in _unlisted) {
+      (byShelf[_nearestShelf(facet)] ??= []).add(facet);
+    }
+    return byShelf;
+  }();
+
+  late final Map<String, BookScopeNode> _unlistedByFacet = {
+    for (final node in _unlisted) node.facet: node,
+  };
+
+  String _nearestShelf(String facet) {
+    final shelf = facet.substring(0, facet.lastIndexOf('/'));
+    final shown = shelf.isEmpty || nodesByFacet.containsKey(shelf);
+    return shown ? shelf : _nearestShelf(shelf);
+  }
+
+  List<String> _unlistedUnder(String shelf) =>
+      _unlistedByShelf[shelf == '/' ? '' : shelf] ?? const [];
 
   // מפתח חלש מונע מהמטמון להאריך את חיי הספרייה והעץ לאחר רענון.
   static final Expando<ScopeTree> _cache = Expando<ScopeTree>('scopeTree');
@@ -37,7 +69,10 @@ class ScopeTree {
     bool allowLegacyFallback = true,
   }) {
     final isDimension = FacetHelper.isDimensionFacet(facet);
-    final node = isDimension ? null : tree?.nodesByFacet[facet];
+    // ספר לא מוצג שנותר לבדו בבחירה אינו בעץ, אבל שמו מוצג.
+    final node = isDimension
+        ? null
+        : tree?.nodesByFacet[facet] ?? tree?._unlistedByFacet[facet];
     if (node != null) return node.title;
 
     // מפתח ספר ישן ושם קטגוריה יכולים להכיל '|'.
@@ -50,6 +85,35 @@ class ScopeTree {
     if (isDimension) return segment;
     if (_opaqueBookKey.hasMatch(segment)) return null;
     return Category.displayNameForPathSegment(segment);
+  }
+
+  /// כותרת הספר של [facet] בלי לבנות את העץ: נסרקים רק המדף שבנתיב והספרים
+  /// שמחוץ לעץ. null כשהספר אינו שם.
+  static String? bookTitleInLibrary(Library library, String facet) {
+    final cut = facet.lastIndexOf('/');
+    if (cut < 0) return null;
+    final shelf = facet.substring(0, cut);
+    final key = facet.substring(cut + 1);
+
+    String? titleIn(List<Book> books) {
+      for (final book in books) {
+        if (BookIdentity.keyOf(book) == key && _bookNode(book).facet == facet) {
+          return book.title;
+        }
+      }
+      return null;
+    }
+
+    String? titleUnder(Category category) {
+      final path = FacetHelper.categoryFacet(category);
+      if (path != shelf && !shelf.startsWith('$path/')) return null;
+      final title = path == shelf ? titleIn(category.books) : null;
+      return title ??
+          category.subCategories.map(titleUnder).nonNulls.firstOrNull;
+    }
+
+    return library.subCategories.map(titleUnder).nonNulls.firstOrNull ??
+        titleIn(library.offTreeBooks);
   }
 
   factory ScopeTree.fromLibrary(Library library) {
@@ -88,17 +152,19 @@ class ScopeTree {
     final nodesByFacet = <String, ScopeNode>{};
 
     ScopeNode buildCategoryNode(Category category) {
-      final (categories, books) = _sortedContents(category);
+      final shelf = _sortedContents(category);
       return _categoryNode(category, nodesByFacet, [
-        for (final subCategory in categories) buildCategoryNode(subCategory),
-        for (final book in books) _bookNode(book),
+        for (final book in shelf.leadingBooks) _bookNode(book),
+        for (final subCategory in shelf.subCategories)
+          buildCategoryNode(subCategory),
+        for (final book in shelf.trailingBooks) _bookNode(book),
       ]);
     }
 
     final rootNodes = [
       for (final category in _sortedTop(library)) buildCategoryNode(category),
     ];
-    return ScopeTree._(rootNodes, nodesByFacet);
+    return ScopeTree._(rootNodes, nodesByFacet, _unlistedOf(library));
   }
 
   static Future<ScopeTree> _buildAsync(Library library, int batchSize) async {
@@ -108,14 +174,16 @@ class ScopeTree {
     bool batchDone() => ++processedNodes % batchSize == 0;
 
     Future<ScopeNode> buildCategoryNode(Category category) async {
-      final (categories, books) = _sortedContents(category);
+      final shelf = _sortedContents(category);
       final children = <ScopeNode>[];
-      for (final subCategory in categories) {
-        children.add(await buildCategoryNode(subCategory));
-      }
-      for (final book in books) {
-        children.add(_bookNode(book));
-        if (batchDone()) await Future<void>.delayed(Duration.zero);
+      for (var index = 0; index < shelf.length; index++) {
+        final entry = shelf.entryAt(index);
+        if (entry is Category) {
+          children.add(await buildCategoryNode(entry));
+        } else {
+          children.add(_bookNode(entry as Book));
+          if (batchDone()) await Future<void>.delayed(Duration.zero);
+        }
       }
       final node = _categoryNode(category, nodesByFacet, children);
       if (batchDone()) await Future<void>.delayed(Duration.zero);
@@ -126,11 +194,10 @@ class ScopeTree {
     for (final category in _sortedTop(library)) {
       rootNodes.add(await buildCategoryNode(category));
     }
-    return ScopeTree._(rootNodes, nodesByFacet);
+    return ScopeTree._(rootNodes, nodesByFacet, _unlistedOf(library));
   }
 
-  // התיקיות העליונות בסדר מסך הספרייה (topCategoryOrder), בדיוק כמו
-  // library_browser; הרמות הפנימיות ממויינות לפי normalizeOrder.
+  // התיקיות העליונות בסדר הספרייה (topCategoryOrder); הרמות הפנימיות ממויינות לפי normalizeOrder.
   static List<Category> _sortedTop(Library library) =>
       library.subCategories.toList()
         ..sort(SearchCatalogueOrderHelper.subCategoryOrder(library));
@@ -140,8 +207,8 @@ class ScopeTree {
         a,
       ).compareTo(SearchCatalogueOrderHelper.normalizeOrder(b));
 
-  /// תת-הקטגוריות והספרים של [category], כל אחד בסדר הקטלוג.
-  static (List<Category>, List<Book>) _sortedContents(Category category) => (
+  /// תת-הקטגוריות והספרים של [category], כל אחד בסדר הקטלוג, בסדר המדף.
+  static ShelfOrder _sortedContents(Category category) => shelfOrder(
     category.subCategories.toList()..sort((a, b) {
       final byOrder = _byOrder(a.order, b.order);
       return byOrder != 0 ? byOrder : a.title.compareTo(b.title);
@@ -217,9 +284,14 @@ class ScopeTree {
       return pruned;
     }
 
-    return ScopeTree._([
-      for (final node in rootNodes) ?prune(node),
-    ], nodesByFacet);
+    return ScopeTree._(
+      [for (final node in rootNodes) ?prune(node)],
+      nodesByFacet,
+      [
+        for (final node in _unlisted)
+          if (keep(node.book)) node,
+      ],
+    );
   }
 
   // --- שאילתות מצב ---
@@ -278,6 +350,58 @@ class ScopeTree {
 
     selection.add(facet);
     return _consolidateSelection(selection);
+  }
+
+  /// כמו [selectFacet] לכל אחד מ-[facets], עם איחוד אחד בסוף: איחוד אחרי
+  /// כל פסק עובר על כל העץ, ו"בחר הכל" על אלפי תוצאות נתקע (#6944).
+  Set<String> selectFacets(Iterable<String> facets, Set<String> selection) {
+    if (selection.contains('/')) return {'/'};
+    selection.addAll(facets);
+    final covered = [
+      for (final facet in selection)
+        if (_findCoveringFacet(facet, selection) != null) facet,
+    ];
+    return _consolidateSelection(selection..removeAll(covered));
+  }
+
+  /// מבטל את סימון [facets] ואת צאצאיהם, והשאר נשאר מסומן — גם מה שהיה
+  /// מסומן דרך אב משותף (למשל "כל הספרייה"). איחוד אחד בסוף, כמו
+  /// [selectFacets] ("נקה הכל" בסינון, #6944).
+  Set<String> deselectFacets(Iterable<String> facets, Set<String> selection) {
+    final excluded = facets.toSet();
+    final excludedAncestors = ancestorsOfSelectedFacets(excluded);
+    bool isExcluded(String facet) =>
+        excluded.contains(facet) ||
+        ancestorsOfSelectedFacets({facet}).any(excluded.contains);
+    void keepAllBut(
+      String shelf,
+      List<ScopeNode> nodes,
+      Set<String> result,
+    ) {
+      for (final node in nodes) {
+        if (excluded.contains(node.facet)) continue;
+        if (excludedAncestors.contains(node.facet)) {
+          keepAllBut(node.facet, node.children, result);
+        } else {
+          result.add(node.facet);
+        }
+      }
+      result.addAll(_unlistedUnder(shelf));
+    }
+
+    final result = <String>{};
+    for (final facet in selection) {
+      if (facet == '/') {
+        keepAllBut(facet, rootNodes, result);
+      } else if (isExcluded(facet)) {
+        continue;
+      } else if (excludedAncestors.contains(facet)) {
+        keepAllBut(facet, nodesByFacet[facet]?.children ?? const [], result);
+      } else {
+        result.add(facet);
+      }
+    }
+    return _consolidateSelection(result);
   }
 
   Set<String> deselectFacet(String facet, Set<String> selection) {
@@ -356,6 +480,7 @@ class ScopeTree {
         selection.add(child.facet);
       }
     }
+    selection.addAll(_unlistedUnder(coveringFacet));
   }
 
   bool _isAncestorFacet(String ancestor, String facet) {
@@ -372,28 +497,39 @@ class ScopeTree {
         rootNodes.isNotEmpty &&
         rootNodes.every((node) => _consolidateNode(node, result));
 
-    if (allCovered) {
-      return {'/'};
-    }
-
-    return result;
+    return allCovered && _unlistedUnder('/').every(result.contains)
+        ? {'/'}
+        : result;
   }
 
   bool _consolidateNode(ScopeNode node, Set<String> selection) {
     if (isFacetCovered(node.facet, selection)) return true;
 
-    if (node.children.isEmpty) {
+    final children = node.children;
+    if (children.isEmpty) {
       return false;
     }
 
-    final allChildrenCovered = node.children.every(
+    // מאחדים תתי-תיקיות לפני שבודקים ספר מוביל שלא נבחר.
+    final afterLeadingBooks = children.indexWhere(
+      (child) => child is! BookScopeNode || !child.book.leadsShelf,
+    );
+    final candidates = afterLeadingBooks > 0
+        ? children
+              .skip(afterLeadingBooks)
+              .followedBy(children.take(afterLeadingBooks))
+        : children;
+    final allChildrenCovered = candidates.every(
       (child) => _consolidateNode(child, selection),
     );
-    if (!allChildrenCovered) {
+    // סימון הספרים המוצגים אחד אחד אינו מוסיף לחיפוש ספר שלא סומן.
+    final unlisted = _unlistedUnder(node.facet);
+    if (!allChildrenCovered || !unlisted.every(selection.contains)) {
       return false;
     }
+    selection.removeAll(unlisted);
 
-    for (final child in node.children) {
+    for (final child in children) {
       selection.remove(child.facet);
       _removeNodeDescendants(child, selection);
     }

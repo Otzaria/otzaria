@@ -247,7 +247,7 @@ flutter run --flavor direct --dart-define-from-file=dart_defines.local.json
 בניית Release ל-Windows צריכה את מנוע Flutter המתוקן של אוצריא. עם Flutter רגיל הבנייה מצליחה, אך מוצגת
 האזהרה `flutter_windows.dll is not the pinned patched engine`, והתוכנה עלולה לקרוס בדרייבר הגרפי בעת הצגת PDF.
 בנייה כזו מתאימה לבדיקות מקומיות בלבד ואין להפיץ אותה. הוראות לבנייה עם ה-SDK המתוקן
-(`otzaria-3.50.1-sdk.1` ב-`palmoni5/flutter`) נמצאות ב-[AGENTS.md](AGENTS.md#building-a-windows-release-locally-patched-engine).
+(`otzaria-3.50.1-sdk.2` ב-`palmoni5/flutter`) נמצאות ב-[AGENTS.md](AGENTS.md#building-a-windows-release-locally-patched-engine).
 
 **שגיאת תעודת SSL ברשתות מסוננות (NetFree וכדומה)**
 

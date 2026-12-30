@@ -113,6 +113,37 @@ void main() {
     expect(searched, [quoted, unquoted, quoted]);
   });
 
+  test('סימון עמוד ופסוק אינם חולקים תוצאות באיתור', () async {
+    const page = 'דברים טו:';
+    const equivalent = '  דברים   טו: ';
+    const verse = 'דברים טו ב';
+    final searched = <String>[];
+    final bloc = _bloc(
+      fn: (query) async {
+        searched.add(query);
+        return [
+          _result(
+            title: 'דברים',
+            ref: query == page ? 'דברים פרק טו' : 'דברים, טו, ב',
+          ),
+        ];
+      },
+    );
+    addTearDown(bloc.close);
+
+    for (final (query, target) in [
+      (page, 'דברים פרק טו'),
+      (equivalent, 'דברים פרק טו'),
+      (verse, 'דברים, טו, ב'),
+      (page, 'דברים פרק טו'),
+    ]) {
+      bloc.add(SearchRefRequested(query));
+      await Future<void>.delayed(_kPastDebounce);
+      expect((bloc.state as FindRefSuccess).refs.single.reference, target);
+    }
+    expect(searched, [page, verse, page]);
+  });
+
   group('FindRefBloc — התאמה אישית', () {
     const FindRefPreferenceBook book = (key: 'o|1', title: 'בראשית');
 
@@ -130,7 +161,7 @@ void main() {
       return repository;
     }
 
-    test('בקשה שאינה מהדיאלוג (קישור/סיור) אינה מותאמת אישית', () async {
+    test('בקשה שאינה מהחלונית (קישור/סיור) אינה מותאמת אישית', () async {
       FindRefPreferenceStore.recordOpen(book);
 
       final repository = await search(const SearchRefRequested('בראשית'));
@@ -138,7 +169,7 @@ void main() {
       expect(repository.preferencesCalls, [null]);
     });
 
-    test('בקשה מהדיאלוג מעבירה את ההעדפות השמורות', () async {
+    test('בקשה מהחלונית מעבירה את ההעדפות השמורות', () async {
       FindRefPreferenceStore.recordOpen(book);
 
       final repository = await search(
@@ -148,7 +179,7 @@ void main() {
       expect(repository.preferencesCalls.single!.books.keys, ['o|1']);
     });
 
-    test('מאגר ריק או מתג כבוי: גם הדיאלוג אינו מעביר העדפות', () async {
+    test('מאגר ריק או מתג כבוי: גם החלונית אינה מעבירה העדפות', () async {
       final empty = await search(
         const SearchRefRequested('בראשית', personalized: true),
       );
@@ -205,7 +236,7 @@ void main() {
       expect(repository.preferencesCalls[0], isNotNull);
       expect(repository.preferencesCalls[1], isNull);
 
-      // הסדר הלא-מותאם שמוצג נשאר גם כשהדיאלוג מבקש שוב את אותה שאילתה.
+      // הסדר הלא-מותאם שמוצג נשאר גם כשהחלונית מבקשת שוב את אותה שאילתה.
       bloc.add(const SearchRefRequested('בראשית', personalized: true));
       await Future<void>.delayed(_kPastDebounce);
       expect(repository.preferencesCalls, hasLength(2));
@@ -250,19 +281,19 @@ void main() {
       await bloc.close();
     });
 
-    test('בקשת הדיאלוג שחוזרת על קישור שטרם הוצג יורשת סדר לא-מותאם', () async {
+    test('בקשת החלונית שחוזרת על קישור שטרם הוצג יורשת סדר לא-מותאם', () async {
       FindRefPreferenceStore.recordOpen(book);
       final repository = _FakeRepository(fn: (_) async => [_result()]);
       final bloc = FindRefBloc(findRefRepository: repository);
 
-      // הקישור עדיין ב-debounce כשהדיאלוג שולח שוב את אותה שאילתה.
+      // הקישור עדיין ב-debounce כשהחלונית שולחת שוב את אותה שאילתה.
       bloc.add(const SearchRefRequested('בראשית'));
       bloc.add(const SearchRefRequested('בראשית ', personalized: true));
       await Future<void>.delayed(_kPastDebounce);
       expect(repository.preferencesCalls, [null]);
       expect(bloc.shownOrderIsStale, isFalse);
 
-      // שאילתה אחרת מהדיאלוג מותאמת כרגיל.
+      // שאילתה אחרת מהחלונית מותאמת כרגיל.
       bloc.add(const SearchRefRequested('שמות', personalized: true));
       await Future<void>.delayed(_kPastDebounce);
       expect(repository.preferencesCalls, hasLength(2));
@@ -270,7 +301,7 @@ void main() {
       await bloc.close();
     });
 
-    test('קישור שנכשל אינו מבטל את ההתאמה של "נסה שוב" מהדיאלוג', () async {
+    test('קישור שנכשל אינו מבטל את ההתאמה של "נסה שוב" מהחלונית', () async {
       FindRefPreferenceStore.recordOpen(book);
       final repository = _FakeRepository(error: Exception('not ready'));
       final bloc = FindRefBloc(findRefRepository: repository);

@@ -29,6 +29,7 @@ import 'package:otzaria/plugins/services/plugin_startup_contributions_service.da
 import 'package:otzaria/plugins/services/plugin_unsaved_changes_registry.dart';
 import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_state.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 export 'plugin_runtime_state.dart' show PluginInstanceHost;
 
@@ -424,18 +425,6 @@ class PluginRuntimeDispatcher {
     instance.hostToken = null;
   }
 
-  /// האם המופע שוחרר והמארח שלו הוא [token] — בסגירת הטאב הוא הבעלים.
-  bool isReleasedBy(
-    String pluginId, {
-    PluginInstanceId instanceId = PluginInstanceIds.defaultForeground,
-    required Object token,
-  }) {
-    final instance = _instances[_keyOf(pluginId, instanceId)];
-    return instance != null &&
-        instance.released &&
-        identical(instance.hostToken, token);
-  }
-
   /// רושם את הצופה במחזור החיים של האפליקציה (מובייל ברקע, לחץ זיכרון).
   /// נקרא מ-widget, כדי שה-binding כבר קיים.
   void ensureLifecycleObserver() {
@@ -775,6 +764,9 @@ class PluginRuntimeDispatcher {
   }
 
   void _scheduleForegroundReconciliation() {
+    PluginUsageTracker.instance.updateShownPages({
+      for (final key in _desiredForegroundKeys) key.pluginId,
+    });
     for (final key in _desiredForegroundKeys) {
       final instance = _instances[key];
       final runtime = instance?.runtime;
@@ -1496,6 +1488,7 @@ class PluginRuntimeDispatcher {
       if (runtime != null) allRuntimes.add(runtime);
     }
 
+    PluginUsageTracker.instance.updateShownPages(const {});
     _instances.clear();
     _instancesByPlugin.clear();
     _enabledCache.clear();

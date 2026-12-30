@@ -18,7 +18,10 @@ const _commentator = 'רש"י על ספר בדיקה';
 
 /// ספר עם מפרש יחיד; הקישורים אליו מוחזרים רק כשהוא ברשימת היעדים.
 class _Repository extends TextBookRepository {
-  _Repository() : super(fileSystem: FileSystemData.instance);
+  _Repository({this.commentatorFailuresLeft = 0})
+    : super(fileSystem: FileSystemData.instance);
+
+  int commentatorFailuresLeft;
 
   @override
   Future<String> getBookContent(TextBook book) async =>
@@ -51,6 +54,10 @@ class _Repository extends TextBookRepository {
   getCommentatorsDetailed(TextBook book) async {
     // רשימת המפרשים נטענת מה-DB ואיטית מטעינת הקישורים לחלון הנראה.
     await Future<void>.delayed(const Duration(milliseconds: 40));
+    if (commentatorFailuresLeft > 0) {
+      commentatorFailuresLeft--;
+      throw StateError('טעינת המפרשים נכשלה');
+    }
     return (
       commentators: [
         for (final title in const [_commentator]) CommentatorInfo(title: title),
@@ -170,4 +177,74 @@ void main() {
       );
     },
   );
+
+  test('כשל ברשימת מפרשים שומר אפשרות ניסיון חוזר עד להצלחה', () async {
+    final repository = _Repository(commentatorFailuresLeft: 1);
+    final bloc = TextBookBloc(
+      repository: repository,
+      initialState: TextBookInitial.named(
+        TextBook(title: 'ספר בדיקה', source: BookSource.user),
+        10,
+        false,
+        const [],
+      ),
+    );
+    addTearDown(bloc.close);
+
+    Future<TextBookLoaded> waitForLoadResult(bool succeeded) => bloc.stream
+        .where(
+          (state) =>
+              state is TextBookLoaded &&
+              state.commentatorsLoaded &&
+              state.commentatorsLoadSucceeded == succeeded,
+        )
+        .cast<TextBookLoaded>()
+        .first
+        .timeout(const Duration(seconds: 10));
+
+    final firstResult = waitForLoadResult(false);
+    bloc.add(
+      const LoadContent(
+        fontSize: 20,
+        showSplitView: false,
+        removeNikud: false,
+        loadCommentators: true,
+      ),
+    );
+    final failed = await firstResult;
+    expect(failed.commentatorsLoaded, isTrue);
+    expect(failed.availableCommentators, isEmpty);
+
+    final retryBloc = TextBookBloc(
+      repository: repository,
+      initialState: TextBookInitial.named(
+        TextBook(title: 'ספר בדיקה', source: BookSource.user),
+        10,
+        false,
+        const [],
+      ),
+    );
+    addTearDown(retryBloc.close);
+    final retryResult = retryBloc.stream
+        .where(
+          (state) =>
+              state is TextBookLoaded &&
+              state.commentatorsLoaded &&
+              state.commentatorsLoadSucceeded,
+        )
+        .cast<TextBookLoaded>()
+        .first
+        .timeout(const Duration(seconds: 10));
+    retryBloc.add(
+      const LoadContent(
+        fontSize: 20,
+        showSplitView: false,
+        removeNikud: false,
+        loadCommentators: true,
+      ),
+    );
+    final retried = await retryResult;
+    expect(retried.commentatorsLoaded, isTrue);
+    expect(retried.commentatorsLoadSucceeded, isTrue);
+  });
 }

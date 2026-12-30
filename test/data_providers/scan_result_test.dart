@@ -3,6 +3,17 @@ import 'package:otzaria/data/data_providers/scan_result.dart';
 
 void main() {
   group('ScanResult', () {
+    test('שגיאות בקובץ נלווה נחשבות לכשל חלקי גם כשכל הספרים נסרקו', () {
+      const result = ScanResult(
+        addedBooks: 1,
+        failedDetails: [('ספרים', 'כותרות.csv: הספר לא נמצא')],
+      );
+
+      expect(result.isSuccess, isTrue);
+      expect(result.failedBooks, 0);
+      expect(result.hasPartialFailure, isTrue);
+    });
+
     test('empty result is successful and has no changes', () {
       const result = ScanResult();
       expect(result.isSuccess, isTrue);

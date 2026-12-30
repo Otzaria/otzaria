@@ -190,13 +190,13 @@ void main() {
           }
 
           final note = await _openNote(tester, fixture, click);
-          expect(note.lineNumber, 2);
+          // לחיצה מחוץ לבחירה מבטלת אותה, ולכן ההערה נפתחת בשורה שנלחצה ובלי
+          // הטקסט שכבר אינו מסומן (#7928).
+          expect(note.lineNumber, selection == 'outside' ? 3 : 2);
           expect(note.bookId, 'ספר בדיקה');
           expect(
             note.selectedText,
-            selection == 'active' || selection == 'outside'
-                ? 'שניה'
-                : anyOf(isNull, isEmpty),
+            selection == 'active' ? 'שניה' : anyOf(isNull, isEmpty),
           );
         });
       }

@@ -118,8 +118,9 @@ void main() {
     await tester.pumpWidget(build(['רש"י', 'תוספות']));
     await tester.pumpAndSettle();
 
+    final heading = find.text('הערות על המפרשים המוצגים');
     // לחיצה על הכותרת מעבירה את המיקוד לאזור בלי לפתוח הערה; Ctrl+A מסמן.
-    await tester.tap(find.text('הערות על המפרשים המוצגים'));
+    await tester.tap(heading);
     await tester.pumpAndSettle();
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
@@ -139,6 +140,12 @@ void main() {
       'הערות על המפרשים המוצגים\nרש"י\nשורה 4\n'
           '$firstContent\nתוספות\nהערה שנייה\nתוכן נוסף',
     ]);
+
+    // גרירה מתוך בחירה קיימת גוררת את הטקסט החוצה.
+    await tester.tap(heading, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await copy();
+    expect(copied, hasLength(1));
 
     final content = find.text(firstContent);
     final richText = find.descendant(

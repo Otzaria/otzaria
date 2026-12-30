@@ -1,3 +1,5 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' show min;
@@ -14,8 +16,6 @@ import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/text_book/models/search_results.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show UserRegexMatcher;
 
 const int _maxSearchResults = 1000;
 const int _searchChunkSize = 128;
@@ -545,6 +545,7 @@ class _SearchWorkerHost {
     required List<String> content,
     required String query,
     required String patternSource,
+    String? narrowKey,
     ({int start, int? end})? range,
     bool Function()? isCurrent,
   }) async {
@@ -570,6 +571,7 @@ class _SearchWorkerHost {
       'contentId': _lastContentId,
       'query': query,
       'patternSource': patternSource,
+      'narrowKey': narrowKey,
       'rangeStart': range?.start,
       'rangeEnd': range?.end,
     };
@@ -738,6 +740,9 @@ class SectionSearchWorkerRuntime {
   /// אינדקסי השורות שמעדכנות את כתובת התוצאה (כותרות מתחת ל-h1), בסדר עולה.
   List<int>? _cachedHeadingLines;
 
+  /// השורות שבהן נמצא המפתח בסריקה האחרונה, כשלא נקטעה, ותחום הסריקה.
+  ({(int?, int, int) scope, String key, Set<int> lines})? _narrowFrom;
+
   void onMessage(dynamic message) {
     if (message is! Map) {
       return;
@@ -832,6 +837,19 @@ class SectionSearchWorkerRuntime {
               ? cleanLines.length
               : requestedEnd;
 
+          // מפתח ארוך יותר נמצא רק בשורות שבהן נמצא הקודם ([inBookNarrowKey]).
+          final narrowKey = request['narrowKey'] as String?;
+          final from = _narrowFrom;
+          final candidates =
+              narrowKey != null &&
+                  from != null &&
+                  from.scope == (contentId, rangeStart, rangeEnd) &&
+                  narrowKey.length > from.key.length &&
+                  narrowKey.startsWith(from.key)
+              ? from.lines
+              : null;
+          bool mayMatch(int i) => candidates?.contains(i) ?? true;
+
           // הכותרות שלפני הטווח עדיין בונות את כתובת התוצאות שבתוכו.
           while (nextHeading < headingLines.length &&
               headingLines[nextHeading] < rangeStart) {
@@ -841,9 +859,10 @@ class SectionSearchWorkerRuntime {
           for (int i = rangeStart; i < rangeEnd; i++) {
             final line = cleanLineAt(i);
             if (results.length >= _maxSearchResults) {
-              if (pattern
-                  .allMatches(line)
-                  .any((match) => match.end > match.start)) {
+              if (mayMatch(i) &&
+                  pattern
+                      .allMatches(line)
+                      .any((match) => match.end > match.start)) {
                 truncated = true;
                 break;
               }
@@ -869,7 +888,10 @@ class SectionSearchWorkerRuntime {
             // לקיבולת משמשת רק כגבול ל-snippet.
             final remainingCapacity = _maxSearchResults - results.length;
             lineMatches.clear();
-            for (final match in pattern.allMatches(line)) {
+            for (final match
+                in mayMatch(i)
+                    ? pattern.allMatches(line)
+                    : const <RegExpMatch>[]) {
               if (match.end <= match.start) continue;
               lineMatches.add((start: match.start, end: match.end));
               if (lineMatches.length > remainingCapacity) break;
@@ -940,6 +962,13 @@ class SectionSearchWorkerRuntime {
             continue;
           }
 
+          _narrowFrom = narrowKey == null || truncated
+              ? null
+              : (
+                  scope: (contentId, rangeStart, rangeEnd),
+                  key: narrowKey,
+                  lines: {for (final result in results) result['index'] as int},
+                );
           _mainSendPort.send({
             'type': 'result',
             'requestId': requestId,
@@ -991,6 +1020,21 @@ class SectionSearchWorkerRuntime {
   }
 }
 
+final RegExp _hebrewLetters = RegExp(r'^[א-ת]+$');
+
+/// השאילתה המנורמלת כשכל התאמה שלה מתחילה בהתאמה של כל רישא שלה, וכך שאילתה
+/// שמאריכה אותה נמצאת רק בשורות שבהן נמצאה: התאמה בתוך מילה (בלי גבולות),
+/// אותיות בלבד (לכל אות אותה תבנית בכל מקום, ואין מעבר שורה), ובלי כינוי שם
+/// שמתרחב לכתיב אחר. null — הסריקה עוברת על כל השורות.
+@visibleForTesting
+String? inBookNarrowKey(String query, {required bool wholeWord}) {
+  if (!literalPartialWordMatch(query, wholeWord: wholeWord)) return null;
+  final edges = literalQueryWordEdges(query);
+  final key = normalizeLiteralQuery(query);
+  if (edges.start || edges.end || !_hebrewLetters.hasMatch(key)) return null;
+  return utils.holyNamePlaceholders.any(key.contains) ? null : key;
+}
+
 /// [patternSource] מוזרק בבדיקות בלבד (הן אינן יכולות לקרוא למנוע);
 /// בייצור התבנית נבנית מהמנוע ב-isolate הראשי ונשלחת ל-worker.
 ///
@@ -1015,6 +1059,9 @@ Future<List<TextSearchResult>> searchInContent({
     content: content,
     query: query,
     patternSource: source,
+    narrowKey: patternSource == null && !source.contains('(?<')
+        ? inBookNarrowKey(query, wholeWord: wholeWord)
+        : null,
     range: range,
     isCurrent: isCurrent,
   );
@@ -1023,7 +1070,7 @@ Future<List<TextSearchResult>> searchInContent({
 }
 
 // לפי תוכן הספר: המטמון משתחרר יחד עם התוכן כשהטאב נסגר.
-final _userRegexCleanLines = Expando<List<String?>>();
+final _cleanLinesCache = Expando<List<String?>>();
 
 /// `/…/` בספר במתאם הנייטיבי של המנוע (ב-isolate הראשי, בהפסקות קצרות);
 /// null כש-[isCurrent] מדווח שהחיפוש הוחלף.
@@ -1031,12 +1078,33 @@ Future<({List<TextSearchResult> results, bool truncated})?>
 searchUserRegexInContent({
   required List<String> content,
   required String query,
-  required UserRegexMatcher matcher,
+  required HighlightMatcher matcher,
+  bool crossesLines = false,
+  ({int start, int? end})? range,
+  bool Function()? isCurrent,
+}) => searchMatchesInContent(
+  content: content,
+  query: query,
+  findMatches: (line) => matcher
+      .findMatches(line)
+      .map((match) => (start: match.start, end: match.end)),
+  crossesLines: crossesLines,
+  range: range,
+  isCurrent: isCurrent,
+);
+
+/// סריקת שורות הספר הנקיות במתאם [findMatches] (ב-isolate הראשי, בהפסקות
+/// קצרות); null כש-[isCurrent] מדווח שהחיפוש הוחלף.
+Future<({List<TextSearchResult> results, bool truncated})?>
+searchMatchesInContent({
+  required List<String> content,
+  required String query,
+  required Iterable<({int start, int end})> Function(String line) findMatches,
   bool crossesLines = false,
   ({int start, int? end})? range,
   bool Function()? isCurrent,
 }) async {
-  final cleanLines = _userRegexCleanLines[content] ??= List<String?>.filled(
+  final cleanLines = _cleanLinesCache[content] ??= List<String?>.filled(
     content.length,
     null,
   );
@@ -1066,7 +1134,7 @@ searchUserRegexInContent({
     final line = clean(i);
     final remainingCapacity = _maxSearchResults - results.length;
     lineMatches.clear();
-    for (final match in matcher.findMatches(data: line)) {
+    for (final match in findMatches(line)) {
       if (match.end <= match.start) continue;
       lineMatches.add((start: match.start, end: match.end));
       if (lineMatches.length > remainingCapacity) break;
@@ -1096,10 +1164,10 @@ searchUserRegexInContent({
     }
     if (truncated || !crossesLines || i + 1 >= rangeEnd) continue;
     final crossing = _crossLineMatchWith(
-      (joined) => matcher
-          .findMatches(data: joined)
-          .where((match) => match.end > match.start)
-          .map((match) => (match.start, match.end)),
+      (joined) =>
+          findMatches(joined)
+              .where((match) => match.end > match.start)
+              .map((match) => (match.start, match.end)),
       rawLine: rawLine,
       rawNextLine: content[i + 1],
       line: line,

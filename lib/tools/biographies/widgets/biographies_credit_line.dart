@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
@@ -194,9 +195,10 @@ class _CreditTile extends StatelessWidget {
                       icon: FluentIcons.certificate_24_regular,
                     )
                   : InkWell(
-                      onTap: () => launchUrl(
+                      onTap: () => launchExternalUrl(
                         Uri.parse(licenseUrl),
                         mode: LaunchMode.externalApplication,
+                        context: context,
                       ),
                       borderRadius: AppTokens.borderRadiusAll,
                       child: MetaChip(

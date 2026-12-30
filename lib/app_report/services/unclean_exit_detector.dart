@@ -10,6 +10,7 @@ import 'package:otzaria/app_report/services/breakpad_envelope.dart';
 import 'package:otzaria/app_report/services/minidump_signature.dart';
 import 'package:otzaria/app_report/services/system_exit_evidence.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
 import 'package:win32/win32.dart';
@@ -23,6 +24,7 @@ class SessionLock {
     required this.startedAt,
     this.exitingAt,
     this.errorLogOffset,
+    this.developmentBuild,
   });
 
   final int pid;
@@ -35,6 +37,9 @@ class SessionLock {
   /// אורך errors.txt ב-[exitingAt]: בהפעלה הבאה נקרא רק מה שנוסף אחריו.
   final int? errorLogOffset;
 
+  /// מקור ההפעלה שכתבה את הנעילה. נעילות ישנות לא כללו את השדה.
+  final bool? developmentBuild;
+
   Map<String, dynamic> toJson() => {
     'pid': pid,
     'version': version,
@@ -42,6 +47,7 @@ class SessionLock {
     if (exitingAt case final exitingAt?)
       'exitingAt': exitingAt.toUtc().toIso8601String(),
     'errorLogOffset': ?errorLogOffset,
+    'developmentBuild': ?developmentBuild,
   };
 
   static SessionLock? tryParse(String content) {
@@ -56,6 +62,10 @@ class SessionLock {
         version: '${json['version'] ?? ''}',
         startedAt: startedAt,
         exitingAt: DateTime.tryParse('${json['exitingAt']}'),
+        developmentBuild: switch (json['developmentBuild']) {
+          final bool developmentBuild => developmentBuild,
+          _ => null,
+        },
         errorLogOffset: switch (json['errorLogOffset']) {
           final int offset when offset >= 0 => offset,
           _ => null,
@@ -73,7 +83,7 @@ enum CrashIncidentKind { crash, hang }
 /// קריסה של ההפעלה הקודמת: הנעילה שנשארה, הראיות והחתימה.
 class CrashCandidate {
   const CrashCandidate({
-    required SessionLock this.previousSession,
+    required this.previousSession,
     required this.entries,
     required this.signature,
     required this.hasStartupStall,
@@ -83,6 +93,7 @@ class CrashCandidate {
     this.kind = CrashIncidentKind.crash,
     this.details,
     this.duringExit = false,
+    this.requiresManualConfirmation = false,
   }) : hangDuration = null,
        occurredInPreviousRun = true;
 
@@ -97,6 +108,7 @@ class CrashCandidate {
     this.occurredInPreviousRun = false,
   }) : kind = CrashIncidentKind.hang,
        duringExit = false,
+       requiresManualConfirmation = false,
        hasStartupStall = false,
        hasMinidump = false,
        minidump = null,
@@ -117,8 +129,11 @@ class CrashCandidate {
 
   final String? details;
 
-  /// null בתקיעה שזוהתה בהפעלה הנוכחית.
+  /// נעילת ההפעלה הקודמת, כשתהליך המקור מזוהה.
   final SessionLock? previousSession;
+
+  /// דורש אישור כשראיה יכולה להשתייך גם לבניית מפתח וגם להפעלה אחרת.
+  final bool requiresManualConfirmation;
 
   /// רשומות errors.txt מאז תחילת ההפעלה הקודמת, מהישנה לחדשה.
   final List<ErrorLogBlock> entries;
@@ -193,6 +208,7 @@ class UncleanExitDetector {
       pid: _currentPid,
       version: version,
       startedAt: _processStartedAt,
+      developmentBuild: AppInfoService.isDevelopmentBuild,
     );
     final file = File(lockPath);
     await file.parent.create(recursive: true);
@@ -226,6 +242,7 @@ class UncleanExitDetector {
                 startedAt: lock.startedAt,
                 exitingAt: _clock(),
                 errorLogOffset: _errorLogLengthSync(),
+                developmentBuild: lock.developmentBuild,
               ).toJson(),
             ),
           );
@@ -258,6 +275,7 @@ class UncleanExitDetector {
         pid: _currentPid,
         version: version,
         startedAt: _processStartedAt,
+        developmentBuild: AppInfoService.isDevelopmentBuild,
       );
       file.writeAsStringSync(jsonEncode(running.toJson()));
     } on FileSystemException catch (error) {
@@ -336,15 +354,40 @@ class UncleanExitDetector {
     final dumpSignature = newestDump == null
         ? null
         : await readMinidumpSignature(newestDump);
+    final latestEvidence = evidence.lastOrNull;
+    final evidenceTime = latestEvidence?.timestamp;
+    final possibleSessions = evidenceTime == null
+        ? dead
+        : dead.where((session) => !session.startedAt.isAfter(evidenceTime));
+    final crashPid = latestEvidence != null && latestEvidence.isNativeCrash
+        ? latestEvidence.nativeCrashPid
+        : null;
+    final incidentSession = possibleSessions
+        .where((session) => session.pid == crashPid)
+        .fold<SessionLock?>(
+          null,
+          (latest, session) =>
+              latest == null || session.startedAt.isAfter(latest.startedAt)
+              ? session
+              : latest,
+        );
+    // זמן הרשומה יכול לפסול נעילה מאוחרת יותר, אבל אינו מזהה את התהליך.
+    final requiresManualConfirmation =
+        incidentSession == null &&
+        possibleSessions.any((session) => session.developmentBuild == true) &&
+        possibleSessions.any((session) => session.developmentBuild != true);
     return CrashCandidate(
-      previousSession: previous,
+      previousSession: requiresManualConfirmation
+          ? null
+          : incidentSession ?? previous,
+      requiresManualConfirmation: requiresManualConfirmation,
       entries: blocks,
-      signature: evidence.isNotEmpty ? evidence.last.signature : dumpSignature,
+      signature: latestEvidence?.signature ?? dumpSignature,
       hasStartupStall: hasStall,
       hasMinidump: dump.found,
       minidump: newestDump,
       minidumpSignature: dumpSignature,
-      kind: evidence.isNotEmpty && evidence.last.isAppHang
+      kind: latestEvidence?.isAppHang == true
           ? CrashIncidentKind.hang
           : CrashIncidentKind.crash,
     );

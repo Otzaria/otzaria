@@ -22,7 +22,7 @@ void main() {
       );
       expect(withResults.searchCategoryResults, hasLength(1));
 
-      // ה-copyWith של _onNavigateToCategory — שני סוגי התוצאות מתאפסים יחד.
+      // ה-copyWith של החזרה לעץ — שני סוגי התוצאות מתאפסים יחד.
       final navigated = withResults.copyWith(
         searchQuery: null,
         searchResults: null,

@@ -159,6 +159,17 @@ class ContextMenuUtils {
           linkContext: linkReportContext,
           fontSize: fontSize,
         );
+    final reportEntry = buildReportMenuEntry(
+      onReportBookError: link.targetSource.isOfficial
+          ? () => _reportCommentaryError(
+              context: context,
+              link: link,
+              fontSize: fontSize,
+              savedSelectedText: savedSelectedText,
+            )
+          : null,
+      onReportLinkTarget: reportTarget,
+    );
     final linksService = TargetLineLinksService.instance;
     final selection = ReaderMenuSelection(savedSelectedText);
     // קישור עומק דורש מזהה מסד; source=user מבחין בספרי משתמש בעלי ID חופף.
@@ -235,36 +246,20 @@ class ContextMenuUtils {
           icon: FluentIcons.window_new_24_regular,
           onTap: () => _openLinkTargetInNewWindow(link),
         ),
-      if (link.targetSource.isOfficial) ...[
+      if (reportEntry != null) ...[
         const AppContextMenuEntry.divider(),
-        AppContextMenuEntry(
-          label: 'דווח על טעות בספר',
-          icon: FluentIcons.error_circle_24_regular,
-          onTap: () => _reportCommentaryError(
-            context: context,
-            link: link,
-            fontSize: fontSize,
-            savedSelectedText: savedSelectedText,
-          ),
-        ),
-      ],
-      if (reportTarget != null) ...[
-        if (!link.targetSource.isOfficial) const AppContextMenuEntry.divider(),
-        AppContextMenuEntry(
-          label: 'דווח על יעד הקישור',
-          icon: FluentIcons.error_circle_24_regular,
-          onTap: reportTarget,
-        ),
+        reportEntry,
       ],
     ];
   }
 
   /// Freezes feature-owned report data before handing an action to shared UI.
+  /// A link in a personal book is not Otzaria's data, so it is not reported.
   static AsyncCallback? linkTargetReportAction({
     required BuildContext context,
     required LinkTargetReportContext? linkContext,
     required double fontSize,
-  }) => linkContext == null
+  }) => linkContext == null || linkContext.sourceBook.isUserBook
       ? null
       : () => ErrorReportHelper.showLinkTargetReportDialog(
           context: context,

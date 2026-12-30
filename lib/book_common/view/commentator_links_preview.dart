@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/settings/settings_exports.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
@@ -10,29 +14,98 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
-/// כמה קטעים נבנים בפתיחת ההצצה, וכמה נוספים בכל לחיצה על "הצג עוד".
-/// מפרש יכול להיות מקושר למאות קטעים באותה פסקה; בנייתם יחד בריחוף אחד
-/// תקפיא את הממשק, לכן הרשימה נבנית בהדרגה וגוללת בתוך החלונית.
+/// כמה קטעים נבנים בפתיחת ההצצה, וכמה נוספים בכל לחיצה על "הצג עוד" או
+/// בגלילה אל סוף מה שנבנה (#8171). מפרש יכול להיות מקושר למאות קטעים באותה
+/// פסקה; בנייתם יחד בריחוף אחד תקפיא את הממשק, לכן הרשימה נבנית בהדרגה
+/// וגוללת בתוך החלונית.
 const int kCommentatorPreviewInitialCount = 3;
 const int kCommentatorPreviewStep = 5;
 
+/// כפתור "הצג עוד" של ההצצה. כשהגלילה מגיעה למרחק מסך מסוף התוכן, הוא
+/// מוסיף מנה בעצמו (פעם אחת לפריים); הלחיצה נשארת למקלדת, לקורא מסך ולתוכן
+/// שאינו גולל.
+class _ShowMoreButton extends StatefulWidget {
+  final int remaining;
+  final VoidCallback onShowMore;
+
+  const _ShowMoreButton({required this.remaining, required this.onShowMore});
+
+  @override
+  State<_ShowMoreButton> createState() => _ShowMoreButtonState();
+}
+
+class _ShowMoreButtonState extends State<_ShowMoreButton> {
+  final _buttonFocus = FocusNode();
+  ScrollPosition? _position;
+  bool _loadScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (identical(position, _position)) return;
+    _position?.removeListener(_onScroll);
+    _position = position?..addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final position = _position!;
+    if (_loadScheduled ||
+        !position.hasContentDimensions ||
+        position.extentAfter >= position.viewportDimension) {
+      return;
+    }
+    _loadScheduled = true;
+    final alreadyFocused = _buttonFocus.hasFocus;
+    final remaining = widget.remaining;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadScheduled = false;
+      if (!mounted ||
+          !identical(position, _position) ||
+          remaining != widget.remaining) {
+        return;
+      }
+      // Tab גולל אל הכפתור לפני שהפוקוס מוחל. משאירים את הטעינה ל-Enter.
+      if (!alreadyFocused && _buttonFocus.hasFocus) return;
+      widget.onShowMore();
+    });
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_onScroll);
+    _buttonFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ActionButton.ghost(
+    text: 'הצג עוד (${widget.remaining})',
+    focusNode: _buttonFocus,
+    onPressed: widget.onShowMore,
+  );
+}
+
 /// תצוגה מקדימה של קטעי מפרש אחד בפסקה, בריחוף על שמו בתפריט.
 ///
-/// קטע בודד מוצג כמו כל הצצה בקישורים. כמה קטעים נערמים בעמודה גוללת עם
-/// כותרת לכל קטע, והחלונית תוחמת את הגובה. מה שמוצג הוא גם מה שנבחר ומועתק.
+/// קטע בודד מוצג כמו כל הצצה בקישורים. כמה קטעים נערמים בעמודה גוללת,
+/// והחלונית תוחמת את הגובה. כותרת שחוזרת על הקודמת אינה חוזרת (#7729), וכל
+/// כותרת שמוצגת פותחת את ספר המפרש בקטע שלה, כמו בהצצת קישור (#8054). מה שמוצג
+/// הוא גם מה שנבחר ומועתק.
 class CommentatorLinksPreview extends StatefulWidget {
   final List<Link> links;
   final TextDisplayProfile? displayProfile;
   final double? maxFontSize;
 
-  /// נקרא בלחיצה על כותרת קטע, אחרי סגירת החלונית.
-  final VoidCallback onOpen;
+  /// נקרא בלחיצה על כותרת של קטע, עם הקטע, אחרי סגירת החלונית.
+  final ValueChanged<Link>? onOpen;
 
   const CommentatorLinksPreview({
     super.key,
     required this.links,
-    required this.onOpen,
+    this.onOpen,
     this.displayProfile,
     this.maxFontSize,
   });
@@ -102,50 +175,214 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
     super.dispose();
   }
 
-  Widget _preview(Link link) => LinkHoverPreviewContent(
-    key: ObjectKey(link),
+  Widget _preview(Link link, {Link? previous}) => LinkHoverPreviewContent(
+    // הראשון עוטף את אזור הגלילה של כולם, ולכן אינו מוחלף עם הקטע.
+    key: previous == null && widget.links.length > 1 ? null : ObjectKey(link),
     link: link,
+    previousLink: previous,
     displayProfile: widget.displayProfile,
     maxFontSize: widget.maxFontSize,
+    trailing: previous == null ? _rest() : null,
     selectionSource: _selectionArea == null
         ? null
         : (
             scope: this,
             wrapBody: (child, settings) => _trackBody(link, child, settings),
           ),
-    onOpen: () {
-      LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
-      widget.onOpen();
+    onOpen: switch (widget.onOpen) {
+      null => null,
+      final open => () {
+        LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+        open(link);
+      },
     },
   );
 
+  // כותרת הראשון קבועה כמו בקטע בודד; השאר נגללים מתחת לגוף שלו (#8169).
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _preview(widget.links.first);
+
+  /// הקטעים שאחרי הראשון וכפתור "הצג עוד"; null — קטע בודד.
+  Widget? _rest() {
     final links = widget.links;
-    if (links.length == 1) return _preview(links.single);
+    if (links.length == 1) return null;
     final shown = links.take(_visibleCount).toList();
     final remaining = links.length - shown.length;
-    return SingleChildScrollView(
-      primary: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (index, link) in shown.indexed) ...[
-            if (index > 0) const SizedBox(height: AppTokens.spaceLG),
-            _preview(link),
-          ],
-          if (remaining > 0) ...[
-            const SizedBox(height: AppTokens.spaceSM),
-            ActionButton.ghost(
-              text: 'הצג עוד ($remaining)',
-              onPressed: () => setState(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, link) in shown.indexed.skip(1)) ...[
+          const SizedBox(height: AppTokens.spaceMD),
+          _preview(link, previous: shown[index - 1]),
+        ],
+        if (remaining > 0) ...[
+          const SizedBox(height: AppTokens.spaceSM),
+          // כל קטע מתיישר בעצמו לפי הריווח של החלונית (#7500); הכפתור כמוהם.
+          Padding(
+            padding: LinkPreviewOverlay.scrollPaddingOf(context),
+            child: _ShowMoreButton(
+              remaining: remaining,
+              onShowMore: () => setState(
                 () => _visibleCount += kCommentatorPreviewStep,
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
+    );
+  }
+}
+
+/// הצצה להערות הפסקה בריחוף על "הערות" בתפריט המפרשים (#7926): כותרת כמו
+/// בהצצת מפרש, ומתחתיה ההערות כפי שהן בחלונית ההערות, באותה הדרגה ("הצג
+/// עוד"). ההערות הן מגוף הספר, ולכן ההעתקה מהן כפופה להגנת הספר.
+class CommentatorNotesPreview extends StatefulWidget {
+  /// ההערות בסדר של חלונית ההערות, עם שורות המקור להגנת ההעתקה.
+  final List<BookNoteWithSource> notes;
+  final BookProtection protection;
+  final TextDisplayProfile? displayProfile;
+  final double? maxFontSize;
+
+  /// נקרא בלחיצה על הכותרת, אחרי סגירת החלונית.
+  final VoidCallback onOpen;
+
+  const CommentatorNotesPreview({
+    super.key,
+    required this.notes,
+    required this.onOpen,
+    this.protection = BookProtection.none,
+    this.displayProfile,
+    this.maxFontSize,
+  });
+
+  @override
+  State<CommentatorNotesPreview> createState() =>
+      _CommentatorNotesPreviewState();
+}
+
+class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
+  int _visibleCount = kCommentatorPreviewInitialCount;
+  AppSelectionAreaState? _selectionArea;
+  final _noteKeys = <int, GlobalKey>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateProtectionScope();
+  }
+
+  @override
+  void didUpdateWidget(CommentatorNotesPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateProtectionScope();
+  }
+
+  void _updateProtectionScope() {
+    final area = widget.protection.isProtected
+        ? AppSelectionArea.maybeOf(context)
+        : null;
+    if (identical(area, _selectionArea)) return;
+    _selectionArea?.removeProtectionScope(this);
+    _selectionArea = area?..addProtectionScope(this, _captureProtection);
+  }
+
+  AppSelectionProtectionGuard _captureProtection() {
+    final protection = widget.protection;
+    final sourceLines = <int>{};
+    for (final (index, note) in widget.notes.take(_visibleCount).indexed) {
+      final key = _noteKeys[index];
+      final capture = key == null
+          ? null
+          : CommentarySelectionTracker.captureIn(key);
+      // כשמעקב הבחירה חסר, סופרים את שורת המקור המוצגת.
+      if (capture == null || capture.selection != null) {
+        sourceLines.add(note.lineIndex);
+      }
+    }
+    return () async =>
+        (protection: protection, segmentCount: sourceLines.length);
+  }
+
+  Widget _noteBody(
+    BookNoteWithSource note,
+    int index,
+    RenderSettings settings,
+  ) {
+    final body = SmartTextWidget(text: note.html, settings: settings);
+    if (_selectionArea == null) return body;
+    return CommentarySelectionTracker(
+      key: _noteKeys.putIfAbsent(index, GlobalKey.new),
+      child: body,
+    );
+  }
+
+  @override
+  void dispose() {
+    _selectionArea?.removeProtectionScope(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settingsState = context.watch<SettingsBloc>().state;
+    final fontSize = previewFontSize(settingsState, widget.maxFontSize);
+    final scrollPadding = LinkPreviewOverlay.scrollPaddingOf(context);
+    final renderSettings = RenderSettings.fromProfile(
+      widget.displayProfile ?? commentaryProfileFromLegacyFlags(settingsState),
+      fontSize: fontSize,
+      fontFamily: settingsState.commentatorsFontFamily,
+      fontWeight: settingsState.commentatorsFontBold ? FontWeight.bold : null,
+      lineHeight: settingsState.lineHeight,
+      justifyText: true,
+    );
+    final shown = widget.notes.take(_visibleCount).toList();
+    final remaining = widget.notes.length - shown.length;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: scrollPadding,
+          child: PreviewPanelTitle(
+            title: kNotesCommentatorTitle,
+            contentFontSize: fontSize,
+            onOpen: () {
+              LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+              widget.onOpen();
+            },
+          ),
+        ),
+        Padding(
+          padding: scrollPadding,
+          child: const Divider(height: AppTokens.spaceMD),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            primary: false,
+            padding: scrollPadding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, note) in shown.indexed) ...[
+                  if (index > 0) const SizedBox(height: AppTokens.spaceSM),
+                  _noteBody(note, index, renderSettings),
+                ],
+                if (remaining > 0) ...[
+                  const SizedBox(height: AppTokens.spaceSM),
+                  _ShowMoreButton(
+                    remaining: remaining,
+                    onShowMore: () => setState(
+                      () => _visibleCount += kCommentatorPreviewStep,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

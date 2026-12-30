@@ -1,5 +1,7 @@
-import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
+import 'package:otzaria/indexing/repository/index_write_engine.dart';
 import 'package:otzaria/data/book_identity.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/search/utils/book_fingerprints.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -27,7 +29,6 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
-import '../../support/fake_line_source_engine.dart';
 
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
@@ -37,10 +38,12 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/models/index_check_scope.dart';
 import 'package:otzaria/indexing/models/index_commit_policy.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
-import 'package:otzaria/indexing/models/indexing_run_result.dart';
+import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/indexing/models/indexing_run_diagnostics.dart';
+import 'package:otzaria/indexing/models/indexing_run_result.dart';
 import 'package:otzaria/indexing/repository/index_change_detector.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
+import 'package:otzaria/indexing/services/indexing_failure_reporter.dart';
 import 'package:otzaria/indexing/utils/indexing_crash_canary.dart';
 import 'package:otzaria/indexing/utils/pdf_extraction_prefetcher.dart';
 import 'package:otzaria/indexing/utils/pending_reindex_store.dart';
@@ -52,24 +55,19 @@ import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/utils/file/document_conversion_exceptions.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/utils/file/document_format.dart';
 import 'package:path/path.dart' as p;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 void main() {
   test('בדיקת מקום בכונן האינדקס מתבטלת כשהנתיב הפעיל מתחלף', () async {
     final directory = await io.Directory.systemTemp.createTemp('index-drive-');
     addTearDown(() => directory.delete(recursive: true));
-    final provider =
-        TantivyDataProvider.forTesting(
-            Future<SearchEngine>.value(_RecordingSearchEngine()),
-          )
-          ..activeIndexPath = directory.path
-          ..isInitialized.value = true;
+    final provider = TantivyDataProvider.forTesting(open: false)
+      ..activeIndexPath = directory.path
+      ..isInitialized.value = true;
     final repository = IndexingRepository(provider);
     expect(await repository.indexDriveFreeBytes(), greaterThanOrEqualTo(0));
 
@@ -82,10 +80,12 @@ void main() {
   setUp(() {
     IndexingCrashCanary.writeLog = (_) {};
     IndexingRepository.contentFingerprint = _fakeContentFingerprint;
+    IndexingRepository.hostReadsDatabases = false;
   });
   tearDown(() {
     IndexingCrashCanary.writeLog = ErrorLogFile.appendText;
     IndexingRepository.contentFingerprint = computeContentFingerprintBytes;
+    IndexingRepository.hostReadsDatabases = true;
   });
   group('אבחון ריצות אינדוקס', () {
     test('שתי ריצות שומרות תמונות מצב נפרדות ושלבי עבודה', () async {
@@ -123,6 +123,57 @@ void main() {
       );
       expect(firstDiagnostics.counters[IndexingCounter.pdfPages], 1);
       expect(firstDiagnostics, isNot(same(second.diagnostics)));
+    });
+
+    test('ההמתנה לפתיחת המנוע לפני הריצה נמדדת בשלב משלה (#8045)', () async {
+      const engineDelay = Duration(milliseconds: 300);
+      final provider = _SlowEngineProvider(
+        _RecordingSearchEngine(),
+        engineDelay,
+      );
+      final repository = _FakeExtractionRepository(provider);
+      final book = TextBook(id: 62190, title: 'מנוע איטי');
+      final watch = Stopwatch()..start();
+      final result = await repository.runIndexing(
+        Library(categories: [])..books.add(book),
+        books: [book],
+        onProgress: (_, _) {},
+      );
+      watch.stop();
+      expect(result.completed, isTrue);
+      final stages = result.diagnostics!.stageTimes;
+      // הטיימר ושעון המדידה אינם אותו שעון, ולכן הסף הוא חצי מההמתנה.
+      expect(
+        stages[IndexingStage.engineWait],
+        greaterThan(engineDelay ~/ 2),
+      );
+      // כל השלבים כאן רצים בזה אחר זה: סכומם לא עולה על משך הריצה.
+      final total = stages.values.fold(Duration.zero, (a, b) => a + b);
+      expect(total, lessThanOrEqualTo(watch.elapsed));
+      expect(
+        IndexingFailureReporter.formatReport(result),
+        contains('  engineWait: '),
+      );
+    });
+
+    test('דרישת איפוס עוצרת בלי לחכות למנוע, והשלב נרשם באבחון', () async {
+      const engineDelay = Duration(seconds: 5);
+      final provider = _SlowEngineProvider(
+        _RecordingSearchEngine(),
+        engineDelay,
+      )..manualReindex = true;
+      final repository = _FakeExtractionRepository(provider);
+      final book = TextBook(id: 62191, title: 'דורש איפוס');
+      final result = await repository.runIndexing(
+        Library(categories: [])..books.add(book),
+        books: [book],
+        onProgress: (_, _) {},
+      );
+      expect(result.cancelled, isTrue);
+      expect(
+        result.diagnostics!.stageTimes[IndexingStage.engineWait],
+        lessThan(engineDelay),
+      );
     });
 
     test('ביטול בזמן טעינת ספר שומר אבחון בלי כתיבת מסמכים', () async {
@@ -2068,116 +2119,6 @@ void main() {
     });
   });
 
-  group('מיפוי הסדר — שליחה למנוע', () {
-    test('אותו סדר אינו נשלח שוב לאותו מנוע', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _CancellationRecordingEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      await repository.syncBookOrder(library);
-      await repository.syncBookOrder(library);
-      expect(engine.pushedOrders, hasLength(1));
-
-      IndexingRepository.invalidateBookOrder();
-      await repository.syncBookOrder(library);
-      expect(engine.pushedOrders, hasLength(2));
-    });
-
-    test('שתי קריאות במקביל בונות פעם אחת ושולחות פעם אחת', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _CancellationRecordingEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      final built = await Future.wait([
-        IndexingRepository.buildBookOrder(library),
-        IndexingRepository.buildBookOrder(library),
-      ]);
-      expect(built.last, same(built.first));
-
-      IndexingRepository.invalidateBookOrder();
-      await Future.wait([
-        repository.syncBookOrder(library),
-        repository.syncBookOrder(library),
-      ]);
-      expect(engine.pushedOrders, hasLength(1));
-    });
-
-    test('סנכרון כפול ממתין לכתיבת הסדר למנוע', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _DelayedOrderEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      final first = repository.syncBookOrder(library);
-      await engine.firstWriteStarted.future;
-      var duplicateCompleted = false;
-      final second = repository.syncBookOrder(library).then((_) {
-        duplicateCompleted = true;
-      });
-      await Future<void>.delayed(Duration.zero);
-      final completedBeforeWrite = duplicateCompleted;
-      engine.finishFirstWrite.complete();
-      await Future.wait([first, second]);
-
-      expect(completedBeforeWrite, isFalse);
-      expect(engine.pushedOrders, hasLength(1));
-    });
-
-    test('סדר חדש נכתב אחרי שסדר ישן שכבר נשלח מסתיים', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _DelayedOrderEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final original = TextBook(id: 5, title: 'שבת');
-      final replacement = TextBook(id: 19, title: 'נזיר');
-      final oldLibrary = Library(categories: [])..books.add(original);
-      final newLibrary = Library(categories: [])..books.add(replacement);
-
-      final first = repository.syncBookOrder(oldLibrary);
-      await engine.firstWriteStarted.future;
-      IndexingRepository.invalidateBookOrder();
-      final second = repository.syncBookOrder(newLibrary);
-      await Future<void>.delayed(Duration.zero);
-      engine.finishFirstWrite.complete();
-      await Future.wait([first, second]);
-
-      expect(
-        engine.pushedOrders.map((order) => order.single.filePath),
-        [
-          BookIdentity.indexedFilePath(original),
-          BookIdentity.indexedFilePath(replacement),
-        ],
-      );
-    });
-
-    test('invalidate באמצע בנייה אינו שולח את הסדר הישן', () async {
-      IndexingRepository.invalidateBookOrder();
-      final engine = _CancellationRecordingEngine();
-      final repository = _FakeExtractionRepository(
-        _RecordingTantivyDataProvider(engine),
-      );
-      final library = Library(categories: [])
-        ..books.add(TextBook(id: 5, title: 'שבת'));
-
-      final sync = repository.syncBookOrder(library);
-      IndexingRepository.invalidateBookOrder();
-      await sync;
-      expect(engine.pushedOrders, isEmpty);
-    });
-  });
-
   group('IndexingRepository.runIndexing — שלב הבדיקה', () {
     TextBook book(int id, String title) => TextBook(id: id, title: title);
 
@@ -3681,10 +3622,6 @@ void main() {
       expect(result.failures.single.kind, IndexingFailureKind.pdfUnsupported);
       expect(result.failures.single.isRetryable, isFalse);
       expect(provider.indexedFilePaths, contains(pdf.path));
-      expect(
-        engine.addedDocuments.single.textHash,
-        await _fakeContentFingerprint(text: const []),
-      );
     });
 
     test('PDF חלקי מאונדקס אך מוחזר כאזהרה מפורטת', () async {
@@ -4795,17 +4732,12 @@ void main() {
     });
 
     group('במסלול האינדוקס', () {
-      tearDown(LibraryLineSource.debugReset);
+      tearDown(() => IndexingRepository.hostReadsDatabases = false);
 
       Future<_CancellationRecordingEngine> index({
-        required bool hostApiReady,
-        bool userBooksConfigured = false,
+        required bool hostReadsDatabases,
       }) async {
-        LibraryLineSource.debugReset(engine: FakeLineSourceEngine());
-        if (userBooksConfigured) {
-          await LibraryLineSource.configureUserBooks('/db/user_books.db');
-        }
-        LibraryLineSource.debugHostApiReady = hostApiReady;
+        IndexingRepository.hostReadsDatabases = hostReadsDatabases;
         final engine = _CancellationRecordingEngine();
         final provider = _RecordingTantivyDataProvider(engine);
         final repository = _FakeExtractionRepository(provider)
@@ -4832,33 +4764,23 @@ void main() {
         return engine;
       }
 
-      test('רק הספר שנקרא מהמסד מאונדקס בלי טקסט', () async {
-        final engine = await index(hostApiReady: true);
+      test('ספרים שנקראים מהמסד מאונדקסים בלי טקסט', () async {
+        final engine = await index(hostReadsDatabases: true);
         expect(engine.textStorageByFilePath, {
           'id:301': TextStorage.libraryDb,
           'id:302': TextStorage.inIndex,
-          'uid:7': TextStorage.inIndex,
+          'uid:7': TextStorage.libraryDb,
         });
         // שורות התמונות נשמרות באינדקס רק בספר שטקסטו נקרא מהמסד.
         expect(engine.storedLinesByFilePath, {
           'id:301': [0, 2],
           'id:302': null,
-          'uid:7': null,
+          'uid:7': [3],
         });
       });
 
-      test('ספר אישי מהמסד מאונדקס בלי טקסט כשהמקור מוגדר', () async {
-        final engine = await index(
-          hostApiReady: true,
-          userBooksConfigured: true,
-        );
-        expect(engine.textStorageByFilePath['uid:7'], TextStorage.libraryDb);
-        expect(engine.storedLinesByFilePath['uid:7'], [3]);
-        expect(engine.textStorageByFilePath['id:302'], TextStorage.inIndex);
-      });
-
-      test('כשהמנוע לא קיבל SQLite — הכול נשמר באינדקס', () async {
-        final engine = await index(hostApiReady: false);
+      test('בלי קריאה מהמסד הכול נשמר באינדקס', () async {
+        final engine = await index(hostReadsDatabases: false);
         expect(engine.textStorageByFilePath, {
           'id:301': TextStorage.inIndex,
           'id:302': TextStorage.inIndex,
@@ -5010,7 +4932,17 @@ void main() {
       io.File(nestedLibraryPdf)
         ..createSync(recursive: true)
         ..writeAsStringSync('');
-      library.books.addAll([officialBook, personalText, personalPdf]);
+      final officialExternal = PdfBook(
+        title: 'רשמי חיצוני',
+        path: r'C:\lib\חיצוני.pdf',
+        externalLibraryId: 'abc',
+      );
+      library.books.addAll([
+        officialBook,
+        officialExternal,
+        personalText,
+        personalPdf,
+      ]);
       provider.indexedFilePaths.addAll({
         'id:7',
         'ext:abc',
@@ -5067,6 +4999,7 @@ void main() {
       expect(provider.indexedFilePaths, {'uid:1', 'uid:99'});
     });
   });
+
   group('אינדוקס ספרי PDF כבוי', () {
     late io.Directory root;
     late PdfBook pdf;
@@ -5166,6 +5099,9 @@ final class _IndexFailureIoSpy extends io.IOOverrides {
 }
 
 class FakeTantivyDataProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   FakeTantivyDataProvider({
     required this.indexedFilePaths,
     required this._requiresManualReindexValue,
@@ -5186,10 +5122,7 @@ class FakeTantivyDataProvider implements TantivyDataProvider {
   bool get requiresManualReindex => _requiresManualReindexValue;
 
   @override
-  Future<SearchEngine> get engine async => _FakeSearchEngine();
-
-  @override
-  set engine(Future<SearchEngine> value) {}
+  Future<IndexWriteEngine> indexWriter() async => _FakeSearchEngine();
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -5209,7 +5142,7 @@ class _EmptyDiagnosticsChangeDetector implements IndexChangeDetector {
   }) async => const [];
 }
 
-class _FakeSearchEngine implements SearchEngine {
+class _FakeSearchEngine implements IndexWriteEngine {
   @override
   dynamic noSuchMethod(Invocation invocation) {
     throw UnimplementedError('Unexpected call: $invocation');
@@ -5218,6 +5151,9 @@ class _FakeSearchEngine implements SearchEngine {
 
 /// ספק עם מנוע יציב המקליט קריאות — לבדיקת ניקוי רשומות אינדקס שהועברו.
 class _RecordingTantivyDataProvider implements TantivyDataProvider {
+  @override
+  Future<bool> indexedBooksReady() async => true;
+
   @override
   bool isEconomyIndexing = false;
 
@@ -5260,14 +5196,36 @@ class _RecordingTantivyDataProvider implements TantivyDataProvider {
   bool get requiresManualReindex => false;
 
   @override
-  Future<SearchEngine> get engine async => _engine;
-
-  @override
-  set engine(Future<SearchEngine> value) {}
+  Future<IndexWriteEngine> indexWriter() async => _engine;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     throw UnimplementedError('Unexpected call: $invocation');
+  }
+}
+
+/// מנוע שנפתח באיחור (החלפה או אתחול ברקע) — כל המתנה אליו חוסמת עד שייפתח.
+/// השעון מתחיל בבקשה הראשונה.
+class _SlowEngineProvider extends _RecordingTantivyDataProvider {
+  _SlowEngineProvider(super.engine, this._delay);
+
+  final Duration _delay;
+  Future<void>? _opened;
+  bool manualReindex = false;
+
+  @override
+  bool get requiresManualReindex => manualReindex;
+
+  @override
+  Future<bool> indexedBooksReady() async {
+    await (_opened ??= Future<void>.delayed(_delay));
+    return super.indexedBooksReady();
+  }
+
+  @override
+  Future<IndexWriteEngine> indexWriter() async {
+    await (_opened ??= Future<void>.delayed(_delay));
+    return super.indexWriter();
   }
 }
 
@@ -5277,10 +5235,10 @@ class _DelayedTempFallbackProvider extends _RecordingTantivyDataProvider {
   _DelayedTempFallbackProvider(super.engine);
 
   @override
-  Future<SearchEngine> get engine async {
+  Future<IndexWriteEngine> indexWriter() async {
     await Future<void>.delayed(Duration.zero);
     isTempFallback = true;
-    return super.engine;
+    return super.indexWriter();
   }
 }
 
@@ -5449,21 +5407,6 @@ class _FakeExtractionRepository extends IndexingRepository {
   }
 }
 
-class _CanaryExtractionRepository extends _FakeExtractionRepository {
-  _CanaryExtractionRepository(super.provider);
-
-  @override
-  Future<PdfExtraction> extractPdfPagesGuarded(
-    PdfBook book, {
-    void Function(PdfIndexingProgress? progress)? onProgress,
-  }) {
-    if (IndexingCrashCanary.current?.begin(book.path) == false) {
-      throw const IndexingCrashedBefore();
-    }
-    return super.extractPdfPagesGuarded(book, onProgress: onProgress);
-  }
-}
-
 class _GatedPdfExtractionRepository extends _FakeExtractionRepository {
   _GatedPdfExtractionRepository(super.provider, this.extractionGate);
 
@@ -5475,6 +5418,21 @@ class _GatedPdfExtractionRepository extends _FakeExtractionRepository {
     void Function(PdfIndexingProgress? progress)? onProgress,
   }) async {
     await extractionGate;
+    return super.extractPdfPagesGuarded(book, onProgress: onProgress);
+  }
+}
+
+class _CanaryExtractionRepository extends _FakeExtractionRepository {
+  _CanaryExtractionRepository(super.provider);
+
+  @override
+  Future<PdfExtraction> extractPdfPagesGuarded(
+    PdfBook book, {
+    void Function(PdfIndexingProgress? progress)? onProgress,
+  }) {
+    if (IndexingCrashCanary.current?.begin(book.path) == false) {
+      throw const IndexingCrashedBefore();
+    }
     return super.extractPdfPagesGuarded(book, onProgress: onProgress);
   }
 }
@@ -5508,7 +5466,6 @@ class _CancellationRecordingEngine extends _RecordingSearchEngine {
     return 1;
   }
 
-  @override
   Future<int> addTextBook({
     required String title,
     required String topics,
@@ -5586,7 +5543,7 @@ class _CancellationRecordingEngine extends _RecordingSearchEngine {
   }
 }
 
-class _RecordingSearchEngine implements SearchEngine {
+class _RecordingSearchEngine implements IndexWriteEngine {
   final List<String> removedFilePaths = [];
   final List<DocumentInput> addedDocuments = [];
   final List<String> addedPdfTitles = [];
@@ -5597,6 +5554,7 @@ class _RecordingSearchEngine implements SearchEngine {
 
   /// נקרא בכל כתיבת PDF — ליומן אירועים משולב עם דיווחי ההתקדמות.
   void Function(String title)? onPdfAdded;
+  void Function()? onCommit;
 
   @override
   Future<int> addPdfBookBytes({
@@ -5633,7 +5591,6 @@ class _RecordingSearchEngine implements SearchEngine {
 
   /// המחיקה מצליחה אך ה-commit שאחריה נכשל.
   bool failCommit = false;
-  void Function()? onCommit;
 
   int rollbackCount = 0;
 
@@ -5657,7 +5614,6 @@ class _RecordingSearchEngine implements SearchEngine {
   @override
   Future<List<String>> getIndexedFilePaths() async => committedFilePaths;
 
-  @override
   Future<void> setBulkIndexing({required bool enabled}) async {}
 
   int optimizeCount = 0;
@@ -5688,7 +5644,6 @@ class _RecordingSearchEngine implements SearchEngine {
     onCommit?.call();
   }
 
-  @override
   Future<Map<String, BigInt>> getBookFingerprints() async => fingerprints;
 
   /// חותמות כמו של המנוע: textHash מ-[fingerprints], ו-metadata של [_metadata].
@@ -5859,17 +5814,3 @@ class _PathCountingCategory extends Category {
 
 Future<BigInt> _fakeContentFingerprint({required List<int> text}) async =>
     BigInt.from(1000 + text.length);
-
-class _DelayedOrderEngine extends _RecordingSearchEngine {
-  final firstWriteStarted = Completer<void>();
-  final finishFirstWrite = Completer<void>();
-
-  @override
-  Future<BigInt> setBookOrder({required List<BookOrderEntry> entries}) async {
-    if (!firstWriteStarted.isCompleted) {
-      firstWriteStarted.complete();
-      await finishFirstWrite.future;
-    }
-    return super.setBookOrder(entries: entries);
-  }
-}

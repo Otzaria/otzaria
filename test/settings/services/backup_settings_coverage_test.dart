@@ -60,6 +60,45 @@ void main() {
     return (json['settings'] as Map).cast<String, dynamic>();
   }
 
+  test('סימון פרסום מסד נשאר במכשיר גם בשחזור גיבוי', () async {
+    const key = SettingsRepository.keyPublishedOfficialLibraries;
+    const local = '["local.library"]';
+    await Settings.setValue(key, local);
+    expect(await backupSettingsSection(), isNot(contains(key)));
+    expect(BackupService.backupSettingsFromKeys([key]), isEmpty);
+
+    final file = File(p.join(tempDir.path, 'restore.json'));
+    await file.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': {key: '["other.library"]'},
+      }),
+    );
+    await BackupService.restoreFromBackup(file.path);
+    expect(Settings.getValue<String>(key), local);
+  });
+
+  test('שחזור גיבוי ישן מדלג על תור Google ומחזיר את אירועי הלוח', () async {
+    const outbox = SettingsRepository.keyCalendarGoogleOutbox;
+    const events = SettingsRepository.keyCalendarEvents;
+    const local = '{"local":{"deleted":true}}';
+    const restored = '[{"id":"event","googleEventId":"google-copy"}]';
+    await Settings.setValue(outbox, local);
+    final file = File(p.join(tempDir.path, 'restore-google.json'));
+    await file.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'includes': {'settings': true},
+        'settings': {outbox: '{"foreign":{"deleted":true}}', events: restored},
+      }),
+    );
+    await BackupService.restoreFromBackup(file.path);
+
+    expect(Settings.getValue<String>(outbox), local);
+    expect(Settings.getValue<String>(events), restored);
+  });
+
   String foldersJson(List<String> paths) => CustomFoldersManager.saveFolders([
     for (final path in paths)
       CustomFolder(path: path, addedAt: DateTime(2026, 1, 1)),
@@ -191,6 +230,10 @@ void main() {
         SettingsRepository.keyGoogleCalendarCredentialsJson,
         '{"refresh_token":"secret"}',
       );
+      await Settings.setValue<String>(
+        SettingsRepository.keyCalendarGoogleOutbox,
+        '{"old-event":{"deleted":true}}',
+      );
 
       final settings = await backupSettingsSection();
 
@@ -206,6 +249,10 @@ void main() {
         ),
         isFalse,
         reason: 'אסימון גישה חי לא נכנס לקובץ גיבוי נייד',
+      );
+      expect(
+        settings,
+        isNot(contains(SettingsRepository.keyCalendarGoogleOutbox)),
       );
     });
 
@@ -284,6 +331,11 @@ void main() {
         // נתיב הגיבוי נשאר על תיקיית הבדיקה — דריסתו הייתה מפנה את הכתיבה
         // לנתיב יחסי בשורש הפרויקט.
         if (key == SettingsRepository.keyBackupPath) continue;
+        // גם נתיב המסדים מופנה לתיקיית הבדיקה, כדי שלא ייווצר בשורש הפרויקט.
+        if (key == SettingsRepository.keyDatabasesPath) {
+          await box.put(key, p.join(tempDir.path, 'databases'));
+          continue;
+        }
         await box.put(key, 'value-of-$key');
       }
 

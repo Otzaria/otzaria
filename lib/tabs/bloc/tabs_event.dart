@@ -210,10 +210,13 @@ class SetCurrentTab extends TabsEvent {
   /// חלונית בכרטיסייה המשולבת שתהפוך לפעילה; `null` משאיר את הקיימת.
   final OpenedTab? pane;
 
-  const SetCurrentTab(this.index, {this.pane});
+  /// יעד יציב כאשר המיקום עשוי להשתנות עד שהאירוע מטופל.
+  final String? targetTabId;
+
+  const SetCurrentTab(this.index, {this.pane, this.targetTabId});
 
   @override
-  List<Object?> get props => [index, pane];
+  List<Object?> get props => [index, pane, targetTabId];
 }
 
 class CloseAllTabs extends TabsEvent {}
@@ -221,7 +224,7 @@ class CloseAllTabs extends TabsEvent {}
 /// חלון שהוחזר לשימוש מאמץ כרטיסיה שנגררה אליו, במקום כל מה שהיה בו.
 ///
 /// ⚠️ **אירוע אחד, ולא [CloseAllTabs] ואחריו [AddTab]:** במצב הביניים של אפס
-/// כרטיסיות `ReadingScreen` מנווט למסך הספרייה במקום לכרטיסיה שנגררה.
+/// כרטיסיות `ReadingScreen` מציג את מסך הפתיחה במקום את הכרטיסיה שנגררה.
 ///
 /// הכרטיסיות המוצמדות נשמרות, בדיוק כמו ב-[CloseAllTabs].
 class AdoptTab extends TabsEvent {

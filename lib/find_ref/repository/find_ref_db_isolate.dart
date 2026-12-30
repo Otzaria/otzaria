@@ -17,7 +17,8 @@ import 'package:otzaria/utils/text/text_manipulation.dart'
     show
         hebrewTokenAlternatives,
         normalizeForFindRefMatch,
-        parseDafCitationFromDafToken;
+        parseDafCitationFromDafToken,
+        parseVolumeDafCitation;
 
 /// נזרק כשבקשה נזרקה מתור ה-worker בגלל הקלדה חדשה. אינו שגיאה — הקורא
 /// אמור לנטוש בשקט את השאילתה שהתיישנה.
@@ -74,7 +75,7 @@ class FindRefDbIsolate {
   static final Map<int, int> _pendingSearchEpochs = {};
   static int _nextSearchScope = 1;
 
-  /// Each dialog/repository owns a scope so one window cannot cancel another.
+  /// Each panel/repository owns a scope so one window cannot cancel another.
   static int allocateSearchScope() => _nextSearchScope++;
 
   /// נתיב reset שהתבקש בזמן ש-spawn עדיין רץ. מוחל כפקודה הראשונה ברגע
@@ -227,6 +228,31 @@ class FindRefDbIsolate {
       searchEpoch: searchEpoch,
     );
     return _castRows(res);
+  }
+
+  /// [SeforimRepository.getSoleTocLocation] ב-worker: רק היעד חוזר, לא
+  /// תוכן העניינים.
+  Future<Map<String, dynamic>?> getSoleTocLocation(
+    int bookId,
+    String bookTitle,
+    List<String> locationTokens, {
+    int amudTokens = 0,
+    int searchScope = 0,
+    int? searchEpoch,
+  }) async {
+    final res = await _request(
+      'soleTocLocation',
+      {
+        'bookId': bookId,
+        'bookTitle': bookTitle,
+        'locationTokens': locationTokens,
+        'amudTokens': amudTokens,
+      },
+      cancellable: true,
+      searchScope: searchScope,
+      searchEpoch: searchEpoch,
+    );
+    return res == null ? null : Map<String, dynamic>.from(res as Map);
   }
 
   /// תוכן העניינים וה-AltToc של כמה ספרים בבקשה אחת, בסדר [books]. ה-worker
@@ -545,7 +571,8 @@ class FindRefDbIsolate {
 
   /// תקרת המתנה לפקודות ההשהיה/השחרור. worker תקוע אינו זורק, ולכן בלי
   /// תקרה `closeForExternalWrite` (מחוץ ל-try של העדכון) היה חוסם לנצח.
-  static const Duration _lifecycleCommandTimeout = Duration(seconds: 10);
+  @visibleForTesting
+  static Duration lifecycleCommandTimeout = const Duration(seconds: 10);
 
   /// משחרר את חיבור ה-RO של ה-worker לפני שכתיבה חיצונית מחליפה את קובץ
   /// ה-DB, ומונע פתיחה מחדש עד [resumeAfterExternalWrite].
@@ -560,7 +587,7 @@ class FindRefDbIsolate {
     service._collectiveWorks = null;
     final request = service._request('suspend', const {});
     try {
-      final released = await request.timeout(_lifecycleCommandTimeout);
+      final released = await request.timeout(lifecycleCommandTimeout);
       if (released == true) return true;
       debugPrint(
         '[FindRef isolate] suspend: close failed in worker — '
@@ -592,7 +619,7 @@ class FindRefDbIsolate {
       'dbPath': DatabaseConstants.getDatabasePath(),
     });
     try {
-      await request.timeout(_lifecycleCommandTimeout);
+      await request.timeout(lifecycleCommandTimeout);
     } on TimeoutException {
       request.ignore();
       debugPrint('[FindRef isolate] resume timed out');
@@ -783,6 +810,7 @@ List<int> _matchAltTocFlatIndex(
   required void Function(List<int>) onCandidates,
 }) {
   final dafCitation = parseDafCitationFromDafToken(queryTokens);
+  final volumeDaf = parseVolumeDafCitation(queryTokens, dafCitation);
   // אחרי "דף" הכתיבים נבדקים מיקומית; "דף" עצמו חייב להופיע בנתיב.
   final required = dafCitation == null
       ? queryTokens.toSet().toList()
@@ -915,13 +943,17 @@ List<int> _matchAltTocFlatIndex(
     for (final i in pool)
       if ((textBits == null || coversRequired(i)) &&
           // בלי ציון דף הכיסוי הוא בדיוק בדיקת הטוקנים של altTocFlatMatches.
-          (textBits != null && dafCitation == null ||
+          (textBits != null && dafCitation == null && volumeDaf == null ||
               altTocFlatMatches(
                 index.refTokensOf(i),
                 queryTokens,
                 maxRefTokens: maxRefTokens,
                 dafCitation: dafCitation,
+                volumeDaf: volumeDaf,
                 hostTitleWords: hostTitleWordsOf(i),
+                hostTitleTokens: volumeDaf != null && hostTitles
+                    ? index.bookTitleTokensAt(index.bookSlotOf(i))
+                    : const [],
                 variants: variants,
               )))
         i,
@@ -1198,6 +1230,15 @@ void _workerMain(_Bootstrap bootstrap) {
           args['bookTitle'] as String,
           queryTokens: (args['queryTokens'] as List?)?.cast<String>(),
         );
+      case 'soleTocLocation':
+        final repo = await ensureRepo();
+        if (repo == null) return null;
+        return repo.getSoleTocLocation(
+          args['bookId'] as int,
+          args['bookTitle'] as String,
+          (args['locationTokens'] as List).cast<String>(),
+          amudTokens: args['amudTokens'] as int,
+        );
       case 'altToc':
         final repo = await ensureRepo();
         if (repo == null) return const <Map<String, dynamic>>[];
@@ -1278,32 +1319,68 @@ void _workerMain(_Bootstrap bootstrap) {
                 ),
               )
             : BookAliasRules.empty;
-        final data = buildAcronymCacheData(
+        var data = buildAcronymCacheData(
           rows.map(
             (row) => (row['bookId'] as int, (row['term'] as String?) ?? ''),
           ),
           normalizeForFindRefMatch,
         );
-        if (!aliasRules.isEmpty && hasTitles) {
-          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
-            for (final row in db.select('SELECT id, title FROM book'))
+        final withCategories =
+            aliasRules.hasCategoryRules &&
+            hasTitles &&
+            capabilities.hasCategoryClosure &&
+            capabilities.hasColumn('book', 'categoryId') &&
+            capabilities.hasColumn('book', 'isBaseBook');
+        final books = [
+          if (withCategories || (!aliasRules.isEmpty && hasTitles))
+            for (final row in db.select(
+              withCategories
+                  ? 'SELECT b.id, b.title, CASE WHEN b.isBaseBook = 1 THEN '
+                        '(SELECT r.title FROM category_closure cc '
+                        'JOIN category r ON r.id = cc.ancestorId '
+                        'WHERE cc.descendantId = b.categoryId '
+                        'AND r.parentId IS NULL LIMIT 1) END AS root '
+                        'FROM book b'
+                  : 'SELECT id, title FROM book',
+            ))
               if ((row['id'], row['title']) case (
                 final int id,
                 final String title,
               ))
-                (title, data.acronymsByBookId[id]),
+                (
+                  id: id,
+                  title: title,
+                  baseCategory: withCategories ? row['root'] as String? : null,
+                ),
+        ];
+        if (withCategories) {
+          data = withCategoryAliases(data, books, aliasRules);
+        }
+        if (!aliasRules.isEmpty && hasTitles) {
+          aliasRules = aliasRules.withLegacyAliases().withCatalogBooks([
+            for (final (:id, :title, baseCategory: _) in books)
+              (title, data.acronymsByBookId[id]),
           ]);
+        }
+        final titlesByBookId = <int, String>{
+          for (final row in rows)
+            if ((row['bookId'], row['title']) case (
+              final int id,
+              final String title,
+            ))
+              id: title,
+        };
+        // ספר יסוד שכל כינוייו מכלל category אינו ב-book_acronym.
+        if (withCategories) {
+          for (final (:id, :title, baseCategory: _) in books) {
+            if (data.acronymsByBookId.containsKey(id)) {
+              titlesByBookId.putIfAbsent(id, () => title);
+            }
+          }
         }
         return {
           'acronymsByBookId': data.acronymsByBookId,
-          'titlesByBookId': {
-            for (final row in rows)
-              if ((row['bookId'], row['title']) case (
-                final int id,
-                final String title,
-              ))
-                id: title,
-          },
+          'titlesByBookId': titlesByBookId,
           'bookIdsByBigram': data.bookIdsByBigram,
           'rowCount': data.rowCount,
           'quotedWordsByBookId': data.quotedWordsByBookId,

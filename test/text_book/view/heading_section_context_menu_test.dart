@@ -110,7 +110,7 @@ void main() {
         );
       });
 
-      testWidgets('לחיצה מהצצת הכותרת שומרת בחירה שהתעדכנה אחרי הפתיחה', (
+      testWidgets('לחיצה על מפרש עם הצצה שומרת בחירה שהתעדכנה אחרי הפתיחה', (
         tester,
       ) async {
         final fixture = await _pump(tester, pageShape: pageShape);
@@ -125,9 +125,12 @@ void main() {
         expect(preview.links.single.index1, 4);
         expect(fixture.bloc.received.whereType<UpdateCommentators>(), isEmpty);
 
+        // כותרת ההצצה פותחת את ספר המפרש (#8054); לחיצה על המפרש עצמו מוסיפה
+        // אותו לבחירה שבתוקף בזמן הלחיצה.
+        expect(preview.onOpen, isNotNull);
         fixture.bloc.setActiveCommentators(['ראשון', 'אחרון']);
         await tester.pump();
-        preview.onOpen();
+        item.onTap!();
         expect(
           fixture.bloc.received
               .whereType<UpdateCommentators>()
@@ -137,7 +140,7 @@ void main() {
         );
 
         await tester.pumpWidget(const SizedBox.shrink());
-        preview.onOpen();
+        item.onTap!();
         expect(
           fixture.bloc.received.whereType<UpdateCommentators>(),
           hasLength(1),

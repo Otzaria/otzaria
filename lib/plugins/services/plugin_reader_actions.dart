@@ -5,6 +5,7 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/pdf_book/utils/pdf_viewer_lifecycle_policy.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
 import 'package:otzaria/plugins/declarative/services/declarative_host_action_executor.dart';
 import 'package:otzaria/plugins/services/plugin_ref_line_resolver.dart';
@@ -113,7 +114,7 @@ class PluginReaderScrollService {
     }
     if (pane is PdfBookTab) {
       final controller = pane.pdfViewerController;
-      if (!controller.isReady) return false;
+      if (pdfReadyLayoutOrNull(controller) == null) return false;
       controller.goToPage(pageNumber: sectionIndex < 1 ? 1 : sectionIndex);
       return true;
     }

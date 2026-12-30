@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
+import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -22,6 +27,7 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/reading_screen.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tabs/view/pane_drop_target.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -125,6 +131,39 @@ void main() {
   List<String> titles(OpenedTab tab) =>
       leafPanes(tab).map((p) => p.title).toList();
 
+  for (final opened in [true, false]) {
+    testWidgets('שחרור באמצע ממתין לפתיחת החלון: $opened', (tester) async {
+      final shown = _commentaryTab('מוצג');
+      final dragged = _commentaryTab('נגרר')..isPinned = true;
+      final bloc = await pumpScreen(tester, [shown, dragged], dragged: dragged);
+      final opener = _PendingWindowOpener();
+      RunnerWindowChannel.debugSupportedOverride = true;
+      WindowOpener.debugOverride = opener;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
+        RunnerWindowChannel.channel,
+        (_) async => {'x': 240, 'y': 360, 'isSelf': true},
+      );
+      TabDragPointer.kinds[dragged] = PointerDeviceKind.mouse;
+      addTearDown(() {
+        RunnerWindowChannel.debugSupportedOverride = null;
+        WindowOpener.debugOverride = null;
+        messenger.setMockMethodCallHandler(RunnerWindowChannel.channel, null);
+        TabDragPointer.kinds[dragged] = null;
+      });
+
+      await dragTo(tester, const Offset(800, 500));
+      expect(opener.requested, [same(dragged)]);
+      expect(opener.origin, (x: 240, y: 360));
+      expect(bloc.state.tabs, [shown, dragged]);
+
+      opener.revealed.complete(opened);
+      await _settle(tester);
+      expect(bloc.state.tabs, opened ? [same(shown)] : [shown, dragged]);
+      expect(opener.failures, opened ? 0 : 1);
+    });
+  }
+
   testWidgets('שחרור בחצי הימני מכניס את הנגררת לחלונית הראשונה', (
     tester,
   ) async {
@@ -224,6 +263,37 @@ PdfCommentatorsTab _commentaryTab(String title) {
   sourceTab.currentTextLineNumber = 1;
   sourceTab.currentTextLineNumberEnd = 9;
   return PdfCommentatorsTab(sourceTab: sourceTab);
+}
+
+class _PendingWindowOpener implements WindowOpener {
+  final revealed = Completer<bool>();
+  final requested = <OpenedTab>[];
+  ({int x, int y})? origin;
+  int failures = 0;
+
+  @override
+  Future<bool> canOpenAnotherWindow() async => true;
+
+  @override
+  Future<bool> openWindow({
+    OpenedTab? tab,
+    List<OpenedTab> tabs = const [],
+    ({int x, int y})? origin,
+    ({int left, int top, int width, int height})? bounds,
+    bool inheritPlacement = true,
+  }) {
+    requested.add(tab!);
+    this.origin = origin;
+    return revealed.future;
+  }
+
+  @override
+  Future<void> reportOpenWindowFailure() async {
+    failures++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeTabsRepository implements TabsRepository {

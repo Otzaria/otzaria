@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/plugins/view/widgets/plugin_advice_box.dart';
 import 'package:otzaria/widgets/feedback/otzaria_error_state.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -28,7 +29,7 @@ class PluginWebView2MissingView extends StatelessWidget {
     // קוראים ישירות ל-launchUrl (ללא canLaunchUrl) ובודקים את ערך ההחזרה:
     // canLaunchUrl עלול להחזיר false שקרי כשאין הצהרת <queries> מתאימה.
     try {
-      final launched = await launchUrl(
+      final launched = await launchExternalUrl(
         uri,
         mode: LaunchMode.externalApplication,
       );

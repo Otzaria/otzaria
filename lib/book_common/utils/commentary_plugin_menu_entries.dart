@@ -7,6 +7,7 @@ import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
@@ -113,6 +114,7 @@ List<AppContextMenuEntry> buildCommentaryPluginMenuEntries({
       readerState: readerState,
     ),
     menuContext: menuContext,
+    book: pluginFilterBookOf(target.book),
     resolveSelectedText: text.isEmpty
         ? null
         : () async => limitCommentarySelection(await copyGuard(), text),

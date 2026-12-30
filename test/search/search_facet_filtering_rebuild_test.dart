@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +25,6 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
     implements LibraryBloc {}
@@ -112,7 +113,7 @@ void main() {
     await tester.pump();
   }
 
-  /// איתור "בראשית" במסך הספרייה, תצוגה מקדימה ומעבר לתיקייה.
+  /// איתור "בראשית" בחלונית הספרייה וסינון של מה שנמצא.
   Future<void> useLibraryScreen(WidgetTester tester) async {
     final tanach = libraryState.library!.subCategories.first;
     final book = tanach.books.first;
@@ -123,8 +124,7 @@ void main() {
       state = state.copyWith(isSearching: false, searchResults: [book]);
       await emitLibrary(tester, state);
     }
-    await emitLibrary(tester, state.copyWith(previewBook: book));
-    await emitLibrary(tester, state.copyWith(currentCategory: tanach));
+    await emitLibrary(tester, state.copyWith(selectedTopics: [tanach.title]));
   }
 
   /// טעינה, שגיאה ויציאה מהשגיאה עדיין מגיעות לעץ, כל אחת לבדה.

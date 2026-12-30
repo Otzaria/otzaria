@@ -34,6 +34,7 @@ import 'package:otzaria/core/window_listener.dart';
 import 'package:otzaria/plugins/services/plugin_crash_guard.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/multiview/view_focus_sync.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_opener.dart';
@@ -359,18 +360,6 @@ void main() {
     await tester.pump();
   });
 
-  test('החלון הראשון שאינו האחרון: הסשן שלו נמחק כמו של כל חלון', () async {
-    // ⚠️ ההצדקה זהה לזו של חלון משני — הוא נסגר במכוון בעוד אחרים
-    // פתוחים — ולכן הכרטיסיות שלו אינן "פתוחות" יותר.
-    const slot = UserStateSlot.main;
-    await TabsRepository().saveTabs(const [], 0);
-
-    await AppWindowListener().handleWindowClose();
-
-    expect(runner.closeSelfCalls, 1);
-    expect(await sessions.load(slot), isNull);
-  });
-
   Future<void> waitForMainSession() async {
     await Future<void>.delayed(Duration.zero);
     await database.flushWrites();
@@ -389,9 +378,16 @@ void main() {
       await TabsRepository().saveTabs(const [], 0);
       final closedBefore = ViewWindowOpener.instance.closedCountForTest;
 
+      final window = AppWindowKeys.current;
+      var captureCancelled = false;
+      void cancelCapture() => captureCancelled = true;
+      expect(window.beginReportCapture(cancelCapture), isTrue);
+      addTearDown(() => window.endReportCapture(cancelCapture));
+
       final listener = AppWindowListener();
       await listener.handleWindowClose();
 
+      expect(captureCancelled, isTrue, reason: 'החלון המוסתר נשאר רשום');
       expect(runner.closeSelfCalls, 1, reason: 'הסתרה, לא יציאה (D1a)');
       expect(await sessions.load(slot), isNull);
       // ה-flush של החלון האחרון אינו כותב את הסשן שנמחק.

@@ -13,6 +13,7 @@ import 'package:otzaria/migration/database/sqlite3_utils.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
+import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 
 /// משחרר את מטמון הדפים של כל חיבורי SQLite שכבר פתוחים; לא פותח חדשים.
 /// מוותר על תור האירועים בין חיבור לחיבור, כדי לא לחסום פריים.
@@ -39,6 +40,8 @@ Future<void> releaseSqliteMemory({bool Function()? shouldContinue}) async {
     await Future<void>.delayed(Duration.zero);
   }
   if (canContinue()) await DbReadWorker.shrinkMemoryIfRunning();
+  // עמודי צורת הדף השמורים, וקוראים שאיש אינו משתמש בהם.
+  if (canContinue()) await TalmudDafRepository.trimMemory();
 }
 
 /// מתאם פינוי SQLite ומטמוני החיפוש פעם אחת לתהליך, אחרי חשיפת החלון.

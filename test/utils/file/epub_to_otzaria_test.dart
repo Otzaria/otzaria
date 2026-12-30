@@ -164,7 +164,10 @@ void main() {
       final epub = _buildEpub(
         chapters: {
           'main.xhtml': _xhtml('<p>תוכן</p>'),
+          // הקובץ קיים בארכיון — בלי הדילוג על nav תוכנו היה נכנס לספר.
+          'nav.xhtml': _xhtml('<p>תוכן ניווט</p>'),
         },
+        spineOrder: ['main.xhtml'],
         extraManifest:
             '<item id="nav" href="nav.xhtml" properties="nav" '
             'media-type="application/xhtml+xml"/>',
@@ -172,6 +175,7 @@ void main() {
       );
       final result = epubToText(epub, 'ספר');
       expect(result, contains('תוכן'));
+      expect(result, isNot(contains('תוכן ניווט')));
     });
   });
 

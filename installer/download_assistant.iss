@@ -35,14 +35,35 @@
   #define VerifierExe AddBackslash(SourcePath) + "..\tool\verify\otzaria_verify.exe"
 #endif
 
+#include "product_identity.iss"
+; מספר הגרסה במאפייני הקובץ: major.minor.patch.hotfix מהתג (tool/windows/OtzariaVersion.ps1),
+; ללא מספר הבנייה שנשמר רק בטקסט. תג בן שלושה חלקים מקבל hotfix 0; בלי תג מוטבע: 0.0.0.0.
+; מחושב כאן ולא ממשתנה סביבה נוסף: הרשימה המותרת של GetEnv בקובץ הזה סגורה (installer_scripts_test).
+#define TagRest1 Copy(TagVersionPart, Pos(".", TagVersionPart) + 1)
+#define TagRest2 Copy(TagRest1, Pos(".", TagRest1) + 1)
+#if TagVersionPart == ""
+  #define OtzariaVersionNumeric "0.0.0.0"
+#else
+  #if Pos(".", TagRest2) > 0
+    #define OtzariaVersionNumeric TagVersionPart
+  #else
+    #define OtzariaVersionNumeric TagVersionPart + ".0"
+  #endif
+#endif
+
 [Setup]
 AppId={{9A6B5F2E-7C31-4E18-9D44-1F0B8C3A5D72}
 AppName={cm:AppTitle}
-; גרסת הכלי עצמו. היא אינה גרסת אוצריא: תג אוצריא מוטבע ב-AssistantReleaseTag
-; בזמן הבנייה, ולכן tool/version/update_version אינו נוגע בקובץ הזה.
-AppVersion=1.0
-AppPublisher=sivan22
-AppPublisherURL=https://github.com/otzaria/otzaria
+; הגרסה היא תג אוצריא שמוטבע ב-AssistantReleaseTag בזמן הבנייה, ולכן
+; tool/version/update_version אינו נוגע בקובץ הזה. בלי תג: 0.0.0.
+#if TagVersionPart != ""
+AppVersion={#TagVersionPart}
+#else
+AppVersion=0.0.0
+#endif
+AppPublisher={#OtzariaPublisher}
+AppPublisherURL={#OtzariaWebsite}
+AppCopyright={#OtzariaCopyright}
 ; אינו מתקין: בלי תיקיית התקנה, בלי מסיר, בלי רישום ובלי קיצורי דרך.
 CreateAppDir=no
 Uninstallable=no
@@ -60,12 +81,15 @@ OutputDir=.\
 ; שם הנכס חייב להישאר ASCII: GitHub מוחק תווים שאינם [A-Za-z0-9._-] משם נכס
 ; שמועלה. הזיהוי העברי מגיע ממאפייני הקובץ שלמטה.
 OutputBaseFilename=Otzaria-Download-Assistant-windows
+VersionInfoOriginalFileName={#SetupSetting("OutputBaseFilename")}.exe
 ; מאפייני הקובץ אחידים לכל שפה, ולכן בשתיהן; Inno קוטע כל ערך אחרי 60 תווים.
 VersionInfoProductName=Otzaria Download Assistant · מסייע הורדה לאוצריא
 VersionInfoDescription=Downloads, does not install · מוריד ומכין, אינו מתקין
-VersionInfoCompany=sivan22
+VersionInfoCompany={#OtzariaPublisher}
+VersionInfoCopyright={#OtzariaCopyright}
 #if TagVersionPart != ""
-VersionInfoProductTextVersion={#TagVersionPart}
+VersionInfoProductTextVersion={#AssistantReleaseTag}
+VersionInfoVersion={#OtzariaVersionNumeric}
 #endif
 SetupIconFile=download_assistant.ico
 ; החלון כולו מצויר בשכבת התצוגה; תמונות האשף של Inno אינן מוצגות.

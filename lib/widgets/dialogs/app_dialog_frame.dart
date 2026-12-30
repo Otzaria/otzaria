@@ -77,6 +77,7 @@ class AppDialogFrame extends StatelessWidget {
     this.height,
     this.padding = AppTokens.dialogPadding,
     this.scrollable = false,
+    this.scrollBodyWithKeys = false,
     this.backgroundColor,
     this.closeEnabled = true,
     this.showClose,
@@ -131,6 +132,10 @@ class AppDialogFrame extends StatelessWidget {
 
   /// עוטף את [child] בגלילה עם פס גלוי. false כשהתוכן גולל בעצמו.
   final bool scrollable;
+
+  /// גוף לקריאה בלבד: חיצים למעלה/למטה, PageUp/PageDown ו-Home/End גוללים
+  /// אותו גם כשהמיקוד על הכפתורים ([DialogBodyKeyboardScroll], issue #7878).
+  final bool scrollBodyWithKeys;
 
   final Color? backgroundColor;
 
@@ -277,7 +282,9 @@ class AppDialogFrame extends StatelessWidget {
               top: fullscreen,
               right: fullscreen,
               bottom: fullscreen,
-              child: content,
+              child: scrollBodyWithKeys
+                  ? DialogBodyKeyboardScroll(child: content)
+                  : content,
             ),
           ),
         ),

@@ -31,6 +31,7 @@
 | כפתור טקסט: ראשי / משני וביטול / שקט / בתוך הודעה | `ActionButton.recommended` / `.neutral` / `.ghost` / `.inline` | 3.2 |
 | כפתור הרסני: בדיאלוג / על מסך הגדרות | `ActionButton.warning` / `.warningSoft` | 3.2 |
 | כפתור אייקון / בסרגל | `AppIconButton(size:, tooltip:)` / `BarButton` בתוך `ResponsiveActionBar` | 3.2, 3.6 |
+| מידע על שורה ברשימה, צמוד אליה במקום במרכז המסך | `showAnchoredPopover` | 3.1 |
 | תפריט פעולות או בחירה מתפריט | `AppPopupMenuButton`, או `showAnchoredAppMenu` מעוגן לרכיב | 3.3 |
 | שדה טקסט / חיפוש | `RtlTextField` / `OtzariaSearchField` | 3.3 |
 | 2–4 אפשרויות / רשימה נפתחת / מתג קטן / פילטר | `AppSegmentedControl` (בהגדרות `SettingsSegmentedTile`) / `AppDropdownField` / `AppTogglePill` / `FilterChip` | 3.3 |
@@ -177,6 +178,7 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 | שגיאה | `cs.error` / `cs.errorContainer` | M3 | M3 | קיים | — |
 | אזהרה | `AppSurfaces.warning`, `onWarning`, `warningContainer`, `onWarningContainer` | הגוון הקבוע `AppColors.warningHue` (`#FB8C00`) עובר `harmonize` מול `primary` של הערכה, ולכן משתנה מעט מערכה לערכה (DD-24, השלמה 2.11) | כנ"ל | קיים | באנרים, תגיות `warning` |
 | הצלחה | `cs.secondaryContainer` / `onSecondaryContainer` | הגוון הנייטרלי הקיים (חום בערכת ברירת המחדל), **לא ירוק** | M3 | קיים (DD-24, DD-13) | הודעת הצלחה, סמל ה־וי, תגית `success` |
+| נקודת "אומת" ליד תוסף | `AppSurfaces.pluginVerifiedMark` (`AppSurfaceColors.verifiedMark`) | ירוק קבוע, **לא מותאם לזרע**: `AppColors.verifiedHue` (`#2E7D32`) בטון 40, `#276C2B` | טון 80, `#90D889` | קיים (DD-33, חריג ל־DD-24) | רק הנקודה הירוקה של תוסף מאומת במשגר הכלים ובניהול הכלים. הנקודה האדומה היא `cs.error` (`AppSurfaces.pluginAiContentMark`) |
 | Hover / Pressed / Focus של כפתורים | `_hoverButtonStyle` (שקיפות 8%/12% על primary) | | | קיים בערכת הנושא | — |
 | שורה נבחרת | `AppSurfaces.selectedRow` / `onSelectedRow` = `secondaryContainer` (ב"לבן" בבהיר E0E0E0) | | | קיים (DD-06 C). "נבחר" מסומן גם במשקל, באייקון או ב"לבן" בקו הבחירה (`selectedBorder`) | רשימות, עצים, כרטיסיות |
 | שורה בפוקוס | `AppSurfaces.focusedRow` (`primary` 8%) + `focusRingDecoration` (טבעת `primary`, ‏`AppTokens.focusRingWidth` 2) | | | קיים | — |
@@ -312,9 +314,9 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 
 **[מחייב] · קיים** טקסט ספר, מפרשים ותצוגות מקדימות של קישורים מקבלים גופן, גודל וגובה שורה **מהגדרות הקריאה** (`SettingsState.fontFamily`/`fontSize`/`lineHeight`/`commentators*` ו־`TextDisplayProfile`). הם **לא** כפופים ל־textTheme.
 
-**[מחייב] · קיים** קטעי תוצאות החיפוש (המנוע, המנועים החיצוניים והחיפוש הסמנטי) לוקחים את הגופן ואת `TextDisplayProfile` מהגדרות הקריאה, ואת הגודל מהגדרה נפרדת: `SettingsState.searchResultsFontSize`, "גודל טקסט בתוצאות החיפוש" (q12 Q2, #2826). גודל הספר לא משנה אותו. בשדרוג הוא מקבל פעם אחת את גודל הספר, ולכן אצל משתמש קיים לא משתנה דבר. התצוגה המקדימה של תוצאה היא טקסט ספר, ולכן בגודל הספר.
+**[מחייב] · קיים** קטעי תוצאות החיפוש (המנוע, המנועים החיצוניים והחיפוש הסמנטי) לוקחים את הגופן ואת `TextDisplayProfile` מהגדרות הקריאה, ואת הגודל מהגדרה נפרדת: `SettingsState.searchResultsFontSize`, "גודל הכתב בתוצאות החיפוש" (q12 Q2, #2826). גודל הספר לא משנה אותו. בשדרוג הוא מקבל פעם אחת את גודל הספר, ולכן אצל משתמש קיים לא משתנה דבר. התצוגה המקדימה של תוצאה היא טקסט ספר, ולכן בגודל הספר.
 
-**[מחייב] · קיים** חלונית הגדרות התצוגה (הכפתור בשורת הכותרת) מציגה רק את מה שחל על הכרטיסייה הפעילה: רכיב אחד, `TextSettingsTab(scope:)`, ולא עותק. ‏`all` במסך ההגדרות; ‏`book` בכרטיסיית ספר (בלי גודל התוצאות); ‏`searchResults` בכרטיסיית חיפוש: גודל הספר והגופן, מרווח השורות (של התצוגה המקדימה) וגודל התוצאות, ממש מעל הקריאה הרציפה, "תצוגת הטקסט", העתקת כותרות והגדרות לפי ספר. בלי גודל וגופן המפרשים ורוחב הטקסט, שלא חלים על התוצאות ועל התצוגה המקדימה. הגדרה חדשה בכרטיס נכנסת ל־scope שבו היא חלה.
+**[מחייב] · קיים** חלונית הגדרות התצוגה (הכפתור בשורת הכותרת) מציגה רק את מה שחל על הכרטיסייה הפעילה: רכיב אחד, `TextSettingsTab(scope:)`, ולא עותק. ‏`all` במסך ההגדרות; ‏`book` בכרטיסיית ספר (בלי גודל התוצאות); ‏`searchResults` בכרטיסיית חיפוש: גודל הספר והגופן, מרווח השורות (של התצוגה המקדימה) וגודל התוצאות, ממש מעל הקריאה הרציפה, "תצוגת הטקסט", העתקת כותרות והגדרות לפי ספר. בלי גודל וגופן המפרשים ורוחב העמוד, שלא חלים על התוצאות ועל התצוגה המקדימה. הגדרה חדשה בכרטיס נכנסת ל־scope שבו היא חלה.
 
 הכללים:
 - גדלים יחסיים בתוך תוכן (×0.85 לכותרת מפרש, ‎sup/small ב־HTML) הם חלק מהתוכן ומותרים. גם כותרת החלונית הקומפקטית של קישור (Linker, שם הספר והמקום) היא ×0.85 מגודל התוכן של החלונית, אבל בין 11 (`labelSmall`) ל־14 (`titleSmall`), כדי שלא תתחרה בתוכן בגודל קריאה גדול (`compactPreviewTitleFontSize`, סקירת 4.11, סבב רביעי, q-linker-title).
@@ -359,7 +361,7 @@ AlertDialog(...) / TextButton(...) / Card()  // showTwoActionsDialog / ActionBut
 | `AppTokens.borderThin` | 1 | מסגרת כרטיס, שדה ומפריד, וקו האזורים של "לבן" | קיים, ב־17 מקומות ב־`lib` (ערכת הנושא, קו האזורים של #2850). חלק מהמסגרות עדיין ברירת המחדל של `BorderSide` (1) |
 | `AppTokens.borderThick` | 3 | טבעת בחירה ופוקוס סביב עיגול צבע (`AppColorSwatch`), וסימון קצה של פסקה מתוקנת (הוכרע 18.11) | קיים |
 
-סולם העוביים: 0.5 (`borderHairline`), 1 (`borderThin`), 1.5 (`multiSelectedBorderWidth`), 2 (`focusRingWidth`), 3 (`borderThick`). עוביים ליטרליים בודדים שנשארו מחוץ לסולם (למשל 1.2 ב־`StatusChip` ובעורך ההערות, 1.5 בחלון הפרסומת וב־`grid_items.dart`) אינם ערך רשמי, ולא מוסיפים כאלה.
+סולם העוביים: 0.5 (`borderHairline`), 1 (`borderThin`), 1.5 (`multiSelectedBorderWidth`), 2 (`focusRingWidth`), 3 (`borderThick`). עוביים ליטרליים בודדים שנשארו מחוץ לסולם (למשל 1.2 ב־`StatusChip` ובעורך ההערות ו־1.5 בחלון הפרסומת) אינם ערך רשמי, ולא מוסיפים כאלה.
 
 #### 2.5.4 צלליות והגבהה [מחייב] (DD-12 A) · קיים
 **התקן:** מסגרת ולא צל. שלוש רמות בלבד:
@@ -454,6 +456,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | **אישור פשוט** | `showTwoActionsDialog` | שאלת כן/לא שאינה הרסנית | רצועה | כן | לא | `small` (400), לפי התוכן | לא | ביטול (`neutral`) + אישור (ראשי) |
 | **אזהרה** | `showWarningDialog` | פעולה הרסנית או בלתי הפיכה | רצועה, טון שגיאה | כן, אזהרה בטון שגיאה | לא | `small` | לא | ביטול (מוקד) + אישור (`warning`) |
 | **מידע** | `showSingleActionDialog` | הודעה שדורשת קריאה, כשאין די ב־`UiSnack` | רצועה | כן | לא ב־`small`, כן ב־`medium` | `small`/`medium` | אם התוכן ארוך | סגור: `AppDialog.singleAction` מציג כפתור אישור יחיד בולט (`ActionButton.recommended`), גם עם `confirmText: 'סגור'`; הוכרע להשאיר רועש (19.11.2026, q56, כרטיס 212) |
+| **מידע צמוד** | `showAnchoredPopover` | מידע על שורה ברשימה, בלי להסתיר את הרשימה | רצועה | כן | כן | 420 × עד 480, לצד השורה; כשאין מקום, מתחתיה או מעליה | אם התוכן ארוך | — (X, ‏Escape או לחיצה בחוץ) |
 | **קלט** | `showInputDialog` | שדה טקסט אחד | רצועה | כן | לא | `small` | לא | ביטול + אישור. Enter בשדה = אישור |
 | **בחירה** | `showSelectionDialog` | בחירת פריט אחד מרשימה | רצועה | כן | לא | `small` × עד 60% גובה | רשימה | ביטול. Enter על פריט = בחירה |
 | **בחירה בין N אפשרויות** | `showChoiceDialog` | 3+ פעולות שוות, למשל "טקסט / Word / ביטול" | רצועה | כן | לא | `small` | לא | N ראשיות/ניטרליות + ביטול |
@@ -505,7 +508,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | פעולת סרגל | `BarButton.icon` / `.text` | צורה 8, בלי גלולה (DD-04) |
 | פעולה מפוצלת | `BarSplitButton` | צורה: גלולה, חריג מאושר ל־״8 בלבד״ (DD-04, השלמה 2.11) |
 | פעולת רשימה / שורה | `AppIconButton(size: small)`. בשורת הגדרה: `SettingsActionTile` actions | אין hover כפול על השורה. גם כפתורי הפעולה בכרטיס הערה, ליד הספר ובמסך הניהול (השלמה 3.11, q10 Q25) |
-| רמות ופתיחה אוטומטית בתוכן העניינים בעיון | תפריט `AppPopupMenuButton` במקום `NavTreeCollapseAllButton` (#3236) | כווץ הכל, הצג עד רמה N, הרחב הכל, ומתג "פתיחה אוטומטית לפי מיקום הקריאה"; הבחירה נשמרת לכל הספרים. ב"כותרות" `NavTreeCollapseAllButton` חל על המבנה המוצג, ואינו מוצג ב"דיבורי המתחיל". כשהכותרת נגללת החוצה הכפתור צף ליד אייקון החיפוש (`NavPanelCollapsibleSearch.floatingActions`, #4607) |
+| רמות ופתיחה אוטומטית בתוכן העניינים בעיון | תפריט `AppPopupMenuButton` במקום `NavTreeCollapseAllButton` (#3236) | כווץ הכל, הצג N רמות של כותרות (#8088), הרחב הכל, ומתג "פתיחה אוטומטית לפי מיקום הקריאה"; הבחירה נשמרת לכל הספרים. ב"כותרות" `NavTreeCollapseAllButton` חל על המבנה המוצג, ואינו מוצג ב"דיבורי המתחיל". כשהכותרת נגללת החוצה הכפתור צף ליד אייקון החיפוש (`NavPanelCollapsibleSearch.floatingActions`, #4607) |
 | "הרחב הכל / כווץ הכל" בכותרת עץ ניווט | `NavTreeCollapseAllButton(isCollapsed:, onCollapseAll:, onExpandAll:)` על `AppIconButton(small)` (DD-27, q12 Q4, #3103) | **[מחייב]** כלל אחד בתוכן העניינים ובעץ החיפוש: כשהכל מכווץ "הרחב הכל", כשמשהו פתוח "כווץ הכל". "מכווץ" = אין ענף גלוי פתוח מעבר למצב המכווץ, גם כשענף (או השורש) נסגר ביד. אין כפתור כשאין ענף שאפשר לפתוח |
 | גלולת מצב בשורת הכותרת (עדכון זמין, מוריד, מוכן להתקנה) | `StatusChip`. מצב פעיל שאינו פעולה ("מוריד…"): `StatusChip.busy(icon:, label:, tooltip:)` (q10 Q6) | משטח `primaryContainer` עם מסגרת `primary`, אייקון ותווית `labelLarge` w700. `onPressed: null` מושבת. `busy` באותם צבעים כמו הלחיץ, בלי ריחוף, וקורא מסך קורא אותו כטקסט. `tone: StatusChipTone.error` (משטח `errorContainer`, מסגרת `error`) לכשל. כרטיס עבודה ברקע שמצטמצם (`WorkStatusItem.chipLabel` + `collapseAfter`, #2082) מוצג בשורת הכותרת כ־`StatusChip` לחיץ (`WorkStatusTitleChips`) שפותח את הכרטיס מחדש |
 | קומפקטי | אותם רכיבים עם `AppDensity` | אין רכיב "קומפקטי" נפרד |
@@ -579,7 +582,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | שורת הגדרה | `SettingsSwitchTile`, `SettingsDropdownTile`, `SettingsSegmentedTile`, `SettingsPathTile`, `SettingsSliderTile`, ו־`SettingsActionTile` (.text/.path/radioOption) לשאר, בתוך `SettingsCard` | **כותרת של שורת הגדרה** (`SettingsActionTile.text`, ‏`.path`, ‏`SettingsSwitchTile`, ‏`SettingsSegmentedTile`, ‏`SettingsDropdownTile`, ‏`ExpandableSettingsTile`) מקבלת **עד שתי שורות** (`maxLines: 2`, ‏`ellipsis` רק אחרי השנייה; הוכרע 18.11.2026), בכל מסכי ההגדרות. כך כותרת כמו "הדגש פרשנים קשורים" נקראת במלואה ב־320 ובהגדלת טקסט 1.3; השורה גבוהה יותר כשצריך, ואין לחתוך כותרת לשורה אחת. תת־כותרת ממשיכה להתעטף בלי הגבלה (`test/settings/widgets/settings_title_lines_test.dart`). בין כרטיסים בלשונית: **24 בכל הלשוניות** (השלמה 3.11): ריפוד הכותרת של `SettingsCard`, בלי מרווח נוסף. כרטיס שלפעמים לא מוצג לא משאיר מרווח. חלקי: עדיין נבנים ידנית ההדפסה, חלונית צורת הדף, `ShortcutDropDownTile`, `ColorPickerTile` ועוד |
 | פריט רשימה | `ListTile`, או `NavTreeTile` בחלוניות | יעד: `listTileTheme` |
 | פריט ניווט | `NavRailItem`, `SidebarNavItem`, `NavTreeTile` | |
-| כרטיס ספר בספרייה | `BookGridItem` (`lib/library/view/grid_items.dart`) | התיאור הקצר חזר לגוף הכרטיס (הוכרע 18.11.2026): עד 3 שורות (שתיים כשהכותרת עוטפת, שורה אחת בכרטיס נמוך מ־100), ועד 120 תווים (`kBookCardDescriptionMaxCharacters`). הוסתר זמנית ב־28.7.2026 ("זמני"), ללא סיבה מתועדת. כרטיס **הקטגוריה** (`CategoryGridItem`) מציג גם הוא את התיאור הקצר (`Category.shortDescription`, הוכרע 19.11.2026, q63, מומש): עד שתי שורות, בשורות שנשארות מתחת לכותרת (ומתחת לנתיב ההורה בתוצאות חיפוש). כשגובה הכרטיס לא משאיר מקום (כותרת בשתי שורות בפס הצר) התיאור מוסתר, והטקסט המלא נשאר ב־tooltip של כפתור המידע |
+| שורת ספר או תיקייה בספרייה | `lib/library/view/library_rows.dart` | שורה אחת לספר: אייקון, שם, מחבר ונתיב בתוצאות חיפוש (DD-34). התיאור הקצר נמצא ב"אודות הספר" ו"אודות הקטגוריה" בתפריט הימני. התצוגה המקדימה בריחוף היא `LinkPreviewOverlay`, כמו בקישורים |
 | תגית / מונה | `MetaChip(tone: neutral\|primary\|error\|warning\|success\|tertiary, size: regular\|small, tooltip:)` (DD-13 A). תווית `labelMedium` 12 (`small`: `labelSmall` 11), צורה 8. `success` בגוון החום הנייטרלי (`secondaryContainer`), לא ירוק. `neutral` ב־`surfaceContainerHighest` (השלמה 2.11) | לא בונים צ'יפ מקומי. **גוון משלים (הוכרע 18.11.2026):** `MetaChipTone.tertiary` ו־`AppInfoBannerTone.tertiary`: `tertiaryContainer` על `onTertiaryContainer` (האייקון בצבע הטקסט). שימושים: תגית מקור התוצאה בחיפוש (`SearchResultSourceTag` עוטף `MetaChip(small)`), תגית "DEV" של תוסף פיתוח (`PluginDevBadge` עוטף `MetaChip(small)`), באנר סשן התיקון של תוסף, והצעת תיקון הפריסה בחיפוש. נשארו: `PluginUpdateChip`, תג הגימטריה |
 | תג אייקון | `ListIconBadge` / `AppDialogIconBadge` | ריבוע מעוגל 8 בשניהם (DD-04) |
 | קישור בתוך טקסט | `AppInlineLink(text:, onTap:, tooltip:, style:, textDirection:)` בתיקיית `lib/widgets/text` (הוכרע 18.11.2026): טקסט `primary` עם קו תחתון באותו צבע, `InkWell` עם פינות 8 וריפוד אופקי 2, פוקוס מקלדת רגיל. בלי `onTap` זה טקסט רגיל בסגנון שהועבר. קישור באמצע משפט (`Text.rich`): `TextSpan(style: AppInlineLink.styleOf(context, base), recognizer: ...)` (`TextSpan` אינו מקבל פוקוס מקלדת, ולכן שם משותף רק הסגנון) | הועברו: `app_info_dialog` (נתיב תיקייה, "הצג עוד"), `details_info_section`, `offline_donation_dialog`, `book_source_dialog`, `book_source_banner`, `biography_card`, `biographies_credit_line`, `zmanim_settings_dialog`, `layout_fix_suggestion_banner`. לא הועברו: שבב `about_settings_tab._InfoChip` (בלי קו תחתון), `book_detail_screen._SectionTitleLink` (קו תחתון רק בריחוף), וקישורים בתוכן הספר (`reader_line_spec`, ‏`continuous_reading_paragraph`, ‏`inline_html_document`) |
@@ -608,6 +611,18 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 
 **[מחייב]** `UiSnack` אינו משמש למידע קריטי.
 
+#### פיסוק בסוף הודעה [מחייב] (#7148, הוכרע 15.12.2026)
+
+הודעה מסתיימת בנקודה **רק** כשיש בתוכה פסיק או נקודה בין משפטים. הודעה פשוטה, משפט אחד בלי פסיק, מסתיימת בלי נקודה. נקודה בתוך מספר, גרסה, שם קובץ או קישור (3.5, ‏0.9.99, ‏book.txt) ופסיק בתוך מספר (1,000) אינם נחשבים. סימן שאלה, סימן קריאה, נקודתיים ושלוש נקודות בסוף נשארים כמו שהם. קישור או נתיב בסוף ההודעה אינם מקבלים נקודה, שלא תיראה כחלק מהם.
+
+`UiSnack.normalizeFinalPeriod` מחיל את הכלל במקום אחד על כל נתיבי `UiSnack`, גם על הודעות תוספים: מוסיף נקודה חסרה ומסיר נקודה מיותרת. אותו כלל חל על חלוניות הרחיפה של אפשרויות החיפוש.
+
+| ההודעה | מוצגת |
+|---|---|
+| הטקסט המעוצב הועתק | הטקסט המעוצב הועתק |
+| הקובץ נשמר, אפשר לסגור את החלון | הקובץ נשמר, אפשר לסגור את החלון. |
+| הגופן הוגדל ל-3.5 | הגופן הוגדל ל-3.5 |
+
 ### 3.6 מסכים ופריסות
 
 | דפוס | רכיב | הערות |
@@ -620,6 +635,8 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 | סרגל פעולות | `ResponsiveActionBar` + `ActionButtonData` | פריטים דרך `BarButton` בלבד. תמיד שורה אחת: מה שלא נכנס עובר ל"עוד פעולות" לפי `toolbarOverflowOrder`, מהנדיר לנפוץ. גם סרגל העיצוב בעורך ההערות (q12 Q6): ברוחב הדיאלוג 10 כלים ו"עוד", בצפיפות קומפקטית כל 12 |
 | הגדרות תצוגה לכמה יעדים בחלונית צפה | `TextDisplayPopupPanel` + `TextDisplayProfileEditor.popupTiles` (חלונית "תצוגת הטקסט" בסרגל הקורא, #3371) | רשימה צרה (300): כותרת ושם התצוגה בשורה מתחתיה; מקטע "גוף הספר" פתוח, ומקטע "מפרשים" בתחתית, מקופל ונפתח בלחיצה. הצג/הסתר כמתגים וטעמי המקרא כמתג ותג "כמו הניקוד" (DD-32). "שמות הקודש" מתג אחד לכל המקטעים: הסתרה מחליפה את שם הוי"ה בנוסח שבהגדרות (או יקוק) ואת שאר השמות בכינוי. בחירת הנוסח עצמו נשארת במסך ההגדרות. Esc סוגר. מחליף את הטבלה של q12 Q7 |
 | חלונית ניווט | `NavSidePanel` | אזור "חלוניות לצד הקריאה" (DD-18). נסגרת אחרי מעבר רק כשהיא מכסה את התוכן (DD-26) |
+| חלונית מסרגל הניווט (ספרייה, איתור, חיפוש, כלים) | `SidePanelHost` עם `SidePanelFrame` (`lib/navigation/side_panels/`) | DD-34: חלונית אחת לחלון, מעל אזור התוכן ובגובה מלא, רוחב 440 וגרירה מ־300. פתיחה וסגירה דרך `SidePanelsController`; תוכן סוגר את עצמו ב־`SidePanelScope.closeSurface`, שעובד גם כשאותו רכיב מוצג בדיאלוג |
+| תפריט מלחצן בשורת הכותרת | `TitleBarFlyoutDock` (`lib/navigation/title_bar_flyout/`) | DD-34: מתחת ללחצן, גובה לפי התוכן; נעיצה הופכת אותו לעמודה שדוחקת את התוכן |
 | חלונית משנית או צפה | `AdaptiveSidePane` / `ContextOverlayPanel` | DD-28 A: רוחב 340 מ־`LayoutConstraints.sidePaneWidth`, הגבהה לפי DD-12, רקע לפי DD-18. מידות לפי מסך: `SidePaneSpecs` (§5.3). `ContextOverlayPanel` ברירת מחדל 350 (`SidePaneSpecs.overlayPanelWidth`; הוכרע 18.11.2026 כ־340, סעיף 45, מומש 19.11.2026, ועודכן ל־350 ב־19.11 סבב ג'־2). `LayoutConstraints.overlayPanelWidth` (400) נשאר רק לשכבת ההשלמה בשמור וזכור. זה שינוי מראה מכוון מההחלטה: הוא משפיע על לוח שנה, גימטריה, תיקון קוראים, הגדרות קריאה, צורת הדף ותוספים |
 | ידית פתיחה של חלונית | `PositionedPanelOpenHandle` | ממוקמת לפי המכל שלה ולא לפי החלון |
 | Split pane | `SplitPaneView` (tabs) | |
@@ -659,7 +676,7 @@ AppMotion.scroll(context, AppTokens.animPanelSlide,
 
 **רכיבים משותפים שמייבאים פיצ'רים** (UIL-024, 28 מופעים ב־baseline): `lib/widgets/commentary/**`, `lib/widgets/smart_text/smart_text_widget.dart`, תפריטי הקישורים (`link_context_menu_entry`, `direct_link_menu_entries`, `link_preview_overlay`), `ad_popup_dialog` ו־`phone_report_tab`. רכיב חדש לא מצטרף אליהם: הכלל חוסם.
 
-**קבצים גדולים שמערבבים IO ולוגיקה עם בניית תצוגה:** `text_book_screen.dart`, `library_browser.dart`, `error_report_dialog.dart`, `system_settings_tab.dart`, `search_dialog.dart`, `find_ref_dialog.dart` ו־`page_shape_screen.dart`. חלקם פורקו (צינור השאילתה של החיפוש, פעולות הקורא, עמודות צורת הדף, הגדרות המערכת דרך `SettingsBloc`), והשאר עדיין גדולים.
+**קבצים גדולים שמערבבים IO ולוגיקה עם בניית תצוגה:** `text_book_screen.dart`, `error_report_dialog.dart`, `system_settings_tab.dart`, `search_dialog.dart`, `find_ref_panel.dart` ו־`page_shape_screen.dart`. חלקם פורקו (צינור השאילתה של החיפוש, פעולות הקורא, עמודות צורת הדף, הגדרות המערכת דרך `SettingsBloc`), והשאר עדיין גדולים.
 
 **[מחייב] (DD-30 B)** שינוי שנוגע בקובץ כזה לא מוסיף לו IO או לוגיקה. אין פירוק נפרד מראש: הפירוק נעשה **בתוך ההסבה שזקוקה לו**, כ־commit נפרד שמשמר התנהגות (עם בדיקות characterization), **לפני** ה־commit שמשנה את המראה.
 
@@ -856,7 +873,7 @@ testResponsive(
 - **ממשק אנגלי (DD-20 A) · קיים:** שפת הממשק חלה על "כרום הממשק" בלבד, לפי הרשימה הסגורה הזו:
   1. **שורת הכותרת:** כפתורי החלון ומסך מלא, כותרת המסך, היסטוריה/סימניות/שולחן עבודה, הגדרות תצוגת הספרים, רצועת הכרטיסיות, תפריט הכרטיסייה וחיפוש הכרטיסיות, ועמודת הכרטיסיות האנכית.
   2. **סרגל הניווט** (צדדי ותחתון) ותפריט היישום ב־macOS.
-  3. **חלוניות שנפתחות מהכרום:** חלונית הכלים וחלונית "הגדרות תצוגת הספרים" (`ContextOverlayPanel`).
+  3. **חלוניות שנפתחות מהכרום:** חלוניות סרגל הניווט (ספרייה, איתור, חיפוש, כלים והרחבות) וחלונית "הגדרות תצוגת הספרים" (`ContextOverlayPanel`), ותפריטי שורת הכותרת (היסטוריה, סימניות ושולחנות עבודה).
   4. **מסך ההגדרות**, הדיאלוגים שנפתחים ממנו (`settingsDialogBuilder`) והגדרות התוספים.
   5. **הסיור והטיפים.**
   6. **ניהול כרטיסייה מפוצלת:** ידית הגרירה והמפריד בין החלוניות.
@@ -928,7 +945,7 @@ testResponsive(
 | ערכת צבע, כהה | `darkSeedColor` | כנ"ל | גלובלי | הבורר עורך רק את הזרע של הבהירות הנוכחית. לוחות כהים `surfaceContainerLow`, קריאה נייטרלית (DD-05) |
 | בהיר/כהה/מערכת | `isDarkMode`, `followSystemTheme` | `MaterialApp.themeMode` | גלובלי | "מערכת" מתעדכן בזמן ריצה, והתוספים מקבלים `theme.changed` (§7 סעיף 3). ברירת המחדל בהתקנה חדשה היא בהיר (`followSystemTheme` false, `SettingsState.initial()`), **בכוונה** (הוכרע 18.11.2026, pf7). "לפי המערכת" נבחר ידנית בהגדרות |
 | גופן קריאה, גודל, גובה שורה | `SettingsState.fontFamily/fontSize/lineHeight` | הקורא, התצוגה המקדימה, ייצוא; הגופן גם בקטעי תוצאות | **תוכן בלבד** | לא משפיע על הממשק, ונשאר כך **[מחייב]** |
-| גודל טקסט בתוצאות החיפוש | `SettingsState.searchResultsFontSize` | קטעי תוצאות החיפוש | תוכן בלבד | נפרד מגודל הספר (§2.4.2, q12 Q2) |
+| גודל הכתב בתוצאות החיפוש | `SettingsState.searchResultsFontSize` | קטעי תוצאות החיפוש | תוכן בלבד | נפרד מגודל הספר (§2.4.2, q12 Q2) |
 | גופן וגודל של מפרשים | `commentators*` | תוכן | תוכן בלבד | |
 | פרופיל תצוגת טקסט (ניקוד, טעמים) | `TextDisplayProfile` | תוכן | תוכן ו־export | |
 | "צפיפות ממשק" | `compactMenuMode` (`key-compact-menu-mode`; בלי מפתח = "אוטומטי") | `AppDensity` בערכת הנושא (DD-10 B), דרך `SettingsState.compactMenuModeFor` | סרגלים, שדות ותפריטים | השם "צפיפות ממשק" נשאר. "רגיל \| אוטומטי \| מצומצם", ו"אוטומטי" לפי גודל החלון (§2.5.8, DD-15). התפריטים צפופים יותר במצב הקומפקטי |

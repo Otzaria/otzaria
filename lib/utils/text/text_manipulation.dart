@@ -1,5 +1,17 @@
 import 'dart:async';
 import 'dart:collection';
+
+import 'package:otzaria/search/models/search_engine_types.dart'
+    show HighlightPattern;
+import 'package:otzaria_search/otzaria_text.dart'
+    show
+        UserRegexKind,
+        HighlightMatcher,
+        HighlightMatch,
+        generateHighlightPattern,
+        generateSmartHighlightPattern,
+        splitQueryWords;
+
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -13,17 +25,6 @@ import 'package:otzaria/data/data_providers/user_books_database_holder.dart';
 import 'package:otzaria/utils/many_listener_value_notifier.dart';
 import 'package:otzaria/search/models/search_match_policy.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show
-        HighlightPattern,
-        HighlightMatcher,
-        HighlightMatch,
-        SemanticLexicalMode,
-        UserRegexKind,
-        UserRegexMatcher,
-        generateHighlightPattern,
-        generateSmartHighlightPattern,
-        splitQueryWords;
 import 'package:otzaria/search/utils/literal_search_pattern.dart'
     show LiteralEdgeCheck, isOverlongSearchQuery, literalEdgeCheck;
 import 'package:otzaria/search/utils/user_regex_query.dart';
@@ -176,12 +177,21 @@ bool isSearchInvisibleUnit(int c) =>
     c == 0x034F ||
     c == 0xFB1E;
 
-final RegExp _searchInvisibles = RegExp(
-  r'[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u034F\uFB1E]',
-);
-
-String removeSearchInvisibles(String text) =>
-    text.replaceAll(_searchInvisibles, '');
+/// כמו `replaceAll` של מחלקת [isSearchInvisibleUnit], בלולאה: נקרא על כל שורה
+/// שהחיפוש בספר מנקה, וב-RegExp זה היה כמחצית מזמן הניקוי.
+String removeSearchInvisibles(String text) {
+  var i = 0;
+  while (i < text.length && !isSearchInvisibleUnit(text.codeUnitAt(i))) {
+    i++;
+  }
+  if (i == text.length) return text;
+  final out = StringBuffer(text.substring(0, i));
+  for (; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (!isSearchInvisibleUnit(c)) out.writeCharCode(c);
+  }
+  return out.toString();
+}
 
 /// ניקוד וטעמים, בלי מקף, פסק, סוף פסוק ונון הפוכה.
 bool _isAttachedMark(int c) =>
@@ -986,7 +996,7 @@ class _CompiledHighlightPattern {
   final bool allowsCrossLine;
 
   /// שאילתת `/…/`: ההתאמות כולן מהמתאם של המנוע, בלי פרמטרי החיפוש.
-  final UserRegexMatcher? userRegex;
+  final HighlightMatcher? userRegex;
 
   /// רצף מילים של `/…/` יכול להימשך לשורה הבאה, כמו בחיפוש בספרייה.
   final bool userRegexCrossesLines;
@@ -1281,19 +1291,21 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   }
 
   final compiled = _compileHighlightPattern(
-    querySemantics == SearchQuerySemantics.smart
-        ? generateSmartHighlightPattern(
-            query: searchQuery,
-            lexicalMode: SemanticLexicalMode.fuzzy,
-          )
-        : generateHighlightPattern(
-            query: searchQuery,
-            distance: searchDistance < 0 ? 0 : searchDistance,
-            customSpacing: spacingValues,
-            alternativeWords: alternativeWords,
-            searchOptions: searchOptions,
-            anyOrder: anyOrder,
-          ),
+    HighlightPattern.of(
+      querySemantics == SearchQuerySemantics.smart
+          ? generateSmartHighlightPattern(
+              query: searchQuery,
+              exact: false,
+            )
+          : generateHighlightPattern(
+              query: searchQuery,
+              distance: searchDistance < 0 ? 0 : searchDistance,
+              customSpacing: spacingValues,
+              alternativeWords: alternativeWords,
+              searchOptions: searchOptions,
+              anyOrder: anyOrder,
+            ),
+    ),
   );
 
   _highlightCacheKey = key;
@@ -1458,10 +1470,7 @@ List<_HighlightMatch> _findHighlightMatches(
 }) {
   final userRegex = compiled.userRegex;
   if (userRegex != null) {
-    return userRegex
-        .findMatches(data: data)
-        .map(_HighlightMatch.fromNative)
-        .toList();
+    return userRegex.findMatches(data).map(_HighlightMatch.fromNative).toList();
   }
   if (!matchPolicy.hasStandardWordMatching) {
     if (!isSearchResultLine) return const [];
@@ -1475,7 +1484,7 @@ List<_HighlightMatch> _findHighlightMatches(
   final phraseMatches = matcher != null
       ? matcher
             .findMatches(
-              data: data,
+              data,
               requireTokenBoundaries: requireTokenBoundaries,
             )
             .map(_HighlightMatch.fromNative)
@@ -1515,7 +1524,7 @@ List<_HighlightMatch> _findPerWordHighlightMatches(
   if (matcher != null) {
     return matcher
         .findWordMatches(
-          data: data,
+          data,
           requireTokenBoundaries: requireTokenBoundaries,
         )
         .map(_HighlightMatch.fromNative)
@@ -1657,9 +1666,9 @@ List<_HighlightMatch> _crossLineMatches(
   final rightOffset = leftEnd + 1 - rightStart;
   final result = <_HighlightMatch>[];
   final found =
-      userRegex?.findMatches(data: joined) ??
+      userRegex?.findMatches(joined) ??
       matcher!.findMatches(
-        data: joined,
+        joined,
         requireTokenBoundaries: requireTokenBoundaries,
       );
   for (final match in found) {
@@ -1957,17 +1966,41 @@ List<List<int>> computeHighlightSpans(
     partialWordMatch: partialWordMatch,
     anyOrder: matchPolicy.anyOrder,
   );
-  return [
-    for (final match in matches)
-      if (match.ranges.isEmpty)
-        [match.start, match.end]
-      else
-        [
-          match.start + match.ranges.map((r) => r.start).reduce(min),
-          match.start + match.ranges.map((r) => r.end).reduce(max),
-        ],
-  ];
+  return _highlightSpans(matches);
 }
+
+/// מקבע תבנית חיפוש רגילה עם אפשרויות מילה לכל סריקת הגיבוי בספר.
+List<List<int>> Function(String) prepareInBookHighlightSpanMatcher(
+  String searchQuery, {
+  required Map<String, Map<String, bool>> searchOptions,
+  required int searchDistance,
+}) {
+  final compiled = _resolveHighlightPattern(
+    searchQuery,
+    searchOptions,
+    const {},
+    const {},
+    searchDistance,
+    false,
+  );
+  if (compiled == null) return (_) => [];
+  return (line) => line.isEmpty
+      ? []
+      : _highlightSpans(
+          _matchesWithHighlightPattern(line, searchQuery, compiled),
+        );
+}
+
+List<List<int>> _highlightSpans(List<_HighlightMatch> matches) => [
+  for (final match in matches)
+    if (match.ranges.isEmpty)
+      [match.start, match.end]
+    else
+      [
+        match.start + match.ranges.map((r) => r.start).reduce(min),
+        match.start + match.ranges.map((r) => r.end).reduce(max),
+      ],
+];
 
 List<_HighlightMatch> _computeHighlightMatches(
   String data,
@@ -1994,6 +2027,26 @@ List<_HighlightMatch> _computeHighlightMatches(
     querySemantics: matchPolicy.querySemantics,
   );
   if (compiled == null) return const [];
+  return _matchesWithHighlightPattern(
+    data,
+    searchQuery,
+    compiled,
+    matchPolicy: matchPolicy,
+    isSearchResultLine: isSearchResultLine,
+    partialWordMatch: partialWordMatch,
+    isFuzzy: isFuzzy,
+  );
+}
+
+List<_HighlightMatch> _matchesWithHighlightPattern(
+  String data,
+  String searchQuery,
+  _CompiledHighlightPattern compiled, {
+  SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  bool isSearchResultLine = false,
+  bool partialWordMatch = false,
+  bool isFuzzy = false,
+}) {
   final requireTokenBoundaries = [
     for (final eligible in compiled.boundaryEligible)
       eligible && !partialWordMatch,
@@ -2361,6 +2414,231 @@ String formatTextWithParentheses(String text) {
   return result.toString();
 }
 
+/// גודל הטקסט שבסוגריים מרובעים ביחס לסובב: חצי הפער של העגולים (5/6).
+/// עגולים הם לרוב מראה מקום, ומרובעים הערה תוכנית, ולכן בידולם עדין.
+const double kSquareBracketFontScale = 11 / 12;
+
+final String _squareSpanOpen =
+    '<span style="font-size: ${kSquareBracketFontScale.toStringAsFixed(4)}em">';
+
+/// תג שמסיים פסקה בתוך השורה: הזיווג אינו עובר אותו.
+final RegExp _squareParagraphTag = RegExp(
+  r'<(?:br|hr|/?(?:address|article|aside|blockquote|caption|dd|details|'
+  r'dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|'
+  r'hgroup|li|main|menu|nav|ol|p|pre|search|section|summary|table|tbody|'
+  r'td|tfoot|th|thead|tr|ul))'
+  r'(?=[\s/>])',
+  caseSensitive: false,
+);
+final RegExp _squareSmallTag = RegExp(
+  r'<(/?)small(?=[\s/>])',
+  caseSensitive: false,
+);
+
+/// סוגר מרובע כישות HTML: `&#91;` · `&#x5B;` · `&lsqb;` · `&lbrack;`, וכנגדם.
+final RegExp _squareEntity = RegExp(
+  r'&(?:#0*(9[13]);|#[xX]0*(5[bBdD]);|(l|r)(?:sqb|brack);)',
+);
+
+final RegExp _squareOpenTagName = RegExp(r'<([a-zA-Z][a-zA-Z0-9]*)(?=[\s/>])');
+
+/// תגים שתוכנם אינו צומתי טקסט רגילים (raw text / RCDATA): תג שיוזרק לתוכם
+/// נעשה טקסט, וסוגר שבהם אינו גלוי.
+const Set<String> _squareRawTextTags = {
+  'script',
+  'style',
+  'textarea',
+  'title',
+  'xmp',
+  'noscript',
+  'noembed',
+  'noframes',
+  'iframe',
+};
+
+/// ציונים מורמים: `RaisedMarkers` מחלץ את תוכנם ומצייר אותו בגודל משלו, ולכן
+/// הקטנה בתוכם או סביבם הייתה מוכפלת או סוטה מן הגליף שבשורה.
+const Set<String> _squareMarkerTags = {'sup', 'sub'};
+final RegExp _squareMarkerClass = RegExp(
+  r'\sclass\s*=\s*["'
+  "'"
+  r'][^"'
+  "'"
+  r']*?(?<![\w-])'
+  r'(?:footnote-marker[\w-]*|raised-sup|book-note-marker|numbered-note-marker'
+  r'|link-anchor-head)'
+  r'(?![\w-])',
+  caseSensitive: false,
+);
+final Map<String, RegExp> _squareSameTag = {};
+
+String? _squareTagName(String text, int start) =>
+    _squareOpenTagName.matchAsPrefix(text, start)?.group(1)?.toLowerCase();
+
+RegExp _squareElementTag(String name) => _squareSameTag[name] ??= RegExp(
+  '<(/?)$name(?=[\\s/>])',
+  caseSensitive: false,
+);
+
+// Returns -1 for ordinary elements and -2 if the raw element has no end.
+int _squareRawElementEnd(String text, String? name, int tagEnd) {
+  if (name == 'plaintext') return text.length;
+  if (!_squareRawTextTags.contains(name)) return -1;
+  for (final match in _squareElementTag(name!).allMatches(text, tagEnd + 1)) {
+    if (match.group(1)!.isEmpty) continue;
+    final end = _htmlTagEnd(text, match.start);
+    return end == -1 ? -2 : end + 1;
+  }
+  return -2;
+}
+
+/// סוף אלמנט שהסוגריים המרובעים אינם נכנסים לתוכו: תג של טקסט גולמי או ציון
+/// מורם. -1 כשהאלמנט אינו כזה; -2 כשהוא כזה ואינו נסגר.
+int _squareOpaqueElementEnd(String text, int start, int tagEnd) {
+  final name = _squareTagName(text, start);
+  if (name == null) return -1;
+  // ב-HTML לוכסן סופי אינו סוגר אלמנט טקסט גולמי.
+  final rawEnd = _squareRawElementEnd(text, name, tagEnd);
+  if (rawEnd != -1) return rawEnd;
+  final opening = text.substring(start, tagEnd + 1);
+  if (!_squareMarkerTags.contains(name) &&
+      !_squareMarkerClass.hasMatch(opening) &&
+      !((name == 'a' || name == 'span') && _hasLinkAnchorClass(opening))) {
+    return -1;
+  }
+  final sameTag = _squareElementTag(name);
+  var depth = 1;
+  for (
+    var i = text.indexOf('<', tagEnd + 1);
+    i != -1;
+    i = text.indexOf('<', i + 1)
+  ) {
+    final end = _htmlTagEnd(text, i);
+    if (end == -1) return -2;
+    final rawEnd = _squareRawElementEnd(text, _squareTagName(text, i), end);
+    if (rawEnd == -2) return -2;
+    if (rawEnd != -1) {
+      i = rawEnd - 1;
+      continue;
+    }
+    final tag = sameTag.matchAsPrefix(text, i);
+    if (tag != null) {
+      if (tag.group(1)!.isNotEmpty) {
+        if (--depth == 0) return end + 1;
+      } else {
+        depth++;
+      }
+    }
+    i = end;
+  }
+  return -2;
+}
+
+/// מקטין מעט טקסט בסוגריים מרובעים, עם הסוגריים. רץ אחרי
+/// [formatTextWithParentheses], על שורה אחת:
+/// 1. הזיווג בתוך פסקה אחת בלבד (`<br>`, `p`, `div`, כותרת וכדומה מפסיקים
+///    אותו). סוגר שאין לו זוג באותה פסקה — אינו מקטין דבר.
+/// 2. מחסנית: מרובעים שבתוך מרובעים הם חלק מן החיצוניים, וההקטנה מסתיימת
+///    בסוגר החיצוני, גם כשיש ביניהם עגולים.
+/// 3. ההקטנה נכנסת רק בתוך צומתי טקסט: תגים קיימים, ערכי מאפיינים, ציוני
+///    מפרש והערות (`link-anchor`, `sup`, `footnote-marker`) ותגי טקסט גולמי
+///    (`style`, `textarea` וכדומה) נשארים כמות שהם, וה-HTML נשאר תקין.
+///    שורה שיש בה `<` שאינו פותח תג שלם — אינה משתנה.
+/// 4. טקסט שבתוך `<small>` (עגולים) אינו מוקטן שוב.
+String formatTextWithSquareBrackets(String text) {
+  if (!text.contains('[') && !text.contains('&')) return text;
+  final runs = <(int, int)>[]; // צומתי טקסט שמחוץ ל-small
+  final ranges = <(int, int)>[];
+  final opens = <int>[];
+  var small = 0;
+  var runStart = -1;
+  void endRun(int at) {
+    if (runStart == -1) return;
+    if (small == 0) runs.add((runStart, at));
+    runStart = -1;
+  }
+
+  var i = 0;
+  while (i < text.length) {
+    final char = text.codeUnitAt(i);
+    if (char == 0x3C) {
+      final tagEnd = _htmlTagEnd(text, i);
+      // `<` שאינו פותח תג שלם (גם `<!--` שלא נסגר): `removeHtmlTags` מוחק ממנו
+      // עד ה-`>` הבא, ותג שיוזרק אחריו יבלע את הטקסט שביניהם. השורה כמות שהיא.
+      if (tagEnd == -1) return text;
+      endRun(i);
+      var next = _squareOpaqueElementEnd(text, i, tagEnd);
+      if (next == -2) return text;
+      if (next == -1) {
+        if (_squareParagraphTag.matchAsPrefix(text, i) != null) {
+          opens.clear();
+        }
+        final tag = _squareSmallTag.matchAsPrefix(text, i);
+        if (tag != null && text.codeUnitAt(tagEnd - 1) != 0x2F) {
+          small = tag.group(1)!.isEmpty ? small + 1 : max(0, small - 1);
+        }
+        next = tagEnd + 1;
+      }
+      i = next;
+      continue;
+    }
+    if (runStart == -1) runStart = i;
+    var length = 1;
+    bool? opening;
+    if (char == 0x5B) {
+      opening = true;
+    } else if (char == 0x5D) {
+      opening = false;
+    } else if (char == 0x26) {
+      final entity = _squareEntity.matchAsPrefix(text, i);
+      if (entity != null) {
+        length = entity.end - i;
+        opening =
+            entity.group(1) == '91' ||
+            (entity.group(2)?.toLowerCase() == '5b') ||
+            entity.group(3) == 'l';
+      }
+    }
+    if (opening == true) {
+      opens.add(i);
+    } else if (opening == false && opens.isNotEmpty) {
+      final start = opens.removeLast();
+      // הזוגות נסגרים לפי סדר הופעתם. זוג חיצוני חדש מחליף את הזוגות שכבר
+      // נסגרו בתוכו, ולכן הטווחים נשארים מסודרים ללא מיון.
+      while (ranges.isNotEmpty && ranges.last.$1 > start) {
+        ranges.removeLast();
+      }
+      ranges.add((start, i + length));
+    }
+    i += length;
+  }
+  endRun(text.length);
+  if (ranges.isEmpty) return text;
+
+  final result = StringBuffer();
+  var written = 0;
+  var first = 0;
+  for (final (start, end) in runs) {
+    while (first < ranges.length && ranges[first].$2 <= start) {
+      first++;
+    }
+    for (var r = first; r < ranges.length && ranges[r].$1 < end; r++) {
+      final from = max(start, ranges[r].$1);
+      final to = min(end, ranges[r].$2);
+      if (from >= to) continue;
+      result
+        ..write(text.substring(written, from))
+        ..write(_squareSpanOpen)
+        ..write(text.substring(from, to))
+        ..write('</span>');
+      written = to;
+    }
+  }
+  if (written == 0) return text;
+  result.write(text.substring(written));
+  return result.toString();
+}
+
 final RegExp _whitespaceRun = RegExp(r'\s+');
 final RegExp _linkAnchorTag = RegExp(
   r'<(/?)(a|span)(?=[\s/>])',
@@ -2529,7 +2807,7 @@ Map<int, List<String>> withHolyNameAlternatives(
   );
   if (!mentioned) return alternativeWords;
   Map<int, List<String>>? result;
-  final words = splitQueryWords(query: query);
+  final words = splitQueryWords(query);
   for (var i = 0; i < words.length; i++) {
     final existing = alternativeWords[i] ?? const <String>[];
     final added = <String>{

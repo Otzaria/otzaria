@@ -57,7 +57,7 @@ class CombinedTab extends OpenedTab {
       leftTab: leftTab ?? this.leftTab,
       splitRatio: splitRatio ?? this.splitRatio,
       isPinned: isPinned ?? this.isPinned,
-    );
+    )..retainRuntimeIdOf(this);
   }
 
   /// שתי החלוניות משוכפלות אף הן — בלי זה שני הטאבים היו חולקים את אותם

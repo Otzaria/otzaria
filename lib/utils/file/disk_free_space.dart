@@ -14,7 +14,15 @@ class DiskSpaceInfo {
   /// בייטים פנויים, או -1 כשלא ניתן לקבוע.
   final int freeBytes;
 
-  const DiskSpaceInfo({required this.volumeId, required this.freeBytes});
+  /// false = הכרך מפורמט ב-FAT/FAT32 ואינו מחזיק קובץ מעל 4GiB-1. כשלא ניתן
+  /// לקבוע — true, והכשל האמיתי יעלה בכתיבה עצמה.
+  final bool supportsLargeFiles;
+
+  const DiskSpaceInfo({
+    required this.volumeId,
+    required this.freeBytes,
+    this.supportsLargeFiles = true,
+  });
 
   static const unknown = DiskSpaceInfo(volumeId: null, freeBytes: -1);
 }
@@ -73,9 +81,24 @@ DiskSpaceInfo _windowsDiskSpace(String dirPath) => using((arena) {
       ).value
       ? volume.toDartString()
       : mount.toDartString();
+  final fileSystem = PWSTR(arena<Uint16>(MAX_PATH + 1).cast());
+  final hasFileSystem = GetVolumeInformation(
+    PCWSTR(mount),
+    null,
+    0,
+    null,
+    null,
+    null,
+    fileSystem,
+    MAX_PATH + 1,
+  ).value;
+  final fileSystemName = hasFileSystem
+      ? fileSystem.toDartString().toUpperCase()
+      : null;
   return DiskSpaceInfo(
     volumeId: id.toUpperCase(),
     freeBytes: freeBytes.value,
+    supportsLargeFiles: fileSystemName != 'FAT' && fileSystemName != 'FAT32',
   );
 });
 

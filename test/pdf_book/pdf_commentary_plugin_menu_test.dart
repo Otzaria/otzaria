@@ -158,7 +158,7 @@ void main() {
   ) async {
     final buildMenu = await pumpPanel(tester);
     tester
-        .state<SelectableRegionState>(find.byType(SelectableRegion))
+        .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
         .selectAll();
     await tester.pump();
 
@@ -203,9 +203,6 @@ class _FakeLibraryProvider implements LibraryProvider {
 
   @override
   String get providerId => 'fake';
-
-  @override
-  String get sourceIndicator => 'T';
 
   @override
   Future<Library> buildLibraryCatalog(

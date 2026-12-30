@@ -7,6 +7,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 /// מפתחות ההגדרות שרק בעל ההתראות כותב, וערכי ברירת המחדל שלהם.
 abstract final class CalendarAlertsKeys {
   static const String events = SettingsRepository.keyCalendarEvents;
+  static const String googleOutbox = SettingsRepository.keyCalendarGoogleOutbox;
   static const String enabled =
       SettingsRepository.keyCalendarNotificationsEnabled;
   static const String time = SettingsRepository.keyCalendarNotificationTime;
@@ -27,6 +28,7 @@ abstract final class CalendarAlertsKeys {
 
   static const Map<String, Object> defaults = {
     events: '[]',
+    googleOutbox: '{}',
     enabled: true,
     time: 60,
     sound: true,
@@ -108,6 +110,7 @@ class RepositoryCalendarAlertsStore implements CalendarAlertsStore {
     final settings = await _repository.loadSettings();
     final loaded = <String, Object?>{
       CalendarAlertsKeys.events: settings['calendarEvents'],
+      CalendarAlertsKeys.googleOutbox: settings['calendarGoogleOutbox'],
       CalendarAlertsKeys.enabled: settings['calendarNotificationsEnabled'],
       CalendarAlertsKeys.time: settings['calendarNotificationTime'],
       CalendarAlertsKeys.sound: settings['calendarNotificationSound'],
@@ -130,6 +133,8 @@ class RepositoryCalendarAlertsStore implements CalendarAlertsStore {
       _values![entry.key] = entry.value;
       final value = entry.value;
       switch (entry.key) {
+        case CalendarAlertsKeys.googleOutbox:
+          await _repository.updateCalendarGoogleOutbox(value as String);
         case CalendarAlertsKeys.events:
           await _repository.updateCalendarEvents(value as String);
         case CalendarAlertsKeys.enabled:

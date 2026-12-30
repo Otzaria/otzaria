@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
@@ -657,14 +658,14 @@ void main() {
           'bookTypes': ['DOCX', ' docm'],
           'bookSources': ['user'],
         });
-        expect(item.bookTypes, ['docx', 'docm']);
-        expect(item.bookSources, ['user']);
+        expect(item.bookFilter.types, ['docx', 'docm']);
+        expect(item.bookFilter.sources, ['user']);
         expect(item.toJson()['bookTypes'], ['docx', 'docm']);
         final updated = registry.update('word', 'send', {'title': 'אחר'});
-        expect(updated.bookTypes, ['docx', 'docm']);
-        expect(updated.bookSources, ['user']);
+        expect(updated.bookFilter.types, ['docx', 'docm']);
+        expect(updated.bookFilter.sources, ['user']);
         expect(
-          registry.update('word', 'send', {'bookTypes': []}).bookTypes,
+          registry.update('word', 'send', {'bookTypes': []}).bookFilter.types,
           isEmpty,
         );
       });
@@ -687,11 +688,20 @@ void main() {
         expect(registry.findVisibleItem('other', 'export'), isNull);
         // הילד עצמו אינו נושא מסנן — הבדיקה חייבת להיעשות על השורש.
         expect(
-          registry.findItem('word', 'export')!.showsForBook(bookType: 'text'),
+          registry
+              .findItem('word', 'export')!
+              .bookFilter
+              .allows(PluginFilterBook(type: 'text')),
           isTrue,
         );
-        expect(resolved.root.showsForBook(bookType: 'text'), isFalse);
-        expect(resolved.root.showsForBook(bookType: 'docx'), isTrue);
+        expect(
+          resolved.root.bookFilter.allows(PluginFilterBook(type: 'text')),
+          isFalse,
+        );
+        expect(
+          resolved.root.bookFilter.allows(PluginFilterBook(type: 'docx')),
+          isTrue,
+        );
       });
 
       for (final (field, restricted) in [
@@ -720,7 +730,9 @@ void main() {
             final cleared = registry.findVisibleItem('p', target)!;
             expect(cleared.item.param, 'live');
             expect(
-              cleared.root.showsForBook(bookType: 'text', bookSource: 'user'),
+              cleared.root.bookFilter.allows(
+                PluginFilterBook(type: 'text', source: 'user'),
+              ),
               isTrue,
             );
 
@@ -731,7 +743,9 @@ void main() {
             final narrowed = registry.findVisibleItem('p', target)!;
             expect(narrowed.item.param, 'live');
             expect(
-              narrowed.root.showsForBook(bookType: 'text', bookSource: 'user'),
+              narrowed.root.bookFilter.allows(
+                PluginFilterBook(type: 'text', source: 'user'),
+              ),
               isFalse,
             );
 
@@ -739,7 +753,9 @@ void main() {
             final fallback = registry.findVisibleItem('p', target)!;
             expect(fallback.item.param, 'startup');
             expect(
-              fallback.root.showsForBook(bookType: 'text', bookSource: 'user'),
+              fallback.root.bookFilter.allows(
+                PluginFilterBook(type: 'text', source: 'user'),
+              ),
               isTrue,
             );
           });
@@ -777,11 +793,11 @@ void main() {
 
         var resolved = filtered.findVisibleItem('p', 'act')!;
         expect(resolved.item.param, 'plugin');
-        expect(resolved.root.bookSources, ['library']);
+        expect(resolved.root.bookFilter.sources, ['library']);
         dark = true;
         resolved = filtered.findVisibleItem('p', 'act')!;
         expect(resolved.item.param, 'live');
-        expect(resolved.root.bookSources, ['user']);
+        expect(resolved.root.bookFilter.sources, ['user']);
         dark = null;
         expect(filtered.getAll(), isEmpty);
         expect(filtered.findVisibleItem('p', 'act'), isNull);

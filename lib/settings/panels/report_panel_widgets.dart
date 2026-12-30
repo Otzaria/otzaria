@@ -1,20 +1,22 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
+import 'package:otzaria/core/user_state/pending_report_store.dart';
+import 'package:otzaria/plugins/services/plugin_report_service.dart';
+import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/settings/services/offline_send_save.dart';
 import 'package:otzaria/settings/services/offline_send_target.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
 import 'package:otzaria/theme/theme_exports.dart';
-import 'package:otzaria/utils/file/save_file_with_extension.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 
 /// Pieces shared by the book, plugin and app report panels.
 
@@ -45,8 +47,8 @@ Widget buildManagedActionButton({
   );
 }
 
-/// The send, clear and download buttons above the saved reports; a column
-/// on a narrow panel.
+/// The send and clear buttons above the saved reports; a column on a narrow
+/// panel. The download script for all kinds is in the dialog header.
 Widget buildPendingQueueToolbar({
   required bool canSend,
   required bool hasReports,
@@ -54,8 +56,6 @@ Widget buildPendingQueueToolbar({
   required bool isSending,
   required VoidCallback onClear,
   required bool isClearing,
-  required VoidCallback onExport,
-  required bool isExporting,
 }) {
   return Padding(
     padding: const EdgeInsets.only(right: 16, left: 16, top: 8, bottom: 16),
@@ -80,15 +80,6 @@ Widget buildPendingQueueToolbar({
             isLoading: isClearing,
           ),
         );
-        final export = buildManagedActionButton(
-          enabled: hasReports,
-          child: ActionButton.neutral(
-            text: context.settingsText('הורד לשליחה במחשב מחובר'),
-            icon: FluentIcons.arrow_download_24_regular,
-            onPressed: onExport,
-            isLoading: isExporting,
-          ),
-        );
         if (isNarrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,8 +87,6 @@ Widget buildPendingQueueToolbar({
               send,
               const SizedBox(height: 8),
               clear,
-              const SizedBox(height: 8),
-              export,
             ],
           );
         }
@@ -106,8 +95,6 @@ Widget buildPendingQueueToolbar({
             Expanded(child: send),
             const SizedBox(width: 12),
             Expanded(child: clear),
-            const SizedBox(width: 12),
-            Expanded(child: export),
           ],
         );
       },
@@ -446,61 +433,80 @@ Future<void> clearSentReports(
   UiSnack.show(ReportMessages.historyCleared);
 }
 
-/// Saves a script that sends the queued reports from another computer.
-Future<void> exportOfflineSendScript<T>(
+/// Saves one script that sends every readable saved report — books, app and plugins —
+/// from another computer (issue #7873).
+Future<void> exportOfflineSendScript(
   BuildContext context, {
-  required Future<List<T>> Function() loadPending,
-  required OfflineSendScript Function(
-    List<T> reports,
-    OfflineSendScriptTarget target,
-  )
-  buildScript,
   required ValueChanged<bool> setBusy,
-  String? directoryPurpose,
+  PendingReportStore? reportStore,
 }) async {
   if (!await verifySaferModePassword(context)) return;
-  final reports = await loadPending();
-  if (reports.isEmpty) {
-    if (context.mounted) UiSnack.show(ReportMessages.noPendingToExport);
-    return;
-  }
   if (!context.mounted) return;
-  final target = await resolveOfflineSendTarget(context);
-  if (target == null || !context.mounted) return;
-
-  final script = buildScript(reports, target);
-  final saveDialogTitle = context.settingsText(
-    'בחר מיקום לשמירת סקריפט השליחה',
-  );
-  final downloadsDirectory = await getDownloadsDirectory();
-  if (!context.mounted) return;
-  final path = await saveFileWithExtension(
-    context: context,
-    dialogTitle: saveDialogTitle,
-    fileName: script.fileName,
-    initialDirectory: downloadsDirectory?.path,
-    extension: target == OfflineSendScriptTarget.windows ? 'bat' : 'sh',
-    bytes: Uint8List.fromList(utf8.encode(script.content)),
-    directoryPurpose: directoryPurpose,
-  );
-  if (path == null || !context.mounted) return;
-
   setBusy(true);
+  Directory? workDirectory;
   try {
-    // קובץ .sh נשמר ללא הרשאת הרצה; מוסיפים אותה כדי שאפשר יהיה להפעילו ישירות.
-    if (target == OfflineSendScriptTarget.unix &&
-        (Platform.isLinux || Platform.isMacOS)) {
-      await Process.run('chmod', ['+x', path]);
-    }
+    final queues = [
+      for (final queue in [
+        DirectErrorReportService(reportStore: reportStore).offlineSendQueue,
+        AppReportService(reportStore: reportStore).offlineSendQueue,
+        PluginReportService(reportStore: reportStore).offlineSendQueue,
+      ])
+        (queue: queue, rows: await queue.readableRows()),
+    ];
     if (!context.mounted) return;
-    UiSnack.showSuccess(
-      target == OfflineSendScriptTarget.unix
-          ? ReportMessages.scriptSavedUnix(script.fileName)
-          : ReportMessages.scriptSavedWindows,
+    final isPartial = queues.any((q) => q.rows.isPartial);
+    if (queues.every((q) => q.rows.rowIds.isEmpty)) {
+      if (isPartial) {
+        UiSnack.showError(ReportMessages.reportQueueReadFailed);
+      } else {
+        UiSnack.show(ReportMessages.noPendingToExport);
+      }
+      return;
+    }
+    if (isPartial) {
+      UiSnack.showWarning(ReportMessages.partialOfflineScriptExport);
+    }
+    final target = await resolveOfflineSendTarget(context);
+    if (target == null || !context.mounted) return;
+
+    workDirectory = await Directory.systemTemp.createTemp('otzaria-reports-');
+    final fileName = offlineSendScriptFileName(target);
+    final script = File(p.join(workDirectory.path, fileName));
+    final written = await writeOfflineReportScript(
+      target: target,
+      queues: [for (final q in queues) (queue: q.queue, rowIds: q.rows.rowIds)],
+      file: script,
     );
+    if (!context.mounted) return;
+    if (written.written == 0) {
+      if (written.isPartial) {
+        UiSnack.showError(ReportMessages.reportQueueReadFailed);
+      } else {
+        UiSnack.show(ReportMessages.noPendingToExport);
+      }
+      return;
+    }
+    final saved = await saveOfflineSendScript(context, script);
+    if (!saved || !context.mounted) return;
+
+    final savedMessage = target == OfflineSendScriptTarget.unix
+        ? ReportMessages.scriptSavedUnix(fileName)
+        : ReportMessages.scriptSavedWindows;
+    if (isPartial || written.isPartial) {
+      UiSnack.showWarning(
+        ReportMessages.partialOfflineScriptSaved(savedMessage),
+      );
+    } else {
+      UiSnack.showSuccess(savedMessage);
+    }
   } catch (e) {
     if (context.mounted) UiSnack.showError(ReportMessages.scriptSaveError(e));
   } finally {
+    try {
+      await workDirectory?.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      debugPrint('Offline report script cleanup failed: $e');
+    }
     if (context.mounted) setBusy(false);
   }
 }

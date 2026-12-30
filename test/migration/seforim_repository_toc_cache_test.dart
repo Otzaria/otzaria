@@ -1607,6 +1607,55 @@ void main() {
       }
     });
 
+    // issue #7694: בתורת הבית הכותרות הן "הבית השביעי" / "השער השלישי", עם
+    // ה' הידיעה גם במילת היחידה, ולכן "ז ג" ו"שער שלישי" לא נמצאו.
+    test(
+      'מילת יחידה עם ה\' הידיעה ("השער השלישי") נתפסת באותיות (#7694)',
+      () async {
+        const title = 'תורת הבית הארוך';
+        final bookId = await createBook(await createCategory(), title);
+        await insertLines(bookId, ['l0', 'l1', 'l2', 'l3', 'l4']);
+        var line = 0;
+        for (final house in ['הבית הראשון', 'הבית השביעי']) {
+          final parent = await insertToc(
+            bookId: bookId,
+            lineIndex: line,
+            text: house,
+            level: 1,
+          );
+          for (final gate in ['השער הראשון', 'השער השני', 'השער השלישי']) {
+            if (house == 'הבית הראשון' && gate == 'השער השלישי') continue;
+            await insertToc(
+              bookId: bookId,
+              lineIndex: line++,
+              text: gate,
+              level: 2,
+              parentId: parent,
+            );
+          }
+        }
+        await repository.updateTocEntryLineIdsByLineIndex(bookId);
+
+        const target = '$title הבית השביעי השער השלישי';
+        const queries = [
+          'ז ג',
+          'בית ז שער ג',
+          'בית שביעי שער שלישי',
+          'הבית השביעי השער השלישי',
+        ];
+        expect(
+          {
+            for (final query in queries)
+              query: await refsFor(bookId, title, query.split(' ')),
+          },
+          {
+            for (final query in queries) query: [target],
+          },
+        );
+        expect(await refsFor(bookId, title, ['א', 'ג']), isEmpty);
+      },
+    );
+
     test('"שער" אינו מתאים ל"חלק" בספר בלי כינוי', () async {
       const title = 'ספר אחר';
       final bookId = await buildFlatBook(title, ['חלק ראשון', 'חלק שני']);

@@ -15,6 +15,7 @@ import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -167,7 +168,7 @@ void _tests(bool combined) {
         links: const [],
         visibleLinks: const [],
         linksByLine: const {},
-        tableOfContents: const [],
+        tableOfContents: _fixtureToc,
         removeNikud: false,
         visibleIndices: const [0],
         selectedIndex: 0,
@@ -770,13 +771,16 @@ class _TestTabsBloc extends Bloc<TabsEvent, TabsState> implements TabsBloc {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// עץ הכותרות של הספר, כפי שהקורא טוען אותו לפני שהוא מוצג.
+final _fixtureToc = [
+  TocEntry(text: 'מקום ראשון', index: 0, level: 2),
+  TocEntry(text: 'מקום שני', index: 1, level: 2),
+];
+
 class _FixtureBook extends TextBook {
   _FixtureBook() : super(id: 1, title: 'ספר', categoryId: 7);
   @override
-  Future<List<TocEntry>> get tableOfContents async => [
-    TocEntry(text: 'מקום ראשון', index: 0, level: 2),
-    TocEntry(text: 'מקום שני', index: 1, level: 2),
-  ];
+  Future<List<TocEntry>> get tableOfContents async => _fixtureToc;
 }
 
 class _TestNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState>

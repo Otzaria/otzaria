@@ -40,6 +40,7 @@ import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/migration/database/line_content_codec.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/migration/database/untrusted_database.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/user_content_import/repository/user_alt_toc_repository.dart';
 import 'package:otzaria/user_content_import/models/user_import_models.dart';
@@ -436,11 +437,15 @@ Future<List<Map<String, Object?>>> scanExternalFolderForTest(
 
 // ──────────────────────────────────────────────────────────────────────────
 
-/// חלון הקישורים ההפוך ל-seforim.db הרשמי בלבד: IN על idx_link_target_line.
+/// חלון הקישורים ההפוך ל-seforim.db הרשמי בלבד: הסוג קודם, על
+/// idx_link_type_target_line, כדי ש-LINKER (רוב הקישורים הנכנסים) לא ייקרא.
 /// פרמטרים: (bookId, start, end).
 @visibleForTesting
-const officialInverseWindowLinksSql = '''SELECT l.id, l.targetLineId FROM link l
-          WHERE l.targetLineId IN (
+String officialInverseWindowLinksSql(List<String> types) =>
+    '''SELECT l.id, l.targetLineId FROM connection_type wct
+          CROSS JOIN link l ON l.connectionTypeId = wct.id
+          WHERE wct.name IN (${types.map((t) => "'$t'").join(', ')})
+            AND l.targetLineId IN (
             SELECT id FROM line WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
           )''';
 
@@ -515,12 +520,12 @@ List<Map<String, dynamic>> _loadAnchoredSourceLines(
       ${suppressedSideFilter(hasSuppressedSide, displayedSide: 0)}
     UNION
     SELECT w.lineIndex
-    FROM win w
-    $linkJoin link l ON l.targetLineId = w.id
-      ${official ? '' : 'AND l.targetBookId = w.bookId'}
+    ${official ? '''FROM connection_type ct CROSS JOIN win w
+    CROSS JOIN link l ON l.connectionTypeId = ct.id AND l.targetLineId = w.id''' : '''FROM win w
+    JOIN link l ON l.targetLineId = w.id AND l.targetBookId = w.bookId
+    JOIN connection_type ct ON ct.id = l.connectionTypeId'''}
     JOIN line sl ON sl.id = l.sourceLineId
     JOIN book sb ON sb.id = l.sourceBookId
-    JOIN connection_type ct ON ct.id = l.connectionTypeId
     WHERE ct.name IN ($typePlaceholders)
       ${_inverseDisplayedBookFilter(capabilities, displayedLineId: 'w.id')}
       ${suppressedSideFilter(hasSuppressedSide, displayedSide: 1)}
@@ -577,7 +582,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
   if (hasRange) {
     // מסד שאינו הרשמי נשאר בדיוק עם השאילתה המקורית (ראו officialForwardWindowSql).
     windowLinksArm = official
-        ? officialInverseWindowLinksSql
+        ? officialInverseWindowLinksSql(types)
         : '''SELECT l.id, l.targetLineId FROM link l
           WHERE l.targetLineId IN (
             SELECT id FROM line WHERE bookId = ? AND lineIndex BETWEEN ? AND ?
@@ -611,6 +616,10 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
     params = [bookId, if (hasLinkRanges) bookId, ...types];
   }
   final filterBeforeAnchors = official && hasRange && hasLinkAnchor;
+  // ממשק התוספים חותך לפי סדר הרשומות: קישורים שמתחילים בשורה לפני כיסויי טווח.
+  final orderWithinLine = official && hasRange
+      ? ', (a.anchorLineId != l.targetLineId), l.id'
+      : '';
   final inverseFilters =
       '''WHERE ct.name IN ($typePlaceholders)
           $inverseBookFilter
@@ -652,7 +661,7 @@ List<Map<String, dynamic>> _loadInverseSourceRows(
       $rangeEndJoin
       $anchorJoin
       ${filterBeforeAnchors ? '' : inverseFilters}
-      ORDER BY tl.lineIndex
+      ORDER BY tl.lineIndex$orderWithinLine
     ''', params).toMapList();
   _markDeclaredBaseSources(db, capabilities, bookId, rows);
   return rows;
@@ -717,19 +726,27 @@ Set<int> _declaredBaseFamily(
       .toSet();
 }
 
-final _incomingTitleMatchers = Expando<_IncomingTitleMatcher>();
+final _linkRowMatchers = Expando<_LinkRowMatcher>();
 
-class _IncomingTitleMatcher {
-  _IncomingTitleMatcher(sqlite3.Database db) {
+class _LinkRowMatcher {
+  _LinkRowMatcher(sqlite3.Database db) {
     db.createFunction(
-      functionName: 'otzaria_incoming_title_matches',
-      argumentCount: const sqlite3.AllowedArgumentCount(1),
+      functionName: 'otzaria_link_row_matches',
+      argumentCount: const sqlite3.AllowedArgumentCount(3),
       directOnly: true,
-      function: (args) => matches?.call(args[0] as String) == true ? 1 : 0,
+      function: (args) =>
+          matches?.call(
+                args[0] as String,
+                args[1] as int,
+                args[2] as String?,
+              ) ==
+              true
+          ? 1
+          : 0,
     );
   }
 
-  bool Function(String)? matches;
+  bool Function(String, int, String?)? matches;
 }
 
 // קישורים נכנסים ל-SDK. השאילתה קוראת רק את צד היעד השמור ואת שורות הכיסוי שלו.
@@ -744,6 +761,7 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
   required List<String>? sourceTitles,
   required List<String>? sourceTitlePrefixes,
   required int? limit,
+  required Set<int> hiddenCommentaryBookIds,
 }) {
   List<int>? typeIds;
   var includeReferenceFallback = false;
@@ -778,25 +796,27 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
       prefixes?.isEmpty != false) {
     return const [];
   }
-  final titleFilter = hasTitleFilter
-      ? 'WHERE otzaria_incoming_title_matches(sb.title)'
+  final shouldFilter = hasTitleFilter || hiddenCommentaryBookIds.isNotEmpty;
+  final linkFilter = shouldFilter
+      ? 'WHERE otzaria_link_row_matches(sb.title, sb.id, ct.name)'
       : '';
-  // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה.
-  final matcher = hasTitleFilter
-      ? (_incomingTitleMatchers[db] ??= _IncomingTitleMatcher(db))
+  // SQLite שומר את ה־callback עד סגירת החיבור. המסננים חיים רק בזמן השאילתה,
+  // לפני LIMIT, כדי שמפרשים מוסתרים לא יתפסו מקום במכסת התוצאות.
+  final matcher = shouldFilter
+      ? (_linkRowMatchers[db] ??= _LinkRowMatcher(db))
       : null;
   if (matcher != null) {
-    if (prefixes == null || prefixes.isEmpty) {
-      matcher.matches = (title) => titles?.contains(title) == true;
-    } else {
-      final prefixMatches = <String, bool>{};
-      matcher.matches = (title) =>
-          titles?.contains(title) == true ||
-          prefixMatches.putIfAbsent(
-            title,
-            () => prefixes.any(title.startsWith),
-          );
-    }
+    final prefixMatches = <String, bool>{};
+    matcher.matches = (title, id, type) =>
+        (!hiddenCommentaryBookIds.contains(id) ||
+            !LinkTypes.isDependentTextLink(type)) &&
+        (!hasTitleFilter ||
+            titles?.contains(title) == true ||
+            (prefixes?.isNotEmpty == true &&
+                prefixMatches.putIfAbsent(
+                  title,
+                  () => prefixes!.any(title.startsWith),
+                )));
   }
 
   try {
@@ -829,7 +849,7 @@ List<Map<String, dynamic>> _loadIncomingLinkRows(
       JOIN book sb ON sb.id = l.sourceBookId
       LEFT JOIN connection_type ct ON ct.id = l.connectionTypeId
       ${_rangeEndJoinClause(hasRanges, panelSide: 0)}
-      $titleFilter
+      $linkFilter
       ORDER BY tl.lineIndex, l.id
       ${limit == null ? '' : 'LIMIT ?'}
     ''',
@@ -1071,6 +1091,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInIsolate({
 String bookLinkTargetsForwardSql({
   required bool hasLinkRanges,
   required String suppressedFilter,
+  bool filterHiddenCommentary = false,
 }) {
   // קישור-טווח נספר פעם לכל שורה מכוסה — כמו בטעינת הקישורים המלאה, כדי
   // שסיווג "מפרש נדיר" לפי הספירה יישאר שקול.
@@ -1103,6 +1124,7 @@ String bookLinkTargetsForwardSql({
         FROM counts c
         JOIN book tb ON c.targetBookId = tb.id
         LEFT JOIN connection_type ct ON c.connectionTypeId = ct.id
+        ${filterHiddenCommentary ? 'WHERE otzaria_link_row_matches(tb.title, tb.id, ct.name)' : ''}
         GROUP BY tb.title, ct.name
       ''';
 }
@@ -1115,6 +1137,7 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
   required bool official,
   required String title,
   required int categoryId,
+  Set<int> hiddenCommentaryIds = const {},
 }) {
   sqlite3.Database? db;
   try {
@@ -1138,10 +1161,19 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
       displayedSide: 0,
     );
 
+    final filterHiddenCommentary = hiddenCommentaryIds.isNotEmpty;
+    if (filterHiddenCommentary) {
+      final matcher = _linkRowMatchers[db] ??= _LinkRowMatcher(db);
+      matcher.matches = (_, id, type) =>
+          !hiddenCommentaryIds.contains(id) ||
+          !LinkTypes.isDependentTextLink(type);
+    }
+
     final forwardRows = db.select(
       bookLinkTargetsForwardSql(
         hasLinkRanges: hasLinkRanges,
         suppressedFilter: forwardSuppressed,
+        filterHiddenCommentary: filterHiddenCommentary,
       ),
       [bookId, if (hasLinkRanges) bookId],
     ).toMapList();
@@ -1205,6 +1237,7 @@ _loadBookLinkTargetsSummaryRowsInIsolate({
           AND ct.name IN ($typePlaceholders)
           $inverseBookFilter
           $inverseSuppressed
+          ${filterHiddenCommentary ? 'AND otzaria_link_row_matches(sb.title, sb.id, $inverseTypeExpr)' : ''}
         GROUP BY sb.title, connectionTypeName
       ''',
           [bookId, ...inverseTypes],
@@ -1255,6 +1288,7 @@ _runBookLinkTargetsSummaryInIsolate({
   required bool official,
   required String title,
   required int categoryId,
+  Set<int> hiddenCommentaryIds = const {},
 }) {
   return Isolate.run(
     () => _loadBookLinkTargetsSummaryRowsInIsolate(
@@ -1262,6 +1296,7 @@ _runBookLinkTargetsSummaryInIsolate({
       official: official,
       title: title,
       categoryId: categoryId,
+      hiddenCommentaryIds: hiddenCommentaryIds,
     ),
   );
 }
@@ -1280,6 +1315,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  Set<int> incomingHiddenCommentaryBookIds = const {},
   bool anchorLinesOnly = false,
   ReadOnlyConnection? connection,
 }) {
@@ -1331,6 +1367,7 @@ List<Map<String, dynamic>> _loadBookLinksRowsInRangeInIsolate({
         sourceTitles: targetBookTitles,
         sourceTitlePrefixes: incomingTitlePrefixes,
         limit: incomingLimit,
+        hiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
       );
     }
 
@@ -1994,6 +2031,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
   List<String>? incomingConnectionTypes,
   List<String>? incomingTitlePrefixes,
   int? incomingLimit,
+  Set<int> incomingHiddenCommentaryBookIds = const {},
   bool anchorLinesOnly = false,
 }) {
   return Isolate.run(
@@ -2011,6 +2049,7 @@ Future<List<Map<String, Object?>>> _runBookLinksInRangeInIsolate({
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
       anchorLinesOnly: anchorLinesOnly,
     ),
   );
@@ -2206,6 +2245,9 @@ Object? runRangeRequestOnConnection(
       incomingTitlePrefixes: (args['incomingTitlePrefixes'] as List?)
           ?.cast<String>(),
       incomingLimit: args['incomingLimit'] as int?,
+      incomingHiddenCommentaryBookIds:
+          (args['incomingHiddenCommentaryBookIds'] as Set?)?.cast<int>() ??
+          const {},
       anchorLinesOnly: args['anchorLinesOnly'] as bool? ?? false,
       connection: connection,
     ),
@@ -2370,12 +2412,29 @@ Future<List<Map<String, dynamic>>> _runSelectableVersionKeysInIsolate({
   );
 }
 
+typedef _CatalogKeyCache = ({BookKeySet keys, Map<int, String> paths});
+
 /// Library provider that loads books from the SQLite database.
 class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
+  /// זמן עבודה רציף מרבי בבניית עץ הקטלוג לפני מסירת חוט ה-UI.
+  @visibleForTesting
+  static int catalogTreeSliceMs = 8;
+
+  static bool _catalogSliceExpired(Stopwatch slice) =>
+      slice.elapsedMilliseconds >= catalogTreeSliceMs;
+
+  // ב-Windows ה-isolate הזה הוא חוט החלון: בלי הפסקות, במחשב עמוס בניית
+  // הקטלוג נמשכת עשרות שניות והחלון נחשב תקוע.
+  static Future<void> _yieldCatalogSlice(Stopwatch slice) async {
+    await Future<void>.delayed(Duration.zero);
+    slice.reset();
+  }
+
   final SqliteDataProvider _sqliteProvider = SqliteDataProvider.instance;
-  final _cachedKeys = BookKeySet();
-  final Map<int, String> _categoryIdToPath = {};
-  final Map<int, db_models.Category> _categoriesById = {};
+  var _cachedKeys = BookKeySet();
+  SeforimRepository? _cachedKeysRepository;
+  var _categoryIdToPath = <int, String>{};
+  var _categoriesById = <int, db_models.Category>{};
   bool _titlesCached = false;
   int _databaseBookKeysGeneration = 0;
 
@@ -3109,6 +3168,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Category category,
     Map<String, Map<String, dynamic>> metadata,
     List<String> pdfPaths,
+    _CatalogKeyCache cache,
   ) {
     // Build a map: title → sub-category that contains a TextBook with that title.
     // This lets us place each PDF next to its matching text book.
@@ -3202,6 +3262,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
                 ?.order ??
             bookMeta?['order'] as int? ??
             999,
+        leadsShelf: matchingTextBook?.leadsShelf ?? false,
         topics: DatabaseConstants.talmudBavliFolderName,
         categoryPath: DatabaseConstants.talmudBavliFolderName,
         categoryId: targetCategoryId,
@@ -3210,15 +3271,14 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       targetCategory.books.add(pdfBook);
       existingPdfTitles.add(title);
       modifiedCategories.add(targetCategory);
-      _cachedKeys.add(
+      cache.keys.add(
         BookCompositeKey.create(
           title: title,
           categoryId: targetCategoryId,
           fileType: 'pdf',
         ),
       );
-      _categoryIdToPath[targetCategoryId] =
-          DatabaseConstants.talmudBavliFolderName;
+      cache.paths[targetCategoryId] = DatabaseConstants.talmudBavliFolderName;
     }
 
     for (final cat in modifiedCategories) {
@@ -3262,9 +3322,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   String get displayName => 'מסד נתונים';
 
   @override
-  String get sourceIndicator => 'DB';
-
-  @override
   int get priority => 1; // Higher priority than file system
 
   @override
@@ -3282,15 +3339,16 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   ) async {
     final Map<String, List<Book>> booksByCategory = {};
 
-    if (!_sqliteProvider.isInitialized || _sqliteProvider.repository == null) {
+    final repository = _sqliteProvider.repository;
+    if (repository == null) {
       debugPrint('💾 Database not initialized, returning empty');
       return booksByCategory;
     }
 
     try {
       final bundledTalmud = await _resolveBundledTalmudBavliDirectory();
-      final dbBooks = await _sqliteProvider.repository!.getAllBooks();
-      final categories = await _sqliteProvider.repository!.getAllCategories();
+      final dbBooks = await repository.getAllBooks();
+      final categories = await repository.getAllCategories();
       debugPrint('💾 Database found ${dbBooks.length} books');
 
       // Build category paths and caches
@@ -3321,6 +3379,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       }
 
       // Cache titles for quick lookup
+      _cachedKeysRepository = null;
       _cachedKeys.clear();
       _categoryIdToPath.clear();
       _categoriesById
@@ -3376,6 +3435,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         booksByCategory[categoryName]!.add(book);
       }
 
+      _cachedKeysRepository = repository;
       _titlesCached = true;
       debugPrint(
         '💾 Database loaded ${dbBooks.length} books into ${booksByCategory.length} categories',
@@ -3939,6 +3999,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       _cachedKeys
         ..clear()
         ..addAll(keys);
+      _cachedKeysRepository = repository;
       _categoriesById
         ..clear()
         ..addAll(cache.categories);
@@ -3978,6 +4039,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Link.clearContentCache();
     BookNotesRepository.instance.clear();
     DivineNamesRepository.instance.clear();
+    _cachedKeysRepository = null;
     _cachedKeys.clear();
     _categoryIdToPath.clear();
     _categoriesById.clear();
@@ -3990,11 +4052,11 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Database cache cleared');
   }
 
-  void _invalidateDatabaseBookKeys() {
+  void _invalidateDatabaseBookKeys({bool keepTitles = false}) {
     _databaseBookKeysGeneration++;
     _databaseBookKeysInFlight = null;
     _bundledTalmudBavliDirectoryCache = null;
-    _titlesCached = false;
+    if (!keepTitles) _titlesCached = false;
   }
 
   @visibleForTesting
@@ -4007,6 +4069,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     _cachedKeys
       ..clear()
       ..addAll(keys);
+    _cachedKeysRepository = _sqliteProvider.repository;
     _categoryIdToPath
       ..clear()
       ..addAll(categoryIdToPath ?? const {});
@@ -4049,20 +4112,27 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     Map<String, Map<String, dynamic>> metadata,
     String rootPath,
   ) async {
-    if (!_sqliteProvider.isInitialized || _sqliteProvider.repository == null) {
+    final repository = _sqliteProvider.repository;
+    if (repository == null) {
       debugPrint('💾 Database not initialized, returning empty library');
       return Library(categories: []);
     }
 
     debugPrint('💾 Building library catalog from database...');
 
-    // CRITICAL: Clear cache before rebuilding to ensure fresh data
-    _invalidateDatabaseBookKeys();
-    _cachedKeys.clear();
-    _categoryIdToPath.clear();
-    _categoriesById.clear();
+    // ברענון אותו מסד, קריאות לספרים בעץ הקיים משתמשות במטמון המלא.
+    final keepSnapshot =
+        _titlesCached && identical(_cachedKeysRepository, repository);
+    _invalidateDatabaseBookKeys(keepTitles: keepSnapshot);
+    final keysGeneration = _databaseBookKeysGeneration;
+    if (!keepSnapshot) {
+      _cachedKeysRepository = null;
+      _cachedKeys.clear();
+      _categoryIdToPath.clear();
+      _categoriesById.clear();
+    }
 
-    final repository = _sqliteProvider.repository!;
+    final dbPath = _sqliteProvider.dbPath;
 
     final bundledTalmud = await _resolveBundledTalmudBavliDirectory();
 
@@ -4071,7 +4141,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     // נצפה *לפני* השליפה: clear() שיקרה במהלכה פוסל את הזריעה.
     final booksCacheGeneration = BooksCache.instance.generation;
     final catalogRows =
-        await sharedOfficialCatalogRows(_sqliteProvider.dbPath) ??
+        await sharedOfficialCatalogRows(dbPath) ??
         readCatalogRows(
           await repository.database.database,
           await repository.database.capabilities,
@@ -4095,8 +4165,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       '⏱️ Transaction (books+categories): ${DateTime.now().difference(tQuery).inMilliseconds}ms (${allDbBooks.length} books, ${allCatRows.length} categories)',
     );
 
+    final slice = Stopwatch()..start();
     final booksByCategory = <int, List<Map<String, dynamic>>>{};
     for (final bookData in allDbBooks) {
+      if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
       if (!shouldIncludeBookByPath(
         bookData['filePath'] as String?,
         hasTalmudBavliDirectory: bundledTalmud.files.isNotEmpty,
@@ -4118,9 +4190,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         .map((row) => db_models.Category.fromJson(row))
         .where((cat) => cat.title != 'אודות התוכנה')
         .toList();
-    _categoriesById
-      ..clear()
-      ..addEntries(allCategories.map((cat) => MapEntry(cat.id, cat)));
 
     final categoriesByParent = <int?, List<db_models.Category>>{};
     for (final cat in allCategories) {
@@ -4139,15 +4208,18 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     debugPrint('💾 Found ${rootCategories.length} root categories');
 
     final tTree = DateTime.now();
+    final cache = (keys: BookKeySet(), paths: <int, String>{});
     int totalCategories = 0;
     for (final rootCategory in rootCategories) {
-      final catalogCategory = _buildCatalogCategoryRecursiveOptimized(
+      final catalogCategory = await _buildCatalogCategoryRecursiveOptimized(
         rootCategory,
         booksByCategory,
         categoriesByParent,
         authorsByBookId,
         library,
         metadata,
+        cache,
+        slice,
       );
       library.subCategories.add(catalogCategory);
       totalCategories += _countCategories(catalogCategory);
@@ -4164,7 +4236,18 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         talmudBavliCategory,
         metadata,
         bundledTalmud.files,
+        cache,
       );
+    }
+
+    // קוראים בזמן ההפסקות מקבלים את המטמון הקודם עד לפרסום המלא.
+    if (keysGeneration == _databaseBookKeysGeneration &&
+        identical(repository, _sqliteProvider.repository)) {
+      _cachedKeys = cache.keys;
+      _cachedKeysRepository = repository;
+      _categoryIdToPath = cache.paths;
+      _categoriesById = {for (final cat in allCategories) cat.id: cat};
+      _titlesCached = true;
     }
 
     // צירוף ספרים מתיקיות מותאמות אישית מ-user_books.db תחת קטגוריית
@@ -4172,9 +4255,6 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     await _appendUserBooksToLibrary(library, metadata);
     await _appendAttachedLibraries(library, metadata);
     _attachCatalogBookVersions(library);
-
-    // Mark titles as cached
-    _titlesCached = true;
 
     debugPrint(
       '💾 Database catalog built with $totalCategories categories and ${allDbBooks.length} books from DB',
@@ -4248,14 +4328,17 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   /// Recursively builds a catalog category with its subcategories and books:
   /// - Books are sorted by order
   /// - Subcategories are sorted by orderIndex
-  Category _buildCatalogCategoryRecursiveOptimized(
+  Future<Category> _buildCatalogCategoryRecursiveOptimized(
     db_models.Category dbCategory,
     Map<int, List<Map<String, dynamic>>> booksByCategory,
     Map<int?, List<db_models.Category>> categoriesByParent,
     Map<int, List<String>> authorsByBookId,
     Category parent,
     Map<String, Map<String, dynamic>> metadata,
-  ) {
+    _CatalogKeyCache cache,
+    Stopwatch slice,
+  ) async {
+    if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
     final category = Category(
       title: dbCategory.title,
       description: dbCategory.heDesc ?? '',
@@ -4275,6 +4358,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ..sort(compareBookRowsByCatalog);
     final categoryPathInfo = _categoryPathInfo(category);
     for (final dbBook in dbBooks) {
+      if (_catalogSliceExpired(slice)) await _yieldCatalogSlice(slice);
       final book = _convertMinimalBookMapToBook(
         dbBook,
         category,
@@ -4291,9 +4375,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         categoryId: dbCategory.id,
         fileType: book.fileType,
       );
-      _cachedKeys.add(key);
+      cache.keys.add(key);
       if (book.categoryPath != null && book.categoryPath!.isNotEmpty) {
-        _categoryIdToPath[dbCategory.id] = book.categoryPath!;
+        cache.paths[dbCategory.id] = book.categoryPath!;
       }
     }
 
@@ -4302,13 +4386,15 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ..sort(compareDbCategoriesByCatalog);
 
     for (final child in children) {
-      final subCategory = _buildCatalogCategoryRecursiveOptimized(
+      final subCategory = await _buildCatalogCategoryRecursiveOptimized(
         child,
         booksByCategory,
         categoriesByParent,
         authorsByBookId,
         category,
         metadata,
+        cache,
+        slice,
       );
       category.subCategories.add(subCategory);
     }
@@ -5163,6 +5249,12 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     final heDesc = bookMap['heDesc'] as String?;
     final orderDouble = (bookMap['orderIndex'] as num?)?.toDouble() ?? 999.0;
     final order = orderDouble.toInt();
+    // רק בספרייה הרשמית; ספר אישי או מסד מצורף נשאר אחרי תתי-התיקיות.
+    final leadsShelf =
+        source.isOfficial && ((bookMap['leadsShelf'] as num?) ?? 0) != 0;
+    final listing = source.isOfficial
+        ? BookListing.fromDb(bookMap['unlisted'])
+        : BookListing.listed;
     final categoryId =
         categoryIdOverride ?? (bookMap['categoryId'] as int? ?? 0);
 
@@ -5203,6 +5295,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       pubDate: pubDate,
       pubPlace: pubPlace,
       order: order,
+      leadsShelf: leadsShelf,
+      listing: listing,
       topics: topics,
       categoryPath: categoryPath,
       categoryId: categoryId,
@@ -5326,6 +5420,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+    Set<int> incomingHiddenCommentaryBookIds = const {},
   }) async => [
     for (final row in await _getLinkRowsForBookRange(
       title,
@@ -5340,6 +5435,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       incomingConnectionTypes: incomingConnectionTypes,
       incomingTitlePrefixes: incomingTitlePrefixes,
       incomingLimit: incomingLimit,
+      incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
     ))
       _linkFromRow(row, source),
   ];
@@ -5378,6 +5474,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     List<String>? incomingConnectionTypes,
     List<String>? incomingTitlePrefixes,
     int? incomingLimit,
+    Set<int> incomingHiddenCommentaryBookIds = const {},
     bool anchorLinesOnly = false,
   }) async {
     final normalizedTargetBookTitles =
@@ -5413,6 +5510,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         'incomingConnectionTypes': ?incomingConnectionTypes,
         'incomingTitlePrefixes': ?incomingTitlePrefixes,
         'incomingLimit': ?incomingLimit,
+        if (incomingHiddenCommentaryBookIds.isNotEmpty)
+          'incomingHiddenCommentaryBookIds': incomingHiddenCommentaryBookIds,
         if (anchorLinesOnly) 'anchorLinesOnly': true,
       },
       () => _runBookLinksInRangeInIsolate(
@@ -5429,6 +5528,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         incomingConnectionTypes: incomingConnectionTypes,
         incomingTitlePrefixes: incomingTitlePrefixes,
         incomingLimit: incomingLimit,
+        incomingHiddenCommentaryBookIds: incomingHiddenCommentaryBookIds,
         anchorLinesOnly: anchorLinesOnly,
       ),
     );
@@ -5443,6 +5543,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     String title,
     int categoryId, {
     BookSource source = BookSource.official,
+    Map<BookSource, Set<int>> hiddenCommentaryIds = const {},
   }) async {
     // ראה הערה ב-_runBookLoadInIsolate.
     return _readTarget(source, null, 'getBookLinkTargetsSummary "$title"', (
@@ -5453,11 +5554,13 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         official: source is OfficialBookSource,
         title: title,
         categoryId: categoryId,
+        hiddenCommentaryIds: hiddenCommentaryIds[source] ?? const {},
       );
       final external = await ExternalLinkRepository.instance.targetsSummary(
         title: title,
         categoryId: categoryId,
         source: source,
+        hiddenCommentaryIds: hiddenCommentaryIds,
       );
       final maxSourceLine = (result.maxSourceLineIndex ?? -1) + 1;
       return (
@@ -5677,6 +5780,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
                 file,
                 dbBook.fileType,
                 dbBook.title,
+                background: true,
               ) ??
               '';
           final start = link.index2 - 1;

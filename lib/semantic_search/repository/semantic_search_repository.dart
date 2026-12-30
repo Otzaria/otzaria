@@ -1,4 +1,10 @@
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show SearchSnapshotEngineOperations;
+import 'package:otzaria/search/search_repository.dart' show SearchRepository;
+import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
+
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' show min;
@@ -10,14 +16,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
-import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
+import 'package:otzaria/library_update/mirror/library_mirror_http_client.dart';
+import 'package:otzaria/library_update/mirror/mirror_companion_gate.dart'
+    show logCompanionGateIssue;
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
-import 'package:otzaria/search/search_engine_gateway.dart'
-    show SemanticSearchRequest;
+import 'package:otzaria/library_update/services/update_error_log.dart';
+import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria/search_feedback/search_feedback_api.dart';
 import 'package:otzaria/search_feedback/search_feedback_service.dart';
+import 'package:otzaria/semantic_search/engine/keyed_vectors_updater.dart';
 import 'package:otzaria/semantic_search/engine/semantic_engine_backend.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
@@ -31,8 +42,12 @@ import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/semantic_search/onnx_runtime_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_download_client.dart';
+import 'package:otzaria/semantic_search/repository/semantic_drive_files.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
+import 'package:otzaria/semantic_search/models/semantic_import_layout.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
+import 'package:otzaria/semantic_search/repository/semantic_mirror_source.dart';
+import 'package:otzaria/semantic_search/repository/semantic_prepared_set.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart';
@@ -43,18 +58,19 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show
-        SemanticEmbeddingBatch,
         SemanticHighlightTarget,
-        SemanticNearestInput,
-        SemanticNearestResponse,
         SemanticPassageHighlight,
-        SemanticQueryTokens,
         SemanticRetrievalMode;
+import 'package:otzaria_search/semantic_search.dart'
+    show SemanticUpdateOutcome, SemanticUpdateProgress;
 import 'package:path/path.dart' as p;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     show PatchDownloadCancelled, PatchDownloadException, PatchNetworkException;
+
+part 'semantic_keyed_update.dart';
+part 'semantic_mirror_update.dart';
 
 /// בתיקיית הוקטורים: ה-identity digest של סט ממשפחת החלונות.
 const String kSemanticWindowsIdentityFileName = '.otzaria-windows-identity';
@@ -96,12 +112,15 @@ class SemanticSearchRepository {
     Map<SemanticQuantization, SemanticModelRelease?>? modelReleases,
     Future<String> Function()? indexStamp,
     SemanticCatalogClient? catalogClient,
+    KeyedVectorsUpdate? vectorsUpdate,
     this._busyRetryDelay = const Duration(minutes: 2),
   }) : _catalogClient =
            catalogClient ??
            (backend == null && modelReleases == null && identityLoader == null
                ? SemanticCatalogClient()
                : null),
+       _vectorsUpdate =
+           vectorsUpdate ?? (backend == null ? runKeyedVectorsUpdate : null),
        _indexStamp = indexStamp ?? _defaultIndexStamp,
        _backend = backend ?? createSemanticEngineBackend(),
        _consentFactory = consent ?? (() => SearchFeedbackService.instance),
@@ -182,9 +201,7 @@ class SemanticSearchRepository {
         SemanticQuantization.fp32: null,
       };
     }
-    return choice == SemanticModelChoice.pardesQa491
-        ? kPardesModelReleases
-        : kSemanticModelReleases;
+    return const {};
   }
 
   Map<SemanticQuantization, SemanticModelRelease?> get _modelReleases =>
@@ -293,6 +310,12 @@ class SemanticSearchRepository {
 
   final Duration _busyRetryDelay;
 
+  /// המעדכן של המנוע; `null` — הסט מגיע כ-segment ב-[SemanticEngineBackend.installVectors].
+  final KeyedVectorsUpdate? _vectorsUpdate;
+
+  /// הותקן סט אחרי הפתיחה: החיפוש הבא פותח אותו.
+  bool _reopenSet = false;
+
   final StreamController<SemanticAvailability> _changes =
       StreamController<SemanticAvailability>.broadcast();
   SemanticAvailability _availability = SemanticAvailability.initial;
@@ -347,11 +370,6 @@ class SemanticSearchRepository {
   Future<void>? _opening;
   Future<void>? _warmingUp;
   Future<void>? _disablingSession;
-  _PassageModelDownload? _passageModelDownload;
-  String? _passageModelStagingDirectory;
-  Future<void>? _discardingPassageModelStaging;
-  ({String path, int size, String sha, DateTime modified, DateTime changed})?
-  _passageModelVerification;
   int _lifecycleEpoch = 0;
   bool _repairModel = false;
   bool _updateRequested = false;
@@ -393,14 +411,17 @@ class SemanticSearchRepository {
 
   /// טקסט רישיון המודל שהורד, או `null` כשהמודל לא הורד.
   Future<String?> readModelLicense() async {
-    final file = File((await _paths()).licenseFile);
+    final paths = await _paths();
+    final directory = _vectorsUpdate == null
+        ? paths.modelDirectory
+        : _keyedModelDirectory(paths.vectorsDirectory);
+    if (directory == null) return null;
+    final file = File(p.join(directory, p.basename(paths.licenseFile)));
     if (!await file.exists()) return null;
     final license = await file.readAsString();
     final notice = _modelReleases[quantization]?.notice;
     if (notice == null) return license;
-    final attribution = File(
-      p.join((await _paths()).modelDirectory, notice.name),
-    );
+    final attribution = File(p.join(directory, notice.name));
     return await attribution.exists()
         ? '${await attribution.readAsString()}\n\n$license'
         : license;
@@ -474,7 +495,6 @@ class SemanticSearchRepository {
   Future<void> cancelDownload() async {
     _jobCancel.cancel();
     _compactCancel.cancel();
-    _passageModelDownload?.cancel.cancel();
     await _settings.setDownloadPaused(true);
     await refresh();
   }
@@ -534,7 +554,6 @@ class SemanticSearchRepository {
   Future<void> _removeData() async {
     _jobCancel.cancel();
     _busyRetry?.cancel();
-    await _stopPassageModelDownload();
     await _job;
     await _stopCompaction();
     _busyRetry?.cancel();
@@ -554,14 +573,7 @@ class SemanticSearchRepository {
         paths.vectorsDownloadDirectory,
       ];
       // רק תיקיות שלנו: תיקיית vectors של המשתמש באותו שם לא נמחקת.
-      for (final dir in [
-        for (final choice in SemanticModelChoice.values)
-          paths.forModel(choice).modelDirectory,
-        for (final profile in _catalog?.profiles ?? <SemanticCatalogProfile>[])
-          p.join(paths.databaseDirectory, profile.folder),
-        ...vectorDirectories,
-        ...paths.legacyModelDirectories,
-      ]) {
+      for (final dir in [..._modelDirectories(paths), ...vectorDirectories]) {
         await deleteSemanticOwnedDirectory(
           dir,
           allowVectorMarkers: vectorDirectories.contains(dir),
@@ -572,6 +584,15 @@ class SemanticSearchRepository {
     }
     await refresh();
   }
+
+  /// תיקיות המודל שליד המסד, של כל המודלים והגרסאות.
+  Iterable<String> _modelDirectories(SemanticPaths paths) => [
+    for (final choice in SemanticModelChoice.values)
+      paths.forModel(choice).modelDirectory,
+    for (final profile in _catalog?.profiles ?? <SemanticCatalogProfile>[])
+      p.join(paths.databaseDirectory, profile.folder),
+    ...paths.legacyModelDirectories,
+  ];
 
   /// פותח את הוקטורים והמודל בשימוש הראשון, ומריץ חימום ברקע.
   ///
@@ -623,7 +644,6 @@ class SemanticSearchRepository {
     if (targets.isEmpty) return const [];
     _activeSearches.add(cancel);
     try {
-      await _ensurePassageModel(cancel);
       return await _backend.passageHighlights(query, targets, cancel: cancel);
     } finally {
       _activeSearches.remove(cancel);
@@ -661,27 +681,9 @@ class SemanticSearchRepository {
     checkBackgroundCall(call);
     await ensureOpen();
     checkBackgroundCall(call);
-    if (input.points.any((point) => point.asPassage)) {
-      await _requireBackgroundPassageModel(call);
-    }
-    checkBackgroundCall(call);
     await onSearching();
     checkBackgroundCall(call);
     return _backend.nearest(input, cancel: call);
-  }
-
-  /// תוסף יכול להשתמש רק במודל קטעים שכבר מותקן; אין כאן הורדה אוטומטית.
-  Future<void> _requireBackgroundPassageModel(
-    SemanticBackgroundCall call,
-  ) async {
-    final graph = _modelReleases[_openQuantization]?.passageGraph;
-    if (graph == null) return;
-    final path = (await _paths()).modelFile(SemanticQuantization.fp32);
-    checkBackgroundCall(call);
-    if (!await _verifyPassageModelFile(path, graph)) {
-      throw const SemanticFailure(SemanticFailureKind.notReady);
-    }
-    checkBackgroundCall(call);
   }
 
   /// אצווה אחת בתפקיד אחד. תוצאת המנוע נמסרת רק אם הבקשה עדיין פעילה.
@@ -698,8 +700,6 @@ class SemanticSearchRepository {
       checkBackgroundCall(call);
     }
 
-    check();
-    if (asPassage) await _requireBackgroundPassageModel(call);
     check();
     final result = await _backend.embed(
       texts,
@@ -770,7 +770,6 @@ class SemanticSearchRepository {
     _moveInProgress = true;
     _cancelAllSearches();
     _busyRetry?.cancel();
-    await _stopPassageModelDownload();
     _jobCancel.cancel();
     await _job;
     await _stopCompaction();
@@ -910,7 +909,9 @@ class SemanticSearchRepository {
           ? null
           : '${family.releaseTagPrefix}${installed.libraryReleaseTag}',
       vectorsLibraryVersion: installed?.libraryVersion,
-      vectorSegments: installed?.segments.length,
+      vectorSegments: installed == null || status.vectorSegments == 0
+          ? installed?.segments.length
+          : status.vectorSegments,
     );
   }
 
@@ -943,7 +944,11 @@ class SemanticSearchRepository {
       );
     }
     final status = await _safeStatus();
-    if (status.state == SemanticBackendState.notInBuild) {
+    // a keyed set is served by the engine even where the other backend is
+    // not in the build
+    if (status.state == SemanticBackendState.notInBuild &&
+        _vectorsUpdate == null &&
+        !await _engineManaged((await _basePaths()).vectorsDirectory)) {
       return of(
         SemanticAvailabilityPhase.hidden,
         hiddenReason: SemanticHiddenReason.engineNotInBuild,
@@ -960,19 +965,40 @@ class SemanticSearchRepository {
     if (failure != null) {
       return of(SemanticAvailabilityPhase.failed, failure: failure);
     }
-    if (installedDataUsable) return of(SemanticAvailabilityPhase.ready);
+    if (installedDataUsable) {
+      return of(
+        SemanticAvailabilityPhase.ready,
+        stagedDataFound: await _hasStagedUpdate(),
+      );
+    }
     if (_unpublishedVersion != null) {
       return of(SemanticAvailabilityPhase.vectorsNotPublished);
     }
     return of(
       SemanticAvailabilityPhase.needsDownload,
-      stagedDataFound: await _staged.hasData(),
+      stagedDataFound: _vectorsUpdate == null
+          ? await _staged.hasData()
+          : await _preparedMirror(verify: false) != null,
     );
+  }
+
+  /// The vectors folder holds a set in the engine's keyed format: the
+  /// engine opens and maintains it, the OXV download path stays out
+  /// ([RoutingSemanticBackend.isKeyed], the one decision).
+  Future<bool> _engineManaged(String dir) async {
+    final backend = _backend;
+    return backend is RoutingSemanticBackend && await backend.isKeyed(dir);
   }
 
   Future<bool> _isInstalled() async {
     try {
       final base = await _basePaths();
+      if (await _engineManaged(base.vectorsDirectory)) {
+        final vectors = _vectors = await _backend.vectorsInfo(
+          base.vectorsDirectory,
+        );
+        return vectors.present && !_needsRepair;
+      }
       final vectors = _vectors = await _backend.vectorsInfo(
         base.vectorsDirectory,
       );
@@ -1045,15 +1071,23 @@ class SemanticSearchRepository {
     // פתיחה מחדש של האינדקס יוצרת מנוע חדש בלי session; בלי הבדיקה כל
     // חיפוש נופל למילולי עד הפעלה מחדש של התוכנה.
     if (_openQuantization == quantization &&
-        (await _safeStatus()).state != SemanticBackendState.notConfigured) {
+        !_reopenSet &&
+        !{
+          SemanticBackendState.notConfigured,
+          SemanticBackendState.notInBuild,
+        }.contains((await _safeStatus()).state)) {
       if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
         throw const SemanticFailure(SemanticFailureKind.cancelled);
       }
       return;
     }
     await _closeSession(waitForOpening: false, invalidateOpening: false);
+    _reopenSet = false;
     final paths = await _paths();
-    final identity = await _loadIdentity(await _installedFamily(_vectors));
+    final keyed = await _engineManaged(paths.vectorsDirectory);
+    final identity = keyed
+        ? null
+        : await _loadIdentity(await _installedFamily(_vectors));
     if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
       throw const SemanticFailure(SemanticFailureKind.cancelled);
     }
@@ -1061,8 +1095,9 @@ class SemanticSearchRepository {
       await _backend.open(
         SemanticOpenRequest(
           vectorsDir: paths.vectorsDirectory,
-          modelPath: paths.modelFile(quantization),
-          modelIdentityJson: identity.rawJson,
+          // a keyed set carries its own model
+          modelPath: keyed ? '' : paths.modelFile(quantization),
+          modelIdentityJson: identity?.rawJson ?? '',
           onnxRuntimePath: _onnxRuntimePath(),
         ),
       );
@@ -1076,6 +1111,7 @@ class SemanticSearchRepository {
         SemanticFailureKind.modelInvalid,
         SemanticFailureKind.modelIdentityMismatch,
         SemanticFailureKind.tokenizerMissing,
+        if (keyed) SemanticFailureKind.modelMissing,
       }.contains(failure.kind)) {
         _repairModel = true;
       }
@@ -1092,6 +1128,7 @@ class SemanticSearchRepository {
     }
     _openQuantization = quantization;
     _retiredGeneration = null;
+    if (keyed) unawaited(_removeSegmentSetLeftovers());
     final warmUp = _warmingUp = _warmUp();
     unawaited(
       warmUp.whenComplete(() async {
@@ -1144,9 +1181,6 @@ class SemanticSearchRepository {
     _openQuantization = null;
     _warmingUp = null;
     _cancelRetirementRetry();
-    _passageModelVerification = null;
-    await _stopPassageModelDownload();
-    await _discardPassageModelStaging();
     if (waitForOpening) {
       try {
         await _opening;
@@ -1165,258 +1199,6 @@ class SemanticSearchRepository {
   }
 
   // ── הורדה והתקנה ────────────────────────────────────────────────────────
-
-  Future<void> _ensurePassageModel(SemanticCancelHandle cancel) async {
-    final selected = _openQuantization;
-    if (selected == null &&
-        _modelReleases[quantization]?.passageGraph != null) {
-      throw const SemanticFailure(SemanticFailureKind.notConfigured);
-    }
-    final release = _modelReleases[selected];
-    final file = release?.passageGraph;
-    if (release == null || file == null) return;
-    final epoch = _lifecycleEpoch;
-    void check() {
-      if (cancel.isCancelled ||
-          epoch != _lifecycleEpoch ||
-          _openQuantization != selected ||
-          _moveInProgress ||
-          _removingData) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      if (!_isConsentGranted()) {
-        throw const SemanticFailure(SemanticFailureKind.consentRequired);
-      }
-    }
-
-    check();
-    final paths = await _paths();
-    check();
-    final destination = paths.modelFile(SemanticQuantization.fp32);
-    var task = _passageModelDownload;
-    while (task != null &&
-        (task.cancel.isCancelled ||
-            task.epoch != epoch ||
-            task.destination != destination)) {
-      await _stopPassageModelDownload();
-      check();
-      task = _passageModelDownload;
-    }
-    final start = task == null;
-    task ??= _PassageModelDownload(destination, epoch);
-    _passageModelDownload = task;
-    final pending = task;
-    final waiter = Object();
-    pending.waiters.add(waiter);
-    final cancelled = Completer<void>();
-    void signalCancellation() {
-      if (!cancelled.isCompleted) cancelled.complete();
-    }
-
-    final detachRequest = cancel.onCancel(() {
-      pending.waiters.remove(waiter);
-      if (pending.waiters.isEmpty) pending.cancel.cancel();
-      signalCancellation();
-    });
-    final detachDownload = pending.cancel.onCancel(signalCancellation);
-    if (start) {
-      pending.future = _preparePassageModel(paths, release, file, pending)
-          .whenComplete(() {
-            if (identical(_passageModelDownload, pending)) {
-              _passageModelDownload = null;
-            }
-          });
-    }
-    try {
-      await Future.any([pending.future, cancelled.future]);
-      check();
-      if (pending.cancel.isCancelled) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-    } finally {
-      detachRequest();
-      detachDownload();
-      pending.waiters.remove(waiter);
-      if (pending.waiters.isEmpty) pending.cancel.cancel();
-    }
-  }
-
-  Future<void> _preparePassageModel(
-    SemanticPaths paths,
-    SemanticModelRelease release,
-    SemanticModelFile file,
-    _PassageModelDownload task,
-  ) async {
-    bool cancelled() =>
-        task.cancel.isCancelled ||
-        task.epoch != _lifecycleEpoch ||
-        _moveInProgress ||
-        _removingData ||
-        !_isConsentGranted();
-    void check() {
-      if (cancelled()) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-    }
-
-    try {
-      check();
-      await _ensureOwnedOrAbsent(
-        paths.modelDirectory,
-        allowVectorMarkers: false,
-      );
-      if (!await _passageModelSourceIsPresent(paths, release)) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      if (await _verifyPassageModelFile(task.destination, file)) {
-        check();
-        await _discardPassageModelStaging();
-        return;
-      }
-      check();
-      if (_settings.downloadPaused) {
-        throw const SemanticFailure(
-          SemanticFailureKind.notReady,
-          'passage model download is paused',
-        );
-      }
-      check();
-      var staging = _passageModelStagingDirectory;
-      if (staging == null ||
-          p.dirname(staging) != paths.modelDirectory ||
-          !await Directory(staging).exists()) {
-        staging = (await Directory(
-          paths.modelDirectory,
-        ).createTemp('.passage-model-')).path;
-        _passageModelStagingDirectory = staging;
-      }
-      final partial = p.join(staging, '${file.name}.part');
-      final staged = await SemanticStagedImport(() async => paths)
-          .verifiedStagedFile(
-            file.name,
-            file.size,
-            file.sha256,
-            isCancelled: () => cancelled() || _settings.downloadPaused,
-          );
-      check();
-      if (!await _passageModelSourceIsPresent(paths, release)) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      if (staged != null) {
-        await staged.copy(partial);
-      } else {
-        if (_settings.isOfflineMode) {
-          throw const SemanticFailure(SemanticFailureKind.offline);
-        }
-        await _download(
-          url: release.urlOf(file),
-          destPath: partial,
-          resumeIdentity: file.sha256,
-          expectedSize: file.size,
-          expectedSha256: file.sha256,
-          isCancelled: () => cancelled() || _settings.downloadPaused,
-        );
-      }
-      check();
-      if (!await _passageModelSourceIsPresent(paths, release)) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      if (_settings.downloadPaused) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      if (!await _verifyModelFile(partial, file.size, file.sha256)) {
-        await CompanionAssetsService.discardDownload(partial);
-        throw const SemanticFailure(
-          SemanticFailureKind.checksumMismatch,
-          'passage model size or SHA-256 mismatch',
-        );
-      }
-      check();
-      if ((await _paths()).modelDirectory != paths.modelDirectory) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      if (!await _passageModelSourceIsPresent(paths, release)) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      check();
-      try {
-        await File(partial).rename(task.destination);
-      } on FileSystemException {
-        // חלון אחר עשוי לפרסם את אותו קובץ בזמן ההורדה שלנו.
-        if (!await _verifyModelFile(task.destination, file.size, file.sha256)) {
-          rethrow;
-        }
-      }
-      _passageModelVerification = null;
-      await _discardPassageModelStaging();
-    } catch (error) {
-      if (_isCancellation(error) ||
-          cancelled() ||
-          !await _passageModelSourceIsPresent(paths, release)) {
-        throw const SemanticFailure(SemanticFailureKind.cancelled);
-      }
-      throw _failureOf(error);
-    }
-  }
-
-  static Future<bool> _passageModelSourceIsPresent(
-    SemanticPaths paths,
-    SemanticModelRelease release,
-  ) async =>
-      await Directory(paths.modelDirectory).exists() &&
-      await File(p.join(paths.modelDirectory, release.graph.name)).exists() &&
-      await File(paths.tokenizerFile).exists();
-
-  Future<bool> _verifyPassageModelFile(
-    String path,
-    SemanticModelFile file,
-  ) async {
-    final stat = await File(path).stat();
-    if (stat.type != FileSystemEntityType.file || stat.size != file.size) {
-      return false;
-    }
-    final signature = (
-      path: path,
-      size: file.size,
-      sha: file.sha256,
-      modified: stat.modified,
-      changed: stat.changed,
-    );
-    if (_passageModelVerification == signature) return true;
-    if (!await _verifyModelFile(path, file.size, file.sha256)) return false;
-    final after = await File(path).stat();
-    if (after.size != stat.size ||
-        after.modified != stat.modified ||
-        after.changed != stat.changed) {
-      return false;
-    }
-    _passageModelVerification = signature;
-    return true;
-  }
-
-  Future<void> _stopPassageModelDownload() async {
-    final task = _passageModelDownload;
-    if (task == null) return;
-    task.cancel.cancel();
-    try {
-      await task.future;
-    } catch (_) {
-      // המבקשים מקבלים את הכשל; סגירת הספרייה מחכה רק לסיום הכתיבה.
-    }
-  }
-
-  Future<void> _discardPassageModelStaging() =>
-      _discardingPassageModelStaging ??= _deletePassageModelStaging()
-          .whenComplete(() => _discardingPassageModelStaging = null);
-
-  Future<void> _deletePassageModelStaging() async {
-    final staging = _passageModelStagingDirectory;
-    if (staging == null) return;
-    // סגירה מקבילה חייבת להמתין לאותה מחיקה גם אחרי שהבעלות נמסרה לה.
-    _passageModelStagingDirectory = null;
-    final directory = Directory(staging);
-    if (await directory.exists()) await directory.delete(recursive: true);
-  }
 
   Future<void> _runJob({required bool userInitiated}) {
     _listenToConsent();
@@ -1467,15 +1249,19 @@ class SemanticSearchRepository {
           _isConsentGranted());
     } finally {
       _staged.clearVerification();
-      _jobPhase = null;
-      _jobProgress = null;
-      _jobSteps = const [];
-      _jobTotalBytes = 0;
-      _jobModelBytes = 0;
-      _jobFromStaged = false;
+      _resetJobState();
       _reportJobFailures = false;
       _explicitUpdate = false;
     }
+  }
+
+  void _resetJobState() {
+    _jobPhase = null;
+    _jobProgress = null;
+    _jobSteps = const [];
+    _jobTotalBytes = 0;
+    _jobModelBytes = 0;
+    _jobFromStaged = false;
   }
 
   /// התקנה אחרת של הסט רצה: מנסים שוב מאוחר יותר, בלי כשל.
@@ -1494,6 +1280,7 @@ class SemanticSearchRepository {
     if (!_isConsentGranted()) {
       return _skipOrThrow(SemanticFailureKind.consentRequired);
     }
+    if (_vectorsUpdate case final update?) return _performKeyedJob(update);
     final offline = _settings.isOfflineMode;
     _jobFromStaged = await _staged.hasData();
     if (offline && !_jobFromStaged) {
@@ -1503,6 +1290,8 @@ class SemanticSearchRepository {
     if ((await _safeStatus()).state == SemanticBackendState.notInBuild) return;
 
     var paths = await _paths(model: modelChoice);
+    // a keyed set is the engine's: its own update keeps it current
+    if (await _engineManaged(paths.vectorsDirectory)) return;
     final version = await _libraryVersion();
     if (version == null) {
       throw const SemanticFailure(SemanticFailureKind.libraryVersionUnknown);
@@ -1750,14 +1539,15 @@ class SemanticSearchRepository {
       await _installedFamily(installed) == _preferredFamily &&
       await _hasCurrentModel(installed);
 
-  /// מתקין release אחד מ-[segment]; `false` כש-delta אינו ממשיך את הסט.
+  /// מתקין release אחד מ-[segment]; `false` כשהצעד אינו ממשיך את הסט.
   /// [before] — הבתים שנספרו לפני ההורדה של [release].
   Future<bool> _installStep(
     SemanticPaths paths,
     SemanticVectorsRelease release,
     String segment,
-    int before,
-  ) async {
+    int before, {
+    String? updateFromIdentityDigest,
+  }) async {
     final family = release.family;
     final identity = await _loadIdentity(family);
     _setJob(
@@ -1775,11 +1565,11 @@ class SemanticSearchRepository {
       _cancelAllSearches();
       await _closeSession();
     }
-    // לפני ההתקנה: קריסה אחריה לא תשאיר סט חלונות בלי סימון.
-    // Pardes is identified by its distinct model family. Its failed installation
-    // must not overwrite the marker of a still-installed legacy Meivin set.
+    // בהחלפה רגילה כותבים מראש לצורך תאימות. עדכון מהכונן מזהה את
+    // המשפחה לפי זהות החלוקה שהמנוע קורא מהדור המותקן.
     if (family == SemanticVectorsFamily.windows &&
-        release.identityDigest.isNotEmpty) {
+        release.identityDigest.isNotEmpty &&
+        updateFromIdentityDigest == null) {
       await markSemanticDirectory(paths.vectorsDirectory);
       await File(
         _windowsIdentityFile(paths),
@@ -1795,11 +1585,16 @@ class SemanticSearchRepository {
           manifestJson: release.manifestJson,
           publishedManifestSha256: release.publishedManifestSha256,
           modelIdentityJson: identity.rawJson,
+          updateFromIdentityDigest: updateFromIdentityDigest,
         ),
         cancel: _jobCancel,
       );
     } on SemanticFailure catch (failure) {
       if (failure.kind != SemanticFailureKind.artifactIncompatible) rethrow;
+      if (updateFromIdentityDigest != null) {
+        if (failure.field == 'update_from_identity_digest') return false;
+        rethrow;
+      }
       // delta שאינו ממשיך את הסט (delta.*, או פרסום חוזר): ה-base מחליף אותו.
       if (release.isDelta) {
         _log('install', failure, StackTrace.current);
@@ -2210,7 +2005,12 @@ class SemanticSearchRepository {
     final sink = File(segment).openWrite();
     try {
       for (final part in parts) {
-        await sink.addStream(File(part).openRead());
+        await sink.addStream(
+          File(part).openRead().map((bytes) {
+            if (_jobCancel.isCancelled) throw const PatchDownloadCancelled();
+            return bytes;
+          }),
+        );
         await CompanionAssetsService.discardDownload(part);
       }
     } finally {
@@ -2413,7 +2213,7 @@ class SemanticSearchRepository {
   static String _windowsIdentityFile(SemanticPaths paths) =>
       p.join(paths.vectorsDirectory, kSemanticWindowsIdentityFileName);
 
-  /// משפחת הסט המותקן; סט שלא סומן כסט חלונות הוא מהמשפחה הישנה.
+  /// משפחת הסט מזוהה לפי המטא־דאטה שהמנוע קרא מהדור המותקן.
   Future<SemanticVectorsFamily> _installedFamily(
     SemanticVectorsSummary? vectors,
   ) async {
@@ -2422,6 +2222,17 @@ class SemanticSearchRepository {
     }
     final catalogProfile = _catalog?.forFamily(vectors.modelFamilyId);
     if (catalogProfile != null) return catalogProfile.family;
+    final chunking = vectors.chunkingIdentity;
+    if (chunking != null) {
+      for (final family in SemanticVectorsFamily.values) {
+        final identity = await _loadIdentity(family);
+        if (vectors.modelFamilyId == identity.familyId &&
+            chunking == identity.chunkingIdentity) {
+          return family;
+        }
+      }
+      return SemanticVectorsFamily.anchor;
+    }
     final selectedFamily = _modelReleases[quantization]?.family;
     if (selectedFamily != null &&
         vectors.modelFamilyId ==
@@ -2447,6 +2258,59 @@ class SemanticSearchRepository {
       installed.libraryVersion == release.toLibraryVersion &&
       installed.identityDigest.isNotEmpty &&
       installed.identityDigest == release.identityDigest;
+
+  /// נתונים מוכנים שעבודת ההורדה תתקין מעל הסט המותקן: סט לגרסת הספרייה
+  /// שאינו מותקן. שאריות אחרות (סט מותקן, דיוק אחר) אינן נחשבות.
+  Future<bool> _hasStagedUpdate() async {
+    final installed = _vectors;
+    if (installed == null || !await _staged.hasData()) return false;
+    try {
+      final version = await _libraryVersion();
+      final family = await _installedFamily(installed);
+      if (version == null ||
+          (installed.libraryVersion == version && family == _preferredFamily)) {
+        return false;
+      }
+      final release = await _staged.stagedRelease(
+        version,
+        await _vectorsCandidates(family),
+      );
+      if (release == null ||
+          release.releaseTag == _settings.skippedVectorsRelease ||
+          _isInstalledRelease(installed, release)) {
+        return false;
+      }
+      for (final file in release.files) {
+        if (!await _hasStagedFile(file.name, file.size)) return false;
+      }
+      final model = await _missingModelFiles(
+        await _paths(model: modelChoice),
+        quantization,
+      );
+      for (final target in model.missing) {
+        final file = target.file;
+        if (await _hasStagedFile(file.name, file.size)) continue;
+        final zipped = file.zipped;
+        if (zipped == null || !await _hasStagedFile(zipped.name, zipped.size)) {
+          return false;
+        }
+      }
+      return true;
+    } on FileSystemException {
+      return false;
+    } on SemanticFailure catch (failure) {
+      if (failure.kind == SemanticFailureKind.modelSourceNotConfigured) {
+        return false;
+      }
+      rethrow;
+    }
+  }
+
+  /// בדיקת גודל מהירה לתצוגה. ההתקנה מאמתת גם את ה-SHA-256.
+  Future<bool> _hasStagedFile(String name, int size) async {
+    final staged = await _staged.stagedFile(name);
+    return staged != null && await staged.length() == size;
+  }
 
   static SemanticFailure _failureOf(Object error) => switch (error) {
     final SemanticFailure failure => failure,
@@ -2479,7 +2343,9 @@ class SemanticSearchRepository {
 
   /// משתנה בכל שינוי בתוכן האינדקס הלקסיקלי, שגם בו תלוי הכיסוי.
   static Future<String> _defaultIndexStamp() async =>
-      (await TantivyDataProvider.instance.engine).searchSnapshot();
+      ((await SearchRepository.engineOperations())
+              as SearchSnapshotEngineOperations)
+          .searchSnapshot();
 
   static Future<int?> _defaultLibraryVersion() async =>
       int.tryParse(await DataCollectionService().readLibraryVersion());
@@ -2511,16 +2377,6 @@ typedef _ModelPlan = ({
   SemanticModelRelease release,
   List<({SemanticModelFile file, String dest})> missing,
 });
-
-class _PassageModelDownload {
-  _PassageModelDownload(this.destination, this.epoch);
-
-  final String destination;
-  final int epoch;
-  final cancel = SemanticCancelHandle();
-  final waiters = <Object>{};
-  late final Future<void> future;
-}
 
 /// ערוץ חיפוש של צרכן אחד (למשל כרטיסייה): חיפוש חדש מבטל רק את הקודם בו.
 class SemanticSearchSession {

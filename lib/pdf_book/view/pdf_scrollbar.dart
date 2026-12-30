@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/settings/l10n/settings_text.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
@@ -67,7 +69,6 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
   final GlobalKey _trackKey = GlobalKey();
   double? _lastThumbTop;
   double? _lastThumbHeight;
-  int? _lastPageNumber;
   double? _dragPointerOffsetWithinThumb;
 
   /// מיקום המחוון בזמן גרירה פעילה. כשהוא לא null, המחוון נצמד לאצבע
@@ -141,16 +142,28 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
   }
 
   /// מציג/מעדכן את תווית היעד עבור [pageNumber]. הכתובת מחושבת רק כשהעמוד
-  /// משתנה; מיקום העוגן ([globalPosition]) מתעדכן תמיד למעקב חלק.
+  /// משתנה; מיקום העוגן ([globalPosition]) מתעדכן תמיד למעקב חלק. בגרירה
+  /// התווית מציגה גם את מספר העמוד, שאינו כתוב על האגודל הדק (#7514).
   void _showLabelForPage(int pageNumber, Offset globalPosition) {
-    if (!_labelEnabled) return;
+    if (!_labelEnabled && !_isDraggingThumb) return;
     if (pageNumber != _labelPage) {
       _labelPage = pageNumber;
-      _labelText = referenceFromPageNumber(
-        pageNumber,
-        widget.outline,
-        widget.bookTitle,
-      );
+      final reference = _labelEnabled
+          ? referenceFromPageNumber(
+              pageNumber,
+              widget.outline,
+              widget.bookTitle,
+            )
+          : '';
+      if (_isDraggingThumb) {
+        final page = context.settingsText(
+          'עמוד {page}',
+          args: {'page': pageNumber},
+        );
+        _labelText = reference.isEmpty ? page : '$reference · $page';
+      } else {
+        _labelText = reference;
+      }
     }
     _labelController.show(
       context,
@@ -244,8 +257,14 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
         ? Alignment.centerLeft
         : Alignment.centerRight;
     final colorScheme = Theme.of(context).colorScheme;
-    final resolvedThumbColor =
-        widget.thumbColor ?? colorScheme.primary.withValues(alpha: 0.82);
+    // האגודל ומיקומו ברצועה כמו בספרי טקסט (#7514).
+    final edgeInset = widget.trackThickness > AppTokens.scrollbarThickness
+        ? AppTokens.scrollbarMargin
+        : 0.0;
+    final thumbThickness = math.min(
+      AppTokens.scrollbarThickness,
+      widget.trackThickness,
+    );
 
     // PdfViewerController.value זורק לפני שה-viewer מתחבר אליו.
     return AnimatedBuilder(
@@ -299,7 +318,6 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                       trackHeight,
                     )
                     .toDouble();
-                final pageNumber = widget.controller.pageNumber ?? 1;
                 final useFrozenThumb =
                     widget.freezeThumb && _lastThumbTop != null;
                 final thumbHeight = useFrozenThumb
@@ -321,14 +339,9 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                 } else {
                   thumbTop = computedThumbTop;
                 }
-                final displayedPageNumber = useFrozenThumb
-                    ? _lastPageNumber ?? pageNumber
-                    : pageNumber;
-
                 if (!widget.freezeThumb || _lastThumbTop == null) {
                   _lastThumbTop = computedThumbTop;
                   _lastThumbHeight = computedThumbHeight;
-                  _lastPageNumber = pageNumber;
                 }
 
                 // animate=false בזמן גרירה: מיקום מיידי (Duration.zero) במקום
@@ -367,7 +380,7 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                   double desiredThumbTop,
                   Offset globalPosition,
                 ) {
-                  if (!_labelEnabled) return;
+                  if (!_labelEnabled && !_isDraggingThumb) return;
                   final page = _pageForThumbTop(
                     desiredThumbTop,
                     bounds,
@@ -383,6 +396,8 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                   if (widget.freezeThumb) return;
                   if (!_pressNavigated) widget.onNavigationStarted?.call();
                   _isDraggingThumb = true;
+                  // התווית של הריחוף נבנתה בלי מספר העמוד.
+                  _labelPage = null;
                   final offset = _dragPointerOffsetWithinThumb;
                   final top =
                       details.localPosition.dy - (offset ?? thumbHeight / 2);
@@ -479,17 +494,24 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
                           top: thumbTop,
                           left: 0,
                           right: 0,
-                          child: Container(
-                            width: widget.trackThickness,
-                            height: thumbHeight,
-                            decoration: BoxDecoration(
-                              color: resolvedThumbColor,
-                              borderRadius: AppTokens.borderRadiusAll,
-                            ),
-                            child: Center(
-                              child: _buildPageNumberText(
-                                displayedPageNumber,
-                                colorScheme,
+                          child: Align(
+                            alignment: alignment,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: edgeInset,
+                              ),
+                              child: Container(
+                                width: thumbThickness,
+                                height: thumbHeight,
+                                decoration: BoxDecoration(
+                                  color:
+                                      widget.thumbColor ??
+                                      AppSurfaces.scrollbarThumb(
+                                        colorScheme,
+                                        isDragging: isDragging,
+                                      ),
+                                  borderRadius: AppTokens.borderRadiusAll,
+                                ),
                               ),
                             ),
                           ),

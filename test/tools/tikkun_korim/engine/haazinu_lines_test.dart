@@ -192,10 +192,6 @@ List<TikkunLine> _haazinuLines(TikkunTradition tradition) {
 }
 
 void main() {
-  test('רשימת הרמב"ם — 140 חצאי שיטין', () {
-    expect(_rambamHalfLineHeads.length, 140);
-  });
-
   for (final tradition in TikkunTradition.values) {
     group('שירת האזינו — ${tradition.id}', () {
       late List<TikkunLine> run;

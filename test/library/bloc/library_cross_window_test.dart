@@ -83,7 +83,7 @@ void main() {
 
   LibraryBloc loaded() {
     final bloc = LibraryBloc(repository: repo, hiddenStore: _Store());
-    bloc.emit(LibraryState(library: before, currentCategory: before));
+    bloc.emit(LibraryState(library: before));
     return bloc;
   }
 
@@ -208,7 +208,7 @@ void main() {
     );
   });
 
-  test('הורדה מרעננת את שני החלונות ושומרת מקום בעץ', () async {
+  test('הורדה מרעננת את שני החלונות ומשבצת את הספר בתיקייה שלו', () async {
     final newBook = PdfBook(
       id: 8,
       title: 'ספר חדש',
@@ -226,12 +226,6 @@ void main() {
     final b = loaded();
     addTearDown(a.close);
     addTearDown(b.close);
-    final switched = b.stream.firstWhere(
-      (state) => identical(state.currentCategory, category),
-    );
-    b.add(NavigateToCategory(category));
-    await switched;
-
     Future<LibraryState> updated(LibraryBloc bloc) => bloc.stream.firstWhere(
       (state) =>
           state.library?.getAllBooks().any((book) => book.id == newBook.id) ==
@@ -240,9 +234,12 @@ void main() {
     final updates = Future.wait([updated(a), updated(b)]);
     repo.notifyHebrewBooksChanged();
     final states = await updates;
-    expect(states.first.currentCategory, same(states.first.library));
-    expect(states.last.currentCategory!.path, category.path);
-    expect(states.last.currentCategory!.parent, same(states.last.library));
+    for (final state in states) {
+      final updatedCategory = state.library!.subCategories.first;
+      expect(updatedCategory.path, category.path);
+      expect(updatedCategory.parent, same(state.library));
+      expect(updatedCategory.books.map((book) => book.id), contains(8));
+    }
     expect(category.books, hasLength(1));
   });
 }

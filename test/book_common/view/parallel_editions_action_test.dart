@@ -69,4 +69,31 @@ void main() {
     menu.last.onPressed!();
     expect(opened, [external]);
   });
+
+  test('מהדורה ראשית שאינה מובנית מקבלת את סמל הספר, כמו בתפריט '
+      '(issue #7925)', () {
+    final single = build([external]);
+    expect(single.icon, OtzariaIcons.book_24_regular);
+    expect(
+      (single.widget as BarButton).icon,
+      OtzariaIcons.book_24_regular,
+    );
+
+    final other = ParallelEdition(
+      book: PdfBook(title: 'ברכות ונציה', path: '/books/ונציה.pdf'),
+      isCompanion: false,
+    );
+    final split = build([external, other]);
+    expect(split.icon, OtzariaIcons.book_24_regular);
+    expect(
+      (split.widget as BarSplitButton<int>).icon,
+      OtzariaIcons.book_24_regular,
+    );
+
+    // המהדורה המובנית שומרת על הסמל של הקורא.
+    expect(
+      (build([companion, external]).widget as BarSplitButton<int>).icon,
+      FluentIcons.document_pdf_24_regular,
+    );
+  });
 }

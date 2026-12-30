@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/cache/books_cache.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
@@ -138,6 +140,66 @@ void main() {
     );
     expect(book.authors, [authorName, SeforimFixtureIds.authorName]);
     expect(book.author, book.authors.join(', '));
+  });
+
+  test('מסד בלי book.leadsShelf: אף ספר אינו מוביל (#6232)', () async {
+    await openLibrary(SeforimFixtureVariant.full);
+    final books = (await provider.buildLibraryCatalog(
+      {},
+      libraryPath,
+    )).getAllBooks();
+    expect(books, isNotEmpty);
+    expect(books.where((book) => book.leadsShelf), isEmpty);
+  });
+
+  test('book.leadsShelf מהמסד מגיע לספר בקטלוג (#6232)', () async {
+    await openLibrary(
+      SeforimFixtureVariant.full,
+      populate: (db) {
+        db.execute(
+          'ALTER TABLE book ADD COLUMN leadsShelf INTEGER NOT NULL DEFAULT 0',
+        );
+        db.execute('UPDATE book SET leadsShelf = 1 WHERE id = ?', [
+          SeforimFixtureIds.bereshitId,
+        ]);
+      },
+    );
+    final books = (await provider.buildLibraryCatalog(
+      {},
+      libraryPath,
+    )).getAllBooks();
+    expect(
+      books.where((book) => book.leadsShelf).map((book) => book.id),
+      [SeforimFixtureIds.bereshitId],
+    );
+  });
+
+  test('book.unlisted מהמסד מגיע לספר בקטלוג ולקאש הספרים', () async {
+    BooksCache.instance.clear();
+    addTearDown(BooksCache.instance.clear);
+    await openLibrary(
+      SeforimFixtureVariant.full,
+      populate: (db) {
+        db.execute(
+          'ALTER TABLE book ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0',
+        );
+        db.execute('UPDATE book SET unlisted = 2 WHERE id = ?', [
+          SeforimFixtureIds.rashiId,
+        ]);
+      },
+    );
+    final books = (await provider.buildLibraryCatalog(
+      {},
+      libraryPath,
+    )).getAllBooks();
+    expect(
+      {
+        for (final book in books)
+          if (!book.listing.isListed) book.id: book.listing,
+      },
+      {SeforimFixtureIds.rashiId: BookListing.unlistedUnsearchable},
+    );
+    expect(BooksCache.instance.unlistedIds, {SeforimFixtureIds.rashiId});
   });
 
   test('השהיית קריאות אינה מפעילה שאילתת קטלוג על החיבור הראשי', () async {

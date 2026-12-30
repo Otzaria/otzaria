@@ -1,13 +1,17 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
 import 'package:otzaria/settings/panels/reports_card.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/tabs/system_settings_tab.dart';
@@ -23,13 +27,46 @@ import 'package:otzaria/settings/panels/report_panel_widgets.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_header.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import '../../reports/reporting_test_pump.dart' show reportIo;
+import '../../reports/reporting_test_pump.dart'
+    show pumpUntilReport, reportIo, waitForAppReportForm;
 
 class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
     implements SettingsBloc {
   _FakeSettingsBloc() : super(SettingsState.initial());
+}
+
+class _DownloadsProvider extends PathProviderPlatform {
+  @override
+  Future<String?> getDownloadsPath() async => null;
+}
+
+class _ScriptFilePicker extends FilePickerPlatform {
+  _ScriptFilePicker(this.file);
+
+  final File file;
+
+  @override
+  Future<Uri?> saveFile({
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+    String? dialogTitle,
+    String? initialDirectory,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileSaving,
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    file.writeAsBytesSync(bytes);
+    return file.uri;
+  }
 }
 
 class _MemoryCacheProvider extends CacheProvider {
@@ -193,6 +230,7 @@ void main() {
     WidgetTester tester,
     ReportsTab tab, {
     SettingsLanguage language = SettingsLanguage.hebrew,
+    bool showNotifications = false,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1400, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -203,6 +241,7 @@ void main() {
         value: bloc,
         child: MaterialApp(
           locale: const Locale('he', 'IL'),
+          navigatorKey: showNotifications ? navigatorKey : null,
           home: SettingsTextScope(
             language: language,
             child: Directionality(
@@ -231,6 +270,161 @@ void main() {
     await tester.tap(find.text('טעויות בספרים'));
     await tester.pumpAndSettle();
     expect(find.byType(ErrorReportsPanel), findsOneWidget);
+  });
+
+  for (final withOtherReports in [false, true]) {
+    _reportWidgets(
+      'export with an unreadable queue (other types: $withOtherReports)',
+      (
+        tester,
+      ) async {
+        final directory = Directory.systemTemp.createTempSync(
+          'offline-export-',
+        );
+        final file = File('${directory.path}/otzaria_send_reports.bat');
+        final picker = FilePickerPlatform.instance;
+        final pathProvider = PathProviderPlatform.instance;
+        const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        FilePickerPlatform.instance = _ScriptFilePicker(file);
+        PathProviderPlatform.instance = _DownloadsProvider();
+        DialogOwner.mainWindowHwnd = 1;
+        if (Platform.isMacOS) {
+          messenger.setMockMethodCallHandler(channel, (call) async {
+            expect(call.method, 'save');
+            final bytes = (call.arguments as Map)['bytes'] as Uint8List?;
+            if (bytes != null) file.writeAsBytesSync(bytes);
+            return file.path;
+          });
+        }
+        addTearDown(() {
+          FilePickerPlatform.instance = picker;
+          PathProviderPlatform.instance = pathProvider;
+          DialogOwner.resetForTest();
+          messenger.setMockMethodCallHandler(channel, null);
+          directory.deleteSync(recursive: true);
+        });
+
+        await addReport(tester, ReportsTab.app, extra: {'errorLog': 7});
+        if (withOtherReports) {
+          await addReport(tester, ReportsTab.books);
+          await addReport(tester, ReportsTab.plugins);
+        }
+        await pumpDialog(tester, ReportsTab.books, showNotifications: true);
+        try {
+          final export = find.text('הורד לשליחה במחשב מחובר').last;
+          await tester.ensureVisible(export);
+          await tester.pumpAndSettle();
+          await tester.tap(export);
+          if (withOtherReports) {
+            if (!Platform.isWindows) {
+              await pumpUntilReport(
+                tester,
+                () => find.text('Windows').evaluate().isNotEmpty,
+                reason: 'The target must be chosen after the queues are read.',
+              );
+              await tester.pump(const Duration(milliseconds: 350));
+              expect(
+                find.text(
+                  UiSnack.normalizeFinalPeriod(
+                    ReportMessages.partialOfflineScriptExport,
+                  ),
+                ),
+                findsOneWidget,
+              );
+              await tester.tap(find.text('Windows').last);
+            }
+            final warning = find.text(
+              UiSnack.normalizeFinalPeriod(
+                ReportMessages.partialOfflineScriptSaved(
+                  ReportMessages.scriptSavedWindows,
+                ),
+              ),
+            );
+            await pumpUntilReport(
+              tester,
+              () => warning.evaluate().isNotEmpty,
+              reason: 'The exporter must report a partial save.',
+            );
+            final script = file.readAsStringSync();
+            expect(script, contains('"report_id":"book-1"'));
+            expect(script, contains('"reportId":"plugin-1"'));
+            expect(script, isNot(contains('/api/app-reports')));
+          } else {
+            final failure = find.text(
+              UiSnack.normalizeFinalPeriod(
+                ReportMessages.reportQueueReadFailed,
+              ),
+            );
+            await pumpUntilReport(
+              tester,
+              () => failure.evaluate().isNotEmpty,
+              reason: 'The exporter must report an unreadable queue.',
+            );
+            expect(find.text('מערכת ההפעלה של המחשב המחובר'), findsNothing);
+            expect(file.existsSync(), isFalse);
+          }
+          // ניקוי התיקייה הזמנית הוא I/O אמיתי, ש-pumpAndSettle אינו מקדם.
+          await pumpUntilReport(
+            tester,
+            () => find
+                .byWidgetPredicate((w) => w is ActionButton && w.isLoading)
+                .evaluate()
+                .isEmpty,
+            reason: 'The export button must stop loading after cleanup.',
+          );
+          expect(
+            await reportIo(tester, AppReportService().getPendingReportsCount),
+            1,
+          );
+        } finally {
+          UiSnack.hide();
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+  }
+
+  _reportWidgets('pending plugin report: image count in the details, and a '
+      'warning when it left the queue before editing', (tester) async {
+    await addReport(
+      tester,
+      ReportsTab.plugins,
+      extra: {
+        'images': [
+          for (final name in ['a.png', 'b.png'])
+            AppReportImage(
+              bytes: Uint8List.fromList([1, 2, 3]),
+              fileName: name,
+              mimeType: 'image/png',
+            ).toJson(),
+        ],
+      },
+    );
+    await pumpDialog(tester, ReportsTab.plugins, showNotifications: true);
+    await tapVisible(tester, 'ניהול דיווחים שמורים');
+    await tapVisible(tester, 'צפה');
+    expect(find.text('תמונות מצורפות'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    await tapVisible(tester, 'סגור');
+
+    try {
+      await reportIo(tester, PluginReportService().clearPendingReports);
+      await tapVisible(tester, 'ערוך');
+      expect(
+        find.text(
+          UiSnack.normalizeFinalPeriod(
+            ReportMessages.pluginReportNoLongerQueued,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('תוסף בדיקה'), findsNothing);
+    } finally {
+      UiSnack.hide();
+      await tester.pumpAndSettle();
+    }
   });
 
   _reportWidgets(
@@ -379,25 +573,35 @@ void main() {
     }
   }
 
+  // issue #7022: הטופס לא מחזיר תוצאה ב-pop; השליחה עצמה קובעת את התוצאה,
+  // ולכן הבדיקה עוברת במסלול האמיתי של "שמור בתור".
   _reportWidgets('returning from the app report form refreshes its tab badge', (
     tester,
   ) async {
     await pumpDialog(tester, ReportsTab.app);
     expect(find.text('התוכנה (1)'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('app-reports-open-dialog')));
+    await waitForAppReportForm(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-title')),
+      'כותרת',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-description')),
+      'תיאור',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('app-report-email')),
+      'me@x.com',
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(AppReportDialog), findsOneWidget);
-    await addReport(tester, ReportsTab.app);
-    final report = (await reportIo(
+    final queue = find.byKey(const ValueKey('app-report-queue'));
+    await tester.ensureVisible(queue);
+    await tester.tap(queue);
+    await pumpUntilReport(
       tester,
-      () => AppReportService().getPendingReports(),
-    )).single;
-    Navigator.of(tester.element(find.byType(AppReportDialog))).pop(
-      AppReportDeliveryResult(
-        status: AppReportDeliveryStatus.queued,
-        report: report,
-      ),
+      () => find.byType(AppReportDialog).evaluate().isEmpty,
+      reason: 'The queued report must close the form.',
     );
     await settleReports(tester);
     expect(find.text('התוכנה (1)'), findsOneWidget);
@@ -543,5 +747,60 @@ void main() {
     expect(counts.app, 0);
     expect(counts.plugins, 1);
     expect(counts.sent, 2);
+  });
+
+  // issue #7873: כפתור הורדה אחד בכותרת החלון, בכל שלוש הלשוניות, במקום כפתור
+  // נפרד בכל לשונית.
+  _reportWidgets('one offline-send download button in the dialog header', (
+    tester,
+  ) async {
+    const label = 'הורד לשליחה במחשב מחובר';
+    Finder headerButton() => find.descendant(
+      of: find.byType(AppDialogHeader),
+      matching: find.text(label),
+    );
+    await pumpDialog(tester, ReportsTab.books);
+    expect(headerButton(), findsOneWidget);
+    expect(
+      tester
+          .widget<ActionButton>(
+            find.ancestor(
+              of: headerButton(),
+              matching: find.byType(ActionButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+      reason: 'אין דיווחים שמורים',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (final tab in ReportsTab.values) {
+      await addReport(tester, tab);
+    }
+    await pumpDialog(tester, ReportsTab.books);
+    for (final (tab, title) in [
+      (ReportsTab.books, 'טעויות בספרים (1)'),
+      (ReportsTab.app, 'התוכנה (1)'),
+      (ReportsTab.plugins, 'תוספים (1)'),
+    ]) {
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, 'ניהול דיווחים שמורים');
+      expect(headerButton(), findsOneWidget, reason: tab.name);
+      expect(find.text(label), findsOneWidget, reason: tab.name);
+      expect(
+        tester
+            .widget<ActionButton>(
+              find.ancestor(
+                of: headerButton(),
+                matching: find.byType(ActionButton),
+              ),
+            )
+            .onPressed,
+        isNotNull,
+        reason: tab.name,
+      );
+    }
   });
 }

@@ -21,7 +21,7 @@ jobs:
   deploy_app_store:
     name: Build and submit to App Store review
     runs-on: macos-latest
-    timeout-minutes: 120
+    timeout-minutes: 140
     env:
       RUSTUP_HOME: ${{ github.workspace }}/.rustup
       CARGO_HOME: ${{ github.workspace }}/.cargo
@@ -82,14 +82,14 @@ jobs:
 
       - name: Set up legacy Flutter SDK
         if: steps.release-sdk.outputs.source == 'legacy-workflow'
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version: ${{ steps.release-sdk.outputs.version }}
           cache: false
 
       - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-apple-ios
 
@@ -121,6 +121,17 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-ios
+
       - name: Install Flutter dependencies
         run: |
           flutter pub get --enforce-lockfile
@@ -131,7 +142,7 @@ jobs:
       - name: Build Flutter iOS (unsigned)
         run: |
           IOS_BUILD_NAME=$(python3 tool/version/app_store_build_name.py pubspec.yaml tool/version/version.json)
-          flutter build ios --release --no-codesign --build-name="$IOS_BUILD_NAME"
+          flutter build ios --release --no-codesign --build-name="$IOS_BUILD_NAME" "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" --dart-define=OTZARIA_DISTRIBUTION_BUILD=true
 
       # שלב "Remove synced zstd" של zstandard_ios מוחק את המקורות בסוף הבנייה הראשונה
       - name: Restore zstd sources for archive

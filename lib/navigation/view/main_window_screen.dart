@@ -16,7 +16,6 @@ import 'package:otzaria/app_scope/process_duties.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/startup_timeline.dart';
-import 'package:otzaria/core/window_persistence.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
@@ -33,8 +32,11 @@ import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/attached_libraries/external_link_work_status.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart';
+import 'package:otzaria/search/seforim/seforim_index_work_status.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
 import 'package:otzaria/indexing/indexing_work_status.dart';
+import 'package:otzaria/indexing/indexing_resource_mode_listener.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
 import 'package:otzaria/core/windowing/window_title_sync.dart';
@@ -45,21 +47,22 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/startup_indexing_decision.dart';
+import 'package:otzaria/navigation/side_panels/side_panel_host.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_dock.dart';
 import 'package:otzaria/navigation/view/startup_work_gate.dart';
 import 'package:otzaria/settings/dialogs/reports_management_dialog.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_event.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_state.dart';
 import 'package:otzaria/library/models/library.dart' as library_model;
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 import 'package:otzaria/semantic_search/semantic_work_status.dart';
-import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/tabs/reading_screen.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -68,7 +71,6 @@ import 'package:otzaria/personal_notes/services/personal_notes_user_book_keys.da
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/tools/tools_launcher_controller.dart';
-import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
@@ -98,8 +100,6 @@ import 'package:otzaria/work_status/work_status_overlay.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
-import 'package:otzaria/history/view/history_screen.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/core/update_check_frequency.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
@@ -129,9 +129,11 @@ import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_install_decision.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
@@ -147,6 +149,7 @@ import 'package:otzaria/core/info/view/app_info_dialog.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/plugins/services/reader_location_tracker.dart';
+import 'package:otzaria/plugins/services/unused_plugins_notifier.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
 import 'package:otzaria/tour/models/tour_step.dart';
@@ -154,6 +157,11 @@ import 'package:otzaria/tour/view/tour_overlay_screen.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/view/plugin_background_host.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
+import 'package:otzaria/plugins/view/plugin_settings_screen.dart'
+    show showDeletePluginsDialog;
+import 'package:otzaria/plugins/view/unused_plugins_dialog.dart';
+import 'package:otzaria/settings/panels/tools_management_panel.dart';
+import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/utils/navigation/external_action_dispatcher.dart';
 import 'package:otzaria/utils/navigation/external_book_link_resolver.dart';
 import 'package:otzaria/utils/navigation/open_book.dart';
@@ -166,6 +174,7 @@ import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart'
     show openDafYomiBook;
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
+import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
 
 /// פריט מאוחד לסרגל הניווט הראשי — מייצג תוסף או כלי-מובנה שהוצמד לסרגל.
 ///
@@ -242,28 +251,6 @@ class MainWindowScreen extends StatefulWidget {
   MainWindowScreenState createState() => MainWindowScreenState();
 }
 
-enum LibraryPageBuildDecision {
-  buildRealPage,
-  usePlaceholder,
-  keepExistingPage,
-}
-
-@visibleForTesting
-LibraryPageBuildDecision resolveLibraryPageBuildDecision({
-  required bool hasBuiltRealPage,
-  required Screen currentScreen,
-}) {
-  // LibraryBrowser הוא תמיד עמוד הספרייה (גם כשאין ספרייה — הוא מציג את מסך
-  // ההגדרה בתוך אזור התוכן), ולכן אין צורך לבנותו מחדש על שינוי מצב. בונים אותו
-  // פעם אחת כשהמשתמש מבקש את הספרייה; עד אז placeholder זול.
-  if (hasBuiltRealPage) {
-    return LibraryPageBuildDecision.keepExistingPage;
-  }
-  return currentScreen == Screen.library
-      ? LibraryPageBuildDecision.buildRealPage
-      : LibraryPageBuildDecision.usePlaceholder;
-}
-
 @visibleForTesting
 bool shouldDispatchHebrewBooksPathChange(LibraryState current) =>
     current.changedHebrewBooksPath != null;
@@ -282,32 +269,23 @@ bool externalActionRaisesWindow(
   required bool canOpenWindows,
 }) => action is! OpenNewWindowAction || !canOpenWindows;
 
-/// האם למקד אוטומטית את שדה החיפוש בכניסה למסך הספרייה — במובייל המקלדת
-/// הייתה נפתחת בכל כניסה, כולל בחזרה מההגדרות, ומכסה חצי מסך.
+/// הכרטיסיה שקישור `open/tab` מבקש, לפי זהות או לפי מיקום בקישור הישן.
 @visibleForTesting
-bool shouldAutofocusLibrarySearch(TargetPlatform platform) =>
-    platform != TargetPlatform.android && platform != TargetPlatform.iOS;
-
-/// אופן המעבר מהעמוד שה-PageController מציג כרגע אל עמוד היעד.
-enum PageTransitionKind { snap, slide, crossSlide }
-
-@visibleForTesting
-PageTransitionKind resolvePageTransition({
-  required int currentPage,
-  required int targetPage,
+int? resolveSwitchToTabIndex(
+  List<OpenedTab> tabs, {
+  required int? index,
+  String? key,
 }) {
-  final distance = (currentPage - targetPage).abs();
-  // מרחק 0 — ה-controller כבר על היעד ורק המצב הלוגי פיגר (למשל אנימציה שנתקעה
-  // בעוד החלון מוסתר). החלקה חוצה כאן מחשבת עמוד-שכן שלילי וקורסת ב-build.
-  if (distance == 0) return PageTransitionKind.snap;
-  return distance == 1
-      ? PageTransitionKind.slide
-      : PageTransitionKind.crossSlide;
+  if (key == null) {
+    return index != null && index >= 0 && index < tabs.length ? index : null;
+  }
+  final found = tabs.indexWhere((tab) => tab.runtimeId == key);
+  return found < 0 ? null : found;
 }
 
 /// האם העמוד הראשי אינו על היעד. [shownPage] הוא מה שה-PageView מציג בפועל:
 /// PageView שנבנה מחדש חוזר ל-initialPage בעוד [cachedPage] נשאר, והפער
-/// הזה הציג ספרייה בתוך טאב קריאה בלי להתרפא לעולם.
+/// הזה הציג מסך אחר בתוך טאב קריאה בלי להתרפא לעולם.
 @visibleForTesting
 bool shouldResyncMainPage({
   required int targetPage,
@@ -318,9 +296,6 @@ bool shouldResyncMainPage({
     (shownPage?.round() ?? targetPage) != targetPage;
 
 final _mainWindowScreenKeys = Expando<GlobalKey<MainWindowScreenState>>();
-
-/// רוחב חלונית הכלים: ארבע קוביות בשורה; הריפוד בתוך פאנל הכלים.
-const double _kToolsLauncherWidth = 440;
 
 extension MainWindowScreenKeyX on AppWindowKeys {
   /// מפתח המסך הראשי של החלון. נוצר בגישה הראשונה וקבוע לחיי ה-[AppWindowKeys].
@@ -333,8 +308,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// הסתרת הסרגלים בגלילה בטלפון (סרגל הקורא והסרגל התחתון).
   final _chromeAutoHide = ChromeAutoHideController();
 
-  /// המסך, הכרטיסיה והחלונית שבהם הסרגלים הוסתרו.
-  Object? _chromeAutoHideKey;
+  /// המסך האחרון שבו הוצגו הסרגלים.
+  Screen? _chromeAutoHideScreen;
 
   /// מפתחות החלון — נשלפים פעם אחת, כדי שיהיו זמינים גם מ-callback-ים מאוחרים.
   late final AppWindowKeys _windowKeys = AppWindowKeys.of(context);
@@ -344,21 +319,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
   // הישן (vertical) מתפרש כעמוד שגוי בציר החדש (horizontal).
   late PageController pageController;
 
-  // --- מצב מעבר slide בין מסכים לא-סמוכים ---
-  // כדי לקבל החלקה (slide) ישירה מ"ספריה" ל"כלים" בלי שעמוד הביניים ("עיון")
-  // ייראה, מציבים זמנית את מסך היעד בעמוד-השכן בכיוון התנועה, מחליקים מרחק 1,
-  // ובסיום קופצים למיקום האמיתי של היעד (ה-GlobalKey מעביר את ה-Element בלי
-  // בנייה מחדש, כך שה-WebView של הכלים אינו נטען מחדש).
-
-  /// אינדקס היעד האמיתי במהלך slide חוצה (null כשאין מעבר פעיל).
-  int? _transitionTargetIndex;
-
-  /// העמוד-השכן הזמני שאליו מחליקים בפועל (current ± 1).
-  int? _transitionSlotIndex;
-
-  /// שמירה מפני מעברים חופפים (לחיצות ניווט מהירות).
-  bool _isCrossSliding = false;
-
   late final CalendarCubit _calendarCubit;
   late final SettingsScreenController _settingsScreenController;
   late final TourCubit _tourCubit;
@@ -366,23 +326,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
   bool? _previousWideLayout;
   int _currentPageIndex = 0;
 
-  // עמוד הספרייה נבנה דינמית ב-build(); LibraryBrowser הוא תמיד עמוד הספרייה
-  // ומציג בעצמו את מסך ההגדרה כשאין ספרייה.
   List<Widget> _pages = [];
 
   // שמירת הדפים כדי שלא ייבנו מחדש
-  Widget? _cachedLibraryPage;
   Widget? _cachedReadingScreen;
   Widget? _cachedSettingsPage;
 
-  // GlobalKeys יציבים משמרים את מצב העיון וההגדרות בעת מעבר חוצה.
   final _readingScreenKey = GlobalKey<ReadingScreenState>();
   final GlobalKey _settingsScreenKey = GlobalKey();
-  final GlobalKey _toolsLauncherOverlayKey = GlobalKey();
-
-  // האם LibraryBrowser האמיתי כבר נבנה (אחרי שהמשתמש ביקש את הספרייה); עד אז
-  // מוצג placeholder זול.
-  bool _hasBuiltRealLibraryPage = false;
+  final GlobalKey _sidePanelHostKey = GlobalKey();
 
   final StartupWorkGate _startupWorkGate = StartupWorkGate();
   final IndexingRepository _indexingRepository = IndexingRepository(
@@ -420,10 +372,19 @@ class MainWindowScreenState extends State<MainWindowScreen>
   int _nextIndexRequestId = 1;
   final Map<int, RefreshIndexRequest> _pendingIndexRequests = {};
   bool _isShowingFullDownloadDialog = false;
-  bool _isSearchOpen = false;
-  bool _isFindRefOpen = false;
   bool _isReadingSettingsPanelOpen = false;
-  bool _isToolsLauncherOpen = false;
+
+  late final SidePanelsController _sidePanels = SidePanelsController.forWindow(
+    _windowKeys,
+  );
+  late final TitleBarFlyoutController _titleBarFlyout =
+      TitleBarFlyoutController.forWindow(_windowKeys);
+
+  /// החלונית שהוצגה בעדכון הקודם של [_sidePanels].
+  SidePanel? _shownSidePanel;
+
+  /// הבחירה בספר נשמרה כשהחלונית לקחה ממנו את הפוקוס (#6946).
+  bool _keptSelectionForPanel = false;
   bool _openGenesisForTour = false;
   bool _tourStartedAutomaticallyThisLaunch = false;
   OverlayEntry? _tourOverlayEntry;
@@ -450,25 +411,30 @@ class MainWindowScreenState extends State<MainWindowScreen>
   // השירות של התהליך; החלון רק פותח את מה שהוא מפנה אליו.
   ExternalActivationService? _externalActivationService;
 
+  /// פריט עם panel פותח חלונית, והיתר עוברים מסך. screen לצד panel — המסך
+  /// שמדגיש את הפריט כשהחלונית סגורה.
   static const List<
     ({
       Screen? screen,
+      SidePanel? panel,
       IconData icon,
       IconData iconFilled,
       String label,
-      String shortcutKey,
+      String? shortcutKey,
     })
   >
   _navData = [
     (
-      screen: Screen.library,
+      screen: null,
+      panel: SidePanel.library,
       icon: FluentIcons.library_24_regular,
       iconFilled: FluentIcons.library_24_filled,
       label: 'ספרייה',
       shortcutKey: 'key-shortcut-open-library-browser',
     ),
     (
-      screen: Screen.find,
+      screen: null,
+      panel: SidePanel.findRef,
       icon: OtzariaIcons.book_search_24_regular,
       iconFilled: OtzariaIcons.book_search_24_filled,
       label: 'איתור',
@@ -476,28 +442,40 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ),
     (
       screen: Screen.reading,
-      icon: OtzariaIcons.otzaria_icon_2_page_24_regular,
-      iconFilled: OtzariaIcons.otzaria_icon_2_page_24_filled,
+      panel: null,
+      icon: OtzariaIcons.book_open_iyun_24_regular,
+      iconFilled: OtzariaIcons.book_open_iyun_24_filled,
       label: 'עיון',
       shortcutKey: 'key-shortcut-open-reading-screen',
     ),
     (
       screen: Screen.search,
-      icon: OtzariaIcons.search_24_regular,
-      iconFilled: OtzariaIcons.search_24_filled,
+      panel: SidePanel.search,
+      icon: OtzariaIcons.search_empty_24_regular,
+      iconFilled: OtzariaIcons.search_empty_24_filled,
       label: 'חיפוש',
       shortcutKey: 'key-shortcut-open-new-search',
     ),
-    // screen: null — "כלים" אינו מסך אלא פותח את פאנל המשגר.
     (
       screen: null,
+      panel: SidePanel.tools,
       icon: FluentIcons.apps_24_regular,
       iconFilled: FluentIcons.apps_24_filled,
       label: 'כלים',
       shortcutKey: 'key-shortcut-open-more',
     ),
+    // התוספים שלא אומתו בלבד.
+    (
+      screen: null,
+      panel: SidePanel.extensions,
+      icon: FluentIcons.puzzle_piece_24_regular,
+      iconFilled: FluentIcons.puzzle_piece_24_filled,
+      label: 'הרחבות',
+      shortcutKey: null,
+    ),
     (
       screen: Screen.settings,
+      panel: null,
       icon: FluentIcons.settings_24_regular,
       iconFilled: FluentIcons.settings_24_filled,
       label: 'הגדרות',
@@ -505,17 +483,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
     ),
   ];
 
-  /// אינדקס "כלים" בתוך `_navData` — הפריט היחיד שאינו מסך. משמש כנקודת הקצה
-  /// התחתונה של ה-"top items" בסרגל/בבר.
-  static final int _toolsNavIndex = _navData.indexWhere(
-    (d) => d.screen == null,
-  );
+  static int _navIndexForPanel(SidePanel panel) =>
+      _navData.indexWhere((d) => d.panel == panel);
 
-  /// האם לחיצה על פריט הניווט [index] אמורה לסגור את פאנל הכלים. כל פריט הוא
-  /// מסך — פרט ל"כלים" עצמו, שרק מחליף את מצב הפאנל.
-  @visibleForTesting
-  static bool shouldCloseToolsLauncherOnNavTap(int index) =>
-      index >= 0 && index < _navData.length && _navData[index].screen != null;
+  static final int _toolsNavIndex = _navIndexForPanel(SidePanel.tools);
+
+  /// אינדקס "הרחבות", מיד אחרי "כלים". הוא מוצג תמיד.
+  static final int _extensionsNavIndex = _navIndexForPanel(
+    SidePanel.extensions,
+  );
 
   /// אינדקס "הגדרות" בתוך `_navData`. תוספים מוצמדים-לסרגל מוזרקים
   /// _אחרי_ פריט הכלים ו_לפני_ פריט ההגדרות.
@@ -605,7 +581,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   /// אינדקס "הגדרות" בפועל בתוך ה-bar destinations, בהתחשב בהסתרת כלים.
   static int _effectiveSettingsNavIndex(bool hideTools) =>
-      hideTools ? _toolsNavIndex : _settingsNavIndex;
+      hideTools ? _settingsNavIndex - 1 : _settingsNavIndex;
+
+  /// אינדקס ב-`_navData` של יעד [barIndex] בסרגל, כש"כלים" מוסתר.
+  static int _navIndexOfBarIndex(int barIndex, {required bool hideTools}) =>
+      hideTools && barIndex >= _toolsNavIndex ? barIndex + 1 : barIndex;
+
+  /// ההפך מ-[_navIndexOfBarIndex]; null ל"כלים" מוסתר.
+  static int? _barIndexOfNavIndex(int navIndex, {required bool hideTools}) {
+    if (!hideTools || navIndex < _toolsNavIndex) return navIndex;
+    return navIndex == _toolsNavIndex ? null : navIndex - 1;
+  }
 
   /// מאחד כלים מובנים מוצמדים לסרגל ותוספים מוצמדים לסרגל לרשימה אחת
   /// לפי הסדר: כלים מובנים תחילה, אחריהם תוספים. כלים מובנים מסוננים
@@ -652,8 +638,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// האם לדלג על בניית קטלוג הספרייה בעלייה.
   ///
   /// ⚠️ רק בחלון Dart שנפתח עם כרטיסיה: המשתמש רואה ספר, לא את הספרייה,
-  /// ובניית הקטלוג מעכבת את החשיפה בכ-700ms. `LibraryBrowser` טוען אותו
-  /// ב-`initState` שלו כשנכנסים אליו, ולכן שום דבר לא אובד.
+  /// ובניית הקטלוג מעכבת את החשיפה בכ-700ms. `LibraryPanel` טוענת אותו
+  /// ב-`initState` שלה כשפותחים אותה, ולכן שום דבר לא אובד.
   bool get _skipsEagerLibraryLoad =>
       !_role.isPrimaryView && _role.openedWithTab;
 
@@ -667,9 +653,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
   late final AppWindowRole _role;
   late final ProcessDuties _duties;
 
+  UnusedPluginsNotifier? _unusedPlugins;
   StreamSubscription<Object?>? _semanticWorkStatusSub;
   SemanticWorkStatusReporter? _semanticWorkStatus;
   ExternalLinkWorkStatusReporter? _externalLinkWorkStatus;
+  SeforimIndexWorkStatusReporter? _seforimIndexWorkStatus;
 
   SemanticWorkStatusReporter _createSemanticWorkStatus() {
     final cubit = context.read<WorkStatusCubit>();
@@ -705,7 +693,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
       upsert: workStatus.upsert,
       remove: workStatus.remove,
     );
-    _calendarCubit = CalendarCubit();
+    _seforimIndexWorkStatus = SeforimIndexWorkStatusReporter(
+      progress: SeforimBackend.instance.progress,
+      upsert: workStatus.upsert,
+      remove: workStatus.remove,
+    );
+    _calendarCubit = CalendarCubit(
+      uploadsUnsyncedGoogleEvents: () => _duties.isProcessOwner,
+    );
     _settingsScreenController = SettingsScreenController();
     _tourCubit = TourCubit();
     // ה-singletons האלה שייכים לחלון הראשי; חלון Dart אינו דורס אותם.
@@ -724,30 +719,26 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _lastScreen = context.read<NavigationBloc>().state.currentScreen;
     _windowKeys.tabThumbnails.retainOnly(context.read<TabsBloc>().state.tabs);
 
-    // כשהמסך ההתחלתי אינו קריאה (אין טאבים שמורים) אין ספר להמתין לו, ולכן
-    // אין סיבה להסתיר את התוכן: הוא נצבע כבר מהפריים הראשון — בעוד החלון
-    // מוסתר וה-splash הנייטיבי מוצג — כך שהציור הקר (קומפילציית shaders,
-    // אטלס גופנים) מתרחש מאחורי הסמל. בלי זה התוכן עטוף Opacity(0) שמדלג
-    // על הציור כליל, הציור הקר מתחיל רק ברגע החשיפה, והסמל (fade-out קבוע
-    // של ~90ms על thread נייטיבי חסין-עומס) נעלם לפני שהפריים הראשון הספיק
-    // להתרסטר — והמשתמש רואה פער ריק בין היעלמות הסמל להופעת החלון.
-    // LoadLibrary משוגר כאן מאותה סיבה: אין שאילתת תוכן ספר שהוא עלול לעכב,
-    // ועדיף שמסך הספרייה ייחשף כשהקטלוג כבר בבנייה.
-    if (_lastScreen != Screen.reading) {
+    // בלי כרטיסיות שמורות אין ספר להמתין לו, ולכן התוכן נצבע כבר מהפריים
+    // הראשון, מאחורי ה-splash. תחת Opacity(0) הציור הקר היה מתחיל רק בחשיפה,
+    // והמשתמש היה רואה פער ריק בין היעלמות הסמל להופעת החלון.
+    if (context.read<NavigationBloc>().state.startsEmpty) {
       _initialContentReady = true;
       _splashOverlayVisible = false;
-      // ⚠️ חלון שנפתח עם כרטיסיה מדלג: המסך עוד לא התחלף לקריאה, אבל
-      // הוא בדרך לשם, ובניית הקטלוג כאן רק מעכבת את החשיפה בכ-700ms.
-      if (!_skipsEagerLibraryLoad) {
-        context.read<LibraryBloc>().add(LoadLibrary());
-      }
     }
 
+    _sidePanels
+      ..beforeOpen = _prepareForSidePanel
+      ..addListener(_onSidePanelChanged);
+    _titleBarFlyout.addListener(_onTitleBarFlyoutChanged);
     PluginPageLauncher.instance.register(_windowKeys, _openPluginPage);
     PluginPageLauncher.instance.registerInstanceOpener(
       _windowKeys,
       _openPluginInstance,
       titledOpener: _openPluginInstance,
+      endOpener: (id) => mounted
+          ? openPluginToolInstanceById(context, id, insertAdjacent: false)
+          : null,
       hasOpenTab: _hasOpenPluginTab,
       hasOpenInstance: (key) =>
           mounted &&
@@ -782,6 +773,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
         );
       }
 
+      // כרטיסיות שנטענו לפני שהמאזין נרשם לא היו מגיעות ל-Jump List.
+      if (mounted) {
+        WindowsJumpListService.instance.updateWindow(
+          _windowKeys.id,
+          context.read<TabsBloc>().state.tabs,
+        );
+      }
+
       _tourCubit.registerSession();
 
       // ⚠️ פר-תהליך: מונה ההפעלות שמכתיב מתי הפופאפ מוצג עולה פר-חלון,
@@ -791,6 +790,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           context,
           shouldSkip: () => _tourStartedAutomaticallyThisLaunch,
         );
+        _startUnusedPluginsNotifier();
       }
 
       // רענון plugin calendar events עם scope אמיתי לאחר שה-context מוכן.
@@ -860,7 +860,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// ספר מצורף נטען אחרי החשיפה כדי לא לפתוח SQLite סינכרוני לפני הציור.
   /// בספרי טקסט אחרים ממתינים לטעינה או לשגיאה לפני החשיפה.
   void _scheduleSplashReveal() {
-    // _revealStarted (ולא _initialContentReady) כשומר: במסך שאינו קריאה
+    // _revealStarted (ולא _initialContentReady) כשומר: בעלייה בלי כרטיסיות
     // התוכן כבר נצבע מהפריים הראשון (_initialContentReady=true מ-initState),
     // אבל החלון עצמו עדיין מוסתר וממתין ל-presentMainWindow שכאן.
     if (_hasScheduledSplashReveal || _revealStarted) return;
@@ -872,7 +872,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     // במסך קריאה הטאבים מאוכלסים אסינכרונית (TabsBloc.LoadTabs /
     // WorkspaceBloc.ReplaceAllTabs), כך שב-post-frame הראשון currentTab עדיין
     // null. לא חושפים עדיין — ה-listener של TabsBloc יקרא לנו שוב.
-    if (navigationState.currentScreen == Screen.reading && currentTab == null) {
+    if (navigationState.currentScreen == Screen.reading &&
+        currentTab == null &&
+        !navigationState.startsEmpty) {
       StartupTimeline.instance.markOnce('reveal:tabsPending');
       return;
     }
@@ -899,24 +901,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
       return;
     }
 
-    final libraryBloc = context.read<LibraryBloc>();
-    if (_role.isPrimaryView &&
-        WindowPersistence.splashMode &&
-        navigationState.currentScreen == Screen.library &&
-        !navigationState.isLibraryEmpty &&
-        libraryBloc.state.isLoading) {
-      StartupTimeline.instance.mark('waitingForLibrary');
-      _revealWhen(
-        libraryBloc.stream,
-        (state) => !state.isLoading,
-        'libraryLoaded',
-      );
-    } else {
-      StartupTimeline.instance.mark(
-        'reveal:immediate:${pendingPane?.runtimeType ?? currentTab.runtimeType}',
-      );
-      _revealMainWindowOnce();
-    }
+    StartupTimeline.instance.mark(
+      'reveal:immediate:${pendingPane?.runtimeType ?? currentTab.runtimeType}',
+    );
+    _revealMainWindowOnce();
   }
 
   /// חושף כשמצב ב-[states] עונה על [isReady], כשהזרם נסגר או בשגיאה.
@@ -954,18 +942,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
       return;
     }
 
-    // נתיב קצה (failsafe): אם הגענו לכאן דרך הטיימר בעוד אנחנו במסך קריאה ללא
-    // טאב (שחזור הטאבים נתקע/נכשל >8 שניות), אסור לחשוף מסך עיון ריק. מנווטים
-    // למסך הספרייה — מסך שימושי. במסלול הרגיל currentTab כבר קיים, ולכן זה
-    // לא יקרה.
-    final navState = context.read<NavigationBloc>().state;
-    final hasActiveTab = context.read<TabsBloc>().state.currentTab != null;
-    if (navState.currentScreen == Screen.reading && !hasActiveTab) {
-      context.read<NavigationBloc>().add(
-        const NavigateToScreen(Screen.library),
-      );
-    }
-
     // חשיפה (הגבולות והמסגרת הסופיים כבר הוחלו מוקדם, בעוד החלון מוסתר —
     // ראה _initializeProcessSingletons):
     //   1. חושפים את התוכן (Opacity 0→1) ומסירים את אוברליי ה-splash של Flutter
@@ -989,7 +965,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         if (!_skipsEagerLibraryLoad) libraryBloc.add(LoadLibrary());
         return;
       }
-      // במסך שאינו קריאה התוכן כבר נצבע מהפריים הראשון (ראה initState) ואין
+      // בעלייה בלי כרטיסיות התוכן כבר נצבע מהפריים הראשון (ראה initState) ואין
       // צורך ב-setState; ה-endOfFrame עדיין נותן לפריים תלוי-ועומד להסתיים.
       if (!_initialContentReady || _splashOverlayVisible) {
         setState(() {
@@ -1023,7 +999,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     if (!_hasInitializedPageController) {
       _hasInitializedPageController = true;
       final initialScreen = context.read<NavigationBloc>().state.currentScreen;
-      _currentPageIndex = _pageIndexForScreen(initialScreen) ?? 0;
+      _currentPageIndex = _pageIndexForScreen(initialScreen);
       pageController = PageController(initialPage: _currentPageIndex);
     }
   }
@@ -1086,6 +1062,40 @@ class MainWindowScreenState extends State<MainWindowScreen>
         _duties.isProcessOwner &&
         isAutoUpdateCheckDue(SettingsRepository.keyLastLibraryUpdateCheck);
   }
+
+  void _startUnusedPluginsNotifier() {
+    if (!mounted) return;
+    _unusedPlugins = UnusedPluginsNotifier(
+      plugins: context.read<PluginSystemBloc>(),
+      settings: context.read<SettingsBloc>(),
+      readPlugins: () => PluginRegistryRepository().getAllPlugins(),
+      canShow: () =>
+          mounted &&
+          _showsSharedPrompts &&
+          !_tourCubit.state.isActive &&
+          !Navigator.of(context, rootNavigator: true).canPop(),
+      show: (plugins) => showUnusedPluginsDialog(
+        context,
+        plugins,
+        trustMarkOf: context.read<PluginUpdatesCubit>().state.trustMarkFor,
+        onRemove: _removeUnusedPlugins,
+      ),
+      onManage: () {
+        context.read<NavigationBloc>().add(
+          const NavigateToScreen(Screen.settings),
+        );
+        SettingsSearchRegistry.instance.navigateToEntry(
+          ToolsManagementPanel.unusedPluginsTarget,
+        );
+      },
+    )..start();
+  }
+
+  /// ההסרה מההודעה עוקפת את מסך ההגדרות, ולכן במצב סייפר נדרשת כאן הסיסמה.
+  Future<bool> _removeUnusedPlugins(List<InstalledPlugin> plugins) async =>
+      await verifySaferModePassword(context) &&
+      mounted &&
+      await showDeletePluginsDialog(context, plugins, onlyIfUnused: true);
 
   Future<void> _tourFinished() async {
     if (!_tourCubit.state.isActive) return;
@@ -1380,10 +1390,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final hasUnindexedBooks =
         !requiresManualReindex &&
         await _indexingRepository.hasUnindexedBooks(library);
+    final lostLibraryIndex =
+        !autoUpdateIndex && await _indexingRepository.lostLibraryIndex();
     if (!mounted || !context.mounted) {
       return;
     }
 
+    final userDocuments = _indexingRepository
+        .unindexedUserDocumentsAfterRebuild(library);
     final pendingReconciliation = _pendingHiddenReconciliation(
       library,
       onSettled: _onStartupIndexingSettled,
@@ -1393,6 +1407,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       autoUpdateIndex: autoUpdateIndex,
       hasUnindexedBooks: hasUnindexedBooks,
       hasPendingHiddenReconciliation: pendingReconciliation != null,
+      hasUnindexedUserDocuments: userDocuments.isNotEmpty,
+      lostLibraryIndex: lostLibraryIndex,
     );
 
     switch (decision) {
@@ -1424,6 +1440,18 @@ class MainWindowScreenState extends State<MainWindowScreen>
         }
         _tryStartDeferredStartupWork();
         return;
+      case StartupIndexingDecision.promptLibraryBuild:
+        if (await _showStartupManualReindexDialog(
+          context,
+          library,
+          reset: false,
+        )) {
+          _tryStartDeferredStartupWork();
+          return;
+        }
+        if (!mounted || !context.mounted) return;
+        if (userDocuments.isNotEmpty) continue refeedUserDocuments;
+        continue checkIndexStatus;
       case StartupIndexingDecision.startIndexing:
         _startupWorkGate.markIndexingDecisionResolved(expectIndexing: true);
         _tryStartDeferredStartupWork();
@@ -1431,6 +1459,19 @@ class MainWindowScreenState extends State<MainWindowScreen>
           StartIndexing(library, onSettled: _onStartupIndexingSettled),
         );
         return;
+      refeedUserDocuments:
+      case StartupIndexingDecision.refeedUserDocuments:
+        _startupWorkGate.markIndexingDecisionResolved(expectIndexing: true);
+        _tryStartDeferredStartupWork();
+        context.read<IndexingBloc>().add(
+          RunIndexing(
+            library,
+            books: userDocuments,
+            onSettled: _onStartupIndexingSettled,
+          ),
+        );
+        return;
+      checkIndexStatus:
       case StartupIndexingDecision.checkIndexStatus:
         _startupWorkGate.markIndexingDecisionResolved(expectIndexing: false);
         _tryStartDeferredStartupWork();
@@ -1462,10 +1503,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _tryStartDeferredStartupWork();
   }
 
+  /// [reset] - האינדקס הקיים נמחק לפני הבנייה; אחרת אין אינדקס, רק בונים.
   Future<bool> _showStartupManualReindexDialog(
     BuildContext context,
-    library_model.Library library,
-  ) async {
+    library_model.Library library, {
+    bool reset = true,
+  }) async {
     if (_isShowingStartupManualReindexDialog) {
       return false;
     }
@@ -1475,16 +1518,22 @@ class MainWindowScreenState extends State<MainWindowScreen>
     try {
       final result = await showTwoActionsDialog(
         context: context,
-        title: 'נדרש איפוס אינדקס',
-        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        title: reset
+            ? 'נדרש איפוס אינדקס'
+            : context.settingsText('אינדקס החיפוש דורש בנייה מחדש'),
+        content: reset
+            ? 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.'
+            : context.settingsText(
+                'האינדקס הקיים נבנה בגרסה קודמת של מנוע החיפוש, ויש לבנות אותו מחדש כדי לחפש. הבנייה רצה ברקע, וניתן להמשיך לעיין בספרים בינתיים.',
+              ),
         cancelText: 'אחר כך',
-        confirmText: 'אפס ועדכן',
+        confirmText: reset ? 'אפס ועדכן' : context.settingsText('בנה אינדקס'),
       );
       if (!mounted || !context.mounted || result != true) {
         return false;
       }
 
-      if (!await _indexingRepository.clearIndex()) {
+      if (reset && !await _indexingRepository.clearIndex()) {
         return false;
       }
       if (!mounted || !context.mounted) {
@@ -1547,6 +1596,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
             message: rejectedMirror.reason,
           );
         }
+        return false;
+      }
+
+      // פריט ישן ב-Jump List שאין לו כרטיסיה תואמת לא מקפיץ את החלון לחינם.
+      if (action case SwitchToTabAction(:final index, :final key)
+          when resolveSwitchToTabIndex(
+                context.read<TabsBloc>().state.tabs,
+                index: index,
+                key: key,
+              ) ==
+              null) {
         return false;
       }
 
@@ -1700,9 +1760,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         confirmText: 'הסר את הישן',
       );
       if (value == true) {
-        for (final p in state.duplicates) {
-          bloc.add(UninstallPluginRequested(p.pluginId));
-        }
+        bloc.add(UninstallPluginsRequested(state.duplicates));
       } else {
         bloc.add(LoadPlugins());
       }
@@ -1714,6 +1772,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// החיפוש בספרייה לא ינקה את הקישור שהמשתמש הדביק.
   Future<bool> _dispatchExternalUriAction(ExternalUriAction action) async {
     switch (action) {
+      case OpenLibraryAction():
+        _sidePanels.open(SidePanel.library);
+        return true;
       case OpenScreenAction(:final screen):
         context.read<NavigationBloc>().add(NavigateToScreen(screen));
         return true;
@@ -1726,12 +1787,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
       case OpenToolsLauncherAction():
         ToolsLauncherController.instance.open();
         return true;
-      case SwitchToTabAction(:final index):
+      case SwitchToTabAction(:final index, :final key):
         final tabsBloc = context.read<TabsBloc>();
-        if (index < 0 || index >= tabsBloc.state.tabs.length) {
-          return false;
-        }
-        tabsBloc.add(SetCurrentTab(index));
+        final target = resolveSwitchToTabIndex(
+          tabsBloc.state.tabs,
+          index: index,
+          key: key,
+        );
+        if (target == null) return false;
+        tabsBloc.add(SetCurrentTab(target, targetTabId: key));
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.reading),
         );
@@ -1789,8 +1853,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           query,
           controller: context.read<FocusRepository>().findRefSearchController,
           bloc: context.read<FindRefBloc>(),
-          openDialog: ({required closeIfOpen}) =>
-              _handleFindRefOpen(context, closeIfOpen: closeIfOpen),
+          openPanel: () => _sidePanels.open(SidePanel.findRef),
         );
         return true;
       case OpenInspectionAction():
@@ -1838,16 +1901,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
         );
         return true;
       case OpenHistoryAction():
-        showDialogUntilTornDown(
-          context: context,
-          builder: (_) => const HistoryDialog(),
-        );
+        _titleBarFlyout.open(TitleBarFlyout.history);
         return true;
       case OpenBookmarksAction():
-        showDialogUntilTornDown(
-          context: context,
-          builder: (_) => const BookmarksDialog(),
-        );
+        _titleBarFlyout.open(TitleBarFlyout.bookmarks);
         return true;
       case ShowInfoAction():
         return await _showInfoReport(action);
@@ -1876,9 +1933,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// הוא שאילתה, לא יעד.
   ///
   /// הדיאלוג נדחה לפוסט-פריים ואינו מומתן: המתנה לסגירתו הייתה חוסמת את
-  /// `ExternalActivationService.processPending` (מתנקז רק באירוע קובץ), וכן
-  /// גורמת ל-`Navigator.pop` של הקורא — דיאלוג איתור מקורות — לסגור את
-  /// הפופאפ הזה במקום את עצמו.
+  /// `ExternalActivationService.processPending` (מתנקז רק באירוע קובץ).
   Future<bool> _showInfoReport(ShowInfoAction action) async {
     if (_isShowingInfoReport) return true;
     _isShowingInfoReport = true;
@@ -2032,6 +2087,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _windowKeys,
       _openToolsLauncher,
     );
+    _sidePanels
+      ..removeListener(_onSidePanelChanged)
+      ..beforeOpen = null
+      ..close();
+    _titleBarFlyout.removeListener(_onTitleBarFlyoutChanged);
     if (!_role.isViewWindow) {
       // Clean up fullscreen callback
       appWindowListener?.onFullscreenChanged = null;
@@ -2045,6 +2105,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _externalActivationService
       ?..detachWindow(_handleExternalActivationUriString)
       ..detachViewWindow(_windowKeys.id, _handleExternalActivationUriString);
+    WindowsJumpListService.instance.removeWindowTabs(_windowKeys.id);
     _calendarCubit.close();
     _removeTourOverlay();
     if (LibraryChangesNotes.instance.beforeAutoShow == _tourFinished) {
@@ -2054,9 +2115,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
       _corruptLibraryDbChanged,
     );
     _tourCubit.close();
+    _unusedPlugins?.dispose();
     _readerLocationTracker?.dispose();
     _semanticWorkStatusSub?.cancel();
     _externalLinkWorkStatus?.dispose();
+    _seforimIndexWorkStatus?.dispose();
     pageController.dispose();
     super.dispose();
   }
@@ -2081,20 +2144,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     // החדש (בציר החדש). ה-PageView שייבנה מיד אחרי הקריאה הזו ישתמש
     // ב-controller החדש עם initialPage תקין, בלי offset יורש מהציר הקודם.
     final currentScreen = context.read<NavigationBloc>().state.currentScreen;
-    final targetPage = _pageIndexForScreen(currentScreen) ?? _currentPageIndex;
+    final targetPage = _pageIndexForScreen(currentScreen);
     _currentPageIndex = targetPage;
-
-    // אם מתבצע slide חוצה בזמן שינוי אוריינטציה — מבטלים אותו ונוחתים על היעד
-    // האמיתי. איפוס _isCrossSliding גורם ל-slide הישן להפסיק בסיום ה-await שלו;
-    // ה-setState הנדחה כופה rebuild עם הסידור הקנוני (ה-controller החדש כבר ביעד).
-    if (_isCrossSliding || _transitionTargetIndex != null) {
-      _transitionTargetIndex = null;
-      _transitionSlotIndex = null;
-      _isCrossSliding = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() {});
-      });
-    }
 
     final oldController = pageController;
     pageController = PageController(initialPage: targetPage);
@@ -2108,30 +2159,36 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   DateTime? _lastBackPressAt;
 
-  /// מעבר למסך או לכרטיסיה אחרים מציג את הסרגלים שהוסתרו בגלילה.
-  void _showChromeOnNewPage(
-    Screen screen,
-    (OpenedTab?, OpenedTab?) tabAndPane,
-  ) {
-    final key = (screen, tabAndPane);
-    if (key == _chromeAutoHideKey) return;
-    _chromeAutoHideKey = key;
+  /// מעבר למסך אחר מציג את הסרגלים שהוסתרו בגלילה.
+  void _showChromeOnNewPage(Screen screen) {
+    if (screen == _chromeAutoHideScreen) return;
+    _chromeAutoHideScreen = screen;
+    _showHiddenChrome();
+  }
+
+  /// מעבר לכרטיסיה או לחלונית אחרת מגיע מ-listener ולא מ-build: בחירה
+  /// ב-build בנתה מחדש את כל גוף המסך (כל העמודים) בכל החלפת כרטיסיה.
+  void _showHiddenChrome() {
     if (_chromeAutoHide.visible) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _chromeAutoHide.show();
     });
   }
 
-  /// מקש Back באנדרואיד: סוגר פאנל פתוח, חוזר לספרייה, ורק לחיצה
-  /// כפולה בספרייה יוצאת מהאפליקציה.
+  /// מקש Back באנדרואיד: סוגר פאנל פתוח, חוזר לעיון, ורק לחיצה
+  /// כפולה בעיון יוצאת מהאפליקציה.
   void _handleAndroidBackPress() {
     // מסך מלא נכנס מכפתור בסרגל הקורא (q12 Q8); "חזור" יוצא ממנו קודם.
     if (context.read<WindowFullscreenCubit>().state) {
       FullscreenHelper.toggleFullscreen(context, false);
       return;
     }
-    if (_isToolsLauncherOpen) {
-      _closeToolsLauncher();
+    if (_sidePanels.isOpen) {
+      _sidePanels.back();
+      return;
+    }
+    if (_titleBarFlyout.flyout != null && !_titleBarFlyout.isDocked) {
+      _titleBarFlyout.close();
       return;
     }
     if (_isReadingSettingsPanelOpen) {
@@ -2139,8 +2196,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       return;
     }
     final navigationBloc = context.read<NavigationBloc>();
-    if (navigationBloc.state.currentScreen != Screen.library) {
-      navigationBloc.add(const NavigateToScreen(Screen.library));
+    if (navigationBloc.state.currentScreen == Screen.settings) {
+      navigationBloc.add(const NavigateToScreen(Screen.reading));
       return;
     }
     final now = DateTime.now();
@@ -2155,7 +2212,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   void _openPluginPage(String pluginId) {
     if (!mounted) return;
-    openToolTabById(context, pluginId);
+    openToolTabById(context, pluginId, userInitiated: false);
   }
 
   /// מופע נוסף של התוסף בכרטיסיה חדשה (`plugin.openSelf` עם `newTab`),
@@ -2166,22 +2223,68 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   bool _hasOpenPluginTab(String pluginId) =>
-      mounted &&
-      openToolInstanceCount(context.read<TabsBloc>().state.tabs, pluginId) > 0;
+      mounted && context.read<TabsBloc>().hasOpenOrPendingToolTab(pluginId);
 
   void _openToolsLauncher() {
-    if (!mounted || _isToolsLauncherOpen) return;
-    setState(() => _isToolsLauncherOpen = true);
+    if (mounted) _sidePanels.open(SidePanel.tools);
   }
 
-  void _toggleToolsLauncher() {
-    setState(() => _isToolsLauncherOpen = !_isToolsLauncherOpen);
+  /// לפני פתיחת חלונית: דיאלוגים ותפריטים פתוחים נסגרים, כדי שלא ייערמו.
+  bool _prepareForSidePanel() {
+    if (!mounted || !_closeRootOverlayRoutes(context)) return false;
+    _titleBarFlyout.closeAfterOpening();
+    return true;
   }
 
-  void _closeToolsLauncher() {
-    if (!_isToolsLauncherOpen) return;
-    setState(() => _isToolsLauncherOpen = false);
+  void _onTitleBarFlyoutChanged() {
+    // isDocked מתעדכן במאזין של המארח, שנקרא אחרי המאזין הזה.
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      if (_titleBarFlyout.flyout != null && !_titleBarFlyout.isDocked) {
+        _sidePanels.close();
+      }
+    });
   }
+
+  void _onSidePanelChanged() {
+    if (!mounted) return;
+    final previous = _shownSidePanel;
+    _shownSidePanel = _sidePanels.panel;
+    if (previous == null && _sidePanels.isOpen) {
+      // אזור הבחירה בספר מנקה את בחירתו כשהחלונית לוקחת ממנו את הפוקוס.
+      _keptSelectionForPanel =
+          _showsReadingPage &&
+          (_readingScreenKey.currentState?.rememberSelectionBeforePageHide() ??
+              false);
+    } else if (previous != null && !_sidePanels.isOpen) {
+      _onSidePanelClosed(previous);
+    }
+    setState(() {});
+  }
+
+  void _onSidePanelClosed(SidePanel panel) {
+    final kept = _keptSelectionForPanel;
+    _keptSelectionForPanel = false;
+    if (kept && _showsReadingPage) {
+      // שדה בחלונית שנסגרת עדיין ממוקד, והשחזור היה מכבד אותו כהקלדה פעילה.
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused?.context?.findAncestorWidgetOfExactType<SidePanelHost>() !=
+          null) {
+        focused!.unfocus();
+      }
+      _readingScreenKey.currentState?.restoreSelectionAfterPageShow(
+        context.read<TabsBloc>().state.activePane,
+      );
+    }
+    // כלי שנבחר לוקח את הפוקוס בעצמו; שחזור כאן היה מחזיר אותו לספר הקודם.
+    if (panel == SidePanel.tools || panel == SidePanel.extensions) return;
+    context.read<FocusRepository>().scheduleRestore();
+    if (_showsReadingPage) _syncPageWithState();
+  }
+
+  /// האם מסך העיון (כולל תוצאות חיפוש) הוא המסך המוצג.
+  bool get _showsReadingPage =>
+      context.read<NavigationBloc>().state.currentScreen != Screen.settings;
 
   void _toggleReadingSettingsPanel() {
     setState(() {
@@ -2192,16 +2295,13 @@ class MainWindowScreenState extends State<MainWindowScreen>
   /// ודאו שה-PageView מסונכרן למצב הניווט הנוכחי גם אם בחרו שוב באותו יעד.
   Future<void> _syncPageWithState() async {
     if (!mounted || !pageController.hasClients) return;
-    // לא לגעת ב-controller בזמן slide חוצה פעיל — הוא יסתיים על היעד הנכון.
-    if (_isCrossSliding) return;
     final currentScreen = context.read<NavigationBloc>().state.currentScreen;
     final targetPage = _pageIndexForScreen(currentScreen);
-    if (targetPage == null ||
-        !shouldResyncMainPage(
-          targetPage: targetPage,
-          cachedPage: _currentPageIndex,
-          shownPage: pageController.page,
-        )) {
+    if (!shouldResyncMainPage(
+      targetPage: targetPage,
+      cachedPage: _currentPageIndex,
+      shownPage: pageController.page,
+    )) {
       return;
     }
 
@@ -2217,8 +2317,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }) {
     NavigationDestination buildNavDataDestination(int i) {
       final item = _navData[i];
-      final shortcut =
-          ShortcutValidator.getShortcutValue(item.shortcutKey) ?? '';
+      final shortcutKey = item.shortcutKey;
+      final shortcut = shortcutKey == null
+          ? ''
+          : ShortcutValidator.getShortcutValue(shortcutKey) ?? '';
       final icon = _navigationIcon(item.icon);
       return NavigationDestination(
         tooltip: '',
@@ -2258,7 +2360,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   /// עמוד חי מחוץ למסך אסור שיקבל פוקוס: מעבר Tab שנחת בו גלל אליו את
-  /// ה-PageView, והספרייה/ההגדרות הוצגו בתוך מסך העיון.
+  /// ה-PageView, וההגדרות הוצגו בתוך מסך העיון. גם סרגל הבחירה שלו
+  /// מוסר (issue #7959).
   @visibleForTesting
   static List<Widget> excludeOffscreenPagesFromFocus(
     List<Widget> pages,
@@ -2268,7 +2371,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
       ExcludeFocus(
         key: pages[i].key,
         excluding: i != currentIndex,
-        child: pages[i],
+        child: OffscreenSelectionToolbarGuard(
+          offscreen: i != currentIndex,
+          child: pages[i],
+        ),
       ),
   ];
 
@@ -2280,58 +2386,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
     await WidgetsBinding.instance.endOfFrame;
   }
 
-  /// סדר העמודים במהלך slide חוצה: מחליף (swap) בין מסך היעד ([targetIndex])
-  /// למסך שיושב בעמוד-השכן ([slotIndex]), כך שמסך היעד מוצג בשכן לצורך ההחלקה.
-  ///
-  /// כל העמודים נשארים בעץ, וה-State של עמוד שמחליף מקום נשמר דרך reparenting.
-  ///
-  /// במנוחה ([targetIndex] או [slotIndex] הם null) — מוחזר הסדר הקנוני כמות שהוא.
-  @visibleForTesting
-  static List<Widget> buildTransitionPages(
-    List<Widget> canonical, {
-    required int? targetIndex,
-    required int? slotIndex,
-  }) {
-    if (targetIndex == null || slotIndex == null) {
-      return canonical;
-    }
-    final pages = List<Widget>.of(canonical);
-    pages[slotIndex] = canonical[targetIndex];
-    pages[targetIndex] = canonical[slotIndex];
-    return pages;
-  }
-
-  Widget _buildToolsLauncher() => ContextOverlayPanel(
-    key: _toolsLauncherOverlayKey,
-    isOpen: _isToolsLauncherOpen,
-    onClose: _closeToolsLauncher,
-    alignment: AlignmentDirectional.centerStart,
-    width: _kToolsLauncherWidth,
-    contentPadding: EdgeInsets.zero,
-    deferChildBuildOnOpen: true,
-    child: ToolsLauncherPanel(
-      key: _windowKeys.tour.toolsLauncherPanel,
-      onClose: _closeToolsLauncher,
-      onToolSelected: (entry) {
-        _closeToolsLauncher();
-        openToolTab(context, entry);
-      },
-    ),
-  );
-
-  /// בונה את רשימת עמודי ה-PageView לפי מצב המעבר הנוכחי (ראה
-  /// [buildTransitionPages]).
   List<Widget> _buildPagesList({
     required bool showSideTabs,
-    required Widget? toolsLauncher,
+    required Widget? sidePanel,
   }) {
     final pages = [
-      _cachedLibraryPage!,
       // גם viewport זמני בגודל אפס חייב לשמר את ה-State של תוסף פתוח.
       KeepAlivePage(
         key: const ValueKey('page-reading'),
         // העמודה בתוך עמוד העיון ולפי הכרטיסיות בלבד: סביב כל ה-PageView
-        // היא מצרה גם את הספרייה בזמן המעבר (issue #4173).
+        // היא מצרה גם את ההגדרות בזמן המעבר (issue #4173).
         child: ChromeDirectionality(
           child: ReadingTabsSidePanel(
             show: showSideTabs,
@@ -2341,7 +2405,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               child: Stack(
                 children: [
                   _cachedReadingScreen!,
-                  ?toolsLauncher,
+                  ?sidePanel,
                 ],
               ),
             ),
@@ -2350,54 +2414,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       ),
       _cachedSettingsPage!,
     ];
-    final canonical = excludeOffscreenPagesFromFocus(pages, _currentPageIndex);
-    return buildTransitionPages(
-      canonical,
-      targetIndex: _transitionTargetIndex,
-      slotIndex: _transitionSlotIndex,
-    );
-  }
-
-  /// החלקה (slide) ישירה בין מסכים לא-סמוכים בלי שעמודי הביניים ייראו.
-  ///
-  /// הטכניקה: מציבים זמנית את מסך היעד בעמוד-השכן בכיוון התנועה ([slot]),
-  /// מחליקים מרחק עמוד אחד בלבד (כך נראים רק המסך היוצא והיעד — לא הביניים),
-  /// ובסיום קופצים למיקום האמיתי של היעד. ה-GlobalKey של מסך היעד גורם ל-Flutter
-  /// להעביר (reparent) את ה-Element החי מ-[slot] ל-[to] בלי בנייה מחדש.
-  Future<void> _slideToDistantPage(int from, int to) async {
-    final slot = from + (to > from ? 1 : -1);
-    setState(() {
-      _isCrossSliding = true;
-      _transitionTargetIndex = to;
-      _transitionSlotIndex = slot;
-    });
-
-    // המתנה לסוף ה-frame כדי שהסידור הזמני (מסך היעד בעמוד-השכן) יעבור layout
-    // לפני תחילת האנימציה.
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || !pageController.hasClients || !_isCrossSliding) return;
-
-    await AppMotion.scroll(
-      context,
-      AppTokens.animPanelSlide,
-      animate: (duration) => pageController.animateToPage(
-        slot,
-        duration: duration,
-        curve: Curves.easeInOut,
-      ),
-      jump: () => pageController.jumpToPage(slot),
-    );
-    if (!mounted || !pageController.hasClients || !_isCrossSliding) return;
-
-    // סיום: שחזור הסידור הקנוני וקפיצה ליעד האמיתי — שתי הפעולות סינכרוניות
-    // באותו tick, כך שה-build הבא רואה את שתיהן יחד (ללא frame ביניים מהבהב).
-    setState(() {
-      _currentPageIndex = to;
-      _transitionTargetIndex = null;
-      _transitionSlotIndex = null;
-      _isCrossSliding = false;
-    });
-    pageController.jumpToPage(to);
+    return excludeOffscreenPagesFromFocus(pages, _currentPageIndex);
   }
 
   void _handleNavigationChange(
@@ -2421,14 +2438,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
     final readingPage = _pageIndexForScreen(Screen.reading);
     if (state.currentScreen != _lastScreen) {
       // גם מסלולי ניווט שאינם סרגל הניווט (קיצורי מקלדת, סימניות, קישור עמוק)
-      // חייבים לסגור את הפאנל — ה-scrim שלו מכסה רק את אזור התוכן.
-      _closeToolsLauncher();
-      if (_lastScreen == Screen.library) {
-        final libraryState = _windowKeys.libraryBrowser.currentState;
-        if (libraryState != null) {
-          (libraryState as dynamic).closeTransientPanels();
-        }
-      }
+      // חייבים לסגור את החלונית — ה-scrim שלה מכסה רק את אזור התוכן.
+      _sidePanels.close();
       // יציאה ממסך העיון משהה את התוספים שבטאב הפעיל (חוסך CPU/RAM ברקע);
       // חזרה מחדשת אותם.
       PluginRuntimeDispatcher.instance.setReaderScreenVisible(
@@ -2442,9 +2453,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         context.read<FocusRepository>().cancelPendingTabContentFocus();
         PluginRuntimeDispatcher.instance.cancelPendingKeyboardFocus();
       }
-      if (_currentPageIndex == readingPage &&
-          targetPage != null &&
-          targetPage != _currentPageIndex) {
+      if (_currentPageIndex == readingPage && targetPage != _currentPageIndex) {
         _readingScreenKey.currentState?.rememberSelectionBeforePageHide();
         // אחרי המעבר תוכן הכרטיסייה אינו מצויר, ואין ממה לצלם תמונה ממוזערת.
         final tab = context.read<TabsBloc>().state.currentTab;
@@ -2458,75 +2467,23 @@ class MainWindowScreenState extends State<MainWindowScreen>
     }
 
     var pageTransition = Future<void>.value();
-    if (targetPage != null && _currentPageIndex != targetPage) {
-      if (_isCrossSliding) {
-        // הגיע מעבר חדש באמצע slide פעיל — מסיימים אותו מיד ונוחתים על היעד
-        // החדש בקפיצה. איפוס _isCrossSliding גורם ל-slide הקודם להפסיק בסיום
-        // ה-await שלו (ההגנה !_isCrossSliding).
-        setState(() {
-          _currentPageIndex = targetPage;
-          _transitionTargetIndex = null;
-          _transitionSlotIndex = null;
-          _isCrossSliding = false;
-        });
-        if (pageController.hasClients) {
-          pageController.jumpToPage(targetPage);
-        }
-      } else if (pageController.hasClients) {
-        // עמודים סמוכים — החלקה (slide) רגילה. עמודים לא-סמוכים
-        // (למשל "ספריה" → "כלים") — החלקה ישירה דרך _slideToDistantPage, כך
-        // שעמוד הביניים ("עיון") אינו נראה ומערכת התוספים/WebView אינה נטענת
-        // לחינם. ראה [resolvePageTransition].
-        final currentPage = pageController.page?.round() ?? _currentPageIndex;
-        final transition = AppMotion.reduced(context)
-            ? PageTransitionKind.snap
-            : resolvePageTransition(
-                currentPage: currentPage,
-                targetPage: targetPage,
-              );
-        switch (transition) {
-          case PageTransitionKind.snap:
-            setState(() {
-              _currentPageIndex = targetPage;
-            });
-            pageController.jumpToPage(targetPage);
-          case PageTransitionKind.slide:
-            setState(() {
-              _currentPageIndex = targetPage;
-            });
-            final slide = AppMotion.scroll(
-              context,
-              AppTokens.animPanelSlide,
-              animate: (duration) => pageController.animateToPage(
-                targetPage,
-                duration: duration,
-                curve: Curves.easeInOut,
-              ),
-              jump: () => pageController.jumpToPage(targetPage),
-            );
-            if (targetPage == readingPage) pageTransition = slide;
-          case PageTransitionKind.crossSlide:
-            pageTransition = _slideToDistantPage(currentPage, targetPage);
-        }
-      } else {
-        setState(() {
-          _currentPageIndex = targetPage;
-        });
+    if (_currentPageIndex != targetPage) {
+      setState(() => _currentPageIndex = targetPage);
+      if (pageController.hasClients) {
+        pageTransition = AppMotion.scroll(
+          context,
+          AppTokens.animPanelSlide,
+          animate: (duration) => pageController.animateToPage(
+            targetPage,
+            duration: duration,
+            curve: Curves.easeInOut,
+          ),
+          jump: () => pageController.jumpToPage(targetPage),
+        );
       }
     }
 
-    if (state.currentScreen == Screen.library) {
-      if (shouldAutofocusLibrarySearch(defaultTargetPlatform)) {
-        unawaited(
-          afterPageBecomesCurrent(pageTransition).then((_) {
-            if (!mounted || _lastScreen != Screen.library) return;
-            this.context.read<FocusRepository>().requestLibrarySearchFocus(
-              selectAll: true,
-            );
-          }),
-        );
-      }
-    } else if (targetPage == readingPage) {
+    if (targetPage == readingPage) {
       final isReading = state.currentScreen == Screen.reading;
       void restoreFocus() {
         if (!mounted || _lastScreen != state.currentScreen) return;
@@ -2555,61 +2512,24 @@ class MainWindowScreenState extends State<MainWindowScreen>
       } else if (isReading) {
         WidgetsBinding.instance.addPostFrameCallback((_) => restoreFocus());
       }
-    } else if (state.currentScreen == Screen.settings) {
+    } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           context.read<FocusRepository>().requestSettingsFocus();
         }
       });
-    } else if (state.currentScreen == Screen.find) {
-      // find_ref_dialog registers its own restorer on open
-      context.read<FocusRepository>().requestFindRefSearchFocus();
     }
   }
 
   void _handleTourStepChanged(TourStep step) {
-    // סגירת חלוניות איתור/חיפוש בכל מעבר שלב, למעט כאשר השלב החדש דורש פתיחה
-    final shouldOpenFindRef = step.action == TourStepAction.openFindRef;
-    final shouldOpenSearch = step.action == TourStepAction.openSearch;
-    if (!shouldOpenFindRef && _isFindRefOpen) {
-      Navigator.of(context, rootNavigator: true).maybePop();
-    }
-    if (!shouldOpenSearch && _isSearchOpen) {
-      Navigator.of(context, rootNavigator: true).maybePop();
-    }
-    // פאנל המשגר אינו route ולכן maybePop לא נוגע בו; בלי הסגירה המפורשת הוא
-    // היה נשאר פרוש מעל שאר שלבי הסיור.
-    if (step.action != TourStepAction.openTools) _closeToolsLauncher();
+    if (step.action.sidePanel != _sidePanels.panel) _sidePanels.close();
 
     switch (step.action) {
       case TourStepAction.openLibrary:
-        context.read<NavigationBloc>().add(
-          const NavigateToScreen(Screen.library),
-        );
+        _sidePanels.open(SidePanel.library);
       case TourStepAction.openLibraryHome:
-        context.read<NavigationBloc>().add(
-          const NavigateToScreen(Screen.library),
-        );
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          (_windowKeys.libraryBrowser.currentState as dynamic).navigateHome();
-        });
-      case TourStepAction.openLibraryBookPreview:
-        context.read<NavigationBloc>().add(
-          const NavigateToScreen(Screen.library),
-        );
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          final libraryState = _windowKeys.libraryBrowser.currentState;
-          if (libraryState != null) {
-            (libraryState as dynamic).prepareTourBookPreview();
-          }
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            _tourOverlayEntry?.markNeedsBuild();
-            _scheduleTourTargetRebuilds(remainingFrames: 6);
-          });
-        });
+        _sidePanels.open(SidePanel.library);
+        context.read<FocusRepository>().requestLibraryHome();
       case TourStepAction.openReading:
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.reading),
@@ -2629,7 +2549,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
           });
         }
       case TourStepAction.openTools:
-        ToolsLauncherController.instance.open();
+        _sidePanels.open(SidePanel.tools);
       case TourStepAction.openSettings:
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.settings),
@@ -2643,11 +2563,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         _openGenesisForTour = true;
         _openTourFindRef();
       case TourStepAction.openSearch:
-        _handleSearchTabOpen(context, closeIfOpen: false);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _bringTourOverlayToFront();
-        });
+        _sidePanels.open(SidePanel.search);
       case TourStepAction.none:
         break;
     }
@@ -2701,20 +2617,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
     overlay.insert(entry);
   }
 
-  void _scheduleBringTourOverlayToFront({required int remainingFrames}) {
-    if (remainingFrames <= 0) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-      _bringTourOverlayToFront();
-      _tourOverlayEntry?.markNeedsBuild();
-      _scheduleBringTourOverlayToFront(remainingFrames: remainingFrames - 1);
-    });
-  }
-
   void _removeTourOverlay() {
     _tourOverlayEntry?.remove();
     _tourOverlayEntry?.dispose();
@@ -2725,9 +2627,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
     if (step.id == 'find_ref') {
       _openFirstTourFindRefResult();
       return;
-    }
-    if (step.id == 'advanced_search' && _isSearchOpen) {
-      Navigator.of(context, rootNavigator: true).pop();
     }
     _closeTourOverflowMenuIfNeeded();
     _tourCubit.next();
@@ -2787,8 +2686,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     focusRepository.findRefSearchController.selection =
         const TextSelection.collapsed(offset: 'בראשית'.length);
     context.read<FindRefBloc>().add(const SearchRefRequested('בראשית'));
-    _handleFindRefOpen(context, closeIfOpen: false, transparentBarrier: true);
-    _scheduleBringTourOverlayToFront(remainingFrames: 6);
+    _sidePanels.open(SidePanel.findRef);
   }
 
   Future<void> _openFirstTourFindRefResult() async {
@@ -2815,9 +2713,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         : TextBook(title: ref.title);
 
     _openGenesisForTour = false;
-    if (_isFindRefOpen) {
-      Navigator.of(context, rootNavigator: true).pop();
-    }
+    _sidePanels.close();
     // לא סוגרים טאבים פתוחים: התוצאה נפתחת בסוף רשימת הטאבים (ללא
     // insertAdjacent), כך שטאבי טקסט קיימים מעובדים לפניה ומשחררים את מפתחות
     // הסיור לפני שהיא מקבלת אותם — בלי כפילות GlobalKeys.
@@ -2848,14 +2744,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     if (_usesReadingOverflowMenu(step.area)) {
       return _readingTourTargetRect(step.area);
     }
-    if (step.area != TourSpotlightArea.bookCard) {
-      return null;
-    }
-    final libraryState = _windowKeys.libraryBrowser.currentState;
-    if (libraryState == null) {
-      return null;
-    }
-    return (libraryState as dynamic).tourBookCardRect() as Rect?;
+    return null;
   }
 
   Rect? _exactTourTargetRect(TourStep step) {
@@ -2863,15 +2752,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
       case 'navigation':
         return _combinedRectForKeys(_windowKeys.tour.mainNavigation);
       case 'library':
-        return _libraryTourRect('tourLibraryRect');
+        return _sidePanelTourRect(_windowKeys.tour.libraryPanel);
       case 'library_search':
-        return _libraryTourRect('tourLibrarySearchRect');
+        return _sidePanelTourRect(_windowKeys.tour.librarySearchField);
       case 'categories':
-        return _libraryTourRect('tourLibraryCategoriesRect');
+      case 'open_book':
+        return _sidePanelTourRect(_windowKeys.tour.libraryTree);
       case 'advanced_search':
-        return _rectForGlobalKey(_windowKeys.tour.searchDialog);
+        return _sidePanelTourRect(_windowKeys.tour.searchDialog);
       case 'find_ref':
-        return _rectForGlobalKey(_windowKeys.tour.findRefDialog);
+        return _sidePanelTourRect(_windowKeys.tour.findRefPanel);
       case 'reading':
         return _rectForGlobalKey(_windowKeys.tour.readingScreen);
       case 'tabs':
@@ -2902,16 +2792,15 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   List<Rect> _resolveTourTargetRects(TourStep step) {
-    if (step.id == 'advanced_search') {
-      final dialogRect = _rectForGlobalKey(_windowKeys.tour.searchDialog);
-      final navSearchRect = _navItemTourRectForScreen(Screen.search);
-      return [?dialogRect, ?navSearchRect];
-    }
-
-    if (step.id == 'find_ref') {
-      final dialogRect = _rectForGlobalKey(_windowKeys.tour.findRefDialog);
-      final navFindRefRect = _navItemTourRectForScreen(Screen.find);
-      return [?dialogRect, ?navFindRefRect];
+    if (step.action.sidePanel case final panel?
+        when step.id != 'library_search' &&
+            step.id != 'categories' &&
+            step.id != 'open_book') {
+      final navRect = _navItemTourRect(_navIndexForPanel(panel));
+      final panelRect = step.id == 'tools'
+          ? _sidePanelTourRect(_windowKeys.tour.toolsLauncherPanel)
+          : _resolveTourTargetRect(step);
+      return [?navRect, ?panelRect];
     }
 
     if (step.id == 'toc') {
@@ -2922,14 +2811,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
         _windowKeys.tour.activeTextBookNavPanel,
       );
       return [?buttonRect, ?panelRect];
-    }
-
-    if (step.id == 'tools') {
-      final navRect = _navItemTourRect(_toolsNavIndex);
-      final panelRect = _isToolsLauncherOpen
-          ? _rectForGlobalKey(_windowKeys.tour.toolsLauncherPanel)
-          : null;
-      return [?navRect, ?panelRect];
     }
 
     if (step.id == 'bookmark') {
@@ -3025,19 +2906,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
     };
   }
 
-  Rect? _libraryTourRect(String methodName) {
-    final libraryState = _windowKeys.libraryBrowser.currentState;
-    if (libraryState == null) {
-      return null;
-    }
-    final dynamic state = libraryState;
-    return switch (methodName) {
-      'tourLibraryRect' => state.tourLibraryRect() as Rect?,
-      'tourLibrarySearchRect' => state.tourLibrarySearchRect() as Rect?,
-      'tourLibraryCategoriesRect' => state.tourLibraryCategoriesRect() as Rect?,
-      _ => null,
-    };
-  }
+  /// תוכן החלונית נשאר בעץ בזמן הסגירה, ולכן נמדד רק כשהיא פתוחה.
+  Rect? _sidePanelTourRect(GlobalKey key) =>
+      _sidePanels.isOpen ? _rectForGlobalKey(key) : null;
 
   Rect? _combinedRectForKeys(Iterable<GlobalKey> keys) {
     Rect? combined;
@@ -3248,18 +3119,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
         listeners: [
           BlocListener<NavigationBloc, NavigationState>(
             listenWhen: (previous, current) =>
-                previous.currentScreen != current.currentScreen ||
-                (!previous.isLibraryEmpty && current.isLibraryEmpty),
+                previous.currentScreen != current.currentScreen,
             listener: (context, state) {
-              if (_lastScreen == Screen.library &&
-                  _splashReadinessSubscription != null &&
-                  (state.currentScreen != Screen.library ||
-                      state.isLibraryEmpty)) {
-                _splashReadinessSubscription?.cancel();
-                _splashReadinessSubscription = null;
-                _hasScheduledSplashReveal = false;
-                _scheduleSplashReveal();
-              }
               if (state.currentScreen == _lastScreen) return;
               PluginRuntimeDispatcher.instance.dispatchEvent(
                 'navigation.changed',
@@ -3296,7 +3157,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
             },
           ),
           // ריענון הספרייה אחרי עדכון, ואישור הורדה מלאה. מוגדר כאן (לא
-          // ב-LibraryBrowser) כדי שיהיה mounted גם כשנפתחים למסך אחר.
+          // ב-LibraryPanel) כדי שיהיה mounted גם כשהספרייה סגורה.
           BlocListener<LibraryUpdateBloc, LibraryUpdateState>(
             listenWhen: LibraryUpdateState.hasRefreshRelevantChange,
             listener: (context, state) {
@@ -3489,7 +3350,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
             listener: (context, state) {
               final cubit = context.read<WorkStatusCubit>();
               if (state is IndexingInProgress &&
-                  shouldShowIndexingWorkStatus(state)) {
+                  shouldShowIndexingWorkStatus(
+                    state,
+                    isShown: cubit.state.items.containsKey(
+                      kIndexingWorkStatusId,
+                    ),
+                  )) {
                 final indexingBloc = context.read<IndexingBloc>();
                 cubit.upsert(
                   indexingWorkStatusItem(
@@ -3537,6 +3403,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 onChooseFullDownload: () => context
                     .read<LibraryUpdateBloc>()
                     .add(const ConfirmFullDownload()),
+                onCancel: () => context.read<LibraryUpdateBloc>().add(
+                  const CancelLibraryUpdate(),
+                ),
                 collapsible: DeviceChrome.hasWindowCaption,
               );
               if (item == null) {
@@ -3573,7 +3442,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
                       current.removeNikudFromTanach ||
                   previous.replaceHolyNames != current.replaceHolyNames ||
                   previous.holyNameStyle != current.holyNameStyle ||
-                  previous.libraryViewMode != current.libraryViewMode ||
                   previous.copyWithHeaders != current.copyWithHeaders ||
                   previous.copyHeaderFormat != current.copyHeaderFormat ||
                   previous.settingsLanguageCode != current.settingsLanguageCode;
@@ -3649,12 +3517,6 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   jsonEncode(current.textDisplayPolicy.toJson()),
                 );
               }
-              if (previous.libraryViewMode != current.libraryViewMode) {
-                dispatch(
-                  SettingsRepository.keyLibraryViewMode,
-                  current.libraryViewMode,
-                );
-              }
               if (previous.copyWithHeaders != current.copyWithHeaders) {
                 dispatch(
                   SettingsRepository.keyCopyWithHeaders,
@@ -3698,6 +3560,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
               }
             },
           ),
+          if (_duties.isProcessOwner) indexingResourceModeListener(),
           // החלטת האינדוקס בעלייה נמצאת ב-listener של טעינת הספרייה; כאן רק
           // שינוי מצב העדכון אחריה (ה-bloc נוצר כבר עם ההגדרות השמורות).
           BlocListener<SettingsBloc, SettingsState>(
@@ -3805,6 +3668,20 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 }
               }
             },
+          ),
+          // מעבר כרטיסיה או חלונית מציג את הסרגלים שהוסתרו בגלילה.
+          BlocListener<TabsBloc, TabsState>(
+            listenWhen: (previous, current) =>
+                previous.currentTab != current.currentTab ||
+                previous.activePane != current.activePane,
+            listener: (_, _) => _showHiddenChrome(),
+          ),
+          // הכרטיסיות של החלון ב-Jump List של שורת המשימות (Windows; #7933).
+          BlocListener<TabsBloc, TabsState>(
+            listenWhen: (previous, current) =>
+                !identical(previous.tabs, current.tabs),
+            listener: (context, state) => WindowsJumpListService.instance
+                .updateWindow(_windowKeys.id, state.tabs),
           ),
           // המטמון שייך לחלון ומקבל שינויי רשימה גם כשעמוד הכרטיסיות מוסתר.
           BlocListener<TabsBloc, TabsState>(
@@ -3941,29 +3818,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
         ],
         child: BlocBuilder<NavigationBloc, NavigationState>(
           builder: (context, state) {
-            // הדפים נבנים פעם אחת ונשמרים. LibraryBrowser כבד ו-PageView בונה גם את
-            // שכני העמוד, ולכן הוא נבנה רק כשמבקשים את הספרייה; עד אז placeholder.
-            final libraryBuildDecision = resolveLibraryPageBuildDecision(
-              hasBuiltRealPage: _hasBuiltRealLibraryPage,
-              currentScreen: state.currentScreen,
-            );
-
-            if (libraryBuildDecision ==
-                LibraryPageBuildDecision.buildRealPage) {
-              _cachedLibraryPage = KeepAlivePage(
-                key: const ValueKey('page-library'),
-                child: LibraryBrowser(key: _windowKeys.libraryBrowser),
-              );
-              _hasBuiltRealLibraryPage = true;
-            } else if (libraryBuildDecision ==
-                LibraryPageBuildDecision.usePlaceholder) {
-              _cachedLibraryPage = const SizedBox.shrink();
-            }
-
+            // הדפים נבנים פעם אחת ונשמרים.
             _cachedReadingScreen ??= ContentDirectionality(
               child: ReadingScreen(
                 key: _readingScreenKey,
-                onFindRefRequested: () => _handleFindRefOpen(context),
               ),
             );
             _cachedSettingsPage ??= KeepAlivePage(
@@ -4011,8 +3869,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   : AppSurfaces.panelBackground(context),
               bottomColor: AppSurfaces.panelBackground(context),
               child: KeyboardShortcuts(
-                onFindRefRequested: () => _handleFindRefOpen(context),
-                onNewSearchRequested: () => _handleSearchTabOpen(context),
+                onFindRefRequested: () => _sidePanels.toggle(SidePanel.findRef),
+                onNewSearchRequested: () =>
+                    _sidePanels.toggle(SidePanel.search),
                 settingsController: _settingsScreenController,
                 child: MyUpdatWidget(
                   child: PopScope(
@@ -4031,14 +3890,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
                           Column(
                             children: [
                               if (!isImmersive)
-                                // מסגרת החלון יושבת מעל ה-scrim של פאנל הכלים;
+                                // מסגרת החלון יושבת מעל ה-scrim של החלונית;
                                 // Listener פסיבי סוגר בלי לחטוף את הלחיצה.
                                 // הכיווניות עוטפת מבחוץ: פס הכותרת קורא אותה
                                 // גם ב-State שלו (זיהוי חצי לשונית מפוצלת).
                                 ChromeDirectionality(
                                   child: Listener(
                                     behavior: HitTestBehavior.translucent,
-                                    onPointerDown: (_) => _closeToolsLauncher(),
+                                    onPointerDown: (_) => _sidePanels.close(),
                                     child: CustomTitleBar(
                                       onReadingSettingsPressed:
                                           _toggleReadingSettingsPanel,
@@ -4067,33 +3926,47 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                         context.select<SettingsBloc, bool>(
                                           (b) => b.state.readingTabsOnSide,
                                         );
-                                    final toolsInReadingPage =
-                                        state.currentScreen == Screen.reading ||
-                                        state.currentScreen == Screen.search;
-                                    final toolsLauncher = _buildToolsLauncher();
+                                    // עמודת הכרטיסיות הצפה נשארת מעל החלונית.
+                                    final panelInReadingPage =
+                                        showSideTabs && _showsReadingPage;
+                                    final sidePanel = SidePanelHost(
+                                      key: _sidePanelHostKey,
+                                      controller: _sidePanels,
+                                    );
                                     _pages = _buildPagesList(
                                       showSideTabs: showSideTabs,
-                                      toolsLauncher: toolsInReadingPage
-                                          ? toolsLauncher
+                                      sidePanel: panelInReadingPage
+                                          ? sidePanel
                                           : null,
                                     );
 
                                     final pageView = Stack(
                                       children: [
-                                        // הכרום מתהפך לפי שפת הממשק; המסכים
-                                        // עצמם והטקסט התורני נשארים RTL.
-                                        ContentDirectionality(
-                                          child: PageView(
-                                            controller: pageController,
-                                            scrollDirection: wide
-                                                ? Axis.vertical
-                                                : Axis.horizontal,
-                                            physics:
-                                                const NeverScrollableScrollPhysics(),
-                                            children: _pages,
-                                          ),
+                                        Row(
+                                          children: [
+                                            Visibility(
+                                              visible: !isImmersive,
+                                              maintainState: true,
+                                              child: const TitleBarFlyoutDock(),
+                                            ),
+                                            // הכרום מתהפך לפי שפת הממשק; המסכים
+                                            // עצמם והטקסט התורני נשארים RTL.
+                                            Expanded(
+                                              child: ContentDirectionality(
+                                                child: PageView(
+                                                  controller: pageController,
+                                                  scrollDirection: wide
+                                                      ? Axis.vertical
+                                                      : Axis.horizontal,
+                                                  physics:
+                                                      const NeverScrollableScrollPhysics(),
+                                                  children: _pages,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        if (!toolsInReadingPage) toolsLauncher,
+                                        if (!panelInReadingPage) sidePanel,
                                       ],
                                     );
 
@@ -4110,15 +3983,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                     // מידה 0 ולא הוצאה מהעץ — החלפת Row/Column
                                     // הורסת את ה-PageView וכל מסך (כולל WebView
                                     // של תוסף פתוח) נבנה מאפס בכל שינוי כיוון.
-                                    _showChromeOnNewPage(
-                                      state.currentScreen,
-                                      context.select(
-                                        (TabsBloc bloc) => (
-                                          bloc.state.currentTab,
-                                          bloc.state.activePane,
-                                        ),
-                                      ),
-                                    );
+                                    _showChromeOnNewPage(state.currentScreen);
                                     return ChromeAutoHideScope(
                                       controller: _chromeAutoHide,
                                       // טלפון בלבד: יש סרגל תחתון. לא עם קורא
@@ -4269,19 +4134,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     unawaited(openInFileManager(ErrorLogFile.resolvePath()));
   }
 
-  int? _pageIndexForScreen(Screen screen) {
-    switch (screen) {
-      case Screen.library:
-        return 0;
-      case Screen.reading:
-      case Screen.search:
-        return 1;
-      case Screen.settings:
-        return 2;
-      case Screen.find:
-        return null;
-    }
-  }
+  int _pageIndexForScreen(Screen screen) => screen == Screen.settings ? 1 : 0;
 
   /// סוגר כל דיאלוג/תפריט פתוח מעל מסך הבית, כדי שחלוניות לא ייערמו זו על זו.
   bool _closeRootOverlayRoutes(BuildContext context) {
@@ -4298,111 +4151,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
     return !blocked;
   }
 
-  /// פותח את דיאלוג החיפוש במסלול שעוקב אחרי `_isSearchOpen`, כדי שקיצור
-  /// החיפוש לא יפתח דיאלוג שני מעליו.
-  void openSearchDialog(SearchingTab existingTab) => _handleSearchTabOpen(
-    context,
-    closeIfOpen: false,
-    existingTab: existingTab,
-  );
-
-  void _handleSearchTabOpen(
-    BuildContext context, {
-    bool closeIfOpen = true,
-    SearchingTab? existingTab,
-  }) {
-    if (_isSearchOpen) {
-      if (closeIfOpen) {
-        Navigator.of(context).pop();
-      }
-      return;
-    }
-
-    if (!_closeRootOverlayRoutes(context)) return;
-    final navigationBloc = context.read<NavigationBloc>();
-    final focusRepository = FocusRepository.of(context);
-    setState(() => _isSearchOpen = true);
-
-    showDialogUntilTornDown(
-      context: context,
-      builder: (context) => SearchDialog(existingTab: existingTab),
-    ).then((_) {
-      if (!mounted) return;
-      setState(() => _isSearchOpen = false);
-      // Restore focus to the screen below (dialog restorer was already removed
-      // by SearchDialog.dispose → unregisterActiveRestorer)
-      focusRepository.scheduleRestore();
-      final currentScreen = navigationBloc.state.currentScreen;
-      if (currentScreen == Screen.reading || currentScreen == Screen.search) {
-        _syncPageWithState();
-      }
-    });
-  }
-
-  /// [transparentBarrier] לסיור המודרך בלבד: הצעד מזרקר גם את פריט הניווט
-  /// שמאחורי הדיאלוג, וההאפלה של הדיאלוג הייתה מכהה אותו.
-  void _handleFindRefOpen(
-    BuildContext context, {
-    bool closeIfOpen = true,
-    bool transparentBarrier = false,
-  }) {
-    if (_isFindRefOpen) {
-      if (closeIfOpen) {
-        Navigator.of(context).pop();
-      }
-      return;
-    }
-
-    if (!_closeRootOverlayRoutes(context)) return;
-    final navigationBloc = context.read<NavigationBloc>();
-    final focusRepository = FocusRepository.of(context);
-    setState(() => _isFindRefOpen = true);
-
-    showDialogUntilTornDown(
-      context: context,
-      barrierColor: transparentBarrier ? Colors.transparent : null,
-      builder: (context) => FindRefDialog(),
-    ).then((_) {
-      if (!mounted) return;
-      setState(() => _isFindRefOpen = false);
-      // Restore focus to the screen below (dialog restorer was already removed
-      // by FindRefDialog.dispose → unregisterActiveRestorer)
-      focusRepository.scheduleRestore();
-      final currentScreen = navigationBloc.state.currentScreen;
-      if (currentScreen == Screen.reading || currentScreen == Screen.search) {
-        _syncPageWithState();
-      }
-    });
-  }
-
-  int _getSelectedIndex(Screen currentScreen) {
-    // מיפוי מחדש של האינדקסים כיון שהסרנו את דף האיתור
-    switch (currentScreen) {
-      case Screen.library:
-        return 0;
-      case Screen.find:
-        return -1; // לא נבחר
-      case Screen.reading:
-        return 2;
-      case Screen.search:
-        return 3;
-      case Screen.settings:
-        return 5;
-    }
-  }
-
+  /// הפריט המודגש ב-[_navData]: החלונית הפתוחה, ובלעדיה המסך.
   int _getActiveNavigationIndex(Screen currentScreen) {
-    if (_isFindRefOpen) {
-      return 1;
-    }
-    if (_isSearchOpen) {
-      return 3;
-    }
-    // "כלים" אינו מסך; הוא מודגש כל עוד פאנל המשגר פתוח.
-    if (_isToolsLauncherOpen) {
-      return _toolsNavIndex;
-    }
-    return _getSelectedIndex(currentScreen);
+    final panel = _sidePanels.panel;
+    return panel == null
+        ? _navIndexForScreen(currentScreen)
+        : _navIndexForPanel(panel);
   }
 
   /// אינדקס נבחר ב-NavigationBar בפורטרט. תוספים מוצמדים-לסרגל מוזרקים
@@ -4415,29 +4169,25 @@ class MainWindowScreenState extends State<MainWindowScreen>
     String? activeToolId, {
     required bool hideTools,
   }) {
-    final effectiveSettingsIdx = _effectiveSettingsNavIndex(hideTools);
-    if (_isFindRefOpen) return 1;
-    if (_isSearchOpen) return 3;
-    if (_isToolsLauncherOpen && !hideTools) return _toolsNavIndex;
-    switch (currentScreen) {
-      case Screen.library:
-        return 0;
-      case Screen.find:
-        return -1;
-      case Screen.reading:
-      case Screen.search:
-        // כלי פעיל בעיון מדגיש את הפריט המוצמד שלו, אם הוצמד לסרגל.
-        if (activeToolId != null) {
-          final idx = pinnedItems.indexWhere(
-            (item) => item.toolId == activeToolId,
-          );
-          // הפריטים יושבים ישירות אחרי "כלים", ולכן position = settingsIndex + idx
-          if (idx >= 0) return _effectiveSettingsNavIndex(hideTools) + idx;
-        }
-        return currentScreen == Screen.search ? 3 : 2;
-      case Screen.settings:
-        return effectiveSettingsIdx + pinnedItems.length;
+    if (_sidePanels.panel case final panel?) {
+      final index = _barIndexOfNavIndex(
+        _navIndexForPanel(panel),
+        hideTools: hideTools,
+      );
+      if (index != null) return index;
     }
+    final settingsIndex = _effectiveSettingsNavIndex(hideTools);
+    if (currentScreen == Screen.settings) {
+      return settingsIndex + pinnedItems.length;
+    }
+    // כלי פעיל בעיון מדגיש את הפריט המוצמד שלו, מיד אחרי "כלים".
+    if (activeToolId != null) {
+      final index = pinnedItems.indexWhere(
+        (item) => item.toolId == activeToolId,
+      );
+      if (index >= 0) return settingsIndex + index;
+    }
+    return _navIndexForScreen(currentScreen);
   }
 
   Future<void> _onBarNavTap(
@@ -4449,12 +4199,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }) async {
     final effectiveSettingsIdx = _effectiveSettingsNavIndex(hideTools);
     if (index < effectiveSettingsIdx) {
-      await _onNavTap(context, index, currentScreen);
+      await _onNavTap(
+        context,
+        _navIndexOfBarIndex(index, hideTools: hideTools),
+        currentScreen,
+      );
       return;
     }
     final pinnedEnd = effectiveSettingsIdx + pinnedItems.length;
     if (index < pinnedEnd) {
-      _closeToolsLauncher();
+      _sidePanels.close();
       openToolTabById(
         context,
         pinnedItems[index - effectiveSettingsIdx].toolId,
@@ -4471,32 +4225,17 @@ class MainWindowScreenState extends State<MainWindowScreen>
     Screen currentScreen,
   ) async {
     final item = _navData[index];
-    // "כלים" אינו מסך אלא טוגל של פאנל; הבדיקה קודמת ל-currentIndex, שלעולם
-    // אינו שווה לאינדקס שלו.
-    final screen = item.screen;
-    if (screen == null) {
-      _toggleToolsLauncher();
+    if (item.panel case final panel?) {
+      _sidePanels.toggle(panel);
       return;
     }
-    // מעבר מסך סוגר את פאנל הכלים — ה-scrim שלו מכסה רק את אזור התוכן, ולכן
-    // בלי זה הוא נשאר צף מעל המסך החדש.
-    if (shouldCloseToolsLauncherOnNavTap(index)) _closeToolsLauncher();
-
-    final currentIndex = _getSelectedIndex(currentScreen);
-    if (index == currentIndex &&
-        screen != Screen.search &&
-        screen != Screen.find) {
+    _sidePanels.close();
+    final screen = item.screen!;
+    if (screen == currentScreen) {
       await _syncPageWithState();
       return;
     }
-
-    if (screen == Screen.search) {
-      _handleSearchTabOpen(context);
-    } else if (screen == Screen.find) {
-      _handleFindRefOpen(context);
-    } else {
-      context.read<NavigationBloc>().add(NavigateToScreen(screen));
-    }
+    context.read<NavigationBloc>().add(NavigateToScreen(screen));
   }
 
   /// עמודת הניווט הצדדית (מצב רוחב): המסכים, "כלים", הכלים המוצמדים
@@ -4532,11 +4271,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
               final isReaderScreen =
                   state.currentScreen == Screen.reading ||
                   state.currentScreen == Screen.search;
-              final activePinnedIndex = isReaderScreen && activeToolId != null
+              final activePinnedIndex =
+                  isReaderScreen && activeToolId != null && !_sidePanels.isOpen
                   ? pinnedItems.indexWhere((it) => it.toolId == activeToolId)
                   : -1;
-              // "כלים" מודגש כל עוד פאנל המשגר פתוח
-              final isToolsSelected = !hideTools && _isToolsLauncherOpen;
               final topItems = <Widget>[
                 for (int i = 0; i < _toolsNavIndex; i++)
                   _buildNavRailItem(
@@ -4550,9 +4288,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     context,
                     _toolsNavIndex,
                     state.currentScreen,
-                    selectedOverride: isToolsSelected,
                     compact: isCompactRail,
                   ),
+                _buildNavRailItem(
+                  context,
+                  _extensionsNavIndex,
+                  state.currentScreen,
+                  compact: isCompactRail,
+                ),
                 for (int i = 0; i < pinnedItems.length; i++)
                   _buildPinnedItemNavRailItem(
                     context,
@@ -4640,13 +4383,14 @@ class MainWindowScreenState extends State<MainWindowScreen>
     BuildContext context,
     int index,
     Screen currentScreen, {
-    bool? selectedOverride,
     bool compact = false,
   }) {
     final item = _navData[index];
-    final isSelected =
-        selectedOverride ?? (_getActiveNavigationIndex(currentScreen) == index);
-    final shortcut = ShortcutValidator.getShortcutValue(item.shortcutKey) ?? '';
+    final isSelected = _getActiveNavigationIndex(currentScreen) == index;
+    final shortcutKey = item.shortcutKey;
+    final shortcut = shortcutKey == null
+        ? ''
+        : ShortcutValidator.getShortcutValue(shortcutKey) ?? '';
     // פעולה שהמשתמש ביטל את הקיצור שלה — בלי tooltip ריק.
     final tooltip = shortcut.isEmpty
         ? null
@@ -4686,8 +4430,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
       isSelected: isSelected,
       onTap: () {
         // הכלי נפתח בעיון גם כשזה המסך הנוכחי, ואז אין שינוי מסך שיסגור את
-        // פאנל הכלים — לכן הסגירה מפורשת, כמו במסלול ה-NavigationBar.
-        _closeToolsLauncher();
+        // החלונית.
+        _sidePanels.close();
         openToolTabById(context, item.toolId);
       },
       compact: compact,
@@ -4707,19 +4451,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
       return true;
     }
 
-    if (step.id == 'tools') return index == _toolsNavIndex;
-    final targetScreen = _tourNavigationScreenForStep(step);
-    return targetScreen != null && _navData[index].screen == targetScreen;
-  }
-
-  Screen? _tourNavigationScreenForStep(TourStep step) {
-    return switch (step.id) {
-      'find_ref' => Screen.find,
-      'advanced_search' => Screen.search,
-      'settings' => Screen.settings,
-      'library' => Screen.library,
-      _ => null,
-    };
+    if (step.id == 'settings') {
+      return _navData[index].screen == Screen.settings;
+    }
+    final panel = step.action.sidePanel;
+    return panel != null && _navData[index].panel == panel;
   }
 }
 

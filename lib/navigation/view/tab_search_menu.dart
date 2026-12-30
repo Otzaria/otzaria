@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/history/view/history_screen.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -23,7 +23,6 @@ import 'package:otzaria_context_menu/otzaria_context_menu.dart'
     show AppMenuMetrics;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/widgets/text/app_section_label.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -187,7 +186,8 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
 
-  /// הרשומה שסומנה בחיצים (הפתוחות ואחריהן הנסגרות); ‎-1 — אין סימון.
+  /// הרשומה המסומנת (הפתוחות ואחריהן הנסגרות): הראשונה אחרי הקלדה, או זו
+  /// שנבחרה בחיצים; ‎-1 — אין סימון.
   int _highlighted = -1;
   List<VoidCallback> _entryActions = const [];
   final _itemScrollController = ItemScrollController();
@@ -202,7 +202,8 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
       if (_query == _controller.text) return;
       setState(() {
         _query = _controller.text;
-        _highlighted = -1;
+        // כמו באיתור: אחרי הקלדה התוצאה הראשונה מסומנת, ו-Enter פותח אותה.
+        _highlighted = _query.trim().isEmpty ? -1 : 0;
       });
     });
   }
@@ -255,7 +256,7 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
         target = _highlighted - 1;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter
           when _highlighted >= 0:
-        _entryActions[_highlighted]();
+        _activateHighlighted();
         return KeyEventResult.handled;
       default:
         return KeyEventResult.ignored;
@@ -263,6 +264,20 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
     setState(() => _highlighted = target);
     _ensureHighlightedVisible();
     return KeyEventResult.handled;
+  }
+
+  void _activateHighlighted() {
+    final bloc = context.read<TabsBloc>();
+    final openTabs = bloc.state.tabs.where(_matches).toList();
+    if (_highlighted < openTabs.length) {
+      _selectTab(openTabs[_highlighted]);
+      return;
+    }
+    final closedIndex = _highlighted - openTabs.length;
+    final closedTabs = bloc.recentlyClosedTabs.where(_matches).toList();
+    if (closedIndex >= 0 && closedIndex < closedTabs.length) {
+      _restoreTab(closedTabs[closedIndex]);
+    }
   }
 
   void _ensureHighlightedVisible() {
@@ -402,13 +417,9 @@ class _TabSearchPanelState extends State<TabSearchPanel> {
   }
 
   void _openHistory() {
-    // הדיאלוג נפתח מה-Navigator עצמו: הקונטקסט של החלונית נהרס עם סגירתה.
-    final navigator = Navigator.of(context);
-    navigator.pop();
-    showDialogUntilTornDown<void>(
-      context: navigator.context,
-      builder: (_) => const HistoryDialog(),
-    );
+    final flyouts = TitleBarFlyoutController.of(context);
+    Navigator.of(context).pop();
+    flyouts.open(TitleBarFlyout.history);
   }
 }
 

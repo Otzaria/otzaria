@@ -2,7 +2,10 @@ import 'dart:collection';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/find_match_utils.dart';
@@ -317,6 +320,232 @@ void main() {
       final selection = tree.deselectFacet('/תנ״ך', {'/תנ״ך', '/משנה'});
       expect(selection, equals({'/משנה'}));
     });
+
+    test('selectFacets זהה לסימון כל פסק לא מכוסה בנפרד, אב לפני צאצא '
+        '(#6944)', () {
+      final facets = tree.nodesByFacet.keys.toList();
+      const starts = [
+        <String>{},
+        {'/מדרש/הלכה'},
+        {'/תנ״ך', '/מדרש/אגדה'},
+        {'/'},
+      ];
+      for (final start in starts) {
+        for (var mask = 0; mask < 1 << facets.length; mask++) {
+          final picks = [
+            for (var i = 0; i < facets.length; i++)
+              if (mask & (1 << i) != 0) facets[i],
+          ];
+          var expected = Set.of(start);
+          final parentsFirst = [...picks]
+            ..sort((a, b) => a.length.compareTo(b.length));
+          for (final facet in parentsFirst) {
+            if (!tree.isFacetCovered(facet, expected)) {
+              expected = tree.selectFacet(facet, expected);
+            }
+          }
+          expect(
+            tree.selectFacets(picks, Set.of(start)),
+            equals(expected),
+            reason: '$start + $picks',
+          );
+        }
+      }
+    });
+
+    test('deselectFacets מנקה רק את הפסקים ואת צאצאיהם, והשאר נשאר מסומן '
+        '(#6944, Nathaniel-260)', () {
+      // ספרים עם נתיב קטגוריה, כמו באפליקציה: פסק הספר נמצא תחת התיקייה.
+      final tree = ScopeTree.fromLibrary(
+        _lib([
+          _mkCat(
+            'תנ״ך',
+            books: [
+              TextBook(title: 'בראשית', categoryPath: '/תנ״ך'),
+              TextBook(title: 'שמות', categoryPath: '/תנ״ך'),
+            ],
+          ),
+          _mkCat(
+            'מדרש',
+            children: [
+              _mkCat(
+                'הלכה',
+                books: [TextBook(title: 'מכילתא', categoryPath: '/מדרש/הלכה')],
+              ),
+              _mkCat(
+                'אגדה',
+                books: [TextBook(title: 'רבה', categoryPath: '/מדרש/אגדה')],
+              ),
+            ],
+          ),
+        ]),
+      );
+      final facets = tree.nodesByFacet.keys.toList();
+      final book = facets.firstWhere((facet) => facet.startsWith('/תנ״ך/'));
+      final starts = [
+        <String>{},
+        {'/'},
+        {'/תנ״ך'},
+        {book, '/מדרש/הלכה'},
+        {'/תנ״ך', '/מדרש/אגדה'},
+      ];
+      bool under(String facet, String pick) =>
+          facet == pick || facet.startsWith('$pick/');
+      for (final start in starts) {
+        for (var mask = 0; mask < 1 << facets.length; mask++) {
+          final picks = [
+            for (var i = 0; i < facets.length; i++)
+              if (mask & (1 << i) != 0) facets[i],
+          ];
+          final result = tree.deselectFacets(picks, Set.of(start));
+          final reason = '$start - $picks → $result';
+          for (final facet in facets) {
+            expect(
+              tree.isFacetCovered(facet, result),
+              tree.isFacetCovered(facet, start) &&
+                  !picks.any(
+                    (pick) => under(facet, pick) || under(pick, facet),
+                  ),
+              reason: '$reason ($facet)',
+            );
+          }
+          for (final facet in result) {
+            expect(
+              result.any((other) => other != facet && under(facet, other)),
+              isFalse,
+              reason: reason,
+            );
+          }
+        }
+      }
+    });
+  });
+
+  group('ScopeTree — ספרים שהספרייה הגדירה כלא מוצגים (book.unlisted)', () {
+    TextBook book(int id, String shelf, [BookListing? listing]) => TextBook(
+      id: id,
+      title: 'ספר $id',
+      categoryPath: shelf,
+      listing: listing ?? BookListing.listed,
+    );
+
+    const a = '/מדף/א', b = '/מדף/ב', gone = '/מדף/הגהות/id:7';
+
+    // מדף: {א: 1,2 ולא מוצגים 3,4(רמה 2)}, {ב: 5 ולא מוצג 6}, {הגהות: 7 לא מוצג}
+    ScopeTree build() {
+      final shelf = _mkCat(
+        'מדף',
+        children: [
+          _mkCat(
+            'א',
+            books: [
+              book(1, a),
+              book(2, a),
+              book(3, a, BookListing.unlisted),
+              book(4, a, BookListing.unlistedUnsearchable),
+            ],
+          ),
+          _mkCat('ב', books: [book(5, b), book(6, b, BookListing.unlisted)]),
+          _mkCat('הגהות', books: [book(7, '/מדף/הגהות', BookListing.unlisted)]),
+        ],
+      );
+      final library = _lib([
+        shelf,
+        _mkCat('תוספת', books: [book(8, '/תוספת')]),
+        _mkCat('נעלם', books: [book(9, '/נעלם', BookListing.unlisted)]),
+      ]);
+      return ScopeTree.fromLibrary(
+        filterHiddenFromLibrary(library, const HiddenLibrarySelection()),
+      );
+    }
+
+    test('"מדף חוץ מספר" אינו מאבד אותם, וסימון חוזר מאחד הכול', () {
+      final tree = build();
+      final split = tree.deselectFacet('$a/id:1', {'/מדף'});
+      expect(split, {b, '$a/id:2', '$a/id:3', gone});
+      expect(tree.deselectFacets(['$a/id:1'], {'/מדף'}), split);
+      expect(tree.selectFacet('$a/id:1', {...split}), {'/מדף'});
+
+      final all = tree.deselectFacet('$a/id:1', {'/'});
+      expect(all, {...split, '/תוספת', '/נעלם/id:9'});
+      expect(tree.deselectFacets(['$a/id:1'], {'/'}), all);
+      expect(tree.selectFacet('$a/id:1', {...all}), {'/'});
+    });
+
+    test('הם נשארים גם כשלא נותר ספר מוצג מסומן בתת-המדף שלהם', () {
+      final tree = build();
+      for (final (from, rest) in [
+        ('/מדף', <String>{}),
+        ('/', {'/תוספת', '/נעלם/id:9'}),
+      ]) {
+        final single = tree.deselectFacet('$b/id:5', {from});
+        expect(single, {a, '$b/id:6', gone, ...rest});
+        expect(tree.deselectFacets(['$b/id:5'], {from}), single);
+        expect(tree.selectFacet('$b/id:5', {...single}), {from});
+
+        const both = ['$a/id:1', '$a/id:2'];
+        final kept = {b, '$a/id:3', gone, ...rest};
+        expect(tree.deselectFacets(both, {from}), kept);
+        expect(both.fold({from}, (s, f) => tree.deselectFacet(f, s)), kept);
+      }
+    });
+
+    // בחירה ריקה פירושה "כל הספרייה", ולכן ביטול של ספר לא ירחיב את ההיקף.
+    test('ביטול הספר המוצג היחיד משאיר אותם לבדם, בשמם', () {
+      final tree = build();
+      const left = {'$b/id:6'};
+      expect(tree.deselectFacet('$b/id:5', {b}), left);
+      expect(tree.deselectFacets(['$b/id:5'], {b}), left);
+      expect(ScopeTree.facetDisplayName(left.single, tree: tree), 'ספר 6');
+      expect(tree.categoryCheckState(b, left), isNull);
+      expect(
+        tree.selectFacets(
+          ['$a/id:1', '$a/id:2'],
+          tree.deselectFacets(['$a/id:1', '$a/id:2'], {a}),
+        ),
+        {a},
+      );
+      expect(tree.deselectFacet(b, tree.selectFacet(b, {...left})), isEmpty);
+    });
+
+    test('ביטול של מדף מבטל אותם איתו', () {
+      final tree = build();
+      expect(tree.deselectFacet(b, {'/מדף'}), {a, gone});
+      expect(tree.deselectFacets([b], {'/מדף'}), {a, gone});
+      expect(tree.deselectFacet('$b/id:5', {a, gone, '$b/id:5'}), {a, gone});
+      expect(tree.deselectFacet(b, {b}), isEmpty);
+      const both = [a, '$b/id:5'];
+      expect(tree.deselectFacets(both, {'/מדף'}), {'$b/id:6', gone});
+      expect(
+        both.fold({'/מדף'}, (s, f) => tree.deselectFacet(f, s)),
+        {'$b/id:6', gone},
+      );
+    });
+
+    test('סימון של ספר אינו מוסיף אותם, וביטולו מחזיר למצב הקודם', () {
+      final tree = build();
+      final picked = tree.selectFacet('$b/id:5', {'/תוספת'});
+      expect(picked, {'/תוספת', '$b/id:5'});
+      expect(tree.deselectFacet('$b/id:5', {...picked}), {'/תוספת'});
+      final shelf = tree.selectFacets(['$a/id:1', '$a/id:2'], {});
+      expect(shelf, {'$a/id:1', '$a/id:2'});
+      expect(tree.categoryCheckState(a, shelf), isNull);
+      expect(tree.selectFacet(a, {...shelf}), {a});
+    });
+
+    test('אינם מוצגים בעץ ובחיפוש שבו, ועוברים לעצים המצומצמים', () {
+      final tree = build();
+      expect(tree.nodesByFacet.keys, isNot(contains('$a/id:3')));
+      expect(tree.allBookNodes().map((n) => n.book.id), [1, 2, 5, 8]);
+      expect(tree.search(normalizeFindText('ספר 3')), isEmpty);
+      expect(tree.singleBookOf(tree.nodesByFacet[b]!)!.book.id, 5);
+
+      final covered = tree.coveredOnly({'id:1', 'id:2', 'id:3', 'id:7'});
+      expect(
+        covered.deselectFacet('$a/id:1', {'/'}),
+        {'$a/id:2', '$a/id:3', gone},
+      );
+    });
   });
 
   group('ScopeTree — ספרים וחיפוש', () {
@@ -500,6 +729,62 @@ void main() {
         equals(['תנ״ך', 'מדרש', 'משנה']),
       );
     });
+  });
+
+  group('ScopeTree — ספר מוביל לפני תתי-התיקיות (#6232)', () {
+    const commentaryPath = '/חובות הלבבות/מפרשים';
+    Library shelfLibrary({bool leads = true}) => _lib([
+      _mkCat(
+        'חובות הלבבות',
+        children: [
+          _mkCat(
+            'מפרשים',
+            books: [
+              TextBook(id: 1, title: 'מרפא לנפש', categoryPath: commentaryPath),
+              TextBook(id: 2, title: 'פתח השער', categoryPath: commentaryPath),
+            ],
+          ),
+        ],
+        books: [
+          TextBook(title: 'ספר אחר', order: 1),
+          TextBook(title: 'חובות הלבבות', order: 2, leadsShelf: leads),
+        ],
+      ),
+    ]);
+
+    List<String> childTitles(ScopeTree tree) =>
+        tree.rootNodes.single.children.map((n) => n.title).toList();
+
+    test('בנייה סינכרונית ואסינכרונית: המוביל, התיקיות, שאר הספרים', () async {
+      const expected = ['חובות הלבבות', 'מפרשים', 'ספר אחר'];
+      expect(childTitles(ScopeTree.fromLibrary(shelfLibrary())), expected);
+      expect(
+        childTitles(
+          await ScopeTree.fromLibraryAsync(shelfLibrary(), batchSize: 1),
+        ),
+        expected,
+      );
+    });
+
+    test('בלי ספר מוביל: תיקיות ואז ספרים, כמו קודם', () {
+      expect(childTitles(ScopeTree.fromLibrary(shelfLibrary(leads: false))), [
+        'מפרשים',
+        'ספר אחר',
+        'חובות הלבבות',
+      ]);
+    });
+
+    for (final leads in [false, true]) {
+      test('בחירת כל המפרשים מתאחדת לתיקייה (מוביל: $leads)', () {
+        final tree = ScopeTree.fromLibrary(shelfLibrary(leads: leads));
+        final commentary = tree.nodesByFacet[commentaryPath]!;
+        var selection = <String>{};
+        for (final book in commentary.children) {
+          selection = tree.selectFacet(book.facet, selection);
+        }
+        expect(selection, {commentaryPath});
+      });
+    }
   });
 
   group('ScopeTree — ניווט אקורדיון וקיפול ילד-יחיד', () {

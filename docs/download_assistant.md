@@ -19,7 +19,7 @@
   המניפסט החדש משקף אותה ואינו ממציא צורה שנייה לאותו מידע.
 * `tool/release/fetch_prebuilt_library_index.sh` מחפש קודם את משבצת ה-candidate
   של סכמת המנוע, `otzaria-library-index-s<schema>.*`, ואחר כך את משבצת ה-released
-  בשמות הקבועים. הסקריפט מאמת את ה-DB, את גיבוב הארכיון ואת הפורמט והסכמה.
+  בשמות הקבועים (למנוע `otzaria_search` מתפרסם רק ה-released). הסקריפט מאמת את ה-DB, את גיבוב הארכיון ואת הפורמט והסכמה.
   כשחסר אינדקס מתאים, האריזה משגרת בנייה לפי קומיט הבנייה ותג ה-DB המוצמד.
   `library-release-sync.yml` משלים את השרשרת גם בפרסום ידני ובהחלפת Latest.
   הוא רץ גם מענף `dev` בכל חצי שעה, כך שגם תג ישן שאינו מכיל את ה-workflow
@@ -206,8 +206,8 @@ ComponentSpec(
 
 | רכיב | `type` | מקור | `installOrder` | `compatibility` |
 |---|---|---|---|---|
-| `semantic-model-<פלטפורמה>` | `semantic-model` | `Otzaria/otzaria-semantic-search`, תג `model-meivin-round2-int8-v1`: הגרף, `tokenizer.json`, `model.json`, `LICENSE` — גודל ו-SHA-256 מ-`kSemanticModelReleases` | 40 | `modelFamilyId` |
-| `semantic-vectors-<פלטפורמה>` | `semantic-vectors` | `Otzaria/SeforimLibrary`, תג `vectors-<תג הספרייה>`: קובצי ה-segment (או חלקיו) לפי המניפסט, וגם המניפסט עצמו | 41 | `libraryReleaseTag`, `libraryVersion`, `modelFamilyId`, `vectorsManifestSha256` |
+| `semantic-model-<פלטפורמה>` | `semantic-model` | המאגר והתג שב-`baseUrl` של הקטלוג (`assets/semantic/catalog.json`): הגרף, `tokenizer.json`, `model.json`, `LICENSE`, `NOTICE.md` — גודל ו-SHA-256 מהקטלוג | 40 | `modelFamilyId` |
+| `semantic-vectors-<פלטפורמה>` | `semantic-vectors` | `Otzaria/SeforimLibrary`, תג `<vectorReleasePrefix><תג הספרייה>`: הקבצים שהמניפסט מונה, קובצי המפתחות (`keys.olk`, `keys.oka`) והמניפסט עצמו | 41 | `libraryReleaseTag`, `libraryVersion`, `modelFamilyId`, `vectorsManifestSha256` |
 
 * **זוג לכל פלטפורמה נתמכת** (`windows`, `linux`, `macos` — כמו
   `isSemanticSearchPlatformSupported`), כי `platform` מקבל ערך אחד; ל-Android
@@ -222,16 +222,17 @@ ComponentSpec(
 
 השלב "Resolve semantic search components" (לפני "Generate release manifest",
 `continue-on-error: true`) כותב `$RUNNER_TEMP/semantic-components.json`, והגנרטור
-מקבל אותו ב-`--external` רק כשהקובץ לא ריק. הכלי משתמש באותו
-`SemanticVectorsReleaseLocator` של האפליקציה (digest המניפסט מול הערות ה-release
-ומול ה-digest של הנכס), ובנוסף מוודא:
+מקבל אותו ב-`--external` רק כשהקובץ לא ריק. הכלי וכל מה שהוא מייבא חייבים להתקמפל
+בלי Flutter: ייבוא כזה מפיל את השלב, ו-`continue-on-error` מוציא שחרור בלי הנתונים
+(הבדיקה: `semantic_release_components_test.dart`). הכלי מוודא:
 
-* כל קובץ שהמניפסט מונה קיים כנכס, בגודל ובאותו digest;
-* `identity.model.family_id` ו-`tokenizer_checksum` של הווקטורים שווים ל-`model.json`
-  שמצורף לאפליקציה;
+* ה-digest של המניפסט שווה לזה שבהערות ה-release ולזה של הנכס;
+* כל קובץ שהמניפסט מונה קיים כנכס, בגודל ובאותו digest, ולקובצי המפתחות יש digest;
+* `family_id`, `chunking_identity` ו-`tokenizer_checksum` של הווקטורים שווים לאלה
+  שבקטלוג של האפליקציה;
 * כל קובץ מודל נעוץ קיים ב-release המודל באותו גודל ו-digest.
 
-**כשאין `vectors-<תג>`** (או כל כשל אחר — רשת, נכס שאינו תואם, מודל אחר) הכלי
+**כשאין release וקטורים לתג** (או כל כשל אחר — רשת, נכס שאינו תואם, מודל אחר) הכלי
 מדפיס `::warning::Semantic search data omitted from the release manifest (library <tag>): <סיבה>`,
 כותב `[]` ויוצא ב-0: שני הרכיבים מושמטים יחד (מודל בלי וקטורים אינו שמיש בלי
 אינטרנט), והשחרור יוצא כרגיל. הטוקן של ה-workflow נשלח רק ל-`api.github.com`.
@@ -248,13 +249,13 @@ ComponentSpec(
 * **הפלט** (`outputFolder`):
 
   ```text
-  <תיקיית הפלט>/semantic-import/meivin-round2-onnx/   seforim-embed-round2-int8.onnx, tokenizer.json, model.json, LICENSE
-  <תיקיית הפלט>/semantic-import/vectors/              otzaria-vectors-…oxv.zst, otzaria-vectors-…manifest.json
+  <תיקיית הפלט>/semantic-import/meivin-qa491-onnx/   model.onnx, tokenizer.json, model.json, LICENSE, NOTICE.md
+  <תיקיית הפלט>/semantic-import/vectors/             otzaria-vectors-…part-NNN, keys.olk, keys.oka, otzaria-vectors-…manifest.json
   ```
 
   ב-Windows המתקינים מעתיקים אותה בעצמם: ב-`otzaria_full.iss` וב-`otzaria.iss`
   (הרגיל, x64 ו-ARM64) שורת `[Files]`
-  `external recursesubdirs createallsubdirs skipifsourcedoesntexist` מ-
+  `external recursesubdirs createallsubdirs skipifsourcedoesntexist` (ו-`Check: HasEngineVectors`: סט עם `keys.olk`, או מראה עם `otzaria-mirror-api.json`) מ-
   `{src}\semantic-import\*` אל `GetSemanticImportDir` — ההורה של תיקיית הספרייה
   (`GetSelectedBooksPath('')` ב-FULL, `GetLibraryBooksPath` ברגיל), שהוא
   `SemanticPaths.root` באפליקציה (גם במצב נייד). בלי התיקייה לצד המתקין השורה
@@ -262,7 +263,7 @@ ComponentSpec(
   הנייד מעתיקים ידנית; ב-Linux וב-macOS ההעתקה ידנית תמיד, אל התיקייה שמכילה את
   תיקיית הספרייה.
 
-### באפליקציה — `lib/semantic_search/repository/semantic_staged_import.dart`
+### באפליקציה — `lib/semantic_search/repository/semantic_keyed_update.dart`
 
 התיקייה מזוהה ב-`<root>/semantic-import` (`SemanticPaths.root`, ההורה של תיקיית
 הספרייה; הקבועים ב-`semantic_import_layout.dart`, שגם כלי ה-CI קורא). **שום דבר
@@ -270,27 +271,14 @@ ComponentSpec(
 ההורדה של `SemanticSearchRepository` (`enableAndDownload` או העדכון שאחרי עדכון
 ספרייה), שבודקת הסכמה לפני כל דבר.
 
-* כל הורדה של קובץ מודל או וקטורים עוברת דרך `SemanticStagedImport.wrap`: קובץ
-  באותו שם בתיקייה המוכנה, באותו גודל ו-SHA-256 (המודל — הנעוץ; הוקטורים — מהמניפסט)
-  מועבר (`rename`, ובין כוננים העתקה) ליעד ההורדה במקום הורדה. קובץ שאינו תואם נשאר
-  במקומו והקובץ יורד מהרשת.
-* `SemanticStagedImport.locate`: ה-release נמצא ברשת כרגיל; כשהרשת אינה זמינה
-  (`IOException`, `ClientException`, timeout, מגבלת קצב) או במצב לא מקוון — ממניפסט
-  הוקטורים המוכן, ורק אם הוא של גרסת הספרייה המותקנת. ה-digest שנמסר למנוע הוא ה-SHA-256
-  של בתי המניפסט: המסייע אימת אותם מול מניפסט ה-release, וה-CI אימת אותו מול ה-digest שפורסם.
-* במצב לא מקוון העבודה רצה רק כשיש נתונים מוכנים, וקובץ חסר נכשל ב-`offline`
-  ואינו פונה לרשת.
-* **התקדמות**: קובץ מוכן נספר בסך הבתים של העבודה כמו קובץ שירד. בזמן בדיקת
-  ה-hash שלו ההתקדמות מסומנת `checking` (באותו שלב), ולכן התווית היא "שלב N מתוך M —
-  בודק את הקבצים שהוכנו מראש" (`SemanticSearchMessages.checkingStagedFiles`) והפס
-  בכרטיס, בהגדרות ובחיווי העבודה הוא בלי ערך.
-* **מקום פנוי**: `_ensureDiskSpace` אינו סופר קובץ וקטורים מוכן שנמצא באותו כונן
-  (לפי `volumeId`) — הוא עובר ב-`rename`. קובץ בכונן אחר מועתק ולכן נספר.
+* `preparedKeyedMirror` (`semantic_prepared_set.dart`) מציג למנוע את הקבצים כאילו היו
+  GitHub, והמנוע מתקין מהם כמו מהרשת: כל חלק מאומת מול המניפסט, וקובצי המפתחות מול
+  ה-SHA-256 שבסופם. תיקייה עם `otzaria-mirror-api.json` נקראת לפי האינדקס שלה.
+* סט של ספרייה חדשה מהמותקנת נשאר וממתין לה; קובץ חסר או פגום — הנתונים יורדים מהרשת.
+* אחרי ההתקנה נמחקים הקבצים שהותקנו, וקבצים אחרים בתיקייה נשארים.
+* במצב לא מקוון העבודה רצה רק כשיש נתונים מוכנים, ואינה פונה לרשת.
 
-הנקודות ב-`semantic_search_repository.dart`: השדות `_staged` ו-`_fetch`, שתי
-קריאות ההורדה (`_fetch` במקום `_download`), בדיקת מצב לא מקוון ב-`_performJob`,
-ואיתור ה-release ב-`_staged.locate`. בדיקות:
-`test/semantic_search/semantic_staged_import_test.dart`,
+בדיקות: `test/semantic_search/semantic_keyed_update_test.dart`,
 `test/release/semantic_release_components_test.dart`.
 
 סוג חדש אחר אינו דורש שינוי בצרכן — הבדיקה `a future component type round-trips
@@ -907,7 +895,7 @@ ISCC /DDevManifestFile=C:\...\fixtures\release-manifest.json `
   או מ-`/DPinnedFingerprints=...` בלי רווחים. המאמת המקומפל (`tool/verify/otzaria_verify.exe`,
   או `/DVerifierExe=<נתיב>`) נארז ב-`[Files]` עם `dontcopy` ונשלף ל-`tmp` בזמן ריצה בלבד.
   טביעה שאינה 40 ספרות הקסדצימליות מכשילה את הטעינה, ולא מורידה למצב הלא-מחמיר.
-* **ריק = בדיוק כמו קודם.** כש-`PinnedFingerprints` ריק (המצב בייצור היום) הסקריפט מוגדר עם
+* **ריק = בדיוק כמו קודם.** כש-`PinnedFingerprints` ריק (רק בבנייה מקומית או בבדיקה; בייצור מוצמד מפתח השחרור) הסקריפט מוגדר עם
   שגרות ריקות בלבד: המסייע אינו מוריד `SHA256SUMS`, אינו מריץ מאמת, אינו דורש את הקובץ
   `otzaria_verify.exe` בבנייה (הקומפילציה עוברת בלעדיו) ואינו מציג אף מחרוזת חדשה; המניפסט הלא-חתום
   וה-sha256 שבו הם האמון היחיד, כפי שתוארו למעלה. בלי מאמת בבנייה הקובץ אינו נארז כלל.
@@ -1774,7 +1762,7 @@ DownloadAssistant` ל-arm64 ו-x86_64, בדיקת `lipo -archs`, `.app` עם
   (`embeddedPinnedFingerprints`), באותו מנגנון של התג: הקובץ שבמאגר נשאר ריק, ו-`trap` מחזיר אותו ביציאה.
   ערך שאינו 40 ספרות הקס גדולות מופרד ברווחים — הבנייה נכשלת. `OTZARIA_ASSISTANT_PINNED_FINGERPRINTS`
   גובר על הסקריפט **לבדיקות CI בלבד**.
-* **רשימה ריקה (המצב היום בייצור) = המסייע מתנהג בדיוק כמו קודם.** אין הורדה של `SHA256SUMS` או של
+* **רשימה ריקה (רק בבדיקות; בייצור מוצמד מפתח השחרור) = המסייע מתנהג בדיוק כמו קודם.** אין הורדה של `SHA256SUMS` או של
   אחד מקובצי החתימה, אין חיפוש של המאמת ואין הרצה שלו, אין תיקייה זמנית, והמסך אינו משתנה. הבדיקות
   (`ReleaseVerificationTests`, `ReleaseLoaderVerificationTests`) סופרות את הבקשות ואת קריאות המאמת ומוכיחות
   זאת. `build_app.sh` אינו דורש מאמת בבנייה כזאת.
@@ -1956,7 +1944,7 @@ make dist DIST_ARCH=x64   # עם OTZARIA_VERIFY_BIN=<otzaria_verify> כשמקו�
 * **הפעלה — בזמן בנייה.** `gen_build_info.sh` מטמיע ב-`build/build_info.h` את הפלט של
   `bash tool/verify/pinned_fingerprints.sh` (`OTZ_PINNED_FINGERPRINTS`; כל טביעה 40
   ספרות הקס, ערך לא תקין עוצר את הבנייה; משתנה סביבה אינו יכול להוסיף, להחליף או
-  לרוקן אותה). **רשימה ריקה — מצב הייצור כיום — פירושה שהמסייע מתנהג בדיוק כמו
+  לרוקן אותה). **רשימה ריקה (רק בבדיקות; בייצור מוצמד מפתח השחרור) פירושה שהמסייע מתנהג בדיוק כמו
   קודם:** לא מורד `SHA256SUMS`, לא נוצרת תיקייה זמנית, ולא נקרא או מופעל המאמת.
   (נבדק: `/verify/off-no-verifier-call` ו-`/verify/off-job-no-verifier-call`).
 * **רשימה לא ריקה — אכיפה מלאה, בלי נסיגה ללא-מאומת.** אחרי שמניפסט התג T נטען

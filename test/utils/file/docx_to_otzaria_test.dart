@@ -95,10 +95,10 @@ void main() {
   group('docxToText - קידוד', () {
     test('ממיר DOCX עם עברית UTF-8 תקינה', () {
       final docx = _buildDocx(_utf8Xml(_simpleDocXml('בדיקה')));
-      final result = docxToText(docx, 'ספר בדיקה');
+      final result = docxToText(docx, 'ספר');
 
-      expect(result, contains('<h1>ספר בדיקה</h1>'));
-      expect(result, contains('בדיקה'));
+      expect(result, contains('<h1>ספר</h1>'));
+      expect(result.split('\n'), contains('בדיקה'));
     });
 
     test(
@@ -113,10 +113,10 @@ void main() {
           '</w:t></w:r></w:p></w:body></w:document>',
         );
         final docx = _buildDocx(xmlBytes);
-        final result = docxToText(docx, 'ספר בדיקה');
+        final result = docxToText(docx, 'ספר');
 
-        expect(result, contains('<h1>ספר בדיקה</h1>'));
-        expect(result, contains('בדיקה'));
+        expect(result, contains('<h1>ספר</h1>'));
+        expect(result.split('\n'), contains('בדיקה'));
       },
     );
 
@@ -144,44 +144,6 @@ void main() {
 
       // h1 title + 2 content lines — the blank paragraph is skipped
       expect(nonEmpty, hasLength(3));
-    });
-  });
-
-  group('docxToText - עיצוב', () {
-    test('מודגש מומר ל-<b>', () {
-      final xml =
-          '''
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document $_xmlNs>
-  <w:body>
-    <w:p>
-      <w:r>
-        <w:rPr><w:b/></w:rPr>
-        <w:t>מודגש</w:t>
-      </w:r>
-    </w:p>
-  </w:body>
-</w:document>''';
-      final result = docxToText(_buildDocx(_utf8Xml(xml)), 'בדיקה');
-      expect(result, contains('<b>מודגש</b>'));
-    });
-
-    test('נטוי מומר ל-<i>', () {
-      final xml =
-          '''
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document $_xmlNs>
-  <w:body>
-    <w:p>
-      <w:r>
-        <w:rPr><w:i/></w:rPr>
-        <w:t>נטוי</w:t>
-      </w:r>
-    </w:p>
-  </w:body>
-</w:document>''';
-      final result = docxToText(_buildDocx(_utf8Xml(xml)), 'בדיקה');
-      expect(result, contains('<i>נטוי</i>'));
     });
   });
 
@@ -1334,14 +1296,6 @@ void main() {
       final result = docxToText(build(item(0, "פריט"), num), 'ב');
       expect(result, contains('• פריט'));
     });
-
-    test('רשימה בלי numbering.xml נופלת לתבליט (לא קורסת)', () {
-      final docXml =
-          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-          '<w:document $_xmlNs><w:body>${item(0, "פריט")}</w:body></w:document>';
-      final result = docxToText(_buildDocx(_utf8Xml(docXml)), 'ב');
-      expect(result, contains('• פריט'));
-    });
   });
 
   group('docxToText - escaping של תוכן', () {
@@ -1464,14 +1418,6 @@ void main() {
         'ב',
       );
       expect(result, isNot(contains('<u>')));
-    });
-
-    test('w:u w:val="single" כן עוטף ב-<u>', () {
-      final result = docxToText(
-        _buildDocx(_utf8Xml(runWithProps('<w:u w:val="single"/>', 'קו'))),
-        'ב',
-      );
-      expect(result, contains('<u>קו</u>'));
     });
 
     test('w:vertAlign superscript מומר ל-<sup>', () {

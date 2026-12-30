@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/personal_notes/models/pdf_note_anchor.dart';
@@ -261,6 +262,25 @@ void main() {
 
     expect(keys, isA<Set<String>>());
     expect(keys, {'top', 'shared', personalNotesBookKey(attached)});
+  });
+
+  test('ספר לא מוצג עם הערות מקבל שורה, אלא אם שורה מוצגת כבר מכסה אותו', () {
+    TextBook unlisted(String title) =>
+        TextBook(title: title, listing: BookListing.unlisted);
+    final library = _library([PdfBook(title: 'כפול', path: '/a.pdf')])
+      ..offTreeBooks = [
+        unlisted('הגהות'),
+        unlisted('כפול'),
+        unlisted('בלי הערות'),
+        TextBook(title: 'גרסה משנית'),
+      ];
+    expect(
+      unlistedBooksWithNotes(
+        library,
+        (key) => key == 'בלי הערות' ? 0 : 1,
+      ).map((book) => book.title),
+      ['הגהות'],
+    );
   });
 
   group('personalNotesCategoryCounts', () {

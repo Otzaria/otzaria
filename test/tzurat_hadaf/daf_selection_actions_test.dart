@@ -9,6 +9,7 @@ import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 import 'package:otzaria/core/ui_snack.dart' as ui_snack;
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
@@ -31,6 +32,8 @@ import 'package:tzurat_hadaf/tzurat_hadaf.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 import 'talmud_daf_test_support.dart';
+import '../test_helpers/book_bookmark_guard.dart';
+import '../test_helpers/context_menu_description.dart';
 
 const _book = 'ברכות';
 const _text = 'בָּרוּךְ אַתָּה ועוד';
@@ -256,6 +259,52 @@ void main() {
     expect(copied.single.plainText, 'ברוך אתה ועוד');
   });
 
+  test('fixed-page copy keeps HTML and range links without body markers', () async {
+    const prefix = 'בָּרוּךְ ';
+    const citation = 'אַתָּה';
+    final point = Link(
+      heRef: 'רש"י ב, א',
+      index1: 2,
+      path2: 'רש"י על ברכות',
+      index2: 1,
+      connectionType: 'commentary',
+      anchorStart: prefix.length,
+      anchorLabel: 'א',
+    );
+    final range = Link(
+      heRef: 'תהלים א, א',
+      index1: 2,
+      path2: 'תהלים',
+      index2: 1,
+      connectionType: 'LINKER',
+      targetBookId: 42,
+      anchorStart: prefix.length,
+      anchorEnd: prefix.length + citation.length,
+    );
+    tab.bloc.emit(
+      (tab.bloc.state as TextBookLoaded).copyWith(
+        content: const ['ברכות', '<small>$_text</small>', 'שורה אחרת'],
+        links: [point, range],
+        linksByLine: {
+          2: [point, range],
+        },
+      ),
+    );
+    final copied = <({String plainText, String htmlText})>[];
+    debugSelectedTextCopyHandler = copied.add;
+    selection
+      ..begin(0, 0, 0)
+      ..extend(0, 0, _text.length);
+
+    await actions().copy(selection);
+
+    expect(copied.single.plainText, _text);
+    expect(
+      copied.single.htmlText,
+      '<small>$prefix<a href="otzaria://open/book/42?index=0">$citation</a> ועוד</small>',
+    );
+  });
+
   testWidgets('reference marks reach neither the clipboard nor the search', (
     t,
   ) async {
@@ -324,7 +373,7 @@ void main() {
       await subject.copy(marked);
       await subject.selectionChanged(marked, await marked.selectedSources());
     });
-    expect(await marked.selectedText(), 'א$_text');
+    expect(await marked.selectedText(includeMarks: true), 'א$_text');
     expect(copied.single.plainText, _text);
     expect(copied.single.htmlText, isNot(contains('א$_text')));
     // המיפוי לשורת הספר לא השתנה: השורה ידועה, ובלי עמודה מדויקת.
@@ -376,7 +425,14 @@ void main() {
       ..extend(0, 0, 4);
     await t.runAsync(() => actions().copy(selection));
     await t.pump();
-    expect(find.text(TextBookMessages.copyLimitedByPublisher(40)), findsOne);
+    expect(
+      find.text(
+        ui_snack.UiSnack.normalizeFinalPeriod(
+          TextBookMessages.copyLimitedByPublisher(40),
+        ),
+      ),
+      findsOne,
+    );
     ui_snack.UiSnack.hide();
     await t.pump(const Duration(seconds: 1));
   });
@@ -473,6 +529,13 @@ void main() {
       selected.map((e) => e.label),
       contains(startsWith('חפש "')),
     );
+    // החלטת מתחזקים ב-PR #8022: סימניית הספר (פתיחה במקום האחרון) לא נכנסת
+    // לתפריט הקליק הימני, עם בחירה ובלעדיה.
+    for (final menu in [entries, selected]) {
+      final described = describeContextMenu(menu, withIcons: true);
+      expect(bookBookmarkMenuLines(described), isEmpty);
+      expect(described, contains(startsWith('הוסף סימניה לקטע זה')));
+    }
   });
   testWidgets('closing the reader mid-action reports and shows nothing', (
     t,

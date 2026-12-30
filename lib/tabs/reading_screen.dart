@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
@@ -7,9 +8,11 @@ import 'package:flutter/cupertino.dart' show InheritedCupertinoTheme;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderIgnorePointer;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/navigation/side_panels/content_covered.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
@@ -41,6 +44,7 @@ import 'package:otzaria/tools/view/tool_tab_screen.dart';
 import 'package:otzaria/tabs/view/active_pane_marker.dart';
 import 'package:otzaria/tabs/view/pane_drag_handle.dart';
 import 'package:otzaria/tabs/view/pane_drop_geometry.dart';
+import 'package:otzaria/navigation/view/tab_context_menu.dart';
 import 'package:otzaria/tabs/view/pane_drop_target.dart';
 import 'package:otzaria/tabs/view/split_pane_view.dart';
 import 'package:otzaria/tabs/view/tab_swipe_detector.dart';
@@ -57,11 +61,13 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tour/tour_target_keys.dart';
 import 'package:otzaria/tabs/view/recent_books_empty_state.dart';
 import 'package:otzaria/widgets/misc/keep_selection_focus_node.dart';
+import 'package:otzaria/widgets/selection/offscreen_selection_toolbar.dart';
 
 typedef _ContentFocus = ({
   WeakReference<FocusNode> target,
   WeakReference<KeepSelectionOnWindowBlurFocusNode>? selectionOwner,
 });
+typedef _PaneFocus = (WeakReference<OpenedTab>, _ContentFocus);
 
 /// האם [pane] מציג WebView של תוסף: טאב תוסף או ספר בקורא של תוסף.
 @visibleForTesting
@@ -76,10 +82,7 @@ bool paneShowsPlugin(
 }
 
 class ReadingScreen extends StatefulWidget {
-  const ReadingScreen({super.key, this.onFindRefRequested});
-
-  /// פותח את חלונית איתור הספר דרך מעטפת החלון הראשי.
-  final VoidCallback? onFindRefRequested;
+  const ReadingScreen({super.key});
 
   /// עקיפה לבדיקות של זיהוי פלטפורמת מגע (physics ו-onPageChanged של מובייל).
   @visibleForTesting
@@ -98,8 +101,8 @@ class ReadingScreenState extends State<ReadingScreen>
   OpenedTab? _paneBeforeModal;
 
   /// לחיצה על לשונית עשויה להסיר פוקוס לפני המעבר; היעד נזכר עד לבחירה אחרת.
-  (WeakReference<OpenedTab>, _ContentFocus)? _lastContentFocus;
-  _ContentFocus? _selectionFocusBeforePageHide;
+  _PaneFocus? _lastContentFocus;
+  _PaneFocus? _selectionFocusBeforePageHide;
   bool get hasSelectionBeforePageHide => _selectionFocusBeforePageHide != null;
 
   /// הפניה חלשה כדי לא להחזיק בעץ של חלונית שנסגרה.
@@ -155,24 +158,29 @@ class ReadingScreenState extends State<ReadingScreen>
         : null;
   }
 
-  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס.
-  void rememberSelectionBeforePageHide() {
-    final focus = _lastContentFocus?.$2;
-    final owner = focus?.selectionOwner?.target;
-    if (owner == null || !owner.hasFocus) return;
-    final previousOwner = _selectionFocusBeforePageHide?.selectionOwner?.target;
+  /// שומר את אזור הבחירה הממוקד לפני שהעמוד מוחרג מעץ הפוקוס; מחזיר אם נשמר.
+  bool rememberSelectionBeforePageHide() {
+    final focus = _lastContentFocus;
+    final owner = focus?.$2.selectionOwner?.target;
+    if (owner == null || !owner.hasFocus) return false;
+    final previousOwner =
+        _selectionFocusBeforePageHide?.$2.selectionOwner?.target;
     if (!identical(previousOwner, owner)) {
       previousOwner?.preserveSelectionWhilePageHidden = false;
     }
     _selectionFocusBeforePageHide = focus;
     owner.preserveSelectionWhilePageHidden = true;
+    return true;
   }
 
   /// מחזיר פוקוס לבחירה כשהעמוד שוב מוצג ומכבד פוקוס שניתן בינתיים.
   bool restoreSelectionAfterPageShow(OpenedTab? pane) {
-    final focus = _selectionFocusBeforePageHide;
+    final saved = _selectionFocusBeforePageHide;
+    if (saved == null) return false;
+    if (ModalRoute.isCurrentOf(context) == false) return true;
     _selectionFocusBeforePageHide = null;
-    final owner = focus?.selectionOwner?.target;
+    final (savedPane, focus) = saved;
+    final owner = focus.selectionOwner?.target;
     if (owner == null) return false;
 
     final manager = FocusManager.instance;
@@ -182,12 +190,12 @@ class ReadingScreenState extends State<ReadingScreen>
     final keepCurrentFocus =
         _viewBlurred ||
         !AppWindowKeys.isActiveWindow(context) ||
-        ModalRoute.isCurrentOf(context) == false ||
         isTextInputFocusNode(primary) ||
         (focusedPane != null && !identical(focusedPane, pane));
-    final target = focus?.target.target;
+    final target = focus.target.target;
     if (!keepCurrentFocus &&
         pane != null &&
+        identical(savedPane.target, pane) &&
         target != null &&
         target.canRequestFocus &&
         _isShowing(target) &&
@@ -207,11 +215,13 @@ class ReadingScreenState extends State<ReadingScreen>
   }
 
   void _rememberContentFocusOnTabChange(TabsState state) {
-    final last = _lastContentFocus;
+    final last = _lastContentFocus ?? _selectionFocusBeforePageHide;
     _lastContentFocus = null;
     if (last == null) return;
     final left = last.$1.target;
-    if (left != null && !identical(left, state.activePane)) {
+    if (left != null &&
+        !identical(left, state.activePane) &&
+        identical(_paneForFocus(last.$2.target.target), left)) {
       _contentFocusOnLeave[left] = last.$2;
       final current = state.currentTab;
       if (current == null ||
@@ -266,7 +276,8 @@ class ReadingScreenState extends State<ReadingScreen>
         state,
         restore:
             activePane != null &&
-            (!identical(activePane, _paneBeforeModal) ||
+            (hasSelectionBeforePageHide ||
+                !identical(activePane, _paneBeforeModal) ||
                 _contentFocusOnLeave[activePane] != null),
       );
       _paneBeforeModal = null;
@@ -304,7 +315,7 @@ class ReadingScreenState extends State<ReadingScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tabFocusScheduled = false;
       if (!mounted ||
-          ModalRoute.isCurrentOf(context) == false ||
+          isContentCovered(context) ||
           _viewBlurred ||
           !AppWindowKeys.isActiveWindow(context)) {
         return;
@@ -321,7 +332,10 @@ class ReadingScreenState extends State<ReadingScreen>
           : null;
       if (pane != null) {
         final screen = context.read<NavigationBloc?>()?.state.currentScreen;
-        if (screen == null || screen == Screen.reading) {
+        if (screen == Screen.search) {
+          restoreSelectionAfterPageShow(pane);
+        } else if ((screen == null || screen == Screen.reading) &&
+            !restoreSelectionAfterPageShow(pane)) {
           _restoreTabContentFocus(pane, manager);
         }
       }
@@ -540,13 +554,13 @@ class ReadingScreenState extends State<ReadingScreen>
         ),
         BlocListener<TabsBloc, TabsState>(
           listener: (context, state) {
-            // בסגירת הטאב האחרון — למסך הספרייה. ה-PageController משוחרר, כי
+            // בסגירת הטאב האחרון — למסך העיון הריק. ה-PageController משוחרר, כי
             // ב-controller הישן _syncPageController נכשל ב-hasClients.
             if (!state.hasOpenTabs) {
               _pageController?.dispose();
               _pageController = null;
               context.read<NavigationBloc>().add(
-                const NavigateToScreen(Screen.library),
+                const NavigateToScreen(Screen.reading),
               );
             }
           },
@@ -581,9 +595,7 @@ class ReadingScreenState extends State<ReadingScreen>
               return ReaderSurfaceScope(
                 child: Scaffold(
                   body: !state.hasOpenTabs
-                      ? RecentBooksEmptyState(
-                          onFindRefRequested: widget.onFindRefRequested,
-                        )
+                      ? const RecentBooksEmptyState()
                       : KeyedSubtree(
                           key: TourTargetKeys.of(context).readingScreen,
                           child: SizedBox.fromSize(
@@ -631,9 +643,13 @@ class ReadingScreenState extends State<ReadingScreen>
                                               frozen: i != validIndex,
                                               controller: _pageController!,
                                               index: i,
-                                              child: _cachedTabView(
-                                                state.tabs[i],
-                                              ),
+                                              child:
+                                                  OffscreenSelectionToolbarGuard(
+                                                    offscreen: i != validIndex,
+                                                    child: _cachedTabView(
+                                                      state.tabs[i],
+                                                    ),
+                                                  ),
                                             ),
                                           ),
                                         ),
@@ -686,6 +702,14 @@ class ReadingScreenState extends State<ReadingScreen>
           ),
         );
       },
+      // שחרור באמצע אזור הקריאה פותח את הכרטיסייה בחלון חדש, באותו מסלול
+      // של "העבר לחלון חדש" שבתפריט (#7119). רק הקצוות מפצלים.
+      canDropToNewWindow: (dragged) => tabDropOpensNewWindow(
+        context.read<TabsBloc>().state.tabs,
+        dragged,
+      ),
+      onDropToNewWindow: (dragged) =>
+          unawaited(_moveDroppedTabToNewWindow(context, dragged)),
       child: SplitPaneView(
         root: tab,
         onRatioChanged: (ratio) {
@@ -725,6 +749,22 @@ class ReadingScreenState extends State<ReadingScreen>
           );
         },
       ),
+    );
+  }
+
+  Future<void> _moveDroppedTabToNewWindow(
+    BuildContext context,
+    OpenedTab dragged,
+  ) async {
+    // נקודת השחרור על המסך, כמו בשחרור מחוץ לחלון; בלעדיה (לינוקס, macOS)
+    // החלון נפתח במיקום הרגיל של "העבר לחלון חדש".
+    final cursor = await const RunnerWindowChannel().windowAtCursor();
+    if (!context.mounted) return;
+    await moveTabsToNewWindow(
+      context,
+      dragged,
+      [dragged],
+      origin: cursor == null ? null : (x: cursor.x, y: cursor.y),
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/app_report/services/crash_report_decision.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
@@ -22,7 +23,7 @@ import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:otzaria/utils/file/hebrew_dated_file_name.dart';
 
 /// דיווחים על התוכנה בחלון ניהול הדיווחים: פתיחת הטופס, מצב הדיווח אחרי
 /// קריסה, וניהול התור וההיסטוריה — באותו מבנה כמו דיווחי הטעויות והתוספים.
@@ -51,7 +52,6 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   bool _isFlushing = false;
   bool _isClearingPending = false;
-  bool _isExporting = false;
   bool _isClearingSent = false;
   bool _isExportingHistory = false;
   bool _isPendingExpanded = false;
@@ -133,8 +133,6 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
                     isSending: _isFlushing,
                     onClear: _clearPending,
                     isClearing: _isClearingPending,
-                    onExport: _exportScript,
-                    isExporting: _isExporting,
                   ),
                 if (widget.isOfflineMode && hasReports)
                   buildOfflineQueueNote(context),
@@ -227,25 +225,33 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   Widget _buildSentTile(BuildContext context, AppReport report) {
     final issueUrl = report.issueUrl;
+    final noIssue = issueUrl == null || issueUrl.isEmpty;
+    final summary = report.isCarriedByOfflineUpdate
+        ? [
+            ?carriedReportStatus(
+              context,
+              carried: true,
+              carriedAt: report.carriedAt,
+            ),
+            _summaryLine(context, report, withDate: false),
+          ].join(' · ')
+        : _summaryLine(context, report);
     return buildSentReportTile(
       context,
       icon: report.isCarriedByOfflineUpdate
           ? carriedReportIcon
           : FluentIcons.checkmark_24_regular,
       title: report.title,
-      subtitle: report.isCarriedByOfflineUpdate
-          ? [
-              ?carriedReportStatus(
-                context,
-                carried: true,
-                carriedAt: report.carriedAt,
-              ),
-              _summaryLine(context, report, withDate: false),
-            ].join(' · ')
-          : _summaryLine(context, report),
+      // השרת שומר דיווח ידני לבדיקה ופותח את ה-issue רק אחריה, ולכן אין עדיין
+      // קישור לכפתור.
+      subtitle: [
+        summary,
+        if (noIssue && report.issuePending)
+          context.settingsText('הדיווח בבדיקה. ה-issue ייפתח אחרי הבדיקה.'),
+      ].join('\n'),
       onView: () => _showDetails(report, sent: true),
       onDelete: () => _deleteSent(report),
-      extraAction: issueUrl == null || issueUrl.isEmpty
+      extraAction: noIssue
           ? null
           : ActionButton.neutral(
               key: ValueKey('app-report-open-issue-${report.reportId}'),
@@ -323,7 +329,8 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
 
   Future<void> _openIssue(String url) async {
     final uri = Uri.tryParse(url);
-    final opened = uri != null && await launchUrl(uri);
+    final opened =
+        uri != null && await launchExternalUrl(uri, context: context);
     if (!mounted) return;
     if (!opened) {
       UiSnack.showError(
@@ -483,9 +490,13 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
       final path = await saveFileWithExtension(
         context: context,
         dialogTitle: context.settingsText('בחר מיקום לשמירת היסטוריית דיווחים'),
-        fileName: includeText
-            ? 'otzaria-sent-reports-full.json'
-            : 'otzaria-sent-reports.json',
+        fileName: hebrewDatedFileName(
+          context.settingsText(
+            includeText ? 'דיווחים שנשלחו כולל תוכן' : 'דיווחים שנשלחו',
+          ),
+          'json',
+          DateTime.now(),
+        ),
         initialDirectory: directory?.path,
         extension: 'json',
         bytes: Uint8List.fromList(utf8.encode(payload)),
@@ -507,15 +518,6 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
       if (mounted) setState(() => _isExportingHistory = false);
     }
   }
-
-  Future<void> _exportScript() => exportOfflineSendScript(
-    context,
-    directoryPurpose: 'app-reports.export-script',
-    loadPending: _service.getPendingReports,
-    buildScript: (reports, target) =>
-        _service.buildOfflineSendScript(reports, target: target),
-    setBusy: (busy) => setState(() => _isExporting = busy),
-  );
 }
 
 /// "עריכת דיווח שמור": השדות של [AppReportEditFields] בדיאלוג שהגוף שלו גולל,

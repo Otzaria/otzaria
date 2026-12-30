@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# jq.exe on Windows (Git Bash) ends lines with CRLF; names and hashes must not carry the CR.
+jq() { command jq "$@" | tr -d '\r'; }
 
 manifest=${1:?usage: assemble_split_asset.sh <manifest.json> [output-file]}
 [ -f "$manifest" ] || { echo "manifest not found: $manifest" >&2; exit 1; }

@@ -29,12 +29,12 @@ import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/view/enhanced_search_field.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/search/models/search_engine_types.dart'
     show SearchScope, WordMatchMode;
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
+import 'scope_menu_harness.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -136,9 +136,8 @@ Future<void> main() async {
     return tabsBloc;
   }
 
-  Set<String> currentScope(WidgetTester tester) => tester
-      .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-      .selected;
+  Future<Set<String>> currentScope(WidgetTester tester) async =>
+      (await readScopeMenu(tester)).selected;
 
   testWidgets('שחזור מההיסטוריה מאפס חלופות של הטיוטה הקודמת', (tester) async {
     final target = SearchingTab(
@@ -202,7 +201,7 @@ Future<void> main() async {
         searchScopeFacets: const ['/תנ״ך/בראשית'],
       ),
     ]);
-    expect(currentScope(tester), {'/'});
+    expect(await currentScope(tester), {'/'});
 
     await tester.tap(find.byTooltip('היסטוריית חיפושים'));
     await tester.pumpAndSettle();
@@ -214,7 +213,7 @@ Future<void> main() async {
     );
     await tester.pumpAndSettle();
 
-    expect(currentScope(tester), {'/תנ״ך/בראשית'});
+    expect(await currentScope(tester), {'/תנ״ך/בראשית'});
   });
 
   testWidgets('חיפוש מכל הספרייה מההיסטוריה מאפס היקף מצומצם שמור', (
@@ -234,7 +233,7 @@ Future<void> main() async {
         isSearch: true,
       ),
     ]);
-    expect(currentScope(tester), {'/תנ״ך/בראשית'});
+    expect(await currentScope(tester), {'/תנ״ך/בראשית'});
 
     await tester.tap(find.byTooltip('היסטוריית חיפושים'));
     await tester.pumpAndSettle();
@@ -246,7 +245,7 @@ Future<void> main() async {
     );
     await tester.pumpAndSettle();
 
-    expect(currentScope(tester), {'/'});
+    expect(await currentScope(tester), {'/'});
   });
   for (final (editTab, editScope, typedCategory, filter) in [
     (false, false, false, const ['/group/book']),
@@ -314,11 +313,9 @@ Future<void> main() async {
           ),
         );
         await tester.pumpAndSettle();
-        expect(currentScope(tester), {'/'});
+        expect(await currentScope(tester), {'/'});
         if (editScope) {
-          tester
-              .widget<SearchScopeMenuButton>(find.byType(SearchScopeMenuButton))
-              .onChanged({'/other'});
+          await setSearchScope(tester, {'/other'});
           await tester.pump();
         }
         if (typedCategory) {

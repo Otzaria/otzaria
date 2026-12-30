@@ -282,6 +282,49 @@ void main() {
       expect(CategoryCommentatorsService.loadBaseNames(path), ['ר"ש']);
       expect(Settings.getValue('commentators_category_ביאורים'), isNull);
     });
+
+    test(
+      'מפרש ששמו בגרשיים בספר אחד מסומן כשבספר אחר הוא במירכאות (#7962)',
+      () async {
+        await _loadCatalog(
+          Library(
+            categories: [
+              _category('תלמוד בבלי', [_category('סדר נזיקין')]),
+            ],
+          ),
+        );
+        const nezikin = 'תלמוד בבלי, סדר נזיקין';
+        await CategoryCommentatorsService.save(
+          _keyOf(nezikin),
+          const [
+            'רש"י על בבא מציעא',
+            'תוספות על בבא מציעא',
+            'רשב״א על בבא מציעא',
+            'שיטה מקובצת על בבא מציעא',
+          ],
+          bookTitle: 'בבא מציעא',
+        );
+
+        expect(
+          await DefaultCommentators.getInitialSelection(
+            TextBook(title: 'בבא קמא', heCategories: nezikin),
+            availableCommentators: const [
+              'רש"י על בבא קמא',
+              'תוספות על בבא קמא',
+              'רשב"א על בבא קמא',
+              'שיטה מקובצת על בבא קמא',
+              'פני יהושע על בבא קמא',
+            ],
+          ),
+          [
+            'רש"י על בבא קמא',
+            'תוספות על בבא קמא',
+            'רשב"א על בבא קמא',
+            'שיטה מקובצת על בבא קמא',
+          ],
+        );
+      },
+    );
   });
 
   group('צורת הדף', () {

@@ -14,6 +14,15 @@
 `enabled: false` משחרר את הרישום ומאפשר בקשה חדשה, אך אינו מבטל חסימה שהמשתמש בחר. שלילת הרשאת
 הכפתור או `navigation.write`, השבתה והסרה משחררות את הבעלות הפעילה.
 
+מ־0.9.99 תוסף שמצהיר על `contributes.toolTab.allowMultipleInstances: true`
+יכול לרשום `plugin.setNewTabPage({enabled: true, newTab: true})`. כל לחיצה
+פותחת כרטיסייה אחת בסוף השורה (משמאל בממשק העברי) בחלון שבו נלחץ הפלוס.
+רק הכרטיסייה החדשה מקבלת `plugin.page_opened` עם
+`{source: 'newTabButton', newTabCreated: true}`. אין לבקש עבורה שוב `plugin.openSelf`.
+בתקרת המופעים לא עוברים לכרטיסייה קיימת. `newTab: false` מחזיר לפתיחה או למיקוד
+של הכרטיסייה הראשית. השמטת `newTab` משאירה את הבחירה השמורה לתוסף. אם טרם
+נשמרה בחירה, או אם התוסף אינו תומך בריבוי מופעים, הפלוס פותח או ממקד את הכרטיסייה הראשית.
+
 ## זהות ספר אחידה
 
 ב־APIs ובאירועים המפורטים להלן, אוצריא מחזירה שדות זהות נוספים לספר:
@@ -48,6 +57,7 @@
 | `library.getBookDetails` | ✓ | ✓ | ✓ | ✓ |
 | `library.listRecentBooks` | ✓ | ✓ | ✓ | ✓ |
 | `library.getTree` | ✓ | ✓ | ✓ | ✓ |
+| `library.getBooksPage` | ✓ | ✓ | ✓ | ✓ |
 | `library.openBookFile` | קלט | קלט | קלט | קלט |
 | `reader.openBook` | קלט | קלט | קלט | קלט |
 | `reader.openBookAtRef` | קלט | קלט | קלט | קלט |
@@ -275,6 +285,7 @@ if (response.success) {
 | `app.updateShortcut` | 0.9.97 |
 | `fonts.resolveFamilies` | 0.9.97 |
 | `fonts.listInstalled` | 0.9.97 |
+| `icons.resolve` | 0.9.99 |
 | `library.findBooks` | 0.9.89 |
 | `library.resolveRef` | 0.9.97 |
 | `library.getBookMetadata` | 0.9.89 |
@@ -289,6 +300,7 @@ if (response.success) {
 | `library.listBookAltStructures` | 0.9.96 |
 | `library.getBookAltToc` | 0.9.96 |
 | `library.getTree` | 0.9.93 |
+| `library.getBooksPage` | 0.9.99 |
 | `library.openBookFile` | 0.9.98 |
 | `library.getCommentators` | 0.9.97 |
 | `library.getLinks` | 0.9.97 |
@@ -775,6 +787,40 @@ await Otzaria.call('app.unregisterShortcut', { id: 'toggle-night-mode' });
 
 ---
 
+## icons.* - סמלים של אוצריא ושל Fluent
+
+### `icons.resolve`
+
+מ־0.9.99, הרשאה: `app.info.read`. הפעולה מקומית, ללא רשת או גישה לקובצי גופנים.
+מעבירים ב־`names` שם יחיד או מערך של עד 64 שמות (1–128 תווים לשם).
+אפשר להעביר ישירות את `toolTabIconName` שמחזירה `plugin.listInstalled`.
+כמו בחלונית כלים, אוצריא קודמת ל־Fluent, לרבות כינויי תאימות.
+התחיליות `otzaria:` ו־`fluent:` מגבילות את החיפוש לספרייה אחת.
+
+```javascript
+const { data } = await Otzaria.call('icons.resolve', {
+  names: ['book_24_regular', 'fluent:book_24_regular']
+});
+const url = data?.icons.book_24_regular;
+if (url) {
+  // הצגה בצבע המקורי
+  document.querySelector('#book').src = url;
+  // לחלופין, צביעה עצמאית על אלמנט בעל רוחב וגובה
+  const badge = document.querySelector('#badge');
+  badge.style.mask = 'url("' + url + '") center / contain no-repeat';
+  badge.style.backgroundColor = '#966600';
+}
+```
+
+- `data.icons` — מפה לפי השם המדויק שנשלח, גם בבקשת שם יחיד. כל ערך הוא כתובת
+  `data:image/png;base64,...` עם רקע שקוף, או `null` אם הסמל לא נמצא או לא צויר.
+  כפילויות מאוחדות. מערך ריק מחזיר מפה ריקה. מבנה קלט שגוי מחזיר `error.invalid_params`.
+- `data.color` — צבע הסמלים בחלונית כלים בעת הבקשה (`colorScheme.primary`, בפורמט
+  `#RRGGBB`). הצבע כבר כלול בתמונות. בעת `theme.changed` אפשר להשתמש ב־PNG שכבר
+  התקבל כמסכת CSS, ולעדכן את צבע המסכה באמצעות `colorScheme.primary` מהאירוע.
+  קריאה בזמן המעבר בין ערכות עשויה להחזיר את הצבע הקודם או צבע ביניים.
+- `data.size` — אורך צלע התמונה בפיקסלים (96). אפשר להציג ב־CSS בגודל 24–48 פיקסלים.
+
 ## fonts.* - גופנים למסמכים
 
 ### `fonts.resolveFamilies`
@@ -858,6 +904,13 @@ const hebrew = data.families.filter(f => f.scripts.includes('hebrew'));
 ---
 
 ## library.* - גישה לספרייה
+
+**ספרים מוסתרים:** ספר או קטגוריה שהמשתמש הסתיר באוצריא אינם נמסרים לתוסף
+ב-`findBooks`, `resolveRef`, `getTree`, `getBooksPage`, וכמפרשים ב-`getCommentators`,
+`getLinks`, `getRawLinks` ו-`getLinkTargetsSummary` (מ-0.9.99). `search.*` מסנן אותם
+ממילא. ספר שהספרייה עצמה הגדירה כלא מוצג אינו נמסר בארבע הראשונות, ונשאר
+זמין כמפרש. כמו באוצריא עצמה, כל אלה עדיין נפתחים ונקראים לפי זהות מפורשת,
+למשל מקישור או מסימנייה.
 
 ### `library.findBooks`
 **הרשאה:** `library.books.read`
@@ -1072,6 +1125,40 @@ const { data } = await Otzaria.call('library.listAttachedDatabases');
 
 הערכים הם מהבדיקה האחרונה. כשאין מצב עדכון שמור התואם למסד ולגרסה הרשומים, מוחזר `null` (המצב אינו ידוע).
 כל קריאה מקבלת צילום חדש של המצב באותו רגע; אין כאן פעולה לצירוף, עדכון או הסרת מסד.
+
+### `library.getBooksPage`
+**הרשאה:** `library.books.read` · **מגרסה:** 0.9.99
+
+קריאת ספרי העץ במנות, גם כשאלפי ספרים מאותו סוג נמצאים באותה תיקייה.
+כל רשומה מכילה את שדות הספר של `library.getTree` ואת `categoryPath`,
+נתיב הקטגוריה בעץ. הסינון לפי `source` מתייחס למקור של הספר עצמו,
+כך שגם ספרים אישיים שמשולבים במדפים רשמיים נכללים בתוצאה.
+
+```javascript
+let cursor = null;
+do {
+  const args = { source: 'user', limit: 200, cursor };
+  let result = await Otzaria.call('library.getBooksPage', args);
+  for (let i = 0; i < 3 && result.error?.code === 'error.rate_limited'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 50 * (i + 1)));
+    result = await Otzaria.call('library.getBooksPage', args);
+  }
+  const { success, data, error } = result;
+  if (!success) throw new Error(error.message);
+  for (const book of data.books) console.log(book.title, book.categoryPath);
+  cursor = data.nextCursor;
+} while (cursor !== null);
+```
+
+- השמטת `source` מחזירה את כל מקורות העץ. אפשר לבחור `user` (אישי),
+  `library` (רשמי), `attached` (מסד מצורף) או `external` (חיצוני).
+- `limit` הוא מספר שלם בין 1 ל־500. ברירת המחדל היא 200. מגבלת הגודל
+  של 256 KiB לתשובת JSON עשויה לקצר מנה. רק `nextCursor: null` מציין סיום.
+  רשומה בודדת שחורגת מהתקציב מחזירה `error.payload_too_large`.
+- שולחים את הסמן כפי שהתקבל, עם אותו `source`. סמן שגוי, שינוי מקור או
+  החלפת הספרייה מחזירים `error.invalid_params`. אם הספרייה התחלפה, מתחילים
+  מחדש ומשליכים את המנות החלקיות. תוסף ששומר מטמון יחליף אותו רק בסיום.
+- גרסאות קודמות מחזירות `error.unknown_method`. אין שינוי ב־`library.getTree`.
 
 ### `library.getTree`
 **הרשאה:** `library.books.read`
@@ -1299,7 +1386,7 @@ const { data } = await Otzaria.call('library.refreshUserBooks');
 
 מחליף את רשימת הספרים של ספק שהתוסף הצהיר עליו ב-
 [`contributes.startup.libraryBooks`](#ספרים-בחיפוש-הספרייה-librarybooks).
-הספרים מופיעים באיתור הספרים של מסך הספרייה, ולחיצה על ספר כזה מבצעת את
+הספרים מופיעים באיתור הספרים של הספרייה, ולחיצה על ספר כזה מבצעת את
 `openAction` של הספק, או — בלעדיה — נמסרת לתוסף באירוע
 [`library.providerBook.openRequested`](#event-libraryproviderbookopenrequested).
 
@@ -1320,16 +1407,16 @@ const { data } = await Otzaria.call('library.setProviderBooks', {
 | `books` | ✓ | הרשימה המלאה — מחליפה את הקודמת. מערך ריק מסיר את כל ספרי הספק. עד 50,000 ספרים. |
 | `books[].id` | ✓ | מספר שלם חיובי, ייחודי בספק. זה המזהה שיחזור באירוע הפתיחה. |
 | `books[].title` | ✓ | שם הספר (עד 300 תווים). |
-| `books[].author` | | המחבר (עד 200 תווים) — מוצג בכרטיס ומשתתף בחיפוש. |
-| `books[].categoryPath` | | נתיב קטגוריות מופרד ב-`/`, בצורה של [`library.getTree`](#librarygettree) (עד 300 תווים). מוצג בכרטיס בתצוגת רשת (`שו"ת, אחרונים`) ומשתתף בחיפוש. |
-| `books[].description` | | מגרסה 0.9.99. תיאור הספר, טקסט רגיל בלי עיצוב (עד 2,000 תווים לספר, ועד 5,000,000 תווים בסך כל התיאורים של הספק). מוצג בריחוף על כפתור המידע שבכרטיס ובקטע "תיאור" בחלון "אודות הספר". אינו משתתף בחיפוש. מארח ישן מתעלם ממנו. |
+| `books[].author` | | המחבר (עד 200 תווים) — מוצג בשורת הספר ומשתתף בחיפוש. |
+| `books[].categoryPath` | | נתיב קטגוריות מופרד ב-`/`, בצורה של [`library.getTree`](#librarygettree) (עד 300 תווים). מוצג בשורת הספר (`שו"ת, אחרונים`) ומשתתף בחיפוש. |
+| `books[].description` | | מגרסה 0.9.99. תיאור הספר, טקסט רגיל בלי עיצוב (עד 2,000 תווים לספר, ועד 5,000,000 תווים בסך כל התיאורים של הספק). מוצג בקטע "תיאור" בחלון "אודות הספר". אינו משתתף בחיפוש. מארח ישן מתעלם ממנו. |
 
 שורות חדשות, טאבים ותווי כיוון (RLM/LRM וכו') בטקסט מוחלפים ברווח אחד. היוצא
 מן הכלל הוא `description`: שבירות שורה נשמרות, ושורות ריקות רצופות מצטמצמות
 לאחת, כך שאפשר להפריד פסקאות.
 
-**כפתור המידע.** בכרטיס ספר של תוסף בתצוגת רשת מוצג כפתור המידע (ⓘ), והוא
-פותח את חלון "אודות הספר" ממה שהתוסף שלח: שם, מחבר, נתיב הקטגוריות, שם הספק
+**אודות הספר.** התפריט הימני של ספר תוסף פותח את חלון "אודות הספר" ממה
+שהתוסף שלח: שם, מחבר, נתיב הקטגוריות, שם הספק
 ו-`description`. אוצריא אינה מחפשת ספר בספרייה לפי השם. ספר בלי `description`
 מציג את שאר השדות.
 
@@ -3723,7 +3810,8 @@ const { data } = await Otzaria.call('workspace.switch', { id: workspaceId });
 ```javascript
 const { data } = await Otzaria.call('navigation.goTo', {
   target: 'library'  // 'library' | 'reading' | 'more' | 'settings'
-  // 'more' נשמר לתאימות אחורה — פותח כיום את פאנל הכלים.
+  // 'library' ו-'more' פותחים חלונית מעל המסך הנוכחי, ולא מחליפים אותו.
+  // 'more' נשמר לתאימות אחורה — פותח את חלונית הכלים.
   // הכלים והתוספים עצמם חיים ככרטיסיות בתוך 'reading'.
 });
 // true
@@ -5221,6 +5309,8 @@ const { data } = await Otzaria.call('feedback.report', {
 
 **דיאלוג אישור:** לפני השליחה מוצג למשתמש דיאלוג עם שם התוסף, יעד הדיווח, תצוגה מקדימה של הטקסט וכתובת החזרה השמורה. המשתמש יכול לערוך את הכתובת בדיאלוג, והכתובת שנקבעה בו היא זו שנשלחת. אין דרך לעקוף אותו.
 
+**תמונות:** בדיאלוג האישור המשתמש יכול לצרף עד 5 תמונות או GIF (הדבקה, גרירה או בחירת קובץ), כמו בדיווח על תקלה באוצריא. התוסף עצמו אינו שולח תמונות: אין לכך פרמטר ואין שינוי ב-API, והוא אינו יודע אם צורפו.
+
 **החזרה:** `'sent'` — הדיווח נשלח לשרת; `'queued'` — הדיווח נשמר בתור מקומי ויישלח אוטומטית כשיהיה חיבור; `'cancelled'` — המשתמש ביטל בדיאלוג.
 
 **תור שליחה מאוחרת:** במצב לא-מקוון או בכשל רשת זמני הדיווח נשמר בתור מקומי (באותו מנגנון של דיווחי הטעויות בספרים): ניסיון חוזר אוטומטי כל 5 דקות, והמשתמש יכול לנהל את התור בהגדרות — לשלוח ידנית, למחוק, או להוריד סקריפט שליחה למחשב מחובר.
@@ -5370,7 +5460,8 @@ const { data } = await Otzaria.call('history.remove', {
 
 ## bookmarks.* - סימניות
 
-הסימניות של המשתמש. הקריאה והכתיבה הן שתי הרשאות נפרדות, כמו
+סימניות המשתמש למיקום קבוע בספר. סימניות ספר שנפתחות במקום הקריאה האחרון
+זמינות בממשק האפליקציה. הקריאה והכתיבה הן שתי הרשאות נפרדות, כמו
 `notes.read`/`notes.write`.
 
 ### `bookmarks.list`
@@ -5779,6 +5870,8 @@ const { data } = await Otzaria.call('settings.getMany', {
   העדפת תצוגה גלובלית בלי זהות ספר.
 - `key-shortcut-open-plugin-*` — קיצור פר-תוסף. קריאתו הייתה מונה את התוספים
   האחרים המותקנים; לאוצריא אין API כזה ואין הרשאה כזו.
+- `key-plugin-store-trust` — אמון החנות בתוספים המותקנים, מאותה סיבה.
+- `key-plugin-usage` — ימי השימוש בתוספים המותקנים, מאותה סיבה.
 - תוכן אישי: `key-bookmarks`, `key-tabs`, `key-current-tab`, `key-workspaces`,
   `key-current-workspace-id`, `key-saved-alternative-words`,
   `key-plugin-search-selections`.
@@ -5806,7 +5899,7 @@ const { data } = await Otzaria.call('settings.getMany', {
 `key-commentators-font-size`, `key-line-height`, `key-selected-city`,
 `key-calendar-type`, `key-settings-language`, `key-show-teamim`,
 `key-default-nikud`, `key-remove-nikud-tanach`, `key-replace-holy-names`,
-`key-library-view-mode`, `key-copy-with-headers`, `key-copy-header-format`.
+`key-copy-with-headers`, `key-copy-header-format`.
 
 ---
 
@@ -6455,7 +6548,7 @@ Otzaria.on('reader.selection_changed', (data) => {
 - `plugin.resumed` - התוסף חזר מהשהיה (ללא הרשאה)
 - `theme.changed` - שינוי בערכת הנושא: הערכה, בהיר/כהה (גם כשהמערכת מחליפה ו"עקוב אחר המערכת" פעיל: מ-0.9.99, קודם לא נשלח), גופן קריאה או "צפיפות ממשק" (מ-0.9.99). ה-payload מלא. הרשאת בסיס (מ-0.9.97): אין צורך להצהיר עליה. [פירוט](DESIGN_GUIDE.md#מתי-נשלח-themechanged)
 - `ui.fullscreenChanged` - מצב המסך המלא של החלון שבו התוסף מוצג השתנה; payload: `{ fullscreen: boolean }`. הרשאת בסיס (מ-0.9.99): אין צורך להצהיר עליה. ראו [`ui.fullscreenChanged`](#event-uifullscreenchanged)
-- `navigation.changed` - מעבר בין מסכים ראשיים בלבד (library ↔ reading ↔ more ↔ settings) (הרשאה: `events.subscribe:navigation.changed`)
+- `navigation.changed` - מעבר בין מסכים ראשיים בלבד (reading ↔ search ↔ settings). פתיחת חלונית הספרייה או הכלים אינה מעבר מסך (הרשאה: `events.subscribe:navigation.changed`)
 - `reader.current_book_changed` - שינוי הספר/טאב הפעיל בלבד (הרשאה: `events.subscribe:reader.current_book_changed`)
 - `reader.current_ref_changed` - שינוי מיקום הקריאה הנוכחי (דף, פרק, סעיף) - **זה האירוע למעקב אחרי מיקום!** (הרשאה: `events.subscribe:reader.current_ref_changed`)
 - `reader.sectionContentChanged` - התוכן של סעיף שכבר נצפה השתנה (הרשאה: `events.subscribe:reader.sectionContentChanged`; ראו [`reader.sectionContentChanged`](#event-readersectioncontentchanged))
@@ -6540,7 +6633,7 @@ Otzaria.on('search.completed', ({ tabId, requestId, query, total, truncated, req
 
 **חשוב להבין את ההבדל:**
 
-- **`navigation.changed`** - נורה רק כאשר המשתמש עובר בין מסכים ראשיים (library → reading, reading → settings וכו'). **לא** נורה כאשר המשתמש מדפדף בתוך ספר.
+- **`navigation.changed`** - נורה רק כאשר המשתמש עובר בין מסכים ראשיים (reading → settings וכו'). **לא** נורה כאשר המשתמש מדפדף בתוך ספר.
 
 - **`reader.current_book_changed`** - נורה כאשר הספר או הטאב הפעיל משתנה (פתיחת ספר חדש, החלפת טאב). **לא** נורה כאשר המשתמש גולל או עובר לדף אחר באותו ספר.
 
@@ -6743,7 +6836,7 @@ async function scheduleReminder(title, body, dateTime) {
 | `searchDialogItems` | שורות checkbox או switch סטטיות בדיאלוג החיפוש | `search.dialog` |
 | `searchFieldActions` | כפתורי פעולה בתוך שדות החיפוש | `search.field_actions` |
 | `externalEditions` | קונפיגורציית מהדורות מקבילות חיצוניות (טבלת מיפוי במקור DB מוכרז) | `database.read` וגם `library.books.read` |
-| `libraryBooks` | ספקי ספרים שמתווספים לאיתור הספרים במסך הספרייה | `library.books.provide` |
+| `libraryBooks` | ספקי ספרים שמתווספים לאיתור הספרים בספרייה | `library.books.provide` |
 | `activationEvents` | שמות אירועים או `app.startup`; אפשר גם `{topic, when}` | הרשאת ה-subscribe של כל נושא |
 | `keepAlive` | `boolean` (ברירת מחדל: `false`) | `app.background_keep_alive` וגם `app.run_on_startup` |
 
@@ -6995,7 +7088,8 @@ async function scheduleReminder(title, body, dateTime) {
 - `placement` (אופציונלי, על פריט עליון בלבד): `"primary"` (ברירת מחדל) —
   בשורת הפקדים, נדחס לתפריט כשאין מקום; `"overflow"` — תמיד בתוך תפריט
   "עוד פעולות" (שלוש נקודות), כתת-תפריט כשיש ילדים.
-- `bookTypes` ו־`bookSources` (אופציונליים, מ־0.9.99): כמו ב־`reader.addToolbarItem`
+- `bookTypes`, `bookSources`, `bookUids` ו־`bookCategories` (אופציונליים, מ־0.9.99;
+  [מסנני ספר](#מסנני-ספר--באילו-ספרים-וקטגוריות-להציג-רכיב))
   — הפקד הקשור מוצג רק בסרגל של ספר שמתאים להם, גם כשפלט התכנית אינו ריק.
   התכנית רואה רק את הספר שבחלונית הפעילה, ואילו המסננים נבדקים מול הספר של כל
   חלונית.
@@ -7063,6 +7157,7 @@ async function scheduleReminder(title, body, dateTime) {
 | `resultsAction` | לא | מגרסה 0.9.98.3: כיתוב כפתור (עד 120 תווים) בטאב החיפוש. הכפתור מוצג כשהחיפוש הסתיים, גם בלי תוצאות, ולחיצה פותחת את דף התוסף עם `search.requested` על אותו חיפוש. דורש `openPluginOnSubmit`. |
 | `resultsActionIcon` | לא | מגרסה 0.9.99: שם אייקון לכפתור `resultsAction` (עד 128 תווים), באותו פורמט של שאר אייקוני התוספים ([אייקונים לתוספים](README.md#אייקונים-לתוספים): שם בלי תחילית, או `otzaria:` / `fluent:`). בלעדיו, או עם שם שאינו מוכר, הכפתור מציג את אייקון "פתח" (ובהתקנה מתקבלת אזהרה על שם לא מוכר). דורש `resultsAction`, וגם `minAppVersion: "0.9.99"`: מארח ישן יותר דוחה את המניפסט על מפתח לא מוכר, ולא מתעלם ממנו. |
 | `visibleInModes` | לא | מערך לא-ריק מתוך `"exact"`, `"advanced"`, `"fuzzy"`; ברירת המחדל היא כל המצבים. |
+| `bookUids`, `bookCategories` | לא | מגרסה 0.9.99: השורה (וכפתור `resultsAction` שלה) מוצגת רק כשכל היקף החיפוש שנבחר הוא בספרים או בקטגוריות האלה, ומתעדכנת עם שינוי ההיקף. ראו [מסנני ספר](#מסנני-ספר--באילו-ספרים-וקטגוריות-להציג-רכיב). בחיפוש בהיקף אחר השורה אינה פועלת, גם אם סומנה קודם. |
 | `disabledSearchOptions` | לא | אובייקט `מצב → מזהי אפשרויות מילה` להשבתה כשה-checkbox מסומן. |
 
 בלי `openPluginOnSubmit`, הבחירה נשמרת בקונפיגורציית טאב החיפוש במפתח
@@ -7153,15 +7248,16 @@ async function scheduleReminder(title, body, dateTime) {
 | `pluginOnlyLabel` | לא | מגרסה 0.9.99, רק עם `mode: "providerBooksFilter"`: התווית הקצרה שליד האייקון במצב "ספרי התוסף בלבד", למשל `"רק בר אילן"`. בלעדיה: "רק התוסף". עד 24 תווים, לא ריקה ולא רווחים בלבד. |
 | `libraryOnlyLabel` | לא | מגרסה 0.9.99, רק עם `mode: "providerBooksFilter"`: התווית במצב "ספרי הספרייה בלבד", למשל `"רק אוצריא"`. בלעדיה: "רק הספרייה". אותן מגבלות. |
 | `when` | לא | מגרסה 0.9.99. תנאי [`when`](#when--תרומה-תלוית-הגדרה) על הגדרה או ערך אחסון של התוסף; הכפתור מוצג רק כשהתנאי מתקיים ומתעדכן עם שינוי הערך בלי להעיר את המנוע. חל גם ב־`session` וגם ב־`providerBooksFilter`, נוסף על `visibleWhen` ו־`fields`. |
+| `bookTypes`, `bookSources`, `bookUids`, `bookCategories` | לא | מגרסה 0.9.99: הצגה רק בספרים או בקטגוריות מסוימים, לפי מה שכל שדה יודע לבדוק (ב־`inBook` הספר, ב־`fullText` היקף החיפוש, ב־`library` הקטגוריה הפתוחה). ראו [מסנני ספר](#מסנני-ספר--באילו-ספרים-וקטגוריות-להציג-רכיב). |
 
-עד 2 כפתורים לתוסף, ועד 3 כפתורים של תוספים בשדה אחד. המכסות סופרות כפתורים **רשומים**, גם אם תנאי `when` שלהם אינו מתקיים כרגע; שינוי הגדרה לא דוחק כפתורים של תוספים אחרים.
+עד 2 כפתורים לתוסף, ועד 3 כפתורים של תוספים בשדה אחד. המכסות סופרות כפתורים **רשומים**, גם אם תנאי `when` או מסנן ספר שלהם אינו מתקיים כרגע; שינוי הגדרה לא דוחק כפתורים של תוספים אחרים.
 
 השדות הנתמכים:
 
 | ערך | השדה |
 |---|---|
 | `fullText` | החיפוש בטקסט המלא של הספרייה |
-| `library` | איתור ספר או מחבר במסך הספרייה |
+| `library` | איתור ספר או מחבר בספרייה |
 | `inBook` | חיפוש בתוך ספר פתוח (טקסט או PDF) |
 | `findRef` | איתור מקור |
 
@@ -7196,7 +7292,7 @@ Otzaria.on('search.fieldAction.ended', ({ sessionId, reason }) => { /* ניקו�
 |---|---|---|
 | `request` | `fullText` | מצב החיפוש בדיאלוג ברגע הלחיצה, באותו חוזר של `search.requested` (`query`, `mode`, `order`, `limit`, `distance`, `facets`, `wordOptions` ועוד), אחרי נרמול המצב והאפשרויות. `query` הוא הטקסט שבשדה. |
 | `pluginSelections` | `fullText` | בחירות השורות של `searchDialogItems` של **התוסף הקורא בלבד**: אובייקט `itemId` ← `true`/`false`, כולל שורות שלא שונו (ערך ברירת המחדל או השמור). |
-| `categoryPath` | `library` | הקטגוריה הפתוחה במסך הספרייה, כרצף שמות מופרד בפסיק ורווח מהשורש (`"שו\"ת, אחרונים"`), באותו פורמט של `categoryPath` ב-`libraryBooks`. מחרוזת ריקה: שורש הספרייה. |
+| `categoryPath` | `library` | מחרוזת ריקה: החיפוש בחלונית הספרייה הוא תמיד בכל הספרייה. גרסאות קודמות מסרו כאן את הקטגוריה הפתוחה. |
 
 הכפתור נשלח לאפליקציית הרקע של התוסף כשיש לו כזו, ובלעדיה נפתח דף התוסף —
 כמו עד כה. התוסף אינו מקבל את `request` או את `pluginSelections` בשום דרך אחרת.
@@ -7296,7 +7392,7 @@ Host — יצרפו את מהדורות הספק לספר הפתוח, אחרי �
 ### ספרים בחיפוש הספרייה (libraryBooks)
 
 מגרסה 0.9.98, `startup.libraryBooks` מצהיר על ספק ספרים משל התוסף. ספרי הספק
-מצטרפים לתוצאות איתור הספר או המחבר במסך הספרייה — לצד הספרים של אוצריא ושל
+מצטרפים לתוצאות איתור הספר או המחבר בספרייה — לצד הספרים של אוצריא ושל
 הקטלוגים החיצוניים — ולחיצה על ספר כזה נמסרת לתוסף, שפותח אותו, או מבצעת את
 `openAction` של הספק בלי להעיר את המנוע. הרשימה עצמה
 נשלחת בזמן ריצה ב-[`library.setProviderBooks`](#librarysetproviderbooks) ונשמרת
@@ -7568,6 +7664,82 @@ UTF-8 תקין, מציגה הודעה כללית; הצלחה בלי `message` ר
 
 הבקשה נשלחת מאוצריא (Dart), בלי `Origin` ובלי כותרות `Sec-Fetch-*`, עם
 `Content-Type: application/json; charset=utf-8`.
+
+### מסנני ספר — באילו ספרים וקטגוריות להציג רכיב
+
+**זמין מגרסה:** `0.9.99`
+
+ארבעה מסננים אופציונליים מצמצמים רכיב למקומות שבהם הוא שימושי. אוצריא בודקת
+אותם בעצמה מול המניפסט או הרישום, בלי להפעיל את מנוע התוסף. את השיקולים מה
+לסנן ראו ב[היקף התצוגה של רכיבים](README.md#היקף-התצוגה-של-רכיבים).
+
+| שדה | ערכים | עד |
+|---|---|---:|
+| `bookTypes` | `type` של זהות הספר: `text`, `pdf`, `external`, או סיומת מסמך (`docx`, `epub`…) | 32 |
+| `bookSources` | `source` של זהות הספר: `library`, `user`, `attached`, `external` | 32 |
+| `bookUids` | `bookUid` של ספרים מסוימים: `id:<n>`, `ext:<...>`, `db:<slug>:<id>` | 200 |
+| `bookCategories` | נתיבי קטגוריות כמו `categoryPath` ב־[`library.getTree`](#librarygettree) (`/תנ"ך/תורה`). כל נתיב כולל את תתי־הקטגוריות שלו | 32 |
+
+```json
+{
+  "id": "open-shut-tool",
+  "title": "עיון בשו\"ת",
+  "icon": "book_24_regular",
+  "contexts": ["reader-text"],
+  "bookTypes": ["text"],
+  "bookCategories": ["/שו\"ת", "/הלכה/שולחן ערוך"],
+  "openPlugin": true
+}
+```
+
+**כללים:**
+- בין מסננים שונים היחס הוא "וגם"; בתוך מסנן אחד מספיק ערך אחד מתאים. הדוגמה
+  מוצגת בספר טקסט שנמצא בשו"ת **או** בשולחן ערוך. המסננים מצטברים גם עם
+  `contexts`, `fields`, `visibleInModes`, `when`, `showWhen` ו־`visibleWhen`.
+- רשימה חסרה או ריקה אינה מגבילה. בעדכון דינמי, `bookCategories: []` מבטל את
+  המסנן ושאר המסננים נשארים.
+- ערך כפול, פגום או לא מוכר נדחה (`error.invalid_params`, ובמניפסט — כשל
+  התקנה). אוצריא אינה בודקת שהספר או הקטגוריה קיימים, כי הם תלויים בספרייה
+  של כל משתמש; כתיב שגוי יסתיר את הרכיב, ולכן מומלץ להעתיק את הערכים
+  מ־`library.getTree`.
+- הנתיב מתחיל משורש הספרייה ומושווה לפי שמות תיקיות שלמים: `/הלכה` אינו כולל
+  את `/הלכה למעשה`. גרשיים עבריים (`״`, `׳`) ומירכאות רגילות נחשבים זהים.
+  `/` לבדו נדחה: זו כל הספרייה, כלומר בלי מסנן.
+- המסננים מוגדרים על פריט עליון בלבד וחלים גם על ילדיו.
+- כשהמקום אינו ידוע (אין ספר, או שהקטגוריה שלו אינה ידועה) רכיב עם מסנן
+  מתאים אינו מוצג.
+- המסננים קובעים תצוגה בלבד. הם אינם הרשאה, ורכיב מוסתר ממשיך להיספר במכסות.
+- `uid:<n>` (ספר אישי) הוא מזהה של מסד במחשב אחד. הוא מתאים לרישום דינמי
+  לפי בחירת המשתמש, ולא למניפסט; האריזה מזהירה עליו.
+
+**מול מה נבדק כל רכיב:**
+
+| רכיב | המקום הנבדק | מסננים |
+|---|---|---|
+| `toolbarItems`, `reader.addToolbarItem` | הספר של אותו סרגל; בתצוגה מפוצלת כל חלונית בנפרד | כולם |
+| `contextMenuItems`, `reader.addContextMenuItem` | הספר שעליו לחצו; במפרש — ספר המפרש | כולם |
+| `searchFieldActions`, שדה `inBook` | הספר שבו מחפשים (טקסט או PDF) | כולם |
+| `searchFieldActions`, שדה `fullText` | היקף החיפוש שנבחר | `bookUids`, `bookCategories` |
+| `searchFieldActions`, שדה `library` | שורש הספרייה | `bookCategories` |
+| `searchFieldActions`, שדה `findRef` | אין מקום לבדוק מולו | אין |
+| `searchDialogItems` (וגם כפתור `resultsAction`) | היקף החיפוש שנבחר | `bookUids`, `bookCategories` |
+
+- **היקף חיפוש** מתאים רק כש**כל** מה שנבחר בו עונה על המסנן. שורה עם
+  `bookCategories: ["/הלכה"]` מוצגת בחיפוש ב"הלכה" או ב"הלכה/טור", ואינה
+  מוצגת בחיפוש בכל הספרייה או ב"הלכה" יחד עם "תנ"ך". כשהחיפוש נעול לספר אחד,
+  הספר הוא ההיקף.
+- כפתור ב־`searchFieldActions` אינו מוצג בשדה שאינו תומך באחד המסננים שלו.
+  האריזה מזהירה על שדה כזה ב־`fields`, וכפתור שאף שדה שלו אינו מתאים נדחה.
+  הכפתור נשאר מוצג כל עוד הסשן שלו פתוח. עם `mode: "providerBooksFilter"` אין
+  מסנני ספר.
+- `searchDialogItems` דוחה `bookTypes` ו־`bookSources`: היקף חיפוש אינו נושא
+  סוג או מקור.
+- קיצור מקלדת עם `contextMenuItemId` כפוף למסנני הפריט. קיצור שמפעיל `command`
+  אינו קשור לפריט ואינו מסונן.
+
+**גרסאות:** הצהרה על מסנן במניפסט מחייבת `minAppVersion: "0.9.99"`. גרסה ישנה
+מתעלמת ממנו בסרגל ובתפריט ההקשר (ומציגה בכל ספר), ודוחה את המניפסט ברכיבי
+החיפוש.
 
 ### when — תרומה תלוית-הגדרה
 
@@ -7887,7 +8059,7 @@ await Otzaria.call('reader.addContextMenuItem', {
 - `type` יכול להיות `item`,‏ `submenu`,‏ `color-row` או `separator`
 - תת־תפריט מקבל `children`; שורת צבעים מקבלת `colors` עם `id`,‏ `color`,‏ `label`,‏ `selected` ו־`icon` אופציונלי. כאשר `icon` קיים הוא מוצג במקום גוש הצבע ומתאים לפעולות קומפקטיות כמו מחק
 - `contexts` הוא מערך ויכול להכיל את `reader-selection`, את `reader-page-shape-selection`, או את שניהם באותו פריט. מ-`0.9.97` נתמך גם `reader-highlight` (ראו למטה), מ־`0.9.98.1` נתמכים גם `reader-book` (ללא סימון) וארבעת הקשרי המפרשים וה־PDF, ומ־`0.9.99` גם `library-book` (ספר בעץ הספרייה; ראו למטה). ערכי `contexts` חייבים להיות חוקיים וייחודיים. פריט שלא מגדיר `contexts` מופיע בשני הקשרי הבחירה (כהתנהגות הרישום המקורית).
-- מ־`0.9.99`, `bookTypes` ו־`bookSources` (אופציונליים, על פריט עליון בלבד) מגבילים את הפריט לספרים מסוימים, בדיוק כמו בפקדי הסרגל (ראו `reader.addToolbarItem`): הם נבדקים מול `type` ו־`source` שב־payload של הלחיצה, כלומר הספר שעליו לחצו. במפרש זה ספר המפרש ולא `mainBook`. קיצור מקלדת שמפעיל את הפריט (`contextMenuItemId`) כפוף לאותו מסנן. אוצריא ישנה מתעלמת מהשדות, ולכן הצהרה במניפסט מחייבת `minAppVersion: 0.9.99`.
+- מ־`0.9.99`, `bookTypes`, `bookSources`, `bookUids` ו־`bookCategories` (אופציונליים, על פריט עליון בלבד) מגבילים את הפריט לספרים מסוימים, בדיוק כמו בפקדי הסרגל (ראו [מסנני ספר](#מסנני-ספר--באילו-ספרים-וקטגוריות-להציג-רכיב)): הם נבדקים מול הספר שעליו לחצו, זה שזהותו ב־payload של הלחיצה. במפרש זה ספר המפרש ולא `mainBook`. קיצור מקלדת שמפעיל את הפריט (`contextMenuItemId`) כפוף לאותו מסנן. אוצריא ישנה מתעלמת מהשדות, ולכן הצהרה במניפסט מחייבת `minAppVersion: 0.9.99`.
 - ילד שלא מגדיר `contexts` יורש את המערך של אביו. ילד שמגדיר `contexts` במפורש מוצג רק בהקשרים שלו, ללא איחוד אוטומטי עם הקשר האב; ההקשרים המפורשים חייבים להיות תת־קבוצה של הקשרי האב.
 - אפשר להגדיר `onClickEvent` או `onColorClickEvent` כאירוע מותאם אישית
 
@@ -8010,7 +8182,7 @@ try {
 איתור. הוא נוסף אחרי הפריטים המובנים ("הוסף לבחירה", ובמסכת בבלי גם בחירת
 פורמט הפתיחה) ואינו מחליף אותם. ההקשר אינו נכלל בברירת המחדל, ואינו מוצג
 בספרים מספקים חיצוניים (`type: 'external'`). ההרשאה היא `reader.context_menu`,
-כמו בשאר ההקשרים, ו־`bookTypes`/`bookSources` מסננים לפי הספר שנלחץ.
+כמו בשאר ההקשרים, ו[מסנני הספר](#מסנני-ספר--באילו-ספרים-וקטגוריות-להציג-רכיב) נבדקים מול הספר שנלחץ.
 עבור רישום במניפסט יש להגדיר `minAppVersion: "0.9.99"`. בגרסאות קודמות
 רישום פריט שמכיל את ההקשר נדחה ב־`error.unsupported_context`.
 
@@ -8131,8 +8303,7 @@ await Otzaria.call('reader.updateContextMenuItem', {
 ### Event: `library.providerBook.openRequested`
 **מ-0.9.98** — אירוע ממוקד; אינו דורש הרשאת `events.subscribe`.
 
-המשתמש בחר ספר של הספק במסך הספרייה (בכרטיס, בשורת הרשימה או בכפתור
-הפתיחה של התצוגה המקדימה). אוצריא אינה פותחת את הספר בעצמה — התוסף הוא שפותח
+המשתמש בחר ספר של הספק בספרייה (בחלונית הספרייה). אוצריא אינה פותחת את הספר בעצמה — התוסף הוא שפותח
 אותו, למשל בתוכנה חיצונית דרך שירות מקומי.
 
 ```javascript
@@ -8149,7 +8320,7 @@ Otzaria.on('library.providerBook.openRequested', async ({ provider, id, title, a
 | `author` | המחבר, כשנשלח. |
 
 האירוע נמסר עם `preferBackground`: לתוסף שאושרה לו `app.run_on_startup` — למנוע
-הרקע, בלי שהמשתמש יעזוב את מסך הספרייה; בלי ההרשאה — נפתח דף התוסף והאירוע
+הרקע, בלי שהמשתמש יעזוב את הספרייה; בלי ההרשאה — נפתח דף התוסף והאירוע
 נמסר אליו, כך שהלחיצה תמיד עובדת. ספק עם `openAction` אינו מקבל את האירוע:
 הלחיצה מבצעת את הפעולה.
 
@@ -8257,7 +8428,10 @@ await Otzaria.call('reader.addToolbarItem', {
   הכללים של `bookTypes` חלים עליו, ושני המסננים מצטברים: `bookTypes: ['text']`
   עם `bookSources: ['library']` מציג את הפקד רק על ספרי הטקסט של הספרייה
   הרשמית
-- שני המסננים חלים על פקד `menu`/`split` כולו ועל ילדיו. הם נתמכים באותה צורה
+- מ־`0.9.99`, `bookUids` ו־`bookCategories` (אופציונליים, על פקד עליון בלבד)
+  מגבילים את הפקד לספרים מסוימים או לקטגוריות, כולל תתי־הקטגוריות שלהן. הכללים
+  המלאים וההתנהגות בכל אזור: [מסנני ספר](#מסנני-ספר--באילו-ספרים-וקטגוריות-להציג-רכיב)
+- כל המסננים חלים על פקד `menu`/`split` כולו ועל ילדיו. הם נתמכים באותה צורה
   ב־`contributes.startup.toolbarItems`, ברישום דינמי ובעדכון, ואינם משנים
   הרשאות: תוסף יכול להצהיר עליהם במניפסט וגם לשמור רישום JS כגיבוי למשתמש
   שאישר `reader.toolbar` בלי `app.startup_contributions`
@@ -8270,6 +8444,8 @@ await Otzaria.call('reader.addToolbarItem', {
     contexts: ['reader-text'],
     bookTypes: ['docx', 'docm'],  // מוצג רק בספרי Word
     // bookSources: ['user'],     // …ורק בספרים האישיים של המשתמש
+    // bookCategories: ['/הלכה'], // …ורק בהלכה ובתתי־הקטגוריות שלה
+    // bookUids: ['id:183'],      // …ורק בספר מסוים
     openPlugin: true
   });
   ```

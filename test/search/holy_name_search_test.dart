@@ -1,3 +1,4 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
@@ -5,8 +6,6 @@ import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show HighlightPattern;
 
 import '../support/recording_search_engine.dart';
 import '../support/search_engine_test_init.dart';
@@ -223,7 +222,7 @@ Future<void> main() async {
         spacingValues: const {},
         searchDistance: 0,
         isFuzzy: true,
-        fetch: () async => const HighlightPattern(
+        fetch: () async => HighlightPattern(
           combinedPattern: 'ברא',
           wordPatterns: ['ברא'],
           wordBoundaryEligible: [true],

@@ -84,6 +84,56 @@ void main() {
       },
     );
 
+    test('the path comes from the reader\'s table of contents', () async {
+      const full = [
+        '<h1>ספר</h1>',
+        '<h2>פרק א</h2>',
+        'טקסט',
+        '<h3>הלכה א</h3>',
+        'בראשית ברא',
+      ];
+      // The library is closed (an update runs): reading the TOC again fails.
+      final book = _ClosedLibraryBook();
+      final text = await buildParagraphCopyText(
+        processedText: 'בראשית ברא',
+        index: 4,
+        copyWithHeaders: 'book_and_path',
+        copyHeaderFormat: 'separate_line_before',
+        headerBook: book,
+        bookContent: const ['', '', '', '<h3>הלכה א</h3>', 'בראשית ברא'],
+        isLineLoaded: (i) => i >= 3,
+        tableOfContents: TocParser.parseEntriesFromContent(full.join('\n')),
+      );
+      expect(text.plainText, 'ספר, פרק א, הלכה א\nבראשית ברא');
+      expect(book.tocReads, 0);
+    });
+
+    test(
+      'a reader whose TOC read failed (empty) still reads the book\'s TOC',
+      () async {
+        const full = [
+          '<h1>ספר</h1>',
+          '<h2>פרק א</h2>',
+          'טקסט',
+          '<h3>הלכה א</h3>',
+          'בראשית ברא',
+        ];
+        final text = await buildParagraphCopyText(
+          processedText: 'בראשית ברא',
+          index: 4,
+          copyWithHeaders: 'book_and_path',
+          copyHeaderFormat: 'separate_line_before',
+          headerBook: _TocBook(
+            TocParser.parseEntriesFromContent(full.join('\n')),
+          ),
+          bookContent: const ['', '', '', '<h3>הלכה א</h3>', 'בראשית ברא'],
+          isLineLoaded: (i) => i >= 3,
+          tableOfContents: const [],
+        );
+        expect(text.plainText, 'ספר, פרק א, הלכה א\nבראשית ברא');
+      },
+    );
+
     test('without a book there are no headers', () async {
       final text = await buildParagraphCopyText(
         processedText: 'בראשית ברא',
@@ -102,4 +152,15 @@ class _TocBook extends TextBook {
   final List<TocEntry> toc;
   @override
   Future<List<TocEntry>> get tableOfContents async => toc;
+}
+
+/// A book whose TOC cannot be read from the library; counts the attempts.
+class _ClosedLibraryBook extends TextBook {
+  _ClosedLibraryBook() : super(title: 'ספר');
+  int tocReads = 0;
+  @override
+  Future<List<TocEntry>> get tableOfContents async {
+    tocReads++;
+    throw StateError('seforim.db is closed');
+  }
 }

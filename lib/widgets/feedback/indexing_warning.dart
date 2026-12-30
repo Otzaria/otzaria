@@ -56,10 +56,14 @@ class IndexingWarning extends StatelessWidget {
   final VoidCallback? onDismiss;
   final IndexingWarningMode mode;
 
+  /// מרווח חיצוני; מחוץ לבאנר, כך שכשאין אזהרה לא נשאר רווח ריק.
+  final EdgeInsetsGeometry margin;
+
   const IndexingWarning({
     super.key,
     this.onDismiss,
     this.mode = IndexingWarningMode.inProgress,
+    this.margin = EdgeInsets.zero,
   });
 
   @override
@@ -84,6 +88,7 @@ class IndexingWarning extends StatelessWidget {
       ),
     };
     return Container(
+      margin: margin,
       padding: const EdgeInsets.all(8.0),
       decoration: BoxDecoration(
         color: background,
@@ -125,17 +130,25 @@ class IndexingWarningContainer extends StatelessWidget {
   /// נקרא כשהמשתמש סוגר את אזהרת ה-inProgress.
   final VoidCallback onDismiss;
 
+  /// מרווח חיצוני של הבאנר כשהוא מוצג.
+  final EdgeInsetsGeometry margin;
+
   const IndexingWarningContainer({
     super.key,
     required this.inProgressDismissed,
     required this.onDismiss,
+    this.margin = EdgeInsets.zero,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: TantivyDataProvider.instance.isInitialized,
-      builder: (context, providerInitialized, _) {
+    final provider = TantivyDataProvider.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        provider.isInitialized,
+        provider.indexedBooksAvailabilityChanges,
+      ]),
+      builder: (context, _) {
         return ValueListenableBuilder<bool>(
           valueListenable: TantivyDataProvider.instance.isIndexingDeferred,
           builder: (context, indexingDeferred, _) {
@@ -144,13 +157,14 @@ class IndexingWarningContainer extends StatelessWidget {
               builder: (context, state) {
                 final mode = resolveIndexingWarningMode(
                   state: state,
-                  providerInitialized: providerInitialized,
+                  providerInitialized: provider.isInitialized.value,
                   inProgressDismissed: inProgressDismissed,
                   indexingDeferred: indexingDeferred,
                 );
                 if (mode == null) return const SizedBox.shrink();
                 return IndexingWarning(
                   mode: mode,
+                  margin: margin,
                   onDismiss: mode == IndexingWarningMode.inProgress
                       ? onDismiss
                       : null,

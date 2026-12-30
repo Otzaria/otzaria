@@ -13,6 +13,7 @@ import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/models/pdf_reading_location.dart';
 import 'package:otzaria/pdf_book/utils/pdf_scroll_physics_provider.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewer_activity.dart';
+import 'package:otzaria/pdf_book/utils/pdf_viewer_lifecycle_policy.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
@@ -92,6 +93,7 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     on<LoadProgressed>(_onLoadProgressed);
     on<LoadWatchdogPaused>(_onLoadWatchdogPaused);
     on<LoadSlow>(_onLoadSlow);
+    on<LoadPreparationProgressed>(_onLoadPreparationProgressed);
 
     // Navigation events
     on<RememberPdfLocation>(_onRememberPdfLocation);
@@ -430,6 +432,16 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     _startLoadWatchdog();
   }
 
+  /// הכנת גופנים מתקדמת: דוחים את הכישלון, אבל לא את הודעת האיטיות.
+  void _onLoadPreparationProgressed(
+    LoadPreparationProgressed event,
+    Emitter<PdfBookState> emit,
+  ) {
+    if (state is PdfBookLoading && _watchdogFiredCount > 0) {
+      _startLoadWatchdog();
+    }
+  }
+
   void _onLoadWatchdogPaused(
     LoadWatchdogPaused event,
     Emitter<PdfBookState> emit,
@@ -470,7 +482,10 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
   ) {
     final current = state;
     if (current is! PdfBookLoaded) return;
-    tab.navigationHistory.remember(event.location);
+    tab.navigationHistory.remember(
+      event.location,
+      keepForward: event.keepForward,
+    );
   }
 
   Future<void> _travelToPdfLocation(
@@ -478,9 +493,9 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     PdfReadingLocation? Function(PdfLocationHistory history) take,
   ) async {
     final current = state;
-    if (current is! PdfBookLoaded || !pdfController.isReady) return;
-    final pages = pdfController.layout.pageLayouts;
-    if (pages.isEmpty) return;
+    if (current is! PdfBookLoaded) return;
+    final pages = pdfReadyLayoutOrNull(pdfController)?.pageLayouts;
+    if (pages == null || pages.isEmpty) return;
     final location = take(tab.navigationHistory);
     if (location == null) return;
     final page = location.pageNumber.clamp(1, pages.length);
@@ -539,7 +554,10 @@ class PdfBookBloc extends Bloc<PdfBookEvent, PdfBookState> {
     if (current is! PdfBookLoaded) return;
 
     final animator = zoomAnimator;
-    final requestedZoom = zoomFrom(animator?.zoomTarget ?? current.zoom);
+    // הזום שעל המסך: ה-state אינו מכיר את ההתאמה לרוחב שבפתיחה (#4278).
+    final requestedZoom = zoomFrom(
+      animator?.zoomTarget ?? pdfController.currentZoom,
+    );
     final zoom = animate && animator != null && center == null
         ? requestedZoom.clamp(pdfController.minScale, pdfController.maxScale)
         : requestedZoom;

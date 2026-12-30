@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
@@ -83,7 +84,13 @@ void main() {
     test('זורק Exception כשתיקיית המקור לא קיימת', () async {
       await expectLater(
         () => moveDirectory(src('nonexistent'), src('dest')),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'הודעה',
+            contains('תיקיית המקור לא קיימת'),
+          ),
+        ),
       );
     });
 
@@ -93,7 +100,13 @@ void main() {
 
       await expectLater(
         () => moveDirectory(source, p.join(source, 'sub')),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e.toString(),
+            'הודעה',
+            contains('בתוך תיקיית המקור'),
+          ),
+        ),
       );
     });
 

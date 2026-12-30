@@ -51,6 +51,17 @@ class MirrorReadMonitor {
     return Future.wait<void>([settled(), ..._pendingSends]);
   }
 
+  /// רושם קריאה שאינה HTTP (קובץ ישיר מהכונן): [pendingSourceReads] ממתין
+  /// לסיומה האמיתי, גם כשהקורא ויתר עליה.
+  Future<T> track<T>(Future<T> Function() read) {
+    final done = Completer<void>();
+    _pendingSends.add(done.future);
+    return Future<T>.sync(read).whenComplete(() {
+      _pendingSends.remove(done.future);
+      done.complete();
+    });
+  }
+
   /// קוטע כל קריאה פתוחה ב-[http.RequestAbortedException], שאינו כשל כונן.
   void abortAll() {
     for (final read in _active.toList()) {

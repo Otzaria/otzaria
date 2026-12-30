@@ -176,6 +176,7 @@ class SourceSelection {
     this._shown,
     this._text,
     this._copyText,
+    this._markerGapOffsets,
     this._copyRemovedNote,
     this._startLineMarkers,
     this._blockLines,
@@ -185,6 +186,8 @@ class SourceSelection {
   final String _shown;
   final String _text;
   final String _copyText;
+  final List<int>? _markerGapOffsets;
+  late final String _copyKeepingMarkers = _withMarkerGapsAsSpaces();
   final bool _copyRemovedNote;
   final List<SelectionLine> _blockLines;
   final int _startColumn;
@@ -215,6 +218,7 @@ class SourceSelection {
         lines.any((line) => line.markers.isNotEmpty || line.notes.isNotEmpty)
         ? StringBuffer()
         : null;
+    List<int>? markerGapOffsets;
     bool inside(List<(int, int)> ranges, int at) =>
         ranges.any((m) => at >= m.$1 && at < m.$2);
     var removed = false;
@@ -233,6 +237,7 @@ class SourceSelection {
         final note = matched && inside(lines[line].notes, column);
         if (!anchor && !structural) text.writeCharCode(unit);
         if (!anchor && !note) copyText?.writeCharCode(unit);
+        if (anchor) (markerGapOffsets ??= []).add(i);
         copyRemoved |= note;
         removed |= anchor || structural;
         if (matched) column++;
@@ -271,6 +276,7 @@ class SourceSelection {
       shownText,
       text.toString(),
       copyText?.toString() ?? shownText,
+      markerGapOffsets,
       copyRemoved,
       ranges,
       lines.any((line) => line.blockPrefixLength > 0) ? lines : const [],
@@ -307,6 +313,38 @@ class SourceSelection {
   static String forCopy(SourceSelection? selection, String shownText) =>
       selection != null && shownText == selection._shown
       ? selection._copyText
+      : shownText;
+
+  /// הרווח שהתצוגה מוסיפה סביב ציון מפריד בינו לבין המילה, ולכן מועתק כרווח
+  /// רגיל ("ח לכתחלה", #7960). נשמט רק בקצה הבחירה או ליד רווח אחר.
+  String _withMarkerGapsAsSpaces() {
+    final gaps = _markerGapOffsets?.toSet();
+    if (gaps == null) return _shown;
+    final text = StringBuffer();
+    var afterSpace = true;
+    for (var i = 0; i < _shown.length; i++) {
+      final unit = _shown.codeUnitAt(i);
+      if (!gaps.contains(i)) {
+        text.writeCharCode(unit);
+        afterSpace = _isWhitespace(unit);
+        continue;
+      }
+      final beforeSpace =
+          i + 1 == _shown.length ||
+          (!gaps.contains(i + 1) && _isWhitespace(_shown.codeUnitAt(i + 1)));
+      if (afterSpace || beforeSpace) continue;
+      text.write(' ');
+      afterSpace = true;
+    }
+    return text.toString();
+  }
+
+  /// הבחירה עם הציונים, ורווח רגיל אחד במקום הרווח שהתצוגה מוסיפה סביבם.
+  static String forCopyKeepingMarkers(
+    SourceSelection? selection,
+    String shownText,
+  ) => selection != null && shownText == selection._shown
+      ? selection._copyKeepingMarkers
       : shownText;
 
   /// טקסט המקור עם ציוני ההערות שנבחרו, להבחנה בין מופעים חוזרים.

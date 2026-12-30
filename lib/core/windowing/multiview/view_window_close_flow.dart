@@ -12,8 +12,10 @@ import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/widgets/dialogs/dialog_dismiss_guard.dart';
 
 /// שואל אם מותר לסגור את [tabs], בתוך החלון של [context].
-typedef ViewWindowCloseConfirm =
-    Future<bool> Function(BuildContext context, List<OpenedTab> tabs);
+typedef ViewWindowCloseConfirm = Future<bool> Function(
+  BuildContext context,
+  List<OpenedTab> tabs,
+);
 
 /// סגירת חלון Dart: רק מה ששייך לחלון הזה, כולל סשני התיקון שבכרטיסיות
 /// שלו. העבודה של התהליך (שומר התוספים, יציאה) שייכת לחלון הראשי.
@@ -31,6 +33,7 @@ class ViewWindowCloseFlow {
   final Future<void> Function() _flush;
   final ViewWindowOpener? _opener;
   bool _running = false;
+  ({Future<bool> done, bool Function() invalidated})? _conditionalClose;
   final Completer<bool> _abandoned = Completer<bool>();
 
   /// עץ החלון פורק (אתחול מחדש): שאלה פתוחה נחשבת לביטול ומשחררת את התור.
@@ -58,22 +61,39 @@ class ViewWindowCloseFlow {
     return !context.mounted || await _confirm(context, tabs);
   }
 
-  /// מחזיר false כשהמשתמש ביטל; לחיצה חוזרת בזמן ריצה אינה עושה דבר.
-  Future<bool> run() async {
-    if (_running || _abandoned.isCompleted) return false;
+  /// [onlyIf] נבדק אחרי כל המתנה עד להתחייבות לסגירה.
+  Future<bool> run({bool Function()? onlyIf}) async {
+    if (_abandoned.isCompleted) return false;
+    if (_running) {
+      final conditionalClose = _conditionalClose;
+      if (onlyIf == null &&
+          conditionalClose != null &&
+          !await conditionalClose.done &&
+          conditionalClose.invalidated()) {
+        return run();
+      }
+      return false;
+    }
+    var invalidated = false;
+    bool cancelled() =>
+        _abandoned.isCompleted || (invalidated = onlyIf?.call() == false);
     _running = true;
     var destroyed = false;
     try {
       final opener = _opener ?? ViewWindowOpener.instance;
-      return await opener.serializeClose(() async {
-        if (_abandoned.isCompleted) return false;
+      final close = opener.serializeClose(() async {
+        if (cancelled()) return false;
         final endProcess = opener.endProcess;
         final isLast =
             endProcess != null && await opener.isLastVisibleWindow(entry);
-        if (_abandoned.isCompleted) return false;
+        if (cancelled()) return false;
         // macOS: נשארים ב-Dock, והסשן נשמר להפעלה הבאה כמו בחלון הראשי.
         final staysInDock = isLast && opener.keepsProcessAfterLastWindow;
         if (endProcess != null && isLast && !staysInDock) {
+          if (onlyIf != null) {
+            invalidated = true; // יציאה דורשת בקשת סגירה מפורשת.
+            return false;
+          }
           // החלון האחרון על המסך: יציאה מהתוכנה, עם השאלות של יציאה. אם חזרה — בוטלה.
           AppWindowKeys.activateWindow(entry.id);
           await endProcess();
@@ -88,7 +108,7 @@ class ViewWindowCloseFlow {
             _confirmDialogsThenTabs(context, tabs),
             _abandoned.future,
           ]);
-          if (!confirmed || _abandoned.isCompleted) return false;
+          if (!confirmed || cancelled()) return false;
         }
         // מכאן החלון אינו יעד להעברה: הכרטיסיה לא הייתה נשמרת.
         entry.closing = true;
@@ -98,16 +118,27 @@ class ViewWindowCloseFlow {
         } on PreCloseFlushFailure catch (e) {
           debugPrint('view window close: flush failed: $e');
         }
-        if (_abandoned.isCompleted) return false;
+        if (cancelled()) return false;
         // הסשן מפסיק להיכתב לפני שמחליפים את השורה ברשומת שחזור.
         entry.endSession();
-        await opener.rememberClosed(entry.slot, keptRow: staysInDock);
+        final recording = opener.rememberClosed(
+          entry.slot,
+          keptRow: staysInDock,
+        );
+        // בקשת הסגירה האוטומטית מסירה את החלון לפני המתנה נוספת, כשהוא עוד ריק.
+        if (onlyIf == null) await recording;
         endWindowCorrectionSessions(tabs);
         entry.handle.destroy();
         destroyed = true;
+        if (onlyIf != null) await recording;
         return true;
       });
+      if (onlyIf != null) {
+        _conditionalClose = (done: close, invalidated: () => invalidated);
+      }
+      return await close;
     } finally {
+      _conditionalClose = null;
       if (!destroyed) entry.closing = false;
       _running = false;
     }

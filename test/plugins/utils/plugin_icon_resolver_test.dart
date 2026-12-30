@@ -164,7 +164,10 @@ void main() {
     // ה-resolver סובלני מהוולידציה: הוא פותר גם וריאנט light שהמניפסט דוחה.
     // הפער מכוון — הוולידציה שומרת על עקביות הטאבים, לא על יכולת הפתירה.
     test('פער מכוון: light נפתר ב-resolver ונדחה בוולידציה', () {
-      expect(pluginIconFromName('document_24_light'), isNotNull);
+      expect(
+        pluginIconFromName('document_24_light'),
+        FluentIcons.document_24_light,
+      );
       expect(
         PluginManifest.toolTabIconNamePattern.hasMatch('document_24_light'),
         isFalse,

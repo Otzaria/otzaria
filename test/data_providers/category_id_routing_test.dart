@@ -17,14 +17,12 @@ import 'package:otzaria/models/links.dart';
 class _FakeProvider implements LibraryProvider {
   final String _providerId;
   final String _displayName;
-  final String _sourceIndicator;
   final Set<BookCompositeKey> _availableKeys;
   final Map<BookCompositeKey, List<Link>> _linksByBook;
 
   _FakeProvider({
     required this._providerId,
     required this._displayName,
-    required this._sourceIndicator,
     Set<BookCompositeKey>? availableKeys,
     Map<BookCompositeKey, List<Link>>? linksByBook,
   }) : _availableKeys = availableKeys ?? {},
@@ -35,9 +33,6 @@ class _FakeProvider implements LibraryProvider {
 
   @override
   String get displayName => _displayName;
-
-  @override
-  String get sourceIndicator => _sourceIndicator;
 
   @override
   int get priority => 1;
@@ -119,8 +114,7 @@ class _FakeProvider implements LibraryProvider {
 }
 
 class _ContentProvider extends _FakeProvider {
-  _ContentProvider(String id)
-    : super(providerId: id, displayName: id, sourceIndicator: id);
+  _ContentProvider(String id) : super(providerId: id, displayName: id);
 
   @override
   Future<String> getLinkContent(Link link) async => providerId;
@@ -144,13 +138,11 @@ void main() {
     final dbProvider = _FakeProvider(
       providerId: 'database',
       displayName: 'DB',
-      sourceIndicator: 'DB',
       availableKeys: {dbKey},
     );
     final fileProvider = _FakeProvider(
       providerId: 'file_system',
       displayName: 'Files',
-      sourceIndicator: 'ק',
     );
 
     manager.seedMappingsForTesting(
@@ -158,16 +150,16 @@ void main() {
       providers: [dbProvider, fileProvider],
     );
 
-    final source = await manager.getBookDataSource(
+    final provider = await manager.resolveProviderForBook(
       'ספר בדיקה',
       categoryId: 12,
       fileType: 'txt',
     );
 
-    expect(source, 'DB');
+    expect(provider?.providerId, 'database');
   });
 
-  test('getBookDataSource מחזיר DB לספר DB ו-ק לספר קבצים', () async {
+  test('resolveProviderForBook מחזיר את ספק ה-DB לספר DB ואת ספק הקבצים לספר קבצים', () async {
     final dbKey = BookCompositeKey.create(
       title: 'ספר DB',
       categoryId: 1,
@@ -182,13 +174,11 @@ void main() {
     final dbProvider = _FakeProvider(
       providerId: 'database',
       displayName: 'DB',
-      sourceIndicator: 'DB',
       availableKeys: {dbKey},
     );
     final fileProvider = _FakeProvider(
       providerId: 'file_system',
       displayName: 'Files',
-      sourceIndicator: 'ק',
       availableKeys: {fileKey},
     );
 
@@ -200,19 +190,19 @@ void main() {
       providers: [dbProvider, fileProvider],
     );
 
-    final dbSource = await manager.getBookDataSource(
+    final dbSource = await manager.resolveProviderForBook(
       'ספר DB',
       categoryId: 1,
       fileType: 'txt',
     );
-    final fileSource = await manager.getBookDataSource(
+    final fileSource = await manager.resolveProviderForBook(
       'ספר קבצים',
       categoryId: 2,
       fileType: 'txt',
     );
 
-    expect(dbSource, 'DB');
-    expect(fileSource, 'ק');
+    expect(dbSource?.providerId, 'database');
+    expect(fileSource?.providerId, 'file_system');
   });
 
   test(
@@ -550,7 +540,6 @@ void main() {
     final dbProvider = _FakeProvider(
       providerId: 'database',
       displayName: 'DB',
-      sourceIndicator: 'DB',
       availableKeys: {key},
       linksByBook: {
         key: [link],

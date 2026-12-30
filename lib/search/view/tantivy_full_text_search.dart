@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
@@ -25,12 +27,10 @@ import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/search/view/full_text_facet_filtering.dart';
 import 'package:otzaria/search/view/layout_fix_suggestion_banner.dart';
 import 'package:otzaria/search/view/plugin_search_results_actions.dart';
-import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_results_layout.dart';
 import 'package:otzaria/search/view/search_results_export.dart';
 import 'package:otzaria/widgets/feedback/indexing_warning.dart';
 import 'package:otzaria/theme/app_shadows.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 class TantivyFullTextSearch extends StatefulWidget {
   final SearchingTab tab;
@@ -133,10 +133,9 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   }
 
   void _openEditDialog() {
-    showDialogUntilTornDown(
-      context: context,
-      builder: (_) => SearchDialog(editTab: widget.tab),
-    );
+    SidePanelsController.of(
+      context,
+    ).openSearch(SearchPanelRequest(editTab: widget.tab));
   }
 
   Widget _buildIndexingWarning() {
@@ -207,6 +206,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   /// שדה החיפוש מוצג רק בדיאלוג, ואז ממקדים את תוכן הטאב. בלי פוקוס בתוכנה
   /// המקלדת נשארת ב-WebView של תוסף שעזבו, וקיצורי התוכנה מתים (issue #1349).
   void _focusTabContent() {
+    if (SidePanelsController.of(context).isOpen) return;
     final field = widget.tab.searchFieldFocusNode;
     if (field.enclosingScope != null && field.canRequestFocus) {
       field.requestFocus();
@@ -241,6 +241,9 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final library = context.select(
+      (LibraryBloc? bloc) => bloc?.state.loadedLibrary,
+    );
     // אותו child מונע מפעימות ההורה לעקוף את buildWhen של עץ הסינון.
     final facetPane = SearchFacetFiltering(tab: widget.tab);
     return MultiBlocListener(
@@ -295,7 +298,8 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
                         collapsed: collapsed,
                       ),
                     ),
-                extraTrailingItems: _buildTrailingControls,
+                extraTrailingItems: (collapseMenus) =>
+                    _buildTrailingControls(collapseMenus, library),
                 additionalToolbarWidth:
                     BarButton.toolbarWidth(
                       AppDensity.of(context).isCompact,
@@ -529,13 +533,18 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
 
   void _onPluginActionsChanged() => setState(() {});
 
-  bool get _hasPluginResultsActions => PluginSearchResultsActions.hasActions(
-    PluginSearchDialogRegistry.instance,
-    widget.tab.searchBloc.state,
-  );
+  bool _hasPluginResultsActions(Library? library) =>
+      PluginSearchResultsActions.hasActions(
+        PluginSearchDialogRegistry.instance,
+        widget.tab.searchBloc.state,
+        library: library,
+      );
 
   /// בוררי המיון, האיחוד ומיקום התוצאות החיצוניות שבסוף הסרגל.
-  List<AppTopBarItem> _buildTrailingControls(bool collapseMenus) => [
+  List<AppTopBarItem> _buildTrailingControls(
+    bool collapseMenus,
+    Library? library,
+  ) => [
     AppTopBarItem(
       widget: SearchResultsExportAction(
         tab: widget.tab,
@@ -564,7 +573,7 @@ class _TantivyFullTextSearchState extends State<TantivyFullTextSearch>
         ),
       ),
     ),
-    if (_hasPluginResultsActions)
+    if (_hasPluginResultsActions(library))
       AppTopBarItem(
         flexible: true,
         widget: PluginSearchResultsActions(

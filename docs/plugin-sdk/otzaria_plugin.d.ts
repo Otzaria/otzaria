@@ -60,6 +60,15 @@ export interface OtzariaResponse<T = unknown> {
   error: ApiError | null;
 }
 
+export interface ResolveIconsResult {
+  /** Transparent PNG data URLs keyed by the requested names, or null for a missing icon. */
+  icons: Record<string, string | null>;
+  /** Tools panel primary color when the request was handled, as #RRGGBB. */
+  color: string;
+  /** Width and height of each image in pixels. */
+  size: number;
+}
+
 export interface ColorScheme {
   // ── שדות יסוד (SDK 1.0.0) — תמיד מוחזרים ──────────────────────────────
   primary: string;
@@ -263,6 +272,34 @@ export type BookType =
   | 'html'
   | 'htm'
   | 'xhtml';
+
+/** ערך `source` של זהות ספר. */
+export type BookSource = 'library' | 'user' | 'attached' | 'external';
+
+/**
+ * Show an item only where it is useful. The host evaluates these filters by
+ * itself, without waking the plugin, against the place where the item is
+ * drawn: the book of that toolbar/pane, or the clicked book (in a commentary
+ * this is the commentary book, not `mainBook`).
+ *
+ * Filters combine with AND; inside one list any value matches. Empty or
+ * omitted = no restriction, so an update with `[]` clears one filter.
+ * Top-level items only. Older hosts ignore them. Available from 0.9.99.
+ * See "מסנני ספר" in API_REFERENCE.md.
+ */
+export interface BookFilters {
+  /** Book identity `type`: `'text'`, `'pdf'`, `'external'`, or a document
+   * extension such as `'docx'`. */
+  bookTypes?: BookType[];
+  /** Book identity `source`. */
+  bookSources?: BookSource[];
+  /** Specific books by their stable `bookUid`, up to 200. A personal book
+   * (`uid:<n>`) is only valid on the machine it came from. */
+  bookUids?: string[];
+  /** Category paths in the form of `path` in `library.getTree`
+   * (`'/הלכה/משנה תורה'`), up to 32. Each one includes its subcategories. */
+  bookCategories?: string[];
+}
 
 export interface BookMeta {
   id?: number | null;
@@ -2125,7 +2162,7 @@ export interface ContextMenuColor {
  * A plugin may register at most two top-level items; replacing the same `id`
  * does not consume another slot.
  */
-export interface ContextMenuItem {
+export interface ContextMenuItem extends BookFilters {
   id: string;
   type?: 'item' | 'submenu' | 'color-row' | 'separator';
   /** `label` is accepted as a legacy alias. */
@@ -2163,16 +2200,6 @@ export interface ContextMenuItem {
    * click path of the item; inherited by children. Available from 0.9.98.
    * ⚠️ See the warning on `RawDivineNamesOption`. */
   rawDivineNames?: boolean;
-  /** Top-level items only: show the item only when the clicked book's
-   * identity `type` (the `type` in the click payload) is listed — `'text'`,
-   * `'pdf'`, `'external'`, or a document extension such as `'docx'`. In a
-   * commentary this is the commentary book, not `mainBook`. Empty or omitted
-   * = every book. Older hosts ignore it. Available from 0.9.99. */
-  bookTypes?: BookType[];
-  /** Top-level items only, combined with `bookTypes` (AND): show the item
-   * only when the clicked book's identity `source` is listed. Empty or
-   * omitted = every source. Older hosts ignore it. Available from 0.9.99. */
-  bookSources?: Array<'library' | 'user' | 'attached' | 'external'>;
 }
 
 /**
@@ -2246,7 +2273,7 @@ export type ToolbarContext = 'reader-text' | 'reader-pdf';
  * opens the children). A plugin may register at most two top-level items;
  * replacing the same `id` does not consume another slot. Available from 0.9.97.
  */
-export interface ToolbarItem {
+export interface ToolbarItem extends BookFilters {
   id: string;
   type?: 'button' | 'menu' | 'split';
   /** Tooltip on the visible button and label in the overflow menu. */
@@ -2269,17 +2296,6 @@ export interface ToolbarItem {
   newTab?: boolean;
   /** Free-form value echoed back as `param` in the click event payload. */
   param?: unknown;
-  /** Top-level items only: show the item only in the toolbar of a book whose
-   * identity `type` is listed (`'text'`, `'pdf'`, `'external'`, or a document
-   * extension such as `'docx'`). Checked against each toolbar's own book, so
-   * every pane of a split view decides on its own. Empty or omitted = every
-   * book. Older hosts ignore it. Available from 0.9.99. */
-  bookTypes?: BookType[];
-  /** Top-level items only, combined with `bookTypes` (AND): show the item only
-   * for a book whose identity `source` is listed (`'library'`, `'user'`,
-   * `'attached'`, `'external'`). Empty or omitted = every source. Older hosts
-   * ignore it. Available from 0.9.99. */
-  bookSources?: Array<'library' | 'user' | 'attached' | 'external'>;
 }
 
 export interface UpdateToolbarItemArgs {
@@ -2417,8 +2433,15 @@ export interface OtzariaEventMap {
   /**
    * The plugin page was opened via `plugin.openSelf`, or by another plugin via
    * `plugin.openOther` — in which case `openedBy` holds that plugin's id.
+   * On a "+" click, newTabCreated is true when the host already opened
+   * the tab directly. Do not open a second tab in response.
    */
-  'plugin.page_opened': { param: unknown; openedBy?: string };
+  'plugin.page_opened': {
+    param?: unknown;
+    openedBy?: string;
+    source?: 'newTabButton';
+    newTabCreated?: boolean;
+  };
   /**
    * A full-text search in an Otzaria search tab finished successfully (from
    * 0.9.99). Broadcast, read-only. Requires permission:
@@ -2770,6 +2793,27 @@ export type PickUserFileResult =
       access?: 'read' | 'readwrite';
     } & UserFileHandle);
 
+/** קריאה מדורגת של ספרי העץ, כולל ספרים אישיים (מ-0.9.99). */
+export interface LibraryBooksPageArgs {
+  /** כל המקורות כברירת מחדל. לספרים אישיים בלבד יש לבחור user. */
+  source?: NonNullable<BookMeta['source']>;
+  /** מספר שלם בין 1 ל-500. ברירת מחדל 200. */
+  limit?: number;
+  /** מהמנה הקודמת של אותו קטלוג ומקור. */
+  cursor?: string | null;
+}
+
+export interface LibraryBooksPage {
+  books: (Omit<BookMeta, 'topics'> & {
+    bookUid: string;
+    categoryPath: string;
+    author?: string;
+    topics?: string;
+  })[];
+  /** null מציין את סוף הרשימה גם אם המנה האחרונה מלאה. */
+  nextCursor: string | null;
+}
+
 /** ארגומנטים ל-`library.getTree`. */
 export interface LibraryTreeArgs {
   /** צמצום לתת-קטגוריה, למשל `'/תנך/ראשונים'`. ברירת מחדל: כל הספרייה. */
@@ -3119,6 +3163,7 @@ export type OtzariaMethod =
   | 'app.getConnectivity'
   | 'app.getDivineNamesDisplay'
   | 'app.openUrl'
+  | 'icons.resolve'
   | 'fonts.resolveFamilies'
   | 'fonts.listInstalled'
   | 'app.registerShortcut'
@@ -3131,6 +3176,7 @@ export type OtzariaMethod =
   | 'library.getBookProtections'
   | 'library.resolveBooks'
   | 'library.resolveCategoryPaths'
+  | 'library.getBooksPage'
   | 'library.getTree'
   | 'library.listRecentBooks'
   | 'library.listAttachedDatabases'
@@ -3252,6 +3298,7 @@ export type OtzariaMethod =
   | 'feedback.sendEmail'
   | 'feedback.submitBookCorrection'
   | 'feedback.getBookCorrectionStatus'
+  // המשתמש יכול לצרף תמונות בדיאלוג האישור; אין פרמטר לכך ב-API.
   | 'feedback.report'
   | 'feedback.hasReporterEmail'
   | 'history.list'
@@ -3320,6 +3367,12 @@ export type OtzariaMethod =
 // ---------------------------------------------------------------------------
 
 export interface OtzariaGlobal {
+  /** Resolve up to 64 icon names to local PNG images (from 0.9.99). */
+  call(
+    method: 'icons.resolve',
+    payload: { names: string | readonly string[] }
+  ): Promise<OtzariaResponse<ResolveIconsResult>>;
+
   /** חיפוש מלא שמזרים chunks ככל שהם מתקבלים מהמנוע. */
   call(
     method: 'search.query',
@@ -3448,13 +3501,19 @@ export interface OtzariaGlobal {
     method: 'library.listAttachedDatabases'
   ): Promise<OtzariaResponse<AttachedDatabaseMetadata[]>>;
 
+  /** מנה של רשומות ספרים עם נתיבי הקטגוריות שלהן. */
+  call(
+    method: 'library.getBooksPage',
+    payload?: LibraryBooksPageArgs
+  ): Promise<OtzariaResponse<LibraryBooksPage>>;
+
   /** עץ הספרייה; עם `types` — תת-עץ גזום. `null` כש-`path` לא נמצא. */
   call(
     method: 'library.getTree',
     payload?: LibraryTreeArgs
   ): Promise<OtzariaResponse<LibraryTreeNode | null>>;
 
-  /** מחליף את כל ספרי הספק באיתור הספרים של מסך הספרייה. */
+  /** מחליף את כל ספרי הספק באיתור הספרים של הספרייה. */
   call(
     method: 'library.setProviderBooks',
     payload: SetProviderBooksArgs
@@ -3496,12 +3555,16 @@ export interface OtzariaGlobal {
 
   /**
    * Registers this plugin page as the target of the reader "+" button.
+   * Since 0.9.99, newTab saves whether "+" opens a new tab at the end
+   * (requires allowMultipleInstances). Omitting newTab keeps the saved choice.
+   * Only that tab receives page_opened
+   * with source: 'newTabButton' and newTabCreated: true.
    * Pass { enabled: false } to remove this plugin registration.
    * Requires navigation.write.
    */
   call(
     method: 'plugin.setNewTabPage',
-    payload?: { enabled?: boolean }
+    payload?: { enabled?: boolean; newTab?: boolean }
   ): Promise<OtzariaResponse<boolean>>;
 
   /** שומר מצב שחזור ב-`plugin.boot.restore`; מצב שאינו null מאפשר פינוי אוטומטי של הכרטיסייה. */

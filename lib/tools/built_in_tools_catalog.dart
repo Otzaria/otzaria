@@ -1,7 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:otzaria/tools/tool_order.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
 /// מטא-דאטה לתצוגה של כלי מובנה.
@@ -134,24 +133,6 @@ List<BuiltInToolMeta> orderedBuiltInTools(List<String> customOrder) {
     if (!seen.contains(meta.toolId)) ordered.add(meta);
   }
   return ordered;
-}
-
-/// סדר מזהי הכלים המובנים לאחר הפלת [sourceId] לפני [targetId] או אחריו.
-///
-/// [currentOrder] יכול להיות חלקי או ריק — הבסיס תמיד מנורמל לרשימה מלאה,
-/// כדי שהסדר שיישמר יכיל את כל הכלים ולא ייווצרו מזהים חסרים.
-List<String> reorderedBuiltInToolIds(
-  List<String> currentOrder,
-  String sourceId,
-  String targetId, {
-  required bool placeAfter,
-}) {
-  return reorderIdsAroundTarget(
-    orderedBuiltInTools(currentOrder).map((meta) => meta.toolId).toList(),
-    sourceId,
-    targetId,
-    placeAfter: placeAfter,
-  );
 }
 
 bool isBuiltInToolId(String toolId) =>

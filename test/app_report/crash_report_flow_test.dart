@@ -29,11 +29,15 @@ void main() {
     frames: ['main.dart'],
   );
 
-  CrashCandidate candidate({CrashSignature? sig = signature}) => CrashCandidate(
+  CrashCandidate candidate({
+    CrashSignature? sig = signature,
+    bool? previousDevelopmentBuild,
+  }) => CrashCandidate(
     previousSession: SessionLock(
       pid: 1,
       version: '0.9.97',
       startedAt: DateTime.utc(2026, 9, 16),
+      developmentBuild: previousDevelopmentBuild,
     ),
     entries: const [],
     signature: sig,
@@ -47,9 +51,11 @@ void main() {
     Future<bool> Function(CrashCandidate)? showPrompt,
     String savedEmail = '',
     bool? isPortable = false,
+    bool isDevelopmentBuild = false,
     void Function()? showFasterDriveHint,
   }) => CrashReportFlow(
     showPrompt: showPrompt ?? (_) async => true,
+    isDevelopmentBuild: () => isDevelopmentBuild,
     service: service ?? FakeAppReportService(),
     collector: FakeAppReportCollector(),
     redactor: AppReportRedactor(environment: const {}),
@@ -97,6 +103,62 @@ void main() {
       showPrompt: (_) async => false,
     ).handle(candidate());
     expect(outcome, CrashReportOutcome.ignored);
+  });
+
+  test('always בבנייה של מפתח: מציג את ההצעה ולא שולח ולא רושם', () async {
+    final service = FakeAppReportService();
+    var prompted = false;
+    final outcome = await flow(
+      mode: AppCrashReportMode.always,
+      service: service,
+      isDevelopmentBuild: true,
+      showPrompt: (_) async => prompted = true,
+    ).handle(candidate(previousDevelopmentBuild: false));
+    expect(outcome, CrashReportOutcome.prompted);
+    expect(prompted, isTrue);
+    expect(service.sent, isEmpty);
+    // המגבלה לא נצרכה: באותה בנייה רשמית הדיווח עוד יישלח.
+    final again = await flow(
+      mode: AppCrashReportMode.always,
+      service: service,
+    ).handle(candidate());
+    expect(again, CrashReportOutcome.sentAutomatically);
+  });
+
+  test('הפצה אחרי בניית מפתח: הקריסה הקודמת דורשת אישור', () async {
+    final service = FakeAppReportService();
+    final previousCrash = candidate(previousDevelopmentBuild: true);
+    final handler = flow(
+      mode: AppCrashReportMode.always,
+      service: service,
+      showPrompt: (shown) async {
+        expect(shown, same(previousCrash));
+        return true;
+      },
+    );
+    expect(await handler.handle(previousCrash), CrashReportOutcome.prompted);
+    expect(service.sent, isEmpty);
+
+    expect(
+      await handler.handle(candidate(previousDevelopmentBuild: false)),
+      CrashReportOutcome.sentAutomatically,
+    );
+    expect(service.sent, hasLength(1));
+  });
+
+  test('ראיה שיכולה להיות מבניית מפתח דורשת אישור גם בהפצה', () async {
+    final service = FakeAppReportService();
+    const ambiguous = CrashCandidate(
+      previousSession: null,
+      requiresManualConfirmation: true,
+      entries: [],
+      signature: signature,
+      hasStartupStall: false,
+      hasMinidump: false,
+    );
+    final handler = flow(mode: AppCrashReportMode.always, service: service);
+    expect(await handler.handle(ambiguous), CrashReportOutcome.prompted);
+    expect(service.sent, isEmpty);
   });
 
   test('always: שולח auto_crash עם המייל השמור, ורושם במגבלה', () async {

@@ -15,14 +15,18 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 /// עוברת לתפריט "...".
 enum ToolbarActionId {
   plugin,
+  // העתקת הבחירה בצורת הדף; זמינה גם ב-Ctrl+C ובתפריט ההקשר
+  copy,
   search,
-  forwardLocation,
   handMode,
   zoomOut,
   zoomIn,
   fitMode,
   bookLayout,
   commentaryPane,
+  // היקף המפרשים בחלונית צורת הדף: לפי עמוד או לפי קטע
+  commentaryScopePage,
+  commentaryScopeSegment,
   continuousReading,
   textDisplay,
   // מסך מלא בקורא, בטלפון בלבד (q12 Q8)
@@ -69,14 +73,16 @@ enum ToolbarActionId {
 /// 2. להוסיף אותו בדיוק פעם אחת לרשימה הזאת.
 const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.plugin,
+  ToolbarActionId.copy,
   ToolbarActionId.search,
-  ToolbarActionId.forwardLocation,
   ToolbarActionId.handMode,
   ToolbarActionId.zoomOut,
   ToolbarActionId.zoomIn,
   ToolbarActionId.fitMode,
   ToolbarActionId.bookLayout,
   ToolbarActionId.commentaryPane,
+  ToolbarActionId.commentaryScopePage,
+  ToolbarActionId.commentaryScopeSegment,
   ToolbarActionId.continuousReading,
   ToolbarActionId.textDisplay,
   // בטלפון זה החיסכון הגדול בגובה, ולכן נשאר בסרגל אחרי החיפוש והזום.
@@ -135,6 +141,7 @@ int toolbarOverflowRankOf(ToolbarActionId id) {
 /// אין צורך לשנות ActionButtonData.
 const List<Set<ToolbarActionId>> toolbarAtomicOverflowGroups = [
   {ToolbarActionId.zoomOut, ToolbarActionId.zoomIn},
+  {ToolbarActionId.commentaryScopePage, ToolbarActionId.commentaryScopeSegment},
   {ToolbarActionId.noteFontIncrease, ToolbarActionId.noteFontDecrease},
 ];
 
@@ -177,9 +184,6 @@ class ResponsiveActionBar extends StatefulWidget {
   /// מספר מקסימלי של כפתורים להציג לפני מעבר לתפריט "..."
   final int? maxVisibleButtons;
 
-  /// האם כפתור "..." יהיה בצד ימין (ברירת מחדל: false - שמאל)
-  final bool overflowOnRight;
-
   /// היסט מיקום לתפריט ה-"..." ביחס לכפתור.
   final Offset overflowMenuOffset;
   final GlobalKey? overflowButtonKey;
@@ -199,7 +203,6 @@ class ResponsiveActionBar extends StatefulWidget {
     this.menuHeaderActions,
     this.menuHeaderActionsVisible,
     this.maxVisibleButtons,
-    this.overflowOnRight = false,
     this.overflowMenuOffset = const Offset(0, 4),
     this.overflowButtonKey,
     this.openOverflowMenu = false,
@@ -553,19 +556,10 @@ class _ResponsiveActionBarState extends State<ResponsiveActionBar> {
     final showOverflow =
         allHiddenActions.isNotEmpty || _headerActions.isNotEmpty;
 
-    if (widget.overflowOnRight) {
-      // מסך הספרייה: תפריט בצד ימין. הסדר החזותי R->L דורש היפוך הרשימה.
-      children.addAll(visibleWidgets.reversed);
-      if (showOverflow) {
-        children.add(_buildOverflowButton(allHiddenActions));
-      }
-    } else {
-      // תפריט בצד שמאל
-      if (showOverflow) {
-        children.add(_buildOverflowButton(allHiddenActions));
-      }
-      children.addAll(visibleWidgets);
+    if (showOverflow) {
+      children.add(_buildOverflowButton(allHiddenActions));
     }
+    children.addAll(visibleWidgets);
 
     return Row(
       mainAxisSize: MainAxisSize.min,

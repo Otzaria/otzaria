@@ -29,7 +29,6 @@ class QueryLoader {
       'AuthorQueries.sq',
       'BookQueries.sq',
       'CategoryQueries.sq',
-      'Database.sq',
       'DocxTextCacheQueries.sq',
       'LineQueries.sq',
       'LinkQueries.sq',

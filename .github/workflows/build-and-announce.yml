@@ -10,16 +10,20 @@ env:
   SIGNING_VALIDATION: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'true' || 'false' }}
   SIGNING_ENVIRONMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && 'test' || 'production' }}
   USE_SIGNING_ENVIRONMENT: ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT }}
-  OFFICIAL_PRODUCTION: ${{ github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos && 'true' || 'false' }}
+  OFFICIAL_PRODUCTION: ${{ github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos && 'true' || 'false' }}
   # הפצה מלאה: שחרור רשמי (Production) או signing_validation שהוכרז כבדיקת הפצה מלאה. בה Windows ARM64 חובה, ו-job שדולג אינו הצלחה.
   # בנייה חלקית (פורק, או ללא create_release) ממשיכה לאפשר לדלג על ARM64.
-  FULL_DISTRIBUTION: ${{ (github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos) || (github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && inputs.validation_full_distribution == true) }}
+  FULL_DISTRIBUTION: ${{ (github.repository == 'Otzaria/otzaria' && github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos) || (github.event_name == 'workflow_dispatch' && inputs.signing_validation == true && inputs.validation_full_distribution == true) }}
 
 on:
   workflow_dispatch:
     inputs:
       build_windows:
         description: בניית גרסת Windows
+        type: boolean
+        default: true
+      build_windows_full:
+        description: "בניית מתקין FULL ל-Windows x64 (כולל הספרייה). כיבוי האפשרות חוסך את בניית המתקין הזה והופך את הריצה לחלקית, בלי שחרור"
         type: boolean
         default: true
       build_windows_arm64:
@@ -67,7 +71,7 @@ on:
         type: boolean
         default: false
       validation_full_distribution:
-        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה. אז Windows ARM64 חייב להיבנות ולהצליח, ו-job שדולג אינו הצלחה. בכל ריצה אחרת אין לו השפעה"
+        description: "signing_validation בלבד: מכריז שהריצה היא בדיקת הפצה מלאה ודורש להפעיל את build_windows_full ואת build_windows_arm64. בכל ריצה אחרת אין לו השפעה"
         type: boolean
         default: false
 
@@ -87,7 +91,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -98,7 +102,7 @@ jobs:
     outputs:
       sign_release: ${{ steps.route.outputs.sign_release }}
     env:
-      OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
+      OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos }}
       REQUESTED_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release == true }}
     steps:
       - name: Clone repository (signing policy)
@@ -122,8 +126,13 @@ jobs:
           HAVE_MACOS: ${{ env.SIGNING_VALIDATION != 'true' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
           HAVE_LINUX: ${{ env.SIGNING_VALIDATION != 'true' && secrets.LINUX_RPM_SIGNING_KEY != '' }}
           HAVE_RELEASE: ${{ env.SIGNING_VALIDATION != 'true' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
+          WINDOWS_FULL_REQUESTED: ${{ inputs.build_windows_full }}
           ARM64_REQUESTED: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64 }}
         run: |
+          if [ "$SIGNING_VALIDATION" = true ] && [ "$FULL_DISTRIBUTION" = true ] && [ "$WINDOWS_FULL_REQUESTED" != true ]; then
+            echo "::error::A full distribution validation must build the Windows x64 FULL installer: enable build_windows_full."
+            exit 1
+          fi
           create="$OFFICIAL_RELEASE"
           [ "$SIGNING_VALIDATION" != true ] || create="$REQUESTED_RELEASE"
           set --
@@ -266,7 +275,7 @@ jobs:
       contents: write
     env:
       # ריצת signing_validation יוצרת טיוטה זמנית (תג ייחודי, לעולם לא מתפרסמת) כמו שחרור רשמי
-      CREATE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.create_release || inputs.signing_validation) && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
+      CREATE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && (inputs.create_release || inputs.signing_validation) && inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos }}
     outputs:
       release_id: ${{ steps.draft.outputs.id }}
       sign_release: ${{ steps.draft.outputs.sign_release }}
@@ -513,7 +522,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -540,6 +549,7 @@ jobs:
       VC_REDIST_SHA256: '843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C'
       VC_REDIST_MIN_VERSION: '14.51.36247.0'
       SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && (inputs.signing_validation == true || secrets.WINDOWS_SIGNING_PFX_BASE64 != '') }}
+      BUILD_WINDOWS_FULL: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows_full }}
     # env:
     #   RUSTUP_HOME: ${{ github.workspace }}\.rustup
     #   CARGO_HOME:  ${{ github.workspace }}\.cargo
@@ -638,6 +648,15 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
         run: |
@@ -719,25 +738,7 @@ jobs:
             throw $msg
           }
           Write-Host "System32 msvcp140.dll ($actualMsvcpVersion) meets minimum $env:VC_REDIST_MIN_VERSION"
-          $destDir = "installer\vcredist\x64"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          $dlls = @(
-            'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll',
-            'concrt140.dll', 'vccorlib140.dll'
-          )
-          foreach ($d in $dlls) {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path $src) {
-              Copy-Item -Path $src -Destination (Join-Path $destDir $d) -Force
-              $ver = (Get-Item $src).VersionInfo.FileVersion
-              Write-Host "  copied $d (v$ver)"
-            } else {
-              Write-Host "::warning::$d not found in System32 — skipping"
-            }
-          }
-          Write-Host "VC++ runtime DLLs staged in $destDir"
+          ./tool/windows/stage_vc_runtime.ps1 -Arch x64 -Destination 'installer\vcredist\x64'
 
       - name: Build Flutter Windows app
         shell: pwsh
@@ -747,11 +748,12 @@ jobs:
           UseMultiToolTask: 'true'
           EnforceProcessCountAcrossBuilds: 'true'
           CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          OTZARIA_DISTRIBUTION_BUILD: ${{ env.OFFICIAL_PRODUCTION }}
         run: |
           # קובץ הסמלים מפענח את פריימי ה-Dart (app.so+0x…) בדוחות התקיעה.
           New-Item -ItemType Directory -Force -Path build\dart-symbols | Out-Null
           $symbols = Join-Path $PWD 'build\dart-symbols\otzaria-dart-symbols-windows-x64.debug'
-          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
+          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$env:OTZARIA_DISTRIBUTION_BUILD" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $bundledSha = (Get-FileHash -Algorithm SHA256 -LiteralPath 'build\windows\x64\runner\Release\flutter_windows.dll').Hash.ToLowerInvariant()
           if ($bundledSha -ne $env:PATCHED_FLUTTER_DLL_SHA256) {
@@ -774,6 +776,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\x64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\x64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # חותם השחרור נכנס לתיקיית הבנייה לפני האריזה, ולכן הוא נארז ל-ZIP,
       # למתקין ולמניפסט קובצי ההתקנה בלי שינוי ב-otzaria.iss. בלעדיו
@@ -867,7 +870,7 @@ jobs:
         run: .\installer\download_bundled_plugins.ps1 -Platform windows
 
       - name: Download library assets for full installer
-        if: true
+        if: env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -877,7 +880,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download dependencies for full installer
-        if: true
+        if: env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         run: |
           # הערה: vc_redist.x64.exe כבר לא נדרש למתקין FULL — ה-DLLs נארזים
@@ -892,11 +895,14 @@ jobs:
       # המתקין הרגיל נבנה ב-build_windows_installer: הוא מטמיע את מניפסטי חלקי
       # הספרייה והאינדקס, שנבנים ב-build_library_assets.
       - name: Build Inno Setup installer
+        if: env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
           Write-Host "Building FULL installer with library and VC++ Redistributable..."
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) {
             throw "FULL installer build failed"
@@ -934,6 +940,12 @@ jobs:
           }
           Write-Host "Bundled DB assets cleaned up successfully"
 
+      # בלי FULL: המתקין הרגיל (build_windows_installer) עדיין צריך את zstd ו-7za המקובעים.
+      - name: Stage installer tools without the FULL installer
+        if: env.BUILD_WINDOWS_FULL != 'true'
+        shell: pwsh
+        run: ./tool/signing/windows/stage_third_party.ps1 -Destination installer-tools -Tool zstd.exe, 7za.exe
+
       # אימות חתימות במסייע: כשיש טביעות מקובעות (tool/verify/pinned_fingerprints.sh; ריק היום) המאמת
       # העצמאי נבנה כאן ונארז בתוך המסייע. כמו המסייע עצמו, אלה צעדים לא-חוסמים: אם המאמת לא נבנה, ISCC
       # נכשל ב-#error (ואין מסייע חלש שמדלג על האימות), והשחרור ממשיך בלעדיו. ריק = בלי dart ובלי שינוי.
@@ -955,6 +967,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'dart pub get failed' }
           dart compile exe otzaria_verify.dart -o otzaria_verify.exe
           if ($LASTEXITCODE -ne 0) { throw 'dart compile exe failed' }
+          ../windows/Set-OtzariaVersionInfo.ps1 -File otzaria_verify.exe -Version (Select-String -Path ../../pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
           Copy-Item otzaria_verify.exe ..\..\installer-tools\otzaria_verify.exe -Force
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
@@ -980,7 +993,7 @@ jobs:
           }
 
       - name: Verify the signed FULL installer (x64)
-        if: env.SIGN_WINDOWS == 'true'
+        if: env.SIGN_WINDOWS == 'true' && env.BUILD_WINDOWS_FULL == 'true'
         shell: pwsh
         run: |
           ./tool/signing/windows/verify_signatures.ps1 -Path "installer/otzaria-*-windows-full.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
@@ -1009,6 +1022,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Windows installer (full)
+        if: env.BUILD_WINDOWS_FULL == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: otzaria-windows-installer-full
@@ -1136,7 +1150,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -1229,6 +1243,17 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-host: aarch64-pc-windows-msvc
+
       - name: Prepare Flutter dependencies for Windows release
         shell: pwsh
         run: |
@@ -1240,31 +1265,7 @@ jobs:
 
       - name: Bundle VC++ Redistributable runtime DLLs (app-local, ARM64)
         shell: pwsh
-        run: |
-          # System32 includes the x64-only FH4 runtime; do not bundle it with ARM64.
-          $ErrorActionPreference = 'Stop'
-          $destDir = "installer\vcredist\arm64"
-          New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-          $dlls = @(
-            'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
-            'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll',
-            'vcruntime140.dll', 'vcruntime140_threads.dll',
-            'concrt140.dll', 'vccorlib140.dll'
-          )
-          $copied = 0
-          foreach ($d in $dlls) {
-            $src = Join-Path $env:SystemRoot "System32\$d"
-            if (Test-Path $src) {
-              Copy-Item -Path $src -Destination (Join-Path $destDir $d) -Force
-              $ver = (Get-Item $src).VersionInfo.FileVersion
-              Write-Host "  copied $d (v$ver)"
-              $copied++
-            } else {
-              Write-Host "::warning::$d not found in System32 — skipping"
-            }
-          }
-          if ($copied -eq 0) { throw "No VC++ runtime DLLs found in System32" }
-          Write-Host "VC++ runtime DLLs staged in $destDir"
+        run: ./tool/windows/stage_vc_runtime.ps1 -Arch arm64 -Destination 'installer\vcredist\arm64'
 
       - name: Build Flutter Windows app (ARM64)
         shell: pwsh
@@ -1272,10 +1273,11 @@ jobs:
           UseMultiToolTask: 'true'
           EnforceProcessCountAcrossBuilds: 'true'
           CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          OTZARIA_DISTRIBUTION_BUILD: ${{ env.OFFICIAL_PRODUCTION }}
         run: |
           New-Item -ItemType Directory -Force -Path build\dart-symbols | Out-Null
           $symbols = Join-Path $PWD 'build\dart-symbols\otzaria-dart-symbols-windows-arm64.debug'
-          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
+          flutter build windows --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$env:OTZARIA_DISTRIBUTION_BUILD" "--dart-define=OTZARIA_ENGINE_SHA256=$env:PATCHED_FLUTTER_DLL_SHA256" "--extra-gen-snapshot-options=--save-debugging-info=$symbols"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $bundledSha = (Get-FileHash -Algorithm SHA256 -LiteralPath 'build\windows\arm64\runner\Release\flutter_windows.dll').Hash.ToLowerInvariant()
           if ($bundledSha -ne $env:PATCHED_FLUTTER_DLL_SHA256) {
@@ -1299,6 +1301,7 @@ jobs:
           dart compile exe tool/updater/otzaria_updater.dart `
             -o "build\windows\arm64\runner\Release\otzaria_updater.exe"
           if ($LASTEXITCODE -ne 0) { throw "updater helper build failed" }
+          ./tool/windows/Set-OtzariaVersionInfo.ps1 -File "build\windows\arm64\runner\Release\otzaria_updater.exe" -Version (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1]
 
       # ראה ההסבר בשלב המקביל ב-build_windows.
       - name: Stamp installed release (ARM64)
@@ -1455,6 +1458,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FULL installer assets download failed" }
           Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "installer\MicrosoftEdgeWebview2Setup.exe"
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) { throw "ARM64 FULL installer build failed" }
           Remove-Item -Path "installer\library_db" -Recurse -Force
@@ -1540,7 +1545,7 @@ jobs:
       ${{ matrix.target == 'rpm' && vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -1646,7 +1651,7 @@ jobs:
           echo "Google Calendar credentials file created"
 
       - name: Install Rust (stable) with rustup
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
 
@@ -1878,6 +1883,15 @@ jobs:
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
 
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+
       - name: Prepare Flutter dependencies for Linux release
         shell: bash
         run: |
@@ -1886,20 +1900,6 @@ jobs:
           # Generate the settings .g.dart files: search index + translation catalog.
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
-
-      # The container's glibc decides compatibility. The clipboard hook already
-      # builds from source; this user define also rebuilds the search engine here.
-      - name: Build the search engine inside the compatibility container
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf '%s\n' \
-            '' \
-            'hooks:' \
-            '  user_defines:' \
-            '    otzaria_search_engine:' \
-            '      build_from_source: true' \
-            >> pubspec.yaml
 
       # התוסף קורא ל-webkit_web_view_get_theme_color (קיים רק מ-WebKit 2.50) בלי guard גרסה;
       # ה-SDK הוא 2.48 — עוטפים ב-WEBKIT_CHECK_VERSION עד שיתוקן בחבילה.
@@ -1935,7 +1935,7 @@ jobs:
           : > "$GITHUB_WORKSPACE/build_linux.log"
           until [ $tries -ge 3 ]
           do
-            if flutter build linux --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" 2>&1 | tee -a "$GITHUB_WORKSPACE/build_linux.log"; then
+            if flutter build linux --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION" 2>&1 | tee -a "$GITHUB_WORKSPACE/build_linux.log"; then
               break
             fi
             tries=$((tries+1))
@@ -1965,21 +1965,9 @@ jobs:
             exit 1
           fi
 
-      - name: Verify search engine glibc compatibility
+      - name: Verify that the search engine loads on Bookworm
         shell: bash
-        run: |
-          set -euo pipefail
-          search_lib="${FLUTTER_BUILD_DIR}/bundle/lib/libsearch_engine.so"
-          test -f "$search_lib"
-          incompatible=$(strings "$search_lib" \
-            | grep -Eo 'GLIBC_2\.(3[7-9]|[4-9][0-9])' \
-            | sort -Vu || true)
-          if [ -n "$incompatible" ]; then
-            echo "::error::libsearch_engine.so requires a glibc newer than Bookworm"
-            printf '%s\n' "$incompatible"
-            exit 1
-          fi
-          strings "$search_lib" | grep -Eo 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n 1
+        run: bash tool/ci/check_linux_search_library.sh "${FLUTTER_BUILD_DIR}/bundle/lib/libseforim_search_native.so"
 
       - name: Dump CMake error log on failure
         if: failure()
@@ -2004,7 +1992,9 @@ jobs:
           echo "Attempting to build with flutter_distributor, it might fail..."
           # --skip-clean: בלעדיו ה-distributor מריץ flutter clean ובונה מאפס
           # (Rust + CMake) את מה שכבר נבנה בשלב הקודם — ~9 דקות לפח.
-          flutter_distributor release --name=production --jobs=release-linux-deb --skip-clean || true
+          flutter_distributor package --platform linux --targets deb --skip-clean \
+            --build-dart-define "OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" \
+            --build-dart-define "OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION" || true
 
           # 2. שני מסלולים: אם ה-distributor הצליח (Depends תקין) — נפרק את ה-deb
           # שיצר כדי להזריק את ה-WPE runtime; אם נכשל — נשאר עץ מפורק עם control.
@@ -2036,6 +2026,7 @@ jobs:
           if [ -n "$(tail -c1 "$CONTROL_FILE")" ]; then
             echo >> "$CONTROL_FILE"
           fi
+          grep -q '^Homepage:' "$CONTROL_FILE" || echo 'Homepage: https://otzaria.org' >> "$CONTROL_FILE"
 
           # ה-distributor עלול להטביע ארכיטקטורה שגויה בבנייה צולבת-שם — מיישרים למארח.
           if [ "${{ matrix.arch }}" = "aarch64" ]; then
@@ -2070,7 +2061,7 @@ jobs:
           cp linux/packaging/otzaria.metainfo.xml "$DEB_DIR/usr/share/metainfo/otzaria.metainfo.xml"
 
           # make_config תומך רק ב-Name אחד — השם העברי נוסף כתרגום.
-          sed -i '/^Name=/a Name[he]=אוצריא' "$DEB_DIR/usr/share/applications/otzaria.desktop"
+          sed -i '/^Name=/a Name[he]=אוצריא\nComment=A Jewish books library\nComment[he]=ספריית ספרי קודש' "$DEB_DIR/usr/share/applications/otzaria.desktop"
 
           # שם קובץ מובחן ל-arm64 — אחרת שני ה-deb מתנגשים באותו שם ב-release.
           if [ "${{ matrix.arch }}" = "aarch64" ]; then
@@ -2104,7 +2095,9 @@ jobs:
           RPM_MAKE_CONFIG_ORIGINAL="$RUNNER_TEMP/rpm_make_config.original.yaml"
           cp linux/packaging/rpm/make_config.yaml "$RPM_MAKE_CONFIG_ORIGINAL"
           bash tool/signing/linux/strip_rpm_requires.sh "$RPM_MAKE_CONFIG_ORIGINAL" > linux/packaging/rpm/make_config.yaml
-          flutter_distributor release --name=production --jobs=release-linux-rpm --skip-clean || true
+          flutter_distributor package --platform linux --targets rpm --skip-clean \
+            --build-dart-define "OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" \
+            --build-dart-define "OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION" || true
           cp "$RPM_MAKE_CONFIG_ORIGINAL" linux/packaging/rpm/make_config.yaml
 
           # 2. מצא את קובץ ה-spec הפגום שהכלי יצר
@@ -2142,7 +2135,7 @@ jobs:
           bash /tmp/bundle_wpe.sh "$(dirname "$RPM_LIB_SO")"
 
           # ראה שלב ה-deb: השם העברי כתרגום. %install מעתיק את ה-desktop מ-BUILD/.
-          sed -i '/^Name=/a Name[he]=אוצריא' "$RPM_TOP_DIR_ABS/BUILD/otzaria.desktop"
+          sed -i '/^Name=/a Name[he]=אוצריא\nComment=A Jewish books library\nComment[he]=ספריית ספרי קודש' "$RPM_TOP_DIR_ABS/BUILD/otzaria.desktop"
 
           # ארכיוני התוספים המצורפים — ליד ה-executable (ההורה של lib ב-bundle).
           if [ -d installer/bundled_plugins ]; then
@@ -2262,6 +2255,15 @@ jobs:
           # linux-build ולכן מסירה את ה-marker אצלה במפורש.
           touch linux-build/portable.marker
       
+      # הזהות (Maintainer, Packager, Vendor, אתר, רישיון, Comment) נבדקת על החבילה האמיתית עם dpkg-deb ו-rpm.
+      # מקור הערכים: tool/identity/product_identity.json. כשל כאן עוצר את השחרור.
+      - name: Verify package identity metadata (dpkg-deb / rpm)
+        if: (matrix.target == 'deb' && steps.find_packages.outputs.deb_file != '') || (matrix.target == 'rpm' && steps.find_packages.outputs.rpm_file != '')
+        shell: bash
+        env:
+          PACKAGE_FILE: ${{ matrix.target == 'deb' && steps.find_packages.outputs.deb_file || steps.find_packages.outputs.rpm_file }}
+        run: bash tool/identity/check_linux_package.sh "$PACKAGE_FILE"
+
       - name: Upload Linux DEB package
         if: matrix.target == 'deb' && steps.find_packages.outputs.deb_file != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2284,7 +2286,7 @@ jobs:
           path: linux-build/*
 
       # build-library-index.yml שבמאגר SeforimLibrary בונה את אינדקס הספרייה
-      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search_engine נבנה. הנעילה
+      # מחבילת ה-raw הזו, וחותם באיזו גרסת otzaria_search נבנה. הנעילה
       # נוסעת לשם כארטיפקט לצד החבילה — הבנייה כאן מסרבת לאינדקס שנבנה בגרסה אחרת.
       - name: Upload index build inputs
         if: matrix.target == 'raw' && matrix.arch == 'x86_64'
@@ -2399,7 +2401,7 @@ jobs:
       # המאמת העצמאי שנארז במסייע ל-Linux (ריק = בלי מאמת, כמו היום). לא חוסם: כמו המסייע עצמו.
       - name: Set up Dart (verifier shipped with the Linux Download Assistant)
         if: matrix.target == 'raw'
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
 
       # כלי עזר, לא רכיב של הגרסה: כישלון כאן לא יפיל את שחרור אוצריא.
       # C + GTK3 בלבד (docs/download_assistant.md, "מסייע ההורדה ל-Linux").
@@ -2545,7 +2547,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          # Java stays (links only, no space): otherwise setup-java downloads it on every run.
+          sudo find "$AGENT_TOOLSDIRECTORY" -mindepth 1 -maxdepth 1 ! -name 'Java_*' -exec rm -rf {} +
           echo "Disk space after cleanup:"
           df -h
 
@@ -2562,7 +2565,7 @@ jobs:
           flutter-version: 3.50.1
 
       - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
 
@@ -2715,10 +2718,24 @@ jobs:
           bash installer/download_bundled_plugins.sh android
           if [ -d installer/bundled_plugins ]; then
             cp installer/bundled_plugins/*.otzplugin assets/bundled_plugins/
+            # אסימוני האמון (<archive>.otztrust), כשהחנות החזירה כאלה.
+            cp installer/bundled_plugins/*.otztrust assets/bundled_plugins/ 2>/dev/null || true
           fi
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+          android: 'true'
 
       - name: Build Android APK
         env:
@@ -2731,7 +2748,7 @@ jobs:
           # Generate the settings .g.dart files: search index + translation catalog.
           dart run tool/generate_search_index.dart
           dart run tool/generate_settings_l10n.dart
-          flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"
+          flutter build apk --release --flavor direct --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION"
           bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/directRelease \
             build/app/outputs/flutter-apk/app-direct-release.apk build/dart-symbols otzaria-dart-symbols-android \
             || echo "::warning::Android Dart symbols are incomplete; the release goes out without them"
@@ -2961,7 +2978,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Dart (arm64)
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           architecture: arm64
 
@@ -2970,7 +2987,7 @@ jobs:
         run: echo "DART_ARM64=$DART_HOME/bin/dart" >> "$GITHUB_ENV"
 
       - name: Set up Dart (x64, runs under Rosetta)
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
         with:
           architecture: x64
 
@@ -2992,7 +3009,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -3055,7 +3072,7 @@ jobs:
 
       # התקנת Rust יציבה לפני flutter build
       - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
 
@@ -3068,6 +3085,17 @@ jobs:
 
       - name: Fetch biographies data
         uses: ./.github/actions/fetch-biographies
+
+      - name: Flutter dependencies (for the search engine step)
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          flutter pub get --enforce-lockfile
+
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Prepare Flutter dependencies for macOS release
         run: |
@@ -3087,7 +3115,7 @@ jobs:
           tries=0
           until [ $tries -ge 3 ]
           do
-            if flutter build macos --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"; then
+            if flutter build macos --release --verbose "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" "--dart-define=OTZARIA_DISTRIBUTION_BUILD=$OFFICIAL_PRODUCTION"; then
               break
             fi
             tries=$((tries+1))
@@ -3598,7 +3626,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -3673,6 +3701,7 @@ jobs:
         env:
           LIBRARY_RESULT: ${{ needs.build_library_assets.result }}
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
         run: |
           $ErrorActionPreference = 'Stop'
           $bundles = @(@{ Dir = 'installer-inputs\windows'; Arch = 'x64' })
@@ -3692,6 +3721,9 @@ jobs:
           $index = @(Get-ChildItem installer-inputs\library\*-library-index.tar.zst.manifest.json -ErrorAction SilentlyContinue)
           if ($env:LIBRARY_RESULT -ne 'success') {
             Write-Host "::warning::build_library_assets did not succeed - the regular installers are built without library support"
+          } elseif (-not $env:RELEASE_TAG) {
+            # ריצה חלקית אינה יוצרת שחרור: אין תג שממנו המתקין יוריד את חלקי הספרייה.
+            Write-Host "::warning::no release tag in this run - the regular installers are built without library support"
           } elseif ($library.Count -ne 1 -or $index.Count -gt 1) {
             throw "Expected one library and at most one index manifest, found $($library.Count) and $($index.Count)"
           } else {
@@ -3775,6 +3807,8 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) `
             "/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
@@ -3789,6 +3823,8 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
+          # מאפייני הקובץ של המתקין: גרסת pubspec המלאה, כולל מספר הבנייה (tool/windows/OtzariaVersion.ps1)
+          . ./tool/windows/OtzariaVersion.ps1; $null = Set-OtzariaVersionEnvironment -Version (Get-OtzariaPubspecVersion)
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) `
             "/DReleaseTag=$env:RELEASE_TAG" "/DPinnedFingerprints=$env:INSTALLER_RELEASE_PINS" /DAppArch=arm64 installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
@@ -4114,7 +4150,7 @@ jobs:
       ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
           github.repository == 'Otzaria/otzaria' &&
           github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.signing_validation != true &&
-          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          inputs.build_windows && inputs.build_windows_full && inputs.build_linux && inputs.build_android && inputs.build_macos &&
           github.ref == 'refs/heads/dev' &&
           (github.actor_id == '216508796' || github.actor_id == '116633732') &&
           'production-signing' || '' }}
@@ -4191,6 +4227,15 @@ jobs:
           ARM64_RESULT: ${{ needs.build_windows_arm64.result }}
         run: |
           set -euo pipefail
+          # Re-running failed jobs after the release was published reuses this release id. The check below
+          # deletes every asset that no job of this run reported, i.e. the signed metadata of the previous
+          # attempt, so it must never run against a published release.
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          if ! jq -e --arg id "$RELEASE_ID" \
+              'type == "object" and (.id | tostring) == $id and .draft == true' <<<"$release" >/dev/null; then
+            echo "::error::release $RELEASE_ID is no longer a draft or its response is invalid; refusing to change assets" >&2
+            exit 1
+          fi
           required=(library windows windows-installer android android-full macos)
           for target in deb rpm raw full; do
             for arch in x86_64 aarch64; do
@@ -4199,7 +4244,8 @@ jobs:
           done
           [ "$ARM64_RESULT" = skipped ] || required+=(windows-arm64)
           flutter pub get --enforce-lockfile
-          dart run tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
+          # לא "dart run": הוא מריץ גם את ה-build hooks, שמקמפלים את מנוע החיפוש.
+          dart tool/release/verify_release_draft.dart "$RELEASE_ID" release-records release-files \
             "$RUNNER_TEMP/release-assets.json" "${required[@]/#/otzaria-release-record-}"
 
       # נתוני החיפוש החכם לתג הספרייה שהשחרור אורז, ממאגרים אחרים בארגון.
@@ -4213,7 +4259,8 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
-          dart run tool/release/semantic_release_components.dart \
+          # לא "dart run": הוא מריץ גם את ה-build hooks, שמקמפלים את מנוע החיפוש.
+          dart tool/release/semantic_release_components.dart \
             --library-tag "$LIBRARY_TAG" \
             --out "$RUNNER_TEMP/semantic-components.json"
 
@@ -4232,7 +4279,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/semantic-components.json" ]; then
             external=(--external "$RUNNER_TEMP/semantic-components.json")
           fi
-          dart run tool/release/generate_release_manifest.dart \
+          dart tool/release/generate_release_manifest.dart \
             --tag "$RELEASE_TAG" \
             --version "$RELEASE_VERSION" \
             --dir release-files \

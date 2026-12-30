@@ -21,7 +21,7 @@ jobs:
   deploy_play:
     name: Build and publish to Google Play production
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     # id-token ו-attestations נדרשים ל-Attestation של ה-AAB; בקריאה מ-build-and-announce.yml
     # ה-job הקורא (trigger_google_play_deploy) חייב להעניק אותם.
     permissions:
@@ -63,7 +63,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          # Java stays (links only, no space): otherwise setup-java downloads it on every run.
+          sudo find "$AGENT_TOOLSDIRECTORY" -mindepth 1 -maxdepth 1 ! -name 'Java_*' -exec rm -rf {} +
           echo "Disk space after cleanup:"
           df -h
 
@@ -97,14 +98,14 @@ jobs:
 
       - name: Set up legacy Flutter SDK
         if: steps.release-sdk.outputs.source == 'legacy-workflow'
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: stable
           flutter-version: ${{ steps.release-sdk.outputs.version }}
           cache: true
 
       - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
 
@@ -250,6 +251,12 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Search engine from source (pinned commit)
+        uses: ./.github/actions/seforim-engine-from-source
+        with:
+          android: 'true'
+          rust-targets: armv7-linux-androideabi,aarch64-linux-android,x86_64-linux-android
+
       - name: Generate settings search index
         run: dart run tool/generate_search_index.dart
 
@@ -266,7 +273,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build appbundle --release --flavor play
+        run: flutter build appbundle --release --flavor play "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)" --dart-define=OTZARIA_DISTRIBUTION_BUILD=true
 
       # ארטיפקט בלבד: השחרור כבר פורסם, ונכס שנוסף אחריו אינו ב-SHA256SUMS החתום.
       - name: Collect Dart symbols

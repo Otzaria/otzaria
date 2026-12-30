@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
@@ -25,21 +26,33 @@ Future<int> reusableDownloadBytes(
   }
 }
 
-/// תפוסה נוספת בשיא החיבור, ומה שנשאר ממנו לקראת החילוץ.
+/// תפוסה נוספת בשיא ההורדה, ומה שנשאר ממנה לקראת החילוץ.
 typedef DownloadSpace = ({int peak, int retained});
 
-/// תוספת השטח, בניכוי בייטים שניתנים להמשך לפי חוזה המוריד.
+/// תוספת השטח, בניכוי בייטים שניתנים להמשך לפי חוזה המוריד. בשיא נכלל גם
+/// העותק שהמוריד מחזיק בזמן צירוף טווחים ([PatchDownloader.segmentAssemblyOverhead]).
+/// [url] ו-[sha256] — של הקובץ היחיד; בנכס מפוצל נלקחים אלה של החלקים.
 Future<DownloadSpace> additionalDownloadSpace({
+  required PatchDownloader downloader,
   required String destPath,
   required String identity,
   required int size,
+  required String url,
+  String? sha256,
   SplitAsset? split,
 }) async {
   if (split == null) {
-    final remaining = size <= 0
-        ? 0
-        : size - await reusableDownloadBytes(destPath, identity, size);
-    return (peak: remaining, retained: remaining);
+    if (size <= 0) return (peak: 0, retained: 0);
+    final remaining =
+        size - await reusableDownloadBytes(destPath, identity, size);
+    final assembly = downloader.segmentAssemblyOverhead(
+      destPath: destPath,
+      url: url,
+      expectedSize: size,
+      expectedSha256: sha256,
+      resumeToken: identity,
+    );
+    return (peak: remaining + assembly, retained: remaining);
   }
   final joined = await reusableDownloadBytes(
     destPath,
@@ -48,19 +61,40 @@ Future<DownloadSpace> additionalDownloadSpace({
   );
   if (joined == split.size) return (peak: 0, retained: 0);
   var reusableParts = 0;
+  var assembly = 0;
   for (var i = 0; i < split.parts.length; i++) {
     final part = split.parts[i];
-    reusableParts += await reusableDownloadBytes(
-      PatchDownloader.splitPartPath(destPath, i),
-      '$identity|${part.name}|${part.sha256}',
-      part.size,
+    final partPath = PatchDownloader.splitPartPath(destPath, i);
+    final partToken = '$identity|${part.name}|${part.sha256}';
+    reusableParts += await _reusablePartBytes(partPath, partToken, part.size);
+    // החלקים יורדים בזה אחר זה, ולכן רק צירוף אחד מתקיים בכל רגע.
+    assembly = math.max(
+      assembly,
+      downloader.segmentAssemblyOverhead(
+        destPath: partPath,
+        url: part.downloadUrl,
+        expectedSize: part.size,
+        expectedSha256: part.sha256,
+        resumeToken: partToken,
+      ),
     );
   }
-  // החלקים נשארים עד שהארכיון המחובר נשמר, ונמחקים לפני החילוץ.
-  return (
-    peak: split.size * 2 - reusableParts,
-    retained: split.size - reusableParts,
-  );
+  // החלקים הם הארכיון: הם אינם מחוברים לעותק נוסף, ונקראים ישירות בחילוץ.
+  final remaining = split.size - reusableParts;
+  return (peak: remaining + assembly, retained: remaining);
+}
+
+/// חלק בגודל המלא נספר גם בלי סימון תואם (למשל אחרי
+/// [PatchDownloader.invalidateSplitParts]): המוריד מאמת אותו מול ה-sha256 של
+/// החלק ומאמץ אותו בלי רשת, וחלק פגום נמחק לפני שהמחליף נכתב.
+Future<int> _reusablePartBytes(String path, String identity, int size) async {
+  try {
+    final file = File(path);
+    if (size > 0 && await file.exists() && await file.length() == size) {
+      return size;
+    }
+  } catch (_) {}
+  return reusableDownloadBytes(path, identity, size);
 }
 
 /// האם נשמר קובץ חלקי של הנכס שהמוריד ימשיך ממנו (ראו [additionalDownloadSpace]).
@@ -79,7 +113,7 @@ Future<bool> hasReusableDownload({
   }
   for (var i = 0; i < split.parts.length; i++) {
     final part = split.parts[i];
-    final partBytes = await reusableDownloadBytes(
+    final partBytes = await _reusablePartBytes(
       PatchDownloader.splitPartPath(destPath, i),
       '$identity|${part.name}|${part.sha256}',
       part.size,

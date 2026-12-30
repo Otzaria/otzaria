@@ -57,6 +57,10 @@ class AppDialog extends StatefulWidget {
   /// הגלילה יושב בשוליים ולא מעל הטקסט. להודעה ארוכה ב-[customContent].
   final bool scrollable;
 
+  /// גוף לקריאה בלבד (יומן, הודעה ארוכה): חיצים למעלה/למטה, PageUp/PageDown
+  /// ו-Home/End גוללים אותו ([AppDialogFrame.scrollBodyWithKeys]).
+  final bool scrollBodyWithKeys;
+
   /// מגביל את שורות הכותרת (עם "…"). לכותרת שמכילה שם שהמשתמש בחר: בהגדלת
   /// טקסט כותרת ארוכה תופסת את כל החלון ודוחקת את התוכן והכפתורים החוצה.
   final int? titleMaxLines;
@@ -78,6 +82,7 @@ class AppDialog extends StatefulWidget {
     this.headerTrailing,
     this.size = AppDialogSize.small,
     this.scrollable = false,
+    this.scrollBodyWithKeys = false,
     this.titleMaxLines,
   }) : assert(
          content != null || customContent != null,
@@ -102,6 +107,7 @@ class AppDialog extends StatefulWidget {
     this.headerTrailing,
     this.size = AppDialogSize.small,
     this.scrollable = false,
+    this.scrollBodyWithKeys = false,
     this.titleMaxLines,
     this.onConfirm,
   }) : assert(
@@ -127,7 +133,8 @@ class AppDialog extends StatefulWidget {
        onConfirm = null,
        isDirty = null,
        titleMaxLines = null,
-       scrollable = false;
+       scrollable = false,
+       scrollBodyWithKeys = false;
 
   @override
   State<AppDialog> createState() => _AppDialogState();
@@ -159,6 +166,7 @@ class _AppDialogState extends State<AppDialog> {
       trailing: widget.headerTrailing,
       size: widget.size,
       scrollable: widget.scrollable,
+      scrollBodyWithKeys: widget.scrollBodyWithKeys,
       isDirty: widget.isDirty,
       confirmDiscard: confirmDiscardChanges,
       onClose: _cancel,
@@ -263,34 +271,24 @@ Future<bool?> showSingleActionDialog({
   bool Function()? onConfirm,
   IconData? icon,
   AppDialogSize size = AppDialogSize.small,
-  // לדיאלוג שרוחבו תלוי בתוכן שנטען אחרי שנפתח; גובר על [size].
-  ValueListenable<AppDialogSize>? sizeListenable,
   bool scrollable = false,
-}) {
-  Widget dialog(AppDialogSize size) => AppDialog.singleAction(
-    title: title,
-    content: content,
-    customContent: customContent,
-    confirmText: confirmText,
-    onConfirm: onConfirm,
-    icon: icon,
-    size: size,
-    scrollable: scrollable,
-  );
-  return showDialogUntilTornDown<bool>(
-    context: context,
-    barrierDismissible: barrierDismissible,
-    builder: (_) => _withOpenerDirection(
-      context,
-      sizeListenable == null
-          ? dialog(size)
-          : ValueListenableBuilder<AppDialogSize>(
-              valueListenable: sizeListenable,
-              builder: (_, size, _) => dialog(size),
-            ),
+}) => showDialogUntilTornDown<bool>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  builder: (_) => _withOpenerDirection(
+    context,
+    AppDialog.singleAction(
+      title: title,
+      content: content,
+      customContent: customContent,
+      confirmText: confirmText,
+      onConfirm: onConfirm,
+      icon: icon,
+      size: size,
+      scrollable: scrollable,
     ),
-  );
-}
+  ),
+);
 
 Future<bool?> showTwoActionsDialog({
   required BuildContext context,

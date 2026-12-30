@@ -228,7 +228,6 @@ void main() {
                 'בחירת מפרשים',
                 'כווץ את כל המפרשים',
                 'פתח כרטיסיית מפרשים',
-                'המפרש הבא',
               ]) {
                 final finder = find.byTooltip(tooltip);
                 expect(

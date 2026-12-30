@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_library_books_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -48,9 +49,13 @@ void main() {
       WidgetTester tester, {
       PluginSearchField? field,
       String text = '',
+      PluginFilterPlace? place,
+      TextEditingController? controller,
     }) async {
-      final controller = TextEditingController(text: text);
-      addTearDown(controller.dispose);
+      if (controller == null) {
+        controller = TextEditingController(text: text);
+        addTearDown(controller.dispose);
+      }
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -59,7 +64,7 @@ void main() {
               hintText: 'חיפוש',
               extraActions: field == null
                   ? null
-                  : PluginSearchFieldExtraActions(field),
+                  : PluginSearchFieldExtraActions(field, place: place),
               autofocus: true,
             ),
           ),
@@ -86,6 +91,80 @@ void main() {
       expect(find.byKey(_buttonKey), findsNothing);
       await pumpField(tester);
       expect(find.byKey(_buttonKey), findsNothing);
+    });
+
+    testWidgets('מסנני הספר נבדקים מול המקום של אותו שדה', (tester) async {
+      PluginSearchFieldActionsRegistry.instance.registerPayload('voice', {
+        'id': 'dictate',
+        'title': 'חיפוש בדיבור',
+        'fields': ['library', 'inBook'],
+        'bookCategories': ['/הלכה'],
+      });
+      PluginFilterBook at(String? path) =>
+          PluginFilterBook(type: 'pdf', categoryPath: () => path);
+      for (final (field, place, shown) in [
+        (PluginSearchField.library, at('/הלכה/טור'), true),
+        (PluginSearchField.library, at('/'), false),
+        (PluginSearchField.inBook, at('/הלכה'), true),
+        (PluginSearchField.inBook, at('/תנ"ך'), false),
+        (PluginSearchField.inBook, null, false),
+      ]) {
+        await pumpField(tester, field: field, place: place);
+        expect(
+          find.byKey(_buttonKey),
+          shown ? findsOneWidget : findsNothing,
+          reason: '${field.name} ${place?.categoryPath}',
+        );
+      }
+    });
+
+    testWidgets('תקציב השדה כולל כפתור של סשן גם אחרי מעבר קטגוריה', (
+      tester,
+    ) async {
+      const field = PluginSearchField.library;
+      final registry = PluginSearchFieldActionsRegistry.instance;
+      registry.registerPayload('voice', {
+        'id': 'dictate',
+        'title': 'חיפוש בדיבור',
+        'fields': [field.name],
+        'bookCategories': ['/הלכה'],
+      });
+      registry.registerPayload('voice', {
+        'id': 'always',
+        'title': 'חיפוש כללי',
+        'fields': [field.name],
+      });
+      final controller = await pumpField(
+        tester,
+        field: field,
+        place: PluginFilterBook(categoryPath: () => '/הלכה'),
+      );
+      await tester.tap(find.byKey(_buttonKey));
+      await tester.pump();
+
+      final newPlace = PluginFilterBook(categoryPath: () => '/מקרא');
+      await pumpField(
+        tester,
+        field: field,
+        place: newPlace,
+        controller: controller,
+      );
+      expect(find.byKey(_buttonKey), findsOneWidget);
+      expect(find.byTooltip('חיפוש כללי'), findsOneWidget);
+      expect(
+        PluginSearchFieldExtraActions(field, place: newPlace).maxButtonCount,
+        2,
+      );
+
+      final sessions = PluginSearchFieldSessionService.instance;
+      final binding = tester.state(
+        find.byType(PluginSearchFieldActions),
+      ) as PluginSearchFieldBinding;
+      final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
+      sessions.endSession('voice', session.id);
+      await tester.pump();
+      expect(find.byKey(_buttonKey), findsNothing);
+      expect(find.byTooltip('חיפוש כללי'), findsOneWidget);
     });
 
     testWidgets(

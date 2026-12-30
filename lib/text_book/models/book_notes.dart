@@ -6,6 +6,9 @@ import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 /// השחזור מציב את הגוף אחרי הסמן או בסוף השורה, ועוגני השורה אינם מוצבים.
 typedef BookNote = ({int noteIndex, int charPos, String? marker, String body});
 
+/// הערה מעוצבת ושורת המקור שלה (0-based), לספירת שורות בהעתקה.
+typedef BookNoteWithSource = ({int lineIndex, String html});
+
 /// הערות השוליים של ספר שלם מטבלת `line_note`, לפי `lineIndex`, ומופעי שמות
 /// הקודש שבגופן (`line_note_divine_name`). עובר ל-isolate וחזרה כמו שהוא.
 @immutable

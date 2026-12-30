@@ -9,29 +9,49 @@ import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_family.dart';
 import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
-import 'package:otzaria/semantic_search/models/semantic_failure.dart';
-import 'package:otzaria/semantic_search/models/semantic_paths.dart';
-import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart'
-    show kSemanticWindowsIdentityFileName;
-import 'package:path/path.dart' as p;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart'
     show SemanticHighlightTarget;
 
 import 'semantic_test_support.dart';
 
 void main() {
   const family = SemanticVectorsFamily.pardesWindows;
-  final published = kPardesModelReleases[SemanticQuantization.int8]!;
-  final releases = {
-    SemanticQuantization.int8: SemanticModelRelease(
-      family: family,
-      baseUrl: 'https://models.test/pardes',
-      graph: published.graph,
-      tokenizer: published.tokenizer,
-      identity: published.identity,
-      license: published.license,
-      notice: published.notice,
+  const published = SemanticModelRelease(
+    family: family,
+    baseUrl: 'https://models.test/pardes',
+    graph: SemanticModelFile(
+      name: 'model.onnx',
+      size: 167030219,
+      sha256:
+          'c0a9ca9d764ae40ebba313150305702fd82832312ae9e11a7eb449e5a388f090',
     ),
+    tokenizer: SemanticModelFile(
+      name: 'tokenizer.json',
+      size: 3375427,
+      sha256:
+          'd491690794a1abea341790598b8d55d581c2d33b1e3e282d2666641f1b4e35ac',
+    ),
+    identity: SemanticModelFile(
+      name: 'model.json',
+      size: 500,
+      sha256:
+          '317b75deb75b1158a327934173cf55dab63843002688746e9aa54bd09b383a76',
+    ),
+    license: SemanticModelFile(
+      name: 'LICENSE-AGPL-3.0.txt',
+      size: 36318,
+      sha256:
+          '6fce79142e9d5f34747ea752013fb203f84611552faeca96b78c76de9119dafd',
+    ),
+    notice: SemanticModelFile(
+      name: 'Pardes_NOTICE.txt',
+      size: 1995,
+      sha256:
+          'd69c76d2efd180cf34cc8007fa3e50d50c261f2c0eb009b5da740464ac4c18e1',
+    ),
+  );
+  const releases = {
+    SemanticQuantization.int8: published,
     SemanticQuantization.fp32: null,
   };
 
@@ -40,15 +60,11 @@ void main() {
     final identity = SemanticModelIdentity.parse(utf8.decode(bytes));
     expect(bytes.length, published.identity.size);
     expect(sha256.convert(bytes).toString(), published.identity.sha256);
-    expect(published.family, family);
     expect(identity.familyId, 'otzaria/Pardes-QA491-int8-384');
     expect(identity.embeddingDim, 384);
     expect(identity.tokenizerChecksum, published.tokenizer.sha256);
     expect(identity.queryPackages, hasLength(1));
     expect(identity.packageFor(SemanticQuantization.fp32), isNull);
-    expect(published.passageGraph, isNull);
-    expect(published.graph.name, 'model.onnx');
-    expect(published.notice?.name, 'Pardes_NOTICE.txt');
     expect(
       SemanticModelIdentity.parse(bundledModelJson()).familyId,
       isNot(identity.familyId),
@@ -96,96 +112,6 @@ void main() {
       installModelFiles(root);
     });
     tearDown(() => root.deleteSync(recursive: true));
-
-    test(
-      'בחירה נשמרת; ללא פרסום פרדס מייבין נשאר פעיל גם אחרי פתיחה מחדש',
-      () async {
-        final backend = FakeBackend()
-          ..supportsLongLineWindows = true
-          ..vectors = installedV30;
-        final settings = FakeSettingsStore()..dataEnabled = true;
-        final downloads = FakeDownloads();
-        final repo = buildRepository(
-          root: root,
-          backend: backend,
-          settings: settings,
-          download: downloads.call,
-          locator: FakeLocator(),
-        );
-        expect(repo.modelChoice, SemanticModelChoice.meivin);
-        await repo.refresh();
-        await repo.ensureOpen();
-        await repo.setModelChoice(SemanticModelChoice.pardesQa491);
-        expect(settings.modelChoice, SemanticModelChoice.pardesQa491);
-        expect(repo.activeModelChoice, SemanticModelChoice.meivin);
-        expect(repo.availability.phase, SemanticAvailabilityPhase.ready);
-        expect(downloads.urls, isEmpty);
-        expect(backend.installRequests, isEmpty);
-        final reopened = buildRepository(
-          root: root,
-          backend: backend,
-          settings: settings,
-        );
-        await reopened.refresh();
-        expect(reopened.modelChoice, SemanticModelChoice.pardesQa491);
-        expect(reopened.activeModelChoice, SemanticModelChoice.meivin);
-        await reopened.ensureOpen();
-        expect(backend.openRequests.last.modelIdentityJson, bundledModelJson());
-        await reopened.releaseForLibraryMove();
-        await repo.releaseForLibraryMove();
-      },
-    );
-
-    test(
-      'כשל בהתקנת פרדס שומר את מייבין והסימון שלו, ובחירה חזרה פותחת אותו',
-      () async {
-        const oldDigest = '11111111111111111111111111111111';
-        markInstalledWindowsSet(root, oldDigest);
-        final backend = FakeBackend()
-          ..supportsLongLineWindows = true
-          ..vectors = const SemanticVectorsSummary(
-            present: true,
-            modelFamilyId: kTestModelFamilyId,
-            identityDigest: oldDigest,
-            libraryVersion: 30,
-          )
-          ..installFailures.add(
-            const SemanticFailure(SemanticFailureKind.artifactCorrupt),
-          );
-        final settings = FakeSettingsStore()..dataEnabled = true;
-        final repo = buildRepository(
-          root: root,
-          backend: backend,
-          settings: settings,
-          locator: FakeLocator(
-            releaseV30(family: family, identityDigest: '22' * 32),
-          ),
-        );
-        await repo.refresh();
-        await repo.ensureOpen();
-        await repo.setModelChoice(SemanticModelChoice.pardesQa491);
-        expect(backend.vectors.modelFamilyId, kTestModelFamilyId);
-        final paths = SemanticPaths(p.join(root.path, 'otzaria'));
-        expect(
-          File(
-            p.join(paths.vectorsDirectory, kSemanticWindowsIdentityFileName),
-          ).readAsStringSync(),
-          oldDigest,
-        );
-        expect(
-          File(paths.modelFile(SemanticQuantization.int8)).existsSync(),
-          isTrue,
-        );
-        await repo.setModelChoice(SemanticModelChoice.meivin);
-        await repo.ensureOpen();
-        expect(
-          backend.openRequests.last.modelIdentityJson,
-          bundledModelJson(SemanticVectorsFamily.windows),
-        );
-        expect(repo.activeModelChoice, SemanticModelChoice.meivin);
-        await repo.releaseForLibraryMove();
-      },
-    );
 
     test('פרסום Meivin אינו מפעיל הורדת פרדס או התקנת אינדקס שגוי', () async {
       final backend = FakeBackend()

@@ -93,6 +93,9 @@ abstract class LibraryMessages {
       'תוכן הספר השתנה. אפשר לרענן ספרים שהשתנו באמצעות „עדכן” '
       'בהגדרות הספרייה, ללא איפוס האינדקס.';
 
+  static const String booksLeftOutOfSearch =
+      'ספרים שנוספו או השתנו אינם נכללים בחיפוש עד לעדכון האינדקס.';
+
   static const String updateSearchIndex = 'עדכן אינדקס';
 
   static String indexingCompleted(List<IndexingFailure> failures) {
@@ -229,10 +232,38 @@ abstract class LibraryMessages {
       '$message — הקריאה מהכונן נכשלה, ולכן חלק מהקבצים הנלווים או מפירוט '
       'השינויים לא נבדקו';
 
+  /// [message] הוא סיכום העדכון; [failure] — הערה על פריט נלווה שלא עודכן או
+  /// שעודכן בלי שינוי בספרייה.
+  static String withCompanionFailure(String message, String failure) =>
+      '$message — $failure';
+
   /// [message] הוא סיכום העדכון; הנלווים לא נבדקו כי עדכון רשת קודם עוד רץ.
   static String companionsSkippedNetworkBusy(String message) =>
       '$message — הקבצים הנלווים לא עודכנו כי עדכון קודם מהרשת עוד רץ. '
       'אפשר לנסות שוב בעוד רגע';
+
+  static const String mirrorSemanticUpdated = 'נתוני החיפוש החכם עודכנו מהכונן';
+
+  static const String mirrorSemanticBusy =
+      'עדכון נתוני החיפוש החכם כבר רץ ברקע, ולכן לא עודכן מהכונן';
+
+  static const String mirrorSemanticVerifying =
+      'מאמת את נתוני החיפוש החכם שבכונן';
+
+  static const String mirrorSemanticInstalling =
+      'מתקין את נתוני החיפוש החכם מהכונן';
+
+  static const String mirrorSemanticCopying =
+      'מעתיק מהכונן את נתוני החיפוש החכם';
+
+  static const String mirrorSemanticIncompatible =
+      'נתוני החיפוש החכם שבכונן לא תואמים לגרסת אוצריא הזו, ולכן לא עודכנו';
+
+  static const String mirrorSemanticFailed =
+      'עדכון החיפוש החכם מהכונן נכשל, והנתונים הקודמים נשמרו';
+
+  static const String mirrorSemanticNoDiskSpace =
+      'אין מספיק מקום פנוי לעדכון החיפוש החכם מהכונן';
 
   static const String mirrorReadingChangesNotes =
       'קורא מהכונן את פירוט השינויים';
@@ -248,10 +279,21 @@ abstract class LibraryMessages {
       'התקינו את תעודת האבטחה שלו או בקשו ממנו לאפשר את ההורדה, ונסו שוב. '
       'אפשר גם להוריד במסייע ההורדה ולבחור את התיקייה שהוכנה.';
 
+  static const String libraryDownloadCertificateExpired =
+      'החיבור המאובטח לשרת ההורדה נכשל כי תעודת האבטחה נראית פגת תוקף. '
+      'בדקו שהתאריך והשעה במחשב נכונים. '
+      'אם יש סינון אינטרנט או אנטי-וירוס שסורק חיבורים מאובטחים, '
+      'ייתכן שתעודת האבטחה שלו ישנה: עדכנו אותה ונסו שוב. '
+      'אפשר גם להוריד במסייע ההורדה ולבחור את התיקייה שהוכנה.';
+
   static const String updateInstallerLaunchError = 'שגיאה בהפעלת מתקין העדכון';
 
   static const String updateDiskSpaceError =
       'אין מספיק מקום פנוי בדיסק לעדכון הספרייה';
+
+  static const String updateFat32SpaceError =
+      'ייתכן שהעדכון חרג ממגבלת 4GiB לקובץ בכונן FAT32 או שנגמר המקום הפנוי. '
+      'אם גודל הקובץ חורג מהמגבלה, העבירו את הספרייה לכונן NTFS או exFAT.';
 
   static const String libraryDownloadDiskFull =
       'אין מספיק מקום פנוי בכונן להשלמת התקנת הספרייה. '

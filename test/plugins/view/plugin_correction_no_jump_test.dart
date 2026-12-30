@@ -1,11 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/plugins/repository/plugin_correction_draft_repository.dart';
 import 'package:otzaria/plugins/services/plugin_correction_session_service.dart';
 import 'package:otzaria/plugins/view/plugin_correction_paragraph.dart';
+import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 
@@ -36,6 +38,12 @@ Future<PluginCorrectionSessionService> _begin(
   );
   return service;
 }
+
+/// בשולחן העבודה צפיפות הערכה (compact) מזיזה שדה טקסט; במגע היא רגילה.
+const _densities = TargetPlatformVariant({
+  TargetPlatform.windows,
+  TargetPlatform.android,
+});
 
 Widget _paragraph(
   PluginCorrectionSessionService service,
@@ -87,12 +95,63 @@ Future<void> _click(WidgetTester tester, Offset point) async {
   }
 }
 
+/// נקודת הפתיחה של [text] על המסך (הקצה הימני, קו הבסיס) והסגנון שבו האות
+/// הראשונה מצוירת, בתצוגה הרגילה ובעורך כאחד. קו הבסיס ולא תיבת הבחירה: גובה
+/// התיבה בשדה עריכה מחושב אחרת.
+({Offset origin, TextStyle style}) _textStart(
+  WidgetTester tester,
+  String text,
+) {
+  const first = TextSelection(baseOffset: 0, extentOffset: 1);
+  for (final object in tester.allRenderObjects) {
+    final (InlineSpan? span, List<TextBox> boxes) = switch (object) {
+      RenderEditable() when object.text!.toPlainText().trim() == text => (
+        object.text,
+        object.getBoxesForSelection(first),
+      ),
+      RenderParagraph() when object.text.toPlainText().trim() == text => (
+        object.text,
+        object.getBoxesForSelection(first),
+      ),
+      _ => (null, const []),
+    };
+    if (span == null) continue;
+    TextStyle? style;
+    void visit(InlineSpan node, TextStyle inherited) {
+      if (style != null || node is! TextSpan) return;
+      final merged = inherited.merge(node.style);
+      if (node.text?.isNotEmpty ?? false) {
+        style = merged;
+        return;
+      }
+      for (final child in node.children ?? const <InlineSpan>[]) {
+        visit(child, merged);
+      }
+    }
+
+    visit(span, const TextStyle());
+    final box = object as RenderBox;
+    final baseline = box.getDryBaseline(
+      box.constraints,
+      TextBaseline.alphabetic,
+    )!;
+    return (
+      origin: box.localToGlobal(Offset(boxes.first.right, baseline)),
+      style: style!,
+    );
+  }
+  throw StateError('הטקסט לא נמצא: $text');
+}
+
 void main() {
   setUpAll(() async {
     await (FontLoader('FrankRuhlCLM')
           ..addFont(rootBundle.load('fonts/FrankRuehlCLM-Medium.ttf'))
           ..addFont(rootBundle.load('fonts/FrankRuehlCLM-Bold.ttf')))
         .load();
+    await (FontLoader(
+      'Rubik',
+    )..addFont(rootBundle.load('fonts/Rubik-VariableFont_wght.ttf'))).load();
   });
 
   // רוחבים שבהם ריווח האותיות של שדה טקסט (0.5) שובר שורה אחרת מהקורא.
@@ -182,6 +241,141 @@ void main() {
       );
     }
   }
+
+  // הכותרת מקבלת בקורא רווח, גודל, משקל וגוון משלה; המעבר לעורך לא מזיז אותה.
+  for (final (family, weight) in [
+    ('FrankRuhlCLM', null),
+    ('Rubik', null),
+    ('Rubik', FontWeight.bold),
+  ]) {
+    for (final tag in ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']) {
+      testWidgets('שורת $tag נשארת במקומה ובסגנונה בעריכה: $family $weight', (
+        tester,
+      ) async {
+        final settings = RenderSettings(
+          fontSize: 20,
+          fontFamily: family,
+          fontWeight: weight,
+        );
+        for (final source in [
+          if (tag == 'p') 'פרק ששי',
+          if (tag != 'p') '<$tag>פרק ששי</$tag>',
+          if (tag != 'p') '<$tag id="a">פרק ששי</$tag>',
+        ]) {
+          final service = await _begin(tester, [source, _source]);
+          await tester.pumpWidget(
+            _app(
+              Column(
+                children: [
+                  for (final (i, text) in [source, _source].indexed)
+                    PluginCorrectionParagraph(
+                      tabId: 'tab',
+                      sectionIndex: i,
+                      sourceText: text,
+                      settings: settings,
+                      original: SmartTextWidget(text: text, settings: settings),
+                      service: service,
+                      sessionActive: true,
+                    ),
+                ],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final reading = _textStart(tester, 'פרק ששי');
+          final size = tester.getSize(
+            find.byType(PluginCorrectionParagraph).first,
+          );
+          await _click(tester, reading.origin + const Offset(-5, -5));
+          expect(find.byType(EditableText), findsOneWidget);
+          final editing = _textStart(tester, 'פרק ששי');
+          expect(
+            (editing.origin - reading.origin).distance,
+            lessThan(0.5),
+            reason: '$source: ${reading.origin} ← ${editing.origin}',
+          );
+          expect(editing.style.color, isSameColorAs(reading.style.color!));
+          expect(editing.style.fontSize, closeTo(reading.style.fontSize!, 0.1));
+          expect(editing.style.fontWeight, reading.style.fontWeight);
+          expect(editing.style.fontVariations, reading.style.fontVariations);
+          expect(
+            tester.getSize(find.byType(PluginCorrectionParagraph).first),
+            size,
+          );
+          await _finish(tester, service);
+        }
+      }, variant: _densities);
+    }
+  }
+
+  testWidgets('כותרת ארוכה נשברת לשורות בעורך בדיוק כמו בקורא', (tester) async {
+    for (final tag in ['h2', 'h3', 'h5']) {
+      final source = '<$tag>$_long</$tag>';
+      final service = await _begin(tester, [source]);
+      for (final width in [195.0, 264.0, 327.0, 441.0]) {
+        await tester.pumpWidget(
+          _app(
+            Align(
+              alignment: Alignment.topRight,
+              child: SizedBox(
+                width: width,
+                child: _paragraph(service, 0, source),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final height = tester.getSize(find.byType(SmartTextWidget)).height;
+        final reading = _textStart(tester, _long);
+        await _click(tester, reading.origin + const Offset(-5, -5));
+        final (top, bottom) = AppFonts.headingSpacing(tag);
+        expect(
+          tester.getSize(find.byType(EditableText)).height + top + bottom,
+          closeTo(height, 0.5),
+          reason: '$tag, $width',
+        );
+        expect(
+          (_textStart(tester, _long).origin - reading.origin).distance,
+          lessThan(0.5),
+          reason: '$tag, $width',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await _finish(tester, service);
+    }
+  }, variant: _densities);
+
+  testWidgets('כותרת שתוקנה נשארת במקומה', (tester) async {
+    const source = '<h3>פרק ששי</h3>';
+    final service = await _begin(tester, [source]);
+    await tester.pumpWidget(
+      _app(
+        Align(
+          alignment: Alignment.topRight,
+          child: _paragraph(service, 0, source),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final reading = _textStart(tester, 'פרק ששי');
+    final height = tester
+        .getSize(find.byType(PluginCorrectionParagraph))
+        .height;
+    await _click(tester, reading.origin + const Offset(-5, -5));
+    await tester.enterText(find.byType(EditableText), 'פרק שביעי');
+    await tester.pumpAndSettle();
+    expect(service.isCorrected('tab', 0, source), isTrue);
+    expect(
+      _textStart(tester, 'פרק שביעי').origin.dy,
+      closeTo(reading.origin.dy, 0.5),
+    );
+    expect(
+      tester.getSize(find.byType(PluginCorrectionParagraph)).height,
+      closeTo(height, 0.5),
+    );
+    await _finish(tester, service);
+  }, variant: _densities);
 
   testWidgets('העורך יורש ריווח אותיות ומילים מהתצוגה הרגילה', (tester) async {
     final service = await _begin(tester, [_source]);

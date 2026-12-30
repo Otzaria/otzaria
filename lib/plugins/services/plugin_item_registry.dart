@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:otzaria/plugins/models/plugin_book_identity.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_registry_item.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
@@ -11,10 +11,6 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
     extends ChangeNotifier {
   static const int maxTopLevelItemsPerPlugin = 2;
 
-  /// מספר הערכים המרבי ב-`bookTypes`/`bookSources` — מעל מספר הסוגים
-  /// המוכרים, כדי שרשימה מלאה תתקבל.
-  static const int maxBookFilterValues = 32;
-
   PluginItemRegistry({this.evaluator}) {
     evaluator?.addListener(notifyListeners);
   }
@@ -23,6 +19,15 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   final Map<PluginInstanceKey, List<T>> items = {};
   @protected
   final PluginConditionEvaluator? evaluator;
+
+  /// מקום קבוע לכל (pluginId, itemId) לפי הפעם הראשונה שנרשם. נשמר גם אחרי
+  /// סגירת המופע, כדי שפתיחה וסגירה של תוסף לא יערבבו את סדר הפקדים.
+  final Map<(String, String), int> _positions = {};
+
+  /// קובע ל-(pluginId, itemId) מקום בסוף הסדר אם עוד אין לו.
+  @protected
+  void rememberPosition(String pluginId, String itemId) =>
+      _positions.putIfAbsent((pluginId, itemId), () => _positions.length);
 
   @protected
   Exception exception(String code, String message);
@@ -76,6 +81,7 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
       }
       list.add(item);
     }
+    rememberPosition(pluginId, item.id);
     notifyListeners();
   }
 
@@ -140,22 +146,25 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
   /// (ונשאר רשום, כך שהוא חוזר כשהתנאי מתקיים).
   ///
   /// תצוגה מאוחדת: פריט אחד לכל (pluginId, itemId) גם כשכמה מופעים רשמו
-  /// אותו; רישום של מופע חי גובר על העותק הדקלרטיבי, המיקום לפי הראשון.
+  /// אותו; רישום של מופע חי גובר על העותק הדקלרטיבי. הסדר לפי [_positions].
   List<(String pluginId, T item)> getAll() {
     final evaluator = this.evaluator;
     final deduped = <(String, String), (String, T)>{};
     for (final entry in items.entries) {
       final pluginId = entry.key.pluginId;
       for (final item in entry.value) {
-        if (!(evaluator?.isVisible(pluginId, item.when) ?? true)) continue;
         final dedupeKey = (pluginId, item.id);
+        rememberPosition(pluginId, item.id);
+        if (!(evaluator?.isVisible(pluginId, item.when) ?? true)) continue;
         if (!deduped.containsKey(dedupeKey) ||
             entry.key.instanceId != PluginInstanceIds.pluginLevel) {
           deduped[dedupeKey] = (pluginId, item);
         }
       }
     }
-    return List.unmodifiable(deduped.values);
+    final keys = deduped.keys.toList()
+      ..sort((a, b) => _positions[a]!.compareTo(_positions[b]!));
+    return List.unmodifiable([for (final key in keys) deduped[key]!]);
   }
 
   /// מזהי המופעים שרשמו את [itemId] (כולל בתוך פריטי ילדים), בסדר הרישום —
@@ -171,67 +180,17 @@ abstract class PluginItemRegistry<T extends PluginRegistryItem>
       item.id == itemId ||
       item.children.any((child) => _treeContains(child, itemId));
 
-  /// `bookTypes` ו-`bookSources` של פריט — מסננים לפי זהות הספר שהפריט מוצג
-  /// עליו (`PluginBookIdentity.typeOf` / `sourceOf`). רשימה ריקה או חסרה = כל
-  /// ספר (ריקה מאפשרת לבטל מסנן בעדכון). ערך לא מוכר נדחה: שגיאת כתיב הייתה
-  /// מסתירה את הפריט מכל ספר בלי שום הודעה. על פריט עליון בלבד.
+  /// מסנני הספר של פריט, על פריט עליון בלבד.
   @protected
-  ({List<String> types, List<String> sources}) parseBookFilters(
+  PluginBookFilter parseBookFilter(
     Map<String, dynamic> json, {
     required bool isChild,
-  }) => (
-    types: _parseBookFilter(
-      json['bookTypes'],
-      field: 'bookTypes',
-      known: PluginBookIdentity.knownTypes,
-      isChild: isChild,
-    ),
-    sources: _parseBookFilter(
-      json['bookSources'],
-      field: 'bookSources',
-      known: PluginBookIdentity.knownSources,
-      isChild: isChild,
-    ),
+  }) => PluginBookFilter.parse(
+    json,
+    fail: (message) => exception('error.invalid_params', message),
+    supported: isChild ? const {} : PluginBookFilter.fields,
+    unsupportedMessage: 'is only allowed on top-level items',
   );
-
-  List<String> _parseBookFilter(
-    Object? raw, {
-    required String field,
-    required Set<String> known,
-    required bool isChild,
-  }) {
-    if (raw == null) return const [];
-    if (isChild) {
-      throw exception(
-        'error.invalid_params',
-        '$field is only allowed on top-level items',
-      );
-    }
-    if (raw is! List || raw.length > maxBookFilterValues) {
-      throw exception(
-        'error.invalid_params',
-        '$field must be a list of at most $maxBookFilterValues values',
-      );
-    }
-    final values = <String>[];
-    for (final value in raw) {
-      final normalized = value is String ? value.trim().toLowerCase() : null;
-      if (normalized == null || !known.contains(normalized)) {
-        throw exception(
-          'error.invalid_params',
-          'unknown value "$value" in $field',
-        );
-      }
-      if (values.contains(normalized)) {
-        throw exception(
-          'error.invalid_params',
-          'duplicate value "$normalized" in $field',
-        );
-      }
-      values.add(normalized);
-    }
-    return List.unmodifiable(values);
-  }
 
   /// contexts של פריט: ברירת מחדל מההורה או מ-[defaults], ופריט ילד מוגבל
   /// להקשרי ההורה.

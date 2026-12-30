@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
@@ -110,12 +111,13 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
 
   Future<void> _handleTap(String url) async {
     if (!mounted) return;
+    final context = this.context;
     final onTapUrl = widget.onTapUrl;
     if (onTapUrl != null && await onTapUrl(url)) return;
     try {
       final uri = Uri.parse(url);
-      if (!await canLaunchUrl(uri)) return;
-      await launchUrl(uri);
+      if (!await canLaunchUrl(uri) || !context.mounted) return;
+      await launchExternalUrl(uri, context: context);
     } catch (error) {
       debugPrint('Could not launch "$url": $error');
     }
@@ -127,8 +129,11 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     if (staticSpan != null) return staticSpan;
     _ensureRecognizers();
     final hover = widget.onAnchorHover != null;
+    final rootColor =
+        widget.style.color ?? DefaultTextStyle.of(context).style.color;
     final key = (
       document,
+      rootColor,
       widget.linkColor,
       widget.primaryColor,
       hover,
@@ -138,6 +143,7 @@ class _InlineHtmlTextState extends State<InlineHtmlText> {
     if (cached != null && _spanKey == key) return cached;
 
     Color? colorOf(InlineColorRole? role) => switch (role) {
+      InlineColorRole.root => rootColor,
       InlineColorRole.readerLink => widget.linkColor,
       InlineColorRole.primary => widget.primaryColor,
       null => null,

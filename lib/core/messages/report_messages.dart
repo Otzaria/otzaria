@@ -17,7 +17,13 @@ abstract class ReportMessages {
   static const linkTargetReview =
       'ההצעה תישלח לצוות אוצריא לבדיקת יעד הקישור. השינוי ייבחן בידי עורך.';
   static const linkTargetRequired =
-      'יש לציין יעד מדויק מוצע, עד 2000 תווים. אפשר לשמור טיוטה חלקית בכל עת.';
+      'יש לכתוב בשדה את היעד המדויק המוצע (אורך הטקסט: עד 2,000 תווים). אפשר לשמור טיוטה חלקית בכל עת.';
+
+  // נשלחים לעורך בשדה היעד המוצע רק מול שרת שאינו מכיר `link_problem`.
+  // בעברית תמיד: העורכים קוראים את הדיווח.
+  static const linkProblemNotALink = 'זה לא קישור — יש להסיר את הקישור.';
+  static const linkProblemWrongTarget =
+      'הקישור לא נכון — היעד הנכון אינו ידוע למדווח.';
   static const unreadableSavedReports =
       'חלק מהדיווחים נשמרו במבנה שגרסה זו אינה יכולה לקרוא. הם נשמרו ללא שינוי; ניתן לגבות אותם ולפתוח בגרסה תואמת.';
   static const reportQueueReadFailed =
@@ -167,6 +173,8 @@ abstract class ReportMessages {
   static const String pendingCleared = 'הדיווחים השמורים נמחקו.';
   static const String noPendingToSend = 'לא נמצאו דיווחים שמורים לשליחה.';
   static const String noPendingToExport = 'אין דיווחים שמורים לייצוא.';
+  static const String partialOfflineScriptExport =
+      'חלק מהדיווחים השמורים לא נקראו ולא ייכללו בסקריפט.';
   static const String scriptSavedWindows =
       'סקריפט השליחה נשמר בהצלחה. לשליחת הדיווחים הפעילו את הקובץ '
       'במחשב מחובר.';
@@ -180,6 +188,9 @@ abstract class ReportMessages {
   static String scriptSavedUnix(String fileName) =>
       'סקריפט השליחה נשמר בהצלחה. הריצו אותו במחשב מחובר '
       '(אם הקובץ אינו ניתן להרצה: bash $fileName).';
+
+  static String partialOfflineScriptSaved(String savedMessage) =>
+      'חלק מהדיווחים השמורים לא נקראו ולא נכללו בסקריפט. $savedMessage';
 
   static String scriptSaveError(Object error) => 'שגיאה בשמירת הסקריפט: $error';
 
@@ -215,4 +226,14 @@ abstract class ReportMessages {
   static const String appReportImageReadFailed = 'לא ניתן היה לקרוא את התמונה.';
   static const String appReportImageMarkFailed =
       'לא ניתן היה לשמור את הסימון על התמונה.';
+  static const String appReportCaptureFailed = 'לא ניתן היה ללכוד את המסך.';
+  static const String appReportCaptureTooLarge =
+      'הצילום או ההקלטה חורגים ממגבלת הגודל המותרת גם לאחר כיווץ.';
+  static const String offlineScriptIsLarge =
+      'הדיווחים כוללים קבצים מצורפים, ולכן קובץ השליחה גדול.';
+  static const String pluginReportImagesUnconfirmed =
+      'השרת לא אישר שכל התמונות נשמרו. הדיווח נשאר בתור עם התמונות '
+      'ויישלח שוב.';
+  static const String pluginReportNoLongerQueued =
+      'הדיווח כבר נשלח או הוסר מהתור, ולכן השינוי לא נשמר.';
 }

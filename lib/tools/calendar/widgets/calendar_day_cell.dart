@@ -29,7 +29,10 @@ Color? getDayBackgroundColor(
   return null;
 }
 
-/// תא יום בלוח השנה
+/// תא יום בלוח השנה.
+///
+/// בלי [isSelected] התא מאזין לבחירה בעצמו: בחירת יום אחר בונה מחדש רק את
+/// שני התאים שהבחירה עוברת ביניהם, ולא את כל הלוח.
 Widget buildDayCell(
   BuildContext context,
   CalendarState state,
@@ -39,13 +42,29 @@ Widget buildDayCell(
   VoidCallback onTap,
   VoidCallback onAdd, {
   List<String> additionalInfoLines = const [],
+  bool? isSelected,
 }) {
-  final isSelected =
-      state.selectedJewishDate.getJewishDayOfMonth() ==
-          jewishDate.getJewishDayOfMonth() &&
-      state.selectedJewishDate.getJewishMonth() ==
-          jewishDate.getJewishMonth() &&
-      state.selectedJewishDate.getJewishYear() == jewishDate.getJewishYear();
+  if (isSelected == null) {
+    return Builder(
+      builder: (context) => buildDayCell(
+        context,
+        state,
+        gregorianDate,
+        jewishDate,
+        isFromOtherMonth,
+        onTap,
+        onAdd,
+        additionalInfoLines: additionalInfoLines,
+        isSelected: context.select((CalendarCubit cubit) {
+          final selected = cubit.state.selectedJewishDate;
+          return selected.getJewishDayOfMonth() ==
+                  jewishDate.getJewishDayOfMonth() &&
+              selected.getJewishMonth() == jewishDate.getJewishMonth() &&
+              selected.getJewishYear() == jewishDate.getJewishYear();
+        }),
+      ),
+    );
+  }
 
   final today = state.todayGregorianDate;
   final isToday =
@@ -643,7 +662,7 @@ class _HoverableDayCellState extends State<HoverableDayCell> {
     super.dispose();
   }
 
-  // אותו מופע בין בנייה לבנייה: בבחירת יום ובריחוף כל התאים נבנים מחדש,
+  // אותו מופע בין בנייה לבנייה: במעבר חודש ובריחוף כל התאים נבנים מחדש,
   // ועדכון 42 הכפתורים הנסתרים היה רוב הזמן.
   Widget _buildAddButton(ColorScheme cs) {
     if (_addButton != null && _addButtonScheme == cs) return _addButton!;

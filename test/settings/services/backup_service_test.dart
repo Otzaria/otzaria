@@ -28,8 +28,11 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
+import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
+import 'package:otzaria/plugins/services/plugin_trust_store.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/sent_reports_counter.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
@@ -45,8 +48,8 @@ import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../../support/fake_line_source_engine.dart';
 import '../../shamor_zachor/helpers/mishnah_tracking_fixture.dart';
+import '../../plugins/services/plugin_trust_token_test_support.dart';
 import '../../models/direct_error_report_text_correction_test.dart'
     show buildCorrectionReport, trickyLine;
 
@@ -302,43 +305,10 @@ void main() {
     skip: !Platform.isWindows,
   );
 
-  test('שחזור user_books.db סוגר אותו במנוע החיפוש לפני ההחלפה, ופתיחה '
-      'מחדש מגדירה אותו שוב', () async {
-    final engine = FakeLineSourceEngine();
-    LibraryLineSource.debugReset(engine: engine);
-    addTearDown(LibraryLineSource.debugReset);
-    addTearDown(UserBooksDatabaseHolder.instance.close);
-    final dbPath = await AppPaths.resolveUserBooksDbPath();
-
-    await UserBooksDatabaseHolder.instance.repository;
-    expect(engine.userBooksCalls, [dbPath]);
-    expect(LibraryLineSource.userBooksConfigured, isTrue);
-
-    final result = await BackupService.createBackup(
-      includeSettings: true,
-      includeBookmarks: false,
-      includeHistory: false,
-      includeNotes: false,
-      includeWorkspaces: false,
-      includeShamorZachor: false,
-      includePlugins: false,
-    );
-    final restored = await BackupService.restoreFromBackup(result.path);
-    expect(restored.skippedSections, isNot(contains('userBooks')));
-    expect(engine.userBooksCalls, [dbPath, null]);
-    expect(LibraryLineSource.userBooksConfigured, isFalse);
-
-    await UserBooksDatabaseHolder.instance.repository;
-    expect(engine.userBooksCalls, [dbPath, null, dbPath]);
-  });
-
   for (final defect in ['truncated', 'corrupt', 'schema']) {
     for (final stored in [false, true]) {
       test('גיבוי מסד $defect (${stored ? 'blob' : 'base64'}) '
           'אינו מחליף מסד פעיל ותקין', () async {
-        final engine = FakeLineSourceEngine();
-        LibraryLineSource.debugReset(engine: engine);
-        addTearDown(LibraryLineSource.debugReset);
         addTearDown(UserBooksDatabaseHolder.instance.close);
         final dbPath = await AppPaths.resolveUserBooksDbPath();
         final original = await _openUserBooksDb();
@@ -387,7 +357,6 @@ void main() {
           UserBooksDatabaseHolder.instance.repositoryIfInitialized,
           same(repository),
         );
-        expect(engine.userBooksCalls, [dbPath]);
         expect(File('$dbPath.restore').existsSync(), isFalse);
         final db = sqlite3.sqlite3.open(dbPath);
         addTearDown(db.close);
@@ -441,6 +410,50 @@ void main() {
 
     expect(box.get('sz:future_key'), ['a', 'b']);
     expect(box.get('sz:migration_completed'), isTrue);
+  });
+
+  test('שחזור אינו כותב אמון חנות או מפתח לא נייד אחר מקובץ גיבוי', () async {
+    const pluginId = 'org.restored';
+    final token = signTestTrustToken(
+      uid: pluginId,
+      sha256: _fakeSha,
+      isVerified: true,
+      iat: 5,
+    );
+    final backupFile = File(p.join(tempDir.path, 'crafted_trust.json'));
+    await backupFile.writeAsString(
+      jsonEncode({
+        'version': '1.0',
+        'timestamp': '2026-12-17T00:00:00.000Z',
+        'includes': {'settings': true},
+        'settings': {
+          SettingsRepository.keyPluginStoreTrust: jsonEncode({
+            'v': 2,
+            'installed': {
+              pluginId: {
+                'version': '1.0.0',
+                'sha256': _fakeSha,
+                'token': token,
+              },
+            },
+          }),
+          SettingsRepository.keyPluginUsage: '{"v":1,"days":99}',
+          SettingsRepository.keySearchFeedbackConsent: true,
+          SettingsRepository.keyFontSize: 31.0,
+        },
+      }),
+    );
+
+    await BackupService.restoreFromBackup(backupFile.path);
+
+    expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 31.0);
+    expect(box.get(SettingsRepository.keyPluginStoreTrust), isNull);
+    expect(box.get(SettingsRepository.keyPluginUsage), isNull);
+    expect(box.get(SettingsRepository.keySearchFeedbackConsent), isNull);
+    final store = PluginTrustStore(publicKey: testTrustPublicKey);
+    expect(await store.load(), isTrue);
+    expect(store.artifactOf(pluginId), isNull);
+    expect(store.marks, isEmpty);
   });
 
   test('restoreFromBackup משחזר currentWorkspace חדש לפי מזהה', () async {
@@ -985,6 +998,44 @@ void main() {
       expect(await db.getPluginGroups(), before);
     });
 
+    test('ייבוא ממזג שומר התקנה שהושלמה בזמן השחזור', () async {
+      const firstId = 'first.plugin';
+      const secondId = 'second.plugin';
+      final db = PluginSystemDatabase.instance;
+      await installTestPlugin(firstId);
+      await installTestPlugin(secondId);
+      final backup = await createPluginsBackup();
+      final backupFile = File(backup.path);
+      final json = jsonDecode(await backupFile.readAsString()) as Map;
+      (json['plugins'] as List).sort(
+        (left, right) =>
+            (left['installation']['plugin_id'] as String).compareTo(
+              right['installation']['plugin_id'] as String,
+            ),
+      );
+      await backupFile.writeAsString(jsonEncode(json));
+      await db.deletePlugin(firstId);
+      await db.deletePlugin(secondId);
+
+      final firstRestored = PluginRegistryRepository.inventoryChanges.first;
+      final newPath = p.join(tempDir.path, 'new-release');
+      final installed = PluginInstallationLock.run(secondId, () async {
+        await firstRestored.timeout(const Duration(seconds: 5));
+        await db.insertOrUpdatePlugin(
+          buildPlugin(id: secondId, installPath: newPath),
+        );
+        await db.setPluginKV(secondId, 'settings', 'local', 'true');
+      });
+      final result = await BackupService.restoreFromBackup(
+        backup.path,
+        mode: BackupImportMode.merge,
+      );
+      await installed;
+      expect(result.added?.plugins, 1);
+      expect((await db.getInstalledPlugin(secondId))?.installPath, newPath);
+      expect(await db.getPluginKV(secondId, 'settings', 'local'), 'true');
+    });
+
     test('תוסף ששחזורו נכשל שומר את שיוכו המקומי', () async {
       final db = PluginSystemDatabase.instance;
       await installTestPlugin('failed.plugin');
@@ -1074,6 +1125,66 @@ void main() {
       expect(await db.getPermission(pluginId, 'clipboard.read'), isTrue);
       expect(await db.getPluginKV(pluginId, 'settings', 'theme'), '"dark"');
     });
+
+    test('שחזור ממתין להסרה שכבר התחילה, והתוסף המשוחזר נשאר', () async {
+      const pluginId = 'restore.during.uninstall';
+      final db = PluginSystemDatabase.instance;
+      await installTestPlugin(pluginId);
+      final approved = (await db.getInstalledPlugin(pluginId))!;
+      final backup = await createPluginsBackup();
+      final proceed = Completer<void>();
+      final uninstalling = PluginInstallationLock.run(pluginId, () async {
+        await proceed.future;
+        return PluginInstallerService().uninstallPlugin(
+          pluginId,
+          approved: approved,
+        );
+      });
+      final restoring = BackupService.restoreFromBackup(backup.path);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      proceed.complete();
+      expect(await uninstalling, isTrue);
+      await restoring;
+
+      final restored = (await db.getInstalledPlugin(pluginId))!;
+      expect(await Directory(restored.installPath).exists(), isTrue);
+      expect(
+        await PluginInstallerService().uninstallPlugin(
+          pluginId,
+          approved: approved,
+        ),
+        isFalse,
+        reason: 'האישור התייחס להתקנה שלפני השחזור',
+      );
+      expect(await db.getInstalledPlugin(pluginId), isNotNull);
+    });
+
+    test(
+      'תוסף משוחזר מגיבוי אינו יורש ארכיון רשום ולכן אין לו סימון',
+      () async {
+        const pluginId = 'trusted.plugin';
+        const artifact = PluginArtifact(version: '1.0.0', sha256: _fakeSha);
+        await installTestPlugin(pluginId);
+        final backup = await createPluginsBackup();
+        final trust = PluginTrustStore.instance;
+        expect(await trust.load(), isTrue);
+        await trust.recordInstall(
+          pluginId,
+          artifact,
+          installPath: await AppPaths.getPluginInstallPath(pluginId),
+        );
+
+        await BackupService.restoreFromBackup(
+          backup.path,
+          mode: BackupImportMode.merge,
+        );
+        expect(trust.artifactOf(pluginId), artifact);
+
+        await BackupService.restoreFromBackup(backup.path);
+        expect(trust.artifactOf(pluginId), isNull);
+        expect(trust.marks, isNot(contains(pluginId)));
+      },
+    );
 
     test('מדלג על תוספי development בגיבוי', () async {
       final db = PluginSystemDatabase.instance;
@@ -1929,7 +2040,7 @@ void main() {
   group('isPartialSettingsSection', () {
     final declaredOnly = {
       SettingsRepository.keyFontSize: 25.0,
-      SettingsRepository.keyLibraryViewMode: 'grid',
+      SettingsRepository.keyCopyWithHeaders: 'none',
     };
     final scanned = {
       ...declaredOnly,
@@ -2795,3 +2906,6 @@ class _PausingFolderWriteCache extends HiveCache {
     await super.setObject(key, value);
   }
 }
+
+const _fakeSha =
+    '232ab389e58342b612da22a14ff53f30bcc2c21da9bb7dd13f42c9174f222787';

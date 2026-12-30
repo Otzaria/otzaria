@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
+import 'package:crypto/crypto.dart';
 import 'package:otzaria/plugins/services/plugin_archive_extractor.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -168,4 +169,33 @@ void main() {
       expect(() => zip.deleteSync(), returnsNormally);
     },
   );
+
+  test('snapshot hashes exactly the extracted bytes and cleans up', () async {
+    final package = Archive()
+      ..addFile(ArchiveFile.string('manifest.json', '{"id":"snap"}'))
+      ..addFile(ArchiveFile.string('index.html', '<html/>'));
+    final bytes = ZipEncoder().encodeBytes(package);
+    final zip = File(p.join(sandbox.path, 'snap.otzplugin'))
+      ..writeAsBytesSync(bytes);
+
+    final sha = await extractPluginArchiveSnapshot(zip.path, output.path);
+
+    expect(sha, sha256.convert(bytes).toString());
+    expect(
+      File(p.join(output.path, 'manifest.json')).readAsStringSync(),
+      '{"id":"snap"}',
+    );
+    expect(File('${output.path}.otzplugin').existsSync(), isFalse);
+    expect(() => zip.deleteSync(), returnsNormally);
+  });
+
+  test('snapshot of a broken archive fails and leaves no copy', () async {
+    final zip = File(p.join(sandbox.path, 'broken.otzplugin'))
+      ..writeAsStringSync('not a zip');
+    await expectLater(
+      extractPluginArchiveSnapshot(zip.path, output.path),
+      throwsA(anything),
+    );
+    expect(File('${output.path}.otzplugin').existsSync(), isFalse);
+  });
 }

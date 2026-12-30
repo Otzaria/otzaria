@@ -12,6 +12,14 @@ import '../../test_helpers/memory_cache_provider.dart';
 
 class _Provider implements LibraryProvider {
   @override
+  Future<String?> getBookText(
+    String title,
+    int categoryId,
+    String fileType, {
+    BookSource preferSource = BookSource.official,
+  }) async => title == 'חידושי הר"י מיגאש על שבועות' ? 'טקסט הספר' : null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -37,6 +45,33 @@ void main() {
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
+
+  test('שחזור חידושי הר״י מיגאש מ־v43 טוען את הטקסט ב־v44 (#7831)', () async {
+    const oldTitle = 'חדושי הר"י מיגאש על שבועות';
+    const currentTitle = 'חידושי הר"י מיגאש על שבועות';
+    final provider = _Provider();
+    final key = BookCompositeKey.create(title: currentTitle, categoryId: 411);
+    LibraryProviderManager.instance.seedMappingsForTesting(
+      mapping: {key: provider},
+      providers: [provider],
+      bookIds: {key: 2463},
+    );
+
+    final tab = TextBookTab.fromJson({
+      'book': TextBook(id: 2463, title: oldTitle, categoryId: 411).toJson(),
+      'initalIndex': 137,
+    });
+    addTearDown(tab.dispose);
+
+    expect(tab.book.title, currentTitle);
+    expect(tab.book.id, 2463);
+    expect(tab.toJson()['initalIndex'], 137);
+    expect(await tab.book.text, 'טקסט הספר');
+    expect(
+      TextBook(id: 2463, title: 'כותרת אחרת').withCatalogTitle().title,
+      'כותרת אחרת',
+    );
+  });
 
   test('טאב מספר שנשמר בכותרת בלי גרשיים נבנה בכותרת הקטלוגית (#2766)', () {
     _seedCatalog(BookSource.official);

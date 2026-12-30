@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -153,4 +154,68 @@ void main() {
           '(ביומן $totalParagraphs פסקאות)',
     );
   });
+  // issue #7878: ביומן אין פקדים, ובכל זאת החיצים לא גללו אותו — במקלדת לא
+  // הייתה שום דרך לרדת ביומן.
+  testWidgets('מקשי החיצים, PageDown/PageUp ו-Home/End גוללים את היומן', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<SettingsBloc>.value(value: settings),
+            BlocProvider<LibraryBloc>.value(value: library),
+          ],
+          child: const Scaffold(body: SystemSettingsTab()),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final button = find.byWidgetPredicate(
+      (w) => w is ActionButton && w.text == 'יומן שינויים',
+    );
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(button);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    final body = find.byType(MarkdownBody);
+    expect(body, findsOneWidget);
+
+    final position = tester
+        .state<ScrollableState>(
+          find.ancestor(of: body, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    expect(position.maxScrollExtent, greaterThan(1000));
+    expect(position.pixels, 0);
+
+    Future<double> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      return position.pixels;
+    }
+
+    final afterDown = await press(LogicalKeyboardKey.arrowDown);
+    expect(afterDown, greaterThan(0), reason: 'חץ למטה לא גלל את היומן');
+    final afterPageDown = await press(LogicalKeyboardKey.pageDown);
+    expect(afterPageDown, greaterThan(afterDown));
+    expect(await press(LogicalKeyboardKey.arrowUp), lessThan(afterPageDown));
+    expect(await press(LogicalKeyboardKey.end), position.maxScrollExtent);
+    expect(
+      await press(LogicalKeyboardKey.pageUp),
+      lessThan(position.maxScrollExtent),
+    );
+    expect(await press(LogicalKeyboardKey.home), 0);
+
+    // Escape עדיין סוגר את היומן.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(MarkdownBody), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }

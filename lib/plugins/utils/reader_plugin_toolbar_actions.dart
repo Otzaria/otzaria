@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/models/books.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
-import 'package:otzaria/plugins/models/plugin_book_identity.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
+import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/utils/reader_location_resolver.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -33,8 +35,7 @@ List<ActionButtonData> buildReaderPluginActions(
     compact: AppDensity.of(context).isCompact,
     locationPayload: () async =>
         (await resolveReaderLocation(tab))?.toJson() ?? const {},
-    bookType: readerBookTypeOf(tab),
-    bookSource: readerBookSourceOf(tab),
+    book: _toolbarBook(context, tab, records),
     hostActionDispatcher: context
         .read<PluginSystemBloc?>()
         ?.declarativeHost
@@ -61,8 +62,7 @@ List<(int, ActionButtonData)> buildReaderPluginOverflowActions(
     compact: AppDensity.of(context).isCompact,
     locationPayload: () async =>
         (await resolveReaderLocation(tab))?.toJson() ?? const {},
-    bookType: readerBookTypeOf(tab),
-    bookSource: readerBookSourceOf(tab),
+    book: _toolbarBook(context, tab, records),
     hostActionDispatcher: context
         .read<PluginSystemBloc?>()
         ?.declarativeHost
@@ -70,24 +70,27 @@ List<(int, ActionButtonData)> buildReaderPluginOverflowActions(
   );
 }
 
+PluginFilterBook? _toolbarBook(
+  BuildContext context,
+  OpenedTab tab,
+  List<(String, PluginToolbarItem)> records,
+) {
+  if (records.any(
+    (record) =>
+        record.$2.bookFilter.uids.isNotEmpty ||
+        record.$2.bookFilter.categories.isNotEmpty,
+  )) {
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
+  }
+  return readerFilterBookOf(tab);
+}
+
 /// הספר שהסרגל של [tab] מציג, או null בלשונית שאינה ספר. כל חלונית בתצוגה
-/// מפוצלת בונה את הסרגל שלה עם הלשונית שלה, ולכן `bookTypes`/`bookSources`
-/// נבדקים מול הספר שבאותה חלונית ולא מול החלונית הפעילה.
-Book? _readerBookOf(OpenedTab tab) => switch (tab) {
-  TextBookTab(:final book) => book,
-  PdfBookTab(:final book) => book,
-  _ => null,
-};
-
-/// סוג הספר של הסרגל, כפי שתוספים רואים אותו ב-`type` של זהות הספר.
-String? readerBookTypeOf(OpenedTab tab) => switch (_readerBookOf(tab)) {
-  final book? => PluginBookIdentity.typeOf(book),
-  _ => null,
-};
-
-/// מקור הספר של הסרגל, כפי שתוספים רואים אותו ב-`source` של זהות הספר.
-String? readerBookSourceOf(OpenedTab tab) => switch (_readerBookOf(tab)) {
-  final book? => PluginBookIdentity.sourceOf(book),
+/// מפוצלת בונה את הסרגל שלה עם הלשונית שלה, ולכן מסנני הספר נבדקים מול הספר
+/// שבאותה חלונית ולא מול החלונית הפעילה.
+PluginFilterBook? readerFilterBookOf(OpenedTab tab) => switch (tab) {
+  TextBookTab(:final book) => pluginFilterBookOf(book),
+  PdfBookTab(:final book) => pluginFilterBookOf(book),
   _ => null,
 };
 

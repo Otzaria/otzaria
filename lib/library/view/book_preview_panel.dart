@@ -185,7 +185,6 @@ TextBookTab buildPreviewTextTab({
           )
         : null,
     openLeftPane: false,
-    splitedView: Settings.getValue<bool>('key-splited-view') ?? true,
     // ignore: invalid_use_of_visible_for_testing_member
     blocOverride: blocOverride,
   );

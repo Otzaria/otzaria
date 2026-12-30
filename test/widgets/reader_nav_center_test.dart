@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_common/view/reader_book_title.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/reader_nav_center.dart';
@@ -339,6 +340,95 @@ void main() {
       final groupCenter = (title.right + after.left) / 2;
       final navCenter = (prev.center.dx + next.center.dx) / 2;
       expect(groupCenter, closeTo(navCenter, 1));
+    });
+
+    testWidgets('כותרת PDF באנגלית שנכנסת שומרת על סדר הקריאה ב-RTL', (
+      tester,
+    ) async {
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(settingsBloc.close);
+
+      const name = 'Introduction';
+      const location = 'Chapter One';
+      const title = '$name, $location';
+      await tester.pumpWidget(
+        _buildHarness(
+          settingsBloc: settingsBloc,
+          child: const Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: ReaderBookTitle(title: title, bookTitle: name),
+            ),
+          ),
+        ),
+      );
+
+      final titleFinder = find.text(title);
+      final paragraph = tester.renderObject<RenderParagraph>(titleFinder);
+      final nameBox = paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: name.length),
+          )
+          .single;
+      final locationBox = paragraph
+          .getBoxesForSelection(
+            TextSelection(
+              baseOffset: name.length + 2,
+              extentOffset: title.length,
+            ),
+          )
+          .single;
+      expect(nameBox.right, lessThan(locationBox.left));
+    });
+
+    // #4945 בכותרת של ספר PDF: שם הספר והמיקום בשני Text (#891), ומספר העמוד
+    // עדיין צמוד לכותרת ולא לחיצים.
+    testWidgets('afterTitle צמוד גם לכותרת המפוצלת של ReaderBookTitle', (
+      tester,
+    ) async {
+      const bookTitle = 'שם ספר ארוך במיוחד שחוזר שוב ושוב עד שאינו נכנס לסרגל';
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+      addTearDown(settingsBloc.close);
+
+      const afterTitleKey = Key('after-title');
+      await tester.pumpWidget(
+        _buildHarness(
+          settingsBloc: settingsBloc,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: SizedBox(
+              width: 600,
+              child: ReaderNavCenter(
+                title: const ReaderBookTitle(
+                  title: '$bookTitle, פרק א',
+                  bookTitle: bookTitle,
+                ),
+                afterTitle: const SizedBox(
+                  key: afterTitleKey,
+                  width: 60,
+                  height: 20,
+                ),
+                prevMajorTooltip: 'פרק קודם',
+                prevMinorTooltip: 'קטע קודם',
+                nextMinorTooltip: 'קטע הבא',
+                nextMajorTooltip: 'פרק הבא',
+                onPrevMajor: () {},
+                onPrevMinor: () {},
+                onNextMinor: () {},
+                onNextMajor: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('$bookTitle, '), findsOneWidget);
+      expect(find.byTooltip('$bookTitle, פרק א'), findsOneWidget);
+      // ב-RTL המיקום הוא החלק השמאלי של הכותרת, ומספר העמוד משמאלו.
+      final location = tester.getRect(find.text('פרק א'));
+      final after = tester.getRect(find.byKey(afterTitleKey));
+      expect(location.left - after.right, inInclusiveRange(0, 12));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('afterTitle ברוחב שנשאר קטן מהרווח: בלי גלישה', (tester) async {

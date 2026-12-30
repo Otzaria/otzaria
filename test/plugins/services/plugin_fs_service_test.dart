@@ -208,15 +208,23 @@ void main() {
       }
     }
 
-    test('זורק כשקובץ ה-ZIP אינו קיים', () async {
-      await expectLater(
-        service.extractZip(
-          p.join(tempDir.path, 'missing.zip'),
-          p.join(tempDir.path, 'out'),
-        ),
-        throwsA(isA<Exception>()),
-      );
-    });
+    test(
+      'זורק error.not_found כשקובץ ה-ZIP אינו קיים, בלי ליצור את היעד',
+      () async {
+        final destFolder = p.join(tempDir.path, 'out');
+        await expectLater(
+          service.extractZip(p.join(tempDir.path, 'missing.zip'), destFolder),
+          throwsA(
+            isA<Exception>().having(
+              (e) => e.toString(),
+              'message',
+              contains('error.not_found'),
+            ),
+          ),
+        );
+        expect(Directory(destFolder).existsSync(), isFalse);
+      },
+    );
 
     test('זורק error.too_large כשהגודל המחולץ חורג מהתקרה', () async {
       final tinyLimit = PluginFsService(maxUncompressedBytes: 10);

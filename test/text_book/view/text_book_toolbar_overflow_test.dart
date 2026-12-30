@@ -126,8 +126,8 @@ void main() {
         );
         expect(actions.menuHeaderActions!.map((a) => a.tooltip), [
           'הדף הקודם',
-          'הקודם',
-          'הבא',
+          'העמוד הקודם',
+          'העמוד הבא',
           'הדף הבא',
         ]);
         final book = actions.alwaysInMenu!.singleWhere(
@@ -165,6 +165,12 @@ void main() {
     'fixed page host toolbar renders at narrow and wide widths',
     (tester) async => sweepWidths(tester, showFixedPageView: true),
   );
+
+  testWidgets('פתיחת הקורא אינה טוענת את עץ שמור וזכור', (tester) async {
+    await sweepWidths(tester, showFixedPageView: true);
+    // הכפתור צריך רק את מזהי הספרים; העץ (פרקי כל ספרי הבסיס) נטען בשימוש.
+    expect(shamorZachorDataProvider.treeLoads, 0);
+  });
 
   final variant = TargetPlatformVariant({
     TargetPlatform.windows,
@@ -295,11 +301,13 @@ class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
 class _FakeShamorZachorDataProvider extends ShamorZachorDataProvider {
   _FakeShamorZachorDataProvider();
 
+  int treeLoads = 0;
+
   @override
   bool get hasData => false;
 
   @override
-  Future<void> ensureLoaded() async {}
+  Future<void> ensureLoaded() async => treeLoads++;
 }
 
 class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {

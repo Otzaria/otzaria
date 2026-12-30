@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -128,7 +129,7 @@ void main() {
     });
   });
 
-  group('DirectErrorReportService.buildOfflineSendScript', () {
+  group('DirectErrorReportService.offlineSendBatch', () {
     final report = DirectErrorReport(
       id: 'report-42',
       senderEmail: 'user@example.com',
@@ -147,12 +148,14 @@ void main() {
     test('windows target builds a readable bat with MessageBox output', () {
       final service = DirectErrorReportService();
 
-      final script = service.buildOfflineSendScript(
-        [report],
+      final script = buildOfflineReportScript(
         target: OfflineSendScriptTarget.windows,
+        batches: [
+          service.offlineSendBatch([report]),
+        ],
       );
 
-      expect(script.fileName, 'otzaria_send_saved_reports.bat');
+      expect(script.fileName, 'otzaria_send_reports.bat');
       expect(script.content, startsWith('@echo off'));
       expect(
         script.content,
@@ -180,12 +183,14 @@ void main() {
     test('unix target builds an sh script with curl and a graphical popup', () {
       final service = DirectErrorReportService();
 
-      final script = service.buildOfflineSendScript(
-        [report],
+      final script = buildOfflineReportScript(
         target: OfflineSendScriptTarget.unix,
+        batches: [
+          service.offlineSendBatch([report]),
+        ],
       );
 
-      expect(script.fileName, 'otzaria_send_saved_reports.sh');
+      expect(script.fileName, 'otzaria_send_reports.sh');
       expect(script.content, startsWith('#!/usr/bin/env bash'));
       expect(script.content, contains('curl'));
       expect(
@@ -1276,9 +1281,11 @@ void _textCorrectionServiceTests() {
         expect(updated.id, isNot('broken'));
         expect(updated.errorDetails, 'תקין');
 
-        final script = service.buildOfflineSendScript(
-          [broken, valid],
+        final script = buildOfflineReportScript(
           target: OfflineSendScriptTarget.unix,
+          batches: [
+            service.offlineSendBatch([broken, valid]),
+          ],
         );
         expect(script.content, contains('valid'));
         expect(script.content, isNot(contains('broken')));

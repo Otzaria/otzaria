@@ -21,16 +21,14 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   File stagePreviousModel(SemanticVectorsFamily family) {
-    final oldModel =
-        jsonDecode(
-              File(
-                family.identityAsset.replaceFirst(
-                  'meivin-qa491',
-                  'meivin-round2',
-                ),
-              ).readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final oldModel = jsonDecode(
+      File(
+        family.identityAsset.replaceFirst(
+          'assets/semantic/meivin-qa491',
+          'test/semantic_search/fixtures/meivin-round2',
+        ),
+      ).readAsStringSync(),
+    ) as Map<String, dynamic>;
     final currentModel = jsonDecode(bundledModelJson(family));
     expect(oldModel['chunking_identity'], currentModel['chunking_identity']);
     expect(oldModel['family_id'], isNot(currentModel['family_id']));

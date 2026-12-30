@@ -211,6 +211,76 @@ void main() {
     });
   }
 
+  // issue #7279: אחרי "חזרה" הקשה על PageDown או חץ, או גרירת פס הגלילה,
+  // מחקו את מסלול הקדימה, בעוד שגלגלת אינה מוחקת אותו. גלילה כזו שומרת
+  // נקודת חזרה ולא מבטלת את הקדימה; קפיצה חדשה עדיין מבטלת אותה.
+  testWidgets('PageDown אחרי חזרה אינו מוחק את מסלול הקדימה (issue #7279)', (
+    tester,
+  ) async {
+    final lines = LineScrollController();
+    final segments = buildReadingSegments(
+      List.generate(400, (i) => 'שורה $i'),
+      continuous: false,
+    );
+    lines.attach(
+      ReadingViewportBinding(
+        segments: () => segments,
+        viewportExtent: () => 600,
+      ),
+    );
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProgressiveScroll(
+          scrollController: lines.itemController,
+          focusNode: focus,
+          onNavigationStart: lines.beginUserNavigation,
+          child: ScrollablePositionedList.builder(
+            itemScrollController: lines.itemController,
+            itemPositionsListener: lines.positionsListener,
+            itemCount: 400,
+            itemBuilder: (_, index) =>
+                SizedBox(height: 80, child: Text('$index')),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> settle(Future<void> navigation) async {
+      await tester.pumpAndSettle();
+      await navigation;
+    }
+
+    await settle(lines.scrollToLine(200));
+    await settle(lines.goBack());
+    final backAt = lines.captureAnchor()!.line;
+    expect(lines.history.value.forward!.line, 200);
+
+    focus.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(lines.captureAnchor()!.line, greaterThan(backAt));
+    expect(lines.history.value.forward?.line, 200, reason: 'הקדימה נשאר');
+    expect(lines.history.value.back!.line, backAt, reason: 'נקודת חזרה');
+
+    // גרירת פס הגלילה עוברת באותו מסלול.
+    lines.beginUserNavigation();
+    expect(lines.history.value.forward?.line, 200);
+
+    await settle(lines.goForward());
+    expect(lines.captureAnchor()!.line, 200);
+
+    // קפיצה חדשה עדיין מבטלת את הקדימה.
+    await settle(lines.goBack());
+    expect(lines.history.value.forward, isNotNull);
+    await settle(lines.scrollToLine(350));
+    expect(lines.history.value.forward, isNull);
+    await tester.pumpWidget(const SizedBox());
+    lines.dispose();
+  });
+
   testWidgets('תיאור כפתור החזרה מתעדכן לפי יעד ההיסטוריה', (tester) async {
     final lines = LineScrollController(initialAnchor: initial);
     addTearDown(lines.dispose);

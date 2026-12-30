@@ -92,7 +92,6 @@ void main() {
   final previousGate = AttachedLibraryRegistry.startupGate;
   final previousMigrationGate =
       AttachedLibrariesRepository.portableMigrationGate;
-  final previousEngine = AttachedLibraryRegistry.configureEngineSource;
   final previousOpenCheck = AttachedLibraryRegistry.openCheck;
   late _FailingCache cache;
   late AttachedLibraryPortability portability;
@@ -103,7 +102,6 @@ void main() {
   late List<String> checked;
   late List<String> probed;
   late Future<AttachedLibraryProbeResult> Function(String) probe;
-  late List<(String, String?)> configured;
 
   Future<void> save({
     List<Map<String, dynamic>>? entries,
@@ -138,7 +136,6 @@ void main() {
     existing = {_newFile, _newFolder};
     checked = [];
     probed = [];
-    configured = [];
     probe = (_) async => _matching();
     portability = newPortability();
     AttachedLibraryPortability.instance = portability;
@@ -151,10 +148,6 @@ void main() {
       await revealed.future;
       await repository.preparePortablePaths();
     };
-    AttachedLibraryRegistry.configureEngineSource =
-        ({required slug, dbPath, required immutable}) async {
-          configured.add((slug, dbPath));
-        };
   });
 
   tearDown(() async {
@@ -167,7 +160,6 @@ void main() {
     AttachedLibrariesRepository.instance = previousRepository;
     AttachedLibraryRegistry.startupGate = previousGate;
     AttachedLibrariesRepository.portableMigrationGate = previousMigrationGate;
-    AttachedLibraryRegistry.configureEngineSource = previousEngine;
     AttachedLibraryRegistry.openCheck = previousOpenCheck;
   });
 
@@ -192,8 +184,6 @@ void main() {
     expect(registry.visibleLibraries, isEmpty);
     expect(registry.librariesIfKnown, isNull);
     expect(registry.libraries.single.path, _oldFile);
-    await registry.enableEngineSources();
-    expect(configured, isEmpty);
 
     revealed.complete();
     await started.future.timeout(const Duration(seconds: 2));
@@ -202,9 +192,7 @@ void main() {
     expect(_savedLibraries().single['path'], _oldFile);
     release.complete(_matching());
     await preparing;
-    await registry.engineSourcesSettled;
     expect(registry.libraries.single.path, _newFile);
-    expect(configured, contains(('extra', _newFile)));
     expect(portability.hasPending, isFalse);
   });
 

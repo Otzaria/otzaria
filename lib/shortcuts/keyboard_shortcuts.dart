@@ -12,6 +12,8 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -28,12 +30,7 @@ import 'package:otzaria/models/books.dart' show TextBook;
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
-import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/app_report/view/app_report_dialog.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
-import 'package:otzaria/bookmarks/view/save_group_bookmark_dialog.dart';
-import 'package:otzaria/history/view/history_screen.dart';
-import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
@@ -42,9 +39,9 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
-import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
 class KeyboardShortcuts extends StatefulWidget {
   final Widget child;
@@ -85,8 +82,8 @@ class KeyboardShortcuts extends StatefulWidget {
 class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   late final FocusScopeNode _shortcutFocusScopeNode;
 
-  /// המקש שהפעיל קיצור דינמי; החזרות שלו (מקש מוחזק) לא יגיעו לטיפול המובנה.
-  PhysicalKeyboardKey? _dynamicKey;
+  /// המקש שהפעיל קיצור מוקדם; החזרות שלו לא יגיעו לעץ הפוקוס.
+  PhysicalKeyboardKey? _earlyShortcutKey;
 
   /// החץ שהפעיל קיצור מתוך עץ הפוקוס; החזרות שלו לא יעבירו פוקוס.
   PhysicalKeyboardKey? _arrowShortcutKey;
@@ -101,7 +98,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // late handler רץ אחרי עץ הפוקוס כולו ורק אם האירוע לא טופל, ולכן הקיצורים
     // פועלים גם כשדיאלוג (route נפרד ב-Overlay) מחזיק את הפוקוס.
     FocusManager.instance.addLateKeyEventHandler(_handleLateKeyEvent);
-    // קיצור דינמי קודם לעץ: אחרת טיפול מובנה (Ctrl+C על בחירה) בולע אותו.
+    // קיצורים דינמיים וקיצורי היסטוריה נבדקים לפני עץ הפוקוס.
     FocusManager.instance.addEarlyKeyEventHandler(_handleEarlyKeyEvent);
   }
 
@@ -187,15 +184,43 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   /// בעריכת טקסט השדה קודם, והקיצור הדינמי נבדק רק ב-late handler.
   KeyEventResult _handleEarlyKeyEvent(KeyEvent event) {
     if (!_isActiveWindow) return KeyEventResult.ignored;
-    if (event is KeyRepeatEvent && event.physicalKey == _dynamicKey) {
+    if (event is KeyRepeatEvent && event.physicalKey == _earlyShortcutKey) {
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final result = ShortcutHelper.isEditingText
-        ? null
-        : _handleDynamicShortcut(event);
-    _dynamicKey = result == KeyEventResult.handled ? event.physicalKey : null;
-    return result ?? KeyEventResult.ignored;
+    _earlyShortcutKey = null;
+    if (ShortcutHelper.isEditingText) return KeyEventResult.ignored;
+    if (_handleDynamicShortcut(event) == KeyEventResult.handled ||
+        _handleTextLocationHistoryShortcut(event) == KeyEventResult.handled) {
+      _earlyShortcutKey = event.physicalKey;
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  // אזור הבחירה יכול לטפל במקש לפני ה-late handler, גם בקיצור מותאם.
+  KeyEventResult _handleTextLocationHistoryShortcut(KeyEvent event) {
+    if (!_isReadingScreen) return KeyEventResult.ignored;
+    final pane = context.read<TabsBloc>().state.activePane;
+    if (pane is! TextBookTab) return KeyEventResult.ignored;
+    final shortcutSettings = context.read<SettingsBloc>().state.shortcuts;
+    String shortcutOf(String key) =>
+        shortcutSettings[key] ?? ShortcutValidator.defaultShortcuts[key] ?? '';
+    if (ShortcutHelper.matchesShortcut(
+      event,
+      shortcutOf(ShortcutValidator.previousPdfLocationKey),
+    )) {
+      unawaited(pane.lines.goBack());
+      return KeyEventResult.handled;
+    }
+    if (ShortcutHelper.matchesShortcut(
+      event,
+      shortcutOf(ShortcutValidator.nextPdfLocationKey),
+    )) {
+      unawaited(pane.lines.goForward());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   /// קיצור דינמי של המשתמש על כרטיסיית טקסט במסך העיון; null — לא חל כאן.
@@ -211,6 +236,8 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
   /// מסך העיון או החיפוש (אותו עמוד טאבים), בלי דיאלוג/תפריט פתוח מעליו.
   bool get _isReadingScreen {
+    // חלונית פתוחה מכסה את הקורא, כמו דיאלוג, והקיצורים שלו אינם פועלים.
+    if (SidePanelsController.of(context).isOpen) return false;
     final screen = context.read<NavigationBloc>().state.currentScreen;
     return !(Navigator.maybeOf(context, rootNavigator: true)?.canPop() ??
             false) &&
@@ -330,6 +357,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
             target.command != null &&
             shortcut.isNotEmpty &&
             ShortcutHelper.matchesShortcut(event, shortcut)) {
+          PluginUsageTracker.instance.recordUse(target.pluginId);
           unawaited(
             PluginRuntimeDispatcher.instance.dispatchEventToPlugin(
               target.pluginId,
@@ -446,9 +474,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
 
     if (ShortcutHelper.matchesShortcut(event, libraryShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
-      context.read<NavigationBloc>().add(
-        const NavigateToScreen(Screen.library),
-      );
+      SidePanelsController.of(context).open(SidePanel.library);
       context.read<FocusRepository>().requestLibrarySearchFocus(
         selectAll: true,
       );
@@ -463,9 +489,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (libraryHomeShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, libraryHomeShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
-      context.read<NavigationBloc>().add(
-        const NavigateToScreen(Screen.library),
-      );
+      SidePanelsController.of(context).open(SidePanel.library);
       context.read<FocusRepository>().requestLibraryHome();
       return KeyEventResult.handled;
     }
@@ -519,6 +543,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       final tabsBloc = context.read<TabsBloc>();
       if (tabsBloc.hasRecentlyClosedTabs) {
         tabsBloc.add(const RestoreLastClosedTab());
+        SidePanelsController.of(context).close();
         if (!isReadingScreen) {
           context.read<NavigationBloc>().add(
             const NavigateToScreen(Screen.reading),
@@ -540,6 +565,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // עיון
     if (ShortcutHelper.matchesShortcut(event, readingScreenShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
+      SidePanelsController.of(context).close();
       context.read<NavigationBloc>().add(
         const NavigateToScreen(Screen.reading),
       );
@@ -552,23 +578,15 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       if (onNewSearch != null) {
         onNewSearch();
       } else {
-        if (!closeOverlayRoutes()) return KeyEventResult.handled;
-        showDialogUntilTornDown(
-          context: context,
-          builder: (context) => const SearchDialog(existingTab: null),
-        );
+        SidePanelsController.of(context).toggle(SidePanel.search);
       }
       return KeyEventResult.handled;
     }
 
     if (advancedSearchShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, advancedSearchShortcut)) {
-      showDialogUntilTornDown(
-        context: context,
-        builder: (context) => const SearchDialog(
-          existingTab: null,
-          initialSearchMode: SearchMode.advanced,
-        ),
+      SidePanelsController.of(context).openSearch(
+        const SearchPanelRequest(initialSearchMode: SearchMode.advanced),
       );
       return KeyEventResult.handled;
     }
@@ -607,10 +625,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // סימניות
     if (ShortcutHelper.matchesShortcut(event, bookmarksShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
-      showDialogUntilTornDown(
-        context: context,
-        builder: (context) => const BookmarksDialog(),
-      );
+      TitleBarFlyoutController.of(context).toggle(TitleBarFlyout.bookmarks);
       return KeyEventResult.handled;
     }
 
@@ -621,27 +636,21 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (saveGroupBookmarkShortcut.isNotEmpty &&
         ShortcutHelper.matchesShortcut(event, saveGroupBookmarkShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
-      showSaveGroupBookmarkDialog(context);
+      TitleBarFlyoutController.of(context).openNewGroupBookmark();
       return KeyEventResult.handled;
     }
 
     // היסטוריה
     if (ShortcutHelper.matchesShortcut(event, historyShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
-      showDialogUntilTornDown(
-        context: context,
-        builder: (context) => const HistoryDialog(),
-      );
+      TitleBarFlyoutController.of(context).toggle(TitleBarFlyout.history);
       return KeyEventResult.handled;
     }
 
     // החלף שולחן עבודה
     if (ShortcutHelper.matchesShortcut(event, workspaceShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
-      showDialogUntilTornDown(
-        context: context,
-        builder: (context) => const WorkspaceSwitcherDialog(),
-      );
+      TitleBarFlyoutController.of(context).toggle(TitleBarFlyout.workspaces);
       return KeyEventResult.handled;
     }
 

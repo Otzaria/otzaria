@@ -76,6 +76,19 @@ void main() {
     },
   );
 
+  test('גרירת פס הגלילה אחרי חזרה שומרת את הקדימה (issue #7279)', () {
+    PdfReadingLocation at(int page) =>
+        PdfReadingLocation(pageNumber: page, pageOffset: Offset.zero, zoom: 1);
+    final history = PdfLocationHistory()..remember(at(2));
+    expect(history.takePrevious(at(23))!.pageNumber, 2);
+
+    history.remember(at(2), keepForward: true);
+    expect(history.last!.pageNumber, 2);
+    expect(history.next!.pageNumber, 23);
+    expect(history.takeNext(at(5))!.pageNumber, 23);
+    expect(history.last!.pageNumber, 5);
+  });
+
   test(
     'זכירה ושחזור מתבצעים דרך אירועים מפורשים',
     () async {
@@ -131,6 +144,20 @@ void main() {
       await pumpEventQueue();
       expect(controller.lastZoom, 1);
       expect(tab.navigationHistory.last, saved);
+      expect(tab.navigationHistory.canGoForward, isFalse);
+
+      // issue #7279: נקודת חזרה של פס הגלילה אינה מבטלת את הקדימה.
+      final back = bloc.stream.first;
+      bloc.add(const ReturnToPreviousPdfLocation(left));
+      await back;
+      await pumpEventQueue();
+      expect(tab.navigationHistory.next, left);
+      bloc.add(RememberPdfLocation(saved, keepForward: true));
+      await pumpEventQueue();
+      expect(tab.navigationHistory.last, saved);
+      expect(tab.navigationHistory.next, left);
+      bloc.add(RememberPdfLocation(saved));
+      await pumpEventQueue();
       expect(tab.navigationHistory.canGoForward, isFalse);
     },
   );

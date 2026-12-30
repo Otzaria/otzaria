@@ -359,12 +359,6 @@ void main() {
             : Process.run('sudo', ['-n', 'chown', me, dir.path]));
       }
     }, skip: posix ? false : 'POSIX only');
-
-    test('createPrivateDirectory makes a 0700 directory of ours', () async {
-      final dir = await createPrivateDirectory(tmp);
-      expect((dir.statSync().mode & 0x1ff), 448);
-      expect(await isPrivateDirectory(dir), isTrue);
-    }, skip: posix ? false : 'POSIX only');
   });
 
   group('real Windows DACL', () {

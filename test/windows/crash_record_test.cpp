@@ -201,6 +201,83 @@ void TestNativePeerCapture() {
           "A full log budget must omit peer stacks");
 }
 
+bool NoWebViewCall(char*, size_t, unsigned long long*) { return false; }
+
+bool WebViewCallInFlight(char* out, size_t size, unsigned long long* start) {
+  strncpy_s(out, size, "flutter_inappwebview_3\n"
+            " evaluateJavascript", _TRUNCATE);
+  *start = 1000;
+  return true;
+}
+
+bool FaultingWebViewCall(char*, size_t, unsigned long long*) {
+  RaiseException(EXCEPTION_ACCESS_VIOLATION, 0, 0, nullptr);
+  return true;
+}
+
+void TestWebViewCallLine() {
+  std::string line;
+  hang_monitor::AppendWebViewCall(nullptr, 5000, &line);
+  hang_monitor::AppendWebViewCall(NoWebViewCall, 5000, &line);
+  hang_monitor::AppendWebViewCall(FaultingWebViewCall, 5000, &line);
+  Require(line.empty(), "No export, no call or a faulting export adds no line");
+  hang_monitor::AppendWebViewCall(WebViewCallInFlight, 5000, &line);
+  Require(line == "WebView call: flutter_inappwebview_3 "
+                  " evaluateJavascript (4000ms)\n",
+          "The call in flight must be one sanitized line with its elapsed time");
+  // ב-runner (ובבדיקה) אין את ה-DLL של הפורק עם הייצוא.
+  hang_monitor::LoadWebViewCallReader();
+  Require(hang_monitor::g_webview_call_reader == nullptr,
+          "Without the plugin export the reader must stay unset");
+}
+
+// GetFileVersionInfo מחזיר לתהליך בלי manifest גרסת תאימות; משאב ה-loader לא.
+void TestModuleFileVersion() {
+  const HMODULE kernel = GetModuleHandleW(L"kernel32.dll");
+  const HRSRC resource = FindResourceW(kernel, MAKEINTRESOURCEW(1),
+                                        MAKEINTRESOURCEW(16) /* RT_VERSION */);
+  const auto* info = resource == nullptr
+      ? nullptr
+      : static_cast<const unsigned char*>(
+            LockResource(LoadResource(kernel, resource)));
+  const DWORD size = resource == nullptr ? 0 : SizeofResource(kernel, resource);
+  const VS_FIXEDFILEINFO* fixed = nullptr;
+  for (DWORD at = 0; info != nullptr && at + sizeof(*fixed) <= size; at += 4) {
+    const auto* candidate = reinterpret_cast<const VS_FIXEDFILEINFO*>(info + at);
+    if (candidate->dwSignature == VS_FFI_SIGNATURE) {
+      fixed = candidate;
+      break;
+    }
+  }
+  Require(fixed != nullptr, "Cannot read kernel32's version resource");
+  char expected[64];
+  snprintf(expected, sizeof(expected), "%lu.%lu.%lu.%lu",
+           fixed->dwFileVersionMS >> 16, fixed->dwFileVersionMS & 0xffff,
+           fixed->dwFileVersionLS >> 16, fixed->dwFileVersionLS & 0xffff);
+  const auto base = reinterpret_cast<ULONG_PTR>(kernel);
+  Require(image_identity::ModuleFileVersion(
+              startup_watchdog::ReadBytes, base) == expected,
+          "The in-memory version must match the module's version resource");
+  IMAGE_DOS_HEADER dos = {};
+  Require(startup_watchdog::ReadBytes(base, &dos, sizeof(dos)),
+          "Cannot read kernel32's DOS header");
+  const auto truncated_resources = [&](ULONG_PTR address, void* out,
+                                       size_t length) {
+    if (!startup_watchdog::ReadBytes(address, out, length)) return false;
+    if (address == base + dos.e_lfanew && length == sizeof(IMAGE_NT_HEADERS)) {
+      auto& dir = static_cast<IMAGE_NT_HEADERS*>(out)->OptionalHeader
+                      .DataDirectory[IMAGE_DIRECTORY_ENTRY_RESOURCE];
+      dir.Size = sizeof(IMAGE_RESOURCE_DIRECTORY);
+    }
+    return true;
+  };
+  Require(image_identity::ModuleFileVersion(truncated_resources, base).empty(),
+          "Resource entries beyond the directory size must not be read");
+  Require(image_identity::ModuleFileVersion(startup_watchdog::ReadBytes, 0)
+              .empty(),
+          "An unreadable image has no version");
+}
+
 int wmain(int argc, wchar_t** argv) {
   Require(argc == 2, "Pass the built WER DLL path");
   HMODULE module = LoadLibraryW(argv[1]);
@@ -310,6 +387,8 @@ int wmain(int argc, wchar_t** argv) {
   TestLoaderPriority();
   TestNativePeerCapture();
   TestIncidentContextTool();
+  TestWebViewCallLine();
+  TestModuleFileVersion();
   CloseHandle(crash_record::g_crash_event);
   CloseHandle(crash_record::g_done_event);
   FreeLibrary(module);

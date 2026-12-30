@@ -86,16 +86,11 @@ class SettingsRepository {
       'key-calendar-twelve-hour-clock';
   static const String keySelectedCity = 'key-selected-city';
   static const String keyCalendarEvents = 'key-calendar-events';
+  static const String keyCalendarGoogleOutbox = 'key-calendar-google-outbox';
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
-  static const String keyLibraryViewMode = 'key-library-view-mode';
   static const String keyBookSortOrder = 'key-book-sort-order';
-  static const String keyLibraryShowPreview = 'key-library-show-preview';
-
-  /// "תצוגה מקדימה" בספרייה בחלון נמוך. בלי ערך: לא נבחר, וסגורה (ss5).
-  static const String keyLibraryShowPreviewShortWindow =
-      'key-library-show-preview-short-window';
   static const String keySearchShowPreview = 'key-search-show-preview';
   static const String keyEnablePerBookSettings = 'key-enable-per-book-settings';
   static const String keyPdfBookViewByDefault = 'key-pdf-book-view-by-default';
@@ -213,6 +208,10 @@ class SettingsRepository {
   static const String keyDeclinedOfficialLibraries =
       'key-declined-official-libraries';
 
+  /// מסדים רשמיים שנצפה להם מניפסט חתום ותקין; רק אלה מוצעים להורדה (JSON).
+  static const String keyPublishedOfficialLibraries =
+      'key-published-official-libraries';
+
   /// ניסיונות זיהוי של עותק ידני כרשמי (JSON: נתיב ⇒ טביעת הקובץ ומועד).
   static const String keyOfficialAdoptionAttempts =
       'key-official-adoption-attempts';
@@ -259,6 +258,17 @@ class SettingsRepository {
   /// גרסת התוכנה האחרונה שבה נבדק שדרוג התוספים המצורפים מהארכיונים שלה.
   static const String keyBundledPluginsUpgradeCheckedVersion =
       'key-bundled-plugins-upgrade-checked-version';
+
+  /// JSON של אמון החנות בתוספים המותקנים: הארכיון שהותקן (גרסה ו-SHA-256),
+  /// האסימון החתום שמעיד עליו וה-iat האחרון לכל תוסף (PluginTrustStore).
+  static const String keyPluginStoreTrust = 'key-plugin-store-trust';
+
+  /// JSON של ימי השימוש באוצריא ושל השימוש האחרון בכל תוסף
+  /// (PluginUsageTracker). נשמר במכשיר בלבד.
+  static const String keyPluginUsage = 'key-plugin-usage';
+
+  /// האם להציג הודעה על תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  static const String keyUnusedPluginsNotice = 'key-unused-plugins-notice';
 
   /// CSV של מזהי כלים מובנים שהמשתמש הצמיד לסרגל הניווט הראשי.
   static const String keyBuiltInToolsPinnedToNavRail =
@@ -365,13 +375,11 @@ class SettingsRepository {
     keyCalendarTwelveHourClock,
     keySelectedCity,
     keyCalendarEvents,
+    keyCalendarGoogleOutbox,
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
     keyIsFullscreen,
-    keyLibraryViewMode,
     keyBookSortOrder,
-    keyLibraryShowPreview,
-    keyLibraryShowPreviewShortWindow,
     keySearchShowPreview,
     keyEnablePerBookSettings,
     keyPdfBookViewByDefault,
@@ -420,6 +428,7 @@ class SettingsRepository {
     keyAttachedLibraryPendingUpdates,
     keyLastAttachedLibraryUpdateCheck,
     keyDeclinedOfficialLibraries,
+    keyPublishedOfficialLibraries,
     keyOfficialAdoptionAttempts,
     keyRejectedOfficialPackages,
     keyPersonalNotesCollapsedByDefault,
@@ -435,6 +444,9 @@ class SettingsRepository {
     keyHiddenCategoryPaths,
     keySeededBundledPlugins,
     keyBundledPluginsUpgradeCheckedVersion,
+    keyPluginStoreTrust,
+    keyPluginUsage,
+    keyUnusedPluginsNotice,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
     keyToolsSortMode,
@@ -614,6 +626,10 @@ class SettingsRepository {
         keySelectedCity,
         defaultValue: 'ירושלים',
       ),
+      'calendarGoogleOutbox': _settings.getValue<String>(
+        keyCalendarGoogleOutbox,
+        defaultValue: '{}',
+      ),
       'calendarEvents': _settings.getValue<String>(
         keyCalendarEvents,
         defaultValue: '[]',
@@ -628,19 +644,6 @@ class SettingsRepository {
       ),
       'bookSortOrder': BookSortOrder.fromName(
         _settings.getValue<String>(keyBookSortOrder, defaultValue: 'catalog'),
-      ),
-      'libraryViewMode': _settings.getValue<String>(
-        keyLibraryViewMode,
-        defaultValue: 'grid',
-      ),
-      'libraryShowPreview': _settings.getValue<bool>(
-        keyLibraryShowPreview,
-        defaultValue: true,
-      ),
-      // null: המשתמש לא בחר בחלון נמוך (SettingsState.libraryShowPreviewFor).
-      'libraryShowPreviewShortWindow': _settings.getValue<bool?>(
-        keyLibraryShowPreviewShortWindow,
-        defaultValue: null,
       ),
       'searchShowPreview': _settings.getValue<bool>(
         keySearchShowPreview,
@@ -714,6 +717,10 @@ class SettingsRepository {
       'openBooksInNewTab': _settings.getValue<bool>(
         keyOpenBooksInNewTab,
         defaultValue: false,
+      ),
+      'unusedPluginsNotice': _settings.getValue<bool>(
+        keyUnusedPluginsNotice,
+        defaultValue: true,
       ),
       'readingTabsPlacement': _settings.getValue<String>(
         keyReadingTabsPlacement,
@@ -999,6 +1006,9 @@ class SettingsRepository {
     await _settings.setValue(keySelectedCity, value);
   }
 
+  Future<void> updateCalendarGoogleOutbox(String value) =>
+      _settings.setValue(keyCalendarGoogleOutbox, value);
+
   Future<void> updateCalendarEvents(String eventsJson) async {
     await _settings.setValue(keyCalendarEvents, eventsJson);
   }
@@ -1017,18 +1027,6 @@ class SettingsRepository {
 
   Future<void> updateBookSortOrder(BookSortOrder value) async {
     await _settings.setValue(keyBookSortOrder, value.name);
-  }
-
-  Future<void> updateLibraryViewMode(String value) async {
-    await _settings.setValue(keyLibraryViewMode, value);
-  }
-
-  Future<void> updateLibraryShowPreview(bool value) async {
-    await _settings.setValue(keyLibraryShowPreview, value);
-  }
-
-  Future<void> updateLibraryShowPreviewShortWindow(bool value) async {
-    await _settings.setValue(keyLibraryShowPreviewShortWindow, value);
   }
 
   Future<void> updateSearchShowPreview(bool value) async {
@@ -1103,6 +1101,10 @@ class SettingsRepository {
 
   Future<void> updateOpenBooksInNewTab(bool value) async {
     await _settings.setValue(keyOpenBooksInNewTab, value);
+  }
+
+  Future<void> updateUnusedPluginsNotice(bool value) async {
+    await _settings.setValue(keyUnusedPluginsNotice, value);
   }
 
   Future<void> updateReadingTabsPlacement(String value) async {
@@ -1508,6 +1510,7 @@ class SettingsRepository {
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
     await _settings.setValue(keyOpenBooksInNewTab, false);
+    await _settings.setValue(keyUnusedPluginsNotice, true);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);
@@ -1523,12 +1526,11 @@ class SettingsRepository {
     await _settings.setValue(keyCalendarTwelveHourClock, false);
     await _settings.setValue(keySelectedCity, 'ירושלים');
     await _settings.setValue(keyCalendarEvents, '[]');
+    await _settings.setValue(keyCalendarGoogleOutbox, '{}');
     await _settings.setValue(keyCopyWithHeaders, 'none');
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);
-    await _settings.setValue(keyLibraryViewMode, 'grid');
     await _settings.setValue(keyBookSortOrder, BookSortOrder.catalog.name);
-    await _settings.setValue(keyLibraryShowPreview, true);
     await _settings.setValue(keySearchShowPreview, true);
     await _settings.setValue(keyEnablePerBookSettings, false);
     await _settings.setValue(keyPdfBookViewByDefault, false);

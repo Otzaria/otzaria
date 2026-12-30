@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_install_report_service.dart';
@@ -76,12 +77,16 @@ class InstallRemotePluginRequested extends PluginSystemEvent {
   /// התוספים). ברירת המחדל false: מסלול חדש יקבל דיאלוג עד שיוחלט אחרת.
   final bool isUserInitiated;
 
+  /// אסימון האמון שהחנות מסרה לגרסה המוצעת (עדכון מהחנות).
+  final String? trustToken;
+
   const InstallRemotePluginRequested(
     this.downloadUrl, {
     this.forceOverwrite = false,
     this.reportContext,
     this.storeOnly = false,
     this.isUserInitiated = false,
+    this.trustToken,
   });
 
   @override
@@ -92,6 +97,7 @@ class InstallRemotePluginRequested extends PluginSystemEvent {
     reportContext?.callbackUrl,
     storeOnly,
     isUserInitiated,
+    trustToken,
   ];
 }
 
@@ -144,18 +150,34 @@ class CancelPluginInstall extends PluginSystemEvent {
   ];
 }
 
-class UninstallPluginRequested extends PluginSystemEvent {
-  final String pluginId;
+/// הסרת תוסף אחד או יותר אחרי אישור אחד. תוסף פיתוח רק מנותק. תוסף שהסרתו
+/// נכשלה אינו עוצר את האחרים, ובסוף מוצגת הודעה אחת.
+class UninstallPluginsRequested extends PluginSystemEvent {
+  /// ההתקנות שהמשתמש אישר להסיר. התקנה שהוחלפה מאז באותו מזהה אינה מוסרת.
+  final List<InstalledPlugin> plugins;
+
+  /// להסיר רק מי שעדיין אינו בשימוש ברגע ההסרה.
+  final bool onlyIfUnused;
 
   /// רק כשהמשתמש אישר במפורש גם את מחיקת טיוטות התיקון שלא נשלחו.
   final bool deleteCorrectionDrafts;
-  const UninstallPluginRequested(
-    this.pluginId, {
+  const UninstallPluginsRequested(
+    this.plugins, {
     this.deleteCorrectionDrafts = false,
+    this.onlyIfUnused = false,
   });
 
   @override
-  List<Object?> get props => [pluginId, deleteCorrectionDrafts];
+  List<Object?> get props => [
+    for (final plugin in plugins) ...[
+      plugin.pluginId,
+      plugin.installedAt,
+      plugin.installPath,
+      plugin.updatedAt,
+    ],
+    deleteCorrectionDrafts,
+    onlyIfUnused,
+  ];
 }
 
 /// איפוס כל הנתונים שהתוסף אגר (KV, רשומות שפורסמו, התראות, קבצים) בלי להסירו.

@@ -108,7 +108,10 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump(const Duration(milliseconds: 20));
-    await gesture.moveTo(start + const Offset(tabWidth * 1.5, 0));
+    // אל אזור הקריאה: בתוך הרצועה אין תצוגה צפה (#7121).
+    await gesture.moveTo(start + const Offset(0, 100));
+    // והתצוגה מופיעה רק אחרי סף המשיכה מהרצועה.
+    await tester.pump(kTabTearOutDelay);
     for (var i = 0; i < frames; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }

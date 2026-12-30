@@ -102,16 +102,12 @@ void main() {
   }
 
   group('תפריט הקשר של מפרש — ללא TextBookBloc (חלונית PDF)', () {
-    testWidgets('נבנה בהצלחה גם כשאין TextBookBloc בעץ', (tester) async {
+    testWidgets('"דווח על שגיאה" ← "על טעות בספר" קיים בתפריט', (tester) async {
       final entries = await buildMenu(tester, withTextBookBloc: false);
-      expect(entries, isNotEmpty);
-    });
-
-    testWidgets('"דווח על טעות בספר" קיים בתפריט', (tester) async {
-      final entries = await buildMenu(tester, withTextBookBloc: false);
+      final report = entries.singleWhere((e) => e.label == 'דווח על שגיאה');
       expect(
-        entries.map((e) => e.label),
-        contains('דווח על טעות בספר'),
+        report.children!.singleWhere((e) => e.label == 'על טעות בספר').enabled,
+        isTrue,
       );
     });
 
@@ -131,7 +127,7 @@ void main() {
       );
       expect(
         entries.map((e) => e.label),
-        isNot(contains('דווח על טעות בספר')),
+        isNot(contains('דווח על שגיאה')),
       );
     });
 
@@ -145,7 +141,7 @@ void main() {
       );
       expect(
         entries.map((e) => e.label),
-        isNot(contains('דווח על טעות בספר')),
+        isNot(contains('דווח על שגיאה')),
       );
     });
   });

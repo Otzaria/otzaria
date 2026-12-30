@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/text/app_inline_link.dart';
 
@@ -138,7 +139,10 @@ class _SourceCredit extends StatelessWidget {
 
   Future<void> _open() async {
     if (await canLaunchUrl(_url)) {
-      await launchUrl(_url, mode: LaunchMode.externalApplication);
+      await launchExternalUrl(
+        _url,
+        mode: LaunchMode.externalApplication,
+      );
     }
   }
 

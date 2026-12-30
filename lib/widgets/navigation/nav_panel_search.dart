@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
@@ -9,9 +10,16 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
 /// הגדרת שדה החיפוש של לשונית אחת בחלונית הניווט.
 class NavPanelSearchDelegate {
+  /// רמז החיפוש בכותרות, אחיד בכל הלשוניות; בלי שלוש נקודות (#5165, #7994).
+  static const headingsHint = 'איתור כותרת';
+
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String hintText;
+
+  /// אייקון השדה; ברירת המחדל היא החיפוש הכללי, ולשונית שמחפשת בתחום מוגדר
+  /// מעבירה את האייקון של התחום (`search_in_*`).
+  final IconData icon;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onClear;
@@ -26,6 +34,7 @@ class NavPanelSearchDelegate {
   const NavPanelSearchDelegate({
     required this.controller,
     required this.hintText,
+    this.icon = OtzariaIcons.search_24_regular,
     this.focusNode,
     this.onChanged,
     this.onSubmitted,
@@ -424,6 +433,7 @@ class _NavPanelCollapsibleSearchState extends State<NavPanelCollapsibleSearch> {
                 controller: delegate.controller,
                 focusNode: _focusNode,
                 hintText: delegate.hintText,
+                icon: delegate.icon,
                 onChanged: delegate.onChanged,
                 onSubmitted: delegate.onSubmitted,
                 onClear: _isPersistent ? delegate.onClear : null,

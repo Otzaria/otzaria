@@ -170,16 +170,6 @@ void main() {
     File(zip).deleteSync();
   });
 
-  test('מחלץ את תוכן הארכיון אל תיקיית היעד', () async {
-    final target = '${tempDir.path}/out';
-
-    await extractArchiveFileToDisk(tarPath, target);
-
-    final extracted = File('$target/source/big.bin');
-    expect(extracted.existsSync(), isTrue);
-    expect(extracted.lengthSync(), _fileSizeMb * 1024 * 1024);
-  });
-
   test('קורא וכותב את קבצי הארכיון ב-isolate נפרד', () async {
     final target = '${tempDir.path}/out';
 

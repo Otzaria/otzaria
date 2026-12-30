@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -26,6 +27,8 @@ import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/migration/models/book.dart' as migration_models;
+import 'package:otzaria/migration/models/category.dart' as migration_models;
 import 'package:otzaria/navigation/utils/refresh_indexing_plan.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -181,13 +184,20 @@ void main() {
       } finally {
         AttachedLibraryPortability.instance = previousPortability;
         AttachedLibraryRegistry.startupGate = previousGate;
-        AttachedLibrariesRepository.portableMigrationGate = previousMigrationGate;
+        AttachedLibrariesRepository.portableMigrationGate =
+            previousMigrationGate;
       }
     });
 
     final first = await buildCatalog().timeout(const Duration(seconds: 2));
-    expect(first.getAllBooks().where((book) => book.source.isAttached), isEmpty);
-    expect(first.getAllBooks().where((book) => book.source.isOfficial), isNotEmpty);
+    expect(
+      first.getAllBooks().where((book) => book.source.isAttached),
+      isEmpty,
+    );
+    expect(
+      first.getAllBooks().where((book) => book.source.isOfficial),
+      isNotEmpty,
+    );
     expect(readPaths, isEmpty);
     expect(reveal.isCompleted, isFalse);
 
@@ -196,7 +206,10 @@ void main() {
     expect(registry.libraries.single.path, path);
     expect(registry.libraries.single.isOk, isTrue);
     final next = await buildCatalog();
-    expect(next.getAllBooks().where((book) => book.source.isAttached), isNotEmpty);
+    expect(
+      next.getAllBooks().where((book) => book.source.isAttached),
+      isNotEmpty,
+    );
     expect(readPaths, [path]);
     final opened = await registry.repositoryFor(original.slug);
     expect(await opened!.getBook(SeforimFixtureIds.bereshitId), isNotNull);
@@ -432,6 +445,73 @@ void main() {
       false,
     ]);
     expect(_child(catalog, 'תנ"ך')!.isOfficial, isTrue);
+  });
+
+  group('book.leadsShelf רק בספרייה הרשמית (#6232)', () {
+    /// מסד מצורף שכל ספריו מסומנים כמובילים.
+    String leadingFixture(String name) {
+      final path = attachedFixture(name, SeforimFixtureVariant.full);
+      final db = sqlite3.sqlite3.open(path);
+      db.execute(
+        'ALTER TABLE book ADD COLUMN leadsShelf INTEGER NOT NULL DEFAULT 0',
+      );
+      db.execute('UPDATE book SET leadsShelf = 1');
+      db.close();
+      return path;
+    }
+
+    List<Book> attachedBooks(Library catalog) => [
+      for (final book in [...catalog.getAllBooks(), ...catalog.offTreeBooks])
+        if (book.source.isAttached) book,
+    ];
+
+    for (final placement in AttachedLibraryPlacement.values) {
+      test('מסד מצורף עם leadsShelf=1 אינו מוביל: ${placement.name}', () async {
+        final library = await attach(leadingFixture('מוביל'));
+        await attached.setPlacement(library, placement);
+
+        final catalog = await buildCatalog();
+        final books = attachedBooks(catalog);
+        expect(books, isNotEmpty);
+        expect(books.where((b) => b.leadsShelf), isEmpty);
+      });
+    }
+
+    test('user_books.db עם leadsShelf=1 אינו מוביל', () async {
+      final userRepo = await UserBooksDatabaseHolder.instance.repository;
+      final sourceId = await userRepo.insertSource('user-test', -20);
+      final rootId = await userRepo.insertCategory(
+        const migration_models.Category(
+          title: _personalRoot,
+          parentId: null,
+          level: 0,
+          orderIndex: 1,
+        ),
+      );
+      final file = File(p.join(tempDir.path, 'personal.txt'))
+        ..writeAsStringSync('ספר אישי\n');
+      await userRepo.insertBook(
+        migration_models.Book(
+          categoryId: rootId,
+          sourceId: sourceId,
+          title: 'ספר אישי מוביל',
+          filePath: file.path,
+          fileType: 'txt',
+        ),
+      );
+      final db = await userRepo.database.database;
+      db.execute(
+        'ALTER TABLE book ADD COLUMN leadsShelf INTEGER NOT NULL DEFAULT 0',
+      );
+      db.execute('UPDATE book SET leadsShelf = 1');
+
+      final catalog = await buildCatalog();
+      final book = catalog.getAllBooks().singleWhere(
+        (b) => b.title == 'ספר אישי מוביל',
+      );
+      expect(book.source.isUser, isTrue);
+      expect(book.leadsShelf, isFalse);
+    });
   });
 
   test('מיזוג: ספרי המסד נכנסים לקטגוריות הספרייה לפי שם', () async {
@@ -670,6 +750,50 @@ void main() {
       {root.source},
       {regular.source},
     ]);
+  });
+
+  test('קורא רואה את כל מפתחות המסד המצורף יחד', () async {
+    final path = attachedFixture('מצורף', SeforimFixtureVariant.full);
+    final db = sqlite3.sqlite3.open(path);
+    db.execute('UPDATE book SET title = ? WHERE id = ?', [
+      'א מצורף',
+      SeforimFixtureIds.bereshitId,
+    ]);
+    db.execute('UPDATE book SET title = ? WHERE id = ?', [
+      'ב מצורף',
+      SeforimFixtureIds.rashiId,
+    ]);
+    db.close();
+    await attach(path);
+    await provider.initialize();
+    final previousSlice = DatabaseLibraryProvider.catalogTreeSliceMs;
+    DatabaseLibraryProvider.catalogTreeSliceMs = 0;
+    addTearDown(
+      () => DatabaseLibraryProvider.catalogTreeSliceMs = previousSlice,
+    );
+
+    final observed = Completer<List<bool>>();
+    final metadata = _AttachedReadProbe((title) {
+      if (title != 'א מצורף') return;
+      Timer.run(
+        () => observed.complete(
+          Future.wait([
+            provider.hasBook(
+              'א מצורף',
+              SeforimFixtureIds.torahCategoryId,
+              'txt',
+            ),
+            provider.hasBook(
+              'ב מצורף',
+              SeforimFixtureIds.torahCategoryId,
+              'txt',
+            ),
+          ]),
+        ),
+      );
+    });
+    await provider.buildLibraryCatalog(metadata, libraryPath);
+    expect(await observed.future, [true, true]);
   });
 
   test('רענוני קטלוג מקבילים בונים שורשים נפרדים', () async {
@@ -995,3 +1119,14 @@ Future<AttachedCatalogRows> _readInIsolate(String path) => Isolate.run(
   () =>
       readAttachedCatalogSync((path: path, untrusted: true, immutable: false)),
 );
+
+class _AttachedReadProbe extends MapView<String, Map<String, dynamic>> {
+  _AttachedReadProbe(this.onLookup) : super(const {});
+  final void Function(Object?) onLookup;
+
+  @override
+  Map<String, dynamic>? operator [](Object? key) {
+    onLookup(key);
+    return null;
+  }
+}

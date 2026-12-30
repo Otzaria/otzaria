@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 /// בעלות התוסף על '+' שורדת סגירת WebView; מתחרה אינו ממתין להשתלטות עתידית.
 class PluginNewTabPageRegistry extends ChangeNotifier {
@@ -46,14 +48,40 @@ class PluginNewTabPageRegistry extends ChangeNotifier {
   Future<void> open({AppWindowKeys? windowKeys, int? viewId}) async {
     final owner = windowKeys ?? AppWindowKeys.current;
     if (activePluginId == null) return;
-    final pluginId = await (repositoryForTesting ?? _repository)
-        .getNewTabPageOwner();
+    final repository = repositoryForTesting ?? _repository;
+    final pluginId = await repository.getNewTabPageOwner();
     if (pluginId == null) {
       final current = activePluginId;
       if (current != null) remove(current);
       return;
     }
     selectOwner(pluginId);
+    final plugin = await repository.getPlugin(pluginId);
+    final newTab =
+        plugin?.manifest.allowMultipleInstances == true &&
+        await repository.getKV(
+              pluginId,
+              pluginNewTabPagePermission,
+              pluginNewTabPagePreferenceKey,
+            ) ==
+            'true';
+    if (activePluginId != pluginId) return;
+    PluginUsageTracker.instance.recordUse(pluginId);
+    if (newTab) {
+      PluginPageLauncher.instance.openInNewTab(
+        pluginId,
+        atEnd: true,
+        events: const [
+          (
+            topic: 'plugin.page_opened',
+            payload: {'source': 'newTabButton', 'newTabCreated': true},
+          ),
+        ],
+        windowKeys: owner,
+        viewId: viewId,
+      );
+      return;
+    }
     PluginPageLauncher.instance.open(
       pluginId,
       topic: 'plugin.page_opened',

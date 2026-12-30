@@ -1,49 +1,28 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
 import 'package:otzaria/search/search_engine_gateway.dart';
-import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../support/search_engine_test_init.dart';
+import '../support/seforim_test_library.dart';
 
 Future<void> main() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final ready = await tryInitSearchEngine();
-  const topic = '/books/selection-footnote-3384';
   const source =
       'הרי שסמך על מקצת הודאתו<sup class="footnote-marker">3963</sup>';
   const selected = 'הודאתו\u20663963\u2069';
-  late Directory directory;
-  late SearchEngine engine;
-  late SearchRepository repository;
+  late SeforimTestLibrary fixture;
 
   setUpAll(() async {
     if (!ready) return;
-    directory = await Directory.systemTemp.createTemp('reader-footnote-3384-');
-    engine = await SearchEngine.newInstance(path: directory.path);
-    await engine.addDocument(
-      ordinal: 0,
-      title: 'ספר בדיקה',
-      reference: 'שורה 6262',
-      topics: topic,
-      text: source,
-      segment: BigInt.from(6262),
-      isPdf: false,
-      filePath: 'id:8010',
-    );
-    await engine.commit();
-    repository = SearchRepository(
-      engineProvider: () async => RustSearchEngineOperations(engine),
-    );
+    fixture = await SeforimTestLibrary.create([
+      const TestLibraryBook(8010, 'ספר בדיקה', ['פתיחה', source]),
+    ]);
   });
 
   tearDownAll(() async {
-    if (!ready) return;
-    engine.dispose();
-    if (Platform.isWindows) return;
-    await directory.delete(recursive: true);
+    if (ready) await fixture.dispose();
   });
 
   for (final inBook in [false, true]) {
@@ -53,13 +32,13 @@ Future<void> main() async {
         Future<List<BigInt>> segments(String query) async {
           final results = inBook
               ? await searchBookWithEngine(
-                  repository,
+                  fixture.repository,
                   query: query,
-                  bookPath: topic,
+                  bookPath: fixture.facetOf(8010),
                   limit: 10,
                   settings: const InBookSearchSettings(distance: 0),
                 )
-              : await repository.searchTexts(
+              : await fixture.repository.searchTexts(
                   SearchEngineRequest(
                     query: query,
                     facets: const ['/'],
@@ -77,10 +56,10 @@ Future<void> main() async {
           lineEnd: 0,
         ).cleaned;
         expect(query, 'הודאתו');
-        expect(await segments(query), [BigInt.from(6262)]);
+        expect(await segments(query), [BigInt.one]);
         expect(
           await segments('הרי שסמך על מקצת הודאתו'),
-          [BigInt.from(6262)],
+          [BigInt.one],
         );
       },
       skip: ready ? false : searchEngineSkipReason,

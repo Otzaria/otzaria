@@ -1,9 +1,9 @@
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show HighlightPattern;
 
 import '../support/search_engine_test_init.dart';
 
@@ -94,8 +94,10 @@ Future<void> main() async {
       test('single word - highlights the word', () {
         const text = 'כל יום טוב';
         final result = highLight(text, 'יום');
-        expect(result, contains('<span style="color: otzaria-search-hit">'));
-        expect(result, contains('יום'));
+        expect(
+          result,
+          'כל <span style="color: otzaria-search-hit">יום</span> טוב',
+        );
       });
 
       test('multi-word query - highlights only the complete sequence', () {
@@ -242,13 +244,20 @@ Future<void> main() async {
         },
       );
 
-      test('a custom gap does not widen a different missing gap', () {
-        const text = 'אמר רבי שמעון בן לקיש';
-        expect(
-          highLight(text, 'אמר שמעון לקיש', spacingValues: const {'0-1': '1'}),
-          text,
-        );
-      });
+      test(
+        'a custom gap does not widen a different missing gap',
+        () {
+          const text = 'אמר רבי שמעון בן לקיש';
+          expect(
+            highLight(
+              text,
+              'אמר שמעון לקיש',
+              spacingValues: const {'0-1': '1'},
+            ),
+            text,
+          );
+        },
+      );
 
       test(
         'a missing gap uses the global distance rather than another override',
@@ -272,7 +281,10 @@ Future<void> main() async {
       test('single word with nikud in text - highlights correctly', () {
         const text = 'הָיָה כָּל הַיּוֹם';
         final result = highLight(text, 'כל');
-        expect(result, contains('<span style="color: otzaria-search-hit">'));
+        expect(
+          result,
+          'הָיָה <span style="color: otzaria-search-hit">כָּל</span> הַיּוֹם',
+        );
       });
 
       test('multi-word with nikud and spacing - highlights both words', () {
@@ -354,13 +366,12 @@ Future<void> main() async {
           yellowBackground: true,
         );
 
+        // הסימון נגמר אחרי הניקוד של האות האחרונה, כדי לא להפריד ניקוד מאותו.
         expect(
           result,
-          contains(
-            '<span style="background-color: otzaria-mark; color: otzaria-on-mark">',
-          ),
+          'אִם כְּמָה <span style="background-color: otzaria-mark; '
+          'color: otzaria-on-mark">שֶׁנָּדַרְתָּ עָשִׂיתָ – יְהֵ</span>א נֶדֶר',
         );
-        expect(result, contains('שֶׁנָּדַרְתָּ'));
       });
 
       test('yellowBackground - תגי HTML בתוך הקטע נשארים מחוץ ל-span', () {
@@ -1008,7 +1019,7 @@ Future<void> main() async {
   group('primeHighlightPattern', () {
     // תבנית "מבוססת אינדקס" מזויפת: מדגישה גם את וריאנט שגיאת הכתיב מסה,
     // שה-fallback (שמכיר רק את צורת השאילתה משה) לעולם לא היה מדגיש.
-    const primedPattern = HighlightPattern(
+    final primedPattern = HighlightPattern(
       combinedPattern: '(?:משה|מסה)',
       wordPatterns: ['(?:משה|מסה)'],
       wordBoundaryEligible: [true],
@@ -1119,7 +1130,7 @@ Future<void> main() async {
         spacingValues: const {},
         searchDistance: 0,
         isFuzzy: false,
-        fetch: () async => const HighlightPattern(
+        fetch: () async => HighlightPattern(
           combinedPattern: '(?:[בכלמהוש])?מיעוט',
           wordPatterns: ['מיעוט'],
           wordBoundaryEligible: [true],
@@ -1145,7 +1156,7 @@ Future<void> main() async {
           spacingValues: const {},
           searchDistance: 0,
           isFuzzy: false,
-          fetch: () async => const HighlightPattern(
+          fetch: () async => HighlightPattern(
             combinedPattern: 'מיעוט',
             wordPatterns: ['מיעוט'],
             wordBoundaryEligible: [true],
@@ -1450,6 +1461,238 @@ Future<void> main() async {
     },
     skip: engineReady ? false : searchEngineSkipReason,
   );
+
+  group('formatTextWithSquareBrackets', () {
+    const open = '<span style="font-size: 0.9167em">';
+    const close = '</span>';
+    String format(String text) =>
+        formatTextWithSquareBrackets(formatTextWithParentheses(text));
+
+    test('מקטין את הטקסט שבמרובעים, עם הסוגריים', () {
+      expect(format('אמר [ועיין שם] כאן'), 'אמר $open[ועיין שם]$close כאן');
+    });
+
+    test('בלי מרובעים הטקסט אינו משתנה', () {
+      expect(format('אמר (רש"י) שם'), 'אמר <small>(רש"י)</small> שם');
+      expect(format('א &amp; ב'), 'א &amp; ב');
+    });
+
+    group('קינון', () {
+      test('ההקטנה נגמרת בסוגר החיצוני, גם כשבפנים עגולים ומרובעים', () {
+        expect(
+          format('[א (ב [ג] ד) ה] חוץ'),
+          '$open[א $close<small>(ב [ג] ד)</small>$open ה]$close חוץ',
+        );
+      });
+
+      test('מרובעים בתוך מרובעים הם חלק מן החיצוניים', () {
+        expect(format('א [ב [ג] ד] ה'), 'א $open[ב [ג] ד]$close ה');
+      });
+
+      test('זוג פנימי שהחיצוני שלו יתום — רק הפנימי מוקטן', () {
+        expect(format('[א [ב] ג'), '[א $open[ב]$close ג');
+      });
+
+      test('עגולים בתוך מרובעים אינם מוקטנים פעמיים', () {
+        expect(
+          format('א [ב (ג) ד] ה'),
+          'א $open[ב $close<small>(ג)</small>$open ד]$close ה',
+        );
+      });
+
+      test('מרובעים בתוך עגולים — כשאר העגולים', () {
+        expect(format('א (ב [ג] ד) ה'), 'א <small>(ב [ג] ד)</small> ה');
+      });
+
+      test('"דור המלקטים על אורח חיים", שורה 47331: הנקודה שאחרי הסוגר', () {
+        const line =
+            r'''ב) תנורים שלנו (oven) - או בלעך, או מבושל, [או שאר מקרים שנכנס בגדר טח בטיט (כגון "מצב שבת" [Shabbos mode] המצוי בארה"ב, שא"א להגדיל או להקטין האש ע"י הכפתורים), עי' סי' רנ"ד].''';
+        final out = format(line);
+        expect(out, endsWith(']$close.'));
+        expect(
+          out.replaceAll(open, '').replaceAll(close, ''),
+          formatTextWithParentheses(line),
+        );
+      });
+    });
+
+    group('פסקה אחת בלבד', () {
+      test('סוגר שאין לו זוג באותה פסקה — אינו מקטין', () {
+        expect(format('א [ב ג'), 'א [ב ג');
+        expect(format('א ב] ג'), 'א ב] ג');
+        expect(format('א [ב<br>ג] ד'), 'א [ב<br>ג] ד');
+        expect(format('<p>א [ב</p><p>ג] ד</p>'), '<p>א [ב</p><p>ג] ד</p>');
+        expect(
+          format('א [ב<h2>כותרת</h2>ד] ה'),
+          'א [ב<h2>כותרת</h2>ד] ה',
+        );
+      });
+
+      test('הזיווג אינו עובר תגי בלוק סמנטיים', () {
+        for (final tag in ['section', 'aside', 'dd']) {
+          final input = 'א [ב<$tag>ג</$tag>ד] ה';
+          expect(format(input), input, reason: tag);
+          final output = format('<$tag>[א]</$tag> [ב]');
+          expect(output, '<$tag>$open[א]$close</$tag> $open[ב]$close');
+        }
+      });
+
+      test('זוגות בפסקאות נפרדות מוקטנים כל אחד בפסקתו', () {
+        expect(
+          format('א [ב]<br>[ג] ד'),
+          'א $open[ב]$close<br>$open[ג]$close ד',
+        );
+      });
+
+      test('החישוב לשורה לבדה, בלי מצב משורות אחרות', () {
+        expect(format('א [ב'), 'א [ב');
+        expect(format('ג] ד'), 'ג] ד');
+      });
+    });
+
+    group('תגים ומאפיינים', () {
+      test('תג שחוצה את הסוגר נשמר, וההקטנה בכל צומת טקסט', () {
+        expect(
+          format('<b>לפני [התחלה</b> המשך] חוץ'),
+          '<b>לפני $open[התחלה$close</b>$open המשך]$close חוץ',
+        );
+      });
+
+      test('ערך מאפיין אינו נוגע, גם כשיש בו סוגריים ותגים', () {
+        const titled = '<span title="[א] <b>">ב</span> [ג]';
+        expect(
+          format(titled),
+          '<span title="[א] <b>">ב</span> $open[ג]$close',
+        );
+        const halfTitled = '<span title="[א">ב</span> ג]';
+        expect(format(halfTitled), halfTitled);
+      });
+
+      test('סוגריים בקישורים ובציוני מפרש אינם נעטפים', () {
+        const link = '<a href="otzaria://open?ref=[א]">כאן</a>';
+        expect(format(link), link);
+      });
+
+      test('בכל קלט: מספר התגים הפותחים והסוגרים שווה', () {
+        const inputs = [
+          '<b>[א</b> ב] <i>[ג <u>ד</u>] ה</i>',
+          '<p>[א <b>ב</p><p>ג]</b></p>',
+          '[א <small>(ב [ג)</small> ד] ה',
+        ];
+        for (final input in inputs) {
+          final out = format(input);
+          expect(
+            RegExp('<span').allMatches(out).length,
+            RegExp('</span>').allMatches(out).length,
+            reason: input,
+          );
+        }
+      });
+    });
+
+    group('חוזי הטקסט (סקירת #7738)', () {
+      test('`<` מילולי: השורה אינה משתנה, והטקסט הקנוני נשמר', () {
+        for (final input in [
+          'א < 3 [ב] ג',
+          'א [ב] ג < 3',
+          'א <!-- [ב] ג',
+          'א <b [ב] ג',
+        ]) {
+          expect(
+            format(input),
+            formatTextWithParentheses(input),
+            reason: input,
+          );
+          expect(
+            removeHtmlTags(format(input)),
+            removeHtmlTags(formatTextWithParentheses(input)),
+            reason: input,
+          );
+        }
+      });
+
+      test('`<!--` רבים שלא נסגרו: זמן ליניארי', () {
+        final input = '[א] ${'<!-- ' * 20000}[ב]';
+        final watch = Stopwatch()..start();
+        expect(formatTextWithSquareBrackets(input), input);
+        expect(watch.elapsedMilliseconds, lessThan(200));
+      });
+
+      test('תגי טקסט גולמי: אין הזרקה לתוכם ואין זיווג עמם', () {
+        const textarea = '<textarea>[א]</textarea> ב';
+        expect(format(textarea), textarea);
+        expect(
+          format('<textarea/>[א]</textarea> [ב]'),
+          '<textarea/>[א]</textarea> $open[ב]$close',
+        );
+        expect(
+          format('<plaintext>[א]</plaintext> [ב]'),
+          '<plaintext>[א]</plaintext> [ב]',
+        );
+        const style = '<style>a[x]{} [</style>א] ב';
+        expect(format(style), style);
+        expect(
+          formatTextWithSquareBrackets('<script>if(a<b)x=[1];</script> [ג] ד'),
+          '<script>if(a<b)x=[1];</script> $open[ג]$close ד',
+        );
+      });
+
+      test('תג סגירה מדומה בטקסט גולמי בתוך ציון', () {
+        for (final markerClass in ['raised-sup', 'link-anchor']) {
+          final marker =
+              '<span class="$markerClass">'
+              '<script>const close = "</span>";</script>'
+              '[א]</span>';
+          expect(format('$marker [ב]'), '$marker $open[ב]$close');
+        }
+      });
+
+      test('ציון הערה בתוך מרובעים: הציון עצמו אינו נעטף', () {
+        expect(
+          format('א [ב<sup class="footnote-marker">547</sup>] ג'),
+          'א $open[ב$close<sup class="footnote-marker">547</sup>$open]$close ג',
+        );
+        expect(
+          format('[א <span class="raised-sup">1</span>]'),
+          '$open[א $close<span class="raised-sup">1</span>$open]$close',
+        );
+        // ציון בראש קטע מפרש (#7669) נושא סוגריים משלו.
+        const head =
+            '<span class="link-anchor-head link-anchor-3">[ג]</span> ד';
+        expect(format(head), head);
+        const unclosed = '[א <sup>1] ב';
+        expect(format(unclosed), unclosed);
+      });
+
+      test('מיקרופדיה תלמודית, שורות 3026 ו-12833: אין span בתוך ה-sup', () {
+        for (final line in const [
+          r'''האומנים שהציבור ממנה אותם, שהפסידו, כגון: נוטע אילנות שקלקל; טבח [שוחט] שניבל; אומן [מקיז דם (שיטה מקובצת בבא מציעא קט א) או מוהל (רש"י שם)<sup class="footnote-marker">547</sup>] שחבל<sup class="footnote-marker">548</sup>; סופר שטעה בשטרות; מלמד תינוקות שפשע בתינוקות ולא לימד, או שלימד בטעות (כל אלה בבבא מציעא קט א). נחלקו הדעות אימתי מותר לסלקם:''',
+          r'''לדעת הסוברים שנקלף מקצתו כשר, יש אומרים שאפילו נשאר כל שהוא (רמב"ם ושו"ע שם), ויש אומרים דוקא כשנשאר כשיעור סלע [ראה ערכו<sup class="footnote-marker">1970</sup>] (תוספות שם, בשם רבינו חננאל; רא"ש שם; שו"ע שם, בשם יש אומרים). למכשירים כשנקלף מקצתו, אם על ידי הקילוף השתנה ממראה שאר האתרוג:''',
+        ]) {
+          final out = format(line);
+          expect(out, contains(open));
+          expect(
+            RegExp(r'<sup[^>]*>[^<]*<span').hasMatch(out),
+            isFalse,
+            reason: line,
+          );
+        }
+      });
+    });
+
+    group('ישויות HTML', () {
+      test('סוגריים כישויות מספריות ושמיות', () {
+        expect(format('א &#91;ב&#93; ג'), 'א $open&#91;ב&#93;$close ג');
+        expect(format('א &#x5B;ב&#x5d; ג'), 'א $open&#x5B;ב&#x5d;$close ג');
+        expect(format('א &lsqb;ב&rsqb; ג'), 'א $open&lsqb;ב&rsqb;$close ג');
+        expect(format('א &lbrack;ב] ג'), 'א $open&lbrack;ב]$close ג');
+      });
+
+      test('ישות אחרת אינה סוגר', () {
+        expect(format('א &#92;ב] ג'), 'א &#92;ב] ג');
+      });
+    });
+  });
 
   group('formatTextWithParentheses', () {
     test('עוטף טקסט בסוגריים ב-small', () {

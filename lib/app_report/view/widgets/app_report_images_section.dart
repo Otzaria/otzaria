@@ -27,6 +27,8 @@ class AppReportImagesSection extends StatefulWidget {
     this.enabled = true,
     this.otherAttachmentBytes = 0,
     this.sources = const AppReportImageSources(),
+    this.onCaptureScreenshot,
+    this.onRecordGif,
   });
 
   final List<AppReportImage> images;
@@ -34,6 +36,8 @@ class AppReportImagesSection extends StatefulWidget {
   final bool enabled;
   final int otherAttachmentBytes;
   final AppReportImageSources sources;
+  final VoidCallback? onCaptureScreenshot;
+  final VoidCallback? onRecordGif;
 
   @override
   State<AppReportImagesSection> createState() => _AppReportImagesSectionState();
@@ -313,14 +317,32 @@ class _AppReportImagesSectionState extends State<AppReportImagesSection>
           ),
           style: theme.textTheme.bodySmall,
         ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ActionButton.ghost(
-            key: const ValueKey('app-report-paste-image'),
-            text: context.settingsText('הדבקת תמונה מהלוח'),
-            icon: FluentIcons.clipboard_paste_24_regular,
-            onPressed: widget.enabled ? () => _paste(explicit: true) : null,
-          ),
+        const SizedBox(height: AppTokens.spaceXS),
+        Wrap(
+          spacing: AppTokens.spaceSM,
+          runSpacing: AppTokens.spaceXS,
+          children: [
+            ActionButton.ghost(
+              key: const ValueKey('app-report-paste-image'),
+              text: context.settingsText('הדבקת תמונה מהלוח'),
+              icon: FluentIcons.clipboard_paste_24_regular,
+              onPressed: widget.enabled ? () => _paste(explicit: true) : null,
+            ),
+            if (widget.onCaptureScreenshot != null)
+              ActionButton.ghost(
+                key: const ValueKey('app-report-capture-screenshot'),
+                text: context.settingsText('צילום מסך'),
+                icon: FluentIcons.screenshot_24_regular,
+                onPressed: widget.enabled ? widget.onCaptureScreenshot : null,
+              ),
+            if (widget.onRecordGif != null)
+              ActionButton.ghost(
+                key: const ValueKey('app-report-record-gif'),
+                text: context.settingsText('הסרטת מסך (GIF)'),
+                icon: FluentIcons.record_24_regular,
+                onPressed: widget.enabled ? widget.onRecordGif : null,
+              ),
+          ],
         ),
         if (widget.images.isNotEmpty) ...[
           const SizedBox(height: 8),

@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/widgets/settings_card.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
@@ -148,13 +149,14 @@ class AndroidUpdatePanel extends StatelessWidget {
                   text: state.isPlay
                       ? context.settingsText('פתח את Google Play')
                       : context.settingsText('פתח את דף ההורדה'),
-                  onPressed: () => launchUrl(
+                  onPressed: () => launchExternalUrl(
                     Uri.parse(
                       state.isPlay
                           ? 'https://play.google.com/store/apps/details?id=org.otzaria.otzaria'
                           : 'https://github.com/Otzaria/otzaria/releases/latest',
                     ),
                     mode: LaunchMode.externalApplication,
+                    context: context,
                   ),
                 ),
             ],

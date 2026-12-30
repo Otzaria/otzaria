@@ -231,6 +231,86 @@ void main() {
     },
   );
 
+  /// מסד עם קטגוריות: כתובות (ספר יסוד בבבלי), מפרש עליו ומשנה כתובות.
+  Future<void> openCategoryLibrary({required bool withClosure}) async {
+    final dbPath = path.join(tempDir.path, 'seforim.db');
+    final database = MyDatabase.withPath(dbPath);
+    final db = await database.database;
+    db.execute(
+      'INSERT INTO category (id, parentId, title, level) VALUES '
+      "(7, NULL, 'תלמוד בבלי', 0), (8, 7, 'סדר נשים', 1), "
+      "(9, NULL, 'משנה', 0)",
+    );
+    if (withClosure) {
+      db.execute(
+        'INSERT INTO category_closure (ancestorId, descendantId) VALUES '
+        '(7, 7), (8, 8), (7, 8), (9, 9)',
+      );
+    } else {
+      db.execute('DROP TABLE category_closure');
+    }
+    db.execute("INSERT INTO source (id, name) VALUES (1, 'אוצריא')");
+    db.execute(
+      'INSERT INTO book (id, categoryId, sourceId, title, orderIndex, '
+      'isBaseBook, filePath, fileType) VALUES '
+      "(1, 8, 1, 'כתובות', 1, 1, '/b/1.txt', 'txt'), "
+      "(2, 8, 1, 'הפלאה על כתובות', 2, 0, '/b/2.txt', 'txt'), "
+      "(3, 9, 1, 'משנה כתובות', 3, 1, '/b/3.txt', 'txt')",
+    );
+    db.execute("INSERT INTO book_acronym (bookId, term) VALUES (2, 'פלאה')");
+    db.execute(
+      'CREATE TABLE book_alias_rule (id INTEGER PRIMARY KEY NOT NULL, '
+      "kind TEXT NOT NULL, pattern TEXT NOT NULL, replacement TEXT NOT NULL DEFAULT '')",
+    );
+    db.execute(
+      "INSERT INTO book_alias_rule VALUES (1, 'category', 'תלמוד בבלי', "
+      "'בבלי'), (2, 'category', 'משנה', 'משניות')",
+    );
+    database.close();
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      dbPath,
+    );
+    await SqliteDataProvider.instance.initialize();
+    worker = await FindRefDbIsolate.instance();
+    await AcronymsCache.instance.warmUp();
+  }
+
+  test('כלל category חל רק על ספר יסוד רשמי בקטגוריית השורש', () async {
+    await openCategoryLibrary(withClosure: true);
+
+    final cache = AcronymsCache.instance;
+    expect(cache.aliasesFor(BookSource.official, 1, 'כתובות'), [
+      'בבלי כתובות',
+    ]);
+    expect(cache.aliasesFor(BookSource.official, 3, 'משנה כתובות'), [
+      'משניות כתובות',
+    ]);
+    expect(cache.aliasesFor(BookSource.official, 2, 'הפלאה על כתובות'), [
+      'פלאה',
+    ]);
+    // פאנל המפרשים מזהה את הספר לפי כותרתו גם בלי כינוי מילולי.
+    expect(
+      cache.aliasesForLinkedBook(BookSource.official, 1, 'כתובות'),
+      ['בבלי כתובות'],
+    );
+    // ספר אישי באותה כותרת אינו ספר היסוד.
+    expect(cache.aliasesFor(BookSource.user, 9, 'כתובות'), isEmpty);
+
+    final references = ReferenceBooksCache.instance;
+    await references.warmUp();
+    expect(references.search('בבלי כתובות').map((hit) => hit.bookId).first, 1);
+  });
+
+  test('מסד בלי category_closure — בלי כינויי category', () async {
+    await openCategoryLibrary(withClosure: false);
+
+    final cache = AcronymsCache.instance;
+    expect(cache.isLoaded, isTrue);
+    expect(cache.aliasesFor(BookSource.official, 1, 'כתובות'), isEmpty);
+    expect(cache.getAcronymsForBook(2), ['פלאה']);
+  });
+
   for (final (description, rows) in [
     ('בלי טבלת כללים', null),
     ('עם טבלת כללים ריקה', <String>[]),

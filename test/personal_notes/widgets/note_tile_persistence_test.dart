@@ -10,6 +10,7 @@ import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart
 import 'package:otzaria/personal_notes/widgets/inline_note_editor.dart';
 import 'package:otzaria/personal_notes/widgets/note_tile.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -83,6 +84,131 @@ void main() {
   setUp(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
+
+  // #7662: עריכת הערה קיימת עוברת מהכרטיס לחלון צף וחזרה, ונשמרת משניהם.
+  testWidgets('an edit moves to a floating dialog and back without loss', (
+    tester,
+  ) async {
+    // טיוטה שנשארת אחרי כשל לא תפתח את הכרטיס בעריכה בבדיקה הבאה.
+    addTearDown(
+      () => PersonalNoteDraftService().clearDraft(
+        bookId: _note().bookId,
+        noteId: _note().id,
+      ),
+    );
+    final results = <PersonalNoteEditorResult>[];
+    await tester.pumpWidget(_harness((result) async => results.add(result)));
+    await tester.pumpAndSettle();
+    await _openEditor(tester);
+    const changed = 'עריכה שעוברת בין העורכים';
+    _replaceContent(tester, changed);
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InlineNoteEditor), findsNothing);
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+    expect(_controller(tester).document.toPlainText().trimRight(), changed);
+
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(find.byType(InlineNoteEditor), findsOneWidget);
+    expect(_controller(tester).document.toPlainText().trimRight(), changed);
+    expect(results, isEmpty);
+
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+    expect(results.single.contentPlain, changed);
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(find.byType(InlineNoteEditor), findsNothing);
+    expect(await _draft(), isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  // סקירת #7708: עריכה שרוקנה בחלון הצף וחזרה לכרטיס נשארת ריקה, ואינה
+  // נטענת מחדש מהתוכן השמור (issue #7662).
+  testWidgets('an edit emptied in the dialog returns empty to the tile', (
+    tester,
+  ) async {
+    addTearDown(
+      () => PersonalNoteDraftService().clearDraft(
+        bookId: _note().bookId,
+        noteId: _note().id,
+      ),
+    );
+    final results = <PersonalNoteEditorResult>[];
+    await tester.pumpWidget(_harness((result) async => results.add(result)));
+    await tester.pumpAndSettle();
+    await _openEditor(tester);
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsOneWidget);
+
+    _replaceContent(tester, '');
+    await tester.pump();
+    await tester.tap(find.byTooltip('העבר לחלונית ההערות'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+    expect(find.byType(InlineNoteEditor), findsOneWidget);
+    expect(_controller(tester).document.toPlainText().trim(), isEmpty);
+    expect(results, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing the moved dialog still asks about the unsaved edit', (
+    tester,
+  ) async {
+    // טיוטה שנשארת אחרי כשל לא תפתח את הכרטיס בעריכה בבדיקה הבאה.
+    addTearDown(
+      () => PersonalNoteDraftService().clearDraft(
+        bookId: _note().bookId,
+        noteId: _note().id,
+      ),
+    );
+    await tester.pumpWidget(_harness((_) async {}));
+    await tester.pumpAndSettle();
+    await _openEditor(tester);
+    _replaceContent(tester, 'שינוי שלא נשמר');
+    await tester.pump();
+    await tester.tap(find.byTooltip('העבר לחלון צף'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('ההערה לא נשמרה. לשמור טיוטה?'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'emptying the moved edit drops its draft',
+    (tester) async {
+      addTearDown(
+        () => PersonalNoteDraftService().clearDraft(
+          bookId: _note().bookId,
+          noteId: _note().id,
+        ),
+      );
+      await tester.pumpWidget(_harness((_) async {}));
+      await tester.pumpAndSettle();
+      await _openEditor(tester);
+      _replaceContent(tester, 'שינוי זמני');
+      await tester.pump();
+      await tester.tap(find.byTooltip('העבר לחלון צף'));
+      await tester.pumpAndSettle();
+      expect(await _draft(), isNotNull);
+
+      // כמו בכרטיס: עריכה שרוקנה ונסגרה לא משאירה טיוטה שתיפתח שוב.
+      _replaceContent(tester, '');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(PersonalNoteEditorDialog), findsNothing);
+      expect(await _draft(), isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'an edit waits for persistence and a failed save can be retried',

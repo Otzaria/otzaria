@@ -2,6 +2,9 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
@@ -61,50 +64,71 @@ class PluginSearchResultsActions extends StatelessWidget {
   /// העליון, שאינו מוסיף פריט (ורווח) כשהווידג'ט ריק.
   static bool hasActions(
     PluginSearchDialogRegistry registry,
-    SearchState state,
-  ) => actionsFor(registry, state).isNotEmpty;
+    SearchState state, {
+    Library? library,
+  }) => actionsFor(registry, state, library: library).isNotEmpty;
 
   /// השורות שמצהירות `resultsAction` ורלוונטיות למצב החיפוש. ריק כל עוד
   /// החיפוש לא הסתיים, ובמצבים שבהם גוף המסך מציג הודעה במקום תוצאות
   /// (שגיאה, "לא נבחרו קטגוריות", מגבלת אפשרויות).
   static List<(String, PluginSearchDialogItem)> actionsFor(
     PluginSearchDialogRegistry registry,
-    SearchState state,
-  ) {
-    if (state.searchQuery.isEmpty ||
-        state.errorMessage != null ||
-        state.hasNoSelectedFacets ||
-        (state.results.isEmpty && state.resultsTruncated)) {
-      return const [];
-    }
-    // טעינת המשך (תוצאות כבר מוצגות, בלי ספירה) אינה מסתירה את הכפתור:
-    // אחרת הוא היה מהבהב ומזיז את הסרגל בכל עמוד שנטען.
-    if (state.isLoading && (state.isCounting || state.results.isEmpty)) {
-      return const [];
-    }
+    SearchState state, {
+    Library? library,
+  }) {
+    if (!_canShow(state)) return const [];
     final mode = state.configuration.searchMode;
+    final scope = PluginFilterSearchScope(
+      state.searchScopeFacets,
+      library: library,
+    );
     return registry
         .getAll()
         .where(
           (record) =>
-              record.$2.resultsAction != null && record.$2.isVisibleIn(mode),
+              record.$2.resultsAction != null &&
+              record.$2.isVisibleIn(mode, scope),
         )
         .toList();
   }
 
+  // טעינת המשך אינה מסתירה את הכפתור כשהתוצאות כבר מוצגות, בלי ספירה.
+  static bool _canShow(SearchState state) =>
+      state.searchQuery.isNotEmpty &&
+      state.errorMessage == null &&
+      !state.hasNoSelectedFacets &&
+      !(state.results.isEmpty && state.resultsTruncated) &&
+      !(state.isLoading && (state.isCounting || state.results.isEmpty));
+
   @override
   Widget build(BuildContext context) {
     final registry = this.registry ?? PluginSearchDialogRegistry.instance;
+    final library = context.select(
+      (LibraryBloc? bloc) => bloc?.state.loadedLibrary,
+    );
     return ListenableBuilder(
       listenable: registry,
       builder: (context, _) => BlocBuilder<SearchBloc, SearchState>(
         bloc: tab.searchBloc,
+        buildWhen: (previous, current) =>
+            _canShow(previous) != _canShow(current) ||
+            previous.configuration.searchMode !=
+                current.configuration.searchMode ||
+            !identical(previous.searchScopeFacets, current.searchScopeFacets),
         builder: (context, state) {
-          final actions = actionsFor(registry, state);
+          final actions = actionsFor(registry, state, library: library);
           void open(String pluginId, String itemId) {
             if (!context.mounted) return;
             final currentState = tab.searchBloc.state;
-            if (!actionsFor(registry, currentState).any(
+            final currentLibrary = context
+                .read<LibraryBloc?>()
+                ?.state
+                .loadedLibrary;
+            if (!actionsFor(
+              registry,
+              currentState,
+              library: currentLibrary,
+            ).any(
               (action) => action.$1 == pluginId && action.$2.id == itemId,
             )) {
               return;

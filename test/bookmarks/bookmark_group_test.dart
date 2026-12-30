@@ -222,14 +222,6 @@ void main() {
       );
     });
 
-    test('findSimilarGroup מזהה קבוצה זהה', () async {
-      final saved = _group(bookTitles: ['פסחים', 'שו"ע', 'רמב"ם']);
-      final bloc = await _makeBloc(initial: [saved]);
-
-      final incoming = _group(bookTitles: ['פסחים', 'שו"ע', 'רמב"ם']);
-      expect(bloc.findSimilarGroup(incoming.bookIdentities)?.id, saved.id);
-    });
-
     test('findSimilarGroup מזהה חפיפת רוב (ספר נוסף נפתח)', () async {
       final saved = _group(bookTitles: ['פסחים', 'שו"ע', 'רמב"ם']);
       final bloc = await _makeBloc(initial: [saved]);

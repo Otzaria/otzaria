@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
@@ -113,6 +114,41 @@ void main() {
         }
       });
     }
+  });
+
+  group('PluginReportRecord: תמונות', () {
+    final image = AppReportImage(
+      bytes: Uint8List.fromList([1, 2, 3]),
+      fileName: 'a.png',
+      mimeType: 'image/png',
+    );
+    final record = PluginReportRecord(
+      reportId: 'p',
+      pluginUid: 'u',
+      pluginName: 'n',
+      pluginVersion: '1',
+      reportType: 'bug',
+      details: 'd',
+      platform: 'windows',
+      createdAt: DateTime.utc(2026, 10, 1),
+      images: [image],
+    );
+
+    test('toJson/fromJson משמרים תמונות; בלי תמונות אין מפתח', () {
+      final restored = PluginReportRecord.fromJson(record.toJson());
+      expect(restored.images.single.bytes, [1, 2, 3]);
+      expect(restored.images.single.fileName, 'a.png');
+      expect(record.withoutImages().toJson().containsKey('images'), isFalse);
+      expect(
+        record.withoutImages().toApiPayload().containsKey('attachments'),
+        isFalse,
+      );
+    });
+
+    test('copyWith שומר תמונות אלא אם הוחלפו', () {
+      expect(record.copyWith(details: 'x').images, hasLength(1));
+      expect(record.copyWith(images: const []).images, isEmpty);
+    });
   });
 
   group('CrashSignature', () {

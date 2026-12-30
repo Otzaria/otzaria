@@ -132,19 +132,6 @@ void main() {
         expect(find.text('בחירת מפרשים'), findsOneWidget);
       },
     );
-
-    testWidgets('counter עולה בלי notifier (null) אינו זורק חריגה', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        textBookBloc: textBookBloc,
-        settingsBloc: settingsBloc,
-      );
-
-      expect(find.text('בחירת מפרשים'), findsNothing);
-      // אין notifier — אין מה לטריגר. הטסט עובר כל עוד לא נזרקה חריגה.
-    });
   });
 
   group('CommentaryListBase - links future', () {

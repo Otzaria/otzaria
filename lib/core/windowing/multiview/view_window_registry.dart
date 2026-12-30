@@ -11,6 +11,7 @@ import 'package:otzaria/core/windowing/multiview/multiview_flag.dart';
 import 'package:otzaria/core/windowing/multiview/view_window_native.dart';
 import 'package:otzaria/core/windowing/multiview/window_event_log.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 
 /// יוצר חלון נייטיב; ניתן להחלפה בבדיקות.
@@ -111,13 +112,14 @@ class ViewWindowEntry {
   set closing(bool value) => _closing = value;
 
   /// מסלול הסגירה של החלון, כשהעץ שלו מורכב; בלעדיו — הריסה ישירה.
-  Future<void> Function()? closeHandler;
+  Future<void> Function({bool Function()? onlyIf})? closeHandler;
 
-  /// סגירה מבוקשת (X, Alt+F4, `close()`).
-  Future<void> requestClose() async {
+  /// סגירה מבוקשת (X, Alt+F4, `close()`). [onlyIf] — סגירה מותנית, שמתבטלת
+  /// כשהתנאי כבר לא מתקיים באחד משלביה.
+  Future<void> requestClose({bool Function()? onlyIf}) async {
     final handler = closeHandler;
-    if (handler != null) return handler();
-    handle.destroy();
+    if (handler != null) return handler(onlyIf: onlyIf);
+    if (onlyIf?.call() ?? true) handle.destroy();
   }
 }
 
@@ -247,6 +249,7 @@ class ViewWindowRegistry extends ChangeNotifier {
     entry.disposeUnclaimedInitialTabs();
     entry.closeHandler = null;
     AppWindowKeys.unregister(entry.keys);
+    WindowsJumpListService.instance.removeWindow(entry.id);
     notifyListeners();
     return true;
   }

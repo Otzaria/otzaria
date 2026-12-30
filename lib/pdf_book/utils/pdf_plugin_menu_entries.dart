@@ -4,6 +4,7 @@ import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
@@ -64,6 +65,7 @@ List<AppContextMenuEntry> buildPdfPluginMenuEntries({
     selectedText: copyAllowed ? loadedText ?? '' : '',
   ),
   menuContext: menuContext,
+  book: pluginFilterBookOf(book),
   resolveSelectedText: hasSelection && copyAllowed && loadedText == null
       ? readSelectedText
       : null,

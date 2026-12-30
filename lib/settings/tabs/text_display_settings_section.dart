@@ -341,9 +341,21 @@ class _TextDisplaySettingsCardState extends State<TextDisplaySettingsCard> {
         title: t('ערוץ'),
         currentValue: _channel,
         options: [
-          SegmentOption(value: TextChannel.display, label: t('תצוגה')),
-          SegmentOption(value: TextChannel.copy, label: t('העתקה')),
-          SegmentOption(value: TextChannel.export, label: t('ייצוא והדפסה')),
+          SegmentOption(
+            value: TextChannel.display,
+            label: t('תצוגה'),
+            icon: OtzariaIcons.alef_eye_24_regular,
+          ),
+          SegmentOption(
+            value: TextChannel.copy,
+            label: t('העתקה'),
+            icon: OtzariaIcons.alef_copy_24_regular,
+          ),
+          SegmentOption(
+            value: TextChannel.export,
+            label: t('ייצוא והדפסה'),
+            icon: OtzariaIcons.alef_print_24_regular,
+          ),
         ],
         onChanged: (v) => setState(() => _channel = v),
       ),

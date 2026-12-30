@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:otzaria/tabs/view/active_pane_marker.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -175,13 +176,19 @@ void main() {
     );
     await tester.pumpWidget(wrap?.call(screen) ?? screen);
     await tester.pump(const Duration(milliseconds: 500));
-    // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע.
+    // טווח שהוחל מוכיח שהספר נטען בטווחים, תנאי לשחרור התוכן בטאב רקע. כל
+    // הספר עובר דרך ה-bloc, כמו באפליקציה: כך כל שורה שבתוכן מסומנת כטעונה,
+    // ושורה טעונה שנשארה בחלון לא מוצגת כריקה אחרי השחרור.
     for (final tab in tabs) {
       tab.bloc.add(
         ApplyBookContentRanges(
           bookTitle: tab.book.title,
           ranges: [
-            (startLine: 1500, totalLines: _lineCount, lines: [_line(1500)]),
+            (
+              startLine: 0,
+              totalLines: _lineCount,
+              lines: [for (var i = 0; i < _lineCount; i++) _line(i)],
+            ),
           ],
         ),
       );
@@ -785,6 +792,50 @@ void main() {
         isNot(isA<FocusScopeNode>()),
       );
     });
+  });
+
+  // issue #7323: ב-Windows, טאב תוסף שמוסתר משאיר את הפוקוס הנייטיבי על חלון
+  // ה-WebView המוסתר; התצוגה מדווחת על איבוד פוקוס והפוקוס של Flutter חונה
+  // בשורש. רק בקשת פוקוס מתוך תוכן הטאב מחזירה את הפוקוס לחלון Flutter (דרך
+  // requestViewFocusChange). בתצוגה רגילה זה קורה, בצורת הדף לא — והמקשים
+  // (Ctrl+Shift+Tab) הולכים לאיבוד עד לחיצה.
+  group('טאב שמופעל אחרי שהתצוגה איבדה פוקוס (issue #7323)', () {
+    for (final pageShape in [false, true]) {
+      testWidgets(
+        '${pageShape ? 'צורת הדף' : 'תצוגה רגילה'}: '
+        'התוכן ממוקד בלי לחיצה',
+        (tester) async {
+          await pumpReadingScreen(
+            tester,
+            tabCount: 2,
+            openSearch: false,
+            pageShapeTabs: {if (pageShape) 1},
+          );
+          tester.binding.handleViewFocusChanged(
+            ViewFocusEvent(
+              viewId: tester.view.viewId,
+              state: ViewFocusState.unfocused,
+              direction: ViewFocusDirection.undefined,
+            ),
+          );
+          await tester.pump();
+          expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+
+          await showTab(tester, 1);
+          await tester.pump();
+
+          final primary = FocusManager.instance.primaryFocus;
+          expect(primary, isNot(isA<FocusScopeNode>()), reason: '$primary');
+          final marker = primary?.context
+              ?.findAncestorWidgetOfExactType<ActivePaneMarker>();
+          expect(marker?.pane, same(tabs[1]), reason: '$primary');
+          if (pageShape) {
+            expect(primary?.debugLabel, 'PageShapeContentFocus');
+          }
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
   });
 }
 

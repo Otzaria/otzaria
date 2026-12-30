@@ -73,13 +73,8 @@ class SettingsState extends Equatable {
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
-  final String libraryViewMode;
   final BookSortOrder bookSortOrder;
-  final bool libraryShowPreview;
 
-  /// "תצוגה מקדימה" בספרייה בחלון נמוך (טלפון לרוחב), כשהמשתמש פתח או סגר
-  /// אותה שם. null: לא בחר, והיא סגורה ([libraryShowPreviewFor]).
-  final bool? libraryShowPreviewShortWindow;
   final bool searchShowPreview;
   final Map<String, String> shortcuts;
   final bool enablePerBookSettings;
@@ -132,6 +127,9 @@ class SettingsState extends Equatable {
   bool get backupIncludesAllSections => backupSections.values.every((v) => v);
 
   final bool openBooksInNewTab;
+
+  /// הודעה על תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  final bool unusedPluginsNotice;
 
   /// מיקום כרטיסיות העיון: `top` ברצועת הכותרת, `side` בעמודה אנכית.
   final String readingTabsPlacement;
@@ -186,10 +184,7 @@ class SettingsState extends Equatable {
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
-    required this.libraryViewMode,
     this.bookSortOrder = BookSortOrder.catalog,
-    required this.libraryShowPreview,
-    this.libraryShowPreviewShortWindow,
     required this.searchShowPreview,
     required this.shortcuts,
     required this.enablePerBookSettings,
@@ -212,6 +207,7 @@ class SettingsState extends Equatable {
     this.libraryPath = '',
     this.hebrewBooksPath = '',
     this.openBooksInNewTab = false,
+    this.unusedPluginsNotice = true,
     this.readingTabsPlacement = SettingsRepository.readingTabsPlacementTop,
     this.readingTabsColumnWidth =
         SettingsRepository.defaultReadingTabsColumnWidth,
@@ -260,8 +256,6 @@ class SettingsState extends Equatable {
 
       copyWithHeaders: 'none',
       copyHeaderFormat: 'same_line_after_brackets',
-      libraryViewMode: 'grid',
-      libraryShowPreview: true,
       searchShowPreview: true,
       shortcuts: {},
       enablePerBookSettings: false,
@@ -311,10 +305,7 @@ class SettingsState extends Equatable {
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
-    String? libraryViewMode,
     BookSortOrder? bookSortOrder,
-    bool? libraryShowPreview,
-    bool? libraryShowPreviewShortWindow,
     bool? searchShowPreview,
     Map<String, String>? shortcuts,
     bool? enablePerBookSettings,
@@ -337,6 +328,7 @@ class SettingsState extends Equatable {
     String? libraryPath,
     String? hebrewBooksPath,
     bool? openBooksInNewTab,
+    bool? unusedPluginsNotice,
     String? readingTabsPlacement,
     double? readingTabsColumnWidth,
     bool? readingTabsColumnCollapsed,
@@ -403,11 +395,7 @@ class SettingsState extends Equatable {
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
-      libraryViewMode: libraryViewMode ?? this.libraryViewMode,
       bookSortOrder: bookSortOrder ?? this.bookSortOrder,
-      libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
-      libraryShowPreviewShortWindow:
-          libraryShowPreviewShortWindow ?? this.libraryShowPreviewShortWindow,
       searchShowPreview: searchShowPreview ?? this.searchShowPreview,
       shortcuts: shortcuts ?? this.shortcuts,
       enablePerBookSettings:
@@ -436,6 +424,7 @@ class SettingsState extends Equatable {
       libraryPath: libraryPath ?? this.libraryPath,
       hebrewBooksPath: hebrewBooksPath ?? this.hebrewBooksPath,
       openBooksInNewTab: openBooksInNewTab ?? this.openBooksInNewTab,
+      unusedPluginsNotice: unusedPluginsNotice ?? this.unusedPluginsNotice,
       readingTabsPlacement: readingTabsPlacement ?? this.readingTabsPlacement,
       readingTabsColumnWidth:
           readingTabsColumnWidth ?? this.readingTabsColumnWidth,
@@ -458,13 +447,6 @@ class SettingsState extends Equatable {
   /// (`AppDensity.isSmallWindow`; הערת בעל הפרויקט ל-q12 Q8, 4.11).
   bool compactMenuModeFor({required bool isSmallWindow}) =>
       compactMenuModeIsSet ? compactMenuMode : isSmallWindow;
-
-  /// "תצוגה מקדימה" בספרייה בפועל. בחלון נמוך (`WindowClass.isShortOf`,
-  /// טלפון לרוחב) היא סגורה, אלא אם המשתמש פתח אותה שם; בחירה שם לא משנה את
-  /// ההעדפה בחלון רגיל (q12 Q8, ss5).
-  bool libraryShowPreviewFor({required bool isShortWindow}) => isShortWindow
-      ? (libraryShowPreviewShortWindow ?? false)
-      : libraryShowPreview;
 
   bool get readingTabsOnSide =>
       readingTabsPlacement == SettingsRepository.readingTabsPlacementSide;
@@ -507,10 +489,7 @@ class SettingsState extends Equatable {
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,
-    libraryViewMode,
     bookSortOrder,
-    libraryShowPreview,
-    libraryShowPreviewShortWindow,
     searchShowPreview,
     shortcuts,
     enablePerBookSettings,
@@ -533,6 +512,7 @@ class SettingsState extends Equatable {
     libraryPath,
     hebrewBooksPath,
     openBooksInNewTab,
+    unusedPluginsNotice,
     readingTabsPlacement,
     readingTabsColumnWidth,
     readingTabsColumnCollapsed,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -360,6 +361,26 @@ void main() {
 
     expect(_openLinks(tester), [1]);
     expect(navigatorText(tester), '1/1');
+  });
+
+  testWidgets('F3 ו-Shift+F3 מנווטים בין התוצאות מתוך השדה (#7440)', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byType(RtlTextField));
+    await tester.pump();
+    expect(navigatorText(tester), '1/3');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.pumpAndSettle();
+    expect(_openLinks(tester), [0, 1]);
+    expect(navigatorText(tester), '2/3');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f3);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(navigatorText(tester), '1/3');
   });
 
   testWidgets('התאמות בכותרת בלבד: Enter הראשון פותח את הראשונה (#6550)', (

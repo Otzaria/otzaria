@@ -2,6 +2,9 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 
 import 'dart:async';
 
+import 'package:otzaria/search/models/search_engine_types.dart';
+import 'package:otzaria/library/bloc/library_bloc.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
@@ -34,7 +37,6 @@ import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/result_text_status.dart';
 import 'package:otzaria/search/utils/snippet_builder.dart';
 import 'package:otzaria/data/book_identity.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart';
@@ -566,6 +568,33 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           onError: (Object e) => null,
         );
         if (!mounted || requestId != _activeSearchRequestId) return;
+        final searchOptions = _activeSearchParameters.searchOptions;
+        if (content != null &&
+            _matchPolicy.hasStandardWordMatching &&
+            InBookSearchRouting.hasEnabledOptions(searchOptions)) {
+          // אפשרויות מילה מדגישות גם צורות שאינן המחרוזת עצמה ("ועירוי");
+          // הגיבוי מחפש באותו מתאם שהקורא מדגיש בו (issue #7977).
+          final findSpans = utils.prepareInBookHighlightSpanMatcher(
+            query,
+            searchOptions: searchOptions,
+            searchDistance: _searchDistance,
+          );
+          final found = await searchMatchesInContent(
+            content: content,
+            query: query,
+            findMatches: (line) =>
+                findSpans(line).map((span) => (start: span[0], end: span[1])),
+            crossesLines: SearchQueryBuilder.hasMultipleWords(query),
+            range: section == null
+                ? null
+                : (start: section.start, end: section.end),
+            isCurrent: () => mounted && requestId == _activeSearchRequestId,
+          );
+          if (found != null && mounted && requestId == _activeSearchRequestId) {
+            _applySearchResults(found.results, truncated: found.truncated);
+          }
+          return;
+        }
         if (content != null) {
           await _scanContent(content, query, section, requestId);
           return;
@@ -983,6 +1012,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
     final hiddenMarks = context.select((TextBookBloc bloc) {
       final state = bloc.state;
       final profile = state is TextBookLoaded ? state.bodyDisplayProfile : null;
@@ -1023,8 +1053,9 @@ class TextBookSearchViewState extends State<TextBookSearchView>
 
     return SearchPaneBase(
       searchController: searchTextController,
-      searchFieldExtraActions: const PluginSearchFieldExtraActions(
+      searchFieldExtraActions: PluginSearchFieldExtraActions(
         PluginSearchField.inBook,
+        place: pluginFilterBookOf(context.read<TextBookBloc>().state.book),
       ),
       focusNode: widget.focusNode,
       progressWidget: _isSearching

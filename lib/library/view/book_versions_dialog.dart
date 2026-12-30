@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/settings/dialogs/list_dialog_frame.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -204,7 +205,7 @@ Future<bool> _openNoteUrl(String url) async {
       ? uri
       : Uri.parse('https://www.sefaria.org').resolveUri(uri);
   if (await canLaunchUrl(resolved)) {
-    await launchUrl(resolved);
+    await launchExternalUrl(resolved);
   }
   return true;
 }

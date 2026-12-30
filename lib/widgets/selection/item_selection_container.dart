@@ -52,6 +52,7 @@ class _ItemSelectionDelegate extends ParagraphSelectionDelegate {
         text.contains(p)) {
       return super.handleSelectionEdgeUpdate(event);
     }
+    // TODO: להסיר את ההצמדה כש-Flutter #139890 יתוקן גם ל-RTL.
     final edgeEvent = event.type == SelectionEventType.startEdgeUpdate
         ? SelectionEdgeUpdateEvent.forStart
         : SelectionEdgeUpdateEvent.forEnd;

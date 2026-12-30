@@ -336,6 +336,19 @@ final List<_Pair> _pairs = [
       bg,
       _large,
     ),
+  // כותרות בגוף הספר לפי רמה: טקסט לכל דבר, גם הבהירה ביותר.
+  for (final (name, bg) in <(String, _Pick)>[
+    ('קריאה', _reader),
+    ('כרטיס', _card),
+  ])
+    for (final tag in const ['h3', 'h4', 'h5', 'h6'])
+      _Pair(
+        'headingTone/$tag/$name',
+        'כותרת $tag על $name',
+        (p) => AppSurfaces.headingTone(p.cs, tag)!,
+        bg,
+        _text,
+      ),
   for (final (name, bg) in <(String, _Pick)>[
     ('קריאה', _reader),
     ('כרטיס', _card),
@@ -347,6 +360,31 @@ final List<_Pair> _pairs = [
       bg,
       _large,
     ),
+
+  // נקודות האמון ליד תוסף (DD-33): רכיב ממשק, 3:1, על כל משטח שהן יושבות
+  // עליו במשגר ובניהול הכלים.
+  for (final (name, bg) in <(String, _Pick)>[
+    ('לוח', _panel),
+    ('כרטיס', _card),
+    ('דיאלוג/תפריט', _dialog),
+    ('שורה נבחרת', (p) => AppSurfaces.selectedRow(p.cs)),
+    ('ריחוף', (p) => p.over(AppSurfaces.hoverRow(p.cs), _card(p))),
+  ]) ...[
+    _Pair(
+      'pluginVerifiedMark/$name',
+      'נקודת "אומת" על $name',
+      (p) => p.s.verifiedMark,
+      bg,
+      _large,
+    ),
+    _Pair(
+      'pluginAiContentMark/$name',
+      'נקודת "תוכן תורני מבינה מלאכותית" על $name',
+      (p) => AppSurfaces.pluginAiContentMark(p.cs),
+      bg,
+      _large,
+    ),
+  ],
 
   // סימון חיפוש והדגשות בטקסט הספר.
   _Pair(

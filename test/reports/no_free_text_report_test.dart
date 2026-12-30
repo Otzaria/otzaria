@@ -29,7 +29,9 @@ void main() {
     BuildContext context,
   ) async {
     final message = find.text(
-      reportText(context, ReportMessages.correctionUnavailable),
+      UiSnack.normalizeFinalPeriod(
+        reportText(context, ReportMessages.correctionUnavailable),
+      ),
     );
     for (var i = 0; i < 500; i++) {
       if (message.evaluate().isNotEmpty ||
@@ -162,6 +164,8 @@ void main() {
     WidgetTester tester, {
     required TextBook book,
     String? reportNote,
+    String text = 'לבדיקה',
+    String line = 'שורה לבדיקה',
   }) async {
     late BuildContext context;
     await tester.pumpWidget(
@@ -181,18 +185,63 @@ void main() {
     unawaited(
       ErrorReportHelper.showErrorReportDialog(
         context: context,
-        selectedText: 'לבדיקה',
+        selectedText: text,
         state: null,
         fontSize: 18,
         bookTitle: book.title,
         savedSelectedIndex: 0,
-        reportContent: const ['שורה לבדיקה'],
+        reportContent: [line],
         reportBook: book,
         reportNote: reportNote,
       ),
     );
     await waitForReportOutcome(tester, context);
     return context;
+  }
+
+  testWidgets('ספריא ממקדת בחירה יחידה שניתנת לאימות בלי טווח חי', (
+    tester,
+  ) async {
+    const line = 'לפני <b>לבדיקה</b> אחרי';
+    final book = await useReportSourceLibrary(tester, const [
+      line,
+    ], sourceName: 'SefariaToOtzaria');
+    await report(tester, book: book, line: line);
+
+    final dialog = tester.widget<TabbedReportDialog>(
+      find.byType(TabbedReportDialog),
+    );
+    final editor = tester.widget<TextCorrectionEditor>(
+      find.byType(TextCorrectionEditor),
+    );
+    expect(dialog.isSefariaSource, isTrue);
+    expect(editor.original.originalLine, line);
+    expect(editor.original.target, 'לבדיקה');
+    final start = line.indexOf('לבדיקה');
+    expect(editor.original.toApiPayload()['selection_offset'], {
+      'unit': 'utf16_code_units',
+      'start': start,
+      'end': start + 'לבדיקה'.length,
+    });
+  });
+
+  for (final (scenario, line) in const [
+    ('מילה חוזרת', 'פעם לבדיקה ועוד לבדיקה בסוף'),
+    ('בחירה חוצה תגית', 'לפני לב<b>די</b>קה אחרי'),
+  ]) {
+    testWidgets('ספריא פותחת את עורך השורה ללא טווח בחירה מאומת — $scenario', (
+      tester,
+    ) async {
+      final book = await useReportSourceLibrary(tester, [
+        line,
+      ], sourceName: 'SefariaToOtzaria');
+      await report(tester, book: book, line: line);
+      final editor = tester.widget<TextCorrectionEditor>(
+        find.byType(TextCorrectionEditor),
+      );
+      expect(editor.original.originalLine, line);
+      expect(editor.original.hasSelection, isFalse);
+    });
   }
 
   const selfEdit = 'לחץ כאן על מנת לתקן את הספר בעצמך';
@@ -226,7 +275,11 @@ void main() {
     expect(find.byType(RegularReportTab), findsNothing);
     expect(find.text(reportText(context, selfEdit)), findsNothing);
     expect(
-      find.text(reportText(context, ReportMessages.correctionUnavailable)),
+      find.text(
+        UiSnack.normalizeFinalPeriod(
+          reportText(context, ReportMessages.correctionUnavailable),
+        ),
+      ),
       findsOneWidget,
     );
     UiSnack.hide();
@@ -269,7 +322,11 @@ void main() {
 
     expect(find.byType(RegularReportTab), findsNothing);
     expect(
-      find.text(reportText(context, ReportMessages.correctionUnavailable)),
+      find.text(
+        UiSnack.normalizeFinalPeriod(
+          reportText(context, ReportMessages.correctionUnavailable),
+        ),
+      ),
       findsOneWidget,
     );
     UiSnack.hide();

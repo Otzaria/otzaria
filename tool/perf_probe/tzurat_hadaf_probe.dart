@@ -2,7 +2,7 @@
 // Not part of the app: build it with
 //   flutter build windows --profile -t tool/perf_probe/tzurat_hadaf_probe.dart
 // and run the built otzaria.exe with:
-//   TZURAT_HADAF_DB     path to tzurat_hadaf.db (required)
+//   OTZARIA_SEFORIM_DB  path to seforim.db with fixed-page editions (required)
 //   TZURAT_PROBE_OUT    output folder for result.json and the screenshots
 //   TZURAT_PROBE_TRACT  tract order in the db (default 0 = the first tract)
 //   TZURAT_PROBE_RADIUS prefetch radius (default: the view's default)
@@ -23,13 +23,13 @@ import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_bloc.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_event.dart';
 import 'package:otzaria/tzurat_hadaf/bloc/talmud_daf_state.dart';
-import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_fonts.dart';
+import 'package:otzaria/tzurat_hadaf/repository/fixed_page_layout_export.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/view/talmud_daf_view.dart';
 import 'package:window_manager/window_manager.dart';
 
 final _env = Platform.environment;
-final _dbPath = _env['TZURAT_HADAF_DB'] ?? '';
+final _dbPath = _env['OTZARIA_SEFORIM_DB'] ?? '';
 final _out = Directory(_env['TZURAT_PROBE_OUT'] ?? 'build/tzurat_hadaf_probe');
 final _tractOrd = int.tryParse(_env['TZURAT_PROBE_TRACT'] ?? '') ?? 0;
 final _radius = int.tryParse(_env['TZURAT_PROBE_RADIUS'] ?? '');
@@ -198,14 +198,18 @@ Future<void> _shown(int index) async {
 }
 
 Future<void> _perf(WidgetsBinding binding) async {
+  if (_dbPath.isEmpty) throw StateError('Set OTZARIA_SEFORIM_DB to seforim.db');
   final sw = Stopwatch()..start();
   final repo = await TalmudDafRepository.acquire(_dbPath);
   _result['openMs'] = sw.elapsedMicroseconds / 1000;
+  if (_tractOrd < 0 || _tractOrd >= repo.tracts.length) {
+    throw StateError('No fixed-page volume at index $_tractOrd');
+  }
+  final tract = repo.tracts[_tractOrd];
   final fontsSw = Stopwatch()..start();
-  final fonts = await TalmudDafFontLoader.load();
+  final fonts = await loadTalmudDafFontsFor(repo, tract.name);
   _result['fontsMs'] = fontsSw.elapsedMicroseconds / 1000;
   _result['fontFallbacks'] = [for (final r in fonts.fallbackRoles) r.name];
-  final tract = repo.tracts[_tractOrd];
   final pages = repo.pages(tract.name);
   _result['pages'] = pages.length;
   _result['rssAfterOpenMb'] = _rssMb();
@@ -213,6 +217,7 @@ Future<void> _perf(WidgetsBinding binding) async {
     tract: tract.name,
     openSource: () async => repo,
     loadFonts: () async => fonts,
+    releaseSource: repo.release,
   );
 
   // 1. first page: from runApp to the frame that shows it (db and fonts already open)

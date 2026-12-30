@@ -54,6 +54,7 @@ class _PendingPrintingPlatform extends PrintingPlatform {
     OutputType outputType,
     bool forceCustomPrintPaper,
     bool windowsModernDialog,
+    PrinterPaper? paper,
   ) async {
     layout = onLayout;
     final pending = job = Completer<bool>();

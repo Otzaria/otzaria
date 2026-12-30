@@ -109,7 +109,7 @@ List<TocFlatItem> flattenVisibleToc(
 Map<int, bool> collapsedTocExpansion(List<TocEntry> entries) =>
     tocExpansionToDepth(entries, 1);
 
-/// מצב ההרחבה של "הצג עד רמה [depth]": ענף פתוח כשעומקו קטן מ-[depth], והשורשים
+/// מצב ההרחבה של "הצג [depth] רמות של כותרות": ענף פתוח כשעומקו קטן מ-[depth], והשורשים
 /// בעומק 1. שרשרת של שורש יחיד פתוחה ואינה נספרת, כמו ב-[collapsedTocExpansion].
 Map<int, bool> tocExpansionToDepth(List<TocEntry> entries, int depth) {
   final result = <int, bool>{};

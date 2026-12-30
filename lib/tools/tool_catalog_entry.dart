@@ -3,8 +3,13 @@ import 'package:flutter/widgets.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
+
+/// המסך שבו המשגר מוצג: "כלים" (מובנים ותוספים מאומתים) או "הרחבות" (שאר
+/// התוספים).
+enum ToolsLauncherSection { tools, extensions }
 
 /// רשומת תצוגה מאוחדת לכלי מובנה או לתוסף.
 class ToolCatalogEntry {
@@ -21,6 +26,9 @@ class ToolCatalogEntry {
 
   final InstalledPlugin? plugin;
 
+  /// סימון האמון של התוסף, מבדיקת החנות האחרונה.
+  final PluginTrustMark trustMark;
+
   const ToolCatalogEntry({
     required this.toolId,
     required this.label,
@@ -29,10 +37,18 @@ class ToolCatalogEntry {
     this.iconFilled,
     this.imageIcon,
     this.plugin,
+    this.trustMark = PluginTrustMark.none,
   });
 
   bool get isPlugin => plugin != null;
   bool get isDevelopment => plugin?.isDevelopment ?? false;
+
+  /// תוסף שאוצריא אימתה ואישרה מוצג בכלים; כל תוסף אחר — בהרחבות.
+  bool get isVerified => trustMark == PluginTrustMark.verified;
+
+  ToolsLauncherSection get section => isPlugin && !isVerified
+      ? ToolsLauncherSection.extensions
+      : ToolsLauncherSection.tools;
 
   /// [order] דוחק את סדר הקטלוג — משמש כשהמשתמש קבע סדר משלו לכלים המובנים.
   factory ToolCatalogEntry.fromBuiltIn(BuiltInToolMeta meta, {int? order}) =>
@@ -45,7 +61,10 @@ class ToolCatalogEntry {
         imageIcon: meta.imageIcon,
       );
 
-  factory ToolCatalogEntry.fromPlugin(InstalledPlugin plugin) {
+  factory ToolCatalogEntry.fromPlugin(
+    InstalledPlugin plugin, {
+    PluginTrustMark trustMark = PluginTrustMark.none,
+  }) {
     final icon =
         pluginIconFromName(plugin.manifest.toolTabIconName) ??
         FluentIcons.puzzle_piece_24_regular;
@@ -56,6 +75,7 @@ class ToolCatalogEntry {
       icon: icon,
       iconFilled: icon,
       plugin: plugin,
+      trustMark: trustMark,
     );
   }
 
@@ -152,6 +172,7 @@ List<ToolCatalogEntry> buildToolCatalog({
   required bool isOfflineMode,
   required PluginSystemState pluginState,
   List<String> builtInToolsOrder = const [],
+  PluginTrustMark Function(InstalledPlugin plugin)? trustMarkOf,
 }) {
   final orderedBuiltIns = orderedBuiltInTools(builtInToolsOrder);
   final entries = <ToolCatalogEntry>[
@@ -165,7 +186,12 @@ List<ToolCatalogEntry> buildToolCatalog({
       if (!plugin.enabled) continue;
       if (!plugin.showInTools || !plugin.hasToolPage) continue;
       if (isOfflineMode && plugin.blockedInOfflineMode) continue;
-      entries.add(ToolCatalogEntry.fromPlugin(plugin));
+      entries.add(
+        ToolCatalogEntry.fromPlugin(
+          plugin,
+          trustMark: trustMarkOf?.call(plugin) ?? PluginTrustMark.none,
+        ),
+      );
     }
   }
 

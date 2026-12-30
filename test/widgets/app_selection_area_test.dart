@@ -50,7 +50,7 @@ void main() {
 
   Future<void> selectAll(WidgetTester tester) async {
     tester
-        .state<SelectableRegionState>(find.byType(SelectableRegion))
+        .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
         .selectAll();
     await tester.pump();
   }
@@ -316,7 +316,7 @@ void main() {
     await selectAll(tester);
     await invoke();
     tester
-        .state<SelectableRegionState>(find.byType(SelectableRegion))
+        .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
         .clearSelection();
     await tester.pump();
     await invoke();
@@ -501,7 +501,7 @@ void main() {
 
     Future<void> invokeCopy(WidgetTester tester) async {
       Actions.invoke(
-        tester.element(find.byType(SelectableRegion)),
+        tester.element(find.bySubtype<SelectableRegion>()),
         CopySelectionTextIntent.copy,
       );
       await tester.pumpAndSettle();

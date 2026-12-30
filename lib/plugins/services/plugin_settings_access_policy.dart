@@ -51,6 +51,8 @@ class PluginSettingsAccessPolicy {
     'page_shape_use_book_settings_',
     'page_shape_view_mode_',
     'page_shape_category_',
+    // מצב התצוגה לפי קבוצה: תיקיות הספרים שהמשתמש קרא בהן.
+    'reader-view-mode:',
     // מפתח קיצור פר-תוסף: קריאתו הייתה מונה את התוספים המותקנים האחרים —
     // יכולת שאין לה API ואין לה הרשאה.
     'key-shortcut-open-plugin-',
@@ -75,8 +77,12 @@ class PluginSettingsAccessPolicy {
     SettingsRepository.keyAttachedLibraryPortableMigration,
     SettingsRepository.keyAttachedLibraryPendingUpdates,
     SettingsRepository.keyOfficialAdoptionAttempts,
+    SettingsRepository.keyPublishedOfficialLibraries,
     SettingsRepository.keyRejectedOfficialPackages,
     SettingsRepository.keyErrorReportSenderEmail,
+    // מונה את התוספים המותקנים האחרים, כמו קיצור המקשים שלהם.
+    SettingsRepository.keyPluginStoreTrust,
+    SettingsRepository.keyPluginUsage,
   };
 
   static bool isBlocked(String key) {

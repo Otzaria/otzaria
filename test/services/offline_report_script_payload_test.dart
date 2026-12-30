@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/services/offline_report_script_builder.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:path/path.dart' as p;
@@ -17,8 +18,7 @@ List<DirectErrorReport> _reports() => [
   buildCorrectionReport(
     id: 'corr-none',
     proposed: null,
-    errorDetails:
-        "גרש ' מירכאות \" לוכסן \\ '@ %PATH% \$HOME `x` \u2028 \u2029 \u0085 ‘’“” !x! ^& %~f0 סוף",
+    errorDetails: "גרש ' מירכאות \" לוכסן \\ '@ %PATH% \$HOME `x` \u2028 \u2029 \u0085 ‘’“” !x! ^& %~f0 סוף",
   ),
   DirectErrorReport(
     id: 'legacy',
@@ -56,9 +56,9 @@ void main() {
   group('[T5] ייצוא סקריפט שליחה — ה-payload החדש עובר כלשונו', () {
     test('[T5] bat: שורת JSON לכל דיווח, זהה ל-payload', () {
       final reports = _reports();
-      final script = service.buildOfflineSendScript(
-        reports,
+      final script = buildOfflineReportScript(
         target: OfflineSendScriptTarget.windows,
+        batches: [service.offlineSendBatch(reports)],
       );
       final lines = script.content.split('\r\n');
       final start = lines.indexOf(r"$payloadLines = @'") + 1;
@@ -76,9 +76,9 @@ void main() {
 
     test('[T5] sh: heredoc לכל דיווח, זהה ל-payload', () {
       final reports = _reports();
-      final script = service.buildOfflineSendScript(
-        reports,
+      final script = buildOfflineReportScript(
         target: OfflineSendScriptTarget.unix,
+        batches: [service.offlineSendBatch(reports)],
       );
       final lines = script.content.split('\n');
       for (var i = 0; i < reports.length; i++) {
@@ -107,20 +107,19 @@ void main() {
         addTearDown(() => dir.delete(recursive: true));
 
         final reports = _reports();
-        final script = service
-            .buildOfflineSendScript(
-              reports,
-              target: OfflineSendScriptTarget.unix,
-            )
-            .content
-            .replaceFirst(_endpoint, 'http://127.0.0.1:${server.port}/')
-            // הסקריפט למשתמש מסיים בחלון סיכום; בבדיקה חלון כזה חוסם את
-            // Process.run ב-macOS (osascript), ולכן מחליפים אותו בפלט למסוף.
-            .replaceFirst(
-              RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
-              r'cat "$tmp"'
-              '\n',
-            );
+        final script =
+            buildOfflineReportScript(
+                  target: OfflineSendScriptTarget.unix,
+                  batches: [service.offlineSendBatch(reports)],
+                ).content
+                .replaceFirst(_endpoint, 'http://127.0.0.1:${server.port}/')
+                // הסקריפט למשתמש מסיים בחלון סיכום; בבדיקה חלון כזה חוסם את
+                // Process.run ב-macOS (osascript), ולכן מחליפים אותו בפלט למסוף.
+                .replaceFirst(
+                  RegExp(r'if command -v zenity[\s\S]*?\nfi\n'),
+                  r'cat "$tmp"'
+                  '\n',
+                );
         final file = File('${dir.path}/send.sh');
         await file.writeAsString(script);
 
@@ -147,12 +146,10 @@ void main() {
         addTearDown(() => dir.delete(recursive: true));
 
         final reports = _reports();
-        final bat = service
-            .buildOfflineSendScript(
-              reports,
-              target: OfflineSendScriptTarget.windows,
-            )
-            .content;
+        final bat = buildOfflineReportScript(
+          target: OfflineSendScriptTarget.windows,
+          batches: [service.offlineSendBatch(reports)],
+        ).content;
         // ה-bat כפי שהוא, בלי חלון הסיכום החוסם.
         final script = bat
             .replaceFirst(_endpoint, 'http://127.0.0.1:${server.port}/')

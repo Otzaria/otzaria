@@ -41,7 +41,7 @@ class ShortcutValidator {
   /// דיווח על טעות בספר — פועל רק כשיש בחירה בטקסט או קטע נבחר.
   static const String reportErrorKey = 'key-shortcut-report-error';
 
-  /// רענון ספר אישי פתוח — סורק מחדש את תיקיית הקובץ שלו. במסך הספרייה —
+  /// רענון ספר אישי פתוח — סורק מחדש את תיקיית הקובץ שלו. בחלונית הספרייה —
   /// סורק מחדש את כל התיקיות האישיות וטוען את הספרייה.
   static const String refreshBookKey = 'key-shortcut-refresh-book';
 
@@ -96,6 +96,9 @@ class ShortcutValidator {
   /// "בית הספרייה" — אופציונלי, ללא ברירת מחדל. מעביר לספרייה ומפעיל את אותה
   /// פעולה כמו כפתור הבית שבה (חזרה לשורש, ניקוי חיפוש וכיווץ קטגוריות).
   static const String openLibraryHomeKey = 'key-shortcut-open-library-home';
+
+  /// "עבור לעמוד" ב-PDF — אופציונלי, ללא ברירת מחדל. פותח את שדה מספר העמוד.
+  static const String goToPdfPageKey = 'key-shortcut-go-to-pdf-page';
 
   /// קיצורי "העתק קישור" אופציונליים. הקיצור פועל לפי הטאב הפעיל: קישור למקטע
   /// בספר טקסט, וקישור לעמוד ב-PDF — שניהם תחת אותו מפתח. שני האחרונים רלוונטיים
@@ -229,6 +232,7 @@ class ShortcutValidator {
     'key-shortcut-open-library-browser',
     // בית הספרייה — אופציונלי, ללא ברירת מחדל (ראה openLibraryHomeKey).
     openLibraryHomeKey,
+    goToPdfPageKey,
     currentWindowSearchKey,
     'key-shortcut-open-find-ref',
     'key-shortcut-close-tab',
@@ -315,6 +319,7 @@ class ShortcutValidator {
   static const Map<String, String> _defaultShortcuts = {
     'key-shortcut-open-library-browser': 'ctrl+l',
     openLibraryHomeKey: '',
+    goToPdfPageKey: '',
     currentWindowSearchKey: 'ctrl+f',
     'key-shortcut-open-find-ref': 'ctrl+o',
     'key-shortcut-close-tab': 'ctrl+w',
@@ -393,6 +398,7 @@ class ShortcutValidator {
   static const Map<String, String> _baseShortcutNames = {
     'key-shortcut-open-library-browser': 'ספרייה',
     openLibraryHomeKey: 'בית הספרייה',
+    goToPdfPageKey: 'עבור לעמוד (PDF)',
     currentWindowSearchKey: 'חיפוש בספר הפתוח',
     'key-shortcut-open-find-ref': 'איתור',
     'key-shortcut-close-tab': 'סגור ספר נוכחי',
@@ -420,8 +426,8 @@ class ShortcutValidator {
     zoomOutKey: 'הקטנת הטקסט / התצוגה',
     zoomResetKey: 'איפוס גודל הטקסט / התצוגה',
     fitPdfViewKey: 'התאם לרוחב / לעמוד שלם (PDF)',
-    previousPdfLocationKey: 'חזרה למיקום הקודם (PDF)',
-    nextPdfLocationKey: 'מעבר קדימה למיקום הבא (PDF)',
+    previousPdfLocationKey: 'חזרה למיקום הקודם',
+    nextPdfLocationKey: 'מעבר קדימה למיקום הבא',
     findNextKey: 'תוצאת החיפוש הבאה',
     findPreviousKey: 'תוצאת החיפוש הקודמת',
     'key-shortcut-calendar-toggle-times': 'לוח שנה: פתיחה/סגירה זמני היום',

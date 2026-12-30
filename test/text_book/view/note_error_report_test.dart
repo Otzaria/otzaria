@@ -159,9 +159,11 @@ void main() {
 
   /// להערה אין שורת מקור להצעת תיקון, ולכן הטופס לא נפתח ומוצגת הודעה במקומו.
   Future<void> expectNoNoteReportForm(WidgetTester tester) async {
-    final message = reportText(
-      tester.element(find.byType(Scaffold).first),
-      ReportMessages.correctionUnavailable,
+    final message = UiSnack.normalizeFinalPeriod(
+      reportText(
+        tester.element(find.byType(Scaffold).first),
+        ReportMessages.correctionUnavailable,
+      ),
     );
     for (var i = 0; i < 100; i++) {
       if (find.text(message).evaluate().isNotEmpty) break;

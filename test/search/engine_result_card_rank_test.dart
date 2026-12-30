@@ -6,7 +6,7 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/theme/app_tokens.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+import 'package:otzaria/search/models/search_engine_types.dart'
     show SearchResult, TextStatus;
 
 /// מספר התוצאה יושב בשורת הכותרת של הכרטיס ולא בעמודה משלו: הקטע והכותרת

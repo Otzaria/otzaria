@@ -25,6 +25,17 @@ List<(String title, List<String> aliases)> aliasRuleCases() => [
     ),
 ];
 
+/// וקטורי `category` המשותפים (`data/category_rules_cases.tsv`): קטגוריית השורש של
+/// ספר יסוד, כותרתו המנורמלת והכינויים הנגזרים ממנה.
+List<(String root, String title, List<String> aliases)> categoryRuleCases() => [
+  for (final fields in _rows('category_rules_cases.tsv'))
+    (
+      fields[0],
+      fields[1],
+      fields.length < 3 || fields[2].isEmpty ? const [] : fields[2].split('|'),
+    ),
+];
+
 Iterable<List<String>> _rows(String name) =>
     File('test/fixtures/book_aliases/$name')
         .readAsLinesSync()

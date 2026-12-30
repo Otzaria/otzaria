@@ -22,11 +22,17 @@ void main() {
     });
 
     test('כל סוגי הקישורים הרלוונטיים מאפשרים ריחוף', () {
-      expect(
-        isPreviewHoverableUrl('otzaria://inline-link?path=מקור&index=1'),
-        isTrue,
-      );
+      for (final url in [
+        'otzaria://anchor?ref=3_0',
+        'otzaria://inline-link?path=מקור&index=1',
+        'otzaria://book-note?id=1',
+        'otzaria://note-marker?line=2',
+        'otzaria://note?line=2',
+      ]) {
+        expect(isPreviewHoverableUrl(url), isTrue, reason: url);
+      }
       expect(isPreviewHoverableUrl('https://example.com'), isFalse);
+      expect(isPreviewHoverableUrl('book://ברכות'), isFalse);
     });
   });
 }

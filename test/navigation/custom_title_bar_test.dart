@@ -16,11 +16,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_tab_info.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria/core/windowing/app_drag_to_move_area.dart';
 import 'package:otzaria/core/windowing/app_window_caption.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
@@ -45,6 +47,7 @@ import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/title_bar_flyout/title_bar_flyout_controller.dart';
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
@@ -80,6 +83,9 @@ class _ControlledSearchBloc extends SearchBloc {
 }
 
 class _NewTabRegistryRepo extends Fake implements PluginRegistryRepository {
+  @override
+  Future<InstalledPlugin?> getPlugin(String id) async => null;
+
   @override
   Future<String?> getNewTabPageOwner() async =>
       PluginNewTabPageRegistry.instance.activePluginId;
@@ -199,6 +205,49 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
+  testWidgets('כפתורי ההיסטוריה, הסימניות ושולחן העבודה פותחים וסוגרים '
+      'את החלונית שלהם, והכפתור הפתוח מסומן', (tester) async {
+    final flyouts = TitleBarFlyoutController.current;
+    final tabsBloc = _TestTabsBloc(
+      const TabsState(tabs: [], currentTabIndex: 0),
+    );
+    final navigationBloc = _TestNavigationBloc(
+      const NavigationState(currentScreen: Screen.reading),
+    );
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      flyouts.close();
+      await tabsBloc.close();
+      await navigationBloc.close();
+      await settingsBloc.close();
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTitleBar(
+      tester,
+      tabsBloc: tabsBloc,
+      navigationBloc: navigationBloc,
+      settingsBloc: settingsBloc,
+    );
+    for (final (flyout, tooltip) in [
+      (TitleBarFlyout.history, 'הצג היסטוריה'),
+      (TitleBarFlyout.bookmarks, 'הצג סימניות'),
+      (TitleBarFlyout.workspaces, 'החלף שולחן עבודה'),
+    ]) {
+      final button = find.descendant(
+        of: find.byKey(flyouts.anchorKey(flyout)),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(button).isSelected, isNot(true));
+      await tester.tap(find.byTooltip(RegExp(tooltip)));
+      await tester.pump();
+      expect(flyouts.flyout, flyout);
+      expect(tester.widget<IconButton>(button).isSelected, isTrue);
+      await tester.tap(find.byTooltip(RegExp(tooltip)));
+      await tester.pump();
+      expect(flyouts.flyout, isNull);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   group('active workspace name in the title bar (issues #5501, #7033)', () {
     final study = Workspace(id: 'a', name: 'עיון', tabs: const []);
     final lesson = Workspace(id: 'b', name: 'שיעור', tabs: const []);
@@ -307,7 +356,7 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.windows),
     );
 
-    testWidgets('with several workspaces the active name is shown and follows '
+    testWidgets('the active name is shown and follows '
         'a switch, a rename and a delete', (tester) async {
       final workspaceBloc = blocOf([study, lesson]);
       await pump(tester, workspaceBloc: workspaceBloc);
@@ -330,7 +379,8 @@ void main() {
         WorkspaceState(workspaces: [renamed], activeWorkspaceId: 'b'),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(nameKey), findsNothing);
+      // גם כשנשאר שולחן אחד השם מוצג: הגלולה היא הכניסה לחלונית השולחנות.
+      expect(shownName(tester), 'שיעור ערב');
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('the name is quieter than the tabs: secondary text colour and '
@@ -498,7 +548,7 @@ void main() {
         matching: find.byType(TextButton),
       );
       expect(button, findsOneWidget);
-      final icon = find.byIcon(FluentIcons.add_square_24_regular);
+      final icon = find.byIcon(OtzariaIcons.window_overlap_24_regular);
       expect(icon, findsOneWidget, reason: 'no separate "+" button remains');
       expect(find.descendant(of: button, matching: icon), findsOneWidget);
       expect(
@@ -526,11 +576,10 @@ void main() {
       expect(shownName(tester), 'עיון');
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets('a single workspace, no WorkspaceBloc or a narrow window '
-        'show no name', (tester) async {
+    testWidgets('a single workspace shows its name; no WorkspaceBloc or a '
+        'narrow window show none', (tester) async {
       await pump(tester, workspaceBloc: blocOf([study]));
-      expect(find.byKey(nameKey), findsNothing);
-      expect(find.byIcon(FluentIcons.add_square_24_regular), findsOneWidget);
+      expect(shownName(tester), 'עיון');
 
       await pump(tester);
       expect(tester.takeException(), isNull);
@@ -542,7 +591,10 @@ void main() {
         size: const Size(500, 800),
       );
       expect(find.byKey(nameKey), findsNothing);
-      expect(find.byIcon(FluentIcons.add_square_24_regular), findsOneWidget);
+      expect(
+        find.byIcon(OtzariaIcons.window_overlap_24_regular),
+        findsOneWidget,
+      );
     }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
     testWidgets('a medium window with many tabs and a status pill shows no '
@@ -1075,6 +1127,52 @@ void main() {
     }
   }
 
+  // הכפתור היה בתוך AppDragToMoveArea, שמזהה לחיצה כפולה להגדלת החלון:
+  // כל לחיצה בודדת על הכפתור חיכתה kDoubleTapTimeout (300ms) לפני התגובה.
+  testWidgets('"הגדרות תצוגת הספרים" מגיב מיד, בלי להמתין ללחיצה כפולה', (
+    tester,
+  ) async {
+    final tab = _makeTextTab('ספר א');
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final navigationBloc = _TestNavigationBloc(
+      const NavigationState(currentScreen: Screen.reading),
+    );
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    addTearDown(() async {
+      tab.dispose();
+      await tabsBloc.close();
+      await navigationBloc.close();
+      await settingsBloc.close();
+    });
+    var pressed = 0;
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTitleBar(
+      tester,
+      tabsBloc: tabsBloc,
+      navigationBloc: navigationBloc,
+      settingsBloc: settingsBloc,
+      onReadingSettingsPressed: () => pressed++,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('הגדרות תצוגת הספרים'));
+    await tester.pump();
+    expect(pressed, 1);
+
+    // הגרירה ולחיצה כפולה להגדלה נשארות ברווח שליד הכפתור.
+    await tester.pumpAndSettle();
+    final drag = find.descendant(
+      of: find.byType(CustomTitleBar),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is AppDragToMoveArea &&
+            w.aboveDialogs == false &&
+            w.child is SizedBox,
+      ),
+    );
+    expect(drag, findsOneWidget);
+  });
+
   group('מיקום הכרטיסיות', () {
     /// שורת כותרת עם כרטיסיה אחת, במיקום הכרטיסיות הנתון.
     Future<void> pumpWithPlacement(
@@ -1592,6 +1690,19 @@ void main() {
       ]) {
         expect(find.text(item), findsOneWidget, reason: item);
       }
+      // החלונית נפתחת מתחת ל"עוד", כי הכפתור שלה אינו על המסך.
+      final flyouts = TitleBarFlyoutController.current;
+      addTearDown(flyouts.close);
+      await tester.tap(find.text('סימניות'));
+      await tester.pumpAndSettle();
+      expect(flyouts.flyout, TitleBarFlyout.bookmarks);
+      expect(
+        tester.getRect(find.byKey(flyouts.moreMenuAnchorKey)),
+        tester.getRect(find.byWidget(flyouts.anchorContext!.widget)),
+      );
+
+      await tester.tap(find.byTooltip('עוד פעולות'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('מסך מלא'));
       await tester.pumpAndSettle();
       expect(cubit.state, isTrue);
@@ -2731,6 +2842,7 @@ void main() {
       strip.onDragStarted!(
         strip.tabs.firstWhere((tab) => tab.title == 'ספר ב'),
         () {},
+        Object(),
       );
       await gesture.up();
       await tester.pumpAndSettle();
@@ -2847,41 +2959,71 @@ void main() {
       );
     }
 
-    testWidgets('השהייה מעל כרטיסיה בגרירה פותחת אותה', (tester) async {
-      final first = _makeTextTab('ספר א');
-      final second = _makeTextTab('ספר ב');
-      final tabsBloc = _SelectingTabsBloc(
-        TabsState(tabs: [first, second], currentTabIndex: 0),
-      );
-      final navigationBloc = _TestNavigationBloc(
-        const NavigationState(currentScreen: Screen.reading),
-      );
-      final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    testWidgets(
+      'גרירת כרטיסיה לאורך הרצועה אינה מציגה את הכרטיסיות שהיא עוברת (issue #7690)',
+      (tester) async {
+        final tabs = [
+          _makeTextTab('בראשית'),
+          _makeTextTab('ספר ב'),
+          _makeTextTab('ספר ג'),
+          _makeTextTab('ספר ד'),
+        ];
+        final tabsBloc = _SelectingTabsBloc(
+          TabsState(tabs: tabs, currentTabIndex: 0),
+        );
+        final navigationBloc = _TestNavigationBloc(
+          const NavigationState(currentScreen: Screen.reading),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
 
-      addTearDown(() async {
-        first.dispose();
-        second.dispose();
-        await tabsBloc.close();
-        await navigationBloc.close();
-        await settingsBloc.close();
-      });
+        addTearDown(() async {
+          for (final tab in tabs) {
+            tab.dispose();
+          }
+          await tabsBloc.close();
+          await navigationBloc.close();
+          await settingsBloc.close();
+        });
 
-      await _setSurfaceSize(tester, const Size(1200, 800));
-      await _pumpTitleBar(
-        tester,
-        tabsBloc: tabsBloc,
-        navigationBloc: navigationBloc,
-        settingsBloc: settingsBloc,
-      );
-      await tester.pumpAndSettle();
+        await _setSurfaceSize(tester, const Size(1200, 800));
+        await _pumpTitleBar(
+          tester,
+          tabsBloc: tabsBloc,
+          navigationBloc: navigationBloc,
+          settingsBloc: settingsBloc,
+        );
+        await tester.pumpAndSettle();
 
-      tester
-          .widget<ReadingTabStrip>(find.byType(ReadingTabStrip))
-          .onSpringOpen!(second);
-      await tester.pumpAndSettle();
+        // המרכזים לפני הגרירה: בזמן הגרירה השכנות זזות ומפנות מקום.
+        final centers = [
+          for (final title in ['ספר ב', 'ספר ג', 'ספר ד'])
+            tester.getCenter(find.text(title)),
+        ];
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('בראשית')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 20));
 
-      expect(tabsBloc.state.currentTabIndex, 1);
-    });
+        // משתהים מעל כל כרטיסיה בדרך, פריים אחר פריים: הפעילה נשארת בראשית.
+        for (final center in centers) {
+          await gesture.moveTo(center);
+          for (var frame = 0; frame < 10; frame++) {
+            await tester.pump(const Duration(milliseconds: 100));
+            expect(tabsBloc.state.currentTabIndex, 0);
+          }
+        }
+        expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        final moves = tabsBloc.addedEvents.whereType<MoveTab>().toList();
+        expect(moves, hasLength(1));
+        expect(moves.single.tab, same(tabs[0]));
+        expect(moves.single.newIndex, greaterThan(0));
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
 
     testWidgets('סידור מחדש שולח MoveTab בלבד — הבחירה בנגררת נעשית ב-bloc', (
       tester,
@@ -4187,6 +4329,47 @@ void main() {
           (c) => c.constraints == BoxConstraints.tightFor(width: 1, height: 24),
         );
 
+    // issue #7246: החלונית הממוזערת נעלמה כשהעכבר עבר מהכרטיסייה אליה. כמו
+    // בשורת המשימות, היא נשארת כשהעכבר עליה, ולחיצה עליה עוברת לכרטיסייה.
+    testWidgets('the hover preview stays under the mouse and a click on it '
+        'switches to its tab (issue #7246)', (tester) async {
+      final tabs = await pumpTabs(tester, 3);
+      final tab = find.byType(Tab).at(2);
+      final gesture = await hoverAt(tester, tester.getCenter(tab));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      final preview = find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_TabThumbnailBody',
+      );
+      expect(preview, findsOneWidget);
+      final previewRect = tester.getRect(preview);
+      expect(previewRect.top, greaterThan(tester.getRect(tab).center.dy));
+
+      // מעבר אל מרכז החלונית, דרך הקצה התחתון של הכרטיסייה.
+      await gesture.moveTo(Offset(tester.getCenter(tab).dx, previewRect.top));
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.moveTo(previewRect.center);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(preview, findsOneWidget, reason: 'נשארת כשהעכבר עליה');
+
+      await gesture.down(previewRect.center);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        tabsBloc.addedEvents.whereType<SetCurrentTab>().map((e) => e.index),
+        [2],
+        reason: 'לחיצה על החלונית עוברת לכרטיסייה ${tabs[2].title}',
+      );
+
+      await gesture.moveTo(const Offset(450, 700));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(preview, findsNothing, reason: 'יציאה מהחלונית סוגרת אותה');
+    });
+
     // issue #3797: בכרטיסיות צפופות ה-X הופיע בריחוף בתוך הכרטיסיה, ולחיצה
     // כדי לעבור אליה סגרה אותה. בכרטיסיה צרה שאינה נבחרת הוא מופיע בצד, בקצה
     // הכרטיסיה, ואינו מגיע למרכזה.
@@ -5062,7 +5245,7 @@ void main() {
     );
 
     final bookmarkX = tester
-        .getCenter(find.byIcon(FluentIcons.bookmark_24_regular))
+        .getCenter(find.byIcon(FluentIcons.bookmark_multiple_24_regular))
         .dx;
     final searchX = tester.getCenter(find.byType(TabSearchButton)).dx;
     final tabX = tester.getCenter(find.text('ספר א')).dx;
@@ -5416,6 +5599,7 @@ Future<void> _pumpTitleBar(
   bool captionScope = false,
   TextDirection? textDirection,
   WorkStatusCubit? workStatusCubit,
+  VoidCallback? onReadingSettingsPressed,
 }) async {
   await tester.pumpWidget(
     // CustomTitleBar שולף את החלון מ-[AppWindowScope] (maximize בלחיצה
@@ -5460,7 +5644,7 @@ Future<void> _pumpTitleBar(
               child: Directionality(
                 textDirection: textDirection ?? TextDirection.ltr,
                 child: CustomTitleBar(
-                  onReadingSettingsPressed: () {},
+                  onReadingSettingsPressed: onReadingSettingsPressed ?? () {},
                 ),
               ),
             ),

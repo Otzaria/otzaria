@@ -4,6 +4,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_library_books_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/services/plugin_condition_evaluator.dart';
@@ -21,7 +22,14 @@ class PluginSearchFieldExtraActions extends OtzariaSearchFieldExtraActions {
   /// ההקשר שנשלח לתוסף בלחיצה על כפתורו; ראו [PluginSearchFieldActions].
   final Map<String, dynamic> Function()? invocationContext;
 
-  const PluginSearchFieldExtraActions(this.field, {this.invocationContext});
+  /// המקום של השדה; ראו [PluginSearchFieldActions.place].
+  final PluginFilterPlace? place;
+
+  const PluginSearchFieldExtraActions(
+    this.field, {
+    this.invocationContext,
+    this.place,
+  });
 
   PluginSearchFieldActionsRegistry get _registry =>
       PluginSearchFieldActionsRegistry.instance;
@@ -55,6 +63,7 @@ class PluginSearchFieldExtraActions extends OtzariaSearchFieldExtraActions {
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       invocationContext: invocationContext,
+      place: place,
     );
   }
 }
@@ -77,6 +86,10 @@ class PluginSearchFieldActions extends StatefulWidget {
   /// ההקשר שנשלח לתוסף עם `search.fieldAction.invoked`, נבנה בלחיצה.
   final Map<String, dynamic> Function()? invocationContext;
 
+  /// הספר, התיקייה הפתוחה או היקף החיפוש של השדה הזה, שמולם נבדקים מסנני
+  /// הספר. null מציג רק כפתורים שאינם מסננים.
+  final PluginFilterPlace? place;
+
   @visibleForTesting
   final PluginSearchFieldActionsRegistry? registry;
   @visibleForTesting
@@ -93,6 +106,7 @@ class PluginSearchFieldActions extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.invocationContext,
+    this.place,
     this.registry,
     this.sessions,
     this.libraryBooks,
@@ -172,13 +186,15 @@ class _PluginSearchFieldActionsState extends State<PluginSearchFieldActions>
   Map<String, dynamic> get invocationContext =>
       widget.invocationContext?.call() ?? const {};
 
-  /// כפתור עם סשן פתוח נשאר גלוי גם כשהטקסט התרוקן, כדי שאפשר יהיה לעצור אותו.
+  /// כפתור עם סשן פתוח נשאר גלוי גם כשהטקסט התרוקן או כשהמשתמש עבר לתיקייה
+  /// או להיקף אחרים, כדי שאפשר יהיה לעצור אותו.
   ///
   /// תנאי `when` גובר גם על סשן פתוח: כשהוא כבה הכפתור נעלם, כמו כל תרומה
   /// אחרת, והסשן ממשיך עד שייסגר כרגיל.
   bool _isShown(String pluginId, PluginSearchFieldAction action) =>
       _conditions.isVisible(pluginId, action.when) &&
-      (action.isVisibleFor(widget.controller.text) ||
+      ((action.isVisibleFor(widget.controller.text) &&
+              action.bookFilter.allows(widget.place)) ||
           _sessions.sessionFor(this, pluginId, action.id) != null) &&
       (!action.isProviderBooksFilter || _libraryBooks.hasProviderFor(pluginId));
 

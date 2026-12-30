@@ -26,6 +26,7 @@ import '../../../test_helpers/context_menu_description.dart';
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+import '../../../test_helpers/book_bookmark_guard.dart';
 
 /// Pins the main text context menu of the combined view, item by item, so
 /// that sharing its code with the page shape view cannot change it unnoticed.
@@ -323,6 +324,24 @@ void main() {
       ].map((link) => '  ${link.fallbackDisplayReference}'),
     );
   });
+
+  // החלטת מתחזקים ב-PR #8022: סימניית הספר (פתיחה במקום האחרון) לא נכנסת
+  // לתפריט הקליק הימני; הסימניה שבתפריט נשארת למיקום קבוע.
+  for (final selection in [null, 'שורה']) {
+    testWidgets('#8022 אין סימניית ספר בתפריט, בחירה: $selection', (
+      tester,
+    ) async {
+      final menu = await menuFor(
+        tester,
+        book: TextBook(title: 'ספר בדיקה', id: 7),
+        availableCommentators: const ['רש"י'],
+        selection: selection,
+        withIcons: true,
+      );
+      expect(bookBookmarkMenuLines(menu), isEmpty);
+      expect(menu, contains(startsWith('הוסף סימניה לקטע זה')));
+    });
+  }
 
   testWidgets('in preview mode', (tester) async {
     expect(await menuFor(tester, isPreviewMode: true), [

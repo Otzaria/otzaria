@@ -18,6 +18,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -32,7 +33,25 @@ class _RecordingTabsBloc extends Cubit<TabsState> implements TabsBloc {
   final List<TabsEvent> events = [];
 
   @override
-  void add(TabsEvent event) => events.add(event);
+  void add(TabsEvent event) {
+    events.add(event);
+    if (event is RemoveTab && state.tabs.contains(event.tab)) {
+      scheduleMicrotask(
+        () => emit(
+          TabsState(
+            tabs: [...state.tabs]..remove(event.tab),
+            currentTabIndex: 0,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void>? get pendingTabOpens => null;
+
+  @override
+  bool isCurrentWindowSession(WindowTabsSession session) => true;
 
   @override
   bool receiveTransferredTab(OpenedTab tab, {int? index}) {
@@ -434,6 +453,24 @@ void main() {
       text: Color(0xFFF0F0F0),
     );
 
+    Object startDragOutsideStrip(
+      CrossWindowTabDrag drag,
+      OpenedTab tab,
+      TabsBloc source, {
+      AppWindowId? sourceWindow,
+      VoidCallback? cancelDrag,
+    }) {
+      final session = drag.begin(
+        tab,
+        colors,
+        tabsBloc: source,
+        sourceWindow: sourceWindow,
+        cancelDrag: cancelDrag,
+      );
+      drag.setPointerLeftStrip(true, session);
+      return session;
+    }
+
     testWidgets('מהראשי לחלון Dart: ישירות, למקום שתחת הסמן', (tester) async {
       final windows = FakeViewWindows(tester);
       final view = windows.registry.open(size: const Size(800, 600))!;
@@ -470,17 +507,22 @@ void main() {
       drops.register(AppWindowId.primary, main.target);
       final source = _RecordingTabsBloc();
       final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
-      final drag = CrossWindowTabDrag(inProcess: drops)
-        ..begin(tab, colors, tabsBloc: source, sourceWindow: view.id);
+      final drag = CrossWindowTabDrag(inProcess: drops);
+      final session = startDragOutsideStrip(
+        drag,
+        tab,
+        source,
+        sourceWindow: view.id,
+      );
       runner.target = {
         'slot': 1,
         'hwnd': 777,
         'isSelf': false,
         'isShellTray': false,
       };
-      drag.end();
+      drag.end(session);
 
-      await drag.handleDroppedOutside(tab, source);
+      await drag.handleDroppedOutside(tab, source, session);
 
       expect(main.received.single.$2, 3);
       expect(screenCalls.single.hwnd, isNull);
@@ -497,6 +539,94 @@ void main() {
       await source.close();
     });
 
+    group('הכרטיסיה האחרונה של חלון Dart (#7715)', () {
+      testWidgets('נגררת לחלון אחר, והחלון שהתרוקן נסגר', (tester) async {
+        final windows = FakeViewWindows(tester);
+        final view = windows.registry.open(size: const Size(800, 600))!;
+        final drops = makeDrops(windows.registry);
+        final main = _target(0);
+        drops.register(AppWindowId.primary, main.target);
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final source = _RecordingTabsBloc([tab]);
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        final session = startDragOutsideStrip(
+          drag,
+          tab,
+          source,
+          sourceWindow: view.id,
+        );
+        runner.target = {'slot': 1, 'isSelf': false, 'isShellTray': false};
+        drag.end(session);
+
+        await drag.handleDroppedOutside(tab, source, session);
+        await tester.pump();
+
+        expect(main.received, hasLength(1));
+        expect(source.events.single, RemoveTab(tab));
+        expect(source.state.tabs, isEmpty);
+        expect(view.handle.isDestroyed, isTrue);
+        drag.dispose();
+        await source.close();
+      });
+
+      testWidgets('שחרור על שולחן העבודה אינו פותח חלון ואינו מוסר', (
+        tester,
+      ) async {
+        final windows = FakeViewWindows(tester);
+        final view = windows.registry.open(size: const Size(800, 600))!;
+        final drops = makeDrops(windows.registry);
+        final opener = _FakeOpener();
+        WindowOpener.debugOverride = opener;
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final source = _RecordingTabsBloc([tab]);
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        final session = startDragOutsideStrip(
+          drag,
+          tab,
+          source,
+          sourceWindow: view.id,
+        );
+        runner.target = {'hwnd': 31337, 'isSelf': false, 'isShellTray': false};
+        drag.end(session);
+
+        await drag.handleDroppedOutside(tab, source, session);
+        await tester.pump();
+
+        expect(opener.opened, isEmpty);
+        expect(source.events, isEmpty);
+        expect(view.handle.isDestroyed, isFalse);
+        expect(runner.named('endTabDrag'), isNotEmpty);
+        drag.dispose();
+        await source.close();
+      });
+
+      testWidgets('מסירה למערכת והצמדה (Snap) אינן פותחות חלון', (
+        tester,
+      ) async {
+        final windows = FakeViewWindows(tester);
+        final view = windows.registry.open(size: const Size(800, 600))!;
+        final drops = makeDrops(windows.registry);
+        final opener = _FakeOpener();
+        WindowOpener.debugOverride = opener;
+        final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+        final source = _RecordingTabsBloc([tab]);
+        runner.target = {'hwnd': 31337, 'isSelf': false, 'isShellTray': false};
+        runner.systemDrag = {'snapped': true, 'hwnd': 4242};
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        startDragOutsideStrip(drag, tab, source, sourceWindow: view.id);
+
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(runner.named('dragOutToSystem'), hasLength(1));
+        expect(opener.opened, isEmpty);
+        expect(source.events, isEmpty);
+        expect(view.handle.isDestroyed, isFalse);
+        expect(runner.named('endTabDrag'), isNotEmpty);
+        drag.dispose();
+        await source.close();
+      });
+    });
+
     testWidgets('שחרור מעל חלון המקור (Dart) מבוטל גם בלי משבצת מה-runner', (
       tester,
     ) async {
@@ -509,22 +639,58 @@ void main() {
       WindowOpener.debugOverride = opener;
       final source = _RecordingTabsBloc();
       final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
-      final drag = CrossWindowTabDrag(inProcess: drops)
-        ..begin(tab, colors, tabsBloc: source, sourceWindow: view.id);
+      final drag = CrossWindowTabDrag(inProcess: drops);
+      final session = startDragOutsideStrip(
+        drag,
+        tab,
+        source,
+        sourceWindow: view.id,
+      );
       runner.target = {
         'hwnd': view.handle.hwnd,
         'isSelf': false,
         'isShellTray': false,
       };
-      drag.end();
+      drag.end(session);
 
-      await drag.handleDroppedOutside(tab, source);
+      await drag.handleDroppedOutside(tab, source, session);
 
       expect(source.events, isEmpty);
       expect(t.received, isEmpty);
       expect(opener.opened, isEmpty);
+      expect(runner.named('windowAtCursor'), hasLength(2));
+      expect(runner.named('endTabDrag'), hasLength(1));
       drag.dispose();
       await source.close();
+    });
+
+    testWidgets('גרירה שלא עברה את סף הניתוק אינה עוברת לחלון אחר', (
+      tester,
+    ) async {
+      final windows = FakeViewWindows(tester);
+      final view = windows.registry.open(size: const Size(800, 600))!;
+      final drops = makeDrops(windows.registry);
+      final target = _target(1);
+      drops.register(view.id, target.target);
+      final tab = ToolTab(toolId: 'builtin.calendar', title: 'לוח שנה');
+      final source = _RecordingTabsBloc([tab]);
+      addTearDown(source.close);
+      final drag = CrossWindowTabDrag(inProcess: drops);
+      addTearDown(drag.dispose);
+      runner.target = {'hwnd': view.handle.hwnd};
+      runner.systemDrag = {'hwnd': view.handle.hwnd};
+
+      final session = drag.begin(tab, colors, tabsBloc: source);
+      await tester.pump(const Duration(seconds: 1));
+      expect(runner.named('windowAtCursor').length, greaterThan(1));
+      expect(runner.named('dragOutToSystem'), isEmpty);
+      drag.end(session);
+      await drag.handleDroppedOutside(tab, source, session);
+
+      expect(runner.named('freezeTabDrag'), isEmpty);
+      expect(runner.named('endTabDrag'), hasLength(1));
+      expect(target.received, isEmpty);
+      expect(source.events, isEmpty);
     });
 
     testWidgets('שחרור על שולחן העבודה פותח חלון Dart בנקודת השחרור', (
@@ -605,8 +771,8 @@ void main() {
             'ran': false,
             if (overPeer) 'hwnd': view.handle.hwnd,
           };
-          final drag = CrossWindowTabDrag(inProcess: drops)
-            ..begin(dragged, colors, tabsBloc: source);
+          final drag = CrossWindowTabDrag(inProcess: drops);
+          final session = startDragOutsideStrip(drag, dragged, source);
 
           await tester.pump(const Duration(seconds: 1));
           expect(runner.named('endTabDrag'), hasLength(1));
@@ -615,7 +781,7 @@ void main() {
           expect(confirmations, overPeer ? [same(dragged)] : isEmpty);
           confirmation.complete(true);
           await tester.pump();
-          await drag.handleDroppedOutside(dragged, source);
+          await drag.handleDroppedOutside(dragged, source, session);
 
           expect(runner.named('dragOutToSystem'), hasLength(1));
           expect(opener.opened, isEmpty);
@@ -651,11 +817,11 @@ void main() {
       runner.systemDragGate = release;
       runner.systemDrag = {'ran': false, 'hwnd': view.handle.hwnd};
 
-      drag.begin(first, colors, tabsBloc: source);
+      startDragOutsideStrip(drag, first, source);
       await tester.pump(const Duration(seconds: 1));
       expect(runner.named('dragOutToSystem'), hasLength(1));
 
-      drag.begin(second, colors, tabsBloc: source);
+      startDragOutsideStrip(drag, second, source);
       runner.systemDragGate = null;
       release.complete();
       await tester.pump();
@@ -692,13 +858,13 @@ void main() {
       final drag = CrossWindowTabDrag(inProcess: drops);
       runner.systemDrag = {'hwnd': view.handle.hwnd};
 
-      drag.begin(first, colors, tabsBloc: source);
+      startDragOutsideStrip(drag, first, source);
       await tester.pump(const Duration(seconds: 1));
       expect(runner.named('dragOutToSystem'), hasLength(1));
       expect(confirmations, [same(first)]);
       expect(runner.named('endTabDrag'), isEmpty);
 
-      drag.begin(second, colors, tabsBloc: source);
+      startDragOutsideStrip(drag, second, source);
       confirmation.complete(false);
       await tester.pump();
       expect(runner.named('endTabDrag'), isEmpty);
@@ -736,7 +902,7 @@ void main() {
           if (waitingForRunner) runner.systemDragGate = release;
           final drag = CrossWindowTabDrag(inProcess: drops);
           addTearDown(drag.dispose);
-          drag.begin(tab, colors, tabsBloc: source);
+          startDragOutsideStrip(drag, tab, source);
 
           await tester.pump(const Duration(seconds: 1));
           expect(runner.named('dragOutToSystem'), hasLength(1));
@@ -776,7 +942,7 @@ void main() {
       runner.systemDrag = {'ran': false, 'hwnd': view.handle.hwnd};
       final drag = CrossWindowTabDrag(inProcess: drops);
       addTearDown(drag.dispose);
-      drag.begin(tab, colors, tabsBloc: source);
+      startDragOutsideStrip(drag, tab, source);
       await tester.pump(const Duration(seconds: 1));
       expect(confirmations, [same(tab)]);
 
@@ -808,8 +974,8 @@ void main() {
       // הסמן יצא מהחלון, והגרירה נמסרת ל-Windows.
       runner.target = {'hwnd': 31337, 'isSelf': false, 'isShellTray': false};
       runner.systemDrag = {'hwnd': 4242, 'inWorkArea': false};
-      final drag = CrossWindowTabDrag(inProcess: drops)
-        ..begin(tab, colors, tabsBloc: source, cancelDrag: () => cancelled++);
+      final drag = CrossWindowTabDrag(inProcess: drops);
+      startDragOutsideStrip(drag, tab, source, cancelDrag: () => cancelled++);
 
       await tester.pump(const Duration(seconds: 1));
 
@@ -844,8 +1010,8 @@ void main() {
           'atTaskbarEdge': true,
           'moveLoop': true,
         };
-        final drag = CrossWindowTabDrag(inProcess: drops)
-          ..begin(tab, colors, tabsBloc: source);
+        final drag = CrossWindowTabDrag(inProcess: drops);
+        startDragOutsideStrip(drag, tab, source);
 
         await tester.pump(const Duration(seconds: 1));
 
@@ -875,8 +1041,8 @@ void main() {
         'atTaskbarEdge': true,
         'moveLoop': true,
       };
-      final drag = CrossWindowTabDrag(inProcess: drops)
-        ..begin(tab, colors, tabsBloc: source);
+      final drag = CrossWindowTabDrag(inProcess: drops);
+      startDragOutsideStrip(drag, tab, source);
 
       await tester.pump(const Duration(seconds: 1));
 
@@ -930,8 +1096,8 @@ void main() {
         'atTaskbarEdge': true,
         'moveLoop': true,
       };
-      final drag = CrossWindowTabDrag(inProcess: drops)
-        ..begin(tab, colors, tabsBloc: source, cancelDrag: () => cancelled++);
+      final drag = CrossWindowTabDrag(inProcess: drops);
+      startDragOutsideStrip(drag, tab, source, cancelDrag: () => cancelled++);
 
       await tester.pump(const Duration(seconds: 1));
 

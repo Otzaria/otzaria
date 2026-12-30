@@ -13,8 +13,19 @@
 
 #define MyAppName "אוצריא"
 #define MyAppVersion "0.9.98"
-#define MyAppPublisher "sivan22"
-#define MyAppURL "https://github.com/otzaria/otzaria"
+#include "product_identity.iss"
+; גרסת מאפייני הקובץ. טקסט: הגרסה המלאה עם מספר הבנייה; מספרי: major.minor.patch.hotfix
+; (tool/windows/OtzariaVersion.ps1). CI מעביר אותם במשתני סביבה; בלעדיהם נופלים ל-MyAppVersion.
+#define OtzariaVersionText GetEnv("OTZARIA_VERSION_TEXT")
+#if OtzariaVersionText == ""
+  #define OtzariaVersionText MyAppVersion
+#endif
+#define OtzariaVersionNumeric GetEnv("OTZARIA_VERSION_NUMERIC")
+#if OtzariaVersionNumeric == ""
+  #define OtzariaVersionNumeric MyAppVersion + ".0"
+#endif
+#define MyAppPublisher OtzariaPublisher
+#define MyAppURL OtzariaWebsite
 #define MyAppExeName "otzaria.exe"
 ; שם ה-mutex של windows/runner/main.cpp. נבדק בקוד ולא ב-AppMutex, שמבטל בשקט עדכון שקט.
 #define AppMutexName "OtzariaAppSingleInstance"
@@ -72,6 +83,14 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+AppCopyright={#OtzariaCopyright}
+; Inno בלי ההגדרות האלה כותב ל-Details גרסה 0.0.0.0 וחברה ריקה.
+VersionInfoCompany={#OtzariaPublisher}
+VersionInfoCopyright={#OtzariaCopyright}
+VersionInfoDescription=Otzaria Setup · מתקין אוצריא
+VersionInfoProductName={#OtzariaProductName}
+VersionInfoVersion={#OtzariaVersionNumeric}
+VersionInfoProductTextVersion={#OtzariaVersionText}
 #if AppArch == "arm64"
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64
@@ -99,6 +118,7 @@ OutputBaseFilename=otzaria-{#MyAppVersion}-windows_arm64
 #else
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows
 #endif
+VersionInfoOriginalFileName={#SetupSetting("OutputBaseFilename")}.exe
 SetupIconFile=white_sketch128x128.ico
 ; האשף מצויר כולו בשכבת התצוגה. התמונה הקטנה נשארת בשביל חלון ההסרה, שאין לו את העיצוב.
 WizardImageFile=
@@ -233,11 +253,13 @@ Source: "7za.exe"; Flags: dontcopy
 Source: "..\build\windows\{#AppArch}\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; ארכיוני התוספים שנארזו במתקין (ראה docs/bundled_plugins.md). התיקייה נוצרת
 ; ע"י ה-workflow ואינה קיימת בבנייה מקומית — skipifsourcedoesntexist.
-Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "bundled_plugins\{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
+; ה-* אחרי חנות התוספים לוקח גם את אסימון האמון שלה (<archive>.otztrust).
+Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "bundled_plugins\{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
 ; נתוני החיפוש החכם שמסייע ההורדה מכין לצד המתקין, אל ליד תיקיית הספרייה.
 Source: "{src}\semantic-import\*"; DestDir: "{code:GetSemanticImportDir}"; \
-  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall
+  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall; \
+  Check: HasEngineVectors
 ; חבילת מחברי זמננו שמסייע ההורדה מניח לצד המתקין, אל מיקום האיסוף של האפליקציה.
 Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; \
   Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall
@@ -245,7 +267,7 @@ Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; 
 [INI]
 Filename: "{app}\system_install.marker"; Section: "Install"; Key: "Mode"; String: "Admin"; Check: IsAdminInstallMode and not IsPortableInstall
 ; בלי רשת בזמן ההתקנה האפליקציה נפתחת במצב מנותק (AppPaths.applyInstallerOfflineMode, issue #6996).
-Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: not OtzariaSiteReachable
+Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: InstalledWithoutNetwork
 
 ; הליבה של שכבת התצוגה לפני כל הקוד: היא מגדירה את EnglishUi ואת UiTell/UiAsk.
 #include "otzaria_ui_core.iss"
@@ -953,6 +975,13 @@ begin
     mbError);
 end;
 
+// סט OXV שמסייע ותיק הכין אינו נפתח במנוע הנוכחי. מועתקים רק סט עם קובצי מפתחות או מראה.
+function HasEngineVectors(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{src}\semantic-import\vectors\keys.olk')) or
+    FileExists(ExpandConstant('{src}\semantic-import\otzaria-mirror-api.json'));
+end;
+
 // "הבא" ב"איך להתקין" (wpSelectDir, אחרי הבדיקות של Inno לתיקייה): במעבר בין
 // משתמש-נוכחי לכל-המשתמשים — שיגור-מחדש במצב ההתקנה המתאים (מצב ההתקנה של Inno
 // נקבע בעליית התהליך ולא ניתן להחלפה תוך כדי ריצה).
@@ -973,7 +1002,7 @@ begin
   end;
   if CurPageID = wpReady then
   begin
-    HasLibraryPayload := DirExists(ExpandConstant('{src}\semantic-import'));
+    HasLibraryPayload := HasEngineVectors();
 #ifdef LibraryParts
     HasLibraryPayload := HasLibraryPayload or HasSplitArchiveParts(
       ExtractFileDir(ExpandConstant('{srcexe}')), '{#LibraryArchiveName}');
@@ -2016,6 +2045,8 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
+    // ה-DLL של מנוע חיפוש ישן נשאר משדרוג; נמחק רק אחרי שההתקנה הצליחה.
+    DeleteFile(ExpandConstant('{app}\search_engine.dll'));
     // קובץ ה-marker מפעיל את המצב הנייד באפליקציה: כל הנתונים נשמרים
     // ב-otzaria_data ליד ה-EXE (ראה lib/core/app_paths.dart → isPortable).
     if PortableMode then

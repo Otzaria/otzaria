@@ -12,18 +12,18 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 
 /// ממיר נקודת מסך לחלון [hwnd] (null — החלון הראשי); ראו
 /// [RunnerWindowChannel.screenToClient].
-typedef ScreenToClient =
-    Future<Offset?> Function(
-      int x,
-      int y,
-      double devicePixelRatio, {
-      int? hwnd,
-    });
+typedef ScreenToClient = Future<Offset?> Function(
+  int x,
+  int y,
+  double devicePixelRatio, {
+  int? hwnd,
+});
 
 /// חלון אחר בתהליך, כפי שמוצג ב"העבר לחלון קיים" ובאזהרת השולחן.
 @immutable
@@ -239,6 +239,54 @@ class InProcessTabDrops {
   /// האם חלון מוצג אחר מלבד [self] עומד על השולחן [workspaceId].
   bool isWorkspaceOpenElsewhere(AppWindowId self, String workspaceId) =>
       transferTargets(self).any((p) => p.activeWorkspaceId == workspaceId);
+
+  /// מסיר מ-[bloc] של חלון [source] את [tabs] שעברו לחלון אחר. חלון Dart
+  /// שנשאר בלי כרטיסיות נסגר (#7715); הראשי לעולם לא.
+  void removeMovedTabs(
+    AppWindowId source,
+    TabsBloc bloc,
+    List<OpenedTab> tabs,
+  ) {
+    if (bloc.isClosed || tabs.isEmpty) return;
+    final entry = _entryOf(source);
+    final removingFromWindow =
+        entry != null &&
+        bloc.isCurrentWindowSession(entry.tabsSession) &&
+        bloc.state.tabs.any(tabs.contains);
+    bloc.add(tabs.length == 1 ? RemoveTab(tabs.single) : RemoveTabs(tabs));
+    if (removingFromWindow) unawaited(_closeWhenEmptied(entry, bloc, tabs));
+  }
+
+  Future<void> _closeWhenEmptied(
+    ViewWindowEntry entry,
+    TabsBloc bloc,
+    List<OpenedTab> moved,
+  ) async {
+    bool stillEmptied() =>
+        !bloc.isClosed &&
+        bloc.isCurrentWindowSession(entry.tabsSession) &&
+        identical(_entryOf(entry.id), entry) &&
+        bloc.state.tabs.isEmpty;
+    try {
+      final afterRemoval = await bloc.stream.firstWhere(
+        (s) => !s.tabs.any(moved.contains),
+      );
+      if (afterRemoval.tabs.isNotEmpty) return;
+    } on StateError {
+      return; // ה-bloc נסגר לפני ההסרה.
+    }
+    while (stillEmptied() && !entry.isClosing) {
+      var pending = bloc.pendingTabOpens;
+      if (pending == null) {
+        await entry.requestClose(
+          onlyIf: () =>
+              stillEmptied() && (pending = bloc.pendingTabOpens) == null,
+        );
+      }
+      if (pending == null) return;
+      await pending;
+    }
+  }
 
   /// מעביר עותק של [tab] לחלון [slot]; המקור מסיר את שלו רק אחרי true.
   /// ⚠️ עותק ולא אותו מופע: `RemoveTab` במקור משחרר את הכרטיסיה שלו.

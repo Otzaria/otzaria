@@ -38,8 +38,8 @@ class AppPaths {
   /// בלבד.
   static const String portableMarkerFileName = 'portable.marker';
 
-  /// נכתב ליד ה-executable ע"י מתקין Windows כשבזמן ההתקנה otzaria.org לא
-  /// ענה — אותה בדיקה שקובעת אם להתקין את חנות התוספים (issue #6996).
+  /// נכתב ליד ה-executable ע"י מתקין Windows כשבזמן ההתקנה לא הייתה רשת
+  /// (issue #6996).
   static const String offlineInstallMarkerFileName = 'offline_install.marker';
 
   /// מצב מנותק לפי המתקין, רק כשהמשתמש עוד לא בחר בעצמו: בחירה קיימת (גם
@@ -446,7 +446,9 @@ class AppPaths {
         : p.join(systemWideRoot, 'index');
     // תיקייה ריקה מהמתקין אינה אינדקס; אינדקס קיים עשוי להיות עדכני מה-prebuilt.
     if (systemIndexPath != null &&
-        await File(p.join(systemIndexPath, 'meta.json')).exists()) {
+        (await File(p.join(systemIndexPath, 'meta.json')).exists() ||
+            await File(p.join(systemIndexPath, 'library', 'meta.json'))
+                .exists())) {
       return systemIndexPath;
     }
 

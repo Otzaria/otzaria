@@ -1,4 +1,5 @@
 import 'package:otzaria/plugins/declarative/models/declarative_program.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_registry_item.dart';
 import 'package:otzaria/plugins/models/plugin_when_condition.dart';
 
@@ -47,15 +48,10 @@ class PluginToolbarItem implements PluginRegistryItem {
   @override
   final PluginWhenCondition? when;
 
-  /// סוגי הספרים שהפקד מוצג בסרגל שלהם, כערכי `type` של זהות הספר
-  /// (`text`, `pdf`, `docx`…). ריק = כל ספר. נבדק מול הספר של אותו סרגל,
-  /// ולכן בתצוגה מפוצלת כל חלונית מחליטה לפי הספר שלה. על פריט עליון בלבד.
-  final List<String> bookTypes;
-
-  /// מקורות הספרים שהפקד מוצג בסרגל שלהם, כערכי `source` של זהות הספר
-  /// (`library`, `user`, `attached`, `external`). ריק = כל מקור. מצטבר עם
-  /// [bookTypes] (AND), ונבדק כמוהו מול הספר של אותו סרגל.
-  final List<String> bookSources;
+  /// נבדק מול הספר של אותו סרגל, ולכן בתצוגה מפוצלת כל חלונית מחליטה לפי
+  /// הספר שלה.
+  @override
+  final PluginBookFilter bookFilter;
 
   const PluginToolbarItem({
     required this.id,
@@ -72,15 +68,8 @@ class PluginToolbarItem implements PluginRegistryItem {
     this.placement = 'primary',
     this.order = defaultOrder,
     this.when,
-    this.bookTypes = const [],
-    this.bookSources = const [],
+    this.bookFilter = PluginBookFilter.none,
   });
-
-  /// האם הפקד מוצג בסרגל של ספר מסוג [bookType] וממקור [bookSource]. סרגל
-  /// שאינו יודע את הספר שלו (null) מציג רק פקדים שאינם מסננים.
-  bool showsForBook({String? bookType, String? bookSource}) =>
-      bookFilterAllows(bookTypes, bookType) &&
-      bookFilterAllows(bookSources, bookSource);
 
   @override
   Map<String, dynamic> toJson() => {
@@ -98,8 +87,7 @@ class PluginToolbarItem implements PluginRegistryItem {
     if (placement != 'primary') 'placement': placement,
     if (order != defaultOrder) 'order': order,
     if (when != null) 'when': when!.toJson(),
-    if (bookTypes.isNotEmpty) 'bookTypes': bookTypes,
-    if (bookSources.isNotEmpty) 'bookSources': bookSources,
+    ...bookFilter.toJson(),
   };
 }
 

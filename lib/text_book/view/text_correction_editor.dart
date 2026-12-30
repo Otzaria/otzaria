@@ -1,3 +1,6 @@
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
+import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/reports/view_scope.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -11,6 +14,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/smart_text/otzaria_widget_factory.dart';
 import 'package:otzaria/widgets/smart_text/raised_markers.dart';
+import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_css.dart';
 import 'package:otzaria/widgets/smart_text/text_renderer_service.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -40,6 +44,114 @@ TextCorrection buildCorrectionTemplate(String originalLine, String selected) {
     start: located.start,
     end: located.end,
   );
+}
+
+/// מוודא שטווח הבחירה החי ממפה לקטע רציף בטקסט של שורת המקור.
+({TextCorrection correction, RenderedLineSelection display})?
+projectCorrectionSelection({
+  required String originalLine,
+  required RenderedLineSelection selection,
+  required RenderSettings settings,
+}) {
+  final (:text, :start, :end) = selection;
+  if (start < 0 || end > text.length || start >= end) return null;
+
+  final (:html, :offsets) = TextRendererService.projectSource(
+    originalLine,
+    settings,
+  );
+  final sourceText = StringBuffer();
+  final sourceOffsets = <int>[];
+  var consumed = 0;
+  bool visit(dom.Node node) {
+    if (node is dom.Text) {
+      final span = node.sourceSpan;
+      if (span == null || span.start.offset < consumed) return false;
+      consumed = span.end.offset;
+      if (span.text != node.data) return false;
+      sourceText.write(node.data);
+      sourceOffsets.addAll(offsets.getRange(span.start.offset, consumed));
+    } else if (node is dom.Element && node.localName == 'br') {
+      sourceText.write(' ');
+      sourceOffsets.add(-1);
+    }
+    return node.nodes.every(visit);
+  }
+
+  final fragment = html_parser.parseFragment(html, generateSpans: true);
+  if (!visit(fragment)) return null;
+  final source = _normalizeMappedWhitespace(
+    sourceText.toString(),
+    sourceOffsets,
+  );
+  final display = _normalizeMappedWhitespace(
+    text,
+    List<int>.generate(text.length, (i) => i),
+  );
+  if (source.text != display.text) return null;
+  final from = display.offsets.indexWhere((offset) => offset >= start);
+  if (from < 0) return null;
+  final after = display.offsets.indexWhere((offset) => offset >= end, from);
+  final to = after < 0 ? display.text.length : after;
+  if (from == to) return null;
+  final range = source.offsets.getRange(from, to);
+  final rawStart = range.first;
+  var rawEnd = range.last + 1;
+  if (rawStart < 0 || rawStart >= rawEnd || range.any((offset) => offset < 0)) {
+    return null;
+  }
+
+  String hideMarks(String text) => removeMarks(
+    text,
+    nikud: settings.removeNikud,
+    teamim: settings.removeTeamim,
+  );
+  // ניקוד מוסתר שאחרי האות האחרונה שייך לאותה אות.
+  while (rawEnd < originalLine.length &&
+      hideMarks(originalLine[rawEnd]).isEmpty) {
+    rawEnd++;
+  }
+  final target = originalLine.substring(rawStart, rawEnd);
+  if (hasLoneSurrogate(target) ||
+      !_isPlainTextRange(originalLine, rawStart, rawEnd) ||
+      collapseWhitespace(hideMarks(target)) !=
+          display.text.substring(from, to)) {
+    return null;
+  }
+  return (
+    correction: TextCorrection.selection(
+      originalLine: originalLine,
+      start: rawStart,
+      end: rawEnd,
+    ),
+    display: (text: display.text, start: from, end: to),
+  );
+}
+
+final _whitespace = RegExp(r'\s+');
+
+({String text, List<int> offsets}) _normalizeMappedWhitespace(
+  String text,
+  List<int> offsets,
+) {
+  final buffer = StringBuffer();
+  final mapped = <int>[];
+  var from = 0;
+  void append(int to) {
+    buffer.write(text.substring(from, to));
+    mapped.addAll(offsets.getRange(from, to));
+  }
+
+  for (final gap in _whitespace.allMatches(text)) {
+    append(gap.start);
+    if (buffer.isNotEmpty && gap.end < text.length) {
+      buffer.write(' ');
+      mapped.add(offsets[gap.start]);
+    }
+    from = gap.end;
+  }
+  append(text.length);
+  return (text: buffer.toString(), offsets: mapped);
 }
 
 /// התצוגה עשויה להסתיר ניקוד, טעמים ותגיות — מופע יחיד בגולמי מתקבל רק אם

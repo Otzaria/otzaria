@@ -4,6 +4,7 @@ import 'package:otzaria/models/books.dart';
 /// מחזיר תיאור מיקום בלי שם הספר, או ברירת מחדל לפי סוג הספר והמיקום.
 /// [reference] מספק תיאור מעודכן לתצוגה בלבד.
 String bookmarkLocationSubtitle(Bookmark item, {String? reference}) {
+  if (item.followsLastPosition) return 'במיקום האחרון';
   final ref = reference ?? item.ref;
   final bookTitle = item.book.title;
 

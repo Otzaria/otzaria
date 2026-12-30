@@ -97,7 +97,7 @@ void main() {
         await _visit(lines, [20, 40, 60]);
         await _mount(tester, lines, width: width, appearance: appearance);
 
-        await tester.tap(find.byIcon(FluentIcons.arrow_left_24_regular));
+        await tester.tap(find.byIcon(FluentIcons.bookmark_24_regular));
         await tester.pumpAndSettle();
         expect(lines.captureAnchor()!.line, 40);
         await tester.tap(_arrow());

@@ -55,9 +55,32 @@ with_deadline() { # with_deadline <seconds> <command...>
 # Bounded tightly: a Windows ARM runner sat silent for over an hour between two uploads (cause not found), and
 # each upload makes several of these calls, so a loose bound multiplies into hours.
 github_api() { # github_api <method> <url>
-  curl -fsSL --connect-timeout 20 --max-time 60 --retry 2 --retry-delay 5 -X "$1" \
+  local retries=0
+  if [ "$1" = GET ]; then
+    retries=2
+  else
+    # Retry mutations only through the caller, after checking the release again.
+    require_draft
+  fi
+  curl -fsSL --connect-timeout 20 --max-time 60 --retry "$retries" --retry-delay 5 -X "$1" \
     -H "Authorization: Bearer $GH_TOKEN" \
     -H "Accept: application/vnd.github+json" "$2"
+}
+
+# A manual publish can happen while a build job hashes, uploads or retries. This
+# is fatal even for best-effort assets: never clean up or replace a published file.
+require_draft() {
+  local release
+  if ! release=$(github_api GET "$api/repos/$repo/releases/$release_id"); then
+    echo "::error::cannot confirm that release $release_id is still a draft" >&2
+    exit 1
+  fi
+  if ! jq -e --arg id "$release_id" \
+      'type == "object" and (.id | tostring) == $id and .draft == true' \
+      <<<"$release" >/dev/null; then
+    echo "::error::release $release_id is no longer a draft or its response is invalid; refusing to change assets" >&2
+    exit 1
+  fi
 }
 
 # One JSON object per asset of the draft. A native jq on Windows writes CRLF.
@@ -92,6 +115,7 @@ upload() { # upload <path> <name> <size> <sha256>
     done
     # '+' (DEB/RPM build numbers) would turn into a space unencoded.
     name_enc=$(jq -rn --arg name "$2" '$name|@uri' | tr -d '\r')
+    require_draft
     if with_deadline "$attempt_timeout" curl -fsS -X POST --connect-timeout 30 --max-time 1800 --speed-limit 1024 --speed-time 120 \
       -H "Authorization: Bearer $GH_TOKEN" \
       -H "Accept: application/vnd.github+json" \

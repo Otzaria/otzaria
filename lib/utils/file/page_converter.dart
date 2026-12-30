@@ -30,10 +30,9 @@ final _uncatalogedPageMaps = Expando<_PageMaps>();
 final _pdfAnchorLoads = <(Object?, String), Future<_PdfAnchors>>{};
 final _companionTextBooks = Expando<Expando<({TextBook? book})>>();
 
-typedef PdfAnchorsReader =
-    Future<List<({int page, String ref})>> Function(
-      String pdfPath,
-    );
+typedef PdfAnchorsReader = Future<List<({int page, String ref})>> Function(
+  String pdfPath,
+);
 
 @visibleForTesting
 PdfAnchorsReader? pdfAnchorsReaderForTesting;
@@ -219,19 +218,27 @@ TextBook? _companionTextBookOf(Library library, PdfBook pdfBook) {
 ///
 /// This function uses a cached, anchor-based map with local interpolation for accuracy and performance.
 /// [outline] - ה-outline של הטאב אם כבר נטען; אחרת הסימניות נקראות מהקובץ.
+/// [textBook] - מהדורת הטקסט אם כבר אותרה אצל הקורא; חוסך חיפוש נוסף.
+/// [outlineTitle] - סימנייה מסוימת, אם כמה סימניות מצביעות לאותו עמוד.
 Future<int?> pdfToTextPage(
   PdfBook pdfBook,
   List<PdfOutlineNode> outline,
-  int pdfPage,
-) async {
-  final catalog = DataRepository.instance.library;
-  final textBook = _companionTextBookOf(await catalog, pdfBook);
+  int pdfPage, {
+  TextBook? textBook,
+  String? outlineTitle,
+}) async {
+  final repository = DataRepository.instance;
+  final catalog = textBook == null ? repository.library : null;
+  final cacheIdentity = repository.libraryCacheIdentity;
+  textBook ??= _companionTextBookOf(await catalog!, pdfBook);
   if (textBook == null) {
     return null;
   }
   try {
-    final map = await _pageMapFor(textBook, pdfBook, outline, catalog);
-    return map.hasReliableAnchors ? map.pdfToText(pdfPage) : null;
+    final map = await _pageMapFor(textBook, pdfBook, outline, cacheIdentity);
+    return map.hasReliableAnchors
+        ? map.pdfToText(pdfPage, outlineTitle: outlineTitle)
+        : null;
   } catch (e, st) {
     debugPrint(
       '[PageConverter] pdfToTextPage failed for "${pdfBook.path}": $e\n$st',

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/app_report/services/app_report_capture_pointer_tracker.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/last_active_window.dart';
@@ -24,6 +25,42 @@ class AppWindowKeys {
   /// גבול הציור של אזור התוכן. ⚠️ ה-[RepaintBoundary] שלו אינו רק לצילום:
   /// הוא מבודד את הצטיירות התוכן הכבד מסרגל הכרטיסיות שמעליו.
   final GlobalKey windowContentBoundary = GlobalKey();
+
+  /// גבול הציור של החלון המלא ללכידת צילום והסרטת דיווח (fallback מחוץ ל-Windows).
+  final GlobalKey captureBoundary = GlobalKey();
+
+  /// מעקב סמן ולחיצות פר-חלון בזמן לכידת דיווח.
+  final AppReportCapturePointerTracker capturePointerTracker =
+      AppReportCapturePointerTracker();
+
+  /// שכבת פס הבקרה של לכידת הדיווח, מעל [captureBoundary].
+  final ValueNotifier<Widget?> captureOverlay = ValueNotifier<Widget?>(null);
+
+  bool _disposed = false;
+
+  /// האם החלון כבר בוטל (unregister) וה-notifiers שלו שוחררו.
+  bool get isDisposed => _disposed;
+
+  VoidCallback? _cancelReportCapture;
+
+  /// שומר בעלות בלעדית עד סיום הלכידה; חלון סגור אינו מקבל פעולה חדשה.
+  bool beginReportCapture(VoidCallback cancel) {
+    if (_disposed || _cancelReportCapture != null) return false;
+    _cancelReportCapture = cancel;
+    return true;
+  }
+
+  /// מבטל לכידה פעילה, ומחזיר האם הייתה לכידה בחלון הזה.
+  bool cancelReportCapture() {
+    final cancel = _cancelReportCapture;
+    if (cancel == null) return false;
+    cancel();
+    return true;
+  }
+
+  void endReportCapture(VoidCallback cancel) {
+    if (identical(_cancelReportCapture, cancel)) _cancelReportCapture = null;
+  }
 
   final TabContentBoundaries tabContentBoundaries = TabContentBoundaries();
 
@@ -60,8 +97,13 @@ class AppWindowKeys {
   /// מבטל רישום; אם זה היה החלון הנוכחי, עובר לחלון רשום אחר.
   static void unregister(AppWindowKeys keys) {
     if (!identical(_windows[keys.id], keys)) return;
+    keys._disposed = true;
+    keys.cancelReportCapture();
+    keys._cancelReportCapture = null;
     _windows.remove(keys.id);
     keys.tabThumbnails.dispose();
+    keys.capturePointerTracker.dispose();
+    keys.captureOverlay.dispose();
     if (identical(_current, keys) && _windows.isNotEmpty) {
       _current = _windows[AppWindowId.primary] ?? _windows.values.first;
     }

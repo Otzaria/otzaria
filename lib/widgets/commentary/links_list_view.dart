@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart' show lowerBound;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -19,6 +21,11 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/middle_click_open.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
+import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
+import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
+import 'package:otzaria/widgets/commentary/commentary_content.dart'
+    show CommentaryNotesByLine, indexCommentaryNotesByLine;
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/services/target_line_links_service.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -45,6 +52,7 @@ import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart'
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
+import 'package:otzaria/shortcuts/find_result_shortcuts.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 @visibleForTesting
@@ -297,6 +305,9 @@ class LinksListView extends StatefulWidget {
   /// The feature supplies an action with its own captured source identity.
   final AsyncCallback? Function(BuildContext, Link)? reportActionForLink;
 
+  /// טוען את ההערות האישיות של ספר היעד, לסימונן בקטע; null — בלי סימון.
+  final PersonalNotesLoader? personalNotesLoader;
+
   const LinksListView({
     super.key,
     required this.links,
@@ -315,6 +326,7 @@ class LinksListView extends StatefulWidget {
     this.emptyMessage = 'לא נמצאו קישורים לקטע הנבחר',
     this.sectionLinks = const {},
     this.preferredLinks = const {},
+    this.personalNotesLoader,
   });
 
   @override
@@ -367,14 +379,38 @@ class _LinksListViewState extends State<LinksListView> {
   int _cachedChipCountsEraGeneration = -1;
   List<String> _cachedChipKeys = const [];
 
+  // הערות אישיות לפי ספר יעד, כמו בקבוצות המפרשים (commentary_list_base).
+  final Map<String, Future<CommentaryNotesByLine>> _personalNotesByBook = {};
+  StreamSubscription<String>? _notesChangesSubscription;
+
   @override
   void initState() {
     super.initState();
     widget.selectionSyncController?.addListener(_handleExternalSelectionChange);
+    _notesChangesSubscription = PersonalNotesChanges.stream.listen((bookId) {
+      if (!mounted || !_personalNotesByBook.containsKey(bookId)) return;
+      setState(() {
+        _personalNotesByBook.remove(bookId);
+      });
+    });
+  }
+
+  Future<CommentaryNotesByLine>? _personalNotesFor(Link link) {
+    final loader = widget.personalNotesLoader;
+    if (loader == null) return null;
+    final key = personalNotesBookKeyFor(
+      utils.getTitleFromPath(link.path2),
+      link.targetSource,
+    );
+    return _personalNotesByBook.putIfAbsent(key, () async {
+      final notes = await loader(key, categoryId: link.targetCategoryId);
+      return indexCommentaryNotesByLine(notes);
+    });
   }
 
   @override
   void dispose() {
+    _notesChangesSubscription?.cancel();
     widget.selectionSyncController?.removeListener(
       _handleExternalSelectionChange,
     );
@@ -386,6 +422,10 @@ class _LinksListViewState extends State<LinksListView> {
   @override
   void didUpdateWidget(covariant LinksListView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.personalNotesLoader != widget.personalNotesLoader ||
+        oldWidget.openBookTitle != widget.openBookTitle) {
+      _personalNotesByBook.clear();
+    }
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
         _handleExternalSelectionChange,
@@ -462,7 +502,13 @@ class _LinksListViewState extends State<LinksListView> {
             children: [
               Row(
                 children: [
-                  Expanded(child: _buildSearchField()),
+                  Expanded(
+                    child: FindResultShortcuts(
+                      onNext: () => _goToResult(_currentResult + 1),
+                      onPrevious: () => _goToResult(_currentResult - 1),
+                      child: _buildSearchField(),
+                    ),
+                  ),
                   if (chipKeys.length > 1)
                     AppIconButton(
                       size: AppIconButtonSize.medium,
@@ -561,7 +607,7 @@ class _LinksListViewState extends State<LinksListView> {
       controller: _searchController,
       focusNode: _searchFocusNode,
       hintText: 'חפש בתוך הקישורים המוצגים...',
-      icon: OtzariaIcons.search_in_titles_24_regular,
+      icon: OtzariaIcons.search_in_links_24_regular,
       // Enter עובר לתוצאה הבאה ונשאר בשדה; בחירת הכול בפוקוס תמחק את
       // השאילתה בהקשה הבאה.
       selectAllOnFocus: false,
@@ -1204,6 +1250,15 @@ class _LinksListViewState extends State<LinksListView> {
       }
     }
 
+    final instanceKey = buildSelectedLinkInstanceKey(link);
+    String? selectionForThisLink() {
+      final selectedLink = _savedSelectedLink;
+      return selectedLink != null &&
+              buildSelectedLinkInstanceKey(selectedLink) == instanceKey
+          ? _savedSelectedText
+          : null;
+    }
+
     // יירוט Ctrl+C ממוקם *מעל* ה-SelectionArea — שם מנגנון ה-override של
     // CopySelectionTextIntent מאתר אותו (מתחתיו הוא נשאר בלתי-נראה).
     return SelectionCopyShortcuts(
@@ -1239,9 +1294,9 @@ class _LinksListViewState extends State<LinksListView> {
               ),
             );
           },
-          child: SelectionArea(
+          child: DragPreservingSelectionArea(
             key: ValueKey(
-              'selected_link_${buildSelectedLinkInstanceKey(link)}_$_selectionRevision',
+              'selected_link_${instanceKey}_$_selectionRevision',
             ),
             focusNode: focusNode,
             contextMenuBuilder: (context, selectableRegionState) {
@@ -1257,12 +1312,9 @@ class _LinksListViewState extends State<LinksListView> {
                     TargetLineLinksService.instance.prefetchOnHover(link),
                 onSecondaryTapDown: (_) =>
                     TargetLineLinksService.instance.prefetch(link),
-                // לחיצה ימנית על הטקסט המסומן בפועל לא תשחרר את הבחירה (התנהגות ברירת
-                // המחדל של SelectableRegion ב-Windows); לחיצה על חלק לא-מסומן מבטלת
-                // כרגיל. הבחירה מנוהלת ע"י SelectionArea פר-קישור, לכן מחשבים את קטע
-                // הבחירה ישירות מול הפסקה שעליה לחצו.
+                // לכל קישור אזור בחירה משלו. שימור תלוי בבחירה של אותו מופע.
                 shouldPreserveSelectionOnSecondaryTap: (globalPosition) {
-                  final selected = _savedSelectedText;
+                  final selected = selectionForThisLink();
                   if (selected == null || selected.isEmpty) return false;
                   final root = context.findRenderObject();
                   if (root == null) return true; // סלחני
@@ -1273,37 +1325,39 @@ class _LinksListViewState extends State<LinksListView> {
                       ) ??
                       true; // לא הוכרע — סלחני
                 },
-                menuBuilder: (menuCtx, _) =>
-                    ContextMenuUtils.buildCommentaryContextMenu(
-                      context: menuCtx,
-                      link: link,
-                      onReportLinkTarget: widget.reportActionForLink?.call(
-                        menuCtx,
-                        link,
-                      ),
-                      openBookCallback: widget.openBookCallback,
-                      fontSize: widget.fontSize,
-                      displayProfile: widget.displayProfile,
-                      copyDisplayProfile: widget.copyDisplayProfile,
-                      savedSelectedText: _savedSelectedText,
-                      onNavigateToLink: _navigateToLink,
-                      onCopySelected: () => ContextMenuUtils.copyFormattedText(
-                        context: menuCtx,
-                        savedSelectedText: _savedSelectedText,
-                        fontSize: widget.fontSize,
-                        link: _savedSelectedLink,
-                        copyProfile: widget.copyDisplayProfile,
-                      ),
-                      onCopySelectedWithoutNikud: () =>
-                          ContextMenuUtils.copyFormattedText(
-                            context: menuCtx,
-                            savedSelectedText: _savedSelectedText,
-                            fontSize: widget.fontSize,
-                            link: _savedSelectedLink,
-                            copyProfile: widget.copyDisplayProfile,
-                            removeNikud: true,
-                          ),
+                menuBuilder: (menuCtx, _) {
+                  final selected = selectionForThisLink();
+                  return ContextMenuUtils.buildCommentaryContextMenu(
+                    context: menuCtx,
+                    link: link,
+                    onReportLinkTarget: widget.reportActionForLink?.call(
+                      menuCtx,
+                      link,
                     ),
+                    openBookCallback: widget.openBookCallback,
+                    fontSize: widget.fontSize,
+                    displayProfile: widget.displayProfile,
+                    copyDisplayProfile: widget.copyDisplayProfile,
+                    savedSelectedText: selected,
+                    onNavigateToLink: _navigateToLink,
+                    onCopySelected: () => ContextMenuUtils.copyFormattedText(
+                      context: menuCtx,
+                      savedSelectedText: selected,
+                      fontSize: widget.fontSize,
+                      link: link,
+                      copyProfile: widget.copyDisplayProfile,
+                    ),
+                    onCopySelectedWithoutNikud: () =>
+                        ContextMenuUtils.copyFormattedText(
+                          context: menuCtx,
+                          savedSelectedText: selected,
+                          fontSize: widget.fontSize,
+                          link: link,
+                          copyProfile: widget.copyDisplayProfile,
+                          removeNikud: true,
+                        ),
+                  );
+                },
                 child: MiddleClickOpen(
                   onMiddleClick: () =>
                       ContextMenuUtils.openLinkTargetInBackground(
@@ -1355,17 +1409,24 @@ class _LinksListViewState extends State<LinksListView> {
           children: [
             CommentarySelectionTracker(
               key: bodyKey,
-              child: PanelAnchoredText(
-                link: link,
-                html: utils.normalizeHtmlWhitespaceEntities(content),
-                settings: buildSelectedLinkRenderSettings(
-                  settingsState: settingsState,
-                  displayProfile: widget.displayProfile,
-                  searchText: searchText,
+              child: FutureBuilder<CommentaryNotesByLine>(
+                future: _personalNotesFor(link),
+                builder: (context, snapshot) => PanelAnchoredText(
+                  link: link,
+                  html: utils.normalizeHtmlWhitespaceEntities(content),
+                  settings: buildSelectedLinkRenderSettings(
+                    settingsState: settingsState,
+                    displayProfile: widget.displayProfile,
+                    searchText: searchText,
+                  ),
+                  enabled: widget.displayProfile.showAnchorMarkers,
+                  openBookCallback: widget.openBookCallback,
+                  onAnchorActivated: () => _anchorHandledTap = true,
+                  personalNotesByLine:
+                      snapshot.connectionState == ConnectionState.done
+                      ? snapshot.data ?? const {}
+                      : const {},
                 ),
-                enabled: widget.displayProfile.showAnchorMarkers,
-                openBookCallback: widget.openBookCallback,
-                onAnchorActivated: () => _anchorHandledTap = true,
               ),
             ),
             LaazCommentarySubBlock(link: link),

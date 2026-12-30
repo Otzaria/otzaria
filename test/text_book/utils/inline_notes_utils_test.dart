@@ -322,22 +322,16 @@ void main() {
     test('מסיר <i class="footnote"> מהשורה ומשאיר את <sup>', () {
       const input =
           'גוף הטקסט<sup class="footnote-marker">א</sup><i class="footnote">תוכן ההערה</i>. המשך';
-      final result = stripInlineNotes(input);
-      expect(result, contains('גוף הטקסט'));
-      expect(result, contains('<sup class="footnote-marker">א</sup>'));
-      expect(result, contains('. המשך'));
-      expect(result, isNot(contains('<i')));
-      expect(result, isNot(contains('תוכן ההערה')));
+      expect(
+        stripInlineNotes(input),
+        'גוף הטקסט<sup class="footnote-marker">א</sup>. המשך',
+      );
     });
 
     test('מטפל במספר הערות באותה שורה', () {
       const input =
           'א<sup>1</sup><i class="footnote">ראשונה</i>, ב<sup>2</sup><i class="footnote">שנייה</i>.';
-      final result = stripInlineNotes(input);
-      expect(result, isNot(contains('ראשונה')));
-      expect(result, isNot(contains('שנייה')));
-      expect(result, contains('<sup>1</sup>'));
-      expect(result, contains('<sup>2</sup>'));
+      expect(stripInlineNotes(input), 'א<sup>1</sup>, ב<sup>2</sup>.');
     });
 
     test('משאיר שורות ללא הערות ללא שינוי', () {
@@ -348,9 +342,7 @@ void main() {
     test('מטפל ב-<i> שאינו footnote ולא נוגע בו', () {
       const input =
           'טקסט עם <i>italic רגיל</i> והערה <i class="footnote">הערה</i>';
-      final result = stripInlineNotes(input);
-      expect(result, contains('<i>italic רגיל</i>'));
-      expect(result, isNot(contains('הערה</i>')));
+      expect(stripInlineNotes(input), 'טקסט עם <i>italic רגיל</i> והערה ');
     });
   });
 

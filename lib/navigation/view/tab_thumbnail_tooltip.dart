@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
@@ -13,6 +14,7 @@ class TabThumbnailScope extends InheritedWidget {
     required this.tab,
     required this.cache,
     this.selected = false,
+    this.onActivate,
     required super.child,
   });
 
@@ -22,6 +24,10 @@ class TabThumbnailScope extends InheritedWidget {
   /// תוכן הכרטיסייה הפעילה כבר מוצג, ולכן אין לה תמונה ממוזערת.
   final bool selected;
 
+  /// לחיצה על החלונית עוברת לכרטיסייה, כמו בשורת המשימות. כשאין — החלונית
+  /// שקופה לעכבר (למשל בעמודה הצדדית, שבה היא מכסה את הכרטיסיות שמתחת).
+  final VoidCallback? onActivate;
+
   static TabThumbnailScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<TabThumbnailScope>();
 
@@ -29,7 +35,10 @@ class TabThumbnailScope extends InheritedWidget {
   bool updateShouldNotify(TabThumbnailScope oldWidget) =>
       !identical(tab, oldWidget.tab) ||
       !identical(cache, oldWidget.cache) ||
-      selected != oldWidget.selected;
+      selected != oldWidget.selected ||
+      // הפונקציה נוצרת מחדש בכל בנייה של הרצועה ומפעילה תמיד את [tab]; השוואה
+      // שלה הודיעה לכל הכרטיסיות על כל שינוי ברצועה.
+      (onActivate == null) != (oldWidget.onActivate == null);
 }
 
 class TabThumbnailTooltip extends StatelessWidget {
@@ -75,7 +84,8 @@ class TabThumbnailTooltip extends StatelessWidget {
       touchDelay: theme.showDuration ?? const Duration(milliseconds: 1500),
       dismissDelay: theme.exitDuration ?? const Duration(milliseconds: 100),
       enableFeedback: theme.enableFeedback ?? true,
-      ignorePointer: true,
+      // חלונית שאינה שקופה לעכבר נשארת פתוחה כל עוד העכבר עליה.
+      ignorePointer: source.onActivate == null,
       positionDelegate: (position) => positionDependentBox(
         size: position.overlaySize,
         childSize: position.tooltipSize,
@@ -89,10 +99,13 @@ class TabThumbnailTooltip extends StatelessWidget {
         return FadeTransition(
           opacity: animation,
           child: ExcludeSemantics(
-            child: _TabThumbnailBody(
-              tab: source.tab,
-              cache: source.selected ? null : source.cache,
-              message: message,
+            child: _activatable(
+              source.onActivate,
+              _TabThumbnailBody(
+                tab: source.tab,
+                cache: source.selected ? null : source.cache,
+                message: message,
+              ),
             ),
           ),
         );
@@ -100,6 +113,22 @@ class TabThumbnailTooltip extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// הלחיצה נקלטת כבר בירידת הכפתור: RawTooltip סוגר את עצמו בכל ירידת מצביע,
+/// ולחיצה שהייתה מחכה לשחרור הייתה נקטעת עם הסרת החלונית.
+Widget _activatable(VoidCallback? onActivate, Widget child) {
+  if (onActivate == null) return child;
+  return MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) {
+        if (event.buttons == kPrimaryButton) onActivate();
+      },
+      child: child,
+    ),
+  );
 }
 
 class _TabThumbnailBody extends StatefulWidget {

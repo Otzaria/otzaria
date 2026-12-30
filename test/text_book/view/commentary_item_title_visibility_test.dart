@@ -600,6 +600,116 @@ void main() {
       );
     });
   });
+
+  // שער הציון: כל קטע פותח באות הציון שלו, "(י) אחרונים:". אות הסימון בשורה
+  // האפורה שמעליו הייתה כפולה (issue #7824).
+  group('CommentaryListBase - קטע שפותח באות הציון שלו', () {
+    setUpAll(() async {
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+    });
+
+    late _TestSettingsBloc settingsBloc;
+
+    setUp(() {
+      Link.clearContentCache();
+      LibraryProviderManager.instance.resetForTesting();
+      LibraryProviderManager.instance.seedMappingsForTesting(
+        mapping: {
+          BookCompositeKey.create(
+            title: 'מפרש בדיקה',
+            categoryId: 1,
+            fileType: 'txt',
+          ): _LeadingMarkerProvider(),
+        },
+        providers: [_LeadingMarkerProvider()],
+      );
+      settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    });
+
+    tearDown(() async {
+      await settingsBloc.close();
+      LibraryProviderManager.instance.resetForTesting();
+      Link.clearContentCache();
+    });
+
+    Future<void> pumpLink(WidgetTester tester, Link link) async {
+      final bloc = StubTextBookBloc(_loadedState(links: [link]));
+      addTearDown(() async => bloc.close());
+      await _pump(tester, textBookBloc: bloc, settingsBloc: settingsBloc);
+    }
+
+    Finder headerMarker(String letter) => find.byWidgetPredicate(
+      (w) =>
+          w is Text &&
+          RegExp('^${anyAnchorMarker(letter)}\$').hasMatch(w.data ?? ''),
+    );
+
+    testWidgets('כותרת מוסתרת — אות הציון אינה חוזרת מעל הטקסט', (
+      tester,
+    ) async {
+      await pumpLink(
+        tester,
+        _link(
+          heRef: 'מפרש בדיקה, ג ב',
+          index1: 1,
+          index2: 10,
+          anchorStart: 0,
+          anchorLabel: 'י',
+        ),
+      );
+
+      expect(find.textContaining('אחרונים'), findsOneWidget);
+      expect(headerMarker('י'), findsNothing);
+    });
+
+    testWidgets('כותרת מוצגת — הכתובת בלי האות שכבר בטקסט', (tester) async {
+      await pumpLink(
+        tester,
+        _link(
+          heRef: 'מפרש בדיקה, סימן ב',
+          index1: 1,
+          index2: 10,
+          anchorStart: 0,
+          anchorLabel: 'י',
+        ),
+      );
+
+      expect(find.text('סימן ב'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              RegExp('^${anyAnchorMarker('י')} סימן ב\$')
+                  .hasMatch(w.data ?? ''),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('הטקסט פותח באות אחרת — אות הסימון נשארת', (tester) async {
+      await pumpLink(
+        tester,
+        _link(
+          heRef: 'מפרש בדיקה, ג ב',
+          index1: 1,
+          index2: 11,
+          anchorStart: 0,
+          anchorLabel: 'א',
+        ),
+      );
+
+      expect(find.textContaining('אחרונים'), findsOneWidget);
+      expect(headerMarker('א'), findsOneWidget);
+    });
+  });
+}
+
+/// כמו [FakeCommentaryLibraryProvider], אבל כל קטע פותח באות הציון "(י)",
+/// כמו בשער הציון.
+class _LeadingMarkerProvider extends FakeCommentaryLibraryProvider {
+  @override
+  Future<String> getLinkContent(Link link) async =>
+      '(י) אחרונים: וכן כתב המגן אברהם';
 }
 
 const _kFakeContent = 'זהו פירוש לבדיקה עם טקסט שניתן לבחור';

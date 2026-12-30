@@ -245,7 +245,7 @@ class IntegratedPageFixture {
     );
   }
 
-  IntegratedPageIndex get index => readIntegratedPageIndex(path)!;
+  IntegratedEagerIndex get index => readIntegratedPageIndex(path)!;
   Set<(int, String)> get sourceBooks => readIntegratedSourceBooks(path).books;
   DafPageRef get ref => index.pages.values.first.first;
   DafPage load(DafPageRef ref, {String? expectedHash}) => loadIntegratedPage(

@@ -15,6 +15,7 @@ import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:otzaria/core/messages/notes_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_link_dialog.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
@@ -31,6 +32,9 @@ import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
+
+export 'package:otzaria/personal_notes/models/personal_note_edit.dart'
+    show PersonalNoteEditorResult, PersonalNoteSaveCallback;
 
 // LEFT/RIGHT swapped (flutter_quill doesn't flip them for RTL). UP/DOWN use
 // Quill's adjacentLineAction: Windows input can't find lines across blocks.
@@ -125,25 +129,6 @@ Map<ShortcutActivator, Intent> personalNoteArrowShortcuts([
     ),
   };
 }
-
-class PersonalNoteEditorResult {
-  final String content;
-  final String contentPlain;
-  final PersonalNoteContentFormat contentFormat;
-  final List<String> tags;
-
-  const PersonalNoteEditorResult({
-    required this.content,
-    required this.contentPlain,
-    required this.contentFormat,
-    this.tags = const [],
-  });
-}
-
-/// ההשלמה מציינת שהכתיבה הצליחה; כשל משאיר את העורך פתוח עם הטיוטה.
-typedef PersonalNoteSaveCallback = FutureOr<void> Function(
-  PersonalNoteEditorResult result,
-);
 
 /// בעל בקר Quill והמסמך שלו; יוצר העורך משחרר אותם ב-[dispose].
 class PersonalNoteEditorController {

@@ -12,8 +12,19 @@
 
 #define MyAppName "אוצריא"
 #define MyAppVersion "0.9.98"
-#define MyAppPublisher "sivan22"
-#define MyAppURL "https://github.com/otzaria/otzaria"
+#include "product_identity.iss"
+; גרסת מאפייני הקובץ. טקסט: הגרסה המלאה עם מספר הבנייה; מספרי: major.minor.patch.hotfix
+; (tool/windows/OtzariaVersion.ps1). CI מעביר אותם במשתני סביבה; בלעדיהם נופלים ל-MyAppVersion.
+#define OtzariaVersionText GetEnv("OTZARIA_VERSION_TEXT")
+#if OtzariaVersionText == ""
+  #define OtzariaVersionText MyAppVersion
+#endif
+#define OtzariaVersionNumeric GetEnv("OTZARIA_VERSION_NUMERIC")
+#if OtzariaVersionNumeric == ""
+  #define OtzariaVersionNumeric MyAppVersion + ".0"
+#endif
+#define MyAppPublisher OtzariaPublisher
+#define MyAppURL OtzariaWebsite
 #define MyAppExeName "otzaria.exe"
 ; חייב להתאים ל-AppPaths.bundledPluginsFolderName.
 #define BundledPluginsDirName "bundled_plugins"
@@ -37,6 +48,14 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
+AppCopyright={#OtzariaCopyright}
+; Inno בלי ההגדרות האלה כותב ל-Details גרסה 0.0.0.0 וחברה ריקה.
+VersionInfoCompany={#OtzariaPublisher}
+VersionInfoCopyright={#OtzariaCopyright}
+VersionInfoDescription=Otzaria Setup (full) · מתקין אוצריא מלא
+VersionInfoProductName={#OtzariaProductName}
+VersionInfoVersion={#OtzariaVersionNumeric}
+VersionInfoProductTextVersion={#OtzariaVersionText}
 #if AppArch == "arm64"
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64
@@ -66,6 +85,7 @@ OutputBaseFilename=otzaria-{#MyAppVersion}-windows_arm64-full
 #else
 OutputBaseFilename=otzaria-{#MyAppVersion}-windows-full
 #endif
+VersionInfoOriginalFileName={#SetupSetting("OutputBaseFilename")}.exe
 SetupIconFile=white_sketch128x128.ico
 ; האשף מצויר כולו בשכבת התצוגה. התמונה הקטנה נשארת בשביל חלון ההסרה, שאין לו את העיצוב.
 WizardImageFile=
@@ -376,6 +396,13 @@ end;
 function GetBundledArchiveDir(Param: String): String;
 begin
   Result := ExtractFileDir(GetSelectedBooksPath('')) + '\.otzaria-bundled-archives';
+end;
+
+// סט OXV שמסייע ותיק הכין אינו נפתח במנוע הנוכחי. מועתקים רק סט עם קובצי מפתחות או מראה.
+function HasEngineVectors(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{src}\semantic-import\vectors\keys.olk')) or
+    FileExists(ExpandConstant('{src}\semantic-import\otzaria-mirror-api.json'));
 end;
 
 // SemanticPaths.root באפליקציה הוא ההורה של תיקיית הספרים.
@@ -1745,6 +1772,9 @@ begin
   if CurStep <> ssPostInstall then
     exit;
 
+  // ה-DLL של מנוע חיפוש ישן נשאר משדרוג; נמחק רק אחרי שההתקנה הצליחה.
+  DeleteFile(ExpandConstant('{app}\search_engine.dll'));
+
   // במצב נייד GetSelectedBooksPath מחזיר את הנתיב שבתוך התיקייה הניידת —
   // מיישרים את המשתנה כדי שכל החילוץ בהמשך ילך לשם.
   SelectedBooksPath := GetSelectedBooksPath('');
@@ -1848,8 +1878,9 @@ Source: "..\build\windows\{#AppArch}\runner\Release\*"; \
     DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; ארכיוני התוספים שנארזו במתקין (ראה docs/bundled_plugins.md). התיקייה נוצרת
 ; ע"י ה-workflow ואינה קיימת בבנייה מקומית — skipifsourcedoesntexist.
-Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "bundled_plugins\{#NetworkGatedPlugin}"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
+; ה-* אחרי חנות התוספים לוקח גם את אסימון האמון שלה (<archive>.otztrust).
+Source: "bundled_plugins\*"; Excludes: "{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "bundled_plugins\{#NetworkGatedPlugin}*"; DestDir: "{app}\{#BundledPluginsDirName}"; Flags: ignoreversion skipifsourcedoesntexist; Check: OtzariaSiteReachable
 
 ; הארכיונים מועתקים לכונן הספרייה כדי למנוע מילוי של כונן המערכת.
 Source: "library_db\seforim.db.zst"; DestDir: "{code:GetBundledArchiveDir}"; Flags: deleteafterinstall nocompression; Check: ShouldInstallBundledLibrary
@@ -1860,7 +1891,8 @@ Source: "7za.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: ShouldIns
 ; התיקייה שמסייע ההורדה מכין לצד המתקין (semantic-import), ליד תיקיית הספרייה.
 ; האפליקציה מעבירה ממנה את הקבצים כשהחיפוש החכם מופעל, אחרי ההסכמה.
 Source: "{src}\semantic-import\*"; DestDir: "{code:GetSemanticImportDir}"; \
-  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall
+  Flags: external recursesubdirs createallsubdirs skipifsourcedoesntexist ignoreversion uninsneveruninstall; \
+  Check: HasEngineVectors
 ; חבילת מחברי זמננו שמסייע ההורדה מניח לצד המתקין, אל מיקום האיסוף של האפליקציה.
 Source: "{src}\zmanenu-offline.tar.zst*"; DestDir: "{code:GetOfficialDropDir}"; \
   Flags: external skipifsourcedoesntexist ignoreversion uninsneveruninstall
@@ -1872,4 +1904,4 @@ Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterin
 [INI]
 Filename: "{app}\system_install.marker"; Section: "Install"; Key: "Mode"; String: "Admin"; Check: IsAdminInstallMode and not IsPortableInstall
 ; בלי רשת בזמן ההתקנה האפליקציה נפתחת במצב מנותק (AppPaths.applyInstallerOfflineMode, issue #6996).
-Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: not OtzariaSiteReachable
+Filename: "{app}\offline_install.marker"; Section: "Install"; Key: "Offline"; String: "1"; Check: InstalledWithoutNetwork

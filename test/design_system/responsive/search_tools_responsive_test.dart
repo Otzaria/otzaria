@@ -1,6 +1,7 @@
 // Responsive: חיפוש, תוצאות, חיפוש סמנטי וכלי העזר (מילונים, ביוגרפיות, גימטריה,
 // מדות ושיעורים, משגר הכלים). לכל מסך: רוחב צר, גובה נמוך, הגדלת טקסט, צפיפות
 // מצומצמת וכהה; ובכל אחד מצבי הקצה (טקסט ארוך, ריק, שגיאה, מאות תוצאות).
+import 'package:otzaria/semantic_search/models/semantic_engine_types.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,6 +29,8 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/external_search_status.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
 import 'package:otzaria/search/view/search_navigation_tree.dart';
@@ -41,15 +44,17 @@ import 'package:otzaria/semantic_search/view/semantic_search_results_screen.dart
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchResult, SemanticResultSource, TextStatus;
+import 'package:otzaria/search/models/search_engine_types.dart'
+    show SearchResult, TextStatus;
 
+import '../../search/scope_menu_harness.dart' show scopeCheck, tapScope;
 import '../../semantic_search/semantic_test_support.dart'
     show FakeBackend, FakeConsentStore, FakeSettingsStore;
 import '../../semantic_search/semantic_ui_test_support.dart';
 import '../../support/search_engine_test_init.dart';
 
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -77,6 +82,8 @@ import 'package:otzaria/tools/measurement_converter/measurement_converter_screen
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:otzaria/widgets/feedback/app_info_banner.dart';
+import 'package:otzaria/tools/tool_catalog_entry.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_settings_bloc.dart';
@@ -169,7 +176,9 @@ InstalledPlugin _plugin(String id, String name) => InstalledPlugin(
 );
 
 class _OpenLauncher extends StatelessWidget {
-  const _OpenLauncher();
+  const _OpenLauncher({this.section = ToolsLauncherSection.tools});
+
+  final ToolsLauncherSection section;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -180,6 +189,7 @@ class _OpenLauncher extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         child: ToolsLauncherPanel(
           showDevTools: false,
+          section: section,
           onClose: () {},
           onToolSelected: (_) {},
         ),
@@ -197,6 +207,7 @@ Widget Function(Widget) _launcherApp(List<InstalledPlugin> plugins) =>
         BlocProvider<PluginSystemBloc>(
           create: (_) => _PluginsBloc(PluginSystemLoaded(plugins)),
         ),
+        BlocProvider<PluginUpdatesCubit>(create: (_) => PluginUpdatesCubit()),
         BlocProvider<TabsBloc>(
           create: (_) => _StubTabs(TabsState.initial()),
         ),
@@ -523,6 +534,23 @@ Widget _dialogOpener(SearchDialog Function() dialog) => Builder(
   ),
 );
 
+/// חלונית החיפוש ברוחב נתון, או ברוחב החלון כשהוא צר ממנה.
+Widget _searchPanel(SearchDialog Function() dialog, {double width = 440}) {
+  final controller = SidePanelsController.forWindow(AppWindowKeys())
+    ..openSearch();
+  return Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: SizedBox(
+      width: width,
+      child: SidePanelScope(
+        controller: controller,
+        session: controller.session,
+        child: dialog(),
+      ),
+    ),
+  );
+}
+
 Future<void> _openDialog(WidgetTester tester) async {
   await tester.tap(find.text('פתח'));
   await tester.pumpAndSettle();
@@ -655,6 +683,39 @@ Future<void> main() async {
           run,
           find.text('כלים ותוספים'),
           name: 'כותרת הפאנל',
+        );
+      },
+    );
+
+    testResponsive(
+      'פאנל ההרחבות, הבהרה ותוספים עם שם ארוך',
+      viewports: _matrix,
+      scaffold: false,
+      wrapApp: _launcherApp([
+        _plugin('p1', 'הרחבה עם שם ארוך מאוד $_mixed'),
+        _plugin('p2', 'הרחבה שנייה'),
+      ]),
+      build: (_) =>
+          const _OpenLauncher(section: ToolsLauncherSection.extensions),
+      verify: (tester, run) async {
+        // ההבהרה גוללת עם התוכן: בטקסט מוגדל היא גבוהה מהחלון, אבל מתחילה בו.
+        final notice = find.byType(AppInfoBanner);
+        expect(notice, findsOneWidget);
+        expect(
+          tester.getTopLeft(notice).dy,
+          lessThan(tester.getSize(find.byType(ToolsLauncherPanel)).height),
+        );
+        expectVisible(
+          tester,
+          run,
+          find.byType(OtzariaSearchField),
+          name: 'שדה חיפוש ההרחבות',
+        );
+        expectInsideViewport(
+          tester,
+          run,
+          find.byType(ToolsLauncherPanel),
+          name: 'פאנל ההרחבות',
         );
       },
     );
@@ -984,63 +1045,6 @@ Future<void> main() async {
       }
 
       testResponsive(
-        'מצב מדויק',
-        viewports: _matrix,
-        wrapApp: _searchEnv(),
-        build: (_) => _dialogOpener(
-          () => SearchDialog(
-            initialSearchMode: SearchMode.exact,
-            pluginSearchDialogRegistry: _registry(),
-            semanticRepository: _FakeSemanticRepository(
-              SemanticAvailability.initial,
-            ),
-          ),
-        ),
-        act: (tester, run) => _openDialog(tester),
-        verify: verifyDialog,
-      );
-
-      testResponsive(
-        'מצב מתקדם, אפשרויות נוספות פתוחות',
-        viewports: _matrix,
-        wrapApp: _searchEnv(),
-        build: (_) => _dialogOpener(
-          () => SearchDialog(
-            initialSearchMode: SearchMode.advanced,
-            pluginSearchDialogRegistry: _registry(),
-            semanticRepository: _FakeSemanticRepository(
-              SemanticAvailability.initial,
-            ),
-          ),
-        ),
-        act: (tester, run) async {
-          await _openDialog(tester);
-          final more = find.byKey(const ValueKey('search-dialog-more-options'));
-          await tester.ensureVisible(more);
-          await tester.tap(more);
-          await tester.pumpAndSettle();
-        },
-        verify: verifyDialog,
-      );
-
-      testResponsive(
-        'מצב מקורב',
-        viewports: viewportsFor(activeTier),
-        wrapApp: _searchEnv(),
-        build: (_) => _dialogOpener(
-          () => SearchDialog(
-            initialSearchMode: SearchMode.fuzzy,
-            pluginSearchDialogRegistry: _registry(),
-            semanticRepository: _FakeSemanticRepository(
-              SemanticAvailability.initial,
-            ),
-          ),
-        ),
-        act: (tester, run) => _openDialog(tester),
-        verify: verifyDialog,
-      );
-
-      testResponsive(
         'חיפוש בתוך ספר עם שם ארוך',
         viewports: _matrix,
         wrapApp: _searchEnv(),
@@ -1058,12 +1062,85 @@ Future<void> main() async {
         act: (tester, run) => _openDialog(tester),
         verify: verifyDialog,
       );
+    });
+
+    group('חלונית החיפוש', () {
+      Future<void> verifyPanel(WidgetTester tester, ResponsiveRun run) async {
+        expectInsideViewport(
+          tester,
+          run,
+          find.byType(SearchDialog),
+          name: 'החלונית',
+        );
+        expectVisible(
+          tester,
+          run,
+          find.byKey(const ValueKey('search-dialog-submit')),
+          name: 'כפתור החיפוש',
+        );
+      }
+
+      testResponsive(
+        'מצב מדויק',
+        viewports: _matrix,
+        wrapApp: _searchEnv(),
+        build: (_) => _searchPanel(
+          () => SearchDialog(
+            initialSearchMode: SearchMode.exact,
+            pluginSearchDialogRegistry: _registry(),
+            semanticRepository: _FakeSemanticRepository(
+              SemanticAvailability.initial,
+            ),
+          ),
+        ),
+        verify: verifyPanel,
+      );
+
+      testResponsive(
+        'מצב מתקדם, מילה אחת נבחרה',
+        viewports: _matrix,
+        wrapApp: _searchEnv(),
+        build: (_) => _searchPanel(
+          () => SearchDialog(
+            initialSearchMode: SearchMode.advanced,
+            pluginSearchDialogRegistry: _registry(),
+            semanticRepository: _FakeSemanticRepository(
+              SemanticAvailability.initial,
+            ),
+          ),
+        ),
+        act: (tester, run) async {
+          await tester.enterText(find.byType(TextField).first, 'חכמה בינה');
+          await tester.pumpAndSettle();
+          final word = find.byKey(const ValueKey('search-word-target-1'));
+          await tester.ensureVisible(word);
+          await tester.tap(word);
+          await tester.pumpAndSettle();
+        },
+        verify: verifyPanel,
+      );
+
+      testResponsive(
+        'מצב מקורב',
+        viewports: viewportsFor(activeTier),
+        wrapApp: _searchEnv(),
+        build: (_) => _searchPanel(
+          () => SearchDialog(
+            initialSearchMode: SearchMode.fuzzy,
+            pluginSearchDialogRegistry: _registry(),
+            semanticRepository: _FakeSemanticRepository(
+              SemanticAvailability.initial,
+            ),
+          ),
+        ),
+        verify: verifyPanel,
+      );
 
       testResponsive(
         'שאילתה ארוכה בעברית ואנגלית מעורבות',
         viewports: _matrix,
         wrapApp: _searchEnv(),
-        build: (_) => _dialogOpener(
+        build: (_) => _searchPanel(
           () => SearchDialog(
             initialSearchMode: SearchMode.exact,
             pluginSearchDialogRegistry: _registry(),
@@ -1073,21 +1150,20 @@ Future<void> main() async {
           ),
         ),
         act: (tester, run) async {
-          await _openDialog(tester);
           await tester.enterText(
             find.byType(TextField).first,
             '$_mixed $_mixed',
           );
           await tester.pumpAndSettle();
         },
-        verify: verifyDialog,
+        verify: verifyPanel,
       );
 
       testResponsive(
         'מצב חכם (חיפוש סמנטי) מוכן לשימוש',
         viewports: _matrix,
         wrapApp: _searchEnv(),
-        build: (_) => _dialogOpener(
+        build: (_) => _searchPanel(
           () => SearchDialog(
             initialSearchMode: SearchMode.exact,
             pluginSearchDialogRegistry: _registry(),
@@ -1101,7 +1177,6 @@ Future<void> main() async {
           ),
         ),
         act: (tester, run) async {
-          await _openDialog(tester);
           final semantic = find.byKey(
             const ValueKey('search-dialog-semantic-mode'),
           );
@@ -1109,7 +1184,7 @@ Future<void> main() async {
           await tester.tap(semantic);
           await tester.pumpAndSettle();
         },
-        verify: verifyDialog,
+        verify: verifyPanel,
       );
 
       for (final scene in <(String, SemanticAvailability, FakeConsentStore)>[
@@ -1150,7 +1225,7 @@ Future<void> main() async {
           scene.$1,
           viewports: _matrix,
           wrapApp: _searchEnv(),
-          build: (_) => _dialogOpener(
+          build: (_) => _searchPanel(
             () => SearchDialog(
               initialSearchMode: SearchMode.exact,
               pluginSearchDialogRegistry: _registry(),
@@ -1159,7 +1234,6 @@ Future<void> main() async {
             ),
           ),
           act: (tester, run) async {
-            await _openDialog(tester);
             final semantic = find.byKey(
               const ValueKey('search-dialog-semantic-mode'),
             );
@@ -1171,8 +1245,8 @@ Future<void> main() async {
             expectInsideViewport(
               tester,
               run,
-              find.byType(Dialog),
-              name: 'הדיאלוג',
+              find.byType(SearchDialog),
+              name: 'החלונית',
             );
           },
         );
@@ -1182,7 +1256,7 @@ Future<void> main() async {
         'מצב חכם, ממתין להורדת הנתונים',
         viewports: viewportsFor(activeTier),
         wrapApp: _searchEnv(),
-        build: (_) => _dialogOpener(
+        build: (_) => _searchPanel(
           () => SearchDialog(
             initialSearchMode: SearchMode.exact,
             pluginSearchDialogRegistry: _registry(),
@@ -1196,7 +1270,6 @@ Future<void> main() async {
           ),
         ),
         act: (tester, run) async {
-          await _openDialog(tester);
           final semantic = find.byKey(
             const ValueKey('search-dialog-semantic-mode'),
           );
@@ -1208,11 +1281,101 @@ Future<void> main() async {
           expectInsideViewport(
             tester,
             run,
-            find.byType(Dialog),
-            name: 'הדיאלוג',
+            find.byType(SearchDialog),
+            name: 'החלונית',
           );
         },
       );
+
+      // הרוחבים שהחלונית מקבלת: מזערי, טלפון צר וברירת המחדל.
+      for (final mode in [...SearchMode.values, null]) {
+        for (final width in [300.0, 360.0, 440.0]) {
+          testResponsive(
+            'כל האפשרויות, מצב ${mode?.shortLabel ?? 'חכם'}, רוחב '
+            '${width.toInt()}',
+            viewports: const [
+              ResponsiveViewport(900, 720),
+              ResponsiveViewport(900, 720, textScale: 1.3),
+              ResponsiveViewport(900, 720, textScale: 1.6),
+            ],
+            wrapApp: _searchEnv(library: _library()),
+            build: (_) => _searchPanel(
+              width: width,
+              () => SearchDialog(
+                initialSearchMode: mode ?? SearchMode.exact,
+                pluginSearchDialogRegistry: _registry(),
+                semanticRepository: _FakeSemanticRepository(
+                  const SemanticAvailability(
+                    phase: SemanticAvailabilityPhase.ready,
+                    consentGranted: true,
+                  ),
+                ),
+                semanticConsent: FakeConsentStore(),
+              ),
+            ),
+            act: (tester, run) async {
+              if (mode == null) {
+                await tester.tap(
+                  find.byKey(const ValueKey('search-dialog-semantic-mode')),
+                );
+                await tester.pumpAndSettle();
+              }
+              await tester.enterText(
+                find.byType(TextField).first,
+                'חכמה בינה ודעת',
+              );
+              await tester.pumpAndSettle();
+              // גלילה עד הסוף, כדי שכל השורות ייבנו ויימדדו.
+              await tester.drag(
+                find.byKey(const ValueKey('search-scope-row')),
+                const Offset(0, -2000),
+              );
+              await tester.pumpAndSettle();
+            },
+            verify: verifyPanel,
+          );
+        }
+      }
+
+      for (final width in [300.0, 440.0]) {
+        testResponsive(
+          'בחירת הספרים, רוחב ${width.toInt()}',
+          viewports: const [
+            ResponsiveViewport(900, 720),
+            ResponsiveViewport(900, 720, textScale: 1.3),
+            ResponsiveViewport(900, 720, textScale: 1.6, touch: true),
+          ],
+          wrapApp: _searchEnv(library: _library()),
+          build: (_) => _searchPanel(
+            width: width,
+            () => SearchDialog(
+              initialSearchMode: SearchMode.exact,
+              pluginSearchDialogRegistry: _registry(),
+              semanticRepository: _FakeSemanticRepository(
+                SemanticAvailability.initial,
+              ),
+            ),
+          ),
+          act: (tester, run) async {
+            await tester.tap(find.byKey(const ValueKey('search-scope-row')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byTooltip('פתיחת כל הספרים'));
+            await tester.pumpAndSettle();
+            // הבחירה נשמרת בין הגדלים, ולחיצה נוספת הייתה מבטלת אותה.
+            if (scopeCheck(tester, 'הלכה') != true) {
+              await tapScope(tester, 'הלכה');
+            }
+          },
+          verify: (tester, run) async {
+            expectVisible(
+              tester,
+              run,
+              find.byKey(const ValueKey('search-scope-clear')),
+              name: 'ניקוי',
+            );
+          },
+        );
+      }
     });
 
     group('מסך התוצאות', () {

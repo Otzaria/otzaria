@@ -189,7 +189,7 @@ class Issue6519Host {
     final global = rect.shift(paragraph.localToGlobal(Offset.zero));
     _expectInsideViewport(global, tester.view.physicalSize);
     expect(
-      find.ancestor(of: body, matching: find.byType(SelectionArea)),
+      find.ancestor(of: body, matching: find.bySubtype<SelectionArea>()),
       findsWidgets,
     );
     final settings = tester.widget<SmartTextWidget>(body).settings;

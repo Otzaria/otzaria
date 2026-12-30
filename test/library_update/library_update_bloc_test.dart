@@ -409,6 +409,8 @@ class _FakeCompanionService extends CompanionAssetsService {
     bool Function()? isCancelled,
     String? libraryReleaseTag,
     void Function()? onSourceUnreadable,
+    void Function(String message)? onItemFailed,
+    void Function(String message)? onItemUpdated,
   }) async {
     calls++;
     if (throwOnRun) throw Exception('companion failed');
@@ -432,6 +434,8 @@ class _GatedCompanionService extends CompanionAssetsService {
     bool Function()? isCancelled,
     String? libraryReleaseTag,
     void Function()? onSourceUnreadable,
+    void Function(String message)? onItemFailed,
+    void Function(String message)? onItemUpdated,
   }) async {
     onStatus?.call(
       'מוריד את התלמוד הבבלי',
@@ -457,6 +461,8 @@ class _RaceCompanionService extends CompanionAssetsService {
     bool Function()? isCancelled,
     String? libraryReleaseTag,
     void Function()? onSourceUnreadable,
+    void Function(String message)? onItemFailed,
+    void Function(String message)? onItemUpdated,
   }) async {
     calls++;
     if (calls == 1) {
@@ -476,6 +482,7 @@ class _RaceCompanionService extends CompanionAssetsService {
 String? _visibleText(LibraryUpdateState state) => libraryUpdateWorkStatusItem(
   state,
   onRetry: () {},
+  onCancel: () {},
   onChooseDelta: () {},
   onChooseFullDownload: () {},
 )?.message;
@@ -2043,6 +2050,41 @@ void main() {
               LibraryMessages.updateDiskSpaceError,
             )
             .having((s) => s.errorMessage, 'errorMessage', contains('3.0GB')),
+      ],
+    );
+
+    blocTest<LibraryUpdateBloc, LibraryUpdateState>(
+      'SQLITE_FULL בכונן FAT32 מסביר את מגבלת הקובץ ושומר צעד שכבר הוחל',
+      build: () => _bloc(
+        _FakeService(
+          deltaWithFallbackPlan,
+          applyError: PartiallyAppliedLibraryDeltaException(
+            cause: LibraryUpdateFat32SpaceException(
+              SqliteException(
+                extendedResultCode: 13,
+                message: 'database or disk is full',
+              ),
+            ),
+            appliedResult: const LibraryDeltaApplyResult(appliedSteps: 1),
+          ),
+        ),
+      ),
+      act: (b) => b.add(const StartLibraryUpdate()),
+      skip: 1,
+      expect: () => [
+        isA<LibraryUpdateState>()
+            .having((s) => s.status, 'status', LibraryUpdateStatus.error)
+            .having((s) => s.hasUpdate, 'hasUpdate', isTrue)
+            .having(
+              (s) => s.message,
+              'message',
+              LibraryMessages.deltaApplyFailed,
+            )
+            .having(
+              (s) => s.errorMessage,
+              'errorMessage',
+              LibraryMessages.updateFat32SpaceError,
+            ),
       ],
     );
 

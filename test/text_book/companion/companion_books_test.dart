@@ -282,6 +282,104 @@ void main() {
       );
     });
 
+    group('at a heading (issue #7827)', () {
+      test('goes forward to its section, not back to the previous one', () {
+        final previous = source(3);
+        final first = source(7);
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              4: [previous],
+              8: [first],
+            },
+            5,
+            includeAlternates: false,
+            headingLines: {5},
+          ),
+          [first],
+        );
+      });
+
+      test('tries the seifim of its section in order, up to the next one', () {
+        final links = {
+          7: [source(6)],
+          8: [source(7)],
+          11: [source(10)],
+        };
+        expect(
+          CompanionBookSync.baseLinksNear(
+            links,
+            5,
+            includeAlternates: false,
+            headingLines: {5, 9},
+          ),
+          [links[7]!.single, links[8]!.single],
+        );
+      });
+
+      test('a line right after the heading also looks forward', () {
+        final next = source(8);
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              4: [source(3)],
+              9: [next],
+            },
+            6,
+            includeAlternates: false,
+            headingLines: {5},
+          ),
+          [next],
+        );
+      });
+
+      test('a sub-heading then looks back, but not past its parent', () {
+        // סימן בשורה 2 ובו סעיפים בשורות 4 ו-6; לסעיף שבשורה 6 אין קישור.
+        final previousSeif = source(5);
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              6: [previousSeif],
+            },
+            6,
+            includeAlternates: false,
+            headingLines: {2, 4, 6},
+            subHeadingParents: {4: 2, 6: 2},
+          ),
+          [previousSeif],
+        );
+        // הסעיף הראשון בסימן אינו חוזר לסימן הקודם (שורה 1).
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              2: [source(1)],
+            },
+            4,
+            includeAlternates: false,
+            headingLines: {2, 4},
+            subHeadingParents: {4: 2},
+          ),
+          isEmpty,
+        );
+      });
+
+      test('a line inside a seif still takes the seif above it', () {
+        final seif = source(3);
+        expect(
+          CompanionBookSync.baseLinksNear(
+            {
+              4: [seif],
+              9: [source(8)],
+            },
+            6,
+            includeAlternates: false,
+            headingLines: {1},
+          ),
+          [seif],
+        );
+      });
+    });
+
     test('prefers the declared base relation', () {
       final weak = source(5);
       final declared = source(5, provenance: 2);

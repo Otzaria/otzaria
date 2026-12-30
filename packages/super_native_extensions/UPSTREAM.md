@@ -1,7 +1,7 @@
 # מקור החבילה והתיקון המקומי
 
 החבילה מבוססת על `super_native_extensions 0.10.0-dev.2` מ־Pub, תחת רישיון MIT.
-כל 213 קובצי המקור והרשאותיהם נשמרים, למעט ארבעת קובצי המוצר וגרסת Rust
+כל 213 קובצי המקור והרשאותיהם נשמרים, למעט חמשת קובצי המוצר וגרסת Rust
 המפורטים בהמשך.
 `super_clipboard` מגיע מ־Pub באותה גרסה; כל קובצי ה־Dart הציבוריים שלו זהים
 ל־0.9.1. גרסה זו מעבירה את בניית Rust מ־Cargokit ל־native assets.
@@ -44,6 +44,11 @@
   מיפוי הכפתור הפיזי לפי תיעוד Microsoft:
   <https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getasynckeystate>.
 
+- `rust/src/win32/data_object.rs`: בקשת `CFSTR_FILECONTENTS` מפריט בלי קובץ
+  וירטואלי מחזירה `DV_E_FORMATETC`. המקור החזיר `S_OK` עם `IStream` ריק, ויעד
+  גרירה מבוסס Chromium (Chrome, ‏Edge, ‏WebView2) קרא ל־`Stat` של הזרם וקרס
+  ב־`DragEnter`; תמונת הגרירה נשארה על המסך (Otzaria#6938). הטסט ב־`bitmap_reader_tests.rs`.
+
 - `lib/src/native/drag.dart`: ביטול session בהכנה נבדק שוב אחרי סריאליזציה
   ולפני מסירת הבקשה ל־native. `dragStarted` מציין שהבקשה כבר נמסרה;
   `cancelSession` אינו משחרר session אחרי נקודת העברת הבעלות. זו הרחבת
@@ -55,7 +60,7 @@
 ## אימות ובנייה
 
 `python3 tool/verify_super_native_extensions.py` מאמת את הארכיון ואת כל
-הקבצים המנוהלים, ומרשה שינויים רק בארבעת קובצי המוצר שלעיל.
+הקבצים המנוהלים, ומרשה שינויים רק בחמשת קובצי המוצר שלעיל.
 ה־hook וקובצי הבנייה נשארים זהים לארכיון המקור. בקובץ ה־toolchain האימות
 מרשה רק את החלפת גרסת Rust מ־1.97.1 ל־1.99.0; רשימת היעדים נשמרת במדויק.
 תיקון Dart זה נבדק ב־`flutter analyze packages/super_native_extensions/lib/src/native/drag.dart`

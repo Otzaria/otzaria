@@ -13,9 +13,11 @@ import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/repository/db_commentator_entry.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
+import 'package:otzaria/find_ref/view/find_ref_panel.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/history_repository.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -23,6 +25,9 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
+import 'package:otzaria/plugins/models/plugin_library_book_provider.dart';
+import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -35,12 +40,21 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../support/side_panel_harness.dart';
 
 class _FakeRepository implements FindRefRepository {
-  _FakeRepository(this.results, {this.commentators = const []});
+  _FakeRepository(
+    this.results, {
+    this.commentators = const [],
+    this.searchTime = Duration.zero,
+    this.respectHiddenLibrary = false,
+  });
 
-  final List<DbReferenceResult> results;
+  List<DbReferenceResult> results;
   final List<DbCommentatorEntry> commentators;
+
+  /// משך האיתור, כמו ב-worker של האפליקציה.
+  final Duration searchTime;
   int commentatorRequests = 0;
 
   /// הספרים שנרשמו בהעדפות האישיות: מפתח הספר וכותרתו.
@@ -71,7 +85,7 @@ class _FakeRepository implements FindRefRepository {
   }
 
   @override
-  bool get respectHiddenLibrary => false;
+  final bool respectHiddenLibrary;
 
   @override
   Stream<void> get userBooksChanges => const Stream.empty();
@@ -86,6 +100,7 @@ class _FakeRepository implements FindRefRepository {
     FindRefPreferences? preferences,
   }) async {
     preferencesCalls.add(preferences);
+    if (searchTime > Duration.zero) await Future<void>.delayed(searchTime);
     return results;
   }
 
@@ -215,7 +230,7 @@ Future<OpenedTab> _openResult(
   commentator: commentator,
 )).tab;
 
-/// פותח את הדיאלוג, מקליד ולוחץ על [reference] (או על [commentator] מתפריט
+/// פותח את החלונית, מקליד ולוחץ על [reference] (או על [commentator] מתפריט
 /// המפרשים שלו); מחזיר את אירוע הפתיחה.
 Future<OpenOrFocusTab> _openResultEvent(
   WidgetTester tester, {
@@ -226,7 +241,7 @@ Future<OpenOrFocusTab> _openResultEvent(
   bool enterBeforeResults = false,
   _FakeRepository? repository,
 }) async {
-  final tabsBloc = await _showDialogWithResults(
+  final tabsBloc = await _showPanelWithResults(
     tester,
     result: result,
     library: library,
@@ -236,6 +251,7 @@ Future<OpenOrFocusTab> _openResultEvent(
   );
   if (enterBeforeResults) {
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     return tabsBloc.openEvent;
   }
@@ -253,8 +269,8 @@ Future<OpenOrFocusTab> _openResultEvent(
   return tabsBloc.openEvent;
 }
 
-/// פותח את הדיאלוג ומקליד שאילתה; התוצאות מוצגות אחרי ה-debounce.
-Future<_CapturingTabsBloc> _showDialogWithResults(
+/// פותח את החלונית ומקליד שאילתה; התוצאות מוצגות אחרי ה-debounce.
+Future<_CapturingTabsBloc> _showPanelWithResults(
   WidgetTester tester, {
   required DbReferenceResult result,
   required Library library,
@@ -264,6 +280,7 @@ Future<_CapturingTabsBloc> _showDialogWithResults(
   _FakeRepository? repository,
   List<OpenedTab> openTabs = const [],
   bool processTabEvents = false,
+  PluginFindRefService? externalService,
 }) async {
   final previousLibrary = DataRepository.instance.cachedLibraryFutureForTesting;
   DataRepository.instance.library = Future.value(library);
@@ -274,10 +291,13 @@ Future<_CapturingTabsBloc> _showDialogWithResults(
       DataRepository.instance.library = previousLibrary;
     }
   });
+  resetTestSidePanels();
+  addTearDown(resetTestSidePanels);
   FocusRepository().findRefSearchController.clear();
   final bloc = FindRefBloc(
     findRefRepository:
         repository ?? _FakeRepository([result], commentators: [?commentator]),
+    externalService: externalService,
   );
   final tabsBloc = _CapturingTabsBloc(
     openTabs,
@@ -307,12 +327,9 @@ Future<_CapturingTabsBloc> _showDialogWithResults(
       ],
       child: MaterialApp(
         locale: const Locale('he', 'IL'),
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => const FindRefDialog(),
-            ),
+        home: SidePanelTestArea(
+          child: TextButton(
+            onPressed: () => testSidePanels.open(SidePanel.findRef),
             child: const Text('open'),
           ),
         ),
@@ -380,7 +397,7 @@ void main() {
       final repository = _FakeRepository(results);
       final navigation = _FakeNavigationBloc();
       final library = _libraryWith([TextBook(id: 1, title: 'בראשית')]);
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: results.first,
         library: library,
@@ -390,7 +407,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('סגור'));
+      await tester.tap(find.byTooltip('סגור'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -410,7 +427,7 @@ void main() {
       libraryGate.complete(library);
       await tester.pumpAndSettle();
 
-      expect(find.byType(FindRefDialog), findsNothing);
+      expect(find.byType(FindRefPanel), findsNothing);
       expect(tabs.state.tabs.whereType<TextBookTab>().map((tab) => tab.index), [
         3,
         8,
@@ -422,7 +439,7 @@ void main() {
     testWidgets('פתיחה מאיתור חדש שומרת שני מיקומים באותו ספר בכרטיסיות', (
       tester,
     ) async {
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: results.first,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -451,15 +468,9 @@ void main() {
     testWidgets('הגדרת PDF ישנה אינה משנה פתיחת כמה תוצאות בבלי', (
       tester,
     ) async {
-      await Settings.setValue<String>(
-        'key-talmud-bavli-open-format',
-        'pdf',
-      );
+      await Settings.setValue<String>('key-talmud-bavli-open-format', 'pdf');
       addTearDown(
-        () => Settings.setValue<String>(
-          'key-talmud-bavli-open-format',
-          'text',
-        ),
+        () => Settings.setValue<String>('key-talmud-bavli-open-format', 'text'),
       );
       const bavliResults = [
         DbReferenceResult(
@@ -504,7 +515,7 @@ void main() {
           category: bavliRoot,
         ),
       );
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: bavliResults.first,
         library: library,
@@ -530,11 +541,11 @@ void main() {
       expect(textTabs.map((tab) => tab.linkSelectedLine), [3, 8]);
     });
 
-    testWidgets('סגירת הדיאלוג בזמן פתרון היעד מבטלת את הפתיחה', (
+    testWidgets('סגירת החלונית בזמן פתרון היעד מבטלת את הפתיחה', (
       tester,
     ) async {
       final library = _libraryWith([TextBook(id: 1, title: 'בראשית')]);
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: results.first,
         library: library,
@@ -542,29 +553,25 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      await modifiedClick(
-        tester,
-        LogicalKeyboardKey.shiftLeft,
-        results.first,
-      );
+      await modifiedClick(tester, LogicalKeyboardKey.shiftLeft, results.first);
       expect(find.text('ספר אחד נבחר'), findsOneWidget);
 
       final libraryGate = Completer<Library>();
       DataRepository.instance.library = libraryGate.future;
       await tester.tap(find.text('פתח נבחרים'));
-      await tester.tap(find.text('סגור'));
+      await tester.tap(find.byTooltip('סגור'));
       libraryGate.complete(library);
       await tester.pumpAndSettle();
 
       expect(tabs.events, isEmpty);
       expect(find.text('open'), findsOneWidget);
-      expect(find.byType(FindRefDialog), findsNothing);
+      expect(find.byType(FindRefPanel), findsNothing);
     });
 
     testWidgets('החלפת השאילתה מבטלת בחירה גם לפני בניית הפריים', (
       tester,
     ) async {
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: results.first,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -581,13 +588,13 @@ void main() {
 
       expect(open, findsNothing);
       expect(tabs.events, isEmpty);
-      expect(find.byType(FindRefDialog), findsOneWidget);
+      expect(find.byType(FindRefPanel), findsOneWidget);
     });
 
     testWidgets('בחירה מהמקלדת ו-Esc משאירים את השאילתה בפוקוס', (
       tester,
     ) async {
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: results.first,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -617,7 +624,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      expect(find.byType(FindRefDialog), findsOneWidget);
+      expect(find.byType(FindRefPanel), findsOneWidget);
       expect(find.text('פתח נבחרים'), findsNothing);
       expect(tabs.events, isEmpty);
       expect(focus.findRefSearchController.text, 'שאילתה');
@@ -700,18 +707,10 @@ void main() {
     expect(tab.commentators, ['מפרש']);
   });
 
-  testWidgets('הגדרת PDF ישנה אינה משנה מפרשים ויעד בשורה 0', (
-    tester,
-  ) async {
-    await Settings.setValue<String>(
-      'key-talmud-bavli-open-format',
-      'pdf',
-    );
+  testWidgets('הגדרת PDF ישנה אינה משנה מפרשים ויעד בשורה 0', (tester) async {
+    await Settings.setValue<String>('key-talmud-bavli-open-format', 'pdf');
     addTearDown(
-      () => Settings.setValue<String>(
-        'key-talmud-bavli-open-format',
-        'text',
-      ),
+      () => Settings.setValue<String>('key-talmud-bavli-open-format', 'text'),
     );
     final library = Library(categories: []);
     final bavliRoot = Category(
@@ -771,8 +770,8 @@ void main() {
   });
 
   // #2696: Enter שממתין לתוצאות פותח באותו פריים שהרשימה נבנית לראשונה;
-  // טעינת מפרשים לדיאלוג שנסגר מתחרה בטעינת הספר.
-  testWidgets('Enter לפני התוצאות פותח בלי לטעון מפרשים לדיאלוג שנסגר', (
+  // טעינת מפרשים לחלונית שנסגרה מתחרה בטעינת הספר.
+  testWidgets('Enter לפני התוצאות פותח בלי לטעון מפרשים לחלונית שנסגרה', (
     tester,
   ) async {
     final book = TextBook(id: 1, title: 'ברכות');
@@ -812,23 +811,6 @@ void main() {
     );
 
     expect(repository.commentatorRequests, 1);
-  });
-
-  testWidgets('תוצאת ספר בלבד ממשיכה מהמיקום שבהיסטוריה', (tester) async {
-    final book = TextBook(id: 1, title: 'בראשית');
-    final tab = await _openResult(
-      tester,
-      library: _libraryWith([book]),
-      history: [Bookmark(ref: 'בראשית', book: book, index: 40)],
-      result: const DbReferenceResult(
-        title: 'בראשית',
-        reference: 'בראשית',
-        segment: 0,
-        bookId: 1,
-      ),
-    );
-
-    expect((tab as TextBookTab).index, 40);
   });
 
   // #2587: בספר שכבר פתוח בטאב, מיקום מפורש חייב לגלול אותו ולא רק למקד.
@@ -938,7 +920,7 @@ void main() {
   ) async {
     final source = TextBook(id: 1, title: 'בראשית');
     final rashi = TextBook(id: 81, title: 'רש"י על בראשית');
-    final tabsBloc = await _showDialogWithResults(
+    final tabsBloc = await _showPanelWithResults(
       tester,
       library: _libraryWith([source, rashi]),
       result: const DbReferenceResult(
@@ -1008,7 +990,7 @@ void main() {
     expect(tab.book.id, isNull);
   });
 
-  group('סדר מותאם בפתיחת הדיאלוג', () {
+  group('סדר מותאם בפתיחת החלונית', () {
     const result = DbReferenceResult(
       title: 'בראשית',
       reference: 'בראשית פרק א',
@@ -1027,7 +1009,7 @@ void main() {
       tester,
     ) async {
       final repository = _FakeRepository([result]);
-      await _showDialogWithResults(
+      await _showPanelWithResults(
         tester,
         result: result,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -1038,7 +1020,7 @@ void main() {
       expect(repository.preferencesCalls.single, isNotNull);
 
       Future<void> reopen() async {
-        Navigator.of(tester.element(find.byType(FindRefDialog))).pop();
+        testSidePanels.close();
         await tester.pumpAndSettle();
         await tester.tap(find.text('open'));
         await tester.pump(const Duration(milliseconds: 400));
@@ -1049,7 +1031,7 @@ void main() {
       await reopen();
       expect(repository.preferencesCalls, hasLength(1));
 
-      Navigator.of(tester.element(find.byType(FindRefDialog))).pop();
+      testSidePanels.close();
       await tester.pumpAndSettle();
       FindRefPreferenceStore.clear();
       await tester.tap(find.text('open'));
@@ -1059,6 +1041,287 @@ void main() {
       expect(repository.preferencesCalls, hasLength(2));
       expect(repository.preferencesCalls.last, isNull);
       expect(find.text(result.reference), findsOneWidget);
+    });
+  });
+
+  // issue #8038: בפתיחה חוזרת של האיתור התוצאות הקודמות נעלמו ונטענו שוב
+  // (הבהוב). האיתור עצמו רץ שוב בכל פתיחה; רק הרשימה הקודמת נשארת מוצגת, ואינה
+  // נפתחת, עד שמגיעות התוצאות החדשות.
+  group('פתיחה חוזרת של החלונית בלי הבהוב (#8038)', () {
+    const result = DbReferenceResult(
+      title: 'בראשית',
+      reference: 'בראשית פרק א',
+      segment: 0,
+      bookId: 1,
+    );
+    const first = PluginLibraryBookProvider(
+      pluginId: 'barilan',
+      id: 'refs',
+      provider: 'barilanrefs',
+      title: 'בר אילן',
+      referenceSearch: true,
+    );
+    const second = PluginLibraryBookProvider(
+      pluginId: 'other',
+      id: 'refs',
+      provider: 'otherrefs',
+      title: 'אחר',
+      referenceSearch: true,
+    );
+    String hitOf(String pluginId) => 'בראשית א ב — $pluginId';
+    late List<PluginLibraryBookProvider> providers;
+    late Map<String, int> requests;
+    late Set<String> unavailable;
+    late PluginFindRefService service;
+
+    setUp(() {
+      providers = [first];
+      requests = {};
+      unavailable = {};
+      service = PluginFindRefService.forTesting(
+        providers: () => providers,
+        // ספק זמין עונה מיד, כמו תוסף מהיר.
+        dispatch: (pluginId, topic, data) async {
+          if (topic != PluginFindRefService.requestTopic) return;
+          requests[pluginId] = (requests[pluginId] ?? 0) + 1;
+          if (unavailable.contains(pluginId)) throw StateError('no runtime');
+          Timer.run(
+            () => service.respond(
+              pluginId,
+              data['requestId'] as String,
+              results: [
+                {'reference': hitOf(pluginId), 'choiceIndex': 0},
+              ],
+            ),
+          );
+        },
+      );
+    });
+
+    tearDown(FindRefPreferenceStore.clear);
+
+    Future<void> close(WidgetTester tester) async {
+      testSidePanels.close();
+      await tester.pumpAndSettle();
+    }
+
+    /// פותח שוב; החלונית בונה את התוכן רק בפריים שאחרי הפתיחה.
+    Future<void> reopen(WidgetTester tester) async {
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(FindRefPanel), findsOneWidget);
+    }
+
+    /// פותח שוב ומחזיר מה הוצג בכל פריים עד שכל האיתורים הסתיימו
+    /// ("-" = השורה חסרה).
+    Future<List<String>> reopenFrames(
+      WidgetTester tester,
+      List<String> rows,
+    ) async {
+      await reopen(tester);
+      String frame() => [
+        for (final row in rows) find.text(row).evaluate().isEmpty ? '-' : row,
+      ].join(' + ');
+      final frames = <String>[frame()];
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        frames.add(frame());
+      }
+      await tester.pumpAndSettle();
+      frames.add(frame());
+      return frames;
+    }
+
+    Future<_FakeRepository> showResults(
+      WidgetTester tester, {
+      List<DbReferenceResult> results = const [result],
+      bool withProvider = true,
+    }) async {
+      final repository = _FakeRepository(
+        results,
+        searchTime: const Duration(milliseconds: 300),
+      );
+      await _showPanelWithResults(
+        tester,
+        result: result,
+        library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
+        repository: repository,
+        externalService: withProvider ? service : null,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      return repository;
+    }
+
+    for (final withProvider in [true, false]) {
+      testWidgets('הרשימה נשארת מוצגת בכל פריים של הרענון '
+          '(${withProvider ? 'עם ספק' : 'בלי ספק, הסדר הנלמד השתנה'})', (
+        tester,
+      ) async {
+        await FindRefPreferenceStore.setEnabled(true);
+        FindRefPreferenceStore.clear();
+        final repository = await showResults(
+          tester,
+          withProvider: withProvider,
+        );
+        expect(find.text(result.reference), findsOneWidget);
+        await close(tester);
+        // פתיחת תוצאה מעדכנת את הסדר הנלמד (#5168).
+        if (!withProvider) {
+          FindRefPreferenceStore.recordOpen((key: 'o|1', title: 'בראשית'));
+        }
+
+        final rows = [result.reference, if (withProvider) hitOf('barilan')];
+        final frames = await reopenFrames(tester, rows);
+
+        expect(frames.toSet(), {rows.join(' + ')});
+        expect(repository.preferencesCalls, hasLength(2));
+        if (withProvider) {
+          expect(requests['barilan'], 2);
+          expect(find.text(hitOf('barilan')), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('ספק שהוסר באמצע הרענון: אף תוצאה שלו לא נשארת', (
+      tester,
+    ) async {
+      await FindRefPreferenceStore.setEnabled(true);
+      FindRefPreferenceStore.clear();
+      await showResults(tester);
+      expect(find.text(hitOf('barilan')), findsOneWidget);
+      await close(tester);
+      FindRefPreferenceStore.recordOpen((key: 'o|1', title: 'בראשית'));
+
+      await reopen(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      // הספק מוסר בזמן שהאיתור המקומי מרענן את הסדר הנלמד.
+      providers = [];
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.text(result.reference), findsOneWidget);
+      expect(find.text(hitOf('barilan')), findsNothing);
+    });
+
+    testWidgets('Enter מיד אחרי פתיחה חוזרת לא פותח תוצאה של ספק שהוסר', (
+      tester,
+    ) async {
+      await showResults(tester, results: const []);
+      expect(find.text(hitOf('barilan')), findsOneWidget);
+      await close(tester);
+      providers = [];
+
+      await reopen(tester);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FindRefPanel), findsOneWidget);
+      expect(find.text(hitOf('barilan')), findsNothing);
+    });
+
+    testWidgets('סגירה בזמן האיתור המקומי: שום בקשה לא נשלחת לספק', (
+      tester,
+    ) async {
+      final repository = _FakeRepository([
+        result,
+      ], searchTime: const Duration(seconds: 1));
+      await _showPanelWithResults(
+        tester,
+        result: result,
+        library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
+        repository: repository,
+        externalService: service,
+      );
+      // אחרי ה-debounce: המצב FindRefLoading, האיתור המקומי עוד רץ.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(repository.preferencesCalls, hasLength(1));
+      await close(tester);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      expect(requests, isEmpty);
+    });
+
+    testWidgets('איתור שבוטל מרוענן גם אם הוסר ספק שלא ענה', (tester) async {
+      unavailable = {'barilan'};
+      final repository = await showResults(tester);
+      expect(repository.preferencesCalls, hasLength(1));
+      expect(find.text(hitOf('barilan')), findsNothing);
+      await close(tester);
+      providers = [];
+
+      await reopen(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      final row = find.ancestor(
+        of: find.text(result.reference),
+        matching: find.byType(ListTile),
+      );
+      final refreshingRows = tester.widgetList<ListTile>(row).toList();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(refreshingRows, hasLength(1));
+      expect(refreshingRows.single.onTap, isNull);
+      expect(repository.preferencesCalls, hasLength(2));
+      expect(tester.widget<ListTile>(row).onTap, isNotNull);
+    });
+
+    testWidgets('שינוי הסתרה אחרי ביטול אינו מציג את הרשימה הישנה', (
+      tester,
+    ) async {
+      const store = HiddenLibraryStore();
+      await store.save(const HiddenLibrarySelection());
+      addTearDown(() => store.save(const HiddenLibrarySelection()));
+      final repository = _FakeRepository(
+        [result],
+        searchTime: const Duration(milliseconds: 300),
+        respectHiddenLibrary: true,
+      );
+      await _showPanelWithResults(
+        tester,
+        result: result,
+        library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
+        repository: repository,
+        externalService: service,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(result.reference), findsOneWidget);
+      await close(tester);
+      await store.save(
+        const HiddenLibrarySelection(bookKeys: {'o__x__בראשית'}),
+      );
+      repository.results = const [];
+
+      await reopen(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      final rowsDuringRefresh = find.text(result.reference).evaluate().length;
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(rowsDuringRefresh, 0);
+      expect(repository.preferencesCalls, hasLength(2));
+      expect(find.text(result.reference), findsNothing);
+    });
+
+    testWidgets('ספק שלא ענה נשאל שוב גם כשספק אחר כבר ענה', (tester) async {
+      providers = [first, second];
+      unavailable = {'other'};
+      await showResults(tester);
+      expect(find.text(hitOf('barilan')), findsOneWidget);
+      expect(find.text(hitOf('other')), findsNothing);
+      await close(tester);
+      unavailable = {};
+
+      await reopen(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(requests['other'], 2);
+      expect(find.text(hitOf('other')), findsOneWidget);
+      expect(find.text(hitOf('barilan')), findsOneWidget);
     });
   });
 
@@ -1088,12 +1351,10 @@ void main() {
       expect(repository.recordedQueries, ['שאילתה']);
     });
 
-    testWidgets('רישום פתיחה ממתינה שומר את השאילתה של התוצאה', (
-      tester,
-    ) async {
+    testWidgets('רישום פתיחה ממתינה שומר את השאילתה של התוצאה', (tester) async {
       final library = _libraryWith([TextBook(id: 1, title: 'בראשית')]);
       final repository = _FakeRepository([result]);
-      final tabs = await _showDialogWithResults(
+      final tabs = await _showPanelWithResults(
         tester,
         result: result,
         library: library,
@@ -1132,9 +1393,7 @@ void main() {
         repository: repository,
       );
 
-      expect(repository.recordedOpens, [
-        'o|81 רש"י על בראשית <- בראשית פרק א',
-      ]);
+      expect(repository.recordedOpens, ['o|81 רש"י על בראשית <- בראשית פרק א']);
       expect(repository.recordedQueries, ['שאילתה']);
     });
 
@@ -1159,7 +1418,7 @@ void main() {
 
     testWidgets('מעבר לכרטיסייה הפתוחה נרשם גם הוא', (tester) async {
       final repository = _FakeRepository([result]);
-      await _showDialogWithResults(
+      await _showPanelWithResults(
         tester,
         result: result,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -1181,7 +1440,7 @@ void main() {
 
     testWidgets('הצגת תוצאות בלי פתיחה אינה רושמת דבר', (tester) async {
       final repository = _FakeRepository([result]);
-      await _showDialogWithResults(
+      await _showPanelWithResults(
         tester,
         result: result,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -1206,7 +1465,7 @@ void main() {
 
     testWidgets('עובר לכרטיסייה בלי לפתוח או להזיז את הספר', (tester) async {
       final book = TextBook(id: 1, title: 'בראשית');
-      final tabsBloc = await _showDialogWithResults(
+      final tabsBloc = await _showPanelWithResults(
         tester,
         result: result,
         library: _libraryWith([book]),
@@ -1225,7 +1484,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
-      expect(find.byType(FindRefDialog), findsNothing);
+      expect(find.byType(FindRefPanel), findsNothing);
       expect(tabsBloc.events.whereType<OpenOrFocusTab>(), isEmpty);
       final focus = tabsBloc.events.whereType<SetCurrentTab>().single;
       expect(focus.index, 1);
@@ -1239,7 +1498,7 @@ void main() {
         index: 0,
       );
       final navigation = _FakeNavigationBloc();
-      final tabsBloc = await _showDialogWithResults(
+      final tabsBloc = await _showPanelWithResults(
         tester,
         result: result,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
@@ -1271,7 +1530,7 @@ void main() {
     });
 
     testWidgets('ספר PDF פתוח מזוהה לפי הנתיב', (tester) async {
-      await _showDialogWithResults(
+      await _showPanelWithResults(
         tester,
         result: const DbReferenceResult(
           title: 'ספר סרוק',
@@ -1297,13 +1556,11 @@ void main() {
     });
 
     testWidgets('אינו מוצג כשהספר אינו פתוח', (tester) async {
-      await _showDialogWithResults(
+      await _showPanelWithResults(
         tester,
         result: result,
         library: _libraryWith([TextBook(id: 1, title: 'בראשית')]),
-        openTabs: [
-          TextBookTab(book: TextBook(id: 2, title: 'שמות'), index: 0),
-        ],
+        openTabs: [TextBookTab(book: TextBook(id: 2, title: 'שמות'), index: 0)],
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();

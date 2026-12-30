@@ -18,31 +18,45 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
 
+/// כרטיס נתוני החיפוש החכם מוצג רק בפלטפורמה שיש בה חיפוש כזה.
+bool semanticDataCardShown(BuildContext _) =>
+    isSemanticSearchPlatformSupported();
+
 /// כרטיס נתוני החיפוש הסמנטי: מצב ההורדה, בחירת המודל ומחיקת הנתונים.
 /// מוסתר כשהפלטפורמה או המנוע אינם תומכים בחיפוש סמנטי.
 class SemanticDataPanel extends StatelessWidget {
-  const SemanticDataPanel({super.key, this.repository, this.platformSupported});
+  const SemanticDataPanel({
+    super.key,
+    this.repository,
+    this.platformSupported,
+    this.isOfflineMode = false,
+  });
 
   /// ברירת המחדל: [SemanticSearchRepository.instance].
   final SemanticSearchRepository? repository;
   final bool? platformSupported;
 
+  /// במצב לא מקוון כפתורים שפונים לרשת אינם מוצגים.
+  final bool isOfflineMode;
+
   @override
   Widget build(BuildContext context) {
-    if (!(platformSupported ?? isSemanticSearchPlatformSupported())) {
+    if (!(platformSupported ?? semanticDataCardShown(context))) {
       return const SizedBox.shrink();
     }
     return BlocProvider(
       create: (_) => SemanticSearchBloc(
         repository: repository ?? SemanticSearchRepository.instance,
       )..add(const SemanticSearchStarted()),
-      child: const _SemanticDataCard(),
+      child: _SemanticDataCard(isOfflineMode: isOfflineMode),
     );
   }
 }
 
 class _SemanticDataCard extends StatelessWidget {
-  const _SemanticDataCard();
+  const _SemanticDataCard({required this.isOfflineMode});
+
+  final bool isOfflineMode;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +85,7 @@ class _SemanticDataCard extends StatelessWidget {
                 bloc,
                 availability,
                 isRequesting: state.isRequestingDownload,
+                offline: isOfflineMode,
               ),
             ),
             if (bloc.repository.availableQuantizations.length > 1)
@@ -197,9 +212,12 @@ class _SemanticDataCard extends StatelessWidget {
     SemanticSearchBloc bloc,
     SemanticAvailability availability, {
     required bool isRequesting,
+    required bool offline,
   }) {
+    // במצב לא מקוון אפשר רק להתקין מנתונים מוכנים.
+    final canDownload = !offline || availability.stagedDataFound;
     return switch (availability.phase) {
-      SemanticAvailabilityPhase.needsDownload => [
+      SemanticAvailabilityPhase.needsDownload when canDownload => [
         ActionButton.recommended(
           key: const ValueKey('semantic-data-download'),
           text: context.settingsText(
@@ -232,10 +250,12 @@ class _SemanticDataCard extends StatelessWidget {
           onPressed: () => bloc.add(const SemanticDownloadCancelRequested()),
         ),
       ],
-      SemanticAvailabilityPhase.ready => [
+      SemanticAvailabilityPhase.ready when canDownload => [
         ActionButton.neutral(
           key: const ValueKey('semantic-data-update-now'),
-          text: context.settingsText('בדוק עדכון'),
+          text: context.settingsText(
+            offline ? SemanticSearchMessages.install : 'בדוק עדכון',
+          ),
           isLoading: isRequesting,
           onPressed: () => bloc.add(const SemanticDownloadRequested()),
         ),

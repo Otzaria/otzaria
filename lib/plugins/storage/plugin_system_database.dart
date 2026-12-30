@@ -7,6 +7,8 @@ import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/error_log_file.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_group.dart';
@@ -21,6 +23,13 @@ import 'package:otzaria/plugins/storage/plugin_correction_draft_store.dart';
 class PluginInstallIdentityInUse implements Exception {
   const PluginInstallIdentityInUse();
 }
+
+/// הסרה שאושרה, עם מה שצריך כדי להשלים אותה גם בהפעלה הבאה.
+typedef PluginRemoval = ({
+  String pluginId,
+  String installPath,
+  bool deleteCorrectionDrafts,
+});
 
 typedef _InstalledPluginSnapshot = (InstalledPlugin, Map<String, dynamic>);
 
@@ -65,9 +74,14 @@ class PluginSystemDatabase {
   Completer<void>? _storageMoveWritesReleased;
 
   String? _dbPath;
+  String? _reopenPath;
   List<(String, List<Object?>)>? _openWriteBatch;
   Future<void>? _writeTail;
   final Set<Future<void>> _pendingReads = {};
+
+  /// תוספים שהוסרו בהפעלה הזו, עד התקנה חדשה. כתיבה שהתחילה לפני ההסרה, מכל
+  /// חלון, אינה מחזירה את הרשומה או את הנתונים.
+  final Map<String, InstalledPlugin> _removed = {};
 
   Future<Database> get database async {
     // בלי כתיבה ממתינה אין await: מתחת ל-FakeAsync הוא לא היה מתקדם.
@@ -108,24 +122,39 @@ class PluginSystemDatabase {
   Database? get openDatabase => _database;
 
   Future<Database> _initDatabase() async {
-    final dbPath = _dbPath = await AppPaths.resolvePluginsDbPath();
-    return _openInBackground(dbPath);
+    final reopenPath = _reopenPath;
+    final dbPath = _dbPath =
+        reopenPath ?? await AppPaths.resolvePluginsDbPath();
+    return _openInBackground(dbPath, reopening: reopenPath != null);
   }
 
   // הפתיחה הראשונה יוצרת את קובץ ה-shm תחת נעילה גלובלית של SQLite, ובמחשב
   // עמוס זה נמשך שניות (#5763). סטטית כדי לא ללכוד את this.
-  static Future<Database> _openInBackground(String dbPath) =>
-      openSqliteInBackground(() {
-        final db = openWritableDatabase(dbPath, 'PluginSystemDatabase');
-        try {
-          _createSchema(db);
-          ensureSchemaUpgrades(db);
-          return db;
-        } catch (_) {
-          db.close();
-          rethrow;
-        }
-      });
+  static Future<Database> _openInBackground(
+    String dbPath, {
+    required bool reopening,
+  }) => openSqliteInBackground(() {
+    const label = 'PluginSystemDatabase';
+    final db = reopening
+        ? openSecondaryWritableConnection(
+            dbPath,
+            label,
+            mode: OpenMode.readWrite,
+          )
+        : openWritableDatabase(dbPath, label);
+    try {
+      if (reopening) {
+        // SQLite פותח גם קובץ באורך אפס. אמת שהמסד קיים לפני יצירת סכמה.
+        db.select('SELECT 1 FROM plugin_installation LIMIT 0');
+      }
+      _createSchema(db);
+      ensureSchemaUpgrades(db);
+      return db;
+    } catch (_) {
+      db.close();
+      rethrow;
+    }
+  });
 
   /// מופעל במיגרציית השורש לפני טעינת רשימת התוספים. רק נתיבי ההתקנה
   /// והפיתוח משוכתבים; הרשאות, נתוני משתמש ושאר מטא־הנתונים נשמרים.
@@ -207,6 +236,23 @@ class PluginSystemDatabase {
             [movedInstall, if (hasDevRoot) movedDev, row['plugin_id']],
           );
         }
+        // הסרה שנקטעה ותושלם אחרי ההעברה מוחקת את התיקייה במקומה החדש.
+        if (db.select('PRAGMA table_info(plugin_removal)').isEmpty) return;
+        for (final row in db.select(
+          'SELECT plugin_id, install_path FROM plugin_removal',
+        )) {
+          db.execute(
+            'UPDATE plugin_removal SET install_path = ? WHERE plugin_id = ?',
+            [
+              rewritePortablePath(
+                row['install_path'] as String,
+                roots,
+                newRoot,
+              ),
+              row['plugin_id'],
+            ],
+          );
+        }
       }, immediate: true);
     } finally {
       db.close();
@@ -269,6 +315,13 @@ class PluginSystemDatabase {
         plugin_id TEXT PRIMARY KEY,
         group_id TEXT NOT NULL,
         position INTEGER NOT NULL
+      )
+    ''');
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS plugin_removal (
+        plugin_id TEXT PRIMARY KEY,
+        install_path TEXT NOT NULL,
+        delete_drafts INTEGER NOT NULL
       )
     ''');
     db.execute(
@@ -787,7 +840,68 @@ class PluginSystemDatabase {
   (Database, int, int, List<_InstalledPluginSnapshot>)? _installedPlugins;
 
   Future<List<InstalledPlugin>> getAllInstalledPlugins() async {
-    final db = await database;
+    Database? db;
+    try {
+      db = await database;
+      return _selectInstalledPlugins(db);
+    } on SqliteException catch (error) {
+      _readFailed(error, db);
+      rethrow;
+    }
+  }
+
+  final Set<int> _loggedReadFailures = {};
+
+  void _readFailed(SqliteException error, Database? db) {
+    // הכונן עלול עדיין להיות מנותק. נסה את אותו מסד לפני בחירת נתיב מחדש.
+    _reopenPath = _dbPath;
+    if (db != null && identical(_database, db)) {
+      _database = null;
+      _installedPlugins = null;
+      final closing = _closingInBackground = db.closeInIsolate().catchError(
+        (Object error, StackTrace stack) => debugPrint(
+          'Plugin database close after read failure: $error\n$stack',
+        ),
+      );
+      unawaited(
+        closing.whenComplete(() {
+          if (identical(_closingInBackground, closing)) {
+            _closingInBackground = null;
+          }
+        }),
+      );
+    }
+    if (!_loggedReadFailures.add(error.resultCode)) return;
+    final root = AppPaths.cachedDataRootPath;
+    final path = _dbPath;
+    try {
+      ErrorLogFile.appendInBackground(
+        title: 'Plugin database read failed',
+        error: error,
+        details: {
+          'Code': '${error.extendedResultCode}',
+          'Database': path == null || root == null
+              ? path
+              : p.relative(path, from: root),
+        },
+      );
+    } catch (_) {}
+  }
+
+  static const _selectInstallations = '''
+      SELECT p.*,
+        COALESCE((
+          SELECT granted FROM plugin_permission_grant
+          WHERE plugin_id = p.plugin_id AND permission = 'network.access'
+        ), 0) AS network_access_granted,
+        COALESCE((
+          SELECT granted FROM plugin_permission_grant
+          WHERE plugin_id = p.plugin_id AND permission = 'app.run_on_startup'
+        ), 0) AS run_on_startup_granted
+      FROM plugin_installation p
+    ''';
+
+  List<InstalledPlugin> _selectInstalledPlugins(Database db) {
     // total_changes כולל גם כתיבות שבסוף בוטלו.
     final version = db.autocommit
         ? db
@@ -805,18 +919,7 @@ class PluginSystemDatabase {
             dataVersion == version['v']) {
       return _copyInstalledPlugins(plugins);
     }
-    final maps = db.select('''
-      SELECT p.*,
-        COALESCE((
-          SELECT granted FROM plugin_permission_grant
-          WHERE plugin_id = p.plugin_id AND permission = 'network.access'
-        ), 0) AS network_access_granted,
-        COALESCE((
-          SELECT granted FROM plugin_permission_grant
-          WHERE plugin_id = p.plugin_id AND permission = 'app.run_on_startup'
-        ), 0) AS run_on_startup_granted
-      FROM plugin_installation p
-    ''').toMapList();
+    final maps = db.select(_selectInstallations).toMapList();
     final plugins = maps.map(InstalledPlugin.fromDbMap).toList();
     if (version == null) return plugins;
 
@@ -861,7 +964,7 @@ class PluginSystemDatabase {
   Future<InstalledPlugin?> getInstalledPlugin(String pluginId) async {
     final db = await database;
     final maps = db.select(
-      'SELECT * FROM plugin_installation WHERE plugin_id = ?',
+      '$_selectInstallations WHERE p.plugin_id = ?',
       [pluginId],
     ).toMapList();
     if (maps.isEmpty) return null;
@@ -870,7 +973,8 @@ class PluginSystemDatabase {
 
   Future<void> insertOrUpdatePlugin(InstalledPlugin plugin) async {
     final db = await database;
-    _insertOrUpdatePlugin(db, plugin);
+    if (_removed[plugin.pluginId]?.isSameInstallation(plugin) == true) return;
+    _installOver(db, plugin.pluginId, () => _insertOrUpdatePlugin(db, plugin));
   }
 
   /// מחזיר האם העדכון ביטל לפחות הרשאה אחת שכבר הוענקה.
@@ -882,13 +986,17 @@ class PluginSystemDatabase {
     bool requireNewInstallation = false,
   }) async {
     final db = await database;
-    return applyPluginInstall(
+    return _installOver(
       db,
-      plugin,
-      permissions,
-      expectedPlugin: expectedPlugin,
-      expectedPermissions: expectedPermissions,
-      requireNewInstallation: requireNewInstallation,
+      plugin.pluginId,
+      () => applyPluginInstall(
+        db,
+        plugin,
+        permissions,
+        expectedPlugin: expectedPlugin,
+        expectedPermissions: expectedPermissions,
+        requireNewInstallation: requireNewInstallation,
+      ),
     );
   }
 
@@ -961,6 +1069,13 @@ class PluginSystemDatabase {
       final grantedAt = DateTime.now().toIso8601String();
       for (final entry in permissions.entries) {
         if (entry.key == pluginNewTabPagePermission) continue;
+        // הרשאת פעולה שנשארה כבויה ולא הוחלט עליה קודם — אין רשומה, וכך היא
+        // נשאלת ברגע השימוש. סירוב שנשמר קודם נשאר סירוב.
+        if (!entry.value &&
+            pluginRuntimePromptPermissions.contains(entry.key) &&
+            !previousGrants.containsKey(entry.key)) {
+          continue;
+        }
         db.execute(
           'INSERT INTO plugin_permission_grant '
           '(plugin_id, permission, granted, granted_at) VALUES (?, ?, ?, ?)',
@@ -1028,11 +1143,129 @@ class PluginSystemDatabase {
 
   /// המחיקות עוברות בתור הכתיבה, באותה טרנזקציה, ב-isolate (#5869).
   Future<void> deletePlugin(String pluginId) => _enqueueTransaction([
-    ('DELETE FROM plugin_group_member WHERE plugin_id = ?', [pluginId]),
     ('DELETE FROM plugin_installation WHERE plugin_id = ?', [pluginId]),
-    ('DELETE FROM plugin_permission_grant WHERE plugin_id = ?', [pluginId]),
+    ..._pluginStateDeletes(pluginId),
     ..._pluginDataDeletes(pluginId),
   ]);
+
+  static List<(String, List<Object?>)> _pluginStateDeletes(String pluginId) => [
+    ('DELETE FROM plugin_group_member WHERE plugin_id = ?', [pluginId]),
+    ('DELETE FROM plugin_permission_grant WHERE plugin_id = ?', [pluginId]),
+  ];
+
+  /// הסרה שאושרה, בשני שלבים. כאן, בלי await בין [isStillApproved] לסוף
+  /// הטרנזקציה, נמחקת הרשומה של [approved] אם לא השתנתה מאז שנקראה; שימוש
+  /// או שינוי שנרשמו עד אז משאירים את התוסף עם כל מה ששייך לו. הנתונים,
+  /// ההתראות והקבצים נמחקים אחר כך לפי הרישום ב-`plugin_removal`, שנשאר עד
+  /// [finishPluginRemoval] גם אם התוכנה נסגרה באמצע.
+  Future<bool> removePluginIfApproved(
+    InstalledPlugin approved, {
+    bool Function()? isStillApproved,
+    bool deleteCorrectionDrafts = false,
+  }) async {
+    final db = await database;
+    if (isStillApproved?.call() == false) return false;
+    final id = approved.pluginId;
+    final removed = _inSavepoint(db, 'sp_plugin_removal', () {
+      db.execute(
+        '''
+        DELETE FROM plugin_installation
+        WHERE plugin_id = ? AND install_path = ? AND installed_at = ?
+          AND updated_at = ? AND enabled = ?
+          AND COALESCE((
+            SELECT granted FROM plugin_permission_grant
+            WHERE plugin_id = ? AND permission = 'app.run_on_startup'
+          ), 0) = ?
+        ''',
+        [
+          id,
+          approved.installPath,
+          approved.installedAt.toIso8601String(),
+          approved.updatedAt.toIso8601String(),
+          approved.savedEnabled ? 1 : 0,
+          id,
+          approved.runOnStartupGranted ? 1 : 0,
+        ],
+      );
+      if (db.updatedRows == 0) return false;
+      for (final (sql, args) in _pluginStateDeletes(id)) {
+        db.execute(sql, args);
+      }
+      db.execute(
+        'INSERT OR REPLACE INTO plugin_removal '
+        '(plugin_id, install_path, delete_drafts) VALUES (?, ?, ?)',
+        [id, approved.installPath, deleteCorrectionDrafts ? 1 : 0],
+      );
+      return true;
+    });
+    if (removed) _removed[id] = approved;
+    return removed;
+  }
+
+  /// הסרות שאושרו והניקוי שאחריהן לא הסתיים.
+  Future<List<PluginRemoval>> getPendingRemovals() async {
+    final db = await database;
+    return [
+      for (final row in db.select(
+        'SELECT plugin_id, install_path, delete_drafts FROM plugin_removal '
+        'WHERE plugin_id NOT IN (SELECT plugin_id FROM plugin_installation)',
+      ))
+        (
+          pluginId: row['plugin_id'] as String,
+          installPath: row['install_path'] as String,
+          deleteCorrectionDrafts: row['delete_drafts'] == 1,
+        ),
+    ];
+  }
+
+  /// הנתונים של תוסף שהוסר, מלבד מזהי ההתראות: הם יורדים בביטול ההתראות,
+  /// ואם הוא נכשל הם נשארים לניסיון הבא.
+  Future<void> deleteRemovedPluginData(String pluginId) =>
+      _enqueueTransaction(_removedDataDeletes(pluginId));
+
+  static List<(String, List<Object?>)> _removedDataDeletes(String pluginId) => [
+    for (final (sql, args) in _pluginDataDeletes(pluginId))
+      (
+        '$sql AND NOT EXISTS '
+            '(SELECT 1 FROM plugin_installation WHERE plugin_id = ?)'
+            '${sql.contains('plugin_kv_store') ? " AND NOT (namespace = '_internal' AND key = 'notification_ids')" : ''}',
+        [...args, pluginId],
+      ),
+  ];
+
+  Future<void> finishPluginRemoval(String pluginId) => _enqueueTransaction([
+    (
+      'DELETE FROM plugin_kv_store WHERE plugin_id = ? AND NOT EXISTS '
+          '(SELECT 1 FROM plugin_installation WHERE plugin_id = ?)',
+      [pluginId, pluginId],
+    ),
+    ('DELETE FROM plugin_removal WHERE plugin_id = ?', [pluginId]),
+  ]);
+
+  /// כתיבה של התקנה. נתונים שנשארו מהסרה שלא הסתיימה אינם עוברים אליה, חוץ
+  /// ממזהי ההתראות, כדי שיהיה מי שיבטל אותן.
+  T _installOver<T>(Database db, String pluginId, T Function() install) {
+    final result = _inSavepoint(db, 'sp_plugin_install_over', () {
+      final unfinished = db.select(
+        'SELECT 1 FROM plugin_removal WHERE plugin_id = ?',
+        [pluginId],
+      ).isNotEmpty;
+      if (unfinished) {
+        for (final (sql, args) in _removedDataDeletes(pluginId)) {
+          db.execute(sql, args);
+        }
+      }
+      final result = install();
+      if (unfinished) {
+        db.execute('DELETE FROM plugin_removal WHERE plugin_id = ?', [
+          pluginId,
+        ]);
+      }
+      return result;
+    });
+    _removed.remove(pluginId);
+    return result;
+  }
 
   /// מוחק את כל הנתונים שהתוסף אגר (KV, רשומות שפורסמו כגון אירועי לוח, לוג),
   /// בלי לגעת ברישום ההתקנה ובהרשאות שהמשתמש אישר.
@@ -1053,18 +1286,25 @@ class PluginSystemDatabase {
     ('DELETE FROM plugin_runtime_log WHERE plugin_id = ?', [pluginId]),
   ];
 
+  /// שינוי ההפעלה בלבד, ולא שמירה של רשומה שנקראה קודם: הסרה, עדכון או הצמדה
+  /// שהסתיימו בינתיים נשארים.
+  Future<void> updatePluginEnabled(String pluginId, bool enabled) async {
+    final db = await database;
+    db.execute(
+      'UPDATE plugin_installation SET enabled = ? WHERE plugin_id = ?',
+      [enabled ? 1 : 0, pluginId],
+    );
+  }
+
+  // אין עדכון של updated_at בהעדפות התצוגה: הן אינן שינוי של ההתקנה.
   Future<void> updatePluginShowInTools(
     String pluginId,
     bool showInTools,
   ) async {
     final db = await database;
     db.execute(
-      'UPDATE plugin_installation SET hidden_from_tools = ?, updated_at = ? WHERE plugin_id = ?',
-      [
-        showInTools ? 0 : 1,
-        DateTime.now().toIso8601String(),
-        pluginId,
-      ],
+      'UPDATE plugin_installation SET hidden_from_tools = ? WHERE plugin_id = ?',
+      [showInTools ? 0 : 1, pluginId],
     );
   }
 
@@ -1074,12 +1314,8 @@ class PluginSystemDatabase {
   ) async {
     final db = await database;
     db.execute(
-      'UPDATE plugin_installation SET pinned_to_nav_rail = ?, updated_at = ? WHERE plugin_id = ?',
-      [
-        pinnedToNavRail ? 1 : 0,
-        DateTime.now().toIso8601String(),
-        pluginId,
-      ],
+      'UPDATE plugin_installation SET pinned_to_nav_rail = ? WHERE plugin_id = ?',
+      [pinnedToNavRail ? 1 : 0, pluginId],
     );
   }
 
@@ -1138,7 +1374,45 @@ class PluginSystemDatabase {
     bool granted,
   ) async {
     final db = await database;
+    if (_removed.containsKey(pluginId)) return;
     applyPermission(db, pluginId, permission, granted);
+  }
+
+  Future<bool> grantPromptedPermission(
+    InstalledPlugin plugin,
+    String permission, {
+    bool Function()? isCurrent,
+  }) async {
+    final db = await database;
+    return isCurrent?.call() != false &&
+        applyPromptedPermissionGrant(db, plugin, permission);
+  }
+
+  /// תשובה מדיאלוג שחלף לא תחליף החלטה או הרשאה של התקנה אחרת.
+  @visibleForTesting
+  static bool applyPromptedPermissionGrant(
+    Database db,
+    InstalledPlugin plugin,
+    String permission,
+  ) {
+    db.execute(
+      '''
+      INSERT INTO plugin_permission_grant (plugin_id, permission, granted, granted_at)
+      SELECT plugin_id, ?, 1, ? FROM plugin_installation
+      WHERE plugin_id = ? AND enabled = 1 AND install_path = ?
+        AND installed_at = ? AND updated_at = ?
+      ON CONFLICT (plugin_id, permission) DO NOTHING
+      ''',
+      [
+        permission,
+        DateTime.now().toIso8601String(),
+        plugin.pluginId,
+        plugin.installPath,
+        plugin.installedAt.toIso8601String(),
+        plugin.updatedAt.toIso8601String(),
+      ],
+    );
+    return db.updatedRows == 1;
   }
 
   @visibleForTesting
@@ -1204,6 +1478,7 @@ class PluginSystemDatabase {
     required bool allowPreviouslyDenied,
     required String? expectedOwner,
     required void Function() onGranted,
+    bool? newTab,
   }) async {
     final db = await database;
     final granted = applyNewTabPageGrant(
@@ -1211,6 +1486,7 @@ class PluginSystemDatabase {
       pluginId,
       allowPreviouslyDenied: allowPreviouslyDenied,
       expectedOwner: expectedOwner,
+      newTab: newTab,
     );
     // אין await בין החלטת ההרשאה לבעלות הפעילה: שלילה מקבילה תנקה את שתיהן.
     if (granted) onGranted();
@@ -1223,6 +1499,7 @@ class PluginSystemDatabase {
     String pluginId, {
     bool allowPreviouslyDenied = true,
     String? expectedOwner,
+    bool? newTab,
   }) {
     return _inSavepoint(db, 'sp_plugin_new_tab', () {
       final eligible = db.select(
@@ -1251,15 +1528,21 @@ class PluginSystemDatabase {
         'UPDATE plugin_permission_grant SET granted = 0 WHERE permission = ?',
         [pluginNewTabPagePermission],
       );
+      final updatedAt = DateTime.now().toIso8601String();
       db.execute(
         'INSERT OR REPLACE INTO plugin_permission_grant '
         '(plugin_id, permission, granted, granted_at) VALUES (?, ?, 1, ?)',
-        [
+        [pluginId, pluginNewTabPagePermission, updatedAt],
+      );
+      if (newTab != null) {
+        db.execute(_setPluginKVSql, [
           pluginId,
           pluginNewTabPagePermission,
-          DateTime.now().toIso8601String(),
-        ],
-      );
+          pluginNewTabPagePreferenceKey,
+          newTab.toString(),
+          updatedAt,
+        ]);
+      }
       return true;
     });
   }
@@ -1295,14 +1578,18 @@ class PluginSystemDatabase {
 
   // --- CRUD for KV Store ---
 
+  static const _setPluginKVSql =
+      'INSERT OR REPLACE INTO plugin_kv_store (plugin_id, namespace, key, value_json, updated_at) VALUES (?, ?, ?, ?, ?)';
+
   Future<void> setPluginKV(
     String pluginId,
     String namespace,
     String key,
     String valueJson,
   ) async {
+    if (_removed.containsKey(pluginId)) return;
     return _enqueueWrite(
-      'INSERT OR REPLACE INTO plugin_kv_store (plugin_id, namespace, key, value_json, updated_at) VALUES (?, ?, ?, ?, ?)',
+      _setPluginKVSql,
       [pluginId, namespace, key, valueJson, DateTime.now().toIso8601String()],
     );
   }
@@ -1314,7 +1601,8 @@ class PluginSystemDatabase {
     String key,
     String item, {
     required bool include,
-  }) {
+  }) async {
+    if (_removed.containsKey(pluginId)) return;
     final updatedAt = DateTime.now().toIso8601String();
     return _enqueueTransaction([
       if (include)
@@ -1554,6 +1842,7 @@ class PluginSystemDatabase {
     String payloadJson,
     String? expiresAt,
   ) async {
+    if (_removed.containsKey(pluginId)) return;
     return _enqueueWrite(
       '''
       INSERT OR REPLACE INTO plugin_published_record 
@@ -1637,6 +1926,7 @@ class PluginSystemDatabase {
   // --- Runtime Log ---
 
   Future<void> writeLog(String pluginId, String level, String message) async {
+    if (_removed.containsKey(pluginId)) return;
     // לוג ריצה הוא best-effort ונקרא fire-and-forget; אם פתיחת ה-DB נכשלת
     // אסור שהכישלון יבעבע ויפיל את הקורא (או ייהפך לשגיאה אסינכרונית לא-מטופלת).
     try {
@@ -1811,7 +2101,10 @@ class PluginSystemDatabase {
 
   /// סוגר ומאפס את חיבור ה-DB כדי לאפשר החלפת תיקיית נתונים בזמן ריצה.
   Future<void> close() async {
-    if (_closingInBackground case final closing?) return closing;
+    if (_closingInBackground case final closing?) {
+      _reopenPath = null;
+      return closing;
+    }
     // נעילת החיבור מוקמת רק אחרי שהכתיבות שקדמו לבקשת ההעברה נוקזו.
     while (_storageMoveReleased == null) {
       await _drainWrites();
@@ -1838,6 +2131,7 @@ class PluginSystemDatabase {
     final db = _database;
     _database = null;
     _installedPlugins = null;
+    _reopenPath = null;
     if (db == null) {
       // קריאה שנייה מחכה לסגירה שכבר רצה, כדי שהקובץ ישוחרר כשהיא חוזרת.
       if (_closingInBackground case final closing?) await closing;
@@ -1886,6 +2180,8 @@ class PluginSystemDatabase {
     _database?.close();
     _database = null;
     _installedPlugins = null;
+    _reopenPath = null;
+    _loggedReadFailures.clear();
     _opening = null;
     _closingInBackground = null;
     _storageMoveRequestId = null;

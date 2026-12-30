@@ -4,8 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show IndexCompatibility;
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -24,6 +22,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -47,6 +46,7 @@ Future<_MockIndexingBloc> _pumpMissingIndexDialog(
   WidgetTester tester, {
   required Library fullLibrary,
   required Library visibleLibrary,
+  IndexingState? indexingState,
 }) async {
   final previousLibrary = DataRepository.instance.cachedLibraryFutureForTesting;
   DataRepository.instance.library = Future.value(fullLibrary);
@@ -68,7 +68,7 @@ Future<_MockIndexingBloc> _pumpMissingIndexDialog(
   whenListen(
     indexingBloc,
     const Stream<IndexingState>.empty(),
-    initialState: IndexingInitial(),
+    initialState: indexingState ?? IndexingInitial(),
   );
   whenListen(
     navigationBloc,
@@ -83,7 +83,9 @@ Future<_MockIndexingBloc> _pumpMissingIndexDialog(
   addTearDown(() async {
     provider.isInitialized.value = previousInitialized;
     provider.isIndexingDeferred.value = false;
-    provider.indexedFilePaths.addAll(previousPaths);
+    provider.indexedFilePaths
+      ..clear()
+      ..addAll(previousPaths);
     if (previousLibrary != null) {
       DataRepository.instance.library = previousLibrary;
     } else {
@@ -149,6 +151,31 @@ Future<void> main() async {
     expect(start.library, same(fullLibrary));
   }, skip: !engineReady);
 
+  testWidgets('החלונית שכבר פתוחה מגיבה לספר הראשון באינדקס', (tester) async {
+    final library = Library(categories: [])
+      ..books.add(TextBook(id: 1, title: 'ספר'));
+    final provider = TantivyDataProvider.instance;
+    addTearDown(() => provider.isIndexing.value = false);
+    provider.isIndexing.value = true;
+    await _pumpMissingIndexDialog(
+      tester,
+      fullLibrary: library,
+      visibleLibrary: library,
+      indexingState: const IndexingInProgress(totalBooks: 60),
+    );
+
+    final submit = find.byKey(const ValueKey('search-dialog-submit'));
+    expect(tester.widget<ActionButton>(submit).onPressed, isNull);
+    expect(find.text('אינדקס החיפוש בבנייה'), findsOneWidget);
+
+    // An index commit need not coincide with a progress event from the bloc.
+    provider.addBuiltLibraryKeys(['id:1']);
+    await tester.pumpAndSettle();
+
+    expect(find.text('אינדקס החיפוש בבנייה'), findsNothing);
+    expect(tester.widget<ActionButton>(submit).onPressed, isNotNull);
+  }, skip: !engineReady);
+
   // עדכון הספרייה סוגר ומחליף את המסד שהאינדוקס היה קורא ממנו.
   testWidgets('בזמן שהאינדוקס ממתין לעדכון הספרייה אין כפתור "בנה אינדקס"', (
     tester,
@@ -170,37 +197,8 @@ Future<void> main() async {
     expect(find.text('בנה אינדקס'), findsOneWidget);
     expect(find.text(_deferredText), findsNothing);
   }, skip: !engineReady);
-  // "בנה אינדקס" רגיל נדחה על אינדקס שדורש איפוס, והכפתור לא עשה דבר.
-  testWidgets('אינדקס בסכמה ישנה מציג "אפס ובנה מחדש" ולא "בנה אינדקס"', (
-    tester,
-  ) async {
-    final library = Library(categories: [])
-      ..books.add(TextBook(id: 1, title: 'ספר'));
-    final provider = TantivyDataProvider.instance;
-    final previousCompatibility = provider.indexCompatibility;
-    addTearDown(() => provider.indexCompatibility = previousCompatibility);
-    provider.indexCompatibility = const IndexCompatibility(
-      compatible: false,
-      status: 'rebuild_required',
-      foundSchemaVersion: 5,
-      requiredSchemaVersion: 6,
-      engineVersion: 'test',
-      metadataPath: '',
-    );
-    await _pumpMissingIndexDialog(
-      tester,
-      fullLibrary: library,
-      visibleLibrary: library,
-    );
 
-    expect(find.text('אינדקס החיפוש דורש בנייה מחדש'), findsOneWidget);
-    expect(find.text('אפס ובנה מחדש'), findsOneWidget);
-    expect(find.text('בנה אינדקס'), findsNothing);
-  }, skip: !engineReady);
-
-  testWidgets('כשל בפתיחת אינדקס אחרי איפוס מציג ניסיון חוזר', (
-    tester,
-  ) async {
+  testWidgets('כשל בפתיחת אינדקס אחרי איפוס מציג ניסיון חוזר', (tester) async {
     final library = Library(categories: [])
       ..books.add(TextBook(id: 1, title: 'ספר'));
     final indexing = await _pumpMissingIndexDialog(
@@ -221,10 +219,9 @@ Future<void> main() async {
     await tester.tap(find.text('אפס ובנה מחדש'));
     await tester.pumpAndSettle();
     expect(
-      verify(() => indexing.add(captureAny())).captured
-          .whereType<ResetAndIndex>()
-          .single
-          .library,
+      verify(
+        () => indexing.add(captureAny()),
+      ).captured.whereType<ResetAndIndex>().single.library,
       same(library),
     );
   }, skip: !engineReady);

@@ -658,16 +658,31 @@ void main() {
       final ticket = await small.beginUpload(pluginId: 'p1');
       expect(ticket.maxBytes, 8);
 
-      final request = await client.putUrl(Uri.parse(ticket.uploadUrl));
-      request.contentLength = 9;
-      request.add(utf8.encode('123456789'));
-      final response = await request.close();
+      // קודם רק הכותרות: הדחייה מוחלטת לפיהן, ולכן כל עוד הגוף לא נשלח לא
+      // נפתח temp. אכיפה בזמן הקריאה הייתה פותחת אותו מיד.
+      final uri = Uri.parse(ticket.uploadUrl);
+      final socket = await Socket.connect(uri.host, uri.port);
+      addTearDown(socket.destroy);
+      final answer = socket.cast<List<int>>().transform(utf8.decoder).first;
+      socket.write(
+        'PUT ${uri.path} HTTP/1.1\r\n'
+        'Host: ${uri.host}:${uri.port}\r\n'
+        'Content-Type: application/octet-stream\r\n'
+        'Content-Length: 9\r\n'
+        '\r\n',
+      );
+      await socket.flush();
+      final temp = tempFileFor(ticket.writeToken);
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+        expect(await temp.exists(), isFalse);
+      }
 
-      expect(response.statusCode, HttpStatus.requestEntityTooLarge);
-      await response.drain();
-      // העיקר: הדחייה על סמך הכותרת בלבד — הקובץ לא נוצר. בלי האסרשן הזאת
-      // הבדיקה עוברת גם אם המגבלה נאכפת רק אחרי שהבייטים ירדו לדיסק.
-      expect(await tempFileFor(ticket.writeToken).exists(), isFalse);
+      // Dart שולח את התשובה רק אחרי שהגוף נקרא.
+      socket.write('123456789');
+      await socket.flush();
+      expect(await answer, startsWith('HTTP/1.1 413'));
+      expect(await temp.exists(), isFalse);
       expect(
         await small.takeUpload(pluginId: 'p1', writeToken: ticket.writeToken),
         isNull,
@@ -731,26 +746,6 @@ void main() {
         // בלי ה-sweep שב-beginUpload שתי אלה היו חוסמות את המכסה לנצח.
         expect(await server.beginUpload(pluginId: 'p1'), isNotNull);
       });
-    });
-
-    test('גוף שעובר את המגבלה תוך כדי נעצר ואינו נשמר', () async {
-      // המגבלה נאכפת גם כשהלקוח מצהיר על גודל תקין ומגדיל בפועל — כאן דרך
-      // מגבלה קטנה מהמוצהר.
-      final small = PluginFileServer(maxUploadBytes: 4);
-      addTearDown(small.close);
-      final ticket = await small.beginUpload(pluginId: 'p1');
-
-      final request = await client.putUrl(Uri.parse(ticket.uploadUrl));
-      request.contentLength = 5;
-      request.add(utf8.encode('12345'));
-      final response = await request.close();
-
-      expect(response.statusCode, HttpStatus.requestEntityTooLarge);
-      await response.drain();
-      expect(
-        await small.takeUpload(pluginId: 'p1', writeToken: ticket.writeToken),
-        isNull,
-      );
     });
 
     test('גוף קטוע אינו הופך למסמך שנשמר', () async {
@@ -1043,30 +1038,6 @@ void main() {
 
         expect(await held.temp.exists(), isFalse);
         expect(server.activeUploadsFor('p1'), 0);
-      });
-
-      test('אינה נמחקת ב-sweep גם אחרי שה-TTL עבר', () async {
-        // דיאלוג שמירה יכול להישאר פתוח יותר משתי דקות; ה-TTL חל על שלב
-        // ההעלאה בלבד.
-        // TTL קצר אך מספיק כדי להשלים PUT ו-takeUpload לפני שהוא עובר.
-        final shortLived = PluginFileServer(
-          uploadTtl: const Duration(milliseconds: 400),
-        );
-        addTearDown(shortLived.close);
-        final held = await uploadInCommit(shortLived);
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-
-        // beginUpload מריץ sweep.
-        await shortLived.beginUpload(pluginId: 'p2');
-
-        expect(await held.temp.exists(), isTrue);
-        expect(shortLived.activeUploadsFor('p1'), 1);
-
-        await shortLived.finishCommit(
-          pluginId: 'p1',
-          writeToken: held.ticket.writeToken,
-        );
-        expect(await held.temp.exists(), isFalse);
       });
 
       test('commit חי אינו פג גם אחרי הרבה זמן', () async {

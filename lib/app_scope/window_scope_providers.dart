@@ -8,7 +8,6 @@ import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
-import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
@@ -19,7 +18,6 @@ import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
-import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/navigation_repository.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
@@ -168,7 +166,7 @@ class WindowScopeProviders extends StatelessWidget {
             create: (context) {
               // הבנאי משחזר את כל הכרטיסיות השמורות סינכרונית (loadTabs) —
               // נמדד כי זה רץ בתוך build, לפני שהמסך הראשי קיים.
-              final nav = StartupTimeline.instance.phaseSync(
+              return StartupTimeline.instance.phaseSync(
                 'navigationBloc',
                 () =>
                     NavigationBloc(
@@ -186,15 +184,6 @@ class WindowScopeProviders extends StatelessWidget {
                       const CheckLibrary(),
                     ),
               );
-              // ⚠️ אחרי `CheckLibrary` ולא במקומו. `CheckLibrary` מחליט
-              // לאן לנווט לפי מצב הספרייה, ובחלון שנפתח עם כרטיסיה מועברת
-              // ההחלטה שגויה: הוא היה נשאר במסך הספרייה בעוד הכרטיסיה
-              // פתוחה מאחוריו — בדיוק מה שנצפה. הניווט נשלח אחריו ולכן
-              // גובר עליו.
-              if (AppWindowScope.roleOf(context).openedWithTab) {
-                nav.add(const NavigateToScreen(Screen.reading));
-              }
-              return nav;
             },
           ),
           BlocProvider<FindRefBloc>(

@@ -22,8 +22,15 @@ class LifeEvent extends Equatable {
 
   /// [gregorian] as a number when it is one plain year ("1204", "-200");
   /// ranges and approximate years give null.
-  int? get gregorianYear {
-    final value = gregorian?.trim();
+  int? get gregorianYear => _plainYear(gregorian);
+
+  /// [gregorianYear], or the main year when competing years follow it: the
+  /// bundle appends each one as " (או: …)" ("1316 (או: 1306)" gives 1316).
+  /// For ordering only; a disputed year is not stated as a fact.
+  int? get mainGregorianYear => _plainYear(gregorian?.split(' (או: ').first);
+
+  static int? _plainYear(String? text) {
+    final value = text?.trim();
     if (value == null || !RegExp(r'^-?\d{1,4}$').hasMatch(value)) return null;
     final year = int.tryParse(value);
     return year == 0 ? null : year;

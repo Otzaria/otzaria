@@ -97,6 +97,61 @@ void main() {
     );
   }
 
+  group('עץ הניווט — ספר מוביל לפני תתי-התיקיות (#6232)', () {
+    for (final leads in [true, false]) {
+      testWidgets('סדר השורות בתיקייה פתוחה (leads=$leads)', (tester) async {
+        final library = makeLibraryFrom([
+          makeCategory(
+            'מחשבה',
+            subCategories: [
+              makeCategory(
+                'מפרשים',
+                books: [makeBook(31, 'מרפא לנפש', '/מחשבה/מפרשים')],
+              ),
+            ],
+            books: [
+              makeBook(11, 'ספר אחר', '/מחשבה')..order = 1,
+              TextBook(
+                id: 10,
+                title: 'חובות הלבבות',
+                categoryPath: '/מחשבה',
+                order: 2,
+                leadsShelf: leads,
+              ),
+            ],
+          ),
+        ]);
+        await pumpTree(
+          tester,
+          library: library,
+          facetCounts: const {
+            '/': 3,
+            '/מחשבה': 3,
+            '/מחשבה/מפרשים': 1,
+            '/מחשבה/id:10': 1,
+            '/מחשבה/id:11': 1,
+          },
+          expansion: const {'/מחשבה': true},
+        );
+        final titles = [
+          for (final tile in tester.widgetList<NavTreeTile>(
+            find.byType(NavTreeTile),
+          ))
+            tile.title,
+        ];
+        final shown = titles
+            .where((t) => {'חובות הלבבות', 'מפרשים', 'ספר אחר'}.contains(t))
+            .toList();
+        expect(
+          shown,
+          leads
+              ? ['חובות הלבבות', 'מפרשים', 'ספר אחר']
+              : ['מפרשים', 'ספר אחר', 'חובות הלבבות'],
+        );
+      });
+    }
+  });
+
   group('עץ הניווט — קטגוריות סינתטיות (ספק חיצוני)', () {
     SearchTreeExtraCategory extra({
       int count = 12,

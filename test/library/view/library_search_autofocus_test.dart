@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/library/view/library_browser.dart';
+import 'package:otzaria/library/view/library_panel.dart';
 
-/// issue #1317 — באנדרואיד המקלדת נפתחה מעצמה בכל כניסה למסך הספרייה, כי
+/// issue #1317 — באנדרואיד המקלדת נפתחה מעצמה בכל פתיחה של הספרייה, כי
 /// שדה החיפוש קיבל פוקוס אוטומטי. במכשיר מגע פוקוס לשדה טקסט פותח מקלדת.
 void main() {
   test(

@@ -170,8 +170,14 @@ class AppCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
+          // כשמעל הכרטיס יש לחיצה כפולה, הבודדת מתקבלת באיחור; חלון שנפתח
+          // בינתיים שומר על המקלדת.
           onTapUp: requestFocusOnTap
-              ? (_) => cardFocusNode.requestFocus()
+              ? (_) {
+                  if (ModalRoute.isCurrentOf(context) ?? true) {
+                    cardFocusNode.requestFocus();
+                  }
+                }
               : null,
           focusNode: focusNode,
           onFocusChange: onFocusChange,

@@ -119,6 +119,7 @@
 | זיהוי הספר של תוצאה מול הקטלוג (מפתח האינדקס + אימות כותרת) | `test/search/search_result_book_resolution_test.dart` |
 | פתיחת תוצאה מאינדקס שאינו מסונכרן (מסלול הלחיצה) | `test/search/search_result_stale_index_open_test.dart` |
 | שקילות מנוע ↔ הדגשה במרווח בין מילים | `test/search/highlight_engine_distance_parity_test.dart` |
+| חיפוש אמיתי מול ספרייה קטנה (seforim.db ואינדקס זמניים, לשימוש בטסטים חדשים) | `test/support/seforim_test_library.dart` |
 | הדגשה במדיניות התאמה — רק בשורות שהמנוע החזיר | `test/utils/highlight_match_policy_test.dart` |
 | שימור קונפיגורציית החיפוש בשכפול/שחזור טאב ובשמירה ל-JSON | `test/tabs/models/tab_search_state_clone_test.dart` |
 | איחוד התוצאות וטווח הקרבה ב-JSON של טאב החיפוש | `test/tabs/models/searching_tab_json_config_test.dart` |
@@ -211,6 +212,10 @@
 | Area | Test File |
 |------|-----------|
 | Navigation BLoC | `test/navigation/navigation_bloc_test.dart` |
+| חלוניות הצד: הבקר (session, `beforeOpen`, לכל חלון) | `test/navigation/side_panels/side_panels_controller_test.dart` |
+| חלוניות הצד בחלון הראשי (חלונית אחת, רוחב, סגירה, מקש החזרה, סימון בסרגל) | `test/navigation/side_panels/side_panel_host_test.dart` |
+| מסך העיון הריק (לוגו, כפתורים, ספרים אחרונים, הגדרת ספרייה) | `test/tabs/recent_books_empty_state_test.dart` |
+| עלייה בלי כרטיסיות שמורות (חשיפת החלון, טעינת הספרייה אחריה) | `test/navigation/startup_reveal_without_tabs_test.dart` |
 | כיווניות הכרום בשפת ממשק LTR | `test/navigation/chrome_direction_test.dart` |
 | תפריט ההקשר של כרטיסיה (משותף לרצועה העליונה ולעמודה) | `test/navigation/tab_context_menu_test.dart` |
 | Startup guard / auto-reindex | `test/navigation/startup_work_gate_test.dart`, `…startup_auto_reindex_test.dart`, `…refresh_indexing_dedupe_test.dart` |
@@ -219,15 +224,18 @@
 | Area | Test File |
 |------|-----------|
 | Bookmarks BLoC | `test/bookmarks/bookmark_bloc_test.dart` |
-| דיאלוג איתור מקורות (פריסה, הצעות, ניווט מקלדת, גדלי מסך) | `test/find_ref/find_ref_dialog_view_test.dart` |
+| חלונית איתור מקורות (פריסה, הצעות, ניווט מקלדת, גדלי מסך) | `test/find_ref/find_ref_panel_view_test.dart` |
 | האיתורים האחרונים (שמירה, מכסה, ערך פגום) | `test/find_ref/find_ref_recent_store_test.dart` |
 | סימניה מרוכזת (מודל + bloc) | `test/bookmarks/bookmark_group_test.dart` |
 | Workspaces BLoC | `test/workspaces/bloc/workspace_bloc_test.dart` |
 | מחוות החלקה בין טאבים (סינון התקנים, כיוון) | `test/tabs/reading_screen_move_tab_state_test.dart`, `…tab_swipe_direction_test.dart` |
 | Windows installer scripts (`.iss` invariants) | `test/installer/installer_scripts_test.dart` |
 | App paths / install-mode detection | `test/core/app_paths_test.dart` |
-| Library browser | `test/library/view/library_browser_preview_width_test.dart`, `…grid_items_test.dart`, `…library_browser_flat_tree_test.dart` |
-| שמירת טקסט החיפוש בניווט בספרייה ("חזור"/"בית") | `test/library/bloc/library_navigation_keeps_search_test.dart`, `test/library/view/library_empty_state_navigation_test.dart` |
+| חלונית הספרייה (עץ, פתיחת ספר, מקלדת, חיפוש); הרתמה המשותפת: `library_panel_harness.dart` | `test/library/view/library_panel_test.dart` |
+| עץ הספרייה: שורות, סדר, "הצג עוד", ומה שנזכר בין פתיחות | `test/library/models/library_tree_rows_test.dart`, `…library_panel_memory_test.dart` |
+| תוצאות החיפוש בספרייה: סדר, סינון, צמצום, קישורי מחבר ותיקייה | `test/library/view/library_search_results_test.dart`, `…library_topics_chips_test.dart`, `…library_search_scope_test.dart`, `…library_search_result_links_test.dart` |
+| שורות הספרייה: סמלים, תפריט ⋮, תצוגה בריחוף | `test/library/view/library_items_test.dart`, `…book_hover_preview_test.dart` |
+| טעינה מחדש של הספרייה (F5 והכפתור) | `test/library/view/library_f5_refresh_test.dart`, `…library_reload_loading_test.dart` |
 | Empty library screen | `test/empty_library/empty_library_screen_test.dart` |
 | טקסט מעוצב ב-PDF (גופן Type0 עם גליפים מ-shaper, פריסה ויישור, bidi) | `test/printing/shaped_text/pdf_shaped_font_test.dart`, `…shaped_text_layout_test.dart` |
 | גופן לא מוטמע ב-PDF (עברית נעלמת מתצוגה/חיפוש/אינדוקס — `PdfFontFallback`) | `test/pdf_book/pdf_font_fallback_test.dart` |
@@ -250,11 +258,13 @@
 | דגל שינויים שלא נשמרו בתוסף (`ui.setUnsavedChanges`, רגיסטרי, שומר סגירת כרטיסיה) | `test/plugins/bridge/plugin_bridge_set_unsaved_changes_test.dart`, `test/plugins/services/plugin_unsaved_changes_registry_test.dart`, `test/tabs/utils/confirm_close_tabs_test.dart` |
 | תוסף ללא ממשק (`headless`: מניפסט, אימות חוסם, המעטפת הווירטואלית) | `test/plugins/services/plugin_headless_test.dart`, `test/tools/tool_catalog_test.dart` |
 | Plugin permission enforcement / rate limiting | `test/plugins/bridge/plugin_bridge_handler_test.dart` |
+| שערי הרשת של WebView התוסף (ניווט ובקשות לאתר חסום, 204 למסמך של המסגרת הראשית מול 403 לכל בקשה אחרת, ההודעה בחלון של הלשונית, חסימה שקטה בשער הניווט ב־WPE עקב סיווג מסגרות לא ודאי) | `test/plugins/view/plugin_blocked_website_test.dart`, `test/plugins/view/plugin_tab_page_entrypoint_test.dart` |
 | קיצורי ניווט של התוכנה בתוך WebView של תוסף (רשימה מוזרקת, תפיסה ב-JS, הזרקה לצינור המקלדת) | `test/plugins/services/plugin_host_shortcuts_test.dart`, `test/plugins/view/plugin_host_shortcut_script_test.dart` |
 | Plugin highlights / reader section tracking | `test/plugins/services/plugin_highlight_registry_test.dart`, `…reader_section_content_tracker_test.dart`, `…reader_section_sync_gate_test.dart` |
 | Plugin foreground suspend/resume | `test/plugins/services/plugin_runtime_dispatcher_test.dart` |
 | פוקוס מקלדת ל-WebView של תוסף (הקלדה מיד בפתיחה) | `test/plugins/services/plugin_webview_focus_test.dart`, `…plugin_keyboard_focus_test.dart` |
 | שחזור פוקוס ה-WebView של תוסף בחזרה לחלון (Alt-Tab) | `test/plugins/view/widgets/plugin_webview_focus_restorer_test.dart` |
+| תוספים והרחבות שאינם בשימוש (ספירת ימי שימוש, נקודות הכניסה שנחשבות שימוש, ההודעה, ההסרה המרוכזת והסימון בניהול) | `test/plugins/services/plugin_usage_tracker_test.dart`, `…plugin_usage_entry_points_test.dart`, `…unused_plugins_notifier_test.dart`, `test/plugins/view/unused_plugins_dialog_test.dart`, `test/settings/panels/tools_management_panel_test.dart` |
 | בדיקת עדכוני תוספים מהחנות (שירות batch, קוביט, צ'יפ "עדכון זמין") | `test/plugins/services/plugin_update_check_service_test.dart`, `test/plugins/bloc/plugin_updates_cubit_test.dart`, `test/plugins/view/plugin_update_chip_test.dart` |
 
 **Tools & plugins as reading tabs**
@@ -334,13 +344,7 @@
 
 | Area | Test File |
 |------|-----------|
-| פתרון ספר של מפרש בדיאלוג "איתור מקורות" (id → כותרת, אינדקס העץ) | `test/find_ref/find_ref_book_by_id_test.dart` |
-
-### `test/library/`
-
-| Area | Test File |
-|------|-----------|
-| תאריך עברי + דף יומי בסרגל הספרייה (היום הלוחי) | `test/library/view/library_daf_yomi_test.dart` |
+| פתרון ספר של מפרש בחלונית "איתור מקורות" (id → כותרת, אינדקס העץ) | `test/find_ref/find_ref_book_by_id_test.dart` |
 
 ### `test/migration/`
 
@@ -349,6 +353,7 @@
 | עמידות סריקה לקובץ פגום (§76) | `test/migration/generator_corrupted_file_test.dart` |
 | אינטגרציה: סריקת תיקייה לכל הפורמטים → DB → פתיחה → זיהוי שינוי | `test/migration/sync/file_sync_document_formats_test.dart` |
 | ייבוא ספרים בכל קידוד לתוך SQLite (סריקה→שורות→TOC) | `test/migration/sync/file_sync_text_encodings_test.dart` |
+| כשלי סריקה בתיקיות האישיות (`user_scan_failure`: קובץ שנכשל ולא השתנה לא נסרק ולא מדווח שוב) | `test/migration/sync/file_sync_scan_failures_test.dart` |
 
 ### `test/tabs/`
 

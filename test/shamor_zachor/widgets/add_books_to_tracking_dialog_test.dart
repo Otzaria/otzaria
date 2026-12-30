@@ -182,6 +182,37 @@ void main() {
       isNull,
     );
   });
+  for (final leads in [true, false]) {
+    testWidgets('ספר מוביל לפני תתי-התיקיות בעץ (#6232, leads=$leads)', (
+      tester,
+    ) async {
+      final shelf = _category('חובות הלבבות');
+      final commentaries = _category('מפרשים', parent: shelf);
+      commentaries.books.add(
+        TextBook(title: 'מרפא לנפש', id: 31, category: commentaries),
+      );
+      shelf.books.addAll([
+        TextBook(title: 'ספר אחר', id: 11, category: shelf, order: 1),
+        TextBook(
+          title: 'הספר המוביל',
+          id: 10,
+          category: shelf,
+          order: 2,
+          leadsShelf: leads,
+        ),
+      ]);
+      await _pumpDialog(tester, library: Library(categories: [shelf]));
+      await _expandCategory(tester, 'חובות הלבבות');
+
+      double top(String title) => tester.getTopLeft(find.text(title)).dy;
+      final titles = leads
+          ? ['הספר המוביל', 'מפרשים', 'ספר אחר']
+          : ['מפרשים', 'ספר אחר', 'הספר המוביל'];
+      final tops = [for (final t in titles) top(t)];
+      expect([...tops]..sort(), tops, reason: 'מלמעלה למטה: $titles');
+    });
+  }
+
   testWidgets('שורות הקטגוריות והספרים מופרדות בקו דק לכל רוחב השורה', (
     tester,
   ) async {

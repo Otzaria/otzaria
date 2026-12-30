@@ -53,6 +53,12 @@ class _ClosedTabEntry {
   });
 }
 
+typedef _PendingTabOpening = ({
+  OpenedTab? tab,
+  String? focusKey,
+  Completer<void> completion,
+});
+
 /// רוחב אזור הקריאה לכל [TabsBloc], כפי שמסך הקריאה מדווח בכל בנייה. נשמר
 /// לפי זהות ה-bloc ולא כשדה בו: כל חלון הוא bloc אחר ברוחב אחר, ואין צורך
 /// שכל מחליף של ה-bloc יממש ממשק נוסף.
@@ -117,9 +123,55 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   List<OpenedTab>? _pendingSaveTabs;
   int _pendingSaveIndex = 0;
   Future<void>? _saveDrain;
-  final _pendingOpenTabs = Queue<Completer<void>>();
-  final _pendingAddTabs = Queue<Completer<void>>();
+  final _pendingOpenTabs = Queue<_PendingTabOpening>();
+  final _pendingAddTabs = Queue<_PendingTabOpening>();
   final _pendingRemovals = Queue<Future<void>?>();
+
+  /// מחזיר את השלמת הפתיחות שכבר בתור, אם יש כאלו.
+  Future<void>? get pendingTabOpens {
+    if (_pendingOpenTabs.isEmpty) {
+      return _pendingAddTabs.lastOrNull?.completion.future;
+    }
+    if (_pendingAddTabs.isEmpty) return _pendingOpenTabs.last.completion.future;
+    return Future.wait<void>([
+      _pendingOpenTabs.last.completion.future,
+      _pendingAddTabs.last.completion.future,
+    ]).then<void>((_) {});
+  }
+
+  /// אמת רק לעץ הפעיל של הסשן, גם בזמן שפירוק ה-bloc הישן עדיין ממתין.
+  bool isCurrentWindowSession(WindowTabsSession session) =>
+      identical(_session, session) && !_sessionReplaced && _closeFuture == null;
+
+  /// מופע קיים או פתיחה שכבר נשלחה וממתינה בתור של החלון.
+  bool hasOpenOrPendingToolTab(String toolId) =>
+      openToolInstanceCount(state.tabs, toolId) > 0 ||
+      pendingToolInstanceCount(toolId) > 0;
+
+  /// מונה פתיחות כלי שטרם פורסמו, כולל חלוניות של כרטיסייה מפוצלת.
+  int pendingToolInstanceCount(String toolId) {
+    final open = state.tabs
+        .expand(leafPanes)
+        .whereType<ToolTab>()
+        .where((tab) => tab.toolId == toolId);
+    final instanceIds = {for (final tab in open) tab.instanceId};
+    final openCount = instanceIds.length;
+    final focusKeys = open.map((tab) => tab.dedupeKey).nonNulls.toSet();
+    for (final opening in _pendingOpenTabs.followedBy(_pendingAddTabs)) {
+      final tab = opening.tab;
+      if (tab == null) continue;
+      for (final tool in leafPanes(tab).whereType<ToolTab>()) {
+        if (tool.toolId != toolId || instanceIds.contains(tool.instanceId)) {
+          continue;
+        }
+        final focusKey = opening.focusKey;
+        if (focusKey == null || focusKeys.add(focusKey)) {
+          instanceIds.add(tool.instanceId);
+        }
+      }
+    }
+    return instanceIds.length - openCount;
+  }
 
   /// סשן החלון ודור העץ; עץ חדש או ייבוא מונעים מהישן לשמור.
   final WindowTabsSession _session;
@@ -290,7 +342,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       try {
         await _onAddTab(event, emit);
       } finally {
-        _pendingAddTabs.removeFirst().complete();
+        _pendingAddTabs.removeFirst().completion.complete();
       }
     }, transformer: sequential());
     on<OpenOrFocusTab>(
@@ -298,7 +350,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
         try {
           await _onOpenOrFocusTab(event, emit);
         } finally {
-          _pendingOpenTabs.removeFirst().complete();
+          _pendingOpenTabs.removeFirst().completion.complete();
         }
       },
       transformer: sequential(),
@@ -379,12 +431,27 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     super.onEvent(event);
     _pendingEvents++;
     // הרישום נעשה בשליחה: גם פתיחה שממתינה בתור חייבת להקדים את הסגירה.
-    if (event is OpenOrFocusTab) _pendingOpenTabs.add(Completer<void>());
-    if (event is AddTab) _pendingAddTabs.add(Completer<void>());
+    if (event is OpenOrFocusTab) {
+      final tab = event.targetPane == null ? event.tab : null;
+      _pendingOpenTabs.add((
+        tab: tab,
+        focusKey: !event.inBackground && tab is ToolTab ? tab.dedupeKey : null,
+        completion: Completer<void>(),
+      ));
+    }
+    if (event is AddTab) {
+      _pendingAddTabs.add((
+        tab: event.tab,
+        focusKey: null,
+        completion: Completer<void>(),
+      ));
+    }
 
     if (event is RemoveTab) {
       _pendingRemovals.add(
-        _pendingOpenTabs.isEmpty ? null : _pendingOpenTabs.last.future,
+        _pendingOpenTabs.isEmpty
+            ? null
+            : _pendingOpenTabs.last.completion.future,
       );
     }
   }
@@ -404,8 +471,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     try {
       do {
         await Future.wait([
-          for (final pending in _pendingOpenTabs) pending.future,
-          for (final pending in _pendingAddTabs) pending.future,
+          for (final pending in _pendingOpenTabs) pending.completion.future,
+          for (final pending in _pendingAddTabs) pending.completion.future,
         ]);
       } while (_pendingOpenTabs.isNotEmpty || _pendingAddTabs.isNotEmpty);
       await _flushPendingSaves();
@@ -467,6 +534,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
           ).every((i) => identical(remapped[i], state.tabs[i]));
       if (!unchanged) {
         for (var i = 0; i < remapped.length; i++) {
+          remapped[i].retainRuntimeIdOf(state.tabs[i]);
           _inheritViewTime(state.tabs[i], remapped[i]);
         }
         emit(state.copyWith(tabs: remapped));
@@ -498,6 +566,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     if (replaced.isEmpty) return;
     final previous = state.tabs;
     for (final i in replaced) {
+      refreshed[i].retainRuntimeIdOf(previous[i]);
       _inheritViewTime(previous[i], refreshed[i]);
     }
     _emitAndSaveTabs(emit, refreshed);
@@ -825,6 +894,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     event.newTab.isPinned = event.oldTab.isPinned;
     final newTabs = List<OpenedTab>.from(state.tabs);
     newTabs[index] = event.newTab;
+    event.newTab.retainRuntimeIdOf(event.oldTab);
     _inheritViewTime(event.oldTab, event.newTab);
 
     _emitAndSaveTabs(emit, newTabs);
@@ -1056,16 +1126,12 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       final targetPage = incomingTab.pageNumber;
       final noteAnchor = incomingTab.takePersonalNoteNavigationRequest();
       if (noteAnchor == null) targetPdf.rememberLocationForJump();
-      // עדכון pageNumber בטאב כך שיישמר ל-restore עתידי וכך שאם המסך עוד
-      // לא הצטרף ל-controller, הטעינה הבאה תיפתח בעמוד הנכון.
-      targetPdf.pageNumber = targetPage;
       if (noteAnchor != null) {
+        targetPdf.pageNumber = targetPage;
         targetPdf.requestPersonalNoteNavigation(noteAnchor);
         return;
       }
-      if (targetPdf.pdfViewerController.isReady) {
-        targetPdf.pdfViewerController.goToPage(pageNumber: targetPage);
-      }
+      targetPdf.jumpToPage(targetPage);
       return;
     }
 
@@ -1201,9 +1267,15 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     }
 
     if (matchHistorySlot) {
-      if (openTab.historySlot != targetTab.historySlot) return false;
+      // מקום אחר באותו ספר ממקד את הטאב רק כשהוא כבר מציג אותו (#8142).
+      if (openTab.historySlot != targetTab.historySlot) {
+        return _showsSamePlace(openTab, targetTab) && !_isSlotOpen(targetTab);
+      }
       // null משותף לרשומות ישנות ללא שיוך מוכח, ולכן גם הכותרת חייבת להתאים.
-      if (targetTab.historySlot != null) return true;
+      if (targetTab.historySlot != null ||
+          _showsSamePlace(openTab, targetTab)) {
+        return true;
+      }
     }
 
     // ניווט למיקום בספר פתוח: זהות הספר מספיקה, אין צורך בהתאמת כותרת/מיקום.
@@ -1219,6 +1291,28 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       targetTab: targetTab,
     );
   }
+
+  /// ל-slot ישן ללא מזהה נדרשת התאמה גם למקום הקריאה.
+  bool _isSlotOpen(OpenedTab targetTab) => state.tabs
+      .expand(leafPanes)
+      .any(
+        (open) =>
+            open.historySlot == targetTab.historySlot &&
+            _isSameBook(open, targetTab) &&
+            (targetTab.historySlot != null || _showsSamePlace(open, targetTab)),
+      );
+
+  /// [openTab] כבר מציג את מקום [targetTab]: אותו עמוד, או שורת היעד גלויה.
+  bool _showsSamePlace(OpenedTab openTab, OpenedTab targetTab) =>
+      switch ((openTab, targetTab)) {
+        (PdfBookTab open, PdfBookTab target) =>
+          open.pageNumber == target.pageNumber,
+        (TextBookTab open, TextBookTab target) =>
+          open.index == target.index ||
+              open.lines.position.value?.visibleLines.contains(target.index) ==
+                  true,
+        _ => false,
+      };
 
   /// החלונית המתאימה בתוך [openTab], או `null` כשהטאב עצמו הוא ההתאמה.
   Future<OpenedTab?> _matchingPaneIn(
@@ -1575,17 +1669,18 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     SetCurrentTab event,
     Emitter<TabsState> emit,
   ) async {
-    if (event.index >= 0 && event.index < state.tabs.length) {
-      final tabsToSave = state.tabs;
+    final tabsToSave = state.tabs;
+    final index = event.targetTabId == null
+        ? event.index
+        : tabsToSave.indexWhere((tab) => tab.runtimeId == event.targetTabId);
+    if (index >= 0 && index < tabsToSave.length) {
       final pane = event.pane;
       final paneInTab =
           pane != null &&
-          leafPanes(
-            state.tabs[event.index],
-          ).any((leaf) => identical(leaf, pane));
+          leafPanes(tabsToSave[index]).any((leaf) => identical(leaf, pane));
       emit(
         state.copyWith(
-          currentTabIndex: event.index,
+          currentTabIndex: index,
           activePane: paneInTab
               ? ActivePaneUpdate.set(pane)
               : const ActivePaneUpdate.unchanged(),
@@ -1593,7 +1688,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       );
       // מעבר טאב לא משנה את רשימת הטאבים — שומרים רק את האינדקס הנוכחי
       // במקום לקודד מחדש את כל הטאבים.
-      await _saveCurrentTabIndex(tabsToSave, event.index);
+      await _saveCurrentTabIndex(tabsToSave, index);
     }
   }
 

@@ -8,6 +8,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+import 'package:otzaria/find_ref/repository/find_ref_ranking.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
 import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -178,6 +179,222 @@ void main() {
       expect(tocCalls, FindRefRepository.maxSecondaryTocLookups);
     },
   );
+
+  group('שם ספר אישי שמתחיל במילת דור (issue #7973)', () {
+    const title = 'ראשונים בענין עירוי ככלי ראשון';
+    const rishonTitle = 'עבד המלך על נביאים ראשונים בענין התפילה';
+
+    FindRefRepository eraRepo({
+      required List<_Book> books,
+      List<List<String>>? eraTopics,
+      List<String>? regularSearches,
+      String eraTitle = rishonTitle,
+      int eraCount = 1,
+    }) => FindRefRepository(
+      dataRepository: MockDataRepository(),
+      isReferenceBooksCacheLoaded: () => true,
+      warmUpReferenceBooksCache: () async {},
+      searchReferenceBooks: (query, {limit = 50}) {
+        regularSearches?.add(query);
+        return const [];
+      },
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getCategoryPathSync: (_) => null,
+      getCategoryPath: (_) async => '',
+      getAllUserBooks: () async => books,
+      getUserBookTocEntries: (_, _, {queryTokens}) async => const [],
+      searchByEraAndTopic: (era, topic, {int limit = 200}) {
+        eraTopics?.add(topic);
+        return [
+          if (topic.every(
+            (t) => eraTitle
+                .split(' ')
+                .any(
+                  (w) => w.startsWith(t),
+                ),
+          ))
+            for (var i = 0; i < eraCount; i++)
+              ReferenceBookHit(
+                bookId: i + 7,
+                title: eraTitle,
+                normalizedTitle: eraTitle,
+                filePath: '',
+                fileType: 'txt',
+                matchRank: 0,
+                orderIndex: 1,
+              ),
+        ];
+      },
+    );
+
+    for (final query in ['ראשונים בענין', 'ראשונים בענין עי']) {
+      test('"$query" מוצא את הספר האישי לצד ספרי הראשונים', () async {
+        final topics = <List<String>>[];
+        final repo = eraRepo(books: [_book(1, title)], eraTopics: topics);
+        addTearDown(repo.disposeForTesting);
+
+        final results = await repo.findRefs(query, includePersonalBooks: true);
+
+        expect(
+          results.where((r) => r.source == BookSource.user).map((r) => r.title),
+          contains(title),
+        );
+        expect(topics, isNotEmpty, reason: 'מסלול הדור עדיין נבדק');
+      });
+    }
+
+    test('"ראשונים בענין" — תוצאות הדור נשארות', () async {
+      final repo = eraRepo(books: [_book(1, title)]);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים בענין',
+        includePersonalBooks: true,
+      );
+
+      expect(results.map((r) => r.title), contains(rishonTitle));
+    });
+
+    test('מילת דור אחרת: הספר האישי קודם, וכל תוצאה מופיעה פעם אחת', () async {
+      const acharonTitle = 'אחרונים בענין שבת';
+      final repo = eraRepo(
+        books: [_book(1, acharonTitle), _book(2, 'קונטרס אחר')],
+      );
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'אחרונים בענין',
+        includePersonalBooks: true,
+      );
+      final titles = results.map((r) => r.title).toList();
+
+      expect(titles.first, acharonTitle);
+      expect(titles, contains(rishonTitle));
+      expect(titles.toSet(), hasLength(titles.length));
+    });
+
+    test('ספר אישי שאין בו כל מילות השאילתה בא אחרי תוצאות הדור', () async {
+      const eraTitle = 'רש"י על ראש השנה';
+      final repo = eraRepo(
+        eraTitle: eraTitle,
+        books: [
+          for (final (i, m) in [
+            'ברכות',
+            'שבת',
+            'עירובין',
+            'פסחים',
+            'שקלים',
+            'יומא',
+            'סוכה',
+            'ביצה',
+            'ראש השנה',
+            'תענית',
+            'מגילה',
+            'מועד קטן',
+            'חגיגה',
+            'יבמות',
+            'כתובות',
+            'נדרים',
+            'נזיר',
+            'סוטה',
+            'גיטין',
+            'קידושין',
+            'בבא קמא',
+            'בבא מציעא',
+            'בבא בתרא',
+            'סנהדרין',
+            'מכות',
+            'שבועות',
+            'עבודה זרה',
+            'הוריות',
+            'זבחים',
+            'מנחות',
+            'חולין',
+            'בכורות',
+            'ערכין',
+            'תמורה',
+            'כריתות',
+            'מעילה',
+            'נדה',
+          ].indexed)
+            _book(i + 1, 'ליקוטי ראשונים $m'),
+        ],
+      );
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים ראש השנה',
+        includePersonalBooks: true,
+      );
+      final titles = results.map((r) => r.title).toList();
+
+      // "ראש" הוא גם תחילת "ראשונים", ולכן גם ספרים בלי "השנה" נמצאים.
+      expect(titles.take(2), ['ליקוטי ראשונים ראש השנה', eraTitle]);
+      // השאר עדיין מוצגים, אחרי תוצאות הדור.
+      expect(titles.skip(2), isNotEmpty);
+      expect(titles.skip(2), everyElement(startsWith('ליקוטי ראשונים ')));
+    });
+
+    test('ספר אישי בשאילתת דור אינו מריץ חיפוש רשמי נוסף', () async {
+      final regular = <String>[];
+      final repo = eraRepo(books: [_book(1, title)], regularSearches: regular);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים בענין',
+        includePersonalBooks: true,
+      );
+
+      expect(results.map((r) => r.title), [title, rishonTitle]);
+      expect(regular, isEmpty);
+    });
+
+    test('ספרים אישיים משתמשים רק במקומות הפנויים אחרי תוצאות הדור', () async {
+      for (final eraCount in [findRefMaxResultCap - 1, findRefMaxResultCap]) {
+        final repo = eraRepo(
+          books: [_book(1, title), _book(2, 'ראשונים בענין תוספת')],
+          eraCount: eraCount,
+        );
+        addTearDown(repo.disposeForTesting);
+
+        final baseline = await repo.findRefs('ראשונים בענין');
+        final results = await repo.findRefs(
+          'ראשונים בענין',
+          includePersonalBooks: true,
+        );
+
+        expect(baseline.length, eraCount);
+        expect(results.length, findRefMaxResultCap);
+        expect(
+          results.where((r) => r.source.isOfficial).map((r) => r.bookId),
+          baseline.map((r) => r.bookId),
+        );
+      }
+    });
+
+    test('בלי ספרים אישיים שאילתת דור אינה רצה שוב במסלול הרגיל', () async {
+      final regular = <String>[];
+      final repo = eraRepo(books: const [], regularSearches: regular);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs(
+        'ראשונים בענין',
+        includePersonalBooks: true,
+      );
+
+      expect(results.map((r) => r.title), [rishonTitle]);
+      expect(regular, isEmpty);
+    });
+
+    test('בלי ספרים אישיים — רק תוצאות הדור, כמו קודם', () async {
+      final repo = eraRepo(books: [_book(1, title)]);
+      addTearDown(repo.disposeForTesting);
+
+      final results = await repo.findRefs('ראשונים בענין');
+
+      expect(results.map((r) => r.title), [rishonTitle]);
+    });
+  });
 
   group('ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי', () {
     Future<List<DbReferenceResult>> personal(

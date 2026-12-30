@@ -6,14 +6,17 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/library_update/mirror/library_mirror.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_update_frequency.dart';
 import 'package:otzaria/semantic_search/models/semantic_engine_models.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
+import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
+import 'package:otzaria/semantic_search/repository/semantic_mirror_source.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 import 'package:otzaria/settings/dialogs/change_location_dialog.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
@@ -85,12 +88,39 @@ void main() {
     'https://github.com/foreign/model/releases/download/a',
     'https://github.com/Otzaria/otzaria-semantic-search/releases/download/%2fescape',
     'https://github.com/Otzaria/otzaria-semantic-search/releases/download/latest',
+    'http://github.com/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com:444/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com.example.com/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://user@github.com/Otzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/latest',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/latest/download',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/m/',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/m?x=1',
+    'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/m#x',
+    'https://github.com/Otzaria/SeforimSemanticSearch/raw/download/m',
+    'https://github.com/Otzaria/SeforimSemanticSearch2/releases/download/m',
+    'https://github.com/Otzaria/seforimsemanticsearch/releases/download/m',
+    'https://github.com/Otzaria/SeforimSearchEngine/releases/download/m',
+    'https://github.com/Otzaria-/SeforimSemanticSearch/releases/download/m',
+    'https://github.com/0tzaria/SeforimSemanticSearch/releases/download/m',
+    'https://github.com/Otzaria%2FSeforimSemanticSearch/releases/download/x/m',
   ]) {
     test('rejects untrusted or mutable origin $origin', () {
       expect(
         () => SemanticCatalogProfile.parse(profile()..['baseUrl'] = origin),
         throwsFormatException,
       );
+    });
+  }
+  for (final repository in [
+    'SeforimSemanticSearch',
+    'otzaria-semantic-search',
+  ]) {
+    test('accepts a model release of Otzaria/$repository', () {
+      final base =
+          'https://github.com/Otzaria/$repository/releases/download/m-v2';
+      final entry = SemanticCatalogProfile.parse(profile()..['baseUrl'] = base);
+      expect(entry.release.urlOf(entry.release.graph), '$base/model.onnx');
     });
   }
   test('rejects altered identity, tokenizer or graph file path', () {
@@ -369,6 +399,54 @@ void main() {
     },
   );
 
+  test('the model may move to the new repository; its files may not', () async {
+    const moved =
+        'https://github.com/Otzaria/SeforimSemanticSearch/releases/download/model-daas-p256-e4l8-v2';
+    final file = File('${root.path}/catalog.json');
+    final client = CatalogClient();
+    final store = SemanticCatalogStore(file, client);
+    await store.refresh();
+    final before = store.preferred!.release;
+
+    String changed(int revision, void Function(Map<String, dynamic>) change) {
+      final json = jsonDecode(catalogue(revision: revision)) as Map;
+      final entry = (json['profiles'] as List).single as Map<String, dynamic>;
+      change(entry..['baseUrl'] = moved);
+      return jsonEncode(json);
+    }
+
+    for (final (name, change)
+        in <(String, void Function(Map<String, dynamic>))>[
+          ('license hash', (p) => (p['license'] as Map)['sha256'] = '00' * 32),
+          ('license size', (p) => (p['license'] as Map)['size'] = 1),
+          (
+            'license name',
+            (p) => (p['license'] as Map)['name'] = 'LICENSE.txt',
+          ),
+          ('no notice', (p) => p['notice'] = null),
+          ('label', (p) => p['label'] = 'other'),
+          ('graph hash', (p) => (p['graph'] as Map)['sha256'] = '00' * 32),
+          ('identity', (p) => p['identityJson'] = '${p['identityJson']} '),
+          ('id', (p) => p['id'] = 'other-id'),
+        ]) {
+      client.value = changed(2, change);
+      await expectLater(store.refresh(), throwsFormatException, reason: name);
+    }
+
+    client.value = changed(1, (_) {});
+    await expectLater(store.refresh(), throwsFormatException);
+
+    client.value = changed(2, (_) {});
+    await store.refresh();
+    final reopened = SemanticCatalogStore(file, CatalogClient());
+    await reopened.load();
+    final after = reopened.preferred!.release;
+    expect(after.baseUrl, moved);
+    expect(after.graph, before.graph);
+    expect(after.tokenizer, before.tokenizer);
+    expect(after.license, before.license);
+  });
+
   SemanticSearchRepository repository(
     FakeBackend backend,
     FakeSettingsStore settings,
@@ -394,6 +472,91 @@ void main() {
         const DiskSpaceInfo(volumeId: 'test', freeBytes: -1),
     catalogClient: catalog,
   );
+
+  test(
+    'עדכון מהכונן: סט ישן מותקן וקטלוג מעדיף מודל אחר: כונן חדש אינו מוצע',
+    () async {
+      installModelFiles(root);
+      final backend = FakeBackend()..vectors = SemanticVectorsSummary.absent;
+      final settings = FakeSettingsStore()..dataEnabled = true;
+      final newer = SemanticVectorsRelease(
+        libraryTag: 'v31-20260930165019',
+        releaseTag: 'vectors-qa491-v31-20260930165019',
+        toLibraryVersion: 31,
+        kind: 'base',
+        manifestJson: '{"kind":"base"}',
+        publishedManifestSha256: 'ab' * 32,
+        files: const [],
+        segmentUncompressedSize: 10,
+      );
+      final locator = FakeLocator(newer);
+      final repo = repository(
+        backend,
+        settings,
+        CatalogClient(),
+        locator,
+        FakeDownloads(),
+        libraryVersion: () async => 31,
+      );
+      // הקטלוג נטען כשעוד אין סט, ואחר כך מותקן סט של המודל הישן.
+      await repo.refresh();
+      backend.vectors = installedV30;
+      final source = SemanticMirrorSource(
+        mirror: LibraryMirror.parse(root.path, {
+          'formatVersion': 1,
+          'repositories': <String, Object?>{},
+          'files': <String, Object?>{},
+        }),
+        locator: locator,
+        download: FakeDownloads().call,
+      );
+
+      expect(await repo.mirrorVectorsOffer(source), isNull);
+      expect(locator.lookups, isEmpty);
+    },
+  );
+
+  test('עדכון מהכונן: סט של קטלוג שכבר אינו ממליץ עליו אינו מוצע', () async {
+    installModelFiles(root);
+    final entry = SemanticModelCatalog.parse(catalogue()).preferred!;
+    final installed = SemanticVectorsSummary(
+      present: true,
+      modelFamilyId: entry.identity.familyId,
+      libraryVersion: 30,
+      libraryReleaseTag: 'v30-20260930165019',
+      identityDigest: '22' * 32,
+      segments: installedV30.segments,
+    );
+    final locator = FakeLocator(
+      releaseV30(family: entry.family, identityDigest: '22' * 32),
+    );
+    final settings = FakeSettingsStore()..dataEnabled = true;
+    final source = CatalogClient();
+    SemanticSearchRepository make() => repository(
+      FakeBackend()..vectors = installed,
+      settings,
+      source,
+      locator,
+      FakeDownloads(),
+      libraryVersion: () async => 31,
+    );
+    await make().refresh();
+    source.value = catalogue(revision: 2, empty: true);
+    final repo = make();
+    await repo.refresh();
+    final mirror = SemanticMirrorSource(
+      mirror: LibraryMirror.parse(root.path, {
+        'formatVersion': 1,
+        'repositories': <String, Object?>{},
+        'files': <String, Object?>{},
+      }),
+      locator: locator,
+      download: FakeDownloads().call,
+    );
+
+    expect(await repo.mirrorVectorsOffer(mirror), isNull);
+    expect(locator.lookups, isEmpty);
+  });
 
   test('replacement keeps old search until commit, then reopens from cached profile', () async {
     installModelFiles(root);
@@ -719,19 +882,30 @@ void main() {
     },
   );
 
-  test('offline and disabled refresh never fetch a catalogue', () async {
-    final source = CatalogClient();
-    final settings = FakeSettingsStore()..isOfflineMode = true;
-    final repo = repository(
-      FakeBackend(),
-      settings,
-      source,
-      FakeLocator(),
-      FakeDownloads(),
-    );
-    await repo.refresh();
-    expect(source.calls, 0);
-  });
+  test(
+    'an explicit download while offline never requests a catalogue',
+    () async {
+      installModelFiles(root);
+      final client = CatalogClient();
+      final locator = FakeLocator();
+      final downloads = FakeDownloads();
+      final repo = repository(
+        FakeBackend(),
+        FakeSettingsStore()
+          ..dataEnabled = true
+          ..isOfflineMode = true,
+        client,
+        locator,
+        downloads,
+      );
+
+      await repo.enableAndDownload();
+
+      expect(client.calls, 0);
+      expect(locator.lookups, isEmpty);
+      expect(downloads.urls, isEmpty);
+    },
+  );
 
   test(
     'metadata changes notify the UI even if no vectors were installed',

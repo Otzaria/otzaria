@@ -52,13 +52,13 @@ class SessionContextSnapshot {
   Future<Map<String, dynamic>?> previousFor(SessionLock? session) async {
     if (session == null) return null;
     final snapshot = await previous;
-    if (snapshot == null) return null;
-    final savedAt = DateTime.tryParse('${snapshot['savedAt']}');
+    final savedAt = DateTime.tryParse('${snapshot?['savedAt']}');
     final matches =
-        snapshot['pid'] == session.pid &&
+        snapshot?['pid'] == session.pid &&
         savedAt != null &&
         !savedAt.isBefore(session.startedAt);
-    return matches ? snapshot : null;
+    if (session.developmentBuild != true) return matches ? snapshot : null;
+    return {if (matches) ...?snapshot, 'developmentBuild': true};
   }
 
   /// מתחיל לשמור. פעם אחת לתהליך.

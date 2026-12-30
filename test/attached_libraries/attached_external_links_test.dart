@@ -77,13 +77,14 @@ Future<void> _holdExclusiveWriter(String path, SendPort ready) =>
 
 ExternalLinkFixtureRow _row(
   int sourceLineIndex, {
+  int sourceBookId = SeforimFixtureIds.rashiId,
   String? targetSource = 'official',
   String targetTitle = SeforimFixtureIds.bereshitTitle,
   String? targetRef,
   int? targetLineIndex,
   String? connectionType = 'SOURCE',
 }) => (
-  sourceBookId: SeforimFixtureIds.rashiId,
+  sourceBookId: sourceBookId,
   sourceLineIndex: sourceLineIndex,
   targetSource: targetSource,
   targetTitle: targetTitle,
@@ -716,6 +717,70 @@ void main() {
       ]);
     });
 
+    test('מפרש ברירת מחדל מסווג לפי דור המסד המצורף', () async {
+      final path = commentatorsDb(
+        'same-title',
+        baseTitle: bereshit,
+        defaults: [
+          (
+            'official',
+            bereshit,
+            SeforimFixtureIds.bereshitId,
+            'commentator',
+            0,
+          ),
+        ],
+      );
+      final db = sqlite3.sqlite3.open(path);
+      db.execute("UPDATE generation SET name = 'גאונים'");
+      db.execute('INSERT INTO book_generation VALUES (?, 1)', [
+        SeforimFixtureIds.bereshitId,
+      ]);
+      db.close();
+      await attach(path);
+
+      final duplicate = commentatorsDb(
+        'duplicate-default',
+        baseTitle: SeforimFixtureIds.rashiTitle,
+        defaults: [
+          (
+            'official',
+            bereshit,
+            SeforimFixtureIds.bereshitId,
+            'commentator',
+            0,
+          ),
+        ],
+      );
+      final other = sqlite3.sqlite3.open(duplicate);
+      other.execute("UPDATE generation SET name = 'תורה שבכתב'");
+      other.execute('INSERT INTO book_generation VALUES (?, 1)', [
+        SeforimFixtureIds.bereshitId,
+      ]);
+      other.close();
+      final duplicateLibrary = await attach(duplicate);
+
+      final defaults = await officialDefaults();
+      expect(defaults.commentators.map((c) => c.title), [
+        SeforimFixtureIds.rashiTitle,
+        bereshit,
+      ]);
+      expect(
+        (await links.commentatorSources(
+          title: bereshit,
+          categoryId: SeforimFixtureIds.torahCategoryId,
+          source: BookSource.official,
+        ))[SeforimFixtureIds.rashiTitle],
+        BookSource.attached(duplicateLibrary.slug),
+      );
+      expect(
+        await DefaultCommentators.getBaseCommentators(
+          await bookOf(BookSource.official, bereshit),
+        ),
+        [bereshit, SeforimFixtureIds.rashiTitle],
+      );
+    });
+
     test('targum, targetSource ריק ומקור יעד אחר', () async {
       await attach(
         commentatorsDb(
@@ -1148,6 +1213,52 @@ void main() {
       });
       expect(await read(), hasLength(1));
       expect(await read(), hasLength(1));
+    });
+
+    test('סיכום קישורים חיצוניים מסנן יעד לפני איגוד כותרת', () async {
+      final path = attachedDb(
+        'ext',
+        rows: [
+          _row(0, targetLineIndex: 1),
+          _row(
+            0,
+            sourceBookId: SeforimFixtureIds.bereshitId,
+            targetLineIndex: 1,
+          ),
+        ],
+      );
+      final db = sqlite3.sqlite3.open(path);
+      db.execute('UPDATE book SET title = ? WHERE id = ?', [
+        _commentaryTitle,
+        SeforimFixtureIds.bereshitId,
+      ]);
+      db.close();
+      final library = await attach(path);
+      await links.sync();
+      final source = BookSource.attached(library.slug);
+
+      Future<LinkTargetSummary> read({
+        Map<BookSource, Set<int>> hidden = const {},
+      }) async {
+        final summary = await links.targetsSummary(
+          title: SeforimFixtureIds.bereshitTitle,
+          categoryId: null,
+          source: BookSource.official,
+          hiddenCommentaryIds: hidden,
+        );
+        return summary.targets.singleWhere(
+          (target) => target.targetTitle == _commentaryTitle,
+        );
+      }
+
+      expect((await read()).linkCount, 2);
+      final summary = await read(
+        hidden: {
+          source: {SeforimFixtureIds.rashiId},
+        },
+      );
+      expect(summary.targetBookIds, [SeforimFixtureIds.bereshitId]);
+      expect(summary.linkCount, 1);
     });
 
     test('נעילת יעד זמנית אינה נשמרת כסיכום קישורים ריק', () async {

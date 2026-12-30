@@ -8,6 +8,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -20,11 +21,14 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/reading_position.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/text_book/view/text_book_screen.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:provider/provider.dart';
 
+import '../support/side_panel_harness.dart';
 import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/reading_toc.dart';
 import '../test_helpers/stub_personal_notes_bloc.dart';
@@ -92,8 +96,9 @@ class _Harness {
 Future<_Harness> _mount(
   WidgetTester tester,
   _View view,
-  Map<String, String> shortcuts,
-) async {
+  Map<String, String> shortcuts, {
+  bool asInTextBookScreen = false,
+}) async {
   for (final MapEntry(:key, :value) in shortcuts.entries) {
     await Settings.setValue<String>(key, value);
   }
@@ -152,22 +157,15 @@ Future<_Harness> _mount(
                 TextField(controller: field),
                 if (view != _View.outside)
                   Expanded(
-                    child: view == _View.pageShape
-                        ? SimpleTextViewer(
-                            content: _lines,
-                            fontSize: 18,
-                            openBookCallback: (_) {},
-                            isMainText: true,
-                            tab: tab,
+                    // כמו ב-TextBookScreen: Alt+חיצים עוברים את אזורי הבחירה.
+                    child: asInTextBookScreen
+                        ? Focus(
+                            canRequestFocus: false,
+                            skipTraversal: true,
+                            onKeyEvent: passSegmentArrowsToGlobalShortcuts,
+                            child: _readerView(view, tab),
                           )
-                        : CombinedView(
-                            data: _lines,
-                            openBookCallback: (_) {},
-                            openLeftPaneTab: (_, {searchText}) {},
-                            textSize: 18,
-                            showCommentaryAsExpansionTiles: true,
-                            tab: tab,
-                          ),
+                        : _readerView(view, tab),
                   ),
               ],
             ),
@@ -199,6 +197,23 @@ Future<_Harness> _mount(
   expect(FocusManager.instance.primaryFocus, same(readerFocus));
   return _Harness(tab, navigation, field);
 }
+
+Widget _readerView(_View view, TextBookTab tab) => view == _View.pageShape
+    ? SimpleTextViewer(
+        content: _lines,
+        fontSize: 18,
+        openBookCallback: (_) {},
+        isMainText: true,
+        tab: tab,
+      )
+    : CombinedView(
+        data: _lines,
+        openBookCallback: (_) {},
+        openLeftPaneTab: (_, {searchText}) {},
+        textSize: 18,
+        showCommentaryAsExpansionTiles: true,
+        tab: tab,
+      );
 
 /// לחיצה עם החזקה: KeyDown, שתי חזרות ו-KeyUp.
 Future<void> _hold(
@@ -286,10 +301,45 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
       await tester.pumpAndSettle();
-      expect(harness.navigation.events, [
-        const NavigateToScreen(Screen.library),
-      ]);
+      addTearDown(resetTestSidePanels);
+      expect(testSidePanels.panel, SidePanel.library);
+      expect(harness.navigation.events, isEmpty);
       expect(harness.counts, [0, 1, 0, 0]);
+    });
+  }
+
+  for (final view in [_View.text, _View.narrowText, _View.pageShape]) {
+    _test('Alt+← / Alt+→ חוזרים ומתקדמים במיקומים כשהפוקוס בתוך הספר, '
+        'בלי ניווט קטעים (issue #7987, ${view.name})', (tester) async {
+      final harness = await _mount(tester, view, const {
+        ShortcutValidator.nextPdfLocationKey: 'alt+arrowright',
+      }, asInTextBookScreen: true);
+      final lines = harness.tab.lines;
+      lines.restoreHistory({
+        'back': [const ReadingAnchor(line: 6).toJson()],
+        'forward': <Object>[],
+      });
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+
+      expect(lines.history.value.back, isNull);
+
+      lines.restoreHistory({
+        'back': <Object>[],
+        'forward': [const ReadingAnchor(line: 7).toJson()],
+      });
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+
+      expect(lines.history.value.forward, isNull);
+      expect(harness.counts, [0, 0, 0, 0]);
     });
   }
 

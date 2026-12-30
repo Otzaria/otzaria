@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
+import 'package:otzaria/widgets/smart_text/raised_markers.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/widgets/smart_text/simple_inline_html.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
@@ -18,14 +20,25 @@ void main() {
     fontFamily: 'FrankRuhlCLM',
   );
 
-  // span עם class אינו ברשימה הלבנה של המסלול המהיר ומכריח נפילה ל-HtmlWidget.
-  const forceHtmlWidget = ' <span class="x">.</span>';
+  // `id` חוסם את המסלול המהיר (`_blockingAttributes`) ומכריח נפילה ל-HtmlWidget;
+  // `class` לבדו אינו חוסם. כל שימוש נבדק ב-[expectHtmlWidgetPath].
+  const forceHtmlWidget = ' <span id="x">.</span>';
 
   Future<double?> sizeInWidget(
     WidgetTester tester,
     String html,
     String needle,
   ) async {
+    if (html.endsWith(forceHtmlWidget)) {
+      expect(
+        SimpleInlineHtml.tryParse(
+          TextRendererService.processText(html, settings),
+          base,
+        ),
+        isNull,
+        reason: 'המסלול המהיר היה מקבל את השורה, ולא HtmlWidget',
+      );
+    }
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -112,6 +125,80 @@ void main() {
 
       expect(plainSize, closeTo(fontSize * kHtmlSmallerFontScale, 0.001));
       expect(linkedSize, closeTo(plainSize!, 0.001));
+    });
+  });
+
+  group('סוגריים מרובעים', () {
+    // מרובעים מוקטנים ב-kSquareBracketFontScale; עגולים שבתוכם — כשאר העגולים;
+    // ומה שאחרי הסוגר החיצוני — בגודל הבסיס.
+    Future<void> expectSizes(
+      WidgetTester tester,
+      String html,
+      Map<String, double> expectations,
+    ) async {
+      for (final MapEntry(key: needle, value: expected)
+          in expectations.entries) {
+        expect(
+          await sizeInWidget(tester, html, needle),
+          closeTo(expected, 0.01),
+          reason: 'מסלול מהיר: $needle',
+        );
+        expect(
+          await sizeInWidget(tester, html + forceHtmlWidget, needle),
+          closeTo(expected, 0.01),
+          reason: 'HtmlWidget: $needle',
+        );
+        expect(
+          sizeInContinuous(html, needle),
+          closeTo(expected, 0.01),
+          reason: 'קריאה רציפה: $needle',
+        );
+      }
+    }
+
+    testWidgets('קינון: מה שאחרי הסוגר החיצוני אינו מוקטן', (tester) async {
+      await expectSizes(tester, 'בסיס [מרובע (עגול [פנימי] עוד) סוף] חוץ', {
+        'מרובע': fontSize * kSquareBracketFontScale,
+        'סוף': fontSize * kSquareBracketFontScale,
+        'פנימי': fontSize * kHtmlSmallerFontScale,
+        'חוץ': fontSize,
+      });
+    });
+
+    testWidgets('תג שחוצה את הסוגר: גם ההמשך מוקטן', (tester) async {
+      await expectSizes(tester, '<b>לפני [התחלה</b> המשך] חוץ', {
+        'התחלה': fontSize * kSquareBracketFontScale,
+        'המשך': fontSize * kSquareBracketFontScale,
+        'חוץ': fontSize,
+      });
+    });
+
+    test('מיקרופדיה תלמודית, שורה 3026: הציון שבתוך המרובעים כשאר הציונים', () {
+      const line =
+          r'''האומנים שהציבור ממנה אותם, שהפסידו, כגון: נוטע אילנות שקלקל; טבח [שוחט] שניבל; אומן [מקיז דם (שיטה מקובצת בבא מציעא קט א) או מוהל (רש"י שם)<sup class="footnote-marker">547</sup>] שחבל<sup class="footnote-marker">548</sup>; סופר שטעה בשטרות; מלמד תינוקות שפשע בתינוקות ולא לימד, או שלימד בטעות (כל אלה בבבא מציעא קט א). נחלקו הדעות אימתי מותר לסלקם:''';
+      final markers = RaisedMarkers.extract(
+        TextRendererService.processText(line, settings),
+      );
+      // תווי הבידוד (LRI/PDI) הם חלק מטקסט הציון.
+      RaisedMarker marker(String number) =>
+          markers.singleWhere((m) => m.text.contains(number));
+      for (final marker in markers) {
+        expect(marker.inlineHtml, isNull, reason: marker.text);
+      }
+      expect(marker('547').scale, marker('548').scale);
+    });
+
+    test('הערה מוסתרת אינה סוגרת סוגר גלוי', () {
+      final out = TextRendererService.processText(
+        'א [ב<sup>1</sup><i class="footnote">הערה ]</i> ג ד',
+        settings,
+      );
+      expect(out, isNot(contains('font-size: 0.9167em')));
+      final paired = TextRendererService.processText(
+        'א [ב<sup>1</sup><i class="footnote">הערה</i> ג] ד',
+        settings,
+      );
+      expect(paired, contains('<span style="font-size: 0.9167em"> ג]</span>'));
     });
   });
 

@@ -24,11 +24,16 @@
 // ─── דיאלוגי בחירה ───────────────────────────────────────────────────────────
 // [SelectionDialog]                                   → selection_dialog.dart
 //
+// ─── חלון צמוד לרכיב ─────────────────────────────────────────────────────────
+// [showAnchoredPopover]                               → anchored_popover.dart
+//   שימוש: מידע על שורה ברשימה, צמוד אליה במקום במרכז המסך.
+//
 // ─── מיכל לדיאלוגים מורכבים ──────────────────────────────────────────────────
 // [AppDialogFrame(size:)]                             → app_dialog_frame.dart
 //   שימוש: טפסים (medium), רשימות וניהול (large), מסך מלא (full).
 //          תומך ב-actions, onConfirm, isDirty, scrollable.
 //
+export 'anchored_popover.dart';
 export 'confirmation_dialog.dart';
 export 'app_dialogs.dart';
 export 'dialog_teardown.dart';

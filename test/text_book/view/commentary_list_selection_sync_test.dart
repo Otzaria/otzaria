@@ -368,27 +368,6 @@ void main() {
     );
   }
 
-  testWidgets('בחירת מפרש מתפרסמת ב-controller', (tester) async {
-    final controller = SelectionSyncController();
-    addTearDown(controller.dispose);
-
-    await _pump(
-      tester,
-      textBookBloc: textBookBloc,
-      settingsBloc: settingsBloc,
-      controller: controller,
-    );
-
-    _regionState(tester).selectAll();
-    await _pumpUntil(
-      tester,
-      () => controller.activeSelectionText?.trim().isNotEmpty == true,
-    );
-
-    expect(controller.activeOwner, isNotNull);
-    expect(controller.activeSelectionText?.trim(), isNotEmpty);
-  });
-
   testWidgets('פירוק חלונית מפרשים מנקה בחירה שפורסמה', (tester) async {
     final controller = SelectionSyncController();
     addTearDown(controller.dispose);
@@ -426,7 +405,7 @@ SelectableRegionState _regionState(WidgetTester tester) =>
     tester.state<SelectableRegionState>(
       find.descendant(
         of: _selectionAreaFinder(),
-        matching: find.byType(SelectableRegion),
+        matching: find.bySubtype<SelectableRegion>(),
       ),
     );
 
@@ -562,9 +541,6 @@ class _FakeLibraryProvider implements LibraryProvider {
 
   @override
   String get providerId => 'fake';
-
-  @override
-  String get sourceIndicator => 'T';
 
   @override
   Future<Library> buildLibraryCatalog(

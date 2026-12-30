@@ -71,6 +71,7 @@ class AttachedLibrariesBloc
           _repository.libraries,
         ),
         declinedOfficial: _updates.declinedOfficial(),
+        publishedOfficial: _updates.publishedOfficial(),
       );
 
   AttachedLibrariesNotice _notice(String text, {bool isError = false}) =>
@@ -134,7 +135,10 @@ class AttachedLibrariesBloc
         attached: result.library,
       );
     }
-    return _notice(problemMessage(result.problem!), isError: true);
+    return _notice(
+      problemMessage(result.problem!, conflict: result.conflict),
+      isError: true,
+    );
   });
 
   Future<void> _onAddFolder(
@@ -316,9 +320,11 @@ class AttachedLibrariesBloc
           ),
         );
       }
-      if (now case AttachedUpdateFailed(
-        error: AttachedUpdateError.integrityMismatch,
-      ) when before != now) {
+      if (now
+          case AttachedUpdateFailed(
+            error: AttachedUpdateError.integrityMismatch,
+          )
+          when before != now) {
         notice = _notice(
           SettingsMessages.officialLibraryIntegrityMismatch(
             library.displayName,
@@ -341,10 +347,11 @@ class AttachedLibrariesBloc
     );
   }
 
-  /// ההודעה למשתמש על מסד שלא צורף.
+  /// ההודעה למשתמש על מסד שלא צורף. [conflict] — המסד שכבר מחזיק במזהה.
   static String problemMessage(
-    AttachedLibraryProblem problem,
-  ) => switch (problem) {
+    AttachedLibraryProblem problem, {
+    AttachedLibrary? conflict,
+  }) => switch (problem) {
     AttachedLibraryProblem.notFound => SettingsMessages.attachedLibraryNotFound,
     AttachedLibraryProblem.notSqlite =>
       SettingsMessages.attachedLibraryNotSqlite,
@@ -353,6 +360,8 @@ class AttachedLibrariesBloc
     AttachedLibraryProblem.noBooks => SettingsMessages.attachedLibraryNoBooks,
     AttachedLibraryProblem.openFailed =>
       SettingsMessages.attachedLibraryOpenFailed,
+    AttachedLibraryProblem.duplicateSlug when conflict != null =>
+      SettingsMessages.attachedLibraryDuplicateOf(conflict.displayName),
     AttachedLibraryProblem.duplicateSlug =>
       SettingsMessages.attachedLibraryDuplicate,
     AttachedLibraryProblem.copyFailed =>

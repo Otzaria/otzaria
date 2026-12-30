@@ -368,23 +368,38 @@ class DirectErrorReportService {
     return result;
   }
 
-  /// סקריפט שליחה קריא (ללא Base64) של הדיווחים השמורים למחשב המחובר; התוצאה
-  /// מוצגת בחלון מערכת כדי להימנע מג'יבריש עברית בקונסול.
-  OfflineSendScript buildOfflineSendScript(
-    List<DirectErrorReport> reports, {
-    required OfflineSendScriptTarget target,
-  }) {
+  /// הדיווחים השמורים לסקריפט השליחה ממחשב מחובר.
+  OfflineReportBatch offlineSendBatch(List<DirectErrorReport> reports) =>
+      _offlineBatch(reports);
+
+  static OfflineReportBatch _offlineBatch(List<DirectErrorReport> reports) {
     // דיווח פסול היה נדחה בשרת ממילא; הוא נשאר בתור לעריכה ולא מפיל את הייצוא.
     final sendable = reports.where((r) => _digestOrNull(r) != null).toList();
-    return buildOfflineReportScript(
-      target: target,
+    return OfflineReportBatch(
       endpoint: _endpoint,
       payloads: sendable.map((report) => report.toApiPayload()).toList(),
       ids: sendable.map((report) => report.id).toList(),
       idField: 'report_id',
-      baseFileName: 'otzaria_send_saved_reports',
     );
   }
+
+  /// כמו [offlineSendBatch], ישירות מהתור ודיווח אחד בכל פעם.
+  OfflineReportQueue get offlineSendQueue => OfflineReportQueue(
+    store: _reports,
+    kind: pendingKind,
+    additionalKind: linkTargetsPendingKind,
+    header: _offlineBatch(const []),
+    batchOf: _offlineBatchOf,
+    isReadable: _canReadForExport,
+  );
+
+  static bool _canReadForExport(PendingReport row) {
+    final report = _tryDecode(row);
+    return report != null && _digestOrNull(report) != null;
+  }
+
+  static OfflineReportBatch _offlineBatchOf(PendingReport row) =>
+      _offlineBatch([?_tryDecode(row)]);
 
   Future<DirectReportDeliveryResult> submitReport(
     DirectErrorReport report, {
@@ -669,6 +684,37 @@ class DirectErrorReportService {
     );
   }
 
+  /// "זה לא קישור" / "קישור לא נכון" כדיווח יעד רגיל, לשרת שלא מכיר את השדה.
+  static DirectErrorReport? _legacyLinkProblemReport(
+    DirectErrorReport report,
+    ReportServerResponse reply,
+  ) {
+    final link = report.linkTarget;
+    if (link == null ||
+        !const {
+          'proposed_target_required',
+          'digest_mismatch',
+        }.contains(reply.body?['error'])) {
+      return null;
+    }
+    final typed = link.proposedTarget?.trim().isNotEmpty == true
+        ? link.proposedTarget
+        : null;
+    final target = switch (link.linkProblem) {
+      LinkTargetReportData.notALink => ReportMessages.linkProblemNotALink,
+      LinkTargetReportData.wrongTarget =>
+        typed ?? ReportMessages.linkProblemWrongTarget,
+      _ => null,
+    };
+    if (target == null) return null;
+    return report.copyWith(
+      linkTarget: LinkTargetReportData(
+        context: link.context,
+        proposedTarget: target,
+      ),
+    );
+  }
+
   Future<_SendAttemptResult> _trySend(DirectErrorReport report) async {
     final String body;
     try {
@@ -705,7 +751,11 @@ class DirectErrorReportService {
         // חוזה §2.4: רק 200 הוא קליטה.
         case ReportResponseKind.accepted
             when response.statusCode == HttpStatus.ok:
-          if (report.isLinkTarget && !reply.linkTargetSupported) {
+          if (report.isLinkTarget &&
+              (!reply.linkTargetSupported ||
+                  (report.linkTarget!.linkProblem !=
+                          LinkTargetReportData.target &&
+                      !reply.linkProblemSupported))) {
             return _SendAttemptResult.permanentFailure(
               ReportMessages.linkTargetNotSupported,
             );
@@ -721,6 +771,11 @@ class DirectErrorReportService {
             isIdConflict: true,
           );
         case ReportResponseKind.rejected:
+          // שרת שאינו מכיר link_problem (חוזה §2.6.1) דוחה אותו; אז נשלח
+          // הדיווח הישן עם תיאור קבוע בשדה היעד.
+          if (_legacyLinkProblemReport(report, reply) case final legacy?) {
+            return await _trySend(legacy);
+          }
           if (report.isLinkTarget &&
               (reply.rejectedField == 'report_kind' ||
                   reply.body?['error'] == 'invalid_report_kind' ||

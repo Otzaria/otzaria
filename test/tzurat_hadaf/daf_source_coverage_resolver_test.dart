@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -112,63 +111,6 @@ void main() {
       DafElement(classes: ['line'], runs: [DafRun(stem, const [])]),
     ],
   );
-  test(
-    'another tractate in the range brings its own book protection',
-    () async {
-      final library = await fixture(level: 2);
-      final policy = DafOutputPolicy(
-        const DafSourceCoverage({}),
-        currentLibrary: () => library,
-      );
-      const bavli = 'תלמוד בבלי/סדר מועד';
-      final books = [
-        TextBook(id: 1, title: 'Covered source', categoryPath: bavli),
-      ];
-      final tract = await policy.includeTractBook(books, 'Covered source');
-      expect(tract.maxPrintSegments, isNotNull);
-      expect(policy.protection.allowsPdfExport, isFalse);
-      expect(policy.protection.bannerText, 'original credit');
-      await expectLater(
-        policy.includeTractBook(books, 'missing'),
-        throwsStateError,
-      );
-      // ספר אישי, ספר מצורף או ספר שאינו בבבלי באותה כותרת אינם ספר המסכת.
-      for (final other in [
-        TextBook(
-          id: 1,
-          title: 'Covered source',
-          categoryPath: bavli,
-          source: BookSource.user,
-        ),
-        TextBook(
-          id: 1,
-          title: 'Covered source',
-          categoryPath: bavli,
-          source: BookSource.attached('a'),
-        ),
-        TextBook(id: 1, title: 'Covered source', categoryPath: 'Commentary'),
-      ]) {
-        await expectLater(
-          policy.includeTractBook([other], 'Covered source'),
-          throwsStateError,
-        );
-      }
-
-      final free = await fixture(level: 0);
-      final unrestricted = DafOutputPolicy(
-        const DafSourceCoverage({}),
-        currentLibrary: () => free,
-      );
-      expect(
-        (await unrestricted.includeTractBook(
-          books,
-          'Covered source',
-        )).maxPrintSegments,
-        isNull,
-      );
-    },
-  );
-
   test('an output operation cannot mix library snapshots across sources or release after replacement', () async {
     final first = await fixture(level: 0);
     final replacement = await fixture(level: 2);

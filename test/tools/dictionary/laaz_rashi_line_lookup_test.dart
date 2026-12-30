@@ -201,31 +201,62 @@ void main() {
       );
     });
 
-    test('מתעלם מקישורים שאינם תלויי-טקסט (למשל REFERENCE)', () async {
-      final repository = DictionaryLookupRepository(
-        loadLaazEntries: () async => <LaazDictionaryEntry>[
-          _entry(sourceLineIndex: 4),
-        ],
-        loadLaazLinks: () async => <Link>[
-          _laazLink(
-            sourceLineIndex: 4,
-            rashiTitle: 'רש"י על בראשית',
+    test(
+      'קישור REFERENCE לרש"י נטען (מספרייה 32 זה סוג קישורי הלעז)',
+      () async {
+        final repository = DictionaryLookupRepository(
+          loadLaazEntries: () async => <LaazDictionaryEntry>[
+            _entry(sourceLineIndex: 4),
+          ],
+          loadLaazLinks: () async => <Link>[
+            _laazLink(
+              sourceLineIndex: 4,
+              rashiTitle: 'רש"י על בראשית',
+              rashiLineIndex: 15,
+              connectionType: 'REFERENCE',
+            ),
+          ],
+        );
+
+        await repository.ensureLaazLinksLoaded();
+
+        expect(
+          repository.laazForRashiLine(
+            rashiBookTitle: 'רש"י על בראשית',
             rashiLineIndex: 15,
-            connectionType: 'REFERENCE',
           ),
-        ],
-      );
+          hasLength(1),
+        );
+      },
+    );
 
-      await repository.ensureLaazLinksLoaded();
+    for (final type in ['LINKER', 'OTHER', 'QUOTATION']) {
+      test('מתעלם מקישור $type', () async {
+        final repository = DictionaryLookupRepository(
+          loadLaazEntries: () async => <LaazDictionaryEntry>[
+            _entry(sourceLineIndex: 4),
+          ],
+          loadLaazLinks: () async => <Link>[
+            _laazLink(
+              sourceLineIndex: 4,
+              rashiTitle: 'רש"י על בראשית',
+              rashiLineIndex: 15,
+              connectionType: type,
+            ),
+          ],
+        );
 
-      expect(
-        repository.laazForRashiLine(
-          rashiBookTitle: 'רש"י על בראשית',
-          rashiLineIndex: 15,
-        ),
-        isEmpty,
-      );
-    });
+        await repository.ensureLaazLinksLoaded();
+
+        expect(
+          repository.laazForRashiLine(
+            rashiBookTitle: 'רש"י על בראשית',
+            rashiLineIndex: 15,
+          ),
+          isEmpty,
+        );
+      });
+    }
 
     test('שורה ללא לעז מחזירה const [] ולא זורקת', () async {
       final repository = DictionaryLookupRepository(

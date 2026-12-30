@@ -83,8 +83,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
     on<UpdateBookSortOrder>(_onUpdateBookSortOrder, transformer: sequential());
-    on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
-    on<UpdateLibraryShowPreview>(_onUpdateLibraryShowPreview);
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
     on<ResetShortcuts>(_onResetShortcuts);
     on<UpdateShortcut>(_onUpdateShortcut);
@@ -113,6 +111,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSplitedView>(_onUpdateSplitedView);
     on<ExternalSettingChanged>(_onExternalSettingChanged);
     on<UpdateOpenBooksInNewTab>(_onUpdateOpenBooksInNewTab);
+    on<UpdateUnusedPluginsNotice>(_onUpdateUnusedPluginsNotice);
     on<UpdateReadingTabsPlacement>(_onUpdateReadingTabsPlacement);
     on<UpdateReadingTabsColumnWidth>(_onUpdateReadingTabsColumnWidth);
     on<UpdateReadingTabsColumnCollapsed>(_onUpdateReadingTabsColumnCollapsed);
@@ -229,10 +228,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       commentaryPaneWidth: settings['commentaryPaneWidth'],
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
-      libraryViewMode: settings['libraryViewMode'],
       bookSortOrder: settings['bookSortOrder'] ?? BookSortOrder.catalog,
-      libraryShowPreview: settings['libraryShowPreview'],
-      libraryShowPreviewShortWindow: settings['libraryShowPreviewShortWindow'],
       searchShowPreview: settings['searchShowPreview'] ?? true,
       shortcuts: Map<String, String>.unmodifiable(
         Map<String, String>.from(settings['shortcuts'] as Map),
@@ -260,6 +256,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       libraryPath: settings['libraryPath'] ?? '',
       hebrewBooksPath: settings['hebrewBooksPath'] ?? '',
       openBooksInNewTab: settings['openBooksInNewTab'] ?? false,
+      unusedPluginsNotice: settings['unusedPluginsNotice'] ?? true,
       readingTabsPlacement:
           settings['readingTabsPlacement'] ??
           SettingsRepository.readingTabsPlacementTop,
@@ -455,6 +452,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateOpenBooksInNewTab(event.enabled);
     emit(state.copyWith(openBooksInNewTab: event.enabled));
+  }
+
+  Future<void> _onUpdateUnusedPluginsNotice(
+    UpdateUnusedPluginsNotice event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateUnusedPluginsNotice(event.enabled);
+    emit(state.copyWith(unusedPluginsNotice: event.enabled));
   }
 
   Future<void> _onUpdateReadingTabsPlacement(
@@ -831,31 +836,6 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateBookSortOrder(event.order);
     emit(state.copyWith(bookSortOrder: event.order));
-  }
-
-  Future<void> _onUpdateLibraryViewMode(
-    UpdateLibraryViewMode event,
-    Emitter<SettingsState> emit,
-  ) async {
-    await _repository.updateLibraryViewMode(event.libraryViewMode);
-    emit(state.copyWith(libraryViewMode: event.libraryViewMode));
-  }
-
-  Future<void> _onUpdateLibraryShowPreview(
-    UpdateLibraryShowPreview event,
-    Emitter<SettingsState> emit,
-  ) async {
-    if (event.shortWindow) {
-      await _repository.updateLibraryShowPreviewShortWindow(
-        event.libraryShowPreview,
-      );
-      emit(
-        state.copyWith(libraryShowPreviewShortWindow: event.libraryShowPreview),
-      );
-      return;
-    }
-    await _repository.updateLibraryShowPreview(event.libraryShowPreview);
-    emit(state.copyWith(libraryShowPreview: event.libraryShowPreview));
   }
 
   Future<void> _onUpdateSearchShowPreview(

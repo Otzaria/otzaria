@@ -46,6 +46,13 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/utils/file/open_in_file_manager.dart';
 
+/// כרטיס מיקום האחסון (כרטיס SD) קיים רק ב-Android.
+bool _androidStorageShown(BuildContext _) => Platform.isAndroid;
+
+/// תיקיות מותאמות אישית — רק בדסקטופ; במובייל יש ייבוא ספרים אישיים.
+bool _customFoldersShown(BuildContext _) =>
+    !(Platform.isAndroid || Platform.isIOS);
+
 /// טאב הגדרות ספרייה
 class LibrarySettingsTab extends StatefulWidget {
   const LibrarySettingsTab({super.key});
@@ -130,6 +137,7 @@ class LibrarySettingsTab extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.custom_folders',
       keywords: ['תיקיות', 'מותאם'],
+      isShown: _customFoldersShown,
     ),
     SettingsSearchEntry(
       id: 'library.attached_libraries',
@@ -154,6 +162,7 @@ class LibrarySettingsTab extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.android_storage',
       keywords: ['sd', 'כרטיס זיכרון', 'אחסון חיצוני'],
+      isShown: _androidStorageShown,
     ),
     SettingsSearchEntry(
       id: 'library.custom_folders.merge_into_library',
@@ -172,6 +181,7 @@ class LibrarySettingsTab extends StatefulWidget {
         'ספרייה',
         'עץ',
       ],
+      isShown: _customFoldersShown,
     ),
   ];
 
@@ -517,7 +527,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
         'במידה וקיימים ברשותך ספרים ממאגר זה',
       ),
       description: context.settingsText(
-        'שמות הקבצים צריכים להישאר כפי שהורדו מהיברובוקס (מספר הספר, למשל hebrewbooks_org_12345.pdf). הספרים יופיעו בחיפוש במסך הספרייה; ספרי PDF אחרים יש להוסיף דרך "ספרים אישיים".',
+        'שמות הקבצים צריכים להישאר כפי שהורדו מהיברובוקס (מספר הספר, למשל hebrewbooks_org_12345.pdf). הספרים יופיעו בחיפוש בספרייה; ספרי PDF אחרים יש להוסיף דרך "ספרים אישיים".',
       ),
       onFolderChanged: (path) async {
         if (!context.mounted) return;
@@ -611,14 +621,15 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
                       cardId: 'library.hidden_books',
                       title: context.settingsText('ספרים וקטגוריות מוסתרים'),
                       subtitle: context.settingsText(
-                        'הסתרת ספרים וקטגוריות מהממשק — מסך הספרייה, האיתור והחיפוש. מסד הספרים אינו משתנה, וספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
+                        'הסתרת ספרים וקטגוריות מהממשק — הספרייה, האיתור והחיפוש. מסד הספרים אינו משתנה, וספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
                       ),
                       children: const [HiddenBooksPanel()],
                     ),
 
                     // בחירת מיקום אחסון (Android בלבד) — מוצג רק כשקיים
                     // כרטיס SD; הרכיב עצמו מסתיר את עצמו אחרת.
-                    if (Platform.isAndroid) const AndroidStorageLocationCard(),
+                    if (_androidStorageShown(context))
+                      const AndroidStorageLocationCard(),
 
                     // ייבוא ספרים אישיים (רק במובייל — בדסקטופ יש תיקיות
                     // מותאמות אישית עם גישה ישירה למערכת הקבצים)
@@ -640,7 +651,7 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
                     ],
 
                     // תיקיות מותאמות אישית (רק בדסקטופ)
-                    if (!(Platform.isAndroid || Platform.isIOS)) ...[
+                    if (_customFoldersShown(context)) ...[
                       CustomFoldersPanel(
                         mergeToggle: SettingsSwitchTile(
                           icon: OtzariaIcons.person_24_regular,

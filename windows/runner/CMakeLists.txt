@@ -21,6 +21,7 @@ add_executable(${BINARY_NAME} WIN32
   "splash_window.cpp"
   "startup_watchdog.cpp"
   "tab_drag_ole.cpp"
+  "taskbar_concealer.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -32,12 +33,20 @@ add_executable(${BINARY_NAME} WIN32
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# C++/WinRT needs exceptions; the Flutter runner itself uses _HAS_EXCEPTIONS=0.
+add_library(otzaria_report_capture OBJECT "app_report_window_capture.cpp")
+target_compile_features(otzaria_report_capture PRIVATE cxx_std_17)
+target_compile_options(otzaria_report_capture PRIVATE /W4 /WX /EHsc /utf-8)
+target_compile_definitions(otzaria_report_capture PRIVATE NOMINMAX _HAS_EXCEPTIONS=1)
+target_link_libraries(${BINARY_NAME} PRIVATE otzaria_report_capture d3d11 windowsapp)
+
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MINOR=${FLUTTER_VERSION_MINOR}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_PATCH=${FLUTTER_VERSION_PATCH}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTTER_VERSION_BUILD}")
+otzaria_apply_version_info(${BINARY_NAME})
 
 # ה-commit בדוחות התקיעה. `flutter build`/`run` מריצים configure בכל בנייה,
 # ולכן הערך עדכני; רק הקבצים שמקבלים אותו מקומפלים מחדש כשהוא משתנה.
@@ -55,7 +64,8 @@ if(GIT_FOUND)
     OUTPUT_VARIABLE OTZARIA_BUILD_CHANGES
     OUTPUT_STRIP_TRAILING_WHITESPACE
     ERROR_QUIET)
-  if(OTZARIA_BUILD_COMMIT AND OTZARIA_BUILD_CHANGES)
+  # שלבי ההכנה ב-CI משנים קבצים במעקב, ושם "שינויים" אינם עבודה מקומית.
+  if(OTZARIA_BUILD_COMMIT AND OTZARIA_BUILD_CHANGES AND NOT DEFINED ENV{GITHUB_ACTIONS})
     string(APPEND OTZARIA_BUILD_COMMIT "-dirty")
   endif()
 endif()
@@ -63,7 +73,7 @@ if(OTZARIA_BUILD_COMMIT)
   set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" APPEND PROPERTY
     COMPILE_DEFINITIONS "OTZARIA_BUILD_COMMIT=\"${OTZARIA_BUILD_COMMIT}\"")
 endif()
-# בניית CI תמיד dirty (ה-workflow משנה קבצים), ולכן המקור נכתב בנפרד.
+# מקור ה-build מזהה את ריצת ה-CI שהפיקה אותו.
 if(DEFINED ENV{GITHUB_RUN_ID} AND NOT "$ENV{GITHUB_RUN_ID}" STREQUAL "")
   set(OTZARIA_BUILD_SOURCE "ci-$ENV{GITHUB_RUN_ID}")
 else()
@@ -71,6 +81,11 @@ else()
 endif()
 set_property(SOURCE "startup_watchdog.cpp" "crash_record.cpp" APPEND PROPERTY
   COMPILE_DEFINITIONS "OTZARIA_BUILD_SOURCE=\"${OTZARIA_BUILD_SOURCE}\"")
+
+if("$ENV{OTZARIA_DISTRIBUTION_BUILD}" STREQUAL "true")
+  set_property(SOURCE "crash_record.cpp" APPEND PROPERTY
+    COMPILE_DEFINITIONS "$<$<CONFIG:Release>:OTZARIA_DISTRIBUTION_BUILD>")
+endif()
 
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")

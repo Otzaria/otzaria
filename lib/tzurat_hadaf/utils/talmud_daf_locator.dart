@@ -42,6 +42,7 @@ Future<TalmudDafLocation?> locateTalmudDaf(
   double intraLineFraction = 0,
   FutureOr<bool> Function(DafPage page)? landsOn,
 }) async {
+  if (source is TalmudDafRepository) await source.prepareFor(book);
   if (source is DafSourceIndexedPages) {
     final indexed = source as DafSourceIndexedPages;
     final coverage = indexed.coverage;

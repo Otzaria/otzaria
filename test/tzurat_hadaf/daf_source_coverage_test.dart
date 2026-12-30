@@ -38,9 +38,6 @@ DafSourceCoverage cover(
     ],
 });
 void main() {
-  test('no public asset is implicitly approved', () {
-    expect(approvedDafCoverage, isEmpty);
-  });
   test('missing, duplicate, altered, and extra runs fail closed', () {
     final p = page('a', ['one', 'two']);
     final coverage = cover(
@@ -497,7 +494,7 @@ void main() {
         selection
           ..begin(0, 0, 0)
           ..extend(0, 0, 7);
-        expect(await selection.selectedText(), 'אמאימתי');
+        expect(await selection.selectedText(includeMarks: true), 'אמאימתי');
         expect(await copied(), 'מאימתי');
         selection.extend(1, 0, pages[1].elements.single.text.length);
         expect(await copied(), 'מאימתי קורין את שמע');

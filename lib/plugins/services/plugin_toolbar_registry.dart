@@ -13,8 +13,6 @@ class PluginToolbarRegistry extends PluginItemRegistry<PluginToolbarItem> {
       PluginItemRegistry.maxTopLevelItemsPerPlugin;
   static const int maxMenuChildren = 20;
 
-  static const int maxBookFilterValues = PluginItemRegistry.maxBookFilterValues;
-
   static final PluginToolbarRegistry instance = PluginToolbarRegistry._();
   PluginToolbarRegistry._()
     : super(evaluator: PluginConditionEvaluator.instance);
@@ -70,6 +68,9 @@ class PluginToolbarRegistry extends PluginItemRegistry<PluginToolbarItem> {
         'error.invalid_params',
         'a plugin can register at most 2 unique toolbar items',
       );
+    }
+    for (final item in items) {
+      rememberPosition(pluginId, item.id);
     }
     if (next.isEmpty) {
       this.items.remove(key);
@@ -205,7 +206,6 @@ class PluginToolbarRegistry extends PluginItemRegistry<PluginToolbarItem> {
       );
     }
 
-    final bookFilters = parseBookFilters(json, isChild: isChild);
     return PluginToolbarItem(
       id: id,
       type: type,
@@ -220,8 +220,7 @@ class PluginToolbarRegistry extends PluginItemRegistry<PluginToolbarItem> {
       placement: placement,
       order: rawOrder as int? ?? PluginToolbarItem.defaultOrder,
       when: parseWhen(json['when'], nested: isChild),
-      bookTypes: bookFilters.types,
-      bookSources: bookFilters.sources,
+      bookFilter: parseBookFilter(json, isChild: isChild),
     );
   }
 }

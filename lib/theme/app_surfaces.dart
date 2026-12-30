@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_input_tokens.dart';
 import 'package:otzaria/theme/app_surface_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -121,6 +122,12 @@ class AppSurfaces {
   static Color barButtonSelected(ColorScheme cs) =>
       cs.onSurface.withValues(alpha: 0.12);
 
+  /// מילוי שדה חיפוש, חד-שורתי ורב-שורתי.
+  static Color searchFieldFill(ColorScheme cs, {bool focused = false}) =>
+      focused
+      ? cs.primary.withValues(alpha: AppInputTokens.focusedAlpha)
+      : cs.onSurface.withValues(alpha: AppInputTokens.unfocusedAlpha);
+
   // ── מצבי שורה (DD-06): מקור אחד ל"נבחר", "בפוקוס", "בריחוף" ו"בחירה מרובה".
 
   /// רקע שורה נבחרת: רשימה, עץ, כרטיס, צ'יפ וכרטיסייה ברשימה. "נבחר"
@@ -164,6 +171,25 @@ class AppSurfaces {
 
   /// גל הלחיצה של חצי ב־BarSplitButton.
   static Color barSplitPressed(Color fg) => fg.withValues(alpha: 0.1);
+
+  /// ציון מפרש בטקסט (#4394): צבע הקישור בגוון בהיר יותר, [opacity] לפי
+  /// קומת המפרש — מפריע פחות לרצף הקריאה.
+  static Color anchorMarkerTone(Color link, double opacity) =>
+      link.withValues(alpha: link.a * opacity);
+
+  /// גוון כותרת בגוף הספר לפי רמתה (`h1`–`h6`): h1 ו-h2 בצבע הטקסט, ומ-h3
+  /// ומטה באפור (צבע הטקסט מעורבב ברקע), בהיר יותר בכל רמה.
+  /// `null`: צבע הטקסט. המדרגות קטנות, כדי שכותרת לא תיראה כמו קישור
+  /// ([readerLink]): בערכות "לבן" ו"אפור" גם הוא אפור, ועמום מ-h6.
+  static Color? headingTone(ColorScheme cs, String? tag) {
+    final fade = switch (tag) {
+      'h3' => 0.12,
+      'h4' => 0.16,
+      'h5' || 'h6' => 0.20,
+      _ => null,
+    };
+    return fade == null ? null : Color.lerp(cs.onSurface, cs.surface, fade);
+  }
 
   /// תג "לפי הגדרה אחרת" ("כמו הניקוד", DD-32) כשהוא בחור: מילוי ומסגרת.
   static Color followChipFill(ColorScheme cs) =>
@@ -215,6 +241,13 @@ class AppSurfaces {
 
   /// פס בצד תחילת השורה לפסקה שתוקנה מקומית בסשן תיקון של תוסף.
   static Color correctedParagraphMarker(ColorScheme cs) => cs.tertiary;
+
+  /// נקודת "אומת ואושר על ידי אוצריא" ליד תוסף; ירוקה בכל ערכה (DD-33).
+  static Color pluginVerifiedMark(BuildContext context) =>
+      _s(context).verifiedMark;
+
+  /// נקודת "תוכן תורני שנכתב בבינה מלאכותית ולא אומת" ליד תוסף.
+  static Color pluginAiContentMark(ColorScheme cs) => cs.error;
 
   // ── הדגשת חיפוש וסימון בטקסט הספר (DD-17). ב-HTML של השורה הן נכתבות
   // כסימני CSS ([SearchHighlightCss]). גווני הענבר והצהוב קבועים, לא מהזרע.
@@ -270,6 +303,11 @@ class AppSurfaces {
   /// 8% primary — רמז עדין למקום השחרור מבלי להסתיר את תוכן השורה.
   static Color dragTargetHighlight(ColorScheme cs) =>
       cs.primary.withValues(alpha: 0.08);
+
+  /// רקע תמונת הטקסט הנגרר החוצה (כמו בוורד ובדפדפן): המשטח ב-85%, כדי
+  /// שהטקסט ייקרא מעל כל רקע ועדיין ייראה מה מתחת לסמן.
+  static Color dragPreviewBackground(ColorScheme cs) =>
+      cs.surface.withValues(alpha: 0.85);
 
   /// רקע הקטע שהחיפוש החכם סימן לפי עניין: גוון הדגשת המילים בתוצאות,
   /// שקוף מספיק כדי שלא יתחרה בהתאמה מילולית.

@@ -210,11 +210,16 @@ void CALLBACK WriteStartupLock(ULONG_PTR) {
   const DWORD pid = ::GetCurrentProcessId();
   const std::wstring path =
       dir + L"\\startup-" + std::to_wstring(pid) + L".lock";
+#ifdef OTZARIA_DISTRIBUTION_BUILD
+  constexpr char development_build[] = "false";
+#else
+  constexpr char development_build[] = "true";
+#endif
   char json[160];
   snprintf(json, sizeof(json),
-           "{\"pid\":%lu,\"version\":\"%s\",\"startedAt\":\"%s\"}",
+           "{\"pid\":%lu,\"version\":\"%s\",\"startedAt\":\"%s\",\"developmentBuild\":%s}",
            static_cast<unsigned long>(pid), g_wer.version,
-           g_started_at.c_str());
+           g_started_at.c_str(), development_build);
   HANDLE file = ::CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
                               CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (file == INVALID_HANDLE_VALUE) return;

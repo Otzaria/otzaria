@@ -71,30 +71,3 @@ String? groupTitleAtFlatIndex(Map<String, int> headerIndexes, int flatIndex) {
   });
   return title;
 }
-
-/// כותרת המפרש הבא בסדר המוצג, אחרי הקבוצה של [flatIndex]. מהמפרש האחרון
-/// חוזרים לראשון; null כשאין מפרש אחר.
-String? nextCommentaryGroupTitle(
-  Map<String, int> headerIndexes,
-  int flatIndex,
-) {
-  String? title;
-  int? nextIndex;
-  String? first;
-  int? firstIndex;
-  for (final entry in headerIndexes.entries) {
-    if (entry.value > flatIndex &&
-        (nextIndex == null || entry.value < nextIndex)) {
-      nextIndex = entry.value;
-      title = entry.key;
-    }
-    if (firstIndex == null || entry.value < firstIndex) {
-      firstIndex = entry.value;
-      first = entry.key;
-    }
-  }
-  if (title != null) return title;
-  return first == groupTitleAtFlatIndex(headerIndexes, flatIndex)
-      ? null
-      : first;
-}

@@ -8,6 +8,7 @@ import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/bar_split_button.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
+import 'package:otzaria_icons/otzaria_icons.dart';
 
 void main() {
   Widget host(Widget child) => MaterialApp(
@@ -300,5 +301,41 @@ void main() {
     await tester.tap(find.text('פריט'));
     await tester.pumpAndSettle();
     expect(turns(), 0);
+  });
+
+  testWidgets('אייקון אל"ף בסרגל קטן מאייקון רגיל, כדי שגובה הציור יהיה זהה', (
+    tester,
+  ) async {
+    double sizeOf(IconData icon) =>
+        tester.widget<Icon>(find.byIcon(icon)).size!;
+
+    await tester.pumpWidget(
+      host(
+        BarSplitButton<String>(
+          icon: OtzariaIcons.alef_niqqud_24_filled,
+          tooltip: 'ניקוד',
+          onPressed: () {},
+          entries: const [],
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    final alef = sizeOf(OtzariaIcons.alef_niqqud_24_filled);
+
+    await tester.pumpWidget(
+      host(
+        BarSplitButton<String>(
+          icon: FluentIcons.zoom_in_24_regular,
+          tooltip: 'הגדל',
+          onPressed: () {},
+          entries: const [],
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    final regular = sizeOf(FluentIcons.zoom_in_24_regular);
+
+    expect(regular, 20);
+    expect(alef, lessThan(regular));
   });
 }

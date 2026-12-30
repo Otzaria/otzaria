@@ -33,6 +33,7 @@ class AppDialogHeader extends StatefulWidget {
     this.titleMaxLines,
     this.subtitleMaxLines,
     this.fitTitle = false,
+    this.stackTrailingWhenCompact = true,
   });
 
   /// null = בלי תג אייקון (כותרת טקסט בלבד, באותה רצועה).
@@ -75,6 +76,10 @@ class AppDialogHeader extends StatefulWidget {
   /// הכותרת בשורה אחת שמצטמצמת לרוחב הזמין, במקום לשבור שורה.
   final bool fitTitle;
 
+  /// false = [trailing] נשאר בשורת הכותרת גם בחלון צר; מתאים ללחצני אייקון
+  /// בודדים, שאינם דוחקים את הכותרת.
+  final bool stackTrailingWhenCompact;
+
   @override
   State<AppDialogHeader> createState() => _AppDialogHeaderState();
 }
@@ -99,7 +104,8 @@ class _AppDialogHeaderState extends State<AppDialogHeader> {
     // אחת; שם הוא יורד לשורה משלו מתחת לכותרת. נמדד לפי המסך ולא לפי
     // LayoutBuilder, כי AlertDialog מודד רוחב פנימי.
     final compactWindow = WindowClass.of(context).isCompact;
-    final stackTrailing = trailing != null && compactWindow;
+    final stackTrailing =
+        trailing != null && compactWindow && widget.stackTrailingWhenCompact;
     final stackLeading = leading != null && compactWindow;
     return Container(
       // קו עדין בתחתית הרצועה: מפריד בינה לבין גוף הדיאלוג.

@@ -1,13 +1,22 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/tools/measurement_converter/measurement_link.dart';
 
 /// טקסט חיפוש שנשלח לכלי מובנה, למשל מקישור `otzaria://open/gematria?q=...`.
 class ToolQuery {
   const ToolQuery(this.text, {this.hebrewToAramaic = false})
-    : biographyId = null;
+    : biographyId = null,
+      measurement = null;
 
   const ToolQuery.biography(String id)
     : biographyId = id,
       text = '',
+      hebrewToAramaic = false,
+      measurement = null;
+
+  const ToolQuery.measurement(MeasurementLink link)
+    : measurement = link,
+      text = '',
+      biographyId = null,
       hebrewToAramaic = false;
 
   final String text;
@@ -18,12 +27,16 @@ class ToolQuery {
   /// כיוון החיפוש במילון הארמי. שאר הכלים מתעלמים ממנו.
   final bool hebrewToAramaic;
 
+  /// חישוב לשחזור בכלי מדות ושיעורים.
+  final MeasurementLink? measurement;
+
   /// הכלים שמסכיהם יודעים לקבל [ToolQuery] — רק להם הראוטר מצרף `q=`.
   static const Set<String> supportedToolIds = {
     'builtin.biographies',
     'builtin.acronyms_dictionary',
     'builtin.aramaic_dictionary',
     'builtin.gematria',
+    'builtin.measurements',
   };
 }
 

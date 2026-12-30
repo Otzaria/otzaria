@@ -16,6 +16,9 @@ const String _tur = 'טור';
 const String _shulchanAruch = 'שולחן ערוך';
 const List<String> _parts = ['אורח חיים', 'יורה דעה', 'אבן העזר', 'חושן משפט'];
 
+bool isOfficialTur(TextBook book) =>
+    book.title == _tur && book.source.isOfficial;
+
 // "הקדמה" and other words are not simanim; the longest siman (תקפח) has four letters.
 final RegExp _siman = RegExp(r'^[א-ת]{1,4}$');
 
@@ -52,15 +55,50 @@ Future<List<TextBook>> findTurShulchanAruchPairs(TextBook book) async {
 
 /// סעיף מהסמן האחרון שהופיע עד [fraction] בשורה [rawLine], או מהסמן הראשון.
 /// בסמן משותף מוחזר הסעיף הראשון שמופיע בו.
-String? turSeifAt(String rawLine, double fraction, {double tolerance = 0}) {
+String? turSeifAt(String rawLine, double fraction, {double tolerance = 0}) =>
+    _seifAt(_seifMarkersIn(rawLine).markers, fraction, tolerance);
+
+typedef _SeifMarker = ({double fraction, String seif});
+typedef _SeifMarkers = ({int cleanLength, List<_SeifMarker> markers});
+
+// מספר עוגנים בתפריט עשויים להפנות לאותו סימן ארוך.
+final _recentSeifMarkers = <String, _SeifMarkers>{};
+const _retainedSimanim = 8;
+const _retainedSimanMaxLength = 64 * 1024;
+
+_SeifMarkers _seifMarkersIn(String rawLine) {
+  final cached = _recentSeifMarkers.remove(rawLine);
+  if (cached != null) {
+    _recentSeifMarkers[rawLine] = cached;
+    return cached;
+  }
   final clean = cleanLineForSearch(rawLine);
-  RegExpMatch? selected;
-  for (final marker in _seifMarker.allMatches(clean)) {
-    final distance = marker.start / clean.length - fraction;
+  final result = (
+    cleanLength: clean.length,
+    markers: [
+      for (final marker in _seifMarker.allMatches(clean))
+        (
+          fraction: marker.start / clean.length,
+          seif: marker[1] ?? marker[3]!.split(',').first,
+        ),
+    ],
+  );
+  if (rawLine.length <= _retainedSimanMaxLength) {
+    if (_recentSeifMarkers.length == _retainedSimanim) {
+      _recentSeifMarkers.remove(_recentSeifMarkers.keys.first);
+    }
+    _recentSeifMarkers[rawLine] = result;
+  }
+  return result;
+}
+
+String? _seifAt(List<_SeifMarker> markers, double fraction, double tolerance) {
+  _SeifMarker? selected;
+  for (final marker in markers) {
+    final distance = marker.fraction - fraction;
     if (selected != null && distance > 0) {
       // ליד גבול, נצמדים רק לסמן הבא ורק אם הוא קרוב מהסמן שכבר עברנו.
-      if (distance <= tolerance &&
-          distance < fraction - selected.start / clean.length) {
+      if (distance <= tolerance && distance < fraction - selected.fraction) {
         selected = marker;
       }
       break;
@@ -68,7 +106,27 @@ String? turSeifAt(String rawLine, double fraction, {double tolerance = 0}) {
     selected = marker;
     if (distance > 0) break;
   }
-  return selected?[1] ?? selected?[3]?.split(',').first;
+  return selected?.seif;
+}
+
+/// הסעיף שבו נמצא [anchor] בטור: בטור כל סימן הוא שורה אחת, והסעיפים
+/// מסומנים בתוכה (#7848). null בכל ספר אחר, או כשטקסט השורה לא נטען.
+String? turSeifAtAnchor(
+  TextBook book,
+  ReadingAnchor anchor,
+  String? Function(int line) lineContent,
+) {
+  if (!isOfficialTur(book)) return null;
+  final content = lineContent(anchor.line);
+  if (content == null) return null;
+  final siman = _seifMarkersIn(content);
+  if (siman.markers.isEmpty) return null;
+  // המדידה הגאומטרית יכולה לנחות מעט לפני שבר הסמן. מעגלים עד חצי תו נקי.
+  return _seifAt(
+    siman.markers,
+    anchor.intraLineFraction,
+    0.5 / siman.cleanLength,
+  );
 }
 
 /// The book and siman that line [heRef] of [title] points to in the other

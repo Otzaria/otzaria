@@ -62,6 +62,24 @@ Write-Host "Downloading $($plugins.Count) bundled plugin(s) for Otzaria $appVers
 if (Test-Path $outputDir) { Remove-Item -Path $outputDir -Recurse -Force }
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 
+# האם ה-payload של האסימון (base64url בלי ריפוד) הוא v2 של המזהה, הגרסה
+# וה-SHA-256 של הארכיון שהורד. החנות מחזירה אסימון לגרסה הנוכחית בלבד.
+function Test-TrustTokenMatches([string]$Token, [string]$Uid, [string]$Version, [string]$Sha256) {
+    if (-not $Token -or $Token.Length -gt 1024 -or
+        $Token -notmatch '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$') { return $false }
+    $payload = $Token.Split('.')[0].Replace('-', '+').Replace('_', '/')
+    $payload += '=' * ((4 - $payload.Length % 4) % 4)
+    try {
+        $json = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload))
+        $claim = $json | ConvertFrom-Json
+    } catch {
+        return $false
+    }
+    return (($claim.v -is [int] -or $claim.v -is [long]) -and $claim.v -eq 2 -and
+        $claim.uid -ceq $Uid -and $claim.version -ceq $Version -and
+        $claim.sha256 -ceq $Sha256)
+}
+
 foreach ($plugin in $plugins) {
     if ($plugin.StoreId -notmatch '^[A-Za-z0-9._-]+$') {
         throw "Invalid store id in allowlist: '$($plugin.StoreId)'"
@@ -114,6 +132,23 @@ foreach ($plugin in $plugins) {
 
     $sizeKb = [math]::Round((Get-Item $target).Length / 1KB, 1)
     Write-Host "    ok ($sizeKb KB, v$($manifest.version))"
+
+    # אסימון האמון החתום של החנות, לסימון "מאומת" במחשב בלי רשת. נשמר רק אם
+    # הוא מעיד על הארכיון שהורד; את החתימה מאמתת האפליקציה.
+    $trustToken = $null
+    try {
+        $info = Invoke-RestMethod -Uri "$storeBaseUrl/api/plugins/$($plugin.StoreId)" -UseBasicParsing -TimeoutSec 30
+        $trustToken = [string]$info.trustToken
+    } catch {
+        Write-Host "    trust token request failed: $($_.Exception.Message)"
+    }
+    $archiveSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash.ToLowerInvariant()
+    if (Test-TrustTokenMatches $trustToken $plugin.ManifestId ([string]$manifest.version) $archiveSha) {
+        [System.IO.File]::WriteAllText("$target.otztrust", $trustToken)
+        Write-Host '    trust token saved'
+    } else {
+        Write-Host '    no trust token for this archive'
+    }
 }
 
 # כל התוספים דולגו — Source ריק במתקין, ולכן מתנהגים בדיוק כמו ברשימה ריקה.

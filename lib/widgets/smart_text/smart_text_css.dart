@@ -60,6 +60,8 @@ Map<String, String>? smartTextElementCss(
   if ((tag == 'span' || tag == 'a') && classes.contains('link-anchor')) {
     return {
       'font-size': '${kLinkAnchorMarkerScale}em',
+      'font-weight': 'normal',
+      'font-style': 'normal',
       'white-space': 'nowrap',
       'color': 'transparent',
       'text-decoration': 'none',
@@ -72,11 +74,13 @@ Map<String, String>? smartTextElementCss(
     return {'text-decoration': 'none', 'color': linkColorCss};
   }
   // ציון עלייה בחומש: עדין — בגופן הטקסט, קטן ובאפור, כדי שלא ייראה ככותרת.
+  // צמוד לכותרת הפרשה שמעליו ("ראשון") ולשורה שמתחתיו.
   if (tag == 'h3' && classes.contains(kAliyahHeadingClass)) {
     return {
       'font-weight': 'normal',
       'font-size': '${kHtmlSmallerFontScale}em',
       'color': headingColorCss,
+      'margin-top': '0',
       'margin-bottom': '0',
     };
   }
@@ -88,7 +92,11 @@ Map<String, String>? smartTextElementCss(
       'margin-bottom': '0',
     };
   }
-  if (tag == 'a' && hasHref) return {'color': linkColorCss};
+  // קו הקישור בצבע אותיותיו, כמו ב-CSS; בלי זה Flutter יורש את צבע הקו של
+  // ערכת הנושא, וקו כהה נצבע מתחת לקישור החום (issue #7404).
+  if (tag == 'a' && hasHref) {
+    return {'color': linkColorCss, 'text-decoration-color': 'currentcolor'};
+  }
   return null;
 }
 

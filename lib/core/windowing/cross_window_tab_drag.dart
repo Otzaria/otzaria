@@ -11,7 +11,6 @@ import 'package:otzaria/core/windowing/multiview/in_process_tab_drop.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
-import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 
@@ -52,11 +51,11 @@ class CrossWindowTabDrag {
   static Future<bool> Function(OpenedTab tab) confirmTransfer =
       confirmTabTransferWithUnsavedChanges;
 
-  /// נשמרת יציאה מהרצועה, גם אם הסמן חזר אליה בדרך מעלה.
+  /// הגרירה עברה את סף הניתוק מרצועת המקור והסמן עוד מחוץ לה.
   bool _leftStrip = false;
 
-  /// מזהה עולה לכל גרירה, לגידור תשובות אסינכרוניות של גרירה שהסתיימה.
-  int _dragGeneration = 0;
+  /// מזהה משותף לרצועה ולחלון, לגידור תשובות מגרירה שהסתיימה.
+  Object _dragGeneration = Object();
 
   /// כותרת הכרטיסיה הנגררת, עד עצירת התצוגה הנייטיבית.
   String? _draggedTitle;
@@ -117,14 +116,16 @@ class CrossWindowTabDrag {
   /// [tabsBloc] ו-[cancelDrag] נדרשים כדי למסור את הגרירה ל-Windows
   /// (Snap Layouts) — ראו [_handOffToSystem]. בלעדיהם הגרירה עובדת
   /// כרגיל, וההחלטה נופלת ב-[handleDroppedOutside] בלבד.
-  void begin(
+  Object begin(
     OpenedTab tab,
     DragPreviewColors colors, {
     TabsBloc? tabsBloc,
     VoidCallback? cancelDrag,
     AppWindowId? sourceWindow,
+    Object? session,
   }) {
-    if (!RunnerWindowChannel.canDragTabsOut) return;
+    final generation = session ?? Object();
+    if (!RunnerWindowChannel.canDragTabsOut) return generation;
     _sourceWindow = sourceWindow ?? AppWindowId.primary;
     _draggedTitle = tab.title;
     _draggedTab = tab;
@@ -138,7 +139,7 @@ class CrossWindowTabDrag {
     // מאפס עומק ומוק מהגרירה הקודמת.
     _deepestCursorY = null;
     _leftStrip = false;
-    _dragGeneration++;
+    _dragGeneration = generation;
     // פעם אחת לכל גרירה — ראו [_transferable].
     _transferable = RunnerWindowChannel.canTransfer(tab);
     _snapshotSent = false;
@@ -153,6 +154,7 @@ class CrossWindowTabDrag {
     );
     _timer?.cancel();
     _timer = Timer.periodic(_pollInterval, (_) => unawaited(_poll()));
+    return generation;
   }
 
   /// מחליף את השרטוט במוק של החלון. נקרא **אחרי** [begin], כשהוא מוכן.
@@ -161,7 +163,7 @@ class CrossWindowTabDrag {
   ///
   /// ⚠️ **נשלח מיד, ולא ביציאה מהחלון:** צילום אחרי תחילת הלולאה המודאלית אינו
   /// מוחל, ו-`snapped` כוזב פותח חלון חדש במקום להעביר לחלון שתחת הסמן.
-  void applySnapshot(TabWindowPreview preview, int generation) {
+  void applySnapshot(TabWindowPreview preview, Object generation) {
     if (!RunnerWindowChannel.canDragTabsOut || generation != _dragGeneration) {
       preview.image.dispose();
       return;
@@ -170,7 +172,10 @@ class CrossWindowTabDrag {
   }
 
   /// שולח צילום רק אם יש בו פיקסלים גלויים; צילום שקוף משאיר את שרטוט הגרירה.
-  Future<void> _sendSnapshot(TabWindowPreview preview, int generation) async {
+  Future<void> _sendSnapshot(
+    TabWindowPreview preview,
+    Object generation,
+  ) async {
     final image = preview.image;
     try {
       final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
@@ -183,7 +188,7 @@ class CrossWindowTabDrag {
         );
         return;
       }
-      if (generation != _dragGeneration) return;
+      if (generation != _dragGeneration || _draggedTitle == null) return;
       final sent = await _service.setTabDragImage(
         rgba,
         image.width,
@@ -218,26 +223,33 @@ class CrossWindowTabDrag {
   /// [handleDroppedOutside], ועוד לא ידוע אם ייפתח חלון. מי שאינו פותח מסתיר.
   ///
   /// ⚠️ [_remoteDropIndex] **אינו** מתאפס כאן: השחרור צריך את המיקום.
-  void end() {
+  void end([Object? session]) {
     if (!RunnerWindowChannel.canDragTabsOut) return;
     // ⚠️ הגרירה כבר בידי Windows. `freezeTabDrag` כאן היה מחזיר את הרוח
     // אחרי שהחלון האמיתי הסתיר אותה, ו-`notifyDragLeave` היה מנקה חיווי
     // של חלון שכבר אינו רלוונטי.
-    if (_handedOff) return;
+    if (_handedOff ||
+        _draggedTitle == null ||
+        (session != null && session != _dragGeneration)) {
+      return;
+    }
     _timer?.cancel();
     _timer = null;
     final last = _lastDragOverSlot;
     if (last != null) _notifyDragLeave(last);
     _lastDragOverSlot = null;
     _draggedTitle = null;
-    // צילום שלא נשלח (הגרירה נשארה בתוך החלון) אינו נחוץ יותר.
-    unawaited(_service.freezeTabDrag());
+    if (_leftStrip) {
+      unawaited(_service.freezeTabDrag());
+    } else {
+      _hidePreview();
+    }
   }
 
   /// ⚠️ חובה בסגירת החלון. הטיימר שואל את ה-runner כל 60ms, ולולאה שנשארה
   /// אחרי שהחלון נסגר ממשיכה לעדכן חיווי של גרירה שאיננה.
   void dispose() {
-    _dragGeneration++;
+    _dragGeneration = Object();
     _timer?.cancel();
     _timer = null;
     if (_draggedTitle != null) _hideSystemPreview();
@@ -263,6 +275,9 @@ class CrossWindowTabDrag {
     if (generation != _dragGeneration || _draggedTitle == null || _handedOff) {
       return;
     }
+    final deepest = _trackDepth(target.y);
+    if (!_leftStrip) return;
+
     final slot = target.isSelf ? null : target.slot;
 
     if (_lastDragOverSlot != null && _lastDragOverSlot != slot) {
@@ -271,13 +286,10 @@ class CrossWindowTabDrag {
     }
     _lastDragOverSlot = slot;
 
-    final deepest = _trackDepth(target.y);
-
     if (target.isSelf) {
       // מסירה מוקדמת דורשת יציאה מהרצועה, תנועה מעלה ומוק זמין.
       // כרטיסיה לא ניתנת להעברה נשארת במסלול המקומי בלי הודעה מטעה.
-      if (_leftStrip &&
-          _transferable &&
+      if (_transferable &&
           _snapshotSent &&
           target.approachingTop &&
           deepest - target.y >= target.minUpwardTravel) {
@@ -304,8 +316,17 @@ class CrossWindowTabDrag {
     await _handOffToSystem(ole: true);
   }
 
-  /// מסמן יציאה מהרצועה; סידור כרטיסיות מקומי אינו מסמן אותה.
-  void notePointerLeftStrip() => _leftStrip = true;
+  /// מאשר תצוגה ומסירה ל־Windows רק אחרי הניתוק מהרצועה.
+  void setPointerLeftStrip(bool outside, Object session) {
+    if (session != _dragGeneration ||
+        _handedOff ||
+        _draggedTitle == null ||
+        _leftStrip == outside) {
+      return;
+    }
+    _leftStrip = outside;
+    unawaited(_service.setTabDragOutsideStrip(outside));
+  }
 
   /// מעדכן את עומק הסמן לגרירה שירדה ואז חזרה מעלה.
   int _trackDepth(int y) {
@@ -319,7 +340,7 @@ class CrossWindowTabDrag {
 
   /// דוגם את מיקום הסמן בתחילת הגרירה, לפני פעימת המעקב הראשונה.
   /// ה-generation מונע מדגימה מאוחרת לזרוע עומק של גרירה קודמת.
-  Future<void> _captureDragOrigin(int generation) async {
+  Future<void> _captureDragOrigin(Object generation) async {
     final target = await _windowAtCursor();
     if (target == null || generation != _dragGeneration) return;
     _trackDepth(target.y);
@@ -388,6 +409,7 @@ class CrossWindowTabDrag {
 
     if (outcome == null || bloc.isClosed) return _hideSystemPreview();
     final peerSlot = outcome.snapped ? null : outcome.slot;
+    if (peerSlot == null && _onlyToPeer(bloc)) return _hideSystemPreview();
     // שחרור לפני תחילת הלולאה יכול להעביר רק לחלון היעד שכבר קיים.
     if (!outcome.ran && peerSlot == null) return _hideSystemPreview();
     debugPrint(
@@ -453,7 +475,7 @@ class CrossWindowTabDrag {
     );
     if (generation == _dragGeneration) _hideSystemPreview();
     if (moved) {
-      if (!bloc.isClosed) bloc.add(RemoveTab(tab));
+      _inProcess.removeMovedTabs(_sourceWindow, bloc, [tab]);
       return;
     }
 
@@ -499,7 +521,7 @@ class CrossWindowTabDrag {
         ? await _inProcess.sendTabToWindow(slot, tab, index: index)
         : false;
     if (moved == true) {
-      if (!bloc.isClosed) bloc.add(RemoveTab(tab));
+      _inProcess.removeMovedTabs(_sourceWindow, bloc, [tab]);
       return;
     }
     // החיווי ביעד הודלק על ידי `notifyDragOver` — יש לכבות אותו.
@@ -522,12 +544,22 @@ class CrossWindowTabDrag {
   /// * מעל שורת המשימות — ביטול. ראו [_service.windowAtCursor].
   /// * מעל חלון אוצריא אחר — הכרטיסיה עוברת אליו.
   /// * מעל שולחן העבודה או תוכנה אחרת — נפתח חלון חדש, כמו בדפדפן.
-  Future<void> handleDroppedOutside(OpenedTab tab, TabsBloc tabsBloc) async {
+  Future<void> handleDroppedOutside(
+    OpenedTab tab,
+    TabsBloc tabsBloc, [
+    Object? session,
+  ]) async {
     // ⚠️ הגרירה נמסרה ל-Windows, והביטול ששלחנו ל-Flutter מגיע לכאן.
     // בלי היציאה הזו אותה כרטיסיה הייתה מטופלת פעמיים.
-    if (_handedOff) return;
+    if (_handedOff ||
+        (session != null && session != _dragGeneration) ||
+        (identical(_draggedTab, tab) && !_leftStrip)) {
+      return;
+    }
 
+    final generation = _dragGeneration;
     final target = await _windowAtCursor();
+    if (generation != _dragGeneration) return;
 
     // ⚠️ כל יציאה מוקדמת מכאן חייבת להסתיר את הרוח שהוקפאה ב-[end].
     // רק המסלול שפותח חלון משאיר אותה, כדי שהיא תוחלף במשהו אמיתי.
@@ -536,6 +568,7 @@ class CrossWindowTabDrag {
     // פותחת חלון בפינה (0,0) ואינה מוחקת את הכרטיסיה מהמקור.
     if (target == null) return _hidePreview();
     if (target.isSelf) return _hidePreview();
+    if (target.slot == null && _onlyToPeer(tabsBloc)) return _hidePreview();
 
     // ⚠️ שחרור מעל שורת המשימות אינו מחווה של "פתח חלון כאן". היא נגישה
     // גם בחלון ממוקסם, ולכן שחרור עליה הוא כמעט תמיד החטאה.
@@ -551,7 +584,9 @@ class CrossWindowTabDrag {
       return;
     }
 
-    if (!await confirmTransfer(tab)) return _hidePreview();
+    final confirmed = await confirmTransfer(tab);
+    if (generation != _dragGeneration) return;
+    if (!confirmed) return _hidePreview();
 
     if (target.slot != null) {
       // הכרטיסיה נכנסת לחלון קיים — אין מה להחליף את הרוח, והיא מוסתרת
@@ -576,15 +611,20 @@ class CrossWindowTabDrag {
       origin: (x: target.x, y: target.y),
     );
     if (moved) {
-      _hideAfterViewOpened();
-      tabsBloc.add(RemoveTab(tab));
+      if (generation == _dragGeneration) _hideAfterViewOpened();
+      _inProcess.removeMovedTabs(_sourceWindow, tabsBloc, [tab]);
       return;
     }
-    _hidePreview();
+    if (generation == _dragGeneration) _hidePreview();
     await WindowOpener.current.reportOpenWindowFailure();
   }
 
   void _hidePreview() => unawaited(_service.endTabDrag());
+
+  /// הכרטיסיה היחידה של חלון Dart עוברת רק לחלון קיים: חלון חדש בשבילה היה
+  /// רק מחליף את החלון שהיא בו (#7715).
+  bool _onlyToPeer(TabsBloc bloc) =>
+      _sourceWindow != AppWindowId.primary && bloc.state.tabs.length == 1;
 
   /// שחרור על "שולחן העבודה" מחוץ לאזור העבודה של כל צג הוא שורת משימות
   /// או appbar, גם כשהמחלקה שלה לא זוהתה. חלון אוצריא שם קולט.

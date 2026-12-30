@@ -4,6 +4,7 @@ import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_repository.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
@@ -25,7 +26,8 @@ import 'package:otzaria/migration/models/model_adapters.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
-import 'package:otzaria/search/library_line_source.dart';
+import 'package:otzaria/search/seforim/seforim_backend.dart'
+    show SeforimBackend;
 import 'package:otzaria/migration/models/toc_entry.dart' as db_models;
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' show SqliteException;
@@ -118,25 +120,30 @@ class SqliteDataProvider {
     // אותו ללא יצירת קובצי -wal/-shm (שדורשים הרשאת כתיבה).
     if (!keepWalJournal) await normalizeJournalModeForReadOnly(_dbPath);
 
+    late final MyDatabase database;
+    database = MyDatabase.withPath(
+      _dbPath,
+      readOnly: true,
+      official: true,
+      // פתיחה ראשונה היא חלק מ-_initializationFuture, שסגירה כבר ממתינה לו.
+      // אחרי פרסום המאגר ה-worker אחראי לניקוז הקריאות לפני כתיבה חיצונית.
+      runBackgroundCapabilitiesProbe: (probe) =>
+          identical(repository?.database, database)
+          ? DbReadWorker.runMetadataOnFreshIsolate(probe)
+          : Isolate.run(probe, debugName: 'DbCapabilitiesProbe'),
+      bookReadDelegate: (operation, arguments, {required includeRelations}) =>
+          _readBooks(
+            database,
+            operation,
+            arguments,
+            includeRelations: includeRelations,
+          ),
+    );
     try {
-      late final MyDatabase database;
-      database = MyDatabase.withPath(
-        _dbPath,
-        readOnly: true,
-        official: true,
-        bookReadDelegate: (operation, arguments, {required includeRelations}) =>
-            _readBooks(
-              database,
-              operation,
-              arguments,
-              includeRelations: includeRelations,
-            ),
-      );
       // מסד בסכמה חדשה משגרסה זו קוראת נחסם כולו, ולא נכשל ספר אחר ספר.
       final schema = await database.readDbSchemaVersion();
       if (schema != null &&
           schema > DatabaseConstants.readableDbSchemaVersion) {
-        database.close();
         _unsupportedDbSchemaVersion = schema;
         return;
       }
@@ -145,7 +152,6 @@ class SqliteDataProvider {
       _isInitialized = true;
       _canReopenAfterClose = true;
       DbReadWorker.allowReopen();
-      unawaited(LibraryLineSource.configure(_dbPath));
       if (_externalWriteGate == null) {
         _repositoryChanges.value = _repository;
       }
@@ -167,6 +173,8 @@ class SqliteDataProvider {
     } catch (e) {
       debugPrint('Error initializing SQLite database: $e');
       rethrow;
+    } finally {
+      if (!_isInitialized) database.retire();
     }
   }
 
@@ -205,16 +213,36 @@ class SqliteDataProvider {
 
   /// Closes the database connection to free resources
   /// [forAppExit] לא ממתין ל-worker עסוק: התהליך מסתיים ממילא.
-  Future<void> dispose({bool forAppExit = false}) {
+  Future<void> dispose({bool forAppExit = false}) async {
     if (forAppExit) _canReopenAfterClose = false;
-    return _dispose(waitForWorker: !forAppExit);
+    if (forAppExit) return _dispose(waitForWorker: false, forAppExit: true);
+    // קוראי צורת הדף מחזיקים את הקובץ: נסגרים בהשהיה, ותצוגות פתוחות נבנות מחדש.
+    await TalmudDafRepository.withLibraryReadHold(() async {
+      await TalmudDafAvailability.waitForReads();
+      try {
+        await _initializationFuture;
+      } finally {
+        await _dispose(waitForWorker: true);
+      }
+    });
   }
 
-  Future<void> _dispose({required bool waitForWorker}) async {
+  Future<void> _dispose({
+    required bool waitForWorker,
+    bool forAppExit = false,
+  }) async {
     // אחרי החלפת ספרייה החסימה נבדקת מחדש רק בפתיחה הבאה.
     _unsupportedDbSchemaVersion = null;
     if (_isInitialized) {
-      _repository.database.close();
+      final search = SeforimBackend.instance;
+      if (forAppExit) {
+        // מצב המשתמש נשמר אחרי הסגירה הזו, ואסור שמנוע עסוק יעכב אותו
+        search.closeForAppExit();
+      } else {
+        // the search engine reads this connection; the next search opens it again
+        await search.close();
+      }
+      _repository.database.retire(reason: const DbReadWorkerSuspended());
       _isInitialized = false;
       _repositoryChanges.value = null;
     }
@@ -226,9 +254,6 @@ class SqliteDataProvider {
         LibraryDbNotReleased(LibraryMessages.libraryDbBusy),
         stackTrace,
       );
-    } finally {
-      // ביציאה אין טעם, ובכתיבה חיצונית closeForExternalWrite מחזיק אותו סגור.
-      if (waitForWorker) await LibraryLineSource.closeNow();
     }
   }
 
@@ -309,7 +334,7 @@ class SqliteDataProvider {
       await TalmudDafRepository.holdForLibraryWrite();
       await TalmudDafAvailability.waitForReads();
       TalmudDafAvailability.invalidate();
-      await LibraryLineSource.holdForExternalWrite();
+      await SeforimBackend.instance.holdForExternalWrite();
       try {
         await _initializationFuture;
       } finally {
@@ -357,7 +382,9 @@ class SqliteDataProvider {
       // וקטלוג עד סוף ה-session.
       await FindRefDbIsolate.resumeAfterExternalWrite();
       await DbReadWorker.resumeAfterExternalWrite();
-      await LibraryLineSource.releaseExternalWriteHold();
+      SeforimBackend.instance.releaseExternalWriteHold(
+        reopened: reopenDatabase && _isInitialized,
+      );
       _repositoryChanges.value = repository;
       // משחררים את הקוראים הממתינים. ה-finally מבטיח שחרור גם אם הפתיחה-מחדש
       // נכשלה (אחרת היו נתקעים לנצח).
@@ -420,7 +447,7 @@ class SqliteDataProvider {
       final startLine = (currentLine - 10).clamp(0, book.totalLines - 1);
       final endLine = (currentLine + 10).clamp(0, book.totalLines - 1);
 
-      return await _linesText(resolvedBook, startLine, endLine);
+      return (await _lineTexts(resolvedBook, startLine, endLine)).join('\n');
     } catch (e, st) {
       debugPrint(
         '[SqliteDataProvider] getBookQuickPreview failed for '
@@ -440,6 +467,7 @@ class SqliteDataProvider {
     String? fileType,
     BookSource preferSource = BookSource.official,
     bool throwReadErrors = false,
+    bool requireLines = false,
   }) async {
     if (!_isInitialized) {
       await initialize();
@@ -465,11 +493,17 @@ class SqliteDataProvider {
 
       final normalizedStart = startLine.clamp(0, book.totalLines - 1);
       final normalizedEnd = endLine.clamp(normalizedStart, book.totalLines - 1);
+      final lines = await _lineTexts(
+        resolvedBook,
+        normalizedStart,
+        normalizedEnd,
+      );
+      if (requireLines && lines.isEmpty) return null;
       return (
         startLine: normalizedStart,
         endLine: normalizedEnd,
         totalLines: book.totalLines,
-        text: await _linesText(resolvedBook, normalizedStart, normalizedEnd),
+        text: lines.join('\n'),
       );
     } on DbReadWorkerBusy {
       rethrow;
@@ -663,7 +697,7 @@ class SqliteDataProvider {
   }
 
   /// השורות [start]..[end] כטקסט אחד; seforim.db מפוענח ב-[DbReadWorker].
-  Future<String> _linesText(
+  Future<List<String>> _lineTexts(
     ResolvedDbBookRecord resolved,
     int start,
     int end,
@@ -674,7 +708,7 @@ class SqliteDataProvider {
         start,
         end,
       );
-      return migrationLinesToText(lines);
+      return [for (final line in lines) line.content];
     }
     final lines = await DbReadWorker.lines(
       _dbPath,
@@ -682,7 +716,7 @@ class SqliteDataProvider {
       start,
       end,
     );
-    return lines.map((line) => line.content).join('\n');
+    return [for (final line in lines) line.content];
   }
 
   Future<ResolvedDbBookRecord?> _resolveBookRecord(

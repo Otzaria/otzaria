@@ -6,7 +6,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,20 +25,21 @@ import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/indexing/indexing_work_status.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/library/view/grid_items.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
-import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
+import 'package:otzaria/navigation/side_panels/side_panel_host.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/navigation/view/vertical_reading_tab_strip.dart';
+import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
@@ -62,9 +62,13 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
+import 'package:otzaria/settings/view/settings_screen.dart';
+import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
+import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
 
+import '../support/side_panel_harness.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 void main() {
@@ -72,7 +76,7 @@ void main() {
   late Directory dataRoot;
   setUpAll(() async {
     registerFallbackValue(DropOrphanedIndexEntries(Library(categories: [])));
-    registerFallbackValue(const NavigateToScreen(Screen.library));
+    registerFallbackValue(const NavigateToScreen(Screen.reading));
     dataRoot = await Directory.systemTemp.createTemp('main-window-load-test-');
     AppPaths.debugOverrideDataRootPath(dataRoot.path);
   });
@@ -209,6 +213,62 @@ void main() {
     expect(deferred.value, isFalse);
   });
 
+  testWidgets('חיווי האינדוקס אינו נעלם ונפתח מחדש בין קובצי PDF (#7661)', (
+    tester,
+  ) async {
+    final indexingStates = StreamController<IndexingState>.broadcast();
+    addTearDown(indexingStates.close);
+    final harness = await _pumpMainWindow(
+      tester,
+      Future.value(Library(categories: [])),
+      indexingStates: indexingStates.stream,
+    );
+    final workStatus = harness.workStatus;
+    bool shown() => workStatus.state.items.containsKey(kIndexingWorkStatusId);
+    Future<void> emit(IndexingState state) async {
+      indexingStates.add(state);
+      await tester.pump();
+    }
+
+    // ריצה של PDF סרוקים: כל קובץ מחולץ ונכתב כסמן ריק, כך ש-
+    // ActualIndexingStarted אינו מגיע, ו-null נשלח בסוף כל חילוץ.
+    await emit(const IndexingInProgress(booksProcessed: 0, totalBooks: 3));
+    await emit(
+      const IndexingInProgress(
+        booksProcessed: 1,
+        totalBooks: 3,
+        pdfPagesProcessed: 4,
+        pdfTotalPages: 10,
+      ),
+    );
+    expect(shown(), isTrue);
+    workStatus.dismiss();
+    expect(workStatus.state.isDismissed, isTrue);
+
+    await emit(const IndexingInProgress(booksProcessed: 1, totalBooks: 3));
+    expect(shown(), isTrue, reason: 'אין להסיר את החיווי בין קובץ לקובץ');
+    expect(
+      workStatus.state.items[kIndexingWorkStatusId]?.detail,
+      'התקדמות: 1/3',
+    );
+    await emit(
+      const IndexingInProgress(
+        booksProcessed: 2,
+        totalBooks: 3,
+        pdfPagesProcessed: 1,
+        pdfTotalPages: 6,
+      ),
+    );
+    expect(
+      workStatus.state.isDismissed,
+      isTrue,
+      reason: 'החלונית שהמשתמש סגר אינה קופצת שוב בכל קובץ',
+    );
+
+    await emit(const IndexingComplete());
+    expect(shown(), isFalse);
+  });
+
   testWidgets('רענון ספרייה שנכשל אינו מפיל שגיאה לא מטופלת', (tester) async {
     final catalog = Completer<Library>();
     final harness = await _pumpMainWindow(
@@ -272,67 +332,31 @@ void main() {
   });
 
   testWidgets(
-    'מעבר לעיון וחזרה אינו מזיז את פס הגלילה של הספרייה (issue #4173)',
+    'עמודת הכרטיסיות בצד אינה מצרה את ההגדרות בזמן המעבר (issue #4173)',
     (tester) async {
-      final folder = Category(
-        title: 'תיקייה',
-        description: '',
-        shortDescription: '',
-        order: 1,
-        subCategories: [],
-        books: [for (var i = 0; i < 300; i++) TextBook(title: 'ספר $i')],
-        parent: null,
-      );
-      final library = Library(categories: [folder]);
-      folder.parent = library;
       final harness = await _pumpMainWindow(
         tester,
-        Future.value(library),
+        Future.value(Library(categories: [])),
         isLoading: false,
         size: const Size(1400, 900),
         tabsPlacement: SettingsRepository.readingTabsPlacementSide,
         openTabs: [_StubTab('ספר א')],
-        initialScreen: Screen.library,
-      );
-      harness.libraryChanges.add(
-        LibraryState(library: library, currentCategory: folder),
+        initialScreen: Screen.settings,
       );
       await tester.pumpAndSettle();
-      final grid = find
-          .descendant(
-            of: find.byType(MyGridView, skipOffstage: false),
-            matching: find.byType(Scrollable, skipOffstage: false),
-          )
-          .first;
-      double thumb() =>
-          (tester
-                      .widget<CustomPaint>(
-                        find
-                            .descendant(
-                              of: grid,
-                              matching: find.byWidgetPredicate(
-                                (w) =>
-                                    w is CustomPaint &&
-                                    w.foregroundPainter is ScrollbarPainter,
-                                skipOffstage: false,
-                              ),
-                            )
-                            .first,
-                      )
-                      .foregroundPainter!
-                  as ScrollbarPainter)
-              .getThumbScrollOffset();
-      final position = tester.state<ScrollableState>(grid).position;
-      position.jumpTo(position.maxScrollExtent / 2);
-      await tester.pumpAndSettle();
-      final before = thumb();
+      final settings = find.byType(MySettingsScreen, skipOffstage: false);
+      final before = tester.getSize(settings);
 
-      // הספרייה נראית בכל פריים של ההחלקה, ביציאה ובחזרה.
-      for (final screen in [Screen.reading, Screen.library]) {
+      // ההגדרות נראות בכל פריים של ההחלקה, ביציאה ובחזרה.
+      for (final screen in [Screen.reading, Screen.settings]) {
         harness.navigationChanges.add(NavigationState(currentScreen: screen));
         for (var frame = 0; frame < 10; frame++) {
           await tester.pump(const Duration(milliseconds: 40));
-          expect(thumb(), before, reason: '${screen.name}, פריים $frame');
+          expect(
+            tester.getSize(settings),
+            before,
+            reason: '${screen.name}, פריים $frame',
+          );
         }
         await tester.pumpAndSettle();
       }
@@ -372,6 +396,63 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
+  testWidgets(
+    '"הרחבות" בסרגל הניווט פותח את המשגר על ההרחבות, ו"כלים" מחליף ביניהם',
+    (tester) async {
+      await _pumpMainWindow(
+        tester,
+        Future.value(Library(categories: [])),
+        isLoading: false,
+        size: const Size(1400, 900),
+      );
+      await tester.pumpAndSettle();
+      ToolsLauncherSection? openSection() {
+        final panel = find.byType(ToolsLauncherPanel);
+        if (panel.evaluate().isEmpty) return null;
+        return tester.widget<ToolsLauncherPanel>(panel).section;
+      }
+
+      Finder navItem(String label) => find.descendant(
+        of: find.byType(NavRailItem),
+        matching: find.text(label),
+      );
+
+      void tapNav(String label) => tester
+          .widget<NavRailItem>(
+            find.ancestor(
+              of: navItem(label),
+              matching: find.byType(NavRailItem),
+            ),
+          )
+          .onTap();
+
+      expect(navItem('הרחבות'), findsOneWidget);
+      tapNav('הרחבות');
+      await tester.pumpAndSettle();
+      expect(openSection(), ToolsLauncherSection.extensions);
+
+      tapNav('כלים');
+      await tester.pumpAndSettle();
+      expect(openSection(), ToolsLauncherSection.tools);
+
+      tapNav('כלים');
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(ToolsLauncherPanel).evaluate().isEmpty ||
+            !tester
+                .widget<ContextOverlayPanel>(
+                  find.ancestor(
+                    of: find.byType(ToolsLauncherPanel),
+                    matching: find.byType(ContextOverlayPanel),
+                  ),
+                )
+                .isOpen,
+        isTrue,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('כרטיסייה צפה נשארת לחיצה מעל פאנל הכלים', (tester) async {
     await _pumpMainWindow(
       tester,
@@ -423,7 +504,6 @@ void main() {
       );
       State? overlayState;
       for (final screen in [
-        Screen.library,
         Screen.settings,
         Screen.reading,
         Screen.search,
@@ -435,8 +515,11 @@ void main() {
           of: tools,
           matching: find.byType(ContextOverlayPanel),
         );
-        final key = tester.widget<ContextOverlayPanel>(overlay).key!;
-        final keyedOverlay = find.byKey(key, skipOffstage: false);
+        final hostOverlay = find.descendant(
+          of: find.byType(SidePanelHost, skipOffstage: false),
+          matching: find.byType(ContextOverlayPanel, skipOffstage: false),
+          skipOffstage: false,
+        );
         overlayState ??= tester.state(overlay);
         expect(tester.state(overlay), same(overlayState));
         final contentState = tester.state(tools);
@@ -447,10 +530,10 @@ void main() {
         harness.navigationChanges.add(NavigationState(currentScreen: screen));
         await tester.pump();
         await tester.pump();
-        expect(keyedOverlay, findsOneWidget);
-        expect(tester.state(keyedOverlay), same(overlayState));
+        expect(hostOverlay, findsOneWidget);
+        expect(tester.state(hostOverlay), same(overlayState));
         expect(
-          tester.widget<ContextOverlayPanel>(keyedOverlay).isOpen,
+          tester.widget<ContextOverlayPanel>(hostOverlay).isOpen,
           isFalse,
         );
         final closingTools = find.byType(
@@ -495,7 +578,6 @@ void main() {
         Future.value(Library(categories: [])),
         isLoading: false,
         size: const Size(1400, 900),
-        initialScreen: Screen.library,
       );
       await tester.pumpAndSettle();
       harness.navigationChanges.add(
@@ -535,6 +617,7 @@ class _Harness {
     this.indexing,
     this.navigationChanges,
     this.navigation,
+    this.workStatus,
   );
 
   final StreamController<LibraryState> libraryChanges;
@@ -542,6 +625,7 @@ class _Harness {
   final LibraryState initialState;
   final _IndexingBloc indexing;
   final _NavigationBloc navigation;
+  final WorkStatusCubit workStatus;
 }
 
 Future<_Harness> _pumpMainWindow(
@@ -562,6 +646,7 @@ Future<_Harness> _pumpMainWindow(
     ProcessDuties.debugOverride = ProcessDuties(isProcessOwner: () => false);
     addTearDown(() => ProcessDuties.debugOverride = null);
   }
+  addTearDown(resetTestSidePanels);
   DataRepository.instance.library = catalog;
   // הבדיקה מאזינה בעצמה לכשל; כאן רק מונעים שה-Future המקורי ידווח כלא מטופל.
   DataRepository.instance.library.ignore();
@@ -672,6 +757,9 @@ Future<_Harness> _pumpMainWindow(
             BlocProvider<TabsBloc>.value(value: tabs),
             BlocProvider<WorkspaceBloc>.value(value: workspace),
             BlocProvider<PluginSystemBloc>.value(value: pluginSystem),
+            BlocProvider<PluginUpdatesCubit>(
+              create: (_) => PluginUpdatesCubit(),
+            ),
             BlocProvider<LibraryUpdateBloc>.value(value: libraryUpdate),
             BlocProvider<CustomFoldersBloc>(
               create: (_) => CustomFoldersBloc(addLibraryEvent: (_) {}),
@@ -692,6 +780,7 @@ Future<_Harness> _pumpMainWindow(
     indexing,
     navigationChanges,
     navigation,
+    workStatus,
   );
 }
 
@@ -708,10 +797,7 @@ class _HistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
 
 class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
-    implements LibraryBloc {
-  @override
-  final navigationHistory = LibraryNavigationHistory();
-}
+    implements LibraryBloc {}
 
 class _TabsBloc extends MockBloc<TabsEvent, TabsState> implements TabsBloc {}
 

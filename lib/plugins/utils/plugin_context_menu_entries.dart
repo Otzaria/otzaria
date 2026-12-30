@@ -5,23 +5,25 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_divine_names_filter.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/utils/plugin_icon_resolver.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:provider/provider.dart';
 
 /// ביצוע פעולת host דקלרטיבית של פריט תפריט הקשר (`item.action`) —
 /// מסופק ע"י DeclarativePluginHost, בלי להעיר את מנוע התוסף.
-typedef PluginSelectionActionDispatcher =
-    Future<void> Function(
-      String pluginId,
-      Map<String, dynamic> actionTemplate,
-      Map<String, dynamic> selectionPayload,
-    );
+typedef PluginSelectionActionDispatcher = Future<void> Function(
+  String pluginId,
+  Map<String, dynamic> actionTemplate,
+  Map<String, dynamic> selectionPayload,
+);
 
 /// איתור מבצע פעולות הסימון מעץ ה-widgets. עץ בלי PluginSystemBloc
 /// (בדיקות widget) מחזיר null — פריט עם action פשוט לא יבצע דבר.
@@ -72,6 +74,7 @@ List<AppContextMenuEntry> buildPluginContextMenuSection({
   required String context,
   required Map<String, dynamic> selection,
   required BuildContext menuContext,
+  PluginFilterBook? book,
   PluginSelectedTextResolver? resolveSelectedText,
   List<(String pluginId, PluginContextMenuItem item)>? records,
   PluginSelectionActionDispatcher? selectionActionDispatcher,
@@ -82,6 +85,7 @@ List<AppContextMenuEntry> buildPluginContextMenuSection({
     records: records ?? ContextMenuRegistry.instance.getAll(),
     selection: selection,
     context: context,
+    book: book,
     selectionActionDispatcher:
         selectionActionDispatcher ??
         pluginSelectionActionDispatcherOf(menuContext),
@@ -92,10 +96,13 @@ List<AppContextMenuEntry> buildPluginContextMenuSection({
 }
 
 /// בונה את פריטי התוספים לתפריט אחד. למקטע נוסף יש הקשר ונתוני לחיצה משלו.
+/// [book] הוא הספר שעליו לחצו, שמולו נבדקים מסנני הספר; בלעדיו הוא נקרא
+/// מנתוני הלחיצה.
 List<AppContextMenuEntry> buildPluginContextMenuEntries({
   required List<(String pluginId, PluginContextMenuItem item)> records,
   required Map<String, dynamic> selection,
   String context = 'reader-selection',
+  PluginFilterBook? book,
   ({String context, Map<String, dynamic> selection})? additionalSection,
   PluginRuntimeDispatcher? dispatcher,
   int? viewId,
@@ -113,13 +120,12 @@ List<AppContextMenuEntry> buildPluginContextMenuEntries({
     PluginSelectedTextResolver? resolveSelectedText,
   }) {
     final selectedText = _selectedTextOf(selection);
-    final bookType = selection['type'] as String?;
-    final bookSource = selection['source'] as String?;
+    final place = book ?? pluginFilterBookOfPayload(selection);
     final byPlugin = <String, List<PluginContextMenuItem>>{};
     for (final (pluginId, item) in records) {
       if (item.contexts.contains(context) &&
           item.isVisibleForSelection(selectedText) &&
-          item.showsForBook(bookType: bookType, bookSource: bookSource)) {
+          item.bookFilter.allows(place)) {
         byPlugin.putIfAbsent(pluginId, () => []).add(item);
       }
     }
@@ -191,6 +197,7 @@ AppContextMenuEntry _buildEntry({
 }) {
   if (item.type == 'separator') return const AppContextMenuEntry.divider();
   void withSelection(void Function(Map<String, dynamic> selection) send) {
+    PluginUsageTracker.instance.recordUse(pluginId);
     final resolve = resolveSelectedText;
     if (resolve == null) return send(selection);
     // טקסט שלא נקרא אינו היתר: התוסף מקבל את הלחיצה בלי הטקסט.
@@ -333,6 +340,7 @@ Future<void> dispatchPluginContextMenuItemClick({
   required Map<String, dynamic> selection,
   PluginSelectionActionDispatcher? selectionActionDispatcher,
 }) async {
+  PluginUsageTracker.instance.recordUse(pluginId);
   final payload = _clickPayload(item: item, selection: selection);
   if (item.action case final action?) {
     await selectionActionDispatcher?.call(pluginId, action, payload);

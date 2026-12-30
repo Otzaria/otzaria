@@ -16,7 +16,7 @@ import 'package:otzaria/find_ref/find_ref_recent_store.dart';
 import 'package:otzaria/find_ref/repository/db_commentator_entry.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
-import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
+import 'package:otzaria/find_ref/view/find_ref_panel.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -39,6 +39,7 @@ import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/personal_notes_system.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -63,6 +64,7 @@ import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:provider/provider.dart';
 
 import '../../support/search_engine_test_init.dart';
+import '../../support/side_panel_harness.dart';
 import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_navigation_bloc.dart';
@@ -328,7 +330,7 @@ Future<void> main() async {
     // ייתקע על המסד.
     await text_utils.splitByEra(const []);
     FindRefRecentStore.clear();
-    FindRefDialog.resetExamplesRotationForTesting();
+    FindRefPanel.resetExamplesRotationForTesting();
     LibraryProviderManager.instance.resetForTesting();
     final commentaryProvider = FakeCommentaryLibraryProvider();
     LibraryProviderManager.instance.seedMappingsForTesting(
@@ -693,9 +695,12 @@ Future<void> main() async {
   testResponsive(
     'חיפוש מקורות: מאות תוצאות עם שמות ארוכים',
     wrapApp: _findRefWrap,
-    build: (context) => const FindRefDialog(),
+    build: (context) => const SidePanelTestArea(),
     viewports: [..._panelViewports, ..._textScaleViewports],
     act: (tester, run) async {
+      addTearDown(resetTestSidePanels);
+      testSidePanels.open(SidePanel.findRef);
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'בראשית');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 700));
@@ -927,7 +932,7 @@ class _IgnoringNavigationBloc extends NavigationBloc {
   void add(NavigationEvent event) {}
 }
 
-/// עטיפת התלויות של [FindRefDialog]. הבלוקים נסגרים ב-tearDown הרגיל.
+/// עטיפת התלויות של [FindRefPanel]. הבלוקים נסגרים ב-tearDown הרגיל.
 Widget _findRefWrap(Widget app) {
   final tabsBloc = TabsBloc(repository: _NoTabsRepository());
   final historyBloc = HistoryBloc(_EmptyHistoryRepository());

@@ -85,7 +85,7 @@ void main() {
   Future<List<String>> authorBooks(Library library, String author) async {
     final bloc = LibraryBloc(repository: _Repository());
     addTearDown(bloc.close);
-    bloc.emit(LibraryState(library: library, currentCategory: library));
+    bloc.emit(LibraryState(library: library));
     bloc.add(ShowAuthorBooks(author));
     final state = await bloc.stream.firstWhere((s) => s.authorFilter != null);
     return state.searchResults!.map((book) => book.title).toList();

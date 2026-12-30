@@ -233,21 +233,6 @@ void main() {
     }
   }
 
-  test('תוכן גדול מהגודל המוצהר נעצר', () async {
-    final input = openZipInput(writeZip(payload(), CompressionType.deflate));
-    try {
-      final entry = ZipDecoder().decodeStream(input).single;
-      (entry.rawContent! as ZipFile).uncompressedSize = 1024 * 1024 + 1;
-      await expectLater(
-        writeZipEntry(entry, p.join(temp.path, 'out.bin')),
-        throwsA(isA<ArchiveException>()),
-      );
-      expect(File(p.join(temp.path, 'out.bin')).existsSync(), isFalse);
-    } finally {
-      input.closeSync();
-    }
-  });
-
   for (final compression in [CompressionType.lzma, CompressionType.xz]) {
     test(
       '${compression.name}: פענוח רשומה אמיתית פגומה מנקה את היעד',

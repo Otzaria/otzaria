@@ -156,8 +156,9 @@ class ParagraphCommentatorsCache {
   }
 }
 
-/// מסנן את המפרשים לטווח, כולל קישורים מקומיים והערות inline או מהמסד.
-List<String> paragraphCommentators({
+/// מחזיר את המפרשים בטווח ואת ההערות שמשמשות להצצה.
+({List<String> commentators, List<BookNoteWithSource> notes})
+paragraphCommentators({
   required List<String> availableCommentators,
   required List<String> content,
   required int paragraphIndex,
@@ -177,16 +178,16 @@ List<String> paragraphCommentators({
       onParagraph.add(getTitleFromPath(link.path2));
     }
   }
-  if (inline_notes
-      .notesForLines(
-        content,
-        indices,
-        dbNotes: bookNotes,
-      )
-      .isNotEmpty) {
+  final notes = inline_notes
+      .notesWithSourceForLines(content, indices, dbNotes: bookNotes)
+      .toList();
+  if (notes.isNotEmpty) {
     onParagraph.add(kNotesCommentatorTitle);
   }
-  return availableCommentators.where(onParagraph.contains).toList();
+  return (
+    commentators: availableCommentators.where(onParagraph.contains).toList(),
+    notes: notes,
+  );
 }
 
 /// קטעי ההצצה של כל מפרש בפסקה או בטווח, לפי שורת המקור ואז מיקום היעד.

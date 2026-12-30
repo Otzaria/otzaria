@@ -1,15 +1,16 @@
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/saved_alternatives_store.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/search/search_query_words.dart';
 import 'package:otzaria/search/utils/category_query_parser.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 /// ה-`request` של `search.requested` — אותו חוזה בשליחת הדיאלוג עם שורת
 /// תוסף מסומנת ובכפתור `resultsAction` שבטאב החיפוש.
@@ -66,12 +67,46 @@ Map<String, List<String>> _stringKeyed(Map<int, List<String>> values) => {
 /// מה שדיאלוג החיפוש שולח: השאילתות והפרמטרים של [tab] אחרי נרמול, וה-facets
 /// של בחירת ההיקף. הספרייה וההיקף נמסרים מבחוץ, בלי BuildContext.
 class SearchDialogQuery {
-  const SearchDialogQuery(this.tab, {required this.supportsVocalizedSearch});
+  const SearchDialogQuery(
+    this.tab, {
+    required this.supportsVocalizedSearch,
+    this.sharesWordSettings = false,
+  });
 
   final SearchingTab tab;
 
   /// ראו `_supportsVocalizedSearch` בדיאלוג: רק במסלולים שמריצים חיפוש אינדקס.
   final bool supportsVocalizedSearch;
+
+  /// בחלונית מילה בלי הגדרות משלה מקבלת את ההגדרות והמרווח הכלליים.
+  final bool sharesWordSettings;
+
+  ({Map<String, Map<String, bool>> options, Map<String, String> spacing})
+  get _wordSettings {
+    if (!sharesWordSettings) {
+      return (options: tab.searchOptions, spacing: tab.spacingValues);
+    }
+    final words = SearchQueryWords.positive(tab);
+    return (
+      options: words.completedWordOptions,
+      spacing: words.completedSpacing(tab.searchBloc.state.distance),
+    );
+  }
+
+  ({Map<String, Map<String, bool>> options, Map<String, String> spacing})
+  get _negativeWordSettings {
+    if (!sharesWordSettings) {
+      return (
+        options: tab.negativeSearchOptions,
+        spacing: tab.negativeSpacingValues,
+      );
+    }
+    final words = SearchQueryWords.negative(tab);
+    return (
+      options: words.completedWordOptions,
+      spacing: words.completedSpacing(0),
+    );
+  }
 
   static const String _lastTypingKey = 'key-last-search-typing';
 
@@ -122,11 +157,13 @@ class SearchDialogQuery {
     required String negativeQuery,
   }) {
     final mode = tab.searchBloc.state.configuration.searchMode;
+    final settings = _wordSettings;
+    final negativeSettings = _negativeWordSettings;
     final effectiveOptions = SearchQueryBuilder.effectiveSearchOptions(
       query: query,
       useGlobalOptions: tab.useGlobalSearchOptions.value,
       globalOptions: tab.globalSearchOptions,
-      perWordOptions: tab.searchOptions,
+      perWordOptions: settings.options,
     );
     // כשמתג "חלופות שמורות" דלוק — הרחבת החיפוש בחלופות הגלובליות השמורות
     final alternatives = tab.useSavedAlternatives
@@ -139,18 +176,18 @@ class SearchDialogQuery {
       query: negativeQuery,
       useGlobalOptions: tab.useGlobalNegativeSearchOptions.value,
       globalOptions: tab.negativeGlobalSearchOptions,
-      perWordOptions: tab.negativeSearchOptions,
+      perWordOptions: negativeSettings.options,
     );
     return (
       positive: SearchQueryBuilder.normalizeParametersForMode(
         mode,
-        customSpacing: tab.spacingValues,
+        customSpacing: settings.spacing,
         alternativeWords: alternatives,
         searchOptions: effectiveOptions,
       ),
       negative: SearchQueryBuilder.normalizeParametersForMode(
         mode,
-        customSpacing: tab.negativeSpacingValues,
+        customSpacing: negativeSettings.spacing,
         alternativeWords: tab.negativeAlternativeWords,
         searchOptions: effectiveNegativeOptions,
       ),
@@ -218,10 +255,12 @@ class SearchDialogQuery {
     required String negativeQuery,
     required Map<int, List<String>> effectiveAlternatives,
   }) {
+    final settings = _wordSettings;
+    final negativeSettings = _negativeWordSettings;
     target.searchOptions
       ..clear()
       ..addAll(
-        tab.searchOptions.map(
+        settings.options.map(
           (key, value) => MapEntry(key, Map<String, bool>.from(value)),
         ),
       );
@@ -231,7 +270,7 @@ class SearchDialogQuery {
     target.negativeSearchOptions
       ..clear()
       ..addAll(
-        tab.negativeSearchOptions.map(
+        negativeSettings.options.map(
           (key, value) => MapEntry(key, Map<String, bool>.from(value)),
         ),
       );
@@ -244,12 +283,12 @@ class SearchDialogQuery {
     target.replaceQueryWordSettings(
       query,
       alternatives: effectiveAlternatives,
-      spacing: tab.spacingValues,
+      spacing: settings.spacing,
     );
     target.replaceQueryWordSettings(
       negativeQuery,
       alternatives: tab.negativeAlternativeWords,
-      spacing: tab.negativeSpacingValues,
+      spacing: negativeSettings.spacing,
       negative: true,
     );
   }

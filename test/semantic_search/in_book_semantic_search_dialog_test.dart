@@ -23,13 +23,13 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/view/in_book_advanced_search_dialog.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
-import 'package:otzaria/search/view/search_scope_menu.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -39,6 +39,7 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
+import '../search/scope_menu_harness.dart';
 import 'semantic_test_support.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
@@ -150,6 +151,8 @@ void main() {
     Completer<void>? answerGate,
     Book? openBook,
     List<Bookmark> historyEntries = const [],
+    InBookSearchSettings settings = const InBookSearchSettings(),
+    String query = '',
   }) async {
     final history = _MockHistoryBloc();
     final indexing = _MockIndexingBloc();
@@ -189,9 +192,8 @@ void main() {
       await tabs.close();
     });
 
-    const settings = InBookSearchSettings();
     final tab = createInBookSearchDialogTab(
-      query: '',
+      query: query,
       searchMode: settings.searchMode,
       distance: settings.distance,
       matchPolicy: settings.requestedMatchPolicy,
@@ -339,6 +341,52 @@ void main() {
     expect(_queryField, findsNothing);
   });
 
+  for (final policy in [SearchMatchPolicy.smart, SearchMatchPolicy.standard]) {
+    testWidgets(
+      'חכם שמיש: "מקורב" מוסתר והמצב עובר למדויק '
+      '(${policy.querySemantics.name}, #7686)',
+      (tester) async {
+        final harness = await pumpInBookDialog(
+          tester,
+          coveredBook,
+          query: 'בריאת',
+          settings: InBookSearchSettings(
+            searchMode: SearchMode.fuzzy,
+            distance: 2,
+            matchPolicy: policy,
+          ),
+        );
+        expect(_semanticSegment, findsOneWidget);
+        expect(find.text('מקורב'), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+        await tester.pumpAndSettle();
+        expect(harness.results.single?.searchMode, SearchMode.exact);
+      },
+    );
+  }
+
+  testWidgets('ספר בלי וקטורים: מצב מקורב נשאר כמו שהוא (#7686)', (
+    tester,
+  ) async {
+    final harness = await pumpInBookDialog(
+      tester,
+      {'id:2'},
+      query: 'בריאת',
+      settings: const InBookSearchSettings(
+        searchMode: SearchMode.fuzzy,
+        distance: 2,
+        matchPolicy: SearchMatchPolicy.smart,
+      ),
+    );
+    expect(_semanticSegment, findsNothing);
+    expect(find.text('מקורב'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
+    await tester.pumpAndSettle();
+    expect(harness.results.single?.searchMode, SearchMode.fuzzy);
+  });
+
   testWidgets('כיסוי לא ידוע: אין מצב חכם', (tester) async {
     await pumpInBookDialog(tester, null);
     expect(_semanticSegment, findsNothing);
@@ -356,7 +404,7 @@ void main() {
 
     await tester.tap(_semanticSegment);
     await tester.pumpAndSettle();
-    expect(find.byType(SearchScopeMenuButton), findsNothing);
+    expect(searchScopeRow, findsNothing);
     await tester.enterText(_queryField, 'בריאת העולם');
     await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));
     await tester.pumpAndSettle();
@@ -403,21 +451,17 @@ void main() {
         ...coveredBook,
         'id:9',
       }, inBook: false);
-      final picker = tester.widget<SearchScopeMenuButton>(
-        find.byType(SearchScopeMenuButton),
-      );
+      final picker = await readScopeMenu(tester);
       if (picker.officialBooksOnly == false) {
         await tester.tap(
           find.byKey(const ValueKey('semantic-include-lexical')),
         );
         await tester.pumpAndSettle();
       }
-      final narrowed = tester.widget<SearchScopeMenuButton>(
-        find.byType(SearchScopeMenuButton),
-      );
+      final narrowed = await readScopeMenu(tester);
       expect(narrowed.officialBooksOnly, isTrue);
       expect(narrowed.coveredFilePaths, {...coveredBook, 'id:9'});
-      narrowed.onChanged(scope);
+      await setSearchScope(tester, scope);
       await tester.pumpAndSettle();
       await tester.enterText(_queryField, 'שאלה');
       await tester.tap(find.byKey(const ValueKey('search-dialog-submit')));

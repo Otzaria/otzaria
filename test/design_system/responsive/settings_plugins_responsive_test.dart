@@ -18,7 +18,6 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
-import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
@@ -29,15 +28,18 @@ import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/bloc/plugin_updates_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_store_trust.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/external_catalog/view/external_catalog_settings_helper.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_update_check_service.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/plugins/view/plugin_confirmation_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
+import 'package:otzaria/plugins/view/unused_plugins_dialog.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart';
 import 'package:otzaria/settings/dialogs/books_list_dialog.dart';
 import 'package:otzaria/settings/dialogs/color_picker_dialog.dart';
@@ -58,11 +60,11 @@ import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:path/path.dart' as p;
 
 import '../../test_helpers/memory_cache_provider.dart';
 import 'responsive_harness.dart';
+import '../../test_helpers/plugin_usage_harness.dart';
 
 // ── תלויות מדומות ────────────────────────────────────────────────────────────
 
@@ -73,10 +75,7 @@ class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
     implements NavigationBloc {}
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
-    implements LibraryBloc {
-  @override
-  final navigationHistory = LibraryNavigationHistory();
-}
+    implements LibraryBloc {}
 
 class _MockLibraryUpdateBloc
     extends MockBloc<LibraryUpdateEvent, LibraryUpdateState>
@@ -88,12 +87,6 @@ class _MockAttachedLibrariesBloc
 
 class _MockIndexingBloc extends MockBloc<IndexingEvent, IndexingState>
     implements IndexingBloc {}
-
-class _OpenEngine implements SearchEngine {
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('$invocation');
-}
 
 class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
   _StubCalendarCubit(super.initialState);
@@ -365,9 +358,7 @@ void main() {
     File(p.join(temp.path, AppPaths.portableMarkerFileName)).createSync();
     AppPaths.debugOverrideResolvedExecutable(p.join(temp.path, 'otzaria.exe'));
     AppPaths.debugOverrideDataRootPath(temp.path);
-    TantivyDataProvider.instance = TantivyDataProvider.forTesting(
-      Future.value(_OpenEngine()),
-    );
+    TantivyDataProvider.instance = TantivyDataProvider.forTesting();
     // פתיחת מסד התוספים מחוץ ל-FakeAsync של testWidgets, שבו ה-IO הראשון נתקע.
     await PluginSystemDatabase.instance.close();
     await PluginRegistryRepository().getPermission('warmup', 'warmup');
@@ -574,6 +565,77 @@ void main() {
       expectInsideViewport(tester, run, find.byType(Dialog), name: 'הדיאלוג');
     },
   );
+
+  // ── תוספים והרחבות שאינם בשימוש: הסימון בניהול וההודעה ───────────────────────────
+
+  group('תוספים והרחבות שאינם בשימוש', () {
+    final idle = [
+      usagePlugin('org.long', name: _longName),
+      usagePlugin('org.short', name: 'קצר'),
+    ];
+    late PluginUsageTracker original;
+    setUp(() {
+      original = PluginUsageTracker.instance;
+      final usage = PluginUsageHarness(plugins: idle)..sync();
+      usage.tracker.recordUse('org.long');
+      usage.useAppFor(31);
+      PluginUsageTracker.instance = usage.tracker;
+    });
+    tearDown(() => PluginUsageTracker.instance = original);
+
+    testResponsive(
+      'ניהול תוספים: מה שאינו בשימוש מסומן ומסונן',
+      scaffold: false,
+      viewports: _matrix(),
+      wrapApp: _settingsWrap(plugins: idle),
+      build: (_) => MySettingsScreen(
+        controller: SettingsScreenController()..openTab(SettingsTab.tools),
+      ),
+      act: (tester, run) async {
+        final filter = find.text('לא בשימוש (2)');
+        await tester.ensureVisible(filter);
+        await tester.pump();
+        await tester.tap(filter);
+        await tester.pumpAndSettle();
+        expectVisible(tester, run, filter, name: 'סינון');
+        expectVisible(tester, run, find.text('הסרה מרוכזת'), name: 'הסרה');
+      },
+    );
+
+    for (final count in [1, 12]) {
+      testResponsive(
+        'הודעה על $count תוספים: כל הפעולות נגישות',
+        viewports: _matrix(),
+        build: (_) => opener(
+          (context) => showUnusedPluginsDialog(
+            context,
+            [
+              for (var i = 0; i < count; i++)
+                usagePlugin('org.$i', name: i.isEven ? _longName : 'קצר $i'),
+            ],
+            trustMarkOf: (_) => PluginTrustMark.verified,
+            onRemove: (_) async => true,
+          ),
+        ),
+        act: (tester, run) => openDialog(tester),
+        verify: (tester, run) async {
+          expectInsideViewport(
+            tester,
+            run,
+            find.byType(Dialog),
+            name: 'דיאלוג',
+          );
+          for (final action in [
+            count == 1 ? 'הסר' : 'הסר את כולם',
+            'הזכר לי מאוחר יותר',
+            count == 1 ? 'אל תציג שוב עבור פריט זה' : 'אל תציג שוב עבור אלו',
+          ]) {
+            expectVisible(tester, run, find.text(action), name: action);
+          }
+        },
+      );
+    }
+  });
 
   // ── דיאלוגי הגדרות ───────────────────────────────────────────────────────────
 

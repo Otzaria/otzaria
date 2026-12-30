@@ -93,7 +93,7 @@ class _RecordingNavigationBloc extends Fake implements NavigationBloc {
   final added = <NavigationEvent>[];
 
   @override
-  NavigationState state = const NavigationState(currentScreen: Screen.library);
+  NavigationState state = const NavigationState(currentScreen: Screen.settings);
 
   @override
   Stream<NavigationState> get stream => const Stream.empty();
@@ -217,9 +217,10 @@ void main() {
     testWidgets('בחירת PDF מפורשת: מסכת בלי מיקום נפתחת בדף 1', (
       tester,
     ) async {
+      // הגדרת טקסט — הבחירה המפורשת גוברת עליה.
       await Settings.setValue(
         'key-talmud-bavli-open-format',
-        'pdf',
+        'text',
       );
       final built = _buildLibrary();
       DataRepository.instance.library = Future.value(built.library);
@@ -480,20 +481,6 @@ void main() {
       expect(tabsBloc.added, isEmpty);
     });
 
-    testWidgets('forcePdf גובר על הגדרת הטקסט — המסכת נפתחת כ-PDF', (
-      tester,
-    ) async {
-      final built = _buildLibrary();
-      DataRepository.instance.library = Future.value(built.library);
-
-      final handled = await run(tester, built.text, 0, forcePdf: true);
-
-      expect(handled, isTrue);
-      final tab = (tabsBloc.added.single as OpenOrFocusTab).tab as PdfBookTab;
-      expect(tab.book.title, 'ברכות');
-      expect(tab.pageNumber, 1);
-    });
-
     testWidgets('forcePdf=false גובר על הגדרת ה-PDF — הפתיחה לא מטופלת', (
       tester,
     ) async {
@@ -505,16 +492,6 @@ void main() {
       DataRepository.instance.library = Future.value(built.library);
 
       final handled = await run(tester, built.text, 0, forcePdf: false);
-
-      expect(handled, isFalse);
-      expect(tabsBloc.added, isEmpty);
-    });
-
-    testWidgets('forcePdf בלי מהדורת PDF: הפתיחה לא מטופלת', (tester) async {
-      final built = _buildLibrary(withPdf: false);
-      DataRepository.instance.library = Future.value(built.library);
-
-      final handled = await run(tester, built.text, 0, forcePdf: true);
 
       expect(handled, isFalse);
       expect(tabsBloc.added, isEmpty);

@@ -84,6 +84,19 @@ void main() {
       expect(await snapshot.previousFor(crashed), isNull);
     });
 
+    test('מקור בניית מפתח נשמר גם בלי צילום שתואם להפעלה', () async {
+      final snapshot = saved(pid: 77, at: '2026-11-15T23:00:00.000Z');
+      final localCrash = SessionLock(
+        pid: crashed.pid,
+        version: crashed.version,
+        startedAt: crashed.startedAt,
+        developmentBuild: true,
+      );
+      expect(await snapshot.previousFor(localCrash), {
+        'developmentBuild': true,
+      });
+    });
+
     test('בלי נעילה (ANR): אין התאמה אמינה להפעלה', () async {
       final snapshot = saved(pid: 77, at: '2026-11-15T23:00:00.000Z');
       expect(await snapshot.previousFor(null), isNull);

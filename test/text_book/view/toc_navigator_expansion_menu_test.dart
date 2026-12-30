@@ -147,11 +147,11 @@ void main() {
     TocExpansionSettings.autoExpand.value = true;
   });
 
-  testWidgets('"הצג עד רמה 2" מראה דפים בלי עמודים, ונשמר לספר הבא', (
+  testWidgets('"הצג שתי רמות של כותרות" מראה דפים בלי עמודים, ונשמר לספר הבא', (
     tester,
   ) async {
     await _pump(tester, _toc());
-    await _choose(tester, 'הצג עד רמה 2');
+    await _choose(tester, 'הצג שתי רמות של כותרות');
     expect(find.text('דף 2-1'), findsOneWidget);
     expect(find.text('עמוד 0-0.'), findsNothing);
     expect(TocExpansionSettings.loadLevel(), 2);
@@ -161,6 +161,49 @@ void main() {
     await _pump(tester, _toc());
     expect(find.text('דף 2-1'), findsOneWidget);
     expect(find.text('עמוד 0-0.'), findsNothing);
+  });
+
+  testWidgets('שמות הרמות אומרים כמה רמות של כותרות יוצגו (#8088)', (
+    tester,
+  ) async {
+    // שם הספר כשורש יחיד, ומתחתיו שש רמות, שני ענפים בכל אחת: השורש
+    // אינו נספר.
+    var index = 0;
+    final book = TocEntry(text: 'שם הספר', index: index++, level: 1);
+    void addChildren(TocEntry parent, int depth) {
+      if (depth > 6) return;
+      for (var k = 0; k < 2; k++) {
+        final entry = TocEntry(
+          text: 'רמה $depth/$index',
+          index: index++,
+          level: depth + 1,
+          parent: parent,
+        );
+        parent.children.add(entry);
+        addChildren(entry, depth + 1);
+      }
+    }
+
+    addChildren(book, 1);
+    await _pump(tester, [book]);
+
+    await tester.tap(find.byTooltip('הרחבה וכיווץ של הכותרות'));
+    await tester.pumpAndSettle();
+    for (final label in [
+      'הצג שתי רמות של כותרות',
+      'הצג שלוש רמות של כותרות',
+      'הצג ארבע רמות של כותרות',
+      'הצג חמש רמות של כותרות',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.textContaining('הצג עד רמה'), findsNothing);
+    await tester.tap(find.text('הצג שלוש רמות של כותרות').last);
+    await tester.pumpAndSettle();
+
+    // בדיוק שלוש רמות של כותרות גלויות מתחת לשם הספר.
+    expect(find.textContaining('רמה 3/'), findsWidgets);
+    expect(find.textContaining('רמה 4/'), findsNothing);
   });
 
   testWidgets('בלי פתיחה אוטומטית: מיקום הקריאה מסומן על האב הגלוי', (

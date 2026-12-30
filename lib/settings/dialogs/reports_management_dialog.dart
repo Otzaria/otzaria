@@ -12,8 +12,10 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/panels/app_reports_panel.dart';
 import 'package:otzaria/settings/panels/error_reports_panel.dart';
 import 'package:otzaria/settings/panels/plugin_reports_panel.dart';
+import 'package:otzaria/settings/panels/report_panel_widgets.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/layout/panel_scrollable_content.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
 
@@ -109,6 +111,7 @@ class _ReportsManagementDialogState extends State<ReportsManagementDialog>
     animationDuration: AppMotion.tabSwitch,
   );
   final _counts = ValueNotifier(const ReportCounts());
+  bool _isExporting = false;
 
   @override
   void initState() {
@@ -178,6 +181,26 @@ class _ReportsManagementDialogState extends State<ReportsManagementDialog>
       fitTitle: true,
       title: context.settingsText('הדיווחים שלך'),
       icon: FluentIcons.bug_24_regular,
+      // סקריפט אחד לכל הדיווחים השמורים, בכותרת ולכן בכל הלשוניות (#7873).
+      // הרוחב מוגבל כדי שתווית ארוכה (אנגלית, הגדלת טקסט) תישבר לשורות ולא
+      // תדחוק את הכותרת ואת כפתור הסגירה אל מחוץ לרצועה.
+      trailing: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: ValueListenableBuilder<ReportCounts>(
+          valueListenable: _counts,
+          builder: (context, counts, _) => ActionButton.neutral(
+            text: context.settingsText('הורד לשליחה במחשב מחובר'),
+            icon: FluentIcons.arrow_download_24_regular,
+            isLoading: _isExporting,
+            onPressed: counts.pending == 0
+                ? null
+                : () => exportOfflineSendScript(
+                    context,
+                    setBusy: (busy) => setState(() => _isExporting = busy),
+                  ),
+          ),
+        ),
+      ),
       child: BlocSelector<SettingsBloc, SettingsState, bool>(
         selector: (state) => state.isOfflineMode,
         builder: (context, isOfflineMode) => Column(

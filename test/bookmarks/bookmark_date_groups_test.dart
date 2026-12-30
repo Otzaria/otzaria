@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
+import 'package:otzaria/bookmarks/utils/bookmark_date_groups.dart';
 
 import '../test_helpers/dst_days.dart';
 

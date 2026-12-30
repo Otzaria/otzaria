@@ -3,8 +3,9 @@ import 'package:seforim_library_updater/seforim_library_updater.dart'
 
 /// מתי נבדק ה-hash הלוגי של ה-DB לאורך שרשרת צעדים.
 enum LibraryChainVerification {
-  /// כל צעד מאמת את תוצאתו, והטבלאות שדולגו נבדקות במעבר נפרד בסוף.
-  everyStep,
+  /// הצעדים מוחלים במקטעים של טרנזקציה אחת, וכל מקטע מאמת את תוצאתו פעם אחת
+  /// לפני ה-COMMIT. הטבלאות שדולגו נבדקות במעבר נפרד בסוף.
+  perTransaction,
 
   /// רק הצעד האחרון מאמת את המסד כולו. צעד שאינו מאומת נרשם
   /// קודם ב-`<db>.unverified`, כדי ששרשרת שנקטעה תאומת בריצה הבאה.
@@ -50,7 +51,7 @@ StepVerification stepVerification({
 }) {
   final fromHash = isFirst && startsUnverified;
   switch (mode) {
-    case LibraryChainVerification.everyStep:
+    case LibraryChainVerification.perTransaction:
       return StepVerification(
         manifest: manifest,
         fromHash: fromHash,

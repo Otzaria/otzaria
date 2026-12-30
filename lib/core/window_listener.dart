@@ -39,6 +39,7 @@ import 'package:otzaria/printing/print_work_status.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/widgets/dialogs/dialog_dismiss_guard.dart';
+import 'package:otzaria/tabs/services/windows_jump_list_service.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 /// Callback type for fullscreen state changes
@@ -424,8 +425,10 @@ class AppWindowListener extends WindowListener {
         WindowTabsSession.current.suspend();
         await ViewWindowOpener.instance.beforeMainWindowHides(slot: slot);
         InProcessTabDrops.instance.setMainShown(false);
+        closing?.cancelReportCapture();
         // הנראות נשמרת לפי חלון: רק התוספים של הראשי מושהים.
         PluginRuntimeDispatcher.instance.setWindowShown(false);
+        WindowsJumpListService.instance.setWindowShown(windowId, shown: false);
 
         // ⚠️ דרך ה-runner ולא `quitApplication()`: האחרון הוא
         // `PostQuitMessage` — הוא סוגר את התוכנה כולה ולא את החלון הזה.
@@ -731,6 +734,7 @@ class AppWindowListener extends WindowListener {
     PluginRuntimeDispatcher.instance.setWindowShown(true);
     if (InProcessTabDrops.instance.isMainShown) return;
     InProcessTabDrops.instance.setMainShown(true);
+    WindowsJumpListService.instance.setWindowShown(windowId, shown: true);
     final activation = ViewWindowOpener.instance.mainWindowShown().then((_) {
       // בכשל כתיבה, הארכיון נשאר כגיבוי והראשי יכול לשמור שינויים חדשים.
       WindowTabsSession.current.resume();

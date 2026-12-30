@@ -1,0 +1,13 @@
+# Test vectors for `category` rules (DATABASE_STRUCTURE.md, "Alias rules"); the app uses them as a fixture.
+# <normalized root category><TAB><normalized title of a base book (isBaseBook) in it><TAB><derived aliases in engine order, joined by |>.
+# Expected values hold for the AliasRules rows of data/acronymizer.sql in the same commit:
+# after changing the rules, regenerate and review them (scripts/alias_rules.py <db> --check-category <this file>).
+משנה	משנה ברכות	משניות ברכות
+משנה	משנה בבא קמא	משניות בבא קמא|משנה בק|משניות בק
+משנה	משנה טבול יום	משניות טבול יום
+תלמוד בבלי	ברכות	בבלי ברכות|תלמוד בבלי ברכות|תלמוד ברכות
+תלמוד בבלי	ראש השנה	בבלי ראש השנה|תלמוד בבלי ראש השנה|תלמוד ראש השנה|רה|בבלי רה|תלמוד בבלי רה|תלמוד רה
+תלמוד בבלי	תלמוד בבלי נדה	בבלי נדה|תלמוד נדה
+תלמוד ירושלמי	תלמוד ירושלמי ברכות	ירושלמי ברכות|ירו ברכות|ירוש ברכות
+תוספתא	תוספתא ברכות	
+משנה	משנה	

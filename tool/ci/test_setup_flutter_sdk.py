@@ -2,10 +2,12 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from unittest import mock
 
@@ -240,6 +242,20 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("subosito/flutter-action", action)
         self.assertIn("${{ github.action_path }}/../../../tool/ci/setup_flutter_sdk.py", action)
         self.assertLess(action.index("Install Linux setup"), action.index("Resolve the pinned SDK"))
+
+    def test_only_pull_requests_read_maven_central_through_its_mirror(self):
+        action = (sdk.ROOT / ".github/actions/setup-flutter/action.yml").read_text(encoding="utf-8")
+        step = next(part for part in action.split("    - name: ") if "MAVEN_MIRROR:" in part)
+        self.assertIn("if: runner.os == 'Linux' && github.event_name == 'pull_request'\n", step)
+        mirror = sdk.ROOT / re.search(r"action_path }}/../../../(\S+)", step)[1]
+        self.assertIn("https://maven-central.storage-download.googleapis.com/maven2/", mirror.read_text(encoding="utf-8"))
+        script = textwrap.dedent(step.split("      run: |\n", 1)[1].split("\n\n", 1)[0])
+        with tempfile.TemporaryDirectory() as home:
+            environment = {**os.environ, "HOME": home, "MAVEN_MIRROR": str(mirror)}
+            environment.pop("GRADLE_USER_HOME", None)
+            subprocess.run(["bash", "-e", "-c", script], env=environment, check=True)
+            installed = Path(home, ".gradle/init.d", mirror.name)
+            self.assertEqual(installed.read_bytes(), mirror.read_bytes())
 
 
 if __name__ == "__main__":

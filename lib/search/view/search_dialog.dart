@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/bookmarks/models/semantic_search_history.dart';
+import 'package:otzaria/theme/app_shadows.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:flutter/services.dart';
@@ -25,10 +28,14 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/view/search_history_menu.dart';
+import 'package:otzaria/search/view/search_panel_rows.dart';
 import 'package:otzaria/search/view/search_scope_menu.dart';
+import 'package:otzaria/search/view/search_word_options.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panel_frame.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
@@ -39,10 +46,13 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_dialog_query.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/search/search_query_words.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_selection_preferences.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/utils/category_query_parser.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -56,7 +66,6 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
@@ -92,6 +101,7 @@ void launchPluginSearch(
   String pluginId,
   Map<String, dynamic> payload,
 ) {
+  PluginUsageTracker.instance.recordUse(pluginId);
   PluginPageLauncher.instance.open(
     pluginId,
     topic: 'search.requested',
@@ -129,12 +139,12 @@ class SearchDialogResult {
   final Map<String, bool> pluginSearchSelections;
 }
 
-/// דיאלוג חיפוש מתקדם - מכיל את כל פקדי החיפוש וההגדרות
-/// כשמבצעים חיפוש, הדיאלוג נסגר ונפתחת לשונית תוצאות
+/// כל פקדי החיפוש: בספרייה הם תוכן של חלונית צד, ובתוך ספר דיאלוג. בהגשה
+/// המשטח נסגר והתוצאות נפתחות בכרטיסייה.
 class SearchDialog extends StatefulWidget {
   final SearchingTab? existingTab;
 
-  /// טאב תוצאות חי לעריכה: הדיאלוג נפתח עם כל הפרמטרים שלו, ובאישור
+  /// טאב תוצאות חי לעריכה: החיפוש נפתח עם כל הפרמטרים שלו, ובאישור
   /// החיפוש מוחל עליו במקום (ללא יצירת טאב חדש).
   final SearchingTab? editTab;
   final Function(
@@ -186,12 +196,9 @@ class SearchDialog extends StatefulWidget {
 
 /// מקטעי בורר המצב: שלושת מצבי המנוע והחיפוש החכם.
 enum _ModeChoice {
-  exact(SearchMode.exact, FluentIcons.text_quote_24_regular),
+  exact(SearchMode.exact, OtzariaIcons.search_in_quote_24_regular),
   advanced(SearchMode.advanced, FluentIcons.search_info_24_regular),
-  fuzzy(
-    SearchMode.fuzzy,
-    FluentIcons.arrow_bidirectional_left_right_24_regular,
-  ),
+  fuzzy(SearchMode.fuzzy, OtzariaIcons.search_synonyms_24_regular),
   semantic(null, OtzariaIcons.search_in_star_24_regular);
 
   const _ModeChoice(this.mode, this.icon);
@@ -205,11 +212,22 @@ enum _ModeChoice {
 
   String get label => mode?.shortLabel ?? kSemanticSearchModeName;
 
+  /// הסבר בשורה אחת, מתחת לשדה בחלונית.
+  String get hint => switch (this) {
+    exact => 'המילים כפי שהוקלדו, עם צורות המילה שתבחרו.',
+    advanced => 'הגדרות לכל מילה בנפרד, מילים חילופיות, מרווחים והחרגה.',
+    fuzzy => 'מילים שדומות בכתיב למה שהוקלד.',
+    semantic => 'קטעים שעוסקים בעניין שתיארתם, גם במילים אחרות. (ניסיוני)',
+  };
+
   /// במקטע צר: "חכם", כמו "מדויק" ו"מקורב" בלי "חיפוש". השם המלא ב-tooltip.
   String? get narrowLabel => mode == null ? 'חכם' : null;
 }
 
 class _SearchDialogState extends State<SearchDialog> {
+  /// מתחת לגובה הזה (מקלדת במסך קטן) שדה החיפוש נגלל עם האפשרויות.
+  static const double _minPinnedQueryHeight = 320;
+
   /// מתחת לגובה חלון זה הדיאלוג ממלא את החלון; מעליו 84% ממנו (DD-15).
   static const double _fillWindowBelowHeight = 560;
 
@@ -218,6 +236,24 @@ class _SearchDialogState extends State<SearchDialog> {
 
   late SearchingTab _searchTab;
   late final SearchDialogQuery _query;
+  late final SearchQueryWords _words = SearchQueryWords.positive(_searchTab);
+  late final SearchQueryWords _negativeWords = SearchQueryWords.negative(
+    _searchTab,
+  );
+
+  /// רשימת בחירת הספרים פתוחה מתחת לשורה שלה.
+  bool _scopeMenuOpen = false;
+  final _panelStackKey = GlobalKey();
+
+  /// מקום שורת "ספרים" בחלונית כשהרשימה שלה נפתחה.
+  Rect _scopeRowRect = Rect.zero;
+  final FocusNode _scopeRowFocus = FocusNode(debugLabel: 'search-scope-row');
+
+  /// null = פתוח כשיש צורות מילה פעילות בהחרגה; אחרת בחירת המשתמש.
+  bool? _negativeOptionsExpanded;
+
+  // שומר על השדה הממוקד כשהוא עובר בין החלק הקבוע לחלק הנגלל.
+  final GlobalKey _panelTopKey = GlobalKey();
   FocusRestorer? _focusRestorer;
   bool _indexInProgressWarningDismissed = false;
 
@@ -232,8 +268,15 @@ class _SearchDialogState extends State<SearchDialog> {
   ];
 
   /// בחירת היקף החיפוש המאוחדת — facets קטגוריאליים (עץ/ספרים) וממדיים
-  /// (תקופה/מחבר/ספרי יסוד) יחד. נשלט ע"י [SearchScopeMenuButton].
+  /// (תקופה/מחבר/ספרי יסוד) יחד. נשלט ע"י [SearchScopeMenu].
   Set<String> _scopeSelection = {'/'};
+  PluginFilterSearchScope _pluginScope = PluginFilterSearchScope(const []);
+
+  PluginFilterSearchScope get _pluginSearchScope =>
+      _pluginScope = _pluginScope.withSelection(
+        _scopeSelection,
+        context.read<LibraryBloc?>()?.state.loadedLibrary,
+      );
   List<String>? _historyResultFilter;
   final ValueNotifier<bool> _advancedControlsHasFocus = ValueNotifier(false);
   final MenuController _historyMenuController = MenuController();
@@ -256,6 +299,10 @@ class _SearchDialogState extends State<SearchDialog> {
       );
   bool _semanticSubmitted = false;
   SemanticSearchHistory? _historySemanticSearch;
+  StreamSubscription<SemanticSearchState>? _semanticSubscription;
+
+  /// חיפוש שמור (עריכה או היסטוריה) שומר את מצב "מקורב" שבו נעשה.
+  bool _showsSavedSearch = false;
 
   String? _pendingCoverageQuery;
   int _semanticSubmitRevision = 0;
@@ -265,12 +312,15 @@ class _SearchDialogState extends State<SearchDialog> {
   /// החיפוש נשלח לכרטיסייה חדשה, ולכן [SearchDialog.existingTab] זמני ומיותר.
   bool _existingTabHandedOff = false;
 
+  /// חיפוש בתוך ספר פתוח, בדיאלוג; אחרת חיפוש בספרייה, בחלונית.
+  bool get _inBook =>
+      widget.bookTitle != null ||
+      widget.onSearch != null ||
+      widget.returnResultOnSubmit ||
+      widget.semanticBook != null;
+
   /// חיפוש בספרייה, חדש או בעריכה, או בתוך ספר שנמסר כ-[SearchDialog.semanticBook].
-  bool get _supportsSemanticMode =>
-      widget.semanticBook != null ||
-      (widget.bookTitle == null &&
-          widget.onSearch == null &&
-          !widget.returnResultOnSubmit);
+  bool get _supportsSemanticMode => widget.semanticBook != null || !_inBook;
 
   SemanticSearchTab? get _editedSemanticTab => switch (widget.editTab) {
     final SemanticSearchTab tab => tab,
@@ -280,6 +330,18 @@ class _SearchDialogState extends State<SearchDialog> {
   String? get _lockedSemanticBookFacet =>
       _editedSemanticTab?.lockedBookFacet ??
       _historySemanticSearch?.lockedBookFacet;
+
+  /// הספר שהדיאלוג נעול לחיפוש בו, אם יש.
+  String? get _semanticBookFacet {
+    final book = widget.semanticBook;
+    return _lockedSemanticBookFacet ??
+        (book == null
+            ? null
+            : FacetHelper.buildBookFacet(
+                FacetHelper.resolveCategoryPath(book),
+                book,
+              ));
+  }
 
   /// כרטיסייה חכמה בעריכה נשארת חכמה גם לפני שהזמינות נבדקה; אחרת הדיאלוג
   /// נפתח במצב רגיל ו"עדכן חיפוש" פותח כרטיסייה רגילה חדשה (issue #1892).
@@ -304,15 +366,33 @@ class _SearchDialogState extends State<SearchDialog> {
         covered.contains(BookIdentity.indexedFilePath(book));
   }
 
+  /// ההתאמה המילולית בחיפוש החכם מחליפה את המקורב רק כשהחכם שמיש בדיאלוג.
+  bool _smartSearchUsable(SemanticAvailability? availability) =>
+      availability != null &&
+      availability.isUsable &&
+      _semanticVisible(availability) &&
+      _semanticBookCovered(availability);
+
+  /// כשהחכם שמיש "מקורב" מוסתר, ומצב מקורב שאינו של חיפוש שמור עובר למדויק
+  /// (#6679, #7686).
+  void _leaveHiddenFuzzy(SemanticSearchState semanticState) {
+    final config = _searchTab.searchBloc.state.configuration;
+    if (_showsSavedSearch ||
+        config.searchMode != SearchMode.fuzzy ||
+        !_smartSearchUsable(semanticState.availability)) {
+      return;
+    }
+    _searchTab.searchBloc.add(
+      SetSearchModeWithoutSearch(SearchMode.exact),
+    );
+    _swapPreferencesForModeChange(config, SearchMode.exact);
+  }
+
   bool get _isSemanticActive =>
       _semanticSelected && _semanticVisible(_semanticBloc?.state.availability);
 
   SearchDefaultsScope get _defaultsScope =>
-      widget.bookTitle != null ||
-          widget.onSearch != null ||
-          widget.returnResultOnSubmit ||
-          widget.semanticBook != null ||
-          _editedSemanticTab?.lockedBookFacet != null
+      _inBook || _editedSemanticTab?.lockedBookFacet != null
       ? SearchDefaultsScope.inBook
       : SearchDefaultsScope.library;
 
@@ -325,13 +405,6 @@ class _SearchDialogState extends State<SearchDialog> {
   bool get _usesDistanceSession =>
       widget.editTab == null && (_ownsSearchTab || !_usesStagedSubmit);
 
-  /// תרומות סטטיות מיועדות לחיפוש הספרייה, שבו בחירתן נשמרת עם טאב התוצאות.
-  /// בחיפוש בתוך ספר ה-callback הקיים אינו נושא את הבחירות הלאה.
-  bool get _supportsPluginSearchDialogItems =>
-      widget.bookTitle == null &&
-      widget.onSearch == null &&
-      !widget.returnResultOnSubmit;
-
   /// תיבות "ניקוד/טעמים" (ברשת אפשרויות החיפוש המתקדם) מוצגות רק במסלולים
   /// שמריצים חיפוש אינדקס (טאב חדש או עריכת טאב קיים). במסלולי החזרת-תוצאה
   /// (חיפוש בתוך ספר טקסט/PDF) החיפוש רץ מקומית על הספר הפתוח ואינו תומך
@@ -343,12 +416,18 @@ class _SearchDialogState extends State<SearchDialog> {
   void initState() {
     super.initState();
     _focus = FocusRepository.of(context);
+    SidePanelScope.maybeOf(context)?.controller.contentBack = () {
+      if (!_scopeMenuOpen) return false;
+      _closeScopeMenu();
+      return true;
+    };
     _pluginSearchDialogRegistry =
         widget.pluginSearchDialogRegistry ??
         PluginSearchDialogRegistry.instance;
 
     // יצירת טאב עם ההקלדה האחרונה
     _ownsSearchTab = widget.existingTab == null;
+    _showsSavedSearch = widget.editTab != null;
     if (widget.existingTab != null) {
       _searchTab = widget.existingTab!;
     } else if (widget.editTab != null) {
@@ -370,7 +449,11 @@ class _SearchDialogState extends State<SearchDialog> {
     _query = SearchDialogQuery(
       _searchTab,
       supportsVocalizedSearch: _supportsVocalizedSearch,
+      sharesWordSettings: !_inBook,
     );
+    if (widget.editTab != null) {
+      _openSavedWordSettings(_searchTab.searchBloc.state.configuration);
+    }
     // בפוקוס Flutter בוחר את הטקסט רק בשולחן עבודה; מכינים את הבחירה לפני
     // הרכבת השדה כדי שבדיקת הזמינות לא תדרוס בחירת סמן מאוחרת יותר.
     _searchTab.queryController.selection = TextSelection(
@@ -383,6 +466,7 @@ class _SearchDialogState extends State<SearchDialog> {
         repository:
             widget.semanticRepository ?? SemanticSearchRepository.instance,
       )..add(const SemanticSearchStarted());
+      _semanticSubscription = _semanticBloc!.stream.listen(_leaveHiddenFuzzy);
       final book = widget.semanticBook;
       if (book != null && _hasOwnBookFacet(book)) {
         _semanticBloc!.add(const SemanticCoveredBooksRequested());
@@ -462,25 +546,43 @@ class _SearchDialogState extends State<SearchDialog> {
 
     // בקשת פוקוס לתיבת החיפוש + רישום כ-active restorer לשחזור לאחר אירועי חלון
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _searchTab.searchFieldFocusNode.requestFocus();
-        _focusRestorer = _focus.registerActiveRestorer(
-          restore: () {
-            if (mounted) _searchTab.searchFieldFocusNode.requestFocus();
-          },
-          canRestore: () =>
-              mounted &&
-              _searchTab.searchFieldFocusNode.canRequestFocus &&
-              (ModalRoute.of(context)?.isCurrent ?? false),
-        );
-      }
+      if (!SidePanelScope.isSurfaceActive(context)) return;
+      _searchTab.searchFieldFocusNode.requestFocus();
+      _focusRestorer = _focus.registerActiveRestorer(
+        restore: () {
+          if (mounted) _searchTab.searchFieldFocusNode.requestFocus();
+        },
+        canRestore: () =>
+            mounted &&
+            !_scopeMenuOpen &&
+            _searchTab.searchFieldFocusNode.canRequestFocus &&
+            SidePanelScope.isSurfaceActive(context),
+      );
     });
+  }
+
+  /// הגדרות מילים שנשמרו עם חיפוש קודם, בצורה שהחלונית מציגה ועורכת.
+  void _openSavedWordSettings(SearchConfiguration configuration) {
+    if (_inBook) return;
+    for (final words in [_words, _negativeWords]) {
+      words
+        ..openWordOptions()
+        ..openSpacing(
+          words.negative ? 0 : configuration.distance,
+          anyOrder: !words.negative && configuration.anyOrder,
+        );
+    }
   }
 
   Widget _buildIndexWarning() {
     return IndexingWarningContainer(
       inProgressDismissed: _indexInProgressWarningDismissed,
       onDismiss: () => setState(() => _indexInProgressWarningDismissed = true),
+      // הרווח בבאנר עצמו: בלי אזהרה אין רווח ריק מעל בורר המצב.
+      margin: const EdgeInsetsDirectional.only(
+        top: AppTokens.spaceXS,
+        bottom: 12,
+      ),
     );
   }
 
@@ -496,7 +598,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final resetFailed = provider.indexResetFailed.value;
     final rebuildRequired = provider.requiresManualReindex;
     return OtzariaEmptyState.large(
-      icon: FluentIcons.search_24_regular,
+      icon: OtzariaIcons.search_24_regular,
       title: isBuilding
           ? context.settingsText('אינדקס החיפוש בבנייה')
           : rebuildRequired
@@ -504,7 +606,7 @@ class _SearchDialogState extends State<SearchDialog> {
           : context.settingsText('אינדקס החיפוש לא קיים'),
       message: isBuilding
           ? context.settingsText(
-              'החיפוש יתאפשר כשבניית האינדקס תסתיים. ניתן להמשיך לעיין בספרים בינתיים.',
+              'החיפוש ייפתח אחרי שהספרים הראשונים ייכנסו לאינדקס, ושאר הספרים יתווספו בהדרגה. ניתן להמשיך לעיין בספרים בינתיים.',
             )
           : resetFailed
           ? LibraryMessages.searchIndexResetFailed
@@ -571,7 +673,7 @@ class _SearchDialogState extends State<SearchDialog> {
             final mainScreen = AppWindowKeys.of(
               context,
             ).mainWindowScreen.currentState;
-            Navigator.of(context).pop();
+            SidePanelScope.closeSurface(context);
             mainScreen?.handleInternalDeepLink(
               'otzaria://open/settings/library',
             );
@@ -591,41 +693,42 @@ class _SearchDialogState extends State<SearchDialog> {
     List<Widget> trailing = const [],
   }) {
     return Align(
-      alignment: AlignmentDirectional.centerStart,
       child: Wrap(
+        alignment: WrapAlignment.center,
         spacing: AppTokens.spaceSM,
         runSpacing: 4,
         children: [
-          for (final key in keys)
-            Tooltip(
-              message: context.settingsText(
-                SearchQueryBuilder.wordOptionDescriptions[key] ?? key,
-              ),
-              child: FilterChip(
-                label: Text(context.settingsText(key)),
-                visualDensity: VisualDensity.compact,
-                showCheckmark: false,
-                selected: _searchTab.globalSearchOptions[key] ?? false,
-                onSelected:
-                    disabledOptionIds.contains(
-                      SearchQueryBuilder.pluginOptionIdByWordOptionKey[key],
-                    )
-                    ? null
-                    : (selected) {
-                        setState(() {
-                          _searchTab.globalSearchOptions[key] = selected;
-                          // במצב הרגיל אין עורך פר-מילה — הסימון תמיד גלובלי.
-                          _searchTab.useGlobalSearchOptions.value = true;
-                        });
-                        _searchTab.searchOptionsChanged.value++;
-                      },
-              ),
-            ),
+          for (final key in keys) _buildExactOption(key, disabledOptionIds),
           ...trailing,
         ],
       ),
     );
   }
+
+  Widget _buildExactOption(String key, Set<String> disabledOptionIds) =>
+      WordOptionChip(
+        option: key,
+        selected: _searchTab.globalSearchOptions[key] ?? false,
+        onSelected:
+            disabledOptionIds.contains(
+              SearchQueryBuilder.pluginOptionIdByWordOptionKey[key],
+            )
+            ? null
+            : (selected) {
+                setState(() {
+                  _searchTab.globalSearchOptions[key] = selected;
+                  // במצב הרגיל אין עורך פר-מילה — הסימון תמיד גלובלי.
+                  _searchTab.useGlobalSearchOptions.value = true;
+                });
+                _searchTab.searchOptionsChanged.value++;
+              },
+      );
+
+  void _setWordOrder(bool keepOrder) => _searchTab.searchBloc.add(
+    _usesStagedSubmit
+        ? UpdateWordOrderWithoutSearch(!keepOrder)
+        : UpdateWordOrder(!keepOrder),
+  );
 
   /// "שמור על סדר המילים המקורי" בחיפוש הרגיל, בסגנון שאר אפשרויות המילה.
   Widget _buildWordOrderChip(SearchState state) {
@@ -639,11 +742,7 @@ class _SearchDialogState extends State<SearchDialog> {
         visualDensity: VisualDensity.compact,
         showCheckmark: false,
         selected: !state.anyOrder,
-        onSelected: (keepOrder) => _searchTab.searchBloc.add(
-          _usesStagedSubmit
-              ? UpdateWordOrderWithoutSearch(!keepOrder)
-              : UpdateWordOrder(!keepOrder),
-        ),
+        onSelected: _setWordOrder,
       ),
     );
   }
@@ -699,7 +798,7 @@ class _SearchDialogState extends State<SearchDialog> {
       cancelText: context.settingsText('ביטול'),
       confirmText: context.settingsText('קבע כברירת מחדל'),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     if (mode == null) {
       SearchDefaults.saveSemanticDefault(scope: _defaultsScope);
     } else {
@@ -733,6 +832,130 @@ class _SearchDialogState extends State<SearchDialog> {
     );
   }
 
+  Map<String, bool> _wordOptionDefaults(bool isExact) => isExact
+      ? SearchDefaults.loadExactDefaults(scope: _defaultsScope)
+      : SearchDefaults.loadDefaults(scope: _defaultsScope);
+
+  /// מחזיר את אפשרויות המילה, המרווח, סדר המילים ומדיניות ההתאמה לברירות
+  /// המחדל השמורות של המצב הנוכחי.
+  void _resetOptionsToDefaults() {
+    final bloc = _searchTab.searchBloc;
+    final mode = bloc.state.configuration.searchMode;
+    final isExact = mode == SearchMode.exact;
+    setState(() {
+      _searchTab.globalSearchOptions
+        ..clear()
+        ..addAll(_wordOptionDefaults(isExact));
+      if (!isExact) _searchTab.searchOptions.clear();
+      if (!_inBook) _words.clearCustomizations();
+    });
+    _searchTab.searchOptionsChanged.value++;
+    final savedDistance = SearchDefaults.loadDistanceDefault(
+      mode,
+      scope: _defaultsScope,
+    );
+    final savedPolicy = SearchDefaults.loadMatchPolicyDefault(
+      scope: _defaultsScope,
+    );
+    // הכל בשקט, וחיפוש אחד בסוף — כמו בבורר הטווח.
+    bloc.add(UpdateDistanceWithoutSearch(savedDistance));
+    bloc.add(
+      UpdateWordOrderWithoutSearch(
+        SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope),
+      ),
+    );
+    if (!isExact) {
+      bloc.add(UpdateProximityScopeWithoutSearch(savedPolicy.proximityScope));
+      bloc.add(
+        UpdateWordMatchModeWithoutSearch(
+          savedPolicy.wordMatchMode,
+          count: savedPolicy.wordMatchCount,
+        ),
+      );
+    }
+    if (!_usesStagedSubmit) bloc.add(const RerunSearch());
+  }
+
+  /// היקף הספרים נבחר רק בחיפוש בספרייה שאינו נעול לספר אחד.
+  bool get _hasScopeFilter => !_inBook && _semanticBookFacet == null;
+
+  /// האם סינון הספרים או אפשרויות החיפוש שונים מברירת המחדל (issue #7145).
+  bool _differsFromDefaults(SearchState state) {
+    if (_hasScopeFilter && !isWholeLibrarySelection(_scopeSelection)) {
+      return true;
+    }
+    if (_isSemanticActive) {
+      return !_inBook &&
+          (!_semanticIncludeLexical ||
+              !_semanticGroupIdentical ||
+              _semanticOrder != ResultsOrder.relevance);
+    }
+    final mode = state.configuration.searchMode;
+    if (mode == SearchMode.fuzzy) return false;
+    final isExact = mode == SearchMode.exact;
+    if (!_inBook &&
+        !isExact &&
+        (_words.hasAnyCustomization ||
+            _negativeWords.words.isNotEmpty ||
+            _searchTab.useSavedAlternatives)) {
+      return true;
+    }
+    final defaults = _wordOptionDefaults(isExact);
+    final options = _searchTab.globalSearchOptions;
+    final policy = SearchDefaults.loadMatchPolicyDefault(scope: _defaultsScope);
+    return {...defaults.keys, ...options.keys}.any(
+          (key) => (options[key] ?? false) != (defaults[key] ?? false),
+        ) ||
+        state.distance !=
+            SearchDefaults.loadDistanceDefault(mode, scope: _defaultsScope) ||
+        state.anyOrder !=
+            SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope) ||
+        (!isExact &&
+            (_searchTab.searchOptions.values.any(
+                  (wordOptions) => wordOptions.containsValue(true),
+                ) ||
+                state.proximityScope != policy.proximityScope ||
+                state.wordMatchMode != policy.wordMatchMode ||
+                (state.wordMatchMode == WordMatchMode.atLeast &&
+                    state.wordMatchCount != policy.wordMatchCount)));
+  }
+
+  /// סינון הספרים והאפשרויות חוזרים לברירת המחדל, ומילות החיפוש נשארות —
+  /// חיפוש זהה עם סינון אחר הוא השימוש הנפוץ (issue #7145).
+  void _resetSearch(SearchState state) {
+    if (_hasScopeFilter) _onScopeChanged({'/'});
+    if (_isSemanticActive) {
+      _setSemanticIncludeLexical(true);
+      _setSemanticGroupIdentical(true);
+      _setSemanticOrder(ResultsOrder.relevance);
+      return;
+    }
+    if (state.configuration.searchMode == SearchMode.fuzzy) return;
+    if (!_inBook) {
+      _searchTab.useSavedAlternatives = false;
+      _searchTab.negativeQueryController.clear();
+      _negativeWords.sharedOptions.clear();
+      _negativeWords.clearCustomizations();
+    }
+    _resetOptionsToDefaults();
+  }
+
+  /// "איפוס חיפוש" בחיפוש בתוך ספר: כפתור אייקון בשדה החיפוש.
+  Widget _buildResetFilterButton(SearchState state) {
+    return ListenableBuilder(
+      listenable: _searchTab.searchOptionsChanged,
+      builder: (context, _) {
+        if (!_differsFromDefaults(state)) return const SizedBox.shrink();
+        return OtzariaSearchFieldButton(
+          key: const ValueKey('search-dialog-reset-filter'),
+          icon: FluentIcons.arrow_reset_24_regular,
+          tooltip: context.settingsText('איפוס חיפוש'),
+          onPressed: () => _resetSearch(state),
+        );
+      },
+    );
+  }
+
   /// תפריט ברירות המחדל של המצב הנוכחי — פעולה נדירה, ולכן בתפריט
   /// בשורה התחתונה ולא בגוף החלונית.
   Widget _buildDefaultsMenu(
@@ -744,9 +967,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final hasWordOptions = !semanticActive && mode != SearchMode.fuzzy;
     final isExact = mode == SearchMode.exact;
     final disabledOptionIds = _disabledSearchOptionIds(state);
-    final defaults = isExact
-        ? SearchDefaults.loadExactDefaults(scope: _defaultsScope)
-        : SearchDefaults.loadDefaults(scope: _defaultsScope);
+    final defaults = _wordOptionDefaults(isExact);
     // "ניקוד"/"טעמים" מוצעות רק במסלולים שתומכים בחיפוש מנוקד — כברירת
     // מחדל הן מגבילות כל חיפוש חדש לטקסטים מנוקדים בלבד.
     final keys = isExact
@@ -773,41 +994,6 @@ class _SearchDialogState extends State<SearchDialog> {
       _searchTab.searchOptionsChanged.value++;
     }
 
-    void resetToDefaults() {
-      setState(() {
-        _searchTab.globalSearchOptions
-          ..clear()
-          ..addAll(defaults);
-        if (!isExact) _searchTab.searchOptions.clear();
-      });
-      _searchTab.searchOptionsChanged.value++;
-      final bloc = _searchTab.searchBloc;
-      final savedDistance = SearchDefaults.loadDistanceDefault(
-        mode,
-        scope: _defaultsScope,
-      );
-      final savedPolicy = SearchDefaults.loadMatchPolicyDefault(
-        scope: _defaultsScope,
-      );
-      // הכל בשקט, וחיפוש אחד בסוף — כמו בבורר הטווח.
-      bloc.add(UpdateDistanceWithoutSearch(savedDistance));
-      bloc.add(
-        UpdateWordOrderWithoutSearch(
-          SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope),
-        ),
-      );
-      if (!isExact) {
-        bloc.add(UpdateProximityScopeWithoutSearch(savedPolicy.proximityScope));
-        bloc.add(
-          UpdateWordMatchModeWithoutSearch(
-            savedPolicy.wordMatchMode,
-            count: savedPolicy.wordMatchCount,
-          ),
-        );
-      }
-      if (!_usesStagedSubmit) bloc.add(const RerunSearch());
-    }
-
     void saveAnyOrderDefault(bool keepOrder) {
       setState(
         () => SearchDefaults.saveAnyOrderDefault(
@@ -816,11 +1002,7 @@ class _SearchDialogState extends State<SearchDialog> {
         ),
       );
       // כמו אפשרויות המילה: ברירת מחדל חדשה מוחלת מיד גם על החלונית הפתוחה.
-      _searchTab.searchBloc.add(
-        _usesStagedSubmit
-            ? UpdateWordOrderWithoutSearch(!keepOrder)
-            : UpdateWordOrder(!keepOrder),
-      );
+      _setWordOrder(keepOrder);
     }
 
     void saveMatchPolicyDefault() {
@@ -928,7 +1110,7 @@ class _SearchDialogState extends State<SearchDialog> {
         if (hasWordOptions)
           MenuItemButton(
             leadingIcon: const Icon(FluentIcons.arrow_reset_24_regular),
-            onPressed: resetToDefaults,
+            onPressed: _resetOptionsToDefaults,
             child: Text(context.settingsText('חזרה לברירת מחדל')),
           ),
       ],
@@ -1046,6 +1228,7 @@ class _SearchDialogState extends State<SearchDialog> {
             if (configuration != null) {
               final scope = bookmark.searchScopeFacets;
               setState(() {
+                _showsSavedSearch = true;
                 _scopeSelection = scope == null || scope.isEmpty
                     ? {'/'}
                     : scope.toSet();
@@ -1079,6 +1262,9 @@ class _SearchDialogState extends State<SearchDialog> {
                 )
                 ..add(UpdateWordOrderWithoutSearch(configuration.anyOrder));
             }
+            _openSavedWordSettings(
+              configuration ?? _searchTab.searchBloc.state.configuration,
+            );
 
             _historyMenuController.close();
             _searchTab.searchFieldFocusNode.requestFocus();
@@ -1094,6 +1280,8 @@ class _SearchDialogState extends State<SearchDialog> {
     if (restorer != null) _focus.unregisterActiveRestorer(restorer);
     _searchTab.queryController.removeListener(_queryListener);
     _advancedControlsHasFocus.dispose();
+    _scopeRowFocus.dispose();
+    _semanticSubscription?.cancel();
     _semanticBloc?.close();
     final config = _searchTab.searchBloc.state.configuration;
     if (_usesDistanceSession && config.searchMode != SearchMode.fuzzy) {
@@ -1105,30 +1293,34 @@ class _SearchDialogState extends State<SearchDialog> {
     }
     _disposeHandedOffExistingTab();
     if (_ownsSearchTab) {
-      if (widget.editTab == null) {
-        // מצב החיפוש והפרמטרים (אפשרויות לפי מצב + מרווח) נשמרים לסשן
-        // הנוכחי; בהפעלה הבאה חוזרים לברירת המחדל (חיפוש רגיל).
-        _rememberSessionOptionsForMode(config.searchMode);
-        SearchDefaults.rememberSessionMode(
-          config.searchMode,
-          scope: _defaultsScope,
-        );
-        if (config.searchMode != SearchMode.fuzzy) {
-          SearchDefaults.rememberSessionAnyOrder(
-            config.anyOrder,
-            scope: _defaultsScope,
-          );
-        }
-        if (config.searchMode == SearchMode.advanced) {
-          SearchDefaults.rememberSessionMatchPolicy(
-            config.matchPolicy,
-            scope: _defaultsScope,
-          );
-        }
-      }
+      // מצב החיפוש והפרמטרים (אפשרויות לפי מצב + מרווח) נשמרים לסשן
+      // הנוכחי; בהפעלה הבאה חוזרים לברירת המחדל (חיפוש רגיל). עריכה
+      // נשמרת רק כשהוגשה — ב-[_applyEditToTarget].
+      if (widget.editTab == null) _rememberSessionSearchState(config);
       _searchTab.dispose();
     }
     super.dispose();
+  }
+
+  /// מצב החיפוש, האפשרויות לפי מצב, הסדר וטווח הקרבה — לזיכרון הסשן.
+  void _rememberSessionSearchState(SearchConfiguration config) {
+    _rememberSessionOptionsForMode(config.searchMode);
+    SearchDefaults.rememberSessionMode(
+      config.searchMode,
+      scope: _defaultsScope,
+    );
+    if (config.searchMode != SearchMode.fuzzy) {
+      SearchDefaults.rememberSessionAnyOrder(
+        config.anyOrder,
+        scope: _defaultsScope,
+      );
+    }
+    if (config.searchMode == SearchMode.advanced) {
+      SearchDefaults.rememberSessionMatchPolicy(
+        config.matchPolicy,
+        scope: _defaultsScope,
+      );
+    }
   }
 
   /// טאב זמני שנמסר לדיאלוג (איתור, ספרייה) ואינו פתוח — נסגר עם ה-bloc שלו.
@@ -1184,6 +1376,9 @@ class _SearchDialogState extends State<SearchDialog> {
         );
       }
     }
+    if (!_inBook && newMode == SearchMode.exact) {
+      _searchTab.useGlobalSearchOptions.value = true;
+    }
     if (!_ownsSearchTab || widget.editTab != null) return;
     _rememberSessionOptionsForMode(oldMode);
     if (newMode == SearchMode.fuzzy) {
@@ -1204,6 +1399,8 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   void _performSearch() {
+    // חלונית שנסגרה עוד מחליקה החוצה, ואסור שתשלח חיפוש נוסף.
+    if (!SidePanelScope.isSurfaceActive(context)) return;
     // חסימת חיפוש כשאין אינדקס - חיפוש שמשתמש באינדקס לא יכול לרוץ.
     // אם ה-provider עוד לא הסתיים לטעון, לא חוסמים (השאילתה תמתין ל-engine).
     if (isSearchBlockedByMissingIndex(
@@ -1258,7 +1455,8 @@ class _SearchDialogState extends State<SearchDialog> {
               _searchTab.globalSearchOptions,
             )
           : null;
-      Navigator.of(context).pop(
+      SidePanelScope.closeSurface(
+        context,
         SearchDialogResult(
           query: query,
           searchOptions: normalizedParameters.searchOptions,
@@ -1289,7 +1487,7 @@ class _SearchDialogState extends State<SearchDialog> {
       final spacingValues = normalizedParameters.customSpacing;
       final distance = _searchTab.searchBloc.state.distance;
 
-      Navigator.of(context).pop();
+      SidePanelScope.closeSurface(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         onSearch(
           query,
@@ -1325,7 +1523,10 @@ class _SearchDialogState extends State<SearchDialog> {
       normalizedParameters: normalizedParameters,
       normalizedNegativeParameters: normalizedNegativeParameters,
     )) {
-      Navigator.of(context).pop();
+      if (widget.editTab != null) {
+        SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
+      }
+      SidePanelScope.closeSurface(context);
       return;
     }
 
@@ -1390,8 +1591,10 @@ class _SearchDialogState extends State<SearchDialog> {
       ),
     );
 
-    // סגירת הדיאלוג
-    Navigator.of(context).pop();
+    // גם עריכה שנפתחת כטאב חדש היא החיפוש האחרון (#7860).
+    SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
+
+    SidePanelScope.closeSurface(context);
 
     // פתיחת טאב חדש תמיד
     _existingTabHandedOff = true;
@@ -1404,9 +1607,9 @@ class _SearchDialogState extends State<SearchDialog> {
     navigationBloc.add(const NavigateToScreen(Screen.search));
   }
 
-  /// בלי הסכמה או בלי נתונים אין חיפוש; הדיאלוג עצמו אינו רושם דבר.
   Library? get _library => context.read<LibraryBloc>().state.library;
 
+  /// בלי הסכמה או בלי נתונים אין חיפוש; הדיאלוג עצמו אינו רושם דבר.
   Future<void> _performSemanticSearch() async {
     final availability = _semanticBloc?.state.availability;
     if (_semanticSubmitted ||
@@ -1419,14 +1622,7 @@ class _SearchDialogState extends State<SearchDialog> {
       return;
     }
     final book = widget.semanticBook;
-    final bookFacet =
-        _lockedSemanticBookFacet ??
-        (book == null
-            ? null
-            : FacetHelper.buildBookFacet(
-                FacetHelper.resolveCategoryPath(book),
-                book,
-              ));
+    final bookFacet = _semanticBookFacet;
     final input = _searchTab.queryController.text;
     final parsedCategory =
         bookFacet == null && input != _historySemanticSearch?.options.query
@@ -1480,7 +1676,7 @@ class _SearchDialogState extends State<SearchDialog> {
             _semanticBloc!.state.availability,
             debug: widget.semanticDebugPreview,
           ) ||
-          ModalRoute.of(context)?.isCurrent == false) {
+          !SidePanelScope.isSurfaceActive(context)) {
         return;
       }
     }
@@ -1538,6 +1734,8 @@ class _SearchDialogState extends State<SearchDialog> {
   }) {
     _semanticSubmitted = true;
     _existingTabHandedOff = !widget.returnResultOnSubmit;
+    // החיפוש החכם שהוגש — גם מעריכה — הוא ההקלדה האחרונה (#7860).
+    SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
     if (lockedBookFacet == null) {
       SearchDefaults.rememberSessionSemantic(true, scope: _defaultsScope);
     }
@@ -1551,7 +1749,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final edited = _editedSemanticTab;
     final history = context.read<HistoryBloc>();
     if (edited != null) {
-      Navigator.of(context).pop();
+      SidePanelScope.closeSurface(context);
       edited.submit(options);
       history.add(AddHistory(edited));
       return;
@@ -1564,7 +1762,7 @@ class _SearchDialogState extends State<SearchDialog> {
     final tabsBloc = context.read<TabsBloc>();
     final navigationBloc = context.read<NavigationBloc>();
     history.add(AddHistory(tab));
-    Navigator.of(context).pop();
+    SidePanelScope.closeSurface(context);
     tabsBloc.add(AddTab(tab));
     navigationBloc.add(const NavigateToScreen(Screen.search));
   }
@@ -1601,60 +1799,78 @@ class _SearchDialogState extends State<SearchDialog> {
     );
   }
 
-  Widget _buildSemanticPanel(SemanticAvailability availability) {
-    return SemanticModePanel(
-      availability: availability,
-      debug: widget.semanticDebugPreview,
-      queryController: _searchTab.queryController,
-      queryFocusNode: _searchTab.searchFieldFocusNode,
-      scopeSelection: _scopeSelection,
-      onScopeChanged:
-          widget.semanticBook != null || _lockedSemanticBookFacet != null
-          ? null
-          : _onScopeChanged,
-      coveredBookFilePaths: _semanticBloc?.state.coveredBookFilePaths,
-      includeLexical: _semanticIncludeLexical,
-      onIncludeLexicalChanged: (value) {
-        _cancelPendingSemanticSubmit();
-        if (!value &&
-            widget.semanticBook == null &&
-            _lockedSemanticBookFacet == null) {
-          _semanticBloc?.add(const SemanticCoveredBooksRequested());
-        }
-        setState(() => _semanticIncludeLexical = value);
-        // עריכת כרטיסייה קיימת אינה משנה את ברירת המחדל לחיפוש חדש.
-        if (widget.editTab == null) {
-          SearchDefaults.saveSemanticIncludeLexicalDefault(
-            value,
-            scope: _defaultsScope,
-          );
-        }
-      },
-      groupIdenticalText: _semanticGroupIdentical,
-      onGroupIdenticalTextChanged: (value) {
-        _cancelPendingSemanticSubmit();
-        setState(() => _semanticGroupIdentical = value);
-        if (widget.editTab == null) {
-          SearchDefaults.saveSemanticGroupIdenticalDefault(
-            value,
-            scope: _defaultsScope,
-          );
-        }
-      },
-      order: _semanticOrder,
-      onOrderChanged: (value) {
-        _cancelPendingSemanticSubmit();
-        setState(() => _semanticOrder = value);
-      },
-      onSubmit: _performSearch,
-      onGrantConsent: _grantSemanticConsent,
-      onDeclineConsent: _declineSemanticConsent,
-      queryTrailingAction: _buildHistoryButton(),
-      onDownload: () => _semanticBloc?.add(const SemanticDownloadRequested()),
-      onCancelDownload: () =>
-          _semanticBloc?.add(const SemanticDownloadCancelRequested()),
-    );
+  void _setSemanticIncludeLexical(bool value) {
+    _cancelPendingSemanticSubmit();
+    if (!value &&
+        widget.semanticBook == null &&
+        _lockedSemanticBookFacet == null) {
+      _semanticBloc?.add(const SemanticCoveredBooksRequested());
+    }
+    setState(() => _semanticIncludeLexical = value);
+    // עריכת כרטיסייה קיימת אינה משנה את ברירת המחדל לחיפוש חדש.
+    if (widget.editTab == null) {
+      SearchDefaults.saveSemanticIncludeLexicalDefault(
+        value,
+        scope: _defaultsScope,
+      );
+    }
   }
+
+  void _setSemanticGroupIdentical(bool value) {
+    _cancelPendingSemanticSubmit();
+    setState(() => _semanticGroupIdentical = value);
+    if (widget.editTab == null) {
+      SearchDefaults.saveSemanticGroupIdenticalDefault(
+        value,
+        scope: _defaultsScope,
+      );
+    }
+  }
+
+  void _setSemanticOrder(ResultsOrder value) {
+    _cancelPendingSemanticSubmit();
+    setState(() => _semanticOrder = value);
+  }
+
+  Widget _buildSemanticNotices(SemanticAvailability availability) =>
+      SemanticModeNotices(
+        availability: availability,
+        debug: widget.semanticDebugPreview,
+        onGrantConsent: _grantSemanticConsent,
+        onDeclineConsent: _declineSemanticConsent,
+        onDownload: () => _semanticBloc?.add(const SemanticDownloadRequested()),
+        onCancelDownload: () =>
+            _semanticBloc?.add(const SemanticDownloadCancelRequested()),
+      );
+
+  Widget _buildSemanticQueryField() => SemanticQueryField(
+    controller: _searchTab.queryController,
+    focusNode: _searchTab.searchFieldFocusNode,
+    onSubmit: _performSearch,
+    trailingAction: _buildHistoryButton(),
+    lines: _inBook ? 1 : 3,
+    showsHelp: _inBook,
+  );
+
+  Widget _buildInBookSemantic(SemanticAvailability availability) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _buildSemanticNotices(availability),
+      if (SemanticModeNotices.canSearch(
+        availability,
+        debug: widget.semanticDebugPreview,
+      ))
+        SemanticInBookForm(
+          queryField: _buildSemanticQueryField(),
+          includeLexical: _semanticIncludeLexical,
+          onIncludeLexicalChanged: _setSemanticIncludeLexical,
+          groupIdenticalText: _semanticGroupIdentical,
+          onGroupIdenticalTextChanged: _setSemanticGroupIdentical,
+          order: _semanticOrder,
+          onOrderChanged: _setSemanticOrder,
+        ),
+    ],
+  );
 
   bool _openSelectedPluginSearchTargets({
     required String query,
@@ -1667,10 +1883,11 @@ class _SearchDialogState extends State<SearchDialog> {
     required SearchModeScopedParameters normalizedNegativeParameters,
   }) {
     final selections = _allPluginSearchSelections();
+    final scope = _pluginSearchScope;
     final targets = _pluginSearchDialogRegistry.getAll().where((record) {
       final item = record.$2;
       return item.openPluginOnSubmit &&
-          item.isVisibleIn(mode) &&
+          item.isVisibleIn(mode, scope) &&
           selections[_pluginSelectionKey(record.$1, item.id)] == true;
     }).toList();
     if (targets.isEmpty) return false;
@@ -1709,6 +1926,17 @@ class _SearchDialogState extends State<SearchDialog> {
     required SearchModeScopedParameters normalizedNegativeParameters,
   }) {
     final target = widget.editTab!;
+    // החיפוש שהוגש הוא עכשיו החיפוש האחרון: "חיפוש" בסרגל הצד חוזר אליו
+    // ולא לשאילתה שלפני העריכה (#7966). הקלדה בלי הגשה אינה נשמרת.
+    SearchDialogQuery.saveLastTyping(_searchTab.queryController.text);
+    if (mode != SearchMode.fuzzy) {
+      SearchDefaults.rememberSessionDistance(
+        distance,
+        mode,
+        scope: _defaultsScope,
+      );
+    }
+    _rememberSessionSearchState(configuration);
     _query.copyParametersTo(
       target,
       query: query,
@@ -1762,7 +1990,7 @@ class _SearchDialogState extends State<SearchDialog> {
     );
 
     final tabsBloc = context.read<TabsBloc>();
-    Navigator.of(context).pop();
+    SidePanelScope.closeSurface(context);
     // שמירת הטאבים אחרי שאירועי ה-configuration הסינכרוניים עובדו,
     // אחרת ה-snapshot היה מצלם את המצב הישן של הטאב הנערך.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1804,17 +2032,14 @@ class _SearchDialogState extends State<SearchDialog> {
     SemanticAvailability? semanticAvailability,
   ) {
     final semanticVisible = _semanticVisible(semanticAvailability);
-    final current = _semanticSelected && semanticVisible
+    var current = _semanticSelected && semanticVisible
         ? _ModeChoice.semantic
         : _ModeChoice.of(state.configuration.searchMode);
-
-    // ההתאמה המילולית בחיפוש החכם מחליפה את המקורב רק כשהחכם שמיש בדיאלוג.
-    final smartSearchUsable =
-        semanticVisible &&
-        semanticAvailability != null &&
-        semanticAvailability.isUsable &&
-        _semanticBookCovered(semanticAvailability);
-    final showFuzzy = !smartSearchUsable || current == _ModeChoice.fuzzy;
+    final showFuzzy =
+        !_smartSearchUsable(semanticAvailability) ||
+        (_showsSavedSearch && current == _ModeChoice.fuzzy);
+    // עד שהמעבר של [_leaveHiddenFuzzy] מגיע ל-bloc.
+    if (!showFuzzy && current == _ModeChoice.fuzzy) current = _ModeChoice.exact;
 
     return AppSegmentedControl<_ModeChoice>(
       expandToFillWidth: true,
@@ -1926,99 +2151,54 @@ class _SearchDialogState extends State<SearchDialog> {
     );
   }
 
-  /// שדה החיפוש עם כפתור ההיסטוריה, ומתחתיו שורה אחת של "איפה ואיך":
-  /// היקף החיפוש ופקד המרווח/המרחק.
-  Widget _buildQueryRow() {
-    final searchField = EnhancedSearchField(
-      key: AppWindowKeys.of(context).enhancedSearchField,
-      tab: _searchTab,
-      onSubmit: _performSearch,
-      trailingAction: _buildHistoryButton(),
-      pluginInvocationContext: () => _query.pluginInvocationContext(
-        library: _library,
-        scopeSelection: _scopeSelection,
-        pluginSelections: _allPluginSearchSelections(),
+  Widget _buildQueryField({
+    required List<Widget> trailingActions,
+    required EdgeInsetsGeometry padding,
+  }) => EnhancedSearchField(
+    key: AppWindowKeys.of(context).enhancedSearchField,
+    tab: _searchTab,
+    onSubmit: _performSearch,
+    padding: padding,
+    trailingAction: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: trailingActions,
+    ),
+    pluginInvocationContext: () => _query.pluginInvocationContext(
+      library: _library,
+      scopeSelection: _scopeSelection,
+      pluginSelections: _allPluginSearchSelections(),
+    ),
+    // חיפוש שנעול לספר מחפש בו, ולא בהיקף שנבחר לחיפוש בספרייה.
+    pluginPlace: switch (_semanticBookFacet) {
+      final facet? => PluginFilterSearchScope(
+        [facet],
+        library: context.read<LibraryBloc?>()?.state.loadedLibrary,
       ),
-    );
+      null => _hasScopeFilter ? _pluginSearchScope : null,
+    },
+  );
 
-    final distanceWidget = FuzzyDistance(
-      tab: _searchTab,
-      inputFocusNotifier: _advancedControlsHasFocus,
-      triggerSearch: !_usesStagedSubmit,
-    );
-
-    // תפריט הסינון המאוחד רלוונטי רק לחיפוש בספרייה (לא בחיפוש בתוך ספר).
-    final scopeButton = widget.bookTitle == null
-        ? SearchScopeMenuButton(
-            selected: _scopeSelection,
-            onChanged: _onScopeChanged,
-            excludeUserBooks:
-                !IndexUpdateMode.readStored().indexesPersonalBooks,
-          )
-        : null;
-
+  /// בתוך ספר: שדה החיפוש, ומתחתיו פקדי המרווח.
+  Widget _buildQueryRow(SearchState state) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        searchField,
+        _buildQueryField(
+          padding: const EdgeInsets.all(8),
+          trailingActions: [
+            _buildResetFilterButton(state),
+            _buildHistoryButton(),
+          ],
+        ),
         const SizedBox(height: 8),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [?scopeButton, distanceWidget],
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// שדה "ללא" — סינון תוצאות שמכילות מילים מסוימות (מצב מתקדם בלבד).
-  Widget _buildNegativeSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _sectionLabel(context.settingsText('החרגת תוצאות')),
-        const SizedBox(height: 8),
-        RtlTextField(
-          controller: _searchTab.negativeQueryController,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-            labelText: context.settingsText('ללא', context: 'searchExclude'),
-            hintText: context.settingsText(
-              'תוצאות שמכילות מילים אלו לא יופיעו',
-            ),
-            prefixIcon: const Icon(FluentIcons.subtract_24_regular),
-            suffixIcon: OtzariaSearchClearButton(
-              controller: _searchTab.negativeQueryController,
-              onCleared: () => setState(() {}),
-            ),
-          ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _performSearch(),
-        ),
-        if (_searchTab.negativeQueryController.text.trim().isNotEmpty) ...[
-          const SizedBox(height: 8),
-          AdvancedSearchControls(
+          child: FuzzyDistance(
             tab: _searchTab,
-            onEmptySubmit: _performSearch,
             inputFocusNotifier: _advancedControlsHasFocus,
-            supportsVocalized: _supportsVocalizedSearch,
-            queryController: _searchTab.negativeQueryController,
-            searchOptions: _searchTab.negativeSearchOptions,
-            globalSearchOptions: _searchTab.negativeGlobalSearchOptions,
-            useGlobalSearchOptions: _searchTab.useGlobalNegativeSearchOptions,
-            alternativeWords: _searchTab.negativeAlternativeWords,
-            spacingValues: _searchTab.negativeSpacingValues,
-            searchOptionsChanged: _searchTab.negativeSearchOptionsChanged,
-            alternativeWordsChanged: _searchTab.negativeAlternativeWordsChanged,
-            spacingValuesChanged: _searchTab.negativeSpacingValuesChanged,
-            enableSavedAlternatives: false,
+            triggerSearch: !_usesStagedSubmit,
           ),
-        ],
+        ),
       ],
     );
   }
@@ -2037,105 +2217,45 @@ class _SearchDialogState extends State<SearchDialog> {
     );
   }
 
-  Widget _sectionLabel(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        // ui-lint: allow UIL-017 — כותרת קטנה 13 של דיאלוג החיפוש ואיתור המקורות נשארת (DD-14, השלמה 2.11)
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-    );
-  }
-
-  /// האזור הראשי לפי מצב החיפוש: אפשרויות המילה השכיחות (רגיל) או
-  /// עורך המילים (מתקדם). במקורב פקד המרחק שבשורת השאילתה מספיק.
+  /// בתוך ספר: אפשרויות המילה השכיחות (רגיל) או עורך המילים (מתקדם). במקורב
+  /// פקד המרחק שבשורת השאילתה מספיק.
   Widget? _buildModeContent(SearchState state) {
-    final disabledOptionIds = _disabledSearchOptionIds(state);
-    final Widget controls;
-    switch (state.configuration.searchMode) {
-      case SearchMode.exact:
-        controls = _buildExactOptionsRow(
-          disabledOptionIds,
-          _primaryExactOptionKeys,
-        );
-      case SearchMode.advanced:
-        controls = _optionsCard(
-          child: AdvancedSearchControls(
-            tab: _searchTab,
-            onEmptySubmit: _performSearch,
-            inputFocusNotifier: _advancedControlsHasFocus,
-            supportsVocalized: _supportsVocalizedSearch,
-            supportsCategorySyntax: true,
-            disabledWordOptionIds: disabledOptionIds,
-          ),
-        );
-      case SearchMode.fuzzy:
-        return null;
-    }
-
+    final controls = switch (state.configuration.searchMode) {
+      SearchMode.exact => _buildExactOptionsRow(
+        const {},
+        _primaryExactOptionKeys,
+      ),
+      SearchMode.advanced => _optionsCard(
+        child: AdvancedSearchControls(
+          tab: _searchTab,
+          onEmptySubmit: _performSearch,
+          inputFocusNotifier: _advancedControlsHasFocus,
+          supportsVocalized: _supportsVocalizedSearch,
+          supportsCategorySyntax: true,
+        ),
+      ),
+      SearchMode.fuzzy => null,
+    };
+    if (controls == null) return null;
     return KeyedSubtree(
       key: const ValueKey('search-mode-controls'),
       child: controls,
     );
   }
 
-  /// אפשרויות נדירות מקופלות תחת "אפשרויות נוספות". המקטע נפתח מעצמו כשיש
-  /// בו הגדרה פעילה — כדי שהגדרה שמשפיעה על התוצאות לא תוסתר.
+  /// בתוך ספר: אפשרויות נדירות של החיפוש הרגיל, מקופלות תחת "אפשרויות
+  /// נוספות". המקטע נפתח מעצמו כשיש בו הגדרה פעילה, כדי שלא תוסתר.
   Widget? _buildMoreOptions(SearchState state) {
-    final mode = state.configuration.searchMode;
-    final sections = <Widget>[];
-    var hasActive = false;
-
-    final pluginItems = _visiblePluginItems(mode);
-    if (mode == SearchMode.exact) {
-      final keys = SearchQueryBuilder.exactWordOptionKeys
-          .where((key) => !_primaryExactOptionKeys.contains(key))
-          .toList();
-      // פריטי התוסף באותה שורת שבבים, כמו שאר האפשרויות (q10 Q8e).
-      sections.add(
-        _buildExactOptionsRow(
-          _disabledSearchOptionIds(state),
-          keys,
-          trailing: [
-            _buildWordOrderChip(state),
-            ..._buildPluginSearchChips(pluginItems),
-          ],
-        ),
-      );
-      hasActive |=
-          keys.any((key) => _searchTab.globalSearchOptions[key] ?? false) ||
-          state.anyOrder;
-    }
-    if (mode == SearchMode.advanced &&
-        widget.onSearch == null &&
-        !widget.returnResultOnSubmit) {
-      sections.add(_buildNegativeSection());
-      hasActive |= _searchTab.negativeQueryController.text.trim().isNotEmpty;
-    }
-    if (pluginItems.isNotEmpty) {
-      if (mode != SearchMode.exact) {
-        sections.add(
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: AppTokens.spaceSM,
-              runSpacing: 4,
-              children: _buildPluginSearchChips(pluginItems),
-            ),
-          ),
-        );
-      }
-      hasActive |= pluginItems.any(
-        (record) =>
-            _pluginSelectionValue(record.$1, record.$2) !=
-            record.$2.defaultValue,
-      );
-    }
-    if (sections.isEmpty) return null;
-
-    final expanded = _moreOptionsExpanded ?? hasActive;
+    if (state.configuration.searchMode != SearchMode.exact) return null;
+    final keys = SearchQueryBuilder.exactWordOptionKeys
+        .where((key) => !_primaryExactOptionKeys.contains(key))
+        .toList();
+    // סדר המילים פעיל כשהוא שונה מברירת המחדל שאיתה נפתח החיפוש.
+    final expanded =
+        _moreOptionsExpanded ??
+        (keys.any((key) => _searchTab.globalSearchOptions[key] ?? false) ||
+            state.anyOrder !=
+                SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2150,12 +2270,581 @@ class _SearchDialogState extends State<SearchDialog> {
             onPressed: () => setState(() => _moreOptionsExpanded = !expanded),
           ),
         ),
-        if (expanded)
-          for (final section in sections) ...[
-            const SizedBox(height: 8),
-            section,
-          ],
+        if (expanded) ...[
+          const SizedBox(height: 8),
+          _buildExactOptionsRow(
+            const {},
+            keys,
+            trailing: [_buildWordOrderChip(state)],
+          ),
+        ],
       ],
+    );
+  }
+
+  // ── החלונית ─────────────────────────────────────────────────────────
+
+  /// החלק הקבוע: בורר המצב ושדה החיפוש.
+  Widget _buildPanelTop(
+    SearchState state,
+    SemanticAvailability? availability, {
+    required bool semanticActive,
+  }) {
+    final canType =
+        !semanticActive ||
+        SemanticModeNotices.canSearch(
+          availability!,
+          debug: widget.semanticDebugPreview,
+        );
+    return Padding(
+      key: _panelTopKey,
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.spaceMD,
+        AppTokens.spaceSM,
+        AppTokens.spaceMD,
+        AppTokens.spaceXS,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildIndexWarning(),
+          if (_editedSemanticTab?.lockedBookFacet == null)
+            _buildModeSelector(context, state, availability),
+          if (canType) ...[
+            const SizedBox(height: AppTokens.spaceSMD),
+            if (semanticActive)
+              _buildSemanticQueryField()
+            else
+              _buildQueryField(
+                padding: EdgeInsets.zero,
+                trailingActions: [_buildHistoryButton()],
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildPanelBody(
+    SearchState state,
+    SemanticAvailability? availability, {
+    required bool semanticActive,
+  }) {
+    if (semanticActive) {
+      return [
+        _buildModeHint(_ModeChoice.semantic),
+        const SizedBox(height: AppTokens.spaceSM),
+        _buildSemanticNotices(availability!),
+        if (SemanticModeNotices.canSearch(
+          availability,
+          debug: widget.semanticDebugPreview,
+        )) ...[
+          if (_hasScopeFilter) _buildScopeSection(),
+          SemanticPanelOptions(
+            includeLexical: _semanticIncludeLexical,
+            onIncludeLexicalChanged: _setSemanticIncludeLexical,
+            groupIdenticalText: _semanticGroupIdentical,
+            onGroupIdenticalTextChanged: _setSemanticGroupIdentical,
+            order: _semanticOrder,
+            onOrderChanged: _setSemanticOrder,
+            suggestsNarrowing:
+                _hasScopeFilter && isWholeLibraryScope(_scopeSelection),
+          ),
+        ],
+      ];
+    }
+    final mode = state.configuration.searchMode;
+    final pluginItems = _visiblePluginItems(mode);
+    return [
+      _buildModeHint(_ModeChoice.of(mode)),
+      if (_hasScopeFilter) _buildScopeSection(),
+      _buildProximitySection(state),
+      if (mode == SearchMode.exact)
+        SearchPanelSection(
+          key: const ValueKey('search-mode-controls'),
+          title: context.settingsText('צורות המילה'),
+          children: [
+            SearchChipGroup(
+              children: [
+                for (final key in SearchQueryBuilder.exactWordOptionKeys)
+                  _buildExactOption(key, _disabledSearchOptionIds(state)),
+              ],
+            ),
+          ],
+        ),
+      if (mode == SearchMode.advanced) ...[
+        SearchWordOptionsSection(
+          key: const ValueKey('search-mode-controls'),
+          title: context.settingsText('צורות המילה'),
+          words: _words,
+          generalSpacing: state.distance,
+          spacingEnabled: _limitsDistance(state),
+          inputFocus: _advancedControlsHasFocus,
+          onSubmit: _performSearch,
+          disabledOptionIds: _disabledSearchOptionIds(state),
+          trailing: [
+            SearchSwitchRow(
+              key: const ValueKey('search-saved-alternatives'),
+              title: context.settingsText('חלופות שמורות'),
+              subtitle: context.settingsText(
+                'מוסיף את המילים החילופיות ששמרתם בעבר',
+              ),
+              value: _searchTab.useSavedAlternatives,
+              onChanged: (value) =>
+                  setState(() => _searchTab.useSavedAlternatives = value),
+            ),
+          ],
+        ),
+        _buildExclusionSection(),
+      ],
+      if (pluginItems.isNotEmpty)
+        SearchPanelSection(
+          title: context.settingsText('מתוספים'),
+          children: [
+            SearchChipGroup(children: _buildPluginSearchChips(pluginItems)),
+          ],
+        ),
+    ];
+  }
+
+  Widget _buildModeHint(_ModeChoice choice) {
+    final theme = Theme.of(context);
+    return Text(
+      context.settingsText(choice.hint),
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _buildScopeSection() => SearchPanelSection(
+    title: context.settingsText('איפה לחפש'),
+    children: [
+      Focus(
+        focusNode: _scopeRowFocus,
+        canRequestFocus: false,
+        skipTraversal: true,
+        child: Semantics(
+          button: true,
+          child: SearchPanelRow(
+            key: const ValueKey('search-scope-row'),
+            icon: FluentIcons.library_24_regular,
+            title: context.settingsText('ספרים'),
+            trailing: SearchPanelValue(
+              searchScopeSummary(
+                context,
+                _scopeSelection,
+                library: context.read<LibraryBloc?>()?.state.loadedLibrary,
+              ),
+            ),
+            onTap: _openScopeMenu,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  void _openScopeMenu() {
+    _historyMenuController.close();
+    _defaultsMenuController.close();
+    final row = _scopeRowFocus.context!.findRenderObject()! as RenderBox;
+    _scopeRowRect = MatrixUtils.transformRect(
+      row.getTransformTo(_panelStackKey.currentContext!.findRenderObject()),
+      Offset.zero & row.size,
+    );
+    setState(() => _scopeMenuOpen = true);
+  }
+
+  void _closeScopeMenu() {
+    setState(() => _scopeMenuOpen = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!SidePanelScope.isSurfaceActive(context)) return;
+      // במכשיר נייד המקלדת הייתה קופצת בלי שביקשו להקליד.
+      if (DeviceChrome.isMobile) {
+        _scopeRowFocus.descendants
+            .where((node) => node.canRequestFocus)
+            .firstOrNull
+            ?.requestFocus();
+      } else {
+        _searchTab.searchFieldFocusNode.requestFocus();
+      }
+    });
+  }
+
+  /// האם מגבלת המרחק וסדר המילים חלים: לא כשדי בחלק מהמילים, ולא בטווח של
+  /// פסקה או כותרת.
+  static bool _limitsDistance(SearchState state) =>
+      state.configuration.searchMode != SearchMode.advanced ||
+      (state.wordMatchMode == WordMatchMode.all &&
+          state.proximityScope == SearchScope.wordDistance);
+
+  Widget _buildProximitySection(SearchState state) => ListenableBuilder(
+    listenable: _searchTab.spacingValuesChanged,
+    builder: (context, _) {
+      final mode = state.configuration.searchMode;
+      final isFuzzy = mode == SearchMode.fuzzy;
+      final isAdvanced = mode == SearchMode.advanced;
+      final hasSpecialSpacing =
+          isAdvanced &&
+          SearchQueryBuilder.hasCustomSpacing(_searchTab.spacingValues);
+      return SearchPanelSection(
+        title: context.settingsText('איך לחפש'),
+        children: [
+          if (isAdvanced) ..._buildMatchPolicyRows(state),
+          if (_limitsDistance(state)) ...[
+            SearchStepperRow(
+              key: ValueKey('search-distance-${mode.name}'),
+              title: context.settingsText(
+                isFuzzy ? 'מרחק חיפוש' : 'מרווח בין המילים',
+              ),
+              subtitle: context.settingsText(
+                isFuzzy
+                    ? 'כמה אותיות מותר שיהיו שונות בכל מילה'
+                    : hasSpecialSpacing
+                    ? 'למילים שאין להן מרווח מיוחד'
+                    : 'כמה מילים מותר שיהיו ביניהן',
+              ),
+              value: state.distance,
+              min: 0,
+              // תוספים יכולים לקבוע ערכים מעל הטווח הרגיל.
+              max: isFuzzy ? kMaxFuzzyDistance : max(30, state.distance),
+              onChanged: (value) => _searchTab.searchBloc.add(
+                _usesStagedSubmit
+                    ? UpdateDistanceWithoutSearch(value)
+                    : UpdateDistance(value),
+              ),
+            ),
+            if (!isFuzzy)
+              SearchSwitchRow(
+                key: const ValueKey('search-word-order'),
+                title: context.settingsText('לפי הסדר שהוקלד'),
+                subtitle: hasSpecialSpacing
+                    ? context.settingsText('תמיד פעיל כשיש מרווח מיוחד')
+                    : state.anyOrder
+                    ? context.settingsText('כרגע: בכל סדר')
+                    : null,
+                enabled: !hasSpecialSpacing,
+                value: hasSpecialSpacing || !state.anyOrder,
+                onChanged: _setWordOrder,
+              ),
+          ],
+        ],
+      );
+    },
+  );
+
+  List<Widget> _buildMatchPolicyRows(SearchState state) {
+    void updateMatch(WordMatchMode mode, {int? count}) =>
+        _searchTab.searchBloc.add(
+          _usesStagedSubmit
+              ? UpdateWordMatchModeWithoutSearch(mode, count: count)
+              : UpdateWordMatchMode(mode, count: count),
+        );
+    return [
+      SearchChoiceRow<SearchScope>(
+        key: const ValueKey('search-proximity-scope'),
+        title: context.settingsText('המילים נמצאות'),
+        value: state.proximityScope,
+        choices: [
+          for (final (scope, label, description) in const [
+            (
+              SearchScope.wordDistance,
+              'במרווח מוגדר',
+              'עם מגבלת מילים ביניהן',
+            ),
+            (SearchScope.sameParagraph, 'באותה פסקה', 'בכל סדר ובכל מרחק'),
+            (SearchScope.sameSection, 'תחת אותה כותרת', 'גם בפסקאות שונות'),
+          ])
+            SearchChoice(
+              scope,
+              context.settingsText(label),
+              context.settingsText(description),
+            ),
+        ],
+        onSelected: (scope) {
+          _searchTab.searchBloc.add(UpdateProximityScopeWithoutSearch(scope));
+          if (!_usesStagedSubmit) {
+            _searchTab.searchBloc.add(const RerunSearch());
+          }
+        },
+      ),
+      SearchChoiceRow<WordMatchMode>(
+        key: const ValueKey('search-word-match'),
+        title: context.settingsText('צריך למצוא'),
+        value: state.wordMatchMode,
+        choices: [
+          for (final (mode, label, description) in const [
+            (WordMatchMode.all, 'כל המילים', 'כולן חייבות להופיע'),
+            (WordMatchMode.anyWord, 'מילה אחת לפחות', 'די באחת מהן'),
+            (WordMatchMode.mostWords, 'רוב המילים', 'יותר ממחצית'),
+            (
+              WordMatchMode.atLeast,
+              'מספר מזערי',
+              'לפחות מספר המילים שתבחרו',
+            ),
+          ])
+            SearchChoice(
+              mode,
+              context.settingsText(label),
+              context.settingsText(description),
+            ),
+        ],
+        onSelected: updateMatch,
+      ),
+      if (state.wordMatchMode == WordMatchMode.atLeast)
+        SearchStepperRow(
+          key: const ValueKey('search-word-match-count'),
+          title: context.settingsText('מספר המילים'),
+          value: state.wordMatchCount,
+          min: 1,
+          max: max(30, state.wordMatchCount),
+          onChanged: (count) =>
+              updateMatch(WordMatchMode.atLeast, count: count),
+        ),
+    ];
+  }
+
+  /// "בלי המילים": תוצאות שמכילות אותן אינן מוצגות (מצב מתקדם בלבד).
+  Widget _buildExclusionSection() => ListenableBuilder(
+    listenable: _negativeWords.changes,
+    builder: (context, _) {
+      final hasWords = _negativeWords.words.isNotEmpty;
+      final expanded =
+          hasWords &&
+          (_negativeOptionsExpanded ??
+              (_negativeWords.hasAnyCustomization ||
+                  _negativeWords.sharedOptions.containsValue(true)));
+      return SearchWordOptionsSection(
+        title: context.settingsText('בלי המילים'),
+        words: _negativeWords,
+        generalSpacing: 0,
+        inputFocus: _advancedControlsHasFocus,
+        onSubmit: _performSearch,
+        showsEditor: expanded,
+        leading: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.spaceSMD,
+              vertical: AppTokens.spaceSM,
+            ),
+            child: RtlTextField(
+              key: const ValueKey('search-exclusion-field'),
+              controller: _searchTab.negativeQueryController,
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: context.settingsText(
+                  'תוצאות עם המילים האלה לא יופיעו',
+                ),
+                prefixIcon: const Icon(FluentIcons.subtract_24_regular),
+                suffixIcon: OtzariaSearchClearButton(
+                  controller: _searchTab.negativeQueryController,
+                ),
+              ),
+              onSubmitted: (_) => _performSearch(),
+            ),
+          ),
+          if (hasWords)
+            Semantics(
+              button: true,
+              expanded: expanded,
+              child: SearchPanelRow(
+                key: const ValueKey('search-exclusion-options'),
+                title: context.settingsText('צורות המילה בהחרגה'),
+                trailing: Icon(
+                  expanded
+                      ? FluentIcons.chevron_up_16_regular
+                      : FluentIcons.chevron_down_16_regular,
+                  size: AppTokens.iconSM,
+                ),
+                onTap: () =>
+                    setState(() => _negativeOptionsExpanded = !expanded),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget _buildPanelFooter() => _withSearchState(
+    (state, availability) => Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppTokens.spaceSM,
+      runSpacing: AppTokens.spaceXS,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildDefaultsMenu(
+              state,
+              semanticActive: _isSemanticActive,
+            ),
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                _words.changes,
+                _negativeWords.changes,
+              ]),
+              builder: (context, _) => _differsFromDefaults(state)
+                  ? ActionButton.ghost(
+                      key: const ValueKey('search-dialog-reset-filter'),
+                      text: context.settingsText('איפוס'),
+                      tooltip: context.settingsText('איפוס חיפוש'),
+                      onPressed: () => _resetSearch(state),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+        Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppTokens.spaceXS,
+          runSpacing: AppTokens.spaceXS,
+          children: [
+            if (widget.editTab != null &&
+                SidePanelScope.maybeOf(context) != null)
+              ActionButton.ghost(
+                key: const ValueKey('search-dialog-new-search'),
+                text: context.settingsText('חיפוש חדש'),
+                onPressed: () => SidePanelsController.of(context).openSearch(),
+              ),
+            _buildSubmit(),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildPanel() {
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        key: _panelStackKey,
+        children: [
+          ExcludeFocus(
+            excluding: _scopeMenuOpen,
+            child: ExcludeSemantics(
+              excluding: _scopeMenuOpen,
+              child: SidePanelFrame(
+                surfaceKey: TourTargetKeys.of(context).searchDialog,
+                icon: OtzariaIcons.search_24_regular,
+                title: _title(),
+                subtitle: context.settingsText('בתוך הטקסט של כל הספרים'),
+                footer: _buildPanelFooter(),
+                child: _IndexMissingGate(
+                  missingBuilder: (state) => Center(
+                    child: SingleChildScrollView(
+                      child: _buildIndexMissingState(state),
+                    ),
+                  ),
+                  child: _withSearchState(_buildPanelContent),
+                ),
+              ),
+            ),
+          ),
+          if (_scopeMenuOpen) ...[
+            Positioned.fill(
+              child: ModalBarrier(
+                key: const ValueKey('search-scope-barrier'),
+                onDismiss: _closeScopeMenu,
+                semanticsLabel: MaterialLocalizations.of(
+                  context,
+                ).menuDismissLabel,
+              ),
+            ),
+            Positioned.fill(
+              child: CustomSingleChildLayout(
+                delegate: SearchScopeMenuLayout(
+                  row: _scopeRowRect,
+                  textDirection: Directionality.of(context),
+                ),
+                child: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  elevation: AppTokens.elevation2,
+                  shadowColor: AppShadows.color(Theme.of(context).colorScheme),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppTokens.borderRadiusAll,
+                    side: BorderSide(
+                      color:
+                          AppSurfaces.regionBorder(context) ??
+                          Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: _withSearchState(
+                    (state, _) => SearchScopeMenu(
+                      selected: _scopeSelection,
+                      onChanged: _onScopeChanged,
+                      onClose: _closeScopeMenu,
+                      officialBooksOnly:
+                          _isSemanticActive && !_semanticIncludeLexical,
+                      coveredFilePaths:
+                          _semanticBloc?.state.coveredBookFilePaths,
+                      excludeUserBooks:
+                          !IndexUpdateMode.readStored().indexesPersonalBooks,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPanelContent(
+    SearchState state,
+    SemanticAvailability? availability,
+  ) {
+    final semanticActive = _isSemanticActive;
+    final top = _buildPanelTop(
+      state,
+      availability,
+      semanticActive: semanticActive,
+    );
+    final body = _buildPanelBody(
+      state,
+      availability,
+      semanticActive: semanticActive,
+    );
+    const bodyPadding = EdgeInsets.fromLTRB(
+      AppTokens.spaceMD,
+      AppTokens.spaceXS,
+      AppTokens.spaceMD,
+      AppTokens.spaceMD,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pinned = constraints.maxHeight >= _minPinnedQueryHeight;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (pinned) top,
+            Expanded(
+              child: SingleChildScrollView(
+                // מצב אחר מתחיל מראש הרשימה.
+                key: PageStorageKey(
+                  'search-panel-${semanticActive ? 'semantic' : state.configuration.searchMode.name}',
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!pinned) top,
+                    Padding(
+                      padding: bodyPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: body,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -2183,11 +2872,12 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   Set<String> _disabledSearchOptionIds(SearchState state) {
-    if (!_supportsPluginSearchDialogItems) return const {};
+    if (_inBook) return const {};
     final mode = state.configuration.searchMode;
+    final scope = _pluginSearchScope;
     return {
       for (final record in _pluginSearchDialogRegistry.getAll())
-        if (record.$2.isVisibleIn(mode) &&
+        if (record.$2.isVisibleIn(mode, scope) &&
             _pluginSelectionValue(record.$1, record.$2))
           ...record.$2.disabledOptionsFor(mode),
     };
@@ -2218,10 +2908,11 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   List<(String, PluginSearchDialogItem)> _visiblePluginItems(SearchMode mode) {
-    if (!_supportsPluginSearchDialogItems) return const [];
+    if (_inBook) return const [];
+    final scope = _pluginSearchScope;
     return _pluginSearchDialogRegistry
         .getAll()
-        .where((record) => record.$2.isVisibleIn(mode))
+        .where((record) => record.$2.isVisibleIn(mode, scope))
         .toList();
   }
 
@@ -2253,48 +2944,56 @@ class _SearchDialogState extends State<SearchDialog> {
     ];
   }
 
+  /// נבנה מחדש עם מצב החיפוש, זמינות החיפוש החכם ורשימת שורות התוספים.
+  Widget _withSearchState(
+    Widget Function(SearchState state, SemanticAvailability? availability)
+    builder,
+  ) => ListenableBuilder(
+    listenable: _pluginSearchDialogRegistry,
+    builder: (context, _) => BlocBuilder<SearchBloc, SearchState>(
+      builder: (context, state) => _withSemanticAvailability(
+        (availability) => builder(state, availability),
+      ),
+    ),
+  );
+
   Widget _buildFooter() {
-    final provider = TantivyDataProvider.instance;
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 24, 14),
       child: Row(
         children: [
-          BlocBuilder<SearchBloc, SearchState>(
-            builder: (context, state) => _withSemanticAvailability(
-              (availability) => _buildDefaultsMenu(
-                state,
-                semanticActive:
-                    _semanticSelected && _semanticVisible(availability),
-              ),
-            ),
+          _withSearchState(
+            (state, _) =>
+                _buildDefaultsMenu(state, semanticActive: _isSemanticActive),
           ),
           const Spacer(),
-          ListenableBuilder(
-            listenable: Listenable.merge([
-              provider.isInitialized,
-              provider.indexResetFailed,
-            ]),
-            builder: (context, _) {
-              final blocked = isSearchBlockedByMissingIndex(
-                providerInitialized: provider.isInitialized.value,
-              );
-              return _withSemanticAvailability(
-                (semanticAvailability) => _buildSearchButton(
-                  blocked: blocked,
-                  semanticBlocked:
-                      (_lockedSemanticBookFacet != null ||
-                          (_semanticSelected &&
-                              _semanticVisible(semanticAvailability))) &&
-                      (semanticAvailability == null ||
-                          !canRunSemanticSearch(
-                            semanticAvailability,
-                            debug: widget.semanticDebugPreview,
-                          )),
-                ),
-              );
-            },
-          ),
+          _buildSubmit(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSubmit() {
+    final provider = TantivyDataProvider.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        provider.isInitialized,
+        provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
+      ]),
+      builder: (context, _) => _withSemanticAvailability(
+        (availability) => _buildSearchButton(
+          blocked: isSearchBlockedByMissingIndex(
+            providerInitialized: provider.isInitialized.value,
+          ),
+          semanticBlocked:
+              (_lockedSemanticBookFacet != null || _isSemanticActive) &&
+              (availability == null ||
+                  !canRunSemanticSearch(
+                    availability,
+                    debug: widget.semanticDebugPreview,
+                  )),
+        ),
       ),
     );
   }
@@ -2312,152 +3011,125 @@ class _SearchDialogState extends State<SearchDialog> {
       child: ActionButton.recommended(
         key: const ValueKey('search-dialog-submit'),
         text: widget.editTab != null
-            ? context.settingsText('עדכן חיפוש')
+            ? context.settingsText('עדכון החיפוש')
             : context.settingsText('חפש'),
-        icon: FluentIcons.search_24_regular,
+        icon: OtzariaIcons.search_24_regular,
         isLoading: _pendingCoverageQuery != null,
         onPressed: blocked || semanticBlocked ? null : _performSearch,
       ),
     );
   }
 
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || _scopeMenuOpen) return KeyEventResult.ignored;
+    // Enter מגיש חיפוש רק כשהפוקוס בשדה חד־שורתי או שאין רכיב שמגיב לו;
+    // על כפתור ממוקד (נקה, היסטוריה, מתג) הוא מפעיל אותו (DD-08).
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      // אם הפוקוס בתוך אפשרויות מתקדמות - תן לשדה לטפל
+      if (_advancedControlsHasFocus.value) return KeyEventResult.ignored;
+      final focused = FocusManager.instance.primaryFocus?.context;
+      // שדה החיפוש החכם גבוה, אבל גם בו Enter מגיש.
+      if (!_searchTab.searchFieldFocusNode.hasPrimaryFocus &&
+          focused != null &&
+          DialogKeyboardNavigator.focusedControlOwnsEnter(focused)) {
+        return KeyEventResult.ignored;
+      }
+      _performSearch();
+      return KeyEventResult.handled;
+    }
+    // התפריטים נפתחים בלי להזיז את הפוקוס מהשדה, ולכן Escape מגיע לכאן
+    // ולא לתפריט — סוגרים קודם תפריט פתוח, ורק אחר כך את הדיאלוג.
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      for (final menu in [_historyMenuController, _defaultsMenuController]) {
+        if (menu.isOpen) {
+          menu.close();
+          return KeyEventResult.handled;
+        }
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
+    context.select((LibraryBloc? bloc) => bloc?.state.loadedLibrary);
+    return BlocProvider.value(
+      value: _searchTab.searchBloc,
+      child: _inBook
+          ? _buildInBookDialog()
+          : FocusScope(onKeyEvent: _onKey, child: _buildPanel()),
+    );
+  }
+
+  Widget _buildInBookDialog() {
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final isCompact = WindowClass.of(context).isCompact;
     // גובה קבוע: פתיחת "אפשרויות נוספות" או מעבר מצב לא מקפיצים את החלון.
     final dialogHeight = screenHeight < _fillWindowBelowHeight
         ? screenHeight - 24
         : (screenHeight * 0.84).clamp(500.0, 720.0);
-    final horizontalPadding = isCompact ? 16.0 : 24.0;
-
-    return BlocProvider.value(
-      value: _searchTab.searchBloc,
-      child: AppDialogFrame(
-        surfaceKey: TourTargetKeys.of(context).searchDialog,
-        icon: FluentIcons.search_24_regular,
-        title: _title(),
-        // בחיפוש בתוך ספר אין תפריט היקף, ולכן אין להבטיח אותו בכותרת.
-        subtitle: context.settingsText(
-          widget.bookTitle == null
-              ? 'בחר שאילתה, סוג חיפוש והיקף'
-              : 'בחר שאילתה וסוג חיפוש',
-        ),
-        subtitleMaxLines: 1,
-        fitTitle: true,
-        size: AppDialogSize.large,
-        height: dialogHeight,
-        padding: EdgeInsets.zero,
-        backgroundColor: AppSurfaces.panelBackground(context),
-        child: FocusScope(
-          onKeyEvent: (node, event) {
-            // Enter מגיש חיפוש רק כשהפוקוס בשדה חד־שורתי או שאין רכיב שמגיב לו;
-            // על כפתור ממוקד (נקה, היסטוריה, מתג) הוא מפעיל אותו (DD-08).
-            if (event is KeyDownEvent &&
-                (event.logicalKey == LogicalKeyboardKey.enter ||
-                    event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
-              // אם הפוקוס בתוך אפשרויות מתקדמות - תן לשדה לטפל
-              if (_advancedControlsHasFocus.value) {
-                return KeyEventResult.ignored;
-              }
-              final focused = FocusManager.instance.primaryFocus?.context;
-              if (focused != null &&
-                  DialogKeyboardNavigator.focusedControlOwnsEnter(focused)) {
-                return KeyEventResult.ignored;
-              }
-              _performSearch();
-              return KeyEventResult.handled;
-            }
-            // התפריטים נפתחים בלי להזיז את הפוקוס מהשדה, ולכן Escape מגיע לכאן
-            // ולא לתפריט — סוגרים קודם תפריט פתוח, ורק אחר כך את הדיאלוג.
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.escape) {
-              for (final menu in [
-                _historyMenuController,
-                _defaultsMenuController,
-              ]) {
-                if (menu.isOpen) {
-                  menu.close();
-                  return KeyEventResult.handled;
-                }
-              }
-            }
-            return KeyEventResult.ignored;
-          },
-          child: SizedBox.expand(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _IndexMissingGate(
-                    missingBuilder: _buildIndexMissingState,
-                    child: ListenableBuilder(
-                      listenable: _pluginSearchDialogRegistry,
-                      builder: (context, _) =>
-                          BlocBuilder<SearchBloc, SearchState>(
-                            builder: (context, state) =>
-                                _withSemanticAvailability((
-                                  semanticAvailability,
-                                ) {
-                                  final semanticActive =
-                                      _semanticSelected &&
-                                      _semanticVisible(semanticAvailability);
-                                  final modeContent = semanticActive
-                                      ? null
-                                      : _buildModeContent(state);
-                                  final moreOptions = semanticActive
-                                      ? null
-                                      : _buildMoreOptions(state);
-                                  return SingleChildScrollView(
-                                    padding: EdgeInsets.fromLTRB(
-                                      horizontalPadding,
-                                      8,
-                                      horizontalPadding,
-                                      8,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        _buildIndexWarning(),
-                                        if (_editedSemanticTab
-                                                ?.lockedBookFacet ==
-                                            null) ...[
-                                          _buildModeSelector(
-                                            context,
-                                            state,
-                                            semanticAvailability,
-                                          ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                        if (semanticActive)
-                                          _buildSemanticPanel(
-                                            semanticAvailability!,
-                                          )
-                                        else
-                                          _buildQueryRow(),
-                                        if (modeContent != null) ...[
-                                          const SizedBox(height: 12),
-                                          modeContent,
-                                        ],
-                                        if (moreOptions != null) ...[
-                                          const SizedBox(height: 4),
-                                          moreOptions,
-                                        ],
-                                      ],
-                                    ),
-                                  );
-                                }),
-                          ),
-                    ),
-                  ),
+    return AppDialogFrame(
+      icon: OtzariaIcons.search_24_regular,
+      title: _title(),
+      subtitle: context.settingsText('בחר שאילתה וסוג חיפוש'),
+      subtitleMaxLines: 1,
+      fitTitle: true,
+      size: AppDialogSize.large,
+      height: dialogHeight,
+      padding: EdgeInsets.zero,
+      backgroundColor: AppSurfaces.panelBackground(context),
+      child: FocusScope(
+        onKeyEvent: _onKey,
+        child: SizedBox.expand(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _IndexMissingGate(
+                  missingBuilder: _buildIndexMissingState,
+                  child: _withSearchState(_buildInBookContent),
                 ),
-                const Divider(height: 1),
-                _buildFooter(),
-              ],
-            ),
+              ),
+              const Divider(height: 1),
+              _buildFooter(),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildInBookContent(
+    SearchState state,
+    SemanticAvailability? availability,
+  ) {
+    final semanticActive = _isSemanticActive;
+    final modeContent = semanticActive ? null : _buildModeContent(state);
+    final moreOptions = semanticActive ? null : _buildMoreOptions(state);
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: WindowClass.of(context).isCompact ? 16.0 : 24.0,
+        vertical: 8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildIndexWarning(),
+          _buildModeSelector(context, state, availability),
+          const SizedBox(height: 12),
+          if (semanticActive)
+            _buildInBookSemantic(availability!)
+          else
+            _buildQueryRow(state),
+          if (modeContent != null) ...[
+            const SizedBox(height: 12),
+            modeContent,
+          ],
+          if (moreOptions != null) ...[
+            const SizedBox(height: 4),
+            moreOptions,
+          ],
+        ],
       ),
     );
   }
@@ -2478,6 +3150,7 @@ class _IndexMissingGate extends StatelessWidget {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => BlocBuilder<IndexingBloc, IndexingState>(
         buildWhen: IndexingInProgress.bookProgressChanged,

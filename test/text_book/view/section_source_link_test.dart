@@ -37,6 +37,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
@@ -60,6 +61,7 @@ const _markerContent = [
 const _baseTitle = 'שולחן ערוך יורה דעה';
 const _headingTitle = 'מפרש עם כותרת';
 const _markerTitle = 'שך יורה דעה';
+const _testTractateTitle = 'מסכת לדוגמה';
 
 // מוגבל לתרחיש הראשון כדי למקם המתנה בין ה־I/O האמיתי לשעון הבדיקה.
 bool _traceFixture = false;
@@ -106,6 +108,22 @@ void main() {
     _traceFixtureStep('tearDown: delete temporary directory');
     await temporary.delete(recursive: true);
     _traceFixtureStep('tearDown: complete');
+  });
+
+  test('גבול הדף האחרון נספר בשורות המסד גם עם מעבר שורה פנימי', () async {
+    final link = await dafHeadingSourceRange(
+      _PreviewLink(title: _testTractateTitle, source: BookSource.official),
+      '<h2>דף ב.</h2>',
+      sources: DafHeadingSources(
+        tractateOf: (_) async => TextBook(
+          id: 4,
+          title: _testTractateTitle,
+          categoryId: 7,
+        ),
+        tocOf: (_) async => [TocEntry(text: 'דף ב.', index: 1)],
+      ),
+    );
+    expect((link.index2, link.index2End), (3, 4));
   });
 
   for (final pageShape in [false, true]) {
@@ -394,6 +412,125 @@ void main() {
       }
     });
   }
+
+  for (final pageShape in [false, true]) {
+    final reader = pageShape ? 'צורת הדף' : 'הקורא המשולב';
+
+    for (final tap in [false, true]) {
+      testWidgets('$reader: יעד דף שהתיישן בזמן טעינת TOC, tap=$tap', (
+        tester,
+      ) async {
+        final toc = Completer<List<TocEntry>>();
+        var tocRequested = false;
+        debugDafHeadingSources = DafHeadingSources(
+          tractateOf: (_) async => TextBook(title: 'עירובין'),
+          tocOf: (_) {
+            tocRequested = true;
+            return toc.future;
+          },
+        );
+        addTearDown(() => debugDafHeadingSources = const DafHeadingSources());
+        final harness = await _mount(
+          tester,
+          pageShape: pageShape,
+          content: const ['<h2>דף ב.</h2>', 'דברי הרשב״א על המשנה'],
+          links: [_PreviewLink(title: 'עירובין', targetLine: 26)],
+        );
+        final text = _linkedText(tester);
+        final url = _url(text);
+        if (tap) {
+          text.onAnchorTap!(url);
+        } else {
+          text.onAnchorHover!(url, const Offset(200, 100));
+        }
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tocRequested, isTrue);
+        if (tap) {
+          harness.bloc.switchSource();
+        } else {
+          harness.bloc.replaceLinks([_PreviewLink(title: 'מקור מעודכן')]);
+        }
+        await tester.pump();
+        toc.complete([
+          TocEntry(text: 'דף ב.', index: 1),
+          TocEntry(text: 'דף ב:', index: 16),
+        ]);
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pumpAndSettle();
+        expect(find.byType(LinkHoverPreviewContent), findsNothing);
+        expect(harness.opened, isEmpty);
+      });
+    }
+
+    testWidgets('$reader: כותרת דף ברשב"א מקשרת לכל העמוד (issue #6967)', (
+      tester,
+    ) async {
+      var toc = Completer<List<TocEntry>>();
+      debugDafHeadingSources = DafHeadingSources(
+        tractateOf: (link) async =>
+            link.path2 == 'עירובין' ? TextBook(title: 'עירובין') : null,
+        tocOf: (_) => toc.future,
+        lineCountOf: (_) async => 3854,
+      );
+      addTearDown(() => debugDafHeadingSources = const DafHeadingSources());
+      List<TocEntry> eruvin() {
+        final root = TocEntry(text: 'עירובין', index: 0, level: 0);
+        root.children.addAll([
+          TocEntry(text: 'דף ב.', index: 1, parent: root),
+          TocEntry(text: 'דף ב:', index: 16, parent: root),
+        ]);
+        return [root];
+      }
+
+      // רשב"א על עירובין ב.: הדיבור הראשון מוצהר על עירובין שורה 25 (דף ב:).
+      final harness = await _mount(
+        tester,
+        pageShape: pageShape,
+        content: const ['<h2>דף ב.</h2>', 'דברי הרשב״א על המשנה'],
+        links: [_PreviewLink(title: 'עירובין', targetLine: 26)],
+      );
+      try {
+        final text = _linkedText(tester);
+        final url = _url(text);
+
+        // הסמן עזב לפני שתוכן העניינים נטען — אין חלונית מאוחרת.
+        text.onAnchorHover!(url, const Offset(200, 100));
+        await tester.pump(const Duration(milliseconds: 350));
+        text.onAnchorHoverExit!(url);
+        toc.complete(eruvin());
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(LinkHoverPreviewContent), findsNothing);
+
+        toc = Completer()..complete(eruvin());
+        text.onAnchorHover!(url, const Offset(200, 100));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        final preview = tester.widget<LinkHoverPreviewContent>(
+          find.byType(LinkHoverPreviewContent),
+        );
+        expect(
+          (preview.link.index2, preview.link.index2End),
+          (3, 16),
+          reason: 'עירובין שורות 2–15 (מבוסס אפס)',
+        );
+        LinkPreviewOverlay.dismiss();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        final point = _labelPoint(tester, 'דף ב.');
+        for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+          await tester.tapAt(point, kind: kind);
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.pumpAndSettle();
+          expect(harness.opened.last.book.title, 'עירובין');
+          expect(harness.opened.last.index, 2, reason: 'פתיחה באמצעות $kind');
+        }
+        expect(harness.opened, hasLength(2));
+        expect(tester.takeException(), isNull);
+      } finally {
+        await harness.close(tester);
+      }
+    });
+  }
 }
 
 Future<void> _createDatabase(String root) async {
@@ -410,6 +547,11 @@ Future<void> _createDatabase(String root) async {
       (1, _baseTitle, const ['דין ראשון בשולחן ערוך']),
       (2, _headingTitle, _headingContent),
       (3, _markerTitle, _markerContent),
+      (
+        4,
+        _testTractateTitle,
+        const ['מסכת לדוגמה', 'דף ב.', 'גמרא\nהמשך', 'סיום'],
+      ),
     ]) {
       raw.execute(
         'INSERT INTO book (id, categoryId, sourceId, title, totalLines, fileType) '
@@ -486,6 +628,7 @@ Future<_Harness> _mount(
   WidgetTester tester, {
   required bool pageShape,
   required List<Link> links,
+  List<String>? content,
   bool marker = false,
   String? versionTitle,
   double width = 720,
@@ -495,7 +638,7 @@ Future<_Harness> _mount(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 700);
   addTearDown(tester.view.reset);
-  final content = marker ? _markerContent : _headingContent;
+  content ??= marker ? _markerContent : _headingContent;
   final book = TextBook(
     id: marker ? 3 : 2,
     title: marker ? _markerTitle : _headingTitle,

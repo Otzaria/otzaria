@@ -186,18 +186,19 @@ class ShapedTextLayout {
       var pending = <ShapedWord>[];
       var pendingWidth = 0.0;
 
-      for (final word in words) {
+      for (final parts in words) {
+        final width = parts.fold<double>(0, (sum, part) => sum + part.width);
         final extra = pending.isEmpty ? 0.0 : gap;
         if (pending.isNotEmpty &&
-            pendingWidth + extra + word.width > maxWidth + 0.001) {
+            pendingWidth + extra + width > maxWidth + 0.001) {
           lines.add(
             _placeLine(paragraph, pending, pendingWidth, maxWidth, gap, false),
           );
           pending = [];
           pendingWidth = 0;
         }
-        pendingWidth += (pending.isEmpty ? 0.0 : gap) + word.width;
-        pending.add(word);
+        pendingWidth += (pending.isEmpty ? 0.0 : gap) + width;
+        pending.addAll(parts);
       }
 
       if (pending.isNotEmpty) {
@@ -215,19 +216,58 @@ class ShapedTextLayout {
     );
   }
 
-  List<ShapedWord> _splitWords(String paragraph) {
-    final words = <ShapedWord>[];
+  /// The words of `paragraph`, each as the parts it is shaped in.
+  List<List<ShapedWord>> _splitWords(String paragraph) {
+    final words = <List<ShapedWord>>[];
     var offset = 0;
     for (final match in _whitespace.allMatches(paragraph)) {
       if (match.start > offset) {
-        words.add(_shapeWord(paragraph, offset, match.start));
+        words.add(_shapeParts(paragraph, offset, match.start));
       }
       offset = match.end;
     }
     if (offset < paragraph.length) {
-      words.add(_shapeWord(paragraph, offset, paragraph.length));
+      words.add(_shapeParts(paragraph, offset, paragraph.length));
     }
     return words;
+  }
+
+  static const String _ltrCharacters = r'0-9A-Za-z\u00C0-\u024F\u0370-\u058F';
+  // Keep combining marks with their base, except marks in the RTL ranges.
+  static const String _ltrCluster =
+      r'(?!\p{M})'
+      '[$_ltrCharacters]'
+      r'(?:(?![\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF])\p{M})*';
+
+  /// A number or a Latin word, with the punctuation inside it and the unit sign
+  /// around it: `10:30`, `16.1°`, `$10`, `PDF`.
+  static final RegExp _ltrPart = RegExp(
+    '[\$€£₪+#]*(?:$_ltrCluster)+'
+    '(?:[.,:/+_@&=?#%~°-]+(?:$_ltrCluster)+)*[°%₪]*',
+    unicode: true,
+  );
+
+  /// The shaper takes one direction per call, so a Hebrew word that carries a
+  /// number or a Latin word (`ב-10:30`, `ה-PDF`) is shaped in parts. As one
+  /// right-to-left run its digits and letters would print reversed.
+  List<ShapedWord> _shapeParts(String paragraph, int start, int end) {
+    final text = paragraph.substring(start, end);
+    if (!text.runes.any(_isRtlCharacter)) {
+      return [_shapeWord(paragraph, start, end)];
+    }
+    final parts = <ShapedWord>[];
+    var offset = 0;
+    for (final match in _ltrPart.allMatches(text)) {
+      if (match.start > offset) {
+        parts.add(_shapeWord(paragraph, start + offset, start + match.start));
+      }
+      parts.add(_shapeWord(paragraph, start + match.start, start + match.end));
+      offset = match.end;
+    }
+    if (offset < text.length) {
+      parts.add(_shapeWord(paragraph, start + offset, end));
+    }
+    return parts;
   }
 
   ShapedWord _shapeWord(String paragraph, int start, int end) {
@@ -322,11 +362,12 @@ class ShapedTextLayout {
     var effectiveGap = gap;
     var start = 0.0;
     final slack = maxWidth - inkWidth;
+    final gaps = ordered.where((item) => item == null).length;
 
     switch (align) {
       case ShapedTextAlign.justify:
-        if (!isLastLine && words.length > 1 && slack > 0) {
-          effectiveGap = gap + slack / (words.length - 1);
+        if (!isLastLine && gaps > 0 && slack > 0) {
+          effectiveGap = gap + slack / gaps;
         } else {
           start = rtl ? slack : 0;
         }
@@ -340,18 +381,15 @@ class ShapedTextLayout {
 
     final segments = <ShapedTextSegment>[];
     var cursor = start;
-    for (var index = 0; index < ordered.length; index++) {
-      if (index > 0) {
+    for (final word in ordered) {
+      if (word == null) {
         cursor += effectiveGap;
+        continue;
       }
       segments.add(
-        ShapedTextSegment(
-          run: ordered[index].run,
-          fontIndex: ordered[index].fontIndex,
-          x: cursor,
-        ),
+        ShapedTextSegment(run: word.run, fontIndex: word.fontIndex, x: cursor),
       );
-      cursor += ordered[index].width;
+      cursor += word.width;
     }
 
     return ShapedTextLine(segments: segments, width: cursor - start);
@@ -362,14 +400,19 @@ class ShapedTextLayout {
   /// The bidi algorithm returns, for each visual position, the logical index
   /// that belongs there. Walking those positions and taking each word the first
   /// time one of its characters appears puts the words in visual order, which
-  /// is what mixed Hebrew and Latin on one line needs.
-  List<ShapedWord> _visualOrder(String paragraph, List<ShapedWord> words) {
-    if (words.length < 2) {
-      return words;
-    }
+  /// is what mixed Hebrew and Latin on one line needs. A null is the space
+  /// between two words; it is ordered like a word, since in `ב-Google Meet` the
+  /// neighbours on the page are not the neighbours in the text.
+  List<ShapedWord?> _visualOrder(String paragraph, List<ShapedWord> words) {
+    final items = <ShapedWord?>[
+      for (final (index, word) in words.indexed) ...[
+        if (index > 0 && words[index - 1].logicalEnd < word.logicalStart) null,
+        word,
+      ],
+    ];
     // All one direction: the order is the logical order, or its reverse.
     if (words.every((word) => word.rtl == words.first.rtl)) {
-      return words.first.rtl ? words.reversed.toList() : words;
+      return words.first.rtl ? items.reversed.toList() : items;
     }
 
     final lineStart = words.first.logicalStart;
@@ -386,25 +429,23 @@ class ShapedTextLayout {
     final paragraphs = bidi.BidiString.fromLogical('$directionMark$lineText')
         .paragraphs;
     if (paragraphs.isEmpty) {
-      return words;
+      return items;
     }
 
+    // Every character belongs to a word or to the space before the next one.
     final owner = List<int>.filled(lineText.length, -1);
-    for (var index = 0; index < words.length; index++) {
-      final word = words[index];
-      for (
-        var position = word.logicalStart - lineStart;
-        position < word.logicalEnd - lineStart;
-        position++
-      ) {
+    var position = 0;
+    for (final (index, item) in items.indexed) {
+      final end = item?.logicalEnd ?? items[index + 1]!.logicalStart;
+      for (; position < end - lineStart; position++) {
         owner[position] = index;
       }
     }
 
-    final ordered = <ShapedWord>[];
-    // Word indices are dense; a bitset-sized bool list avoids a hash set for
+    final ordered = <ShapedWord?>[];
+    // Item indices are dense; a bitset-sized bool list avoids a hash set for
     // every printed line. Account for the single directional prefix code unit.
-    final seen = List<bool>.filled(words.length, false);
+    final seen = List<bool>.filled(items.length, false);
     for (final paragraphPart in paragraphs) {
       for (final logical in paragraphPart.indices) {
         final position = logical - 1;
@@ -414,15 +455,15 @@ class ShapedTextLayout {
         final index = owner[position];
         if (index >= 0 && !seen[index]) {
           seen[index] = true;
-          ordered.add(words[index]);
+          ordered.add(items[index]);
         }
       }
     }
 
     // Anything the algorithm did not report keeps its logical place.
-    for (var index = 0; index < words.length; index++) {
+    for (var index = 0; index < items.length; index++) {
       if (!seen[index]) {
-        ordered.add(words[index]);
+        ordered.add(items[index]);
       }
     }
     return ordered;

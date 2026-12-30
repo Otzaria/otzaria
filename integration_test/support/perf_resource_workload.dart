@@ -1261,7 +1261,9 @@ class _Scenario {
           initiatedTurns.add(started.toJson());
           await Future<void>.delayed(const Duration(milliseconds: 20));
           previous();
-          reversals.add((await waitForBook(2)).toJson());
+          // Turning back lands on the last page of the previous spread. The
+          // mixed pages do not fit side by side, so page 2 is off screen.
+          reversals.add((await waitForBook(3)).toJson());
         }
       },
       details: {
@@ -1270,7 +1272,7 @@ class _Scenario {
         'pairs': 3,
         'reverseDelayMs': 20,
         'waitAfterEachPair': 'liveViewerAfterTransitionLayersRemoved',
-        'expectedFinalPage': 2,
+        'expectedFinalPage': 3,
         'initiatedTurns': initiatedTurns,
         'finalObservations': reversals,
       },

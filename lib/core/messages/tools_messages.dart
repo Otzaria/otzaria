@@ -74,6 +74,10 @@ abstract class ToolsMessages {
       'עבור להגדרות המכשיר > אפליקציות > אוצריא > הרשאות';
   static const String calendarChangeNotSaved =
       'השינוי בלוח השנה לא נשמר. נסה שוב.';
+  static const String calendarGoogleUploadFailed =
+      'האירוע נשמר באוצריא, אך לא הועלה ל-Google Calendar. ננסה שוב בסנכרון הבא.';
+  static const String calendarGoogleUpdateFailed =
+      'השינוי נשמר באוצריא, אך לא עודכן ב-Google Calendar.';
   static const String calendarAlertsScheduleFailed =
       'השינוי נשמר, אך חלק מההתראות לא תוזמנו במערכת ההפעלה.';
   static const String testNotificationSent =

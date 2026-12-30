@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_color_utilities/material_color_utilities.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 
 ThemeData _theme(Color seed, Brightness brightness) {
@@ -112,6 +113,24 @@ void main() {
       final context = await _pumpTheme(tester, ThemeData(colorScheme: cs));
       expect(AppSurfaceColors.of(context), AppSurfaceColors.fromScheme(cs));
       expect(AppSurfaces.panelBackground(context), cs.surfaceContainerLow);
+    });
+
+    test('נקודת "אומת" ירוקה בכל זרע ובשתי הבהירויות (DD-33)', () {
+      for (final option in AppSeedColors.options) {
+        for (final brightness in Brightness.values) {
+          final mark = _theme(
+            option.color,
+            brightness,
+          ).extension<AppSurfaceColors>()!.verifiedMark;
+          final hue = Hct.fromInt(mark.toARGB32()).hue;
+          // ירוק ב-HCT: בין צהוב-ירקרק (~105) לטורקיז (~165).
+          expect(
+            hue,
+            inInclusiveRange(120, 155),
+            reason: '${option.name} $brightness: גוון $hue אינו ירוק',
+          );
+        }
+      }
     });
 
     test('lerp מחזיר את הקצוות ומערבב באמצע', () {

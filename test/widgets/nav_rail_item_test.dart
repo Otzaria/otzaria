@@ -1,6 +1,15 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: implementation_imports
+import 'package:flutter_inappwebview_windows/src/in_app_webview/_static_channel.dart';
+// ignore: implementation_imports
+import 'package:flutter_inappwebview_windows/src/in_app_webview/custom_platform_view.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/misc/rtl_icon.dart';
@@ -262,60 +271,113 @@ void main() {
     });
   });
 
-  group('NavRailItem — גבולות טולטיפ בסרגל הניווט', () {
+  group('NavRailItem — טולטיפ בסרגל הניווט ליד תוסף (#6737)', () {
     ThemeData appTheme(TargetPlatform platform, {required bool compact}) =>
         AppThemeData.light(
           ColorScheme.fromSeed(seedColor: Colors.blue),
           compactMenuMode: compact,
         ).copyWith(platform: platform);
 
+    // WebView של תוסף במצב HWND (חלון נייטיב מעל Flutter), כמו בבדיקות
+    // flutter_inappwebview_windows: הערוצים מדומים והחלון נחתך סביב תוכן
+    // Flutter שמכסה אותו (setHostWindowClip).
+    const viewId = 7;
+    const viewChannel = MethodChannel(
+      'com.pichillilorenzo/custom_platform_view_$viewId',
+    );
+    const viewEvents = EventChannel(
+      'com.pichillilorenzo/custom_platform_view_${viewId}_events',
+    );
+    late List<MethodCall> viewCalls;
+
+    setUp(() {
+      viewCalls = [];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(IN_APP_WEBVIEW_STATIC_CHANNEL, (
+        call,
+      ) async {
+        if (call.method != 'createInAppWebView') return null;
+        return {'id': viewId, 'renderMode': 'hwnd'};
+      });
+      messenger.setMockMethodCallHandler(viewChannel, (call) async {
+        viewCalls.add(call);
+        return null;
+      });
+      messenger.setMockStreamHandler(
+        viewEvents,
+        MockStreamHandler.inline(onListen: (arguments, events) {}),
+      );
+    });
+
+    tearDown(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(IN_APP_WEBVIEW_STATIC_CHANNEL, null);
+      messenger.setMockMethodCallHandler(viewChannel, null);
+      messenger.setMockStreamHandler(viewEvents, null);
+    });
+
     for (final testCase in [
-      (
-        name: 'רגיל ב-RTL אינו גולש שמאלה לתוסף',
-        direction: TextDirection.rtl,
-        alignment: Alignment.centerRight,
-        compact: false,
-      ),
-      (
-        name: 'קומפקטי ב-LTR אינו גולש ימינה לתוסף',
-        direction: TextDirection.ltr,
-        alignment: Alignment.centerLeft,
-        compact: true,
-      ),
+      (name: 'רגיל ב-RTL', direction: TextDirection.rtl, compact: false),
+      (name: 'קומפקטי ב-LTR', direction: TextDirection.ltr, compact: true),
     ]) {
-      testWidgets('טולטיפ ארוך ${testCase.name}', (tester) async {
+      testWidgets('קיצור ארוך בשורה אחת, מעל התוסף — ${testCase.name}', (
+        tester,
+      ) async {
+        const shortcut = 'CTRL + SHIFT + F';
         await tester.pumpWidget(
           MaterialApp(
             theme: appTheme(TargetPlatform.windows, compact: testCase.compact),
             home: Directionality(
               textDirection: testCase.direction,
               child: Scaffold(
-                body: Align(
-                  alignment: testCase.alignment,
-                  child: NavRailItem(
-                    icon: OtzariaIcons.search_24_regular,
-                    label: 'חיפוש',
-                    tooltip: 'CTRL + SHIFT + F',
-                    isSelected: false,
-                    compact: testCase.compact,
-                    onTap: () {},
-                  ),
+                body: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    NavRailItem(
+                      icon: OtzariaIcons.search_24_regular,
+                      label: 'חיפוש',
+                      tooltip: shortcut,
+                      isSelected: false,
+                      compact: testCase.compact,
+                      onTap: () {},
+                    ),
+                    const Expanded(child: CustomPlatformView()),
+                  ],
                 ),
               ),
             ),
           ),
         );
+        await tester.pump();
+        await tester.pump();
 
-        final itemRect = tester.getRect(find.byType(NavRailItem));
         await tester.longPress(find.byType(IconButton));
         await tester.pumpAndSettle();
 
-        final tooltipFinder = find.text('CTRL + SHIFT + F');
-        expect(tooltipFinder, findsOneWidget);
-        final tooltipRect = tester.getRect(tooltipFinder);
-        expect(tooltipRect.width, greaterThan(0));
-        expect(tooltipRect.left, greaterThanOrEqualTo(itemRect.left));
-        expect(tooltipRect.right, lessThanOrEqualTo(itemRect.right));
+        final text = tester.renderObject<RenderParagraph>(find.text(shortcut));
+        expect(
+          text.size.height,
+          lessThan(
+            1.5 * text.getFullHeightForCaret(const TextPosition(offset: 0)),
+          ),
+          reason: 'הקיצור נשבר לכמה שורות',
+        );
+
+        final tooltipRect = tester.getRect(find.text(shortcut));
+        final viewRect = tester.getRect(find.byType(CustomPlatformView));
+        expect(tooltipRect.overlaps(viewRect), isTrue);
+        final clips = viewCalls
+            .where((call) => call.method == 'setHostWindowClip')
+            .map((call) => call.arguments as Int32List)
+            .toList();
+        expect(
+          clips,
+          isNotEmpty,
+          reason: 'חלון התוסף לא נחתך סביב הטולטיפ, ולכן הוא מסתיר אותו',
+        );
+        expect(clips.last, isNotEmpty);
       });
     }
 

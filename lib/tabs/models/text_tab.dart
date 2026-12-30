@@ -1,7 +1,7 @@
+import 'package:otzaria/text_book/utils/view_mode_preferences.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_dispatcher.dart';
 
 import 'package:otzaria/tzurat_hadaf/models/talmud_daf_ref.dart';
-import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:otzaria/tzurat_hadaf/repository/talmud_daf_availability.dart';
 
 import 'dart:async';
@@ -20,11 +20,10 @@ import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
-import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/text_book/companion/tur_shulchan_aruch.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/utils/reading_segment_navigation.dart'
@@ -133,6 +132,7 @@ class TextBookTab extends OpenedTab {
     int? anchorLine,
     double intraLineFraction = 0,
     String? viewHint,
+    bool remember = true,
   }) {
     if (fixed != state.showFixedPageView) {
       final anchor =
@@ -144,12 +144,13 @@ class TextBookTab extends OpenedTab {
           viewHint: viewHint,
         );
       }
-      bloc.add(ToggleFixedPageView(fixed));
+      bloc.add(ToggleFixedPageView(fixed, remember: fixed && remember));
     }
     final page = pageShape ?? state.showPageShapeView;
     if (!fixed &&
-        (state.showFixedPageView || page != state.showPageShapeView)) {
-      bloc.add(TogglePageShapeView(page));
+        ((remember && state.showFixedPageView) ||
+            page != state.showPageShapeView)) {
+      bloc.add(TogglePageShapeView(page, remember: remember));
     }
   }
 
@@ -164,15 +165,20 @@ class TextBookTab extends OpenedTab {
   ReadingAnchor openingReadingAnchor(TextBookLoaded state) {
     final current = lines.captureAnchor();
     if (current != null) return current;
-    final line = index;
+    if (state.content.isEmpty) {
+      return const ReadingAnchor(line: 0, alignment: 0);
+    }
+    final line = index.clamp(0, state.content.length - 1);
     final marker = markerReference;
-    return ReadingAnchor(
+    final anchor = ReadingAnchor(
       line: line,
       alignment: initialReadingAlignment(line),
-      intraLineFraction: marker != null && line < state.content.length
+      intraLineFraction: marker != null
           ? bracketMarkerFractionForReference(state.content[line], marker)
           : 0,
     );
+    lines.openedAt(anchor);
+    return anchor;
   }
 
   /// הכותרת הנוכחית של המיקום בספר (למשל "בראשית פרק ד")
@@ -293,6 +299,7 @@ class TextBookTab extends OpenedTab {
     this.commentaryPaneOpen,
     bool openCommentaryPane = false,
     bool openLeftPane = false,
+    bool restoredLeftPane = false,
     bool? splitedView,
     bool? showPageShapeView,
     bool? showFixedPageView,
@@ -309,19 +316,34 @@ class TextBookTab extends OpenedTab {
        commentaryPaneRequest = ValueNotifier(openCommentaryPane),
        super('') {
     title = _tabTitle(this.book);
-    lines = LineScrollController(initialAnchor: initialReadingAnchor);
+    lines = LineScrollController(
+      initialAnchor: initialReadingAnchor,
+      historyEntryOf: (anchor) => switch (blocState) {
+        // בטור אין לאחד שני מיקומים אם תוכן הסימן הדרוש לזיהוי הסעיף חסר.
+        final TextBookLoaded state
+            when !isOfficialTur(this.book) ||
+                _loadedLineAt(state, anchor.line) != null =>
+          switch (headingEntryFromTocList(
+            anchor.line,
+            state.tableOfContents,
+          )) {
+            null => null,
+            final heading => (heading, _turSeifAt(state, anchor)),
+          },
+        _ => null,
+      },
+    );
     // קביעת ברירת המחדל של splitedView מההגדרות אם לא סופק
     final bool effectiveSplitedView =
-        splitedView ?? (Settings.getValue<bool>('key-splited-view') ?? true);
+        splitedView ?? ViewModePreferences.splitViewOf(this.book);
 
     // כשאין בחירה מפורשת, גם פתיחה מהיסטוריה ומקישורים מכבדת את העדפת הספר.
     final savedLegacyView =
-        showPageShapeView ??
-        PageShapeSettingsManager.getViewModePreference(this.book.title);
+        showPageShapeView ?? ViewModePreferences.columnsOf(this.book);
     final savedFixedView =
         showFixedPageView ??
         (showPageShapeView == null
-            ? FixedPagePreferences.get(this.book)
+            ? ViewModePreferences.fixedPageOf(this.book)
             : null);
     final effectiveShowPageShapeView = savedLegacyView ?? false;
     final effectiveShowFixedPageView =
@@ -357,6 +379,10 @@ class TextBookTab extends OpenedTab {
       showPageShapeView: effectiveShowPageShapeView,
       showFixedPageView: effectiveShowFixedPageView,
       resolveFixedPageDefault: resolveFixedPageDefault,
+      resolveReaderViewKind:
+          showFixedPageView == null && showPageShapeView == null,
+      resolveCommentaryPosition: splitedView == null,
+      restoredLeftPane: restoredLeftPane,
       highlightText: highlightText,
       highlightRange: highlightRange,
       permanentHighlightLine: permanentHighlightLine,
@@ -373,6 +399,24 @@ class TextBookTab extends OpenedTab {
     // ה‑blocOverride קיים רק לטסטים שצריכים להזריק bloc עם repository מזויף.
     if (blocOverride != null) _bloc = _attachBloc(blocOverride);
   }
+
+  /// כתובת המקום [anchor] בתפריט המיקומים הקודמים: הכותרת שלו, ובטור גם
+  /// הסעיף שבתוך הסימן (#7848).
+  String describeReadingAnchor(TextBookLoaded state, ReadingAnchor anchor) {
+    final ref = refFromTocList(anchor.line, state.tableOfContents);
+    final seif = ref.isEmpty ? null : _turSeifAt(state, anchor);
+    return seif == null ? ref : '$ref, סעיף $seif';
+  }
+
+  String? _turSeifAt(TextBookLoaded state, ReadingAnchor anchor) =>
+      turSeifAtAnchor(book, anchor, (line) => _loadedLineAt(state, line));
+
+  static String? _loadedLineAt(TextBookLoaded state, int line) =>
+      line >= 0 &&
+          line < state.content.length &&
+          state.isContentLineLoaded(line)
+      ? state.content[line]
+      : null;
 
   static String _tabTitle(TextBook book) => book.versionDisplayTitle == null
       ? book.title
@@ -457,10 +501,7 @@ class TextBookTab extends OpenedTab {
   factory TextBookTab.fromJson(Map<String, dynamic> json) {
     final bool shouldOpenLeftPane = resolveRestoredReadingLeftPaneState(json);
 
-    // שחזור מצב התצוגה המפוצלת מה-JSON
-    final bool splitedView =
-        json['splitedView'] ??
-        (Settings.getValue<bool>('key-splited-view') ?? true);
+    final splitedView = json['splitedView'] as bool?;
 
     final TextBook restoredBook = json['book'] != null
         ? Book.fromJson(Map<String, dynamic>.from(json['book'])) as TextBook
@@ -519,6 +560,7 @@ class TextBookTab extends OpenedTab {
       showPageShapeView: json['showPageShapeView'] ?? false,
       showFixedPageView: json['showFixedPageView'] == true,
       openLeftPane: shouldOpenLeftPane,
+      restoredLeftPane: true,
       isPinned: json['isPinned'] ?? false,
       searchText: searchState.searchText,
       searchOrigin: searchState.searchOrigin,
@@ -723,6 +765,7 @@ class TextReadingSnapshot {
       commentators: _commentators == null ? null : List.of(_commentators!),
       commentaryPaneOpen: _commentaryPaneOpen,
       openLeftPane: _showLeftPane,
+      restoredLeftPane: true,
       openCommentaryPane: _openCommentaryPane,
       splitedView: _splitView,
       showPageShapeView: (_fixedPageView ?? _persistedFixedPageView)

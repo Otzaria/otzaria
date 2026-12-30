@@ -7,6 +7,7 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/models/personal_note_edit.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_changes.dart';
 import 'package:otzaria/personal_notes/utils/note_collection_utils.dart';
@@ -54,6 +55,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
 
   @override
   Future<void> close() async {
+    _pendingEditTransfer?.complete(false);
     await _changesSubscription.cancel();
     return super.close();
   }
@@ -253,6 +255,11 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
     StartCreatingPersonalNote event,
     Emitter<PersonalNotesState> emit,
   ) {
+    final transfer = event.editTransfer;
+    if (transfer != null && (!transfer.isPending || state.isCreatingNewNote)) {
+      transfer.complete(false);
+      return;
+    }
     final isSameSession =
         state.isCreatingNewNote &&
         state.newNoteBookId == event.bookId &&
@@ -268,6 +275,7 @@ class PersonalNotesBloc extends Bloc<PersonalNotesEvent, PersonalNotesState> {
         clearExpandRequest: true,
         clearNewNoteSourceSelection: true,
         clearNewNotePdfAnchor: true,
+        newNoteEditTransfer: transfer,
         newNoteBookId: event.bookId,
         newNoteLineNumber: event.lineNumber,
         newNoteReferenceText: event.referenceText,
@@ -393,4 +401,46 @@ class _StoredNotesChanged extends PersonalNotesEvent {
 
   @override
   List<Object?> get props => [bookId];
+}
+
+extension PersonalNotesEditorTransfers on PersonalNotesBloc {
+  static final _transfers = Expando<PersonalNoteEditTransfer>();
+
+  PersonalNoteEditTransfer? get _pendingEditTransfer => _transfers[this];
+
+  bool get isTransferringEdit => _pendingEditTransfer != null;
+
+  Future<bool> transferEdit(
+    PersonalNoteEditTransfer transfer,
+    StartCreatingPersonalNote Function() createRequest, {
+    Future<bool> Function()? prepare,
+  }) async {
+    if (isClosed || isTransferringEdit) return false;
+    _transfers[this] = transfer;
+    Future<bool> requestReceipt() async {
+      if (prepare != null && !await prepare()) return false;
+      if (isClosed || !transfer.isPending) return false;
+      add(createRequest());
+      return transfer.receipt;
+    }
+
+    var accepted = false;
+    try {
+      accepted = await requestReceipt().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+      return accepted;
+    } finally {
+      transfer.complete(false);
+      _transfers[this] = null;
+      if (!accepted &&
+          !isClosed &&
+          identical(state.newNoteEditTransfer, transfer)) {
+        add(
+          CancelCreatingPersonalNote(sessionToken: state.newNoteSessionToken),
+        );
+      }
+    }
+  }
 }

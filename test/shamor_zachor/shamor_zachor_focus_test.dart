@@ -21,6 +21,7 @@ import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/misc/expanding_chevron.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/tools/shamor_zachor/widgets/category_books_grid.dart';
+import 'package:otzaria/tools/shamor_zachor/widgets/category_progress.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -367,6 +368,46 @@ void main() {
         },
       );
     }
+
+    testWidgets('רווח על כותרת סדר ממוקדת פותח אותה פעם אחת, גם כשהמקש מוחזק', (
+      tester,
+    ) async {
+      await pumpMainScreen(tester, _TopLevelPathDataProvider(), width: 1200);
+      await tester.tap(find.text('הכל'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('תלמוד בבלי').first);
+      await tester.pumpAndSettle();
+
+      final header = find.descendant(
+        of: find.widgetWithText(CategoryProgressSection, 'סדר נשים'),
+        matching: find.byType(InkWell),
+      );
+      Focus.of(
+        tester.element(
+          find.descendant(of: header, matching: find.byType(Padding)).first,
+        ),
+      ).requestFocus();
+      await tester.pump();
+      expect(find.text('כתובות'), findsNothing);
+
+      // מקש מוחזק: לחיצה וחזרה. כל הפעלה נוספת הייתה סוגרת את הסדר שוב.
+      // (חזרות המקש מגיעות בין פריימים.)
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(find.text('כתובות'), findsOneWidget);
+
+      // לחיצה נוספת סוגרת, ו-Enter ממשיך לפתוח.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(find.text('כתובות'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('כתובות'), findsOneWidget);
+    });
 
     testWidgets('space key is not swallowed while typing in search field', (
       tester,

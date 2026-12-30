@@ -12,7 +12,11 @@ class PageMap {
   /// Sorted text indices (0-based), parallel to [pdfPages].
   final List<int> textIndices;
 
-  PageMap(this.pdfPages, this.textIndices);
+  PageMap(this.pdfPages, this.textIndices) : _sharedPageIndices = const {};
+
+  PageMap._(this.pdfPages, this.textIndices, this._sharedPageIndices);
+
+  final Map<(int, String), Set<int>> _sharedPageIndices;
 
   /// A single anchor is not reliable enough for cross-navigation.
   bool get hasReliableAnchors =>
@@ -21,7 +25,13 @@ class PageMap {
   /// Converts a PDF page to a text index via binary search + linear interpolation.
   /// A page maps to the first line that starts on it (ceil), the inverse of
   /// [textToPdf].
-  int? pdfToText(int page) => _interpolate(pdfPages, textIndices, page)?.ceil();
+  int? pdfToText(int page, {String? outlineTitle}) {
+    if (outlineTitle != null) {
+      final indices = _sharedPageIndices[(page, normalizeRef(outlineTitle))];
+      if (indices != null) return indices.length == 1 ? indices.single : null;
+    }
+    return _interpolate(pdfPages, textIndices, page)?.ceil();
+  }
 
   /// Converts a text index to a PDF page via binary search + linear interpolation.
   /// A line belongs to the page it starts on (floor): an anchor marks the top of
@@ -213,23 +223,29 @@ PageMap _zipAnchors(
   List<({int page, String ref})> anchorsPdf,
   int? Function(String ref) resolve,
 ) {
-  final usedPages = <int>{};
   final usedIndices = <int>{};
-  final matched = <({int page, int idx})>[];
+  final firstByPage = <int, ({String ref, int index})>{};
+  final sharedPageIndices = <(int, String), Set<int>>{};
+
+  void rememberTitle(int page, String ref, int index) {
+    (sharedPageIndices[(page, ref.split('/').last)] ??= {}).add(index);
+  }
 
   for (final p in anchorsPdf) {
     final idx = resolve(p.ref);
-    if (idx == null || !usedPages.add(p.page)) continue;
-    if (!usedIndices.add(idx)) {
-      usedPages.remove(p.page);
+    if (idx == null) continue;
+    final first = firstByPage[p.page];
+    if (first != null) {
+      // המרת עמוד משתמשת בעוגן הראשון; סימנייה מזוהה יכולה להתחיל בהמשך הדף.
+      rememberTitle(p.page, first.ref, first.index);
+      rememberTitle(p.page, p.ref, idx);
       continue;
     }
-    matched.add((page: p.page, idx: idx));
+    if (!usedIndices.add(idx)) continue;
+    firstByPage[p.page] = (ref: p.ref, index: idx);
   }
 
-  matched.sort((a, b) => a.page.compareTo(b.page));
-  return PageMap(
-    matched.map((e) => e.page).toList(),
-    matched.map((e) => e.idx).toList(),
-  );
+  final pages = firstByPage.keys.toList()..sort();
+  final textIndices = [for (final page in pages) firstByPage[page]!.index];
+  return PageMap._(pages, textIndices, sharedPageIndices);
 }

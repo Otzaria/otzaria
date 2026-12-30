@@ -48,13 +48,23 @@ void main() {
       }
     });
 
-    test('מחזיר null לכותרת בגופן ללא face בולד נפרד', () {
+    test('מחזיר משקל מדורג לפי הרמה בגופן ללא face בולד נפרד', () {
+      const expected = {
+        'h1': '700',
+        'h2': '700',
+        'h3': '700',
+        'h4': '500',
+        'h5': '400',
+        'h6': '400',
+      };
       for (final font in _sameFaceFonts) {
-        expect(
-          AppFonts.headingFontWeightOverride('h2', font),
-          isNull,
-          reason: font,
-        );
+        for (final entry in expected.entries) {
+          expect(
+            AppFonts.headingFontWeightOverride(entry.key, font),
+            entry.value,
+            reason: '$font ${entry.key}',
+          );
+        }
       }
     });
 
@@ -70,13 +80,13 @@ void main() {
 
     test('תג null או גופן null אינם קורסים', () {
       expect(AppFonts.headingFontWeightOverride(null, 'FrankRuhlCLM'), isNull);
-      expect(AppFonts.headingFontWeightOverride('h1', null), isNull);
+      expect(AppFonts.headingFontWeightOverride('h1', null), '700');
       expect(AppFonts.headingFontWeightOverride(null, null), isNull);
     });
 
     test('גופן מערכת שנטען לו bold אחי מקבל 400', () {
       addTearDown(AppFonts.debugResetSystemFontsCache);
-      expect(AppFonts.headingFontWeightOverride('h1', 'Guttman Rashi'), isNull);
+      expect(AppFonts.headingFontWeightOverride('h1', 'Guttman Rashi'), '700');
       AppFonts.debugMarkSeparateBoldSystemFont('Guttman Rashi');
       expect(AppFonts.headingFontWeightOverride('h1', 'Guttman Rashi'), '400');
     });
@@ -90,42 +100,28 @@ void main() {
   });
 
   group('AppFonts.headingFontSizeOverride', () {
-    test('h3-h6 מדורגות מעל הגוף בגופן עם face בולד נפרד', () {
-      expect(AppFonts.headingFontSizeOverride('h3', 'FrankRuhlCLM'), '1.25em');
-      expect(AppFonts.headingFontSizeOverride('h4', 'FrankRuhlCLM'), '1.1em');
-      expect(AppFonts.headingFontSizeOverride('h5', 'FrankRuhlCLM'), '1.05em');
-      expect(AppFonts.headingFontSizeOverride('h6', 'FrankRuhlCLM'), '1.02em');
-    });
+    const expected = {
+      'h1': '1.9em',
+      'h2': '1.75em',
+      'h3': '1.25em',
+      'h4': '1.1em',
+      'h5': '0.9em',
+      'h6': '0.85em',
+    };
 
-    test('h5-h6 בגודל הגוף בגופן שההדגשה בו נשמרת', () {
-      for (final font in _sameFaceFonts) {
-        expect(AppFonts.headingFontSizeOverride('h5', font), '1em');
-        expect(AppFonts.headingFontSizeOverride('h6', font), '1em');
+    test('הגודל יורד עם הרמה, בכל הגופנים', () {
+      for (final font in ['FrankRuhlCLM', ..._sameFaceFonts]) {
+        for (final entry in expected.entries) {
+          expect(
+            AppFonts.headingFontSizeOverride(entry.key, font),
+            entry.value,
+            reason: '$font ${entry.key}',
+          );
+        }
       }
     });
 
-    // h1/h2 גדולות דיין בברירת המחדל של fwfh (2em/1.5em).
-    test('h1-h2 אינן משתנות', () {
-      for (final tag in const ['h1', 'h2']) {
-        expect(
-          AppFonts.headingFontSizeOverride(tag, 'FrankRuhlCLM'),
-          isNull,
-          reason: tag,
-        );
-      }
-    });
-
-    test('גופן שההדגשה בו נשמרת אינו מקבל הגדלה', () {
-      for (final font in _sameFaceFonts) {
-        expect(
-          AppFonts.headingFontSizeOverride('h3', font),
-          isNull,
-          reason: font,
-        );
-      }
-    });
-
-    test('תגים שאינם כותרת, תג null וגופן null מחזירים null', () {
+    test('תגים שאינם כותרת, תג null וגופן null', () {
       for (final tag in const ['p', 'div', 'b', 'span']) {
         expect(
           AppFonts.headingFontSizeOverride(tag, 'FrankRuhlCLM'),
@@ -134,12 +130,11 @@ void main() {
         );
       }
       expect(AppFonts.headingFontSizeOverride(null, 'FrankRuhlCLM'), isNull);
-      expect(AppFonts.headingFontSizeOverride('h3', null), isNull);
+      expect(AppFonts.headingFontSizeOverride('h3', null), '1.25em');
     });
 
-    test('גופן מערכת שנטען לו bold אחי מקבל הגדלה', () {
+    test('גופן מערכת שנטען לו bold אחי מקבל אותו גודל', () {
       addTearDown(AppFonts.debugResetSystemFontsCache);
-      expect(AppFonts.headingFontSizeOverride('h4', 'Guttman Rashi'), isNull);
       AppFonts.debugMarkSeparateBoldSystemFont('Guttman Rashi');
       expect(AppFonts.headingFontSizeOverride('h4', 'Guttman Rashi'), '1.1em');
     });
@@ -206,7 +201,7 @@ void main() {
       expect(style?.fontSize, greaterThan(20));
     });
 
-    // issue #900: בלי ההדגשה h4 יצאה בגודל הגוף בדיוק ו-h3 גדולה ב-17% בלבד.
+    // issue #900: בלי ההדגשה h4 בגודל הגוף נראית כמו טקסט רגיל.
     testWidgets('h3 ו-h4 בפרנק-רוהל גדולות מהטקסט', (tester) async {
       for (final entry in const {'h3': 1.25, 'h4': 1.1}.entries) {
         await tester.pumpWidget(
@@ -231,7 +226,7 @@ void main() {
       }
     });
 
-    testWidgets('h3 בגופן שההדגשה בו נשמרת אינה מוגדלת', (tester) async {
+    testWidgets('h3 בגופן שההדגשה בו נשמרת מוגדלת ומודגשת', (tester) async {
       await tester.pumpWidget(
         _wrap(
           const SmartTextWidget(
@@ -246,12 +241,16 @@ void main() {
       await tester.pumpAndSettle();
       final style = _findHeading(tester, 'דף ה.').text.style;
       expect(style?.fontWeight, FontWeight.bold);
-      expect(style?.fontSize, closeTo(20 * 1.17, 0.01));
+      expect(style?.fontSize, closeTo(20 * 1.25, 0.01));
     });
 
-    // issue #1378: ברירת המחדל של fwfh ל-h5/h6 היא 0.83em/0.67em — קטנה מהגוף.
+    // issue #1378: h4 אינה קטנה מהגוף. h5 ו-h6 קטנות ממנו במכוון (0.9 ו-0.85),
+    // כחלק מהדרגת הגודל לפי רמה; הן נבדלות מטקסט רגיל בגוון ובמרווח.
     for (final font in const ['FrankRuhlCLM', 'TaameyDavidCLM']) {
-      testWidgets('h4-h6 ב-$font אינן קטנות מהטקסט', (tester) async {
+      testWidgets('h4 ב-$font אינה קטנה מהטקסט, וגודל הרמות יורד', (
+        tester,
+      ) async {
+        final sizes = <double>[];
         for (final tag in const ['h4', 'h5', 'h6']) {
           await tester.pumpWidget(
             _wrap(
@@ -262,12 +261,11 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(
-            _findHeading(tester, 'דף ה.').text.style?.fontSize,
-            greaterThanOrEqualTo(20),
-            reason: tag,
-          );
+          sizes.add(_findHeading(tester, 'דף ה.').text.style!.fontSize!);
         }
+        expect(sizes[0], greaterThanOrEqualTo(20));
+        expect(sizes[1], lessThan(sizes[0]));
+        expect(sizes[2], lessThan(sizes[1]));
       });
     }
 

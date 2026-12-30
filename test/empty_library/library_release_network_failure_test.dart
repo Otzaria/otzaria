@@ -155,6 +155,29 @@ void main() {
     },
   );
 
+  test(
+    'expired TLS certificate points to the clock and the filter certificate '
+    '(issue 7908)',
+    () async {
+      const certificateError = HandshakeException(
+        'Handshake error in client',
+        OSError(
+          'CERTIFICATE_VERIFY_FAILED: certificate has expired'
+          '(../../../flutter/third_party/boringssl/src/ssl/handshake.cc:320)',
+        ),
+      );
+      final bloc = createBloc(MockClient((_) async => throw certificateError));
+
+      final failed = await downloadFailure(bloc);
+
+      expect(
+        failed.errorMessage,
+        LibraryMessages.libraryDownloadCertificateExpired,
+      );
+      expect(failed.errorMessage, isNot(contains('CERTIFICATE_VERIFY_FAILED')));
+    },
+  );
+
   test('a certificate failure wrapped by the download retry is recognized', () {
     const certificateError = HandshakeException(
       'Handshake error in client',

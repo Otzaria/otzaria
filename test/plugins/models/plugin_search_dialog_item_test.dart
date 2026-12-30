@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_selection_preferences.dart';
@@ -32,9 +34,10 @@ void main() {
 
     expect(parsed.defaultValue, isTrue);
     expect(parsed.openPluginOnSubmit, isTrue);
-    expect(parsed.isVisibleIn(SearchMode.exact), isTrue);
-    expect(parsed.isVisibleIn(SearchMode.advanced), isTrue);
-    expect(parsed.isVisibleIn(SearchMode.fuzzy), isFalse);
+    final scope = PluginFilterSearchScope(const ['/']);
+    expect(parsed.isVisibleIn(SearchMode.exact, scope), isTrue);
+    expect(parsed.isVisibleIn(SearchMode.advanced, scope), isTrue);
+    expect(parsed.isVisibleIn(SearchMode.fuzzy, scope), isFalse);
     expect(parsed.disabledOptionsFor(SearchMode.advanced), {
       'word.partial',
       'word.typo-tolerance',
@@ -283,5 +286,40 @@ void main() {
       registry.getAll().where((record) => record.$1 == attacker),
       isEmpty,
     );
+  });
+
+  test('bookCategories ו-bookUids נבדקים מול היקף החיפוש, יחד עם המצב', () {
+    final parsed = PluginSearchDialogItem.fromPayload({
+      ...item(),
+      'bookCategories': ['/הלכה'],
+    });
+    final library = Library(
+      categories: [
+        Category(
+          title: 'הלכה',
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: [],
+          books: [],
+          parent: null,
+        ),
+      ],
+    );
+    final scoped = PluginFilterSearchScope(const ['/הלכה'], library: library);
+    final wholeLibrary = PluginFilterSearchScope(const ['/'], library: library);
+    expect(parsed.isVisibleIn(SearchMode.exact, scoped), isTrue);
+    expect(parsed.isVisibleIn(SearchMode.exact, wholeLibrary), isFalse);
+    // item() אינו מוצג במצב המקורב.
+    expect(parsed.isVisibleIn(SearchMode.fuzzy, scoped), isFalse);
+    for (final field in ['bookTypes', 'bookSources']) {
+      expect(
+        () => PluginSearchDialogItem.fromPayload({
+          ...item(),
+          field: ['text'],
+        }),
+        throwsA(isA<PluginSearchDialogItemException>()),
+      );
+    }
   });
 }

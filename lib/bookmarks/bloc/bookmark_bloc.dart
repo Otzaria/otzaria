@@ -157,6 +157,18 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     );
   }
 
+  /// סימניה לספר כולו, שנפתחת במקום הקריאה האחרון (issue #7985).
+  bool addBookBookmark({required Book book, String? workspaceId}) =>
+      _startBookmarkSave(
+        _addBookmark(
+          ref: book.title,
+          book: book,
+          index: book is PdfBook ? 1 : 0,
+          workspaceId: workspaceId,
+          followsLastPosition: true,
+        ),
+      );
+
   /// שומר סימנייה לכותרת שנבחרה בכרטיסיית מפרשי PDF.
   bool addPdfCommentatorsBookmark({
     required String ref,
@@ -194,6 +206,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
     String? pdfCommentatorsHeading,
     String? workspaceId,
     ReadingAnchor? readingAnchor,
+    bool followsLastPosition = false,
   }) {
     final bookmark = Bookmark(
       ref: ref,
@@ -207,6 +220,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       workspaceId: workspaceId,
       readingAnchor: readingAnchor,
       createdAt: DateTime.now(),
+      followsLastPosition: followsLastPosition,
     );
     // כפילות נמדדת לפי זיהוי הספר + המיקום (index), כדי לאפשר מספר סימניות
     // באותו ספר במיקומים שונים. ref לבדו לא מספיק - ב-PDF כל הסימניות באותו
@@ -225,6 +239,7 @@ class BookmarkBloc extends Cubit<BookmarkState> {
       index: index,
       targetKind: targetKind,
       readingAnchor: readingAnchor,
+      followsLastPosition: followsLastPosition,
     ).bookmarkIdentity;
     bool exists(Bookmark b) =>
         b.bookmarkIdentity == identity ||

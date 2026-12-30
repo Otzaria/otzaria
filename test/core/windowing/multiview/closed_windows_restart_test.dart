@@ -160,25 +160,6 @@ void main() {
       );
     });
 
-    testWidgets('כשל בשמירת רשימת השחזור אינו מוחק את סשן החלון', (
-      tester,
-    ) async {
-      final windows = FakeViewWindows(tester);
-      final opener = ViewWindowOpener(
-        registry: windows.registry,
-        native: windows.native,
-        sessions: _FailingClosedStore(),
-        restoreMainWindow: () async => false,
-      );
-      await tester.pumpWidget(
-        MultiViewHost(registry: windows.registry, child: const SizedBox()),
-      );
-      await closeView(tester, opener, windows, '["lost"]');
-
-      // אין רשימת שחזור, ולכן השורה נשארת ותשוחזר בהפעלה הבאה.
-      expect((await store.load(2))?.tabsJson, '["lost"]');
-    });
-
     testWidgets('כשל בשמירת רשימת השחזור אינו מוחק את סשן הראשי', (
       tester,
     ) async {

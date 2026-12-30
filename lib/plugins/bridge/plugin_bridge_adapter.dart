@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 // dart:io מגדיר Link משלו (קישור בקובץ־מערכת) שמתנגש ב-Link של הקישורים.
@@ -8,6 +11,7 @@ import 'dart:math' as math;
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart' show ProviderNotFoundException;
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
@@ -26,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/plugin_messages.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
@@ -72,12 +77,12 @@ import 'package:otzaria/search/search_engine_gateway.dart'
     show isSearchCancelledError, LexicalSearchRequestIds, SearchCountProgress;
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_query_builder.dart';
+import 'package:otzaria/plugins/bridge/plugin_visible_library.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
+import 'package:otzaria/plugins/bridge/plugin_icon_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_search_api.dart';
 import 'package:otzaria/plugins/bridge/plugin_semantic_bridge.dart';
 import 'package:otzaria/plugins/bridge/plugin_save_target.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show SearchStreamUpdate;
 import 'package:otzaria/utils/file/text_encoding.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart';
@@ -128,6 +133,7 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/zmanim_background.dart';
 import 'package:otzaria/tools/calendar/models/calendar_location.dart';
@@ -212,6 +218,7 @@ import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/plugins/bridge/plugin_jewish_date_payload_builder.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 
 /// גופן הממשק שאוצריא מוסרת לתוספים: sans מובנה שנשאר חד ב-11-12px.
 /// גופן הקריאה (`fontFamily`) אינו תחליף לו — הוא מצויר ל-25px,
@@ -411,6 +418,16 @@ class PluginBridgeDependencies {
   })?
   showReportSenderDialog;
 
+  /// כמו [showReportSenderDialog], עם אזור לצירוף תמונות. רק דיווח על תוסף
+  /// משתמש בו; דיווח תיקון ספר נשאר עם הדיאלוג הרגיל. null: בלי תמונות.
+  final Future<({String email, List<AppReportImage> images})?> Function({
+    required String title,
+    required String content,
+    required String initialEmail,
+    required bool emailRequired,
+  })?
+  showReportSenderWithImagesDialog;
+
   /// אישור עם תיבת "אל תשאל שוב" שכותרתה [rememberLabel]. null: [showConfirmDialog]
   /// בלי התיבה (בבדיקות ובמארחים בלי ממשק).
   final Future<({bool confirmed, bool remember})> Function({
@@ -459,6 +476,12 @@ class PluginBridgeDependencies {
   /// רשמי: שאר המסדים מקצים מזהים באותו טווח, ולכן id שלהם אינו חד-משמעי.
   final Future<List<PluginReferenceHit>> Function(String reference)?
   resolveReference;
+
+  /// כמו [resolveReference], בלי ספרים שהמשתמש הסתיר — ל-`library.resolveRef`.
+  /// [resolveReference] נשאר מלא: `reader.openBookAtRef` פותח ספר מפורש, וספר
+  /// מוסתר נפתח בו כמו מקישור.
+  final Future<List<PluginReferenceHit>> Function(String reference)?
+  resolveVisibleReference;
 
   /// פותר הפניה לרמת שורה (פסוק/סעיף) דרך ה-heRef הפר-שורתי — מדויק מתחת
   /// לרזולוציית ה-TOC. אופציונלי — אם לא סופק או שאין התאמה, `openBookAtRef`
@@ -621,6 +644,7 @@ class PluginBridgeDependencies {
     required this.showConfirmDialog,
     required this.showWarningDialog,
     this.showReportSenderDialog,
+    this.showReportSenderWithImagesDialog,
     this.showRememberableConfirmDialog,
     this.requestPluginInstall,
     this.requestLocalPluginInstall,
@@ -628,6 +652,7 @@ class PluginBridgeDependencies {
     this.pickFile,
     this.pickSaveLocation,
     this.resolveReference,
+    this.resolveVisibleReference,
     this.resolveRefToLine,
     this.altStructuresProvider,
     this.altTocEntriesProvider,
@@ -726,7 +751,9 @@ class PluginBridgeAdapter {
           'semantic',
           'shortcut',
         }.contains(domain) ||
-        (domain == 'library' && rpcAction == 'listAttachedDatabases') ||
+        (domain == 'library' &&
+            (rpcAction == 'listAttachedDatabases' ||
+                rpcAction == 'getBooksPage')) ||
         (domain == 'notifications' && rpcAction != 'showInApp')) {
       return action();
     }
@@ -891,9 +918,8 @@ class PluginBridgeAdapter {
   }
 
   String _savedReportSenderEmail() =>
-      Settings.getValue<String>(
-        SettingsRepository.keyErrorReportSenderEmail,
-      )?.trim() ??
+      Settings.getValue<String>(SettingsRepository.keyErrorReportSenderEmail)
+          ?.trim() ??
       '';
 
   Future<void> _saveReportSenderEmail(String email) =>
@@ -901,6 +927,37 @@ class PluginBridgeAdapter {
         SettingsRepository.keyErrorReportSenderEmail,
         email,
       );
+
+  /// אישור דיווח על תוסף: הכתובת והתמונות שהמשתמש צירף. null: בוטל.
+  Future<({String email, List<AppReportImage> images})?> _confirmPluginReport({
+    required String title,
+    required String content,
+    required String initialEmail,
+  }) async {
+    final dialog = _dependencies.showReportSenderWithImagesDialog;
+    if (dialog == null) {
+      final email = await _confirmReportSender(
+        title: title,
+        content: content,
+        initialEmail: initialEmail,
+        emailRequired: false,
+      );
+      return email == null
+          ? null
+          : (email: email, images: const <AppReportImage>[]);
+    }
+    final result = await dialog(
+      title: title,
+      content: content,
+      initialEmail: initialEmail,
+      emailRequired: false,
+    );
+    if (result == null) return null;
+    final email = result.email.trim();
+    final valid =
+        email.isEmpty || DirectErrorReportService.isValidSenderEmail(email);
+    return valid ? (email: email, images: result.images) : null;
+  }
 
   /// מציג את הכתובת שתצורף ומאפשר לערוך אותה לפני האישור. מחזיר כתובת תקינה
   /// (או ריקה כשאינה חובה), או null אם המשתמש ביטל.
@@ -1008,6 +1065,7 @@ class PluginBridgeAdapter {
   static const _maxConcurrentSearchStreams = 4;
   static const _maxConcurrentNetworkFetchStreams = 4;
   static const _maxNetworkFetchChunkCodeUnits = 32 * 1024;
+  static const _maxBufferedNetworkFetchCodeUnits = 4 * 1024 * 1024;
   static const _maxSearchDuration = Duration(minutes: 2);
   static const _searchIdleTimeout = Duration(seconds: 30);
   static final _streamIdPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
@@ -1390,6 +1448,8 @@ class PluginBridgeAdapter {
     switch (domain) {
       case 'app':
         return await _handleApp(action, args);
+      case 'icons':
+        return await _handleIcons(action, args);
       case 'fonts':
         return await _handleFonts(action, args);
       case 'library':
@@ -1452,12 +1512,27 @@ class PluginBridgeAdapter {
   }
 
   // ----------------------------------------------------------------
-  // fonts.*, app.*
+  // icons.*, fonts.*, app.*
   // ----------------------------------------------------------------
-  Future<dynamic> _handleFonts(
-    String action,
-    Map<String, dynamic> args,
-  ) async {
+  Future<dynamic> _handleIcons(String action, Map<String, dynamic> args) async {
+    switch (action) {
+      case 'resolve':
+        final scheme =
+            _dependencies.themePayloadBuilder()['colorScheme'] as Map;
+        final context = rpcWindowContext;
+        return resolvePluginIcons(
+          args,
+          primary: scheme['primary'] as String,
+          direction: context != null && context.mounted
+              ? Directionality.maybeOf(context) ?? TextDirection.rtl
+              : TextDirection.rtl,
+        );
+      default:
+        throw Exception('error.not_supported: icons.$action');
+    }
+  }
+
+  Future<dynamic> _handleFonts(String action, Map<String, dynamic> args) async {
     switch (action) {
       case 'resolveFamilies':
         final families = args['families'];
@@ -1564,9 +1639,10 @@ class PluginBridgeAdapter {
             !await _confirmOpenUrl(uri)) {
           return false;
         }
-        final launched = await launchUrl(
+        final launched = await launchExternalUrl(
           uri,
           mode: LaunchMode.externalApplication,
+          context: rpcWindowContext,
         );
         if (!launched) {
           throw Exception('error.internal: failed to open URL');
@@ -1708,9 +1784,7 @@ class PluginBridgeAdapter {
         return AttachedLibrariesRepository.instance.libraries
             .map((attached) {
               final update = AttachedLibraryUpdateService.instance
-                  .statusForMetadata(
-                    attached,
-                  );
+                  .statusForMetadata(attached);
               final bool? updateAvailable = update.offer != null
                   ? true
                   : switch (update) {
@@ -1731,7 +1805,8 @@ class PluginBridgeAdapter {
     final bookContentClock = action == 'getBookContent'
         ? (Stopwatch()..start())
         : null;
-    final library = await DataRepository.instance.library;
+    final catalog = DataRepository.instance.library;
+    final library = await catalog;
     switch (action) {
       case 'refreshUserBooks':
         return await _refreshUserBooks();
@@ -1744,15 +1819,13 @@ class PluginBridgeAdapter {
         // של הספרייה — מחזיר ספר בסיסי/התאמה טובה לפני פירושים, כך שתוסף
         // שלוקח את התוצאה הראשונה יקבל את הספר הנכון (ולא פירוש על
         // "ירושלמי עירובין").
-        final List<dynamic> matched = query.trim().isEmpty
-            ? library.getAllBooks()
-            : await DataRepository.instance.findBooks(query, null);
+        final matched = await findVisibleBooksForPlugins(library, query);
         return matched
             .take(limit)
             // spec: returns [{id, type, bookId, title, author?, topics?}]
             .map(
               (b) => {
-                ...PluginBookIdentity.toJsonWithUid(b as Book),
+                ...PluginBookIdentity.toJsonWithUid(b),
                 'title': b.title,
               },
             )
@@ -1770,7 +1843,9 @@ class PluginBridgeAdapter {
           // סף של שני תווים — כמו ב-FindRefBloc; מחרוזת קצרה מזו מתאימה
           // לחצי הספרייה ורק מבזבזת סריקה.
           if (ref.length < 2 || limit <= 0) return <dynamic>[];
-          final resolve = _dependencies.resolveReference;
+          final resolve =
+              _dependencies.resolveVisibleReference ??
+              _dependencies.resolveReference;
           if (resolve == null) return <dynamic>[];
           final hits = await resolve(ref);
           final books = library.getAllBooks();
@@ -2123,6 +2198,11 @@ class PluginBridgeAdapter {
               },
           ];
         }
+      case 'getBooksPage':
+        if (!identical(catalog, DataRepository.instance.libraryCacheIdentity)) {
+          throw Exception('error.invalid_params: library catalog changed');
+        }
+        return _getBooksPage(visibleLibraryForPlugins(library), args);
       case 'getTree':
         // spec: getTree({ path?, includeBooks? }) -> מבנה עץ הספרייה המלא
         // path אופציונלי: מצמצם את העץ לתת-קטגוריה לפי הנתיב שלה (כמו '/תנך/ראשונים').
@@ -2136,9 +2216,10 @@ class PluginBridgeAdapter {
           args['types'],
           'types',
         )?.map((t) => t.toLowerCase()).toSet();
+        final visibleLibrary = visibleLibraryForPlugins(library);
         final root = (path == null || path.isEmpty || path == '/')
-            ? library
-            : _findCategoryByPath(library, path);
+            ? visibleLibrary
+            : _findCategoryByPath(visibleLibrary, path);
         if (root == null) return null;
         if (types != null) {
           return _categoryToFilteredTree(
@@ -2262,6 +2343,7 @@ class PluginBridgeAdapter {
     final book = _findLinksTextBook(library, args);
     if (book == null) throw Exception('error.not_found: book not found');
 
+    final visibility = pluginLinkVisibility(library);
     List<CommentatorInfo> commentators;
     Set<String> rare = const {};
     if (rawStart != null) {
@@ -2274,10 +2356,19 @@ class PluginBridgeAdapter {
         book,
         startLine: startLine,
         endLine: endLine,
+        hidesTarget: visibility.hidesTarget,
       );
     } else {
-      final detailed = await _linksRepository.getCommentatorsDetailed(book);
-      commentators = detailed.commentators;
+      final detailed = visibility.isEmpty
+          ? await _linksRepository.getCommentatorsDetailed(book)
+          : await _linksRepository.getVisibleCommentatorsDetailed(
+              book,
+              hidesTarget: visibility.hidesTarget,
+            );
+      commentators = [
+        for (final c in detailed.commentators)
+          if (!visibility.hidesTargets(c.title, c.targets)) c,
+      ];
       rare = detailed.rare;
     }
     if (titlePrefixes != null) {
@@ -2394,12 +2485,14 @@ class PluginBridgeAdapter {
           )
         : PluginDivineNamesDisplay.raw;
 
+    final visibility = pluginLinkVisibility(library);
     final filtered = _filterLinkRecords(
       links,
       targetTitles: targetTitles,
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginLinksMaxRecords,
+      visibility: visibility,
       // index1/index2 הם 1-based במודל; ה-wire של getLinks 0-based — זו
       // נקודת ההמרה. getRawLinks נשאר 1-based, כמוסכמת links.json.
       toRecord: (link, targetTitle) => {
@@ -2441,11 +2534,13 @@ class PluginBridgeAdapter {
               targetTitlePrefixes: targetTitlePrefixes,
               // הרשומה הנוספת מסמנת truncated.
               limit: remaining + 1,
+              hiddenCommentaryBookIds: visibility.hiddenIds(book.source),
             ),
             targetTitles: targetTitles,
             targetTitlePrefixes: targetTitlePrefixes,
             connectionTypes: connectionTypes,
             maxRecords: remaining,
+            visibility: visibility,
             pathIsTitle: true,
             toRecord: (link, sourceTitle) => {
               'direction': 'incoming',
@@ -2580,6 +2675,7 @@ class PluginBridgeAdapter {
       targetTitlePrefixes: targetTitlePrefixes,
       connectionTypes: connectionTypes,
       maxRecords: _pluginRawLinksMaxRecords,
+      visibility: pluginLinkVisibility(library),
       toRecord: (link, _) => link.toJson(),
     );
     return {
@@ -2598,6 +2694,7 @@ class PluginBridgeAdapter {
     required List<String>? targetTitlePrefixes,
     required List<String>? connectionTypes,
     required int maxRecords,
+    required PluginLinkVisibility visibility,
     bool pathIsTitle = false,
     required Map<String, dynamic> Function(Link link, String targetTitle)
     toRecord,
@@ -2610,7 +2707,13 @@ class PluginBridgeAdapter {
       final targetTitle = pathIsTitle
           ? link.path2
           : getTitleFromPath(link.path2);
-      if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes)) {
+      if (!_titleAllowed(targetTitle, titlesFilter, targetTitlePrefixes) ||
+          (LinkTypes.isDependentTextLink(link.connectionType) &&
+              visibility.hidesTarget(
+                targetTitle,
+                link.targetSource,
+                link.targetBookId,
+              ))) {
         continue;
       }
       if (typesFilter != null &&
@@ -2668,11 +2771,16 @@ class PluginBridgeAdapter {
       throw Exception('error.not_found: book not found');
     }
     final source = book!.source;
-    final provider =
-        _dependencies.linkTargetsSummaryProvider ??
-        (title, categoryId) => DatabaseLibraryProvider.instance
-            .getBookLinkTargetsSummary(title, categoryId, source: source);
-    final summary = await provider(book.title, book.categoryId!);
+    final visibility = pluginLinkVisibility(library);
+    final provider = _dependencies.linkTargetsSummaryProvider;
+    final summary = await (provider == null
+        ? DatabaseLibraryProvider.instance.getBookLinkTargetsSummary(
+            book.title,
+            book.categoryId!,
+            source: source,
+            hiddenCommentaryIds: visibility.hiddenIdsBySource,
+          )
+        : provider(book.title, book.categoryId!));
     if (summary == null) {
       throw Exception('error.internal: link targets summary unavailable');
     }
@@ -2681,10 +2789,15 @@ class PluginBridgeAdapter {
       'targets': [
         for (final target in summary.targets)
           if (_titleAllowed(
-            target.targetTitle,
-            titlesFilter,
-            targetTitlePrefixes,
-          ))
+                target.targetTitle,
+                titlesFilter,
+                targetTitlePrefixes,
+              ) &&
+              !(LinkTypes.isDependentTextLink(target.connectionType) &&
+                  visibility.hidesTargets(target.targetTitle, [
+                    for (final id in target.targetBookIds)
+                      (source: target.targetSource ?? source, bookId: id),
+                  ])))
             {
               'targetTitle': target.targetTitle,
               'connectionType': target.connectionType,
@@ -2841,6 +2954,87 @@ class PluginBridgeAdapter {
       visit(root);
     }
     return result;
+  }
+
+  // שומרים רק הפניות למדפים, פעם אחת לכל קטלוג. סמן מצביע ישירות
+  // לספר הבא, בלי לשטח את כל הספרים או לסרוק שוב את המנות הקודמות.
+  static final _bookPageIndexes =
+      Expando<({String revision, List<Category> categories})>();
+
+  Map<String, dynamic> _getBooksPage(
+    Library library,
+    Map<String, dynamic> args,
+  ) {
+    final limit = args['limit'] ?? 200;
+    if (limit is! int || limit < 1 || limit > 500) {
+      throw Exception(
+        'error.invalid_params: limit must be an integer in 1..500',
+      );
+    }
+    final source = args['source'];
+    if (source != null && !PluginBookIdentity.knownSources.contains(source)) {
+      throw Exception('error.invalid_params: unknown book source');
+    }
+    final index = _bookPageIndexes[library] ??= (
+      revision: _randomSuffix(),
+      categories: [library, ...library.getAllCategories()],
+    );
+    final prefix = '${index.revision}:${source ?? '*'}:';
+    var categoryIndex = 0;
+    var bookIndex = 0;
+    final cursor = args['cursor'];
+    if (cursor != null) {
+      if (cursor is! String ||
+          cursor.length > 80 ||
+          !cursor.startsWith(prefix)) {
+        throw Exception('error.invalid_params: invalid or stale cursor');
+      }
+      final parts = cursor.substring(prefix.length).split(':');
+      categoryIndex = int.tryParse(parts.first) ?? -1;
+      bookIndex = int.tryParse(parts.last) ?? -1;
+      if (parts.length != 2 ||
+          cursor != '$prefix$categoryIndex:$bookIndex' ||
+          categoryIndex < 0 ||
+          categoryIndex >= index.categories.length ||
+          bookIndex < 0 ||
+          bookIndex >= index.categories[categoryIndex].books.length) {
+        throw Exception('error.invalid_params: invalid book position');
+      }
+    }
+
+    // גם מנה של מעט ספרים עלולה לכלול שדות ארוכים. משאירים מקום
+    // למעטפת התשובה ולסמן ומודדים את רשומות ה-JSON בבתים.
+    var remaining = 256 * 1024 - 256;
+    final encoder = JsonUtf8Encoder();
+    final books = <Map<String, dynamic>>[];
+    Map<String, dynamic> more() => {
+      'books': books,
+      'nextCursor': '$prefix$categoryIndex:$bookIndex',
+    };
+    for (; categoryIndex < index.categories.length; categoryIndex++) {
+      final category = index.categories[categoryIndex];
+      String? path;
+      for (; bookIndex < category.books.length; bookIndex++) {
+        final book = category.books[bookIndex];
+        if (source != null && PluginBookIdentity.sourceOf(book) != source) {
+          continue;
+        }
+        if (books.length == limit) return more();
+        final entry = _bookToTreeEntry(book);
+        entry['categoryPath'] = path ??= category.path;
+        final bytes = encoder.convert(entry).length + 1;
+        if (bytes > remaining) {
+          if (books.isNotEmpty) return more();
+          throw Exception(
+            'error.payload_too_large: book metadata exceeds page budget',
+          );
+        }
+        remaining -= bytes;
+        books.add(entry);
+      }
+      bookIndex = 0;
+    }
+    return {'books': books, 'nextCursor': null};
   }
 
   /// בונה ייצוג JSON רקורסיבי של קטגוריה כולל תתי-קטגוריות וספרים.
@@ -3489,9 +3683,7 @@ class PluginBridgeAdapter {
                 tabsBloc.isClosed ||
                 !tabsBloc.state.tabs
                     .expand(leafPanes)
-                    .any(
-                      (pane) => identical(pane, target),
-                    )) {
+                    .any((pane) => identical(pane, target))) {
               return false;
             }
             final coordinator = _windowDependencies.bookOpenCoordinator;
@@ -3528,10 +3720,7 @@ class PluginBridgeAdapter {
               ? (await DeclarativeLibraryBookAccess.otzaria(
                   _windowDependencies.bookOpenCoordinator,
                 ).findUniqueBooks([_identityFields(args)])).single
-              : _findPluginBook(
-                  await DataRepository.instance.library,
-                  args,
-                );
+              : _findPluginBook(await DataRepository.instance.library, args);
           if (book == null) return false;
           if (reader == 'native' && book is TextBook) {
             final registry = PluginTextReaderRegistry.instance;
@@ -4118,11 +4307,7 @@ class PluginBridgeAdapter {
         final ref = currentPane is TextBookTab
             ? await resolveTextReaderRef(currentPane)
             : null;
-        return _buildCurrentSelection(
-          currentPane,
-          ref,
-          rawNames: rawNames,
-        );
+        return _buildCurrentSelection(currentPane, ref, rawNames: rawNames);
       case 'copySelection':
         return copyReaderSelection(args);
       case 'findTextOccurrences':
@@ -4574,9 +4759,7 @@ class PluginBridgeAdapter {
             !identical(window.tabsBloc.state.readingPane, tab) ||
             !window.tabsBloc.state.tabs
                 .expand(leafPanes)
-                .any(
-                  (candidate) => identical(candidate, tab),
-                ) ||
+                .any((candidate) => identical(candidate, tab)) ||
             !registration.isCurrent ||
             !identical(tab.blocState, state) ||
             !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
@@ -4764,10 +4947,22 @@ class PluginBridgeAdapter {
               tab.index == sectionIndex
           ? await resolveTextReaderRef(tab)
           : null;
+      // שורה שהקורא שחרר או עוד לא טען מוחזקת כמחרוזת ריקה; קוראים אותה
+      // מהספר, ונשארים עם הגדרות התצוגה של הכרטיסייה.
+      final rawLine = state.isContentLineLoaded(sectionIndex)
+          ? state.content[sectionIndex]
+          : await TextBookRepository(fileSystem: FileSystemData.instance)
+                .getBookContentLine(state.book, sectionIndex);
+      if (rawLine == null) {
+        throw const PluginTextOccurrenceException(
+          'error.not_found',
+          'section was not found',
+        );
+      }
       final profile = PluginDivineNamesFilter.readerProfile(state);
       return (
         rawText: injectDivineNameMarkers(
-          state.content[sectionIndex],
+          rawLine,
           state.divineNames,
           sectionIndex,
         ),
@@ -4807,7 +5002,9 @@ class PluginBridgeAdapter {
           startLine: sectionIndex,
           endLine: sectionIndex + 1,
         );
-    if (range == null || range.lines.isEmpty) {
+    if (range == null ||
+        range.startLine != sectionIndex ||
+        range.lines.isEmpty) {
       throw const PluginTextOccurrenceException(
         'error.not_found',
         'section was not found',
@@ -5444,8 +5641,10 @@ class PluginBridgeAdapter {
         final Screen screen;
         switch (target) {
           case 'library':
-            screen = Screen.library;
-            break;
+            final panels = SidePanelsController.forWindow(
+              _windowDependencies.windowKeys ?? AppWindowKeys.current,
+            )..open(SidePanel.library);
+            return panels.shows(SidePanel.library);
           case 'reading':
             screen = Screen.reading;
             break;
@@ -5842,21 +6041,27 @@ class PluginBridgeAdapter {
       final viewId = _windowDependencies.viewId;
       final windowKeys = _windowDependencies.windowKeys;
       // ניווט לדף התוסף עם מסירת האירוע — כמו openPlugin בתפריט ההקשר.
-      return () => PluginPageLauncher.instance.open(
-        plugin.pluginId,
-        topic: topic,
-        payload: payload,
-        viewId: viewId,
-        windowKeys: windowKeys,
-      );
+      return () {
+        PluginUsageTracker.instance.recordUse(plugin.pluginId);
+        PluginPageLauncher.instance.open(
+          plugin.pluginId,
+          topic: topic,
+          payload: payload,
+          viewId: viewId,
+          windowKeys: windowKeys,
+        );
+      };
     }
     final dispatch =
         _dependencies.dispatchEventToPlugin ??
         PluginRuntimeDispatcher.instance.dispatchEventToPlugin;
     // הלחיצה חוזרת למופע שהציג את ההודעה — לא לבחירת הדיספצ'ר.
-    return () => unawaited(
-      dispatch(plugin.pluginId, topic, payload, instanceId: instanceId),
-    );
+    return () {
+      PluginUsageTracker.instance.recordUse(plugin.pluginId);
+      unawaited(
+        dispatch(plugin.pluginId, topic, payload, instanceId: instanceId),
+      );
+    };
   }
 
   /// בורר התיקיות המוגדר כברירת מחדל — דיאלוג המערכת דרך [FilePicker].
@@ -6736,9 +6941,7 @@ class PluginBridgeAdapter {
     if (canonical == null || !await File(canonical).exists()) {
       throw Exception('error.not_found: selected file does not exist');
     }
-    final registration = await _registerUserFile(
-      canonicalPath: canonical,
-    );
+    final registration = await _registerUserFile(canonicalPath: canonical);
     await _saveUserFileGrant(registration.token, canonical, writable: writable);
     final size = await File(canonical).length();
     _checkFileAccess();
@@ -6898,9 +7101,7 @@ class PluginBridgeAdapter {
         throw Exception('error.invalid_params: could not resolve target path');
       }
       await _atomicWrite(upload, canonical);
-      final registration = await _registerUserFile(
-        canonicalPath: canonical,
-      );
+      final registration = await _registerUserFile(canonicalPath: canonical);
       await _saveUserFileGrant(registration.token, canonical, writable: true);
       final size = await File(canonical).length();
       await FilePickerDirectoryHistory.remember(
@@ -7276,10 +7477,7 @@ class PluginBridgeAdapter {
     final token = args['token'] as String?;
     if (token == null) throw Exception('error.invalid_params: token required');
     final canonical = await _resolveGrantedFilePath(token);
-    final url = await _registerUserFile(
-      canonicalPath: canonical,
-      token: token,
-    );
+    final url = await _registerUserFile(canonicalPath: canonical, token: token);
     return {
       'token': token,
       'url': url.url,
@@ -7600,9 +7798,7 @@ class PluginBridgeAdapter {
         writable: writable || existingWritable,
       );
     }
-    final registration = await _registerUserFile(
-      canonicalPath: canonical,
-    );
+    final registration = await _registerUserFile(canonicalPath: canonical);
     await _saveUserFileGrant(registration.token, canonical, writable: writable);
     return (
       token: registration.token,
@@ -8194,7 +8390,7 @@ class PluginBridgeAdapter {
         );
         // רענון חי של לוח השנה כשמדובר באירוע לוח
         if (type == 'calendar.event') {
-          _dependencies.calendarCubit.refreshPluginEvents(
+          _dependencies.calendarCubit.schedulePluginEventsRefresh(
             currentBookId: _currentBookId(),
             currentBookUid: _currentBookUid(),
             currentWorkspaceId: _currentWorkspaceId(),
@@ -8212,7 +8408,7 @@ class PluginBridgeAdapter {
         await _pluginRepo.unpublishRecord(plugin.pluginId, type, scope, key);
         // רענון חי של לוח השנה
         if (type == 'calendar.event') {
-          _dependencies.calendarCubit.refreshPluginEvents(
+          _dependencies.calendarCubit.schedulePluginEventsRefresh(
             currentBookId: _currentBookId(),
             currentBookUid: _currentBookUid(),
             currentWorkspaceId: _currentWorkspaceId(),
@@ -8282,9 +8478,10 @@ class PluginBridgeAdapter {
         );
 
         try {
-          final launched = await launchUrl(
+          final launched = await launchExternalUrl(
             emailUri,
             mode: LaunchMode.externalApplication,
+            context: rpcWindowContext,
           );
           if (!launched) {
             throw Exception('Failed to launch email client');
@@ -8317,17 +8514,17 @@ class PluginBridgeAdapter {
         // הדיאלוג הוא גבול האבטחה, ולכן חייב לחשוף גם את הכתובת שתישלח:
         // היא בשדה הכתובת, ממולאת מהשמורה (או מזו של התוסף כשאין שמורה),
         // והמשתמש יכול לשנות או למחוק אותה.
-        final email = await _confirmReportSender(
+        final confirmed = await _confirmPluginReport(
           title: 'שליחת דיווח למפתח התוסף',
           content:
               'התוסף "${plugin.name}" מבקש לשלוח דיווח לאתר אוצריא, '
               'שיעביר אותו למפתח התוסף.\n\nתוכן הדיווח:\n$preview',
           initialEmail: savedEmail.isNotEmpty ? savedEmail : pluginEmail,
-          emailRequired: false,
         );
-        if (email == null) {
+        if (confirmed == null) {
           return 'cancelled';
         }
+        final email = confirmed.email;
         // כמו בדיווח על תקלה, כתובת שהמשתמש הקליד נשמרת לפעם הבאה. כתובת
         // שהתוסף מילא מראש לא נשמרת: תוסף לא יקבע את זהות המשתמש בדיווחים.
         if (email.isNotEmpty && email != savedEmail && email != pluginEmail) {
@@ -8343,9 +8540,17 @@ class PluginBridgeAdapter {
               ? args['reportType'] as String
               : null,
           reporterEmail: email.isEmpty ? null : email,
+          images: confirmed.images,
         );
         final status = await _reportService.submitReport(record);
-        return status == PluginReportDeliveryStatus.sent ? 'sent' : 'queued';
+        return switch (status) {
+          PluginReportDeliveryStatus.sent => 'sent',
+          PluginReportDeliveryStatus.queued => 'queued',
+          PluginReportDeliveryStatus.queuedImagesUnconfirmed => () {
+            UiSnack.showWarning(ReportMessages.pluginReportImagesUnconfirmed);
+            return 'queued';
+          }(),
+        };
 
       // ביט אחד בלבד: קיום כתובת שמורה, בלי לחשוף את הכתובת עצמה לתוסף.
       case 'hasReporterEmail':
@@ -8574,7 +8779,10 @@ class PluginBridgeAdapter {
             ? WorkspaceScope.all
             : _workspaceScope();
         return bloc.state.bookmarks
-            .where((b) => scope.isVisible(b.workspaceId))
+            // ה-API הקיים מזהה סימניות לפי ספר ואינדקס קבוע.
+            .where(
+              (b) => !b.followsLastPosition && scope.isVisible(b.workspaceId),
+            )
             .take(limit < 0 ? 0 : limit)
             .map(
               (b) => {
@@ -8642,7 +8850,10 @@ class PluginBridgeAdapter {
           final scope = _workspaceScope();
           for (var i = 0; i < bookmarks.length; i++) {
             final item = bookmarks[i];
-            if (!scope.isVisible(item.workspaceId)) continue;
+            if (item.followsLastPosition ||
+                !scope.isVisible(item.workspaceId)) {
+              continue;
+            }
             if (!PluginBookIdentity.matches(
               item.book,
               id: id,
@@ -9587,8 +9798,12 @@ class PluginBridgeAdapter {
             .toList();
       case 'setNewTabPage':
         final enabled = args['enabled'];
+        final newTab = args['newTab'];
         if (enabled != null && enabled is! bool) {
           throw Exception('error.invalid_params: enabled must be boolean');
+        }
+        if (newTab != null && newTab is! bool) {
+          throw Exception('error.invalid_params: newTab must be boolean');
         }
         if (enabled == false) {
           await PluginNewTabPageService.instance.release(
@@ -9599,6 +9814,7 @@ class PluginBridgeAdapter {
           return PluginNewTabPageService.instance.request(
             plugin.pluginId,
             _pluginRepo,
+            newTab: newTab as bool?,
             onConflict: (ownerId) => unawaited(
               notifyPluginNewTabPageConflict(plugin, ownerId, _pluginRepo),
             ),
@@ -9720,7 +9936,7 @@ class PluginBridgeAdapter {
         final isLocal =
             requiredNetworkPermissionFor(uri) == 'network.localhost';
         final what = isLocal
-            ? 'גישה לשירותים מקומיים (network.localhost)'
+            ? 'גישה לתוכנות אחרות במחשב (network.localhost)'
             : 'גישה לאינטרנט (network.access)';
         final separation = !isLocal
             ? 'network.localhost אינה מכסה אינטרנט.'
@@ -9888,9 +10104,7 @@ class PluginBridgeAdapter {
     try {
       final canonical =
           await canonicalizeNearestExistingAsync(file.path) ?? file.path;
-      final registration = await _registerUserFile(
-        canonicalPath: canonical,
-      );
+      final registration = await _registerUserFile(canonicalPath: canonical);
       await _dropEvictedRemoteGrants();
       await _saveUserFileGrant(registration.token, canonical, writable: false);
       if (generation != _remoteFiles.generationForPlugin(plugin.pluginId)) {
@@ -9957,6 +10171,11 @@ class PluginBridgeAdapter {
     if (_pendingNetworkFetchCancellations.remove(streamId)) {
       return {'completed': false, 'cancelled': true};
     }
+    final publicArgs = Map<String, dynamic>.of(args)..remove(_streamIdKey);
+    final request = await _prepareNetworkRequest(publicArgs);
+    if (_pendingNetworkFetchCancellations.remove(streamId)) {
+      return {'completed': false, 'cancelled': true};
+    }
     if (_activeNetworkFetchStreams.containsKey(streamId)) {
       throw Exception('error.invalid_params: duplicate network stream id');
     }
@@ -9967,14 +10186,9 @@ class PluginBridgeAdapter {
       );
     }
 
-    final publicArgs = Map<String, dynamic>.of(args)..remove(_streamIdKey);
-    final request = await _prepareNetworkRequest(publicArgs);
-    if (_pendingNetworkFetchCancellations.remove(streamId)) {
-      return {'completed': false, 'cancelled': true};
-    }
-
     final abort = Completer<void>();
     final cancellation = Completer<void>();
+    StreamSubscription<String>? reader;
     StreamIterator<String>? iterator;
     var cancelled = false;
     var expired = false;
@@ -9983,6 +10197,7 @@ class PluginBridgeAdapter {
       if (!abort.isCompleted) abort.complete();
       if (!cancellation.isCompleted) cancellation.complete();
       await iterator?.cancel();
+      await reader?.cancel();
     }
 
     _activeNetworkFetchStreams[streamId] = cancel;
@@ -10011,6 +10226,33 @@ class PluginBridgeAdapter {
         return {'completed': false, 'cancelled': true};
       }
 
+      // קריאת הגוף מתקדמת עד שהחוצץ מתמלא, גם כשהדף ממתין לחזרה מהשעיה.
+      final buffer = StreamController<String>();
+      var buffered = 0;
+      void finishReading() {
+        deadline.cancel();
+        unawaited(buffer.close());
+      }
+
+      final source = reader = response.body.listen(
+        (body) {
+          if (body.isEmpty) return;
+          buffered += body.length;
+          buffer.add(body);
+          if (buffered >= _maxBufferedNetworkFetchCodeUnits) reader?.pause();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          buffer.addError(error, stackTrace);
+          finishReading();
+        },
+        onDone: finishReading,
+        cancelOnError: true,
+      );
+      iterator = StreamIterator<String>(buffer.stream);
+      // מנוי פעיל מאפשר לביטול לנקות את החוצץ גם לפני מסירת הכותרות.
+      var next = iterator.moveNext();
+      next.ignore(); // השגיאה תימסר אחרי הכותרות.
+
       await eventSink(_networkFetchStreamEvent, {
         'streamId': streamId,
         'chunk': {
@@ -10022,10 +10264,8 @@ class PluginBridgeAdapter {
         },
       });
 
-      iterator = StreamIterator<String>(response.body);
-      while (!cancelled && await iterator.moveNext()) {
+      while (!cancelled && await next) {
         final body = iterator.current;
-        if (body.isEmpty) continue;
         for (final fragment in _splitNetworkFetchChunk(body)) {
           if (cancelled) break;
           await eventSink(_networkFetchStreamEvent, {
@@ -10033,6 +10273,11 @@ class PluginBridgeAdapter {
             'chunk': {'sequence': sequence++, 'type': 'data', 'body': fragment},
           });
         }
+        buffered -= body.length;
+        if (source.isPaused && buffered < _maxBufferedNetworkFetchCodeUnits) {
+          source.resume();
+        }
+        next = iterator.moveNext();
       }
       if (expired) throw TimeoutException('Network stream timed out');
       return {
@@ -10048,6 +10293,7 @@ class PluginBridgeAdapter {
       deadline.cancel();
       _activeNetworkFetchStreams.remove(streamId);
       await iterator?.cancel();
+      await reader?.cancel();
     }
   }
 

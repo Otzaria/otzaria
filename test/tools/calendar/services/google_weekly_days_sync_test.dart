@@ -47,6 +47,26 @@ void main() {
     expect(restored.startsOccurrenceOn(DateTime(2026, 11, 10)), isFalse);
   });
 
+  test('external expanded instances sharing an Otzaria marker keep distinct identities', () {
+    cal.Event instance(int day) => cal.Event()
+      ..id = 'external_$day'
+      ..recurringEventId = 'external'
+      ..summary = 'שיעור'
+      ..start = (cal.EventDateTime()..date = DateTime(2026, 11, day))
+      ..end = (cal.EventDateTime()..date = DateTime(2026, 11, day + 1))
+      ..extendedProperties = (cal.EventExtendedProperties()
+        ..private = {'otzaria_event_id': 'another-installation'});
+    final events = repository.mergeGoogleEventPages([], [
+      [instance(2)],
+      [instance(9)],
+    ]);
+    expect(events.map((e) => e.id), ['external_2', 'external_9']);
+    expect(events.map((e) => e.baseGregorianDate), [
+      DateTime(2026, 11, 2),
+      DateTime(2026, 11, 9),
+    ]);
+  });
+
   test('a recurring master replaces locally selected weekdays', () {
     final master = repository.toGoogleEvent(_lesson(), 'Asia/Jerusalem')
       ..id = 'series'

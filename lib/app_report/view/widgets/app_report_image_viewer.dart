@@ -46,7 +46,8 @@ class AppReportImageViewer extends StatefulWidget {
   final AppReportImage image;
   final AppReportMarkedImageCheck? accept;
 
-  bool get editable => accept != null;
+  bool get _isGif => image.mimeType == 'image/gif';
+  bool get editable => accept != null && !_isGif;
 
   @override
   State<AppReportImageViewer> createState() => _AppReportImageViewerState();
@@ -64,10 +65,12 @@ class _AppReportImageViewerState extends State<AppReportImageViewer> {
   int? _dragPointer;
   Rect? _draft;
 
+  bool get _isGif => widget._isGif;
+
   @override
   void initState() {
     super.initState();
-    _decode();
+    if (!_isGif) _decode();
   }
 
   @override
@@ -243,6 +246,24 @@ class _AppReportImageViewerState extends State<AppReportImageViewer> {
   }
 
   Widget _body(ColorScheme colorScheme, ui.Image? decoded) {
+    if (_isGif) {
+      return InteractiveViewer(
+        transformationController: _transform,
+        maxScale: 10,
+        child: Center(
+          child: Image.memory(
+            widget.image.bytes,
+            key: const ValueKey('app-report-gif-viewer'),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Icon(
+              FluentIcons.image_off_24_regular,
+              size: AppTokens.iconXL,
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
     if (_failed) {
       return Center(
         child: Icon(

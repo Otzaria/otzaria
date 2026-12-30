@@ -70,6 +70,26 @@ PaneDropSide dropSideFor({
   return onLeadingHalf ? PaneDropSide.start : PaneDropSide.end;
 }
 
+/// החלק מרוחב אזור הקריאה, בכל צד, ששחרור כרטיסיה בו מפצל את המסך כשאפשר
+/// לפתוח חלון חדש. שחרור בשאר השטח פותח את הכרטיסיה בחלון חדש (#7119).
+const double kSplitDropEdgeFraction = 0.2;
+
+/// הצד שאליו תיכנס כרטיסייה ששוחררה ב-[localPosition], רק כשהיא בחמישית
+/// החיצונית של הרוחב מימין או משמאל ([kSplitDropEdgeFraction]); `null` באמצע.
+PaneDropSide? edgeDropSideFor({
+  required Offset localPosition,
+  required Size size,
+  required TextDirection textDirection,
+}) {
+  if (size.width <= 0) return null;
+  final edge = size.width * kSplitDropEdgeFraction;
+  final onLeft = localPosition.dx < edge;
+  final onRight = localPosition.dx >= size.width - edge;
+  if (!onLeft && !onRight) return null;
+  final leading = textDirection == TextDirection.rtl ? onRight : onLeft;
+  return leading ? PaneDropSide.start : PaneDropSide.end;
+}
+
 /// האם יש מקום לפצל שטח בגודל [size] לשתי חלוניות קריאות.
 bool canSplitPane(Size size, {required TargetPlatform platform}) {
   return size.width >= minimumSplitPaneWidthFor(platform);

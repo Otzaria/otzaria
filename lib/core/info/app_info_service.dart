@@ -61,6 +61,10 @@ class AppInfoService {
     'OTZARIA_BUILD_COMMIT',
   );
 
+  /// רק מצב release במסלולי ההפצה של אוצריא מאפשר דיווח אוטומטי.
+  static const bool isDevelopmentBuild =
+      !kReleaseMode || !bool.fromEnvironment('OTZARIA_DISTRIBUTION_BUILD');
+
   /// אוסף את הדוח עבור [topic].
   ///
   /// [pluginsLoader] — מקור רשימת התוספים. במסלול הגרפי מגיע מ-`PluginSystemBloc`
@@ -132,6 +136,7 @@ class AppInfoService {
       // באותו פורמט של previousVersion, כדי שהשוואה מכונתית תהיה אפשרית.
       'fullVersion': _fullVersion(packageInfo),
       if (buildCommit.isNotEmpty) 'buildCommit': buildCommit,
+      if (isDevelopmentBuild) 'developmentBuild': true,
       'installedAt': _utc(timeline.installedAt),
       'installedAtSource': timeline.installedAtSource.name,
       'updatedAt': _utc(timeline.updatedAt),

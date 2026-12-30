@@ -538,30 +538,13 @@ final class _DropdownField<T> extends _Field {
   Widget tile(
     TextDisplayProfile profile,
     ValueChanged<TextDisplayProfile> onChanged,
-  ) => Builder(
-    builder: (context) {
-      final theme = Theme.of(context);
-      // הכפתור ברקע הכרטיס (ולא בגוון המודגש), עם מסגרת דקה שתבחין בו.
-      return Theme(
-        data: theme.copyWith(
-          filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppSurfaces.card(context),
-              foregroundColor: theme.colorScheme.onSurface,
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
-            ),
-          ),
-        ),
-        child: SettingsDropdownTile<T>(
-          icon: icon,
-          title: title,
-          entries: entries,
-          value: read(profile),
-          onSelected: (v) {
-            if (v != null) onChanged(write(profile, v));
-          },
-        ),
-      );
+  ) => SettingsDropdownTile<T>(
+    icon: icon,
+    title: title,
+    entries: entries,
+    value: read(profile),
+    onSelected: (v) {
+      if (v != null) onChanged(write(profile, v));
     },
   );
 }

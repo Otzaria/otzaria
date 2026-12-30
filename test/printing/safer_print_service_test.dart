@@ -62,7 +62,8 @@ class _PendingPrinting extends PrintingPlatform {
     bool usePrinterSettings,
     OutputType outputType,
     bool forceCustomPrintPaper,
-    bool windowsModernDialog, {
+    bool windowsModernDialog,
+    PrinterPaper? paper, {
     int? windowHandle,
     int? viewId,
   }) {
@@ -77,6 +78,7 @@ class _PendingPrinting extends PrintingPlatform {
       outputType,
       forceCustomPrintPaper,
       windowsModernDialog,
+      paper,
     );
   }
 
@@ -94,6 +96,7 @@ class _PendingPrinting extends PrintingPlatform {
     OutputType outputType,
     bool forceCustomPrintPaper,
     bool windowsModernDialog,
+    PrinterPaper? paper,
   ) {
     layouts.add(onLayout);
     final job = Completer<bool>();

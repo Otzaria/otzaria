@@ -9,21 +9,18 @@
 #include <shobjidl.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <cstring>
+#include <mutex>
+#include <optional>
+#include <set>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace {
 
 using Microsoft::WRL::ComPtr;
-
-void RunAddUserTasks() {
-  const HRESULT hr = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  if (SUCCEEDED(hr)) {
-    jump_list::AddUserTasks();
-    ::CoUninitialize();
-  }
-}
 
 // PKEY_Title — מוגדר מקומית במקום להסתמך על <propkey.h>, שמספק רק הצהרה
 // (לא הגדרה) ללא INITGUID, ועלול להיכלל מראש דרך shell headers ולשבור את
@@ -122,9 +119,72 @@ HRESULT CreateTaskShellLink(const std::wstring& arguments,
   return S_OK;
 }
 
+// מחלק את [budget] המקומות בין הקטגוריות בסבב, כדי שחלון עם הרבה
+// כרטיסיות לא ידחק את האחרים מהרשימה.
+// ⚠️ ב-heap ולא משוחרר: thread עובד שנותק ביציאה עדיין ניגש אליו אחרי
+// שהאובייקטים הסטטיים נהרסו.
+struct WorkerState {
+  std::mutex mutex;
+  std::optional<std::vector<jump_list::Category>> pending;
+  bool running = false;
+  bool stopping = false;
+  // פריטים שהמשתמש הסיר ("הסר מרשימה זו"); ה-Shell מדווח עליהם פעם אחת,
+  // ופריט כזה ב-AppendCategory מפיל את כל הקטגוריה.
+  std::set<std::wstring> removed;
+  // מסומן כל עוד אין thread עובד.
+  HANDLE idle = ::CreateEventW(nullptr, TRUE, TRUE, nullptr);
+};
+
+WorkerState& State() {
+  static WorkerState* state = new WorkerState();
+  return *state;
+}
+
+void RememberRemoved(IObjectArray* removed) {
+  UINT count = 0;
+  if (!removed || FAILED(removed->GetCount(&count))) return;
+  for (UINT i = 0; i < count; ++i) {
+    ComPtr<IShellLinkW> link;
+    if (FAILED(removed->GetAt(i, IID_PPV_ARGS(&link)))) continue;
+    wchar_t arguments[INFOTIPSIZE] = {0};
+    if (SUCCEEDED(link->GetArguments(arguments, INFOTIPSIZE))) {
+      std::lock_guard<std::mutex> lock(State().mutex);
+      State().removed.insert(arguments);
+    }
+  }
+}
+
+bool WasRemoved(const std::wstring& arguments) {
+  std::lock_guard<std::mutex> lock(State().mutex);
+  return State().removed.count(arguments) > 0;
+}
+
+std::vector<size_t> AllocateSlots(
+    const std::vector<jump_list::Category>& categories, size_t budget) {
+  std::vector<size_t> taken(categories.size(), 0);
+  bool progress = true;
+  while (budget > 0 && progress) {
+    progress = false;
+    for (size_t i = 0; i < categories.size() && budget > 0; ++i) {
+      if (taken[i] < categories[i].items.size()) {
+        ++taken[i];
+        --budget;
+        progress = true;
+      }
+    }
+  }
+  return taken;
+}
+
+HRESULT CreateCollection(ComPtr<IObjectCollection>* out) {
+  return ::CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr,
+                            CLSCTX_INPROC_SERVER,
+                            IID_PPV_ARGS(out->GetAddressOf()));
+}
+
 }  // namespace
 
-bool jump_list::AddUserTasks() {
+bool jump_list::Commit(const std::vector<Category>& categories) {
   ComPtr<ICustomDestinationList> destination_list;
   HRESULT hr =
       ::CoCreateInstance(CLSID_DestinationList, nullptr, CLSCTX_INPROC_SERVER,
@@ -133,65 +193,119 @@ bool jump_list::AddUserTasks() {
     return false;
   }
 
+  PWSTR app_id = nullptr;
+  if (SUCCEEDED(::GetCurrentProcessExplicitAppUserModelID(&app_id))) {
+    hr = destination_list->SetAppID(app_id);
+    ::CoTaskMemFree(app_id);
+    if (FAILED(hr)) return false;
+  }
+
   UINT max_slots = 0;
   ComPtr<IObjectArray> removed;
   hr = destination_list->BeginList(&max_slots, IID_PPV_ARGS(&removed));
   if (FAILED(hr)) {
     return false;
   }
+  RememberRemoved(removed.Get());
 
-  ComPtr<IObjectCollection> collection;
-  hr = ::CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr,
-                          CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&collection));
-  if (FAILED(hr)) {
-    destination_list->AbortList();
-    return false;
-  }
-
+  ComPtr<IObjectCollection> tasks;
   ComPtr<IShellLinkW> new_window;
-  hr = CreateTaskShellLink(L"otzaria://window/new", L"חלון חדש", &new_window);
-  if (FAILED(hr)) {
-    destination_list->AbortList();
-    return false;
-  }
-  collection->AddObject(new_window.Get());
-
-  ComPtr<IObjectArray> items;
-  hr = collection.As(&items);
-  if (FAILED(hr)) {
-    destination_list->AbortList();
-    return false;
+  if (SUCCEEDED(CreateCollection(&tasks)) &&
+      SUCCEEDED(CreateTaskShellLink(L"otzaria://window/new", L"חלון חדש",
+                                    &new_window))) {
+    tasks->AddObject(new_window.Get());
+    ComPtr<IObjectArray> task_items;
+    if (SUCCEEDED(tasks.As(&task_items))) {
+      destination_list->AddUserTasks(task_items.Get());
+    }
   }
 
-  hr = destination_list->AddUserTasks(items.Get());
-  if (FAILED(hr)) {
-    destination_list->AbortList();
-    return false;
+  // מעבר ל-max_slots המערכת לא מציגה, ו-AppendCategory נכשל. מקום אחד
+  // שמור למשימה.
+  const size_t budget = max_slots > 1 ? max_slots - 1 : 0;
+  std::vector<Category> shown = categories;
+  for (Category& category : shown) {
+    auto& items = category.items;
+    items.erase(std::remove_if(items.begin(), items.end(),
+                               [](const Item& item) {
+                                 return item.title.empty() ||
+                                        WasRemoved(item.uri);
+                               }),
+                items.end());
+  }
+  const std::vector<size_t> taken = AllocateSlots(shown, budget);
+  for (size_t i = 0; i < shown.size(); ++i) {
+    if (taken[i] == 0) continue;
+    ComPtr<IObjectCollection> collection;
+    if (FAILED(CreateCollection(&collection))) continue;
+    for (size_t j = 0; j < taken[i]; ++j) {
+      const Item& item = shown[i].items[j];
+      ComPtr<IShellLinkW> link;
+      if (SUCCEEDED(CreateTaskShellLink(item.uri, item.title, &link))) {
+        collection->AddObject(link.Get());
+      }
+    }
+    ComPtr<IObjectArray> items;
+    if (FAILED(collection.As(&items))) continue;
+    // כשל בקטגוריה אחת אינו מבטל את האחרות ואת המשימה.
+    destination_list->AppendCategory(shown[i].title.c_str(), items.Get());
   }
 
   return SUCCEEDED(destination_list->CommitList());
 }
 
 namespace {
-std::thread g_tasks_thread;
+
+void RunPendingUpdates() {
+  const HRESULT hr = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+  for (;;) {
+    std::vector<jump_list::Category> categories;
+    {
+      WorkerState& state = State();
+      std::lock_guard<std::mutex> lock(state.mutex);
+      if (!state.pending.has_value() || state.stopping) {
+        state.pending.reset();
+        state.running = false;
+        ::SetEvent(state.idle);
+        break;
+      }
+      categories = std::move(*state.pending);
+      state.pending.reset();
+    }
+    if (SUCCEEDED(hr)) jump_list::Commit(categories);
+  }
+  if (SUCCEEDED(hr)) ::CoUninitialize();
+}
+
 }  // namespace
 
-void jump_list::AddUserTasksAsync() {
+void jump_list::UpdateAsync(std::vector<Category> categories) {
+  WorkerState& state = State();
+  std::lock_guard<std::mutex> lock(state.mutex);
+  if (state.stopping) return;
+  state.pending = std::move(categories);
+  if (state.running) return;
+  state.running = true;
+  ::ResetEvent(state.idle);
   try {
-    g_tasks_thread = std::thread(RunAddUserTasks);
+    std::thread(RunPendingUpdates).detach();
   } catch (const std::exception&) {
-    // בלי thread ה-Jump List נשאר בלי המשימות; זה עדיף על עצירת ה-UI thread.
+    // בלי thread ה-Jump List נשאר ישן; זה עדיף על עצירת ה-UI thread.
+    state.running = false;
+    state.pending.reset();
+    ::SetEvent(state.idle);
   }
 }
 
 void jump_list::WaitForPendingTasks(DWORD timeout_ms) {
-  if (!g_tasks_thread.joinable()) return;
-  // ExitProcess באמצע CommitList הורג את ה-thread בתוך קוד ה-Shell — מסלול
-  // ידוע לתקיעה ביציאה. ממתינים מעט, ואם עדיין רץ — מנתקים.
-  const HANDLE handle = g_tasks_thread.native_handle();
-  if (::WaitForSingleObject(handle, timeout_ms) == WAIT_OBJECT_0) {
-    g_tasks_thread.join();
-  } else {
-    g_tasks_thread.detach();
+  WorkerState& state = State();
+  {
+    std::lock_guard<std::mutex> lock(state.mutex);
+    state.stopping = true;
+    state.pending.reset();
+    if (!state.running) return;
   }
+  // ExitProcess באמצע CommitList הורג את ה-thread בתוך קוד ה-Shell — מסלול
+  // ידוע לתקיעה ביציאה. ממתינים מעט; ה-thread מנותק ממילא.
+  ::WaitForSingleObject(state.idle, timeout_ms);
 }

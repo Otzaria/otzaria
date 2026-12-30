@@ -685,6 +685,45 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  // Windows (#6956): חלון שנפתח כשהאפליקציה ברקע הוא כבר החלון הפעיל של ה-thread,
+  // ולכן לחיצת עכבר שמביאה אותו לחזית אינה שולחת WM_ACTIVATE — אין הודעה מהבקר.
+  testWidgets('לחיצה בחלון Dart מפעילה אותו גם בלי הודעת הפעלה מהבקר', (
+    tester,
+  ) async {
+    final windows = FakeViewWindows(tester);
+    await pumpHost(tester, windows.registry);
+    final a = windows.registry.open(size: const Size(800, 600))!;
+    final b = windows.registry.open(size: const Size(800, 600))!;
+    await tester.pump();
+    expect(LastActiveWindow.id, AppWindowId.primary);
+    expect(windows.stubOf(b).activated, isFalse);
+
+    var pointer = 0;
+    Future<void> click(ViewWindowEntry entry) async {
+      final viewId = entry.handle.view.viewId;
+      pointer++;
+      const position = Offset(20, 14);
+      tester.binding.handlePointerEvent(
+        PointerDownEvent(viewId: viewId, pointer: pointer, position: position),
+      );
+      tester.binding.handlePointerEvent(
+        PointerUpEvent(viewId: viewId, pointer: pointer, position: position),
+      );
+      await tester.pump();
+    }
+
+    await click(b);
+    expect(LastActiveWindow.id, b.id);
+    expect(AppWindowKeys.current, same(b.keys));
+
+    await click(a);
+    expect(LastActiveWindow.id, a.id);
+    expect(AppWindowKeys.current, same(a.keys));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('macOS: אירוע הפוקוס של התצוגה מפעיל את החלון שלה', (
     tester,
   ) async {

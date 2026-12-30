@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:otzaria/text_book/view/split_book_next_part_button.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:otzaria/book_common/utils/category_settings_utils.dart';
@@ -24,6 +25,8 @@ import 'package:otzaria/text_book/view/page_shape/utils/commentary_anchor_links.
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
+import 'package:otzaria/book_common/utils/link_anchor_markers.dart'
+    show visibleCharCount;
 import 'package:otzaria/workspaces/workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
@@ -147,6 +150,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   String? _rightCommentator;
   String? _bottomCommentator;
   String? _bottomRightCommentator;
+
+  /// טורים שמוצגת בהם ברירת המחדל של הספר במקום מפרש שאין לו קישורים לספר
+  /// (#7699): טור → המפרש השמור, שנכתב בחזרה בכל שמירה עד שהטור מוחלף.
+  Map<String, String> _replacedCommentators = const {};
   bool _isLoadingConfig = true;
   int _loadConfigurationGeneration = 0;
   int _appliedConfigurationGeneration = 0;
@@ -380,7 +387,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     );
   }
 
-  void _refreshLinksForCurrentConfiguration(String reason) {
+  void _refreshLinksForCurrentConfiguration(
+    String reason, {
+    bool force = true,
+  }) {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) {
       return;
@@ -390,6 +400,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       RefreshLinksForCurrentWindow(
         reason: reason,
         workspaceId: _activeWorkspaceId,
+        pageShapeTargets: _replacedCommentators.isEmpty
+            ? null
+            : (book: state.book, titles: _displayedCommentators(state)),
+        force: force,
       ),
     );
   }
@@ -445,15 +459,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       );
     } else {
       // אין הגדרה שמורה בכלל - השתמש בברירות מחדל
-      final defaultsFuture =
-          widget.defaultsLoader?.call(
-            state.book,
-            state.availableCommentators,
-          ) ??
-          PageShapeDefaultCommentators.getPageShapeDefaults(
-            state.book,
-            availableCommentators: state.availableCommentators,
-          );
+      final defaultsFuture = _loadDefaults(state);
       final hiddenTitles = await hiddenTitlesFuture;
       final defaults = await defaultsFuture;
       if (!mounted || generation != _loadConfigurationGeneration) return;
@@ -474,6 +480,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       _rightCommentator = commentators['right'];
       _bottomCommentator = commentators['bottom'];
       _bottomRightCommentator = commentators['bottomRight'];
+      _replacedCommentators = const {};
+      _superDiscoveryDone = false;
       _columnVisibility = visibility;
       _appliedConfigurationGeneration = generation;
       _isLoadingConfig = false;
@@ -482,9 +490,83 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       PageShapeTabLayout(commentators: commentators, visibility: visibility),
     );
     if (state.commentatorsLoaded) {
-      _refreshLinksForCurrentConfiguration('page-shape configuration loaded');
+      // ה-bloc כבר טען את החלון לפי אותה הגדרה; שולפים רק אם המפרשים השתנו.
+      _refreshLinksForCurrentConfiguration(
+        'page-shape configuration loaded',
+        force: false,
+      );
       unawaited(_discoverSuperCommentators());
     }
+  }
+
+  Future<({Map<String, String?> commentators, Map<String, bool> visibility})>
+  _loadDefaults(TextBookLoaded state) =>
+      widget.defaultsLoader?.call(state.book, state.availableCommentators) ??
+      PageShapeDefaultCommentators.getPageShapeDefaults(
+        state.book,
+        availableCommentators: state.availableCommentators,
+      );
+
+  Map<String, String?> get _columnCommentators => {
+    'left': _leftCommentator,
+    'right': _rightCommentator,
+    'bottom': _bottomCommentator,
+    'bottomRight': _bottomRightCommentator,
+  };
+
+  /// טור שנשמר בו מפרש בלי קישורים לספר הזה (למשל בחירה לקטגוריה מספר אחר,
+  /// #7699) מקבל את ברירת המחדל של הספר. ההגדרה השמורה אינה משתנה.
+  Future<bool> _replaceUnavailableCommentators(
+    TextBookLoaded state,
+    Map<String, String> superParents,
+    bool Function() isCurrent,
+  ) async {
+    final current = _columnCommentators;
+    final columns = [
+      for (final MapEntry(key: column, value: title) in current.entries)
+        if (title != null &&
+            title != kNotesCommentatorTitle &&
+            !isPageShapeRemainingCommentatorsValue(title) &&
+            !isPageShapeMultipleCommentatorsMode(title) &&
+            !state.availableCommentators.contains(title) &&
+            !superParents.containsKey(title))
+          column,
+    ];
+    if (columns.isEmpty) return false;
+    final defaults = await _loadDefaults(state);
+    final hiddenTitles = await currentHiddenBookTitles();
+    if (!isCurrent()) return false;
+
+    final replacements = _resolveCommentatorNames(
+      defaults.commentators,
+      state.availableCommentators,
+      state.book.title,
+      hiddenTitles,
+    );
+    final shown = _columnCommentators;
+    final stored = Map.of(_replacedCommentators);
+    for (final column in columns) {
+      final replacement = replacements[column];
+      if (shown[column] == current[column] &&
+          state.availableCommentators.contains(replacement)) {
+        stored[column] = current[column]!;
+        shown[column] = replacement;
+      }
+    }
+    if (stored.length == _replacedCommentators.length) return false;
+
+    setState(() {
+      _replacedCommentators = stored;
+      _leftCommentator = shown['left'];
+      _rightCommentator = shown['right'];
+      _bottomCommentator = shown['bottom'];
+      _bottomRightCommentator = shown['bottomRight'];
+    });
+    _tabLayout?.noteShown(
+      PageShapeTabLayout(commentators: shown, visibility: _columnVisibility),
+    );
+    _refreshLinksForCurrentConfiguration('page-shape unavailable replaced');
+    return true;
   }
 
   /// התאמת שמות מפרשים בסיסיים לשמות מלאים מתוך הקישורים הזמינים
@@ -545,9 +627,20 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   /// מפרשי-העל מתגלים מסיכום הקישורים של כל מפרש שנבחר בטור (גם בטור מוסתר),
   /// ב-worker ופעם אחת לכל מפרש.
   Future<void> _discoverSuperCommentators() async {
-    final state = context.read<TextBookBloc>().state;
+    final bloc = context.read<TextBookBloc>();
+    final state = bloc.state;
     if (state is! TextBookLoaded) return;
     final generation = ++_superDiscoveryGeneration;
+    final configuration = _appliedConfigurationGeneration;
+    bool isCurrent() {
+      final latest = bloc.state;
+      return mounted &&
+          configuration == _loadConfigurationGeneration &&
+          generation == _superDiscoveryGeneration &&
+          latest is TextBookLoaded &&
+          identical(latest.book, state.book);
+    }
+
     final parents = _superParentCandidates(state);
     final provider = LibraryProviderManager.instance.databaseProvider;
     final cachePrefix = '${state.book.title}|';
@@ -570,7 +663,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       if (!mounted) return;
       _superTargetsByTitle['$cachePrefix$parent'] = targets;
     }
-    if (!mounted || generation != _superDiscoveryGeneration) return;
+    if (!isCurrent()) return;
     final parentsBySuper = superCommentatorParents(
       parents.where(state.availableCommentators.contains).toList(),
       {
@@ -594,14 +687,32 @@ class _PageShapeScreenState extends State<PageShapeScreen>
           .firstOrNull;
       if (parent != null) parentsBySuper.putIfAbsent(title, () => parent);
     }
-    if (_superDiscoveryDone &&
-        mapEquals(parentsBySuper, _superCommentatorParents)) {
+    final replaced =
+        await _replaceUnavailableCommentators(
+          state,
+          parentsBySuper,
+          isCurrent,
+        ).onError<Object>((error, stackTrace) {
+          ErrorLogFile.appendInBackground(
+            title: 'כשל בטעינת מפרשי ברירת מחדל בתצוגת טורים',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          return false;
+        });
+    if (!isCurrent()) return;
+    if (replaced) {
+      // גם ברירת המחדל שנוספה יכולה להציע טורים למפרשי־העל שלה.
+      await _discoverSuperCommentators();
       return;
     }
-    setState(() {
-      _superCommentatorParents = parentsBySuper;
-      _superDiscoveryDone = true;
-    });
+    if (!_superDiscoveryDone ||
+        !mapEquals(parentsBySuper, _superCommentatorParents)) {
+      setState(() {
+        _superCommentatorParents = parentsBySuper;
+        _superDiscoveryDone = true;
+      });
+    }
   }
 
   /// מפרש "נדיר" הוא בדרך כלל קישור בודד שסווג בטעות — אינו מוצע בטורים.
@@ -766,25 +877,17 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     TextBookLoaded state,
     List<String> commentators,
   ) async {
-    await _saveCommentatorConfiguration(
-      state,
-      right: encodePageShapeCommentatorsSelection(
-        commentators,
-        forceMultipleMode: true,
-      ),
-    );
-
-    if (!mounted) {
-      return;
-    }
-
     setState(() {
+      _replacedCommentators = Map.of(_replacedCommentators)..remove('right');
       _rightCommentator = encodePageShapeCommentatorsSelection(
         commentators,
         forceMultipleMode: true,
       );
     });
-    _refreshLinksForCurrentConfiguration('right pane selection changed');
+    await _saveCommentatorConfiguration(state);
+    if (mounted) {
+      _refreshLinksForCurrentConfiguration('right pane selection changed');
+    }
   }
 
   String? _rightPaneLabel(TextBookLoaded state) {
@@ -881,19 +984,25 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   /// שמירת המפרשים והטורים המוסתרים ליעד שממנו נטענו: הלשונית, שולחן
   /// העבודה, הספר או הקטגוריה. מחזיר את היעד שנבחר.
   Future<({bool tab, String? workspaceId, String? category})>
-  _saveCommentatorConfiguration(TextBookLoaded state, {String? right}) async {
+  _saveCommentatorConfiguration(TextBookLoaded state) async {
+    final stored = _replacedCommentators;
     final config = {
-      'left': _leftCommentator,
-      'right': right ?? _rightCommentator,
-      'bottom': _bottomCommentator,
-      'bottomRight': _bottomRightCommentator,
+      'left': stored['left'] ?? _leftCommentator,
+      'right': stored['right'] ?? _rightCommentator,
+      'bottom': stored['bottom'] ?? _bottomCommentator,
+      'bottomRight': stored['bottomRight'] ?? _bottomRightCommentator,
     };
     final layout = PageShapeTabLayout(
       commentators: config,
       visibility: _columnVisibility,
     );
     final tabLayout = _tabLayout;
-    tabLayout?.noteShown(layout);
+    tabLayout?.noteShown(
+      PageShapeTabLayout(
+        commentators: _columnCommentators,
+        visibility: _columnVisibility,
+      ),
+    );
     if (tabLayout != null && tabLayout.isSet) {
       tabLayout.setOverride(layout);
       return (tab: true, workspaceId: null, category: null);
@@ -930,6 +1039,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     if (state is! TextBookLoaded) return;
 
     setState(() {
+      _replacedCommentators = Map.of(_replacedCommentators)..remove(column);
       switch (column) {
         case 'left':
           _leftCommentator = replacement;
@@ -1350,8 +1460,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
   }) {
     final superParent = _superCommentatorParents[commentatorName];
     final state = context.read<TextBookBloc>().state;
-    if (superParent == null &&
-        !_superDiscoveryDone &&
+    if (!_superDiscoveryDone &&
         commentatorName != kNotesCommentatorTitle &&
         state is TextBookLoaded &&
         state.commentatorsLoaded &&
@@ -1413,8 +1522,20 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     },
   );
 
-  /// הטקסט הראשי; לחיצה בו ממקדת את הערות הספר.
-  Widget _buildMainText(TextBookLoaded state) => Listener(
+  /// הטקסט הראשי. בספר מקרא מחולק — כפתור המעבר לחלק הסמוך בסוף הרשימה.
+  Widget _buildMainText(TextBookLoaded state) {
+    final text = _buildMainTextViewer(state);
+    final tab = widget.tab;
+    if (tab == null) return text;
+    return SplitBookNextPartButton(
+      tab: tab,
+      content: state.content,
+      child: text,
+    );
+  }
+
+  /// לחיצה בטקסט הראשי ממקדת את הערות הספר.
+  Widget _buildMainTextViewer(TextBookLoaded state) => Listener(
     onPointerDown: (_) => _focusMainBookNotes(),
     child: SimpleTextViewer(
       key: _mainTextViewerKey,
@@ -1465,6 +1586,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       currentRight: _rightCommentator,
       currentBottom: _bottomCommentator,
       currentBottomRight: _bottomRightCommentator,
+      replacedCommentators: _replacedCommentators,
       currentWorkspaceId: _activeWorkspaceId,
       configurationGeneration: _appliedConfigurationGeneration,
       applyTextMaxWidth: _applyTextMaxWidth,
@@ -2072,7 +2194,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   final ScrollOffsetController _scrollOffsetController =
       ScrollOffsetController();
   List<Link> _relevantLinks = const [];
-  CommentarySyncIndex _syncIndex = const CommentarySyncIndex.empty();
+  CommentarySyncIndex _syncIndex = CommentarySyncIndex.empty();
   SuperCommentaryLinkLoader? _superLinks;
 
   // עוגני מפרשי-המפרש (שער הציון וכד') והלינקר בתוך טקסט המפרש — נטענים
@@ -2350,11 +2472,27 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   void _onMainPositionsChanged() {
     if (!mounted) return;
     final state = context.read<TextBookBloc>().state;
-    if (state is! TextBookLoaded || state.selectedIndex != null) return;
+    if (state is! TextBookLoaded) return;
+    final selected = state.selectedIndex;
+    if (selected != null) {
+      // שורה נבחרת עם סמני עוגן — המפרש ממשיך לפי הסמן שנקרא בתוכה (#7846).
+      if (_canFollowMarkers(
+        state,
+        CommentarySyncHelper.getLogicalIndex(selected, state.content),
+      )) {
+        _syncWithMainText(state);
+      }
+      return;
+    }
     final line = _referenceMainLine(state);
-    if (line == null || line == _lastReferenceMainLine) return;
+    if (line == null) return;
+    // בתוך שורה עם סמני עוגן היעד תלוי גם במיקום שבתוכה (#7015); מניעת
+    // התזוזה כשהיעד לא השתנה נעשית ב-shouldMoveCommentary.
+    if (line == _lastReferenceMainLine && !_canFollowMarkers(state, line)) {
+      return;
+    }
     _lastReferenceMainLine = line;
-    _syncWithMainText(state);
+    _syncWithMainText(state, referenceMainLine: line);
   }
 
   @override
@@ -2663,6 +2801,33 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   int _resolveCurrentMainIndex(TextBookLoaded state) =>
       state.selectedIndex ?? _referenceMainLine(state) ?? 0;
 
+  String? _measuredLine;
+  int _measuredLineLength = 0;
+
+  bool _canFollowMarkers(TextBookLoaded state, int line) =>
+      _syncIndex.hasMarkersOn(line) &&
+      !_isNotesColumn &&
+      _superLinks == null &&
+      state.book.versionTitle == null &&
+      (state.shownCommentators?.contains(widget.commentatorName) ?? true) &&
+      state.bodyDisplayProfile.showAnchorMarkers;
+
+  /// אומדן היסט התווים הגלויים לפי החלק האנכי של הפסקה מעל קו הסנכרון.
+  int? _markerOffset(TextBookLoaded state, int logicalIndex) {
+    if (logicalIndex >= state.content.length ||
+        !_canFollowMarkers(state, logicalIndex)) {
+      return null;
+    }
+    final point = widget.mainLines?.pointCrossingViewport(_syncAlignment);
+    if (point == null || point.line != logicalIndex) return null;
+    final line = state.content[logicalIndex];
+    if (!identical(line, _measuredLine)) {
+      _measuredLine = line;
+      _measuredLineLength = visibleCharCount(line);
+    }
+    return (point.intraLineFraction * _measuredLineLength).floor();
+  }
+
   int? _resolveInitialCommentaryTargetIndex(TextBookLoaded state) {
     if (_relevantLinks.isEmpty) {
       return null;
@@ -2679,6 +2844,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     return _syncIndex.targetIndexFor(
       logicalIndex,
       sourceRange: _commentarySourceRange(state),
+      markerOffset: _markerOffset(state, logicalIndex),
+      notes: state.bookNotes.notesAt(logicalIndex),
     );
   }
 
@@ -3031,7 +3198,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   }
 
   /// סנכרון המפרש עם הטקסט הראשי
-  void _syncWithMainText(TextBookLoaded state) {
+  void _syncWithMainText(TextBookLoaded state, {int? referenceMainLine}) {
     // אם אין תוכן - אין מה לסנכרן
     if (_content == null || _content!.isEmpty) return;
 
@@ -3049,7 +3216,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     }
 
     // שורה שנבחרה גוברת; אחרת השורה שחוצה את שליש המסך, לא השורה העליונה.
-    final currentMainIndex = state.selectedIndex ?? _referenceMainLine(state);
+    final currentMainIndex =
+        state.selectedIndex ?? referenceMainLine ?? _referenceMainLine(state);
     if (currentMainIndex == null) return;
 
     // חישוב האינדקס הלוגי (עם טיפול בכותרות)
@@ -3061,6 +3229,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     final targetIndex = _syncIndex.targetIndexFor(
       logicalIndex,
       sourceRange: sourceRange,
+      markerOffset: _markerOffset(state, logicalIndex),
+      notes: state.bookNotes.notesAt(logicalIndex),
     );
 
     // אם אין קישור - לא מזיזים את המפרש
@@ -3091,7 +3261,8 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       if (_lastSyncedIndex == null) {
         // סנכרון ראשוני: הרשימה נבנתה מאינדקס 0 וחייבת להגיע למקומה מיד.
         _scrollController.jumpTo(index: targetIndex, alignment: _syncAlignment);
-      } else if (state.selectedIndex != null) {
+      } else if (state.selectedIndex != null &&
+          state.selectedIndex != _lastSyncedMainIndex) {
         AppMotion.scroll(
           context,
           AppTokens.animPanelSlide,
@@ -3135,6 +3306,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
       epsilon: _glideEpsilonPixels,
     );
     if (delta == null) {
+      if (targetIndex != _lastSyncedIndex) {
+        // היעד החדש כבר מיושר, אבל גלילה קודמת עוד יכולה להזיז אותו.
+        _scrollOffsetController.jumpBy(0);
+      }
       return;
     }
 

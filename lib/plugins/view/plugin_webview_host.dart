@@ -25,7 +25,9 @@ import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_handler.dart';
 import 'package:otzaria/plugins/view/plugin_actions.dart';
 import 'package:otzaria/plugins/view/plugin_confirmation_dialog.dart';
+import 'package:otzaria/app_report/view/widgets/app_report_images_section.dart';
 import 'package:otzaria/reports/view/report_sender_email_field.dart';
+import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/bridge/plugin_save_target.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -107,6 +109,12 @@ Future<void> loadPluginDevServer(
 
 WebResourceResponse _forbidden() =>
     WebResourceResponse(statusCode: 403, reasonPhrase: 'Forbidden');
+
+/// על 204 הדפדפן מבטל את הניווט: הדף הנוכחי וההיסטוריה נשארים כמו שהם. על 403
+/// ריק WebView2 מציג במסמך את דף השגיאה של Edge. ה-fork של Windows מזהה את
+/// ה-204 הזה לפי ה-NavigationId של הניווט, ולא מדווח עליו כ-onReceivedError.
+WebResourceResponse _navigationAborted() =>
+    WebResourceResponse(statusCode: 204, reasonPhrase: 'No Content');
 
 /// החיווט המשותף ללשונית התוסף ולמופע הרקע: ה-bridge, שערי הניווט והבקשות
 /// וקריאות ה-WebView הזהות. ההבדלים בין המופעים נשארים אצל כל אחד מהם.
@@ -309,6 +317,10 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         layoutWidth: readingLayoutWidthResolverOf(context),
       ),
       resolveReference: buildPluginReferenceResolver(findRefRepository),
+      resolveVisibleReference: buildPluginReferenceResolver(
+        findRefRepository,
+        respectHidden: true,
+      ),
       resolveRefToLine: (book, ref) =>
           PluginRefLineResolver().resolve(book: book, ref: ref),
       themePayloadBuilder: currentThemePayload,
@@ -377,6 +389,48 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
               onConfirm: () => field.currentState?.validate() ?? false,
             );
             return confirmed ? email.trim() : null;
+          },
+      showReportSenderWithImagesDialog:
+          ({
+            required String title,
+            required String content,
+            required String initialEmail,
+            required bool emailRequired,
+          }) async {
+            final ctx = adapter.rpcWindowContext ?? dialogContext;
+            if (ctx == null || !ctx.mounted) return null;
+            final field = GlobalKey<ReportSenderEmailFieldState>();
+            var email = initialEmail;
+            final images = ValueNotifier<List<AppReportImage>>(const []);
+            final confirmed = await _confirmationDialog.show(
+              context: ctx,
+              title: title,
+              content: content,
+              footer: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ReportSenderEmailField(
+                    key: field,
+                    initialValue: initialEmail,
+                    isRequired: emailRequired,
+                    onChanged: (value) => email = value,
+                  ),
+                  const SizedBox(height: 16),
+                  ValueListenableBuilder<List<AppReportImage>>(
+                    valueListenable: images,
+                    builder: (_, value, _) => AppReportImagesSection(
+                      images: value,
+                      onChanged: (next) => images.value = next,
+                    ),
+                  ),
+                ],
+              ),
+              onConfirm: () => field.currentState?.validate() ?? false,
+            );
+            // ה-notifier נשאר חי עד שהמסלול נסגר לגמרי; אין listeners אחריו.
+            return confirmed
+                ? (email: email.trim(), images: images.value)
+                : null;
           },
       showWarningDialog:
           ({
@@ -786,9 +840,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   }
 
   /// [onDeepLink] — רק בלשונית: קישור otzaria:// שנלחץ בדף.
+  /// [onBlockedWebsite] — רק בלשונית: הדף ניסה לעבור לאתר שהתוסף לא רשאי לפתוח.
   Future<NavigationActionPolicy> pluginNavigationPolicy(
     NavigationAction navigationAction, {
     Future<void> Function(Uri, NavigationAction)? onDeepLink,
+    void Function(Uri)? onBlockedWebsite,
   }) async {
     try {
       final uri = navigationAction.request.url;
@@ -820,9 +876,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         _logFileServerDenial(uri);
         return NavigationActionPolicy.CANCEL;
       }
-      if ((uri.scheme == 'http' || uri.scheme == 'https') &&
-          await _isNetworkUriAllowed(uri)) {
-        return NavigationActionPolicy.ALLOW;
+      if (uri.scheme == 'http' || uri.scheme == 'https') {
+        if (await _isNetworkUriAllowed(uri)) {
+          return NavigationActionPolicy.ALLOW;
+        }
+        if (navigationAction.isForMainFrame) onBlockedWebsite?.call(uri);
       }
       return NavigationActionPolicy.CANCEL;
     } catch (e) {
@@ -832,9 +890,11 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
   }
 
   /// [headless] — מגיש את מעטפת ה-HTML הווירטואלית של תוסף ללא ממשק.
+  /// [onBlockedWebsite] — כמו ב-[pluginNavigationPolicy], למסמך שנחסם כאן.
   Future<WebResourceResponse?> interceptPluginRequest(
     WebResourceRequest request, {
     bool headless = false,
+    void Function(Uri)? onBlockedWebsite,
   }) async {
     try {
       final uri = request.url;
@@ -882,7 +942,13 @@ mixin PluginWebViewHost<T extends StatefulWidget> on State<T> {
         return _forbidden();
       }
       if (uri.scheme == 'http' || uri.scheme == 'https') {
-        return await _isNetworkUriAllowed(uri) ? null : _forbidden();
+        if (await _isNetworkUriAllowed(uri)) return null;
+        // רק המסמך העליון של ניווט המסגרת הראשית. ב-Windows ה-fork מסמן כך רק
+        // את בקשת המסמך של הניווט שבתהליך (NavigationStarting); iframe,
+        // fetch/XHR ומשאבי משנה מגיעים עם false ומקבלים 403 ריק כמו קודם.
+        if (request.isForMainFrame != true) return _forbidden();
+        onBlockedWebsite?.call(uri);
+        return _navigationAborted();
       }
       return null;
     } catch (e) {

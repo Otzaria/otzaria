@@ -653,7 +653,8 @@ void main() {
         );
         final origin = tester.getTopLeft(find.byKey(_verticalHostKey));
         // לחיצה והחזקה מתחת למחוון, ואז גרירה בלי לשחרר.
-        final pressAt = origin + const Offset(12, 100);
+        // בתוך נתיב האגודל, ברצועה הימנית של המסילה.
+        final pressAt = origin + const Offset(18, 100);
         final gesture = await tester.startGesture(
           pressAt,
           kind: PointerDeviceKind.mouse,
@@ -753,14 +754,13 @@ void main() {
       );
     });
 
-    testWidgets('מספר עמוד ארוך מרונדר בתוך FittedBox בפס האנכי', (
+    testWidgets('במנוחה אין מספר עמוד על האגודל האנכי (#7514)', (
       tester,
     ) async {
       final controller = _InteractiveController(page: 1234);
       await tester.pumpWidget(_buildVerticalScrollbarHarness(controller));
 
-      expect(find.text('1234'), findsOneWidget);
-      expect(find.byType(FittedBox), findsOneWidget);
+      expect(find.textContaining('1234'), findsNothing);
     });
 
     testWidgets('drag אופקי משתמש ב-Duration.zero בזמן גרירה', (tester) async {

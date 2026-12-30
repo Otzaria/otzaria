@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tools/calendar/models/calendar_event.dart';
+import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 import 'package:otzaria/tools/calendar/services/calendar_alerts_store.dart';
 import 'package:otzaria/tools/calendar/services/notification_service.dart';
 
@@ -280,3 +281,25 @@ CustomEvent futureEvent(String id, {int day = 25, String? icsSourceId}) =>
 
 /// המזהה שהפלנר נותן לתזכורת של אירוע חד-פעמי.
 int reminderId(String eventId) => eventId.hashCode;
+
+/// לקוח שרושם את הפקודות ומחזיר הצלחה, או את [failure].
+class FakeAlertsClient implements CalendarAlertsClient {
+  final sent = <String>[];
+  String? failure;
+  FutureOr<void> Function(String op)? onSend;
+
+  @override
+  Future<CalendarAlertsAck> send(
+    String op, [
+    Map<String, Object?> args = const {},
+  ]) async {
+    sent.add(op);
+    await onSend?.call(op);
+    return CalendarAlertsAck.fromReply(
+      failure == null ? {'ok': true} : {'ok': false, 'error': failure},
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

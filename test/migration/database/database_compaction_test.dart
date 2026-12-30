@@ -162,4 +162,67 @@ void main() {
     expect(await compactDatabaseIfFragmented(database), isTrue);
     expect(File(dbPath).lengthSync(), lessThan(sizeBeforeCompaction ~/ 2));
   });
+
+  group('ספרייה ש-patches ניפחו', () {
+    /// אינדקס צפוף כמו ב-DB של הפצה, ואז הכנסות לאמצעו ומחיקות.
+    void writeLibrary() {
+      final db = sqlite3.sqlite3.open(dbPath);
+      try {
+        db.execute('CREATE TABLE link (target INTEGER, note TEXT)');
+        db.execute(
+          'WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c '
+          "WHERE i < 60000) INSERT INTO link SELECT i * 7919 % 100003, 'n' "
+          'FROM c',
+        );
+        db.execute('CREATE INDEX idx_link_target ON link(target, note)');
+        db.execute(
+          'INSERT INTO link SELECT target, note FROM link WHERE rowid % 4 = 0',
+        );
+        db.execute('DELETE FROM link WHERE rowid % 7 = 0');
+      } finally {
+        db.close();
+      }
+    }
+
+    List<Object?> content(String file) {
+      final db = sqlite3.sqlite3.open(file, mode: sqlite3.OpenMode.readOnly);
+      try {
+        return [
+          db.select('PRAGMA integrity_check').single.values.single,
+          for (final sql in [
+            'SELECT rowid, * FROM link ORDER BY rowid',
+            'SELECT rowid, target FROM link INDEXED BY idx_link_target '
+                'ORDER BY target, rowid',
+            'SELECT type, name, sql FROM sqlite_schema ORDER BY name',
+          ])
+            for (final row in db.select(sql)) row.values.join('|'),
+        ];
+      } finally {
+        db.close();
+      }
+    }
+
+    test('העותק קטן, זהה בתוכנו, והקריאה מהמקור ממשיכה', () async {
+      writeLibrary();
+      final original = md5.convert(File(dbPath).readAsBytesSync());
+      final before = content(dbPath);
+      final copyPath = '$dbPath.new';
+      final reader = sqlite3.sqlite3.open(
+        dbPath,
+        mode: sqlite3.OpenMode.readOnly,
+      );
+      addTearDown(reader.close);
+
+      final copying = writeCompactLibraryCopy(dbPath, copyPath);
+      expect(reader.select('SELECT 1 FROM link LIMIT 1'), hasLength(1));
+      await copying;
+
+      expect(
+        File(copyPath).lengthSync(),
+        lessThan(File(dbPath).lengthSync() * 0.92),
+      );
+      expect(content(copyPath), before);
+      expect(md5.convert(File(dbPath).readAsBytesSync()), original);
+    });
+  });
 }

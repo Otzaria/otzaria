@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:otzaria/core/local_source_client.dart';
 
 /// GitHub דחה את הבקשה כי מכסת ה-API ללא הזדהות (60 לשעה לכל IP) נוצלה.
 class GithubRateLimitException implements Exception {
@@ -21,11 +22,15 @@ class GithubRateLimitException implements Exception {
 
 /// לקוח HTTP שהופך תשובת חסימת-מכסה של GitHub ל-[GithubRateLimitException],
 /// כדי שהמשתמש יראה מתי לנסות שוב במקום "403" גולמי.
-class GithubRateLimitAwareClient extends http.BaseClient {
+class GithubRateLimitAwareClient extends http.BaseClient
+    implements LocalSourceClient {
   final http.Client _inner;
 
   GithubRateLimitAwareClient([http.Client? inner])
     : _inner = inner ?? http.Client();
+
+  @override
+  bool get isLocalSource => isLocalSourceClient(_inner);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {

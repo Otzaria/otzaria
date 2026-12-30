@@ -402,11 +402,14 @@ class TextBookDisplayPanel extends StatelessWidget {
     // רק השדה שהשתנה נכתב כעקיפה — שאר השדות ממשיכים לרשת.
     final patch = next.toPatch().pruneAgainst(current);
     if (patch.isEmpty) return;
+    // ציוני המפרשים נשמרים לספר תמיד (#7663); שאר השדות רק כשההגדרה דלוקה.
     context.read<TextBookBloc>().add(
       ApplyDisplayPatch(
         target: target,
         patch: patch,
-        persistToBook: context.read<SettingsBloc>().state.enablePerBookSettings,
+        persistToBook:
+            context.read<SettingsBloc>().state.enablePerBookSettings ||
+            patch.anchorMarkers != null,
       ),
     );
   }
@@ -436,7 +439,7 @@ class TextBookDisplayPanel extends StatelessWidget {
           ],
           footer: settings.enablePerBookSettings
               ? 'השינויים נשמרים לספר זה'
-              : 'השינויים חלים על כרטיסייה זו בלבד',
+              : 'השינויים חלים על כרטיסייה זו בלבד; ציוני המפרשים נשמרים לספר',
           onReset: state.displayOverrides.isNotEmpty
               ? () => context.read<TextBookBloc>().add(
                   const ClearDisplayOverrides(),

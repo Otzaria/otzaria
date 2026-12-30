@@ -40,6 +40,7 @@ class _ScriptedInstaller extends PluginInstallerService {
   Future<PreparedInstall> prepareInstall(
     String archivePath, {
     bool forceOverwrite = false,
+    String? storeTrustToken,
   }) => prepare(forceOverwrite);
 
   @override

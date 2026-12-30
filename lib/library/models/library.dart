@@ -206,10 +206,76 @@ class Library extends Category {
         candidates.firstOrNull;
   }
 
+  /// כמו [getCompanionBook], אבל null כשכמה מהדורות מתאימות באותה מידה (גם
+  /// במדפים אחרים), במקום הראשונה בסריקה. ללחצן שמציע מהדורה מסוימת.
+  /// [byTitle] מ-[booksByNormalizedTitle] חוסך סריקת עץ בכל חיפוש.
+  Book? getUnambiguousCompanionBook(
+    Book book,
+    Type companionType, {
+    Map<String, List<Book>>? byTitle,
+  }) {
+    final category = book.category;
+    if (category != null) {
+      final normalizedTitle = _normalizeTitle(book.title);
+      final sameShelf = category.books
+          .where(
+            (b) =>
+                b.runtimeType == companionType &&
+                _normalizedTitleOf(b) == normalizedTitle,
+          )
+          .toList();
+      // מועמדים באותו מדף מכריעים, גם כשהם עמומים: מדף אחר אינו מבהיר.
+      if (sameShelf.isNotEmpty) return _singleCompanion(book, sameShelf);
+    }
+    return _singleCompanion(
+      book,
+      getCompanionBooks(book, companionType, byTitle: byTitle),
+    );
+  }
+
+  /// המועמד היחיד מאותו מקור, או המועמד היחיד בכלל כשאין מאותו מקור.
+  Book? _singleCompanion(Book book, List<Book> candidates) {
+    final sameSource = candidates
+        .where((c) => _isSameBookSource(book, c))
+        .toList();
+    if (sameSource.isNotEmpty) {
+      return sameSource.length == 1 ? sameSource.single : null;
+    }
+    return candidates.length == 1 ? candidates.single : null;
+  }
+
+  /// ספרי העץ לפי כותרת מנורמלת, בסדר הסריקה של [getCompanionBooks]. העץ
+  /// משתנה במקום, ולכן מי שמחזיק את המפה בונה אותה מחדש בכל דור קטלוג.
+  Map<String, List<Book>> booksByNormalizedTitle() {
+    final byTitle = <String, List<Book>>{};
+    void collect(Category category) {
+      for (final book in category.books) {
+        (byTitle[_normalizedTitleOf(book)] ??= []).add(book);
+      }
+      category.subCategories.forEach(collect);
+    }
+
+    collect(this);
+    return byTitle;
+  }
+
   /// כל מהדורות ה-[companionType] בספרייה שכותרתן זהה ל-[book], אחרי סינון
   /// ההתנגשויות. יותר מאחת = כפילות שם, שבה זהות המלווה אינה חד-משמעית.
-  List<Book> getCompanionBooks(Book book, Type companionType) {
+  List<Book> getCompanionBooks(
+    Book book,
+    Type companionType, {
+    Map<String, List<Book>>? byTitle,
+  }) {
     final normalizedTitle = _normalizeTitle(book.title);
+    if (byTitle != null) {
+      return [
+        ...?byTitle[normalizedTitle]?.where(
+          (candidate) =>
+              candidate.runtimeType == companionType &&
+              !_isCrossTraditionConflict(book, candidate),
+        ),
+      ];
+    }
     final candidates = <Book>[];
     void collect(Category category) {
       for (final candidate in category.books) {

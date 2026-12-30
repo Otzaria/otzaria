@@ -5,7 +5,7 @@ import 'package:otzaria/search/models/search_query_snapshot.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 
 class PersonalNotesQueryPlan {
   const PersonalNotesQueryPlan({

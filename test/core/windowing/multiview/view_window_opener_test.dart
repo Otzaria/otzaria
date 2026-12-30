@@ -614,20 +614,28 @@ void main() {
     expect(windows.registry.windows.last.slot, 3);
   });
 
-  testWidgets('פריים ראשון שלא הגיע: false, החלון נהרס והסשן נמחק', (
-    tester,
-  ) async {
-    final opener = makeOpener(tester, timeout: const Duration(seconds: 1));
-    // בלי MultiViewHost אין מי שיצייר את החלון.
-    await tester.pumpWidget(const SizedBox());
-    final future = opener.openWindow();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    expect(await future, isFalse);
-    expect(windows.handles.single.stub.destroyed, isTrue);
-    expect(windows.registry.windows, isEmpty);
-    expect(sessions.rows[2], isNull);
-  });
+  testWidgets(
+    'פריים ראשון שלא הגיע: false, החלון נהרס, הסשן נמחק והכשל נרשם ביומן',
+    (
+      tester,
+    ) async {
+      final opener = makeOpener(tester, timeout: const Duration(seconds: 1));
+      // בלי MultiViewHost אין מי שיצייר את החלון.
+      await tester.pumpWidget(const SizedBox());
+      final future = opener.openWindow();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(await future, isFalse);
+      expect(windows.handles.single.stub.destroyed, isTrue);
+      expect(windows.registry.windows, isEmpty);
+      expect(sessions.rows[2], isNull);
+
+      final events = WindowEventLog.instance.collect();
+      expect(events.map((e) => e['event']), ['open', 'openFailed', 'closed']);
+      expect(events[1]['error'], 'TimeoutException');
+      expect(events.last['firstFrame'], isFalse);
+    },
+  );
 
   testWidgets('יומן החלונות: פתיחה, פריים ראשון וחשיפה; מצב החלון לדוח', (
     tester,
@@ -654,22 +662,6 @@ void main() {
     expect(open['viewDevicePixelRatio'], 2);
     expect(open['windowContentSizeLogical'], '800.0x600.0');
     expect(windows.native.windowRectReads, previousRectReads);
-  });
-
-  testWidgets('יומן החלונות: פריים ראשון שלא הגיע נרשם, גם אחרי ההריסה', (
-    tester,
-  ) async {
-    final opener = makeOpener(tester, timeout: const Duration(seconds: 1));
-    await tester.pumpWidget(const SizedBox());
-    final future = opener.openWindow();
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    expect(await future, isFalse);
-
-    final events = WindowEventLog.instance.collect();
-    expect(events.map((e) => e['event']), ['open', 'openFailed', 'closed']);
-    expect(events[1]['error'], 'TimeoutException');
-    expect(events.last['firstFrame'], isFalse);
   });
 
   testWidgets('שחזור כל החלונות: משבצת וגבולות שמורים; פתיחה במקביל לא גונבת', (

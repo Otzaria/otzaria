@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/core/messages/messages_exports.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
@@ -20,7 +21,11 @@ const String kDonationPhoneNumber = '03-7630585';
 
 Future<void> _callDonationPhone() async {
   try {
-    if (await launchUrl(Uri(scheme: 'tel', path: kDonationPhoneNumber))) return;
+    if (await launchExternalUrl(
+      Uri(scheme: 'tel', path: kDonationPhoneNumber),
+    )) {
+      return;
+    }
   } catch (e) {
     debugPrint('Could not launch donation phone: $e');
   }
@@ -36,7 +41,7 @@ Future<void> _callDonationPhone() async {
 /// בלי canLaunchUrl — באנדרואיד 11+ הוא מחזיר false ל-https ומשתיק את הפתיחה.
 Future<void> _launchDonationPage() async {
   try {
-    await launchUrl(
+    await launchExternalUrl(
       Uri.parse(kNedarimDonationUrl),
       mode: LaunchMode.externalApplication,
     );

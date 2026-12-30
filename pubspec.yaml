@@ -35,7 +35,7 @@ dependencies:
     sdk: flutter
   otzaria_context_menu:
     path: packages/otzaria_context_menu
-  flutter_bloc: ^9.1.3
+  flutter_bloc: ^9.1.4
   bloc: ^9.2.3
   bloc_concurrency: ^0.3.2
   equatable: ^3.0.0
@@ -47,7 +47,7 @@ dependencies:
   # נסיגת ההגדרות כשפתיחת Hive נכשלת (SharePreferenceCache).
   shared_preferences: ^2.5.6
   hive_ce: ^2.25.0
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   # RAM פיזי לגודל ה-cache של SQLite בעדכון הספרייה ב-mobile.
   device_info_plus: ^13.3.0
   html: ^0.15.7
@@ -57,7 +57,7 @@ dependencies:
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
   # ליבה בלבד: החבילה המורחבת רושמת בעלייה plugins של וידאו/אודיו/WebView.
-  flutter_widget_from_html_core: ^0.18.0-beta.1
+  flutter_widget_from_html_core: ^0.18.0
   # פרסר ה-CSS של fwfh: מסלול הספאנים מפרש את style בדיוק כמוהו.
   csslib: ^1.0.2
   fwfh_svg: ^0.17.0
@@ -68,20 +68,21 @@ dependencies:
   otzaria_icons:
     git:
       url: https://github.com/Otzaria/otzaria_icons
-      ref: 252787989c3aa68684a4997af34c8c8c1d0ff7a3
+      ref: 75f597e1969a04eec9cef8df917fa426af6d8c73
   file_picker_darwin: ^2.5.2
   file_picker: ^13.6.3
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).
   windows_file_picker: ^2.2.0
   provider: ^6.1.5+1
-  printing: ^5.15.1
-  pdf: ^3.13.1
+  image: ^4.15.1
+  printing: ^6.0.0
+  pdf: ^3.14.0
   # OpenType shaping, so nikud and te'amim reach a PDF as vector text
   # rather than as an image of text.
   opentype_shaper: ^0.3.4
   # The Unicode bidi algorithm, used to order the runs of a mixed line before
   # they are placed. Already in the graph through `pdf`; declared for direct use.
-  bidi: ^3.0.0
+  bidi: ^3.0.1
   kosher_dart: ^2.2.0
   archive: ^4.7.1
   posix: ^6.5.4
@@ -102,7 +103,7 @@ dependencies:
       ref: v1.4.2
       path: package
   # ed25519 לאימות עדכוני מסדים מצורפים — Dart טהור, בלי תלויות.
-  pinenacl: ^0.6.0
+  pinenacl: ^0.7.0
   path: ^1.9.1
   http: ^1.7.0
   # מ-1.5.1 zstd מקושר סטטית ב-SPM (macOS/iOS) ונשמרים רק ~10 סמלים; libzstd
@@ -116,18 +117,23 @@ dependencies:
   googleapis_auth: ^2.4.0
   characters: ^1.4.1
   collection: ^1.19.1
-  # ה-runtime של גשר Rust חייב להתאים ל-ABI של מנוע החיפוש.
-  flutter_rust_bridge: "2.13.0"
-  otzaria_search_engine: 7.6.1
+  # The full-text and semantic search engine (Otzaria/SeforimSearchEngine,
+  # Dart package otzaria/): one native library, seforim_search_native, fetched
+  # by the package's build hook. Pinned to the commit of the engine's v0.3.5.
+  otzaria_search:
+    git:
+      url: https://github.com/Otzaria/SeforimSearchEngine
+      path: otzaria
+      ref: a4748615cd927e261c3c23639f92ae56e4cb6c85
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # Database-backed page view (lib/tzurat_hadaf).
-  tzurat_hadaf: ^0.11.0
+  tzurat_hadaf: ^0.13.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
-      ref: 1ad7567a3ca2a30e0c7b7d1ee0f68c7337389d5c
+      ref: e81763be15f0a515f5d5cca3ab15b0ae67760b0d
   # הפורק מסנן הודעות חלון לפי HWND, כדי שמצב החלון הראשי לא יחול על חלונות
   # נוספים, ומקבע את קצוות שינוי הגודל לפי המסך תחת RTL (#3187).
   # תיקוני כפתורי הכותרת (ציור, ריחוף, נגישות ומטמון אייקונים) נשארים על 0.5.2.
@@ -135,7 +141,7 @@ dependencies:
   window_manager:
     git:
       url: https://github.com/Otzaria/window_manager
-      ref: 181407ed09f1ec98dc6cd47086a4a34b8a38da5a
+      ref: 529b0a9641f99b60c2fe699dd3ae6fd14483324a
       path: packages/window_manager
   screen_retriever: ^0.2.2
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור ubuntu-flutter-community/flutter_spinbox#102–#114, #116.
@@ -145,16 +151,16 @@ dependencies:
       url: https://github.com/Otzaria/flutter_spinbox
       ref: 3b7813842c7c4f1b7d019dcfe344fc8ddfdf6f7e
   logging: ^1.3.0
-  sqlite3: ^3.9.3
+  sqlite3: ^3.9.4
   super_clipboard: ^0.10.0-dev.2
   # Dragging selected reader text via the already bundled native extension.
   super_native_extensions: ^0.10.0-dev.2
-  flutter_local_notifications: ^23.1.0
+  flutter_local_notifications: ^23.2.0
   timezone: ^0.11.2
-  xml: ^7.1.0
+  xml: ^7.4.0
   markdown: ^7.3.1
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
-  flutter_markdown_plus: ^1.1.0
+  flutter_markdown_plus: ^2.0.2
   # TODO: לחזור ל-pub.dev אחרי שחרור singerdmx/flutter-quill#2787 (רוחב סמן)
   # ו-#2797 (קיצורי מקלדת במצב קריאה-בלבד, singerdmx/flutter-quill#1533).
   flutter_quill:
@@ -166,7 +172,7 @@ dependencies:
   flutter_inappwebview:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview
   # נדרש ישירות עבור WindowsFileDropManager (גרירת קבצים אל החלון).
   flutter_inappwebview_windows: any
@@ -176,7 +182,7 @@ dependencies:
   share_plus: ^13.3.1
 
 dependency_overrides:
-  # TODO: לחזור לגרסה רשמית אחרי מיזוג dart-lang/labs#390 וחידוש נתוני ה-tz באפסטרים.
+  # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#390 ונתוני ה-tz העדכניים.
   timezone:
     git:
       url: https://github.com/Otzaria/labs.git
@@ -214,27 +220,26 @@ dependency_overrides:
       url: https://github.com/Otzaria/flutter_local_notifications
       ref: f69910644911445471d584fd8692326ea5c188b6
       path: flutter_local_notifications_windows
-  # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1984-#1988,
-  # #1993-#1996, #2005, #2008-#2027, #2044. קומיט בענף otzaria/integration-upstream-tests.
-  printing:
-    git:
-      url: https://github.com/Otzaria/dart_pdf
-      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
-      path: printing
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור DavBfr/dart_pdf#2097.
   pdf:
     git:
       url: https://github.com/Otzaria/dart_pdf
-      ref: 9e813a5be3b063e90a7870299d91b990e998e06e
+      ref: c190429fea9557fd1aec6c7acb164144058e4787
       path: pdf
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור espresso3389/pdfrx#939.
+  # שחרור crop ממסמך קודם אחרי מיצוי ניסיונות הרינדור חסר בגרסה הרשמית.
+  pdfrx:
+    git:
+      url: https://github.com/Otzaria/pdfrx
+      ref: b6f53307731e6d0701d014f0f1c810ae341b1036
+      path: packages/pdfrx
   # TODO: להסיר כש-pdf יתיר bidi 3 (כרגע `^2.0.10`); 3.0.0 כולל את כל תיקוני הפורק.
   bidi: 3.0.0
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1658, #1659,
-  # #1660, #1661, #1662, #1663. בסיס upstream ב-6e9da0e כבר כולל חמישה מהם.
-  # נותר #1660, כולל תנאי debug של גבולות.
+  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1660.
   flutter_widget_from_html_core:
     git:
       url: https://github.com/Otzaria/flutter_widget_from_html
-      ref: 5f505eb0bc8f25587724256780afffe3c5404b09
+      ref: f36c517d763a2fbcbbc4004dd9c4b37fb8d3ff1e
       path: packages/core
   # חבילות tools נשארות מוצמדות עד לפרסום גרסאות המכילות את כל התיקונים.
   # csslib: מעל upstream נשמרים clone עצמאי והשטחת כללים עליונים במעבר אחד.
@@ -273,33 +278,33 @@ dependency_overrides:
   flutter_inappwebview_windows:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview_windows
   flutter_inappwebview_platform_interface:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview_platform_interface
   flutter_inappwebview_ios:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview_ios
   flutter_inappwebview_macos:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview_macos
   flutter_inappwebview_linux:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview_linux
   # הגרסה שב-pub.dev קוראת ל-setStatusBarColor שהוצא משימוש ב-Android 15.
   flutter_inappwebview_android:
     git:
       url: https://github.com/Otzaria/flutter_inappwebview
-      ref: c5aa84dee732e50c43f63c4f4e74346e0f1eae22
+      ref: 7db7001ede0701ed50de2194374ceb036629741d
       path: flutter_inappwebview_android
 
   # TODO: לחזור ל-pub.dev עם file_picker 14 (שגיאות Darwin/Linux: vicajilau/flutter_file_picker#2299, #2301).
@@ -325,12 +330,11 @@ dependency_overrides:
       ref: 180ab56efeb18a171acad58790290135566a950b
       path: packages/file_picker_web
 
-  # main של upstream עם שיפור הסריקה renggli/dart-xml#219.
-  # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 ושחרורו.
+  # TODO: לחזור ל-pub.dev אחרי שחרור גרסה שאחרי 7.4.0, הכוללת את renggli/dart-xml#219.
   xml:
     git:
-      url: https://github.com/Otzaria/dart-xml.git
-      ref: c4257c6ac023a6dd3431d7dcb87a01233013864a
+      url: https://github.com/renggli/dart-xml.git
+      ref: 7ed40daa976c48dfebd8d011c99ef0139398dfeb
 
 flutter_launcher_icons:
   android: true
@@ -396,10 +400,8 @@ flutter:
     - assets/Acronyms.json
     - assets/search_acronyms.json
     - assets/support_organizations.json
-    # זהות המודל הסמנטי (model.json מ-otzaria-semantic-search)
+    # זהות המודל הסמנטי (model.json מ-Otzaria/SeforimSemanticSearch)
     - assets/semantic/catalog.json
-    - assets/semantic/meivin-round2-onnx/
-    - assets/semantic/meivin-round2-windows-onnx/
     - assets/semantic/meivin-qa491-onnx/
     - assets/semantic/meivin-qa491-windows-onnx/
     - assets/semantic/pardesqa491-windows-onnx/
@@ -440,6 +442,11 @@ flutter:
     - family: TaameyDavidCLM
       fonts:
         - asset: fonts/TaameyDavidCLM-Medium.ttf
+    - family: TaameyFrankCLM
+      fonts:
+        - asset: fonts/TaameyFrankTaamimFix-Regular.ttf
+        - asset: fonts/TaameyFrankTaamimFix-Bold.ttf
+          weight: 700
     - family: Shofar
       fonts:
         - asset: fonts/ShofarRegular.ttf
@@ -488,3 +495,8 @@ dart_pre_commit:
   # כבויים: תלויות רבות מוצמדות בכוונה, וזה היה חוסם כל קומיט.
   outdated: false
   pull-up-dependencies: false
+
+# The build hook of otzaria_search downloads the library of the engine release
+# its commit pins, checked by SHA-256. Local development against an engine
+# checkout: an untracked pubspec_overrides.yaml with
+#   dependency_overrides: {otzaria_search: {path: <engine>/otzaria}}

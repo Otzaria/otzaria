@@ -41,6 +41,7 @@ import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/user_content_import/services/user_import_parser.dart';
 
 /// "הלכות וסימנים" (`SimanNames`) ראשון — המבנה הראשון המתאים למיקום הוא
 /// שנפתח מעצמו; שאר המבנים בסדר המסד.
@@ -741,12 +742,12 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     }
   }
 
-  void _toggleEntryExpanded(int entryId) {
+  void _toggleEntryExpanded(int entryId, {bool updateActive = true}) {
     setState(() {
       _entryExpanded[entryId] = !(_entryExpanded[entryId] ?? false);
     });
     // בדיבורים הסימון עוקב אחרי הרמה הגלויה, ולכן מחושב מחדש אחרי פתיחה/כיווץ.
-    _updateActiveItemFromBloc();
+    if (updateActive) _updateActiveItemFromBloc();
   }
 
   /// גלילת הספר הפתוח לשורה [lineIndex], ולסמן `[markerTitle…]` כשהוא בתוכה.
@@ -865,19 +866,20 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   void _handleEntryTap(
     int structureId,
     AltTocEntry entry, {
-    bool toggleIfLinkless = false,
+    bool toggle = false,
   }) {
     _isManuallyScrolling = false;
     _lastScrolledEntryIds.remove(structureId);
-    _handleLeafClick(structureId, entry, toggleIfLinkless: toggleIfLinkless);
+    _handleLeafClick(structureId, entry, toggle: toggle);
   }
 
   void _handleLeafClick(
     int structureId,
     AltTocEntry entry, {
-    bool toggleIfLinkless = false,
+    bool toggle = false,
   }) async {
     if (structureId == kDibburimStructureId) {
+      if (toggle) _toggleEntryExpanded(entry.id);
       await _scrollToLine(dibburimLineIndex(entry.id));
       return;
     }
@@ -889,14 +891,16 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         source: widget.book.source,
       );
 
-      // צומת בלי קישור משלו: הלחיצה פותחת/סוגרת, ורק בפתיחה מנווטת לבן הראשון.
-      if (links.isEmpty &&
-          toggleIfLinkless &&
+      // צומת עם ילדים: הלחיצה פותחת/סוגרת ומנווטת. צומת בלי קישור משלו
+      // מנווט לבן הראשון, ולכן רק בפתיחה.
+      if (toggle &&
           (_trees[structureId]?.childrenOf(entry.id).isNotEmpty ?? false)) {
         if (!mounted) return;
         final wasExpanded = _entryExpanded[entry.id] ?? false;
-        _toggleEntryExpanded(entry.id);
-        if (wasExpanded) return;
+        final navigates = !wasExpanded || links.isNotEmpty;
+        // כשהלחיצה גם מנווטת, הניווט הוא שקובע את השורה המסומנת.
+        _toggleEntryExpanded(entry.id, updateActive: !navigates);
+        if (!navigates) return;
       }
 
       // 2. If no links, but has children, try to get link from first child (recursively)
@@ -1004,7 +1008,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
 
     final delegate = NavPanelSearchDelegate(
       controller: _searchController,
-      hintText: 'איתור כותרת...',
+      hintText: NavPanelSearchDelegate.headingsHint,
+      icon: OtzariaIcons.search_in_titles_24_regular,
       focusNode: widget.focusNode,
       onChanged: _onSearchChanged,
       onSubmitted: (_) => _openHighlightedMatch(),
@@ -1110,9 +1115,13 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                           ],
                         );
                       }
-                      return _usesStructureChips
-                          ? _buildSelectedStructureEntries()
-                          : _buildStructureItem(_structures[index - 1]);
+                      if (_usesStructureChips) {
+                        return _buildStructureEntries(_selectedStructureId);
+                      }
+                      final structure = _structures[index - 1];
+                      return _isUnnamedUserStructure(structure)
+                          ? _buildStructureEntries(structure.id)
+                          : _buildStructureItem(structure);
                     },
                   ),
                 ),
@@ -1196,8 +1205,14 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     );
   }
 
-  Widget _buildSelectedStructureEntries() {
-    final structureId = _selectedStructureId;
+  /// מבנה של ספר אישי שבקובץ הכותרות שלו אין עמודת "מבנה" נקרא 'כותרות', כשם
+  /// הלשונית. כמבנה יחיד צומת בשם הזה רק דוחף את רמה 1 של המשתמש פנימה
+  /// (#8278), ולכן כותרותיו מוצגות ישירות.
+  bool _isUnnamedUserStructure(AltTocStructure structure) =>
+      structure.isUserBook &&
+      structure.key == UserImportParser.defaultHeadingStructure;
+
+  Widget _buildStructureEntries(int? structureId) {
     final roots = _trees[structureId]?.roots ?? const <AltTocEntry>[];
     if (roots.isEmpty && _trees.containsKey(structureId)) {
       return const OtzariaEmptyState(
@@ -1305,8 +1320,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         isSelected: entry.id == _activeEntryIds[structureId],
         isExpanded: isExpanded,
         hasChildren: hasChildren,
-        onTap: () =>
-            _handleEntryTap(structureId, entry, toggleIfLinkless: hasChildren),
+        onTap: () => _handleEntryTap(structureId, entry, toggle: hasChildren),
         focusOnTap: true,
         onToggleExpand: hasChildren
             ? () => _toggleEntryExpanded(entry.id)

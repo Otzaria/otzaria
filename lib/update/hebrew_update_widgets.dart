@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 
 import 'package:flutter/material.dart';
@@ -10,7 +11,6 @@ import 'package:otzaria/core/messages/library_messages.dart';
 
 import 'updat_compat.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/widgets/controls/status_chip.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
@@ -119,6 +119,7 @@ void hebrewDefaultDialog({
         size: AppDialogSize.small,
         cancelText: 'מאוחר יותר',
         confirmText: 'עדכן כעת',
+        scrollBodyWithKeys: true,
         customContent: SizedBox(
           width: 420,
           child: SingleChildScrollView(
@@ -143,7 +144,12 @@ void hebrewDefaultDialog({
                       : MarkdownBody(
                           data: changelogText,
                           onTapLink: (text, href, title) {
-                            if (href != null) launchUrl(Uri.parse(href));
+                            if (href != null) {
+                              launchExternalUrl(
+                                Uri.parse(href),
+                                context: context,
+                              );
+                            }
                           },
                         ),
                 ],

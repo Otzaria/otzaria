@@ -35,18 +35,8 @@ void main() {
       expect(FullscreenHelper.isContextAllowed(Screen.reading, false), isFalse);
     });
 
-    test('חוסם בספרייה/איתור/הגדרות', () {
-      for (final screen in [
-        Screen.library,
-        Screen.find,
-        Screen.settings,
-      ]) {
-        expect(
-          FullscreenHelper.isContextAllowed(screen, true),
-          isFalse,
-          reason: '$screen should not allow fullscreen',
-        );
-      }
+    test('חוסם בהגדרות', () {
+      expect(FullscreenHelper.isContextAllowed(Screen.settings, true), isFalse);
     });
   });
 
@@ -63,12 +53,12 @@ void main() {
       );
     });
 
-    test('ב-macOS ניווט לספרייה לא יוצא ממסך מלא', () {
+    test('ב-macOS ניווט להגדרות לא יוצא ממסך מלא', () {
       expect(
         FullscreenHelper.shouldExitFullscreenOnNavigation(
           platform: TargetPlatform.macOS,
           isFullscreen: true,
-          screen: Screen.library,
+          screen: Screen.settings,
           hasOpenTabs: true,
         ),
         isFalse,
@@ -122,7 +112,7 @@ void main() {
         FullscreenHelper.shouldExitFullscreenOnNavigation(
           platform: TargetPlatform.windows,
           isFullscreen: true,
-          screen: Screen.library,
+          screen: Screen.settings,
           hasOpenTabs: true,
         ),
         isTrue,

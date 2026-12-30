@@ -92,13 +92,13 @@ class ExternalActivationService {
     await _channelSub?.cancel();
     if (_disposed) return;
     _channelSub = _channel.uriStrings.listen((uriString) {
-      unawaited(_deliverHere(uriString));
+      unawaited(_deliverToWindowOrHere(uriString));
     });
 
     final pendingPlatformUris = await _channel.takePendingUriStrings();
     for (final uriString in pendingPlatformUris) {
       if (_disposed) return;
-      await _deliverHere(uriString);
+      await _deliverToWindowOrHere(uriString);
     }
     if (_disposed) return;
 
@@ -193,6 +193,10 @@ class ExternalActivationService {
     if (_disposed) return;
     final uri = Uri.tryParse(uriString);
     final action = uri == null ? null : ExternalUriRouter.parseUri(uri);
+    if (action case SwitchToTabAction(window: final window?)) {
+      await _deliverToWindow(window, uriString);
+      return;
+    }
     // "חלון חדש" לא ביקש חלון קיים — אין למי להפנות.
     if (action is! OpenNewWindowAction) {
       final view = await _viewWindowTarget();
@@ -214,6 +218,31 @@ class ExternalActivationService {
     }
     // אין חלון גלוי: הראשי מציג את עצמו.
     return null;
+  }
+
+  /// קישור שמציין חלון (כרטיסיה ב-Jump List) נמסר רק לחלון הזה.
+  Future<bool> _deliverToWindowOrHere(String uriString) {
+    final uri = Uri.tryParse(uriString);
+    final action = uri == null ? null : ExternalUriRouter.parseUri(uri);
+    if (action case SwitchToTabAction(window: final window?)) {
+      return _deliverToWindow(window, uriString);
+    }
+    return _deliverHere(uriString);
+  }
+
+  /// ⚠️ חלון שנסגר מאז שהרשימה נבנתה — מתעלמים. מיקום הכרטיסיה שייך לחלון
+  /// ההוא, ובחלון אחר הוא היה פותח כרטיסיה אחרת. ראשי מוסתר נחשב סגור.
+  Future<bool> _deliverToWindow(AppWindowId window, String uriString) async {
+    if (_disposed) return false;
+    if (window == AppWindowId.primary) {
+      if (!await _windowVisible()) return false;
+      return _deliverHere(uriString);
+    }
+    final view = _views[window];
+    if (view == null || !await view.isVisible() || _views[window] != view) {
+      return false;
+    }
+    return view.handler(uriString);
   }
 
   Future<bool> _deliverHere(String uriString) {

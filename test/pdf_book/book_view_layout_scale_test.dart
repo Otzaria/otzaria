@@ -52,6 +52,45 @@ void main() {
       expect(layout.pageLayouts[2].top, layout.pageLayouts[1].top);
     });
 
+    for (final hasCover in [false, true]) {
+      test('עמוד יחיד שומר על גבולות הפריסה וזום הפתיחה (שער: $hasCover)', () {
+        const viewport = Size(900, 420);
+        final layout = buildBookViewPageLayout(
+          pageSizes: const [pageSize],
+          hasCover: hasCover,
+          verticalMargin: 16,
+          margin: BookViewLayout.margin,
+        );
+        final expectedLeft = hasCover
+            ? 0.0
+            : pageSize.width + kBookViewSpineGap;
+        final expectedWidth = expectedLeft + pageSize.width;
+        final sizing = pdfSizeDelegateProviderForLayoutMode(
+          hasCover ? PdfLayoutMode.bookView : PdfLayoutMode.bookViewNoCover,
+        ).create();
+        final zoom = sizing.calculateMetrics(
+          viewSize: viewport,
+          layout: layout,
+          pageNumber: 1,
+          pageMargin: layout.margin,
+          boundaryMargin: null,
+        );
+
+        expect(
+          (
+            layout.pageLayouts.single.left,
+            layout.documentSize,
+            zoom.coverScale,
+          ),
+          (
+            expectedLeft,
+            Size(expectedWidth, pageSize.height + 16),
+            viewport.width / expectedWidth,
+          ),
+        );
+      });
+    }
+
     test('רוחב המסמך כולל כפולה רחבה שאינה הראשונה', () {
       final layout = buildBookViewPageLayout(
         pageSizes: const [
@@ -64,7 +103,8 @@ void main() {
         verticalMargin: 8,
       );
 
-      expect(layout.documentSize.width, 700 + kBookViewSpineGap + 700);
+      // העמוד השמאלי הרחב ביותר (300) + השדרה + הימני הרחב ביותר (700).
+      expect(layout.documentSize.width, 300 + kBookViewSpineGap + 700);
     });
   });
 

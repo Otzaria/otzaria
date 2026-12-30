@@ -7,8 +7,11 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_toolbar_item.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
 
-typedef DeclarativeToolbarBindingErrorHandler =
-    void Function(String pluginId, Object error, StackTrace stackTrace);
+typedef DeclarativeToolbarBindingErrorHandler = void Function(
+  String pluginId,
+  Object error,
+  StackTrace stackTrace,
+);
 
 class DeclarativeToolbarBindingService {
   final DeclarativeProgramRepository programRepository;
@@ -132,8 +135,7 @@ class DeclarativeToolbarBindingService {
         openPlugin: template.openPlugin,
         placement: base.placement,
         order: base.order,
-        bookTypes: base.bookTypes,
-        bookSources: base.bookSources,
+        bookFilter: base.bookFilter,
       );
     }
 
@@ -189,8 +191,7 @@ class DeclarativeToolbarBindingService {
       hostAction: primaryAction,
       placement: base.placement,
       order: base.order,
-      bookTypes: base.bookTypes,
-      bookSources: base.bookSources,
+      bookFilter: base.bookFilter,
     );
     PluginToolbarRegistry.detached().registerPayload(
       registration.plugin.pluginId,

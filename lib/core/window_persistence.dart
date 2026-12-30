@@ -334,8 +334,7 @@ class WindowPersistenceBinding {
           : _devicePixelRatio();
       if (physicalBounds == null) {
         // אין גבולות שמורים (הפעלה ראשונה) — גודל ברירת מחדל ממורכז.
-        await _geometry.setSize(WindowPersistence.defaultSize);
-        await _window.center();
+        await _centerWithinWorkArea(WindowPersistence.defaultSize);
         return;
       }
 
@@ -354,13 +353,40 @@ class WindowPersistenceBinding {
       } else {
         // גבולות מחוץ לכל מסך (מסך שנותק, עיוות DPI בין מסכים) — החלון היה
         // נפתח "בלתי-נראה". משמרים את הגודל וממרכזים על מסך חי.
-        await _geometry.setSize(physicalBounds.size / currentDpr);
-        await _window.center();
+        await _centerWithinWorkArea(physicalBounds.size / currentDpr);
       }
     } catch (_) {
       // Ignore; window stays at its current bounds.
     } finally {
       _isRestoring = false;
+    }
+  }
+
+  /// ממרכז את החלון בגודל [size], מוקטן לשטח העבודה של המסך ש-center()
+  /// ממרכז עליו (שתחת הסמן, אחרת הראשי). חלון גדול ממנו ממורכז כשראשו מעל
+  /// קצה המסך.
+  Future<void> _centerWithinWorkArea(Size size) async {
+    await _geometry.setSize(await _fitToCenterDisplay(size));
+    await _window.center();
+  }
+
+  Future<Size> _fitToCenterDisplay(Size size) async {
+    try {
+      final primary = await screenRetriever.getPrimaryDisplay();
+      final displays = await screenRetriever.getAllDisplays();
+      final cursor = await screenRetriever.getCursorScreenPoint();
+      final display = displays.firstWhere(
+        (d) => (d.visiblePosition! & d.size).contains(cursor),
+        orElse: () => primary,
+      );
+      final area = display.visibleSize ?? display.size;
+      if (area.isEmpty || !area.isFinite) return size;
+      return Size(
+        math.min(size.width, area.width),
+        math.min(size.height, area.height),
+      );
+    } catch (_) {
+      return size;
     }
   }
 

@@ -84,7 +84,9 @@ void main() {
           {'uid': 'org.b', 'hasUpdate': false, 'version': '1.0.0'},
         ],
       });
-      final result = PluginUpdateCheckService.parseUpdatesResponse(body)!;
+      final result = PluginUpdateCheckService.parseUpdatesResponse(
+        body,
+      )!.updates;
       expect(result.keys, ['org.a']);
       expect(result['org.a']!.version, '2.0.0');
       expect(
@@ -123,7 +125,39 @@ void main() {
         ],
       });
       final result = PluginUpdateCheckService.parseUpdatesResponse(body)!;
-      expect(result.keys, ['org.ok']);
+      expect(result.updates.keys, ['org.ok']);
+    });
+
+    test('כל רשומה נאספת עם האסימונים שלה, גם בלי עדכון', () {
+      final body = jsonEncode({
+        'updates': [
+          {
+            'uid': 'org.current',
+            'hasUpdate': false,
+            'isVerified': true,
+            'trustToken': 'current.token',
+          },
+          {
+            'uid': 'org.update',
+            'hasUpdate': true,
+            'version': '2.0.0',
+            'downloadUrl': '/dl',
+            'trustToken': 'installed.token',
+            'targetTrustToken': 'target.token',
+          },
+          {'uid': 'org.plain', 'isVerified': true, 'trustToken': 7},
+          {'uid': '', 'trustToken': 'x.y'},
+        ],
+      });
+      final result = PluginUpdateCheckService.parseUpdatesResponse(body)!;
+      expect(result.present.keys, ['org.current', 'org.update', 'org.plain']);
+      expect(result.present['org.current']!.trustToken, 'current.token');
+      expect(result.present['org.current']!.targetTrustToken, isNull);
+      expect(result.present['org.update']!.trustToken, 'installed.token');
+      // בוליאנים גלויים ואסימון שאינו מחרוזת אינם נקלטים.
+      expect(result.present['org.plain']!.trustToken, isNull);
+      expect(result.updates.keys, ['org.update']);
+      expect(result.updates['org.update']!.targetTrustToken, 'target.token');
     });
   });
 
@@ -156,7 +190,8 @@ void main() {
       final result = await service.fetchUpdates([
         buildPlugin(pluginId: 'org.dev', sourceType: 'development'),
       ], appVersion: '0.9.97');
-      expect(result, const {});
+      expect(result!.updates, isEmpty);
+      expect(result.present, isEmpty);
       expect(called, false);
     });
 
@@ -182,7 +217,28 @@ void main() {
       final result = await service.fetchUpdates([
         buildPlugin(pluginId: 'org.a'),
       ], appVersion: '0.9.97');
-      expect(result!['org.a']!.version, '2.0.0');
+      expect(result!.updates['org.a']!.version, '2.0.0');
+    });
+
+    test('רשומה לתוסף שלא נשלח לבדיקה אינה מתקבלת', () async {
+      final service = PluginUpdateCheckService(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'updates': [
+                {'uid': 'org.a', 'hasUpdate': false, 'isVerified': true},
+                {'uid': 'org.other', 'hasUpdate': false, 'isVerified': true},
+              ],
+            }),
+            200,
+          ),
+        ),
+        updatesAllowedReader: () => true,
+      );
+      final result = await service.fetchUpdates([
+        buildPlugin(pluginId: 'org.a'),
+      ], appVersion: '0.9.97');
+      expect(result!.present.keys, ['org.a']);
     });
 
     test('כשל שרת (503 של שבת, 500) → null בשקט', () async {

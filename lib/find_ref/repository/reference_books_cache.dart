@@ -661,7 +661,7 @@ class ReferenceBooksCache {
   static int debugCatalogScans = 0;
 
   /// [search] לכמה שאילתות בסריקה אחת; [limit] — הגבול הגדול ביותר שיתבקש.
-  /// ל-[exactTitles] נבדק רק אם יש ספר גלוי שזו כותרתו (דירוג 0).
+  /// ל-[exactTitles] נאספים רק מזהי ספרים גלויים שזו כותרתם (דירוג 0).
   ReferenceBookSearchBatch searchBatch(
     Iterable<String> queries, {
     required int limit,
@@ -679,8 +679,7 @@ class ReferenceBooksCache {
     List<_QueryScan> active,
     Set<String>? visibleDbPdfTitles,
     bool Function(int bookId, String filePath, String fileType)? allowsBook,
-    Set<String> exactTitles,
-    Set<String> foundExactTitles,
+    Map<String, List<int>> exactTitleBookIds,
   ) {
     for (final (t, baseHit) in _fsPdfBooks) {
       if ((visibleDbPdfTitles ?? _dbPdfTitles).contains(baseHit.title)) {
@@ -690,7 +689,7 @@ class ReferenceBooksCache {
           !allowsBook(baseHit.bookId, baseHit.filePath, baseHit.fileType)) {
         continue;
       }
-      if (exactTitles.contains(t)) foundExactTitles.add(t);
+      exactTitleBookIds[t]?.add(baseHit.bookId);
       for (final scan in active) {
         final int matchRank;
         if (t == scan.q) {
@@ -1103,8 +1102,7 @@ typedef _ExtraBooksMatcher = void Function(
   List<_QueryScan> active,
   Set<String>? visibleDbPdfTitles,
   bool Function(int bookId, String filePath, String fileType)? allowsBook,
-  Set<String> exactTitles,
-  Set<String> foundExactTitles,
+  Map<String, List<int>> exactTitleBookIds,
 );
 
 typedef _AcronymForms = ({
@@ -1336,7 +1334,7 @@ class BookTitleIndex {
   }
 
   /// כל שאילתה נענית כמו ב-[search]; [limit] — הגבול הגדול ביותר שיתבקש.
-  /// ל-[exactTitles] נבדק רק אם יש ספר גלוי שזו כותרתו (דירוג 0).
+  /// ל-[exactTitles] נאספים רק מזהי ספרים גלויים שזו כותרתם (דירוג 0).
   ReferenceBookSearchBatch searchBatch(
     Iterable<String> queries, {
     required int limit,
@@ -1389,13 +1387,9 @@ class BookTitleIndex {
               );
             });
     }
-    final foundExactTitles = <String>{};
+    final exactTitleBookIds = {for (final title in exactTitles) title: <int>[]};
     if (scans.isEmpty && exactTitles.isEmpty) {
-      return ReferenceBookSearchBatch._(
-        scanByRaw,
-        exactTitles,
-        foundExactTitles,
-      );
+      return ReferenceBookSearchBatch._(scanByRaw, exactTitleBookIds);
     }
     _onCatalogScan?.call();
 
@@ -1434,7 +1428,7 @@ class BookTitleIndex {
       final t = _normalizedTitles[book.id] ?? '';
       if (t.isEmpty) continue;
       if (book.fileType == 'pdf') visibleDbPdfTitles?.add(book.title);
-      if (exactTitles.contains(t)) foundExactTitles.add(t);
+      exactTitleBookIds[t]?.add(book.id);
       for (var i = 0; i < active.length; i++) {
         final parent = parentOf[i];
         masks[i] = _matchBook(
@@ -1450,14 +1444,13 @@ class BookTitleIndex {
       active,
       visibleDbPdfTitles,
       allowsBook,
-      exactTitles,
-      foundExactTitles,
+      exactTitleBookIds,
     );
 
     for (final scan in active) {
       scan.select(limit);
     }
-    return ReferenceBookSearchBatch._(scanByRaw, exactTitles, foundExactTitles);
+    return ReferenceBookSearchBatch._(scanByRaw, exactTitleBookIds);
   }
 
   /// הספרים שכותרתם בלי מילות קישור מכילה את צורות השאילתה [relaxed] /
@@ -2126,20 +2119,17 @@ List<String> _splitTitleTokens(String normalizedTitle) => normalizedTitle
 
 /// תוצאות [ReferenceBooksCache.searchBatch]: כל שאילתה נענית כמו ב-[search].
 class ReferenceBookSearchBatch {
-  ReferenceBookSearchBatch._(
-    this._scanByRaw,
-    this._exactTitles,
-    this._foundExactTitles,
-  );
+  ReferenceBookSearchBatch._(this._scanByRaw, this._exactTitleBookIds);
 
   final Map<String, _QueryScan?> _scanByRaw;
-  final Set<String> _exactTitles;
-  final Set<String> _foundExactTitles;
+  final Map<String, List<int>> _exactTitleBookIds;
 
-  /// האם יש ספר גלוי שכותרתו המנורמלת היא [token] — כמו דירוג 0 ב-[search].
+  /// ספרים גלויים שכותרתם המנורמלת היא [token] (דירוג 0), ללא תקרת חיפוש.
   /// `null` אם [token] לא נכלל ב-`exactTitles`.
-  bool? hasExactTitle(String token) =>
-      _exactTitles.contains(token) ? _foundExactTitles.contains(token) : null;
+  Iterable<int>? exactTitleBookIds(String token) => _exactTitleBookIds[token];
+
+  /// האם יש ספר גלוי שכותרתו המנורמלת היא [token].
+  bool? hasExactTitle(String token) => exactTitleBookIds(token)?.isNotEmpty;
 
   /// התוצאות של [query] עד [limit], או `null` אם לא נכללה בסריקה.
   List<ReferenceBookHit>? hitsFor(String query, {required int limit}) {

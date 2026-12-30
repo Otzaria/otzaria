@@ -82,6 +82,21 @@ void main() {
       expect(length1, lessThan(font!.$2.length ~/ 2));
     });
 
+    test('resets the pen for a raised span at the same origin', () async {
+      final page = PdfPage(document, pageFormat: PdfPageFormat.a5);
+      PdfShapedFont.drawShapedSpans(page.getGraphics(), [
+        ShapedSpan(pdfFont, 20, [
+          PlacedShapedRun(shaper.shape('שלום', rtl: true), 60),
+        ]),
+        ShapedSpan(pdfFont, 14, [
+          PlacedShapedRun(shaper.shape('א', rtl: true), 60),
+        ], rise: 8),
+      ], y: 300);
+
+      final pdf = String.fromCharCodes(await document.save());
+      expect(pdf, matches(r'\]TJ /F\d+ 14 Tf 8 Ts 0 0 Td \[<'));
+    });
+
     test('emits glyph ids, not characters', () async {
       final bytes = await renderPage();
       final text = String.fromCharCodes(bytes);

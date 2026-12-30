@@ -6,16 +6,17 @@ import 'library_update_repository.dart';
 
 /// כיצד ריצת דלתא מכינה את ה-patches שהיא קוראת ממקורה.
 enum LibraryUpdatePipeline {
-  /// צעד אחר צעד: הבאה, החלה ואימות, ורק אז הצעד הבא. העדכון מהרשת.
+  /// הבאת כל ה-patches של מקטע, ואז החלתו בטרנזקציה אחת עם אימות יחיד.
+  /// העדכון מהרשת.
   sequential,
 
   /// ה-patch הבא נקרא ומחולץ בזמן שהנוכחי מוחל, והריצה מדווחת מתי המקור
   /// שוחרר. העדכון מהכונן, שקריאתו מהירה מההחלה.
   overlapped;
 
-  /// הרשת מאמתת כל צעד; הכונן מאמת פעם אחת, בסוף השרשרת.
+  /// הרשת מאמתת כל מקטע טרנזקציה; הכונן מאמת פעם אחת, בסוף השרשרת.
   LibraryChainVerification get chainVerification => switch (this) {
-    sequential => LibraryChainVerification.everyStep,
+    sequential => LibraryChainVerification.perTransaction,
     overlapped => LibraryChainVerification.onceOnLastStep,
   };
 }

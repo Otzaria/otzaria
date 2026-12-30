@@ -171,6 +171,8 @@ void main() {
 
     test('פרמטר 0 מכבה, היעדר פרמטר מדליק', () {
       expect(_convert(_doc(r'\b0 רגיל\par')), isNot(contains('<b>')));
+      // \b0 באמצע מכבה רק את המשך הרצף, ו-\b בלי פרמטר מדליק.
+      expect(_convert(_doc(r'\b א\b0 ב\par')), contains('<b>א</b>ב'));
     });
   });
 
@@ -213,7 +215,7 @@ void main() {
       );
       final out = rtfToText(bytes, 'ס');
       expect(out.split('\n').length, 2);
-      expect(out.split('\n')[1], isNotEmpty);
+      expect(out.split('\n')[1], 'שלום');
     });
 
     test(r"\'hh בלי הכרזת דף-קוד אינו מייצר ג'יבריש עברי", () {

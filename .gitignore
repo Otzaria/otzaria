@@ -34,12 +34,17 @@ packages/*/pubspec.lock
 .pub/
 build/
 windows/*
+!windows/product_identity.h
+!windows/product_identity.cmake
 !windows/crash_wer/
 windows/crash_wer/*
 !windows/crash_wer/CMakeLists.txt
+!windows/crash_wer/crash_wer.rc
 !windows/launcher/
 !windows/runner/
 windows/runner/*
+!windows/runner/app_report_window_capture.cpp
+!windows/runner/app_report_capture_pixels.h
 !windows/runner/Runner.rc
 !windows/runner/resources/
 !windows/runner/splash_window.cpp
@@ -60,6 +65,8 @@ windows/runner/*
 !windows/runner/shift_key_normalizer.h
 !windows/runner/snap_layouts.cpp
 !windows/runner/snap_layouts.h
+!windows/runner/taskbar_concealer.cpp
+!windows/runner/taskbar_concealer.h
 !windows/runner/window_centering.h
 !windows/runner/activation_gate.h
 !windows/runner/crash_record.cpp

@@ -316,16 +316,6 @@ void main() {
       expect(result, isNull);
     });
 
-    test('בחירה שמורה לא-ריקה גוברת — לא מחילים ברירת מחדל (null)', () async {
-      final result = await DefaultCommentators.resolveAutoSelection(
-        book,
-        availableCommentators: const ['רש"י', 'רד"ק'],
-        savedSelection: const ['אבן עזרא'],
-      );
-
-      expect(result, isNull);
-    });
-
     test('ללא בחירה שמורה ועד 4 מפרשים → מחזיר את כל הזמינים', () async {
       final result = await DefaultCommentators.resolveAutoSelection(
         book,

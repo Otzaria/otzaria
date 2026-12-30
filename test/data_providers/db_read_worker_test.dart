@@ -29,14 +29,12 @@ import 'package:otzaria/migration/models/category.dart' as db_models;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
-import 'package:otzaria/search/library_line_source.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
-import '../support/fake_line_source_engine.dart';
 import '../test_helpers/memory_cache_provider.dart';
 
 void _failWorkerStartup() => throw StateError('worker startup failure');
@@ -465,8 +463,8 @@ void main() {
     expect(
       first.commentators,
       [
-        {'targetBookTitle': 'מפרש', 'position': 0},
-        {'targetBookTitle': 'ספר גדול', 'position': 3},
+        {'targetBookTitle': 'מפרש', 'position': 0, 'targetBookId': 2},
+        {'targetBookTitle': 'ספר גדול', 'position': 3, 'targetBookId': 3},
       ],
     );
     expect(
@@ -1262,9 +1260,6 @@ void main() {
     'lets an app restart continue',
     () async {
       const smallBook = {'bookId': 1, 'title': 'בראשית'};
-      final lineSource = FakeLineSourceEngine();
-      LibraryLineSource.debugReset(engine: lineSource);
-      addTearDown(LibraryLineSource.debugReset);
       final dbPath = await seedDb('seforim', bigBookLines: 4097);
       final full = await pausedBookRead(dbPath);
       try {
@@ -1281,9 +1276,6 @@ void main() {
             ),
           ),
         );
-        expect(lineSource.suspends, 1);
-        expect(lineSource.resumes, 1);
-        expect(lineSource.depth, 0);
         await expectLater(
           resetLibraryRuntimeState(),
           throwsA(isA<LibraryDbNotReleased>()),
@@ -1390,9 +1382,6 @@ void main() {
     () async {
       const smallBook = {'bookId': 1, 'title': 'בראשית'};
       final smallText = List.generate(5, (i) => 'שורה $i').join('\n');
-      final lineSource = FakeLineSourceEngine();
-      LibraryLineSource.debugReset(engine: lineSource);
-      addTearDown(LibraryLineSource.debugReset);
       final dbPath = await seedDb('seforim', bigBookLines: 4097);
       final full = await pausedBookRead(dbPath);
       final previousTimeout = DbReadWorker.lifecycleCommandTimeout;
@@ -1410,8 +1399,6 @@ void main() {
           throwsA(isA<DbReadWorkerNotReleased>()),
         );
         expect(writeStarted, isFalse);
-        expect(lineSource.depth, 0, reason: 'the line source hold is gone');
-        expect(lineSource.resumes, 1);
       } finally {
         DbReadWorker.lifecycleCommandTimeout = previousTimeout;
         full.release.send(null);
@@ -1431,7 +1418,6 @@ void main() {
       await SqliteDataProvider.instance.reopenAfterExternalWrite(
         reopenDatabase: false,
       );
-      expect(lineSource.depth, 0);
     },
   );
 
@@ -2301,6 +2287,36 @@ void main() {
       }
     });
 
+    // בספרייה 44: "רבינו חננאל בן שמואל על עירובין 123" בספר "רבנו חננאל...",
+    // ב-51 ספרים שכתיב השם ב-heRef שונה משם הספר.
+    test('מספר שורה בכתיב אחר של שם הספר אינו מחליף את הדף', () async {
+      final db = sqlite3.sqlite3.open(dbPath);
+      try {
+        db.execute("UPDATE line SET heRef = 'מפירוש 3' WHERE id = 202");
+        db.execute(
+          "INSERT INTO tocText (id, text) VALUES (3, 'מפרש'), (4, 'דף יג:')",
+        );
+        db.execute(
+          'INSERT INTO tocEntry (id, bookId, parentId, textId, level, lineIndex) '
+          'VALUES (3, 2, NULL, 3, 1, 0), (4, 2, 3, 4, 2, 2)',
+        );
+        db.execute(
+          'INSERT INTO line_toc (lineId, tocEntryId) VALUES (201, 3), (202, 4)',
+        );
+      } finally {
+        db.close();
+      }
+
+      final book = TextBook(id: 2, title: 'מפרש', categoryId: 7);
+      final tab = TextBookTab(book: book, index: 2);
+      addTearDown(tab.dispose);
+      final bookmark = await bookmarkFromReadingTab(
+        tab,
+        useStoredPositionFallback: true,
+      );
+      expect(bookmark?.ref, 'מפרש, דף יג:');
+    });
+
     test('סימניה משמרת כותרת ממוספרת בספר אישי', () async {
       final repo = await UserBooksDatabaseHolder.instance.repository;
       final db = await repo.database.database;
@@ -2527,9 +2543,6 @@ void main() {
     test(
       'an unreleased read stays suspended when releaseOnFailure is false',
       () async {
-        final lineSource = FakeLineSourceEngine();
-        LibraryLineSource.debugReset(engine: lineSource);
-        addTearDown(LibraryLineSource.debugReset);
         final provider = DatabaseLibraryProvider.instance;
         expect(await provider.getLinkContent(link('מפרש', 2)), isNotEmpty);
 
@@ -2560,7 +2573,6 @@ void main() {
           DbReadWorker.request('textRange', textRangeArgs(dbPath, 'בראשית')),
           throwsA(isA<DbReadWorkerSuspended>()),
         );
-        expect(lineSource.depth, 1, reason: 'גם מקור השורות נשאר מושהה');
 
         await SqliteDataProvider.instance.reopenAfterExternalWrite();
         expect(
@@ -2570,8 +2582,6 @@ void main() {
           ),
           isNotNull,
         );
-        expect(lineSource.depth, 0);
-        expect(lineSource.resumes, 1);
       },
     );
 
@@ -2632,11 +2642,8 @@ void main() {
     });
 
     test(
-      'a failed close releases the line source exactly once by default',
+      'a failed close releases the external write gate by default',
       () async {
-        final lineSource = FakeLineSourceEngine();
-        LibraryLineSource.debugReset(engine: lineSource);
-        addTearDown(LibraryLineSource.debugReset);
         final provider = DatabaseLibraryProvider.instance;
         expect(await provider.getLinkContent(link('מפרש', 2)), isNotEmpty);
 
@@ -2655,14 +2662,8 @@ void main() {
           release.complete();
           await reading;
         }
-        expect(lineSource.suspends, 1);
-        expect(lineSource.resumes, 1);
-        expect(lineSource.depth, 0);
 
-        // reopen עודף אינו מחדש בלי השעיה תואמת.
-        await SqliteDataProvider.instance.reopenAfterExternalWrite();
-        expect(lineSource.resumes, 1);
-        expect(lineSource.depth, 0);
+        expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
       },
     );
   });

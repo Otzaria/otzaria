@@ -29,6 +29,10 @@ class AppColors {
   /// (harmonize) ובונה ממנו את תפקידי האזהרה (DD-24).
   static const Color warningHue = Color(0xFFFB8C00);
 
+  /// הגוון הקבוע של "אומת ואושר על ידי אוצריא" (ירוק). בכוונה לא מותאם
+  /// לזרע: הנקודה ירוקה בכל ערכה (DD-33).
+  static const Color verifiedHue = Color(0xFF2E7D32);
+
   // ── Document / Print ─────────────────────────────────────────────────────
   /// לבן מוחלט — רקע לרינדור דפי PDF, הדפסה וכל תצוגת "דף נייר"
   /// משמש גם כ-int (pageWhite.toARGB32()) עבור פרמטרי backgroundColor ב-pdfrx

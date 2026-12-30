@@ -71,6 +71,7 @@ class PatchRpmSpecTest(unittest.TestCase):
             self.assertRegex(dropped, pattern, dropped)
         for kept in ("libcurl.so.4()(64bit)", "libgtk-3.so.0()(64bit)", "libc.so.6(GLIBC_2.34)(64bit)", GLES,
                      "libxml2.so.20()(64bit)", "libxml2-extra.so.2()(64bit)", "libstdc++.so.6x()(64bit)",
+                     "libgomp.so.1(GOMP_4.0)(64bit)",
                      "libcurl.so.4(CURL_OPENSSL_3)(64bit)", "rtld(GNU_HASH)", "/bin/sh", "libsqlite3.so.0()(64bit)"):
             self.assertNotRegex(kept, pattern, kept)
 
@@ -163,7 +164,7 @@ class StripRpmRequiresTest(unittest.TestCase):
         text = WORKFLOW.read_text(encoding="utf-8")
         step = text[text.index("- name: Build and Patch Linux RPM package"):]
         step = step[: step.index("\n      - name:", 10)]
-        distributor = step.index("flutter_distributor release --name=production --jobs=release-linux-rpm")
+        distributor = step.index("flutter_distributor package --platform linux --targets rpm")
         strip = step.index("strip_rpm_requires.sh")
         patch = step.index('bash tool/signing/linux/patch_rpm_spec.sh "$SPEC_FILE"')
         self.assertLess(strip, distributor)

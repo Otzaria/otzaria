@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'numeral_formats.dart';
@@ -64,6 +65,14 @@ String normalizeForFindRefMatch(String input) {
     i = end;
   }
   return String.fromCharCodes(out, 0, m);
+}
+
+/// האם נקודה או נקודתיים בסוף השאילתה יצרו טוקן של עמוד בנרמול.
+bool hasFindRefTrailingAmudMark(String query) {
+  final ref = query.trimRight();
+  if (!ref.endsWith('.') && !ref.endsWith(':')) return false;
+  return normalizeForFindRefMatch(ref) !=
+      normalizeForFindRefMatch(ref.substring(0, ref.length - 1));
 }
 
 bool _isHebrewLetter(int c) => c >= 0x05D0 && c <= 0x05EA;
@@ -255,6 +264,115 @@ String? _conventionalNumeral(String token) {
   return tens == null ? null : '$tens${token[0]}';
 }
 
+const List<String> _thousandsLetters = ['', 'א', 'ב'];
+const List<String> _thousandsWords = ['', 'אלף', 'אלפים'];
+
+/// מספר מעל אלף אחרי "סימן"/"תשובה" נכתב בכותרות בשלושה כתיבים: "אלף כה",
+/// "א כה" ו"תתרכה" (#8378). מחזיר את [tokens] בשני הכתיבים האחרים, כל אחד
+/// עם המספר בכתיב שלו ([findRefHeadingHasNumber]), או ריק. כתיב באות
+/// בשאילתה או בחלופה דורש אימות, כי "סימן א ב" יכול לציין גם טווח או סעיף.
+List<({List<String> tokens, List<String> number, bool needsLetterThousands})>
+findRefThousandsSpellings(List<String> tokens) {
+  for (var i = 1; i < tokens.length; i++) {
+    if (!_isNumberedUnit(tokens[i - 1])) continue;
+    final token = tokens[i];
+    final next = i + 1 < tokens.length ? tokens[i + 1] : '';
+    final nextValue = _thousandsRemainderValue(next);
+    var thousands = math.max(
+      _thousandsLetters.indexOf(token),
+      _thousandsWords.indexOf(token),
+    );
+    var rest = next;
+    var length = 2;
+    if (thousands <= 0 || nextValue <= 0 || nextValue >= 1000) {
+      // כתיב "תת" בטוקן אחד.
+      final value = readsAsHebrewNumber(token) ? gematriaToNumber(token) : 0;
+      thousands = value ~/ 1000;
+      rest = _hebrewNumeralWithTavs(value % 1000);
+      length = 1;
+      if (thousands < 1 || thousands > 2 || rest.isEmpty) continue;
+    }
+    final value = thousands * 1000 + gematriaToNumber(rest);
+    return [
+      for (final spelling in [
+        [_thousandsLetters[thousands], rest],
+        [_thousandsWords[thousands], rest],
+        [_hebrewNumeralWithTavs(value)],
+      ])
+        if (spelling.length != length || spelling.first != token)
+          (
+            tokens: [
+              ...tokens.take(i),
+              ...spelling,
+              ...tokens.skip(i + length),
+            ],
+            number: spelling,
+            needsLetterThousands:
+                (length == 2 && _thousandsLetters.contains(token)) ||
+                (spelling.length == 2 &&
+                    _thousandsLetters.contains(spelling.first)),
+          ),
+    ];
+  }
+  return const [];
+}
+
+bool _isNumberedUnit(String token) =>
+    _isSiman(token) || responsaUnitWords.contains(token);
+
+/// האם בכותרת [ownTokens] בא [number] מיד אחרי "סימן"/"תשובה" — כך "א א"
+/// אינו נקרא 1001 בספר שבו "תשובה א" וסעיף "א" הם שתי רמות.
+bool findRefHeadingHasNumber(List<String> ownTokens, List<String> number) {
+  for (var i = 1; i + number.length <= ownTokens.length; i++) {
+    if (!_isNumberedUnit(ownTokens[i - 1])) continue;
+    var j = 0;
+    while (j < number.length && ownTokens[i + j] == number[j]) {
+      j++;
+    }
+    if (j == number.length ||
+        (j == 1 &&
+            number.length == 2 &&
+            hebrewTokenAlternatives(number.last).contains(ownTokens[i + j]))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// האם בכותרת [ownTokens] אלף כתוב באות אחרי "סימן"/"תשובה" ("תשובה א רא"),
+/// או במילה ("סימן אלף א") כש-[word]. רק בספר שכותב אלף באות ולא במילה
+/// "סימן א כה" נקרא 1025: בספר חסידים ובטעמי המנהגים, שכותבים "סימן תתרב",
+/// "סימן א ב" הוא סימן א סעיף ב (#8378).
+bool findRefHeadingHasLetterThousands(
+  List<String> ownTokens, {
+  bool word = false,
+}) {
+  final thousands = word ? _thousandsWords : _thousandsLetters;
+  for (var i = 1; i + 1 < ownTokens.length; i++) {
+    if (!_isNumberedUnit(ownTokens[i - 1]) ||
+        thousands.indexOf(ownTokens[i]) <= 0) {
+      continue;
+    }
+    final remainder = _thousandsRemainderValue(ownTokens[i + 1]);
+    // כותרת "סימן ב ג" לבדה עשויה לציין טווח. גם מילה אחרי "סימן ב"
+    // עשויה להיקרא כמספר; לכן מחפשים מספר דו־ספרתי ומעלה בסוף הכותרת.
+    if (remainder < 1000 &&
+        (word ? remainder > 0 : remainder >= 10 && i + 2 == ownTokens.length)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+int _thousandsRemainderValue(String token) =>
+    hebrewTokenAlternatives(token).any(readsAsHebrewNumber)
+    ? gematriaToNumber(token)
+    : 0;
+
+/// מספר עברי שמאות מעל ת' שבו נכתבות בתוי"ן ("תתרכה" ל-1025).
+String _hebrewNumeralWithTavs(int n) =>
+    'ת' * (n ~/ 400) + (n % 400 == 0 ? '' : toHebrewNumeral(n % 400));
+
 /// מילות יחידה שמספר סודר אחריהן ("חלק ראשון") שקול לאות-מספר ("חלק א").
 const Set<String> _ordinalUnitWords = {
   'פרק',
@@ -311,18 +429,35 @@ String? _ordinalNumeralAfter(
   return ordinals ? _ordinalNumeral(previous, token) : null;
 }
 
+/// מילת היחידה ב-[token], גם עם ה' הידיעה ("השער" ← "שער"); null כשאינה כזו.
+String? _ordinalUnit(String token) => _ordinalUnitWords.contains(token)
+    ? token
+    : token.startsWith('ה') && _ordinalUnitWords.contains(token.substring(1))
+    ? token.substring(1)
+    : null;
+
 String? _ordinalNumeral(String previous, String token) {
   if (!_ordinalUnitWords.contains(previous)) return null;
   return _ordinalNumerals[token] ??
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
 }
 
+String? _headingOrdinalNumeral(String previous, String token) {
+  if (_ordinalUnit(previous) == null) return null;
+  return _ordinalNumerals[token] ??
+      (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
+}
+
 const Set<String> _volumeUnitWords = {'חלק', 'כרך'};
 
+typedef FindRefVolume = ({String unit, int number, int index});
+typedef FindRefVolumeDaf = ({
+  DafCitation citation,
+  List<FindRefVolume> volumes,
+});
+
 /// הציונים המפורשים של כרכים ב-[tokens] ("חלק א", "כרך שני").
-Iterable<({String unit, int number, int index})> findRefVolumes(
-  List<String> tokens,
-) sync* {
+Iterable<FindRefVolume> findRefVolumes(List<String> tokens) sync* {
   final numerals = findRefOrdinalsAsNumerals(tokens);
   for (var i = 0; i + 1 < numerals.length; i++) {
     final unit = numerals[i];
@@ -335,6 +470,26 @@ Iterable<({String unit, int number, int index})> findRefVolumes(
             : 0);
     if (number > 0) yield (unit: unit, number: number, index: i);
   }
+}
+
+/// האם [token] הוא "חלק" או "כרך" ו-[refTokens] קוראים לכרך בשם האחר.
+bool matchesOtherVolumeWord(String token, List<String> refTokens) =>
+    _volumeUnitWords.contains(token) &&
+    refTokens.any((t) => t != token && _volumeUnitWords.contains(t));
+
+/// האם כל כרך מ-[volumes] מצוין ב-[pathTokens] באותו מספר. "חלק" ו"כרך" שקולים:
+/// בספר שמכיל כרך אחד בלבד, מספרו עשוי להופיע רק בשם הספר.
+bool findRefVolumesMatch(
+  List<FindRefVolume> volumes,
+  List<String> pathTokens, {
+  List<String> bookTitleTokens = const [],
+}) {
+  if (volumes.isEmpty) return true;
+  final numbers = {for (final v in findRefVolumes(pathTokens)) v.number};
+  if (numbers.isEmpty) {
+    numbers.addAll(findRefVolumes(bookTitleTokens).map((v) => v.number));
+  }
+  return volumes.every((v) => numbers.contains(v.number));
 }
 
 /// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאחריו ("פרק ראשון" ל-"א").
@@ -358,12 +513,23 @@ List<String> findRefHeadingTokens(String text, {bool wholePath = false}) {
     final clauseTokens = normalizeForFindRefMatch(clause).split(' ')
       ..removeWhere((t) => t.isEmpty);
     for (var i = clauseTokens.length - 1; i > 0; i--) {
-      final numeral = _ordinalNumeralAfter(
-        clauseTokens[i - 1],
-        clauseTokens[i],
-        ordinals: wholePath || i == 1,
-      );
-      if (numeral != null) clauseTokens.insert(i, numeral);
+      final ordinals = wholePath || i == 1;
+      final numeral =
+          _ordinalNumeralAfter(
+            clauseTokens[i - 1],
+            clauseTokens[i],
+            ordinals: ordinals,
+          ) ??
+          (ordinals
+              ? _headingOrdinalNumeral(clauseTokens[i - 1], clauseTokens[i])
+              : null);
+      if (numeral == null) continue;
+      clauseTokens.insert(i, numeral);
+      // "השער השלישי" נתפס גם ב"שער שלישי" / "שער ג".
+      final unit = _ordinalUnit(clauseTokens[i - 1]);
+      if (unit != null && unit != clauseTokens[i - 1]) {
+        clauseTokens.insert(i, unit);
+      }
     }
     tokens.addAll(clauseTokens);
   }
@@ -450,6 +616,27 @@ DafCitation? parseDafCitation(List<String> tokens) {
 DafCitation? parseDafCitationFromDafToken(List<String> tokens) {
   final dafAt = tokens.indexOf('דף');
   return dafAt < 0 ? null : parseDafCitation(tokens.sublist(dafAt));
+}
+
+/// ציון דף בכרך, עם "דף" מפורש או מיד אחרי מספר הכרך.
+FindRefVolumeDaf? parseVolumeDafCitation(
+  List<String> tokens,
+  DafCitation? explicitDaf,
+) {
+  final dafAt = tokens.indexOf('דף');
+  if (dafAt >= 0) {
+    if (explicitDaf == null) return null;
+    final volumes = findRefVolumes(tokens.sublist(0, dafAt)).toList();
+    return volumes.isEmpty ? null : (citation: explicitDaf, volumes: volumes);
+  }
+  for (final volume in findRefVolumes(tokens)) {
+    final citation = parseDafCitation(tokens.sublist(volume.index + 2));
+    if (citation != null &&
+        hebrewTokenAlternatives(citation.number).any(readsAsHebrewNumber)) {
+      return (citation: citation, volumes: [volume]);
+    }
+  }
+  return null;
 }
 
 /// התאמה מיקומית של טוקני ערך בפורמט "דף מספר עמוד" לציטוט דף [cite].

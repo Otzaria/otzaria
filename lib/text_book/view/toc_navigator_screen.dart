@@ -50,7 +50,13 @@ class _TocDisplayData {
   final List<TocEntry> entries;
   final bool isSearching;
 
-  const _TocDisplayData(this.entries, this.isSearching);
+  final Set<int> headingMatchIndices;
+
+  const _TocDisplayData(
+    this.entries,
+    this.isSearching,
+    this.headingMatchIndices,
+  );
 }
 
 class _TocViewerState extends State<TocViewer>
@@ -225,9 +231,13 @@ class _TocViewerState extends State<TocViewer>
     final flat = _flatItemsFor(display);
     if (flat.isEmpty) return;
 
-    final target = _highlightedEntryIndex == null
-        ? flat.first.entry.index
-        : _highlightedEntryIndex!;
+    final firstMatch = display.headingMatchIndices.isEmpty
+        ? flat.first
+        : flat.firstWhere(
+            (item) => display.headingMatchIndices.contains(item.entry.index),
+            orElse: () => flat.first,
+          );
+    final target = _highlightedEntryIndex ?? firstMatch.entry.index;
     _navigateToLine(target);
   }
 
@@ -382,13 +392,22 @@ class _TocViewerState extends State<TocViewer>
           _expandedRevision++;
         }
       }
+      final headingMatchIndices = <int>{};
       final entries = isSearching
-          ? filterTocEntriesForSearch(roots, query)
+          ? filterTocEntriesForSearch(
+              roots,
+              query,
+              headingMatchIndices: headingMatchIndices,
+            )
           : roots;
       _displaySource = tableOfContents;
       _displayQuery = query;
       _searchExpanded.clear();
-      _displayResult = _TocDisplayData(entries, isSearching);
+      _displayResult = _TocDisplayData(
+        entries,
+        isSearching,
+        headingMatchIndices,
+      );
       _flatDisplay = null;
       _flatResult = null;
       _flatEntryIndices = const {};
@@ -472,10 +491,8 @@ class _TocViewerState extends State<TocViewer>
           final selected = selectedIndex == entry.index;
           if (tile != null && tileSelected == selected) return tile!;
           tileSelected = selected;
-          // הלחיצה תמיד מנווטת; שורה סגורה גם נפתחת, ושורה פתוחה ופעילה גם
-          // מכווצת.
-          final toggleOnTap =
-              hasChildren && !showFullText && (!isExpanded || selected);
+          // הלחיצה תמיד מנווטת, ובשורה עם ילדים גם פותחת או סוגרת.
+          final toggleOnTap = hasChildren && !showFullText;
           return tile = AppContextMenuRegion(
             menuBuilder: (context, _) {
               final state = context.read<TextBookBloc>().state;
@@ -548,10 +565,12 @@ class _TocViewerState extends State<TocViewer>
         for (var level = 2; level < _treeDepth && level <= 5; level++)
           AppMenuEntry(
             value: level,
-            label: context.settingsText(
-              'הצג עד רמה {level}',
-              args: {'level': '$level'},
-            ),
+            label: context.settingsText(switch (level) {
+              2 => 'הצג שתי רמות של כותרות',
+              3 => 'הצג שלוש רמות של כותרות',
+              4 => 'הצג ארבע רמות של כותרות',
+              _ => 'הצג חמש רמות של כותרות',
+            }),
           ),
         AppMenuEntry(
           value: TocExpansionSettings.expandAll,
@@ -694,7 +713,8 @@ class _TocViewerState extends State<TocViewer>
 
           final delegate = NavPanelSearchDelegate(
             controller: searchController,
-            hintText: 'איתור כותרת',
+            hintText: NavPanelSearchDelegate.headingsHint,
+            icon: OtzariaIcons.search_in_titles_24_regular,
             focusNode: widget.focusNode,
             onChanged: _onSearchChanged,
             onSubmitted: (_) {

@@ -67,6 +67,20 @@ void main() {
     expect(backs, 2);
   });
 
+  testWidgets('"עבור לעמוד" ללא ברירת מחדל, ופועל כשהוגדר קיצור', (
+    tester,
+  ) async {
+    var goTos = 0;
+    await tester.pumpWidget(_scope(onFit: () {}, onGoToPage: () => goTos++));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f8);
+    expect(goTos, 0);
+    await Settings.setValue(ShortcutValidator.goToPdfPageKey, 'f8');
+    await tester.pumpWidget(_scope(onFit: () {}, onGoToPage: () => goTos++));
+    await tester.sendKeyEvent(LogicalKeyboardKey.f8);
+    expect(goTos, 1);
+  });
+
   testWidgets('קיצור קדימה מותאם מתקדם בלי להפעיל חזרה', (tester) async {
     await Settings.setValue(
       ShortcutValidator.nextPdfLocationKey,
@@ -116,6 +130,7 @@ Widget _scope({
   VoidCallback? onReset,
   VoidCallback? onBack,
   VoidCallback? onForward,
+  VoidCallback? onGoToPage,
 }) => Directionality(
   textDirection: TextDirection.rtl,
   child: CallbackShortcuts(
@@ -128,6 +143,7 @@ Widget _scope({
       nextLocation: onForward ?? () {},
       nextMatch: () {},
       previousMatch: () {},
+      goToPage: onGoToPage ?? () {},
     ),
     child: const Focus(autofocus: true, child: SizedBox()),
   ),

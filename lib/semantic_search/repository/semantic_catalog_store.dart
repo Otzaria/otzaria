@@ -211,7 +211,10 @@ class SemanticCatalogStore {
       final id = entry['id'] as String;
       final existing = history[id];
       if (existing != null &&
-          !const DeepCollectionEquality().equals(existing, entry)) {
+          !const DeepCollectionEquality().equals(
+            _descriptor(existing),
+            _descriptor(entry),
+          )) {
         throw const FormatException('A catalogue profile ID is immutable');
       }
       history[id] = entry;
@@ -225,6 +228,13 @@ class SemanticCatalogStore {
       }
     }
   }
+
+  /// The immutable part of a profile: the model, whose files are pinned by
+  /// SHA-256. Where it and its vectors are published may change.
+  static Map<String, dynamic> _descriptor(Map<String, dynamic> profile) =>
+      {...profile}
+        ..remove('vectorReleasePrefix')
+        ..remove('baseUrl');
 
   void _index() {
     _profiles

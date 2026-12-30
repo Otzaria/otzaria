@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// אזור הגלילה של לשונית הגדרות.
 ///
@@ -16,9 +17,78 @@ class SettingsTabScrollView extends StatelessWidget {
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.all(16.0),
-          sliver: SliverToBoxAdapter(child: child),
+          sliver: SliverToBoxAdapter(
+            child: _SettingsScrollPixelSnap(child: child),
+          ),
         ),
       ],
     );
+  }
+}
+
+/// מעגל את תנועת תוכן הגלילה לפיקסלים פיזיים (issue #4278).
+class _SettingsScrollPixelSnap extends SingleChildRenderObjectWidget {
+  const _SettingsScrollPixelSnap({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSettingsScrollPixelSnap(
+        Scrollable.of(context).position,
+        MediaQuery.devicePixelRatioOf(context),
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderSettingsScrollPixelSnap renderObject,
+  ) => renderObject.updateScroll(
+    Scrollable.of(context).position,
+    MediaQuery.devicePixelRatioOf(context),
+  );
+}
+
+class _RenderSettingsScrollPixelSnap extends RenderProxyBox {
+  _RenderSettingsScrollPixelSnap(this._position, this._devicePixelRatio);
+
+  ScrollPosition _position;
+  double _devicePixelRatio;
+  Offset _translation = Offset.zero;
+
+  void updateScroll(ScrollPosition position, double devicePixelRatio) {
+    if (identical(position, _position) &&
+        devicePixelRatio == _devicePixelRatio) {
+      return;
+    }
+    _position = position;
+    _devicePixelRatio = devicePixelRatio;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    // הורה כמו PageView יכול להזיז שכבה שמורה בלי לצייר את התוכן מחדש.
+    // עיגול תנועת הגלילה המקומית שומר על אותה הזזה גם כשההורה זז.
+    final physicalScroll = _position.pixels * _devicePixelRatio;
+    final shift =
+        (physicalScroll - physicalScroll.roundToDouble()) / _devicePixelRatio;
+    if (shift != _translation.dy) {
+      _translation = Offset(0, shift);
+      markNeedsSemanticsUpdate();
+    }
+    super.paint(context, offset + _translation);
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintOffset(
+        offset: _translation,
+        position: position,
+        hitTest: (result, position) =>
+            super.hitTestChildren(result, position: position),
+      );
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    transform.translateByDouble(0, _translation.dy, 0, 1);
   }
 }

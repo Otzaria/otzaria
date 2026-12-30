@@ -116,7 +116,7 @@ void main() {
       platform: TargetPlatform.windows,
     );
     final region = tester.state<SelectableRegionState>(
-      find.byType(SelectableRegion),
+      find.bySubtype<SelectableRegion>(),
     );
     region.selectAll();
     await tester.pump();

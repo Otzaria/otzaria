@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/navigation/side_panels/side_panels_controller.dart';
 import 'package:otzaria/plugins/services/plugin_new_tab_page_registry.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
 import 'package:otzaria/navigation/view/vertical_reading_tab_strip.dart';
@@ -199,6 +200,8 @@ class _ReadingTabsSidePanelState extends State<ReadingTabsSidePanel> {
                           },
                           child: Listener(
                             onPointerDown: (event) {
+                              // העמודה מחוץ ל-scrim של החלונית, כמו פס הכותרת.
+                              SidePanelsController.of(context).close();
                               _pressedPointers.add(event.pointer);
                               _hoverTimer?.cancel();
                             },

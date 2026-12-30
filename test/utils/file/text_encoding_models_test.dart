@@ -12,55 +12,34 @@ void main() {
     expect(TextEncoding.utf16BE.isUtf32, isFalse);
   });
 
-  test('detection exposes confidence and BOM metadata', () {
-    const detection = TextEncodingDetection(
+  test('lowConfidence — הסף הוא 0.60 ובדיוק הסף אינו נמוך', () {
+    TextEncodingDetection detection(double confidence) => TextEncodingDetection(
       encoding: TextEncoding.utf8,
-      confidence: 0.59,
+      confidence: confidence,
       reason: 'probe',
-      hadBom: true,
-      bomLength: 3,
-      validPrefixLength: 12,
-      candidateScores: {TextEncoding.utf8: 0.59},
+      hadBom: false,
+      bomLength: 0,
+      validPrefixLength: 0,
+      candidateScores: const {},
     );
-
-    expect(detection.lowConfidence, isTrue);
-    expect(detection.hadBom, isTrue);
-    expect(detection.bomLength, 3);
-    expect(detection.validPrefixLength, 12);
-    expect(detection.candidateScores[TextEncoding.utf8], 0.59);
-  });
-
-  test('decoding result preserves forced encoding and candidate scores', () {
-    const result = TextDecodingResult(
+    TextDecodingResult result(double confidence) => TextDecodingResult(
       text: 'שלום',
       encoding: TextEncoding.windows1255,
-      confidence: 0.9,
+      confidence: confidence,
       hadBom: false,
       detectionReason: 'legacy',
-      encodingWasForced: true,
-      candidateScores: {TextEncoding.windows1255: 0.9},
+      encodingWasForced: false,
+      candidateScores: const {},
     );
 
-    expect(result.lowConfidence, isFalse);
-    expect(result.encodingWasForced, isTrue);
-    expect(result.text, 'שלום');
-    expect(result.candidateScores[TextEncoding.windows1255], 0.9);
-  });
-
-  test('decoded candidate retains evidence fields', () {
-    const candidate = DecodedCandidate(
-      encoding: TextEncoding.utf8,
-      score: 0.8,
-      plausibility: 0.95,
-      distinctiveBytes: 3,
-      highBytes: 10,
-      sampleLength: 128,
-    );
-
-    expect(candidate.score, 0.8);
-    expect(candidate.plausibility, 0.95);
-    expect(candidate.distinctiveBytes, 3);
-    expect(candidate.highBytes, 10);
-    expect(candidate.sampleLength, 128);
+    for (final (confidence, low) in [
+      (0.59, true),
+      (kLowConfidenceThreshold, false),
+      (0.61, false),
+      (1.0, false),
+    ]) {
+      expect(detection(confidence).lowConfidence, low, reason: '$confidence');
+      expect(result(confidence).lowConfidence, low, reason: '$confidence');
+    }
   });
 }

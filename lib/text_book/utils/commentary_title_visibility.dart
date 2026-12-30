@@ -40,6 +40,18 @@ bool commentaryTitleMatchesReadingLocation({
   return targetLocation.isNotEmpty && listEquals(targetLocation, sourceTokens);
 }
 
+/// האם כותרת המקטע [displayTitle] חוזרת על כותרת המקטע המוצג הקודם באותה
+/// קבוצה [previousLink] (#4616): הראשון ברצף שומר את כותרתו. כל עוד הכותרת
+/// הקודמת [previousDisplayTitle] לא נטענה, משווים לכתובת החלופית שלה.
+bool commentaryTitleRepeatsPrevious({
+  required String displayTitle,
+  required Link? previousLink,
+  required String? previousDisplayTitle,
+}) =>
+    previousLink != null &&
+    displayTitle ==
+        (previousDisplayTitle ?? previousLink.fallbackDisplayReference);
+
 /// כותרת המקטע [displayTitle] בלי שם הספר שכבר מופיע בכותרת הקבוצה
 /// [groupBookTitle] (issue #3599): "רש"י על שופטים ו, ה" -> "ו, ה".
 /// כשהכותרת אינה מתחילה בשם הספר, או שאחריו אין כתובת (שם הספר בלבד,

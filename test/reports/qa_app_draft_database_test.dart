@@ -150,11 +150,14 @@ void main() {
       const AppReportDescriptionChanged('פירוט הטעות'),
       (s) => s.description == 'פירוט הטעות',
     );
-    await change(
-      bloc,
-      const AppReportEmailChanged('qa@example.com'),
-      (s) => s.email == 'qa@example.com',
-    );
+    // A form opened after another one already starts with the saved email.
+    if ((bloc.state as AppReportEditing).email != 'qa@example.com') {
+      await change(
+        bloc,
+        const AppReportEmailChanged('qa@example.com'),
+        (s) => s.email == 'qa@example.com',
+      );
+    }
     await change(
       bloc,
       AppReportImagesChanged([image]),
@@ -404,6 +407,10 @@ void main() {
         final record = (await ReportDraftStore.instance.list()).single;
         final other = await open(AppReportService(client: client));
         opened.add(other);
+        // #7022: a form opened during the send starts empty instead of
+        // adopting the draft that the delivery is about to delete.
+        expect((other.state as AppReportEditing).description, isEmpty);
+        await fill(other);
         const newDescription =
             'New work in a second window while the first sends';
         await change(
@@ -417,8 +424,10 @@ void main() {
           (state) => state.draftSaved,
         );
         await other.close();
-        final newerRecord = (await ReportDraftStore.instance.read(record.id))!;
-        expect(newerRecord.revision, greaterThan(record.revision));
+        final newerId = (await ReportDraftStore.instance.list())
+            .singleWhere((row) => row.id != record.id)
+            .id;
+        final newerRecord = (await ReportDraftStore.instance.read(newerId))!;
         releaseResponse.complete();
 
         final finished = (await deliveryFinished.timeout(
@@ -437,7 +446,10 @@ void main() {
         );
         await pumpEventQueue();
 
-        final preserved = (await ReportDraftStore.instance.read(record.id))!;
+        expect(await ReportDraftStore.instance.read(record.id), isNull);
+        final preserved = (await ReportDraftStore.instance.read(
+          newerRecord.id,
+        ))!;
         expect(preserved.revision, newerRecord.revision);
         expect(preserved.payload, newerRecord.payload);
         expect(preserved.attachments, newerRecord.attachments);
@@ -488,9 +500,13 @@ void main() {
         first.add(const AppReportSubmitted(queueOnly: true));
         await firstService.queued.future.timeout(const Duration(seconds: 15));
         final queuedA = (await firstService.getPendingReports()).single;
+        final handedOff = (await ReportDraftStore.instance.list()).single;
 
         final other = await open(AppReportService(client: client));
         opened.add(other);
+        // #7022: the second form does not adopt the draft being handed off.
+        expect((other.state as AppReportEditing).description, isEmpty);
+        await fill(other);
         const changed =
             'A different description prepared after the first queue handoff';
         await change(
@@ -504,7 +520,9 @@ void main() {
           (state) => state.draftSaved,
         );
         await other.close();
-        final newer = (await ReportDraftStore.instance.list()).single;
+        final newer = (await ReportDraftStore.instance.list()).singleWhere(
+          (row) => row.id != handedOff.id,
+        );
         firstService.release.complete();
 
         final finished = (await completed.timeout(

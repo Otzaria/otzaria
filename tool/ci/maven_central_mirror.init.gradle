@@ -1,0 +1,31 @@
+// Maven Central answers HTTP 429 to shared CI runner addresses for many minutes, longer than any retry here.
+// Google's official mirror holds the same artifacts, so pull request builds read them from it.
+def central = 'https://repo.maven.apache.org/maven2'
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def useMirror = { repositories ->
+    repositories.configureEach { repository ->
+        if (repository instanceof MavenArtifactRepository && repository.url.toString().startsWith(central)) {
+            repository.url = mirror
+        }
+    }
+}
+gradle.beforeSettings { settings ->
+    useMirror(settings.buildscript.repositories)
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+// Flutter's included build relies on the implicit Plugin Portal. Keep its
+// exclusive plugins available and resolve Maven Central dependencies first.
+gradle.settingsEvaluated { settings ->
+    def repositories = settings.pluginManagement.repositories
+    if (repositories.isEmpty() && settings.dependencyResolutionManagement.repositories.any {
+        it instanceof MavenArtifactRepository && it.url.toString() == mirror
+    }) {
+        repositories.mavenCentral { url = mirror }
+        repositories.gradlePluginPortal()
+    }
+}
+gradle.beforeProject { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/utils/plugin_toolbar_actions.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -264,14 +265,14 @@ void main() {
         'reader.toolbar',
       };
       await service.sync([plugin], repo);
-      expect(toolbar.getAll().single.$2.bookTypes, ['docx', 'docm']);
+      expect(toolbar.getAll().single.$2.bookFilter.types, ['docx', 'docm']);
       toolbar.registerPayload('p1', payload, instanceId: 'live');
       repo.grantedByPlugin['p1'] = {'reader.toolbar'};
       await service.sync([plugin], repo);
       final records = toolbar.getAll();
       expect(records, hasLength(1));
       expect(records.single.$2.openPlugin, isTrue);
-      expect(records.single.$2.bookSources, ['user']);
+      expect(records.single.$2.bookFilter.sources, ['user']);
       for (final (type, source, shown) in [
         ('docx', 'user', true),
         ('docm', 'user', true),
@@ -283,8 +284,7 @@ void main() {
           buildPluginToolbarActions(
             records: records,
             context: type == 'pdf' ? 'reader-pdf' : 'reader-text',
-            bookType: type,
-            bookSource: source,
+            book: PluginFilterBook(type: type, source: source),
             compact: false,
             locationPayload: () async => {},
           ),

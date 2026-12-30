@@ -433,6 +433,7 @@ class ReaderParagraphRun extends StatelessWidget {
         linkStyle: TextStyle(
           color: AppSurfaces.readerLink(colorScheme),
           decoration: TextDecoration.underline,
+          decorationColor: AppSurfaces.readerLink(colorScheme),
         ),
         anchorActiveBackground: colorScheme.primaryContainer,
         headingColor: colorScheme.onSurfaceVariant,

@@ -1,3 +1,5 @@
+import 'package:otzaria/search/seforim/seforim_backend.dart'
+    show SeforimBackend;
 import 'package:otzaria/core/download_network_policy.dart';
 
 import 'dart:convert';
@@ -16,6 +18,7 @@ import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+import 'package:otzaria/migration/database/database_compaction.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/download_space.dart';
 import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
@@ -23,7 +26,12 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' as sqlite3;
 import 'package:otzaria/empty_library/services/archive_size_probe.dart';
 import 'package:otzaria/empty_library/services/library_space_estimate.dart'
-    show estimatedDatabaseExtractedSize, isSameVolume, withSafetyMargin;
+    show
+        estimatedDatabaseExtractedSize,
+        exceedsFat32FileLimit,
+        fat32MaxFileBytes,
+        isSameVolume,
+        withSafetyMargin;
 import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
 
@@ -112,14 +120,44 @@ typedef FullDbExtractor = Future<void> Function(
   void Function(double progress)? onProgress,
 });
 
-/// אין מספיק מקום פנוי בדיסק לעדכון (הורדה מלאה או צעד דלתא) — נבדק לפני
-/// תחילת ההורדה.
+/// מחלץ DB מלא מפוצל ישירות מחלקיו, ובודק את גודל הארכיון ואת ה-sha256 שלו.
+typedef FullDbPartsExtractor = Future<void> Function(
+  List<String> archivePaths,
+  String outputPath, {
+  required int expectedSize,
+  required String expectedSha256,
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+  void Function(double progress)? onProgress,
+});
+
+/// כונן הספרייה אינו יכול להחזיק את המסד המחולץ בהורדה מלאה.
+class LibraryUpdateFileSizeLimitException implements Exception {
+  final String message;
+  const LibraryUpdateFileSizeLimitException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// אין מספיק מקום לעדכון הספרייה (הורדה מלאה או צעד דלתא).
 class LibraryUpdateDiskSpaceException implements Exception {
   final String message;
   const LibraryUpdateDiskSpaceException(this.message);
 
   @override
   String toString() => message;
+}
+
+/// SQLite דיווח SQLITE_FULL בהחלה על כרך מוגבל בגודל קובץ.
+class LibraryUpdateFat32SpaceException extends LibraryUpdateDiskSpaceException {
+  final sqlite3.SqliteException cause;
+
+  const LibraryUpdateFat32SpaceException(this.cause)
+    : super(LibraryMessages.updateFat32SpaceError);
+
+  @override
+  String toString() => '$message (${describeSqliteError(cause)})';
 }
 
 class _FullDbValidationFailure extends StateError {
@@ -179,12 +217,13 @@ class LibraryDeltaApplyResult {
 
   bool get hasDatabaseChanges => appliedSteps > 0;
 
-  LibraryDeltaApplyResult addStep(PatchApplyResult step) =>
+  /// [steps] הוא מספר הצעדים שתוצאה אחת מכסה (מקטע טרנזקציה).
+  LibraryDeltaApplyResult addStep(PatchApplyResult step, {int steps = 1}) =>
       LibraryDeltaApplyResult(
         changedBookIds: {...changedBookIds, ...step.booksTouched},
         requiresFullIndexRefresh:
             requiresFullIndexRefresh || step.hasChangesOutsideBooksTouched,
-        appliedSteps: appliedSteps + 1,
+        appliedSteps: appliedSteps + steps,
       );
 }
 
@@ -262,6 +301,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   final OfflineLibraryDbRecoveryService unverifiedMarker;
   final LibraryRuntimeRefreshService refreshService;
   final FullDbExtractor fullDbExtractor;
+  final FullDbPartsExtractor fullDbPartsExtractor;
   final int maxFullDbBytes;
 
   /// סוגר את הספרייה בתהליך לפני החלפת קובץ המסד.
@@ -289,6 +329,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     this.unverifiedMarker = const OfflineLibraryDbRecoveryService(),
     this.refreshService = const LibraryRuntimeRefreshService(),
     FullDbExtractor? fullDbExtractor,
+    FullDbPartsExtractor? fullDbPartsExtractor,
     this.maxFullDbBytes = kDefaultMaxExtractedBytes,
     LibraryAccessGate? accessGate,
     String Function()? dbPathProvider,
@@ -307,6 +348,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
        dataRootProvider = dataRootProvider ?? AppPaths.getDataRootPath,
        nowTimestamp = nowTimestamp ?? (() => DateTime.now().toIso8601String()),
        fullDbExtractor = fullDbExtractor ?? _defaultFullDbExtractor,
+       fullDbPartsExtractor =
+           fullDbPartsExtractor ?? ZstdStreamExtractor.extractPartsToFile,
        accessGate = accessGate ?? LibraryAccessGate.instance,
        diskSpaceProvider = diskSpaceProvider ?? getDiskSpaceInfo,
        applierProvider =
@@ -518,12 +561,17 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // לפני בדיקת המקום: patch של תוכנית אחרת שנשאר בקאש תופס גיגה-בייטים
     // שבלעדיהם הבדיקה תיכשל, והניקוי שבסוף לא היה מגיע לעולם.
     await _deleteStalePatchFiles(cacheDir, steps);
+    final dbInfo = await diskSpaceProvider(p.dirname(dbPath));
+    // לפני הצעדים: אחריהם הכונן של עדכון בלי רשת עשוי להיות מנותק.
+    final fullDb = plan.fullDbAsset;
+    final freshDbBytes = fullDb == null ? null : await fullDbSizeProbe(fullDb);
     // מכינים את הנתיב כעת; מתקינים אותו רק אחרי השהיית חיבורי SQLite.
     final run = _DeltaRun(
       steps: steps,
       dbPath: dbPath,
       cacheDir: cacheDir,
       applier: await applierProvider(),
+      maxDatabaseBytes: dbInfo.supportsLargeFiles ? null : fat32MaxFileBytes,
       timings: timings,
       progress: progress,
       isCancelled: isCancelled,
@@ -533,11 +581,20 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       tableBytesFile: tableBytesFile,
       verifyTotalHint: verifyTotalHint,
       verifyTableBytes: verifyTableBytes,
+      freshDbBytes: freshDbBytes,
     );
     try {
       try {
-        for (var i = 0; i < steps.length; i++) {
-          await _runStep(run, i);
+        if (run.verification == LibraryChainVerification.perTransaction) {
+          for (var start = 0; start < steps.length;) {
+            final size = await _chunkSizeForDiskSpace(run, start);
+            await _runChunk(run, start, start + size);
+            start += size;
+          }
+        } else {
+          for (var i = 0; i < steps.length; i++) {
+            await _runStep(run, i);
+          }
         }
       } finally {
         // כל יציאה מהלולאה עוצרת את ההבאה שברקע וממתינה לה, כדי שלא תמשיך
@@ -554,6 +611,173 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       await _failAfterAppliedSteps(run, error, stackTrace);
     }
     return _finishRun(run);
+  }
+
+  /// מקטע של הצעדים [start] עד [end]: מביא את כל ה-patches שלו לקאש, ואז מחיל
+  /// אותם בטרנזקציה אחת. כשל או ביטול לפני ההחלה משאירים את מה שהובא.
+  Future<void> _runChunk(_DeltaRun run, int start, int end) async {
+    final patchPaths = <String>[];
+    for (var i = start; i < end; i++) {
+      _throwIfCancelled(run.isCancelled);
+      patchPaths.add(
+        await run.timings.measure(
+          'step ${i + 1}/${run.steps.length} fetch',
+          () => _stageStepPatch(
+            cacheDir: run.cacheDir,
+            dbPath: run.dbPath,
+            step: run.steps[i],
+            report: _stepReport(run, i),
+            isCancelled: run.isCancelled,
+          ),
+        ),
+      );
+    }
+    _throwIfCancelled(run.isCancelled);
+    var keepPatches = false;
+    try {
+      await _applyChunk(run, start, patchPaths);
+    } on LibraryUpdateDatabaseBusyException {
+      // הנעילה זמנית; הניסיון הבא משתמש ב-patches בלי הורדה מחדש.
+      keepPatches = true;
+      rethrow;
+    } finally {
+      if (!keepPatches) {
+        for (final path in patchPaths) {
+          await _deleteQuietlyAsync(path);
+        }
+      }
+    }
+  }
+
+  LibraryUpdateStepProgress _stepReport(_DeltaRun run, int i) =>
+      LibraryUpdateStepProgress(
+        sink: run.progress.call,
+        stepIndex: i,
+        totalSteps: run.steps.length,
+      );
+
+  /// כמה צעדים מ-[start] נכנסים במקטע אחד לפי המקום הפנוי, לפחות אחד. צעד בודד
+  /// נבדק אחר כך כרגיל, ולכן מקום שמספיק לעדכון צעד-אחר-צעד אינו נכשל כאן.
+  Future<int> _chunkSizeForDiskSpace(_DeltaRun run, int start) async {
+    final maxSize = math.min(
+      kMaxPatchesPerTransaction,
+      run.steps.length - start,
+    );
+    if (maxSize <= 1) return 1;
+    final dbDir = p.dirname(run.dbPath);
+    final cacheInfo = await diskSpaceProvider(run.cacheDir.path);
+    final dbInfo = await diskSpaceProvider(dbDir);
+    final sameVolume = isSameVolume(
+      run.cacheDir.path,
+      cacheInfo,
+      dbDir,
+      dbInfo,
+      isAndroid: isAndroid,
+    );
+    bool fits(DiskSpaceInfo info, int needed) =>
+        info.freeBytes < 0 || info.freeBytes >= needed;
+    for (var size = maxSize; size > 1; size--) {
+      final files = [
+        for (var i = start; i < start + size; i++)
+          run.steps[i].manifest.patchFiles.first,
+      ];
+      final extracted = files.fold<int>(
+        0,
+        (sum, f) => sum + f.uncompressedSize,
+      );
+      final compressed = _stagesCompressedCopy
+          ? files.map((f) => f.size).reduce(math.max)
+          : 0;
+      // כל ה-patches חולצו יחד בקאש, וכל דף שהם נוגעים בו נכתב ל-WAL פעם אחת.
+      final cacheNeeded = extracted + compressed;
+      final ok = sameVolume
+          ? fits(cacheInfo, cacheNeeded + extracted)
+          : fits(cacheInfo, cacheNeeded) && fits(dbInfo, extracted);
+      if (ok) return size;
+    }
+    return 1;
+  }
+
+  /// מחיל את ה-patches של המקטע שמתחיל ב-[start] בטרנזקציה אחת.
+  Future<void> _applyChunk(
+    _DeltaRun run,
+    int start,
+    List<String> patchPaths,
+  ) async {
+    final chunk = run.steps.sublist(start, start + patchPaths.length);
+    final verification = stepVerification(
+      mode: run.verification,
+      manifest: chunk.last.manifest,
+      isFirst: start == 0,
+      isLast: true,
+      startsUnverified: run.startsUnverified,
+    );
+    var report = _stepReport(run, start);
+    report(LibraryUpdatePhase.applying);
+    String? currentStage;
+    final label = chunk.length == 1
+        ? 'step ${start + 1}/${run.steps.length}'
+        : 'steps ${start + 1}-${start + chunk.length}/${run.steps.length}';
+    final stageClock = run.timings.stageClock('$label apply');
+    final applyTimer = Stopwatch()..start();
+    final PatchApplyResult chunkResult;
+    try {
+      chunkResult = await _applyStepInQueue(
+        applier: run.applier,
+        maxDatabaseBytes: run.maxDatabaseBytes,
+        initializeSqliteTempDirectory: () async {
+          if (run.sqliteTempDirectoryInitialized) return;
+          await sqliteTempDirectoryInitializer();
+          run.sqliteTempDirectoryInitialized = true;
+        },
+        dbPath: run.dbPath,
+        patches: [
+          for (var i = 0; i < chunk.length; i++)
+            (patchPath: patchPaths[i], manifest: chunk[i].manifest),
+        ],
+        fromVersion: chunk.first.fromVersion,
+        toVersion: chunk.last.toVersion,
+        verification: verification,
+        runId: run.runId,
+        stepIndex: start,
+        totalSteps: run.steps.length,
+        timings: run.timings,
+        isCancelled: run.isCancelled,
+        verifyTotalBytesHint: run.verifyTotalHint,
+        verifyTableBytesHint: run.verifyTableBytes,
+        onStepStart: (i) {
+          report = _stepReport(run, start + i);
+          report(LibraryUpdatePhase.applying, stage: currentStage);
+        },
+        onStage: (stage) {
+          currentStage = stage;
+          stageClock.enter(stage);
+          report(LibraryUpdatePhase.applying, stage: stage);
+        },
+        onApplyProgress: (rowsDone, rowsTotal) => report(
+          LibraryUpdatePhase.applying,
+          stage: currentStage,
+          applyProgress: _fraction(rowsDone, rowsTotal),
+        ),
+        onVerifyProgress: (done, total) {
+          run.lastVerifyDone = done;
+          report(
+            LibraryUpdatePhase.applying,
+            stage: currentStage ?? 'verifyToHash',
+            applyProgress: _fraction(done, total),
+          );
+        },
+      );
+    } finally {
+      stageClock.close();
+      run.timings.record('$label apply (total)', applyTimer.elapsed);
+    }
+    await _recordAppliedStep(
+      run,
+      chunk.last,
+      chunkResult,
+      steps: chunk.length,
+    );
   }
 
   /// צעד אחד: קבלת ה-patch, החלתו, וניקויו (נשמר רק כשהמסד היה נעול).
@@ -670,14 +894,16 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     try {
       stepResult = await _applyStepInQueue(
         applier: run.applier,
+        maxDatabaseBytes: run.maxDatabaseBytes,
         initializeSqliteTempDirectory: () async {
           if (run.sqliteTempDirectoryInitialized) return;
           await sqliteTempDirectoryInitializer();
           run.sqliteTempDirectoryInitialized = true;
         },
         dbPath: run.dbPath,
-        patchPath: patchPath,
-        step: step,
+        patches: [(patchPath: patchPath, manifest: step.manifest)],
+        fromVersion: step.fromVersion,
+        toVersion: step.toVersion,
         verification: verification,
         runId: run.runId,
         stepIndex: i,
@@ -719,11 +945,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   Future<void> _recordAppliedStep(
     _DeltaRun run,
     PatchEdge step,
-    PatchApplyResult stepResult,
-  ) async {
-    run.result = run.result.addStep(stepResult);
+    PatchApplyResult stepResult, {
+    int steps = 1,
+  }) async {
+    run.result = run.result.addStep(stepResult, steps: steps);
     final deferred = stepResult.deferredTables.toSet();
-    if (run.verification == LibraryChainVerification.everyStep) {
+    if (run.verification == LibraryChainVerification.perTransaction) {
       run.lastAppliedManifest = step.manifest;
       final previousDeferred = run.deferredIntersection;
       run.deferredIntersection = previousDeferred == null
@@ -807,9 +1034,88 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // בלבד, בלי תור פעולות, כך שניתן להמשיך לקרוא בזמן הבדיקה.
     final drifted = await _verifyRunDeferredTables(run);
     _throwIfContentDrifted(drifted, run.result);
+    if (run.result.hasDatabaseChanges) await _compactIfSwollen(run);
 
     run.progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.done));
     return run.result;
+  }
+
+  /// מחליף ספרייה מנופחת בעותק צפוף; הקוראים נסגרים רק להחלפה.
+  /// כשל אינו מכשיל עדכון שכבר נשמר, ועותק שנקטע נמחק בעלייה הבאה.
+  Future<void> _compactIfSwollen(_DeltaRun run) async {
+    final fresh = run.freshDbBytes;
+    if (fresh == null) return;
+    final dbPath = run.dbPath;
+    final before = await File(dbPath).stat();
+    // העתקת הקובץ כולו משתלמת רק כשהבזבוז ניכר.
+    if (before.size < fresh * 1.08) return;
+    // rename על קישור היה מחליף אותו בקובץ נפרד.
+    if (await FileSystemEntity.isLink(dbPath)) return;
+    final space = await diskSpaceProvider(p.dirname(dbPath));
+    if (space.freeBytes < withSafetyMargin(fresh)) return;
+
+    run.progress(
+      const LibraryUpdateProgress(
+        phase: LibraryUpdatePhase.applying,
+        stage: 'compact',
+      ),
+    );
+    final copyPath = '$dbPath.new';
+    await run.timings.measure(
+      'compact',
+      () => DatabaseLibraryProvider.operationQueue.enqueue(() async {
+        try {
+          // תוכנה אחרת שמחזיקה את הקובץ תכשיל את ההחלפה; בודקים לפני ההעתקה.
+          await accessGate.runExclusive<void>(
+            dbPath: dbPath,
+            body: (_) async {},
+          );
+          final changeCounter = await _databaseChangeCounter(dbPath);
+          await _deleteQuietlyAsync(copyPath);
+          await writeCompactLibraryCopy(dbPath, copyPath);
+          await accessGate.runExclusive<void>(
+            dbPath: dbPath,
+            body: (scope) async {
+              // תוכנה אחרת כתבה בזמן ההעתקה, או שנשאר יומן של הקובץ הישן.
+              final now = await File(dbPath).stat();
+              if (now.modified != before.modified ||
+                  now.size != before.size ||
+                  await _databaseChangeCounter(dbPath) != changeCounter ||
+                  await File('$dbPath-wal').exists() ||
+                  await File('$dbPath-journal').exists()) {
+                return;
+              }
+              File(copyPath).renameSync(dbPath);
+              scope.markDbReplaced();
+            },
+          );
+        } catch (error, stackTrace) {
+          // כשהדיסק התמלא, בלי זה לא נשאר מקום גם לרישום השגיאה.
+          await _deleteQuietlyAsync(copyPath);
+          ErrorLogFile.appendInBackground(
+            title: 'Library Update: compaction skipped',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        } finally {
+          await _deleteQuietlyAsync(copyPath);
+        }
+      }),
+    );
+  }
+
+  // SQLite מגדיל את המונה גם כשכתיבה אינה משנה גודל או חותמת זמן בדיסק.
+  static Future<int> _databaseChangeCounter(String path) async {
+    final file = await File(path).open();
+    try {
+      await file.setPosition(24);
+      final bytes = await file.read(4);
+      return bytes.buffer
+          .asByteData(bytes.offsetInBytes, bytes.length)
+          .getUint32(0);
+    } finally {
+      await file.close();
+    }
   }
 
   Future<List<String>> _verifyRunDeferredTables(_DeltaRun run) =>
@@ -852,8 +1158,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           )
         : null;
 
-    // נבדק לכל צעד בנפרד: ה-patch נמחק בסיום, ולכן שיא הצרכן
-    // הוא צעד בודד.
+    // נבדק לכל patch לפי המקום הפנוי באותו רגע; גודל המקטע כבר נבחר לפי המקום.
     await _ensureDiskSpaceForDeltaStep(
       cacheDir: cacheDir,
       patchFile: patchFile,
@@ -1177,7 +1482,14 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         p.join(cacheDir.path, 'update-pipeline'),
         () async {
           _throwIfCancelled(isCancelled);
-          return action(dbPath, cacheDir);
+          // the index's cross-program update lock (Kitvei HaKodesh shares
+          // the index): one updater at a time.
+          final lock = await SeforimBackend.takeUpdateLock();
+          try {
+            return await action(dbPath, cacheDir);
+          } finally {
+            lock?.release();
+          }
         },
       ),
     );
@@ -1207,6 +1519,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     // מחולץ ליד ה-DB (אותו filesystem) כדי שה-rename יהיה אטומי.
     final newDbPath = '$dbPath.new';
     final resumeToken = _fullDbResumeToken(asset);
+    final split = asset.split;
+    // ארכיון מפוצל: החלקים המאומתים נקראים ישירות בחילוץ, בלי עותק מחובר.
+    List<String>? parts;
+    Future<void> discardDownload() => split != null
+        ? PatchDownloader.invalidateSplitParts(archivePath)
+        : _deleteDownloadStateQuietly(archivePath, sidecarPath);
     final frameSize = await fullDbSizeProbe(asset);
     _throwIfCancelled(isCancelled);
     final extractedDbSize = withSafetyMargin(
@@ -1215,10 +1533,19 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     await ensureDiskSpaceForFullDownload(
       archivePath: archivePath,
       extractedDbSize: extractedDbSize,
+      firstFrameSize: frameSize,
       archiveSpace: await additionalDownloadSpace(
+        downloader: downloader,
         destPath: archivePath,
         identity: resumeToken,
         size: asset.size,
+        url: asset.downloadUrl,
+        sha256: switch (asset.digest) {
+          final digest? when digest.startsWith('sha256:') => digest.substring(
+            'sha256:'.length,
+          ),
+          _ => null,
+        },
         split: asset.split,
       ),
       dbDir: p.dirname(dbPath),
@@ -1231,20 +1558,33 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       await timings.measure(
         'archive download',
         () => _runDownload<void>(
-          () => downloader.downloadReleaseAssetToFile(
-            asset: asset,
-            destPath: archivePath,
-            // קושר את הקובץ החלקי ל-release — מונע resume על ארכיון מגרסה אחרת.
-            resumeToken: resumeToken,
-            isCancelled: isCancelled,
-            onProgress: (downloaded, total) => progress(
+          () async {
+            void onProgress(int downloaded, int? total) => progress(
               LibraryUpdateProgress(
                 phase: LibraryUpdatePhase.downloading,
                 bytesDownloaded: downloaded,
                 bytesTotal: total,
               ),
-            ),
-          ),
+            );
+            if (split != null) {
+              parts = await downloader.downloadSplitParts(
+                split: split,
+                destPath: archivePath,
+                resumeToken: resumeToken,
+                isCancelled: isCancelled,
+                onProgress: onProgress,
+              );
+              return;
+            }
+            await downloader.downloadReleaseAssetToFile(
+              asset: asset,
+              destPath: archivePath,
+              // קושר את הקובץ החלקי ל-release — מונע resume על ארכיון מגרסה אחרת.
+              resumeToken: resumeToken,
+              isCancelled: isCancelled,
+              onProgress: onProgress,
+            );
+          },
           isCancelled: isCancelled,
           onWaiting: () => progress(
             const LibraryUpdateProgress(
@@ -1264,24 +1604,41 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       progress(const LibraryUpdateProgress(phase: LibraryUpdatePhase.applying));
       await _deleteDbWithSidecarsQuietlyAsync(newDbPath);
       try {
-        await timings.measure(
-          'extract',
-          () => fullDbExtractor(
-            archivePath,
-            newDbPath,
-            maxOutputBytes: maxFullDbBytes,
-            isCancelled: isCancelled,
-            onProgress: (fraction) => progress(
-              LibraryUpdateProgress(
-                phase: LibraryUpdatePhase.applying,
-                applyProgress: fraction,
-              ),
-            ),
+        void onApply(double fraction) => progress(
+          LibraryUpdateProgress(
+            phase: LibraryUpdatePhase.applying,
+            applyProgress: fraction,
           ),
         );
-      } on FormatException {
+        final sources = parts;
+        await timings.measure(
+          'extract',
+          () => split != null && sources != null
+              ? fullDbPartsExtractor(
+                  sources,
+                  newDbPath,
+                  expectedSize: split.size,
+                  expectedSha256: split.sha256,
+                  maxOutputBytes: maxFullDbBytes,
+                  isCancelled: isCancelled,
+                  onProgress: onApply,
+                )
+              : fullDbExtractor(
+                  archivePath,
+                  newDbPath,
+                  maxOutputBytes: maxFullDbBytes,
+                  isCancelled: isCancelled,
+                  onProgress: onApply,
+                ),
+        );
+      } on Exception catch (e) {
         // רק קלט פגום מחייב הורדה מחדש; ביטול וכשל דיסק משמרים את הארכיון.
-        await _deleteDownloadStateQuietly(archivePath, sidecarPath);
+        // בארכיון מפוצל גם גודל/sha256 של השלם נבדקים כאן: בתי החלקים
+        // נשמרים, וכל חלק מאומת מחדש בניסיון הבא.
+        if (e is FormatException ||
+            (split != null && e is PatchDownloadException)) {
+          await discardDownload();
+        }
         rethrow;
       }
       _throwIfCancelled(isCancelled);
@@ -1303,7 +1660,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         if (error is _FullDbValidationFailure ||
             (error is sqlite3.SqliteException &&
                 const {11, 26}.contains(error.resultCode))) {
-          await _deleteDownloadStateQuietly(archivePath, sidecarPath);
+          await discardDownload();
         }
         rethrow;
       }
@@ -1320,6 +1677,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         ),
       );
       await _deleteDownloadStateQuietly(archivePath, sidecarPath);
+      if (split != null) await PatchDownloader.deleteSplitDownload(archivePath);
 
       progress(
         const LibraryUpdateProgress(phase: LibraryUpdatePhase.refreshing),
@@ -1376,9 +1734,18 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required DownloadSpace archiveSpace,
     required String dbDir,
     required int extractedDbSize,
+    int? firstFrameSize,
   }) async {
-    final archiveInfo = await diskSpaceProvider(p.dirname(archivePath));
     final extractInfo = await diskSpaceProvider(dbDir);
+    // חריגה כבר ב-frame הראשון מוכיחה שהמסד לא ייכנס בכונן.
+    if (!extractInfo.supportsLargeFiles &&
+        exceedsFat32FileLimit(firstFrameSize)) {
+      throw const LibraryUpdateFileSizeLimitException(
+        'כונן הספרייה מפורמט ב-FAT32. גודל קובץ הספרייה המעודכן חורג ממגבלת '
+        '4GiB לקובץ. יש להעביר את הספרייה לכונן NTFS או exFAT.',
+      );
+    }
+    final archiveInfo = await diskSpaceProvider(p.dirname(archivePath));
     String gb(int bytes) => (bytes / (1 << 30)).toStringAsFixed(1);
 
     final sameVolume = isSameVolume(
@@ -1546,10 +1913,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
 
   Future<PatchApplyResult> _applyStepInQueue({
     required PatchApplier applier,
+    required int? maxDatabaseBytes,
     required Future<void> Function() initializeSqliteTempDirectory,
     required String dbPath,
-    required String patchPath,
-    required PatchEdge step,
+    required List<({String patchPath, DeltaManifest manifest})> patches,
+    required int fromVersion,
+    required int toVersion,
     required StepVerification verification,
     required String runId,
     required int stepIndex,
@@ -1558,11 +1927,14 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     bool Function()? isCancelled,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
+    void Function(int index)? onStepStart,
     void Function(String stage)? onStage,
     void Function(int done, int total)? onVerifyProgress,
     void Function(int rowsDone, int rowsTotal)? onApplyProgress,
   }) {
-    final label = 'step ${stepIndex + 1}/$totalSteps';
+    final label = patches.length == 1
+        ? 'step ${stepIndex + 1}/$totalSteps'
+        : 'steps ${stepIndex + 1}-${stepIndex + patches.length}/$totalSteps';
     final queueTimer = Stopwatch()..start();
     return DatabaseLibraryProvider.operationQueue.enqueue(() async {
       timings.record('$label apply queue wait', queueTimer.elapsed);
@@ -1570,8 +1942,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
       _throwIfCancelled(isCancelled);
       final report = LibraryUpdateLockReport(
         runId: runId,
-        fromVersion: step.fromVersion,
-        toVersion: step.toVersion,
+        fromVersion: fromVersion,
+        toVersion: toVersion,
         stepIndex: stepIndex,
         totalSteps: totalSteps,
         dbPath: dbPath,
@@ -1642,8 +2014,8 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           '$label recovery.beginApply',
           () => recovery.beginApply(
             dbPath: dbPath,
-            fromVersion: step.fromVersion,
-            toVersion: step.toVersion,
+            fromVersion: fromVersion,
+            toVersion: toVersion,
             timestamp: nowTimestamp(),
             createBackup: false,
           ),
@@ -1656,18 +2028,20 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           markerWritten = true;
           await timings.measure(
             '$label mark unverified',
-            () => _markUnverified(markerPath, step.toVersion),
+            () => _markUnverified(markerPath, toVersion),
           );
         }
         final booksTouched = await timings.measure(
           '$label PatchApplier isolate',
           () => _applyPatchInIsolate(
             applier: applier,
+            maxDatabaseBytes: maxDatabaseBytes,
             dbPath: dbPath,
-            patchPath: patchPath,
+            patches: patches,
             verification: verification,
             verifyTotalBytesHint: verifyTotalBytesHint,
             verifyTableBytesHint: verifyTableBytesHint,
+            onStepStart: onStepStart,
             onStage: (stage) {
               report.lastStage = stage;
               onStage?.call(stage);
@@ -1691,7 +2065,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           report.rollbackResult = await _rollbackQuietly(dbPath);
         }
         if (markerWritten && !markerExistedBefore) {
-          await _clearMarkerIfNotAdvanced(dbPath, step.fromVersion);
+          await _clearMarkerIfNotAdvanced(dbPath, fromVersion);
         }
         if (error is sqlite3.SqliteException && error.resultCode == 8) {
           throw LibraryUpdateReadOnlyException(p.dirname(dbPath));
@@ -1709,7 +2083,12 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         };
         final busy = busyFailure;
         if (busy == null) rethrow;
-        await _collectBusyDiagnostics(dbPath, patchPath, busy, report);
+        await _collectBusyDiagnostics(
+          dbPath,
+          patches.first.patchPath,
+          busy,
+          report,
+        );
         Error.throwWithStackTrace(busy, stackTrace);
       } finally {
         SqliteDataProvider.instance.keepWalJournal = false;
@@ -1728,8 +2107,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
                   releaseOnFailure: false,
                 ),
               );
-            } on DbReadWorkerNotReleased catch (error) {
-              // העדכון כבר נשמר; worker תקוע רק מונע את החזרה ל-DELETE.
+            } on LibraryDbNotReleased catch (error) {
+              // העדכון כבר נשמר; קורא תקוע (worker הקריאה או איתור המקורות)
+              // רק מונע את החזרה ל-DELETE.
               _logJournalModeFailure('DELETE', error.message);
             }
             final revert = await timings.measure(
@@ -1916,11 +2296,13 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   // ה-onStage עצמו אסור שייכנס ל-scope של ה-Isolate.run (ראה [_runApplyIsolate]).
   static Future<PatchApplyResult> _applyPatchInIsolate({
     required PatchApplier applier,
+    required int? maxDatabaseBytes,
     required String dbPath,
-    required String patchPath,
+    required List<({String patchPath, DeltaManifest manifest})> patches,
     required StepVerification verification,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
+    void Function(int index)? onStepStart,
     void Function(String stage)? onStage,
     void Function(int done, int total)? onVerifyProgress,
     void Function(int rowsDone, int rowsTotal)? onApplyProgress,
@@ -1928,11 +2310,13 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     final port = ReceivePort();
     final sub = port.listen((msg) {
       // String=שם תת-שלב (onStage); (int,int)=בתים באימות ה-hash;
-      // ('apply',int,int)=שורות שהוחלו ב-upserts/deletes.
+      // ('apply',int,int)=שורות שהוחלו ב-upserts/deletes; ('step',int)=תחילת צעד.
       if (msg is String) {
         onStage?.call(msg);
       } else if (msg is (int, int)) {
         onVerifyProgress?.call(msg.$1, msg.$2);
+      } else if (msg is (String, int) && msg.$1 == _stepTag) {
+        onStepStart?.call(msg.$2);
       } else if (msg is (String, int, int) && msg.$1 == _applyProgressTag) {
         onApplyProgress?.call(msg.$2, msg.$3);
       }
@@ -1940,15 +2324,21 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     try {
       return await _runApplyIsolate(
         applier: applier,
+        maxDatabaseBytes: maxDatabaseBytes,
         dbPath: dbPath,
-        patchPath: patchPath,
-        manifest: verification.manifest,
+        patches: patches,
         verifyFromHash: verification.fromHash,
         verifyToHash: verification.toHash,
         partialVerification: verification.partial,
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
         sendPort: port.sendPort,
+      );
+    } on sqlite3.SqliteException catch (error, stackTrace) {
+      if (maxDatabaseBytes == null || error.resultCode != 13) rethrow;
+      Error.throwWithStackTrace(
+        LibraryUpdateFat32SpaceException(error),
+        stackTrace,
       );
     } finally {
       await sub.cancel();
@@ -1961,9 +2351,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   // נשארים ב-caller — אחרת הם גוררים את ה-bloc הלא-sendable ל-spawn.
   static Future<PatchApplyResult> _runApplyIsolate({
     required PatchApplier applier,
+    required int? maxDatabaseBytes,
     required String dbPath,
-    required String patchPath,
-    required DeltaManifest manifest,
+    required List<({String patchPath, DeltaManifest manifest})> patches,
     required bool verifyFromHash,
     required bool verifyToHash,
     required bool partialVerification,
@@ -1972,13 +2362,13 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     Map<String, int>? verifyTableBytesHint,
   }) {
     return Isolate.run(
-      () => applier.apply(
+      () => applier.applyChain(
         dbPath: dbPath,
-        patchPath: patchPath,
-        manifest: manifest,
+        steps: patches,
+        maxDatabaseBytes: maxDatabaseBytes,
         verifyTotalBytesHint: verifyTotalBytesHint,
         verifyTableBytesHint: verifyTableBytesHint,
-        // האימות החלקי הוא opt-in ב-updater: במסלול everyStep הריפוזיטורי
+        // האימות החלקי הוא opt-in ב-updater: במסלול perTransaction הריפוזיטורי
         // משלים אותו במעבר read-only על deferredTables אחרי ה-commit.
         enablePartialTableVerification: partialVerification,
         // verifyFromHash רק כשהריצה מתחילה ממסד לא מאומת: אחרת verifyToHash
@@ -1987,8 +2377,9 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         verifyToHash: verifyToHash,
         // checkForeignKeys=false: התאמת ה-hash של הטבלאות שנגעו בהן ל-DB
         // הקנוני שוללת הפרות שה-patch יצר; הטבלאות האחרות נבדקות במעבר
-        // deferred (everyStep) או נשענות על התחלה מהימנה. אין סריקת FK מלאה.
+        // deferred (perTransaction) או נשענות על התחלה מהימנה. אין סריקת FK מלאה.
         checkForeignKeys: false,
+        onStepStart: (index) => sendPort.send((_stepTag, index)),
         onStage: (stage) => sendPort.send(stage),
         onVerifyProgress: (done, total) => sendPort.send((done, total)),
         onApplyProgress: (rowsDone, rowsTotal) =>
@@ -2051,6 +2442,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
 
   /// מבדיל את הודעות התקדמות ה-apply מהודעות אימות ה-hash באותו SendPort.
   static const String _applyProgressTag = 'apply';
+  static const String _stepTag = 'step';
 
   // static מאותה סיבה כמו [_applyPatchInIsolate] — מונע לכידת `this`.
   static Future<void> _verifyFullDbInIsolate(
@@ -2120,6 +2512,7 @@ class _DeltaRun {
     required this.dbPath,
     required this.cacheDir,
     required this.applier,
+    required this.maxDatabaseBytes,
     required this.timings,
     required this.progress,
     required this.isCancelled,
@@ -2129,12 +2522,14 @@ class _DeltaRun {
     required this.tableBytesFile,
     required this.verifyTotalHint,
     required this.verifyTableBytes,
+    required this.freshDbBytes,
   }) : runId = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
   final List<PatchEdge> steps;
   final String dbPath;
   final Directory cacheDir;
   final PatchApplier applier;
+  final int? maxDatabaseBytes;
   final LibraryUpdateTimings timings;
   final LibraryUpdateRunProgress progress;
   final bool Function()? isCancelled;
@@ -2144,6 +2539,9 @@ class _DeltaRun {
   final bool startsUnverified;
   final File hintFile;
   final File tableBytesFile;
+
+  /// גודל אותה גרסה בהורדה מלאה, אם ידוע.
+  final int? freshDbBytes;
   final String runId;
 
   int? verifyTotalHint;
@@ -2153,7 +2551,7 @@ class _DeltaRun {
   var result = const LibraryDeltaApplyResult();
 
   /// הטבלאות שאף צעד לא אימת — מועמדות לבדיקת סטייה אחרי סיום השרשרת.
-  /// רק ב-[LibraryChainVerification.everyStep].
+  /// רק ב-[LibraryChainVerification.perTransaction].
   Set<String>? deferredIntersection;
   DeltaManifest? lastAppliedManifest;
 

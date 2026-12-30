@@ -1,10 +1,10 @@
 import 'dart:convert';
 
+import 'package:otzaria/search/models/search_engine_types.dart';
+
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/search_query_builder.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart'
-    show ResultsOrder, SearchScope, WordMatchMode;
 
 enum SearchDefaultsScope { library, inBook }
 
@@ -379,12 +379,14 @@ class SearchDefaults {
 
   static const _anyOrderKey = 'key-search-default-any-order';
 
-  /// ברירת המחדל השמורה ל"בכל סדר"; בלי שמירה — לפי הסדר המקורי.
+  /// ברירת המחדל השמורה ל"בכל סדר". בלי שמירה: בחיפוש בספרייה — בכל סדר
+  /// (issue #7284); בחיפוש בספר — לפי הסדר, כדי שהקלדה תישאר חיפוש מקומי.
   static bool loadAnyOrderDefault({
     SearchDefaultsScope scope = SearchDefaultsScope.library,
   }) {
     if (!Settings.isInitialized) return false;
-    return _read<bool>(_anyOrderKey, scope) ?? false;
+    return _read<bool>(_anyOrderKey, scope) ??
+        scope == SearchDefaultsScope.library;
   }
 
   /// שומר את [anyOrder] כברירת המחדל לחיפושים חדשים.

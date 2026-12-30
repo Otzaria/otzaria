@@ -13,14 +13,12 @@ import 'package:otzaria/models/links.dart';
 class _FakeProvider implements LibraryProvider {
   final String _providerId;
   final String _displayName;
-  final String _sourceIndicator;
   final Map<BookCompositeKey, String> _bookTextByKey;
   final Map<BookCompositeKey, List<TocEntry>> _bookTocByKey;
 
   _FakeProvider({
     required this._providerId,
     required this._displayName,
-    required this._sourceIndicator,
     Map<BookCompositeKey, String>? bookTextByKey,
     Map<BookCompositeKey, List<TocEntry>>? bookTocByKey,
   }) : _bookTextByKey = bookTextByKey ?? {},
@@ -31,9 +29,6 @@ class _FakeProvider implements LibraryProvider {
 
   @override
   String get displayName => _displayName;
-
-  @override
-  String get sourceIndicator => _sourceIndicator;
 
   @override
   int get priority => 1;
@@ -158,7 +153,7 @@ void main() {
 
   group('LibraryProviderManager — title candidates', () {
     _FakeProvider provider(String id) =>
-        _FakeProvider(providerId: id, displayName: id, sourceIndicator: id);
+        _FakeProvider(providerId: id, displayName: id);
     BookCompositeKey key(int category, String type, BookSource source) =>
         BookCompositeKey.create(
           title: 'משותף',
@@ -285,7 +280,6 @@ void main() {
         final provider = _FakeProvider(
           providerId: 'db',
           displayName: 'DB',
-          sourceIndicator: 'DB',
           bookTextByKey: {officialKey: 'תוכן רשמי', attachedKey: 'תוכן מצורף'},
         );
         manager.seedMappingsForTesting(
@@ -339,7 +333,6 @@ void main() {
         final provider = _FakeProvider(
           providerId: 'db',
           displayName: 'DB',
-          sourceIndicator: 'DB',
           bookTextByKey: {officialKey: 'תוכן רשמי', userBookKey: 'תוכן משתמש'},
         );
 
@@ -379,7 +372,6 @@ void main() {
         final provider = _FakeProvider(
           providerId: 'db',
           displayName: 'DB',
-          sourceIndicator: 'DB',
           bookTextByKey: {userBookKey: 'תוכן משתמש'},
         );
 
@@ -415,7 +407,6 @@ void main() {
         final provider = _FakeProvider(
           providerId: 'db',
           displayName: 'DB',
-          sourceIndicator: 'DB',
           bookTextByKey: {officialKey: 'תוכן רשמי'},
         );
 
@@ -459,7 +450,6 @@ void main() {
         final provider = _FakeProvider(
           providerId: 'db',
           displayName: 'DB',
-          sourceIndicator: 'DB',
           bookTextByKey: {officialKey: 'תוכן רשמי', userBookKey: 'תוכן משתמש'},
         );
 
@@ -514,7 +504,6 @@ void main() {
       final provider = _FakeProvider(
         providerId: 'db',
         displayName: 'DB',
-        sourceIndicator: 'DB',
         bookTocByKey: {officialKey: officialToc, userBookKey: userToc},
       );
 

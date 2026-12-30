@@ -3,7 +3,7 @@ import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 
 /// שלב השליחה של הטופס.
-enum AppReportSubmission { idle, sending, finished }
+enum AppReportSubmission { idle, saving, sending, finished }
 
 sealed class AppReportState extends Equatable {
   const AppReportState();
@@ -72,7 +72,9 @@ class AppReportEditing extends AppReportState {
   final bool draftSaved;
   final bool draftDiscarded;
 
-  bool get isSending => submission == AppReportSubmission.sending;
+  bool get isSending =>
+      submission == AppReportSubmission.saving ||
+      submission == AppReportSubmission.sending;
   bool get isFinished => submission == AppReportSubmission.finished;
 
   AppReportEditing copyWith({

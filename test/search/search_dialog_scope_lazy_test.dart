@@ -16,11 +16,15 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_listing.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
+import 'package:otzaria/search/search_scope_preferences.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/search/utils/scope_tree.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
@@ -28,6 +32,7 @@ import 'package:otzaria/search/view/search_scope_menu.dart';
 
 import '../support/search_engine_test_init.dart';
 import '../test_helpers/memory_cache_provider.dart';
+import 'scope_menu_harness.dart';
 
 class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
     implements HistoryBloc {}
@@ -170,7 +175,7 @@ Future<void> main() async {
     // שאינן קשורות לגודל הספרייה, ומעוותת את ההשוואה.
     Widget dialog() => savedScope == null
         ? const SearchDialog(existingTab: null)
-        : _ScopeOnlyHarness(selected: savedScope);
+        : _ScopeValue(selected: savedScope);
 
     await tester.pumpWidget(harness(dialog()));
     await tester.pumpWidget(harness(const SizedBox.shrink()));
@@ -187,7 +192,7 @@ Future<void> main() async {
     }
 
     await tester.pumpWidget(harness(dialog()));
-    expect(find.byType(SearchScopeMenuButton), findsOneWidget);
+    if (savedScope == null) expect(searchScopeRow, findsOneWidget);
     return fastest;
   }
 
@@ -218,7 +223,7 @@ Future<void> main() async {
     testWidgets('גם בחירת היקף ספציפית שמורה אינה מאטה את הפתיחה', (
       tester,
     ) async {
-      // רגרסיה: תווית הצ׳יפ ("כל הספרים"/"ספרי יסוד") נבנתה מסיווג כל ספרי
+      // רגרסיה: תווית ההיקף ("כל הספרים"/"ספרי יסוד") נבנתה מסיווג כל ספרי
       // הספרייה, ולכן משתמש עם היקף חיפוש שמור שילם את מלוא הסריקה.
       const scope = {'/ראש 0'};
       final small = await measureDialogOpen(tester, 200, savedScope: scope);
@@ -226,7 +231,7 @@ Future<void> main() async {
       expectScanFree(small, large, 'היקף שמור');
     });
 
-    testWidgets('תווית הצ׳יפ היא שם הספר הנבחר, בלי לחסום את הפתיחה', (
+    testWidgets('תווית ההיקף היא שם הספר הנבחר, בלי לחסום את הפתיחה', (
       tester,
     ) async {
       // התווית נגזרת מה-facet עצמו (או מעץ שכבר נבנה) ולעולם אינה בונה אותו.
@@ -252,10 +257,7 @@ Future<void> main() async {
           home: BlocProvider<LibraryBloc>.value(
             value: libraryBloc,
             child: Scaffold(
-              body: SearchScopeMenuButton(
-                selected: {bookFacet},
-                onChanged: (_) {},
-              ),
+              body: _ScopeValue(selected: {bookFacet}),
             ),
           ),
         ),
@@ -268,7 +270,7 @@ Future<void> main() async {
       expect(find.text('ספרי יסוד'), findsNothing);
     });
 
-    testWidgets('תווית הצ׳יפ לספר בודד אינה תלויה בעץ שנבנה', (tester) async {
+    testWidgets('תווית ההיקף לספר בודד אינה תלויה בעץ שנבנה', (tester) async {
       // אותו מסלול בלי שהעץ נבנה מעולם: השם מגיע ממפתח ה-facet עצמו.
       final library = _buildLibrary(200);
       final libraryBloc = _MockLibraryBloc();
@@ -302,10 +304,7 @@ Future<void> main() async {
           home: BlocProvider<LibraryBloc>.value(
             value: libraryBloc,
             child: Scaffold(
-              body: SearchScopeMenuButton(
-                selected: {bookFacet},
-                onChanged: (_) {},
-              ),
+              body: _ScopeValue(selected: {bookFacet}),
             ),
           ),
         ),
@@ -316,7 +315,100 @@ Future<void> main() async {
       expect(find.text('כל הספרים'), findsNothing);
     });
 
-    testWidgets('בחירה של כמה פריטים מוצגת כמונה', (tester) async {
+    group('היקף ששוחזר ובו ספרים, לפני שעמוד ההיקף נפתח', () {
+      TextBook book(int id, String shelf, [BookListing? listing]) => TextBook(
+        id: id,
+        title: 'כותרת $id',
+        categoryPath: shelf,
+        listing: listing ?? BookListing.listed,
+      );
+
+      Library library() {
+        final top = _mkCat(
+          'ראש',
+          children: [
+            _mkCat(
+              'תת',
+              books: [
+                book(1, '/ראש/תת'),
+                book(2, '/ראש/תת', BookListing.unlisted),
+              ],
+            ),
+            // מדף שכל ספריו אינם מוצגים יורד מהעץ.
+            _mkCat(
+              'הגהות',
+              books: [book(3, '/ראש/הגהות', BookListing.unlisted)],
+            ),
+          ],
+        );
+        final full = Library(categories: [top]);
+        top.parent = full;
+        return filterHiddenFromLibrary(full, const HiddenLibrarySelection());
+      }
+
+      Future<void> pumpRestored(
+        WidgetTester tester,
+        Set<String> facets,
+        Library? library,
+      ) async {
+        await SearchScopePreferences.save(
+          searchAllCategories: false,
+          manualFacets: facets,
+        );
+        final libraryBloc = _MockLibraryBloc();
+        whenListen(
+          libraryBloc,
+          const Stream<LibraryState>.empty(),
+          initialState: LibraryState(library: library),
+        );
+        addTearDown(libraryBloc.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider<LibraryBloc>.value(
+              value: libraryBloc,
+              child: Scaffold(
+                body: _ScopeValue(
+                  selected: SearchScopePreferences.load().manualFacets,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      for (final (description, facets, label) in const [
+        ('ספר רגיל', {'/ראש/תת/id:1'}, 'כותרת 1'),
+        ('ספר לא מוצג', {'/ראש/תת/id:2'}, 'כותרת 2'),
+        ('ספר לא מוצג במדף שירד מהעץ', {'/ראש/הגהות/id:3'}, 'כותרת 3'),
+        ('ספר שאינו בספרייה', {'/ראש/תת/id:9'}, 'ספר אחד'),
+        (
+          'שני ספרים',
+          {'/ראש/תת/id:1', '/ראש/הגהות/id:3'},
+          'כותרת 3, כותרת 1',
+        ),
+        (
+          'שני ספרים שאחד מהם אינו בספרייה',
+          {'/ראש/תת/id:1', '/ראש/תת/id:9'},
+          '2 פריטים',
+        ),
+      ]) {
+        testWidgets(description, (tester) async {
+          final restored = library();
+          await pumpRestored(tester, facets, restored);
+          expect(find.text(label), findsOneWidget);
+          expect(find.text('כל הספרים'), findsNothing);
+          expect(ScopeTree.cachedFor(restored), isNull);
+        });
+      }
+
+      testWidgets('ספרייה שעדיין נטענת', (tester) async {
+        await pumpRestored(tester, {'/ראש/תת/id:1'}, null);
+        expect(find.text('ספר אחד'), findsOneWidget);
+      });
+    });
+
+    testWidgets('בחירה של יותר משני פריטים מוצגת כמונה', (tester) async {
       final libraryBloc = _MockLibraryBloc();
       whenListen(
         libraryBloc,
@@ -334,17 +426,14 @@ Future<void> main() async {
           home: BlocProvider<LibraryBloc>.value(
             value: libraryBloc,
             child: Scaffold(
-              body: SearchScopeMenuButton(
-                selected: const {'/ראש 0', '/ראש 1'},
-                onChanged: (_) {},
-              ),
+              body: _ScopeValue(selected: const {'/ראש 0', '/ראש 1', '/ראש 2'}),
             ),
           ),
         ),
       );
       await tester.pump();
 
-      expect(find.text('2 פריטים'), findsOneWidget);
+      expect(find.text('3 פריטים'), findsOneWidget);
       expect(find.text('כל הספרים'), findsNothing);
     });
 
@@ -370,10 +459,7 @@ Future<void> main() async {
           home: BlocProvider<LibraryBloc>.value(
             value: libraryBloc,
             child: Scaffold(
-              body: SearchScopeMenuButton(
-                selected: {FacetHelper.baseDimensionFacet},
-                onChanged: (_) {},
-              ),
+              body: _ScopeValue(selected: {FacetHelper.baseDimensionFacet}),
             ),
           ),
         ),
@@ -406,10 +492,7 @@ Future<void> main() async {
             home: BlocProvider<LibraryBloc>.value(
               value: libraryBloc,
               child: Scaffold(
-                body: SearchScopeMenuButton(
-                  selected: const {'/ראש 0'},
-                  onChanged: (_) {},
-                ),
+                body: _ScopeValue(selected: const {'/ראש 0'}),
               ),
             ),
           ),
@@ -433,10 +516,10 @@ Future<void> main() async {
       expectScanFree(small, large, 'פתיחה ראשונה, היקף שמור');
     });
 
-    rustTest('פתיחת תפריט ההיקף אינה בונה או מסווגת את כל הספרייה', (
+    rustTest('פתיחת רשימת בחירת הספרים אינה בונה או מסווגת את כל הספרייה', (
       tester,
     ) async {
-      Future<Duration> measureMenuOpen(int bookCount) async {
+      Future<Duration> measurePageOpen(int bookCount) async {
         final libraryBloc = _MockLibraryBloc();
         whenListen(
           libraryBloc,
@@ -444,27 +527,26 @@ Future<void> main() async {
           initialState: LibraryState(library: _buildLibrary(bookCount)),
         );
 
+        final stopwatch = Stopwatch()..start();
         await tester.pumpWidget(
           MaterialApp(
             theme: ThemeData(useMaterial3: true),
             home: BlocProvider<LibraryBloc>.value(
               value: libraryBloc,
               child: Scaffold(
-                body: SearchScopeMenuButton(
+                body: SearchScopeMenu(
                   selected: const {'/'},
                   onChanged: (_) {},
+                  onClose: () {},
                 ),
               ),
             ),
           ),
         );
-
-        final stopwatch = Stopwatch()..start();
-        await tester.tap(find.byType(TextField));
         await tester.pump();
         stopwatch.stop();
 
-        expect(find.text('כל הספרים'), findsOneWidget);
+        expect(scopeText('כל הספרים'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
         await libraryBloc.close();
         return stopwatch.elapsed;
@@ -473,26 +555,23 @@ Future<void> main() async {
       await tester.binding.setSurfaceSize(const Size(600, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await measureMenuOpen(50);
-      final small = await measureMenuOpen(200);
-      final large = await measureMenuOpen(20000);
-      expectScanFree(small, large, 'פתיחת תפריט ההיקף');
+      await measurePageOpen(50);
+      final small = await measurePageOpen(200);
+      final large = await measurePageOpen(20000);
+      expectScanFree(small, large, 'פתיחת רשימת בחירת הספרים');
     });
 
-    rustTest('התפריט והחיפוש בו עובדים על העץ שנבנה בעצלתיים', (
+    rustTest('הדף והחיפוש בו עובדים על העץ שנבנה בעצלתיים', (
       tester,
     ) async {
       // העץ נבנה רק כשחיפוש או drill באמת דורשים אותו.
       await measureDialogOpen(tester, 200);
+      await openScopeMenu(tester);
       final scopeField = find.descendant(
-        of: find.byType(SearchScopeMenuButton),
+        of: find.byType(SearchScopeMenu),
         matching: find.byType(TextField),
       );
-
-      await tester.tap(scopeField);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('כל הספרים'), findsOneWidget);
+      expect(scopeText('כל הספרים'), findsOneWidget);
 
       // הקלדה מסננת דרך ScopeTree.search. ה-finder ממוקד לתפריט עצמו כדי
       // שלא ייתפס טקסט השדה שהוקלד.
@@ -506,54 +585,6 @@ Future<void> main() async {
         ),
         findsWidgets,
       );
-    });
-
-    rustTest('כניסה לספרי יסוד מסווגת בעצלתיים ומציגה את הספרים', (
-      tester,
-    ) async {
-      final torah = _mkCat(
-        'תורה',
-        books: [
-          TextBook(title: 'בראשית', categoryPath: '/תנ״ך/תורה'),
-        ],
-      );
-      final tanach = _mkCat('תנ״ך', children: [torah]);
-      final library = Library(categories: [tanach]);
-      tanach.parent = library;
-
-      final libraryBloc = _MockLibraryBloc();
-      whenListen(
-        libraryBloc,
-        const Stream<LibraryState>.empty(),
-        initialState: LibraryState(library: library),
-      );
-      addTearDown(libraryBloc.close);
-
-      await tester.binding.setSurfaceSize(const Size(600, 700));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(useMaterial3: true),
-          home: BlocProvider<LibraryBloc>.value(
-            value: libraryBloc,
-            child: Scaffold(
-              body: SearchScopeMenuButton(
-                selected: const {'/'},
-                onChanged: (_) {},
-              ),
-            ),
-          ),
-        ),
-      );
-
-      await tester.tap(find.byType(TextField));
-      await tester.pump();
-      await tester.tap(find.text('ספרי יסוד'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-
-      expect(find.text('בראשית'), findsOneWidget);
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets('rebuild עם ספרייה חדשה אינו בונה את העץ מחדש', (tester) async {
@@ -577,9 +608,10 @@ Future<void> main() async {
             home: BlocProvider<LibraryBloc>.value(
               value: libraryBloc,
               child: Scaffold(
-                body: SearchScopeMenuButton(
+                body: SearchScopeMenu(
                   selected: const {'/'},
                   onChanged: (_) {},
+                  onClose: () {},
                 ),
               ),
             ),
@@ -606,7 +638,7 @@ Future<void> main() async {
       expectScanFree(small, large, 'ספרייה חדשה בכל rebuild');
     });
 
-    rustTest('החלפת ספרייה מרעננת את העץ בתפריט הפתוח', (tester) async {
+    rustTest('החלפת ספרייה מרעננת את העץ בדף הפתוח', (tester) async {
       // המטמון של ScopeTree ממופתח בזהות אובייקט הספרייה; החלפה חייבת
       // להחליף גם את מה שהתפריט מציג.
       final libraryBloc = _MockLibraryBloc();
@@ -637,9 +669,10 @@ Future<void> main() async {
           home: BlocProvider<LibraryBloc>.value(
             value: libraryBloc,
             child: Scaffold(
-              body: SearchScopeMenuButton(
+              body: SearchScopeMenu(
                 selected: const {'/'},
                 onChanged: (_) {},
+                onClose: () {},
               ),
             ),
           ),
@@ -677,16 +710,18 @@ Future<void> main() async {
   });
 }
 
-/// עוטף את בורר ההיקף בלבד עם בחירה נתונה — מדמה היקף חיפוש שנשמר
-/// מהעדפות המשתמש, בלי לעבור דרך אתחול ההעדפות של הדיאלוג.
-class _ScopeOnlyHarness extends StatelessWidget {
-  const _ScopeOnlyHarness({required this.selected});
+/// ערך השורה "ספרים" כמו בחלונית, עם בחירה נתונה.
+class _ScopeValue extends StatelessWidget {
+  const _ScopeValue({required this.selected});
 
   final Set<String> selected;
 
   @override
-  Widget build(BuildContext context) => SearchScopeMenuButton(
-    selected: selected,
-    onChanged: (_) {},
+  Widget build(BuildContext context) => Text(
+    searchScopeSummary(
+      context,
+      selected,
+      library: context.watch<LibraryBloc>().state.loadedLibrary,
+    ),
   );
 }

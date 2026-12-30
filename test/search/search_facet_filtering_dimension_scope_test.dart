@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:otzaria/search/models/search_engine_types.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -20,7 +21,6 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
-import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../helpers/memory_settings_cache.dart';
 
@@ -132,7 +132,6 @@ Future<SearchBloc> _pumpFiltering(
     initialState: LibraryState(
       library: library,
       isLoading: false,
-      currentCategory: library,
     ),
   );
   final settingsBloc = _MockSettingsBloc();

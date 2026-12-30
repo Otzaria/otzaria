@@ -6,6 +6,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -92,7 +93,7 @@ void main() {
     expect(cache.value(book, 0, endIndex: 4002), ['ראשון', 'אחרון']);
   });
 
-  test('המפרשים המקומיים והערות inline נאספים רק מתוך גבולות הקטע', () {
+  test('המפרשים וההערות נאספים רק מתוך גבולות הקטע ובסדר המקור', () {
     final result = paragraphCommentators(
       availableCommentators: const [
         'ראשון',
@@ -109,13 +110,24 @@ void main() {
       ],
       paragraphIndex: 0,
       endIndex: 3,
+      bookNotes:
+          (BookNotesBuilder()
+                ..add(2, 0, 'ב', 'הערת מסד')
+                ..add(3, 0, null, 'הערת מסד אחרונה')
+                ..add(4, 0, null, 'מחוץ לקטע'))
+              .build(),
       linksByLine: {
         2: [_link(2, 'ראשון', 'commentary')],
         4: [_link(4, 'אחרון', 'commentary')],
         5: [_link(5, 'בחוץ', 'commentary')],
       },
     );
-    expect(result, ['ראשון', 'אחרון', kNotesCommentatorTitle]);
+    expect(result.commentators, ['ראשון', 'אחרון', kNotesCommentatorTitle]);
+    expect(result.notes, [
+      (lineIndex: 2, html: '<sup>1</sup> הערה'),
+      (lineIndex: 2, html: '<sup class="footnote-marker">ב</sup> הערת מסד'),
+      (lineIndex: 3, html: 'הערת מסד אחרונה'),
+    ]);
   });
 
   test('בבחירת כותרת אותו יעד משורות מקור שונות מוצג פעם אחת (#7156)', () {

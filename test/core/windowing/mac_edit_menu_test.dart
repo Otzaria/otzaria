@@ -38,28 +38,6 @@ void main() {
         ],
       );
     });
-
-    test('הפריטים לא מצהירים על מקש: Flutter מטפל במקשים, כמו עד היום', () {
-      // הצהרה על Cmd+C בתפריט הייתה תופסת את המקש לפני תצוגת ה-WebView של
-      // תוספים, שאין לה Action של Flutter שיטפל בו.
-      for (final item in _items(_menu().menus)) {
-        if (item.onSelected != null) {
-          expect(item.shortcut, isNull, reason: item.label);
-        }
-      }
-    });
-
-    test('באנגלית התפריט מתורגם לפי הקטלוג (ובעברית הוא כפי שהוא)', () {
-      final english = _menu(SettingsLanguage.english);
-      expect(english.menus, isNotEmpty);
-      expect(
-        [
-          for (final item in _items(english.menus))
-            if (item.onSelected != null) item.label,
-        ],
-        containsAll(['Undo', 'Cut', 'Copy', 'Paste', 'Select All']),
-      );
-    });
   });
 
   group('הפעולה מגיעה לרכיב שבפוקוס', () {

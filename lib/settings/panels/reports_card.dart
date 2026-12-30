@@ -50,6 +50,7 @@ class _ReportsCardState extends State<ReportsCard> {
   }
 
   Future<void> _loadCounts() async {
+    if (!mounted) return;
     final counts = await widget.loadCounts();
     if (mounted) setState(() => _counts = counts);
   }

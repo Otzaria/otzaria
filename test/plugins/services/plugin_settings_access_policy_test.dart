@@ -30,6 +30,15 @@ void main() {
       SettingsRepository.keyAttachedLibraryPortableMigration,
     ];
 
+    test('מטמון הפרסום של מסד רשמי פנימי לאפליקציה', () {
+      expect(
+        PluginSettingsAccessPolicy.isReadable(
+          SettingsRepository.keyPublishedOfficialLibraries,
+        ),
+        isFalse,
+      );
+    });
+
     const personal = [
       'key-bookmarks',
       'key-tabs',
@@ -106,7 +115,6 @@ void main() {
       SettingsRepository.keyDefaultNikud,
       SettingsRepository.keyRemoveNikudFromTanach,
       SettingsRepository.keyReplaceHolyNames,
-      SettingsRepository.keyLibraryViewMode,
       SettingsRepository.keyCopyWithHeaders,
       SettingsRepository.keyCopyHeaderFormat,
     ];

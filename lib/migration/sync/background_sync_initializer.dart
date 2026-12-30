@@ -118,6 +118,7 @@ class BackgroundSyncInitializer {
         dbPath: dbPath,
         userBooksDbPath: userBooksDbPath,
         customFolders: customFolders,
+        rememberNewScanFailures: false,
       );
 
       _log.info('Background sync completed: $result');

@@ -44,7 +44,7 @@ const pluginLinksReadPermission = 'library.links.read';
 /// שמוריד ספרים צריך כדי שהספרים שהוריד יופיעו בספרייה.
 const pluginLibraryRefreshPermission = 'library.refresh';
 
-/// הוספת ספרים מהתוסף לאיתור הספרים במסך הספרייה
+/// הוספת ספרים מהתוסף לאיתור הספרים בספרייה
 /// (`contributes.startup.libraryBooks`). לחיצה על ספר כזה נמסרת לתוסף.
 const pluginLibraryBooksProvidePermission = 'library.books.provide';
 
@@ -58,6 +58,7 @@ const pluginOpenOtherPermission = 'plugin.open_other';
 
 /// החלטת המשתמש על כפתור '+'; נוצרת רק אחרי בקשת רישום של התוסף.
 const pluginNewTabPagePermission = 'plugin.new_tab_page';
+const pluginNewTabPagePreferenceKey = 'newTab';
 
 /// הרשאה להפעלת מנוע התוסף ברקע ללא פתיחת הדף שלו — שער להפעלה העצלה
 /// (`contributes.startup`): המנוע קם רק בעקבות אירוע או לחיצה שהוצהרו.
@@ -82,6 +83,14 @@ const pluginFolderAccessPermission = 'fs.folder_access';
 
 /// הרשאת דפדפן לקריאת לוח ההעתקה מתוך WebView של התוסף; כבויה כברירת מחדל.
 const pluginClipboardReadPermission = 'clipboard.read';
+
+/// הרשאות פעולה שכבויות בברירת המחדל ושהתוסף מבקש ברגע השימוש (issue #6988).
+///
+/// כל עוד המשתמש לא החליט עליהן אין להן רשומה שמורה, וכשהתוסף משתמש בהן
+/// המשתמש נשאל אם לאשר — כמו בתוספי כרום. הרשאה שהמשתמש כיבה בידיים נשמרת
+/// כסירוב ואינה נשאלת. הרשאות קבועות (עלייה, רקע, תרומות עלייה) אינן כאן:
+/// הן בתוקף כל הזמן, ושאלה עליהן הייתה קופצת מיד עם ההתקנה.
+const pluginRuntimePromptPermissions = <String>{pluginClipboardReadPermission};
 
 /// הרשאת דפדפן למניית הגופנים המותקנים מתוך WebView של התוסף
 /// (`queryLocalFonts()` — Local Font Access API).
@@ -172,7 +181,7 @@ const pluginValidPermissions = <String>[
   /// רענון הספרים האישיים — סריקת התיקיות האישיות ורענון הקטלוג
   pluginLibraryRefreshPermission,
 
-  /// הוספת ספרים מהתוסף לאיתור הספרים במסך הספרייה
+  /// הוספת ספרים מהתוסף לאיתור הספרים בספרייה
   pluginLibraryBooksProvidePermission,
 
   // ===== חיפוש =====

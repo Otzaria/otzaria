@@ -38,6 +38,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -447,7 +448,6 @@ void main() {
     final libraryState = LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     );
 
     whenListen(
@@ -516,7 +516,6 @@ void main() {
     final libraryState = LibraryState(
       library: Library(categories: []),
       isLoading: false,
-      currentCategory: null,
     );
 
     whenListen(
@@ -613,7 +612,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -701,7 +699,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -780,7 +777,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -824,6 +820,7 @@ void main() {
     int books = 1,
     required int count,
     Stream<LibraryState> libraryStates = const Stream.empty(),
+    String Function(int i)? contentFor,
   }) async {
     String bookIdAt(int b) => books == 1 ? 'ספר עמוס' : 'ספר עמוס $b';
     final notesByBookId = {
@@ -837,8 +834,10 @@ void main() {
               displayTitle: 'כותרת $i',
               lastKnownLineNumber: null,
               status: PersonalNoteStatus.located,
-              content: '[{"insert":"תוכן הערה מספר $i\\n"}]',
-              contentPlain: 'תוכן הערה מספר $i',
+              content: jsonEncode([
+                {'insert': '${contentFor?.call(i) ?? 'תוכן הערה מספר $i'}\n'},
+              ]),
+              contentPlain: contentFor?.call(i) ?? 'תוכן הערה מספר $i',
               contentFormat: PersonalNoteContentFormat.quillDelta,
               createdAt: DateTime(2025, 1, 1),
               updatedAt: DateTime(2025, 1, 2),
@@ -865,7 +864,6 @@ void main() {
       initialState: LibraryState(
         library: Library(categories: []),
         isLoading: false,
-        currentCategory: null,
       ),
     );
     addTearDown(personalNotesBloc.close);
@@ -888,6 +886,105 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('עץ ההערות: ספר מוביל, תיקייה, שאר הספרים, ובלי כפילות (#6232)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Category category(String title, {List<Category> subs = const []}) =>
+        Category(
+          title: title,
+          description: '',
+          shortDescription: '',
+          order: 1,
+          subCategories: [...subs],
+          books: [],
+          parent: null,
+        );
+    final commentaries = category('מפרשים');
+    final shelf = category('מחשבה', subs: [commentaries]);
+    commentaries
+      ..parent = shelf
+      ..books.add(TextBook(title: 'מרפא לנפש', category: commentaries));
+    shelf.books.addAll([
+      TextBook(title: 'ספר אחר', category: shelf),
+      TextBook(title: 'חובות הלבבות', category: shelf, leadsShelf: true),
+      // תאום PDF שאינו מוביל: באותו מפתח, ולכן לא מוצג שוב אחרי התיקייה.
+      PdfBook(title: 'חובות הלבבות', category: shelf, path: 'x.pdf'),
+    ]);
+    final library = Library(categories: [shelf]);
+    shelf.parent = library;
+
+    PersonalNote note(String bookId) => PersonalNote(
+      id: 'note-$bookId',
+      bookId: bookId,
+      lineNumber: 1,
+      displayTitle: 'כותרת',
+      lastKnownLineNumber: null,
+      status: PersonalNoteStatus.located,
+      content: 'תוכן',
+      contentPlain: 'תוכן',
+      contentFormat: PersonalNoteContentFormat.plain,
+      createdAt: DateTime(2025, 1, 1),
+      updatedAt: DateTime(2025, 1, 2),
+    );
+    const titles = ['חובות הלבבות', 'מרפא לנפש', 'ספר אחר'];
+    final repository = FakePersonalNotesRepository(
+      books: [
+        for (final title in titles)
+          BookNotesInfo(
+            bookId: title,
+            noteCount: 1,
+            lastUpdated: DateTime(2025, 1, 2),
+          ),
+      ],
+      notesByBookId: {
+        for (final title in titles) title: [note(title)],
+      },
+    );
+    final personalNotesBloc = PersonalNotesBloc(repository: repository);
+    final settingsBloc = SettingsBloc(repository: SettingsRepository());
+    final libraryBloc = MockLibraryBloc();
+    whenListen(
+      libraryBloc,
+      const Stream<LibraryState>.empty(),
+      initialState: LibraryState(
+        library: library,
+        isLoading: false,
+      ),
+    );
+    addTearDown(personalNotesBloc.close);
+    addTearDown(settingsBloc.close);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          BlocProvider<LibraryBloc>.value(value: libraryBloc),
+          BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: PersonalNotesManagerScreen(repository: repository),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final rows = [
+      for (final tile in tester.widgetList<NavTreeTile>(
+        find.byType(NavTreeTile),
+      ))
+        tile.title,
+    ];
+    expect(
+      rows.where({'מחשבה', 'חובות הלבבות', 'מפרשים', 'ספר אחר'}.contains),
+      ['מחשבה', 'חובות הלבבות', 'מפרשים', 'ספר אחר'],
+    );
+  });
 
   testWidgets('ספר עם מאות הערות בונה רק את הכרטיסים שבתצוגה', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
@@ -1008,7 +1105,6 @@ void main() {
         initialState: LibraryState(
           library: Library(categories: [])..books.addAll(books),
           isLoading: false,
-          currentCategory: null,
         ),
       );
       addTearDown(personalNotesBloc.close);
@@ -1103,7 +1199,7 @@ void main() {
     expect(cards, findsNWidgets(6));
   });
 
-  testWidgets('איתור ועיון במסך הספרייה אינם בונים מחדש את עץ ההערות', (
+  testWidgets('חיפוש וסינון בחלונית הספרייה אינם בונים מחדש את עץ ההערות', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 800);
@@ -1136,15 +1232,15 @@ void main() {
       state = state.copyWith(isSearching: false, searchResults: [book]);
       await emit(state);
     }
-    await emit(state.copyWith(previewBook: book));
-    await emit(state.copyWith(currentCategory: initial.library));
+    await emit(state.copyWith(authorFilter: 'מחבר'));
+    await emit(initial);
     expect(identical(tester.widget(find.byType(NavTreeHeader)), tree), isTrue);
 
     await emit(initial.copyWith(isLoading: true));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await emit(initial.copyWith(error: 'שגיאה'));
     expect(find.text(CommonMessages.loadFailed), findsOneWidget);
-    // copyWith מאפס את השגיאה, ולכן ההקשה הבאה במסך הספרייה מחזירה את העץ.
+    // copyWith מאפס את השגיאה, ולכן ההקשה הבאה בחלונית הספרייה מחזירה את העץ.
     await emit(initial.copyWith(searchQuery: 'ב'));
     expect(find.byType(NavTreeHeader), findsOneWidget);
 
@@ -1230,6 +1326,68 @@ void main() {
   });
 
   testWidgets(
+    'ספר עם פחות הערות משורה מלאה פורש את כרטיסיו לכל הרוחב (#7982)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpScreenWithManyNotes(tester, books: 2, count: 1);
+
+      final list = tester.getRect(find.byType(ListView).last);
+      final card = tester.getRect(
+        find
+            .ancestor(of: find.text('כותרת 0'), matching: find.byType(AppCard))
+            .first,
+      );
+      // ריפוד הרשימה 16 מכל צד; הכרטיס היחיד של הספר תופס את כל השורה.
+      expect(card.width, moreOrLessEquals(list.width - 32, epsilon: 1));
+    },
+  );
+
+  testWidgets(
+    'כפתור "פתח" בכרטיס מציג את כל נוסח ההערה ו"סגור" מקצר שוב (#7982)',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      String longText(int i) =>
+          '${List.filled(60, 'מילה').join(' ')} סוף ההערה $i';
+      await pumpScreenWithManyNotes(tester, count: 4, contentFor: longText);
+
+      final tail = find.textContaining('סוף ההערה 1', findRichText: true);
+      expect(tail, findsNothing);
+
+      final expand = find.ancestor(
+        of: find.text('כותרת 1'),
+        matching: find.byType(AppCard),
+      );
+      Finder toggle(String tooltip) =>
+          find.descendant(of: expand.first, matching: find.byTooltip(tooltip));
+      final rowHeight = tester.getSize(expand.first).height;
+
+      await tester.tap(toggle('פתח'));
+      await tester.pumpAndSettle();
+      expect(tail, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(expand.first).height, greaterThan(rowHeight));
+      // שאר הכרטיסים בשורה נשארים בגובהם ובתצוגה המקוצרת.
+      expect(
+        find.textContaining('סוף ההערה 0', findRichText: true),
+        findsNothing,
+      );
+
+      await tester.tap(toggle('סגור'));
+      await tester.pumpAndSettle();
+      expect(tail, findsNothing);
+      expect(tester.getSize(expand.first).height, rowHeight);
+    },
+  );
+
+  testWidgets(
     'PageDown, PageUp ו-Ctrl+חצים גוללים את רשימת ההערות כשהסרגל פתוח',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 800);
@@ -1296,81 +1454,6 @@ void main() {
       expect(
         formatNotesFilterDate(date, CalendarType.combined),
         '$hebrew (6/12/2026)',
-      );
-    });
-  });
-
-  group('noteWithinDateRange - סינון לפי טווח תאריכים', () {
-    PersonalNote noteUpdatedAt(DateTime updatedAt) => PersonalNote(
-      id: 'n',
-      bookId: 'ספר',
-      lineNumber: 1,
-      lastKnownLineNumber: null,
-      status: PersonalNoteStatus.located,
-      content: 'תוכן',
-      contentPlain: 'תוכן',
-      contentFormat: PersonalNoteContentFormat.plain,
-      createdAt: DateTime(2025, 1, 1),
-      updatedAt: updatedAt,
-    );
-
-    test('טווח null כולל כל הערה', () {
-      expect(
-        noteWithinDateRange(noteUpdatedAt(DateTime(2020, 5, 5)), null),
-        isTrue,
-      );
-    });
-
-    test('הערה בתוך הטווח נכללת', () {
-      final range = DateTimeRange(
-        start: DateTime(2025, 3, 1),
-        end: DateTime(2025, 3, 31),
-      );
-      expect(
-        noteWithinDateRange(noteUpdatedAt(DateTime(2025, 3, 15)), range),
-        isTrue,
-      );
-    });
-
-    test('הערה לפני תחילת הטווח לא נכללת', () {
-      final range = DateTimeRange(
-        start: DateTime(2025, 3, 1),
-        end: DateTime(2025, 3, 31),
-      );
-      expect(
-        noteWithinDateRange(noteUpdatedAt(DateTime(2025, 2, 28)), range),
-        isFalse,
-      );
-    });
-
-    test('הערה אחרי סוף הטווח לא נכללת', () {
-      final range = DateTimeRange(
-        start: DateTime(2025, 3, 1),
-        end: DateTime(2025, 3, 31),
-      );
-      expect(
-        noteWithinDateRange(noteUpdatedAt(DateTime(2025, 4, 1)), range),
-        isFalse,
-      );
-    });
-
-    test('הגבולות נכללים (כולל קצוות), בהתעלם מהשעה', () {
-      final range = DateTimeRange(
-        start: DateTime(2025, 3, 1),
-        end: DateTime(2025, 3, 31),
-      );
-      // קצה תחתון, אפילו עם שעה מאוחרת באותו יום
-      expect(
-        noteWithinDateRange(noteUpdatedAt(DateTime(2025, 3, 1, 23, 59)), range),
-        isTrue,
-      );
-      // קצה עליון, אפילו עם שעה מאוחרת באותו יום
-      expect(
-        noteWithinDateRange(
-          noteUpdatedAt(DateTime(2025, 3, 31, 23, 59)),
-          range,
-        ),
-        isTrue,
       );
     });
   });

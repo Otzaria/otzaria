@@ -1,4 +1,3 @@
-import 'package:otzaria/tzurat_hadaf/repository/fixed_page_preferences.dart';
 import 'package:collection/collection.dart';
 import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
@@ -15,7 +14,6 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/external_book_matches.dart';
 import 'package:otzaria/tabs/models/reading_tab_history.dart';
 import 'package:otzaria/tabs/models/tab.dart';
-import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 
@@ -61,6 +59,7 @@ class BookOpenCoordinator {
     ExternalBookMatches? externalMatches,
     bool navigate = true,
     bool captureHistory = true,
+    bool applyNewTabPreference = true,
     String? markerReference,
   }) {
     final tab = buildTab(
@@ -89,6 +88,7 @@ class BookOpenCoordinator {
       inSidePane: inSidePane,
       navigate: navigate,
       captureHistory: captureHistory,
+      applyNewTabPreference: applyNewTabPreference,
     );
   }
 
@@ -107,11 +107,11 @@ class BookOpenCoordinator {
     bool inSidePane = false,
     bool navigate = true,
     bool captureHistory = true,
+    bool applyNewTabPreference = true,
     OpenedTab? targetPane,
   }) {
     final tabsState = tabsBloc.state;
-    tab.openedFromLibrary =
-        fromLibrary || navigationBloc.state.currentScreen == Screen.library;
+    tab.openedFromLibrary = fromLibrary;
     if (captureHistory && tabsState.hasOpenTabs) {
       historyBloc.add(CaptureStateForHistory(tabsState.currentTab!));
     }
@@ -129,13 +129,11 @@ class BookOpenCoordinator {
       reuseOnlyAtSameLocation: reuseOnlyAtSameLocation,
       matchBookOnly: matchBookOnly,
     );
-    tabsBloc.add(
-      targetPane != null
-          ? request
-          : inSidePane
-          ? (canSplit ? OpenTabInSidePane(tab) : request)
-          : bookOpeningEvent(request),
-    );
+    tabsBloc.add(switch ((targetPane, inSidePane)) {
+      (null, true) when canSplit => OpenTabInSidePane(tab),
+      (null, false) when applyNewTabPreference => bookOpeningEvent(request),
+      _ => request,
+    });
     if (navigate) showReadingScreen();
   }
 
@@ -227,9 +225,6 @@ class BookOpenCoordinator {
           ? SidePaneSpecs.pdfReaderNav.minMainContentWidth
           : SidePaneSpecs.textReaderNav.minMainContentWidth,
     );
-    final savedViewMode = PageShapeSettingsManager.getViewModePreference(
-      book.title,
-    );
 
     // חישוב highlightText ו-permanentHighlightLine לפי סדר עדיפות:
     // markText > markSection > pinpointHighlight
@@ -259,8 +254,6 @@ class BookOpenCoordinator {
       permanentHighlightLine: effectivePermanentHighlightLine,
       commentators: resolvedCommentators,
       openLeftPane: shouldOpenLeftPane,
-      showPageShapeView: savedViewMode,
-      showFixedPageView: FixedPagePreferences.get(book),
       requiresStableLayout: requiresStableLayout,
       pinpointHighlight: effectivePinpoint,
       pinpointHighlightSectionIndex: effectivePinpoint != null

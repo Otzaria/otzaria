@@ -20,6 +20,11 @@ class TalmudDafMissing extends TalmudDafState {
   const TalmudDafMissing();
 }
 
+/// הספרייה מתעדכנת; התצוגה תיפתח מחדש בסיום העדכון.
+class TalmudDafUpdating extends TalmudDafState {
+  const TalmudDafUpdating();
+}
+
 /// המסד פגום או בגרסה אחרת. [details] לפירוט טכני מתחת לכותרת.
 class TalmudDafFailure extends TalmudDafState {
   const TalmudDafFailure(this.details);

@@ -5,7 +5,7 @@ use std::{
     mem::{size_of, ManuallyDrop},
     panic::{catch_unwind, resume_unwind, AssertUnwindSafe},
     ptr::null,
-    rc::Rc,
+    rc::{Rc, Weak},
     sync::{
         atomic::{AtomicIsize, AtomicUsize, Ordering},
         Arc, Mutex,
@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use irondash_message_channel::Value;
+use irondash_message_channel::{IsolateId, Value};
 use irondash_run_loop::RunLoop;
 use windows::{
     core::{implement, ComInterface, IUnknown, HRESULT, HSTRING},
@@ -45,15 +45,21 @@ use windows::{
                 CF_DIB, CF_DIBV5, CF_UNICODETEXT,
             },
         },
-        UI::Shell::{SHCreateMemStream, SHCreateStdEnumFmtEtc},
+        UI::Shell::{SHCreateMemStream, SHCreateStdEnumFmtEtc, CFSTR_FILECONTENTS},
     },
 };
 
 use super::super::common::{
     as_u8_slice, create_instance, format_to_string, image_data_to_hbitmap, make_format_with_tymed,
+    make_format_with_tymed_index,
 };
+use super::super::{data_object::DataObject, PlatformDataProvider};
 use super::{dib_to_bmp_pixel_offset, snapshot_bitmap, PlatformDataReader, PngSource};
-use crate::api_model::ImageData;
+use crate::{
+    api_model::{DataProvider, DataRepresentation, ImageData},
+    data_provider_manager::{DataProviderHandle, DataProviderManager},
+    util::DropNotifier,
+};
 
 const TWO_FRAME_GIF: &[u8] = &[
     0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0xff, 0x00, 0x00,
@@ -963,4 +969,28 @@ fn bitmap_advertisement_does_not_change_gif_or_unicode_text_bytes() {
         text[..text.len() - 2]
     );
     assert_eq!(observations.releases.load(Ordering::SeqCst), 0);
+}
+
+/// No virtual file means no S_OK, whatever the lindex (Otzaria#6938).
+#[test]
+fn file_contents_without_virtual_file_is_an_error() {
+    let provider = PlatformDataProvider::new(
+        Weak::<DataProviderManager>::new(),
+        IsolateId(1),
+        DataProvider {
+            representations: vec![DataRepresentation::Simple {
+                format: "NativeShell_CF_13".into(),
+                data: "text".to_string().into(),
+            }],
+            suggested_name: None,
+        },
+    );
+    let handle: DataProviderHandle = DropNotifier::new(|| {}).into();
+    let object = DataObject::create(vec![(Rc::new(provider), Arc::new(handle))]);
+    let format = unsafe { RegisterClipboardFormatW(CFSTR_FILECONTENTS) };
+    for index in [-1, 0, 1] {
+        let request = make_format_with_tymed_index(format, TYMED_ISTREAM, index);
+        let error = unsafe { object.GetData(&request) }.err();
+        assert_eq!(error.map(|e| e.code()), Some(DV_E_FORMATETC), "{index}");
+    }
 }

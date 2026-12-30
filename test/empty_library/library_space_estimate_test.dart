@@ -9,6 +9,7 @@ import 'package:otzaria/empty_library/services/library_space_estimate.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
 import 'package:otzaria/utils/file/download_space.dart';
 import 'package:path/path.dart' as p;
+import 'package:seforim_library_updater/seforim_library_updater.dart';
 
 import '../support/zstd_test_lib.dart';
 import 'library_package_test_support.dart';
@@ -345,10 +346,14 @@ void main() {
             size: 100,
           ),
           checkSpace: (directory) async {
+            final downloader = PatchDownloader(decompress: (_) async => null);
+            addTearDown(downloader.dispose);
             final space = await additionalDownloadSpace(
+              downloader: downloader,
               destPath: destPath(directory),
               identity: identity,
               size: 100,
+              url: 'https://example.invalid/asset',
             );
             checked[directory] = space.peak;
             return directory == legacy.path && !scenario.legacyFits

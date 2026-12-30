@@ -42,7 +42,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout revised code
         uses: actions/checkout@v7.0.1
@@ -127,6 +127,25 @@ jobs:
             baseline/.dart_tool/hooks_runner/shared
             revised/.dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-db-admission-hooks-v1-${{ hashFiles('baseline/pubspec.yaml', 'baseline/pubspec.lock', 'revised/pubspec.yaml', 'revised/pubspec.lock') }}
+
+      - name: Resolve both checkouts for the engine sources
+        run: |
+          (cd baseline && "$DB_BASE_FLUTTER_ROOT/bin/flutter" pub get --enforce-lockfile)
+          (cd revised && "$DB_HEAD_FLUTTER_ROOT/bin/flutter" pub get --enforce-lockfile)
+        env:
+          DB_BASE_FLUTTER_ROOT: ${{ steps.baseline-sdk.outputs.root }}
+          DB_HEAD_FLUTTER_ROOT: ${{ steps.revised-sdk.outputs.root }}
+
+      # The revised action for both: the baseline may not have it yet.
+      - name: Baseline search engine from source (pinned commit)
+        uses: ./revised/.github/actions/seforim-engine-from-source
+        with:
+          project-root: baseline
+
+      - name: Revised search engine from source (pinned commit)
+        uses: ./revised/.github/actions/seforim-engine-from-source
+        with:
+          project-root: revised
 
       - name: Prepare verified SQLite for both measured checkouts
         run: |

@@ -21,6 +21,7 @@ class ProvenanceTest(unittest.TestCase):
             "hook/build.dart": ("100644", b"upstream build"),
             "rust/src/win32/reader.rs": ("100644", b"upstream Windows"),
             "rust/src/win32/drag.rs": ("100644", b"upstream Windows drag"),
+            "rust/src/win32/data_object.rs": ("100644", b"upstream Windows data object"),
             "rust/rust-toolchain.toml": ("100644", verifier.UPSTREAM_TOOLCHAIN + b'targets = ["x86_64-unknown-linux-gnu"]\n'),
             "LICENSE": ("100644", b"license"),
         }
@@ -44,6 +45,10 @@ class ProvenanceTest(unittest.TestCase):
 
     def test_windows_drag_change_is_allowed(self):
         self.local["rust/src/win32/drag.rs"] = ("100644", b"patched Windows drag")
+        verifier.verify_sources(self.upstream, self.local)
+
+    def test_windows_data_object_change_is_allowed(self):
+        self.local["rust/src/win32/data_object.rs"] = ("100644", b"patched data object")
         verifier.verify_sources(self.upstream, self.local)
 
     def test_native_build_hook_change_fails(self):

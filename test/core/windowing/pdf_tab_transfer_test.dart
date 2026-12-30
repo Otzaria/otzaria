@@ -19,14 +19,6 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  test('כרטיסיית PDF ניתנת להעברה בין חלונות', () {
-    final tab = PdfBookTab(
-      book: PdfBook(title: 'ספר PDF', path: 'a.pdf'),
-      pageNumber: 7,
-    );
-    expect(RunnerWindowChannel.canTransfer(tab), isTrue);
-  });
-
   test('כרטיסיית PDF עם מצב משתמש שורדת את מסלול המטען', () {
     final tab = PdfBookTab(
       book: PdfBook(title: 'ספר PDF', path: 'a.pdf'),
@@ -35,6 +27,10 @@ void main() {
     tab.activeCommentators = {'רש"י'};
     tab.savedZoom = 1.5;
     expect(RunnerWindowChannel.canTransfer(tab), isTrue);
+    final restored = RunnerWindowChannel.transferRoundTrip(tab)! as PdfBookTab;
+    expect(restored.pageNumber, 12);
+    expect(restored.activeCommentators, {'רש"י'});
+    expect(restored.savedZoom, 1.5);
   });
 
   test('טאב מפוצל שאחת מחלוניותיו PDF ניתן להעברה', () {

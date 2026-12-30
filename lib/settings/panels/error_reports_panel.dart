@@ -39,7 +39,6 @@ class ErrorReportsPanel extends StatefulWidget {
 class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
   bool _isFlushingPendingReports = false;
   bool _isClearingPendingReports = false;
-  bool _isExportingPendingReports = false;
   bool _isClearingSentReports = false;
   bool _isPendingReportsExpanded = false;
   bool _isSentReportsExpanded = false;
@@ -139,8 +138,6 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
                     isSending: _isFlushingPendingReports,
                     onClear: _clearPendingReports,
                     isClearing: _isClearingPendingReports,
-                    onExport: _exportPendingReportsScript,
-                    isExporting: _isExportingPendingReports,
                   ),
                 if (widget.isOfflineMode) buildOfflineQueueNote(context),
                 if (pendingReports.isNotEmpty)
@@ -335,6 +332,10 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
       contextText: report.contextText,
       senderEmail: report.senderEmail,
       proposedTarget: report.linkTarget?.proposedTarget,
+      linkProblem: switch (report.linkTarget) {
+        final link? => LinkProblem.of(link),
+        null => null,
+      },
     );
     final hasChanges = ValueNotifier(false);
     final emailField = GlobalKey<ReportSenderEmailFieldState>();
@@ -353,9 +354,9 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
         if (report.linkTarget case final link?) {
           try {
             final updated = report.copyWith(
-              linkTarget: LinkTargetReportData(
-                context: link.context,
-                proposedTarget: editValues.proposedTarget ?? '',
+              linkTarget: editValues.linkProblem!.data(
+                link.context,
+                editValues.proposedTarget ?? '',
               ),
               errorDetails: editValues.errorDetails,
             );
@@ -395,6 +396,9 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
                   values.contextText != report.contextText ||
                   values.senderEmail.trim() != report.senderEmail ||
                   values.proposedTarget != report.linkTarget?.proposedTarget ||
+                  (report.linkTarget != null &&
+                      values.linkProblem !=
+                          LinkProblem.of(report.linkTarget!)) ||
                   (draft != null && draft.correction != report.correction);
             },
           ),
@@ -434,9 +438,9 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
           correction: draft?.correction,
           linkTarget: report.linkTarget == null
               ? null
-              : LinkTargetReportData(
-                  context: report.linkTarget!.context,
-                  proposedTarget: editValues.proposedTarget!,
+              : editValues.linkProblem!.data(
+                  report.linkTarget!.context,
+                  editValues.proposedTarget ?? '',
                 ),
           clearRejectionReason: true,
         ),
@@ -492,24 +496,12 @@ class _ErrorReportsPanelState extends State<ErrorReportsPanel> {
     onPendingReportsChanged: widget.onPendingReportsChanged,
   );
 
-  Future<void> _exportPendingReportsScript() {
-    final reportService = DirectErrorReportService();
-    return exportOfflineSendScript(
-      context,
-      directoryPurpose: 'error-reports.export-script',
-      loadPending: reportService.getPendingReports,
-      buildScript: (reports, target) =>
-          reportService.buildOfflineSendScript(reports, target: target),
-      setBusy: (busy) => setState(() => _isExportingPendingReports = busy),
-    );
-  }
-
   String _reportSummary(BuildContext context, DirectErrorReport report) {
     if (report.linkTarget case final link?) {
       return [
         context.settingsText('הצעת יעד מדויק לקישור'),
         report.currentRef,
-        link.proposedTarget,
+        link.proposedTarget ?? context.settingsText(LinkProblem.of(link).label),
         if (report.rejectionReason != null)
           reportFeedbackText(context, report.rejectionReason!),
       ].join(' · ');
@@ -566,6 +558,7 @@ class _PendingReportEditValues {
   final String senderEmail;
   final TextCorrectionDraft? correctionDraft;
   final String? proposedTarget;
+  final LinkProblem? linkProblem;
 
   const _PendingReportEditValues({
     required this.selectedText,
@@ -574,6 +567,7 @@ class _PendingReportEditValues {
     required this.senderEmail,
     this.correctionDraft,
     this.proposedTarget,
+    this.linkProblem,
   });
 }
 
@@ -605,6 +599,7 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
   late final TextEditingController _contextController;
   late final TextEditingController _emailController;
   late final TextEditingController _targetController;
+  late LinkProblem _linkProblem;
   TextCorrectionDraft? _draft;
 
   @override
@@ -622,8 +617,10 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
     _emailController = TextEditingController(
       text: widget.initialValues.senderEmail,
     );
+    _linkProblem =
+        widget.initialValues.linkProblem ?? LinkProblem.correctTarget;
     _targetController = TextEditingController(
-      text: widget.initialValues.proposedTarget,
+      text: widget.initialValues.proposedTarget ?? '',
     );
   }
 
@@ -647,7 +644,10 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
         correctionDraft: _draft,
         proposedTarget: widget.linkTarget == null
             ? null
-            : _targetController.text,
+            : _linkProblem == LinkProblem.correctTarget
+            ? _targetController.text
+            : null,
+        linkProblem: widget.linkTarget == null ? null : _linkProblem,
       ),
     );
   }
@@ -666,16 +666,26 @@ class _PendingReportEditFieldsState extends State<_PendingReportEditFields> {
             const SizedBox(height: AppTokens.spaceSM),
             Text(widget.initialValues.contextText),
             const SizedBox(height: AppTokens.spaceMD),
-            RtlTextField(
-              key: const ValueKey('book-report-edit-proposed-target'),
-              controller: _targetController,
-              minLines: 2,
-              maxLines: 4,
-              onChanged: (_) => _notifyChanged(),
-              decoration: InputDecoration(
-                labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
-              ),
+            LinkProblemChoice(
+              value: _linkProblem,
+              onChanged: (problem) {
+                setState(() => _linkProblem = problem);
+                _notifyChanged();
+              },
             ),
+            if (_linkProblem == LinkProblem.correctTarget) ...[
+              const SizedBox(height: AppTokens.spaceMD),
+              RtlTextField(
+                key: const ValueKey('book-report-edit-proposed-target'),
+                controller: _targetController,
+                minLines: 2,
+                maxLines: 4,
+                onChanged: (_) => _notifyChanged(),
+                decoration: InputDecoration(
+                  labelText: context.settingsText('היעד המדויק המוצע (חובה)'),
+                ),
+              ),
+            ],
             const SizedBox(height: AppTokens.spaceMD),
             RtlTextField(
               key: const ValueKey('book-report-edit-details'),

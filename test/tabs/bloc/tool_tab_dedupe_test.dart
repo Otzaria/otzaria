@@ -405,6 +405,39 @@ void main() {
       allowMultipleInstances: true,
     );
 
+    test('פתיחות ממתינות משני התורים נספרות לפי התוסף', () async {
+      bloc.add(OpenOrFocusTab(extra()));
+      bloc.add(
+        AddTab(
+          ToolTab(
+            toolId: 'other.plugin',
+            title: 'נוסף',
+            allowMultipleInstances: true,
+          ),
+        ),
+      );
+      expect(bloc.state.tabs, isEmpty);
+      expect(bloc.hasOpenOrPendingToolTab(pluginId), isTrue);
+      expect(bloc.hasOpenOrPendingToolTab('other.plugin'), isTrue);
+      expect(bloc.hasOpenOrPendingToolTab('different.plugin'), isFalse);
+      expect(bloc.pendingToolInstanceCount(pluginId), 1);
+      expect(bloc.pendingToolInstanceCount('other.plugin'), 1);
+      await pumpEventQueue();
+      expect(bloc.state.tabs, hasLength(2));
+      expect(bloc.pendingToolInstanceCount(pluginId), 0);
+    });
+
+    test('בקשות מיקוד לראשית ממתינה או קיימת אינן מגדילות מכסה', () async {
+      bloc.add(OpenOrFocusTab(tool(pluginId)));
+      bloc.add(OpenOrFocusTab(tool(pluginId)));
+      expect(bloc.pendingToolInstanceCount(pluginId), 1);
+      await pumpEventQueue();
+      bloc.add(OpenOrFocusTab(tool(pluginId)));
+      expect(bloc.pendingToolInstanceCount(pluginId), 0);
+      await pumpEventQueue();
+      expect(bloc.state.tabs, hasLength(1));
+    });
+
     test('מופע נוסף נפתח בכרטיסיה נפרדת ואינו מתמזג עם הראשי', () async {
       bloc.add(OpenOrFocusTab(tool(pluginId)));
       bloc.add(OpenOrFocusTab(extra()));

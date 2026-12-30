@@ -21,6 +21,8 @@ void main() {
     expect(ago('2026'), isNull);
     expect(ago('2030'), isNull);
     expect(ago('1135/1138'), isNull);
+    // שנה שנויה במחלוקת אינה מוצגת כעובדה (#8012).
+    expect(ago('1316 (או: 1306)'), isNull);
     expect(ago('0'), isNull);
     expect(const LifeEvent(hebrew: 'ה\'רמ"ח').yearsAgo(now), isNull);
   });

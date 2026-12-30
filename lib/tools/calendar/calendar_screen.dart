@@ -9,6 +9,7 @@ import 'package:kosher_dart/kosher_dart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/printing/pdf_export_cancellation.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
@@ -51,6 +52,17 @@ class CalendarWidgetState extends State<CalendarWidget> {
   LogicalKeyboardKey? _currentPressedKey;
   bool _isJumpToDateSearchOpen = false;
   bool _isCreateEventDialogOpen = false;
+
+  // אותו מופע בכל בנייה של המסך: הלוח נבנה מחדש רק כשמשתנה משהו שהוא מציג
+  // (ר' CalendarMainPanel), ולא בכל בחירת יום או עדכון של חלונית הצד.
+  late final Widget _mainPanel = CalendarMainPanel(
+    onCreateEvent: ({existingEvent, specificDate}) => _showCreateEventDialog(
+      context,
+      context.read<CalendarCubit>().state,
+      existingEvent: existingEvent,
+      specificDate: specificDate,
+    ),
+  );
   bool _isPrintDialogOpen = false;
   bool _isSidebarVisible = false;
   bool _isSidebarExplicitlyClosed = false;
@@ -510,16 +522,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
         AdaptiveSidePane(
           isOpen: _isSidebarVisible,
           alignment: AlignmentDirectional.centerStart, // שמאל בעברית (RTL)
-          mainContent: CalendarMainPanel(
-            state: state,
-            onCreateEvent: ({existingEvent, specificDate}) =>
-                _showCreateEventDialog(
-                  context,
-                  state,
-                  existingEvent: existingEvent,
-                  specificDate: specificDate,
-                ),
-          ),
+          mainContent: _mainPanel,
           paneContent: _buildSidePanel(context, state),
           paneWidth: _sidePanelWidth,
           minMainContentWidth: SidePaneSpecs.calendar.minMainContentWidth,
@@ -593,16 +596,7 @@ class CalendarWidgetState extends State<CalendarWidget> {
             if (!panelOnly)
               Expanded(
                 flex: 3,
-                child: CalendarMainPanel(
-                  state: state,
-                  onCreateEvent: ({existingEvent, specificDate}) =>
-                      _showCreateEventDialog(
-                        context,
-                        state,
-                        existingEvent: existingEvent,
-                        specificDate: specificDate,
-                      ),
-                ),
+                child: _mainPanel,
               ),
             if (_isSidebarVisible) ...[
               if (!panelOnly)
@@ -858,19 +852,27 @@ class CalendarWidgetState extends State<CalendarWidget> {
         'key-shortcut-print',
         'ctrl+p',
       ),
-    ).then((count) {
+    ).then((request) {
       _isPrintDialogOpen = false;
-      if (count == null || !context.mounted) return;
+      if (request == null || !context.mounted) return;
+      final cancellation = PdfExportCancellationToken();
       showDialogUntilTornDown(
         context: context,
         barrierDismissible: false,
         builder: (_) => PrintingScreen(
           data: Future.value(''),
           bookId: 'calendar',
-          createPdfOverride: (format) =>
-              print_helper.createCalendarPdf(state, format, count: count),
+          createPdfOverride: (format) => print_helper.createCalendarPdf(
+            state,
+            format,
+            count: request.count,
+            view: request.view,
+            includeEvents: request.includeEvents,
+            printedZmanim: request.zmanim,
+            cancellation: cancellation,
+          ),
         ),
-      );
+      ).whenComplete(cancellation.dispose);
     });
   }
 

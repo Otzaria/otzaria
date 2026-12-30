@@ -137,7 +137,7 @@ void main() {
 
     test('row בלי `targetLineIndex` — targetSegment=null', () async {
       // הגנה: אם ה-row אינו מכיל targetLineIndex (row חריג), `targetSegment`
-      // יישאר null. הצרכן (הדיאלוג) יפתח את ספר המפרש בתחילתו.
+      // יישאר null. הצרכן (החלונית) יפתח את ספר המפרש בתחילתו.
       final repo = _repoWith(
         fetch: (ref) async => [
           {'targetBookTitle': 'רש"י'}, // אין targetLineIndex

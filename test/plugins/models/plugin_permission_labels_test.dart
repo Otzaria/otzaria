@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_api_catalog.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_permission_labels.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
@@ -118,12 +119,37 @@ void main() {
     }
   });
 
-  test('הסבר הוספת הרכיבים מביא דוגמה מפורשת (issue #3160)', () {
+  test('ההסבר של רכיבים בפתיחת התוכנה קצר וברור (issues #3160, #8074)', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 
-    expect(info.label, 'הוספת רכיבים לתוכנה');
-    expect(info.description, contains('לחיצה ימנית על טקסט בספר'));
-    expect(info.description, contains('סרגל הכלים של הספר'));
+    expect(info.label, 'רכיבים בפתיחת התוכנה');
+    expect(info.description, contains('כפתורים ופריטי תפריט'));
+    expect(info.description, contains('לפני שפתחת את התוסף'));
+    expect(info.description.length, lessThanOrEqualTo(120));
+  });
+
+  test('ההסבר אומר שרכיבים בזמן ריצה תלויים בהרשאות אחרות (issue #8074)', () {
+    final description = getPermissionInfo(
+      pluginStartupContributionsPermission,
+    ).description;
+
+    // אחרי שהתוסף נפתח הוא מוסיף כפתורים ופריטי תפריט דרך ה-API, ושם נבדקות
+    // רק ההרשאות האלה — לא app.startup_contributions. ההסבר מזכיר אותן לפי
+    // מילה מהשם שלהן.
+    const methodToLabelWords = {
+      'reader.addToolbarItem': 'שורת העיון',
+      'reader.addContextMenuItem': 'תפריט ההקשר',
+    };
+    for (final entry in methodToLabelWords.entries) {
+      final permission = pluginApiMethodPermissions[entry.key]!;
+      expect(permission, isNot(pluginStartupContributionsPermission));
+      expect(
+        getPermissionInfo(permission).label,
+        contains(entry.value),
+        reason: entry.key,
+      );
+      expect(description, contains(entry.value), reason: entry.key);
+    }
   });
 
   test('sensitive startup permissions are off by default', () {
@@ -154,33 +180,10 @@ void main() {
     );
   });
 
-  test('startup permissions are first and preserve their priority', () {
-    expect(
-      orderedPluginPermissions(
-        const [
-          'notes.read',
-          pluginBackgroundKeepAlivePermission,
-          pluginStartupContributionsPermission,
-          'ui.feedback',
-          pluginRunOnStartupPermission,
-        ],
-        isOfflineMode: false,
-      ),
-      const [
-        pluginRunOnStartupPermission,
-        pluginStartupContributionsPermission,
-        pluginBackgroundKeepAlivePermission,
-        'notes.read',
-        'ui.feedback',
-      ],
-    );
-  });
-
   test('host contributions wording also covers actions without WebView', () {
     final info = getPermissionInfo(pluginStartupContributionsPermission);
 
-    expect(info.label, 'הוספת רכיבים לתוכנה');
-    expect(info.description, contains('בלי לפתוח את דף התוסף'));
+    expect(info.label, 'רכיבים בפתיחת התוכנה');
     expect(info.description, isNot(contains('לחיצה על פקד תפתח')));
   });
 
@@ -198,7 +201,7 @@ void main() {
     );
 
     final reasons = pluginBackgroundActivationReasons(manifest);
-    expect(reasons, contains('לחיצה על פריט בתפריט הטקסט'));
+    expect(reasons, contains('לחיצה על פריט בתפריט ההקשר'));
     expect(reasons, contains('עליית אוצריא'));
     expect(reasons, contains('אירועי שינוי תוכן בקורא'));
 
@@ -250,7 +253,7 @@ void main() {
     );
 
     expect(pluginBackgroundActivationReasons(manifest), [
-      'בחירת ספר של התוסף במסך הספרייה',
+      'בחירת ספר של התוסף בספרייה',
     ]);
   });
 

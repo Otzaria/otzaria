@@ -15,7 +15,18 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+
+/// רמזי כפתורי המעבר בין העורך הצף לעורך שבחלונית ההערות (#7662).
+const personalNoteMoveToSidePanelTooltip = 'העבר לחלונית ההערות';
+const personalNoteMoveToDialogTooltip = 'העבר לחלון צף';
+
+/// מקבל עריכה שהועברה מהדיאלוג. false: היעד אינו מקבל אותה (למשל החלונית
+/// עברה לספר או לקטגוריה אחרים), והעריכה נשארת בדיאלוג.
+typedef PersonalNoteMoveCallback = Future<bool> Function(
+  PersonalNoteEditorResult,
+);
 
 class PersonalNoteEditorDialog extends StatefulWidget {
   final String initialContent;
@@ -33,6 +44,14 @@ class PersonalNoteEditorDialog extends StatefulWidget {
   final PdfNoteAnchor? pdfAnchor;
   final Future<void> Function(PersonalNoteEditorResult)? onSave;
 
+  /// מצב "נקי" להשוואה בסגירה, כשהדיאלוג נפתח עם עריכה שלא נשמרה (למשל
+  /// הערה קיימת שהועברה מחלונית ההערות). null = התוכן ההתחלתי.
+  final PersonalNoteEditorResult? savedResult;
+
+  /// כשקיים: כפתור שמעביר את העריכה הנוכחית לעורך שבחלונית ההערות (#7662).
+  /// הדיאלוג נסגר בלי שאלה רק אחרי שהיעד קיבל את העריכה.
+  final PersonalNoteMoveCallback? onMoveToSidePanel;
+
   const PersonalNoteEditorDialog({
     super.key,
     this.initialContent = '',
@@ -49,6 +68,8 @@ class PersonalNoteEditorDialog extends StatefulWidget {
     this.draftNoteId,
     this.pdfAnchor,
     this.onSave,
+    this.savedResult,
+    this.onMoveToSidePanel,
   });
 
   @override
@@ -80,7 +101,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       initialContentPlain: widget.initialContentPlain,
       initialTags: widget.initialTags,
     );
-    _initialResult = _editorController.buildResult();
+    _initialResult = widget.savedResult ?? _editorController.buildResult();
     registerDialogFocusRestorer(_textFieldFocusNode);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _textFieldFocusNode.requestFocus();
@@ -101,7 +122,9 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     final current = _editorController.buildResult();
     if ((current.content == _initialResult.content &&
             listEquals(current.tags, _initialResult.tags)) ||
-        current.contentPlain.trim().isEmpty) {
+        (current.contentPlain.trim().isEmpty && current.tags.isEmpty)) {
+      // עריכה שהועברה מהכרטיס שמרה טיוטה; כמו בכרטיס, אין מה לשמור ממנה.
+      if (widget.savedResult != null) await _clearDraftIfPossible();
       return true;
     }
 
@@ -130,6 +153,50 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
     } finally {
       _isClosing = false;
+    }
+  }
+
+  /// שומר גיבוי של העריכה ומעביר אותה רק לאחר אישור העורך בחלונית.
+  Future<void> _moveToSidePanel() async {
+    final move = widget.onMoveToSidePanel;
+    if (move == null || _isSaving || _isClosing) return;
+    setState(() {
+      _isClosing = true;
+      _editorController.quillController.readOnly = true;
+    });
+    var moved = false;
+    try {
+      final result = _editorController.buildResult();
+      if (result.contentPlain.trim().isEmpty && result.tags.isEmpty) {
+        await _clearDraftIfPossible();
+      } else {
+        await _saveDraftIfPossible(result);
+      }
+      if (!mounted) return;
+      final current = _editorController.buildResult();
+      if (current.content != result.content ||
+          !listEquals(current.tags, result.tags)) {
+        return;
+      }
+      final route = ModalRoute.of(context);
+      if (route?.isCurrent != true) return;
+      if (!await move(result)) {
+        if (mounted) UiSnack.showWarning(NotesMessages.noteMoveNotAccepted);
+        return;
+      }
+      if (mounted && route?.isCurrent == true) {
+        moved = true;
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (mounted) UiSnack.showError(NotesMessages.noteDraftUpdateError(error));
+    } finally {
+      if (mounted && !moved) {
+        setState(() {
+          _isClosing = false;
+          _editorController.quillController.readOnly = false;
+        });
+      }
     }
   }
 
@@ -178,13 +245,13 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
     }
   }
 
-  Future<void> _saveDraftIfPossible() async {
+  Future<void> _saveDraftIfPossible([PersonalNoteEditorResult? edit]) async {
     final bookId = widget.bookId;
     final noteId = widget.draftNoteId;
     final lineNumber = noteId == null ? widget.draftLineNumber : null;
     if (bookId == null) return;
-    final result = _editorController.buildResult();
-    if (result.contentPlain.trim().isEmpty) return;
+    final result = edit ?? _editorController.buildResult();
+    if (result.contentPlain.trim().isEmpty && result.tags.isEmpty) return;
     final write = _draftService.saveDraft(
       bookId: bookId,
       categoryId: widget.categoryId,
@@ -244,6 +311,21 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
       text: 'שמור',
       onPressed: _isSaving ? null : _submit,
     );
+    final moveButton = widget.onMoveToSidePanel == null
+        ? null
+        : AppIconButton(
+            icon: const Icon(FluentIcons.panel_left_24_regular),
+            tooltip: personalNoteMoveToSidePanelTooltip,
+            onPressed: _isSaving ? null : _moveToSidePanel,
+          );
+    final trailing = short
+        ? (moveButton == null
+              ? saveButton
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [moveButton, saveButton],
+                ))
+        : moveButton;
     return Focus(
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) {
@@ -303,7 +385,7 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
         icon: widget.icon ?? FluentIcons.note_edit_24_regular,
         title: widget.title,
         titleMaxLines: 1,
-        trailing: short ? saveButton : null,
+        trailing: trailing,
         closeEnabled: !_isSaving,
         onDismissRequest: _handleCancel,
         actions: short
@@ -317,9 +399,9 @@ class _PersonalNoteEditorDialogState extends State<PersonalNoteEditorDialog>
                 saveButton,
               ],
         child: ExcludeFocus(
-          excluding: _isSaving,
+          excluding: _editorController.quillController.readOnly,
           child: AbsorbPointer(
-            absorbing: _isSaving,
+            absorbing: _editorController.quillController.readOnly,
             child: PersonalNoteEditorBody(
               controller: _editorController,
               focusNode: _textFieldFocusNode,

@@ -85,6 +85,54 @@ bool _rowEnabled(WidgetTester tester, String label) {
 }
 
 void main() {
+  testWidgets('שינוי תנאי הקיפול מתעדכן בלי שינוי רוחב', (tester) async {
+    const forwardKey = Key('forward');
+    const leading = [
+      AppTopBarItem(widget: SizedBox(width: 40)),
+      AppTopBarItem(
+        priority: AppTopBarPriority.normal,
+        menuAction: AppTopBarMenuAction(
+          label: 'קדימה',
+          icon: Icons.forward,
+          onPressed: null,
+        ),
+        widget: SizedBox(key: forwardKey, width: 40, height: 30),
+      ),
+    ];
+    const center = SizedBox(width: 100, height: 30);
+    Widget toolbar(bool Function(double)? fits) => MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 340,
+          child: AppTopBar(
+            centerFitsBesideFoldable: fits,
+            mergeFoldedIntoTrailingMenu: true,
+            leadingItems: leading,
+            center: center,
+          ),
+        ),
+      ),
+    );
+    final forward = find.byKey(forwardKey);
+    await tester.pumpWidget(toolbar((_) => true));
+    expect(tester.getSize(forward).width, 40);
+    var fitChecks = 0;
+    await tester.pumpWidget(
+      toolbar((_) {
+        fitChecks++;
+        return false;
+      }),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(forward).width, 0);
+    expect(fitChecks, 1);
+
+    await tester.pumpWidget(toolbar(null));
+    expect(tester.getSize(forward).width, 40);
+    await tester.pumpWidget(toolbar((_) => true));
+    expect(tester.getSize(forward).width, 40);
+  });
+
   group('AppTopBar: תפריט "עוד ⋮" אחד', () {
     testWidgets('צר: כפתור ⋮ אחד, ובו פעולות ההתחלה ופעולות הסרגל', (
       tester,

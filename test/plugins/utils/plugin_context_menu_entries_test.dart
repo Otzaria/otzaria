@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/plugins/models/plugin_book_filter.dart';
 import 'package:otzaria/plugins/models/plugin_context_menu_item.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -418,13 +419,13 @@ void main() {
       id: 'edit',
       label: 'Edit in Word',
       contexts: ['reader-book'],
-      bookTypes: ['docx'],
+      bookFilter: PluginBookFilter(types: ['docx']),
     );
     const officialOnly = PluginContextMenuItem(
       id: 'report',
       label: 'Report',
       contexts: ['reader-book'],
-      bookSources: ['library'],
+      bookFilter: PluginBookFilter(sources: ['library']),
     );
     const everywhere = PluginContextMenuItem(
       id: 'note',

@@ -2,6 +2,8 @@ import 'package:equatable/equatable.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 
 enum IndexingStage {
+  // המתנה לפתיחת המנוע לפני הריצה (החלפה פעילה, אתחול, קריאת רשימת הספרים).
+  engineWait,
   preparation,
   scan,
   sourceLoading,

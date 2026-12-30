@@ -23,6 +23,7 @@ import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
+
 import '../../test_helpers/fake_commentary_library_provider.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -265,7 +266,8 @@ void main() {
         entries.first.iconRowActions!.map((action) => action.label),
         ['חיפוש', 'העתקה', 'הערה', 'קישור'],
       );
-      expect(entries.last.label, 'דווח על טעות בספר');
+      expect(entries.last.label, 'דווח על שגיאה');
+      expect(entries.last.children!.first.label, 'על טעות בספר');
       final children = iconAction(entries, 'קישור').submenuBuilder!();
       expect(
         children.map((entry) => entry.label),
@@ -355,69 +357,6 @@ void main() {
       expect(
         entries.first.iconRowActions!.map((action) => action.label),
         isNot(contains('קישור')),
-      );
-    });
-  });
-
-  group('פריט "דווח על טעות בספר"', () {
-    Link officialLink() => Link(
-      heRef: 'רש"י על בראשית א:א',
-      index1: 1,
-      path2: 'אוצריא/תנך/פירושים/רשי.txt',
-      index2: 1,
-      connectionType: 'commentary',
-    );
-
-    Link userLink() => Link(
-      heRef: 'הערה אישית',
-      index1: 1,
-      path2: 'ספר אישי.txt',
-      index2: 1,
-      connectionType: 'commentary',
-      targetSource: BookSource.user,
-    );
-
-    Future<List<AppContextMenuEntry>> pumpMenu(
-      WidgetTester tester,
-      Link link,
-    ) async {
-      late List<AppContextMenuEntry> entries;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              entries = ContextMenuUtils.buildCommentaryContextMenu(
-                context: context,
-                link: link,
-                openBookCallback: (_) {},
-                fontSize: 18,
-                displayProfile: TextDisplayProfile.defaults,
-                savedSelectedText: null,
-                onCopySelected: () {},
-              );
-              return const SizedBox.shrink();
-            },
-          ),
-        ),
-      );
-      return entries;
-    }
-
-    testWidgets('מוצג עבור מפרש רשמי', (tester) async {
-      final entries = await pumpMenu(tester, officialLink());
-      expect(
-        entries.any((e) => e.label == 'דווח על טעות בספר'),
-        isTrue,
-        reason: 'מפרש רשמי — חייב להיות ניתן לדווח עליו',
-      );
-    });
-
-    testWidgets('מוסתר עבור ספר משתמש', (tester) async {
-      final entries = await pumpMenu(tester, userLink());
-      expect(
-        entries.any((e) => e.label == 'דווח על טעות בספר'),
-        isFalse,
-        reason: 'ספר משתמש — אין למי לדווח, הפריט מוסתר',
       );
     });
   });
@@ -604,7 +543,7 @@ void main() {
 
       bookKeys.clear();
       tester
-          .state<SelectableRegionState>(find.byType(SelectableRegion))
+          .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
           .selectAll();
       await pressReport();
       expect(

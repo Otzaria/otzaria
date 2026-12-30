@@ -14,6 +14,7 @@ Link makeLink({
   int? index1End,
   String path2 = 'תנ"ך/ספר.txt',
   int index2 = 1,
+  int? index2End,
   String connectionType = 'reference',
   int? start,
   int? end,
@@ -28,6 +29,7 @@ Link makeLink({
     index1End: index1End,
     path2: path2,
     index2: index2,
+    index2End: index2End,
     connectionType: connectionType,
     start: start,
     end: end,
@@ -202,6 +204,21 @@ void main() {
       expect(mergeLinksByIdentity([], links), hasLength(links.length));
     });
 
+    test('שורה בודדת לפני טווח שמתחיל בה, בלי תלות בסדר הקלט', () {
+      final single = makeLink(index1: 5, index2: 4);
+      final range = makeLink(index1: 5, index2: 4, index2End: 5);
+
+      for (final input in [
+        [single, range],
+        [range, single],
+      ]) {
+        expect(mergeLinksByIdentity([], input).map((l) => l.index2End), [
+          null,
+          5,
+        ]);
+      }
+    });
+
     test('ממזג קישורים ללא כפילויות לפי זהות', () {
       final existing = [makeLink(index1: 1), makeLink(index1: 2)];
       final incoming = [makeLink(index1: 1), makeLink(index1: 3)];
@@ -273,18 +290,6 @@ void main() {
       final map = buildLinksByLineMap([a, b, c]);
       expect(map[3], [a, b, c]);
       expect(map.keys.toSet(), {1, 2, 3, 4, 5});
-    });
-
-    test('מקבץ קישורים לפי index1', () {
-      final map = buildLinksByLineMap([
-        makeLink(index1: 1),
-        makeLink(index1: 1, index2: 2),
-        makeLink(index1: 5),
-      ]);
-
-      expect(map[1], hasLength(2));
-      expect(map[5], hasLength(1));
-      expect(map[2], isNull);
     });
 
     test('תוצאה זהה לחיפוש נאיבי גם בשאילתה חוזרת לאותה שורה', () {

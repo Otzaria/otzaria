@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -22,23 +23,34 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
 import 'package:otzaria/personal_notes/bloc/personal_notes_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/widgets/commentary/links_list_view.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
+import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/error_reports_panel.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart';
+import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
+import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/daf_heading_range.dart';
 import 'package:otzaria/text_book/utils/link_target_report.dart';
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
@@ -46,6 +58,10 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/ui/context_menu_utils.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
+import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:path/path.dart' as path;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -53,6 +69,8 @@ import '../support/golden_fonts.dart';
 import '../test_helpers/link_target_report_fixture.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 import '../test_helpers/stub_personal_notes_bloc.dart';
+import '../test_helpers/stub_navigation_bloc.dart';
+import '../test_helpers/stub_tabs_bloc.dart';
 import 'reporting_test_pump.dart';
 
 const _sourceTitle = 'ספר מקור לדיווח קישור';
@@ -135,6 +153,73 @@ TextBook _pdfSource({
   categoryId: 2,
   source: source,
 );
+
+class _PreviewReaderBloc extends Bloc<TextBookEvent, TextBookState>
+    implements TextBookBloc {
+  _PreviewReaderBloc({
+    required TextBook book,
+    required List<String> content,
+    required bool pageShape,
+    Link? link,
+  }) : super(
+         TextBookLoaded(
+           book: book,
+           showLeftPane: false,
+           content: content,
+           fontSize: 20,
+           showSplitView: false,
+           showPageShapeView: pageShape,
+           activeCommentators: const [],
+           commentatorGroups: const [],
+           availableCommentators: const [],
+           links: [?link],
+           linksByLine: {
+             if (link != null) link.index1: [link],
+           },
+           tableOfContents: const [],
+           visibleIndices: [
+             for (var index = 0; index < content.length; index++) index,
+           ],
+           selectedIndex: null,
+           searchText: '',
+         ),
+       ) {
+    on<TextBookEvent>((event, emit) {});
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<LinkHoverPreviewContent> _hoverLinkPreview(
+  WidgetTester tester, {
+  required String selector,
+}) async {
+  final (text, url) = tester
+      .widgetList<SmartTextWidget>(find.byType(SmartTextWidget))
+      .map(
+        (widget) => (
+          widget,
+          html
+              .parseFragment(widget.text)
+              .querySelector(selector)
+              ?.attributes['href'],
+        ),
+      )
+      .firstWhere((preview) => preview.$2 != null);
+  text.onAnchorHover!(url!, const Offset(100, 100));
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump();
+  return tester.widget(find.byType(LinkHoverPreviewContent));
+}
+
+Future<TabbedReportDialog> _openLinkPreviewReport(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('דווח על יעד הקישור'));
+  await tester.pump();
+  expect(find.byType(LinkHoverPreviewContent), findsNothing);
+  await waitForReportDialog(tester, dialog: find.byType(TabbedReportDialog));
+  return tester.widget(find.byType(TabbedReportDialog));
+}
 
 class _Harness {
   _Harness(this.tester, {String language = 'he'})
@@ -296,6 +381,17 @@ class _Harness {
   }
 }
 
+Future<void> _chooseLinkProblem(WidgetTester tester, String label) async {
+  final option = find.descendant(
+    of: find.byKey(const ValueKey('link-problem-choice')),
+    matching: find.text(label),
+  );
+  await tester.ensureVisible(option);
+  await tester.pumpAndSettle();
+  await tester.tap(option);
+  await tester.pump();
+}
+
 Future<String> _seedLibrary(Directory directory) async {
   final dbPath = path.join(directory.path, 'seforim.db');
   final database = MyDatabase.withPath(dbPath);
@@ -420,6 +516,201 @@ void main() {
     });
   }
 
+  for (final mainText in [true, false]) {
+    reportTest(
+      'a preview reports the book containing the anchor: main=$mainText',
+      (
+        tester,
+        harness,
+      ) async {
+        final link = _link();
+        final mainBook = _pdfSource();
+        final commentaryBook = TextBook(title: 'ספר המפרש', id: 8);
+        const mainLines = ['כותרת', _sourceLine, 'סיום'];
+        const commentaryLines = ['כותרת המפרש', 'מילות המפרש עם עוגן', 'סיום'];
+        final bloc = _PreviewReaderBloc(
+          book: mainBook,
+          content: mainLines,
+          pageShape: true,
+          link: mainText ? link : null,
+        );
+        addTearDown(bloc.close);
+        addTearDown(LinkPreviewOverlay.dismiss);
+        await harness.mount(
+          content: BlocProvider<TextBookBloc>.value(
+            value: bloc,
+            child: SimpleTextViewer(
+              content: mainText ? mainLines : commentaryLines,
+              fontSize: 20,
+              openBookCallback: (_) {},
+              isMainText: mainText,
+              reportBook: mainText ? null : commentaryBook,
+              bookTitle: mainText ? null : commentaryBook.title,
+              anchorLinksByLine: mainText
+                  ? null
+                  : {
+                      link.index1: [link],
+                    },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final preview = await _hoverLinkPreview(
+          tester,
+          selector: 'a[href*="ref=1_0"]',
+        );
+        expect(preview.link, same(link));
+        final report = await _openLinkPreviewReport(tester);
+        final context = report.linkContext!;
+        final source = mainText ? mainBook : commentaryBook;
+        expect(context['sourceBook'], containsPair('id', source.id));
+        expect(context['sourceBook'], containsPair('title', source.title));
+        expect(context['sourceLines'], {'first': 2, 'last': 3});
+        expect(
+          context['sourceText'],
+          mainText ? mainLines[1] : commentaryLines[1],
+        );
+        expect(context['targetLines'], containsPair('first', 11));
+      },
+    );
+  }
+
+  for (final pageShape in [false, true]) {
+    reportTest(
+      'a daf preview reports the original link range: pageShape=$pageShape',
+      (
+        tester,
+        harness,
+      ) async {
+        final link = Link(
+          heRef: 'עירובין, דף ב:',
+          index1: 2,
+          path2: 'עירובין',
+          index2: 26,
+          connectionType: 'SOURCE',
+          baseProvenance: 2,
+        );
+        debugDafHeadingSources = DafHeadingSources(
+          tractateOf: (_) async => TextBook(title: 'עירובין'),
+          tocOf: (_) async => [
+            TocEntry(text: 'דף ב.', index: 1),
+            TocEntry(text: 'דף ב:', index: 16),
+          ],
+        );
+        addTearDown(() => debugDafHeadingSources = const DafHeadingSources());
+        final book = _pdfSource();
+        const content = ['<h2>דף ב.</h2>', _sourceLine];
+        final bloc = _PreviewReaderBloc(
+          book: book,
+          content: content,
+          pageShape: pageShape,
+          link: link,
+        );
+        final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+        final navigation = StubNavigationBloc();
+        final tabs = StubTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+        addTearDown(bloc.close);
+        addTearDown(tab.dispose);
+        addTearDown(navigation.close);
+        addTearDown(tabs.close);
+        addTearDown(LinkPreviewOverlay.dismiss);
+        await harness.mount(
+          content: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: bloc),
+              BlocProvider<NavigationBloc>.value(value: navigation),
+              BlocProvider<TabsBloc>.value(value: tabs),
+            ],
+            child: pageShape
+                ? SimpleTextViewer(
+                    content: content,
+                    fontSize: 20,
+                    isMainText: true,
+                    tab: tab,
+                    openBookCallback: (_) {},
+                  )
+                : CombinedView(
+                    data: content,
+                    textSize: 20,
+                    tab: tab,
+                    openBookCallback: (_) {},
+                    openLeftPaneTab: (_, {searchText}) {},
+                    showCommentaryAsExpansionTiles: false,
+                  ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final preview = await _hoverLinkPreview(
+          tester,
+          selector: 'a.section-source',
+        );
+        expect((preview.link.index2, preview.link.index2End), (3, 16));
+        final report = await _openLinkPreviewReport(tester);
+        expect(report.linkContext!['targetLines'], {
+          'first': 26,
+          'last': 26,
+          'heRef': link.heRef,
+          'heRefEnd': null,
+        });
+      },
+    );
+  }
+
+  reportTest(
+    'the preview report tooltip follows the interface language',
+    (tester, harness) async {
+      await harness.mount(
+        content: SettingsTextScope(
+          language: SettingsLanguage.english,
+          child: LinkHoverPreviewContent(
+            link: _PdfReferenceLink(),
+            onReportTarget: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Report the link target'), findsOneWidget);
+    },
+    language: 'en',
+  );
+
+  reportTest(
+    'only the current link preview can open one report before the next frame',
+    (tester, harness) async {
+      var staleReports = 0;
+      var currentReports = 0;
+      const anchorPosition = Offset(100, 100);
+      final report = find.byTooltip('דווח על יעד הקישור');
+      addTearDown(LinkPreviewOverlay.dismiss);
+
+      LinkPreviewOverlay.show(
+        harness.context,
+        link: _PdfReferenceLink(),
+        globalPosition: anchorPosition,
+        onReportTarget: () => staleReports++,
+      );
+      await tester.pumpAndSettle();
+      final oldButton = tester.getCenter(report);
+      LinkPreviewOverlay.show(
+        harness.context,
+        link: _PdfReferenceLink(sourceLine: 3),
+        globalPosition: anchorPosition,
+        onReportTarget: () => currentReports++,
+      );
+      await tester.tapAt(oldButton);
+      await tester.pumpAndSettle();
+      expect(staleReports, 0);
+      expect(report, findsOneWidget);
+
+      final button = tester.getCenter(report);
+      await tester.tapAt(button);
+      await tester.tapAt(button);
+      await tester.pump();
+      expect(currentReports, 1);
+      expect(report, findsNothing);
+    },
+  );
+
   reportTest(
     'a source from Sefaria keeps its origin but offers an Otzaria link proposal',
     (
@@ -487,6 +778,107 @@ void main() {
       expect(queued.location!.bookId, 7);
     },
   );
+
+  // #7976 סעיף 3: אפשר לדווח שקישור שגוי בלי לדעת את היעד הנכון. סוג
+  // הבעיה נשלח כשדה link_problem (חוזה §2.6.1), בלי יעד.
+  for (final (choice, expectedProblem) in [
+    ('זה לא קישור', LinkTargetReportData.notALink),
+    ('קישור לא נכון', LinkTargetReportData.wrongTarget),
+  ]) {
+    reportTest('"$choice" is queued without a proposed target', (
+      tester,
+      harness,
+    ) async {
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      await Settings.setValue<String>(
+        SettingsRepository.keyErrorReportSenderEmail,
+        'qa@example.com',
+      );
+      await harness.open(_capture());
+      final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+      expect(tester.widget<ActionButton>(send).onPressed, isNull);
+
+      await _chooseLinkProblem(tester, choice);
+      expect(
+        find.byKey(const ValueKey('link-proposed-target-field')),
+        findsNothing,
+        reason: 'A target is asked only for "set the right target"',
+      );
+      expect(tester.widget<ActionButton>(send).onPressed, isNotNull);
+      await tester.ensureVisible(send);
+      await tester.tap(send);
+      await finishReportDialog(
+        tester,
+        dialog: find.byType(TabbedReportDialog),
+        reporting: harness.pendingReports.last,
+      );
+      final queued = (await reportIo(
+        tester,
+        () => DirectErrorReportService().getPendingReports(),
+      )).single;
+      expect(queued.reportKind, DirectErrorReportKind.linkTarget);
+      expect(queued.linkTarget!.linkProblem, expectedProblem);
+      expect(queued.linkTarget!.proposedTarget, isNull);
+      expect(queued.toApiPayload()['link_problem'], expectedProblem);
+      expect(queued.toApiPayload().containsKey('proposed_target'), isFalse);
+      expect(queued.linkTarget!.context['targetLines']['last'], 13);
+    });
+  }
+
+  reportTest('the right-target choice still requires a target', (
+    tester,
+    harness,
+  ) async {
+    await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+    await Settings.setValue<String>(
+      SettingsRepository.keyErrorReportSenderEmail,
+      'qa@example.com',
+    );
+    await harness.open(_capture());
+    final send = find.widgetWithText(ActionButton, 'שמור בתור לאוצריא');
+    await _chooseLinkProblem(tester, 'זה לא קישור');
+    await _chooseLinkProblem(tester, 'הגדרת היעד הנכון');
+    expect(tester.widget<ActionButton>(send).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const ValueKey('link-proposed-target-field')),
+      'יעד אחר, סעיף ג',
+    );
+    await tester.pump();
+    expect(tester.widget<ActionButton>(send).onPressed, isNotNull);
+    await harness.saveAndClose();
+  });
+
+  reportTest('the link problem choice survives draft restore', (
+    tester,
+    harness,
+  ) async {
+    final dialog = await harness.open(_capture());
+    final id = dialog.draft!.id;
+    await tester.enterText(
+      find.byKey(const ValueKey('link-proposed-target-field')),
+      'יעד שנכתב קודם',
+    );
+    await _chooseLinkProblem(tester, 'קישור לא נכון');
+    await harness.saveAndClose();
+    final saved = (await reportIo(
+      tester,
+      () => ReportDraftStore.instance.read(id),
+    ))!;
+    final restored = await harness.resume(saved);
+    expect(restored.draft!.state.form['linkProblem'], 'wrongTarget');
+    expect(
+      find.byKey(const ValueKey('link-proposed-target-field')),
+      findsNothing,
+    );
+    await _chooseLinkProblem(tester, 'הגדרת היעד הנכון');
+    final input = tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const ValueKey('link-proposed-target-field')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(input.controller.text, 'יעד שנכתב קודם');
+  });
 
   reportTest(
     'future queue records stay visible while a link proposal is edited',
@@ -578,6 +970,64 @@ void main() {
     },
   );
 
+  // #7976: דיווח "זה לא קישור" בתור נערך עם אותה בחירה, בלי שדה יעד.
+  reportTest('a queued "not a link" report is edited with its choice', (
+    tester,
+    harness,
+  ) async {
+    final previousInline = UserStateDatabase.debugWriteInline;
+    UserStateDatabase.debugWriteInline = true;
+    addTearDown(() => UserStateDatabase.debugWriteInline = previousInline);
+    final fixture = buildLinkTargetReport();
+    final original = fixture.copyWith(
+      linkTarget: LinkTargetReportData(
+        context: fixture.linkTarget!.context,
+        proposedTarget: null,
+        linkProblem: LinkTargetReportData.notALink,
+      ),
+    );
+    final service = DirectErrorReportService();
+    await reportIo(tester, () => service.queueReport(original));
+    await harness.mount(
+      content: const SingleChildScrollView(
+        child: ErrorReportsPanel(isOfflineMode: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ניהול דיווחים שמורים'));
+    await tester.pumpAndSettle();
+    final edit = find.text('ערוך');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-problem-choice')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('book-report-edit-proposed-target')),
+      findsNothing,
+      reason: 'A target is asked only for "set the right target"',
+    );
+    await _chooseLinkProblem(tester, 'קישור לא נכון');
+    await tester.tap(find.text('שמור'));
+    for (
+      var i = 0;
+      i < 100 && find.text('עריכת דיווח שמור').evaluate().isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(find.text('עריכת דיווח שמור'), findsNothing);
+    final updated = (await reportIo(
+      tester,
+      service.getPendingReportsSnapshot,
+    )).reports.single;
+    expect(updated.linkTarget!.linkProblem, LinkTargetReportData.wrongTarget);
+    expect(updated.linkTarget!.proposedTarget, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   reportTest(
     'reader capture during widget build tolerates a long source and explains report limits',
     (tester, harness) async {
@@ -619,7 +1069,12 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(TabbedReportDialog), findsNothing);
-      expect(find.text(ReportMessages.linkContextUnavailable), findsOneWidget);
+      expect(
+        find.text(
+          UiSnack.normalizeFinalPeriod(ReportMessages.linkContextUnavailable),
+        ),
+        findsOneWidget,
+      );
       expect(
         await reportIo(
           tester,
@@ -978,6 +1433,67 @@ void main() {
     );
   }
 
+  // #8279: "יעד מדויק מוצע, עד 2000 תווים" נקרא כאילו יש יעד בן 2000 תווים.
+  // 2000 הוא אורך הטקסט שמקלידים בשדה, וכך ההודעה צריכה לומר.
+  for (final (language, limit, ambiguous) in [
+    ('he', 'אורך הטקסט: עד 2,000 תווים', 'יעד מדויק מוצע, עד 2000 תווים'),
+    (
+      'en',
+      'text length: up to 2,000 characters',
+      'precise target, up to 2000 characters',
+    ),
+  ]) {
+    reportTest(
+      'the target guidance says 2,000 is the length of the typed text in $language',
+      (tester, harness) async {
+        await harness.open(_capture());
+        await tester.pumpAndSettle();
+        expect(find.textContaining(limit), findsOneWidget);
+        expect(find.textContaining(ambiguous), findsNothing);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('link-proposed-target-field')),
+          'א' * (LinkTargetReportData.maxProposedTargetLength + 1),
+        );
+        await tester.pumpAndSettle();
+        // שגיאת השדה ושורת העזר שמתחת לכפתורים.
+        expect(find.textContaining(limit), findsNWidgets(2));
+        expect(find.textContaining(ambiguous), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      language: language,
+    );
+  }
+
+  testWidgets('link proposal dialog is tall enough for its email field', (
+    tester,
+  ) async {
+    // חלון רגיל (1354x761): בגובה 600 שדה האימייל החובה נשאר מתחת לקפל.
+    tester.view.physicalSize = const Size(1354, 761);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = _Harness(tester);
+    try {
+      await harness.mount();
+      await harness.open(_capture());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(AppDialogFrame),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is SizedBox && widget.height == 720,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await harness.saveAndClose();
+    } finally {
+      await harness.close();
+    }
+  });
+
   reportTest('closing an unedited seed saves it as an ordinary local draft', (
     tester,
     harness,
@@ -1163,21 +1679,31 @@ void main() {
           sourceBook: TextBook(id: 7, title: _sourceTitle, categoryId: 2),
           link: link,
         );
-        List<String?> labels({LinkTargetReportContext? source}) =>
+        List<AppContextMenuEntry>? reportItems({
+          LinkTargetReportContext? source,
+        }) =>
             ContextMenuUtils.buildCommentaryContextMenu(
-              context: harness.context,
-              link: link,
-              linkReportContext: source,
-              openBookCallback: (_) {},
-              onCopySelected: () {},
-              fontSize: 20,
-              displayProfile: TextDisplayProfile.defaults,
-            ).map((entry) => entry.label).toList();
+                  context: harness.context,
+                  link: link,
+                  linkReportContext: source,
+                  openBookCallback: (_) {},
+                  onCopySelected: () {},
+                  fontSize: 20,
+                  displayProfile: TextDisplayProfile.defaults,
+                )
+                .where((entry) => entry.label == 'דווח על שגיאה')
+                .firstOrNull
+                ?.children;
+        bool? enabled(List<AppContextMenuEntry>? items, String label) =>
+            items?.singleWhere((entry) => entry.label == label).enabled;
 
-        expect(labels(), isNot(contains('דווח על יעד הקישור')));
-        expect(labels(source: captured), contains('דווח על יעד הקישור'));
+        expect(enabled(reportItems(), 'על יעד הקישור'), isNot(isTrue));
         expect(
-          labels(source: captured).contains('דווח על טעות בספר'),
+          enabled(reportItems(source: captured), 'על יעד הקישור'),
+          isTrue,
+        );
+        expect(
+          enabled(reportItems(source: captured), 'על טעות בספר'),
           targetSource.isOfficial,
         );
       }
@@ -1286,7 +1812,12 @@ void main() {
       await reportIo(tester, action);
       await tester.pump();
       expect(find.byType(TabbedReportDialog), findsNothing);
-      expect(find.text(ReportMessages.linkContextUnavailable), findsOneWidget);
+      expect(
+        find.text(
+          UiSnack.normalizeFinalPeriod(ReportMessages.linkContextUnavailable),
+        ),
+        findsOneWidget,
+      );
       expect(
         await reportIo(
           tester,
