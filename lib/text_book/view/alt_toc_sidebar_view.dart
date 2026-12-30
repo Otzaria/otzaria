@@ -729,6 +729,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         debugPrint('Error scrolling to active item: $e');
       }
     });
+    // השורה הרחוקה לא בנויה, ולכן אין לה מאזין שיבקש פריים כשהיא מסומנת.
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   /// קופץ למיקום המוערך של הכותרת הראשית של [entryId], לפי הכותרות הראשיות
