@@ -232,6 +232,41 @@ void main() {
     });
   }
 
+  test('הדגשה שומרת סגנון ציון גם כשיש טקסט נוסף בתג העוטף', () {
+    const content =
+        '<span style="color: #123456"><span class="raised-sup">ג</span>אחרי</span>';
+    final plain = TextRendererService.processText(
+      content,
+      const RenderSettings(),
+    );
+    final marked = TextRendererService.processText(
+      content,
+      const RenderSettings(
+        sourceHighlight: SourceTextHighlight(source: content, start: 0, end: 1),
+      ),
+    );
+    expect(
+      RaisedMarkers.extract(marked).single.inlineHtml,
+      RaisedMarkers.extract(plain).single.inlineHtml,
+    );
+    expect(_markedText(marked), 'ג');
+  });
+
+  test('הדגשה אינה משכפלת מידות של תג עוטף', () {
+    const content =
+        '<span style="color: #123456; font-size: 2em"><span class="raised-sup">ג</span>אחרי</span>';
+    final marked = TextRendererService.processText(
+      content,
+      const RenderSettings(
+        sourceHighlight: SourceTextHighlight(source: content, start: 0, end: 1),
+      ),
+    );
+    final fragment = html.parseFragment(marked);
+    expect(fragment.querySelectorAll('[style*="font-size"]'), hasLength(1));
+    expect(_markedText(marked), 'ג');
+    expect(RaisedMarkers.extract(marked).single.inlineHtml, isNull);
+  });
+
   test('הגבלת העתקה מקצרת גם את הטווח וגם את הציטוט', () {
     final content = [for (var i = 0; i < 42; i++) 'פסקה $i סיום'];
     final selected = _selection(

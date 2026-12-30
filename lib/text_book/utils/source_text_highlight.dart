@@ -89,8 +89,31 @@ String _applySourceTextHighlight(String html, SourceTextHighlight range) {
     if (marker != null) {
       if (wrappedMarkers.add(marker)) {
         final mark = _markSpan();
+        final parent = marker.parent;
+        // החילוץ קורא את סגנון העטיפה רק כשהוא צמוד לציון.
+        final styledMarker =
+            marker.classes.contains(kRaisedSupClass) ||
+            marker.classes.contains(kFootnoteMarkerClass);
+        final parentStyle =
+            styledMarker &&
+                parent?.localName == 'span' &&
+                parent!.classes.isEmpty
+            ? parent.attributes['style']?.trim()
+            : null;
+        final style =
+            parentStyle != null && _raisedStylePattern.hasMatch('$parentStyle"')
+            ? parentStyle
+            : null;
         marker.replaceWith(mark);
-        mark.append(marker);
+        if (style == null) {
+          mark.append(marker);
+        } else {
+          mark.append(
+            dom.Element.tag('span')
+              ..attributes['style'] = style
+              ..append(marker),
+          );
+        }
       }
       continue;
     }
@@ -106,6 +129,8 @@ String _applySourceTextHighlight(String html, SourceTextHighlight range) {
 dom.Element _markSpan() => dom.Element.tag('span')
   ..classes.add(_markClass)
   ..attributes['style'] = _markStyle;
+
+final _raisedStylePattern = RegExp('^$kRaisedSupStylePattern"\$');
 
 const _raisedMarkerClasses = {
   kFootnoteMarkerClass,
