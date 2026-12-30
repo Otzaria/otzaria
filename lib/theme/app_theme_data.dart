@@ -162,15 +162,17 @@ class AppThemeData {
 
   // ── Light Theme ──────────────────────────────────────────────────────────
   /// [variant] — הערכה של הזרע שממנו נבנתה [cs] ([AppThemeVariant.ofSeed]).
+  /// [surfaces] — משטחים במקום אלה שנגזרים מ-[cs] (ערכת ניגודיות של Windows).
   static ThemeData light(
     ColorScheme cs, {
     required bool compactMenuMode,
     AppThemeVariant variant = AppThemeVariant.standard,
+    AppSurfaceColors? surfaces,
   }) {
     final compactMenus = _usesCompactMenus(compactMenuMode);
     final menuBackground = _menuBackground(cs);
     final menuMetrics = AppMenuMetrics.create(compactMenus: compactMenus);
-    final surfaces = AppSurfaceColors.fromScheme(cs, variant: variant);
+    surfaces ??= AppSurfaceColors.fromScheme(cs, variant: variant);
     final regionBorder = surfaces.regionBorder;
 
     final theme = ThemeData(

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/theme/windows_contrast_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/app_report/view/widgets/app_report_capture_host.dart';
 import 'package:otzaria/core/input/input_modality.dart';
@@ -67,10 +68,15 @@ class App extends StatelessWidget {
             final compact = state.compactMenuModeFor(
               isSmallWindow: isSmallWindow,
             );
-            return ValueListenableBuilder<bool>(
-              valueListenable: DeveloperDiagnostics.instance.performanceOverlay,
-              builder: (context, showPerformanceOverlay, _) => MaterialApp(
-                showPerformanceOverlay: showPerformanceOverlay,
+            // גם מעבר בין שתי ערכות ניגודיות של Windows בונה מחדש.
+            return ListenableBuilder(
+              listenable: Listenable.merge([
+                DeveloperDiagnostics.instance.performanceOverlay,
+                WindowsContrastTheme.revision,
+              ]),
+              builder: (context, _) => MaterialApp(
+                showPerformanceOverlay:
+                    DeveloperDiagnostics.instance.performanceOverlay.value,
                 navigatorKey: AppWindowKeys.of(context).navigator,
                 localizationsDelegates: const [
                   GlobalCupertinoLocalizations.delegate,
@@ -93,6 +99,16 @@ class App extends StatelessWidget {
                   darkColorScheme,
                   compactMenuMode: compact,
                   variant: AppThemeVariant.ofSeed(state.darkSeedColor),
+                ),
+                // ערכת ניגודיות של Windows כשהיא פעילה; הבהירות לפי הרקע
+                // שלה, לא לפי בחירת בהיר/כהה באפליקציה.
+                highContrastTheme: WindowsContrastTheme.themeFor(
+                  context,
+                  compactMenuMode: compact,
+                ),
+                highContrastDarkTheme: WindowsContrastTheme.themeFor(
+                  context,
+                  compactMenuMode: compact,
                 ),
                 themeMode: state.followSystemTheme
                     ? ThemeMode.system
