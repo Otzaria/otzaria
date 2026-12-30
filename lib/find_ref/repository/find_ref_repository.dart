@@ -2351,7 +2351,13 @@ class FindRefRepository {
           !sameSectionMatches.contains(r) &&
           !wrongVolume(r),
     );
-    if (!perBookHasSpecificMatch) {
+    // ספר שנקרא בשמו ובראשי התיבות של מסכתו ("יונה ע"ז") — לא כותרת "דף עז".
+    final namedWithTractateInitials = bookHits.any(
+      (hit) =>
+          remainingByHit[hit]!.isEmpty &&
+          queryTokens.any((t) => _isTractateInitials(t, hit.titleTokens)),
+    );
+    if (!perBookHasSpecificMatch && !namedWithTractateInitials) {
       final start = results.length;
       await _awaitCurrent(
         _addGlobalAltTocMatches(
@@ -2584,6 +2590,19 @@ class FindRefRepository {
         )
         .take(1)
         .toSet();
+    // ראשי תיבות שרק כלל ה-section מכיר ("... על אורח חיים", בלי "מסכת")
+    // חוסמים רק כשאפשר לקרוא אותם כמספר ("בק" ← קב). "או"ח" אינו מספר, ו"בית
+    // יוסף" מחפש אותו בתוכן העניינים שלו כמו קודם.
+    final blockingInitials = {
+      for (final t in tractateInitials)
+        if (hebrewTokenAlternatives(t).any(isHebrewNumeral) ||
+            bookHits.any(
+              (hit) =>
+                  _tractateNameAt(hit.titleTokens)?.abbreviation == null &&
+                  _isTractateInitials(t, hit.titleTokens),
+            ))
+          t,
+    };
     // לקיצור אחד עשויים להתאים כמה שמות (תה״ש בהלכות שבת ושבועות).
     final tractateNames = {
       if (tractateInitials.isNotEmpty)
@@ -2603,12 +2622,30 @@ class FindRefRepository {
     for (var i = 0; i < bookHits.length; i++) {
       final hit = bookHits[i];
       final remainingTokens = remainingByHit[hit]!;
+      // ראשי התיבות חוסמים כשהם באים מיד אחרי השם, או אחרי מילה שאינה שם של
+      // ספר בספרייה ("רי"ד", "כתב יד" — 8437s). אחרי שם ספר ("מרדכי עירובין
+      // עז"), ובספר שזו המסכת שלו ("פסקי תוספות ע"ז עז"), עז הוא דף. מילת השם
+      // שהכותרת לא בלעה ("ראש" מול "לראש השנה") אינה מפרידה ביניהם.
+      final phrase = queryTokens.take(
+        search.detection.secondaryPhraseTokenCount[hit] ??
+            search.detection.phraseTokenCount,
+      );
+      final rest = [
+        for (final t in remainingTokens)
+          if (!phrase.contains(t) || tractateInitials.contains(t)) t,
+      ];
+      final initialsAt = rest.indexWhere(
+        (t) =>
+            blockingInitials.contains(t) &&
+            !_isExplicitLocationToken(queryTokens, t) &&
+            !_isTractateInitials(t, hit.titleTokens),
+      );
       if (remainingTokens.isEmpty ||
-          (remainingTokens.any(
-                (t) =>
-                    tractateInitials.contains(t) &&
-                    !_isExplicitPageToken(queryTokens, t),
-              ) &&
+          (initialsAt >= 0 &&
+              (initialsAt == 0 ||
+                  search.books
+                      .exactTitleBookIds(rest[initialsAt - 1])
+                      .isEmpty) &&
               !_namesTractate(queryTokens, hit.titleTokens)) ||
           // ראשי התיבות שנקראו כתחילית של מילה בשם ספר אחר ("ב"ב" ← "בבא" של
           // בבא קמא, "ע"ז" ← "עזרא") אינם מחברים אותו לשאילתה.
@@ -4546,6 +4583,11 @@ class FindRefRepository {
     }
     var titleRunLeft = titleRun - stripped.length;
 
+    // מילה של שם המסכת שבלעה מילה מהשאילתה ("ראש" של "על ראש השנה" מול
+    // "רא"ש") — המסכת כבר נקראה, וראשי התיבות שלה אינם נבלעים שוב (8437).
+    final tractateStart = _tractateNameAt(titleTokens)?.start;
+    var tractateWordMatched = false;
+
     for (var ti = 0; ti < titleTokens.length; ti++) {
       final token = titleTokens[ti];
       // מילת כותרת שהכינוי כבר בלע ("חזוא טהרות") אינה בולעת שוב את הזנב.
@@ -4598,65 +4640,89 @@ class FindRefRepository {
       if (idx != -1) {
         if (idx < titleRunLeft) titleRunLeft--;
         remaining.removeAt(idx);
+        if (tractateStart != null && ti >= tractateStart) {
+          tractateWordMatched = true;
+        }
       }
     }
+    // כינוי שכבר בלע את ראשי התיבות ("פסקי תוספות עז") משאיר את השני כדף.
     final initials = remaining.indexWhere(
       (t) =>
+          !tractateWordMatched &&
           _isTractateInitials(t, titleTokens) &&
+          !stripped.contains(t) &&
           !_namesTractate(queryTokens, titleTokens) &&
-          !_isExplicitPageToken(queryTokens, t),
+          !_isExplicitLocationToken(queryTokens, t),
     );
     if (initials != -1) remaining.removeAt(initials);
 
     return remaining;
   }
 
-  static bool _isExplicitPageToken(List<String> query, String token) {
+  static bool _isExplicitLocationToken(List<String> query, String token) {
+    const locationWords = {'דף', 'עמוד', 'סימן', 'סי'};
     for (var i = 1; i < query.length; i++) {
-      if (query[i] == token &&
-          (query[i - 1] == 'דף' || query[i - 1] == 'עמוד')) {
+      if (query[i] == token && locationWords.contains(query[i - 1])) {
         return true;
       }
     }
     return false;
   }
 
+  /// השאילתה נוקבת במסכת של [title] (מה שאחרי "על" / "על מסכת", או הכותרת
+  /// עצמה), ולכן ראשי תיבות של מסכת אחרת שבה הם דף ("מאירי שבת עז").
   static bool _namesTractate(List<String> query, List<String> title) {
     final name = _tractateOfTitle(title);
     return name.isNotEmpty && ' ${query.join(' ')} '.contains(' $name ');
   }
 
-  /// "בבא קמא" של "... על מסכת בבא קמא" (או של "משנה בבא קמא").
+  /// "בבא קמא" של "... על מסכת בבא קמא", "... על בבא קמא" או "משנה בבא קמא";
+  /// "שבת" של "מאירי על שבת".
   static String _tractateOfTitle(List<String> title) {
-    final marker = title.lastIndexWhere(
-      (word) => word == 'מסכת' || word == 'משנה',
-    );
-    final hasMarker = marker > 0 && title[marker - 1] == 'על';
-    return (hasMarker
-            ? title.skip(marker + 1)
-            : title.skip(
-                title.isNotEmpty &&
-                        (title.first == 'מסכת' || title.first == 'משנה')
-                    ? 1
-                    : 0,
-              ))
-        .join(' ');
+    final al = title.lastIndexOf('על');
+    final start =
+        _tractateNameAt(title)?.start ??
+        (al > 0
+            ? al + 1
+            : title.isNotEmpty &&
+                  (title.first == 'מסכת' || title.first == 'משנה')
+            ? 1
+            : 0);
+    return title.skip(start).join(' ');
   }
 
   /// "בק" של "... על מסכת בבא קמא": ראשי התיבות של שם המסכת שבסוף שם הספר הם
-  /// חלק משמו, לא דף קב בתוכו (#8181). רק אחרי "מסכת"/"משנה", כדי שסימן כמו
-  /// "שע" לא ייקרא כ"שלחן ערוך".
+  /// חלק משמו, לא דף קב בתוכו (#8181).
   static bool _isTractateInitials(String token, List<String> titleTokens) {
-    final marker = titleTokens.lastIndexWhere(
+    final tractate = _tractateNameAt(titleTokens);
+    if (token.length < 2 || tractate == null) return false;
+    final words = titleTokens.skip(tractate.start);
+    return tractate.abbreviation == token ||
+        (tractate.abbreviation == null &&
+            words.length == token.length &&
+            words.map((word) => word[0]).join() == token);
+  }
+
+  /// שם המסכת שבסוף שם הספר: אחרי "על מסכת" / "על משנה", או אחרי "על" כשהוא
+  /// `section` בכללי הכינויים ("... על בבא קמא", עם הקיצור שהכלל נותן לו — #8138).
+  /// לא סתם אחרי "על", כדי שסימן כמו "שע" לא ייקרא כ"שלחן ערוך".
+  static ({int start, String? abbreviation})? _tractateNameAt(
+    List<String> title,
+  ) {
+    final marker = title.lastIndexWhere(
       (word) => word == 'מסכת' || word == 'משנה',
     );
-    if (token.length < 2 ||
-        marker < 1 ||
-        titleTokens[marker - 1] != 'על' ||
-        titleTokens.length - marker - 1 != token.length) {
-      return false;
+    if (marker > 0 && title[marker - 1] == 'על') {
+      return (start: marker + 1, abbreviation: null);
     }
-    return titleTokens.skip(marker + 1).map((word) => word[0]).join() == token;
+    final al = title.lastIndexOf('על');
+    if (al < 1) return null;
+    final abbreviation = AcronymsCache.instance.aliasRules.sectionAbbreviation(
+      title.skip(al + 1).join(' '),
+    );
+    return abbreviation == null
+        ? null
+        : (start: al + 1, abbreviation: abbreviation);
   }
 
   List<DbReferenceResult> _dedupeRefs(
