@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/open_pdf_externally.dart';
@@ -105,5 +106,22 @@ void main() {
     entry!.onTap!();
     await tester.pump();
     expect(errors, 1);
+  });
+
+  testWidgets('a launcher that throws (Linux without a PDF reader) shows an '
+      'error too', (tester) async {
+    final context = await pumpContext(tester);
+    var errors = 0;
+    final entry = openPdfExternallyMenuEntry(
+      context,
+      PdfBook(title: 'ספר', path: pdf.path),
+      launch: (uri, {BuildContext? context}) async =>
+          throw PlatformException(code: 'Launch Error'),
+      onError: () => errors++,
+    );
+    entry!.onTap!();
+    await tester.pump();
+    expect(errors, 1);
+    expect(tester.takeException(), isNull);
   });
 }
