@@ -130,6 +130,7 @@ List<Case> cases() => [
         tooltip: 'חיפוש',
         selected: selected,
         onPressed: () {},
+        // בלי פריטים החץ מושבת: גם הוא על רקע הבחירה.
         entries: const [],
         onSelected: (_) {},
       ),
@@ -306,7 +307,8 @@ List<Case> cases() => [
         (
           'barButtonSelected',
           AppSurfaces.barButtonSelected,
-          [(cs) => cs.onSurface],
+          // כל מי שצובע את הרקע הזה מצייר עליו ב-onSecondaryContainer.
+          [(cs) => cs.onSecondaryContainer],
         ),
         (
           'multiSelected',

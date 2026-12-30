@@ -392,7 +392,9 @@ class NavPanelToggleButton extends StatelessWidget {
         },
         visualDensity: VisualDensity.standard,
         splashRadius: 22,
-        color: Theme.of(context).colorScheme.onSecondaryContainer,
+        // על רקע החלון ולא על צבע הבחירה: בערכת ניגודיות של Windows זה צבע
+        // הטקסט, ולא טקסט הבחירה.
+        color: AppSurfaces.selectedLabel(Theme.of(context).colorScheme),
         icon: AnimatedSwitcher(
           duration: AppMotion.duration(context, AppTokens.animFast),
           child: Icon(

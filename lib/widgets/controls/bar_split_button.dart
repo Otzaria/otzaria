@@ -116,7 +116,11 @@ class _BarSplitButtonState<T> extends State<BarSplitButton<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // נבחר: הכפתור כולו (אייקון, חץ מושבת, קו מפריד) על רקע הבחירה, ולכן
+    // הצבעים מהערכה של שורה נבחרת. בערכות הרגילות זו אותה ערכה.
+    final theme = widget.selected
+        ? AppSurfaces.onSelectedTheme(Theme.of(context))
+        : Theme.of(context);
     final cs = theme.colorScheme;
     final actionEnabled = widget.onPressed != null;
     final menuEnabled =

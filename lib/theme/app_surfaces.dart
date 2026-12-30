@@ -120,9 +120,13 @@ class AppSurfaces {
   static Color onWarningContainer(BuildContext context) =>
       _s(context).onWarningContainer;
 
-  /// רקע כפתור סרגל במצב נבחר (BarButton, BarSplitButton).
+  /// רקע כפתור סרגל במצב נבחר (BarButton, BarSplitButton). האייקון עליו
+  /// ב-`onSecondaryContainer`, ולכן בערכת ניגודיות של Windows הרקע הוא צבע
+  /// הבחירה של המערכת: גוון של צבע הטקסט אינו קריא עם טקסט הבחירה.
   static Color barButtonSelected(ColorScheme cs) =>
-      cs.onSurface.withValues(alpha: 0.12);
+      WindowsContrastTheme.isContrastScheme(cs)
+      ? cs.secondaryContainer
+      : cs.onSurface.withValues(alpha: 0.12);
 
   /// מילוי שדה חיפוש, חד-שורתי ורב-שורתי.
   static Color searchFieldFill(ColorScheme cs, {bool focused = false}) =>
