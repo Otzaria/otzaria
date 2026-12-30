@@ -143,6 +143,46 @@ void main() {
     expect(showSources, findsOneWidget);
   });
 
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('כפתור המקורות בשורה אחת עם התווית "מקורות" (גודל $scale)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final bio = BiographiesCodec.decode(wiki).entries.single;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: Scaffold(
+                body: ListView(
+                  children: [
+                    BiographyCard(biography: bio, initiallyExpanded: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      double baseline(String text) {
+        final box = tester.renderObject<RenderBox>(find.text(text));
+        return box.localToGlobal(Offset.zero).dy +
+            box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+      }
+
+      // הסמל שליד התווית אינו גדל עם הטקסט, ולכן בגודל 2.0 נשארת סטייה קטנה.
+      expect(
+        baseline('הצג מקורות'),
+        moreOrLessEquals(baseline('מקורות'), epsilon: 3),
+      );
+    });
+  }
+
   testWidgets('מקור מוצג בשם האתר, לא בשם האדם ולא בכתובת', (tester) async {
     await pumpCard(
       tester,
