@@ -1181,9 +1181,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _isFocusInAnotherRoute() {
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null || !focusContext.mounted) return false;
+    // לכל חלון יש Route עליון משלו, והפוקוס משותף לחלונות.
+    if (!identical(AppWindowKeys.of(focusContext), AppWindowKeys.of(context))) {
+      return true;
+    }
     // בלי ModalRoute.of על הצפייה או על הפוקוס כשאין דבר מעליה: זה רושם
     // אותם כתלויים במצב ה-Route, וכל דיאלוג היה בונה אותם מחדש גם בטאב רקע
-    // (#8418). כשה-Route שלנו עליון, הפוקוס אינו ב-Route אחר.
+    // (#8418). באותו חלון, כשה-Route שלנו עליון, הפוקוס אינו ב-Route אחר.
     if (isRouteCurrent(context) != false) return false;
     final subtree = ModalRoute.of(focusContext)?.subtreeContext;
     if (subtree == null) return false;
