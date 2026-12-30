@@ -24,6 +24,9 @@ import 'plugin_trust_token_test_support.dart';
 
 class FakePluginRegistryRepository extends Mock
     implements PluginRegistryRepository {
+  @override
+  Future<List<PluginRemoval>> getPendingRemovals() async => const [];
+
   InstalledPlugin? plugin;
   final List<InstalledPlugin> savedPlugins = [];
   final Map<String, bool?> permissions = {};

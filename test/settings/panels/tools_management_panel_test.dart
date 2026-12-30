@@ -2026,6 +2026,23 @@ void main() {
       ]);
     });
 
+    testWidgets('צפייה שהבשילה לפני האישור אינה הופכת את ההסרה לידנית', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('הסרה מרוכזת'));
+      await tester.pumpAndSettle();
+      usage.tracker.updateShownPages({'org.verified'});
+      usage.now = usage.now.add(PluginUsageTracker.viewDwell);
+
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('מחק').last);
+      await tester.pumpAndSettle();
+      final event = pluginBloc.dispatched.single as UninstallPluginsRequested;
+      expect(event.onlyIfUnused, isTrue);
+    });
+
     testWidgets('הסרה מרוכזת בזמן חיפוש מסמנת רק את המוצגים', (tester) async {
       await pump(tester);
       await tester.enterText(find.byType(TextField), 'זנוחה');

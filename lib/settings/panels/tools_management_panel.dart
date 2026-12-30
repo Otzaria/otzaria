@@ -293,7 +293,7 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
   void _selectUnused(List<InstalledPlugin> plugins, Set<String> unused) {
     setState(() => _unusedOnly = true);
     widget.selection
-      ..enter()
+      ..enter(onlyIfUnused: true)
       ..selectAll([
         for (final plugin in _visiblePlugins(plugins, unused)) plugin.pluginId,
       ]);
@@ -456,7 +456,10 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
                                           icon: FluentIcons
                                               .multiselect_rtl_24_regular,
                                           text: context.settingsText('בחירה'),
-                                          onPressed: widget.selection.enter,
+                                          onPressed: () =>
+                                              widget.selection.enter(
+                                                onlyIfUnused: _unusedOnly,
+                                              ),
                                         ),
                                       ],
                               ),
@@ -722,6 +725,10 @@ class _ToolsManagementPanelState extends State<ToolsManagementPanel> {
 class PluginSelection extends ChangeNotifier {
   Set<String>? _ids;
   Set<String>? _shown;
+  bool _onlyIfUnused = false;
+
+  /// האם הבחירה התחילה מרשימת התוספים שאינם בשימוש.
+  bool get onlyIfUnused => _onlyIfUnused;
 
   /// האם מצב הבחירה פעיל.
   bool get active => _ids != null;
@@ -737,12 +744,14 @@ class PluginSelection extends ChangeNotifier {
     notifyListeners();
   }
 
-  void enter() {
+  void enter({bool onlyIfUnused = false}) {
+    _onlyIfUnused = onlyIfUnused;
     _ids = <String>{};
     notifyListeners();
   }
 
   void exit() {
+    _onlyIfUnused = false;
     _ids = null;
     notifyListeners();
   }
@@ -1125,7 +1134,7 @@ class _ActionBar extends StatelessWidget {
     if (await showDeletePluginsDialog(
       context,
       plugins,
-      onlyIfUnused: plugins.every(PluginUsageTracker.instance.isStillUnused),
+      onlyIfUnused: selection.onlyIfUnused,
     )) {
       selection.exit();
     }

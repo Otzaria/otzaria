@@ -460,21 +460,21 @@ class PluginInstallerService {
   /// משלים הסרות שהתוכנה נסגרה, או ששלב בהן נכשל, לפני סופן.
   Future<void> resumeRemovals() async {
     for (final removal in await _repository.getPendingRemovals()) {
-      await PluginInstallationLock.run(
-        removal.pluginId,
-        () => resumeRemovalOf(removal.pluginId),
-      );
+      try {
+        await PluginInstallationLock.run(
+          removal.pluginId,
+          () => resumeRemovalOf(removal.pluginId),
+        );
+      } catch (error) {
+        debugPrint('Removal of ${removal.pluginId} is still pending: $error');
+      }
     }
   }
 
   /// לפני התקנה או שחזור של אותו מזהה, ומתוך [PluginInstallationLock].
   Future<void> resumeRemovalOf(String pluginId) async {
-    try {
-      for (final removal in await _repository.getPendingRemovals()) {
-        if (removal.pluginId == pluginId) await finishRemoval(removal);
-      }
-    } catch (error) {
-      debugPrint('Removal of $pluginId is still pending: $error');
+    for (final removal in await _repository.getPendingRemovals()) {
+      if (removal.pluginId == pluginId) await finishRemoval(removal);
     }
   }
 

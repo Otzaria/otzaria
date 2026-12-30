@@ -1669,21 +1669,11 @@ class BackupService {
     var restored = 0;
     final restoredIds = <String>{};
 
-    // בייבוא ממזג תוסף שכבר מותקן כאן אינו נדרס: ההתקנה המקומית עשויה להיות
-    // חדשה יותר, והנתונים שלה (kvStore) הם של המשתמש הזה.
-    final installedIds = counts == null
-        ? const <String>{}
-        : (await db.getAllInstalledPlugins()).map((p) => p.pluginId).toSet();
-
     for (final entry in pluginsData) {
       try {
         final installation = (entry['installation'] as Map)
             .cast<String, dynamic>();
         final pluginId = installation['plugin_id'] as String;
-        if (installedIds.contains(pluginId)) {
-          restoredIds.add(pluginId);
-          continue;
-        }
         // המזהה מגיע מקובץ הגיבוי ומרכיב נתיב שנמחק ב-recursive; מזהה כמו `..`
         // היה מוחק תיקייה שרירותית.
         if (!PluginManifestValidator.isValidPluginId(pluginId)) {
@@ -1709,7 +1699,11 @@ class BackupService {
 
         // באותו תור של התקנות והסרות: הסרה שכבר התחילה לא תמחק את המשוחזר,
         // והסרה שממתינה תזהה לפי זמן העדכון שזו כבר לא ההתקנה שאושרה.
-        await PluginInstallationLock.run(pluginId, () async {
+        final didRestore = await PluginInstallationLock.run(pluginId, () async {
+          // בייבוא ממזג שומרים גם על התקנה שהושלמה בזמן ההמתנה לנעילה.
+          if (counts != null && await db.getInstalledPlugin(pluginId) != null) {
+            return false;
+          }
           await PluginInstallerService().resumeRemovalOf(pluginId);
           // קבצים מגיבוי אינם ארכיון שהחנות חתמה עליו: אין סימון אמון.
           await PluginTrustStore.instance.forget(pluginId);
@@ -1751,11 +1745,12 @@ class BackupService {
             ],
             'publishedRecords': entry['publishedRecords'],
           });
+          return true;
         });
-        PluginRegistryRepository.notifyInventoryChanged();
-
-        restored++;
         restoredIds.add(pluginId);
+        if (!didRestore) continue;
+        PluginRegistryRepository.notifyInventoryChanged();
+        restored++;
         counts?.plugins++;
       } catch (e) {
         _logger.warning('Failed to restore plugin entry: $e');

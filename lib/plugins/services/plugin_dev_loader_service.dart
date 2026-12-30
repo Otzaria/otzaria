@@ -10,6 +10,7 @@ import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
+import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
 import 'package:otzaria/plugins/services/plugin_extended_validator.dart';
 
@@ -257,10 +258,14 @@ class PluginDevLoaderService {
     Map<String, bool> permissions, {
     required InstalledPlugin? replacing,
   }) => PluginInstallationLock.run(plugin.pluginId, () async {
-    if (replacing != null &&
-        await _repository.getPlugin(plugin.pluginId) == null) {
-      return;
+    final current = await _repository.getPlugin(plugin.pluginId);
+    if (current == null && replacing != null) return;
+    if (current != null &&
+        (replacing == null || !current.isSameInstallation(replacing))) {
+      throw StateError('Plugin installation changed while loading');
     }
+    await PluginInstallerService(repository: _repository)
+        .resumeRemovalOf(plugin.pluginId);
     await _repository.saveDevelopmentPluginWithPermissions(plugin, permissions);
   });
 

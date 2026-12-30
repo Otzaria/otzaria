@@ -998,6 +998,44 @@ void main() {
       expect(await db.getPluginGroups(), before);
     });
 
+    test('ייבוא ממזג שומר התקנה שהושלמה בזמן השחזור', () async {
+      const firstId = 'first.plugin';
+      const secondId = 'second.plugin';
+      final db = PluginSystemDatabase.instance;
+      await installTestPlugin(firstId);
+      await installTestPlugin(secondId);
+      final backup = await createPluginsBackup();
+      final backupFile = File(backup.path);
+      final json = jsonDecode(await backupFile.readAsString()) as Map;
+      (json['plugins'] as List).sort(
+        (left, right) =>
+            (left['installation']['plugin_id'] as String).compareTo(
+              right['installation']['plugin_id'] as String,
+            ),
+      );
+      await backupFile.writeAsString(jsonEncode(json));
+      await db.deletePlugin(firstId);
+      await db.deletePlugin(secondId);
+
+      final firstRestored = PluginRegistryRepository.inventoryChanges.first;
+      final newPath = p.join(tempDir.path, 'new-release');
+      final installed = PluginInstallationLock.run(secondId, () async {
+        await firstRestored.timeout(const Duration(seconds: 5));
+        await db.insertOrUpdatePlugin(
+          buildPlugin(id: secondId, installPath: newPath),
+        );
+        await db.setPluginKV(secondId, 'settings', 'local', 'true');
+      });
+      final result = await BackupService.restoreFromBackup(
+        backup.path,
+        mode: BackupImportMode.merge,
+      );
+      await installed;
+      expect(result.added?.plugins, 1);
+      expect((await db.getInstalledPlugin(secondId))?.installPath, newPath);
+      expect(await db.getPluginKV(secondId, 'settings', 'local'), 'true');
+    });
+
     test('תוסף ששחזורו נכשל שומר את שיוכו המקומי', () async {
       final db = PluginSystemDatabase.instance;
       await installTestPlugin('failed.plugin');

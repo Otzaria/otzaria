@@ -343,6 +343,39 @@ void main() {
       expect(await survivedWhole(), isFalse);
     });
 
+    test('התקנה חוזרת ממתינה לניקוי ואפשר לנסות שוב', () async {
+      await repository.deletePlugin(plugin);
+      alerts.failure = 'unavailable';
+      final installer = PluginInstallerService(
+        repository: repository,
+        alertsClient: alerts,
+      );
+      Future<void> reinstall() async {
+        final stage = await root.createTemp('reinstall-');
+        await File(p.join(stage.path, 'index.html')).create();
+        await installer.finalizeInstall(
+          stage.path,
+          plugin.manifest,
+          grantedPermissions: {
+            for (final permission in effectiveManifestPermissions(
+              plugin.manifest.permissions,
+            ))
+              permission: true,
+          },
+        );
+      }
+
+      await expectLater(reinstall(), throwsA(isA<PluginRemovalUnfinished>()));
+      expect(await repository.getPlugin(_id), isNull);
+      expect(await repository.getPendingRemovals(), hasLength(1));
+      expect(await repository.getKV(_id, '_internal', _idsKey), '[7]');
+      alerts.failure = null;
+      await reinstall();
+      expect(await repository.getPlugin(_id), isNotNull);
+      expect(await repository.getPendingRemovals(), isEmpty);
+      expect(await repository.getKV(_id, '_internal', _idsKey), isNull);
+    });
+
     test('התקנה חדשה אינה יורשת נתונים, וההשלמה אינה נוגעת בה', () async {
       await repository.deletePlugin(plugin);
       final fresh = usagePlugin(
