@@ -78,6 +78,7 @@ import 'package:otzaria/tools/gematria/gematria_search.dart' as gematria;
 import 'package:otzaria/tools/gematria/gematria_search_screen.dart';
 import 'package:otzaria/tools/gematria/models/gematria_search_result.dart';
 import 'package:otzaria/tools/gematria/widgets/gematria_result_card.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tools/measurement_converter/measurement_converter_screen.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
@@ -1013,6 +1014,19 @@ Future<void> main() async {
       build: (_) => const MeasurementConverterScreen(),
       verify: (tester, run) async {
         expect(find.byType(MeasurementConverterScreen), findsOneWidget);
+      },
+    );
+
+    testResponsive(
+      'ממיר המדות והשיעורים באנגלית',
+      viewports: _matrix,
+      wrapApp: _settingsApp,
+      build: (_) => const SettingsTextScope(
+        language: SettingsLanguage.english,
+        child: MeasurementConverterScreen(),
+      ),
+      verify: (tester, run) async {
+        expect(find.text('Length Conversion'), findsOneWidget);
       },
     );
   });
