@@ -214,6 +214,13 @@ void main() {
     matching: find.byType(NavTreeTile),
   );
 
+  /// הסעיף בתוך החלון (ב-dev הוא בנוי תמיד, גם כשהוא מחוץ לחלון).
+  bool targetOnScreen(WidgetTester tester) {
+    if (targetTile().evaluate().isEmpty) return false;
+    final rect = tester.getRect(targetTile());
+    return rect.bottom > 0 && rect.top < 800;
+  }
+
   void expectTargetOnScreen(WidgetTester tester) {
     expect(targetTile(), findsOneWidget);
     expect(tester.widget<NavTreeTile>(targetTile()).isSelected, isTrue);
@@ -257,10 +264,65 @@ void main() {
       await tester.drag(list(), const Offset(0, 100));
       await tester.pumpAndSettle();
       expect(find.text('סימן 1'), findsOneWidget);
-      expect(targetTile(), findsNothing);
+      expect(targetOnScreen(tester), isFalse);
       await readAt(tester, bloc, 1);
       await readAt(tester, bloc, 2);
       expectTargetOnScreen(tester);
+    },
+  );
+
+  Future<void> scrollToTop(WidgetTester tester) async {
+    tester.state<ScrollableState>(list()).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.drag(list(), const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(find.text('סימן 1'), findsOneWidget);
+  }
+
+  Finder offstageTarget() => find.ancestor(
+    of: find.text(
+      'סעיף ${_targetRoot + 1}/${_targetChild + 1}',
+      skipOffstage: false,
+    ),
+    matching: find.byType(NavTreeTile, skipOffstage: false),
+  );
+
+  testWidgets(
+    'אחרי גלילה הרחק מהכותרת המסומנת, הכניסה לרשימה במקלדת עדיין מגיעה אליה',
+    (tester) async {
+      await tester.runAsync(setUpDb);
+      final bloc = await pumpSidebar(tester);
+      await expandAll(tester);
+      await readAt(tester, bloc, 2);
+      await scrollToTop(tester);
+
+      // הכניסה לרשימה (NavPanelSearchHost.focusPaneContent, Tab) בוחרת את
+      // השורה המסומנת לפי סדר המעבר שלה (-1); השורה צריכה להיות בנויה.
+      expect(targetOnScreen(tester), isFalse);
+      expect(offstageTarget(), findsOneWidget);
+      expect(
+        tester.widget<NavTreeTile>(offstageTarget()).isSelected,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'שורה שבפוקוס נשארת בפוקוס כשגוללים אותה מחוץ לחלון (#3247)',
+    (tester) async {
+      await tester.runAsync(setUpDb);
+      final bloc = await pumpSidebar(tester);
+      await expandAll(tester);
+      await readAt(tester, bloc, 2);
+      await tester.tap(targetTile());
+      await tester.pumpAndSettle();
+      final focused = FocusManager.instance.primaryFocus;
+      expect(focused?.context, isNotNull);
+
+      await scrollToTop(tester);
+
+      expect(FocusManager.instance.primaryFocus, same(focused));
+      expect(focused!.context, isNotNull);
     },
   );
 }
