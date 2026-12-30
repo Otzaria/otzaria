@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/external_link_launcher.dart';
 import 'package:otzaria/utils/text/copy_utils.dart';
@@ -343,7 +344,8 @@ class _BiographyCardState extends State<BiographyCard> {
       color: cs.onSurfaceVariant,
     );
 
-    // baseline: ערך שאינו טקסט פשוט (כפתור) מיושר לקו התווית.
+    // baseline: ערך שאינו טקסט פשוט (כפתור) מיושר לקו התווית. הסמלים לא
+    // נספרים: שורה מתיישרת לקו הבסיס הגבוה של ילדיה, וזה היה של הסמל.
     Widget row(
       String label,
       IconData icon,
@@ -363,10 +365,12 @@ class _BiographyCardState extends State<BiographyCard> {
               padding: const EdgeInsets.only(top: 2),
               child: Row(
                 children: [
-                  Icon(
-                    icon,
-                    size: AppTokens.iconSM,
-                    color: cs.onSurfaceVariant,
+                  _NoBaseline(
+                    child: Icon(
+                      icon,
+                      size: AppTokens.iconSM,
+                      color: cs.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: AppTokens.spaceXS),
                   Expanded(child: Text(label, style: labelStyle)),
@@ -449,9 +453,11 @@ class _BiographyCardState extends State<BiographyCard> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ActionButton.ghost(
+              ActionButton.inline(
                 text: _sourcesOpen ? 'הסתר מקורות' : 'הצג מקורות',
-                iconWidget: ExpandingChevron(isExpanded: _sourcesOpen),
+                iconWidget: _NoBaseline(
+                  child: ExpandingChevron(isExpanded: _sourcesOpen),
+                ),
                 iconAlignment: IconAlignment.end,
                 onPressed: () => setState(() => _sourcesOpen = !_sourcesOpen),
               ),
@@ -486,4 +492,24 @@ class _BiographyCardState extends State<BiographyCard> {
         ),
     ];
   }
+}
+
+/// ילד שאינו מדווח קו בסיס, כדי ששורה המיושרת לפי קו בסיס תתיישר לטקסט שלה
+/// ולא לתחתית של סמל (בגופני הסמלים קו הבסיס הוא תחתית הסמל).
+class _NoBaseline extends SingleChildRenderObjectWidget {
+  const _NoBaseline({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderNoBaseline();
+}
+
+class _RenderNoBaseline extends RenderProxyBox {
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) => null;
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => null;
 }
