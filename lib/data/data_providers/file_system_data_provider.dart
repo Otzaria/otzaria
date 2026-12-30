@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
@@ -278,13 +279,17 @@ class FileSystemData {
   ) {
     var count = 0;
     for (final name in pdfFileNames) {
-      final id = int.tryParse(
-        _hebrewBookFileNamePattern.firstMatch(name)?.group(1) ?? '',
-      );
+      final id = _hebrewBookIdOf(name);
       if (id == null || !catalogIds.contains(id)) count++;
     }
     return count;
   }
+
+  /// מזהה הספר משם קובץ (lowercase) בתבנית `<id>.pdf` /
+  /// `hebrewbooks_org_<id>.pdf`, או null. כלל יחיד לספירה, לחילוץ ולמיפוי.
+  static int? _hebrewBookIdOf(String fileName) => int.tryParse(
+    _hebrewBookFileNamePattern.firstMatch(fileName)?.group(1) ?? '',
+  );
 
   /// מחלץ מזהי ספרי היברובוקס משמות קבצי PDF (lowercase).
   ///
@@ -292,18 +297,7 @@ class FileSystemData {
   /// שמות שאינם תואמים מתעלמים מהם.
   @visibleForTesting
   static Set<int> extractHebrewBookIds(Iterable<String> pdfFileNames) {
-    final ids = <int>{};
-    for (final name in pdfFileNames) {
-      final match = _hebrewBookFileNamePattern.firstMatch(name);
-      if (match == null) {
-        continue;
-      }
-      final id = int.tryParse(match.group(1)!);
-      if (id != null) {
-        ids.add(id);
-      }
-    }
-    return ids;
+    return pdfFileNames.map(_hebrewBookIdOf).nonNulls.toSet();
   }
 
   /// סורק את תיקיית ספרי היברובוקס המוגדרת ובונה מפת שמות-קבצים.
@@ -417,12 +411,25 @@ class FileSystemData {
   /// ממיר ספרי קטלוג ל-[PdfBook] עבור אלו שיש להם קובץ PDF מקומי.
   ///
   /// [pdfFilesByLowerName] - מפה משם קובץ (lowercase) לנתיב מלא.
-  /// תומך בשתי תבניות שמות: `Hebrewbooks_org_<id>.pdf` ו-`<id>.pdf`.
-  /// ספר ללא [Book.id] או ללא קובץ תואם מוחזר כמות שהוא.
+  /// תומך בשתי תבניות שמות: `Hebrewbooks_org_<id>.pdf` ו-`<id>.pdf`, לפי
+  /// אותו כלל של [countUnrecognizedHebrewBookFiles] (issue #8429); כשיש את
+  /// שתיהן — הראשונה, ושם מדויק קודם לשם עם אפסים מובילים. ספר ללא [Book.id]
+  /// או ללא קובץ תואם מוחזר כמות שהוא.
   static List<Book> mapHebrewBooksToLocal(
     List<Book> books,
     Map<String, String> pdfFilesByLowerName,
   ) {
+    final pathById = <int, String>{};
+    for (final MapEntry(key: name, value: filePath)
+        in pdfFilesByLowerName.entries) {
+      if (_hebrewBookIdOf(name) case final id?) {
+        if (name.startsWith('hebrewbooks_org_')) {
+          pathById[id] = filePath;
+        } else {
+          pathById.putIfAbsent(id, () => filePath);
+        }
+      }
+    }
     return books.map((book) {
       final id = book.id;
       if (id == null) {
@@ -430,7 +437,8 @@ class FileSystemData {
       }
       final localPath =
           pdfFilesByLowerName['hebrewbooks_org_$id.pdf'] ??
-          pdfFilesByLowerName['$id.pdf'];
+          pdfFilesByLowerName['$id.pdf'] ??
+          pathById[id];
       if (localPath == null) {
         return book;
       }
