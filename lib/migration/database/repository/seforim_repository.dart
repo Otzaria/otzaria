@@ -3150,7 +3150,10 @@ extension BookAcronymRepository on SeforimRepository {
       entryParentIds[e.id] = e.parentId;
     }
 
-    // קיצור מותר רק לשם מלא של הספר; כותרת עם הקשר נוסף נשארת בכתובת.
+    // קיצור מותר רק לשם הספר; כותרת עם הקשר נוסף נשארת בכתובת. השם יכול
+    // להיות מקוצר (#8423): "בית מאיר יורה דעה" ב"בית מאיר על שולחן ערוך יורה
+    // דעה" — כל מילה בשם הספר, לפי הסדר, ומאותה מילה ראשונה ("חלק ראשון"
+    // ב"ימי מוהרנת חלק ראשון" הוא כותרת תוכן).
     String titleKey(String text) =>
         normalizeForFindRefMatch(text)
             .replaceFirst(RegExp(r'^(?:(?:ספר|שות) )+'), '')
@@ -3159,6 +3162,18 @@ extension BookAcronymRepository on SeforimRepository {
             .map((word) => word == 'חידושי' ? 'חדושי' : word)
             .join(' ');
     final title = titleKey(bookTitle);
+    final titleWords = title.split(' ');
+    bool isTitleName(String heading) {
+      final words = titleKey(heading).split(' ');
+      if (words.first != titleWords.first) return false;
+      var at = 0;
+      for (final word in words) {
+        at = titleWords.indexOf(word, at) + 1;
+        if (at == 0) return false;
+      }
+      return true;
+    }
+
     final roots = tocEntries
         .where((e) {
           final parentLevel = entryLevels[e.parentId];
@@ -3171,7 +3186,7 @@ extension BookAcronymRepository on SeforimRepository {
             roots.single.parentId == null &&
             roots.single.lineIndex == 0 &&
             title.isNotEmpty &&
-            titleKey(roots.single.text) == title
+            isTitleName(roots.single.text)
         ? roots.single.id
         : null;
 
