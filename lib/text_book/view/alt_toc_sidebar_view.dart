@@ -148,6 +148,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
   final ScrollController _sidebarScrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final Map<int, GlobalKey> _itemKeys = {};
+  // כותרת ראשית -> מיקומה ברשימה, מהבנייה האחרונה ([_buildRows]).
+  final Map<int, int> _rootRows = {};
   bool _isManuallyScrolling = false;
 
   // דפדוף בחיצים בין תוצאות החיפוש בלי לעזוב את שדה הטקסט (כמו ב"איתור").
@@ -677,7 +679,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     _activeEntryIds[structureId] = entryId;
   }
 
-  void _scrollToActiveItem(int structureId, int entryId) {
+  void _scrollToActiveItem(int structureId, int entryId, {int attempt = 0}) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _isManuallyScrolling) return;
 
@@ -687,7 +689,14 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       try {
         final key = _itemKeys[entryId];
         final itemContext = key?.currentContext;
-        if (itemContext == null) return;
+        if (itemContext == null) {
+          // הרשימה עצלה: שורה רחוקה עוד לא נבנתה. קופצים להערכה לפי השורות
+          // הבנויות, ובפריים הבא ממרכזים אותה.
+          if (attempt < 4 && _jumpTowardEntry(structureId, entryId)) {
+            _scrollToActiveItem(structureId, entryId, attempt: attempt + 1);
+          }
+          return;
+        }
 
         final itemRenderObject = itemContext.findRenderObject();
         if (itemRenderObject is! RenderBox) return;
@@ -720,6 +729,42 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         debugPrint('Error scrolling to active item: $e');
       }
     });
+  }
+
+  /// קופץ למיקום המוערך של הכותרת הראשית של [entryId], לפי הכותרות הראשיות
+  /// שכבר בנויות. מחזיר false כשאין לאן לקפוץ.
+  bool _jumpTowardEntry(int structureId, int entryId) {
+    final tree = _trees[structureId];
+    if (tree == null) return false;
+    var rootId = entryId;
+    for (int? parent = tree.parentOf(rootId); parent != null;) {
+      rootId = parent;
+      parent = tree.parentOf(rootId);
+    }
+    final targetRow = _rootRows[rootId];
+    if (targetRow == null) return false;
+    final position = _sidebarScrollController.position;
+    final scrollableBox =
+        position.context.storageContext.findRenderObject() as RenderBox;
+    // (שורה, ראש השורה ברשימה) של הכותרות הראשיות הבנויות.
+    final built = <(int, double)>[];
+    for (final MapEntry(key: id, value: row) in _rootRows.entries) {
+      final box = _itemKeys[id]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached) continue;
+      final top = box.localToGlobal(Offset.zero, ancestor: scrollableBox).dy;
+      built.add((row, position.pixels + top));
+    }
+    if (built.isEmpty) return false;
+    built.sort((a, b) => a.$1.compareTo(b.$1));
+    final (firstRow, firstTop) = built.first;
+    final (lastRow, lastTop) = built.last;
+    final rowExtent = lastRow > firstRow
+        ? (lastTop - firstTop) / (lastRow - firstRow)
+        : kMinInteractiveDimension;
+    final (nearRow, nearTop) = targetRow < firstRow ? built.first : built.last;
+    final target = nearTop + (targetRow - nearRow) * rowExtent;
+    position.jumpTo(target.clamp(0.0, position.maxScrollExtent));
+    return true;
   }
 
   /// הערך כבר גלוי בעץ, ולכן ההרחבה שב-[_findAndHighlightEntry] לא תשנה דבר.
@@ -1019,6 +1064,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     );
 
     final collapseToggle = isSearching ? null : _buildCollapseToggle();
+    final rows = isSearching ? const <Widget Function()>[] : _buildRows();
 
     return NavPanelCollapsibleSearch(
       delegate: delegate,
@@ -1095,7 +1141,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                     controller: _sidebarScrollController,
                     padding: kNavTreeListPadding,
                     // +1 עבור הכותרת הראשית, שנגללת עם הרשימה.
-                    itemCount: _usesStructureChips ? 2 : _structures.length + 1,
+                    itemCount: rows.length + 1,
                     itemBuilder: (context, index) {
                       if (index == 0) {
                         return Column(
@@ -1115,13 +1161,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
                           ],
                         );
                       }
-                      if (_usesStructureChips) {
-                        return _buildStructureEntries(_selectedStructureId);
-                      }
-                      final structure = _structures[index - 1];
-                      return _isUnnamedUserStructure(structure)
-                          ? _buildStructureEntries(structure.id)
-                          : _buildStructureItem(structure);
+                      return rows[index - 1]();
                     },
                   ),
                 ),
@@ -1212,22 +1252,48 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       structure.isUserBook &&
       structure.key == UserImportParser.defaultHeadingStructure;
 
-  Widget _buildStructureEntries(int? structureId) {
-    final roots = _trees[structureId]?.roots ?? const <AltTocEntry>[];
-    if (roots.isEmpty && _trees.containsKey(structureId)) {
-      return const OtzariaEmptyState(
-        isCompact: true,
-        scrollable: false,
-        icon: OtzariaIcons.text_bullet_list_tree_24_regular,
-        title: 'אין כותרות במבנה זה',
-      );
+  /// שורות הרשימה אחרי הכותרת הראשית. כל כותרת ראשית (עם כותרות המשנה
+  /// הפתוחות שלה) היא פריט נפרד, כדי שהרשימה תבנה, תפרוס ותעבור בעץ הנגישות
+  /// רק על מה שבחלון. כשכל העץ היה פריט אחד, כל מעבר כותרת וכל גלילה עברו
+  /// על כל השורות (#5994).
+  List<Widget Function()> _buildRows() {
+    _rootRows.clear();
+    final rows = <Widget Function()>[];
+    void addEntries(int structureId) {
+      final roots = _trees[structureId]?.roots ?? const <AltTocEntry>[];
+      if (roots.isEmpty && _trees.containsKey(structureId)) {
+        rows.add(
+          () => const OtzariaEmptyState(
+            isCompact: true,
+            scrollable: false,
+            icon: OtzariaIcons.text_bullet_list_tree_24_regular,
+            title: 'אין כותרות במבנה זה',
+          ),
+        );
+        return;
+      }
+      for (final root in roots) {
+        _rootRows[root.id] = rows.length + 1;
+        rows.add(
+          () => _buildEntryItem(structureId, root, isGroupStart: true),
+        );
+      }
     }
-    return Column(
-      children: [
-        for (final root in roots)
-          _buildEntryItem(structureId!, root, isGroupStart: true),
-      ],
-    );
+
+    if (_usesStructureChips) {
+      final structureId = _selectedStructureId;
+      if (structureId != null) addEntries(structureId);
+      return rows;
+    }
+    for (final structure in _structures) {
+      if (_isUnnamedUserStructure(structure)) {
+        addEntries(structure.id);
+        continue;
+      }
+      rows.add(() => _buildStructureItem(structure));
+      if (_structureExpanded[structure.id] ?? false) addEntries(structure.id);
+    }
+    return rows;
   }
 
   /// "הרחב הכל / כווץ הכל" של המבנה המוצג (#4607), או null כשאין בו ענפים.
@@ -1261,6 +1327,8 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
     );
   }
 
+  /// כותרת המבנה — שורש העץ הזה, כרטיס עומד בפני עצמו. הכותרות שלו הן
+  /// שורות נפרדות ברשימה ([_buildRows]).
   Widget _buildStructureItem(AltTocStructure structure) {
     final isExpanded = _structureExpanded[structure.id] ?? false;
     final roots = _trees[structure.id]?.roots ?? const <AltTocEntry>[];
@@ -1270,27 +1338,17 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
         roots.isNotEmpty ||
         (structure.id == kDibburimStructureId && _hasDibburimEntries);
 
-    return Column(
-      children: [
-        // כותרת המבנה — שורש העץ הזה, כרטיס עומד בפני עצמו.
-        NavTreeGroupCard(
-          isGroupStart: true,
-          isGroupEnd: true,
-          child: NavTreeTile.category(
-            title: _structureTitle(structure),
-            level: 0,
-            isExpanded: isExpanded,
-            hasChildren: hasChildren,
-            onTap: () => _handleStructureTap(structure),
-            onToggleExpand: () => _toggleStructure(structure),
-          ),
-        ),
-        // כל כותרת ראשית עם כותרות המשנה שלה היא כרטיס נפרד, ולא רצף אחד.
-        if (isExpanded)
-          ...roots.map(
-            (root) => _buildEntryItem(structure.id, root, isGroupStart: true),
-          ),
-      ],
+    return NavTreeGroupCard(
+      isGroupStart: true,
+      isGroupEnd: true,
+      child: NavTreeTile.category(
+        title: _structureTitle(structure),
+        level: 0,
+        isExpanded: isExpanded,
+        hasChildren: hasChildren,
+        onTap: () => _handleStructureTap(structure),
+        onToggleExpand: () => _toggleStructure(structure),
+      ),
     );
   }
 
