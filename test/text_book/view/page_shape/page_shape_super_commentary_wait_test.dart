@@ -67,9 +67,6 @@ void main() {
     });
     await Settings.init(cacheProvider: MemoryCacheProvider());
     LibraryProviderManager.instance.resetForTesting();
-    // כמו ראנר עמוס של CI: ה-worker של ה-DB עולה לאט.
-    DbReadWorker.workerSetUpForTesting = _slowWorkerStart;
-    addTearDown(() => DbReadWorker.workerSetUpForTesting = null);
   });
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
@@ -227,6 +224,7 @@ void main() {
       bloc.publish(
         (bloc.state as TextBookLoaded).copyWith(commentatorsLoaded: true),
       );
+      await tester.pump();
       await _pumpUntil(
         tester,
         () => find.byType(LoadingIndicator).evaluate().isEmpty,
@@ -287,6 +285,9 @@ void main() {
             ? 'משחזר מפרש על יחיד בטור $column בלי אב נבחר או מטמון קודם'
             : 'החלפת האב היחיד במפרש העל המוצע משמרת את הטור $column',
         (tester) async {
+          // כמו ראנר עמוס של CI: ה-worker של ה-DB עולה לאט.
+          DbReadWorker.workerSetUpForTesting = _slowWorkerStart;
+          addTearDown(() => DbReadWorker.workerSetUpForTesting = null);
           final openSettings = ValueNotifier<int>(0);
           addTearDown(openSettings.dispose);
           final fixture = await tester.runAsync(_createSuperCommentaryFixture);

@@ -22,17 +22,22 @@ Future<void> _stuckHasher((SendPort, String) args) async {
 
 /// כתיבה חוסמת אחת ל-FIFO דרך libc. המשאבים בבעלות הבדיקה, משום
 /// שהריגה מיידית של ה-isolate אינה מבטיחה הרצת finally בתוכו.
-Future<void> _blockingHasher((SendPort, String) args) async {
-  final parts = p.basenameWithoutExtension(args.$2).split('-');
-  final fd = int.parse(parts[1]);
-  final buffer = Pointer<Uint8>.fromAddress(int.parse(parts[2]));
+SemanticFileHasher _blockingHasher(
+  SendPort onExit,
+  int fd,
+  int bufferAddress,
+) => (_) async {
+  Isolate.current.addOnExitListener(onExit);
+  // רישום המאזין נשלח כהודעת בקרה לעובד. מקדמים אותו לפני החסימה.
+  await Future<void>.delayed(Duration.zero);
+  final buffer = Pointer<Uint8>.fromAddress(bufferAddress);
   final write = DynamicLibrary.process()
       .lookupFunction<
         IntPtr Function(Int32, Pointer<Uint8>, IntPtr),
         int Function(int, Pointer<Uint8>, int)
       >('write');
   write(fd, buffer, _gateBytes);
-}
+};
 
 String _gate(String path) => p.join(p.dirname(path), 'gate');
 
@@ -324,6 +329,7 @@ void main() {
       Pointer<Uint8> buffer = nullptr;
       Pointer<Uint8> scratch = nullptr;
       var safeToRelease = true;
+      final workerExit = RawReceivePort((_) => safeToRelease = true);
       try {
         writer = native.openPath(_gate(path()), 1);
         if (writer < 0) throw StateError('FIFO writer open failed');
@@ -335,20 +341,23 @@ void main() {
         if (scratch.address == 0) {
           throw StateError('FIFO scratch allocation failed');
         }
-        final source = p.join(dir.path, 'seg-$writer-${buffer.address}.zst');
-        File(source).writeAsBytesSync(bytes);
         final monitor = MirrorReadMonitor();
         final cancel = SemanticCancelHandle();
+        final hasher = _blockingHasher(
+          workerExit.sendPort,
+          writer,
+          buffer.address,
+        );
         safeToRelease = false;
         final result = semanticFileMatches(
-          source,
+          path(),
           size: bytes.length,
           sha256: digest,
           cancel: cancel,
           read: monitor.track,
-          hasher: _blockingHasher,
+          hasher: hasher,
         );
-        final settled = result.then<void>((_) {}, onError: (Object _) {});
+        unawaited(result.then<void>((_) {}, onError: (Object _) {}));
         // קוראים ללא חסימה עד שהכתיבה עצמה מתחילה.
         Future<int> readSome(int size) async {
           final deadline = Stopwatch()..start();
@@ -364,39 +373,36 @@ void main() {
         try {
           await readSome(1);
           cancel.cancel();
-          await expectLater(result, throwsA(isA<PatchDownloadCancelled>()));
+          await expectLater(
+            result.timeout(const Duration(seconds: 10)),
+            throwsA(isA<PatchDownloadCancelled>()),
+          );
           // גם כשה-isolate הראשי מתעכב הקריאה החוסמת עדיין פתוחה.
           await Future<void>.delayed(const Duration(milliseconds: 1600));
           pendingRead = monitor.pendingSourceReads();
           expect(pendingRead, isNotNull);
         } finally {
           cancel.cancel();
-          await settled.timeout(const Duration(seconds: 10));
-          // משחררים את הכתיבה גם בכשל, עד ליציאה בפועל של ה-worker.
-          var exited = false;
-          final pending = monitor.pendingSourceReads();
-          if (pending != null) {
-            unawaited(pending.then((_) => exited = true));
-            final deadline = Stopwatch()..start();
-            while (!exited) {
-              if (deadline.elapsed >= const Duration(seconds: 10)) {
-                throw TimeoutException('FIFO worker did not exit');
-              }
-              final count = native.read(reader, scratch, 64 * 1024);
-              if (count <= 0) {
-                await Future<void>.delayed(const Duration(milliseconds: 5));
-              }
+          // הניקוי ממתין לעובד עצמו, גם כשהמעקב שנבדק כאן השתחרר מוקדם.
+          final deadline = Stopwatch()..start();
+          while (!safeToRelease) {
+            if (deadline.elapsed >= const Duration(seconds: 10)) {
+              throw TimeoutException('FIFO worker did not exit');
+            }
+            final count = native.read(reader, scratch, 64 * 1024);
+            if (count <= 0) {
+              await Future<void>.delayed(const Duration(milliseconds: 5));
             }
           }
-          safeToRelease = true;
         }
-        await pendingRead;
+        await pendingRead?.timeout(const Duration(seconds: 10));
         expect(monitor.pendingSourceReads(), isNull);
       } finally {
+        workerExit.close();
+        if (scratch.address != 0) native.free(scratch);
         if (safeToRelease) {
           if (writer >= 0) native.close(writer);
           native.close(reader);
-          if (scratch.address != 0) native.free(scratch);
           if (buffer.address != 0) native.free(buffer);
         }
         // אם ה-worker לא יצא, המשאבים נשארים עד סיום תהליך הבדיקה.
