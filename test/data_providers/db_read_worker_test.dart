@@ -2503,6 +2503,64 @@ void main() {
       expect(await preview(4), 'פירוש 7');
     });
 
+    test('מפרשים נוספים: רק שורה של קישור אחד מהשורה המדויקת היא קישור '
+        'מהמסד שאפשר לדווח עליו (#8494)', () async {
+      final db = sqlite3.sqlite3.open(dbPath);
+      for (var i = 3; i < 5; i++) {
+        db.execute(
+          'INSERT INTO line (id, bookId, lineIndex, content) '
+          'VALUES (?, 2, ?, ?)',
+          [200 + i, i, 'פירוש $i'],
+        );
+      }
+      db.execute(
+        "INSERT INTO connection_type (name) SELECT 'COMMENTARY' WHERE NOT "
+        "EXISTS (SELECT 1 FROM connection_type WHERE name = 'COMMENTARY')",
+      );
+      // שורת מקור 1: קישור אחד. שורת מקור 2: שני קישורים לס"ק צמודים, שהשורה
+      // מצרפת לקטע אחד.
+      for (final (sourceLine, targetLine) in [
+        (101, 201),
+        (102, 203),
+        (102, 204),
+      ]) {
+        db.execute(
+          'INSERT INTO link (sourceBookId, sourceLineId, targetLineId, '
+          'targetBookId, connectionTypeId) SELECT 1, ?, ?, 2, id '
+          "FROM connection_type WHERE name = 'COMMENTARY'",
+          [sourceLine, targetLine],
+        );
+      }
+      db.close();
+      final repository = TextBookRepository(
+        fileSystem: FileSystemData.instance,
+      );
+      Future<Link> sibling(int sourceLineIndex) async =>
+          (await repository.getSiblingCommentaries(
+            sourceBookTitle: 'בראשית',
+            sourceCategoryId: 7,
+            sourceLineIndex: sourceLineIndex,
+            currentBookTitle: 'אחר',
+            currentCategoryId: 7,
+          )).single;
+
+      final single = await sibling(1);
+      final real = TextBookRepository.siblingDatabaseLink(single)!;
+      expect(
+        (real.index1, real.index2, real.index2End, real.connectionType),
+        (2, 2, null, 'COMMENTARY'),
+      );
+      expect(real.targetBookId, single.targetBookId);
+
+      final joined = await sibling(2);
+      expect((joined.index2, joined.index2End), (4, 5));
+      expect(TextBookRepository.siblingDatabaseLink(joined), isNull);
+
+      // שורה בקטע שאין לה קישור משלה: הקטע מוצג, אבל אינו קישור של השורה.
+      final segmentOnly = await sibling(0);
+      expect(TextBookRepository.siblingDatabaseLink(segmentOnly), isNull);
+    });
+
     test('טווחי טקסט וקישורים נטענים דרך ה-worker', () async {
       final provider = DatabaseLibraryProvider.instance;
       final before = DbReadWorker.sentMessageCount;
