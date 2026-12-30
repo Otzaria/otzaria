@@ -213,44 +213,24 @@ class AppSegmentedControl<T> extends StatelessWidget {
           (hasIcons || showSelectedIcon
               ? iconExtra + _iconWidth(o)
               : labelOnly);
-      if (options.length != 2) return _labelFits(context, o.label, available);
-      // מודדים כמו התווית בלחצן, כולל ריווח נגישות וגופן הפלטפורמה.
-      return !textOverflows(
+      return _labelFits(context, o.label, available);
+    });
+  }
+
+  /// האם [label] נכנס ברוחב [available] בלי להיחתך, בסגנון התווית במקטע.
+  bool _labelFits(BuildContext context, String label, double available) =>
+      !textOverflows(
         context: context,
-        text: o.label,
+        text: label,
+        // מודדים כמו התווית בלחצן, כולל ריווח נגישות וגופן הפלטפורמה.
         style: (_labelStyle(context) ?? const TextStyle()).copyWith(
           inherit: false,
         ),
         maxLines: maxLabelLines,
         maxWidth: math.max(available, 0),
         textAlign: TextAlign.center,
+        requireIntactWords: options.length > 2 && maxLabelLines > 1,
       );
-    });
-  }
-
-  /// האם [label] נכנס ברוחב [available] בלי להיחתך, בסגנון התווית במקטע.
-  bool _labelFits(BuildContext context, String label, double available) {
-    // הלחצן נותן לתווית DefaultTextStyle חדש מהסגנון הזה, בלי הסגנון שמסביב.
-    // רוחב המילה הארוכה נמדד ברוחב לא חסום: אחרי פריסה צרה minIntrinsicWidth
-    // הוא של חלק המילה שנשבר, ומילה שנשברה באמצעה נחשבה נכנסת (issue #8493).
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: _labelStyle(context)),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: maxLabelLines,
-    )..layout();
-    var clipped =
-        (maxLabelLines == 1
-            ? painter.maxIntrinsicWidth
-            : painter.minIntrinsicWidth) >
-        available;
-    if (!clipped && maxLabelLines > 1) {
-      painter.layout(maxWidth: math.max(available, 0));
-      clipped = painter.didExceedMaxLines;
-    }
-    painter.dispose();
-    return !clipped;
-  }
 
   List<ButtonSegment<T>> _segments(
     List<SegmentOption<T>> shown, {
@@ -748,18 +728,32 @@ class _RenderJoinedRows extends RenderBox
     context.paintChild(row, offset + data.offset);
   }
 
+  /// גבול המגע והסמנטיקה נמצא במרכז הקו המשותף בין השורות.
+  double _boundaryBefore(RenderBox row) {
+    final data = row.parentData! as MultiChildLayoutParentData;
+    return data.offset.dy + _overlap / 2;
+  }
+
+  @override
+  Rect? describeSemanticsClip(RenderObject? child) {
+    if (child is! RenderBox) return null;
+    final data = child.parentData! as MultiChildLayoutParentData;
+    final next = data.nextSibling;
+    return Rect.fromLTRB(
+      0,
+      child == firstChild ? 0 : _boundaryBefore(child),
+      size.width,
+      next == null ? size.height : _boundaryBefore(next),
+    );
+  }
+
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
     var child = firstChild;
     while (child != null) {
       final data = child.parentData! as MultiChildLayoutParentData;
       final next = data.nextSibling;
-      // הגבול: הקו המשותף עם השורה הבאה.
-      final nextOffset = next?.parentData as MultiChildLayoutParentData?;
-      final end = nextOffset == null
-          ? double.infinity
-          : nextOffset.offset.dy + _inset + AppTokens.borderThin / 2;
-      if (position.dy < end) {
+      if (next == null || position.dy < _boundaryBefore(next)) {
         return result.addWithPaintOffset(
           offset: data.offset,
           position: position,

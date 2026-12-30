@@ -8,6 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 
+Rect _semanticsBounds(SemanticsNode node) {
+  var rect = node.rect;
+  while (true) {
+    final transform = node.transform;
+    if (transform != null) rect = MatrixUtils.transformRect(transform, rect);
+    final parent = node.parent;
+    if (parent == null) return rect;
+    node = parent;
+  }
+}
+
 void main() {
   Widget control({bool? showSelectedIcon}) => MaterialApp(
     home: Scaffold(
@@ -364,9 +375,13 @@ void main() {
       ValueChanged<int>? onChanged,
       bool twoRows = true,
       double textScale = 1,
+      double? letterSpacing,
     }) => MaterialApp(
       home: MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        data: MediaQueryData(
+          textScaler: TextScaler.linear(textScale),
+          letterSpacingOverride: letterSpacing,
+        ),
         child: Scaffold(
           body: Center(
             child: SizedBox(
@@ -438,6 +453,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('הריווח הצר נמדד גם עם ריווח אותיות מנגישות', (tester) async {
+      await tester.pumpWidget(at(360, letterSpacing: 5));
+
+      final label = tester.renderObject<RenderParagraph>(find.text('Three'));
+      expect(label.didExceedMaxLines, isFalse);
+      expect(rows, findsNWidgets(2));
+    });
+
     testWidgets('תווית נחתכת גם בלי אייקון: 2×2 עם האייקונים', (tester) async {
       // 320: מקטע 80, ל-"Three" נשארים 64 גם בריווח הצר.
       await tester.pumpWidget(at(320));
@@ -482,6 +505,10 @@ void main() {
       await tester.tapAt(Offset(x, line + 3));
       await tester.pump();
       expect(calls, [1, 3]);
+
+      final top = _semanticsBounds(tester.getSemantics(find.text('One')));
+      final bottom = _semanticsBounds(tester.getSemantics(find.text('Three')));
+      expect(top.bottom, closeTo(bottom.top, 0.001));
     });
 
     testWidgets('הגדלת טקסט נמדדת: אותו רוחב, ב-×2 שתי שורות', (tester) async {
