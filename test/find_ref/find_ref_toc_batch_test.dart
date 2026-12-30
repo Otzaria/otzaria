@@ -200,4 +200,50 @@ void main() {
     );
     expect((await aliasFor('עמק תשובה א'))[2], isFalse);
   });
+
+  // #8486: "רשב תשובה יב" — שורות "סימן" שנוספו לא דוחקות מחוץ לחיתוך את
+  // "שו״ת רשב״ן ... תשובה י״ב", שורה מלאה ש-dev מחזיר.
+  test('שורות "סימן" במקום "תשובה" אינן תופסות מקום בחיתוך התוצאות', () async {
+    seedLibrary(const [
+      (id: 1, title: 'ספר ראשון', acronyms: []),
+      (id: 2, title: 'ספר שני', acronyms: []),
+    ]);
+    final repo = repoWith(
+      batch: (batch) async => [
+        for (final r in batch)
+          (
+            toc: [
+              if (r.bookId == 1) ...[
+                for (var i = 1; i < 20; i++)
+                  {
+                    'reference': 'ספר ראשון כרך $i תשובה יב',
+                    'segment': i,
+                    'level': 2,
+                    'dbLineId': 100 + i,
+                  },
+                {
+                  'reference': 'ספר ראשון סימן יב',
+                  'segment': 50,
+                  'level': 2,
+                  'dbLineId': 150,
+                  'unitAlias': true,
+                },
+              ] else
+                {
+                  'reference': 'ספר שני תשובה יב',
+                  'segment': 7,
+                  'level': 2,
+                  'dbLineId': 207,
+                },
+            ],
+            altToc: const <Map<String, dynamic>>[],
+          ),
+      ],
+    );
+
+    final results = describe(await repo.findRefs('ספר תשובה יב'));
+
+    expect(results, contains('1|ספר ראשון סימן יב|50|2|false'));
+    expect(results, contains('2|ספר שני תשובה יב|7|2|false'));
+  });
 }

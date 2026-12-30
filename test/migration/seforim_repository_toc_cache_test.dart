@@ -734,6 +734,26 @@ void main() {
         },
       );
 
+      test('שורות החלופה מסומנות, ושורה מילולית אינה מסומנת (#8486)', () async {
+        final bookId = await buildResponsaBook('שות הרשבא חלק א', [
+          'סימן קלג',
+        ], category: 'שו״ת');
+        final literal = await buildResponsaBook('שות הרשבא חלק ד', [
+          'תשובה קלג',
+        ], category: 'שו״ת');
+        Future<List<Object?>> marks(int id, String title) async => [
+          for (final r in await repository.getTocEntriesForReference(
+            id,
+            title,
+            queryTokens: const ['תשובה', 'קלג'],
+            responsaUnitAlias: true,
+          ))
+            r['unitAlias'],
+        ];
+        expect(await marks(bookId, 'שות הרשבא חלק א'), [true]);
+        expect(await marks(literal, 'שות הרשבא חלק ד'), [null]);
+      });
+
       test('כותרת "תשובה" מילולית קודמת ל"סימן" באותו ספר (#8486)', () async {
         final bookId = await buildResponsaBook('תשובות', [
           'סימן ה',
