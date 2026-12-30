@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_link_dialog.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 
 // #8478: Ctrl+Enter (במק Cmd+Enter) בדיאלוג "הוסף קישור" עושה בדיוק מה
 // שכפתור "הוסף" עושה, מכל שדה ומכל לשונית.
@@ -52,7 +52,7 @@ void main() {
   }
 
   Future<void> ctrlEnter(WidgetTester tester) async {
-    final modifier = defaultTargetPlatform == TargetPlatform.macOS
+    final modifier = ShortcutHelper.usesMacModifiers
         ? LogicalKeyboardKey.metaLeft
         : LogicalKeyboardKey.controlLeft;
     await tester.sendKeyDownEvent(modifier);
