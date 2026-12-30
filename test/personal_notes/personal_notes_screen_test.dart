@@ -6,6 +6,9 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:file_picker/file_picker.dart';
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:otzaria/widgets/layout/meta_chip.dart';
+import 'package:otzaria/core/messages/notes_messages.dart';
+import 'package:otzaria/book_common/text_anchor/paragraph_evidence.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
@@ -821,6 +824,7 @@ void main() {
     required int count,
     Stream<LibraryState> libraryStates = const Stream.empty(),
     String Function(int i)? contentFor,
+    ParagraphEvidence? Function(int i)? evidenceFor,
   }) async {
     String bookIdAt(int b) => books == 1 ? 'ספר עמוס' : 'ספר עמוס $b';
     final notesByBookId = {
@@ -841,6 +845,7 @@ void main() {
               contentFormat: PersonalNoteContentFormat.quillDelta,
               createdAt: DateTime(2025, 1, 1),
               updatedAt: DateTime(2025, 1, 2),
+              evidence: evidenceFor?.call(i),
             ),
         ],
     };
@@ -1372,6 +1377,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(tail, findsNothing);
       expect(tester.getSize(row).height, rowHeight);
+    },
+  );
+
+  testWidgets(
+    'מיקום משוער מוצג כתגית בשורה הצפופה, כמו בכרטיס של dev (#7982)',
+    (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpScreenWithManyNotes(
+        tester,
+        count: 3,
+        evidenceFor: (i) => i == 1
+            ? const ParagraphEvidence(
+                lines: ['שורה'],
+                words: [],
+                before: [],
+                after: [],
+                line: 5,
+                book: '',
+                origin: 4,
+                estimated: true,
+              )
+            : null,
+      );
+
+      Finder chipIn(String title) => find.descendant(
+        of: noteRow(title),
+        matching: find.widgetWithText(
+          MetaChip,
+          NotesMessages.notePlaceIsEstimated,
+        ),
+      );
+      expect(chipIn('כותרת 1'), findsOneWidget);
+      expect(
+        tester.widget<MetaChip>(chipIn('כותרת 1')).tooltip,
+        NotesMessages.notePlaceEstimated(5),
+      );
+      expect(chipIn('כותרת 0'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 
