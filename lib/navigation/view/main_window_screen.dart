@@ -3508,9 +3508,10 @@ class MainWindowScreenState extends State<MainWindowScreen>
                   current,
                   AppDensity(
                     isCompact: current.compactMenuModeFor(
+                      // הגודל שהאפליקציה פרוסה בו, ולא של החלון: בזמן מזעור
+                      // (0×0) הוא נשאר הגודל האחרון (SmallWindowBuilder).
                       isSmallWindow: AppDensity.isSmallWindow(
-                        View.of(context).physicalSize /
-                            View.of(context).devicePixelRatio,
+                        MediaQuery.sizeOf(context),
                       ),
                     ),
                   ),
