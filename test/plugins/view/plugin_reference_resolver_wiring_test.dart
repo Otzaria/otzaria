@@ -36,6 +36,10 @@ void main() {
           'resolveReference: buildPluginReferenceResolver(findRefRepository),',
         ),
       );
+      expect(
+        source,
+        contains('resolveVisibleReference: buildPluginReferenceResolver('),
+      );
     });
   }
 }

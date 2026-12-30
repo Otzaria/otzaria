@@ -57,14 +57,14 @@ void main() {
   Future<void> mount(
     WidgetTester tester,
     List<Link> links, {
-    VoidCallback? onOpen,
+    ValueChanged<Link>? onOpen,
     double height = 300,
     bool selectable = false,
     TextDirection textDirection = TextDirection.ltr,
   }) async {
     final preview = CommentatorLinksPreview(
       links: links,
-      onOpen: onOpen ?? () {},
+      onOpen: onOpen ?? (_) {},
     );
     await tester.pumpWidget(
       BlocProvider<SettingsBloc>.value(
@@ -253,7 +253,7 @@ void main() {
     LinkPreviewOverlay.showBesideMenuItem(
       hostContext,
       contentBuilder: (_) =>
-          CommentatorLinksPreview(links: many, onOpen: () {}),
+          CommentatorLinksPreview(links: many, onOpen: (_) {}),
       itemGlobalRect: const Rect.fromLTWH(500, 100, 120, 30),
       minWidth: 0,
     );
@@ -401,24 +401,26 @@ void main() {
     expect(find.textContaining('הצג עוד'), findsNothing);
   });
 
-  testWidgets('כותרת קטע קוראת ל-onOpen', (tester) async {
-    var opened = 0;
-    await mount(tester, links(2), onOpen: () => opened++);
+  testWidgets('כותרת קטע קוראת ל-onOpen עם הקטע שלה (#8054)', (tester) async {
+    final opened = <Link>[];
+    final shown = links(2);
+    await mount(tester, shown, onOpen: opened.add);
 
     await tester.tap(find.byType(InkWell).first);
     await tester.pump();
 
-    expect(opened, 1);
+    expect(opened, [shown.first]);
   });
 
   // issue #7729: כל הקטעים מאותו מפרש, ולכן כפתור המעבר מופיע פעם אחת, וכותרת
   // שחוזרת על הקודמת אינה חוזרת (כמו בלשונית המפרשים, #4616).
   testWidgets('קטעים באותו מקום: כותרת אחת וכפתור מעבר אחד', (tester) async {
     const reference = 'רש"י על בראשית, א, א';
-    var opened = 0;
-    await mount(tester, [
+    final opened = <Link>[];
+    final shown = [
       for (var i = 1; i <= 3; i++) _PreviewLink(2, i, i, reference: reference),
-    ], onOpen: () => opened++);
+    ];
+    await mount(tester, shown, onOpen: opened.add);
 
     expect(built(tester), 3);
     expect(find.text(reference), findsOneWidget);
@@ -426,35 +428,38 @@ void main() {
 
     await tester.tap(find.text(reference));
     await tester.pump();
-    expect(opened, 1);
+    expect(opened, [shown.first]);
   });
 
-  testWidgets('מקום חדש נשאר ככותרת, בלי כפתור מעבר נוסף', (tester) async {
-    await mount(tester, [
+  // issue #8054: הכותרת פותחת את ספר המפרש בקטע שלה, ולכן גם מקום חדש
+  // בהצצה של כמה קטעים פותח את הקטע שלו.
+  testWidgets('מקום חדש פותח את הקטע שלו (#8054)', (tester) async {
+    final opened = <Link>[];
+    final shown = [
       _PreviewLink(2, 1, 1, reference: 'רש"י על בראשית, א, א'),
       _PreviewLink(2, 2, 2, reference: 'רש"י על בראשית, א, א'),
       _PreviewLink(2, 3, 3, reference: 'רש"י על בראשית, א, ב'),
-    ], height: 2000);
+    ];
+    await mount(tester, shown, height: 2000, onOpen: opened.add);
 
     expect(find.text('רש"י על בראשית, א, א'), findsOneWidget);
     expect(find.text('רש"י על בראשית, א, ב'), findsOneWidget);
-    expect(find.byIcon(FluentIcons.open_24_regular), findsOneWidget);
-    expect(
-      find.ancestor(
-        of: find.text('רש"י על בראשית, א, ב'),
-        matching: find.byType(InkWell),
-      ),
-      findsNothing,
-    );
+    expect(find.byIcon(FluentIcons.open_24_regular), findsNWidgets(2));
+
+    await tester.tap(find.text('רש"י על בראשית, א, ב'));
+    await tester.pump();
+    expect(opened, [shown[2]]);
   });
 
   // issue #8169: כמו בהצצה של קטע בודד, הכותרת עם כפתור המעבר נשארת קבועה,
   // והקטעים נגללים מתחתיה.
   testWidgets('כמה קטעים: כותרת הקטע הראשון לא נגללת עם הטקסט', (tester) async {
-    var opened = 0;
-    await mount(tester, links(40), onOpen: () => opened++);
+    final opened = <Link>[];
+    final shown = links(40);
+    await mount(tester, shown, onOpen: opened.add);
 
-    final opener = find.byIcon(FluentIcons.open_24_regular);
+    // כל כותרת של מקום חדש פותחת את הקטע שלה (#8054); הקבועה היא של הראשון.
+    final opener = find.byIcon(FluentIcons.open_24_regular).first;
     final before = tester.getTopLeft(opener);
     final scrollable = tester.state<ScrollableState>(
       find
@@ -472,7 +477,7 @@ void main() {
     expect(tester.getTopLeft(opener), before);
     await tester.tap(opener);
     await tester.pump();
-    expect(opened, 1);
+    expect(opened, [shown.first]);
   });
 
   testWidgets('קטע בודד: כותרת עם כפתור מעבר, כמו קודם', (tester) async {

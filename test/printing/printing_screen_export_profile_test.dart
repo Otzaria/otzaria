@@ -20,6 +20,7 @@ import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/printing/commentary_print_builder.dart';
 import 'package:otzaria/printing/print_content_models.dart';
 import 'package:otzaria/printing/print_layout_queue.dart';
@@ -174,6 +175,7 @@ Future<String> _exportWord(
   List<String> commentators = const [],
   TextBook? sourceBook,
   Future<void> Function(WidgetTester)? verifyPdf,
+  Future<void> Function(WidgetTester)? afterSaveStarts,
 }) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1;
@@ -239,6 +241,7 @@ Future<String> _exportWord(
   }
   await verifyPdf?.call(tester);
   await tester.tap(find.text('שמירה'));
+  await afterSaveStarts?.call(tester);
   for (var i = 0; i < 300 && picker.bytes == null; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
@@ -371,6 +374,53 @@ void main() {
       SettingsRepository.keyTextDisplayPolicy,
       jsonEncode(TextDisplayPolicy.empty.toJson()),
     );
+  });
+
+  testWidgets('ייצוא Word ממתין להערות אישיות שהתצוגה המקדימה טוענת', (
+    tester,
+  ) async {
+    const content = 'הערה אישית שצריכה להיכלל במסמך';
+    final notes = Completer<List<PersonalNote>>();
+    var loads = 0;
+    PrintingScreen.debugLoadPersonalNotes = (_, {categoryId}) {
+      loads++;
+      return notes.future;
+    };
+    addTearDown(() {
+      PrintingScreen.debugLoadPersonalNotes = null;
+      if (!notes.isCompleted) notes.complete([]);
+    });
+    await Settings.setValue<String>(
+      'key-print-choices',
+      '{"includePersonalNotes":true}',
+    );
+    addTearDown(() => Settings.setValue<String?>('key-print-choices', null));
+
+    await _exportWord(
+      tester,
+      const TextDisplayProfile(),
+      book: const ['<h1>בראשית</h1>', '<h2>פרק א</h2>', 'בראשית ברא'],
+      verifyPdf: (_) async => expect(loads, 1),
+      afterSaveStarts: (tester) async {
+        await tester.pump();
+        notes.complete([
+          PersonalNote(
+            id: 'pending-note',
+            bookId: 'בראשית',
+            lineNumber: 3,
+            lastKnownLineNumber: null,
+            status: PersonalNoteStatus.located,
+            content: content,
+            contentPlain: content,
+            contentFormat: PersonalNoteContentFormat.plain,
+            createdAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          ),
+        ]);
+      },
+    );
+    expect(_lastWordFootnotesXml, contains(content));
+    expect(loads, 1);
   });
 
   group('הערות ספר ב-Word', () {

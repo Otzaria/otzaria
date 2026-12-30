@@ -29,9 +29,33 @@ import 'package:otzaria/semantic_search/models/semantic_plugin_types.dart';
 import 'package:otzaria/semantic_search/models/semantic_search_request.dart';
 import 'package:otzaria_search/otzaria_search.dart' hide ResultsOrder;
 import 'package:otzaria_search/seforim_db.dart' show SeforimSqlDb;
+import 'package:otzaria_search/semantic_search.dart' show SemanticUpdateOutcome;
 import 'package:path/path.dart' as p;
 
 import 'vector_set_fixture.dart';
+
+/// Runs in the download isolate, over the fixture's drive.
+Future<SemanticUpdateOutcome> _overFixtureDrive(
+  KeyedVectorsRequest request,
+) async {
+  final fixture = jsonDecode(
+    File(
+      Platform.environment['SEFORIM_SEMANTIC_TEST_LIBRARY']!,
+    ).readAsStringSync(),
+  ) as Map;
+  final drive = await _FixtureDrive.open(fixture['mirror_dir'] as String);
+  return runKeyedVectorsUpdate(
+    KeyedVectorsRequest(
+      vectorsDir: request.vectorsDir,
+      libraryVersion: request.libraryVersion,
+      catalogue: request.catalogue,
+      client: drive,
+      fromDrive: true,
+      cancel: request.cancel,
+      onProgress: request.onProgress,
+    ),
+  );
+}
 
 class _Host implements KeyedSemanticHost {
   _Host(
@@ -157,6 +181,17 @@ Map<int, List<TestLine>> booksOf(Map<int, (int, int, String)> lines) {
 /// The engine's fixture publishes the vectors under [_repository].
 class _FixtureDrive extends http.BaseClient {
   _FixtureDrive(this._drive, this._repository);
+
+  static Future<_FixtureDrive> open(String mirrorDir) async {
+    final mirror = await LibraryMirror.open(mirrorDir);
+    final index = jsonDecode(
+      await File(p.join(mirrorDir, LibraryMirror.indexFileName)).readAsString(),
+    ) as Map;
+    return _FixtureDrive(
+      LibraryMirrorHttpClient(mirror),
+      (index['repositories'] as Map).keys.single as String,
+    );
+  }
 
   final http.Client _drive;
   final String _repository;
@@ -716,15 +751,7 @@ void main() {
       if (skip != null) return;
       final fixture = jsonDecode(File(fixturePath!).readAsStringSync()) as Map;
       target = Directory(p.join(dir.path, 'updated'))..createSync();
-      final mirrorDir = fixture['mirror_dir'] as String;
-      final mirror = await LibraryMirror.open(mirrorDir);
-      final index = jsonDecode(
-        File(p.join(mirrorDir, 'otzaria-mirror-api.json')).readAsStringSync(),
-      ) as Map;
-      drive = _FixtureDrive(
-        LibraryMirrorHttpClient(mirror),
-        (index['repositories'] as Map).keys.single as String,
-      );
+      drive = await _FixtureDrive.open(fixture['mirror_dir'] as String);
       catalogue = (await drive.get(
         Uri.parse(fixture['catalog_url'] as String),
       )).body;
@@ -855,6 +882,27 @@ void main() {
         (await runKeyedVectorsUpdate(request(libraryVersion))).updated,
         isTrue,
       );
+    }, skip: skip);
+
+    test('the download isolate installs, and stops on a cancel', () async {
+      Future<SemanticUpdateOutcome> update(KeyedVectorsRequest request) =>
+          runInDownloadIsolate(request, update: _overFixtureDrive);
+      final cancel = SemanticCancelHandle();
+      await expectLater(
+        update(
+          request(
+            libraryVersion,
+            cancel: cancel,
+            onPhase: (phase) {
+              if (phase == 'download') cancel.cancel();
+            },
+          ),
+        ),
+        throwsA(isA<SemanticFailure>()),
+      );
+      expect(await isKeyedVectorsDir(target.path), isFalse);
+      expect((await update(request(libraryVersion))).updated, isTrue);
+      expect(await isKeyedVectorsDir(target.path), isTrue);
     }, skip: skip);
   });
 }

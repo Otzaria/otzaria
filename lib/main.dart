@@ -100,6 +100,7 @@ import 'package:otzaria/core/windowing/dock_progress_listener.dart';
 import 'package:otzaria/core/windowing/runner_window_channel.dart';
 import 'package:otzaria/core/windowing/window_opener.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
+import 'package:otzaria/core/windowing/windows_touch_keyboard.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
 import 'package:otzaria/core/http_client_registry.dart';
 import 'package:otzaria/plugins/services/plugin_report_service.dart';
@@ -607,6 +608,7 @@ Future<void> _runAppBootstrap() async {
       windowManager.ensureInitialized,
     );
     if (Platform.isWindows) {
+      WindowsTouchKeyboard.instance.install();
       // בעלי דיאלוגי הקבצים מהחלון הראשי; בלי לעכב את העלייה.
       unawaited(
         windowManager.getId().then<void>(

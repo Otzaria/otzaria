@@ -41,7 +41,7 @@ begin
   Result := CopyPreservedDirectory(SourceDir, TargetDir, True);
 end;
 
-// ה-PDFים הקיימים הם קובצי משתמש; אריזת ספרייה חדשה אינה מחליפה אותם.
+// תיקיות הבבלי מוזגו לפני ההחלפה. קובצי PDF בשורש מועברים עם קובצי המשתמש.
 function CopyExistingPdfFiles(const SourceRoot, TargetRoot: String): Boolean;
 var
   FindRec: TFindRec;
@@ -59,18 +59,15 @@ begin
       TargetRoot + '\תלמוד בבלי.update-old', False);
   if not Result then
     exit;
-  if not DirExists(SourceRoot) then
-    exit;
   if not FindFirst(SourceRoot + '\*.pdf', FindRec) then
     exit;
   try
     repeat
-      if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
+      if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) = 0) and
+        FileOrDirExists(TargetRoot + '\' + FindRec.Name) then
       begin
-        Result := CopyFile(SourceRoot + '\' + FindRec.Name,
-          TargetRoot + '\' + FindRec.Name, True);
-        if not Result then
-          exit;
+        Result := False;
+        exit;
       end;
     until not FindNext(FindRec);
   finally

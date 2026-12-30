@@ -72,8 +72,8 @@ class _FakeRepo implements PluginRegistryRepository {
   Future<void> detachDevelopmentPlugin(String pluginId) async =>
       plugins.remove(pluginId);
   @override
-  Future<void> savePlugin(InstalledPlugin plugin) async =>
-      plugins[plugin.pluginId] = plugin;
+  Future<void> saveEnabledChoice(String pluginId, bool enabled) async =>
+      plugins[pluginId] = plugins[pluginId]!.copyWith(enabled: enabled);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -82,9 +82,24 @@ class _StubInstaller extends PluginInstallerService {
   _StubInstaller(this.repo) : super(repository: repo);
   final _FakeRepo repo;
 
+  bool failFiles = false;
+
   @override
-  Future<void> uninstallPlugin(String pluginId) async =>
-      repo.plugins.remove(pluginId);
+  Future<bool> uninstallPlugin(
+    String pluginId, {
+    InstalledPlugin? approved,
+    bool Function()? isStillApproved,
+    bool deleteCorrectionDrafts = false,
+    void Function()? onRemoved,
+  }) async {
+    repo.plugins.remove(pluginId);
+    onRemoved?.call();
+    if (deleteCorrectionDrafts) {
+      await PluginCorrectionSessionService.instance.purgeOwner(pluginId);
+    }
+    if (failFiles) throw StateError('קובץ נעול');
+    return true;
+  }
 }
 
 void main() {
@@ -128,12 +143,12 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> run(PluginSystemEvent event) async {
+  Future<void> run(PluginSystemEvent event, {bool failFiles = false}) async {
     final repo = _FakeRepo();
     final bloc = PluginSystemBloc(
       repository: repo,
       alertsClient: pluginAlertsClientFor(repo),
-      installerService: _StubInstaller(repo),
+      installerService: _StubInstaller(repo)..failFiles = failFiles,
     );
     addTearDown(bloc.close);
     bloc.add(event);
@@ -142,13 +157,21 @@ void main() {
 
   test('הסרה שאושרה עם מחיקת טיוטות מוחקת את טיוטות התוסף', () async {
     await run(
-      const UninstallPluginRequested('p1', deleteCorrectionDrafts: true),
+      UninstallPluginsRequested([_plugin('p1')], deleteCorrectionDrafts: true),
+    );
+    expect(await drafts.list('p1'), isEmpty);
+  });
+
+  test('כשל במחיקת הקבצים אינו משאיר טיוטות שאושר למחוק', () async {
+    await run(
+      UninstallPluginsRequested([_plugin('p1')], deleteCorrectionDrafts: true),
+      failFiles: true,
     );
     expect(await drafts.list('p1'), isEmpty);
   });
 
   test('הסרה בלי הסימון שומרת את הטיוטות', () async {
-    await run(const UninstallPluginRequested('p1'));
+    await run(UninstallPluginsRequested([_plugin('p1')]));
     expect(await drafts.list('p1'), hasLength(1));
   });
 
@@ -192,7 +215,7 @@ void main() {
     for (final (name, event) in [
       ('השבתת התוסף', const DisablePluginRequested('p1')),
       // מה שדיאלוג "נמצא תוסף ישן באותו שם" שולח בהסרת הכפיל.
-      ('הסרת כפיל', const UninstallPluginRequested('p1')),
+      ('הסרת כפיל', UninstallPluginsRequested([_plugin('p1')])),
     ]) {
       test(name, () async {
         await beginAndEdit();

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/reports/report_operation_lock.dart';
 import 'package:otzaria/reports/report_queue_flush.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
@@ -95,6 +96,8 @@ class AppReportService {
        _clock = clock ?? DateTime.now;
 
   static final Uri endpoint = Uri.parse('https://otzaria.org/api/app-reports');
+
+  static final Uri statusEndpoint = Uri.parse('$endpoint/status');
 
   static const String queueBoxName = 'app_reports_queue';
   static const String pendingReportsKey = 'pending_reports';
@@ -258,6 +261,77 @@ class AppReportService {
 
   /// היסטוריית הנשלחים, מהחדש לישן.
   Future<List<AppReport>> getSentReports() => _sentHistory.list();
+
+  /// משלים מהשרת קישורים ל-issues ותוצאות בדיקה בהיסטוריית הנשלחים.
+  /// כשל רשת משאיר את ההיסטוריה כמו שהיא.
+  Future<void> refreshSentReportIssues() async {
+    if (_isOfflineMode) return;
+    // גם מי שאינו ממתין: בדיקה שהסתיימה בלי issue יכולה להיפתח מחדש בשרת.
+    final ids = [
+      for (final report in await _sentHistory.list())
+        if (report.issueUrl?.isEmpty ?? true) report.reportId,
+    ];
+    if (ids.isEmpty) return;
+    for (final status in await _fetchIssueStatuses(ids)) {
+      if (status
+          case {
+            'reportId': final String reportId,
+            'issuePending': final bool issuePending,
+          }
+          when ids.contains(reportId)) {
+        final url = status['issueUrl'];
+        final number = status['issueNumber'];
+        final issueUrl = url is String && url.isNotEmpty ? url : null;
+        final reviewed = issueUrl == null && !issuePending;
+        await _withReportLock(reportId, () async {
+          final current = await _sentHistory.find(reportId);
+          // רענון מקביל כבר שמר קישור: התשובה הזו עלולה להיות ישנה ממנו.
+          if (current == null ||
+              (current.issueUrl?.isNotEmpty ?? false) ||
+              (issueUrl == null &&
+                  current.issuePending == issuePending &&
+                  current.reviewedWithoutIssue == reviewed)) {
+            return;
+          }
+          await _sentHistory.update(
+            reportId,
+            current
+                .copyWith(
+                  issueUrl: issueUrl,
+                  issueNumber: number is int ? number : null,
+                  merged: status['merged'] == true,
+                  issuePending: issuePending,
+                  reviewedWithoutIssue: reviewed,
+                )
+                .toJson(),
+          );
+        });
+      }
+    }
+  }
+
+  Future<List<Object?>> _fetchIssueStatuses(List<String> reportIds) async {
+    try {
+      final response = await _client
+          .post(
+            statusEndpoint,
+            headers: const {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({'reportIds': reportIds}),
+          )
+          .timeout(timeout);
+      if (response.statusCode != HttpStatus.ok) return const [];
+      final reports = ReportServerResponse.decodeBody(
+        response.bodyBytes,
+      )?['reports'];
+      return reports is List ? reports : const [];
+    } catch (e) {
+      debugPrint('App report status refresh failed: $e');
+      return const [];
+    }
+  }
 
   /// כל הדיווחים שנשלחו אי-פעם — לא רק אלה שנשארו בהיסטוריה.
   Future<int> getSentReportsTotal() => _sentHistory.total();
@@ -546,7 +620,10 @@ class AppReportService {
           .map((r) => r.forCompatibleTransport().toApiPayload())
           .toList(),
       ids: reports.map((r) => r.reportId).toList(),
-      idField: 'reportId',
+      labels: [
+        for (final r in reports)
+          (title: r.title, detail: ReportMessages.offlineScriptAppReport),
+      ],
     );
   }
 

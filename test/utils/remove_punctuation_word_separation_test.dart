@@ -217,9 +217,8 @@ void main() {
       expect((range!.start, range.end), (5, 10));
     });
 
-    test('בלי הקשר או רמז נשמר המופע הראשון', () {
-      final range = locateAnchor(rawLine: raw, anchorText: 'אבגד');
-      expect((range!.start, range.end), (5, 10));
+    test('בלי הקשר או רמז שני מקומות הם ספק, והראשון אינו נבחר', () {
+      expect(locateAnchor(rawLine: raw, anchorText: 'אבגד'), isNull);
     });
 
     test('עוגן חדש יכול לבחור במילה השלמה או במילים המופרדות', () {

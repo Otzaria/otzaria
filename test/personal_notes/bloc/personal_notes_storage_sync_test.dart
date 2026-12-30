@@ -49,6 +49,8 @@ class _MemoryRepository implements PersonalNotesRepository {
     required String bookId,
     required String noteId,
     int? categoryId,
+    bool requireOwner = false,
+    int? ownerBookDbId,
   }) async {
     store[bookId] = [
       for (final note in store[bookId] ?? const <PersonalNote>[])

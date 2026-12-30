@@ -55,3 +55,70 @@ begin
       ' - ' + GetExceptionMessage);
   end;
 end;
+
+// הקבצים שהתוכנה מנהלת בתיקיית הספרייה (DatabaseConstants.libraryManagedEntryNames),
+// וקובצי לוואי וארכיונים של המסדים; כל השאר שייך למשתמש.
+function IsManagedLibraryEntry(const Name: String): Boolean;
+begin
+  Result := Pos('|' + Lowercase(Name) + '|',
+    '|seforim.db|seforim.db-wal|seforim.db-shm|seforim.db-journal|seforim.db.zst' +
+    '|lexical.db|lexical.db.version|lexical.db.next|lexical.db.next.version|lexical.db.zst' +
+    '|otzar-hb_catalog.db|otzar-hb_catalog.db-wal|otzar-hb_catalog.db-shm' +
+    '|otzar-hb_catalog.db-journal|otzar-hb_catalog.db.zst' +
+    '|version.txt|files_manifest.json|תלמוד בבלי|תלמוד בבלי.update-old' +
+    '|meivin-qa491-onnx|') > 0;
+end;
+
+// מוחק את הספרייה שהוחלפה אחרי שקובצי המשתמש שבה עברו לספרייה החדשה.
+// פריט שלא עבר משאיר את הגיבוי כולו: זה העותק היחיד שלו.
+procedure RemoveReplacedLibrary(const BackupPath, BooksPath: String);
+var
+  FindRec: TFindRec;
+  Entries: TStringList;
+  I: Integer;
+  EntryPath: String;
+  AllMoved, BackupIsLink: Boolean;
+begin
+  if not FindFirst(BackupPath, FindRec) then
+  begin
+    Log('Could not inspect the replaced library, keeping the backup: ' + BackupPath);
+    exit;
+  end;
+  BackupIsLink := (FindRec.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) <> 0;
+  FindClose(FindRec);
+  if BackupIsLink then
+  begin
+    Log('The replaced library is a link, keeping the backup: ' + BackupPath);
+    exit;
+  end;
+  AllMoved := True;
+  Entries := TStringList.Create;
+  try
+    if FindFirst(BackupPath + '\*', FindRec) then
+    try
+      repeat
+        if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+          Entries.Add(FindRec.Name);
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+    for I := 0 to Entries.Count - 1 do
+      if not IsManagedLibraryEntry(Entries[I]) and
+        not RenameFile(BackupPath + '\' + Entries[I], BooksPath + '\' + Entries[I]) then
+        AllMoved := False;
+    if AllMoved then
+      for I := 0 to Entries.Count - 1 do
+        if IsManagedLibraryEntry(Entries[I]) then
+        begin
+          EntryPath := BackupPath + '\' + Entries[I];
+          if not DeleteFile(EntryPath) then
+            CleanupLibraryStaging(EntryPath);
+        end;
+  finally
+    Entries.Free;
+  end;
+  // מחיקה של תיקייה ריקה בלבד מגינה על פריטים שהסריקה לא מצאה.
+  if not AllMoved or not RemoveDir(BackupPath) then
+    Log('User files could not be moved, keeping the library backup: ' + BackupPath);
+end;

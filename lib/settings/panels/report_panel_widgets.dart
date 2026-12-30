@@ -486,7 +486,14 @@ Future<void> exportOfflineSendScript(
       }
       return;
     }
-    final saved = await saveOfflineSendScript(context, script);
+    final bool saved;
+    try {
+      saved = await saveOfflineSendScript(context, script);
+    } on PathAccessException {
+      // חלון השליחה עשוי להחזיק את קובץ היעד.
+      if (context.mounted) UiSnack.showError(ReportMessages.scriptTargetInUse);
+      return;
+    }
     if (!saved || !context.mounted) return;
 
     final savedMessage = target == OfflineSendScriptTarget.unix

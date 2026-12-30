@@ -58,10 +58,14 @@ bool _isSageAcronym(String word) =>
 
 /// האם [text] פותחת ב-[word] בכתיב מלא או חסר ([isBookTitleSpellingVariant]),
 /// אולי אחרי אות שימוש אחת (שורש ב"השרשים"). לא באמצע מילה: שבות אינו "תשובות".
-bool startsWithBookTitleSpellingVariant(String text, String word) {
+bool startsWithBookTitleSpellingVariant(
+  String text,
+  String word, {
+  bool allowPrefix = true,
+}) {
   final n = word.length;
   if (n < 3 || text.isEmpty) return false;
-  final maxStart = _isPrefixLetter(text.codeUnitAt(0)) ? 1 : 0;
+  final maxStart = allowPrefix && _isPrefixLetter(text.codeUnitAt(0)) ? 1 : 0;
   for (var s = 0; s <= maxStart; s++) {
     if ((s + n + 1 <= text.length &&
             _hasInsertedVowelLetter(text, s, word, 0, n)) ||

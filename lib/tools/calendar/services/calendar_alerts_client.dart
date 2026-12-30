@@ -67,6 +67,17 @@ abstract class CalendarAlertsClient {
   Stream<CalendarScheduleStatus> get scheduleStatuses;
 }
 
+extension PluginNotificationsCancel on CalendarAlertsClient {
+  /// מבטל אצל הבעלים את התראות המערכת שהתוסף תזמן. כשל זורק, כדי שהמזהים
+  /// לא יימחקו עם שאר הנתונים לפני שההתראות בוטלו.
+  Future<void> cancelPluginNotifications(String pluginId) async {
+    final ack = await send('pluginCancelAll', {'pluginId': pluginId});
+    if (!ack.ok) {
+      throw StateError(ack.error ?? 'Plugin notifications were not cancelled');
+    }
+  }
+}
+
 /// מסנן עדכונים לפי epoch ו-revision, ומפרסם רק את החדשים.
 mixin _OrderedUpdates {
   String? _epoch;

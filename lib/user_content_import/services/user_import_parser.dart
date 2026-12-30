@@ -141,6 +141,7 @@ class UserImportParser {
           bookTitle: _nullable(book),
           categoryId: _parseIntOrNull(_at(cells, header['categoryId'])),
           structure: structure.isEmpty ? defaultHeadingStructure : structure,
+          structureNamed: structure.isNotEmpty,
           level: level,
           title: title,
           lineNumber: lineNumber,

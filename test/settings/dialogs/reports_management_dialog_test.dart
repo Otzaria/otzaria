@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -46,9 +47,10 @@ class _DownloadsProvider extends PathProviderPlatform {
 }
 
 class _ScriptFilePicker extends FilePickerPlatform {
-  _ScriptFilePicker(this.file);
+  _ScriptFilePicker(this.file, {this.inUse = false});
 
   final File file;
+  final bool inUse;
 
   @override
   Future<Uri?> saveFile({
@@ -64,6 +66,9 @@ class _ScriptFilePicker extends FilePickerPlatform {
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
   }) async {
+    if (inUse) {
+      throw PathAccessException(file.path, const OSError('in use', 32));
+    }
     file.writeAsBytesSync(bytes);
     return file.uri;
   }
@@ -272,9 +277,14 @@ void main() {
     expect(find.byType(ErrorReportsPanel), findsOneWidget);
   });
 
-  for (final withOtherReports in [false, true]) {
+  for (final (withOtherReports, inUse) in [
+    (false, false),
+    (true, false),
+    if (!Platform.isMacOS) (true, true),
+  ]) {
     _reportWidgets(
-      'export with an unreadable queue (other types: $withOtherReports)',
+      'export with an unreadable queue (other types: $withOtherReports, '
+      'target in use: $inUse)',
       (
         tester,
       ) async {
@@ -287,7 +297,7 @@ void main() {
         const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        FilePickerPlatform.instance = _ScriptFilePicker(file);
+        FilePickerPlatform.instance = _ScriptFilePicker(file, inUse: inUse);
         PathProviderPlatform.instance = _DownloadsProvider();
         DialogOwner.mainWindowHwnd = 1;
         if (Platform.isMacOS) {
@@ -337,20 +347,26 @@ void main() {
             }
             final warning = find.text(
               UiSnack.normalizeFinalPeriod(
-                ReportMessages.partialOfflineScriptSaved(
-                  ReportMessages.scriptSavedWindows,
-                ),
+                inUse
+                    ? ReportMessages.scriptTargetInUse
+                    : ReportMessages.partialOfflineScriptSaved(
+                        ReportMessages.scriptSavedWindows,
+                      ),
               ),
             );
             await pumpUntilReport(
               tester,
               () => warning.evaluate().isNotEmpty,
-              reason: 'The exporter must report a partial save.',
+              reason: 'The exporter must report the outcome of the save.',
             );
-            final script = file.readAsStringSync();
-            expect(script, contains('"report_id":"book-1"'));
-            expect(script, contains('"reportId":"plugin-1"'));
-            expect(script, isNot(contains('/api/app-reports')));
+            if (inUse) {
+              expect(file.existsSync(), isFalse);
+            } else {
+              final script = file.readAsStringSync();
+              expect(script, contains('"report_id":"book-1"'));
+              expect(script, contains('"reportId":"plugin-1"'));
+              expect(script, isNot(contains('/api/app-reports')));
+            }
           } else {
             final failure = find.text(
               UiSnack.normalizeFinalPeriod(
@@ -634,6 +650,88 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await settleReports(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  _reportWidgets('the card counts a book report sent while it stays open', (
+    tester,
+  ) async {
+    // The settings page is kept alive; a book report is queued and then sent
+    // from the book, not from the card (issue #8421).
+    final bloc = _FakeSettingsBloc();
+    addTearDown(bloc.close);
+    await tester.pumpWidget(
+      BlocProvider<SettingsBloc>.value(
+        value: bloc,
+        child: MaterialApp(
+          locale: const Locale('he', 'IL'),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ReportsCard()),
+          ),
+        ),
+      ),
+    );
+    await settleReports(tester);
+    expect(find.textContaining('אין דיווחים שמורים בתור · 0 נשלחו'), findsOne);
+
+    final service = DirectErrorReportService();
+    final report = DirectErrorReport.fromJson({
+      'id': 'book-8421',
+      'subject': 'בדיקה',
+      'senderEmail': 'test@example.com',
+      'bookTitle': 'ספר בדיקה',
+      'currentRef': 'פרק א',
+      'lineNumber': 1,
+      'createdAt': '2026-12-29T10:15:00Z',
+      'errorDetails': 'טעות לבדיקה',
+    });
+    await reportIo(tester, () => service.queueReport(report));
+    await settleReports(tester);
+    expect(find.textContaining('1 שמורים בתור · 0 נשלחו'), findsOne);
+
+    await reportIo(tester, () => service.markPendingReportAsSent(report));
+    await settleReports(tester);
+    expect(find.textContaining('אין דיווחים שמורים בתור · 1 נשלחו'), findsOne);
+  });
+
+  _reportWidgets('the card coalesces changes during a count load', (
+    tester,
+  ) async {
+    final bloc = _FakeSettingsBloc();
+    addTearDown(bloc.close);
+    final loads = <Completer<ReportCounts>>[];
+    await tester.pumpWidget(
+      BlocProvider<SettingsBloc>.value(
+        value: bloc,
+        child: MaterialApp(
+          locale: const Locale('he', 'IL'),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ReportsCard(
+                loadCounts: () {
+                  final load = Completer<ReportCounts>();
+                  loads.add(load);
+                  return load.future;
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(loads, hasLength(1));
+    await addReport(tester, ReportsTab.books);
+    await addReport(tester, ReportsTab.plugins);
+    await tester.pump();
+    expect(loads, hasLength(1));
+
+    loads.first.complete(const ReportCounts());
+    await tester.pump();
+    expect(loads, hasLength(2));
+    expect(find.textContaining('אין דיווחים שמורים בתור'), findsNothing);
+    loads.last.complete(const ReportCounts(books: 1, plugins: 1));
+    await settleReports(tester);
+    expect(find.textContaining('2 שמורים בתור'), findsOneWidget);
+    expect(loads, hasLength(2));
   });
 
   _reportWidgets('sent book search opens books despite a pending app report', (

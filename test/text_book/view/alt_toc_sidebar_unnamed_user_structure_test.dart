@@ -160,4 +160,38 @@ void main() {
 
     expect(tileTitles(tester), ['פרקים', 'פרק ראשון', 'פרק שני']);
   });
+
+  // המשך ל-#8305: השם 'כותרות' שהמשתמש כתב בעמודת "מבנה" הוא שם שבחר, ולא
+  // שם ברירת המחדל של קובץ בלי העמודה.
+  testWidgets('מבנה יחיד ששמו "כותרות" נכתב בקובץ נשאר שורש העץ', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => importHeadings(
+        'מבנה,רמה,כותרת,שורה\n'
+        'כותרות,1,פרק ראשון,1\n'
+        'כותרות,1,פרק שני,5\n',
+      ),
+    );
+    await tester.runAsync(() => pumpSidebar(tester));
+    await tester.pumpAndSettle();
+
+    expect(tileTitles(tester), ['כותרות', 'פרק ראשון', 'פרק שני']);
+  });
+
+  testWidgets('עמודת מבנה ריקה בכל השורות: רמה 1 היא הראשונה בעץ', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => importHeadings(
+        'מבנה,רמה,כותרת,שורה\n'
+        ',1,פרק ראשון,1\n'
+        ',1,פרק שני,5\n',
+      ),
+    );
+    await tester.runAsync(() => pumpSidebar(tester));
+    await tester.pumpAndSettle();
+
+    expect(tileTitles(tester).take(2), ['פרק ראשון', 'פרק שני']);
+  });
 }

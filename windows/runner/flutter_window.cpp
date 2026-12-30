@@ -23,6 +23,7 @@
 #include "splash_window.h"
 #include "tab_drag_ole.h"
 #include "taskbar_concealer.h"
+#include "touch_keyboard.h"
 #include "hang_monitor.h"
 #include "startup_watchdog.h"
 #include "utils.h"
@@ -1141,6 +1142,29 @@ bool FlutterWindow::OnCreate() {
         result->Success(flutter::EncodableValue(true));
       });
 
+  // ערוץ מקלדת המגע: Dart מחליט מתי (נגיעה מפורשת בשדה כתיבה), כאן רק
+  // מציגים או מסתירים את ה-InputPane של החלון — ראו touch_keyboard.cpp.
+  touch_keyboard_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "otzaria/touch_keyboard",
+          &flutter::StandardMethodCodec::GetInstance());
+  touch_keyboard_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        const std::string& method = call.method_name();
+        if (method != "show" && method != "hide") {
+          result->NotImplemented();
+          return;
+        }
+        const flutter::EncodableValue* arguments = call.arguments();
+        const HWND window = arguments && !arguments->IsNull()
+                                ? OwnWindowArg(arguments, "hwnd")
+                                : GetHandle();
+        result->Success(flutter::EncodableValue(
+            touch_keyboard::SetVisible(window, method == "show")));
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   InstallPhantomMouseButtonFilter(
       flutter_controller_->view()->GetNativeWindow());
@@ -1187,6 +1211,7 @@ void FlutterWindow::OnDestroy() {
   splash_channel_.reset();
   multiwindow_channel_.reset();
   jumplist_channel_.reset();
+  touch_keyboard_channel_.reset();
   process_control_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_.reset();
@@ -1236,6 +1261,7 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  const hang_monitor::SysCommandScope system_command(message, wparam);
   if (IsAltEnterMenuCommand(message, wparam, lparam)) return 0;
   if (taskbar_concealer::IsTaskbarCreatedMessage(message)) {
     taskbar_concealer::Refresh();
@@ -1287,6 +1313,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // העברה ל-window_manager הייתה משחררת את Ctrl לפני אירוע הגלילה.
   if (message == WM_NCACTIVATE && wparam && hwnd == attention_flash_target_) {
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+  }
+
+  // window_manager בולע את המזעור, ובלי ההודעה הזו המנוע ממשיך לצייר בחלון
+  // ממוזער. נמסר רק מצב ה-view, בלי לשנות את גודלו.
+  if (flutter_controller_ && flutter_controller_->engine() &&
+      (message == WM_SHOWWINDOW ||
+       (message == WM_SIZE && (wparam == SIZE_MINIMIZED ||
+                               wparam == SIZE_RESTORED ||
+                               wparam == SIZE_MAXIMIZED)))) {
+    flutter_controller_->engine()->ProcessExternalWindowMessage(
+        flutter_controller_->view()->GetNativeWindow(), message, wparam,
+        lparam);
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

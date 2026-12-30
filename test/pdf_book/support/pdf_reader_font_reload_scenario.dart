@@ -80,11 +80,9 @@ void testPdfReaderFontReload({required bool jumpInProgress}) {
             scrollCenter = controller.centerPosition;
           }
           expect(listenable.document, same(original));
-          if (jumpInProgress) {
-            await tester.runAsync(() async {
-              unawaited(original.loadPageMetadata(pageNumbers: [30]));
-            });
-          }
+          await tester.runAsync(() async {
+            unawaited(original.loadPageMetadata(pageNumbers: [30]));
+          });
           // מעבדים אירועי PDF בלי לקדם את שעון אנימציית הקפיצה.
           for (var i = 0; i < 400 && !replacement.isCompleted; i++) {
             await tester.runAsync(

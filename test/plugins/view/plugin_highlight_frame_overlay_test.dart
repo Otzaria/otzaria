@@ -40,7 +40,8 @@ void main() {
 
     final expectedFills = <Rect>[];
     final expectedFrames = <Rect>[];
-    for (final r in ranges) {
+    // הראשונה גוברת, ולכן מצוירת אחרונה.
+    for (final r in ranges.reversed) {
       final end = r.end.clamp(0, graphemes.length);
       final start = graphemes.take(r.start).join().length;
       final stop = graphemes.take(end).join().length;
@@ -58,6 +59,15 @@ void main() {
     expect(expectedFrames, isNotEmpty);
 
     expect(_paintedRects(overlay), [...expectedFills, ...expectedFrames]);
+  });
+
+  testWidgets('בחפיפה ההדגשה שגוברת מצוירת מעל האחרת', (tester) async {
+    final over = _range(4, 9, 'text-background');
+    final under = _range(2, 12, 'text-background');
+    await _pump(tester, [over]);
+    final top = _paintedRects(_overlay(tester));
+    await _pump(tester, [over, under]);
+    expect(_paintedRects(_overlay(tester)).last, top.last);
   });
 }
 

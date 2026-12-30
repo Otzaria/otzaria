@@ -256,6 +256,147 @@ void main() {
     expect(await service.getSentReportsTotal(), 1);
   });
 
+  group('רענון קישורי issue (issue #8134)', () {
+    late Map<String, dynamic> status;
+    late int statusCode;
+    late List<List<dynamic>> asked;
+
+    AppReportService service() => build(
+      MockClient((request) async {
+        if (request.url == AppReportService.statusEndpoint) {
+          asked.add((jsonDecode(request.body) as Map)['reportIds'] as List);
+          return _json(statusCode, status);
+        }
+        return _json(200, {'success': true, 'issuePending': true});
+      }),
+    );
+
+    setUp(() {
+      asked = [];
+      statusCode = 200;
+      status = {
+        'reports': [
+          {
+            'reportId': 'a',
+            'issuePending': false,
+            'issueNumber': 8132,
+            'issueUrl': 'https://github.com/Otzaria/otzaria/issues/8132',
+            'merged': false,
+          },
+          {
+            'reportId': 'b',
+            'issuePending': false,
+            'issueNumber': null,
+            'issueUrl': null,
+            'merged': false,
+          },
+          {'reportId': 'זר', 'issuePending': false},
+        ],
+      };
+    });
+
+    Future<AppReportService> withSent() async {
+      final s = service();
+      for (final id in ['a', 'b', 'c']) {
+        await s.send(_report(id: id, title: id));
+      }
+      return s;
+    }
+
+    test('מוסיף קישור במקום, ולא שואל שוב על מי שכבר קיבל', () async {
+      final s = await withSent();
+
+      await s.refreshSentReportIssues();
+
+      final sent = await s.getSentReports();
+      expect(sent.map((r) => r.reportId), ['c', 'b', 'a']);
+      expect(sent[2].issueNumber, 8132);
+      expect(sent[2].issueUrl, endsWith('/8132'));
+      expect(sent[2].title, 'a');
+      expect(sent.map((r) => r.issuePending), [true, false, false]);
+      expect(sent.map((r) => r.reviewedWithoutIssue), [false, true, false]);
+      expect(await s.getSentReportsTotal(), 3);
+
+      await s.refreshSentReportIssues();
+      expect(asked.last, unorderedEquals(['b', 'c']));
+    });
+
+    test('תוצאת בדיקה נשמרת לקריאה לא מקוונת אחרי כשל ותשובה חלקית', () async {
+      final s = await withSent();
+      await s.refreshSentReportIssues();
+
+      statusCode = 404;
+      await s.refreshSentReportIssues();
+      statusCode = 200;
+      status = {'reports': []};
+      await s.refreshSentReportIssues();
+
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      final sentByAnotherService = await service().getSentReports();
+      expect(sentByAnotherService[1].toJson()['reviewedWithoutIssue'], isTrue);
+      expect(sentByAnotherService[0].toJson()['reviewedWithoutIssue'], isNull);
+    });
+
+    test('תשובה ישנה לא מוחקת קישור שרענון מקביל שמר', () async {
+      final s = await withSent();
+      final asking = Completer<void>();
+      final stale = Completer<http.Response>();
+      final slow = build(
+        MockClient((_) {
+          asking.complete();
+          return stale.future;
+        }),
+      );
+      final slowRefresh = slow.refreshSentReportIssues();
+      await asking.future;
+      await s.refreshSentReportIssues();
+      stale.complete(
+        _json(200, {
+          'reports': [
+            {'reportId': 'a', 'issuePending': true},
+          ],
+        }),
+      );
+      await slowRefresh;
+
+      final a = (await s.getSentReports()).last;
+      expect(a.issueUrl, endsWith('/8132'));
+      expect(a.issuePending, isFalse);
+    });
+
+    test('בדיקה שנפתחה מחדש חוזרת להמתנה', () async {
+      final s = await withSent();
+      await s.refreshSentReportIssues();
+      status = {
+        'reports': [
+          {'reportId': 'b', 'issuePending': true},
+        ],
+      };
+
+      await s.refreshSentReportIssues();
+      final reopened = (await s.getSentReports())[1];
+      expect(reopened.issuePending, isTrue);
+      expect(reopened.reviewedWithoutIssue, isFalse);
+    });
+
+    test('שרת בלי הנתיב או תשובה פגומה לא משנים את ההיסטוריה', () async {
+      final s = await withSent();
+      statusCode = 404;
+      await s.refreshSentReportIssues();
+      statusCode = 200;
+      status = {'reports': 'x'};
+      await s.refreshSentReportIssues();
+      expect((await s.getSentReports()).every((r) => r.issuePending), isTrue);
+    });
+
+    test('מצב לא מקוון לא פונה לשרת', () async {
+      final s = await withSent();
+      await Settings.setValue<bool>(SettingsRepository.keyOfflineMode, true);
+      await s.refreshSentReportIssues();
+      expect(asked, isEmpty);
+    });
+  });
+
   test('200 עם issuePending נחשב נשלח ולא נכנס לתור', () async {
     final service = build(
       MockClient(

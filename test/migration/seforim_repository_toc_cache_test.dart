@@ -607,9 +607,14 @@ void main() {
     group('SeforimRepository — שם חלופי למילת מבנה', () {
       Future<int> buildResponsaBook(
         String title,
-        List<String> headings,
-      ) async {
-        final catId = await createCategory();
+        List<String> headings, {
+        String? category,
+      }) async {
+        final catId = category == null
+            ? await createCategory()
+            : await repository.insertCategory(
+                Category(title: category, parentId: null, level: 0),
+              );
         final bookId = await createBook(catId, title);
         await insertLines(
           bookId,
@@ -675,6 +680,157 @@ void main() {
           queryTokens: ['סימן', 'ה'],
         );
         expect(results.map((r) => r['reference']), ['תשובות סימן ה']);
+      });
+
+      // issue #8486 — שו"ת הרשב"א חלק א קורא לתשובות "סימן", ושאר החלקים "תשובה".
+      Future<List<Object?>> refsFor(
+        int bookId,
+        String title,
+        List<String> tokens, {
+        bool alias = true,
+      }) async => (await repository.getTocEntriesForReference(
+        bookId,
+        title,
+        queryTokens: tokens,
+        responsaUnitAlias: alias,
+      )).map((r) => r['reference']).toList();
+
+      for (final keyword in ['תשובה', 'שאלה']) {
+        test('"$keyword קלג" מוצא את "סימן קלג" בשו"ת (#8486)', () async {
+          final bookId = await buildResponsaBook('שות הרשבא חלק א', [
+            'סימן א',
+            'סימן קלג',
+          ], category: 'שו״ת');
+          expect(await refsFor(bookId, 'שות הרשבא חלק א', [keyword, 'קלג']), [
+            'שות הרשבא חלק א סימן קלג',
+          ]);
+        });
+      }
+
+      test('חלופת סימן אינה מחפשת במפתחות או בהגהות', () async {
+        const title = 'שו"ת לדוגמה';
+        final bookId = await buildResponsaBook(title, [
+          'סימן ד',
+          'לוח המפתחות',
+          'הגהות לשו"ע',
+        ], category: 'שו״ת');
+        // מוסיפים סימן זהה בשני חיבורים נלווים, תחת כותרות שונות.
+        final db = await database.database;
+        final parents = db.select(
+          'SELECT id FROM tocEntry WHERE bookId = ? AND level = 2 ORDER BY id',
+          [bookId],
+        );
+        for (final parent in parents.skip(1)) {
+          await insertToc(
+            bookId: bookId,
+            lineIndex: 1,
+            text: 'סימן ד',
+            level: 3,
+            parentId: parent['id'] as int,
+          );
+        }
+        await repository.updateTocEntryLineIdsByLineIndex(bookId);
+        expect(await refsFor(bookId, title, ['לוח', 'המפתחות', 'סימן', 'ד']), [
+          '$title לוח המפתחות סימן ד',
+        ]);
+        expect(await refsFor(bookId, title, ['תשובה', 'ד']), ['$title סימן ד']);
+      });
+
+      test('המילה תשובה בתוך נושא הסימן אינה כותרת של תשובה', () async {
+        const title = 'שו"ת לדוגמה';
+        final bookId = await buildResponsaBook(title, [
+          'סימן א',
+          'סימן ב - בדיני בעלי תשובה',
+        ], category: 'שו״ת');
+        expect(await refsFor(bookId, title, ['תשובה', 'א']), ['$title סימן א']);
+      });
+
+      test('חלופת סימן משתלבת עם כתיבי אלפים', () async {
+        const title = 'שו"ת לדוגמה';
+        final bookId = await buildResponsaBook(title, [
+          'סימן תתרכה',
+        ], category: 'שו״ת');
+        expect(await refsFor(bookId, title, ['תשובה', 'אלף', 'כה']), [
+          '$title סימן תתרכה',
+        ]);
+      });
+
+      test('בלי שם ספר מלא לפני "תשובה" אין חלופה (#8486)', () async {
+        final bookId = await buildResponsaBook('עמק יהושע חלק א', [
+          'סימן א',
+        ], category: 'שו״ת');
+        expect(
+          await refsFor(bookId, 'עמק יהושע חלק א', [
+            'שאלה',
+            'א',
+          ], alias: false),
+          isEmpty,
+        );
+      });
+
+      test(
+        'ספר שיש בו כותרות "שאלה"/"תשובה" משלו: "סימן" שבו אינו חלופה (#8486)',
+        () async {
+          final bookId = await buildResponsaBook('משכנות יעקב', [
+            'פד שאלה',
+            'הגהות סימן פד',
+          ], category: 'שו״ת');
+          expect(
+            await refsFor(bookId, 'משכנות יעקב', ['תשובה', 'פד']),
+            isEmpty,
+          );
+        },
+      );
+
+      test('שורות החלופה מסומנות, ושורה מילולית אינה מסומנת (#8486)', () async {
+        final bookId = await buildResponsaBook('שות הרשבא חלק א', [
+          'סימן קלג',
+        ], category: 'שו״ת');
+        final literal = await buildResponsaBook('שות הרשבא חלק ד', [
+          'תשובה קלג',
+        ], category: 'שו״ת');
+        Future<List<Object?>> marks(int id, String title) async => [
+          for (final r in await repository.getTocEntriesForReference(
+            id,
+            title,
+            queryTokens: const ['תשובה', 'קלג'],
+            responsaUnitAlias: true,
+          ))
+            r['unitAlias'],
+        ];
+        expect(await marks(bookId, 'שות הרשבא חלק א'), [true]);
+        expect(await marks(literal, 'שות הרשבא חלק ד'), [null]);
+      });
+
+      test('כותרת "תשובה" מילולית קודמת ל"סימן" באותו ספר (#8486)', () async {
+        final bookId = await buildResponsaBook('תשובות', [
+          'סימן ה',
+          'תשובה ה',
+        ], category: 'שו״ת');
+        expect(await refsFor(bookId, 'תשובות', ['תשובה', 'ה']), [
+          'תשובות תשובה ה',
+        ]);
+      });
+
+      test(
+        '"תשובה" שאחריה מילה ולא מספר אינה מחליפה את "סימן" (#8486)',
+        () async {
+          final bookId = await buildResponsaBook('ספר', [
+            'סימן א',
+          ], category: 'שו״ת');
+          expect(
+            await refsFor(bookId, 'ספר', ['תשובה', 'סימן', 'א']),
+            isNot(contains('ספר סימן א')),
+          );
+        },
+      );
+
+      test('"תשובה ה" אינו מחליף "סימן ה" בספר שאינו שו"ת (#8486)', () async {
+        final bookId = await buildResponsaBook('טור', [
+          'סימן א',
+          'סימן ה',
+        ], category: 'הלכה');
+        expect(await refsFor(bookId, 'טור', ['תשובה', 'ה']), isEmpty);
       });
 
       // issue #4893 — אותה רמה נקראת "כלל" בציטוט ו"שער" בספר.

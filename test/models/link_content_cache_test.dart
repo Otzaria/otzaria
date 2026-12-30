@@ -114,4 +114,21 @@ void main() {
     expect(await link.content, 'תוכן רש"י');
     expect(provider.calls, 1);
   });
+
+  test('שורות שנטענו זמינות מיד, ומתנקות עם המטמון', () async {
+    seed(_ScriptedProvider(['שגיאה: מאגר לא מאותחל', 'תוכן רש"י']));
+    final link = _link(9005);
+
+    expect(link.loadedContentLines, isNull);
+    await link.contentLines;
+    await Future<void>.delayed(Duration.zero);
+    expect(link.loadedContentLines, isNull, reason: 'שגיאה אינה נשמרת');
+
+    await link.contentLines;
+    await Future<void>.delayed(Duration.zero);
+    expect(link.loadedContentLines?.single.content, 'תוכן רש"י');
+
+    Link.clearContentCache();
+    expect(link.loadedContentLines, isNull);
+  });
 }

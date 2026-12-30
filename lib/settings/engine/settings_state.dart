@@ -128,6 +128,9 @@ class SettingsState extends Equatable {
 
   final bool openBooksInNewTab;
 
+  /// הודעה על תוספים והרחבות שלא היו בשימוש לאורך זמן.
+  final bool unusedPluginsNotice;
+
   /// מיקום כרטיסיות העיון: `top` ברצועת הכותרת, `side` בעמודה אנכית.
   final String readingTabsPlacement;
   final double readingTabsColumnWidth;
@@ -204,6 +207,7 @@ class SettingsState extends Equatable {
     this.libraryPath = '',
     this.hebrewBooksPath = '',
     this.openBooksInNewTab = false,
+    this.unusedPluginsNotice = true,
     this.readingTabsPlacement = SettingsRepository.readingTabsPlacementTop,
     this.readingTabsColumnWidth =
         SettingsRepository.defaultReadingTabsColumnWidth,
@@ -324,6 +328,7 @@ class SettingsState extends Equatable {
     String? libraryPath,
     String? hebrewBooksPath,
     bool? openBooksInNewTab,
+    bool? unusedPluginsNotice,
     String? readingTabsPlacement,
     double? readingTabsColumnWidth,
     bool? readingTabsColumnCollapsed,
@@ -419,6 +424,7 @@ class SettingsState extends Equatable {
       libraryPath: libraryPath ?? this.libraryPath,
       hebrewBooksPath: hebrewBooksPath ?? this.hebrewBooksPath,
       openBooksInNewTab: openBooksInNewTab ?? this.openBooksInNewTab,
+      unusedPluginsNotice: unusedPluginsNotice ?? this.unusedPluginsNotice,
       readingTabsPlacement: readingTabsPlacement ?? this.readingTabsPlacement,
       readingTabsColumnWidth:
           readingTabsColumnWidth ?? this.readingTabsColumnWidth,
@@ -506,6 +512,7 @@ class SettingsState extends Equatable {
     libraryPath,
     hebrewBooksPath,
     openBooksInNewTab,
+    unusedPluginsNotice,
     readingTabsPlacement,
     readingTabsColumnWidth,
     readingTabsColumnCollapsed,

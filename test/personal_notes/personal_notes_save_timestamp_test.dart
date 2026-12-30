@@ -18,6 +18,14 @@ class _RecordingNotesDatabase extends Fake implements PersonalNotesDatabase {
   Future<PersonalNote?> getNote(String id) async => id == note.id ? note : null;
 
   @override
+  Future<void> updateNoteContent(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
+  Future<void> updateNotePlace(PersonalNote note, {NoteOwnership? owns}) =>
+      updateNote(note);
+
+  @override
   Future<void> updateNote(PersonalNote updated) async {
     writes++;
     note = updated;
@@ -45,7 +53,6 @@ void main() {
 
     final saved = await service.persistNote(
       bookId: 'book',
-      bookContent: '',
       noteId: original.id,
       content: 'Original   ',
       contentPlain: 'Original ',
@@ -66,7 +73,6 @@ void main() {
 
     final saved = await service.persistNote(
       bookId: 'book',
-      bookContent: '',
       noteId: original.id,
       content: 'Changed',
       contentPlain: 'Changed',
@@ -86,7 +92,6 @@ void main() {
 
     final saved = await service.persistNote(
       bookId: 'book',
-      bookContent: '',
       noteId: original.id,
       content: original.content,
       contentPlain: original.contentPlain,
@@ -99,33 +104,35 @@ void main() {
     expect(database.writes, 1);
   });
 
-  test('פתיחה ושמירה דרך העורך בלי עריכה משמרות פורמט plain ותאריכים', () async {
-    final original = _originalNote();
-    final database = _RecordingNotesDatabase(original);
-    final editor = buildPersonalNoteEditorController(
-      initialContent: original.content,
-      initialContentPlain: original.contentPlain,
-      initialFormat: original.contentFormat,
-    );
-    addTearDown(editor.dispose);
+  test(
+    'פתיחה ושמירה דרך העורך בלי עריכה משמרות פורמט plain ותאריכים',
+    () async {
+      final original = _originalNote();
+      final database = _RecordingNotesDatabase(original);
+      final editor = buildPersonalNoteEditorController(
+        initialContent: original.content,
+        initialContentPlain: original.contentPlain,
+        initialFormat: original.contentFormat,
+      );
+      addTearDown(editor.dispose);
 
-    final result = editor.buildResult();
-    expect(result.content, original.content);
-    expect(result.contentPlain, original.contentPlain);
-    expect(result.contentFormat, PersonalNoteContentFormat.plain);
+      final result = editor.buildResult();
+      expect(result.content, original.content);
+      expect(result.contentPlain, original.contentPlain);
+      expect(result.contentFormat, PersonalNoteContentFormat.plain);
 
-    final saved = await PersonalNotesService(database: database).persistNote(
-      bookId: original.bookId,
-      bookContent: '',
-      noteId: original.id,
-      content: result.content,
-      contentPlain: result.contentPlain,
-      contentFormat: result.contentFormat,
-    );
-    expect(saved.createdAt, original.createdAt);
-    expect(saved.updatedAt, original.updatedAt);
-    expect(database.writes, 1);
-  });
+      final saved = await PersonalNotesService(database: database).persistNote(
+        bookId: original.bookId,
+        noteId: original.id,
+        content: result.content,
+        contentPlain: result.contentPlain,
+        contentFormat: result.contentFormat,
+      );
+      expect(saved.createdAt, original.createdAt);
+      expect(saved.updatedAt, original.updatedAt);
+      expect(database.writes, 1);
+    },
+  );
 
   test('פתיחת Delta ללא עריכה משמרת את ה-JSON המקורי והתאריכים', () async {
     final canonicalDelta = jsonEncode([
@@ -147,16 +154,16 @@ void main() {
     expect(result.contentPlain, original.contentPlain);
     expect(result.contentFormat, original.contentFormat);
 
-    final saved = await PersonalNotesService(
-      database: _RecordingNotesDatabase(original),
-    ).persistNote(
-      bookId: original.bookId,
-      bookContent: '',
-      noteId: original.id,
-      content: result.content,
-      contentPlain: result.contentPlain,
-      contentFormat: result.contentFormat,
-    );
+    final saved =
+        await PersonalNotesService(
+          database: _RecordingNotesDatabase(original),
+        ).persistNote(
+          bookId: original.bookId,
+          noteId: original.id,
+          content: result.content,
+          contentPlain: result.contentPlain,
+          contentFormat: result.contentFormat,
+        );
     expect(saved.createdAt, original.createdAt);
     expect(saved.updatedAt, original.updatedAt);
   });
@@ -180,31 +187,31 @@ void main() {
     final undone = editor.buildResult();
     expect(undone.content, original.content);
     expect(undone.contentFormat, original.contentFormat);
-    final unchanged = await PersonalNotesService(
-      database: _RecordingNotesDatabase(original),
-    ).persistNote(
-      bookId: original.bookId,
-      bookContent: '',
-      noteId: original.id,
-      content: undone.content,
-      contentPlain: undone.contentPlain,
-      contentFormat: undone.contentFormat,
-    );
+    final unchanged =
+        await PersonalNotesService(
+          database: _RecordingNotesDatabase(original),
+        ).persistNote(
+          bookId: original.bookId,
+          noteId: original.id,
+          content: undone.content,
+          contentPlain: undone.contentPlain,
+          contentFormat: undone.contentFormat,
+        );
     expect(unchanged.updatedAt, original.updatedAt);
 
     controller.redo();
     final redone = editor.buildResult();
     expect(redone.contentFormat, PersonalNoteContentFormat.quillDelta);
-    final changed = await PersonalNotesService(
-      database: _RecordingNotesDatabase(original),
-    ).persistNote(
-      bookId: original.bookId,
-      bookContent: '',
-      noteId: original.id,
-      content: redone.content,
-      contentPlain: redone.contentPlain,
-      contentFormat: redone.contentFormat,
-    );
+    final changed =
+        await PersonalNotesService(
+          database: _RecordingNotesDatabase(original),
+        ).persistNote(
+          bookId: original.bookId,
+          noteId: original.id,
+          content: redone.content,
+          contentPlain: redone.contentPlain,
+          contentFormat: redone.contentFormat,
+        );
     expect(changed.createdAt, original.createdAt);
     expect(changed.updatedAt.isAfter(original.updatedAt), isTrue);
   });
@@ -227,16 +234,16 @@ void main() {
     expect(result.contentFormat, PersonalNoteContentFormat.quillDelta);
     expect(result.contentPlain, 'XOriginal');
 
-    final changed = await PersonalNotesService(
-      database: _RecordingNotesDatabase(original),
-    ).persistNote(
-      bookId: original.bookId,
-      bookContent: '',
-      noteId: original.id,
-      content: result.content,
-      contentPlain: result.contentPlain,
-      contentFormat: result.contentFormat,
-    );
+    final changed =
+        await PersonalNotesService(
+          database: _RecordingNotesDatabase(original),
+        ).persistNote(
+          bookId: original.bookId,
+          noteId: original.id,
+          content: result.content,
+          contentPlain: result.contentPlain,
+          contentFormat: result.contentFormat,
+        );
     expect(changed.createdAt, original.createdAt);
     expect(changed.updatedAt.isAfter(original.updatedAt), isTrue);
   });

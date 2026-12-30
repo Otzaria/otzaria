@@ -17,6 +17,15 @@ class PluginRegistryRepository {
   static Stream<PluginRegistryRepository> get groupChanges =>
       _groupChanges.stream;
 
+  static final _inventoryChanges = StreamController<void>.broadcast();
+
+  /// נורה אחרי כל שינוי במותקנים, במצבם או בהרשאותיהם, מכל חלון: לכל חלון
+  /// PluginSystemBloc משלו, והרשימה שבו אינה מתעדכנת משינוי בחלון אחר.
+  static Stream<void> get inventoryChanges => _inventoryChanges.stream;
+
+  /// לכתיבה שאינה עוברת כאן, כמו שחזור מגיבוי.
+  static void notifyInventoryChanged() => _inventoryChanges.add(null);
+
   PluginRegistryRepository({PluginSystemDatabase? database})
     : _db = database ?? PluginSystemDatabase.instance;
 
@@ -133,9 +142,8 @@ class PluginRegistryRepository {
   /// Stores the user's enabled choice. In safe mode this is the only write
   /// that changes it; the plugin still stays off until a normal restart.
   Future<void> saveEnabledChoice(String pluginId, bool enabled) async {
-    final saved = await _db.getInstalledPlugin(pluginId);
-    if (saved == null) return;
-    await _db.insertOrUpdatePlugin(saved.copyWith(enabled: enabled));
+    await _db.updatePluginEnabled(pluginId, enabled);
+    _inventoryChanges.add(null);
   }
 
   Future<InstalledPlugin?> getPlugin(String pluginId) async {
@@ -146,6 +154,7 @@ class PluginRegistryRepository {
 
   Future<void> savePlugin(InstalledPlugin plugin) async {
     await _db.insertOrUpdatePlugin(await _keepSavedEnabled(plugin));
+    _inventoryChanges.add(null);
   }
 
   Future<void> savePluginWithPermissions(
@@ -160,17 +169,21 @@ class PluginRegistryRepository {
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
+    _inventoryChanges.add(null);
   }
 
   /// שומר התקנה חדשה רק למזהה פנוי, באותה טרנזקציה של ההרשאות.
   Future<void> createPluginWithPermissions(
     InstalledPlugin plugin,
     Map<String, bool> permissions,
-  ) => _db.insertOrUpdatePluginWithPermissions(
-    plugin,
-    permissions,
-    requireNewInstallation: true,
-  );
+  ) async {
+    await _db.insertOrUpdatePluginWithPermissions(
+      plugin,
+      permissions,
+      requireNewInstallation: true,
+    );
+    _inventoryChanges.add(null);
+  }
 
   /// שדרוג אוטומטי מתחייב רק אם ההתקנה והחלטות המשתמש עדיין תואמות להכנה.
   Future<void> upgradePluginWithPermissions(
@@ -189,19 +202,46 @@ class PluginRegistryRepository {
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
+    _inventoryChanges.add(null);
   }
 
-  Future<void> deletePlugin(String pluginId) async {
-    final plugin = await getPlugin(pluginId);
-    if (plugin != null && plugin.isDevelopment) {
+  /// מוחק את הרשומה של [approved] רק אם הוא עדיין כפי שנקרא ו-
+  /// [isStillApproved] מאשר זאת ברגע המחיקה. מחזיר האם נמחק. הנתונים נשארים
+  /// עד [deleteRemovedPluginData], וההסרה נשארת פתוחה עד [finishRemoval].
+  Future<bool> deletePlugin(
+    InstalledPlugin approved, {
+    bool Function()? isStillApproved,
+    bool deleteCorrectionDrafts = false,
+  }) async {
+    if (approved.isDevelopment) {
       throw ArgumentError(
         'Cannot delete a development plugin. Use detachDevelopmentPlugin instead.',
       );
     }
-    await _db.deletePlugin(pluginId);
+    if (!await _db.removePluginIfApproved(
+      approved,
+      isStillApproved: isStillApproved,
+      deleteCorrectionDrafts: deleteCorrectionDrafts,
+    )) {
+      return false;
+    }
+    _pluginDeleted(approved.pluginId);
+    return true;
+  }
+
+  Future<List<PluginRemoval>> getPendingRemovals() => _db.getPendingRemovals();
+
+  Future<void> deleteRemovedPluginData(String pluginId) =>
+      _db.deleteRemovedPluginData(pluginId);
+
+  Future<void> finishRemoval(String pluginId) =>
+      _db.finishPluginRemoval(pluginId);
+
+  void _pluginDeleted(String pluginId) {
     revokePendingFileAccess(pluginId);
     _revokeSemanticAccess(pluginId);
     _groupChanges.add(this);
+    _inventoryChanges.add(null);
   }
 
   /// מוחק את כל הנתונים שהתוסף אגר (KV, רשומות שפורסמו, לוג) ומשאיר את
@@ -233,6 +273,7 @@ class PluginRegistryRepository {
     if (permissions[pluginSemanticReadPermission] != true) {
       _revokeSemanticAccess(plugin.pluginId);
     }
+    _inventoryChanges.add(null);
   }
 
   Future<void> detachDevelopmentPlugin(String pluginId) async {
@@ -243,9 +284,7 @@ class PluginRegistryRepository {
       );
     }
     await _db.deletePlugin(pluginId);
-    revokePendingFileAccess(pluginId);
-    _revokeSemanticAccess(pluginId);
-    _groupChanges.add(this);
+    _pluginDeleted(pluginId);
   }
 
   Future<void> updateNavRailPinState(
@@ -253,10 +292,12 @@ class PluginRegistryRepository {
     bool pinnedToNavRail,
   ) async {
     await _db.updatePluginNavRailPinState(pluginId, pinnedToNavRail);
+    _inventoryChanges.add(null);
   }
 
   Future<void> updateShowInTools(String pluginId, bool showInTools) async {
     await _db.updatePluginShowInTools(pluginId, showInTools);
+    _inventoryChanges.add(null);
   }
 
   /// שומר סדר מותאם אישית של תוספים לפי מיקומם ברשימה הנתונה.
@@ -340,13 +381,22 @@ class PluginRegistryRepository {
     if (!granted && permission == pluginSemanticReadPermission) {
       _revokeSemanticAccess(pluginId);
     }
+    _inventoryChanges.add(null);
   }
 
   Future<bool> grantPromptedPermission(
     InstalledPlugin plugin,
     String permission, {
     bool Function()? isCurrent,
-  }) => _db.grantPromptedPermission(plugin, permission, isCurrent: isCurrent);
+  }) async {
+    final granted = await _db.grantPromptedPermission(
+      plugin,
+      permission,
+      isCurrent: isCurrent,
+    );
+    if (granted) _inventoryChanges.add(null);
+    return granted;
+  }
 
   Future<void> clearNewTabPageRegistration(String pluginId) =>
       _db.clearNewTabPageRegistration(pluginId);

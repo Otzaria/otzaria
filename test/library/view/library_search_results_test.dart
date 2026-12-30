@@ -144,6 +144,67 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
+  // issue #8277: 'פלא' מצא 25 מדפים 'ספר הפלאה' (פלא רק בתוך מילה), והם
+  // הוצגו לפני 'פלא יועץ'. מדף רשמי קודם לספרים רק כשהשאילתה פותחת מילה בשמו.
+  testWidgets('מדף שבו השאילתה רק בתוך מילה בא אחרי הספרים (issue #8277)', (
+    tester,
+  ) async {
+    final mishneTorah = panelCategory('משנה תורה', isOfficial: true);
+    final hafalaa = panelCategory(
+      'ספר הפלאה',
+      parent: mishneTorah,
+      isOfficial: true,
+    );
+    final peleiHaknesset = panelCategory('פלאי הכנסת', isOfficial: true);
+    await LibraryPanelHarness.pump(
+      tester,
+      state: _results(
+        [TextBook(title: 'פלא יועץ', author: 'רבי אליעזר פאפו')],
+        library: panelLibrary([mishneTorah, peleiHaknesset]),
+        categories: [hafalaa, peleiHaknesset],
+        query: 'פלא',
+      ),
+      options: const PanelOptions(query: 'פלא'),
+    );
+    expect(panelRowTitles(tester), ['פלאי הכנסת', 'פלא יועץ', 'ספר הפלאה']);
+  });
+
+  // כתיב אחר של אותה מילה ('זוהר' ל'זהר') מוצא את המדף כמו את הספרים, והמדף
+  // נשאר לפניהם: רק שאילתה שבאמצע מילה מורידה מדף אחרי הספרים.
+  testWidgets('מדף שנמצא בכתיב אחר של מילה בשמו קודם לספרים (issue #8277)', (
+    tester,
+  ) async {
+    final zohar = panelCategory('זהר', isOfficial: true);
+    await LibraryPanelHarness.pump(
+      tester,
+      state: _results(
+        [TextBook(title: 'תיקוני זהר', author: '')],
+        library: panelLibrary([zohar]),
+        categories: [zohar],
+        query: 'זוהר',
+      ),
+      options: const PanelOptions(query: 'זוהר'),
+    );
+    expect(panelRowTitles(tester), ['זהר', 'תיקוני זהר']);
+  });
+
+  testWidgets('מדף שנמצא רק בהתאמת כתיב מקורבת נשאר אחרי הספרים', (
+    tester,
+  ) async {
+    final shelf = panelCategory('משנתות', isOfficial: true);
+    await LibraryPanelHarness.pump(
+      tester,
+      state: _results(
+        [TextBook(title: 'משניות', author: '')],
+        library: panelLibrary([shelf]),
+        categories: [shelf],
+        query: 'משניות',
+      ),
+      options: const PanelOptions(query: 'משניות'),
+    );
+    expect(panelRowTitles(tester), ['משניות', 'משנתות']);
+  });
+
   // issue #6893: שם המדף לא נחתך בגלל הנתיב: הנתיב בשורה שנייה.
   for (final (width, scale) in [
     (320.0, 1.0),

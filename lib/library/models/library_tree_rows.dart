@@ -9,7 +9,8 @@ const int kLibraryTreeBooksCap = 120;
 enum LibraryTreeRowKind { category, book, showMore }
 
 /// שורה גלויה בעץ הספרייה המשוטח. [isGroupStart] ו-[isGroupEnd] מסמנים את
-/// קצות הכרטיס של כל תיקייה עליונה.
+/// קצות הכרטיס של כל תיקייה עליונה, ו-[isBranchStart] ו-[closedBranches] את
+/// קצות התוכן של כל תיקייה פתוחה.
 class LibraryTreeRow {
   LibraryTreeRow({
     required this.kind,
@@ -36,6 +37,15 @@ class LibraryTreeRow {
   final bool isExpanded;
   final bool isGroupStart;
   bool isGroupEnd;
+
+  /// השורה הראשונה בתוכן של תיקייה פתוחה.
+  bool isBranchStart = false;
+
+  /// תיקייה פתוחה שיש בה תוכן; תיקייה ריקה אינה פותחת כלום.
+  bool opensBranch = false;
+
+  /// כמה תיקיות פתוחות מסתיימות בשורה, מהפנימית החוצה.
+  int closedBranches = 0;
 }
 
 /// השורות הגלויות בעץ, לפי התיקיות הפתוחות ([expandedPaths]) והתיקיות
@@ -90,7 +100,15 @@ List<LibraryTreeRow> buildLibraryTreeRows({
           isGroupStart: isRoot,
         ),
       );
-      if (isExpanded) collect(sub, level + 1);
+      if (isExpanded) {
+        final parentIndex = rows.length - 1;
+        collect(sub, level + 1);
+        if (rows.length > parentIndex + 1) {
+          rows[parentIndex].opensBranch = true;
+          rows[parentIndex + 1].isBranchStart = true;
+          rows.last.closedBranches++;
+        }
+      }
       if (isRoot) rows.last.isGroupEnd = true;
     }
     shelf.trailingBooks.forEach(addBook);

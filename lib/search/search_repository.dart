@@ -99,6 +99,19 @@ class SearchRepository {
     return results;
   }
 
+  /// השורה הראשונה של [facet] בתוצאות של [request] (#7625); null כשהמנוע
+  /// אינו יודע אותה במדויק.
+  Future<int?> firstRowOf(SearchEngineRequest request, String facet) async {
+    final engine = await _engine(request: request);
+    final expected = request.expectedSnapshot;
+    if (expected != null) await _verifySnapshot(engine, expected, request);
+    final row = await _gateway.firstRowOf(engine, request, facet);
+    if (expected != null) {
+      await _verifySnapshot(await _engine(), expected, request);
+    }
+    return row;
+  }
+
   /// תבנית לקורא PDF מהמילים שהמנוע התאים בו (הדגשת מילים בעמוד).
   Future<HighlightPattern?> preparePdfWordHighlightPattern(
     SearchEngineRequest request, {

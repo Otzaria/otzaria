@@ -52,6 +52,7 @@ import 'package:otzaria/plugins/models/plugin_search_dialog_item.dart';
 import 'package:otzaria/plugins/services/plugin_page_launcher.dart';
 import 'package:otzaria/plugins/services/plugin_search_dialog_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_selection_preferences.dart';
+import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/search/utils/category_query_parser.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -68,6 +69,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
+import 'package:otzaria/widgets/layout/scroll_edge_shadow.dart';
 import 'package:otzaria/widgets/misc/keyboard_dialog_navigation.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
@@ -100,6 +102,7 @@ void launchPluginSearch(
   String pluginId,
   Map<String, dynamic> payload,
 ) {
+  PluginUsageTracker.instance.recordUse(pluginId);
   PluginPageLauncher.instance.open(
     pluginId,
     topic: 'search.requested',
@@ -604,7 +607,7 @@ class _SearchDialogState extends State<SearchDialog> {
           : context.settingsText('אינדקס החיפוש לא קיים'),
       message: isBuilding
           ? context.settingsText(
-              'החיפוש יתאפשר כשבניית האינדקס תסתיים. ניתן להמשיך לעיין בספרים בינתיים.',
+              'החיפוש ייפתח אחרי שהספרים הראשונים ייכנסו לאינדקס, ושאר הספרים יתווספו בהדרגה. ניתן להמשיך לעיין בספרים בינתיים.',
             )
           : resetFailed
           ? LibraryMessages.searchIndexResetFailed
@@ -2820,23 +2823,25 @@ class _SearchDialogState extends State<SearchDialog> {
           children: [
             if (pinned) top,
             Expanded(
-              child: SingleChildScrollView(
-                // מצב אחר מתחיל מראש הרשימה.
-                key: PageStorageKey(
-                  'search-panel-${semanticActive ? 'semantic' : state.configuration.searchMode.name}',
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!pinned) top,
-                    Padding(
-                      padding: bodyPadding,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: body,
+              child: ScrollEdgeShadow(
+                child: SingleChildScrollView(
+                  // מצב אחר מתחיל מראש הרשימה.
+                  key: PageStorageKey(
+                    'search-panel-${semanticActive ? 'semantic' : state.configuration.searchMode.name}',
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!pinned) top,
+                      Padding(
+                        padding: bodyPadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: body,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2977,6 +2982,7 @@ class _SearchDialogState extends State<SearchDialog> {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => _withSemanticAvailability(
         (availability) => _buildSearchButton(
@@ -3147,6 +3153,7 @@ class _IndexMissingGate extends StatelessWidget {
       listenable: Listenable.merge([
         provider.isInitialized,
         provider.indexResetFailed,
+        provider.indexedBooksAvailabilityChanges,
       ]),
       builder: (context, _) => BlocBuilder<IndexingBloc, IndexingState>(
         buildWhen: IndexingInProgress.bookProgressChanged,

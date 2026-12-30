@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'menu_metrics.dart';
@@ -17,6 +20,7 @@ part 'context_menu_entries.dart';
 part 'context_menu_rows.dart';
 part 'lazy_submenu_button.dart';
 part 'menu_keyboard.dart';
+part 'windowed_menu_rows.dart';
 
 /// המחווה הראשונה באצבע באזור, לפני שנבחר טקסט.
 enum TouchLongPressBehavior { openMenu, selectText }
@@ -96,6 +100,9 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   PointerDeviceKind? _lastPointerKind;
   final GlobalKey _menuPanelKey = GlobalKey();
   Offset? _currentMenuOffset;
+  // מיקום והצגה בלבד: הפאנל עצמו לא נבנה מחדש כשהוא רק זז או מוצג.
+  final _placement = ValueNotifier<int>(0);
+  Size? _menuBuiltForOverlay;
   double? _menuAnchorX;
 
   VoidCallback? _unregisterEscape;
@@ -154,6 +161,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     _KeyboardMenuOpener.detach(this);
     _keyboard.dispose();
     _removeContextMenuOverlay();
+    _placement.dispose();
     super.dispose();
   }
 
@@ -404,7 +412,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
         screenPadding: _contextMenuScreenPadding,
       ).topLeft;
       _isMenuVisible = true;
-      _menuOverlayEntry?.markNeedsBuild();
+      _showPlacement(overlaySize);
       return;
     }
     final maxDx =
@@ -436,7 +444,17 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
     _currentMenuOffset = adjustedOffset;
     _isMenuVisible = true;
-    _menuOverlayEntry?.markNeedsBuild();
+    _showPlacement(overlaySize);
+  }
+
+  // המידות המרביות של הפאנל נקבעות לפי גודל החלון; אם השתנה מאז הבנייה
+  // (חלון שהוקטן בזמן שהתפריט פתוח), הפאנל נבנה מחדש כמו קודם.
+  void _showPlacement(Size overlaySize) {
+    if (overlaySize == _menuBuiltForOverlay) {
+      _placement.value++;
+    } else {
+      _menuOverlayEntry?.markNeedsBuild();
+    }
   }
 
   Future<void> _openContextMenu(
@@ -516,6 +534,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
       builder: (overlayContext) {
         final metrics = presentation.metrics;
         final menuStyle = _menuStyle(context);
+        _menuBuiltForOverlay = overlayRenderObject.size;
         final maxMenuWidth = _resolveContextMenuMaxWidth(
           overlayRenderObject.size.width,
         );
@@ -523,7 +542,6 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
             (overlayRenderObject.size.height - _contextMenuScreenPadding * 2)
                 .clamp(metrics.itemHeight, double.infinity)
                 .toDouble();
-        final currentMenuOffset = _currentMenuOffset ?? menuOffset;
         return InheritedTheme.captureAll(
           context,
           Directionality(
@@ -546,47 +564,54 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
                     },
                     child: const SizedBox.expand(),
                   ),
-                  Positioned(
-                    left: currentMenuOffset.dx,
-                    top: currentMenuOffset.dy,
-                    child: Visibility(
-                      visible: _isMenuVisible,
-                      maintainSize: false,
-                      maintainAnimation: false,
-                      maintainState: true,
-                      // MenuAnchor מאזין לגלילה האופקית בשורת האייקונים בלבד;
-                      // גלילת הפאנל צריכה לסגור גם היא את תתי־התפריטים שלה.
-                      child: NotificationListener<ScrollStartNotification>(
-                        onNotification: (notification) {
-                          if (notification.depth == 0 &&
-                              notification.metrics.axis == Axis.vertical) {
-                            for (final controller
-                                in iconRowControllers.values.expand(
-                                  (row) => row,
-                                )) {
-                              if (controller.isOpen) controller.close();
-                            }
-                          }
-                          return false;
-                        },
-                        child: _AppContextMenuPanel(
-                          presentation: presentation,
-                          key: _menuPanelKey,
-                          entries: orderedEntries,
-                          metrics: metrics,
-                          menuStyle: menuStyle,
-                          maxWidth: maxMenuWidth,
-                          maxHeight: maxMenuHeight,
-                          buildChildren: (panelContext, panelEntries) =>
-                              _buildMenuPanelChildren(
-                                panelContext,
-                                panelEntries,
-                                metrics,
-                                maxMenuWidth,
-                                submenuControllers,
-                                iconRowControllers,
-                              ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: _placement,
+                    builder: (context, _, panel) {
+                      final offset = _currentMenuOffset ?? menuOffset;
+                      return Positioned(
+                        left: offset.dx,
+                        top: offset.dy,
+                        child: Visibility(
+                          visible: _isMenuVisible,
+                          maintainSize: false,
+                          maintainAnimation: false,
+                          maintainState: true,
+                          child: panel!,
                         ),
+                      );
+                    },
+                    // MenuAnchor מאזין לגלילה האופקית בשורת האייקונים בלבד;
+                    // גלילת הפאנל צריכה לסגור גם היא את תתי־התפריטים שלה.
+                    child: NotificationListener<ScrollStartNotification>(
+                      onNotification: (notification) {
+                        if (notification.depth == 0 &&
+                            notification.metrics.axis == Axis.vertical) {
+                          for (final controller
+                              in iconRowControllers.values.expand(
+                                (row) => row,
+                              )) {
+                            if (controller.isOpen) controller.close();
+                          }
+                        }
+                        return false;
+                      },
+                      child: _AppContextMenuPanel(
+                        presentation: presentation,
+                        key: _menuPanelKey,
+                        entries: orderedEntries,
+                        metrics: metrics,
+                        menuStyle: menuStyle,
+                        maxWidth: maxMenuWidth,
+                        maxHeight: maxMenuHeight,
+                        buildChildren: (panelContext, panelEntries) =>
+                            _buildMenuPanelChildren(
+                              panelContext,
+                              panelEntries,
+                              metrics,
+                              maxMenuWidth,
+                              submenuControllers,
+                              iconRowControllers,
+                            ),
                       ),
                     ),
                   ),

@@ -117,6 +117,9 @@ class CalendarCubit extends Cubit<CalendarState> {
   final Completer<void> _initializationCompleter = Completer<void>();
   Timer? _todayRefreshTimer;
   int _pluginRefreshGeneration = 0;
+  Timer? _pluginRefreshTimer;
+  bool _pluginRefreshRunning = false;
+  bool _pluginRefreshPending = false;
   int _calendarWidgetCount = 0;
 
   // רשת חודש מכילה עד 42 ימים; אין להרחיב את כל ההיסטוריה לטווחי ימים.
@@ -375,6 +378,50 @@ class CalendarCubit extends Cubit<CalendarState> {
     emit(state.copyWith(events: [..._userEvents, ...pluginEvents]));
   }
 
+  /// כמו [refreshPluginEvents], אבל מאחד בקשות רצופות: תוסף שמפרסם מאות
+  /// אירועים ברצף לא יפעיל טעינה מלאה של כולם על כל אירוע (#8514).
+  void schedulePluginEventsRefresh({
+    String? currentWorkspaceId,
+    String? currentBookId,
+    String? currentBookUid,
+  }) {
+    final scope = (
+      workspaceId: currentWorkspaceId,
+      bookId: currentBookId,
+      bookUid: currentBookUid,
+    );
+    if (_pluginScope != scope) {
+      // פוסל תוצאה מההיקף הקודם גם לפני שהטעינה הבאה מתחילה.
+      _pluginRefreshGeneration++;
+      _pluginScope = scope;
+    }
+    _requestPluginRefresh();
+  }
+
+  void _requestPluginRefresh() {
+    if (isClosed) return;
+    _pluginRefreshPending = true;
+    if (_pluginRefreshRunning) return;
+    _pluginRefreshTimer ??= Timer(
+      const Duration(milliseconds: 50),
+      () => unawaited(_runRequestedPluginRefresh()),
+    );
+  }
+
+  Future<void> _runRequestedPluginRefresh() async {
+    _pluginRefreshTimer = null;
+    _pluginRefreshPending = false;
+    _pluginRefreshRunning = true;
+    try {
+      await _refreshCurrentPluginEvents();
+    } catch (e) {
+      debugPrint('[Calendar] plugin events refresh failed: $e');
+    } finally {
+      _pluginRefreshRunning = false;
+    }
+    if (_pluginRefreshPending) _requestPluginRefresh();
+  }
+
   List<CustomEvent> get _userEvents =>
       state.events.where((e) => !e.id.contains(':')).toList();
 
@@ -402,7 +449,7 @@ class CalendarCubit extends Cubit<CalendarState> {
     if (isClosed) return;
     _confirmedValues = update.values;
     emit(_withValues(state, update.values));
-    if (update.pluginEventsChanged) unawaited(_refreshCurrentPluginEvents());
+    if (update.pluginEventsChanged) _requestPluginRefresh();
   }
 
   Future<void> _refreshCurrentPluginEvents() => refreshPluginEvents(
@@ -794,6 +841,7 @@ class CalendarCubit extends Cubit<CalendarState> {
   Future<void> close() {
     GoogleCalendarDiagnostics.instance.detach(_googleDiagnostics);
     _todayRefreshTimer?.cancel();
+    _pluginRefreshTimer?.cancel();
     unawaited(_alertsUpdates?.cancel());
     unawaited(_scheduleStatuses?.cancel());
     unawaited(_offlineModeChanges?.cancel());

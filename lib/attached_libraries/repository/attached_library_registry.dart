@@ -67,6 +67,7 @@ class AttachedLibraryRegistry {
   final Map<String, _OpenLibrary> _open = {};
   final Map<String, Future<SeforimRepository?>> _opening = {};
   Timer? _idleTimer;
+  final Map<String, Set<Future<void>>> _activeReads = {};
 
   /// סגירות סרק שעוד רצות ב-isolate; סגירה מפורשת ממתינה להן לפני שחרור הקובץ.
   final Map<String, Future<void>> _idleClosing = {};
@@ -132,6 +133,8 @@ class AttachedLibraryRegistry {
       _scheduleIdleCheck();
       return open.repository;
     }
+    // שחרור שכבר סגר את המאגר מנקז קודם את קוראי הרקע שלו.
+    if (_activeReads.containsKey(slug)) return null;
     // גוף בלוק: callback שמחזיר את ה-Future שהוסר היה ממתין לעצמו לנצח.
     return _opening[slug] ??= _openLibrary(library).whenComplete(() {
       _opening.remove(slug);
@@ -240,12 +243,34 @@ class AttachedLibraryRegistry {
     await Future.wait(closing);
   }
 
+  /// עוקב אחרי קריאה שפותחת חיבור משלה ברקע עד לשחרור הקובץ.
+  Future<T> trackRead<T>(
+    String slug,
+    SeforimRepository repository,
+    Future<T> Function() read,
+  ) {
+    if (pathsPending || !identical(_open[slug]?.repository, repository)) {
+      return Future.error(StateError('Attached library $slug was released'));
+    }
+    final result = read();
+    final tracked = result.then<void>((_) {}, onError: (Object _) {});
+    final active = _activeReads.putIfAbsent(slug, () => {});
+    active.add(tracked);
+    return result.whenComplete(() {
+      active.remove(tracked);
+      if (active.isEmpty) _activeReads.remove(slug);
+    });
+  }
+
   /// משחרר את הקובץ של [slug] — החיבור נסגר ונשכח. גישה הבאה פותחת מחדש.
   Future<void> close(String slug) async {
     final workerClosed = AttachedFindRefWorker.instance.reset();
     _closeEntry(slug);
-    await workerClosed;
-    await _idleClosing[slug];
+    await Future.wait([
+      workerClosed,
+      ?_idleClosing[slug],
+      ...?_activeReads[slug],
+    ]);
   }
 
   /// סוגר את כל החיבורים (איפוס runtime, יציאה).
@@ -254,8 +279,11 @@ class AttachedLibraryRegistry {
     for (final slug in _open.keys.toList()) {
       _closeEntry(slug);
     }
-    await workerClosed;
-    await Future.wait(_idleClosing.values.toList());
+    await Future.wait([
+      workerClosed,
+      ..._idleClosing.values,
+      for (final reads in _activeReads.values) ...reads,
+    ]);
     _idleTimer?.cancel();
     _idleTimer = null;
   }

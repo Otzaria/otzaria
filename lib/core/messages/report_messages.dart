@@ -18,6 +18,12 @@ abstract class ReportMessages {
       'ההצעה תישלח לצוות אוצריא לבדיקת יעד הקישור. השינוי ייבחן בידי עורך.';
   static const linkTargetRequired =
       'יש לכתוב בשדה את היעד המדויק המוצע (אורך הטקסט: עד 2,000 תווים). אפשר לשמור טיוטה חלקית בכל עת.';
+
+  // נשלחים לעורך בשדה היעד המוצע רק מול שרת שאינו מכיר `link_problem`.
+  // בעברית תמיד: העורכים קוראים את הדיווח.
+  static const linkProblemNotALink = 'זה לא קישור — יש להסיר את הקישור.';
+  static const linkProblemWrongTarget =
+      'הקישור לא נכון — היעד הנכון אינו ידוע למדווח.';
   static const unreadableSavedReports =
       'חלק מהדיווחים נשמרו במבנה שגרסה זו אינה יכולה לקרוא. הם נשמרו ללא שינוי; ניתן לגבות אותם ולפתוח בגרסה תואמת.';
   static const reportQueueReadFailed =
@@ -99,6 +105,8 @@ abstract class ReportMessages {
   /// כותרת חלון הסיכום של סקריפט השליחה האופליין (bat/sh).
   static const String offlineScriptWindowTitle =
       'שליחת דיווחים שמורים - אוצריא';
+  static const String offlineScriptAppReport = 'דיווח על התוכנה';
+  static const String offlineScriptPluginReport = 'דיווח על תוסף';
 
   // ── דיאלוג הדיווח (error_report_dialog) ────────────────────────────────
 
@@ -185,6 +193,10 @@ abstract class ReportMessages {
 
   static String partialOfflineScriptSaved(String savedMessage) =>
       'חלק מהדיווחים השמורים לא נקראו ולא נכללו בסקריפט. $savedMessage';
+
+  static const String scriptTargetInUse =
+      'לא ניתן לשמור את הסקריפט בקובץ שנבחר. אם חלון השליחה של קובץ קודם '
+      'פתוח, סגרו אותו ונסו שוב, או שמרו בשם אחר.';
 
   static String scriptSaveError(Object error) => 'שגיאה בשמירת הסקריפט: $error';
 

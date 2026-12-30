@@ -65,10 +65,7 @@ Widget hebrewFlatChip({
       icon: SizedBox(
         width: 15,
         height: 15,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: Theme.of(context).colorScheme.onPrimaryContainer,
-        ),
+        child: CircularProgressIndicator(strokeWidth: 2),
       ),
       label: 'מוריד...',
     );

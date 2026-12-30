@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -56,6 +57,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
   bool _isExportingHistory = false;
   bool _isPendingExpanded = false;
   bool _isSentExpanded = false;
+  bool _isRefreshingIssues = false;
   String? _sendingReportId;
 
   @override
@@ -160,9 +162,7 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
                   total: snapshot.data?.$2 ?? 0,
                 ),
                 isExpanded: _isSentExpanded,
-                onTap: sent.isNotEmpty
-                    ? () => setState(() => _isSentExpanded = !_isSentExpanded)
-                    : null,
+                onTap: sent.isNotEmpty ? _toggleSentReports : null,
               ),
               children: [
                 if (sent.isNotEmpty)
@@ -208,6 +208,24 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
     );
   }
 
+  void _toggleSentReports() {
+    setState(() => _isSentExpanded = !_isSentExpanded);
+    if (_isSentExpanded) unawaited(_refreshIssues());
+  }
+
+  Future<void> _refreshIssues() async {
+    if (widget.isOfflineMode || _isRefreshingIssues) return;
+    _isRefreshingIssues = true;
+    try {
+      await _service.refreshSentReportIssues();
+      _refresh(null);
+    } catch (e) {
+      debugPrint('App report history refresh failed: $e');
+    } finally {
+      _isRefreshingIssues = false;
+    }
+  }
+
   Widget _buildPendingTile(BuildContext context, AppReport report) =>
       buildPendingReportTile(
         context,
@@ -247,7 +265,11 @@ class _AppReportsPanelState extends State<AppReportsPanel> {
       subtitle: [
         summary,
         if (noIssue && report.issuePending)
-          context.settingsText('הדיווח בבדיקה. ה-issue ייפתח אחרי הבדיקה.'),
+          context.settingsText(
+            'הדיווח בבדיקה. אם ייפתח issue, הקישור יופיע כאן.',
+          )
+        else if (noIssue && report.reviewedWithoutIssue)
+          context.settingsText('הבדיקה הסתיימה בלי לפתוח issue.'),
       ].join('\n'),
       onView: () => _showDetails(report, sent: true),
       onDelete: () => _deleteSent(report),

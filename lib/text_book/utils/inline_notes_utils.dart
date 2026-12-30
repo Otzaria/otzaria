@@ -227,6 +227,13 @@ String? inlineNoteFromPreviewUrl(
   return lineNotes[noteIndex];
 }
 
+/// טווחי גופי ההערות המוטמעות ב-[html], שהתצוגה מסירה מהשורה.
+List<({int start, int end})> inlineNoteBodyRanges(String html) => [
+  if (html.contains('footnote'))
+    for (final body in _footnoteBodies(html))
+      (start: body.start, end: body.end),
+];
+
 /// מסיר את גוף ההערות (<i class="footnote">...</i>) משורה אחת.
 /// משאיר את ה-<sup> במקומו כעוגן ויזואלי לאיפה הייתה ההערה.
 String stripInlineNotes(String html, {List<int>? sourceOffsets}) {

@@ -4,6 +4,8 @@ import 'package:mockito/mockito.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
+import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -18,6 +20,7 @@ import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
@@ -103,6 +106,7 @@ class _StubTextBookRepository extends Mock implements TextBookRepository {
     List<String>? targetBookTitles,
     List<String>? targetTitlePrefixes,
     int? limit,
+    Set<int> hiddenCommentaryBookIds = const {},
   }) async {
     incomingCalls++;
     capturedIncomingTypes = connectionTypes;
@@ -125,10 +129,16 @@ class _StubTextBookRepository extends Mock implements TextBookRepository {
     TextBook book, {
     required int startLine,
     required int endLine,
+    bool Function(String title, BookSource source, int? id)? hidesTarget,
   }) async {
     capturedRangeStart = startLine;
     capturedRangeEnd = endLine;
-    return rangeCommentators;
+    return [
+      for (final row in rangeCommentators)
+        if (hidesTarget?.call(row.title, row.source ?? book.source, null) !=
+            true)
+          row,
+    ];
   }
 }
 
@@ -223,9 +233,11 @@ void main() {
         bookOpenCoordinator: _MockBookOpenCoordinator(),
         themePayloadBuilder: () => <String, dynamic>{},
         showConfirmDialog: ({required title, required content}) async => true,
-        showWarningDialog:
-            ({required title, required content, required subtitle}) async =>
-                true,
+        showWarningDialog: ({
+          required title,
+          required content,
+          required subtitle,
+        }) async => true,
         textBookRepository: repository,
         linkTargetsSummaryProvider: linkTargetsSummaryProvider,
         linkContentLoader: linkContentLoader,
@@ -259,6 +271,130 @@ void main() {
     adapter = buildAdapter();
   });
 
+  group('מפרש שהמשתמש הסתיר', () {
+    const store = HiddenLibraryStore();
+    tearDown(() => store.save(const HiddenLibrarySelection()));
+
+    Link link(String title, String type) => Link(
+      heRef: title,
+      index1: 1,
+      path2: title,
+      index2: 1,
+      connectionType: type,
+    );
+
+    test('סינון לפי מסד ומזהה כשעותק אחר באותה כותרת גלוי', () async {
+      const title = 'רש״י';
+      final otherSource = BookSource.attached('other');
+      final library = await DataRepository.instance.library;
+      final hidden = TextBook(title: title, id: 42, categoryId: 8);
+      library.subCategories.single.books.addAll([
+        hidden,
+        TextBook(title: title, id: 42, source: otherSource, categoryId: 8),
+      ]);
+      repository.links = [
+        Link(
+          heRef: title,
+          index1: 1,
+          path2: title,
+          index2: 1,
+          connectionType: 'COMMENTARY',
+          targetBookId: 42,
+        ),
+        Link(
+          heRef: title,
+          index1: 1,
+          path2: title,
+          index2: 2,
+          connectionType: 'COMMENTARY',
+          targetBookId: 42,
+          targetSource: otherSource,
+        ),
+        link(title, 'COMMENTARY'),
+      ];
+      await store.save(
+        HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+      );
+
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+      }) as Map;
+      expect(
+        (result['links'] as List).map((link) => (link as Map)['targetLine']),
+        [1, 0],
+      );
+    });
+
+    test('אינו נמסר כמפרש; הפניה רגילה אליו נשארת', () async {
+      final library = await DataRepository.instance.library;
+      final hidden = TextBook(title: 'רש״י', categoryId: 8, fileType: 'txt');
+      final shown = TextBook(title: 'רמב״ן', categoryId: 8, fileType: 'txt');
+      library.subCategories.single.books.addAll([hidden, shown]);
+      repository
+        ..links = [
+          link('רש״י', 'COMMENTARY'),
+          link('רמב״ן', 'COMMENTARY'),
+          link('רש״י', 'REFERENCE'),
+        ]
+        ..commentators = const [
+          CommentatorInfo(title: 'רש״י', linkCount: 2),
+          CommentatorInfo(title: 'רמב״ן', linkCount: 1),
+        ];
+      adapter = buildAdapter(
+        linkTargetsSummaryProvider: (_, _) async => (
+          targets: const [
+            LinkTargetSummary(
+              targetTitle: 'רש״י',
+              connectionType: 'COMMENTARY',
+              linkCount: 2,
+            ),
+            LinkTargetSummary(
+              targetTitle: 'רמב״ן',
+              connectionType: 'COMMENTARY',
+              linkCount: 1,
+            ),
+          ],
+          maxSourceLine: 1,
+        ),
+      );
+      const window = {'bookId': 'בראשית', 'startLine': 0, 'endLine': 0};
+      Future<List> read(String action, String key) async =>
+          (await adapter.execute('library', action, window) as Map)[key]
+              as List;
+
+      expect(await read('getLinks', 'links'), hasLength(3));
+      await store.save(
+        HiddenLibrarySelection(bookKeys: {PerBookSettings.bookKey(hidden)}),
+      );
+
+      expect(
+        [
+          for (final l in await read('getLinks', 'links'))
+            ((l as Map)['targetTitle'], l['isCommentary']),
+        ],
+        [('רמב״ן', true), ('רש״י', false)],
+      );
+      expect(await read('getRawLinks', 'links'), hasLength(2));
+      expect(
+        [
+          for (final t in await read('getLinkTargetsSummary', 'targets'))
+            (t as Map)['targetTitle'],
+        ],
+        ['רמב״ן'],
+      );
+      repository.rangeCommentators = repository.commentators;
+      expect(
+        [
+          for (final c in await read('getCommentators', 'commentators'))
+            (c as Map)['title'],
+        ],
+        ['רמב״ן'],
+      );
+    });
+  });
+
   group('library.getLinks', () {
     test(
       'ממיר 1-based פנימי ל-0-based ב-wire ומעביר את הטווח כמות שהוא',
@@ -275,13 +411,11 @@ void main() {
           ),
         ];
 
-        final result =
-            await adapter.execute('library', 'getLinks', {
-                  'bookId': 'בראשית',
-                  'startLine': 5,
-                  'endLine': 9,
-                })
-                as Map<String, dynamic>;
+        final result = await adapter.execute('library', 'getLinks', {
+          'bookId': 'בראשית',
+          'startLine': 5,
+          'endLine': 9,
+        }) as Map<String, dynamic>;
 
         expect(repository.capturedStartIndex, 5);
         expect(repository.capturedEndIndex, 9);
@@ -309,13 +443,11 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+      }) as Map<String, dynamic>;
 
       final link = (result['links'] as List).single as Map<String, dynamic>;
       expect(link['isCommentary'], isFalse);
@@ -339,13 +471,11 @@ void main() {
     });
 
     test('חלון של 200 שורות בדיוק מתקבל', () async {
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 199,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 199,
+      }) as Map<String, dynamic>;
 
       expect(result['links'], isEmpty);
     });
@@ -396,13 +526,11 @@ void main() {
           ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+      }) as Map<String, dynamic>;
 
       expect(result['truncated'], isTrue);
       expect(result['links'] as List, hasLength(2000));
@@ -426,14 +554,12 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-                'connectionTypes': ['targum'],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+        'connectionTypes': ['targum'],
+      }) as Map<String, dynamic>;
 
       final links = result['links'] as List;
       expect(links, hasLength(1));
@@ -461,14 +587,12 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-                'targetTitlePrefixes': ['הערות '],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+        'targetTitlePrefixes': ['הערות '],
+      }) as Map<String, dynamic>;
 
       final links = result['links'] as List;
       expect(links, hasLength(1));
@@ -494,15 +618,13 @@ void main() {
           ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-                'targetTitles': ['רש״י על בראשית'],
-                'targetTitlePrefixes': ['הערות '],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+        'targetTitles': ['רש״י על בראשית'],
+        'targetTitlePrefixes': ['הערות '],
+      }) as Map<String, dynamic>;
 
       final titles = [
         for (final link in result['links'] as List)
@@ -538,26 +660,22 @@ void main() {
       });
       expect(repository.capturedBook?.source, BookSource.official);
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': book.title,
-                'source': 'attached',
-                'startLine': 0,
-                'endLine': 1,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': book.title,
+        'source': 'attached',
+        'startLine': 0,
+        'endLine': 1,
+      }) as Map<String, dynamic>;
       expect(repository.capturedBook?.source, BookSource.attached('lib-a'));
       final link = (result['links'] as List).single as Map<String, dynamic>;
       expect(link['targetSource'], 'd:lib-a');
       expect(link['targetIsUserBook'], isFalse);
 
-      final byUid =
-          await adapter.execute('library', 'getLinks', {
-                'bookUid': 'db:lib-a:5',
-                'startLine': 0,
-                'endLine': 1,
-              })
-              as Map<String, dynamic>;
+      final byUid = await adapter.execute('library', 'getLinks', {
+        'bookUid': 'db:lib-a:5',
+        'startLine': 0,
+        'endLine': 1,
+      }) as Map<String, dynamic>;
       expect(byUid['links'], hasLength(1));
       expect(repository.capturedBook, same(attached));
     });
@@ -584,12 +702,11 @@ void main() {
 
     Future<Map<String, dynamic>> getLinks(Map<String, dynamic> extra) async =>
         await adapter.execute('library', 'getLinks', {
-              'bookId': 'בראשית',
-              'startLine': 5,
-              'endLine': 9,
-              ...extra,
-            })
-            as Map<String, dynamic>;
+          'bookId': 'בראשית',
+          'startLine': 5,
+          'endLine': 9,
+          ...extra,
+        }) as Map<String, dynamic>;
 
     test('incoming מחזיר את הקישור כפי שנשמר, בסוג המקורי', () async {
       repository.links = [rashi];
@@ -759,14 +876,12 @@ void main() {
             (BookNotesBuilder()..add(0, 0, null, 'אבג', charPos: 3)).build();
       repository.links = [anchored(5, 8), anchored(3, 6, path: 'תוספות')];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-                'includeAnchors': true,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+        'includeAnchors': true,
+      }) as Map<String, dynamic>;
 
       final links = (result['links'] as List).cast<Map<String, dynamic>>();
       expect(links.first['anchor'], {'start': 3, 'end': 5, 'label': null});
@@ -810,13 +925,11 @@ void main() {
                   ..add(5, 0, '*', 'מחוץ לטווח', charPos: 1))
                 .build();
 
-      final result =
-          await adapter.execute('library', 'getLineNotes', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 3,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLineNotes', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 3,
+      }) as Map<String, dynamic>;
 
       expect(result['notes'], [
         {
@@ -849,13 +962,11 @@ void main() {
         ..debugLoader = (title, {categoryId, required source}) async =>
             BookNotes.empty;
 
-      final result =
-          await adapter.execute('library', 'getLineNotes', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLineNotes', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+      }) as Map<String, dynamic>;
       expect(result['notes'], isEmpty);
     });
 
@@ -912,13 +1023,11 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getRawLinks', {
-                'bookId': 'בראשית',
-                'startLine': 5,
-                'endLine': 9,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+        'startLine': 5,
+        'endLine': 9,
+      }) as Map<String, dynamic>;
 
       expect(repository.capturedStartIndex, 5);
       expect(repository.capturedEndIndex, 9);
@@ -933,9 +1042,9 @@ void main() {
     });
 
     test('בלי טווח — נסרקות 1000 השורות הראשונות', () async {
-      final result =
-          await adapter.execute('library', 'getRawLinks', {'bookId': 'בראשית'})
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+      }) as Map<String, dynamic>;
 
       expect(repository.capturedStartIndex, 0);
       expect(repository.capturedEndIndex, 999);
@@ -961,13 +1070,11 @@ void main() {
     });
 
     test('חלון של 1000 שורות בדיוק מתקבל', () async {
-      final result =
-          await adapter.execute('library', 'getRawLinks', {
-                'bookId': 'בראשית',
-                'startLine': 500,
-                'endLine': 1499,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+        'startLine': 500,
+        'endLine': 1499,
+      }) as Map<String, dynamic>;
 
       expect(repository.capturedEndIndex, 1499);
       expect(result['endLine'], 1499);
@@ -992,13 +1099,11 @@ void main() {
     }
 
     test('טווח שנכנס בחלון נשמר כמות שהוא', () async {
-      final result =
-          await adapter.execute('library', 'getRawLinks', {
-                'bookId': 'בראשית',
-                'startLine': 10,
-                'endLine': 20,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+        'startLine': 10,
+        'endLine': 20,
+      }) as Map<String, dynamic>;
 
       expect(repository.capturedEndIndex, 20);
       expect(result['endLine'], 20);
@@ -1049,13 +1154,11 @@ void main() {
           ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getRawLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+      }) as Map<String, dynamic>;
 
       expect(result['truncated'], isTrue);
       expect(result['links'] as List, hasLength(10000));
@@ -1081,12 +1184,10 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getRawLinks', {
-                'bookId': 'בראשית',
-                'targetTitles': ['רש״י על בראשית'],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+        'targetTitles': ['רש״י על בראשית'],
+      }) as Map<String, dynamic>;
 
       expect(repository.capturedTargetBookTitles, ['רש״י על בראשית']);
       final links = result['links'] as List;
@@ -1117,13 +1218,11 @@ void main() {
           ),
         ];
 
-        final result =
-            await adapter.execute('library', 'getRawLinks', {
-                  'bookId': 'בראשית',
-                  'targetTitles': ['רש״י על בראשית'],
-                  'targetTitlePrefixes': ['הערות '],
-                })
-                as Map<String, dynamic>;
+        final result = await adapter.execute('library', 'getRawLinks', {
+          'bookId': 'בראשית',
+          'targetTitles': ['רש״י על בראשית'],
+          'targetTitlePrefixes': ['הערות '],
+        }) as Map<String, dynamic>;
 
         // צמצום לפי targetTitles לבדו היה מפיל את התאמות התחילית.
         expect(repository.capturedTargetBookTitles, isNull);
@@ -1154,12 +1253,10 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getRawLinks', {
-                'bookId': 'בראשית',
-                'connectionTypes': ['targum'],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getRawLinks', {
+        'bookId': 'בראשית',
+        'connectionTypes': ['targum'],
+      }) as Map<String, dynamic>;
 
       final links = result['links'] as List;
       expect(links, hasLength(1));
@@ -1187,20 +1284,16 @@ void main() {
     Future<({List<dynamic> links, List<dynamic> rawLinks})> callBoth(
       Map<String, dynamic> args,
     ) async {
-      final links =
-          await adapter.execute('library', 'getLinks', {
-                'startLine': 0,
-                'endLine': 0,
-                ...args,
-              })
-              as Map<String, dynamic>;
-      final rawLinks =
-          await adapter.execute('library', 'getRawLinks', {
-                'startLine': 0,
-                'endLine': 0,
-                ...args,
-              })
-              as Map<String, dynamic>;
+      final links = await adapter.execute('library', 'getLinks', {
+        'startLine': 0,
+        'endLine': 0,
+        ...args,
+      }) as Map<String, dynamic>;
+      final rawLinks = await adapter.execute('library', 'getRawLinks', {
+        'startLine': 0,
+        'endLine': 0,
+        ...args,
+      }) as Map<String, dynamic>;
       return (
         links: links['links'] as List,
         rawLinks: rawLinks['links'] as List,
@@ -1324,14 +1417,12 @@ void main() {
         ),
       ];
 
-      final result =
-          await adapter.execute('library', 'getLinks', {
-                'bookId': 'בראשית',
-                'startLine': 0,
-                'endLine': 0,
-                'targetTitles': ['רש״י על בראשית'],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getLinks', {
+        'bookId': 'בראשית',
+        'startLine': 0,
+        'endLine': 0,
+        'targetTitles': ['רש״י על בראשית'],
+      }) as Map<String, dynamic>;
 
       expect(result['links'] as List, hasLength(2000));
       expect(result['truncated'], isFalse);
@@ -1392,11 +1483,9 @@ void main() {
       ];
       repository.rare = const {'ספר נדיר'};
 
-      final result =
-          await adapter.execute('library', 'getCommentators', {
-                'bookId': 'בראשית',
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getCommentators', {
+        'bookId': 'בראשית',
+      }) as Map<String, dynamic>;
 
       final commentators = result['commentators'] as List;
       expect(commentators, hasLength(2));
@@ -1412,13 +1501,11 @@ void main() {
         CommentatorInfo(title: 'רש״י על בראשית', linkCount: 3),
       ];
 
-      final result =
-          await adapter.execute('library', 'getCommentators', {
-                'bookId': 'בראשית',
-                'startLine': 4,
-                'endLine': 12,
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getCommentators', {
+        'bookId': 'בראשית',
+        'startLine': 4,
+        'endLine': 12,
+      }) as Map<String, dynamic>;
 
       expect(repository.capturedRangeStart, 4);
       expect(repository.capturedRangeEnd, 12);
@@ -1432,12 +1519,10 @@ void main() {
         CommentatorInfo(title: 'רש״י על בראשית', linkCount: 50),
       ];
 
-      final result =
-          await adapter.execute('library', 'getCommentators', {
-                'bookId': 'בראשית',
-                'titlePrefixes': ['הערות ', 'הגהות '],
-              })
-              as Map<String, dynamic>;
+      final result = await adapter.execute('library', 'getCommentators', {
+        'bookId': 'בראשית',
+        'titlePrefixes': ['הערות ', 'הגהות '],
+      }) as Map<String, dynamic>;
 
       final titles = [
         for (final c in result['commentators'] as List) (c as Map)['title'],
@@ -1492,11 +1577,13 @@ void main() {
         ),
       );
 
-      final result =
-          await localAdapter.execute('library', 'getLinkTargetsSummary', {
-                'bookId': 'בראשית',
-              })
-              as Map<String, dynamic>;
+      final result = await localAdapter.execute(
+        'library',
+        'getLinkTargetsSummary',
+        {
+          'bookId': 'בראשית',
+        },
+      ) as Map<String, dynamic>;
 
       expect(result['maxSourceLine'], 899);
       final targets = result['targets'] as List;
@@ -1524,12 +1611,14 @@ void main() {
           ),
         );
 
-        final result =
-            await localAdapter.execute('library', 'getLinkTargetsSummary', {
-                  'bookId': 'בראשית',
-                  'targetTitlePrefixes': ['הערות '],
-                })
-                as Map<String, dynamic>;
+        final result = await localAdapter.execute(
+          'library',
+          'getLinkTargetsSummary',
+          {
+            'bookId': 'בראשית',
+            'targetTitlePrefixes': ['הערות '],
+          },
+        ) as Map<String, dynamic>;
 
         final targets = result['targets'] as List;
         expect((targets.single as Map)['targetTitle'], 'הערות על בראשית');
@@ -1548,14 +1637,12 @@ void main() {
         },
       );
 
-      final result =
-          await localAdapter.execute('library', 'getLinkContent', {
-                'links': [
-                  {'targetTitle': 'רש״י על בראשית', 'targetLine': 0},
-                  {'targetTitle': 'רש״י על בראשית', 'targetLine': 4},
-                ],
-              })
-              as Map<String, dynamic>;
+      final result = await localAdapter.execute('library', 'getLinkContent', {
+        'links': [
+          {'targetTitle': 'רש״י על בראשית', 'targetLine': 0},
+          {'targetTitle': 'רש״י על בראשית', 'targetLine': 4},
+        ],
+      }) as Map<String, dynamic>;
 
       expect(requested, [1, 5]);
       final items = result['items'] as List;
@@ -1575,14 +1662,12 @@ void main() {
             : BookProtection.none,
       );
 
-      final result =
-          await localAdapter.execute('library', 'getLinkContent', {
-                'links': [
-                  {'targetTitle': 'מפרש מוגן', 'targetLine': 0},
-                  {'targetTitle': 'רש״י על בראשית', 'targetLine': 0},
-                ],
-              })
-              as Map<String, dynamic>;
+      final result = await localAdapter.execute('library', 'getLinkContent', {
+        'links': [
+          {'targetTitle': 'מפרש מוגן', 'targetLine': 0},
+          {'targetTitle': 'רש״י על בראשית', 'targetLine': 0},
+        ],
+      }) as Map<String, dynamic>;
 
       final items = result['items'] as List;
       expect(items.first, {'error': 'forbidden'});
@@ -1595,13 +1680,11 @@ void main() {
         linkContentLoader: (link) async => throw StateError('missing'),
       );
 
-      final result =
-          await localAdapter.execute('library', 'getLinkContent', {
-                'links': [
-                  {'targetTitle': 'רש״י על בראשית', 'targetLine': 0},
-                ],
-              })
-              as Map<String, dynamic>;
+      final result = await localAdapter.execute('library', 'getLinkContent', {
+        'links': [
+          {'targetTitle': 'רש״י על בראשית', 'targetLine': 0},
+        ],
+      }) as Map<String, dynamic>;
 
       expect((result['items'] as List).single, {'error': 'not_found'});
     });
@@ -1629,14 +1712,12 @@ void main() {
         linkContentLoader: (link) async => 'ok',
       );
 
-      final result =
-          await localAdapter.execute('library', 'getLinkContent', {
-                'links': [
-                  for (var i = 0; i < 25; i++)
-                    {'targetTitle': 'רש״י על בראשית', 'targetLine': i},
-                ],
-              })
-              as Map<String, dynamic>;
+      final result = await localAdapter.execute('library', 'getLinkContent', {
+        'links': [
+          for (var i = 0; i < 25; i++)
+            {'targetTitle': 'רש״י על בראשית', 'targetLine': i},
+        ],
+      }) as Map<String, dynamic>;
 
       expect((result['items'] as List), hasLength(25));
     });
@@ -1684,11 +1765,9 @@ void main() {
           registry: _StubPluginRegistryRepository(),
         );
 
-        final response =
-            await denied.handleRpcForTesting([
-                  {'method': entry.key, 'payload': const {}},
-                ])
-                as Map<String, dynamic>;
+        final response = await denied.handleRpcForTesting([
+          {'method': entry.key, 'payload': const {}},
+        ]) as Map<String, dynamic>;
 
         expect(response['success'], isFalse);
         expect(response['error']['code'], 'permission_denied');
@@ -1701,11 +1780,9 @@ void main() {
           adapter: fakeAdapter,
           registry: _StubPluginRegistryRepository(),
         );
-        final ok =
-            await allowed.handleRpcForTesting([
-                  {'method': entry.key, 'payload': const {}},
-                ])
-                as Map<String, dynamic>;
+        final ok = await allowed.handleRpcForTesting([
+          {'method': entry.key, 'payload': const {}},
+        ]) as Map<String, dynamic>;
         expect(ok['success'], isTrue);
         expect(fakeAdapter.executeCalls, 1);
       });

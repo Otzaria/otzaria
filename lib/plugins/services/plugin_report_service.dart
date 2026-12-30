@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/core/messages/report_messages.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:otzaria/core/http_client_registry.dart';
@@ -517,7 +518,13 @@ class PluginReportService {
       endpoint: endpoint.toString(),
       payloads: records.map((record) => record.toApiPayload()).toList(),
       ids: records.map((record) => record.reportId).toList(),
-      idField: 'reportId',
+      labels: [
+        for (final record in records)
+          (
+            title: record.pluginName,
+            detail: ReportMessages.offlineScriptPluginReport,
+          ),
+      ],
       confirmsImages: true,
     );
   }

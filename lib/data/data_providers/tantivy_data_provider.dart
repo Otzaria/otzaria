@@ -79,6 +79,17 @@ class TantivyDataProvider {
   /// The indexed books' keys (the file path the results carry).
   final Set<String> indexedFilePaths = {};
 
+  /// Signals the first searchable books of a running library build.
+  final indexedBooksAvailabilityChanges = ValueNotifier<int>(0);
+
+  void addBuiltLibraryKeys(Iterable<String> keys) {
+    final wasEmpty = indexedFilePaths.isEmpty;
+    indexedFilePaths.addAll(keys);
+    if (wasEmpty && indexedFilePaths.isNotEmpty) {
+      indexedBooksAvailabilityChanges.value++;
+    }
+  }
+
   /// Bumped whenever [indexedFilePaths] is reloaded from the index, and when the
   /// index is closed.
   int indexedFilePathsGeneration = 0;

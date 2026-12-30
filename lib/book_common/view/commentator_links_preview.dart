@@ -1,4 +1,3 @@
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -9,7 +8,6 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
-import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
@@ -93,20 +91,21 @@ class _ShowMoreButtonState extends State<_ShowMoreButton> {
 /// תצוגה מקדימה של קטעי מפרש אחד בפסקה, בריחוף על שמו בתפריט.
 ///
 /// קטע בודד מוצג כמו כל הצצה בקישורים. כמה קטעים נערמים בעמודה גוללת,
-/// והחלונית תוחמת את הגובה. כל הקטעים מאותו מפרש, ולכן כפתור המעבר רק בראשון,
-/// וכותרת שחוזרת על הקודמת אינה חוזרת (#7729). מה שמוצג הוא גם מה שנבחר ומועתק.
+/// והחלונית תוחמת את הגובה. כותרת שחוזרת על הקודמת אינה חוזרת (#7729), וכל
+/// כותרת שמוצגת פותחת את ספר המפרש בקטע שלה, כמו בהצצת קישור (#8054). מה שמוצג
+/// הוא גם מה שנבחר ומועתק.
 class CommentatorLinksPreview extends StatefulWidget {
   final List<Link> links;
   final TextDisplayProfile? displayProfile;
   final double? maxFontSize;
 
-  /// נקרא בלחיצה על כותרת הקטע הראשון, אחרי סגירת החלונית.
-  final VoidCallback onOpen;
+  /// נקרא בלחיצה על כותרת של קטע, עם הקטע, אחרי סגירת החלונית.
+  final ValueChanged<Link>? onOpen;
 
   const CommentatorLinksPreview({
     super.key,
     required this.links,
-    required this.onOpen,
+    this.onOpen,
     this.displayProfile,
     this.maxFontSize,
   });
@@ -190,12 +189,13 @@ class _CommentatorLinksPreviewState extends State<CommentatorLinksPreview> {
             scope: this,
             wrapBody: (child, settings) => _trackBody(link, child, settings),
           ),
-    onOpen: previous != null
-        ? null
-        : () {
-            LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
-            widget.onOpen();
-          },
+    onOpen: switch (widget.onOpen) {
+      null => null,
+      final open => () {
+        LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
+        open(link);
+      },
+    },
   );
 
   // כותרת הראשון קבועה כמו בקטע בודד; השאר נגללים מתחת לגוף שלו (#8169).
@@ -326,7 +326,6 @@ class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
   @override
   Widget build(BuildContext context) {
     final settingsState = context.watch<SettingsBloc>().state;
-    final colorScheme = Theme.of(context).colorScheme;
     final fontSize = previewFontSize(settingsState, widget.maxFontSize);
     final scrollPadding = LinkPreviewOverlay.scrollPaddingOf(context);
     final renderSettings = RenderSettings.fromProfile(
@@ -345,34 +344,13 @@ class _CommentatorNotesPreviewState extends State<CommentatorNotesPreview> {
       children: [
         Padding(
           padding: scrollPadding,
-          child: InkWell(
-            onTap: () {
+          child: PreviewPanelTitle(
+            title: kNotesCommentatorTitle,
+            contentFontSize: fontSize,
+            onOpen: () {
               LinkPreviewOverlay.dismiss(window: AppWindowKeys.of(context));
               widget.onOpen();
             },
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    kNotesCommentatorTitle,
-                    style: TextStyle(
-                      fontSize: compactPreviewTitleFontSize(fontSize),
-                      fontWeight: FontWeight.bold,
-                      fontFamily: AppFonts.renderFontFamily(
-                        settingsState.commentatorsFontFamily,
-                      ),
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppTokens.spaceSM),
-                Icon(
-                  FluentIcons.open_24_regular,
-                  size: AppTokens.iconSM,
-                  color: colorScheme.primary,
-                ),
-              ],
-            ),
           ),
         ),
         Padding(
