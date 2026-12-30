@@ -41,6 +41,7 @@ import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/centered_text_search_session.dart';
+import 'package:otzaria/pdf_book/utils/open_pdf_externally.dart';
 import 'package:otzaria/pdf_book/utils/pdf_chapter_outline.dart';
 import 'package:otzaria/pdf_book/utils/pdf_color_filter.dart';
 import 'package:otzaria/pdf_book/utils/pdf_commentary_visibility.dart';
@@ -1837,7 +1838,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   late final Widget _viewerInputOverlay = Positioned.fill(
     child: AppContextMenuRegion(
       key: _pdfContextMenuKey,
-      menuBuilder: _buildPdfContextMenuEntries,
+      menuBuilder: (menuContext, tapPosition) => [
+        ..._buildPdfContextMenuEntries(menuContext, tapPosition),
+        ?openPdfExternallyMenuEntry(
+          menuContext,
+          widget.tab.book,
+          resolvedPath: _resolvedPdfPath,
+        ),
+      ],
       child: _PdfScrollOnlyListener(
         onPointerSignal: (event) {
           final adjusted = _trackpadAxisLock.apply(

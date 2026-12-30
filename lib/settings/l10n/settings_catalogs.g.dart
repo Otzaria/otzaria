@@ -1863,6 +1863,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'פתיחה': 'Open',
     'פתיחה אוטומטית לפי מיקום הקריאה': 'Expand automatically to the reading position',
     'פתיחה בהפעלה': 'Open On Startup',
+    'פתיחה בקורא PDF של המחשב': 'Open in the Computer\'s PDF Reader',
     'פתיחה ברקע': 'Open in Background',
     'פתיחה כ-PDF': 'Open as PDF',
     'פתיחה כטקסט': 'Open as text',

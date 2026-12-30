@@ -39,6 +39,7 @@ import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/plugins/services/plugin_library_books_registry.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
+import 'package:otzaria/pdf_book/utils/open_pdf_externally.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_filter_book_resolver.dart';
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
@@ -639,6 +640,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
         onTap: () => _openBook(book, forcePdf: true),
       ),
     ],
+    ?openPdfExternallyMenuEntry(menuContext, book),
     ..._scopeMenu(book),
     AppContextMenuEntry(
       label: context.settingsText('אודות הספר'),
