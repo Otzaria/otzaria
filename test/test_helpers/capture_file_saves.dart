@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/dialog_owner.dart';
 
 /// מדמה בורר בבעלות חלון גם כשהבדיקה אינה יוצרת חלון מערכת.
+/// ב-macOS הבורר נוצר לכל חלון ועוקף את [picker], ולכן מדומה הערוץ שלו:
+/// [savedPath] הוא הנתיב שהמשתמש "בחר"; בלעדיו השמירה מתבטלת.
 void captureFileSaves(
   FilePickerPlatform picker,
   void Function(Uint8List bytes) onSave, {
   void Function(String fileName)? onFileName,
+  String Function(String fileName)? savedPath,
 }) {
   final previous = FilePickerPlatform.instance;
   FilePickerPlatform.instance = picker;
@@ -26,7 +29,9 @@ void captureFileSaves(
   messenger.setMockMethodCallHandler(channel, (call) async {
     if (call.method == 'save') {
       onSave(Uint8List.fromList((call.arguments['bytes'] as List).cast<int>()));
-      onFileName?.call(call.arguments['fileName'] as String);
+      final fileName = call.arguments['fileName'] as String;
+      onFileName?.call(fileName);
+      return savedPath?.call(fileName);
     }
     return null;
   });
