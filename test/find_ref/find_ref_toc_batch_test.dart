@@ -246,4 +246,38 @@ void main() {
     expect(results, contains('1|ספר ראשון סימן יב|50|2|false'));
     expect(results, contains('2|ספר שני תשובה יב|7|2|false'));
   });
+
+  // #8486: גם תקרת 100 השורות אינה סופרת את שורות "סימן" שנוספו.
+  test('שורת "סימן" אינה דוחקת שורה מעבר לתקרה העליונה', () async {
+    seedLibrary(const [(id: 1, title: 'ספר ראשון', acronyms: [])]);
+    final repo = repoWith(
+      batch: (batch) async => [
+        for (final _ in batch)
+          (
+            toc: [
+              {
+                'reference': 'ספר ראשון סימן יב',
+                'segment': 0,
+                'level': 2,
+                'dbLineId': 100,
+                'unitAlias': true,
+              },
+              for (var i = 1; i <= 100; i++)
+                {
+                  'reference': 'ספר ראשון כרך $i תשובה יב',
+                  'segment': i,
+                  'level': 2,
+                  'dbLineId': 100 + i,
+                },
+            ],
+            altToc: const <Map<String, dynamic>>[],
+          ),
+      ],
+    );
+
+    final results = describe(await repo.findRefs('ספר תשובה יב'));
+
+    expect(results, hasLength(101));
+    expect(results, contains('1|ספר ראשון כרך 100 תשובה יב|100|2|false'));
+  });
 }
