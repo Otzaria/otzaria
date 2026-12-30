@@ -15,6 +15,7 @@ import 'package:otzaria/plugins/services/bundled_plugin_seed_service.dart';
 import 'package:otzaria/plugins/services/plugin_installation_lock.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
 import 'package:otzaria/plugins/services/plugin_shortcut_registry.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
@@ -51,6 +52,7 @@ import 'package:otzaria/tools/calendar/services/calendar_alerts_client.dart';
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:path/path.dart' as path;
@@ -71,6 +73,38 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
   final PluginDevWatchService devWatchService;
   final DeclarativePluginHost? declarativeHost;
   final PluginToolbarRegistry? toolbarRegistry;
+
+  /// יומן הסגירות (#7883); null — [PluginTabClosures.instance].
+  final PluginTabClosures? tabClosures;
+  late final PluginTabClosures _tabClosures =
+      tabClosures ?? PluginTabClosures.instance;
+  int _pluginListNoticeSeq = 0;
+  int? _pluginListReadSeq;
+
+  /// בזמן טעינה, רשימת הכלים הקודמת עדיין מוצגת. סגירה שנשמרה מאז
+  /// תחילת קריאת הרשימה מונעת פתיחה ממנה עד שתיקרא הרשימה מחדש.
+  PluginTabClosureKind? closureSincePluginListRead(String pluginId) {
+    final closures = _tabClosures;
+    final readSeq = _pluginListReadSeq ?? closures.baselineSeq;
+    for (final entry in closures.entries.reversed) {
+      if (entry.seq <= readSeq) break;
+      if (entry.closesTabs && entry.pluginId == pluginId) return entry.kind;
+    }
+    return null;
+  }
+
+  void _onPluginTabClosureChanged() {
+    final closures = _tabClosures;
+    final needsReload = closures.entries.any(
+      (entry) =>
+          entry.seq > _pluginListNoticeSeq &&
+          entry.seq > closures.baselineSeq &&
+          !identical(closures.originOf(entry.seq), repository),
+    );
+    _pluginListNoticeSeq = closures.latestSeq;
+    if (needsReload && !isClosed && _closeFuture == null) add(LoadPlugins());
+  }
+
   final bool _sharedDevWatcher;
   StreamSubscription<PluginDevFsChange>? _devWatchSub;
   StreamSubscription<TabsState>? _readerStateSub;
@@ -115,6 +149,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     PluginInstallResultsLog? installResultsLog,
     CalendarAlertsClient? alertsClient,
     this.processDuties,
+    this.tabClosures,
   }) : _alertsOverride = alertsClient,
        _installResultsLog =
            installResultsLog ?? PluginInstallResultsLog.instance,
@@ -165,9 +200,13 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     on<ConfirmDevPluginInstall>(_onConfirmDevPluginInstall);
 
     PluginShortcutRegistry.instance.addListener(_onPluginShortcutsChanged);
-    _inventoryChangesSub = PluginRegistryRepository.inventoryChanges.listen(
-      (_) => unawaited(_reloadIfInventoryDiffers()),
-    );
+    _pluginListNoticeSeq = _tabClosures.latestSeq;
+    _tabClosures.addListener(_onPluginTabClosureChanged);
+    _inventoryChangesSub = PluginRegistryRepository
+        .inventoryChangesRequiringReload
+        .listen(
+          (_) => unawaited(_reloadIfInventoryDiffers()),
+        );
 
     _devWatchSub = this.devWatchService.events.listen((change) {
       unawaited(_handleDevChange(change));
@@ -190,6 +229,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       _downloadService.dispose();
     } finally {
       PluginShortcutRegistry.instance.removeListener(_onPluginShortcutsChanged);
+      _tabClosures.removeListener(_onPluginTabClosureChanged);
       await _devWatchSub?.cancel();
       await _readerStateSub?.cancel();
       await _groupChangesSub?.cancel();
@@ -262,6 +302,8 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     try {
       await PluginSafeMode.ready;
       final groupRead = _groupsRequested ? _refreshPluginGroups() : null;
+      final closures = _tabClosures;
+      final readSeq = closures.isLoaded ? closures.latestSeq : null;
       final plugins = await repository.getAllPlugins();
       if (groupRead != null) await groupRead;
       if (PluginSafeMode.isActive) {
@@ -273,6 +315,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
           PluginRuntimeDispatcher.instance.invalidatePlugin(plugin.pluginId);
         }
         _registerPluginShortcuts(const []);
+        _pluginListReadSeq = readSeq;
         emit(_loadedWithGroups(plugins));
         return;
       }
@@ -305,6 +348,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
           _lastDeclarativeSyncSignature = signature;
         }
       }
+      _pluginListReadSeq = readSeq;
       emit(_loadedWithGroups(plugins));
     } on SqliteException {
       // מסד שלא נקרא (כונן שנותק, #7338) אינו "אין תוספים": רשימה שכבר נטענה
@@ -951,7 +995,7 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
         final result = await PluginInstallationLock.run(
           plugin.pluginId,
           () => plugin.isDevelopment
-              ? _detachDevelopment(plugin.pluginId)
+              ? _detachDevelopment(plugin.pluginId, approved: plugin)
               : _uninstall(plugin, event),
         );
         if (result != null) (result ? removed : skipped).add(plugin.name);
@@ -1007,7 +1051,8 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
           ? () => PluginUsageTracker.instance.isStillUnused(current)
           : null,
       deleteCorrectionDrafts: event.deleteCorrectionDrafts,
-      onRemoved: () {
+      onRemoved: () async {
+        await _recordTabClosure(plugin.pluginId, PluginTabClosureKind.remove);
         _clearPluginRegistrations(plugin.pluginId);
         PluginRuntimeDispatcher.instance.invalidatePlugin(plugin.pluginId);
       },
@@ -1091,9 +1136,14 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
       return;
     }
     try {
-      if (await repository.getPlugin(event.pluginId) != null) {
-        await repository.saveEnabledChoice(event.pluginId, true);
+      if (await repository.getPlugin(event.pluginId) != null &&
+          await repository.saveEnabledChoice(
+            event.pluginId,
+            true,
+            reloadPluginList: false,
+          )) {
         PluginUsageTracker.instance.restart(event.pluginId);
+        await _recordTabClosure(event.pluginId, PluginTabClosureKind.enable);
         PluginRuntimeDispatcher.instance.invalidatePlugin(event.pluginId);
         add(LoadPlugins());
       }
@@ -1112,8 +1162,13 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     }
     try {
       _clearPluginRegistrations(event.pluginId);
-      if (await repository.getPlugin(event.pluginId) != null) {
-        await repository.saveEnabledChoice(event.pluginId, false);
+      if (await repository.getPlugin(event.pluginId) != null &&
+          await repository.saveEnabledChoice(
+            event.pluginId,
+            false,
+            reloadPluginList: false,
+          )) {
+        await _recordTabClosure(event.pluginId, PluginTabClosureKind.disable);
         PluginNewTabPageRegistry.instance.remove(event.pluginId);
         PluginRuntimeDispatcher.instance.invalidatePlugin(event.pluginId);
         add(LoadPlugins());
@@ -1130,8 +1185,18 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     required bool enabled,
   }) async {
     try {
-      await repository.saveEnabledChoice(pluginId, enabled);
+      if (!await repository.saveEnabledChoice(
+        pluginId,
+        enabled,
+        reloadPluginList: false,
+      )) {
+        return;
+      }
       if (enabled) PluginUsageTracker.instance.restart(pluginId);
+      await _recordTabClosure(
+        pluginId,
+        enabled ? PluginTabClosureKind.enable : PluginTabClosureKind.disable,
+      );
       UiSnack.show(PluginMessages.safeModeChoiceSaved(enabled: enabled));
       add(LoadPlugins());
     } catch (e) {
@@ -1140,6 +1205,30 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
             ? PluginMessages.enablePluginError(e)
             : PluginMessages.disablePluginError(e),
       );
+    }
+  }
+
+  /// רושם ביומן הסגירות ([PluginTabClosures], #7883) החלטה של המשתמש שכבר
+  /// נשמרה במסד התוספים. כשל ברישום אינו מבטל את ההחלטה; הכרטיסיות נשארות
+  /// עם הודעת "התוסף מושבת", כמו לפני #7883.
+  Future<void> _recordTabClosure(
+    String pluginId,
+    PluginTabClosureKind kind,
+  ) async {
+    try {
+      await _tabClosures.record(
+        pluginId,
+        kind,
+        origin: repository,
+      );
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to record plugin tab closure',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'PluginSystemBloc',
+      );
+      PluginRegistryRepository.notifyInventoryChanged();
     }
   }
 
@@ -1299,11 +1388,24 @@ class PluginSystemBloc extends Bloc<PluginSystemEvent, PluginSystemState> {
     }
   }
 
-  Future<bool> _detachDevelopment(String pluginId) async {
-    await repository.detachDevelopmentPlugin(pluginId);
+  Future<bool?> _detachDevelopment(
+    String pluginId, {
+    InstalledPlugin? approved,
+  }) async {
+    final current = await repository.getPlugin(pluginId);
+    if (current != null) {
+      if (approved != null && !current.isSameInstallation(approved)) {
+        return false;
+      }
+      await repository.detachDevelopmentPlugin(
+        pluginId,
+        reloadPluginList: false,
+      );
+      await _recordTabClosure(pluginId, PluginTabClosureKind.remove);
+    }
     _clearPluginRegistrations(pluginId);
     devWatchService.stopWatcher(pluginId);
-    return true;
+    return current == null ? null : true;
   }
 
   Future<void> _onReloadDevelopmentPluginRequested(

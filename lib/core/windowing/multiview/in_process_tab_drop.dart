@@ -76,6 +76,7 @@ class InProcessTabDropTarget {
     required this.devicePixelRatio,
     required this.receive,
     this.describe,
+    this.openTabs,
   });
 
   /// החיווי ומיקום ההכנסה של רצועת הכרטיסיות של החלון.
@@ -87,6 +88,9 @@ class InProcessTabDropTarget {
 
   /// מה שמוצג על החלון בתפריט "העבר לחלון קיים"; null — כותרת כללית.
   final InProcessWindowInfo Function()? describe;
+
+  /// הכרטיסיות הפתוחות כעת בחלון; null — לא ידוע.
+  final List<OpenedTab> Function()? openTabs;
 }
 
 /// תיאור חלון לתפריט ולאזהרת השולחן.
@@ -230,6 +234,13 @@ class InProcessTabDrops {
     );
   }
 
+  /// הכרטיסיות הפתוחות בכל החלונות האחרים מלבד [self], גם בחלון מוסתר — למשל
+  /// כדי להזהיר שהשבתת תוסף תסגור כרטיסייה שלו גם שם (#7883).
+  List<OpenedTab> openTabsOfOtherWindows(AppWindowId self) => [
+    for (final MapEntry(key: id, value: target) in _targets.entries)
+      if (id != self) ...?target.openTabs?.call(),
+  ];
+
   /// היעדים של "העבר לחלון קיים" מתוך [self]: מוצגים על המסך בלבד.
   List<WindowPeer> transferTargets(AppWindowId self) => [
     for (final peer in peers(self))
@@ -336,6 +347,7 @@ class _InProcessTabDropReceiverState extends State<InProcessTabDropReceiver> {
     devicePixelRatio: () => View.maybeOf(context)?.devicePixelRatio ?? 1.0,
     receive: _receive,
     describe: _describe,
+    openTabs: _openTabs,
   );
 
   InProcessTabDrops get _drops => widget.drops ?? InProcessTabDrops.instance;
@@ -372,6 +384,12 @@ class _InProcessTabDropReceiverState extends State<InProcessTabDropReceiver> {
           ?.state
           .activeWorkspaceId,
     );
+  }
+
+  List<OpenedTab> _openTabs() {
+    if (!mounted) return const [];
+    final tabsBloc = context.read<TabsBloc>();
+    return tabsBloc.isClosed ? const [] : tabsBloc.state.tabs;
   }
 
   /// המשתמש עובר עם הכרטיסיה לחלון היעד.

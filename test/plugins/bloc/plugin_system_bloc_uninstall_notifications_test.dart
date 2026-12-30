@@ -103,6 +103,7 @@ class _FakeRepo implements PluginRegistryRepository {
     InstalledPlugin approved, {
     bool Function()? isStillApproved,
     bool deleteCorrectionDrafts = false,
+    bool reloadPluginList = true,
   }) async {
     final id = approved.pluginId;
     if (failUninstallOf == id) throw StateError('מסד נעול');
@@ -122,7 +123,10 @@ class _FakeRepo implements PluginRegistryRepository {
   final detached = <String>[];
 
   @override
-  Future<void> detachDevelopmentPlugin(String pluginId) async {
+  Future<void> detachDevelopmentPlugin(
+    String pluginId, {
+    bool reloadPluginList = true,
+  }) async {
     detached.add(pluginId);
     plugins.remove(pluginId);
   }
