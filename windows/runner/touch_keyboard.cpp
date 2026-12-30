@@ -13,9 +13,14 @@ bool SetVisible(HWND window, bool visible) {
   using ABI::Windows::UI::ViewManagement::IInputPane2;
   using Microsoft::WRL::ComPtr;
   using Microsoft::WRL::Wrappers::HStringReference;
+  using Microsoft::WRL::Wrappers::RoInitializeWrapper;
 
   if (!window || !::IsWindow(window)) return false;
   if (visible && ::GetAncestor(::GetFocus(), GA_ROOT) != window) return false;
+
+  // מאתחלים WinRT רק בתגובה לבקשה, על אותו STA שמחזיק את החלון.
+  RoInitializeWrapper winrt(RO_INIT_SINGLETHREADED);
+  if (FAILED(winrt)) return false;
 
   ComPtr<IInputPaneInterop> interop;
   if (FAILED(::RoGetActivationFactory(
