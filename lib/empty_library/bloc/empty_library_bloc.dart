@@ -1974,6 +1974,9 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
     var downloadedBytes = 0;
     var sawProgress = false;
     var postDownloadStarted = false;
+    // תחילת האימות הרץ (צירוף הטווחים ו-sha256 של חלק או של הקובץ); null
+    // כשאין אימות מדווח כעת.
+    int? verifyFrom;
 
     // מדווח התקדמות מאוחדת לפי הבייטים שהורדו עד כה בקובץ הנוכחי.
     void emitProgress() {
@@ -2005,6 +2008,10 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       sawProgress = true;
       downloadedBytes = downloaded;
       final estimator = eta.estimator;
+      if (verifyFrom != null) {
+        verifyFrom = null;
+        estimator?.endPhase();
+      }
       if (estimator != null) {
         // הקובץ השלם לא אומת ומורד מחדש — חוזרים למצב הורדה רגיל.
         if (postDownloadStarted && downloaded < asset.compressedSize) {
@@ -2027,6 +2034,22 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
       emitProgress();
     }
 
+    // בלי זה הפס עומד והזמן הנותר קפוא לאורך כל האימות (בחלק של ~2GB: עשרות
+    // שניות). [total] בנכס מפוצל הוא גודל הארכיון כולו, ו-[verified] נמדד
+    // מתחילתו.
+    void onVerifyProgress(int verified, int total) {
+      final estimator = eta.estimator;
+      final from = verifyFrom;
+      if (from == null) {
+        verifyFrom = verified;
+        estimator?.startPhase(
+          EtaPhase(asset.hashPhase.id, EtaPhaseKind.hash, total - verified),
+        );
+      }
+      estimator?.phaseProgress(verified - (from ?? verified));
+      emitProgress();
+    }
+
     eta.refresh = emitProgress;
     eta.estimator?.pause();
 
@@ -2043,6 +2066,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
             destPath: tempPath,
             resumeToken: identity,
             onProgress: (downloaded, _) => onProgress(downloaded),
+            onVerifyProgress: onVerifyProgress,
             isCancelled: () => _isDownloadCancelled,
           );
         } else {
@@ -2055,6 +2079,7 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
             expectedSha256: asset.sha256,
             resumeToken: identity,
             onProgress: (downloaded, _) => onProgress(downloaded),
+            onVerifyProgress: onVerifyProgress,
             isCancelled: () => _isDownloadCancelled,
           );
         }
