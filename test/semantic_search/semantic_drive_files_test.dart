@@ -72,6 +72,7 @@ class _FifoNative {
   int openPath(String path, int flags) {
     final bytes = utf8.encode(path);
     final ptr = malloc(bytes.length + 1);
+    if (ptr.address == 0) throw StateError('FIFO path allocation failed');
     try {
       ptr.asTypedList(bytes.length + 1)
         ..setAll(0, bytes)
@@ -319,52 +320,58 @@ void main() {
       final nonBlocking = Platform.isMacOS ? 0x4 : 0x800;
       final reader = native.openPath(_gate(path()), nonBlocking);
       expect(reader, greaterThanOrEqualTo(0));
-      final writer = native.openPath(_gate(path()), 1);
-      expect(writer, greaterThanOrEqualTo(0));
-      final buffer = native.calloc(_gateBytes, 1);
-      final scratch = native.malloc(64 * 1024);
-      final source = p.join(dir.path, 'seg-$writer-${buffer.address}.zst');
-      File(source).writeAsBytesSync(bytes);
-      final monitor = MirrorReadMonitor();
-      final cancel = SemanticCancelHandle();
-      final result = semanticFileMatches(
-        source,
-        size: bytes.length,
-        sha256: digest,
-        cancel: cancel,
-        read: monitor.track,
-        hasher: _blockingHasher,
-      );
-      // קוראים ללא חסימה עד שהכתיבה עצמה מתחילה.
-      Future<int> readSome(int size) async {
-        final deadline = Stopwatch()..start();
-        while (deadline.elapsed < const Duration(seconds: 10)) {
-          final count = native.read(reader, scratch, size);
-          if (count > 0) return count;
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-        }
-        throw TimeoutException('FIFO read did not make progress');
-      }
-
-      Future<void>? pendingRead;
+      var writer = -1;
+      Pointer<Uint8> buffer = nullptr;
+      Pointer<Uint8> scratch = nullptr;
+      var safeToRelease = true;
       try {
-        await readSome(1);
-        cancel.cancel();
-        await expectLater(result, throwsA(isA<PatchDownloadCancelled>()));
-        // גם כשה-isolate הראשי מתעכב הקריאה החוסמת עדיין פתוחה.
-        await Future<void>.delayed(const Duration(milliseconds: 1600));
-        pendingRead = monitor.pendingSourceReads();
-        expect(pendingRead, isNotNull);
-      } finally {
-        cancel.cancel();
-        try {
-          try {
-            await result.timeout(const Duration(seconds: 10));
-          } on PatchDownloadCancelled {
-            // הביטול הצפוי.
-          } catch (_) {
-            // תוצאת הפעולה כבר נבדקה בגוף הבדיקה.
+        writer = native.openPath(_gate(path()), 1);
+        if (writer < 0) throw StateError('FIFO writer open failed');
+        buffer = native.calloc(_gateBytes, 1);
+        if (buffer.address == 0) {
+          throw StateError('FIFO buffer allocation failed');
+        }
+        scratch = native.malloc(64 * 1024);
+        if (scratch.address == 0) {
+          throw StateError('FIFO scratch allocation failed');
+        }
+        final source = p.join(dir.path, 'seg-$writer-${buffer.address}.zst');
+        File(source).writeAsBytesSync(bytes);
+        final monitor = MirrorReadMonitor();
+        final cancel = SemanticCancelHandle();
+        safeToRelease = false;
+        final result = semanticFileMatches(
+          source,
+          size: bytes.length,
+          sha256: digest,
+          cancel: cancel,
+          read: monitor.track,
+          hasher: _blockingHasher,
+        );
+        final settled = result.then<void>((_) {}, onError: (Object _) {});
+        // קוראים ללא חסימה עד שהכתיבה עצמה מתחילה.
+        Future<int> readSome(int size) async {
+          final deadline = Stopwatch()..start();
+          while (deadline.elapsed < const Duration(seconds: 10)) {
+            final count = native.read(reader, scratch, size);
+            if (count > 0) return count;
+            await Future<void>.delayed(const Duration(milliseconds: 5));
           }
+          throw TimeoutException('FIFO read did not make progress');
+        }
+
+        Future<void>? pendingRead;
+        try {
+          await readSome(1);
+          cancel.cancel();
+          await expectLater(result, throwsA(isA<PatchDownloadCancelled>()));
+          // גם כשה-isolate הראשי מתעכב הקריאה החוסמת עדיין פתוחה.
+          await Future<void>.delayed(const Duration(milliseconds: 1600));
+          pendingRead = monitor.pendingSourceReads();
+          expect(pendingRead, isNotNull);
+        } finally {
+          cancel.cancel();
+          await settled.timeout(const Duration(seconds: 10));
           // משחררים את הכתיבה גם בכשל, עד ליציאה בפועל של ה-worker.
           var exited = false;
           final pending = monitor.pendingSourceReads();
@@ -381,15 +388,19 @@ void main() {
               }
             }
           }
-        } finally {
-          native.close(writer);
-          native.close(reader);
-          native.free(scratch);
-          native.free(buffer);
+          safeToRelease = true;
         }
+        await pendingRead;
+        expect(monitor.pendingSourceReads(), isNull);
+      } finally {
+        if (safeToRelease) {
+          if (writer >= 0) native.close(writer);
+          native.close(reader);
+          if (scratch.address != 0) native.free(scratch);
+          if (buffer.address != 0) native.free(buffer);
+        }
+        // אם ה-worker לא יצא, המשאבים נשארים עד סיום תהליך הבדיקה.
       }
-      await pendingRead;
-      expect(monitor.pendingSourceReads(), isNull);
     }, skip: Platform.isWindows);
 
     test('semanticFileUnchanged: גודל וזמן שינוי זהים בלבד', () async {
