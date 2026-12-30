@@ -8383,7 +8383,7 @@ class PluginBridgeAdapter {
         );
         // רענון חי של לוח השנה כשמדובר באירוע לוח
         if (type == 'calendar.event') {
-          _dependencies.calendarCubit.refreshPluginEvents(
+          _dependencies.calendarCubit.schedulePluginEventsRefresh(
             currentBookId: _currentBookId(),
             currentBookUid: _currentBookUid(),
             currentWorkspaceId: _currentWorkspaceId(),
@@ -8401,7 +8401,7 @@ class PluginBridgeAdapter {
         await _pluginRepo.unpublishRecord(plugin.pluginId, type, scope, key);
         // רענון חי של לוח השנה
         if (type == 'calendar.event') {
-          _dependencies.calendarCubit.refreshPluginEvents(
+          _dependencies.calendarCubit.schedulePluginEventsRefresh(
             currentBookId: _currentBookId(),
             currentBookUid: _currentBookUid(),
             currentWorkspaceId: _currentWorkspaceId(),
