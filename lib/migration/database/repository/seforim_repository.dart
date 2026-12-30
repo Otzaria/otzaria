@@ -2313,7 +2313,8 @@ extension BookAcronymRepository on SeforimRepository {
   /// המשתמש) מסננות in-memory בלבד.
   ///
   /// [responsaUnitAlias] — שם הספר נקרא במלואו לפני "שאלה"/"תשובה", ובספר
-  /// [_TocBookCache.unitAsSiman] היא מחפשת גם "סימן" (#8486).
+  /// [_TocBookCache.unitAsSiman] היא מחפשת גם "סימן" (#8486). השורות שנמצאו
+  /// כך מסומנות `unitAlias`.
   Future<List<Map<String, dynamic>>> getTocEntriesForReference(
     int bookId,
     String bookTitle, {
@@ -2343,9 +2344,11 @@ extension BookAcronymRepository on SeforimRepository {
         !cache.all.any(
           (e) => findRefHeadingHasLetterThousands(e.ownTokens, word: true),
         );
+    final unitAlias = responsaUnitAlias && cache.unitAsSiman
+        ? responsaUnitAsSiman(queryTokens)
+        : null;
     for (final variantTokens in [
-      if (responsaUnitAlias && cache.unitAsSiman)
-        ?responsaUnitAsSiman(queryTokens),
+      ?unitAlias,
       ?spelled,
       for (final (:tokens, :number, :needsLetterThousands)
           in findRefThousandsSpellings(queryTokens))
@@ -2360,7 +2363,12 @@ extension BookAcronymRepository on SeforimRepository {
         variantTokens,
       );
       if (variant.any((entry) => entry['partialMatch'] != true)) {
-        return variant;
+        // שורות החלופה אינן תופסות מקום בחיתוך התוצאות (#8486).
+        return identical(variantTokens, unitAlias)
+            ? [
+                for (final e in variant) {...e, 'unitAlias': true},
+              ]
+            : variant;
       }
     }
     return exact;

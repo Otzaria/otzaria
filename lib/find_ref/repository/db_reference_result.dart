@@ -61,6 +61,10 @@ class DbReferenceResult {
   /// true = הספר הוחזר כי זנב השאילתה הוא שם התיקייה שלו ("רמבם זמנים").
   final bool isCategoryMatch;
 
+  /// true = כותרת "סימן" שנמצאה ל"שאלה"/"תשובה" בשאילתה (#8486); אינה תופסת
+  /// מקום בחיתוך התוצאות.
+  final bool isUnitAlias;
+
   const DbReferenceResult({
     required this.title,
     required this.reference,
@@ -78,6 +82,7 @@ class DbReferenceResult {
     this.isSourceLine = false,
     this.isPartialTocMatch = false,
     this.isCategoryMatch = false,
+    this.isUnitAlias = false,
   });
 
   DbReferenceResult copyWith({
@@ -97,6 +102,7 @@ class DbReferenceResult {
     bool? isSourceLine,
     bool? isPartialTocMatch,
     bool? isCategoryMatch,
+    bool? isUnitAlias,
   }) {
     return DbReferenceResult(
       title: title ?? this.title,
@@ -115,6 +121,7 @@ class DbReferenceResult {
       isSourceLine: isSourceLine ?? this.isSourceLine,
       isPartialTocMatch: isPartialTocMatch ?? this.isPartialTocMatch,
       isCategoryMatch: isCategoryMatch ?? this.isCategoryMatch,
+      isUnitAlias: isUnitAlias ?? this.isUnitAlias,
     );
   }
 

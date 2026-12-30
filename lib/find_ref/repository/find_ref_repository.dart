@@ -2909,6 +2909,7 @@ class FindRefRepository {
           bookId: bookId,
           sourceLineId: entry['dbLineId'] as int? ?? 0,
           isPartialTocMatch: entry['partialMatch'] == true,
+          isUnitAlias: entry['unitAlias'] == true,
         ),
       );
     }
@@ -5003,7 +5004,17 @@ class FindRefRepository {
     // cap מודע-רלוונטיות: חותכים ב-[_baseResultCap], אך מרחיבים לכל מי שחולק
     // את מפתח-הרלוונטיות של התוצאה האחרונה שבחיתוך — כך שתוצאות שווֹת-רלוונטיות
     // מוצגות יחד. הרשימה נעצרת רק כשמגיעים לתוצאה *פחות* רלוונטית.
-    if (decorated.length <= _baseResultCap) {
+    // שורת [DbReferenceResult.isUnitAlias] אינה נספרת בחיתוך: היא לא דוחקת
+    // החוצה שורה שהייתה מוצגת בלעדיה (#8486).
+    var boundaryIndex = -1;
+    for (var counted = 0; counted < _baseResultCap; counted++) {
+      boundaryIndex = decorated.indexWhere(
+        (d) => !d.item.isUnitAlias,
+        boundaryIndex + 1,
+      );
+      if (boundaryIndex < 0) break;
+    }
+    if (boundaryIndex < 0 || boundaryIndex == decorated.length - 1) {
       if (personal == null) return decorated.map((d) => d.item).toList();
       return _rankedItems(
         decorated,
@@ -5013,8 +5024,8 @@ class FindRefRepository {
         personal,
       );
     }
-    final boundary = decorated[_baseResultCap - 1];
-    var end = _baseResultCap;
+    final boundary = decorated[boundaryIndex];
+    var end = boundaryIndex + 1;
     while (end < decorated.length &&
         compareFindRefRelevance(decorated[end], boundary, rankQuery) == 0) {
       end++;
