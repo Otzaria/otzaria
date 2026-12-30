@@ -1289,6 +1289,20 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
   }
 
+  // המנוע מסתיר את האפליקציה רק כשגם ה-view מוסתר, וה-view מוסתר בעיניו רק
+  // כשגודלו 0×0. window_manager בולע את WM_SIZE של מזעור (כדי שלא תהיה פריסה
+  // מחדש ב-0×0), ולכן בחלון ממוזער מחזור החיים נשאר inactive והאנימציות
+  // ממשיכות לצייר. מוסרים למנוע רק את מצב ה-view, בלי לשנות את גודלו.
+  if (flutter_controller_ && flutter_controller_->engine() &&
+      (message == WM_SHOWWINDOW ||
+       (message == WM_SIZE && (wparam == SIZE_MINIMIZED ||
+                               wparam == SIZE_RESTORED ||
+                               wparam == SIZE_MAXIMIZED)))) {
+    flutter_controller_->engine()->ProcessExternalWindowMessage(
+        flutter_controller_->view()->GetNativeWindow(), message, wparam,
+        lparam);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
