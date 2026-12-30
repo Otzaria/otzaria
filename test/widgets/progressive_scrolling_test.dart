@@ -437,6 +437,30 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
   });
 
+  testWidgets('שחרור החץ השני חוזר לחץ שעדיין לחוץ כאן (issue #8401)', (
+    tester,
+  ) async {
+    await pumpProgressiveScroll(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.last, lessThan(0));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.last, greaterThan(0));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    final count = offsetController.offsets.length;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.length, count);
+  });
+
   for (final handleRelease in [false, true]) {
     testWidgets('שחרור חץ בספרון משאיר גלילה (callback: $handleRelease)', (
       tester,
@@ -1094,5 +1118,32 @@ void main() {
       expect(lastHalfSecond, inInclusiveRange(1000, 1300));
       expect(position.pixels, lessThanOrEqualTo(2500 * 3 + 100));
     });
+  });
+  testWidgets('בדיקת שחרור חץ שנבלע ולחיצה מחדש ברכיב מקונן', (tester) async {
+    final nested = FocusNode();
+    addTearDown(nested.dispose);
+    await pumpProgressiveScroll(
+      tester,
+      child: Focus(
+        focusNode: nested,
+        onKeyEvent: (_, event) => KeyEventResult.handled,
+        child: const SizedBox.expand(),
+      ),
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowUp);
+    nested.requestFocus();
+    await tester.pump();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+    focusNode.requestFocus();
+    await tester.pump();
+    final before = offsetController.offsets.length;
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowUp);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(offsetController.offsets.length, before);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
   });
 }

@@ -69,6 +69,10 @@ class ProgressiveScroll extends StatefulWidget {
 class _ProgressiveScrollState extends State<ProgressiveScroll>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final NavigationKeyTracker _navigationKeys;
+
+  /// החצים שה-KeyDown שלהם הגיע לכאן. חץ שנלחץ ברכיב או בחלון אחר, וה-KeyUp
+  /// שלו לא הגיע, עדיין "לחוץ" ב-HardwareKeyboard (#8401).
+  final Set<LogicalKeyboardKey> _heldArrows = {};
   int _scrollDirection = 0;
   double _timePressedInSeconds = 0;
   late final Ticker _ticker;
@@ -200,6 +204,16 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
       _stopScrolling();
       return;
     }
+    // ה-KeyUp נבלע במקום אחר — למשל רשימת מפרשים מקוננת שקיבלה את הפוקוס
+    // בלחיצת עכבר באמצע ההחזקה (#8401) — אבל המקלדת יודעת שהחץ שוחרר.
+    if (!HardwareKeyboard.instance.isLogicalKeyPressed(
+      _scrollDirection > 0
+          ? LogicalKeyboardKey.arrowDown
+          : LogicalKeyboardKey.arrowUp,
+    )) {
+      _stopHold();
+      return;
+    }
     final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
     final previous = _lastFrameTime;
     _lastFrameTime = now;
@@ -288,7 +302,25 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
     _stopHold();
   }
 
+  bool _onHardwareKeyEvent(KeyEvent event) {
+    if (event is KeyUpEvent &&
+        !HardwareKeyboard.instance.isLogicalKeyPressed(event.logicalKey)) {
+      _forgetArrow(event.logicalKey);
+      if (_heldArrows.isEmpty) _stopHold();
+    }
+    return false;
+  }
+
+  void _forgetArrow(LogicalKeyboardKey key) {
+    _heldArrows.remove(key);
+    if (_heldArrows.isEmpty) {
+      HardwareKeyboard.instance.removeHandler(_onHardwareKeyEvent);
+    }
+  }
+
   void _stopHold() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKeyEvent);
+    _heldArrows.clear();
     _ticker.stop();
     _scrollDirection = 0;
     _timePressedInSeconds = 0;
@@ -335,17 +367,24 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
 
     final direction = isArrowDown ? 1 : -1;
     if (event is KeyUpEvent) {
+      _forgetArrow(event.logicalKey);
       if (released && _scrollDirection == direction) {
         final other = isArrowDown
             ? LogicalKeyboardKey.arrowUp
             : LogicalKeyboardKey.arrowDown;
-        if (keyboard.isLogicalKeyPressed(other)) {
+        if (_heldArrows.contains(other) &&
+            keyboard.isLogicalKeyPressed(other)) {
           _startScrolling(-direction);
         } else {
           _stopHold();
         }
       }
     } else {
+      if (_heldArrows.isEmpty) {
+        // גם שחרור שנבלע ברכיב ממוקד אחר חייב למחוק את הלחיצה.
+        HardwareKeyboard.instance.addHandler(_onHardwareKeyEvent);
+      }
+      _heldArrows.add(event.logicalKey);
       _startScrolling(direction);
     }
     // בולעים את החץ כדי שלא יגלול גם Scrollable שמעל — כש"מפרשים מתחת"
