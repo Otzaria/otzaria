@@ -302,7 +302,24 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
     _stopHold();
   }
 
+  bool _onHardwareKeyEvent(KeyEvent event) {
+    if (event is KeyUpEvent &&
+        !HardwareKeyboard.instance.isLogicalKeyPressed(event.logicalKey)) {
+      _forgetArrow(event.logicalKey);
+      if (_heldArrows.isEmpty) _stopHold();
+    }
+    return false;
+  }
+
+  void _forgetArrow(LogicalKeyboardKey key) {
+    _heldArrows.remove(key);
+    if (_heldArrows.isEmpty) {
+      HardwareKeyboard.instance.removeHandler(_onHardwareKeyEvent);
+    }
+  }
+
   void _stopHold() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKeyEvent);
     _heldArrows.clear();
     _ticker.stop();
     _scrollDirection = 0;
@@ -350,7 +367,7 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
 
     final direction = isArrowDown ? 1 : -1;
     if (event is KeyUpEvent) {
-      _heldArrows.remove(event.logicalKey);
+      _forgetArrow(event.logicalKey);
       if (released && _scrollDirection == direction) {
         final other = isArrowDown
             ? LogicalKeyboardKey.arrowUp
@@ -363,6 +380,10 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
         }
       }
     } else {
+      if (_heldArrows.isEmpty) {
+        // גם שחרור שנבלע ברכיב ממוקד אחר חייב למחוק את הלחיצה.
+        HardwareKeyboard.instance.addHandler(_onHardwareKeyEvent);
+      }
       _heldArrows.add(event.logicalKey);
       _startScrolling(direction);
     }
