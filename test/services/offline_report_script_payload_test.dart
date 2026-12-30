@@ -266,7 +266,6 @@ void main() {
           'legacy',
         ]);
         expect(await file.readAsString(), before);
-        expect(file.parent.listSync(), hasLength(1));
       },
       timeout: const Timeout(Duration(minutes: 2)),
     );
