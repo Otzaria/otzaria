@@ -486,7 +486,14 @@ Future<void> exportOfflineSendScript(
       }
       return;
     }
-    final saved = await saveOfflineSendScript(context, script);
+    final bool saved;
+    try {
+      saved = await saveOfflineSendScript(context, script);
+    } on PathAccessException {
+      // חלון השליחה עשוי להחזיק את קובץ היעד.
+      if (context.mounted) UiSnack.showError(ReportMessages.scriptTargetInUse);
+      return;
+    }
     if (!saved || !context.mounted) return;
 
     final savedMessage = target == OfflineSendScriptTarget.unix
@@ -499,9 +506,6 @@ Future<void> exportOfflineSendScript(
     } else {
       UiSnack.showSuccess(savedMessage);
     }
-  } on PathAccessException {
-    // חלון השליחה מחזיק את הקובץ שלו עד סוף השליחה, כדי שלא יידרס באמצע.
-    if (context.mounted) UiSnack.showError(ReportMessages.scriptTargetInUse);
   } catch (e) {
     if (context.mounted) UiSnack.showError(ReportMessages.scriptSaveError(e));
   } finally {

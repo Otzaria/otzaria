@@ -245,6 +245,10 @@ String _scriptItem(
 ) {
   final payload = batch.payloads[i];
   final expectedImages = batch._expectedImages(i);
+  final requiresLinkTarget = payload['report_kind'] == 'link_target';
+  final linkProblem = payload['link_problem'];
+  final requiresLinkProblem =
+      requiresLinkTarget && linkProblem != null && linkProblem != 'target';
   switch (target) {
     case OfflineSendScriptTarget.windows:
       // ConvertFrom-Json נכשל על JSON של מגה-בתים, ולכן פרטי הדיווח בשורה נפרדת.
@@ -254,14 +258,11 @@ String _scriptItem(
         'detail': batch.labels[i].detail,
         'endpoint': batch.endpoint,
         'images': expectedImages,
-        'link': payload['report_kind'] == 'link_target',
+        'link': requiresLinkTarget,
+        'linkProblem': requiresLinkProblem,
       });
       return _crlf('#$meta\n${jsonEncode(payload)}\n');
     case OfflineSendScriptTarget.unix:
-      final requiresLinkTarget = payload['report_kind'] == 'link_target';
-      final linkProblem = payload['link_problem'];
-      final requiresLinkProblem =
-          requiresLinkTarget && linkProblem != null && linkProblem != 'target';
       final delimiter = 'OTZARIA_PAYLOAD_$index';
       return 'send_one ${_shellSingleQuote(batch.ids[i])} '
           "${requiresLinkTarget ? 1 : 0} ${requiresLinkProblem ? 1 : 0} $expectedImages <<'$delimiter'\n"
@@ -286,8 +287,9 @@ String _windowsStart() {
   // ש-PowerShell מסתיר, כך ש-PowerShell עולה פעם אחת בלבד.
   // chcp 65001 כדי שהודעות ההתקדמות בעברית יוצגו בקונסול ולא כג'יבריש.
   return '''@echo off
+setlocal EnableExtensions DisableDelayedExpansion
 set "$_psFileVariable=%~f0"
-if not defined $_psModeVariable set "$_psModeVariable=window" & set "$_psStyleVariable=-WindowStyle Hidden" & start "" /min "%ComSpec%" /d /c ""%%$_psFileVariable%%"" & exit /b
+if not defined $_psModeVariable set "$_psModeVariable=window" & set "$_psStyleVariable=-WindowStyle Hidden" & start "" /min "%ComSpec%" /d /v:off /c ""%%$_psFileVariable%%"" & exit /b
 chcp 65001>nul
 powershell %$_psStyleVariable% -NoProfile -ExecutionPolicy Bypass -Command "\$r=New-Object IO.StreamReader(\$env:$_psFileVariable,[Text.Encoding]::UTF8); \$s=[char]35+'$_psBodyMarker'; \$e=[char]35+'$_psDataMarker'; while((\$l=\$r.ReadLine()) -ne \$null -and \$l -cne \$s){}; \$b=New-Object Text.StringBuilder; while((\$l=\$r.ReadLine()) -ne \$null -and \$l -cne \$e){[void]\$b.AppendLine(\$l)}; \$r.Close(); iex \$b.ToString()"
 exit /b %ERRORLEVEL%

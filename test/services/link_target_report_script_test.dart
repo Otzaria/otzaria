@@ -160,6 +160,51 @@ void main() {
     );
   }
 
+  test('PowerShell requires the link-problem acknowledgement only for non-target reports', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final payload = report.toApiPayload();
+    server.listen((request) async {
+      final received =
+          jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+      request.response.write(
+        jsonEncode({
+          'link_target_supported': true,
+          if (received['report_id'] == 'supported')
+            'link_problem_supported': true,
+        }),
+      );
+      await request.response.close();
+    });
+    final directory = await Directory.systemTemp.createTemp('link-problem-');
+    addTearDown(() => directory.delete(recursive: true));
+    final script = buildOfflineReportScript(
+      target: OfflineSendScriptTarget.windows,
+      batches: [
+        OfflineReportBatch(
+          endpoint: 'http://127.0.0.1:${server.port}/',
+          payloads: [
+            {...payload, 'report_id': 'legacy'},
+            {...payload, 'report_id': 'target', 'link_problem': 'target'},
+            {...payload, 'report_id': 'unsupported', 'link_problem': 'wrong'},
+            {...payload, 'report_id': 'supported', 'link_problem': 'wrong'},
+          ],
+          ids: const ['legacy', 'target', 'unsupported', 'supported'],
+          labels: List.filled(4, (title: 'ספר', detail: '')),
+        ),
+      ],
+    );
+    final file = File('${directory.path}/send.bat');
+    await file.writeAsString(script.content);
+    final result = await runWindowsReportScript(file);
+    if (result == null) return;
+    expect(result.exitCode, 1, reason: '${result.stdout} ${result.stderr}');
+    expect(result.stdout, contains('נשלח: legacy'));
+    expect(result.stdout, contains('נשלח: target'));
+    expect(result.stdout, contains('נכשל: unsupported'));
+    expect(result.stdout, contains('נשלח: supported'));
+  });
+
   for (final withOtherReports in [false, true]) {
     test(
       'Bash without Python skips only link targets (other types: $withOtherReports)',

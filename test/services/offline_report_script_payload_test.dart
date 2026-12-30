@@ -235,7 +235,7 @@ void main() {
       requests = [];
       directory = await Directory.systemTemp.createTemp('otz_drain_');
       // תווים שמשמעותיים ל-cmd בשם התיקייה.
-      final folder = Directory(p.join(directory.path, 'דיווחים & (1)'));
+      final folder = Directory(p.join(directory.path, 'דיווחים & (1) !דיווח!'));
       await folder.create();
       file = File(p.join(folder.path, 'send.bat'));
     });

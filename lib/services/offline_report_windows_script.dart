@@ -79,6 +79,7 @@ $library = {
             Endpoint = [string]$meta.endpoint
             Images = [int]$meta.images
             Link = [bool]$meta.link
+            LinkProblem = [bool]$meta.linkProblem
             BodyStart = $start
             BodyLength = $length
             State = 'pending'
@@ -169,7 +170,12 @@ $engine = {
     if ($status -ne 200) { return @{ Ok = $false; Status = $status; Note = "השרת החזיר שגיאה $status" } }
     if ($item.Link) {
       $ack = Get-RootValue $response.Content 'link_target_supported'
-      if (-not (($ack -is [bool]) -and $ack)) {
+      $supported = ($ack -is [bool]) -and $ack
+      if ($supported -and $item.LinkProblem) {
+        $ack = Get-RootValue $response.Content 'link_problem_supported'
+        $supported = ($ack -is [bool]) -and $ack
+      }
+      if (-not $supported) {
         return @{ Ok = $false; Status = $status; Note = 'השרת לא אישר תמיכה בהצעות קישור' }
       }
     } elseif ($item.Images -gt 0) {
@@ -184,7 +190,9 @@ $engine = {
 
   $unanswered = 0
   $outcome = 'done'
+  $left = $s.Items.Count - $s.Sent
   Update-FinishTime
+  $nextEstimate = $s.Clock.Elapsed.TotalSeconds + 1
   for ($i = 0; $i -lt $s.Items.Count; $i++) {
     $item = $s.Items[$i]
     if ($item.State -ne 'pending') { continue }
@@ -225,10 +233,13 @@ $engine = {
       $s.Failed++
     }
     Send-Event 'state' $i
-    Update-FinishTime
+    $left--
+    if ($s.Clock.Elapsed.TotalSeconds -ge $nextEstimate) {
+      Update-FinishTime
+      $nextEstimate = $s.Clock.Elapsed.TotalSeconds + 1
+    }
     $unanswered = if ($result.Status -eq 0) { $unanswered + 1 } else { 0 }
-    $isLast = @($s.Items | Where-Object { $_.State -eq 'pending' }).Count -eq 0
-    if ($isLast) { break }
+    if ($left -eq 0) { break }
     if ($unanswered -ge 2) { $outcome = 'offline'; break }
     if ($s.Stop) { $outcome = 'paused'; break }
   }
@@ -238,6 +249,7 @@ $engine = {
 function Start-Sending {
   $s.Stop = $false
   $s.Outcome = ''
+  $s.FinishAt = 0.0
   $shell = [PowerShell]::Create()
   [void]$shell.AddScript($library.ToString() + "`n" + $engine.ToString()).AddArgument($s)
   return @{ Shell = $shell; Handle = $shell.BeginInvoke() }
@@ -268,7 +280,6 @@ if ($mode -ne 'window') {
     Read-ReportIndex
     $total = $s.Items.Count
     $worker = Start-Sending
-    $lines = @()
     $message = $null
     do {
       $finished = $worker.Handle.IsCompleted
@@ -287,7 +298,6 @@ if ($mode -ne 'window') {
         }
         if ($line) {
           Write-Host $line
-          $lines += $line
         }
       }
       if (-not $finished) { Start-Sleep -Milliseconds 50 }
@@ -713,6 +723,10 @@ function Update-Window {
     } else {
       Set-Phase 'running' "שולח דיווח $($s.Current + 1) מתוך $($s.Items.Count)" $s.Items[$s.Current].Title
     }
+    if ($s.FinishAt -le 0) {
+      $ui.Estimate.Text = ''
+      return
+    }
     $remaining = [Math]::Max(0, $s.FinishAt - $now)
     $text = Format-Remaining $remaining
     if ($remaining -ge 50) { $text += " (סיום בערך ב-$([DateTime]::Now.AddSeconds($remaining).ToString('HH:mm')))" }
@@ -787,6 +801,7 @@ try {
       Open-ReportFile
       Read-ReportIndex
     } catch {
+      Close-ReportFile
       Set-Phase 'finished' 'אי אפשר לקרוא את הקובץ' $_.Exception.GetBaseException().Message
       Set-Buttons 'סגור' $false
       return
@@ -794,6 +809,7 @@ try {
     foreach ($item in $s.Items) { $ui.Rows.Add((New-Row $item)) }
     Set-Progress
     if ($s.Items.Count -eq 0) {
+      Close-ReportFile
       Set-Phase 'finished' 'אין דיווחים לשליחה' 'לא נמצאו דיווחים בקובץ הזה.'
       Set-Buttons 'סגור' $false
       return
@@ -809,7 +825,7 @@ try {
     $env:OTZARIA_REPORTS_HOLD = '1'
     $env:OTZARIA_REPORTS_STYLE = ''
     # הנתיב מגיע מהסביבה, כך שתווים מיוחדים בשם התיקייה לא נשברים.
-    Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c ""%OTZARIA_REPORTS_FILE%""'
+    Start-Process -FilePath $env:ComSpec -ArgumentList '/d /v:off /c ""%OTZARIA_REPORTS_FILE%""'
   }
 }
 Close-ReportFile $ui.Worker
