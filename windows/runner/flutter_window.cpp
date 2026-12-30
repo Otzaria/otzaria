@@ -1236,6 +1236,7 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  const hang_monitor::SysCommandScope system_command(message, wparam);
   if (IsAltEnterMenuCommand(message, wparam, lparam)) return 0;
   if (taskbar_concealer::IsTaskbarCreatedMessage(message)) {
     taskbar_concealer::Refresh();
