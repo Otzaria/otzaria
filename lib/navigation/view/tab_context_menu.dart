@@ -344,7 +344,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
             AppContextMenuEntry(
               label: peer.tabCount > 1
                   ? WindowMessages.peerWithTabs(peer.title, peer.tabCount)
-                  : peer.title,
+                  : context.contentText(peer.title),
               onTap: () => _moveTabsToExistingWindow(
                 context,
                 tab,
