@@ -1448,10 +1448,100 @@ class FindRefRepository {
     throw const ReferenceLibraryNotReadyException();
   }
 
+  /// מילה שמכריעה בין משנה לגמרא (issue #8411): מחפשים בלעדיה ומשמיטים את
+  /// הצד האחר, גם כשלא נשאר דבר ("רש"י שבת כג ב במשנה"). מילה בתחילה שהספרייה
+  /// מכירה כחלק משם ספר ("הש"ס עירובין" = גליון הש"ס, "גמרא ברכות") אינה
+  /// מכריעה: השאילתה כפי שהיא כבר מוצאת את הספר.
   Future<List<DbReferenceResult>> _findRefs(
     String rawRef, {
     bool includePersonalBooks = false,
     bool respectHidden = false,
+    FindRefPreferences? preferences,
+  }) async {
+    Future<List<DbReferenceResult>> search(String query) => _findRefsExpanded(
+      query,
+      includePersonalBooks: includePersonalBooks,
+      respectHidden: respectHidden,
+      preferences: preferences,
+    );
+    final decided = findRefTalmudLayerWord(rawRef);
+    if (decided == null) return search(rawRef);
+    if (decided.atStart) {
+      final word = rawRef.trim().split(RegExp(r'\s+')).first;
+      final literal = await search(rawRef);
+      if (literal.any(
+        (r) => _isSpecificReference(r) && _nameContainsWord(r, word),
+      )) {
+        return literal;
+      }
+    }
+    final all = await search(decided.query);
+    final results = [
+      for (final r in all)
+        if (!_isOtherTalmudLayer(r, decided.layer)) r,
+    ];
+    if (decided.layer == FindRefTalmudLayer.mishna &&
+        !results.any(_isSpecificReference)) {
+      // אין משנה ולא פרק כזה, אבל יש דף כזה: המשנה שבדף, כמו בלי המילה
+      // ("סוטה מט ב משנה", "בבלי שבת ב א משנה"). דף של מפרש לבדו
+      // אינו מזהה משנה שבדף.
+      final daf = [
+        for (final r in all)
+          if (_isSpecificReference(r)) r,
+      ];
+      final hasTractateDaf = daf.any((r) {
+        final tier = _officialBookRank(r.bookId, r.title).foundationalTier;
+        return tier == 3 || tier == 4;
+      });
+      if (hasTractateDaf &&
+          !results.any((r) => _rootCategory(r.bookId) == 'משנה')) {
+        return daf;
+      }
+      // מה שנשאר מהבבלי רק בהתאמה חלקית של כותרת אינו משנה ("שבת קיג ב
+      // משנה": "פסקי תוספות על שבת פירוש קיג" נמצא רק לפי המספר).
+      if (results.every((r) => _rootCategory(r.bookId) == 'תלמוד בבלי')) {
+        return const [];
+      }
+    }
+    return results;
+  }
+
+  /// האם [word] (גם בלי אות שימוש, וגם כקיצור: "גמ'") היא מילה משם הספר של
+  /// [r] או המילה הראשונה של אחד מכינוייו: "הש"ס" ב"גליון הש"ס על עירובין",
+  /// "גמרא" בכינוי "גמרא ברכות".
+  static bool _nameContainsWord(DbReferenceResult r, String word) {
+    final plain = normalizeForFindRefMatch(word);
+    final forms = {
+      plain,
+      for (final prefix in const ['ב', 'ה', 'ו', 'וב', 'וה'])
+        if (plain.length > prefix.length + 1 && plain.startsWith(prefix))
+          plain.substring(prefix.length),
+    };
+    bool matches(String token) =>
+        forms.any((f) => f.length > 1 && token.startsWith(f));
+    // הנרמול הופך נקודה לרווח: הכינוי "ש.ס. מכות" מתחיל ב"ש ס".
+    return normalizeForFindRefMatch(r.title).split(' ').any(matches) ||
+        AcronymsCache.instance
+            .aliasesFor(r.source, r.bookId, r.title)
+            .any((alias) => matches(normalizeForFindRefMatch(alias)));
+  }
+
+  bool _isOtherTalmudLayer(DbReferenceResult r, FindRefTalmudLayer layer) {
+    if (r.source != BookSource.official) return false;
+    final root = _rootCategory(r.bookId);
+    return switch (layer) {
+      FindRefTalmudLayer.gemara => root == 'משנה',
+      // מסכתות קטנות ("אבות דרבי נתן") הן בתיקיית הבבלי, בלי דפים.
+      FindRefTalmudLayer.mishna =>
+        (root == 'תלמוד בבלי' || root == 'תלמוד ירושלמי') &&
+            r.reference.contains('דף'),
+    };
+  }
+
+  Future<List<DbReferenceResult>> _findRefsExpanded(
+    String rawRef, {
+    required bool includePersonalBooks,
+    required bool respectHidden,
     FindRefPreferences? preferences,
   }) async {
     final ref = expandQueryAmudMarks(rawRef);
