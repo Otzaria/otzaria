@@ -696,7 +696,13 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       try {
         final key = _itemKeys[entryId];
         final itemContext = key?.currentContext;
-        if (itemContext == null) {
+        final itemBox = itemContext?.findRenderObject();
+        // ענף שנשמר בנוי מחוץ לחלון אינו פרוס, ואין לו מיקום אמין.
+        final laidOut =
+            itemBox is RenderBox &&
+            itemBox.hasSize &&
+            itemBox.localToGlobal(Offset.zero).dy.isFinite;
+        if (!laidOut) {
           // הרשימה עצלה: שורה רחוקה עוד לא נבנתה. קופצים לכותרת הראשית שלה
           // לפי מיקומה ברשימה (היא נבנית עם כל כותרות המשנה שלה), ובפריים
           // הבא ממרכזים את השורה עצמה.
@@ -708,8 +714,7 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
           return;
         }
 
-        final itemRenderObject = itemContext.findRenderObject();
-        if (itemRenderObject is! RenderBox) return;
+        final itemRenderObject = itemBox;
 
         final scrollableBox =
             _sidebarScrollController.position.context.storageContext
@@ -728,11 +733,21 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
             (viewportHeight / 2) +
             (itemHeight / 2);
 
-        AppMotion.scrollPosition(
-          _sidebarScrollController.position,
-          target.clamp(0.0, _sidebarScrollController.position.maxScrollExtent),
-          AppTokens.animPanelSlide,
+        final clamped = target.clamp(
+          0.0,
+          _sidebarScrollController.position.maxScrollExtent,
         );
+        // אחרי קפיצה רחוקה גובה השורות שבדרך עוד משוער, ואנימציה למיקום
+        // מוחלט נוחתת בענף אחר כשההערכה מתעדכנת באמצע.
+        if (attempt > 0) {
+          _sidebarScrollController.jumpTo(clamped);
+        } else {
+          AppMotion.scrollPosition(
+            _sidebarScrollController.position,
+            clamped,
+            AppTokens.animPanelSlide,
+          );
+        }
 
         _lastScrolledEntryIds[structureId] = entryId;
       } catch (e) {
