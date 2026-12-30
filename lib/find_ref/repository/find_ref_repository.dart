@@ -1483,12 +1483,17 @@ class FindRefRepository {
     if (decided.layer == FindRefTalmudLayer.mishna &&
         !results.any(_isSpecificReference)) {
       // אין משנה ולא פרק כזה, אבל יש דף כזה: המשנה שבדף, כמו בלי המילה
-      // ("סוטה מט ב משנה", "בבלי שבת ב א משנה").
+      // ("סוטה מט ב משנה", "בבלי שבת ב א משנה"). דף של מפרש לבדו
+      // אינו מזהה משנה שבדף.
       final daf = [
         for (final r in all)
           if (_isSpecificReference(r)) r,
       ];
-      if (daf.isNotEmpty &&
+      final hasTractateDaf = daf.any((r) {
+        final tier = _officialBookRank(r.bookId, r.title).foundationalTier;
+        return tier == 3 || tier == 4;
+      });
+      if (hasTractateDaf &&
           !results.any((r) => _rootCategory(r.bookId) == 'משנה')) {
         return daf;
       }
