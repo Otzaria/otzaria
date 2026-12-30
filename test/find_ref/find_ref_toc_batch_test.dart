@@ -338,7 +338,7 @@ void main() {
                     'level': 2,
                     'dbLineId': 412,
                   },
-                if (r.bookId == 3 && withAlias && r.responsaUnitAlias)
+                if (r.bookId == 3 && withAlias)
                   {
                     'reference': 'שות רב פעלים סימן יב',
                     'segment': 829,

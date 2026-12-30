@@ -2694,7 +2694,9 @@ class FindRefRepository {
     List<String> queryTokens,
     int phraseLength,
   ) {
-    if (queryTokens.take(phraseLength).any(responsaUnitWords.contains)) {
+    final phrase = queryTokens.take(phraseLength);
+    // "שות" הוא שם הקטגוריה, גם כשהנתונים רושמים אותו ככינוי של ספר.
+    if (phrase.any(responsaUnitWords.contains) || phrase.join(' ') == 'שות') {
       return false;
     }
     if (hit.namesBookExactly) return true;
