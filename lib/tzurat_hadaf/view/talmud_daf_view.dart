@@ -38,6 +38,7 @@ import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import 'daf_selection_actions.dart';
 import 'daf_highlights.dart';
+import 'daf_small_page_ink.dart';
 import 'daf_toolbar_labels.dart';
 import 'fixed_page_unavailable.dart';
 
@@ -2315,27 +2316,31 @@ class TalmudDafPagerState extends State<TalmudDafPager> {
     return SizedBox(
       key: key,
       height: g.pageWidth * page.page.aspect * displayScale,
-      child: DafSelectablePage(
+      child: DafSmallPageInk(
         page: page,
-        index: i,
-        semanticsLabel: _pageLabel(_ready.pages[i]),
-        selection: selection,
-        decorations: widget.highlights?.decorationsFor(page.page) ?? const [],
-        viewport: _viewports[i],
-        screenScale: _mode == DafBookLayout.single ? 1 : _scale,
-        onHandleDrag: (point, anchor) {
-          if (!_dragging) {
-            _dragging = true;
-            _edgeTimer?.cancel();
-            _edgeTimer = Timer.periodic(
-              const Duration(milliseconds: 100),
-              (_) => _edgeScroll(),
-            );
-            setState(() {});
-          }
-          _extend(point, moveAnchor: anchor);
-        },
-        onHandleEnd: _finish,
+        screenWidth: g.pageWidth * _scale,
+        child: DafSelectablePage(
+          page: page,
+          index: i,
+          semanticsLabel: _pageLabel(_ready.pages[i]),
+          selection: selection,
+          decorations: widget.highlights?.decorationsFor(page.page) ?? const [],
+          viewport: _viewports[i],
+          screenScale: _mode == DafBookLayout.single ? 1 : _scale,
+          onHandleDrag: (point, anchor) {
+            if (!_dragging) {
+              _dragging = true;
+              _edgeTimer?.cancel();
+              _edgeTimer = Timer.periodic(
+                const Duration(milliseconds: 100),
+                (_) => _edgeScroll(),
+              );
+              setState(() {});
+            }
+            _extend(point, moveAnchor: anchor);
+          },
+          onHandleEnd: _finish,
+        ),
       ),
     );
   }
