@@ -207,7 +207,7 @@ void main() {
     }
 
     Future<void> pressPaste(WidgetTester tester) async {
-      final modifier = Platform.isMacOS
+      final modifier = defaultTargetPlatform == TargetPlatform.macOS
           ? LogicalKeyboardKey.metaLeft
           : LogicalKeyboardKey.controlLeft;
       await tester.sendKeyDownEvent(modifier);
@@ -282,6 +282,19 @@ void main() {
       expect(sources.clipboardReads, [true]);
       expect(images, hasLength(1));
     });
+
+    testWidgets('ב-macOS מדביקים ב-Cmd+V ולא ב-Ctrl+V', (tester) async {
+      final sources = _FakeSources(clipboard: [_image('mac.png')]);
+      await pump(tester, sources);
+
+      await replayNormalizedPaste(tester);
+      await tester.pump();
+      expect(images, isEmpty);
+
+      await pressPaste(tester);
+      expect(images.single.fileName, 'mac.png');
+      expect(sources.clipboardReads, [false]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     for (final withTextField in [false, true]) {
       testWidgets('Shift+Insert pastes images (text focus: $withTextField)', (
