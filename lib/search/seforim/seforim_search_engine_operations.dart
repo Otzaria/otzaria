@@ -34,7 +34,7 @@ import 'seforim_snippet.dart';
 import 'user_headings.dart';
 
 class SeforimSearchEngineOperations extends SearchEngineOperations
-    implements SearchSnapshotEngineOperations {
+    implements SearchSnapshotEngineOperations, SearchRowLocatorOperations {
   SeforimSearchEngineOperations(this._lib, this._catalog, this._snapshot);
 
   final sdb.SeforimLibrary _lib;
@@ -876,6 +876,66 @@ class SeforimSearchEngineOperations extends SearchEngineOperations
       ],
       truncated: truncated,
     );
+  }
+
+  /// In a flat list ordered by book (generation or catalogue) the hits of a
+  /// book are in a row, so the first row of [facet] is the number of hits of
+  /// the books before its first book: the held search's per-book counts give
+  /// it without reading a row. The two rows around it are read to check it
+  /// (an index built in another order, user documents): null when they do not
+  /// agree, and for relevance or a grouping, whose order no count gives.
+  @override
+  Future<int?> firstRowOf(SearchEngineRequest r, String facet) async {
+    if (r.grouping != null) return null;
+    final o = _scoped(r);
+    if (o.order == se.ResultsOrder.relevance) return null;
+    final target = _catalog.booksFor([
+      facet,
+    ], hidden: const HiddenLibraryStore().load())?.toSet();
+    if (target == null || target.isEmpty) return null;
+    bool inTarget(int book) => target.contains(sdb.sourceBookOf(book) ?? book);
+    final token = _token(r);
+    try {
+      // the same request again: the engine holds it and searches nothing
+      final list = await _lib.search(o, cancel: token).last;
+      final counts = list.counts;
+      if (counts == null || list.length != counts.total) return null;
+
+      final ids = _catalog.catalogueIds;
+      final order = ids.isNotEmpty ? ids : _lib.source.catalogBookOrder();
+      final place = {for (final (i, id) in order.indexed) id: i};
+      const last = 1 << 40;
+      // a notes book right after its book; an unknown book after them all
+      int catalogue(int book) => switch (sdb.sourceBookOf(book)) {
+        final source? => 2 * (place[source] ?? last) + 1,
+        null => place[book] == null ? 2 * last + book : 2 * place[book]!,
+      };
+      final generation = o.order == se.ResultsOrder.generation
+          ? o.bookGenerations
+          : const <int, int>{};
+      final books = counts.byBook.keys.toList()
+        ..sort((a, b) {
+          final c = (generation[a] ?? last).compareTo(generation[b] ?? last);
+          return c != 0 ? c : catalogue(a).compareTo(catalogue(b));
+        });
+      var row = 0;
+      for (final book in books) {
+        if (inTarget(book)) break;
+        row += counts.byBook[book]!;
+      }
+      if (row >= list.length) return null;
+      final around = await _lib.rows(list, row == 0 ? 0 : row - 1, 2);
+      if (row == 0) {
+        return around.isNotEmpty && inTarget(around.first.bookId) ? row : null;
+      }
+      return around.length == 2 &&
+              !inTarget(around.first.bookId) &&
+              inTarget(around.last.bookId)
+          ? row
+          : null;
+    } finally {
+      _release(r, token);
+    }
   }
 
   // ---- SearchEngineOperations ----

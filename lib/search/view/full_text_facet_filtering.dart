@@ -24,9 +24,14 @@ import 'package:otzaria/theme/app_tokens.dart';
 class SearchFacetFiltering extends StatefulWidget {
   final SearchingTab tab;
 
+  /// לחיצה על קטגוריה או ספר שכבר בתוך הסינון גוללת אליהם את התוצאות במקום
+  /// לסנן מחדש (#7625).
+  final ValueChanged<String>? onScrollToFacet;
+
   const SearchFacetFiltering({
     super.key,
     required this.tab,
+    this.onScrollToFacet,
   });
 
   @override
@@ -111,7 +116,12 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
     if (selectedFacets.every(categories.contains)) {
       categories.removeWhere(selectedFacets.contains);
     } else {
-      categories.addAll(selectedFacets.where((f) => !categories.contains(f)));
+      // כמו AddFacet: הקטגוריה מחליפה את השורש או את ההורה שנבחר (#7625).
+      categories
+        ..removeWhere(
+          (c) => selectedFacets.any((f) => SearchBloc.facetContains(c, f)),
+        )
+        ..addAll(selectedFacets);
     }
     if (categories.isEmpty) {
       categories.addAll(FacetHelper.categoryFacetsOf(state.searchScopeFacets));
@@ -127,6 +137,19 @@ class _SearchFacetFilteringState extends State<SearchFacetFiltering>
   void _setFacet(BuildContext context, String facet) {
     final searchBloc = context.read<SearchBloc>();
     final state = searchBloc.state;
+    // מחוץ לסינון הנוכחי אין לאן לגלול. קטגוריות סינתטיות (הערות, ספק
+    // חיצוני) אינן בספירות המנוע ואינן ברשימת התוצאות.
+    final scrollToFacet = widget.onScrollToFacet;
+    if (scrollToFacet != null &&
+        facet != '/' &&
+        (state.facetCounts[facet] ?? 0) > 0 &&
+        FacetHelper.categoryFacetsOf(
+          state.currentFacets,
+        ).any((selected) => SearchBloc.facetContains(selected, facet))) {
+      setState(() => _expansionState[facet] = true);
+      scrollToFacet(facet);
+      return;
+    }
     final normalizedParameters = SearchQueryBuilder.normalizeParametersForMode(
       state.configuration.searchMode,
       customSpacing: widget.tab.spacingValues,

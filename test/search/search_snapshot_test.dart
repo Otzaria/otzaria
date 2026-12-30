@@ -91,6 +91,18 @@ Future<void> main() async {
       await rejected;
     });
 
+    test('שינוי דור בזמן איתור קטגוריה פוסל את השורה', () async {
+      final result = repository.firstRowOf(_request(snapshot: 'one'), '/scope');
+      final rejected = expectLater(
+        result,
+        throwsA(isA<SearchSnapshotChanged>()),
+      );
+      await _until(() => engine.locating);
+      engine.snapshot = 'two';
+      engine.locatedRow.complete(4);
+      await rejected;
+    });
+
     test('מנוע בלי snapshot ממשיך חיפוש רגיל אך אינו מאשר עמוד נתון', () async {
       final legacy = RecordingSearchEngine();
       final repository = SearchRepository(engineProvider: () async => legacy);
@@ -479,8 +491,17 @@ class _PageCall {
 }
 
 class _SnapshotEngine extends RecordingSearchEngine
-    implements SearchSnapshotEngineOperations {
+    implements SearchSnapshotEngineOperations, SearchRowLocatorOperations {
   String snapshot = 'one';
+  bool locating = false;
+  final locatedRow = Completer<int?>();
+
+  @override
+  Future<int?> firstRowOf(SearchEngineRequest request, String facet) {
+    locating = true;
+    return locatedRow.future;
+  }
+
   int snapshotCalls = 0;
   Completer<String>? nextSnapshot;
   List<SearchResult>? immediatePage;
