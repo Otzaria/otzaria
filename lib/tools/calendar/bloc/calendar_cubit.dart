@@ -385,11 +385,16 @@ class CalendarCubit extends Cubit<CalendarState> {
     String? currentBookId,
     String? currentBookUid,
   }) {
-    _pluginScope = (
+    final scope = (
       workspaceId: currentWorkspaceId,
       bookId: currentBookId,
       bookUid: currentBookUid,
     );
+    if (_pluginScope != scope) {
+      // פוסל תוצאה מההיקף הקודם גם לפני שהטעינה הבאה מתחילה.
+      _pluginRefreshGeneration++;
+      _pluginScope = scope;
+    }
     _requestPluginRefresh();
   }
 

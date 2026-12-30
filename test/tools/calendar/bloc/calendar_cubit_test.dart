@@ -876,6 +876,35 @@ void main() {
       expect(adapter._call - before, 2);
       expect(cubit.state.events.single.id, fresh.id);
     });
+
+    test('שינוי ספר בזמן טעינה פוסל אירועים של הספר הקודם', () async {
+      final loading = Completer<List<CustomEvent>>();
+      final previous = _buildUserEvent(id: 'plugin:previous');
+      final fresh = _buildUserEvent(id: 'plugin:fresh');
+      final adapter = _SequencedPluginAdapter([
+        Future.value([]),
+        loading.future,
+        Future.value([fresh]),
+      ]);
+      final cubit = await buildCubit(adapter);
+      final emitted = <String>[];
+      final subscription = cubit.stream.listen(
+        (state) => emitted.addAll(state.events.map((event) => event.id)),
+      );
+      addTearDown(subscription.cancel);
+
+      final before = adapter._call;
+      cubit.schedulePluginEventsRefresh(currentBookUid: 'previous');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(adapter._call - before, 1);
+
+      cubit.schedulePluginEventsRefresh(currentBookUid: 'current');
+      loading.complete([previous]);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+
+      expect(emitted, isNot(contains(previous.id)));
+      expect(cubit.state.events.single.id, fresh.id);
+    });
   });
 
   test('טעינה ארוכה של אירועי תוסף מפנה את חוט הממשק באמצע', () async {
