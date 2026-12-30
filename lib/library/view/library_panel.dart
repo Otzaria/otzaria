@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1075,7 +1075,8 @@ class _LibraryPanelState extends State<LibraryPanel>
         p.searchCategoryResults != c.searchCategoryResults ||
         p.selectedTopics != c.selectedTopics ||
         p.searchScope != c.searchScope ||
-        p.selectedMatchFilters != c.selectedMatchFilters,
+        // לפי תוכן: קבוצה ריקה חדשה מגיעה בכל חיפוש ובאות שאחריו.
+        !setEquals(p.selectedMatchFilters, c.selectedMatchFilters),
     builder: (context, state) {
       _showsTree = false;
       final library = state.library;
