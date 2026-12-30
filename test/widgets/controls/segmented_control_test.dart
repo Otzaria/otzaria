@@ -688,5 +688,16 @@ void main() {
       expectNoBrokenWord(tester);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('בנייה חוזרת באותו רוחב אינה מודדת שוב', (tester) async {
+      await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      final measured = AppSegmentedControl.debugMeasureCount;
+      for (var i = 0; i < 3; i++) {
+        await tester.pumpWidget(at(400, const ['מילים', 'שורות', 'הכל']));
+      }
+      expect(AppSegmentedControl.debugMeasureCount, measured);
+      await tester.pumpWidget(at(300, const ['מילים', 'שורות', 'הכל']));
+      expect(AppSegmentedControl.debugMeasureCount, greaterThan(measured));
+    });
   });
 }

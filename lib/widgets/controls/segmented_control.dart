@@ -182,7 +182,41 @@ class AppSegmentedControl<T> extends StatelessWidget {
   /// [_Fit.full] כשהתוויות המלאות נכנסות עם האייקונים, [_Fit.narrow] כשרק
   /// הקצרות נכנסות בלי אייקונים, ואחרת [_Fit.clipped]. [tight]: בריווח
   /// הצר של [segmentPadding].
+  /// נמדד פעם אחת לכל תוויות, רוחב, סגנון והגדלה: בנייה חוזרת של בורר
+  /// שנכנס אינה מודדת שוב.
   _Fit _fitOf(BuildContext context, double segmentWidth, {bool tight = false}) {
+    final key = (
+      [
+        for (final o in options)
+          (o.label, o.shortLabel, o.icon != null || o.rtlIcon != null),
+      ].join('\u0000'),
+      segmentWidth,
+      tight,
+      showSelectedIcon,
+      maxLabelLines,
+      MediaQuery.textScalerOf(context),
+      _labelStyle(context),
+      Directionality.of(context),
+    );
+    final cached = _fitCache.remove(key);
+    final fit = cached ?? _measureFit(context, segmentWidth, tight: tight);
+    _fitCache[key] = fit;
+    if (_fitCache.length > 256) _fitCache.remove(_fitCache.keys.first);
+    return fit;
+  }
+
+  static final Map<Object, _Fit> _fitCache = {};
+
+  /// מספר המדידות של [_fitOf], לבדיקות.
+  @visibleForTesting
+  static int debugMeasureCount = 0;
+
+  _Fit _measureFit(
+    BuildContext context,
+    double segmentWidth, {
+    required bool tight,
+  }) {
+    debugMeasureCount++;
     if (_fullLabelsFit(context, segmentWidth, tight: tight)) return _Fit.full;
 
     // סימן הבחירה (showSelectedIcon) מוצג גם במקטע צר, במקום האייקון.
