@@ -40,6 +40,7 @@ class SettingsSearchRegistry extends ChangeNotifier {
   final Map<GlobalKey, VoidCallback> _anchorFlashes = {};
   final Map<String, ValueNotifier<bool>> _flashNotifiers = {};
   final Map<String, SettingsSectionOpener> _sectionOpeners = {};
+  final Set<String> _selfScrollingCards = {};
 
   SettingsSearchNavigationRequest? _pendingRequest;
   SettingsSearchNavigationRequest? get pendingRequest => _pendingRequest;
@@ -62,12 +63,24 @@ class SettingsSearchRegistry extends ChangeNotifier {
 
   /// Lets the card [cardId] open the part of it that a result's
   /// `expandSection` names, when that part is not on the page itself.
-  void registerSectionOpener(String cardId, SettingsSectionOpener open) {
+  ///
+  /// With [scrollsItself], [open] scrolls straight to the part, so the card is
+  /// not scrolled to first.
+  void registerSectionOpener(
+    String cardId,
+    SettingsSectionOpener open, {
+    bool scrollsItself = false,
+  }) {
     _sectionOpeners[cardId] = open;
+    scrollsItself
+        ? _selfScrollingCards.add(cardId)
+        : _selfScrollingCards.remove(cardId);
   }
 
   void unregisterSectionOpener(String cardId, SettingsSectionOpener open) {
-    if (_sectionOpeners[cardId] == open) _sectionOpeners.remove(cardId);
+    if (_sectionOpeners[cardId] != open) return;
+    _sectionOpeners.remove(cardId);
+    _selfScrollingCards.remove(cardId);
   }
 
   /// מציין שזה הזמן להבזיק על cardId נתון (מאזינים ב-SettingsAnchor).
@@ -133,6 +146,13 @@ class SettingsSearchRegistry extends ChangeNotifier {
       await Future.delayed(const Duration(milliseconds: 60));
     }
     if (ctx == null || !ctx.mounted || isCurrent?.call() == false) return;
+
+    if (section != null &&
+        within == null &&
+        _selfScrollingCards.contains(cardId)) {
+      _sectionOpeners[cardId]?.call(section, isCurrent: isCurrent);
+      return;
+    }
 
     await Scrollable.ensureVisible(
       ctx,

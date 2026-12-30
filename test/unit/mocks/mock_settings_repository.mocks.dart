@@ -729,16 +729,6 @@ class MockSettingsRepository extends _i1.Mock
   ) as _i3.Future<Map<String, String>>);
 
   @override
-  _i3.Future<void> resetShortcuts() => (super.noSuchMethod(
-    Invocation.method(
-      #resetShortcuts,
-      [],
-    ),
-    returnValue: _i3.Future<void>.value(),
-    returnValueForMissingStub: _i3.Future<void>.value(),
-  ) as _i3.Future<void>);
-
-  @override
   _i3.Future<void> updateShortcut(
     String? key,
     String? value,

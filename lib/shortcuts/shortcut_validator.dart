@@ -524,8 +524,7 @@ class ShortcutValidator {
       return _normalizedShortcutValue(directValue);
     }
 
-    // ערך ריק שנשמר במפורש = ביטול הקיצור. נשאר לא-מוגדר כדי לחזור לרשימת
-    // "פעולות זמינות לקיצור", במקום ליפול לברירת המחדל.
+    // ערך ריק שנשמר במפורש = ביטול הקיצור, ולכן לא נופלים לברירת המחדל.
     if (directValue != null) {
       return null;
     }

@@ -80,8 +80,6 @@ abstract class CommonMessages {
   static const String pdfLoadFailed = 'טעינת קובץ ה-PDF נכשלה';
 
   // ── קיצורי מקשים ────────────────────────────────────────────────────────
-  static const String shortcutRequired = 'יש לבחור קיצור';
-
   static String shortcutAlreadyInUse(String actionName) =>
       'קיצור זה כבר בשימוש עבור: $actionName';
 }

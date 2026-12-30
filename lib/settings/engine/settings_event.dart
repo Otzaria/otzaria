@@ -3,6 +3,7 @@ import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
+import 'package:otzaria/shortcuts/stored_shortcut.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
 abstract class SettingsEvent extends Equatable {
@@ -330,8 +331,6 @@ class UpdateSearchShowPreview extends SettingsEvent {
   List<Object?> get props => [searchShowPreview];
 }
 
-class ResetShortcuts extends SettingsEvent {}
-
 class UpdateShortcut extends SettingsEvent {
   final String key;
   final String value;
@@ -340,6 +339,16 @@ class UpdateShortcut extends SettingsEvent {
 
   @override
   List<Object?> get props => [key, value];
+}
+
+/// מחזיר כמה קיצורים יחד למצב שמור נתון: העברת צירוף, ברירת מחדל וביטול.
+class RestoreShortcuts extends SettingsEvent {
+  final Map<String, StoredShortcut> values;
+
+  const RestoreShortcuts(this.values);
+
+  @override
+  List<Object?> get props => [values];
 }
 
 class UpdateEnablePerBookSettings extends SettingsEvent {

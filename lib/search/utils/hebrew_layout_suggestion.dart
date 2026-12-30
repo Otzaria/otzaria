@@ -21,6 +21,14 @@ const Map<String, String> _qwertyToHebrew = {
   ';': 'ף', "'": ',', ',': 'ת', '.': 'ץ', '/': '.', '`': ';',
 };
 
+final Map<String, String> _hebrewToQwerty = {
+  for (final MapEntry(:key, :value) in _qwertyToHebrew.entries) value: key,
+};
+
+/// מה כתוב באנגלית על המקש שמפיק את האות העברית [letter]; null לתו אחר.
+String? qwertyKeyForHebrew(String letter) =>
+    _hebrewLetter.hasMatch(letter) ? _hebrewToQwerty[letter] : null;
+
 final RegExp _hebrewLetter = RegExp(r'[א-ת]');
 final RegExp _latinLetter = RegExp(r'[a-zA-Z]');
 

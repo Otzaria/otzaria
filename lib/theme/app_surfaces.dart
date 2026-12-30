@@ -68,6 +68,14 @@ class AppSurfaces {
   static Color cardRowDivider(BuildContext context) =>
       _s(context).cardRowDivider;
 
+  /// תיאור רקע על כרטיס, אפור יותר מהטקסט המשני הרגיל.
+  static Color quietText(ColorScheme cs) =>
+      Color.lerp(cs.onSurfaceVariant, cs.outline, 0.7)!;
+
+  /// [quietText] על [panelSection], כהה ממנו כדי שהניגודיות תישאר מעל 4.5.
+  static Color quietTextOnSection(ColorScheme cs) =>
+      Color.lerp(cs.onSurfaceVariant, cs.outline, 0.4)!;
+
   /// קו מפריד בין שורות ברשימה (DD-12). בתוך `AppCard.section` המפריד הוא
   /// רווח שקוף, לא קו.
   static Color subtleDivider(ColorScheme cs) =>
@@ -294,6 +302,10 @@ class AppSurfaces {
   /// שקוף מספיק כדי שלא יתחרה בהתאמה מילולית.
   static Color semanticPassageHighlight(ColorScheme cs) =>
       cs.error.withValues(alpha: 0.12);
+
+  /// רקע החלק שמתאים לחיפוש בשם של הגדרה או של פעולה: 20% primary.
+  static Color settingsSearchMatch(ColorScheme cs) =>
+      cs.primary.withValues(alpha: 0.2);
 
   /// מילוי חיווי ההפלה של חלונית קריאה — המלבן שמסמן היכן תיפול החלונית.
   ///

@@ -6,6 +6,7 @@ import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/stored_shortcut.dart';
 import 'package:otzaria/settings/engine/settings_wrapper.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -1369,20 +1370,6 @@ class SettingsRepository {
     return !ShortcutValidator.macReservedShortcuts.contains(normalized);
   }
 
-  Future<void> resetShortcuts() async {
-    // Remove all individual shortcut settings
-    for (final key in ShortcutValidator.shortcutKeys) {
-      await _settings.remove(key);
-    }
-    for (final legacyKeys in ShortcutValidator.legacyShortcutAliases.values) {
-      for (final legacyKey in legacyKeys) {
-        await _settings.remove(legacyKey);
-      }
-    }
-    // Set the main shortcuts map back to the default values
-    await _settings.setValue('shortcuts', ShortcutValidator.defaultShortcuts);
-  }
-
   Future<void> updateShortcut(String key, String value) async {
     final canonicalKey = ShortcutValidator.canonicalSettingKey(key);
 
@@ -1406,6 +1393,30 @@ class SettingsRepository {
       updatedShortcuts.remove(legacyKey);
     }
     await _settings.setValue('shortcuts', updatedShortcuts);
+  }
+
+  /// מחזיר כל קיצור ב-[values] בדיוק למצב השמור הנתון, בכתיבה אחת של המפה.
+  Future<void> writeStoredShortcuts(Map<String, StoredShortcut> values) async {
+    for (final MapEntry(:key, value: stored) in values.entries) {
+      for (final storageKey in StoredShortcut.storageKeysOf(key)) {
+        final value = stored.direct[storageKey];
+        if (value == null) {
+          await _settings.remove(storageKey);
+        } else {
+          await _settings.setValue(storageKey, value);
+        }
+      }
+    }
+    final central = _settings.getValue<Map<dynamic, dynamic>>(
+      StoredShortcut.centralKey,
+      defaultValue: <dynamic, dynamic>{},
+    );
+    final updated = Map<String, String>.from(central);
+    for (final MapEntry(:key, value: stored) in values.entries) {
+      StoredShortcut.storageKeysOf(key).forEach(updated.remove);
+      updated.addAll(stored.central);
+    }
+    await _settings.setValue(StoredShortcut.centralKey, updated);
   }
 
   /// Initialize default settings to disk if this is the first app launch

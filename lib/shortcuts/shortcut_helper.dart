@@ -371,6 +371,35 @@ class ShortcutHelper {
     return value;
   }
 
+  /// ההקשות ש-[matchesShortcut] מקבל עבור [shortcut], כמחרוזות להשוואה: גם
+  /// לוח הספרות, וגם Shift עם מקש ה-`=`. לשני קיצורים שיש להם הקשה משותפת
+  /// אותה הקשה מפעילה את שניהם.
+  static Set<String> keystrokesOf(String shortcut) {
+    final normalized = normalizeShortcut(shortcut);
+    if (normalized == null || normalized.isEmpty) return const {};
+    final parts = normalized.split('+');
+    final main = parts.removeLast();
+    final modifiers = parts.toSet();
+    String stroke(Set<String> modifiers, Object key) => [
+      for (final modifier in const ['ctrl', 'shift', 'alt', 'meta'])
+        if (modifiers.contains(modifier)) modifier,
+      key,
+    ].join('+');
+
+    final key = KeyMap.keyFor(main);
+    if (key == null) return {stroke(modifiers, main)};
+    return {
+      for (final accepted in [key, ...KeyMap.equivalentKeysFor(main)])
+        stroke(modifiers, accepted.keyId),
+      if (main == 'equal' || main == 'plus')
+        for (final accepted in [
+          LogicalKeyboardKey.equal,
+          LogicalKeyboardKey.add,
+        ])
+          stroke({...modifiers, 'shift'}, accepted.keyId),
+    };
+  }
+
   static bool _isKnownMainKey(String mainKey) {
     if (mainKey.length == 1 &&
         mainKey.codeUnitAt(0) >= 97 &&
@@ -399,6 +428,39 @@ class ShortcutHelper {
       if (byPosition != null) return byPosition;
     }
     return event.logicalKey;
+  }
+
+  static final _modifierKeys = {
+    LogicalKeyboardKey.control,
+    LogicalKeyboardKey.controlLeft,
+    LogicalKeyboardKey.controlRight,
+    LogicalKeyboardKey.shift,
+    LogicalKeyboardKey.shiftLeft,
+    LogicalKeyboardKey.shiftRight,
+    LogicalKeyboardKey.alt,
+    LogicalKeyboardKey.altLeft,
+    LogicalKeyboardKey.altRight,
+    LogicalKeyboardKey.altGraph,
+    LogicalKeyboardKey.meta,
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.metaRight,
+  };
+
+  static bool isModifierKey(LogicalKeyboardKey key) =>
+      _modifierKeys.contains(key);
+
+  /// מקשי הצירוף שמוחזקים עכשיו.
+  static Set<LogicalKeyboardKey> get pressedModifiers =>
+      HardwareKeyboard.instance.logicalKeysPressed.where(isModifierKey).toSet();
+
+  /// הצירוף של [event] עם מקשי הצירוף שמוחזקים, מנורמל. מקש שאינו מוכר מוחזר
+  /// כמו שהוא, ו-[isRecognized] דוחה אותו.
+  static String shortcutFromEvent(KeyEvent event) {
+    final raw = formatKeysToShortcut({
+      ...pressedModifiers,
+      logicalKeyToStore(event),
+    });
+    return normalizeShortcut(raw) ?? raw;
   }
 
   /// ממיר קבוצה של [LogicalKeyboardKey] למחרוזת קיצור (כגון `'ctrl+shift+f'`).

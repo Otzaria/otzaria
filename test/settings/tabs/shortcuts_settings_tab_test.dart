@@ -1,0 +1,801 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/core/windowing/runner_window_channel.dart';
+import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/settings/shortcuts/shortcut_row_tile.dart';
+import 'package:otzaria/settings/widgets/expandable_settings_tile.dart';
+import 'package:otzaria/shortcuts/catalog/shortcut_catalog.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
+import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut_registry.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/shortcut_undo_history.dart';
+import 'package:otzaria/shortcuts/view/shortcut_label.dart';
+import 'package:otzaria/shortcuts/view/shortcut_recorder.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_surface_colors.dart';
+import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/misc/rtl_icon.dart';
+
+import '../../helpers/memory_settings_cache.dart';
+import '../../helpers/shortcuts_tab_harness.dart';
+
+const _history = 'key-shortcut-open-history';
+const _workspace = 'key-shortcut-switch-workspace';
+const _commentators = 'key-shortcut-open-commentators-tab';
+const _ctrl = [LogicalKeyboardKey.controlLeft];
+
+const _dynamic = DynamicShortcut(
+  id: 'd1',
+  key: 'ctrl+j',
+  kind: DynamicShortcutKind.setTextDisplay,
+  change: DynamicDisplayChange(nikud: DynamicMarkChange.hide),
+);
+
+void main() {
+  late SettingsBloc settings;
+
+  setUp(() async {
+    ShortcutUndoHistory.clear();
+    ShortcutHelper.isMacForTesting = false;
+    await Settings.init(cacheProvider: MemorySettingsCache());
+    DynamicShortcutRegistry.instance.replaceAll(const []);
+    ShortcutValidator.registerPluginShortcutKeys(const {});
+    ShortcutValidator.registerPluginShortcuts(const {});
+  });
+  tearDown(() {
+    ShortcutHelper.isMacForTesting = null;
+    RunnerWindowChannel.debugSupportedOverride = null;
+    DynamicShortcutRegistry.instance.replaceAll(const []);
+    ShortcutValidator.registerPluginShortcutKeys(const {});
+  });
+
+  // ה-bloc נוצר בתוך גוף הבדיקה, כדי שהאירועים שלו ירוצו באזור הזמן המדומה.
+  SettingsBloc createSettings() {
+    final bloc = SettingsBloc(repository: SettingsRepository());
+    addTearDown(() => unawaited(bloc.close()));
+    return bloc;
+  }
+
+  Future<void> pumpTab(
+    WidgetTester tester, {
+    PluginSystemState? plugins,
+    Size size = const Size(900, 700),
+    ThemeData? theme,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    settings = createSettings();
+    await tester.pumpWidget(
+      buildShortcutsTab(settings, plugins: plugins, theme: theme),
+    );
+    await tester.pumpAndSettle();
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+  }
+
+  ScrollPosition scrollOf(WidgetTester tester) =>
+      tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+  group('נושאים', () {
+    testWidgets('כל הנושאים סגורים בכניסה, ורק אחד פתוח בכל פעם', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      for (final topic in ShortcutCatalog.topics) {
+        expect(find.text(topic.title), findsOneWidget);
+      }
+      expect(find.byType(ShortcutRowTile), findsNothing);
+
+      await toggleShortcutSection(tester, 'כרטיסיות');
+      expect(shortcutRow('key-shortcut-close-tab'), findsOneWidget);
+      await toggleShortcutSection(tester, 'סימניות, הערות והיסטוריה');
+      expect(shortcutRow('key-shortcut-close-tab'), findsNothing);
+      expect(shortcutRow(_history), findsOneWidget);
+      await toggleShortcutSection(tester, 'סימניות, הערות והיסטוריה');
+      expect(find.byType(ShortcutRowTile), findsNothing);
+    });
+
+    testWidgets('בנושא מוצגות כל הפעולות שלו, גם בלי קיצור', (tester) async {
+      RunnerWindowChannel.debugSupportedOverride = true;
+      await pumpTab(tester);
+      for (final topic in ShortcutCatalog.topics) {
+        await toggleShortcutSection(tester, topic.title);
+        for (final action in topic.actions) {
+          expect(shortcutRow(action.key), findsOneWidget, reason: action.key);
+        }
+        for (final shortcut in topic.fixed) {
+          expect(shortcutRow(shortcut.id), findsOneWidget);
+        }
+      }
+    });
+
+    testWidgets('ב"לבן" בבהיר קו האזורים תוחם את שורות הנושא הפתוח', (
+      tester,
+    ) async {
+      final theme = AppThemeData.light(
+        AppThemeData.createColorScheme(AppSeedColors.white, Brightness.light),
+        compactMenuMode: false,
+        variant: AppThemeVariant.white,
+      );
+      await pumpTab(tester, theme: theme);
+      await toggleShortcutSection(tester, 'כרטיסיות');
+
+      final line = theme.extension<AppSurfaceColors>()!.regionBorder!;
+      final borders = [
+        for (final material in tester.widgetList<Material>(
+          find.byType(Material),
+        ))
+          if (material.shape case final Border border) border,
+      ];
+      expect(borders.length, greaterThan(2));
+      expect(borders.first.top.color, line);
+      expect(borders.last.bottom.color, line);
+      expect(borders[1].top.style, BorderStyle.none);
+      // בין השורות רק המפריד העדין של רשימה.
+      expect(
+        borders[1].bottom.color,
+        AppSurfaces.subtleDivider(theme.colorScheme),
+      );
+    });
+
+    testWidgets('"חלון חדש" אינו מוצג בלי ריבוי חלונות', (tester) async {
+      RunnerWindowChannel.debugSupportedOverride = false;
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'מסכים וחלונות');
+      expect(shortcutRow(_workspace), findsOneWidget);
+      expect(shortcutRow(ShortcutValidator.openNewWindowKey), findsNothing);
+    });
+
+    testWidgets('הכותרת שנלחצה אינה זזה בשום פריים כשנושא מעליה נסגר', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'דפים, פרקים וקטעים');
+      final header = shortcutSectionHeader('מסכים וחלונות');
+      await tester.ensureVisible(header);
+      await tester.pumpAndSettle();
+      final position = scrollOf(tester);
+      // הכותרת באמצע המסך, ומעליה יותר תוכן ממה שייסגר.
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final before = tester.getTopLeft(header).dy;
+
+      await tester.tap(header);
+      final tops = <double>[];
+      for (var i = 0; i < 16; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        tops.add(tester.getTopLeft(header).dy);
+      }
+      expect(
+        tops,
+        everyElement(moreOrLessEquals(before, epsilon: 1.5)),
+        reason: 'מיקום הכותרת בכל פריים: $tops',
+      );
+      await tester.pumpAndSettle();
+      expect(shortcutRow('key-shortcut-next-toc'), findsNothing);
+      expect(shortcutRow(_workspace), findsOneWidget);
+    });
+
+    testWidgets('פתיחת נושא באמצע המסך אינה גוללת, גם כשהוא ארוך מהמסך', (
+      tester,
+    ) async {
+      await pumpTab(tester, size: const Size(900, 500));
+      final header = shortcutSectionHeader('דפים, פרקים וקטעים');
+      final before = tester.getTopLeft(header).dy;
+      await tester.tap(header);
+      await tester.pumpAndSettle();
+      expect(scrollOf(tester).pixels, 0);
+      expect(tester.getTopLeft(header).dy, before);
+      expect(scrollOf(tester).maxScrollExtent, greaterThan(500));
+    });
+
+    testWidgets('כותרת בתחתית המסך עולה רק עד שרואים שורה מתחתיה', (
+      tester,
+    ) async {
+      await pumpTab(tester, size: const Size(900, 500));
+      final header = shortcutSectionHeader('מסכים וחלונות');
+      final position = scrollOf(tester);
+      position.jumpTo(
+        position.pixels + tester.getBottomLeft(header).dy - 500,
+      );
+      await tester.pump();
+      final before = tester.getRect(header);
+      expect(before.bottom, moreOrLessEquals(500, epsilon: 1));
+
+      await tester.tap(header);
+      await tester.pump(const Duration(milliseconds: 16));
+      final tops = <double>[];
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        tops.add(tester.getTopLeft(header).dy);
+      }
+      final settled = tester.getTopLeft(header).dy;
+      expect(settled, moreOrLessEquals(before.top - before.height, epsilon: 2));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(header).dy,
+        settled,
+        reason: 'אין תנועה נוספת אחרי הפתיחה: $tops',
+      );
+    });
+
+    testWidgets('הכפתורים בטור אחד, ורווח שווה משני צדי השורות המוזחות', (
+      tester,
+    ) async {
+      const library = 'key-shortcut-open-library-browser';
+      await Settings.setValue<String>(library, 'ctrl+shift+y');
+      await pumpTab(tester, size: const Size(1280, 900));
+      await toggleShortcutSection(tester, 'מסכים וחלונות');
+      Rect button(String id) => tester.getRect(
+        find
+            .descendant(
+              of: shortcutRow(id),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is ButtonStyleButton && widget is! IconButton,
+              ),
+            )
+            .last,
+      );
+      for (final id in [library, _workspace]) {
+        final row = tester.getRect(shortcutRow(id));
+        const margin = AppTokens.spaceMD + AppTokens.spaceLG;
+        expect(button(id).left - row.left, margin, reason: id);
+        final icon = tester.getRect(
+          find.descendant(of: shortcutRow(id), matching: find.byType(RtlIcon)),
+        );
+        expect(row.right - icon.right, margin, reason: id);
+      }
+    });
+
+    testWidgets('בהפחתת תנועה הפתיחה מיידית והכותרת נשארת במקומה', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'דפים, פרקים וקטעים');
+      final header = shortcutSectionHeader('מסכים וחלונות');
+      await tester.ensureVisible(header);
+      await tester.pump();
+      final position = scrollOf(tester);
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final before = tester.getTopLeft(header).dy;
+      await tester.tap(header);
+      await tester.pump();
+      expect(
+        tester.getTopLeft(header).dy,
+        moreOrLessEquals(before, epsilon: 1.5),
+      );
+      await tester.pumpAndSettle();
+      expect(shortcutRow(_workspace), findsOneWidget);
+    });
+  });
+
+  group('שינוי קיצור', () {
+    testWidgets('הקלטה שומרת, מודיעה ומציעה ביטול שמחזיר את הקודם', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      await openShortcutRecorder(tester, _history);
+      await pressShortcut(tester, LogicalKeyboardKey.keyJ, modifiers: _ctrl);
+
+      expect(find.byType(ShortcutRecorder), findsNothing);
+      expect(shownKeys(_history, 'ctrl+j'), findsOneWidget);
+      expect(find.textContaining('נשמר: '), findsOneWidget);
+
+      await tester.tap(find.text('בטל'));
+      await tester.pumpAndSettle();
+      expect(shownKeys(_history, 'ctrl+h'), findsOneWidget);
+      expect(find.text('השינוי בוטל'), findsOneWidget);
+      expect(Settings.containsKey(_history), isFalse);
+      await drainSnack(tester);
+    });
+
+    testWidgets('העברה: השנייה נשארת בלי קיצור, והביטול מחזיר את שתיהן', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      await openShortcutRecorder(tester, _history);
+      await pressShortcut(tester, LogicalKeyboardKey.keyK, modifiers: _ctrl);
+      await tester.tap(find.text('העבר לכאן'));
+      await tester.pumpAndSettle();
+      expect(settings.state.shortcuts[_history], 'ctrl+k');
+      expect(settings.state.shortcuts[_workspace], '');
+
+      await tester.tap(find.text('בטל'));
+      await tester.pumpAndSettle();
+      expect(settings.state.shortcuts[_history], 'ctrl+h');
+      expect(settings.state.shortcuts[_workspace], 'ctrl+k');
+      await drainSnack(tester);
+    });
+
+    testWidgets('כפתור ברירת המחדל מוצג רק כששונה, ואומר לאיזה צירוף', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      await showShortcutRow(tester, _history);
+      final reset = find.byTooltip(
+        'החזר לברירת המחדל (${isolatedShortcut('ctrl+h')})',
+      );
+      expect(reset, findsNothing);
+
+      await openShortcutRecorder(tester, _history);
+      await pressShortcut(tester, LogicalKeyboardKey.keyJ, modifiers: _ctrl);
+      expect(reset, findsOneWidget);
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(shownKeys(_history, 'ctrl+h'), findsOneWidget);
+      expect(reset, findsNothing);
+      await drainSnack(tester);
+    });
+
+    testWidgets('ברירת מחדל שנתפסה בינתיים פותחת את שאלת ההעברה', (
+      tester,
+    ) async {
+      await Settings.setValue<String>(_history, 'ctrl+j');
+      await Settings.setValue<String>(_workspace, 'ctrl+h');
+      await pumpTab(tester);
+      await showShortcutRow(tester, _history);
+      await tester.tap(
+        find.byTooltip('החזר לברירת המחדל (${isolatedShortcut('ctrl+h')})'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('העבר לכאן'), findsOneWidget);
+      await tester.tap(find.text('העבר לכאן'));
+      await tester.pumpAndSettle();
+      expect(settings.state.shortcuts[_history], 'ctrl+h');
+      expect(Settings.containsKey(_history), isFalse);
+      expect(settings.state.shortcuts[_workspace], '');
+      await drainSnack(tester);
+    });
+
+    testWidgets('ההקלטה בתוך השורה, בלי חלון, והשורה כולה נשארת במסך', (
+      tester,
+    ) async {
+      await pumpTab(tester, size: const Size(900, 500));
+      await showShortcutRow(tester, _history);
+      final position = scrollOf(tester);
+      position.jumpTo(
+        position.pixels + tester.getBottomLeft(shortcutRow(_history)).dy - 500,
+      );
+      await tester.pump();
+      await openShortcutRecorder(tester, _history);
+      expect(find.byType(Dialog), findsNothing);
+      expect(
+        find.descendant(
+          of: shortcutRow(_history),
+          matching: find.text('הקש קיצור'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getBottomLeft(shortcutRow(_history)).dy,
+        lessThanOrEqualTo(500.5),
+      );
+      await pressShortcut(tester, LogicalKeyboardKey.escape);
+    });
+
+    testWidgets('לחיצה על שורה אחרת עוברת להקליט בה', (tester) async {
+      const first = 'key-shortcut-open-bookmarks';
+      await pumpTab(tester);
+      await openShortcutRecorder(tester, first);
+      await tester.tap(
+        find.descendant(
+          of: shortcutRow(_history),
+          matching: find.byType(ListTile),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ShortcutRecorder), findsOneWidget);
+      expect(
+        find.descendant(
+          of: shortcutRow(_history),
+          matching: find.byType(ShortcutRecorder),
+        ),
+        findsOneWidget,
+      );
+      await pressShortcut(tester, LogicalKeyboardKey.keyJ, modifiers: _ctrl);
+      expect(settings.state.shortcuts[_history], 'ctrl+j');
+      expect(settings.state.shortcuts[first], 'ctrl+shift+b');
+      await drainSnack(tester);
+    });
+
+    testWidgets('קיצור דינמי: מקליטים בתוך החלון שלו, ו-Esc לא סוגר אותו', (
+      tester,
+    ) async {
+      DynamicShortcutRegistry.instance.replaceAll(const [_dynamic]);
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'קיצורים דינמיים');
+      await tester.tap(find.text('ערוך'));
+      await tester.pumpAndSettle();
+      final record = find.text('הקלט מקשים');
+      await tester.ensureVisible(record);
+      await tester.pumpAndSettle();
+      await tester.tap(record);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await pressShortcut(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(ShortcutRecorder), findsNothing);
+
+      await tester.tap(record);
+      await tester.pumpAndSettle();
+      await pressShortcut(tester, LogicalKeyboardKey.keyJ, modifiers: _ctrl);
+      expect(find.byType(ShortcutRecorder), findsNothing);
+      await tester.tap(find.text('שמור'));
+      await tester.pumpAndSettle();
+      expect(DynamicShortcutRegistry.instance.shortcuts.single.key, 'ctrl+j');
+      await drainSnack(tester);
+    });
+
+    testWidgets('הפוקוס חוזר לשורה בביטול ובשמירה', (tester) async {
+      await pumpTab(tester);
+      bool rowHasFocus() => tester
+          .widget<ListTile>(
+            find.descendant(
+              of: shortcutRow(_history),
+              matching: find.byType(ListTile),
+            ),
+          )
+          .focusNode!
+          .hasPrimaryFocus;
+
+      await openShortcutRecorder(tester, _history);
+      expect(rowHasFocus(), isFalse);
+      await pressShortcut(tester, LogicalKeyboardKey.escape);
+      expect(rowHasFocus(), isTrue);
+
+      // Enter על השורה הממוקדת פותח שוב.
+      await pressShortcut(tester, LogicalKeyboardKey.enter);
+      expect(find.byType(ShortcutRecorder), findsOneWidget);
+      await pressShortcut(tester, LogicalKeyboardKey.keyJ, modifiers: _ctrl);
+      expect(rowHasFocus(), isTrue);
+      await drainSnack(tester);
+    });
+  });
+
+  group('הקיצורים שלך', () {
+    testWidgets('בלי שינויים: הסבר, בלי חץ ובלי לחיצה', (tester) async {
+      await pumpTab(tester);
+      final tile = tester.widget<ExpandableSettingsTile>(
+        shortcutSectionHeader('קיצורים ששינית'),
+      );
+      expect(tile.onTap, isNull);
+      expect(tile.subtitle, 'כל הקיצורים כמו בברירת המחדל');
+    });
+
+    testWidgets('עד שלושה שמות, ומעבר לזה מספר; ברירת המחדל מוצגת בשורה', (
+      tester,
+    ) async {
+      await Settings.setValue<String>(_history, 'ctrl+j');
+      await Settings.setValue<String>(_commentators, 'ctrl+q');
+      await pumpTab(tester);
+      expect(find.text('פתח כרטיסיית מפרשים, היסטוריה'), findsOneWidget);
+
+      await toggleShortcutSection(tester, 'קיצורים ששינית');
+      expect(
+        find.text('ברירת המחדל: ${isolatedShortcut('ctrl+h')}'),
+        findsOneWidget,
+      );
+      expect(find.text('ברירת המחדל: בלי קיצור'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await Settings.setValue<String>(_workspace, 'ctrl+u');
+      await Settings.setValue<String>('key-shortcut-open-settings', '');
+      await pumpTab(tester);
+      expect(find.text('4 פעולות'), findsOneWidget);
+    });
+
+    testWidgets('איפוס הכול אחרי אישור, והקיצורים הדינמיים נשארים', (
+      tester,
+    ) async {
+      DynamicShortcutRegistry.instance.replaceAll(const [_dynamic]);
+      await Settings.setValue<String>(_history, 'ctrl+q');
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'קיצורים ששינית');
+      await tester.ensureVisible(find.text('איפוס כל הקיצורים'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('איפוס כל הקיצורים'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('הקיצורים הדינמיים לא ישתנו'), findsOneWidget);
+      expect(settings.state.shortcuts[_history], isNot('ctrl+h'));
+
+      await tester.tap(find.text('איפוס'));
+      await tester.pumpAndSettle();
+      expect(settings.state.shortcuts[_history], 'ctrl+h');
+      expect(find.text('כל הקיצורים כמו בברירת המחדל'), findsOneWidget);
+      expect(DynamicShortcutRegistry.instance.shortcuts, [_dynamic]);
+      await drainSnack(tester);
+    });
+
+    testWidgets('איפוס הכול ניתן לביטול, והפוקוס עובר לכותרת', (tester) async {
+      await Settings.setValue<String>(_history, 'ctrl+q');
+      await Settings.setValue<String>(_workspace, '');
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'קיצורים ששינית');
+      await tester.ensureVisible(find.text('איפוס כל הקיצורים'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('איפוס כל הקיצורים'));
+      await tester.pumpAndSettle();
+      expect(find.text('פעולה זו אינה הפיכה!'), findsNothing);
+      await tester.tap(find.text('איפוס'));
+      await tester.pumpAndSettle();
+      expect(
+        FocusManager.instance.primaryFocus!.debugLabel,
+        'changed_header_empty',
+      );
+
+      await tester.tap(find.text('בטל'));
+      await tester.pumpAndSettle();
+      expect(settings.state.shortcuts[_history], 'ctrl+q');
+      expect(settings.state.shortcuts[_workspace], '');
+      await drainSnack(tester);
+    });
+
+    testWidgets('איפוס שיוצר התנגשות אומר זאת', (tester) async {
+      DynamicShortcutRegistry.instance.replaceAll([
+        _dynamic.copyWith(key: 'ctrl+h'),
+      ]);
+      await Settings.setValue<String>(_history, 'ctrl+q');
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'קיצורים ששינית');
+      await tester.ensureVisible(find.text('איפוס כל הקיצורים'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('איפוס כל הקיצורים'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('איפוס'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('אותו צירוף משמש כמה פעולות'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('"היסטוריה"'), findsOneWidget);
+      await drainSnack(tester);
+    });
+
+    testWidgets('החזרת פריט מעבירה את הפוקוס לכותרת, גם כשהוא האחרון', (
+      tester,
+    ) async {
+      await Settings.setValue<String>(_history, 'ctrl+q');
+      await Settings.setValue<String>(_commentators, 'ctrl+u');
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'קיצורים ששינית');
+      for (final (id, label) in [
+        (_commentators, 'changed_header'),
+        (_history, 'changed_header_empty'),
+      ]) {
+        final reset = find.descendant(
+          of: shortcutRow(id),
+          matching: find.byType(AppIconButton),
+        );
+        await tester.ensureVisible(reset);
+        await tester.pumpAndSettle();
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+        expect(FocusManager.instance.primaryFocus!.debugLabel, label);
+      }
+      await drainSnack(tester);
+    });
+
+    testWidgets('פוקוס על כפתור האיפוס אינו מסמן את השורה, ו-Tab מגיע אליו', (
+      tester,
+    ) async {
+      await Settings.setValue<String>(_history, 'ctrl+q');
+      await pumpTab(tester);
+      await showShortcutRow(tester, _history);
+      final row = tester
+          .widget<ListTile>(
+            find.descendant(
+              of: shortcutRow(_history),
+              matching: find.byType(ListTile),
+            ),
+          )
+          .focusNode!;
+      row.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(row.hasFocus, isFalse);
+      expect(
+        FocusManager.instance.primaryFocus!.context!
+            .findAncestorWidgetOfExactType<AppIconButton>(),
+        isNotNull,
+      );
+      await pressShortcut(tester, LogicalKeyboardKey.enter);
+      expect(settings.state.shortcuts[_history], 'ctrl+h');
+      await drainSnack(tester);
+    });
+
+    testWidgets('שורת הכרטיסיות אומרת כשחלק מהצירופים נתפסו', (tester) async {
+      await Settings.setValue<String>(_history, 'ctrl+3');
+      await pumpTab(tester);
+      await showShortcutRow(tester, 'fixed:tab-by-position');
+      expect(
+        find.text('${isolatedShortcut('ctrl+3')} מפעיל עכשיו: היסטוריה'),
+        findsOneWidget,
+      );
+      expect(find.text('התנגשות'), findsNothing);
+    });
+
+    testWidgets('מחיקת קיצור דינמי ניתנת לביטול', (tester) async {
+      DynamicShortcutRegistry.instance.replaceAll(const [_dynamic]);
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'קיצורים דינמיים');
+      await tester.tap(find.text('מחק'));
+      await tester.pumpAndSettle();
+      expect(shortcutRow(_dynamic.settingKey), findsNothing);
+      await tester.tap(find.text('בטל'));
+      await tester.pumpAndSettle();
+      expect(shortcutRow(_dynamic.settingKey), findsOneWidget);
+      await drainSnack(tester);
+    });
+
+    testWidgets('"תוספים" מוצג רק כשיש כאלה, ואפשר לתת להם קיצור', (
+      tester,
+    ) async {
+      await pumpTab(tester);
+      expect(find.text('תוספים'), findsNothing);
+
+      final key = ShortcutValidator.openPluginShortcutKey('demo');
+      ShortcutValidator.registerPluginShortcutKeys({key: 'פתיחת תוסף demo'});
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpTab(tester, plugins: PluginSystemLoaded([testPlugin('demo')]));
+      await toggleShortcutSection(tester, 'תוספים');
+      expect(find.text('פתיחת תוסף demo'), findsOneWidget);
+      await tester.tap(find.text('הוסף קיצור'));
+      await tester.pumpAndSettle();
+      await pressShortcut(tester, LogicalKeyboardKey.keyJ, modifiers: _ctrl);
+      expect(settings.state.shortcuts[key], 'ctrl+j');
+      await drainSnack(tester);
+    });
+  });
+
+  group('התנגשות קיימת', () {
+    testWidgets('השורה אומרת מי עוד משתמש בצירוף, והנושא הסגור מסומן', (
+      tester,
+    ) async {
+      await Settings.setValue<String>(_history, 'ctrl+k');
+      await pumpTab(tester);
+      expect(find.text('התנגשות'), findsNWidgets(2));
+
+      await showShortcutRow(tester, _history);
+      expect(
+        find.text('אותו צירוף משמש גם: החלף שולחן עבודה'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('קיצור ישן שיושב על קיצור קבוע מסומן גם הוא', (tester) async {
+      await Settings.setValue<String>(_history, 'f11');
+      await pumpTab(tester);
+      await showShortcutRow(tester, _history);
+      expect(find.text('אותו צירוף משמש גם: מסך מלא'), findsOneWidget);
+    });
+
+    testWidgets('פעולות שחולקות צירוף בכוונה אינן מסומנות', (tester) async {
+      await pumpTab(tester);
+      expect(find.text('התנגשות'), findsNothing);
+    });
+  });
+
+  group('נגישות', () {
+    testWidgets('שורה מוכרזת פעם אחת עם השם, הצירוף והפעולה', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpTab(tester);
+      await showShortcutRow(tester, _history);
+      final node = tester.getSemantics(
+        find.descendant(
+          of: shortcutRow(_history),
+          matching: find.byType(ListTile),
+        ),
+      );
+      expect(node.label, contains('היסטוריה'));
+      expect(node.label, matches(RegExp(r'CTRL\s\+\sH')));
+      expect(node.label, contains('לחץ לשינוי'));
+      expect(node, isSemantics(isButton: true, hasTapAction: true));
+      expect(
+        find.semantics.byLabel(RegExp(r'CTRL\s\+\sH')),
+        findsOne,
+        reason: 'הכפתור שבתוך השורה אינו מוכרז שוב',
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('כותרת הנושא מכריזה אם הוא פתוח', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpTab(tester);
+      Finder header() => find.descendant(
+        of: shortcutSectionHeader('כרטיסיות'),
+        matching: find.byType(ListTile),
+      );
+      expect(
+        tester.getSemantics(header()),
+        isSemantics(hasExpandedState: true, isExpanded: false),
+      );
+      await toggleShortcutSection(tester, 'כרטיסיות');
+      expect(
+        tester.getSemantics(header()),
+        isSemantics(hasExpandedState: true, isExpanded: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('Tab עובר בין השורות, תחנה אחת לכל שורה', (tester) async {
+      await pumpTab(tester);
+      await toggleShortcutSection(tester, 'מפרשים וחלוניות');
+      final header = tester.widget<ListTile>(
+        find.descendant(
+          of: shortcutSectionHeader('מפרשים וחלוניות'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      header.focusNode!.requestFocus();
+      await tester.pump();
+      for (final action
+          in ShortcutCatalog.topics
+              .firstWhere((t) => t.id == 'panes')
+              .actions) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(
+          tester
+              .widget<ListTile>(
+                find.descendant(
+                  of: shortcutRow(action.key),
+                  matching: find.byType(ListTile),
+                ),
+              )
+              .focusNode!
+              .hasFocus,
+          isTrue,
+          reason: action.key,
+        );
+      }
+    });
+  });
+
+  testWidgets('בממשק באנגלית הכול מתורגם', (tester) async {
+    tester.view.physicalSize = const Size(1100, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    RunnerWindowChannel.debugSupportedOverride = true;
+    settings = createSettings();
+    await tester.pumpWidget(
+      buildShortcutsTab(settings, language: SettingsLanguage.english),
+    );
+    await tester.pumpAndSettle();
+    final hebrew = RegExp('[א-ת]');
+    void expectEnglish() {
+      for (final text in tester.widgetList<Text>(find.byType(Text))) {
+        final shown = text.data ?? text.textSpan!.toPlainText();
+        expect(shown, isNot(matches(hebrew)));
+      }
+    }
+
+    expectEnglish();
+    for (final topic in ShortcutCatalog.topics) {
+      await toggleShortcutSection(
+        tester,
+        resolveSettingsText(topic.title, language: SettingsLanguage.english),
+      );
+      expectEnglish();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
