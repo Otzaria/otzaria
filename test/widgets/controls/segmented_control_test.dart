@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/controls/segmented_control.dart';
 
 void main() {
@@ -416,9 +417,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('תווית נחתכת גם בלי אייקון: 2×2 עם האייקונים', (tester) async {
-      // 360: מקטע 90, ל-"Three" נשארים 66.
+    testWidgets('לפני שתי שורות: שורה אחת בריווח הצר (PR #8506)', (
+      tester,
+    ) async {
+      // 360: מקטע 90. בריווח הרגיל ל-"Three" (70) נשארים 66, בצר (8) 74.
       await tester.pumpWidget(at(360));
+      expect(rows, findsOneWidget);
+      expect(find.byIcon(icons[2]), findsNothing);
+      final padding = tester
+          .widget<SegmentedButton<int>>(rows)
+          .style!
+          .padding!
+          .resolve(const <WidgetState>{})!;
+      expect(padding.horizontal, 16);
+      for (final p in tester.renderObjectList<RenderParagraph>(
+        find.byType(RichText),
+      )) {
+        expect(p.didExceedMaxLines, isFalse);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('תווית נחתכת גם בלי אייקון: 2×2 עם האייקונים', (tester) async {
+      // 320: מקטע 80, ל-"Three" נשארים 64 גם בריווח הצר.
+      await tester.pumpWidget(at(320));
       expect(rows, findsNWidgets(2));
       // בשתי שורות מקטע של 180: האייקונים חוזרים, וכל התוויות שלמות.
       expect(find.byIcon(icons[2]), findsOneWidget);
@@ -430,9 +452,36 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
+      // שתי השורות פקד אחד: המסגרות נוגעות בקו משותף, בלי רווח. בבדיקה אזור
+      // המגע מרופד (48): 4 מעל כל מסגרת (בגובה 40) ומתחתיה.
+      final top = tester.getRect(rows.first),
+          bottom = tester.getRect(rows.last);
+      expect((bottom.top + 4) - (top.bottom - 4), -AppTokens.borderThin);
+
       // בלי ההגדרה: שורה אחת, כמו קודם.
-      await tester.pumpWidget(at(360, twoRows: false));
+      await tester.pumpWidget(at(320, twoRows: false));
       expect(rows, findsOneWidget);
+    });
+
+    testWidgets('2×2: לחיצה ליד הקו המשותף הולכת לשורה שבצד שלה', (
+      tester,
+    ) async {
+      final calls = <int>[];
+      await tester.pumpWidget(
+        Theme(
+          data: ThemeData(materialTapTargetSize: MaterialTapTargetSize.padded),
+          child: at(320, current: 2, onChanged: calls.add),
+        ),
+      );
+      expect(rows, findsNWidgets(2));
+      // באזור מגע מרופד (טלפון) השורות חופפות גם בריווח שמעל המסגרת ומתחתיה.
+      final line = tester.getRect(rows.last).top + 4;
+      final x = tester.getCenter(find.text('One')).dx;
+      await tester.tapAt(Offset(x, line - 2));
+      await tester.pump();
+      await tester.tapAt(Offset(x, line + 3));
+      await tester.pump();
+      expect(calls, [1, 3]);
     });
 
     testWidgets('הגדלת טקסט נמדדת: אותו רוחב, ב-×2 שתי שורות', (tester) async {
@@ -450,7 +499,7 @@ void main() {
       await tester.pumpWidget(
         StatefulBuilder(
           builder: (context, setState) => at(
-            360,
+            320,
             current: current,
             onChanged: (v) => setState(() => current = v),
           ),
@@ -506,7 +555,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: SizedBox(
-              width: 360,
+              width: 320,
               child: AppSegmentedControl<int>(
                 expandToFillWidth: true,
                 twoRowsWhenClipped: true,

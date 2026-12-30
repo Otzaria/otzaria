@@ -260,6 +260,40 @@ void main() {
             if (paragraph.didExceedMaxLines) problems.add('נקטע: "$text"');
           }
           expect(problems, isEmpty);
+
+          // PR #8506 (Nathaniel): ברוחב ברירת המחדל של החלונית (350, תוכן
+          // 318) הבורר נכנס בשורה אחת בריווח הצר, ושתי שורות רק כשבאמת צריך.
+          final rows = find
+              .descendant(
+                of: scopeTile,
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is SegmentedButton,
+                ),
+              )
+              .evaluate()
+              .toList();
+          if (width == 318 && scale == 1.0) expect(rows, hasLength(1));
+          // שתי שורות הן פקד אחד: בלי רווח ביניהן (קו משותף), ומעוגלות רק
+          // בפינות החיצוניות.
+          if (rows.length == 2) {
+            final top = tester.getRect(find.byWidget(rows[0].widget));
+            final bottom = tester.getRect(find.byWidget(rows[1].widget));
+            expect(bottom.top, lessThan(top.bottom), reason: 'רווח בין השורות');
+            BorderRadius radiusOf(Element row) {
+              final style = (row.widget as SegmentedButton).style!;
+              final shape =
+                  style.shape!.resolve(const <WidgetState>{})!
+                      as RoundedRectangleBorder;
+              return shape.borderRadius.resolve(TextDirection.rtl);
+            }
+
+            expect(radiusOf(rows[0]).bottomLeft, Radius.zero);
+            expect(radiusOf(rows[0]).bottomRight, Radius.zero);
+            expect(radiusOf(rows[1]).topLeft, Radius.zero);
+            expect(radiusOf(rows[1]).topRight, Radius.zero);
+            expect(radiusOf(rows[0]).topLeft, isNot(Radius.zero));
+            expect(radiusOf(rows[1]).bottomRight, isNot(Radius.zero));
+          }
         });
       }
     }
