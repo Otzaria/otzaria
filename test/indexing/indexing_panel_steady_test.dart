@@ -5,6 +5,7 @@ import 'package:otzaria/indexing/bloc/indexing_state.dart';
 import 'package:otzaria/indexing/indexing_work_status.dart';
 import 'package:otzaria/indexing/models/pdf_indexing_progress.dart';
 import 'package:otzaria/work_status/work_status_cubit.dart';
+import 'package:otzaria/work_status/work_status_item.dart';
 import 'package:otzaria/work_status/work_status_overlay.dart';
 
 /// #8546: חלונית האינדוקס "רועדת" בזמן חילוץ PDF. בין שני קבצי PDF
@@ -37,8 +38,9 @@ void main() {
       ),
   ];
 
-  for (final scale in [1.0, 1.3]) {
-    testWidgets('החלונית והלחצנים לא זזים לאורך ריצת PDF (טקסט ×$scale)', (
+  for (final (scale, second) in [(1.0, false), (1.3, false), (1.0, true)]) {
+    testWidgets('החלונית והלחצנים לא זזים לאורך ריצת PDF (טקסט ×$scale'
+        '${second ? ', עם עבודה נוספת בחלונית' : ''})', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1280, 800);
@@ -66,6 +68,17 @@ void main() {
         ),
       );
 
+      if (second) {
+        cubit.upsert(
+          const WorkStatusItem(
+            id: 'download',
+            title: 'הורדת ספרים',
+            message: 'מוריד 3 ספרים',
+            progress: 0.4,
+          ),
+        );
+      }
+      var expanded = !second;
       final cards = <Rect>[];
       final buttons = <String>[];
       for (final state in run) {
@@ -78,6 +91,22 @@ void main() {
         );
         await tester.pump();
         await tester.pump();
+        if (!expanded) {
+          // בשורות האחידות הפירוט והלחצנים מוצגים בהרחבה.
+          await tester.tap(
+            find.descendant(
+              of: find
+                  .ancestor(
+                    of: find.text('אינדוקס ספרים'),
+                    matching: find.byType(Column),
+                  )
+                  .first,
+              matching: find.byTooltip('הרחב'),
+            ),
+          );
+          await tester.pump();
+          expanded = true;
+        }
         cards.add(
           tester.getRect(
             find
