@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/windows_contrast_theme.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
+import 'package:otzaria/widgets/controls/bar_split_button.dart';
 import 'package:otzaria/widgets/controls/status_chip.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
@@ -12,7 +14,9 @@ import 'package:otzaria/widgets/lists/compact_list_row.dart';
 import 'package:otzaria/widgets/lists/filter_chips_widget.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/navigation/nav_rail_item.dart';
+import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/navigation/sidebar_nav_item.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field_button.dart';
 
 import '../support/contrast_audit.dart';
 
@@ -107,6 +111,52 @@ List<Case> cases() => [
         isMarked: selected,
         onTap: () {},
       ),
+    ),
+    // כפתור סרגל נבחר: הרקע (barButtonSelected) והאייקון (onSecondaryContainer)
+    // הם זוג אחד גם כשאין סביבו שורה נבחרת.
+    (
+      name: 'BarButton selected=$selected',
+      build: () => BarButton.icon(
+        tooltip: 'חיפוש',
+        icon: Icons.search,
+        selected: selected,
+        onPressed: () {},
+      ),
+    ),
+    (
+      name: 'BarSplitButton selected=$selected',
+      build: () => BarSplitButton<int>(
+        icon: Icons.search,
+        tooltip: 'חיפוש',
+        selected: selected,
+        onPressed: () {},
+        entries: const [],
+        onSelected: (_) {},
+      ),
+    ),
+    (
+      name: 'OtzariaSearchFieldButton selected=$selected',
+      build: () => OtzariaSearchFieldButton(
+        icon: Icons.tune,
+        tooltip: 'מסננים',
+        selected: selected,
+        onPressed: () {},
+      ),
+    ),
+    (
+      name: 'OtzariaSearchFieldButton labeled selected=$selected',
+      build: () => OtzariaSearchFieldButton(
+        icon: Icons.tune,
+        tooltip: 'מסננים',
+        label: 'מסננים',
+        selected: selected,
+        onPressed: () {},
+      ),
+    ),
+    // כפתור הצגת/הסתרת הניווט יושב על רקע החלון, לא על צבע הבחירה.
+    (
+      name: 'NavPanelToggleButton open=$selected',
+      build: () => NavPanelToggleButton(isOpen: selected, onToggle: () {}),
     ),
     (
       name: 'SidebarNavItem selected=$selected',
