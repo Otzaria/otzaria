@@ -11,6 +11,7 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/printing/print_layout_queue.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/printing/view/widgets/printing_widgets.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -84,8 +85,18 @@ void main() {
     };
   });
 
-  Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 40; i++) {
+  /// מחכה עד ש-[until] מתקיים ותור הפריסה ריק (במעבד עמוס הטעינה האמיתית
+  /// לוקחת יותר מ-40 סבבים), בגבול של 20 שניות בזמן אמת. פריסה שנשארת בתור
+  /// בסוף בדיקה תקועה ב-FakeAsync שלה וחוסמת את הבדיקה הבאה (התור סטטי).
+  /// בלי [until]: חלון קבוע, לבדיקה שמשהו עוד לא קרה.
+  Future<void> settle(WidgetTester tester, {bool Function()? until}) async {
+    final waited = Stopwatch()..start();
+    for (
+      var i = 0;
+      until == null ? i < 40 : !until() || PrintLayoutQueue.idle != null;
+      i++
+    ) {
+      if (waited.elapsed > const Duration(seconds: 20)) break;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 10)),
       );
@@ -94,10 +105,13 @@ void main() {
     }
   }
 
+  bool printedLine(String line) => printed.contains(line);
+
   Future<void> pumpScreen(
     WidgetTester tester,
-    TextDisplayProfile profile,
-  ) async {
+    TextDisplayProfile profile, {
+    bool Function()? until,
+  }) async {
     tester.view.physicalSize = const Size(1600, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -131,7 +145,7 @@ void main() {
         ),
       ),
     );
-    await settle(tester);
+    await settle(tester, until: until);
   }
 
   PrintingSwitchRow divineSwitch(WidgetTester tester) =>
@@ -145,7 +159,11 @@ void main() {
     const profile = TextDisplayProfile(
       divineNames: DivineNamesDisplay.substitute,
     );
-    await pumpScreen(tester, profile);
+    await pumpScreen(
+      tester,
+      profile,
+      until: () => printedLine('בראשית ברא אלקים') && printedLine('ויאמר יקוק'),
+    );
 
     expect(divineSwitch(tester).value, isTrue);
     expect(printed, contains('בראשית ברא אלקים'));
@@ -157,13 +175,17 @@ void main() {
     tester,
   ) async {
     const profile = TextDisplayProfile();
-    await pumpScreen(tester, profile);
+    await pumpScreen(
+      tester,
+      profile,
+      until: () => printedLine('בראשית ברא אלהים'),
+    );
 
     expect(divineSwitch(tester).value, isFalse);
     expect(printed, contains('בראשית ברא אלהים'));
 
     divineSwitch(tester).onChanged(true);
-    await settle(tester);
+    await settle(tester, until: () => printedLine('בראשית ברא אלקים'));
     expect(divineSwitch(tester).value, isTrue);
     expect(printed, contains('בראשית ברא אלקים'));
     // הפרופיל שהועבר לא השתנה, ושום דבר לא נכתב להגדרות (ה-Fake היה זורק).
@@ -191,6 +213,7 @@ void main() {
     await pumpScreen(
       tester,
       const TextDisplayProfile(divineNames: DivineNamesDisplay.substitute),
+      until: () => printedLine('הערה מהמסד אלקים'),
     );
     final line = printed.indexOf('בראשית ברא אלקים');
     expect(line, isNonNegative, reason: 'השורה בלי גוף ההערה: $printed');
@@ -227,7 +250,7 @@ void main() {
     );
 
     pending.complete(spans);
-    await settle(tester);
+    await settle(tester, until: () => printedLine('בראשית ברא אלקים'));
     expect(divineSwitch(tester).value, isTrue);
     expect(printed, contains('בראשית ברא אלקים'));
     await tester.pumpWidget(const SizedBox());
