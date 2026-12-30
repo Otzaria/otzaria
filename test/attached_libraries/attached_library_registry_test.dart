@@ -123,6 +123,38 @@ void main() {
       pathB = SeforimFixtureDb.create(dirB, SeforimFixtureVariant.minimal);
     });
 
+    for (final closeAll in [false, true]) {
+      test('שחרור ממתין לקריאת רקע, closeAll=$closeAll', () async {
+        final registry = AttachedLibraryRegistry(idleTimeout: null)
+          ..update([_library('a', pathA)]);
+        final repository = (await registry.repositoryFor('a'))!;
+        final unblock = Completer<int>();
+        final result = registry.trackRead(
+          'a',
+          repository,
+          () => unblock.future,
+        );
+        var released = false;
+        final closing = (closeAll ? registry.closeAll() : registry.close('a'))
+            .then((_) => released = true);
+
+        expect(await registry.repositoryFor('a'), isNull);
+        expect(released, isFalse);
+        await expectLater(
+          registry.trackRead('a', repository, () async => 2),
+          throwsStateError,
+        );
+
+        unblock.complete(1);
+        expect(await result, 1);
+        await closing;
+        final reopened = await registry.repositoryFor('a');
+        expect(reopened, isNotNull);
+        expect(reopened, isNot(same(repository)));
+        await registry.closeAll();
+      });
+    }
+
     test('הרשימה נטענת מההגדרות וממוינת לפי עדיפות', () async {
       await store.saveLibraries([
         _library('b', pathB, priority: 1),

@@ -8,6 +8,8 @@ import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
+import 'package:otzaria/migration/database/daos/database.dart';
+import 'package:otzaria/migration/database/query_loader.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -23,6 +25,7 @@ import 'package:otzaria/text_book/utils/link_processing.dart';
 import 'package:otzaria/services/commentary_service.dart';
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
@@ -904,8 +907,38 @@ class TextBookRepository {
         'bookId': bookId,
       }) as List).cast<Map<String, dynamic>>();
     }
+    // מסד מצורף: אותה סריקה, ב-isolate זמני ולא על חיבור ה-UI (#8402).
+    if (source case AttachedBookSource(:final slug)) {
+      final target = repository.database.readOnlyTarget;
+      return AttachedLibraryRegistry.instance.trackRead(slug, repository, () {
+        return Isolate.run(
+          _attachedCommentatorsJob(
+            target.path,
+            target.immutable,
+            bookId,
+            QueryLoader.cacheSnapshot,
+          ),
+        );
+      });
+    }
     return repository.database.linkDao.selectCommentatorsByBook(bookId);
   }
+
+  static Future<List<Map<String, dynamic>>> Function() _attachedCommentatorsJob(
+    String path,
+    bool immutable,
+    int bookId,
+    Map<String, Map<String, String>> queries,
+  ) => () async {
+    QueryLoader.seedCache(queries);
+    final database = MyDatabase.untrusted(path, immutable: immutable);
+    try {
+      await SeforimRepository(database).configureConnection();
+      return await database.linkDao.selectCommentatorsByBook(bookId);
+    } finally {
+      database.close();
+    }
+  };
 
   /// בפנייה הראשונה לספר נבנה תוכן העניינים שלו (עד 115ms בבית יוסף), ולכן
   /// ב-seforim.db השאילתה רצה ב-worker ולא על ה-UI isolate.
