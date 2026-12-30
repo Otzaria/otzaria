@@ -290,7 +290,7 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     if (_markPainter != null) markNeedsPaint();
   }
 
-  ({InlineSpan text, Color? mark})? _markInput;
+  ({InlineSpan text, Color? mark, Color? search, bool hasLinkMark})? _markInput;
   TextPainter? _markPainter;
   TextPainter? _selectionMaskPainter;
   ({InlineSpan text, _MarkColors colors, Color selection})? _selectionMaskInput;
@@ -303,17 +303,29 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
 
   @override
   set text(InlineSpan value) {
-    final mark = _markColors?.background;
+    final colors = _markColors;
     final previous = _markInput;
     if (previous != null &&
         identical(previous.text, value) &&
-        previous.mark == mark) {
+        previous.mark == colors?.background &&
+        previous.search == colors?.search) {
       return;
     }
-    _markInput = (text: value, mark: mark);
-    final foreground = mark == null
+    var hasLinkMark = false;
+    final foreground = colors == null
         ? value
-        : _withoutBackgroundsUnderSelection(value, _markColors!.search);
+        : _mapTextStyles(value, (style) {
+            if (!_paintsUnderSelection(style, colors.search)) return style;
+            hasLinkMark =
+                hasLinkMark || _hasMarkBackground(style, colors.background);
+            return style!.copyWith(background: _transparentPaint);
+          });
+    _markInput = (
+      text: value,
+      mark: colors?.background,
+      search: colors?.search,
+      hasLinkMark: hasLinkMark,
+    );
     if (identical(foreground, value)) {
       if (_markPainter != null) {
         _markPainter!.dispose();
@@ -369,7 +381,9 @@ class _RenderSelectionFillParagraph extends RenderParagraph {
     if (clip) canvas.restore();
 
     final color = selectionColor;
-    if (color != null && _updateSelectionMask(color)) {
+    if (color != null &&
+        _markInput!.hasLinkMark &&
+        _updateSelectionMask(color)) {
       _paintAdjustedSelection = (boxes) {
         _paintSelectionWithMask(context.canvas, offset, boxes, color);
       };
@@ -687,14 +701,6 @@ bool _paintsUnderSelection(TextStyle? style, Color search) {
   final color = _backgroundOf(style);
   return color != null && color.toARGB32() != search.toARGB32();
 }
-
-InlineSpan _withoutBackgroundsUnderSelection(InlineSpan span, Color search) =>
-    _mapTextStyles(
-      span,
-      (style) => _paintsUnderSelection(style, search)
-          ? style!.copyWith(background: _transparentPaint)
-          : style,
-    );
 
 final _transparentPaint = Paint()..color = const Color(0x00000000);
 

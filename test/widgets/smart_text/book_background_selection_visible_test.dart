@@ -20,8 +20,13 @@ const _source =
     'טקסט לפני <span style="background-color:yellow">$_word</span> ואחרי';
 
 void main() {
-  for (final brightness in Brightness.values) {
-    testWidgets('בחירה נראית מעל רקע מהספר: $brightness (#8484)', (
+  const cases = [
+    (Brightness.light, AppSeedColors.defaultLight),
+    (Brightness.dark, AppSeedColors.defaultDark),
+    (Brightness.dark, AppSeedColors.white),
+  ];
+  for (final (brightness, seed) in cases) {
+    testWidgets('בחירה נראית מעל רקע מהספר: $brightness/$seed (#8484)', (
       tester,
     ) async {
       await tester.runAsync(() async {
@@ -29,19 +34,15 @@ void main() {
           ..addFont(
             Future.value(
               ByteData.sublistView(
-                await File(
-                  'fonts/NotoRashiHebrew-VariableFont_wght.ttf',
-                ).readAsBytes(),
+                await File('fonts/NotoRashiHebrew-VariableFont_wght.ttf')
+                    .readAsBytes(),
               ),
             ),
           );
         await loader.load();
       });
       final dark = brightness == Brightness.dark;
-      final scheme = AppThemeData.createColorScheme(
-        dark ? AppSeedColors.defaultDark : AppSeedColors.defaultLight,
-        brightness,
-      );
+      final scheme = AppThemeData.createColorScheme(seed, brightness);
       final theme = dark
           ? AppThemeData.dark(scheme, compactMenuMode: false)
           : AppThemeData.light(scheme, compactMenuMode: false);
@@ -103,9 +104,7 @@ void main() {
               )
               .map((box) => box.toRect())
               .reduce((a, b) => a.expandToInclude(b))
-              .shift(
-                paragraph.localToGlobal(Offset.zero, ancestor: boundary),
-              );
+              .shift(paragraph.localToGlobal(Offset.zero, ancestor: boundary));
 
       Future<int> yellowPixels() async {
         final count = await tester.runAsync(() async {
@@ -148,6 +147,13 @@ void main() {
           .selectAll();
       await tester.pumpAndSettle();
       expect(paragraph.selections, isNotEmpty);
+      final canvas = TestRecordingCanvas();
+      paragraph.paint(TestRecordingPaintingContext(canvas), Offset.zero);
+      expect(
+        canvas.invocations.map((call) => call.invocation.memberName),
+        isNot(contains(#saveLayer)),
+        reason: 'מרקר של הספר אינו זקוק למסכת הניגודיות של סימון קישור',
+      );
       expect(
         await yellowPixels(),
         0,
