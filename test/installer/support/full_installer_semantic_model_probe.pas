@@ -7,6 +7,7 @@ type
     Search: TSearchRec;
     Name: String;
     Attributes: LongInt;
+    IsBackupListing: Boolean;
   end;
   TStatusLabel = class
     Caption: String;
@@ -18,6 +19,7 @@ type
 
 const
   FILE_ATTRIBUTE_DIRECTORY = 16;
+  FILE_ATTRIBUTE_REPARSE_POINT = $400;
   PartsVariant = {PARTS_VARIANT};
   {MODEL_FOLDER_CONSTANT}
 var
@@ -60,13 +62,23 @@ begin
   // An unrelated linked/inaccessible tree must not be inspected by the upgrade;
   // listing the top level of the replaced library does not enter it.
   if (Scenario = 'unrelated-tree-unreadable') and
+     (NativePath(Pattern) <> BooksBackupPath) and
      (NativePath(Pattern) <> NativePath(BooksBackupPath + '\*')) and
      (Pos(SemanticModelFolderName, Pattern) = 0) and
      (Pos('תלמוד בבלי', Pattern) = 0) and
      (Pos('*.pdf', Pattern) = 0) then
     raise Exception.Create('unrelated library tree was enumerated');
+  if (Scenario = 'backup-unreadable') and
+     (NativePath(Pattern) = NativePath(BooksBackupPath + '\*')) then exit(False);
   Result := SysUtils.FindFirst(NativePath(Pattern), faAnyFile, Rec.Search) = 0;
-  if Result then begin Rec.Name := Rec.Search.Name; Rec.Attributes := Rec.Search.Attr; end;
+  if Result then
+  begin
+    Rec.IsBackupListing := NativePath(Pattern) = NativePath(BooksBackupPath + '\*');
+    Rec.Name := Rec.Search.Name;
+    Rec.Attributes := Rec.Search.Attr;
+    if (Scenario = 'linked-library-root') and (NativePath(Pattern) = BooksBackupPath) then
+      Rec.Attributes := Rec.Attributes or FILE_ATTRIBUTE_REPARSE_POINT;
+  end;
 end;
 function FindNext(var Rec: TFindRec): Boolean;
 begin
@@ -74,7 +86,15 @@ begin
   if Result then begin Rec.Name := Rec.Search.Name; Rec.Attributes := Rec.Search.Attr; end;
 end;
 procedure FindClose(var Rec: TFindRec);
-begin SysUtils.FindClose(Rec.Search); end;
+var LateFile: TFileStream;
+begin
+  SysUtils.FindClose(Rec.Search);
+  if (Scenario = 'late-user-entry') and Rec.IsBackupListing then
+  begin
+    LateFile := TFileStream.Create(BooksBackupPath + '/late.txt', fmCreate);
+    LateFile.Free;
+  end;
+end;
 function CopyFile(const Source, Dest: String; FailIfExists: Boolean): Boolean;
 var Input, Output: TFileStream;
 begin
@@ -113,7 +133,14 @@ begin
   if (Scenario = 'books-backup-fails') and (NativePath(Source) = SelectedBooksPath) then exit(False);
   if (Scenario = 'index-backup-fails') and (NativePath(Source) = IndexPath) then exit(False);
   Result := SysUtils.RenameFile(NativePath(Source), NativePath(Dest));
+  if Result and (Scenario = 'user-entry-collision') and
+     (NativePath(Dest) = SelectedBooksPath) then
+    with TFileStream.Create(SelectedBooksPath + '/הספרים שלי', fmCreate) do Free;
 end;
+function DeleteFile(const Path: String): Boolean;
+begin Result := SysUtils.DeleteFile(NativePath(Path)); end;
+function RemoveDir(const Path: String): Boolean;
+begin Result := SysUtils.RemoveDir(NativePath(Path)); end;
 function DelTree(const Path: String; A, B, C: Boolean): Boolean;
 var Rec: TSearchRec; Child: String;
 begin
@@ -196,6 +223,8 @@ procedure ExtractBundledDatabase(const Archive, Database, Target: String);
 begin
   if (Scenario = 'missing-database') and (Database = 'seforim.db') then exit;
   SaveStringToFile(Target + '/' + Database, 'new-library', False);
+  if Scenario = 'root-pdf-collision-fails' then
+    SaveStringToFile(Target + '/personal.pdf', 'bundled-pdf', False);
   if (Database = 'seforim.db') and
      ((Scenario = 'extract-aborts') or (Scenario = 'extract-raises') or
       (Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises') or
@@ -225,6 +254,8 @@ begin
   if Archive = PreparedLibraryArchive then
   begin
     ForceDirectories(Dest + '/books');
+    if Scenario = 'root-pdf-collision-fails' then
+      SaveStringToFile(Dest + '/books/personal.pdf', 'bundled-pdf', False);
     if Scenario <> 'missing-database' then
       SaveStringToFile(Dest + '/books/seforim.db', 'new-library', False);
     if (Scenario = 'extract-aborts') or (Scenario = 'extract-raises') or
@@ -376,6 +407,18 @@ begin
         Check(Pos(NativePath(BooksBackupPath), NativePath(LogMessages)) > 0, 'kept backup was not logged');
         UserBooksPath := BooksBackupPath;
       end
+      else if Scenario = 'user-entry-collision' then
+      begin
+        Check(FileExists(SelectedBooksPath + '/הספרים שלי'), 'destination was replaced');
+        UserBooksPath := BooksBackupPath;
+      end
+      else if (Scenario = 'backup-unreadable') or (Scenario = 'linked-library-root') then
+      begin
+        UserBooksPath := BooksBackupPath;
+        PreservedBooksPath := BooksBackupPath;
+      end
+      else if Scenario = 'late-user-entry' then
+        Check(FileExists(BooksBackupPath + '/late.txt'), 'late user file lost')
       else
         Check(not DirExists(BooksRoot + '/.otzaria-books-backup'), 'successful swap retained old library');
       Check(not FileExists(SelectedBooksPath + '/seforim.db-wal'), 'journal of the old database joined the new one');
