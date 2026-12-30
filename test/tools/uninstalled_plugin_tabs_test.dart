@@ -6,13 +6,20 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 
-InstalledPlugin _plugin(String id) => InstalledPlugin(
+InstalledPlugin _plugin(
+  String id, {
+  bool enabled = true,
+  bool? savedEnabled,
+  bool showInTools = true,
+}) => InstalledPlugin(
   pluginId: id,
   name: id,
   version: '1.0.0',
   installPath: '/plugins/$id',
   entrypointPath: 'index.html',
-  enabled: true,
+  enabled: enabled,
+  savedEnabled: savedEnabled,
+  showInTools: showInTools,
   pinned: false,
   manifest: PluginManifest.fromJson({
     'schemaVersion': 1,
@@ -49,8 +56,7 @@ void main() {
       expect(orphaned, [removed]);
     });
 
-    test('תוסף שעדיין מותקן — הכרטיסיה נשארת (גם אם מושבת/מוסתר)', () {
-      // הרשימה שמגיעה מ-PluginSystemLoaded כוללת גם מושבתים ומוסתרים.
+    test('תוסף שברשימה — הכרטיסיה נשארת', () {
       final tab = ToolTab(toolId: 'some.plugin', title: 'תוסף');
 
       expect(orphanedPluginToolTabs([tab], ['some.plugin']), isEmpty);
@@ -100,6 +106,30 @@ void main() {
       );
 
       expect(orphaned, [removed]);
+    });
+
+    test('מושבת (גם במצב בטוח) או מוסתר מהכלים — הרשימה לא סוגרת', () {
+      // תוסף מושבת עדיין מותקן. את הכרטיסיות שלו סוגר רק אירוע ההשבתה
+      // (PluginTabClosureWatcher), ולא השוואת רשימות: רשימה שמשתנה בלי
+      // החלטת משתמש (שחזור מגיבוי, רענון מאוחר) אינה סוגרת דבר (#7883 סבב 3).
+      final disabled = ToolTab(
+        toolId: 'book-home',
+        title: 'דף הבית',
+        isPinned: true,
+      );
+      final safeMode = ToolTab(toolId: 'safe.plugin', title: 'בטוח');
+      final hidden = ToolTab(toolId: 'hidden.plugin', title: 'מוסתר');
+
+      final orphaned = orphanedPluginToolTabsForState(
+        [disabled, safeMode, hidden],
+        PluginSystemLoaded([
+          _plugin('book-home', enabled: false),
+          _plugin('safe.plugin', enabled: false, savedEnabled: true),
+          _plugin('hidden.plugin', showInTools: false),
+        ]),
+      );
+
+      expect(orphaned, isEmpty);
     });
   });
   group('pluginTabsWithFallbackTitle', () {

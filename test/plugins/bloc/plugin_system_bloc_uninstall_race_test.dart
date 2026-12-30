@@ -10,6 +10,7 @@ import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_valid_permissions.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/services/plugin_installer_service.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/services/plugin_usage_tracker.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -49,6 +50,7 @@ void main() {
   late _Repository repository;
   late FakeAlertsClient alerts;
   late PluginUsageHarness usage;
+  late PluginTabClosures closures;
   late InstalledPlugin plugin;
   late PluginUsageTracker previousTracker;
   final db = PluginSystemDatabase.instance;
@@ -69,6 +71,7 @@ void main() {
   setUp(() async {
     repository = _Repository();
     alerts = FakeAlertsClient();
+    closures = PluginTabClosures.memory();
     final dir = Directory(p.join(root.path, 'install-$_id'));
     await File(p.join(dir.path, 'index.html')).create(recursive: true);
     plugin = usagePlugin(_id, installPath: dir.path);
@@ -94,6 +97,7 @@ void main() {
     final bloc = PluginSystemBloc(
       repository: repo ?? repository,
       alertsClient: alerts,
+      tabClosures: closures,
     );
     addTearDown(bloc.close);
     return bloc;
@@ -173,6 +177,7 @@ void main() {
     };
     await remove(newBloc());
     expect(await survivedWhole(), isTrue);
+    expect(closures.entries, isEmpty);
   });
 
   test('השבתה שקראה את הרשומה לפני המחיקה אינה מחזירה אותה', () async {
@@ -183,6 +188,9 @@ void main() {
     otherWindow.resume.complete();
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(await survivedWhole(), isFalse);
+    expect(closures.entries.map((entry) => entry.kind), [
+      PluginTabClosureKind.remove,
+    ]);
   });
 
   final writers = <String, FutureOr<void> Function()>{

@@ -158,7 +158,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/view/plugin_background_host.dart';
 import 'package:otzaria/plugins/view/plugin_install_screen.dart';
 import 'package:otzaria/plugins/view/plugin_settings_screen.dart'
-    show showDeletePluginsDialog;
+    show showDeletePluginsDialog, showRemoveDuplicatePluginsDialog;
 import 'package:otzaria/plugins/view/unused_plugins_dialog.dart';
 import 'package:otzaria/settings/panels/tools_management_panel.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
@@ -655,6 +655,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   UnusedPluginsNotifier? _unusedPlugins;
   StreamSubscription<Object?>? _semanticWorkStatusSub;
+  PluginTabClosureWatcher? _pluginTabClosures;
   SemanticWorkStatusReporter? _semanticWorkStatus;
   ExternalLinkWorkStatusReporter? _externalLinkWorkStatus;
   SeforimIndexWorkStatusReporter? _seforimIndexWorkStatus;
@@ -679,6 +680,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _duties = ProcessDuties.of(context);
     _prevSettingsState = context.read<SettingsBloc>().state;
     _indexUpdateMode = _prevSettingsState.indexUpdateMode;
+    // השבתה או הסרה של תוסף בכל חלון סוגרת את הכרטיסיות שלו גם כאן (#7883).
+    _pluginTabClosures = PluginTabClosureWatcher(
+      tabs: context.read<TabsBloc>(),
+      plugins: context.read<PluginSystemBloc>(),
+      workspaces: context.read<WorkspaceBloc>(),
+    )..start();
     // מאזין לזרם סטטי בלבד: המאגר הסמנטי לא נוצר עד שמשתמשים בו.
     _semanticWorkStatusSub = SemanticSearchRepository.sharedAvailabilityChanges
         .listen((availability) {
@@ -1745,25 +1752,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
         bloc.add(PluginOverwriteDeclined(state.archivePath));
       }
     } else if (state is PluginSystemDuplicateNameDetected) {
-      final versions = state.duplicates.map((p) => p.version).join(', ');
-      final value = await showWarningDialog(
-        context: context,
-        title: 'נמצא תוסף ישן באותו שם',
-        content: state.duplicates.length == 1
-            ? 'מותקן אצלך תוסף נוסף בשם "${state.pluginName}" (גרסה $versions) '
-                  'שאינו קשור לגרסה ${state.installedVersion} שהותקנה כעת.'
-            : 'מותקנים אצלך ${state.duplicates.length} תוספים נוספים בשם '
-                  '"${state.pluginName}" (גרסאות $versions) שאינם קשורים '
-                  'לגרסה ${state.installedVersion} שהותקנה כעת.',
-        subtitle: 'האם להסיר את הישן? כך יישאר תוסף אחד בלבד בשם זה.',
-        cancelText: 'השאר',
-        confirmText: 'הסר את הישן',
-      );
-      if (value == true) {
-        bloc.add(UninstallPluginsRequested(state.duplicates));
-      } else {
-        bloc.add(LoadPlugins());
-      }
+      await showRemoveDuplicatePluginsDialog(context, state);
     }
   }
 
@@ -2118,6 +2107,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
     _unusedPlugins?.dispose();
     _readerLocationTracker?.dispose();
     _semanticWorkStatusSub?.cancel();
+    _pluginTabClosures?.dispose();
     _externalLinkWorkStatus?.dispose();
     _seforimIndexWorkStatus?.dispose();
     pageController.dispose();

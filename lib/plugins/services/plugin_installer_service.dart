@@ -437,7 +437,7 @@ class PluginInstallerService {
     InstalledPlugin? approved,
     bool Function()? isStillApproved,
     bool deleteCorrectionDrafts = false,
-    void Function()? onRemoved,
+    Future<void> Function()? onRemoved,
   }) async {
     final plugin = approved ?? await _repository.getPlugin(pluginId);
     if (plugin == null ||
@@ -445,10 +445,11 @@ class PluginInstallerService {
           plugin,
           isStillApproved: isStillApproved,
           deleteCorrectionDrafts: deleteCorrectionDrafts,
+          reloadPluginList: onRemoved == null,
         )) {
       return false;
     }
-    onRemoved?.call();
+    await onRemoved?.call();
     await finishRemoval((
       pluginId: pluginId,
       installPath: plugin.installPath,

@@ -204,6 +204,8 @@ class WindowScopeProviders extends StatelessWidget {
                 windowKeys: windowKeys,
                 isOpenInOtherWindow: (id) => InProcessTabDrops.current
                     .isWorkspaceOpenElsewhere(windowId, id),
+                // צילום של הכרטיסיות נושא את ה-seq שעד אליו הן נקיות (#7883).
+                readPluginClosureSeq: () => tabsBloc.pluginClosureSeq,
                 repository: WorkspaceRepository(
                   slot: session == null ? null : () => session.slot,
                 ),

@@ -1837,9 +1837,10 @@ class BackupService {
     BackupImportCounts? counts,
   }) async {
     final repo = WorkspaceRepository();
-    final workspaces = workspacesData
-        .map((data) => Workspace.fromJson(data))
-        .toList();
+    // שחזור אינו השבתה: השולחנות מהגיבוי אינם נגזמים לפי יומן הסגירות (#7883).
+    final workspaces = await repo.stampRestored(
+      workspacesData.map((data) => Workspace.fromJson(data)).toList(),
+    );
     if (counts != null) {
       final (existing, _) = await repo.loadWorkspaces();
       final toAdd = BackupImportMerge.workspacesToAdd(existing, workspaces);

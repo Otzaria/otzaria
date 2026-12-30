@@ -69,11 +69,22 @@ class _FakeRepo implements PluginRegistryRepository {
   @override
   Future<List<InstalledPlugin>> getDevelopmentPlugins() async => [];
   @override
-  Future<void> detachDevelopmentPlugin(String pluginId) async =>
-      plugins.remove(pluginId);
+  Future<void> detachDevelopmentPlugin(
+    String pluginId, {
+    bool reloadPluginList = true,
+  }) async => plugins.remove(pluginId);
   @override
-  Future<void> saveEnabledChoice(String pluginId, bool enabled) async =>
-      plugins[pluginId] = plugins[pluginId]!.copyWith(enabled: enabled);
+  Future<bool> saveEnabledChoice(
+    String pluginId,
+    bool enabled, {
+    bool reloadPluginList = true,
+  }) async {
+    final plugin = plugins[pluginId];
+    if (plugin == null) return false;
+    plugins[pluginId] = plugin.copyWith(enabled: enabled);
+    return true;
+  }
+
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -90,10 +101,10 @@ class _StubInstaller extends PluginInstallerService {
     InstalledPlugin? approved,
     bool Function()? isStillApproved,
     bool deleteCorrectionDrafts = false,
-    void Function()? onRemoved,
+    Future<void> Function()? onRemoved,
   }) async {
     repo.plugins.remove(pluginId);
-    onRemoved?.call();
+    await onRemoved?.call();
     if (deleteCorrectionDrafts) {
       await PluginCorrectionSessionService.instance.purgeOwner(pluginId);
     }

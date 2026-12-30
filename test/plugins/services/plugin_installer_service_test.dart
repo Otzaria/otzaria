@@ -86,6 +86,7 @@ class FakePluginRegistryRepository extends Mock
     InstalledPlugin approved, {
     bool Function()? isStillApproved,
     bool deleteCorrectionDrafts = false,
+    bool reloadPluginList = true,
   }) async {
     if (plugin?.pluginId == approved.pluginId) plugin = null;
     return true;

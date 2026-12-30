@@ -77,9 +77,11 @@ class _FakeDb implements PluginSystemDatabase {
   }
 
   @override
-  Future<void> updatePluginEnabled(String pluginId, bool enabled) async {
+  Future<bool> updatePluginEnabled(String pluginId, bool enabled) async {
     final index = plugins.indexWhere((p) => p.pluginId == pluginId);
+    if (index == -1) return false;
     plugins[index] = plugins[index].copyWith(enabled: enabled);
+    return true;
   }
 
   @override

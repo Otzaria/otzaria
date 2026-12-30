@@ -56,6 +56,7 @@ class _ClosedTabEntry {
 typedef _PendingTabOpening = ({
   OpenedTab? tab,
   String? focusKey,
+  int closureGeneration,
   Completer<void> completion,
 });
 
@@ -88,6 +89,31 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   /// Wraps a newly opened tab with its companion pane, when it has one.
   final Future<OpenedTab> Function(OpenedTab tab) _withCompanion;
   final List<_ClosedTabEntry> _recentlyClosedTabs = <_ClosedTabEntry>[];
+
+  int? _pluginClosureSeq;
+  int _pluginClosureGeneration = 0;
+  final _lastPluginClosure = <String, int>{};
+
+  bool _openingWasPruned(OpenedTab tab, int? generation) =>
+      generation != null &&
+      _lastPluginClosure.isNotEmpty &&
+      leafPanes(tab).whereType<ToolTab>().any(
+        (pane) =>
+            pane.isPlugin &&
+            (_lastPluginClosure[pane.toolId] ?? 0) > generation,
+      );
+
+  /// עד איזו רשומה ביומן סגירות התוספים (`PluginTabClosures`, #7883) הכרטיסיות
+  /// החיות כבר נקיות; null — עוד לא ידוע (היומן לא נקרא). צילום של
+  /// הכרטיסיות לשולחן עבודה נושא את הערך הזה, וכך המאגר יודע אילו השבתות
+  /// מאוחרות ממנו עוד צריך לגזום מהצילום.
+  int? get pluginClosureSeq => _pluginClosureSeq;
+
+  /// הכרטיסיות החיות נקיות עד [seq] — למשל בקריאה הראשונה של היומן, כשכל
+  /// הרשומות בו קדמו לחלון.
+  void markPluginClosuresSeen(int seq) {
+    if (seq > (_pluginClosureSeq ?? -1)) _pluginClosureSeq = seq;
+  }
 
   /// מתי כל כרטיסיה הוצגה לאחרונה, לחזרה לקודמתה ולסגירת הפעילה.
   final Expando<int> _lastViewedAt = Expando<int>();
@@ -159,7 +185,9 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     final focusKeys = open.map((tab) => tab.dedupeKey).nonNulls.toSet();
     for (final opening in _pendingOpenTabs.followedBy(_pendingAddTabs)) {
       final tab = opening.tab;
-      if (tab == null) continue;
+      if (tab == null || _openingWasPruned(tab, opening.closureGeneration)) {
+        continue;
+      }
       for (final tool in leafPanes(tab).whereType<ToolTab>()) {
         if (tool.toolId != toolId || instanceIds.contains(tool.instanceId)) {
           continue;
@@ -340,7 +368,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     on<ReplaceAllTabs>(_onReplaceAllTabs, transformer: sequential());
     on<AddTab>((event, emit) async {
       try {
-        await _onAddTab(event, emit);
+        await _onAddTab(event, emit, _pendingAddTabs.first.closureGeneration);
       } finally {
         _pendingAddTabs.removeFirst().completion.complete();
       }
@@ -348,7 +376,11 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     on<OpenOrFocusTab>(
       (event, emit) async {
         try {
-          await _onOpenOrFocusTab(event, emit);
+          await _onOpenOrFocusTab(
+            event,
+            emit,
+            _pendingOpenTabs.first.closureGeneration,
+          );
         } finally {
           _pendingOpenTabs.removeFirst().completion.complete();
         }
@@ -405,6 +437,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     on<UpdateSplitRatio>(_onUpdateSplitRatio, transformer: sequential());
     on<SwapSideBySideTabs>(_onSwapSideBySideTabs, transformer: sequential());
     on<ClosePane>(_onClosePane, transformer: sequential());
+    on<PrunePluginTabs>(_onPrunePluginTabs, transformer: sequential());
     on<DetachPane>(_onDetachPane, transformer: sequential());
     on<SetActivePane>(_onSetActivePane, transformer: sequential());
 
@@ -430,12 +463,19 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   void onEvent(TabsEvent event) {
     super.onEvent(event);
     _pendingEvents++;
+    if (event is PrunePluginTabs && event.pluginIds.isNotEmpty) {
+      _pluginClosureGeneration++;
+      for (final pluginId in event.pluginIds) {
+        _lastPluginClosure[pluginId] = _pluginClosureGeneration;
+      }
+    }
     // הרישום נעשה בשליחה: גם פתיחה שממתינה בתור חייבת להקדים את הסגירה.
     if (event is OpenOrFocusTab) {
       final tab = event.targetPane == null ? event.tab : null;
       _pendingOpenTabs.add((
         tab: tab,
         focusKey: !event.inBackground && tab is ToolTab ? tab.dedupeKey : null,
+        closureGeneration: _pluginClosureGeneration,
         completion: Completer<void>(),
       ));
     }
@@ -443,6 +483,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       _pendingAddTabs.add((
         tab: event.tab,
         focusKey: null,
+        closureGeneration: _pluginClosureGeneration,
         completion: Completer<void>(),
       ));
     }
@@ -618,13 +659,20 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     await _saveDrain;
   }
 
-  Future<void> _onAddTab(AddTab event, Emitter<TabsState> emit) async {
+  Future<void> _onAddTab(
+    AddTab event,
+    Emitter<TabsState> emit, [
+    int? closureGeneration,
+  ]) async {
     debugPrint('DEBUG: הוספת טאב חדש - ${event.tab.title}');
     // ספר מלווה נפתח כפיצול, ולכן עובר באותו שער רוחב כמו שאר מסלולי הפיצול.
     final tab = canSplitReadingArea(this)
         ? await _withCompanion(event.tab)
         : event.tab;
-    if (!_insertTab(event, tab, emit.call)) _disposeTabLater(tab);
+    if (_openingWasPruned(tab, closureGeneration) ||
+        !_insertTab(event, tab, emit.call)) {
+      _disposeTabLater(tab);
+    }
   }
 
   /// קליטה אטומית של כרטיסיה שכבר נפתחה; לא פותחים מחדש חלונית מלווה שנסגרה.
@@ -725,8 +773,13 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
   Future<void> _onOpenOrFocusTab(
     OpenOrFocusTab event,
-    Emitter<TabsState> emit,
-  ) async {
+    Emitter<TabsState> emit, [
+    int? closureGeneration,
+  ]) async {
+    if (_openingWasPruned(event.tab, closureGeneration)) {
+      event.tab.dispose();
+      return;
+    }
     final targetPane = event.targetPane;
     if (event.inBackground && targetPane == null) {
       await _onAddTab(
@@ -736,6 +789,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
           inBackground: true,
         ),
         emit,
+        closureGeneration,
       );
       return;
     }
@@ -765,6 +819,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
           )
         : _topLevelIndexOfPane(targetPane);
 
+    if (_openingWasPruned(event.tab, closureGeneration)) {
+      event.tab.dispose();
+      return;
+    }
     if (matchingIndex != null) {
       final matchingPane =
           targetPane ??
@@ -775,6 +833,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
             ignoreLocation: ignoreLocation,
             matchHistorySlot: event.matchHistorySlot,
           );
+      if (_openingWasPruned(event.tab, closureGeneration)) {
+        event.tab.dispose();
+        return;
+      }
       final matchingTab = matchingPane ?? state.tabs[matchingIndex];
       _propagateSearchToExistingTab(
         existingTab: matchingTab,
@@ -865,6 +927,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     await _onAddTab(
       AddTab(event.tab, insertAdjacent: event.insertAdjacent),
       emit,
+      closureGeneration,
     );
   }
 
@@ -2242,6 +2305,70 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
 
     // אין לשחרר את הטאב המפוצל כי האחות ממשיכה להיות מוצגת.
     _disposeTabLater(event.pane);
+  }
+
+  /// ראו [PrunePluginTabs]. חלונית בטאב מפוצל נסגרת כמו ב-[ClosePane], וכרטיסייה
+  /// רגילה כמו ב-[RemoveTabs] — אבל בלי רישום בהיסטוריית הסגירות.
+  void _onPrunePluginTabs(PrunePluginTabs event, Emitter<TabsState> emit) {
+    // באותו צעד סינכרוני שבו הכרטיסיות נגזמות — צילום שנלקח מעכשיו כבר נקי.
+    if (event.seq case final seq?) markPluginClosuresSeen(seq);
+    bool keep(OpenedTab pane) =>
+        pane is! ToolTab ||
+        !pane.isPlugin ||
+        !event.pluginIds.contains(pane.toolId);
+
+    var historyChanged = false;
+    for (var i = _recentlyClosedTabs.length - 1; i >= 0; i--) {
+      final entry = _recentlyClosedTabs[i];
+      final kept = prunePanes(entry.tab, keep);
+      if (identical(kept, entry.tab)) continue;
+      historyChanged = true;
+      if (kept == null) {
+        _recentlyClosedTabs.removeAt(i).tab.dispose();
+      } else {
+        for (final pane in leafPanes(entry.tab).where((p) => !keep(p))) {
+          pane.dispose();
+        }
+        _recentlyClosedTabs[i] = _ClosedTabEntry(
+          tab: kept,
+          originalIndex: entry.originalIndex,
+        );
+      }
+    }
+
+    final removed = <OpenedTab>{};
+    final closedPanes = <OpenedTab>[];
+    final newTabs = <OpenedTab>[];
+    for (final tab in state.tabs) {
+      final kept = prunePanes(tab, keep);
+      if (kept == null) {
+        removed.add(tab);
+      } else if (!identical(kept, tab)) {
+        // חלונית שנשארה מטאב מפוצל יורשת את ההצמדה, כמו ב-ClosePane.
+        if (tab.isPinned) kept.isPinned = true;
+        _inheritViewTime(tab, kept);
+        closedPanes.addAll(leafPanes(tab).where((pane) => !keep(pane)));
+        newTabs.add(kept);
+      } else {
+        newTabs.add(tab);
+      }
+    }
+    if (removed.isEmpty && closedPanes.isEmpty) {
+      // הרשימה אינה חלק מה-state, ולכן רק forceUpdate מרענן את מי שמציג אותה.
+      if (historyChanged) emit(state.copyWith(forceUpdate: true));
+      return;
+    }
+
+    _emitAndSaveTabs(
+      emit,
+      newTabs,
+      currentTabIndex: removed.isEmpty
+          ? null
+          : activeIndexAfterRemoving(removed, grouped: true),
+    );
+    for (final tab in [...removed, ...closedPanes]) {
+      _disposeTabLater(tab);
+    }
   }
 
   Future<void> _onDetachPane(DetachPane event, Emitter<TabsState> emit) async {

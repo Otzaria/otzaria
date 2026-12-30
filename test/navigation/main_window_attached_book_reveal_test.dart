@@ -30,6 +30,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/user_state/user_state_database.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
@@ -52,6 +53,7 @@ import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/services/plugin_tab_closures.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
@@ -316,6 +318,13 @@ void main() {
               PluginSystemDatabase.instance.close(),
             );
             expect(PluginSystemDatabase.instance.openDatabase, isNull);
+            // MainWindow קורא את יומן סגירות התוספים ממסד מצב המשתמש, וגם
+            // החיבור הזה נועל את תיקיית הבדיקה ב-Windows.
+            await _completeWithFrames(
+              tester,
+              PluginTabClosures.instance.ensureLoaded(),
+            );
+            UserStateDatabase.instance.close();
             // יצירת IndexingRepository ב-MainWindow מתחילה את מנוע החיפוש
             // המשותף. חיבוריו לא שייכים ל-registry של מסד הספר שבבדיקה.
             final search = TantivyDataProvider.instanceIfCreated;

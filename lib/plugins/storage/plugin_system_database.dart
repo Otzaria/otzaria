@@ -1288,12 +1288,13 @@ class PluginSystemDatabase {
 
   /// שינוי ההפעלה בלבד, ולא שמירה של רשומה שנקראה קודם: הסרה, עדכון או הצמדה
   /// שהסתיימו בינתיים נשארים.
-  Future<void> updatePluginEnabled(String pluginId, bool enabled) async {
+  Future<bool> updatePluginEnabled(String pluginId, bool enabled) async {
     final db = await database;
     db.execute(
       'UPDATE plugin_installation SET enabled = ? WHERE plugin_id = ?',
       [enabled ? 1 : 0, pluginId],
     );
+    return db.updatedRows != 0;
   }
 
   // אין עדכון של updated_at בהעדפות התצוגה: הן אינן שינוי של ההתקנה.
