@@ -38,7 +38,14 @@ AppContextMenuEntry? openPdfExternallyMenuEntry(
     label: context.settingsText('פתיחה בקורא PDF של המחשב'),
     icon: FluentIcons.open_24_regular,
     onTap: () async {
-      final opened = await launch(Uri.file(path), context: context);
+      // url_launcher זורק כשהפתיחה נכשלה (בלינוקס תמיד, ב-Windows חוץ מ"אין
+      // תוכנה משויכת"), ולא רק מחזיר false.
+      bool opened;
+      try {
+        opened = await launch(Uri.file(path), context: context);
+      } catch (_) {
+        opened = false;
+      }
       if (opened) return;
       if (onError != null) {
         onError();
