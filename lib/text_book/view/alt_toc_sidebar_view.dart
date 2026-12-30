@@ -1522,7 +1522,7 @@ class _KeptRootState extends State<_KeptRoot>
             !HardwareKeyboard.instance.isShiftPressed &&
             order is NumericFocusOrder &&
             order.order < 0;
-        if (!toTop && _isInView(context.findRenderObject())) {
+        if (!toTop && _rowInViewport(focused)) {
           return KeyEventResult.ignored;
         }
         widget.reveal(
@@ -1547,6 +1547,18 @@ bool _isInView(RenderObject? box) {
     if (data is SliverMultiBoxAdaptorParentData) return !data.keptAlive;
   }
   return true;
+}
+
+/// השורה עצמה בחלון. ענף גבוה יכול להיות בחלון כשהשורה רחוקה ממנו, ואז
+/// השכנות שבענף הסמוך אינן בנויות.
+bool _rowInViewport(BuildContext? row) {
+  final box = row?.findRenderObject();
+  if (box is! RenderBox || !_isInView(box)) return false;
+  final view = Scrollable.maybeOf(row!)?.context.findRenderObject();
+  if (view is! RenderBox || !view.hasSize) return true;
+  return (box.localToGlobal(Offset.zero) & box.size).overlaps(
+    view.localToGlobal(Offset.zero) & view.size,
+  );
 }
 
 /// המעבר שמקש מבצע ב-dev (DirectionalFocusIntent / NextFocusIntent).
