@@ -1,0 +1,155 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/multiview/view_window_registry.dart';
+
+/// מקום הסמן של שדה הכתיבה, כפי שהוא נמסר ל-runner: פיקסלים פיזיים ביחס
+/// ל-view של Flutter (כלומר ביחס לאזור הלקוח של חלון FLUTTERVIEW).
+@immutable
+class SystemCaretPosition {
+  const SystemCaretPosition({
+    required this.viewId,
+    required this.x,
+    required this.y,
+    required this.height,
+  });
+
+  final int viewId;
+  final int x;
+  final int y;
+  final int height;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SystemCaretPosition &&
+      other.viewId == viewId &&
+      other.x == x &&
+      other.y == y &&
+      other.height == height;
+
+  @override
+  int get hashCode => Object.hash(viewId, x, y, height);
+
+  @override
+  String toString() => 'SystemCaretPosition($viewId, $x, $y, h$height)';
+}
+
+/// סמן המערכת של Windows הולך אחרי הסמן של שדה הכתיבה שבפוקוס.
+///
+/// המנוע של Flutter ל-Windows יוצר סמן מערכת בגודל 1x1 ב-(0,0) כשה-view
+/// מקבל פוקוס, ומזיז אותו (`SetCaretPos`) רק בזמן שחלון IME פעיל
+/// (`TextInputManager::MoveImeWindow`). את `TextInput.setCaretRect` שה-framework
+/// שולח הוא לא מטפל. לכן הזכוכית המגדלת של Windows ("עקוב אחרי סמן הטקסט")
+/// וכלים אחרים שקוראים את סמן המערכת לא ידעו איפה המשתמש כותב.
+///
+/// אחרי כל פריים השירות קורא את מקום הסמן של ה-[EditableText] שבפוקוס, ושולח
+/// אותו ל-runner (windows/runner/system_caret.cpp) רק כשהוא השתנה. כשהפוקוס
+/// עוזב את שדות הכתיבה הסמן חוזר ל-(0,0), כמו לפני.
+class WindowsSystemCaret {
+  WindowsSystemCaret({MethodChannel? channel, bool? isSupported})
+    : _channel = channel ?? const MethodChannel('otzaria/system_caret'),
+      _isSupported = isSupported ?? (!kIsWeb && Platform.isWindows);
+
+  static final WindowsSystemCaret instance = WindowsSystemCaret();
+
+  final MethodChannel _channel;
+  final bool _isSupported;
+  bool _installed = false;
+  bool _callbackRegistered = false;
+
+  /// המקום האחרון שנשלח; null = הסמן לא הוזז על ידינו (או הוחזר ל-(0,0)).
+  SystemCaretPosition? _sent;
+
+  @visibleForTesting
+  SystemCaretPosition? get lastSent => _sent;
+
+  /// מתחיל לעקוב. אחרי `WidgetsFlutterBinding.ensureInitialized`.
+  void install() {
+    if (!_isSupported || _installed) return;
+    _installed = true;
+    if (!_callbackRegistered) {
+      _callbackRegistered = true;
+      // אחרי ה-callback של הרינדור: הפריסה של הפריים הזה כבר גמורה.
+      SchedulerBinding.instance.addPersistentFrameCallback((_) => _sync());
+    }
+  }
+
+  /// מפסיק לעקוב (לבדיקות). את ה-callback הקבוע אי אפשר להסיר; הוא לא עושה כלום.
+  void uninstall() {
+    _installed = false;
+    _sent = null;
+  }
+
+  void _sync() {
+    if (!_installed) return;
+    final position = _focusedCaret();
+    if (position == _sent) return;
+    final previous = _sent;
+    _sent = position;
+    if (position != null) {
+      final arguments = _windowArguments(position.viewId);
+      if (arguments == null) return;
+      _invoke('set', {
+        ...arguments,
+        'x': position.x,
+        'y': position.y,
+        'height': position.height,
+      });
+    } else if (previous != null) {
+      final arguments = _windowArguments(previous.viewId);
+      if (arguments == null) return;
+      _invoke('park', arguments);
+    }
+  }
+
+  SystemCaretPosition? _focusedCaret() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null || !context.mounted) return null;
+    final state = context.findAncestorStateOfType<EditableTextState>();
+    if (state == null || !state.mounted || state.widget.readOnly) return null;
+    final selection = state.textEditingValue.selection;
+    if (!selection.isValid) return null;
+    final editable = state.renderEditable;
+    if (!editable.attached || !editable.hasSize) return null;
+    final view = View.maybeOf(state.context);
+    if (view == null) return null;
+    final caret = editable.getLocalRectForCaret(selection.extent);
+    final topLeft = editable.localToGlobal(caret.topLeft);
+    final bottom = editable.localToGlobal(caret.bottomLeft).dy;
+    final ratio = view.devicePixelRatio;
+    final height = ((bottom - topLeft.dy) * ratio).round();
+    return SystemCaretPosition(
+      viewId: view.viewId,
+      x: (topLeft.dx * ratio).round(),
+      y: (topLeft.dy * ratio).round(),
+      height: height < 1 ? 1 : height,
+    );
+  }
+
+  /// הארגומנטים שמזהים את החלון: כלום לחלון הראשי, `hwnd` לחלון נוסף.
+  Map<String, int>? _windowArguments(int viewId) {
+    if (viewId ==
+        WidgetsBinding.instance.platformDispatcher.implicitView?.viewId) {
+      return const {};
+    }
+    for (final window in ViewWindowRegistry.instance.windows) {
+      final hwnd = window.handle.hwnd;
+      if (hwnd != null && window.handle.view.viewId == viewId) {
+        return {'hwnd': hwnd};
+      }
+    }
+    return null;
+  }
+
+  void _invoke(String method, Map<String, int> arguments) {
+    _channel
+        .invokeMethod<void>(method, arguments)
+        .then<void>(
+          (_) {},
+          onError: (Object e) => debugPrint('system caret failed: $e'),
+        );
+  }
+}
