@@ -46,10 +46,15 @@ class PrintChoices {
       return value is T ? value : null;
     }
 
+    double? finiteNumber(String key) {
+      final value = field<num>(key)?.toDouble();
+      return value != null && value.isFinite ? value : null;
+    }
+
     return PrintChoices(
       font: field<String>('font'),
-      fontSize: field<num>('fontSize')?.toDouble(),
-      margin: field<num>('margin')?.toDouble(),
+      fontSize: finiteNumber('fontSize'),
+      margin: finiteNumber('margin'),
       pageFormat: field<String>('pageFormat'),
       orientation: field<String>('orientation'),
       pagesPerSheet: field<int>('pagesPerSheet'),

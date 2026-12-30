@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -241,6 +243,50 @@ void main() {
       await closeScreen(tester);
     },
   );
+
+  testWidgets('מספר שמור שאינו סופי אינו חוסם שמירה של שדה אחר', (
+    tester,
+  ) async {
+    await Settings.setValue<String>(
+      'key-print-choices',
+      '{"fontSize":1e999,"margin":-1e999,"pagesPerSheet":2}',
+    );
+    await openScreen(tester);
+    expect(slider(tester, 'גודל גופן').value, defaults.fontSize);
+    expect(slider(tester, 'שוליים').value, defaults.margin);
+    final font = AppFonts.fontPaths.keys.elementAt(1);
+    dropdown<String>(tester, 'גופן').onSelected!(font);
+    await closeScreen(tester);
+
+    await openScreen(tester);
+    expect(dropdown<String>(tester, 'גופן').value, font);
+    expect(dropdown<int>(tester, 'עמודים בגליון').value, 2);
+    await closeScreen(tester);
+  });
+
+  testWidgets('גופן מחשב שמור חוזר עם השלמת הסריקה', (tester) async {
+    const font = 'גופן מהמחשב';
+    final warmUp = Completer<void>();
+    AppFonts.debugResetSystemFontsCache();
+    AppFonts.debugWarmUpFuture = warmUp.future;
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() {
+      AppFonts.debugResetSystemFontsCache();
+      debugDefaultTargetPlatformOverride = null;
+    });
+    await Settings.setValue<String>(
+      'key-print-choices',
+      jsonEncode({'font': font}),
+    );
+    await openScreen(tester);
+    AppFonts.debugSystemFontsHebrewCache = const [
+      FontInfo(value: font, label: font),
+    ];
+    warmUp.complete();
+    await settle(tester);
+    expect(dropdown<String>(tester, 'גופן').value, font);
+    await closeScreen(tester);
+  });
 
   // QA: חלונות של אוצריא חולקים isolate אחד ואת אותן Settings. מסך הדפסה
   // שפתוח בחלון אחד לא מוחק בחירה שנשמרה בינתיים בחלון אחר.

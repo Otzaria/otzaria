@@ -285,6 +285,9 @@ class PrintingScreen extends StatefulWidget {
   @visibleForTesting
   static void Function(List<Map<String, String>> blocks)? debugOnPrintBlocks;
 
+  @visibleForTesting
+  static PersonalNotesLoader? debugLoadPersonalNotes;
+
   /// Completes after currently queued native printing work, including disposal.
   /// Widget tests must unmount their screens before awaiting this barrier.
   @visibleForTesting
@@ -324,6 +327,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
   double fontSize = 15.0;
   String fontName =
       AppFonts.fontPaths.keys.first; // ברירת מחדל - הגופן הראשון ברשימה
+  Future<void>? _rememberedFontReady;
   late int startLine;
   late int endLine;
   late final _preview = PrintPreviewController(
@@ -377,7 +381,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   final Map<String, String> _commentaryContentCache = {};
   List<PersonalNote>? _personalNotesCache;
-  bool _isLoadingNotes = false;
+  Future<List<PersonalNote>>? _pendingPersonalNotes;
 
   /// עבודת הדפסה בתהליך: ציור והעברה למדפסת יכולים לקחת דקות.
   String? _printProgress;
@@ -509,7 +513,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
   void _applyRememberedChoices() {
     final choices = PrintChoices.load();
     final font = choices.font;
-    if (font != null && fontNames.containsKey(font)) fontName = font;
+    if (font != null && !_isPdfSource) {
+      if (fontNames.containsKey(font)) {
+        fontName = font;
+      } else if (!AppFonts.systemFontsReady) {
+        // גופן מותקן עשוי עדיין להיעדר מהרשימה בזמן הסריקה ברקע.
+        _rememberedFontReady = _restoreRememberedFont(font);
+      }
+    }
     final size = choices.fontSize;
     if (size != null && size >= 10 && size <= 50) fontSize = size;
     final margin = choices.margin;
@@ -532,6 +543,13 @@ class _PrintingScreenState extends State<PrintingScreen> {
         _includeCommentaries || (choices.includeCommentaries ?? false);
     _includeCommentaryMarkers = choices.includeCommentaryMarkers ?? false;
     _includePersonalNotes = choices.includePersonalNotes ?? false;
+  }
+
+  Future<void> _restoreRememberedFont(String font) async {
+    await AppFonts.warmUpSystemFontsCache();
+    if (!mounted || _rememberedFontReady == null) return;
+    _rememberedFontReady = null;
+    if (fontNames.containsKey(font)) setState(() => fontName = font);
   }
 
   void _setDestination(_PrintDestination value) {
@@ -1210,6 +1228,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     if (path != null) return _PrintBaseLease(PrintPdfSource.file(path));
     // כיוון עמוד המקור חייב להתאים למשימה גם כשההגדרות משתנות בזמן הטעינה.
     final sourceFormat = _sourcePageFormat(format);
+    final rememberedFontReady = _rememberedFontReady;
+    if (rememberedFontReady != null) await rememberedFontReady;
     await _divineNamesReady;
     final key = _baseCacheKey(format, sourceFormat: sourceFormat);
     final override = _pdfOverride(isCancelled ?? _isLayoutCancelled);
@@ -2375,6 +2395,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
       final String successMessage;
       if (selectedFormat == _ExportFormat.word) {
         final prepared = await _prepareWordDocument();
+        final rememberedFontReady = _rememberedFontReady;
+        if (rememberedFontReady != null) await rememberedFontReady;
         bytes = await _renderWordDocument(
           prepared,
           extractBookNotes: widget.prebuiltBlocks == null,
@@ -2551,13 +2573,20 @@ class _PrintingScreenState extends State<PrintingScreen> {
 
   Future<List<PersonalNote>> _getPersonalNotesForBook(String bookId) async {
     if (_personalNotesCache != null) return _personalNotesCache!;
-    if (_isLoadingNotes) return const <PersonalNote>[];
-    _isLoadingNotes = true;
+    // התצוגה המקדימה וייצוא Word עשויים לבקש את אותן הערות במקביל.
+    return _pendingPersonalNotes ??= _loadPersonalNotes(bookId)
+        .whenComplete(() {
+          _pendingPersonalNotes = null;
+        });
+  }
 
+  Future<List<PersonalNote>> _loadPersonalNotes(String bookId) async {
     try {
-      final repo = PersonalNotesRepository();
+      final loadNotes =
+          PrintingScreen.debugLoadPersonalNotes ??
+          PersonalNotesRepository().loadNotes;
       final book = widget.book;
-      final all = await repo.loadNotes(
+      final all = await loadNotes(
         book != null ? personalNotesBookKey(book) : bookId,
         categoryId: widget.book?.categoryId,
       );
@@ -2568,8 +2597,6 @@ class _PrintingScreenState extends State<PrintingScreen> {
       // לא שומרים בקאש — כשל חולף לא ישמיט את ההערות מכל ההדפסות בדיאלוג
       debugPrint('[Print] personal notes load failed for "$bookId": $e');
       return const <PersonalNote>[];
-    } finally {
-      _isLoadingNotes = false;
     }
   }
 
@@ -3039,8 +3066,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
       title: 'הגדרות טקסט',
       icon: FluentIcons.text_font_24_regular,
       children: [
-        // גופן/גודל גופן לא משפיעים על ייצוא
-        // Word — מוסתרים כשהיעד Word.
+        // בוררי הגופן והגודל מוסתרים כשהיעד Word.
         if (_destination != _PrintDestination.word) ...[
           PrintingSliderRow(
             label: 'גודל גופן',
@@ -3078,6 +3104,7 @@ class _PrintingScreenState extends State<PrintingScreen> {
               onSelected: (value) {
                 if (value == null) return;
                 PrintChoices.remember(font: value);
+                _rememberedFontReady = null;
                 setState(() {
                   fontName = value;
                   _refreshPreview();
