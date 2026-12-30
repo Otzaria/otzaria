@@ -70,6 +70,8 @@ windows/runner/*
 !windows/runner/taskbar_concealer.h
 !windows/runner/touch_keyboard.cpp
 !windows/runner/touch_keyboard.h
+!windows/runner/system_caret.cpp
+!windows/runner/system_caret.h
 !windows/runner/window_centering.h
 !windows/runner/activation_gate.h
 !windows/runner/crash_record.cpp
