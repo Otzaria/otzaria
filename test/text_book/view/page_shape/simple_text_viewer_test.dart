@@ -1087,6 +1087,61 @@ void main() {
     expect(opened.map((tab) => (tab as TextBookTab).book.title), ['בראשית']);
   });
 
+  testWidgets(
+    'לחיצה כפולה בעמודת מפרש פותחת את הקטע כשהוא נבחר (issue #8412)',
+    (
+      tester,
+    ) async {
+      final opened = <OpenedTab>[];
+      final textBookBloc = _TestTextBookBloc(_loadedState());
+      final personalNotesBloc = _TestPersonalNotesBloc(
+        const PersonalNotesState(
+          isLoading: false,
+          bookId: 'ספר בדיקה',
+          locatedNotes: [],
+          missingNotes: [],
+          errorMessage: null,
+          filteredLocatedNotes: [],
+          filteredMissingNotes: [],
+        ),
+      );
+      final settingsBloc = StubSettingsBloc(SettingsState.initial());
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<TextBookBloc>.value(value: textBookBloc),
+            BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+            BlocProvider<SettingsBloc>.value(value: settingsBloc),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SimpleTextViewer(
+                content: const ['שורה ראשונה', 'שורה שנייה', 'שורה שלישית'],
+                fontSize: 18,
+                openBookCallback: opened.add,
+                isMainText: false,
+                bookTitle: 'מפרש בדיקה',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final line = find.textContaining('שורה שנייה', findRichText: true).first;
+      await tester.tap(line);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(line);
+      await tester.pumpAndSettle();
+
+      final tab = opened.single as TextBookTab;
+      expect(tab.book.title, 'מפרש בדיקה');
+      expect(tab.linkSelectedLine, isNotNull);
+      expect(tab.linkSelectedLine, tab.index);
+    },
+  );
+
   // הסמן בתוך התצוגה המקדימה כשעמודת המפרש יוצאת מהעץ (החלפת מפרש).
   testWidgets('כותרת התצוגה המקדימה בעמודת מפרש אחרי שהעמודה הוסרה', (
     tester,
