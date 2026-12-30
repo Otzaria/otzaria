@@ -745,6 +745,22 @@ void main() {
         );
       });
 
+      test(
+        'ספר שיש בו כותרות "שאלה"/"תשובה" משלו: "סימן" שבו אינו חלופה (#8486)',
+        () async {
+          final bookId = await buildResponsaBook('משכנות יעקב', [
+            'פד שאלה',
+            'הגהות סימן פד',
+          ], category: 'שו״ת');
+          final results = await repository.getTocEntriesForReference(
+            bookId,
+            'משכנות יעקב',
+            queryTokens: ['תשובה', 'פד'],
+          );
+          expect(results, isEmpty);
+        },
+      );
+
       // issue #4893 — אותה רמה נקראת "כלל" בציטוט ו"שער" בספר.
       test('"כלל לה" מוצא את "שער לה"', () async {
         final bookId = await buildResponsaBook('איסור והיתר', [
